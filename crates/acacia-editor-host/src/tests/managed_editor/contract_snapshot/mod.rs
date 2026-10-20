@@ -1,14 +1,14 @@
 use super::*;
 
 /// Every field `ManagedEditorDeclarations` serializes, in the order the struct
-/// declares them: the thirteen declaration kinds the editor's startup surface is
+/// declares them: the declaration kinds the editor's startup surface is
 /// made of, then the roster of plugins that contributed at least one of them.
 ///
 /// The snapshots in this module pin exactly that document, so this list is the
 /// surface the contract claims to cover. `the_pinned_document_covers_every_field`
 /// fails the moment the struct and the list disagree, so a renamed, dropped,
 /// added or reordered field cannot slip past the snapshots unnoticed.
-const DOCUMENT_FIELDS: [&str; 15] = [
+const DOCUMENT_FIELDS: [&str; 16] = [
     "windows",
     "commands",
     "menuItems",
@@ -20,6 +20,7 @@ const DOCUMENT_FIELDS: [&str; 15] = [
     "overlays",
     "componentEditors",
     "buildProcessors",
+    "assetPostprocessors",
     "hooks",
     "gizmos",
     "settingsPages",
@@ -76,6 +77,9 @@ fn sorted_document(document: &ManagedEditorDeclarations) -> ManagedEditorDeclara
         .sort_by(|left, right| left.component_type.cmp(&right.component_type));
     document
         .build_processors
+        .sort_by(|left, right| left.type_name.cmp(&right.type_name));
+    document
+        .asset_postprocessors
         .sort_by(|left, right| left.type_name.cmp(&right.type_name));
     document.hooks.sort_by(|left, right| {
         (&left.kind, &left.type_name, &left.method).cmp(&(

@@ -5,9 +5,10 @@ use acacia_editor::session::{
 use acacia_editor::state::ConsoleEntry;
 use acacia_import::{ImportFailure, ImportFailureContext, ImportOutcome};
 
-use super::events::{completed_message, import_outcome_changes, ImportedAssetChanges};
+use super::events::completed_message;
 use super::flight::ImportRetryBatch;
 use super::ImportFlight;
+use super::{import_outcome_changes, ImportedAssetChanges};
 
 enum BackgroundImportTerminal {
     Complete {

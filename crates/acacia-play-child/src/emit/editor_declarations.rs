@@ -1,8 +1,8 @@
 use acacia_script_rs::editor::{
-    EditorAssetAction, EditorAssetPreviewProvider, EditorBuildProcessor, EditorCommand,
-    EditorComponentEditor, EditorComponentType, EditorDeclaration, EditorDeclarationKind,
-    EditorGizmoDrawer, EditorHook, EditorMenuItem, EditorNodeCreation, EditorOverlay,
-    EditorSettingsPage, EditorShortcut, EditorTool, EditorWindow, EDITOR_DECLARATIONS,
+    EditorAssetAction, EditorAssetPreviewProvider, EditorCommand, EditorComponentEditor,
+    EditorComponentType, EditorDeclaration, EditorDeclarationKind, EditorGizmoDrawer, EditorHook,
+    EditorMenuItem, EditorNodeCreation, EditorOverlay, EditorSettingsPage, EditorShortcut,
+    EditorTool, EditorWindow, EDITOR_DECLARATIONS,
 };
 
 use acacia_script_manifest::editor::{
@@ -26,7 +26,7 @@ pub(crate) fn declarations_json(
     serde_json::to_string(&declarations_from(entries))
 }
 
-/// Group `entries` into the thirteen declaration lists, in a stable order.
+/// Group `entries` into declaration lists, in a stable order.
 ///
 /// The entries are sorted once, by [`ordering_key`], and then appended in that
 /// order; because the key leads with the kind, each list comes out sorted by
@@ -66,7 +66,12 @@ pub(crate) fn declarations_from(entries: &[EditorDeclaration]) -> ManagedEditorD
             EditorDeclarationKind::BuildProcessor(processor) => {
                 document
                     .build_processors
-                    .push(build_processor_of(processor));
+                    .push(processor_of(processor.type_name));
+            }
+            EditorDeclarationKind::AssetPostprocessor(processor) => {
+                document
+                    .asset_postprocessors
+                    .push(processor_of(processor.type_name));
             }
             EditorDeclarationKind::Hook(hook) => document.hooks.push(hook_of(hook)),
             EditorDeclarationKind::GizmoDrawer(drawer) => document.gizmos.push(gizmo_of(drawer)),
@@ -102,9 +107,10 @@ fn ordering_key(entry: &EditorDeclaration) -> (u8, &'static str, &'static str, &
         EditorDeclarationKind::Overlay(overlay) => (8, overlay.id, ""),
         EditorDeclarationKind::ComponentEditor(editor) => (9, editor.component_type, ""),
         EditorDeclarationKind::BuildProcessor(processor) => (10, processor.type_name, ""),
-        EditorDeclarationKind::Hook(hook) => (11, hook.type_name, hook.method),
-        EditorDeclarationKind::GizmoDrawer(drawer) => (12, drawer.type_name, drawer.method),
-        EditorDeclarationKind::SettingsPage(page) => (13, page.path, ""),
+        EditorDeclarationKind::AssetPostprocessor(processor) => (11, processor.type_name, ""),
+        EditorDeclarationKind::Hook(hook) => (12, hook.type_name, hook.method),
+        EditorDeclarationKind::GizmoDrawer(drawer) => (13, drawer.type_name, drawer.method),
+        EditorDeclarationKind::SettingsPage(page) => (14, page.path, ""),
     };
     (kind, primary, secondary, entry.plugin)
 }
@@ -214,9 +220,9 @@ fn component_editor_of(editor: &EditorComponentEditor) -> ComponentEditorDeclara
     }
 }
 
-fn build_processor_of(processor: &EditorBuildProcessor) -> ManagedTypeDeclaration {
+fn processor_of(type_name: &str) -> ManagedTypeDeclaration {
     ManagedTypeDeclaration {
-        type_name: processor.type_name.to_string(),
+        type_name: type_name.to_string(),
     }
 }
 

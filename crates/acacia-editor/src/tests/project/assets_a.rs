@@ -28,6 +28,9 @@ fn player_build_args_maps_options_to_cli_flags() {
             profile: "release".to_string(),
             target: Some("linux".to_string()),
             headless: true,
+            output_path: Some("artifacts/player".into()),
+            startup_node_asset: Some("assets/start.acacia".into()),
+            aot: Some(true),
         },
     );
     assert_eq!(
@@ -41,6 +44,12 @@ fn player_build_args_maps_options_to_cli_flags() {
             "--target",
             "linux",
             "--server",
+            "--output-path",
+            "artifacts/player",
+            "--startup-node-asset",
+            "assets/start.acacia",
+            "--aot",
+            "true",
         ],
     );
 }

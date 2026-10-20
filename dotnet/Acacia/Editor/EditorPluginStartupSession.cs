@@ -132,7 +132,8 @@ public static partial class EditorPluginBootstrap
                         session.gizmos,
                         session.settingsPages,
                         session.ComponentEditors.Declarations,
-                        session.buildProcessors.Types);
+                        session.buildProcessors.Types,
+                        session.assetPostprocessors.Types);
                 });
                 return session;
             }
@@ -178,7 +179,8 @@ public static partial class EditorPluginBootstrap
                     gizmos,
                     settingsPages,
                     ComponentEditors.Declarations,
-                    buildProcessors.Types);
+                    buildProcessors.Types,
+                    assetPostprocessors.Types);
             });
         }
 

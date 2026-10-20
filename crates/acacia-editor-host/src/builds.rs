@@ -15,7 +15,7 @@ mod completion;
 mod player;
 mod workflow;
 pub use player::{BuildStage, PlayerBuild, PlayerBuildReport, PlayerBuildResult};
-pub use workflow::{BuildFollowUp, BuildUpdate};
+pub use workflow::{BuildFollowUp, BuildUpdate, EditorExtensionReload};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum BuildKind {
@@ -239,7 +239,9 @@ impl BuildService {
             });
             return refused;
         }
-        let PlayerBuild { target, profile } = build;
+        let PlayerBuild {
+            target, profile, ..
+        } = &build;
         let run = run && target.run_supported;
         let label = format!(
             "{} {} ({profile})",
@@ -254,7 +256,10 @@ impl BuildService {
             profile,
             run,
         ) {
-            Ok(params) => {
+            Ok(mut params) => {
+                params.options.output_path = build.output_path.clone();
+                params.options.startup_node_asset = build.startup_node_asset.clone();
+                params.options.aot = build.aot;
                 session.push_console_entry(ConsoleEntry::info(
                     format!("Using acacia CLI: {}", params.acacia_bin.display()),
                     "build",
@@ -326,13 +331,24 @@ impl BuildService {
 
     pub fn shutdown(&mut self) {
         self.follow_up = None;
-        self.player = None;
         if let Some(mut active) = self.active.take() {
             active.cancel.cancel();
             if let Some(worker) = active.worker.take() {
                 let _ = worker.join();
             }
         }
+        if let Some((_, build, started)) = self.player.take() {
+            self.player_builds.push(PlayerBuildReport {
+                build,
+                result: PlayerBuildResult::Cancelled,
+                duration: started.elapsed(),
+                errors: Vec::new(),
+            });
+        }
+    }
+
+    pub(crate) fn take_player_builds(&mut self) -> Vec<PlayerBuildReport> {
+        std::mem::take(&mut self.player_builds)
     }
 
     fn owns(&self, job_id: EditorJobId, kind: BuildKind) -> bool {

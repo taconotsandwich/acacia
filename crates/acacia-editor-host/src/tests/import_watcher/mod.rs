@@ -332,10 +332,10 @@ fn import_outcomes_report_every_changed_and_removed_artifact() {
 
     let changes = import_outcome_changes(&outcomes);
 
-    assert_eq!(changes.changed.len(), 2);
-    assert!(changes.changed.contains(&primary));
-    assert!(changes.changed.contains(&added_subasset));
-    assert_eq!(changes.removed, vec![removed_subasset]);
+    assert_eq!(changes.changed_ids().len(), 2);
+    assert!(changes.changed_ids().contains(&primary));
+    assert!(changes.changed_ids().contains(&added_subasset));
+    assert_eq!(changes.removed_ids(), vec![removed_subasset]);
 }
 
 #[test]
@@ -366,10 +366,10 @@ fn action_digest_diff_reports_changed_added_and_removed_asset_ids() {
 
     let changes = imported_asset_changes(&before, &after);
 
-    assert_eq!(changes.changed.len(), 2);
-    assert!(changes.changed.contains(&changed));
-    assert!(changes.changed.contains(&added));
-    assert_eq!(changes.removed, vec![removed]);
+    assert_eq!(changes.changed_ids().len(), 2);
+    assert!(changes.changed_ids().contains(&changed));
+    assert!(changes.changed_ids().contains(&added));
+    assert_eq!(changes.removed_ids(), vec![removed]);
 }
 
 #[test]
@@ -392,8 +392,98 @@ fn action_tracker_is_idempotent_between_asset_refreshes() {
         "assets/asset.glb",
     )
     .with_import_action_sha256("second")];
-    assert_eq!(tracker.update(&reimported).changed, vec![id]);
+    assert_eq!(tracker.update(&reimported).changed_ids(), vec![id]);
     assert!(tracker.update(&reimported).is_empty());
+}
+
+#[test]
+fn asset_change_events_preserve_imports_deletions_and_move_paths() {
+    let moved = "5f0c6a52-7d0b-4b51-9c55-a3f1c2b2f001"
+        .parse::<AssetId>()
+        .unwrap();
+    let deleted = "5f0c6a52-7d0b-4b51-9c55-a3f1c2b2f002"
+        .parse::<AssetId>()
+        .unwrap();
+    let imported = "5f0c6a52-7d0b-4b51-9c55-a3f1c2b2f003"
+        .parse::<AssetId>()
+        .unwrap();
+    let entry = |id: AssetId, path: &str, digest: &str| {
+        AssetEntry::new(id.to_string(), "asset", "TestAsset", path)
+            .with_import_action_sha256(digest)
+    };
+    let mut tracker = ImportedAssetActionTracker::new(&[
+        entry(moved, "assets/old.test", "same"),
+        entry(deleted, "assets/gone.test", "gone"),
+    ]);
+    let changes = tracker.update(&[
+        entry(moved, "assets/moved.test", "same"),
+        entry(imported, "assets/new.test", "new"),
+    ]);
+
+    assert_eq!(
+        crate::editor_events::asset_changes_json(&changes),
+        serde_json::json!([
+            { "kind": "moved", "asset": moved.to_string(), "path": "assets/moved.test", "oldPath": "assets/old.test" },
+            { "kind": "deleted", "asset": deleted.to_string(), "path": "assets/gone.test", "oldPath": null },
+            { "kind": "imported", "asset": imported.to_string(), "path": "assets/new.test", "oldPath": null },
+        ])
+    );
+}
+
+#[test]
+fn a_moved_reimport_keeps_both_changes_and_refreshes_the_asset_once() {
+    let id = AssetId::new();
+    let entry = |path: &str, digest: &str| {
+        AssetEntry::new(id.to_string(), "asset", "TestAsset", path)
+            .with_import_action_sha256(digest)
+    };
+    let mut tracker = ImportedAssetActionTracker::new(&[entry("assets/old.test", "old")]);
+    let after = [entry("assets/new.test", "new")];
+    let mut changes = tracker.update(&after);
+    changes.extend(ImportedAssetChanges {
+        events: vec![AssetChangeEvent::imported(id, "assets/new.test")],
+    });
+    assert_eq!(changes.events.len(), 2);
+    assert_eq!(changes.changed_ids(), [id]);
+    assert!(changes.removed_ids().is_empty());
+    assert!(changes
+        .events
+        .iter()
+        .any(|event| event.kind == AssetChangeKind::Moved
+            && event.old_path.as_deref() == Some("assets/old.test")));
+    assert!(changes
+        .events
+        .iter()
+        .any(|event| event.kind == AssetChangeKind::Imported));
+    assert!(tracker.update(&after).is_empty());
+}
+
+#[test]
+fn typed_asset_changes_match_the_rust_scripting_data_twin() {
+    use acacia_script_rs::editor::{
+        AssetChangeEvent as ScriptChange, AssetChangeKind as ScriptKind, AssetChanges,
+    };
+    let id = AssetId::new();
+    let events = [ScriptChange {
+        kind: ScriptKind::Moved,
+        asset: id,
+        path: "assets/new.test",
+        old_path: Some("assets/old.test"),
+    }];
+    let script = AssetChanges { changes: &events };
+    let changes = ImportedAssetChanges {
+        events: vec![AssetChangeEvent::moved(
+            script.changes[0].asset,
+            script.changes[0].path,
+            script.changes[0].old_path.unwrap(),
+        )],
+    };
+    assert_eq!(
+        crate::editor_events::asset_changes_json(&changes),
+        serde_json::json!([
+            { "kind": "moved", "asset": id.to_string(), "path": events[0].path, "oldPath": events[0].old_path }
+        ])
+    );
 }
 
 #[test]
@@ -426,6 +516,15 @@ fn action_digest_diff_surfaces_a_disappearing_model_subasset_for_refresh() {
 
     let changes = imported_asset_changes(&before, &after);
 
-    assert_eq!(changes.changed, vec![model_id]);
-    assert_eq!(changes.removed, vec![child_id]);
+    assert_eq!(changes.changed_ids(), vec![model_id]);
+    assert_eq!(changes.removed_ids(), vec![child_id]);
+    assert_eq!(
+        changes
+            .events
+            .iter()
+            .find(|event| event.kind == AssetChangeKind::Deleted)
+            .unwrap()
+            .path,
+        "assets/hero.glb#animation/1.acaciadata"
+    );
 }

@@ -20,10 +20,8 @@ pub struct PlatformBuildParams {
     pub project_dir: PathBuf,
     /// Resolved path to the `acacia` CLI binary to invoke.
     pub acacia_bin: PathBuf,
-    /// CLI target token, e.g. `macos`, `web`, `android`, `ios`, `ios-sim`.
-    pub target: String,
-    /// CLI profile token: `dev` or `release`.
-    pub profile: String,
+    /// The same player options the synchronous build route accepts.
+    pub options: super::PlayerBuildOptions,
     /// When true, invoke `acacia run` (build + deploy + launch) instead of
     /// `acacia build`. The platform registry gates unsupported targets.
     pub run: bool,
@@ -46,10 +44,13 @@ pub enum PlatformBuildError {
     CliNotFound(String),
     /// The CLI process could not be spawned.
     Spawn(String),
+    InvalidOptions(String),
     /// The build was cancelled via the shared cancel handle.
     Cancelled,
     /// The CLI exited non-zero.
-    Failed { code: Option<i32> },
+    Failed {
+        code: Option<i32>,
+    },
 }
 
 impl std::fmt::Display for PlatformBuildError {
@@ -58,6 +59,7 @@ impl std::fmt::Display for PlatformBuildError {
             Self::NoOpenProject => write!(f, "No project is open."),
             Self::CliNotFound(detail) => write!(f, "{detail}"),
             Self::Spawn(detail) => write!(f, "Could not launch the acacia CLI: {detail}"),
+            Self::InvalidOptions(detail) => write!(f, "{detail}"),
             Self::Cancelled => write!(f, "Build cancelled."),
             Self::Failed { code: Some(code) } => {
                 write!(f, "Build failed (acacia exited with code {code}).")
@@ -85,8 +87,11 @@ pub fn prepare_platform_build_params(
     Ok(PlatformBuildParams {
         project_dir: PathBuf::from(project_path),
         acacia_bin,
-        target: target.to_string(),
-        profile: profile.to_string(),
+        options: super::PlayerBuildOptions {
+            target: Some(target.to_string()),
+            profile: profile.to_string(),
+            ..Default::default()
+        },
         run,
     })
 }
@@ -139,17 +144,21 @@ pub fn run_platform_build_blocking(
     if cancel.is_cancelled() {
         return Err(PlatformBuildError::Cancelled);
     }
-    let subcommand = if params.run { "run" } else { "build" };
+    let mut args = super::player_build_args(&params.project_dir.to_string_lossy(), &params.options);
+    if params.run {
+        if params.options.output_path.is_some()
+            || params.options.startup_node_asset.is_some()
+            || params.options.aot.is_some()
+        {
+            return Err(PlatformBuildError::InvalidOptions(
+                "Run does not accept player profile overrides; build the profile separately."
+                    .into(),
+            ));
+        }
+        args[0] = "run".into();
+    }
     let mut command = Command::new(&params.acacia_bin);
-    command
-        .arg(subcommand)
-        .arg("--project")
-        .arg(&params.project_dir)
-        .arg("--target")
-        .arg(&params.target)
-        .arg("--profile")
-        .arg(&params.profile)
-        .current_dir(&params.project_dir);
+    command.args(args).current_dir(&params.project_dir);
 
     let status = run_streaming_command(command, cancel, on_line)?;
     if !status.success() {
@@ -159,7 +168,11 @@ pub fn run_platform_build_blocking(
     }
     let verb = if params.run { "ran" } else { "built" };
     Ok(PlatformBuildSummary {
-        label: format!("{verb} {} ({})", params.target, params.profile),
+        label: format!(
+            "{verb} {} ({})",
+            params.options.target.as_deref().unwrap_or("host"),
+            params.options.profile
+        ),
     })
 }
 
@@ -261,3 +274,43 @@ fn stream_pipe_lines<R: std::io::Read>(pipe: Option<R>, tx: std::sync::mpsc::Sen
 #[cfg(test)]
 #[path = "../../tests/project/build/platform/mod.rs"]
 mod tests;
+
+#[cfg(all(test, unix))]
+mod profile_tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn platform_build_passes_profile_overrides_to_the_cli() {
+        let root = tempfile::tempdir().unwrap();
+        let cli = root.path().join("cli");
+        std::fs::write(&cli, "#!/bin/sh\nprintf '%s\\n' \"$@\"\n").unwrap();
+        std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let params = PlatformBuildParams {
+            project_dir: root.path().into(),
+            acacia_bin: cli,
+            options: super::super::PlayerBuildOptions {
+                profile: "release".into(),
+                target: Some("linux".into()),
+                output_path: Some("artifacts/player".into()),
+                startup_node_asset: Some("assets/start.acacia".into()),
+                aot: Some(true),
+                ..Default::default()
+            },
+            run: false,
+        };
+        let mut lines = Vec::new();
+        run_platform_build_blocking(&params, &BuildCancelHandle::new(), |line| lines.push(line))
+            .unwrap();
+        assert_eq!(
+            lines,
+            super::super::player_build_args(&root.path().to_string_lossy(), &params.options)
+        );
+        let mut run = params;
+        run.run = true;
+        assert!(matches!(
+            run_platform_build_blocking(&run, &BuildCancelHandle::new(), |_| {}),
+            Err(PlatformBuildError::InvalidOptions(_))
+        ));
+    }
+}

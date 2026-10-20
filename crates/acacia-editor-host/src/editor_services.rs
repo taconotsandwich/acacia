@@ -23,6 +23,7 @@ use crate::viewport_input::ViewportInput;
 
 mod extensions;
 mod overlays;
+mod player_build;
 mod tools;
 mod windows;
 
@@ -57,6 +58,7 @@ pub struct EditorServices {
     graph_surface: crate::graph_surface::GraphSurfaceState,
     extensions_active: Cell<bool>,
     extension_invocations: RefCell<crate::managed_editor::ExtensionInvocations>,
+    pending_extension_reload: RefCell<Option<crate::builds::EditorExtensionReload>>,
     extension_windows: RefCell<windows::ExtensionWindows>,
     viewport_overlays: RefCell<overlays::ViewportOverlays>,
     extension_tool: RefCell<tools::ExtensionTool>,
@@ -114,6 +116,7 @@ impl EditorServices {
             graph_surface: crate::graph_surface::GraphSurfaceState::new(),
             extensions_active: Cell::new(false),
             extension_invocations: RefCell::default(),
+            pending_extension_reload: RefCell::default(),
             extension_windows: RefCell::default(),
             viewport_overlays: RefCell::default(),
             extension_tool: RefCell::default(),
@@ -314,9 +317,13 @@ impl EditorServices {
         if self.shut_down.replace(true) {
             return;
         }
-        self.shutdown_extensions();
         self.play_presentation.cancel_build_check();
-        self.background.shutdown();
+        let reports = self.background.shutdown();
+        for report in reports {
+            self.postprocess_player_build(report);
+        }
+        self.deliver_editor_events();
+        self.shutdown_extensions();
         let mut session = self.session.borrow_mut();
         if session.play_session_state().can_stop() || session.play_backend_active() {
             if let Err(error) = session.exit_play_mode() {

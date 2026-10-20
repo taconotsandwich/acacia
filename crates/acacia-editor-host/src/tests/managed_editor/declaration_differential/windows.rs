@@ -101,8 +101,10 @@ public sealed class Hooks : EditorWindow
         "transform edits do not change the hierarchy"
     );
     services.postprocess_assets(crate::import_watcher::ImportedAssetChanges {
-        changed: vec![acacia_core::AssetId::new()],
-        removed: Vec::new(),
+        events: vec![crate::import_watcher::AssetChangeEvent::imported(
+            acacia_core::AssetId::new(),
+            "assets/test.asset",
+        )],
     });
     services.deliver_editor_events();
     assert_eq!(drain(), "project\n");

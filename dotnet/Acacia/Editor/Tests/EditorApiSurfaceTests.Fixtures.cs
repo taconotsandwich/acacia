@@ -411,7 +411,7 @@ public sealed partial class EditorApiSurfaceTests
 
         public override void OnPostprocessAllAssets(AssetChanges changes)
         {
-            ImportedCount += changes.Imported.Count;
+            ImportedCount += changes.Changes.Count(change => change.Kind == AssetChangeKind.Imported);
         }
     }
 

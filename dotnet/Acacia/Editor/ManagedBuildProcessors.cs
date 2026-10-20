@@ -93,8 +93,7 @@ internal sealed class ManagedBuildProcessors
 /// A player build as the native editor describes it: the target's token
 /// (as <c>acacia build --target</c> takes it) and name, and the <c>dev</c> or
 /// <c>release</c> profile; a report adds how it ended, how long it took and
-/// its errors. The editor's platform build knows no output path, start
-/// world or AOT choice, so those read empty and false.
+/// its errors, output path, startup node and AOT choice.
 /// </summary>
 internal static class PlayerBuildJson
 {
@@ -108,10 +107,10 @@ internal static class PlayerBuildJson
             build.GetProperty("label").GetString() ?? target,
             Target(target),
             release ? BuildConfiguration.Release : BuildConfiguration.Debug,
-            OutputPath: string.Empty,
-            StartupNodeAsset: string.Empty,
+            OutputPath: build.GetProperty("outputPath").GetString() ?? string.Empty,
+            StartupNodeAsset: build.GetProperty("startupNodeAsset").GetString() ?? string.Empty,
             Development: !release,
-            Aot: false);
+            Aot: build.GetProperty("aot").GetBoolean());
     }
 
     public static BuildReport Report(JsonElement report)
@@ -127,7 +126,7 @@ internal static class PlayerBuildJson
         return new BuildReport(
             profile.Id,
             result,
-            OutputPath: string.Empty,
+            OutputPath: profile.OutputPath,
             TimeSpan.FromMilliseconds(report.GetProperty("durationMs").GetInt64()),
             Array.Empty<string>(),
             report.GetProperty("errors").EnumerateArray().Select(error => error.GetString() ?? string.Empty).ToArray());

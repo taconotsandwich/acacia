@@ -8,6 +8,17 @@ public sealed class ManagedAssetPostprocessorsTests
 {
     private static readonly AssetId Hero = AssetId.Parse("5f0c6a52-7d0b-4b51-9c55-a3f1c2b2f001");
     private static readonly AssetId Gone = AssetId.Parse("5f0c6a52-7d0b-4b51-9c55-a3f1c2b2f002");
+    private static readonly AssetId Moved = AssetId.Parse("5f0c6a52-7d0b-4b51-9c55-a3f1c2b2f003");
+
+    private static string ChangesJson => $$"""[{"kind":"imported","asset":"{{Hero}}","path":"assets/hero.test","oldPath":null},{"kind":"deleted","asset":"{{Gone}}","path":"assets/gone.test","oldPath":null},{"kind":"moved","asset":"{{Moved}}","path":"assets/new.test","oldPath":"assets/old.test"}]""";
+
+    private static void AssertChanges(AssetChanges changes) =>
+        Assert.Equal(new[]
+        {
+            new AssetChangeEvent(AssetChangeKind.Imported, Hero, "assets/hero.test", null),
+            new AssetChangeEvent(AssetChangeKind.Deleted, Gone, "assets/gone.test", null),
+            new AssetChangeEvent(AssetChangeKind.Moved, Moved, "assets/new.test", "assets/old.test"),
+        }, changes.Changes);
 
     [Fact]
     public void Postprocessors_AllRunInOrder_AndListEachFailure()
@@ -15,7 +26,10 @@ public sealed class ManagedAssetPostprocessorsTests
         var postprocessors = Postprocessors();
         Log.Clear();
 
-        var failures = postprocessors.Postprocess(new AssetChanges(new[] { Hero }, Array.Empty<AssetId>()));
+        var failures = postprocessors.Postprocess(new AssetChanges(new[]
+        {
+            new AssetChangeEvent(AssetChangeKind.Imported, Hero, "assets/hero.test", null),
+        }));
 
         Assert.Equal(
             new[] { $"Asset postprocessor {typeof(RefusePostprocessor).FullName} failed: no room" },
@@ -29,11 +43,10 @@ public sealed class ManagedAssetPostprocessorsTests
         var postprocessors = Postprocessors();
         Log.Clear();
 
-        postprocessors.Run($$"""{"imported":["{{Hero}}"],"removed":["{{Gone}}"]}""");
+        postprocessors.Run(ChangesJson);
 
         var changes = Assert.IsType<AssetChanges>(AtlasPostprocessor.Last);
-        Assert.Equal(new[] { Hero }, changes.Imported);
-        Assert.Equal(new[] { Gone }, changes.Removed);
+        AssertChanges(changes);
     }
 
     [Fact]
@@ -50,11 +63,18 @@ public sealed class ManagedAssetPostprocessorsTests
             out var response));
         Assert.Null(response.Error);
 
-        events.Raise($$$"""{"kind":"assetsChanged","changes":{"imported":[],"removed":["{{{Gone}}}"]}}""");
+        events.Raise($$"""{"kind":"assetsChanged","changes":{{ChangesJson}}}""");
 
         var changes = Assert.IsType<AssetChanges>(heard);
-        Assert.Empty(changes.Imported);
-        Assert.Equal(new[] { Gone }, changes.Removed);
+        AssertChanges(changes);
+    }
+
+    [Fact]
+    public void Run_RejectsBareIdsAndMovesWithoutTheirOldPath()
+    {
+        Assert.Throws<InvalidOperationException>(() => Postprocessors().Run("""{"imported":[],"removed":[]}"""));
+        Assert.Throws<ArgumentException>(() => Postprocessors().Run(
+            $$"""[{"kind":"moved","asset":"{{Moved}}","path":"assets/new.test","oldPath":null}]"""));
     }
 
     // Listed out of order: the order, not the listing, decides.
@@ -74,7 +94,7 @@ public sealed class ManagedAssetPostprocessorsTests
         public override void OnPostprocessAllAssets(AssetChanges changes)
         {
             Last = changes;
-            Log.Add($"atlas {changes.Imported.Count}");
+            Log.Add($"atlas {changes.Changes.Count(change => change.Kind == AssetChangeKind.Imported)}");
         }
     }
 
@@ -83,7 +103,7 @@ public sealed class ManagedAssetPostprocessorsTests
         public override void OnPostprocessAllAssets(AssetChanges changes)
         {
             Log.Add("refuse");
-            if (changes.Imported.Contains(Hero))
+            if (changes.Changes.Any(change => change.Kind == AssetChangeKind.Imported && change.Asset == Hero))
                 throw new InvalidOperationException("no room");
         }
     }

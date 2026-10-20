@@ -4,7 +4,7 @@ use crate::game_view_metrics::game_view_surface_metrics;
 use crate::render_coordinator::tick::EditorSurfaceMetrics;
 use acacia_editor::{host::EditorHost, protocol};
 use acacia_editor_protocol::{
-    routes::{viewport_active_tool_value, AuthoringRoute, HostRoute, LauncherRoute},
+    routes::{viewport_active_tool_value, AuthoringRoute, BuildRoute, HostRoute, LauncherRoute},
     EditorHostErrorKind, EditorHostResponse, EditorHostValue,
 };
 
@@ -128,6 +128,9 @@ fn dispatch_host(
                     EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message)
                 }
             }
+        }
+        HostRoute::Build(BuildRoute::BuildBuildPlayer) => {
+            services.build_player_route(host, spec, request)
         }
         HostRoute::Application(route) => dispatch_play_application_route(
             services.play_presentation(),

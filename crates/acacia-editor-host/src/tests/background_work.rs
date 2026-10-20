@@ -168,8 +168,8 @@ fn an_asset_imported_again_reaches_the_asset_postprocessors_once() {
         start + IMPORT_ACTION_SCAN_INTERVAL * 2,
     );
 
-    assert_eq!(imported.imported_assets.changed, [id]);
-    assert!(imported.imported_assets.removed.is_empty());
+    assert_eq!(imported.imported_assets.changed_ids(), [id]);
+    assert!(imported.imported_assets.removed_ids().is_empty());
     assert!(idle.imported_assets.is_empty());
 }
 
@@ -220,7 +220,7 @@ fn preprocess_runs_before_the_player_build_and_a_throw_fails_it() {
         heard,
         [serde_json::json!({
             "stage": "preprocess",
-            "build": { "target": "web", "label": "Web", "profile": "dev" },
+            "build": PlayerBuild::new(acacia_engine_packages::platform_build_target("web").unwrap(), "dev").to_json(),
             "jobs": 0,
         })],
         "the preprocessors run before the build has a job, with no session borrow \

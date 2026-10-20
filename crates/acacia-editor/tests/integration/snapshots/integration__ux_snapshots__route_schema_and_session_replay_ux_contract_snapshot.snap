@@ -689,6 +689,21 @@ expression: value
           "name": "headless",
           "required": false,
           "type": "bool"
+        },
+        {
+          "name": "outputPath",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "startupNodeAsset",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "aot",
+          "required": false,
+          "type": "bool"
         }
       ],
       "kind": "command+value",

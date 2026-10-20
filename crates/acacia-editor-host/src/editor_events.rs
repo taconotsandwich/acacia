@@ -102,12 +102,20 @@ impl EditorEvent {
     }
 }
 
-/// The changes of an import as editor code reads them: the ids it imported
-/// or imported again, and the ids no longer in the asset database.
+/// Typed asset changes with current paths and the previous path of each move.
 pub fn asset_changes_json(changes: &ImportedAssetChanges) -> serde_json::Value {
-    let ids =
-        |ids: &[acacia_core::AssetId]| ids.iter().map(ToString::to_string).collect::<Vec<_>>();
-    serde_json::json!({ "imported": ids(&changes.changed), "removed": ids(&changes.removed) })
+    changes
+        .events
+        .iter()
+        .map(|event| {
+            serde_json::json!({
+                "kind": event.kind.name(),
+                "asset": event.asset.to_string(),
+                "path": event.path,
+                "oldPath": event.old_path,
+            })
+        })
+        .collect()
 }
 
 /// The loaded editor code that hooks run in and events go to.
@@ -240,6 +248,7 @@ pub struct EditorEvents {
     menu_stale: Cell<bool>,
     /// Events the editor raised rather than observed, in order.
     pending: RefCell<Vec<EditorEvent>>,
+    building: Cell<bool>,
 }
 
 impl EditorEvents {
@@ -299,7 +308,17 @@ impl EditorEvents {
 
     /// Tell the code `build` started, on the next delivery.
     pub fn build_started(&self, build: PlayerBuild) {
+        self.building.set(true);
         self.raise_later(EditorEvent::BuildStarted(build));
+    }
+
+    pub(crate) fn build_pending(&self) -> bool {
+        self.building.get()
+            || self
+                .pending
+                .borrow()
+                .iter()
+                .any(|event| matches!(event, EditorEvent::BuildFinished(_)))
     }
 
     /// Run the build postprocessors with how a build ended, then tell the
@@ -308,6 +327,7 @@ impl EditorEvents {
     /// editor, so no session borrow may be held.
     pub fn postprocess_build(&self, report: PlayerBuildReport, session: &RefCell<EditorSession>) {
         let Some(code) = self.code() else {
+            self.building.set(false);
             return;
         };
         let failures = code
@@ -318,6 +338,7 @@ impl EditorEvents {
             console.push_console_entry(ConsoleEntry::error(failure, "build"));
         }
         self.raise_later(EditorEvent::BuildFinished(report));
+        self.building.set(false);
     }
 
     /// Run the asset postprocessors with what an import changed, then tell

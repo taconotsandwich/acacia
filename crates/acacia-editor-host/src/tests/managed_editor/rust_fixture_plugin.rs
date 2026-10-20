@@ -1,6 +1,6 @@
 use acacia_script_rs::editor::*;
 
-/// The fixture Rust plugin: one declaration of each of the fourteen kinds,
+/// The fixture Rust plugin: one declaration of each kind,
 /// contributed the way a project's plugin crate contributes them - `'static`
 /// data appended to the distributed slice, compiled into this binary. The two
 /// linkme attributes are the pair the `#[script]` expansion emits: the second
@@ -173,6 +173,17 @@ static FIXTURE_BUILD_PROCESSOR: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
     kind: EditorDeclarationKind::BuildProcessor(EditorBuildProcessor {
         type_name: "Fixture.Build.StripDebugSymbols",
+    }),
+};
+
+#[::acacia_script_rs::editor::linkme::distributed_slice(
+    ::acacia_script_rs::editor::EDITOR_DECLARATIONS
+)]
+#[linkme(crate = ::acacia_script_rs::editor::linkme)]
+static FIXTURE_ASSET_POSTPROCESSOR: EditorDeclaration = EditorDeclaration {
+    plugin: FIXTURE_PLUGIN,
+    kind: EditorDeclarationKind::AssetPostprocessor(EditorAssetPostprocessor {
+        type_name: "Fixture.Assets.GenerateThumbnails",
     }),
 };
 

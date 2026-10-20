@@ -479,8 +479,10 @@ fn run_platform_build_blocking_short_circuits_when_cancelled() {
     let params = PlatformBuildParams {
         project_dir: PathBuf::from("/this/path/does/not/exist"),
         acacia_bin: PathBuf::from("/nonexistent/acacia"),
-        target: "macos".to_string(),
-        profile: "dev".to_string(),
+        options: PlayerBuildOptions {
+            target: Some("macos".into()),
+            ..Default::default()
+        },
         run: false,
     };
     let result = run_platform_build_blocking(&params, &handle, |_| {});

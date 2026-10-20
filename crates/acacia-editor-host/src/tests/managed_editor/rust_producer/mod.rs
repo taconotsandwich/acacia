@@ -15,6 +15,7 @@ fn the_linked_rust_plugin_declares_one_of_each_kind() {
     assert_eq!(document.overlays.len(), 1);
     assert_eq!(document.component_editors.len(), 1);
     assert_eq!(document.build_processors.len(), 1);
+    assert_eq!(document.asset_postprocessors.len(), 1);
     assert_eq!(document.hooks.len(), 1);
     assert_eq!(document.settings_pages.len(), 1);
     assert_eq!(
@@ -72,6 +73,10 @@ fn the_linked_rust_plugin_declares_one_of_each_kind() {
 
     let processor = document.build_processors.first().unwrap();
     assert_eq!(processor.type_name, "Fixture.Build.StripDebugSymbols");
+    assert_eq!(
+        document.asset_postprocessors[0].type_name,
+        "Fixture.Assets.GenerateThumbnails"
+    );
 
     let hook = document.hooks.first().unwrap();
     assert_eq!(hook.kind, "codeInitializing");
@@ -110,6 +115,7 @@ fn the_emitted_document_carries_the_managed_field_names() {
         "overlays",
         "componentEditors",
         "buildProcessors",
+        "assetPostprocessors",
         "hooks",
         "settingsPages",
         "loadedPluginAssemblies",

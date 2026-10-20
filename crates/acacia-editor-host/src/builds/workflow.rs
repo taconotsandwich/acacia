@@ -39,7 +39,7 @@ impl BuildService {
         let completions = self.poll_completions(session);
         let mut update = BuildUpdate {
             refresh_hints: completions.refresh_hints,
-            player_builds: std::mem::take(&mut self.player_builds),
+            player_builds: self.take_player_builds(),
             ..Default::default()
         };
         for event in completions.events {
@@ -166,14 +166,19 @@ impl BuildUpdate {
         &mut self,
         services: &std::rc::Rc<crate::editor_services::EditorServices>,
     ) {
-        let Some(reload) = self.extension_reload.take() else {
+        let Some(reload) = self
+            .extension_reload
+            .take()
+            .or_else(|| services.take_pending_extension_reload())
+        else {
             return;
         };
         match services.reload_extensions(reload.assembly.as_deref()) {
-            Ok(manifest) => {
+            Ok(Some(manifest)) => {
                 self.declarations = Some(manifest);
                 self.extend_hints(&[EditorRefreshHint::Inspector]);
             }
+            Ok(None) => {}
             Err(error) => {
                 services
                     .session()

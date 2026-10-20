@@ -128,10 +128,36 @@ fn shutdown_cancels_and_joins_the_active_worker() {
 }
 
 fn web_build() -> PlayerBuild {
-    PlayerBuild {
-        target: acacia_engine_packages::platform_build_target("web").unwrap(),
-        profile: "dev",
-    }
+    PlayerBuild::new(
+        acacia_engine_packages::platform_build_target("web").unwrap(),
+        "dev",
+    )
+}
+
+#[test]
+fn profile_payload_preserves_the_fields_of_the_rust_profile_twin() {
+    use acacia_script_rs::editor::{BuildConfiguration, BuildProfile, BuildProfileId, BuildTarget};
+    let profile = BuildProfile {
+        id: BuildProfileId("linux-release"),
+        name: "Linux",
+        target: BuildTarget::Linux,
+        configuration: BuildConfiguration::Release,
+        output_path: "artifacts/player",
+        startup_node_asset: "assets/start.acacia",
+        development: false,
+        aot: true,
+    };
+    let mut build = PlayerBuild::new(
+        acacia_engine_packages::platform_build_target("linux").unwrap(),
+        "release",
+    );
+    build.output_path = Some(profile.output_path.into());
+    build.startup_node_asset = Some(profile.startup_node_asset.into());
+    build.aot = Some(profile.aot);
+    let json = build.to_json();
+    assert_eq!(json["outputPath"], profile.output_path);
+    assert_eq!(json["startupNodeAsset"], profile.startup_node_asset);
+    assert_eq!(json["aot"], profile.aot);
 }
 
 /// A player build of the web target whose worker is running.
@@ -149,6 +175,35 @@ fn running_player_build(session: &mut EditorSession, work: &mut BuildService) ->
     });
     work.player = Some((job_id, web_build(), Instant::now()));
     job_id
+}
+
+#[test]
+fn shutdown_keeps_a_cancelled_player_report_for_postprocessing() {
+    let mut session = EditorSession::new();
+    let mut work = BuildService::new();
+    let job_id = running_player_build(&mut session, &mut work);
+    let cancel = work.active.as_ref().unwrap().cancel.clone();
+    let tx = work.platform_tx.clone();
+    work.active.as_mut().unwrap().worker = Some(std::thread::spawn(move || {
+        while !cancel.is_cancelled() {
+            std::thread::yield_now();
+        }
+        tx.send(PlatformBuildMessage::Done {
+            job_id,
+            result: Err(project::PlatformBuildError::Cancelled),
+        })
+        .unwrap();
+    }));
+
+    work.shutdown();
+
+    assert!(!work.is_building());
+    let reports = std::mem::take(&mut work.player_builds);
+    assert_eq!(reports.len(), 1);
+    assert_eq!(reports[0].build, web_build());
+    assert_eq!(reports[0].result, PlayerBuildResult::Cancelled);
+    work.shutdown();
+    assert!(work.player_builds.is_empty());
 }
 
 #[test]
@@ -185,8 +240,8 @@ fn an_ended_player_build_reports_how_it_ended() {
             panic!("one report per ended build, not {reports:?}");
         };
         assert_eq!(
-            (report.build, report.result, &report.errors),
-            (web_build(), ended, &errors)
+            (&report.build, report.result, &report.errors),
+            (&web_build(), ended, &errors)
         );
         assert!(work.player.is_none());
         assert!(!work.is_building());

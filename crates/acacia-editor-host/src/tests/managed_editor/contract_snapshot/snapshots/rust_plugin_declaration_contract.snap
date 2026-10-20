@@ -101,6 +101,11 @@ expression: document
       "typeName": "Fixture.Build.StripDebugSymbols"
     }
   ],
+  "assetPostprocessors": [
+    {
+      "typeName": "Fixture.Assets.GenerateThumbnails"
+    }
+  ],
   "hooks": [
     {
       "kind": "codeInitializing",

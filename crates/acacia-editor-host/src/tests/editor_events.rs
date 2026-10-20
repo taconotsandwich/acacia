@@ -298,10 +298,10 @@ fn menu_state_is_read_on_connect_after_any_change_and_after_a_command() {
 }
 
 fn web_build() -> PlayerBuild {
-    PlayerBuild {
-        target: acacia_engine_packages::platform_build_target("web").unwrap(),
-        profile: "release",
-    }
+    PlayerBuild::new(
+        acacia_engine_packages::platform_build_target("web").unwrap(),
+        "release",
+    )
 }
 
 fn failed_web_build() -> PlayerBuildReport {
@@ -343,7 +343,7 @@ fn preprocess_fails_with_the_first_processor_that_threw() {
         heard,
         serde_json::json!({
             "stage": "preprocess",
-            "build": { "target": "web", "label": "Web", "profile": "release" },
+            "build": web_build().to_json(),
             "jobs": 0,
         })
     );
@@ -393,7 +393,7 @@ fn build_events_follow_the_observed_changes() {
             "buildFinished"
         ]
     );
-    let build = serde_json::json!({ "target": "web", "label": "Web", "profile": "release" });
+    let build = web_build().to_json();
     assert_eq!(
         heard[4],
         serde_json::json!({ "kind": "buildStarted", "build": build })
@@ -456,8 +456,10 @@ fn asset_postprocessor_failures_reach_the_console_and_the_change_is_still_told()
     let session = editor();
     let events = EditorEvents::default();
     let changes = ImportedAssetChanges {
-        changed: vec![acacia_core::AssetId::new()],
-        removed: Vec::new(),
+        events: vec![crate::import_watcher::AssetChangeEvent::imported(
+            acacia_core::AssetId::new(),
+            "assets/test.asset",
+        )],
     };
     events.postprocess_assets(changes.clone(), &session);
     let code = Recorder::new(&session);

@@ -1,0 +1,58 @@
+use super::*;
+
+#[test]
+fn profile_paths_and_aot_reach_the_build_without_rewriting_the_project() {
+    let root = tempfile::tempdir().unwrap();
+    let manifest = "[project]\nname = \"profile\"\n[engine.packages]\nenabled = []\n[build]\nstartup_world = \"assets/old.acacia\"\n";
+    std::fs::write(root.path().join("acacia.toml"), manifest).unwrap();
+    let mut ctx =
+        BuildContext::new(root.path(), BuildProfile::Release, TargetPlatform::Linux).unwrap();
+    let options = BuildOptions {
+        bundle_dir: Some("artifacts/player".into()),
+        startup_node_asset: Some("assets/start.acacia".into()),
+        aot: Some(true),
+        ..Default::default()
+    };
+    assert_eq!(
+        apply(&mut ctx, &options).unwrap(),
+        Some(ManagedRuntimeRequest::NativeAot)
+    );
+    assert_eq!(ctx.bundle_dir, Some(root.path().join("artifacts/player")));
+    assert_eq!(
+        ctx.manifest.build.startup_world.as_deref(),
+        Some("assets/start.acacia")
+    );
+    assert_eq!(
+        std::fs::read_to_string(root.path().join("acacia.toml")).unwrap(),
+        manifest
+    );
+}
+
+#[test]
+fn fixed_runtimes_accept_matching_aot_choices_and_reject_conflicts() {
+    for (target, profile, aot) in [
+        (TargetPlatform::Linux, BuildProfile::Dev, false),
+        (TargetPlatform::Android, BuildProfile::Release, true),
+        (TargetPlatform::Web, BuildProfile::Release, false),
+        (TargetPlatform::Bare, BuildProfile::Release, false),
+    ] {
+        let options = BuildOptions {
+            aot: Some(aot),
+            ..Default::default()
+        };
+        assert_eq!(managed_mode(target, profile, &options).unwrap(), None);
+        let conflicting = BuildOptions {
+            aot: Some(!aot),
+            ..Default::default()
+        };
+        assert!(managed_mode(target, profile, &conflicting).is_err());
+    }
+    let options = BuildOptions {
+        aot: Some(false),
+        ..Default::default()
+    };
+    assert_eq!(
+        managed_mode(TargetPlatform::Linux, BuildProfile::Release, &options).unwrap(),
+        Some(ManagedRuntimeRequest::CoreClr)
+    );
+}

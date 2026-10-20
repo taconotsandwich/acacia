@@ -1,8 +1,11 @@
 using System.Reflection;
+using System.Text.Json;
+using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
 using Acacia.Editor.Settings;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
+using Acacia.Engine;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -82,6 +85,34 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal("user", page.Scope);
         Assert.Equal(new[] { "acme", "grid" }, page.Keywords);
     }
+
+    [Fact]
+    public void StartupDeclarations_ListAssetPostprocessorsInExecutionOrder()
+    {
+        var declarations = EditorPluginBootstrap.LoadStartupDeclarationsForTesting(
+            new[] { typeof(DeclaredAssetPostprocessorZFirst).Assembly.Location });
+        var json = JsonSerializer.SerializeToElement(declarations, new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        });
+        var names = json.GetProperty("assetPostprocessors").EnumerateArray()
+            .Select(entry => entry.GetProperty("typeName").GetString() ?? string.Empty).ToArray();
+        var first = typeof(DeclaredAssetPostprocessorZFirst).FullName!;
+        var last = typeof(DeclaredAssetPostprocessorALast).FullName!;
+        Assert.Contains(first, names);
+        Assert.Contains(last, names);
+        Assert.True(Array.IndexOf(names, first) < Array.IndexOf(names, last));
+    }
+}
+
+[ExecutionOrder(-30)]
+public sealed class DeclaredAssetPostprocessorZFirst : AssetPostprocessor
+{
+}
+
+[ExecutionOrder(30)]
+public sealed class DeclaredAssetPostprocessorALast : AssetPostprocessor
+{
 }
 
 [Overlay(Id, Title = "Declared Overlay", DefaultDisplay = true)]

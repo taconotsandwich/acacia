@@ -130,7 +130,7 @@ impl BackgroundWorkCoordinator {
                     }
                 }
                 Ok(()) => {
-                    events.build_started(build);
+                    events.build_started(build.clone());
                     self.state
                         .borrow_mut()
                         .as_mut()
@@ -173,7 +173,7 @@ impl BackgroundWorkCoordinator {
                 worker_started: false,
             })?;
         let profile = if build.release { "release" } else { "dev" };
-        Ok(PlayerBuild { target, profile })
+        Ok(PlayerBuild::new(target, profile))
     }
 
     pub fn cancel_job(
@@ -248,11 +248,12 @@ impl BackgroundWorkCoordinator {
             extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Project]);
         }
         if !asset_changes.is_empty() {
-            let visible =
-                render.refresh_imported_assets(&asset_changes.changed, &asset_changes.removed);
+            let changed = asset_changes.changed_ids();
+            let removed = asset_changes.removed_ids();
+            let visible = render.refresh_imported_assets(&changed, &removed);
             let thumbnail = state
                 .model_thumbnails
-                .refresh_imported_assets(&asset_changes.changed, &asset_changes.removed);
+                .refresh_imported_assets(&changed, &removed);
             if let Err(error) = visible.and(thumbnail) {
                 session.push_console_entry(ConsoleEntry::error(error, "assets"));
                 extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Console]);
@@ -281,15 +282,16 @@ impl BackgroundWorkCoordinator {
         update
     }
 
-    pub fn shutdown(&self) {
+    pub fn shutdown(&self) -> Vec<crate::builds::PlayerBuildReport> {
         let Some(mut state) = self.state.borrow_mut().take() else {
-            return;
+            return Vec::new();
         };
         state.builds.shutdown();
         if let Some(watcher) = state.import_watcher.as_mut() {
             watcher.shutdown();
         }
         state.project_windows.reap_finished();
+        state.builds.take_player_builds()
     }
 
     /// Finish callback-capable script outcomes after the background tick has

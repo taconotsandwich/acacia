@@ -6,11 +6,8 @@ namespace Acacia.Editor.Assets;
 public enum AssetChangeKind
 {
     Imported,
-    Reimported,
-    Renamed,
     Moved,
     Deleted,
-    MetadataChanged,
 }
 
 public sealed record AssetInfo(
@@ -68,7 +65,8 @@ public sealed record AssetRefreshResult(
 public sealed record AssetChangeEvent(
     AssetChangeKind Kind,
     AssetId Asset,
-    string Path);
+    string Path,
+    string? OldPath);
 
 public enum AssetImportStage
 {

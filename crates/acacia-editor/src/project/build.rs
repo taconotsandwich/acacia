@@ -54,6 +54,9 @@ pub struct PlayerBuildOptions {
     pub target: Option<String>,
     /// Build a headless / server target.
     pub headless: bool,
+    pub output_path: Option<PathBuf>,
+    pub startup_node_asset: Option<String>,
+    pub aot: Option<bool>,
 }
 
 impl Default for PlayerBuildOptions {
@@ -62,6 +65,9 @@ impl Default for PlayerBuildOptions {
             profile: "dev".to_string(),
             target: None,
             headless: false,
+            output_path: None,
+            startup_node_asset: None,
+            aot: None,
         }
     }
 }
@@ -83,6 +89,15 @@ pub fn player_build_args(project_dir: &str, options: &PlayerBuildOptions) -> Vec
     }
     if options.headless {
         args.push("--server".to_string());
+    }
+    if let Some(path) = &options.output_path {
+        args.extend(["--output-path".into(), path.to_string_lossy().into_owned()]);
+    }
+    if let Some(path) = &options.startup_node_asset {
+        args.extend(["--startup-node-asset".into(), path.clone()]);
+    }
+    if let Some(aot) = options.aot {
+        args.extend(["--aot".into(), aot.to_string()]);
     }
     args
 }

@@ -5,7 +5,7 @@ namespace Acacia.Editor.Tests;
 
 public sealed class ManagedBuildProcessorsTests
 {
-    private const string Build = """{"target":"ios-sim","label":"iOS Simulator","profile":"release"}""";
+    private const string Build = """{"target":"ios-sim","label":"iOS Simulator","profile":"release","outputPath":"artifacts/player","startupNodeAsset":"assets/scenes/start.acacia","aot":true}""";
 
     [Fact]
     public void Preprocessors_RunInOrder_AndTheFirstThrowStopsTheRest()
@@ -61,8 +61,12 @@ public sealed class ManagedBuildProcessorsTests
         Assert.Equal(BuildTarget.IosSimulator, profile.Target);
         Assert.Equal(BuildConfiguration.Release, profile.Configuration);
         Assert.False(profile.Development);
+        Assert.Equal("artifacts/player", profile.OutputPath);
+        Assert.Equal("assets/scenes/start.acacia", profile.StartupNodeAsset);
+        Assert.True(profile.Aot);
         var report = Assert.IsType<BuildReport>(StampProcessor.LastReport);
         Assert.Equal(profile.Id, report.Profile);
+        Assert.Equal(profile.OutputPath, report.OutputPath);
         Assert.Equal(BuildResultKind.Failed, report.Result);
         Assert.Equal(TimeSpan.FromMilliseconds(20), report.Duration);
         Assert.Equal(new[] { "link failed" }, report.Errors);

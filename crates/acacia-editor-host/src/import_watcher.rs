@@ -22,7 +22,13 @@ mod build;
 pub use build::build_import_watcher;
 mod events;
 use events::*;
-pub use events::{ImportedAssetActionTracker, ImportedAssetChanges};
+mod asset_changes;
+use asset_changes::import_outcome_changes;
+#[cfg(test)]
+use asset_changes::imported_asset_changes;
+pub use asset_changes::{
+    AssetChangeEvent, AssetChangeKind, ImportedAssetActionTracker, ImportedAssetChanges,
+};
 mod flight;
 use flight::ImportFlight;
 mod progress;
