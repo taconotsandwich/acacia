@@ -193,8 +193,8 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// nodes carrying the script `Type`, in one or both selection states.
 pub fn draw_gizmo(attr: TokenStream, item: TokenStream) -> TokenStream {
     const LABEL: &str = "#[draw_gizmo]";
-    const USAGE: &str = "#[draw_gizmo] takes a script type, then `selected`, `not_selected` or \
-                         both, as in #[draw_gizmo(Turret, selected)]";
+    const USAGE: &str = "#[draw_gizmo] takes a marker type, `selected`, `not_selected` or both, \
+                         and optional `component_id = \"game_crate::Type\"`, as in #[draw_gizmo(Turret, selected)]";
     let call_site = attr.clone();
     expand(LABEL, attr, item, Signature::Gizmo, |args, function| {
         let mut args = args.into_iter();
@@ -204,7 +204,14 @@ pub fn draw_gizmo(attr: TokenStream, item: TokenStream) -> TokenStream {
             None => return Err(syn::Error::new_spanned(call_site, USAGE)),
         };
         let (mut selected, mut not_selected) = (false, false);
+        let mut component_id = None;
         for arg in args {
+            if let Some((name, value)) = named_argument(&arg) {
+                if name == "component_id" && component_id.is_none() {
+                    component_id = Some(string_value("component_id", value)?);
+                    continue;
+                }
+            }
             let state = match &arg {
                 Expr::Path(path) if path.path.is_ident("selected") => &mut selected,
                 Expr::Path(path) if path.path.is_ident("not_selected") => &mut not_selected,
@@ -223,9 +230,13 @@ pub fn draw_gizmo(attr: TokenStream, item: TokenStream) -> TokenStream {
             .map(|segment| segment.ident.to_string())
             .unwrap_or_default();
         let method = function.sig.ident.to_string();
+        let component_id = component_id.map_or_else(
+            || quote!(::core::concat!(::core::env!("CARGO_CRATE_NAME"), "::", #script)),
+            |id| quote!(#id),
+        );
         let declarations = declaration(quote! {
             GizmoDrawer(::acacia_script_rs::editor::EditorGizmoDrawer {
-                component: ::core::concat!(::core::env!("CARGO_CRATE_NAME"), "::", #script),
+                component: #component_id,
                 type_name: ::core::module_path!(),
                 method: #method,
                 selected: #selected,
@@ -238,7 +249,20 @@ pub fn draw_gizmo(attr: TokenStream, item: TokenStream) -> TokenStream {
                 ::acacia_script_rs::editor::GizmoType,
             )
         };
-        Ok((signature, declarations))
+        let ident = &function.sig.ident;
+        let callback = quote! {
+            const _: () = {
+                #[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_GIZMO_CALLBACKS)]
+                #[linkme(crate = ::acacia_script_rs::editor::linkme)]
+                static CALLBACK: ::acacia_script_rs::editor::EditorGizmoCallback = ::acacia_script_rs::editor::EditorGizmoCallback {
+                    plugin: ::core::env!("CARGO_CRATE_NAME"),
+                    type_name: ::core::module_path!(),
+                    method: #method,
+                    invoke: |input, kind| #ident(::acacia_script_rs::editor::GizmoTarget::from_input(input), kind),
+                };
+            };
+        };
+        Ok((signature, quote!(#declarations #callback)))
     })
 }
 

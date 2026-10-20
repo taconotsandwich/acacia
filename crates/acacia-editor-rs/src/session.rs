@@ -87,6 +87,7 @@ impl EditorPluginSession {
             return Err("The Rust editor session has unloaded".into());
         }
         self.context.with(|| match operation {
+            "gizmos" => crate::gizmos::draw_batch(arguments),
             "hooks" => Ok(serde_json::json!(
                 self.run_hooks(arguments.as_str().ok_or("Missing hook kind")?)
             )),

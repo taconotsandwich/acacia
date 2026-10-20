@@ -1,7 +1,9 @@
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use acacia_script_cs::hosting::bridge::CoreClrHost;
 
+use super::ExtensionProvider;
 use super::{required_file_for_invoke, shared_managed_editor_host, ManagedEditorInvokeError};
 use crate::render_coordinator::gizmos::{GizmoBatch, GizmoBatchResult, GizmoDrawing};
 
@@ -11,14 +13,18 @@ type DrawStartupGizmosFn = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) ->
 
 const MAX_RESULT_BYTES: i32 = 16 * 1024 * 1024;
 
-/// Runs gizmo batches in the loaded managed editor session. The entry point
-/// is resolved on the first batch and kept, since a batch runs every frame.
+/// Runs gizmo batches in their owning editor session. The managed entry point
+/// is resolved on the first batch and kept; the Rust image owns its callbacks.
 #[derive(Default)]
-pub struct ManagedGizmoDrawing {
+pub struct EditorGizmoDrawing {
     entry: Option<(&'static CoreClrHost, PathBuf, DrawStartupGizmosFn)>,
+    rust: Option<Rc<acacia_editor_rs::LoadedEditorImage>>,
 }
 
-impl ManagedGizmoDrawing {
+impl EditorGizmoDrawing {
+    pub fn new(rust: Option<Rc<acacia_editor_rs::LoadedEditorImage>>) -> Self {
+        Self { rust, entry: None }
+    }
     fn entry(
         &mut self,
     ) -> Result<(&'static CoreClrHost, PathBuf, DrawStartupGizmosFn), ManagedEditorInvokeError>
@@ -70,8 +76,26 @@ impl ManagedGizmoDrawing {
     }
 }
 
-impl GizmoDrawing for ManagedGizmoDrawing {
-    fn draw(&mut self, batch: &GizmoBatch) -> Result<GizmoBatchResult, String> {
-        self.run(batch).map_err(|error| error.to_string())
+impl GizmoDrawing for EditorGizmoDrawing {
+    fn draw(
+        &mut self,
+        provider: ExtensionProvider,
+        batch: &GizmoBatch,
+    ) -> Result<GizmoBatchResult, String> {
+        match provider {
+            ExtensionProvider::CoreClr => self.run(batch).map_err(|error| error.to_string()),
+            ExtensionProvider::Rust => {
+                let image = self
+                    .rust
+                    .as_ref()
+                    .ok_or("No executable Rust editor image is loaded")?;
+                let request = serde_json::to_value(batch).map_err(|error| error.to_string())?;
+                // Both providers draw from authored data while the frame owns
+                // the session. Editor services cannot be reentered here.
+                let _detached = super::live_host::HostScope::detach();
+                serde_json::from_value(image.call("gizmos", request, None)?)
+                    .map_err(|error| error.to_string())
+            }
+        }
     }
 }

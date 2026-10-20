@@ -12,7 +12,7 @@ pub use component_editors::ManagedComponentEditors;
 mod invocations;
 mod snapshots;
 mod tools;
-pub use gizmos::ManagedGizmoDrawing;
+pub use gizmos::EditorGizmoDrawing;
 pub use snapshots::{open_windows, viewport_overlays, ViewportOverlayState};
 pub use tools::{
     activate_tool, draw_tool, tool_key, tool_pointer, ToolModifiers, ToolPointer, ToolPointerPhase,

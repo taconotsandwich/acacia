@@ -140,7 +140,9 @@ impl EditorServices {
             .set_extension_gizmos(crate::render_coordinator::gizmos::ExtensionGizmos::new(
                 &declarations.gizmos,
                 loaded.invocations.gizmos(),
-                Box::new(crate::managed_editor::ManagedGizmoDrawing::default()),
+                Box::new(crate::managed_editor::EditorGizmoDrawing::new(
+                    rust_editor.clone(),
+                )),
             ));
         *self.managed_editor.borrow_mut() = declarations;
         *self.extension_invocations.borrow_mut() = loaded.invocations;

@@ -1,9 +1,15 @@
 mod build;
 mod context;
+#[cfg(feature = "plugin")]
+mod gizmos;
+#[cfg(feature = "plugin")]
+pub use acacia_script_rs::editor::{draw_gizmo, GizmoType};
 pub use build::{
     BuildConfiguration, BuildOptions, BuildPipeline, BuildProcessor, BuildProfile, BuildProfileId,
     BuildReport, BuildResultKind, BuildTarget,
 };
+#[cfg(feature = "plugin")]
+pub use gizmos::{EditorGizmos, GizmoTarget};
 #[cfg(feature = "plugin")]
 mod assets;
 #[cfg(feature = "plugin")]
