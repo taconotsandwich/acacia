@@ -1,0 +1,69 @@
+use super::*;
+
+/// Apply a line's one vertical correction after layout, canvas offsets,
+/// transforms and the attachment scale are all known. Cached geometry stays
+/// logical, so moving a window or canvas cannot reuse an old correction.
+pub(super) fn resolve_text_instances_into(
+    world: &World,
+    draw_list: &UiDrawList,
+    scratch: &mut UiGpuUploadScratch,
+) {
+    scratch.resolved_text_instances.clear();
+    scratch
+        .resolved_text_instances
+        .extend_from_slice(&draw_list.text_instances);
+    scratch.resolved_rect_instances.clear();
+    scratch
+        .resolved_rect_instances
+        .extend_from_slice(&draw_list.rect_instances);
+    let world_entries = world.get_resource::<UiWorldSpaceDrawList>();
+    for (index, batch) in draw_list.batches.iter().enumerate() {
+        // A tilted or perspective world plane must also opt out inside an
+        // isolated layer, whose own orthographic projection hides that tilt.
+        if world_entries.as_ref().is_some_and(|list| {
+            list.entries.iter().any(|entry| {
+                index >= entry.batch_start
+                    && index < entry.batch_start.saturating_add(entry.batch_count)
+                    && crate::renderer::world_ui_pixel_grid(world, entry).is_none()
+            })
+        }) {
+            continue;
+        }
+        let grid = scratch
+            .pixel_grids
+            .get(index)
+            .copied()
+            .unwrap_or(UiPixelGrid::CANVAS);
+        let Some(grid) = crate::pixel_grid::uniform_pixel_grid(grid.through(batch.transform))
+        else {
+            continue;
+        };
+        let start = batch.instance_start as usize;
+        let end = start.saturating_add(batch.instance_count as usize);
+        let baseline_offset = |baseline: f32| {
+            let physical = baseline * grid.scale[1] + grid.offset[1];
+            (physical.round() - physical) / grid.scale[1]
+        };
+        match batch.kind {
+            BatchKind::Text => {
+                let end = end.min(scratch.resolved_text_instances.len());
+                for index in start.min(end)..end {
+                    if let Some(&baseline) = draw_list.text_baselines.get(&index) {
+                        scratch.resolved_text_instances[index].position[1] +=
+                            baseline_offset(baseline);
+                    }
+                }
+            }
+            BatchKind::Rect => {
+                let end = end.min(scratch.resolved_rect_instances.len());
+                for index in start.min(end)..end {
+                    if let Some(&baseline) = draw_list.rect_baselines.get(&index) {
+                        scratch.resolved_rect_instances[index].position[1] +=
+                            baseline_offset(baseline);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}

@@ -86,6 +86,10 @@ pub struct UiDrawList {
     pub rect_instances: Vec<UiRectInstance>,
     pub path_vertices: Vec<crate::UiPathVertex>,
     pub text_instances: Vec<UiTextInstance>,
+    /// Line baselines in instance coordinates, retained until the final
+    /// physical grid is known. Rect entries are text adornments only.
+    pub text_baselines: HashMap<usize, f32>,
+    pub rect_baselines: HashMap<usize, f32>,
     pub shadow_instances: Vec<UiShadowInstance>,
     pub image_instances: Vec<UiImageDrawInstance>,
     /// Gradient quads, each naming the ramp row it samples and the colour line
@@ -214,6 +218,8 @@ impl UiDrawList {
             rect_instances: Vec::new(),
             path_vertices: Vec::new(),
             text_instances: Vec::new(),
+            text_baselines: HashMap::new(),
+            rect_baselines: HashMap::new(),
             shadow_instances: Vec::new(),
             image_instances: Vec::new(),
             gradient_instances: Vec::new(),
@@ -228,6 +234,8 @@ impl UiDrawList {
         self.rect_instances.clear();
         self.path_vertices.clear();
         self.text_instances.clear();
+        self.text_baselines.clear();
+        self.rect_baselines.clear();
         self.shadow_instances.clear();
         self.image_instances.clear();
         self.gradient_instances.clear();

@@ -203,28 +203,83 @@ fn placement_2d(_world: &World, _placement: Entity) -> Option<(Vec3, Quat, Vec3)
 /// Physical raster pixels per world-text layout pixel in the active camera.
 /// The same world-plane matrix and camera rectangle are used when drawing.
 pub fn world_ui_raster_scale(world: &World, entry: &crate::UiCanvasDrawEntry) -> Option<f32> {
+    let matrix = world_ui_pixel_matrix(world, entry)?;
+    let origin = matrix.project_point3(glam::Vec3::ZERO);
+    let scale = (matrix.project_point3(glam::Vec3::X) - origin)
+        .truncate()
+        .length()
+        .max(
+            (matrix.project_point3(glam::Vec3::Y) - origin)
+                .truncate()
+                .length(),
+        );
+    (scale.is_finite() && scale > 0.0).then_some(scale.max(0.0001))
+}
+
+pub(crate) fn world_ui_pixel_grid(
+    world: &World,
+    entry: &crate::UiCanvasDrawEntry,
+) -> Option<crate::UiPixelGrid> {
+    let matrix = world_ui_pixel_matrix(world, entry)?;
+    // A perspective plane, rotation or skew has no shared physical row.
+    if matrix.x_axis.w != 0.0 || matrix.y_axis.w != 0.0 || matrix.w_axis.w == 0.0 {
+        return None;
+    }
+    let w = matrix.w_axis.w;
+    let map = [
+        matrix.x_axis.x / w,
+        matrix.x_axis.y / w,
+        matrix.y_axis.x / w,
+        matrix.y_axis.y / w,
+        matrix.w_axis.x / w,
+        matrix.w_axis.y / w,
+    ];
+    crate::pixel_grid::uniform_pixel_grid(map)
+}
+
+fn world_ui_pixel_matrix(world: &World, entry: &crate::UiCanvasDrawEntry) -> Option<Mat4> {
     let view = world.get_resource::<CurrentRenderView>()?;
     let matrix = crate::feature::render::world_canvas_matrix(entry, world, &view)?;
-    let screen = world.get_resource::<acacia_render::ScreenSize>()?;
+    let (width, height) = match view.target_texture {
+        Some(bits) => {
+            let targets = world.get_resource::<acacia_gpu::RenderTextureRegistry>()?;
+            // CurrentRenderView carries a RenderTexture handle's raw bits,
+            // as it does when the render driver resolves the same target.
+            let handle =
+                unsafe { acacia_gpu::Handle::<acacia_gpu::RenderTexture>::from_bits(bits) };
+            let target = targets.get(handle)?;
+            (target.width, target.height)
+        }
+        None => world
+            .get_resource::<acacia_render::FrameTarget>()
+            .map(|target| (target.width, target.height))
+            .or_else(|| {
+                world
+                    .get_resource::<acacia_render::ScreenSize>()
+                    .map(|screen| (screen.width, screen.height))
+            })?,
+    };
     let mut viewports = HashMap::new();
     acacia_render::collect_camera_viewports(world, &mut viewports);
     let viewport = view
         .entity
         .and_then(|entity| viewports.get(&entity).copied())
         .unwrap_or_default()
-        .pixel_rect(screen.width.max(1), screen.height.max(1));
-    let to_pixel = |point: glam::Vec3| {
-        let projected = matrix.project_point3(point);
-        glam::Vec2::new(
-            projected.x * viewport.width as f32 * 0.5,
-            projected.y * viewport.height as f32 * 0.5,
-        )
-    };
-    let origin = to_pixel(glam::Vec3::ZERO);
-    let scale = (to_pixel(glam::Vec3::X) - origin)
-        .length()
-        .max((to_pixel(glam::Vec3::Y) - origin).length());
-    (scale.is_finite() && scale > 0.0).then_some(scale.max(0.0001))
+        .pixel_rect(width.max(1), height.max(1));
+    let half_width = viewport.width as f32 * 0.5;
+    let half_height = viewport.height as f32 * 0.5;
+    let pixels = Mat4::from_cols(
+        glam::Vec4::new(half_width, 0.0, 0.0, 0.0),
+        glam::Vec4::new(0.0, -half_height, 0.0, 0.0),
+        glam::Vec4::Z,
+        glam::Vec4::new(
+            viewport.x as f32 + half_width,
+            viewport.y as f32 + half_height,
+            0.0,
+            1.0,
+        ),
+    );
+    Some(pixels * matrix)
 }
 
 /// Register this crate's authored overlay feature constructors into `world`.

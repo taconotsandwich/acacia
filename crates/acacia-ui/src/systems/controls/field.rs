@@ -116,15 +116,15 @@ pub(crate) fn text_input_line(
             top: layout.y + line.top,
             height: line.line_height.max(1.0),
         },
-        // Nothing shaped: an empty field still carries a caret one line of
-        // its own text high, and it stands centred where that line would.
+        // The content rectangle already places the first line, including
+        // vertical centring for single-line controls.
         None => {
             let height = line_height.max(1.0);
             TextInputLine {
                 layout: *layout,
                 align,
                 origin_x,
-                top: layout.y + ((layout.height - height) * 0.5).max(0.0),
+                top: layout.y,
                 height,
             }
         }

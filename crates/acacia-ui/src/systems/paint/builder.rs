@@ -302,6 +302,24 @@ impl DrawListBuilder {
         self.draw_list.text_instances.push(text);
     }
 
+    pub(super) fn push_line_text(&mut self, text: UiTextInstance, baseline: Option<f32>) {
+        if let Some(baseline) = baseline {
+            self.draw_list
+                .text_baselines
+                .insert(self.draw_list.text_instances.len(), baseline);
+        }
+        self.push_text(text);
+    }
+
+    pub(super) fn push_line_rect(&mut self, rect: UiRectInstance, baseline: Option<f32>) {
+        if let Some(baseline) = baseline {
+            self.draw_list
+                .rect_baselines
+                .insert(self.draw_list.rect_instances.len(), baseline);
+        }
+        self.push_rect(rect);
+    }
+
     pub(super) fn push_image(&mut self, image: UiImageInstance) {
         self.ensure_image_batch(&image.source, image.sampler);
         self.draw_list

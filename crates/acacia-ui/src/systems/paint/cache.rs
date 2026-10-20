@@ -308,6 +308,7 @@ pub(super) fn paint_node_cached(
         });
     let text_input_paint = crate::systems::controls::TextInputPaintState {
         shaped: control_shaped,
+        display_shaped: shaped_text.get(&idx).or(control_shaped),
         text: control_text,
         focused: focused_node == Some(idx),
         caret: control_caret,

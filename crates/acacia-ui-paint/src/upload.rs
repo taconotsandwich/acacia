@@ -18,7 +18,9 @@ use crate::batch::{UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawLi
 use crate::dynamic_source::{UiDynamicFramePumps, UiDynamicFrameSink, UiDynamicImageSources};
 use crate::gpu_buffers::UiGpuBuffers;
 use crate::gradient::UiGradientRamps;
-use crate::instance::{UiGradientGpuInstance, UiImageGpuInstance, UiImageSource};
+use crate::instance::{
+    UiGradientGpuInstance, UiImageGpuInstance, UiImageSource, UiRectInstance, UiTextInstance,
+};
 use crate::layer::ui_layer_view_end;
 use crate::pipeline::{UiPipelineRes, UiPipelines};
 use crate::UiPixelGrid;
@@ -30,6 +32,7 @@ mod gradients;
 mod instances;
 mod pixels;
 pub mod resolvers;
+mod text;
 
 use assets::{resolve_dynamic_ui_images_into, resolve_referenced_ui_images_into};
 use gradients::gradient_gpu_instances_into;
@@ -52,6 +55,8 @@ struct UiGpuUploadScratch {
     pixel_grids: Vec<UiPixelGrid>,
     screen_view_matrices: Vec<(usize, [f32; 2])>,
     resolved_image_instances: Vec<UiImageGpuInstance>,
+    resolved_text_instances: Vec<UiTextInstance>,
+    resolved_rect_instances: Vec<UiRectInstance>,
     gradient_instances: Vec<UiGradientGpuInstance>,
 }
 
@@ -285,14 +290,16 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             &upload_scratch.pixel_grids,
             &mut upload_scratch.resolved_image_instances,
         );
+        pixels::place_text_grids(world, &mut upload_scratch.pixel_grids);
+        text::resolve_text_instances_into(world, draw_list, upload_scratch);
         let image_instances = &upload_scratch.resolved_image_instances;
         for (view_index, [width, height]) in &upload_scratch.screen_view_matrices {
             gpu_buffers.upload_orthographic_view_matrix_at(gpu, *view_index, *width, *height)?;
         }
         gpu_buffers.upload_shadow_instances(gpu, &draw_list.shadow_instances)?;
-        gpu_buffers.upload_rect_instances(gpu, &draw_list.rect_instances)?;
+        gpu_buffers.upload_rect_instances(gpu, &upload_scratch.resolved_rect_instances)?;
         gpu_buffers.upload_path_vertices(gpu, pipeline_res, &draw_list.path_vertices)?;
-        gpu_buffers.upload_text_instances(gpu, &draw_list.text_instances)?;
+        gpu_buffers.upload_text_instances(gpu, &upload_scratch.resolved_text_instances)?;
         gpu_buffers.upload_image_instances(gpu, image_instances)?;
         gradient_gpu_instances_into(
             &draw_list.gradient_instances,
@@ -380,8 +387,8 @@ pub(crate) fn ui_frame_layer_plans(world: &World) -> Vec<crate::layer::UiLayerPl
         return Vec::new();
     };
     // A screen canvas is drawn onto its window or its rectangle, and its
-    // layers onto the same pixels. A world-space canvas is seen through a
-    // camera, which has no grid to give, and stays in canvas units.
+    // layers onto the same pixels. An axis-aligned world canvas has the
+    // camera's projected grid; other world planes retain canvas units.
     let on_screen = |entry: &UiCanvasDrawEntry| {
         let grid = canvas_grid(world, entry).unwrap_or(UiPixelGrid::CANVAS);
         (entry.clone(), grid)
@@ -394,7 +401,12 @@ pub(crate) fn ui_frame_layer_plans(world: &World) -> Vec<crate::layer::UiLayerPl
         canvases.extend(list.entries.iter().map(on_screen));
     }
     if let Some(list) = world.get_resource::<UiWorldSpaceDrawList>() {
-        let in_world = |entry: &UiCanvasDrawEntry| (entry.clone(), UiPixelGrid::CANVAS);
+        let in_world = |entry: &UiCanvasDrawEntry| {
+            (
+                entry.clone(),
+                crate::renderer::world_ui_pixel_grid(world, entry).unwrap_or(UiPixelGrid::CANVAS),
+            )
+        };
         canvases.extend(list.entries.iter().map(in_world));
     }
     let limit = world

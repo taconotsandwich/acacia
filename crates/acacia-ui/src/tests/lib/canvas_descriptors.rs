@@ -479,6 +479,7 @@ fn geometry_cache_replay_produces_identical_geometry() {
         text: vec![],
         over_text_rects: vec![],
         outline_rects: vec![],
+        ..Default::default()
     };
     cache.insert(0, geo.clone());
 

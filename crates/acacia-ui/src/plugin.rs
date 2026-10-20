@@ -231,7 +231,19 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // a paused Game View are laid out again before they repaint.
     app.add_exclusive_system(Phase::PreRender, ui_surface_layout_system);
     app.add_exclusive_system(Phase::PreRender, ui_paint_system);
-    app.add_exclusive_system(Phase::PreRender, ui_gpu_upload_system);
+    // The camera projection and viewport are settled per output, after
+    // PreRender. Upload against that output's physical grid before its graph
+    // is built; the driver submits it before preparing the next output.
+    if app
+        .world
+        .get_resource::<acacia_render::RenderOutputPreparers>()
+        .is_none()
+    {
+        app.add_resource(acacia_render::RenderOutputPreparers::default());
+    }
+    app.world
+        .resource_mut::<acacia_render::RenderOutputPreparers>()
+        .register(ui_gpu_upload_system);
 
     if let Some(registry) = app
         .world

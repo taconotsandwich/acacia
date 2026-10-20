@@ -123,9 +123,12 @@ fn replay_with_opacity_scales_alpha() {
             corner_radii: [0.0; 4],
             border_widths: [2.0; 4],
         }],
+        text_baselines: HashMap::from([(0, 22.4)]),
+        ..Default::default()
     };
 
     let adjusted = geo.replay_with_opacity(0.5);
+    assert_eq!(adjusted.text_baselines, geo.text_baselines);
     assert_eq!(adjusted.path_vertices[0].color, [0.2, 0.4, 0.6, 0.4]);
     assert_eq!(
         adjusted.path_vertices[0].position,
