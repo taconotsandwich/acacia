@@ -9,7 +9,7 @@ use acacia_core::__private::collections::HashSet;
 
 use acacia_api_desc as desc;
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::{Res, World};
+use acacia_ecs::World;
 #[cfg(feature = "std")]
 use acacia_loader::{AssetServer, GroupHandle};
 use uuid::Uuid;
@@ -17,7 +17,7 @@ use uuid::Uuid;
 use crate::error::NodeError;
 use crate::file::{try_decode_component_payload, NodeFile, COMPONENT_FIELDS_FIELD};
 #[cfg(feature = "std")]
-use crate::load::{load_node_file, NodeLoadResult};
+use crate::load::NodeLoadResult;
 use crate::operation::NodeLoadOpState;
 #[cfg(feature = "std")]
 use crate::operation::NodeLoadOperation;
@@ -25,13 +25,17 @@ use crate::operation::NodeLoadOperation;
 use crate::plugin::registry::LoadedNode;
 use crate::plugin::registry::{LoadedNodeOwner, LoadedNodeRegistry};
 #[cfg(feature = "std")]
-use crate::plugin::runtime::{mark_node_entities, with_removed_node_component_registry};
+use crate::plugin::runtime::mark_node_entities;
 use crate::registry::NodeComponentRegistry;
 
 /// System that ticks all active node load operations each frame, advancing state
 /// based on asset loading progress. Runs in `Phase::EarlyUpdate`.
-pub(super) fn node_load_operation_tick_system(queue: Res<LoadedNodeRegistry>) {
-    for op in queue.operations() {
+pub(super) fn node_load_operation_tick_system(world: &mut World) {
+    let operations = world.resource::<LoadedNodeRegistry>().operations().to_vec();
+    for op in operations {
+        #[cfg(feature = "std")]
+        op.tick_in_world(world);
+        #[cfg(not(feature = "std"))]
         op.tick();
     }
 }
@@ -101,9 +105,7 @@ fn process_queued_operations(world: &mut World, manager: &mut LoadedNodeRegistry
                 return Err(NodeError::DuplicateNodeId(node_id));
             }
 
-            with_removed_node_component_registry(world, |world, registry| {
-                load_node_file(world, registry, &node_file)
-            })
+            super::world_io::load_node_file_into_world(world, &node_file)
         })();
 
         match result {
@@ -406,27 +408,34 @@ fn collect_asset_refs_from_value(
 }
 
 #[cfg(feature = "std")]
-fn node_dependency_group(world: &mut World, node_path: &str) -> Result<GroupHandle, NodeError> {
+fn node_dependency_group(
+    world: &mut World,
+    node_path: &str,
+) -> Result<(GroupHandle, super::readiness::SceneAssets), NodeError> {
     let bytes = std::fs::read(node_path)?;
     let mut node_file = crate::binary::read_binary(&bytes)?;
     crate::policy::apply_node_load_policy(world, &mut node_file);
-    let asset_refs = {
+    let (asset_refs, assets) = {
         let registry = world.resource::<NodeComponentRegistry>();
-        collect_node_asset_refs(&registry, &node_file)?
+        (
+            collect_node_asset_refs(&registry, &node_file)?,
+            super::readiness::SceneAssets::new(world, &registry, &node_file)?,
+        )
     };
 
     let server = world.resource_mut::<AssetServer>();
     let mut handles = Vec::with_capacity(asset_refs.len());
     for id in asset_refs {
-        let handle = server.load_by_id_untyped(id).map_err(|err| {
-            NodeError::Io(std::io::Error::new(
-                std::io::ErrorKind::NotFound,
-                err.to_string(),
-            ))
-        })?;
-        handles.push((id, handle));
+        match server.load_by_id_untyped(id) {
+            Ok(handle) => handles.push((id, handle)),
+            Err(_) => {
+                if let Some(handle) = server.get_untyped_handle(id) {
+                    handles.push((id, handle));
+                }
+            }
+        }
     }
-    Ok(GroupHandle::new(handles))
+    Ok((GroupHandle::new(handles), assets))
 }
 
 /// Start an async node load. Returns a `NodeLoadOperation` that tracks progress.
@@ -435,13 +444,14 @@ fn node_dependency_group(world: &mut World, node_path: &str) -> Result<GroupHand
 /// `op.allow_activation()` to queue node activation for end-of-frame.
 #[cfg(feature = "std")]
 pub fn load_node_async(world: &mut World, node_path: &str) -> NodeLoadOperation {
-    let (group, failed) = match node_dependency_group(world, node_path) {
-        Ok(group) => (group, false),
-        Err(_) => (GroupHandle::new(vec![]), true),
+    let (group, assets) = match node_dependency_group(world, node_path) {
+        Ok((group, assets)) => (group, Some(assets)),
+        Err(_) => (GroupHandle::new(vec![]), None),
     };
     let op = NodeLoadOperation::new(group, node_path.to_string());
-    if failed {
-        op.mark_failed();
+    match assets {
+        Some(assets) => op.set_scene_assets(assets),
+        None => op.mark_failed(),
     }
 
     let manager = world.resource_mut::<LoadedNodeRegistry>();

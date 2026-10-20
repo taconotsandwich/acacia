@@ -292,7 +292,7 @@ pub fn loaded_node_id_for_root(world: &World, entity: Entity) -> Option<Uuid> {
         .then_some(loaded.node_id)
 }
 
-pub(super) fn with_removed_node_component_registry<T>(
+pub(crate) fn with_removed_node_component_registry<T>(
     world: &mut World,
     f: impl FnOnce(&mut World, &NodeComponentRegistry) -> Result<T, NodeError>,
 ) -> Result<T, NodeError> {

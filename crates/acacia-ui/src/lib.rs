@@ -12,6 +12,7 @@ pub mod packages;
 pub mod plugin;
 pub mod popup;
 pub mod presentation;
+mod scene_assets;
 pub mod script;
 pub mod semantics;
 pub mod snapshot;

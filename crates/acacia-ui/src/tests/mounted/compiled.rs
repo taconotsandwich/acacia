@@ -383,29 +383,34 @@ fn bytes_from_another_schema_version_do_not_load() {
 
 /// Bytes that will not read are the end of the road for the canvas that asked
 /// for them: it never mounts, and a canvas that never mounts draws nothing.
-/// Nothing further down has anything to report, so the refusal has to be
-/// written here, where the reason is known.
+/// The asset server reports a decoder refusal once, using the same diagnostic
+/// path as activation and ordinary asynchronous loading.
 #[test]
 fn bytes_that_will_not_read_are_reported_with_the_reason_the_caller_gets() {
     let id = AssetId::new();
     let (errors, _guard) = capture_errors();
 
-    let Err(error) = load_as(id, b"<html><body><div>hi</div></body></html>") else {
-        panic!("the runtime reads compiled bytes, not markup");
-    };
+    let mut server = acacia_loader::AssetServer::new();
+    server.register_loader(CompiledUiDocumentLoader);
+    let handle = server
+        .load_from_bytes::<CompiledUiDocument>(id, b"<html><body><div>hi</div></body></html>");
+    let error = handle
+        .error()
+        .expect("the runtime reads compiled bytes, not markup");
+    server.drain_events();
 
     let lines = errors.lines();
     assert_eq!(lines.len(), 1, "the refusal is written once: {lines:?}");
     let line = &lines[0];
     assert!(
-        line.starts_with("acacia_ui::document"),
-        "the line is filed under the documents it is about: {line}"
+        line.starts_with("acacia_loader::"),
+        "the shared loader reports the refusal: {line}"
     );
     assert!(
         line.contains(&id.to_string()),
         "the line names which document: {line}"
     );
-    let acacia_loader::error::AssetError::Deserialize(reason) = &error else {
+    let acacia_loader::error::AssetError::Deserialize(reason) = error.as_ref() else {
         panic!("unreadable bytes are a deserialize failure, not {error}");
     };
     assert!(

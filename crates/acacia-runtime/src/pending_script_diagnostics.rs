@@ -26,6 +26,14 @@ struct PendingScriptDiagnosticState {
 impl acacia_ecs::Resource for PendingScriptDiagnosticState {}
 
 pub fn install_pending_script_attach_pass(app: &mut App) {
+    #[cfg(any(
+        feature = "scripting",
+        all(not(target_arch = "wasm32"), feature = "scripting-rs")
+    ))]
+    acacia_node::plugin::SceneAssetReferences::register(
+        &mut app.world,
+        crate::scene_assets::collect,
+    );
     if app.schedule.insert_marker::<PendingScriptAttachPass>() {
         app.schedule
             .add_frame_end_system(run_pending_script_attach_pass);

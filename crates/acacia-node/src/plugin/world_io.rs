@@ -62,6 +62,8 @@ pub fn load_node_file_into_world(
     node_file: &NodeFile,
 ) -> Result<NodeLoadResult, NodeError> {
     let result = with_removed_node_component_registry(world, |world, registry| {
+        #[cfg(feature = "std")]
+        super::readiness::SceneAssets::new(world, registry, node_file)?.wait(world, registry);
         load_node_file(world, registry, node_file)
     })?;
     mark_node_entities(world, &result.all_entities);
@@ -72,9 +74,9 @@ pub fn load_node_file_into_world(
 /// spawned Entity` map (`NodeInstantiationResult::source_entities`).
 ///
 /// The plain loader discards that map; the editor viewport needs it to map a
-/// picked entity back to the authoring node id for selection. Behavior is
-/// otherwise identical to `load_node_file_into_world` (no instance source path,
-/// so no `NodeInstanceSource` components are attached).
+/// picked entity back to the authoring node id for selection. Authoring views
+/// load progressively instead of waiting for game-scene activation readiness.
+/// No instance source path or `NodeInstanceSource` components are attached.
 pub fn load_node_file_into_world_with_sources(
     world: &mut World,
     node_file: &NodeFile,
@@ -84,7 +86,11 @@ pub fn load_node_file_into_world_with_sources(
         .iter()
         .map(|node| node.id)
         .collect::<Vec<_>>();
-    let load = load_node_file_into_world(world, node_file)?;
+    // Authoring views keep progressively loading: they are not game frames.
+    let load = with_removed_node_component_registry(world, |world, registry| {
+        load_node_file(world, registry, node_file)
+    })?;
+    mark_node_entities(world, &load.all_entities);
     let source_entities = source_ids
         .into_iter()
         .filter_map(|id| world.lookup_by_id(id).map(|entity| (id, entity)))

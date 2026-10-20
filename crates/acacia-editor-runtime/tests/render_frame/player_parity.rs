@@ -28,6 +28,9 @@ use acacia_window::{WindowState, Windows};
 
 use super::{compiled_ui_document, one_render_at_a_time, project_manifest};
 
+#[path = "scene_readiness.rs"]
+mod scene_readiness;
+
 pub(super) const WIDTH: u32 = 64;
 pub(super) const HEIGHT: u32 = 48;
 const GENERATION: u64 = 1;

@@ -41,6 +41,8 @@ struct NodeLoadOperationInner {
     group: GroupHandle,
     node_path: String,
     node_id: Mutex<Option<Uuid>>,
+    #[cfg(feature = "std")]
+    scene_assets: Mutex<Option<crate::plugin::readiness::SceneAssets>>,
 }
 
 /// Tracks an async node loading operation.
@@ -62,6 +64,8 @@ impl NodeLoadOperation {
                 group,
                 node_path,
                 node_id: Mutex::new(None),
+                #[cfg(feature = "std")]
+                scene_assets: Mutex::new(None),
             }),
         }
     }
@@ -189,14 +193,44 @@ impl NodeLoadOperation {
             return;
         }
 
-        if self.inner.group.has_failed() {
-            self.inner
-                .state
-                .store(NodeLoadOpState::Failed as u8, Ordering::Release);
-        } else if self.inner.group.is_complete() {
+        if self.inner.group.loaded_count() + self.inner.group.failed_count()
+            == self.inner.group.total_count()
+        {
             self.inner
                 .state
                 .store(NodeLoadOpState::Ready as u8, Ordering::Release);
+        }
+    }
+
+    #[cfg(feature = "std")]
+    pub(crate) fn set_scene_assets(&self, assets: crate::plugin::readiness::SceneAssets) {
+        *self.inner.scene_assets.lock() = Some(assets);
+    }
+
+    #[cfg(feature = "std")]
+    pub(crate) fn tick_in_world(&self, world: &mut acacia_ecs::World) {
+        if self.state() != NodeLoadOpState::Loading {
+            return;
+        }
+        let mut assets = self.inner.scene_assets.lock();
+        match assets.as_mut() {
+            Some(assets) => {
+                match crate::plugin::with_removed_node_component_registry(
+                    world,
+                    |world, registry| Ok(assets.poll(world, registry)),
+                ) {
+                    Ok(true) => self
+                        .inner
+                        .state
+                        .store(NodeLoadOpState::Ready as u8, Ordering::Release),
+                    Ok(false) => {}
+                    Err(error) => {
+                        tracing::error!("scene activation failed: {error}");
+                        self.mark_failed();
+                    }
+                }
+            }
+            None => self.tick(),
         }
     }
 

@@ -6,16 +6,6 @@ use acacia_project::native_plugins::ResolvedNativePlugin;
 use acacia_runtime::NativeScriptHost;
 use acacia_script_rs::{NativeDataRegistry, NativeScriptRegistry};
 
-pub(super) fn setup(
-    app: &mut App,
-    plugins: &[ResolvedNativePlugin],
-    scripts_dir: &Path,
-) -> Result<(), PlayError> {
-    load_and_wire(app, plugins)?;
-    NativeScriptHost::attach_authored(app).map_err(PlayError::backend)?;
-    write_manifest(app, scripts_dir).map_err(PlayError::backend)
-}
-
 /// The dev dylib a resolved plugin's compiled artifact lives at.
 pub(super) fn dylib_path(plugin: &ResolvedNativePlugin) -> PathBuf {
     acacia_dylib::dylib_output_path(&plugin.crate_dir, &plugin.library_name, "debug")

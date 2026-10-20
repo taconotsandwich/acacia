@@ -1,0 +1,199 @@
+use std::collections::{HashMap, HashSet};
+
+use acacia_core::AssetId;
+use acacia_ecs::{Resource, World};
+use acacia_loader::{AssetServer, HandleState, UntypedHandle};
+
+use crate::{NodeComponentRegistry, NodeError, NodeFile};
+
+type Collector = fn(&World, &NodeFile, &NodeComponentRegistry, &[AssetId]) -> Vec<String>;
+
+/// Engine package metadata used by the scene activation barrier. This does not
+/// execute gameplay callbacks or change explicitly requested asynchronous loads.
+#[doc(hidden)]
+#[derive(Default)]
+pub struct SceneAssetReferences {
+    collectors: Vec<Collector>,
+    reported: HashSet<String>,
+}
+
+impl Resource for SceneAssetReferences {}
+
+impl SceneAssetReferences {
+    pub fn register(world: &mut World, collector: Collector) {
+        if world.get_resource::<Self>().is_none() {
+            world.insert_resource(Self::default());
+        }
+        let sources = world.resource_mut::<Self>();
+        if !sources
+            .collectors
+            .iter()
+            .any(|existing| core::ptr::fn_addr_eq(*existing, collector))
+        {
+            sources.collectors.push(collector);
+        }
+    }
+
+    pub fn was_reported(world: &World, key: &str) -> bool {
+        world
+            .get_resource::<Self>()
+            .is_some_and(|sources| sources.reported.contains(key))
+    }
+}
+
+pub(crate) struct SceneAssets {
+    files: Vec<NodeFile>,
+    node_assets: HashSet<AssetId>,
+    requests: Vec<String>,
+    seen: HashSet<String>,
+    handles: HashMap<AssetId, UntypedHandle>,
+    ids: Vec<AssetId>,
+    last_ready: bool,
+}
+
+impl SceneAssets {
+    pub(crate) fn new(
+        world: &World,
+        registry: &NodeComponentRegistry,
+        file: &NodeFile,
+    ) -> Result<Self, NodeError> {
+        let mut file = file.clone();
+        crate::policy::apply_node_load_policy(world, &mut file);
+        let requests = super::lifecycle::collect_node_asset_refs(registry, &file)?
+            .into_iter()
+            .map(|id| id.to_string())
+            .collect();
+        Ok(Self {
+            files: vec![file],
+            node_assets: HashSet::new(),
+            requests,
+            seen: HashSet::new(),
+            handles: HashMap::new(),
+            ids: Vec::new(),
+            last_ready: false,
+        })
+    }
+
+    /// One dependency-discovery pass, without running any scene systems.
+    pub(crate) fn poll(&mut self, world: &mut World, registry: &NodeComponentRegistry) -> bool {
+        if let Some(server) = world.get_resource::<AssetServer>() {
+            server.process_dependencies();
+            for &id in &self.ids {
+                if self.node_assets.contains(&id) {
+                    continue;
+                }
+                if let Some(node) = server
+                    .get_handle::<crate::NodeAsset>(id)
+                    .and_then(|handle| handle.get())
+                {
+                    self.node_assets.insert(id);
+                    let mut file = node.0.clone();
+                    crate::policy::apply_node_load_policy(world, &mut file);
+                    match super::lifecycle::collect_node_asset_refs(registry, &file) {
+                        Ok(ids) => self
+                            .requests
+                            .extend(ids.into_iter().map(|id| id.to_string())),
+                        Err(error) => {
+                            tracing::error!("node asset '{id}' references cannot be read: {error}")
+                        }
+                    }
+                    self.files.push(file);
+                }
+            }
+        }
+        let collectors = world
+            .get_resource::<SceneAssetReferences>()
+            .map(|sources| sources.collectors.clone())
+            .unwrap_or_default();
+        for collector in collectors {
+            for file in &self.files {
+                self.requests
+                    .extend(collector(world, file, registry, &self.ids));
+            }
+        }
+        let mut errors = Vec::new();
+        let mut changed = false;
+        let mut pending = false;
+        if let Some(server) = world.get_resource::<AssetServer>() {
+            for &id in &self.ids {
+                self.requests.extend(
+                    server
+                        .dependencies_of(id)
+                        .into_iter()
+                        .map(|id| id.to_string()),
+                );
+            }
+            while let Some(reference) = self.requests.pop() {
+                if reference.is_empty()
+                    || reference == AssetId::NIL.to_string()
+                    || !self.seen.insert(reference.clone())
+                {
+                    continue;
+                }
+                changed = true;
+                let id = reference
+                    .parse::<AssetId>()
+                    .ok()
+                    .or_else(|| server.key_to_id(&reference));
+                let result = match id {
+                    Some(id) => server.load_by_id_untyped(id),
+                    None => server.load_by_key_untyped(&reference),
+                };
+                if let Some(id) = id {
+                    if !self.ids.contains(&id) {
+                        self.ids.push(id);
+                    }
+                }
+                match result {
+                    Ok(handle) => {
+                        self.handles.insert(handle.id(), handle);
+                    }
+                    Err(error) => {
+                        if let Some(handle) = id.and_then(|id| server.get_untyped_handle(id)) {
+                            self.handles.insert(handle.id(), handle);
+                        } else if let Some(id) = id {
+                            server.report_failure_once(id, Some(&error));
+                        } else {
+                            errors.push((reference, error.to_string()));
+                        }
+                    }
+                }
+            }
+            for (&id, handle) in &self.handles {
+                match handle.state() {
+                    HandleState::Loaded => {}
+                    HandleState::Failed => match handle.error() {
+                        Some(error) => server.report_failure_once(id, Some(&error)),
+                        // Failed is published before its diagnostic by the
+                        // loading worker. Report that error before activation.
+                        None => pending = true,
+                    },
+                    HandleState::Missing => server.report_failure_once(id, None),
+                    HandleState::NotLoaded | HandleState::Loading => pending = true,
+                }
+            }
+        }
+        if !errors.is_empty() {
+            if world.get_resource::<SceneAssetReferences>().is_none() {
+                world.insert_resource(SceneAssetReferences::default());
+            }
+            let sources = world.resource_mut::<SceneAssetReferences>();
+            for (reference, error) in errors {
+                if sources.reported.insert(reference.clone()) {
+                    tracing::error!("scene asset '{reference}' failed to load: {error}");
+                }
+            }
+        }
+        let ready = !changed && !pending;
+        let settled = ready && (self.last_ready || self.ids.is_empty());
+        self.last_ready = ready;
+        settled
+    }
+
+    pub(crate) fn wait(mut self, world: &mut World, registry: &NodeComponentRegistry) {
+        while !self.poll(world, registry) {
+            #[cfg(not(target_arch = "wasm32"))]
+            std::thread::sleep(core::time::Duration::from_millis(1));
+        }
+    }
+}

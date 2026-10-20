@@ -336,7 +336,8 @@ impl RuntimePlayBackend {
             // script-output dir), so a later project load lists these Rust scripts in
             // the Inspector attach list. Same dir the C# `behavior_manifest.json` lives.
             let scripts_dir = project_root.join(SCRIPTS_DIR);
-            native_play::setup(app, &plugins, &scripts_dir)?;
+            native_play::load_and_wire(app, &plugins)?;
+            native_play::write_manifest(app, &scripts_dir).map_err(PlayError::backend)?;
             Ok(plugins
                 .into_iter()
                 .map(|plugin| plugin.package_name)

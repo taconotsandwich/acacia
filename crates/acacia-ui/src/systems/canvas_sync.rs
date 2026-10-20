@@ -121,7 +121,7 @@ fn report_unloadable_document(
     let path = server
         .and_then(|server| server.id_to_path(id))
         .unwrap_or_else(|| id.to_string());
-    tracing::error!(
+    tracing::debug!(
         target: "acacia_ui::mount",
         "UI canvas {entity:?} stays unmounted: its document `{path}` {refusal}"
     );
@@ -573,7 +573,7 @@ fn resolve_document_css_keys(
 /// key. Hrefs that are already absolute (`assets://`, `project://`, or a
 /// leading `/`) are used as-is; otherwise the href is joined onto the
 /// directory portion of the document key.
-pub(super) fn resolve_css_href(document_key: &str, href: &str) -> Option<String> {
+pub(crate) fn resolve_css_href(document_key: &str, href: &str) -> Option<String> {
     if href.contains("://") || href.starts_with('/') {
         return Some(href.trim_start_matches('/').to_string());
     }

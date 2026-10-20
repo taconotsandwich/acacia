@@ -2,6 +2,8 @@ use super::*;
 use acacia_app::{App, Plugin};
 use acacia_ui_paint::{UiDrawList, UiWorldSpaceDrawList};
 
+mod scene_readiness;
+
 fn frame(world: &mut acacia_ecs::World) {
     crate::systems::ui_font_asset_sync_system(world);
     crate::systems::ui_paint_system(world);

@@ -1,0 +1,130 @@
+use acacia_core::AssetId;
+use acacia_ecs::World;
+use acacia_loader::AssetServer;
+use acacia_node::NodeFile;
+use cssparser::{Parser, ParserInput, Token};
+
+use crate::{CascadingStyleSheets, CompiledUiDocument};
+
+/// Dependency metadata only: loading and activation belong to the node barrier.
+pub(crate) fn collect(
+    world: &World,
+    scene: &NodeFile,
+    registry: &acacia_node::NodeComponentRegistry,
+    ids: &[AssetId],
+) -> Vec<String> {
+    let Some(server) = world.get_resource::<AssetServer>() else {
+        return Vec::new();
+    };
+    let mut references = Vec::new();
+    let mut uses_fonts = scene.nodes.iter().any(|node| {
+        node.components.iter().any(|(key, value)| {
+            acacia_node::file::try_decode_component_payload(key, value)
+                .ok()
+                .and_then(|payload| registry.get_by_descriptor_id(payload.descriptor_id))
+                .is_some_and(|descriptor| {
+                    descriptor.type_id == acacia_core::ComponentTypeId::of::<crate::TextRenderer>()
+                })
+        })
+    });
+    for &id in ids {
+        if let Some(document) = server
+            .get_handle::<CompiledUiDocument>(id)
+            .and_then(|handle| handle.get())
+        {
+            uses_fonts = true;
+            if let Some(key) = server.id_to_path(id) {
+                for href in document.stylesheet_links() {
+                    references.push(crate::systems::resolve_css_href(&key, href).unwrap_or_else(
+                        || format!("invalid stylesheet link '{href}' from '{key}'"),
+                    ));
+                }
+            }
+            for node in document.nodes() {
+                let acacia_ui_core::compiled::CompiledNodeKind::Element(element) = &node.kind
+                else {
+                    continue;
+                };
+                if matches!(document.string(element.tag), "img" | "video" | "source") {
+                    for attribute in &element.attributes {
+                        if matches!(document.string(attribute.name), "src" | "poster") {
+                            let value = document.string(attribute.value);
+                            if !value.starts_with('$') {
+                                references.push(value.to_owned());
+                            }
+                        }
+                    }
+                }
+                declarations(&element.inline_style, &mut references);
+            }
+            for rule in document.rules() {
+                declarations(&rule.declarations, &mut references);
+            }
+            for keyframes in document.keyframes() {
+                for block in &keyframes.blocks {
+                    declarations(&block.declarations, &mut references);
+                }
+            }
+        }
+        if let Some(sheet) = server
+            .get_handle::<CascadingStyleSheets>(id)
+            .and_then(|handle| handle.get())
+        {
+            for rule in &sheet.stylesheet.rules {
+                declarations(&rule.declarations, &mut references);
+            }
+            for keyframes in &sheet.stylesheet.keyframes {
+                for block in &keyframes.blocks {
+                    declarations(&block.declarations, &mut references);
+                }
+            }
+        }
+    }
+    if uses_fonts {
+        // UI and world text share the project font registry. Every face can
+        // affect family selection, glyph fallback and the first layout.
+        references.extend(
+            server
+                .entry_ids_matching(|entry| {
+                    entry.type_name == <acacia_ui_text::Font as acacia_core::Asset>::TYPE_NAME
+                })
+                .into_iter()
+                .map(|id| id.to_string()),
+        );
+    }
+    references.retain(|key| !key.is_empty() && !key.starts_with('#'));
+    references
+}
+
+fn declarations(values: &[acacia_ui_style::Declaration], references: &mut Vec<String>) {
+    for declaration in values {
+        let mut input = ParserInput::new(declaration.value.css());
+        urls(&mut Parser::new(&mut input), references);
+    }
+}
+
+fn urls(parser: &mut Parser<'_, '_>, references: &mut Vec<String>) {
+    while let Ok(token) = parser.next().cloned() {
+        match token {
+            Token::UnquotedUrl(url) => references.push(url.to_string()),
+            Token::Function(name) if name.eq_ignore_ascii_case("url") => {
+                let _: Result<(), cssparser::ParseError<'_, ()>> =
+                    parser.parse_nested_block(|parser| {
+                        references.push(parser.expect_string()?.to_string());
+                        Ok(())
+                    });
+            }
+            Token::Function(_)
+            | Token::ParenthesisBlock
+            | Token::SquareBracketBlock
+            | Token::CurlyBracketBlock => {
+                let _: Result<(), cssparser::ParseError<'_, ()>> =
+                    parser.parse_nested_block(|parser| {
+                        urls(parser, references);
+                        Ok(())
+                    });
+            }
+            _ => {}
+        }
+    }
+}

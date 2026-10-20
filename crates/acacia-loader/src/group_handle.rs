@@ -28,11 +28,11 @@ impl GroupHandle {
             .count()
     }
 
-    /// Number of assets that have failed to load.
+    /// Number of failed or missing assets.
     pub fn failed_count(&self) -> usize {
         self.handles
             .iter()
-            .filter(|(_, h)| h.state() == HandleState::Failed)
+            .filter(|(_, h)| matches!(h.state(), HandleState::Failed | HandleState::Missing))
             .count()
     }
 
@@ -57,7 +57,7 @@ impl GroupHandle {
     pub fn has_failed(&self) -> bool {
         self.handles
             .iter()
-            .any(|(_, h)| h.state() == HandleState::Failed)
+            .any(|(_, h)| matches!(h.state(), HandleState::Failed | HandleState::Missing))
     }
 
     /// Failed assets and their current error messages.

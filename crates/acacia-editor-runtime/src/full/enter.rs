@@ -222,6 +222,10 @@ impl RuntimePlayBackend {
                 })?;
             }
 
+            // Register native metadata before scene activation, as the player
+            // does, so serialized asset fields belong to the readiness closure.
+            let loaded_native_plugins = Self::load_native_play_plugins(&mut app, project_root)?;
+
             // Translate the editor's authoring world (components keyed by name) into
             // the canonical descriptor-id form the runtime loader expects. Keep the
             // per-node `scripts` tables when scripting is enabled so the loader can
@@ -270,14 +274,15 @@ impl RuntimePlayBackend {
                 if entity_count == 1 { "y" } else { "ies" }
             )));
 
-            // Load the project's native C-ABI plugins and wire any Rust scripts
-            // they carry - the same registration + wiring the standalone runtime
-            // boot performs, run here on the already-loaded play world and before
-            // the managed C# attach (native attach is single-owner over the
-            // authored pending-script fields). A missing dev dylib is a fatal,
-            // actionable error routed through `finish_failed_enter` below, so the
-            // editor process survives.
-            for name in Self::load_native_play_plugins(&mut app, project_root)? {
+            #[cfg(feature = "native-play")]
+            {
+                // Metadata is registered before readiness; callbacks run only
+                // after the ready world and its presentation are prepared.
+                acacia_runtime::NativeScriptHost::attach_authored(&mut app)
+                    .map_err(PlayError::backend)?;
+                acacia_runtime::install_pending_script_attach_pass(&mut app);
+            }
+            for name in loaded_native_plugins {
                 logs.push(PlayLog::info(format!(
                     "Loaded native plugin '{name}' for play."
                 )));
