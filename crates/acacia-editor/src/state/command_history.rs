@@ -99,6 +99,28 @@ impl EditorState {
         }
     }
 
+    pub(crate) fn same_world_nodes(&self, other: &Self) -> bool {
+        self.nodes == other.nodes
+    }
+
+    pub(crate) fn record_applied_world_edit(&mut self, label: &str, previous: &Self) {
+        if self.same_world_nodes(previous) {
+            return;
+        }
+        let mut before = previous.current_world_state();
+        // Recording an edit must not manufacture a selection change from
+        // the detached validation session.
+        before.selection = self.current_selection();
+        before.viewport_status = self.viewport_status.clone();
+        let after = self.current_world_state();
+        self.history.push(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
+            label: label.to_string(),
+            before,
+            after,
+        });
+    }
+
     pub(super) fn run_command(&mut self, command: EditorCommand) {
         let label = command.label().to_string();
         command.redo(self);

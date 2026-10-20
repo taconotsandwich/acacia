@@ -46,7 +46,6 @@ managed_routes! {
     REFLECTION_EDITOR_REFLECTION_GET_COMPONENT_TYPE_REF => "Acacia.Editor.Reflection.EditorReflection.GetComponentTypeRef";
     REFLECTION_EDITOR_REFLECTION_REGISTER_SCHEMA_PROVIDER => "Acacia.Editor.Reflection.EditorReflection.RegisterSchemaProvider";
     REFLECTION_EDITOR_REFLECTION_UNREGISTER_SCHEMA_PROVIDER => "Acacia.Editor.Reflection.EditorReflection.UnregisterSchemaProvider";
-    UNDO_EDITOR_UNDO_RECORD => "Acacia.Editor.Undo.EditorUndo.Record";
     UNDO_EDITOR_UNDO_CLEAR => "Acacia.Editor.Undo.EditorUndo.Clear";
     WORLD_WORLD_NODES_GET_VIEWPORT_STATE => "Acacia.Editor.World.WorldNodes.GetViewportState";
     WORLD_WORLD_NODES_SET_VIEWPORT_STATE => "Acacia.Editor.World.WorldNodes.SetViewportState";

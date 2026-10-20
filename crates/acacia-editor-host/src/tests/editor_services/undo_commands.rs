@@ -162,3 +162,124 @@ fn execute_refuses_operations_without_an_undo_path_before_touching_history() {
     }
     services.shutdown();
 }
+
+fn applied_rename_services() -> std::rc::Rc<crate::editor_services::EditorServices> {
+    use acacia_editor::state::{EditorState, Node, NodeDimension};
+    let mut state = EditorState::default();
+    state.new_world("assets/worlds/record.acacia");
+    state.set_nodes(vec![Node::new_with_dimension(
+        "10000000-0000-4000-8000-000000000001",
+        "After",
+        NodeDimension::General,
+    )]);
+    crate::startup::tests::services_for_session(EditorSession::from_state(state))
+}
+
+fn recorded_rename(new_name: &str) -> EditorHostRequest {
+    operation(
+        api::UNDO_EDITOR_UNDO_RECORD,
+        serde_json::json!({
+            "kind": "RenameNode", "label": "External rename", "node": "10000000-0000-4000-8000-000000000001",
+            "previousName": "Before", "newName": new_name
+        }),
+    )
+}
+
+#[test]
+fn record_preserves_the_applied_edit_and_adds_its_undo_and_redo_to_a_scope() {
+    let services = applied_rename_services();
+    let scope = services
+        .session()
+        .borrow_mut()
+        .begin_operation_scope("External edit");
+    let before = services.session().borrow().snapshot();
+    let response = dispatch(&services, recorded_rename("After"));
+    assert!(response.is_success(), "record: {response:?}");
+    assert_eq!(services.session().borrow().snapshot().nodes, before.nodes);
+    assert!(services
+        .session()
+        .borrow_mut()
+        .end_operation_scope(scope)
+        .is_success());
+    assert_eq!(
+        services.session().borrow().snapshot().undo_label,
+        "External edit"
+    );
+    assert!(dispatch(
+        &services,
+        EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO)
+    )
+    .is_success());
+    assert_eq!(
+        services.session().borrow().snapshot().nodes[0].name,
+        "Before"
+    );
+    assert!(!services.session().borrow().snapshot().can_undo);
+    assert!(dispatch(
+        &services,
+        EditorHostRequest::new(api::UNDO_EDITOR_UNDO_REDO)
+    )
+    .is_success());
+    assert_eq!(
+        services.session().borrow().snapshot().nodes[0].name,
+        "After"
+    );
+    services.shutdown();
+}
+
+#[test]
+fn record_requires_an_applied_edit_and_invalidates_redo_only_on_success() {
+    let services = applied_rename_services();
+    services.session().borrow_mut().activate_tool("move");
+    assert!(dispatch(
+        &services,
+        EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO)
+    )
+    .is_success());
+    let before = services.session().borrow().snapshot();
+    assert!(before.can_redo);
+    let invalid = dispatch(&services, recorded_rename("Not applied"));
+    assert_eq!(
+        invalid.error.unwrap().kind,
+        acacia_editor_protocol::EditorHostErrorKind::Validation
+    );
+    let after = services.session().borrow().snapshot();
+    assert_eq!(after.nodes, before.nodes);
+    assert_eq!(after.undo_label, before.undo_label);
+    assert_eq!(after.redo_label, before.redo_label);
+    let recorded = dispatch(&services, recorded_rename("After"));
+    assert!(recorded.is_success(), "{recorded:?}");
+    assert!(!services.session().borrow().snapshot().can_redo);
+    services.shutdown();
+}
+
+#[test]
+fn record_refuses_descriptors_without_a_complete_inverse() {
+    let services = applied_rename_services();
+    for kind in [
+        "CreateNode",
+        "DeleteNode",
+        "ReparentNode",
+        "AttachComponent",
+        "RemoveComponent",
+        "ImportAsset",
+        "RenameAsset",
+        "Custom",
+    ] {
+        let response = dispatch(
+            &services,
+            operation(
+                api::UNDO_EDITOR_UNDO_RECORD,
+                serde_json::json!({
+                    "kind": kind, "label": "Incomplete inverse"
+                }),
+            ),
+        );
+        assert_eq!(
+            response.error.unwrap().kind,
+            acacia_editor_protocol::EditorHostErrorKind::InvalidArguments
+        );
+        assert!(!services.session().borrow().snapshot().can_undo);
+    }
+    services.shutdown();
+}

@@ -14,6 +14,19 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::History],
         notes: ["Joins an open operation scope. Operations without an undo-capable edit handler are refused."],
     }
+    UNDO_EDITOR_UNDO_RECORD => UndoEditorUndoRecord {
+        api: "Acacia.Editor.Undo.EditorUndo.Record",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Undo(UndoRoute::UndoEditorUndoRecord)),
+        description: "Record an already-applied world edit with its supplied undo and redo data.",
+        arguments: [
+            ("operation", "object EditorOperation", true, "Operation with complete previous and new values."),
+        ],
+        result: "command result",
+        requirements: [],
+        refresh: [crate::routes::RefreshTarget::History],
+        notes: ["Validates on detached state, without applying the edit again. Joins an open operation scope. Refuses operations without a complete inverse."],
+    }
     UNDO_EDITOR_UNDO_CAN_UNDO => UndoEditorUndoCanUndo {
         api: "Acacia.Editor.Undo.EditorUndo.CanUndo",
         kind: Query,

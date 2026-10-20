@@ -40,10 +40,19 @@ fn fields(request: &EditorHostRequest) -> Result<Operation<'_>, EditorHostRespon
 pub(super) fn edit_request(
     fields: &BTreeMap<String, EditorHostValue>,
     kind: &str,
+    previous: bool,
 ) -> Result<EditorHostRequest, EditorHostResponse> {
-    let value = "newValue";
-    let name = "newName";
-    let index = "newSiblingIndex";
+    let value = if previous {
+        "previousValue"
+    } else {
+        "newValue"
+    };
+    let name = if previous { "previousName" } else { "newName" };
+    let index = if previous {
+        "previousSiblingIndex"
+    } else {
+        "newSiblingIndex"
+    };
     let (api, arguments): (&str, &[(&str, &str)]) = match kind {
         "CreateNode" => (
             api::WORLD_WORLD_NODES_CREATE_NODE,
@@ -165,7 +174,7 @@ pub(super) fn execute(
         Ok(operation) => operation,
         Err(response) => return response,
     };
-    let edit = match edit_request(fields, &kind) {
+    let edit = match edit_request(fields, &kind, false) {
         Ok(edit) => edit,
         Err(response) => return response,
     };
@@ -180,6 +189,55 @@ pub(super) fn execute(
         }
     }
     response
+}
+
+pub(super) fn record(
+    session: &mut EditorSession,
+    request: &EditorHostRequest,
+) -> EditorHostResponse {
+    let Operation {
+        fields,
+        kind,
+        label,
+    } = match fields(request) {
+        Ok(operation) => operation,
+        Err(response) => return response,
+    };
+    if !matches!(
+        kind.as_str(),
+        "RenameNode"
+            | "ReorderNode"
+            | "SetNodeEnabled"
+            | "SetTransform2D"
+            | "SetTransform3D"
+            | "SetProperty"
+    ) {
+        return invalid(format!(
+            "Record cannot reconstruct a complete inverse for editor operation '{kind}'."
+        ));
+    }
+    let undo = match edit_request(fields, &kind, true) {
+        Ok(edit) => edit,
+        Err(response) => return response,
+    };
+    let redo = match edit_request(fields, &kind, false) {
+        Ok(edit) => edit,
+        Err(response) => return response,
+    };
+    let mut draft = session.detached_edit_state();
+    let response = EditorHost::new().dispatch(&mut draft, undo);
+    if !response.is_success() {
+        return response;
+    }
+    let previous = draft.detached_edit_state();
+    let response = EditorHost::new().dispatch(&mut draft, redo);
+    if !response.is_success() {
+        return response;
+    }
+    command_response(
+        session.record_applied_world_edit(&label, &previous, &draft),
+        None,
+    )
 }
 
 fn dispatch_edit(session: &mut EditorSession, request: EditorHostRequest) -> EditorHostResponse {
