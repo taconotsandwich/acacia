@@ -797,6 +797,7 @@ dependencies = [
  "acacia-editor",
  "acacia-editor-manifest",
  "acacia-editor-protocol",
+ "acacia-editor-rs",
  "acacia-engine-packages",
  "acacia-gizmos",
  "acacia-gpu",
@@ -933,6 +934,17 @@ dependencies = [
 name = "acacia-editor-protocol"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "acacia-editor-rs"
+version = "0.1.0"
+dependencies = [
+ "acacia-dylib",
+ "acacia-editor-protocol",
+ "acacia-script-rs",
  "serde",
  "serde_json",
 ]

@@ -85,7 +85,11 @@ struct Recording {
 }
 
 impl GizmoDrawing for Recording {
-    fn draw(&mut self, batch: &GizmoBatch) -> Result<GizmoBatchResult, String> {
+    fn draw(
+        &mut self,
+        _provider: ExtensionProvider,
+        batch: &GizmoBatch,
+    ) -> Result<GizmoBatchResult, String> {
         self.batches.borrow_mut().push(batch.clone());
         Ok(GizmoBatchResult {
             shapes: vec![GizmoShape::Line {
@@ -200,6 +204,25 @@ fn draw_gizmo_runs_once_per_rendered_frame_for_a_selected_target() {
 }
 
 #[test]
+fn rust_gizmo_drawers_reach_the_viewport_drawing_backend() {
+    let render = render();
+    let mut session = turret_session();
+    let batches = install(
+        &render,
+        &[drawer(TURRET, "editor::tools", "draw_range", true, true)],
+        &[ExtensionProvider::Rust],
+        &[],
+    );
+    let dock = DockState::new();
+    let update = tick(&render, &mut session, &dock);
+    assert!(rendered_world(&update));
+    assert_eq!(batches.borrow().len(), 1);
+    assert_eq!(render.state().viewport.extension_gizmos().len(), 1);
+    assert!(update.surfaces.gizmo_errors.is_empty());
+    render.shutdown();
+}
+
+#[test]
 fn drawers_for_one_type_run_in_fixed_order() {
     let render = render();
     let mut session = turret_session();
@@ -259,7 +282,7 @@ fn drawers_for_one_type_run_in_fixed_order() {
 }
 
 #[test]
-fn a_drawer_error_and_a_rust_drawer_are_reported_once() {
+fn both_providers_draw_and_a_drawer_error_is_reported_once() {
     let render = render();
     let mut session = turret_session();
     let batches = install(
@@ -282,13 +305,11 @@ fn a_drawer_error_and_a_rust_drawer_are_reported_once() {
     assert!(batches
         .borrow()
         .iter()
-        .all(|batch| batch.runs.iter().all(|run| run.method == "DrawRange")));
-    assert_eq!(
-        errors,
-        [
-            "Gizmo drawer 'game::tools.draw_reach' has Rust metadata but no executable Rust gizmo drawer.",
-            "Gizmo drawer 'Game.Tools.DrawRange' failed",
-        ]
-    );
+        .any(|batch| batch.runs.iter().any(|run| run.method == "DrawRange")));
+    assert!(batches
+        .borrow()
+        .iter()
+        .any(|batch| batch.runs.iter().any(|run| run.method == "draw_reach")));
+    assert_eq!(errors, ["Gizmo drawer 'Game.Tools.DrawRange' failed",]);
     render.shutdown();
 }

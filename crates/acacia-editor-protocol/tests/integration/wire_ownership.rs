@@ -153,8 +153,11 @@ fn consumers_import_wire_types_from_the_protocol_crate() {
                 .collect::<String>();
             let reexports_protocol = compact.starts_with("pubuseacacia_editor_protocol")
                 || (compact.starts_with("pub(") && compact.contains(")useacacia_editor_protocol"));
+            let build_data = compact.starts_with("pubuseacacia_editor_protocol::build::{")
+                && !compact.contains('*')
+                && !contains_wire_type(&statement);
             assert!(
-                !reexports_protocol,
+                !reexports_protocol || build_data,
                 "{} re-exports the canonical protocol crate: {statement}",
                 path.display()
             );

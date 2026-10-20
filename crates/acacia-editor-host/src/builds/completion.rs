@@ -109,66 +109,78 @@ impl BuildService {
             let Ok(message) = self.platform_rx.try_recv() else {
                 break;
             };
-            match message {
-                PlatformBuildMessage::Line { job_id, line } => {
-                    line_count += 1;
-                    if self.owns(job_id, BuildKind::Platform)
-                        && job_status(session, job_id) == Some(EditorJobStatus::Running)
-                    {
-                        session.push_console_entry(ConsoleEntry::info(line, "build"));
-                        changed(update, &[EditorRefreshHint::Console]);
-                    }
+            if matches!(&message, PlatformBuildMessage::Line { .. }) {
+                line_count += 1;
+            }
+            self.apply_platform_message(session, update, message);
+        }
+    }
+
+    pub(super) fn apply_platform_message(
+        &mut self,
+        session: &mut EditorSession,
+        update: &mut BuildCompletions,
+        message: PlatformBuildMessage,
+    ) {
+        match message {
+            PlatformBuildMessage::Line { job_id, line } => {
+                if self.owns(job_id, BuildKind::Platform)
+                    && job_status(session, job_id) == Some(EditorJobStatus::Running)
+                {
+                    session.push_console_entry(ConsoleEntry::info(line, "build"));
+                    changed(update, &[EditorRefreshHint::Console]);
                 }
-                PlatformBuildMessage::Done { job_id, result } => {
-                    if !self.owns(job_id, BuildKind::Platform) {
-                        continue;
-                    }
-                    let (ended, errors) =
-                        if job_status(session, job_id) == Some(EditorJobStatus::Cancelled) {
-                            (PlayerBuildResult::Cancelled, Vec::new())
-                        } else {
-                            changed(update, &[EditorRefreshHint::Console]);
-                            match result {
-                                Ok(summary) => {
-                                    session.push_console_entry(ConsoleEntry::info(
-                                        format!("Build succeeded: {}.", summary.label),
-                                        "build",
-                                    ));
-                                    session.complete_job(job_id, "Build complete.");
-                                    (PlayerBuildResult::Succeeded, Vec::new())
-                                }
-                                Err(project::PlatformBuildError::Cancelled) => {
-                                    session.cancel_job(job_id);
-                                    (PlayerBuildResult::Cancelled, Vec::new())
-                                }
-                                Err(error) => {
-                                    session.push_console_entry(ConsoleEntry::error(
-                                        error.to_string(),
-                                        "build",
-                                    ));
-                                    session.fail_job(
-                                        job_id,
-                                        EditorCommandErrorKind::ExternalTool,
-                                        "Build failed.",
-                                    );
-                                    (PlayerBuildResult::Failed, vec![error.to_string()])
-                                }
+            }
+            PlatformBuildMessage::Done { job_id, result } => {
+                if !self.owns(job_id, BuildKind::Platform) {
+                    return;
+                }
+                let (ended, errors) =
+                    if job_status(session, job_id) == Some(EditorJobStatus::Cancelled) {
+                        (PlayerBuildResult::Cancelled, Vec::new())
+                    } else {
+                        changed(update, &[EditorRefreshHint::Console]);
+                        match result {
+                            Ok(summary) => {
+                                session.push_console_entry(ConsoleEntry::info(
+                                    format!("Build succeeded: {}.", summary.label),
+                                    "build",
+                                ));
+                                session.complete_job(job_id, "Build complete.");
+                                (PlayerBuildResult::Succeeded, Vec::new())
                             }
-                        };
-                    if let Some((_, build, started)) =
-                        self.player.take_if(|(id, _, _)| *id == job_id)
-                    {
-                        self.player_builds.push(PlayerBuildReport {
+                            Err(project::PlatformBuildError::Cancelled) => {
+                                session.cancel_job(job_id);
+                                (PlayerBuildResult::Cancelled, Vec::new())
+                            }
+                            Err(error) => {
+                                session.push_console_entry(ConsoleEntry::error(
+                                    error.to_string(),
+                                    "build",
+                                ));
+                                session.fail_job(
+                                    job_id,
+                                    EditorCommandErrorKind::ExternalTool,
+                                    "Build failed.",
+                                );
+                                (PlayerBuildResult::Failed, vec![error.to_string()])
+                            }
+                        }
+                    };
+                if let Some((_, build, started)) = self.player.take_if(|(id, _, _)| *id == job_id) {
+                    self.player_builds.push((
+                        Some(job_id),
+                        PlayerBuildReport {
                             build,
                             result: ended,
                             duration: started.elapsed(),
                             errors,
-                        });
-                    }
-                    self.finish(job_id);
-                    update.events.push(BuildEvent::Finished { job_id });
-                    changed(update, &[EditorRefreshHint::Jobs]);
+                        },
+                    ));
                 }
+                self.finish(job_id);
+                update.events.push(BuildEvent::Finished { job_id });
+                changed(update, &[EditorRefreshHint::Jobs]);
             }
         }
     }

@@ -179,6 +179,9 @@ pub enum EditorProjectError {
     #[error("dotnet build failed: {0}")]
     DotnetBuildFailed(String),
 
+    #[error("Rust editor build failed: {0}")]
+    RustEditorBuildFailed(String),
+
     #[error("Acacia.SourceGenerator build failed: {0}")]
     SourceGeneratorBuildFailed(String),
 

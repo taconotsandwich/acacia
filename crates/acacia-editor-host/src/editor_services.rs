@@ -21,9 +21,11 @@ use crate::render_coordinator::{
 use crate::viewport_contract::ViewportRenderer;
 use crate::viewport_input::ViewportInput;
 
+mod build_pipeline;
 mod extensions;
 mod overlays;
 mod player_build;
+mod rust_extensions;
 mod tools;
 mod windows;
 
@@ -59,12 +61,14 @@ pub struct EditorServices {
     extensions_active: Cell<bool>,
     extension_invocations: RefCell<crate::managed_editor::ExtensionInvocations>,
     pending_extension_reload: RefCell<Option<crate::builds::EditorExtensionReload>>,
+    rust_editor: RefCell<Option<Rc<acacia_editor_rs::LoadedEditorImage>>>,
     extension_windows: RefCell<windows::ExtensionWindows>,
     viewport_overlays: RefCell<overlays::ViewportOverlays>,
     extension_tool: RefCell<tools::ExtensionTool>,
     /// Routes dispatched so far, to tell whether a managed callback changed
     /// the session.
     route_dispatches: Cell<u64>,
+    build_request: Cell<bool>,
     #[cfg(feature = "editor-package-acacia-input")]
     gamepads: RefCell<Option<crate::play_gamepads::PlayGamepads>>,
     shut_down: Cell<bool>,
@@ -117,10 +121,12 @@ impl EditorServices {
             extensions_active: Cell::new(false),
             extension_invocations: RefCell::default(),
             pending_extension_reload: RefCell::default(),
+            rust_editor: RefCell::default(),
             extension_windows: RefCell::default(),
             viewport_overlays: RefCell::default(),
             extension_tool: RefCell::default(),
             route_dispatches: Cell::new(0),
+            build_request: Cell::new(false),
             #[cfg(feature = "editor-package-acacia-input")]
             gamepads: RefCell::default(),
             shut_down: Cell::new(false),

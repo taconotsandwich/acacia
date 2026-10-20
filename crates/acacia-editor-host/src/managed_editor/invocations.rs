@@ -26,6 +26,7 @@ pub struct ExtensionInvocations {
 pub struct LoadedEditorDeclarations {
     pub document: ManagedEditorDeclarations,
     pub invocations: ExtensionInvocations,
+    pub rust_image: Option<acacia_project::native_plugins::editor_image::EditorImage>,
 }
 
 impl LoadedEditorDeclarations {
@@ -54,6 +55,7 @@ impl LoadedEditorDeclarations {
         Self {
             document,
             invocations,
+            rust_image: None,
         }
     }
 
@@ -67,6 +69,9 @@ impl LoadedEditorDeclarations {
     ) -> Result<(), DeclarationError> {
         self.document
             .append(other.document, producer, other_producer)?;
+        if other.rust_image.is_some() {
+            self.rust_image = other.rust_image;
+        }
         self.invocations.coreclr |= other.invocations.coreclr;
         for (id, provider) in other.invocations.commands {
             insert(&mut self.invocations.commands, &id, provider);

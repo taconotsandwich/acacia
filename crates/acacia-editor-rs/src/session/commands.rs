@@ -1,0 +1,126 @@
+use acacia_script_rs::editor::{EditorDeclarationKind, EDITOR_CALLBACKS, EDITOR_DECLARATIONS};
+use serde_json::{json, Value};
+
+use super::{catch_callback, invoke_callback, EditorPluginSession};
+
+impl EditorPluginSession {
+    pub(super) fn has_command(&self, id: &str) -> bool {
+        has_command(id)
+    }
+
+    pub(super) fn disabled_commands(&self) -> Value {
+        let mut validators: Vec<_> = EDITOR_CALLBACKS
+            .iter()
+            .filter(|callback| callback.kind == "validator")
+            .collect();
+        validators.sort_by_key(|callback| (callback.type_name, callback.method));
+        let mut disabled = Vec::new();
+        let mut failures = Vec::new();
+        for validator in validators {
+            if disabled.contains(&validator.method) {
+                continue;
+            }
+            match catch_callback(|| (validator.invoke)("")) {
+                Ok(value) if value == "true" => {}
+                Ok(value) if value == "false" => disabled.push(validator.method),
+                result => {
+                    let error = result
+                        .err()
+                        .unwrap_or_else(|| "Expected a boolean validator result".into());
+                    failures.push(format!(
+                        "Rust editor menu validator for '{}' failed: {error}",
+                        validator.method
+                    ));
+                    disabled.push(validator.method);
+                }
+            }
+        }
+        json!({"disabled": disabled, "failures": failures})
+    }
+}
+
+fn has_command(id: &str) -> bool {
+    EDITOR_DECLARATIONS.iter().any(
+        |entry| matches!(entry.kind, EditorDeclarationKind::Command(command) if command.id == id),
+    ) && EDITOR_CALLBACKS
+        .iter()
+        .filter(|callback| {
+            callback.kind == "command" && callback.type_name.is_empty() && callback.method == id
+        })
+        .count()
+        == 1
+}
+
+pub(super) fn execute(context: &Value) -> Result<Value, String> {
+    let id = context
+        .as_str()
+        .or_else(|| context["commandId"].as_str())
+        .ok_or("Missing command id")?;
+    if !has_command(id) {
+        return Err(format!("No executable Rust command handler for '{id}'"));
+    }
+    let arguments = if context.is_string() {
+        json!({"commandId": id, "arguments": {}})
+    } else {
+        context.clone()
+    };
+    invoke_callback("command", "", id, &arguments.to_string())?;
+    Ok(Value::Null)
+}
+
+pub(crate) fn dispatch(route: &str, arguments: &Value) -> Option<Result<Value, String>> {
+    match route.strip_prefix("Acacia.Editor.Windows.EditorCommands.")? {
+        "Execute" => Some(execute(
+            arguments
+                .get("context")
+                .filter(|context| context.is_object())
+                .unwrap_or(&arguments["commandId"]),
+        )),
+        method @ ("GetRegisteredCommands"
+        | "Search"
+        | "GetRegisteredMenuItems"
+        | "GetRegisteredShortcuts") => Some(query(method, arguments)),
+        _ => None,
+    }
+}
+
+fn query(method: &str, arguments: &Value) -> Result<Value, String> {
+    let mut document = acacia_script_rs::editor::document::declarations_from(&EDITOR_DECLARATIONS);
+    let encoded = match method {
+        "GetRegisteredMenuItems" => {
+            document
+                .menu_items
+                .sort_by(|left, right| (left.order, &left.path).cmp(&(right.order, &right.path)));
+            serde_json::to_value(document.menu_items)
+        }
+        "GetRegisteredShortcuts" => serde_json::to_value(document.shortcuts),
+        _ => {
+            document.commands.sort_by(|left, right| {
+                (&left.category, &left.display_name, &left.id).cmp(&(
+                    &right.category,
+                    &right.display_name,
+                    &right.id,
+                ))
+            });
+            if method == "Search" {
+                let query = arguments["query"]
+                    .as_str()
+                    .ok_or("Missing command query")?
+                    .trim()
+                    .to_lowercase();
+                document.commands.retain(|command| {
+                    [
+                        &command.id,
+                        &command.display_name,
+                        &command.category,
+                        &command.description,
+                    ]
+                    .into_iter()
+                    .any(|value| value.to_lowercase().contains(&query))
+                });
+            }
+            serde_json::to_value(document.commands)
+        }
+    };
+    encoded.map_err(|error| error.to_string())
+}

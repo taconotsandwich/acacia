@@ -9,6 +9,10 @@ use super::EditorServices;
 use crate::builds::{PlayerBuild, PlayerBuildReport, PlayerBuildResult};
 
 impl EditorServices {
+    /// `Build.BuildPlayer`: the agent's direct `acacia build` call, which
+    /// also builds headless players, needs no platform-build package, and
+    /// answers with the CLI's output line. It runs the same build processor
+    /// lifecycle as `BuildPipeline.Build` and holds the same build slot.
     pub(crate) fn build_player_route(
         &self,
         host: &EditorHost,
@@ -18,12 +22,12 @@ impl EditorServices {
         if self.session.borrow().project_path().is_empty() {
             return host.dispatch_spec(&mut self.session.borrow_mut(), spec, request);
         }
-        if self.background.is_building() || self.editor_events.build_pending() {
+        let Some(_claim) = self.claim_player_build() else {
             return self.refuse_player_build(
                 "A build is already running.".into(),
                 EditorCommandErrorKind::State,
             );
-        }
+        };
         let target = match request.arguments.get("target") {
             Some(EditorHostValue::String(target)) => target.as_str(),
             _ => std::env::consts::OS,

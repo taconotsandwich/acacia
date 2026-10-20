@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use std::thread::JoinHandle;
 
+use super::PlatformBuilder;
 use acacia_editor::project::{
     self, BuildCancelHandle, BuildOutcome, BuildScriptsParams, EditorProjectError,
 };
@@ -90,15 +91,32 @@ pub(super) fn spawn_native_plugin_build_thread(
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let manifest = acacia_project::manifest::ProjectManifest::load(&project_dir)
                 .map_err(|error| NativePluginBuildFailure::Message(error.to_string()))?;
-            acacia_project::native_plugins::build_runtime_plugins(&project_dir, &manifest, &|| {
-                cancel.is_cancelled()
-            })
+            let mut artifacts = acacia_project::native_plugins::build_runtime_plugins(
+                &project_dir,
+                &manifest,
+                &|| cancel.is_cancelled(),
+            )
             .map_err(|error| match error {
                 acacia_project::native_plugins::NativePluginError::BuildCancelled { .. } => {
                     NativePluginBuildFailure::Cancelled
                 }
                 error => NativePluginBuildFailure::Message(error.to_string()),
-            })
+            })?;
+            if let Some(image) = acacia_project::native_plugins::editor_image::build(
+                &project_dir,
+                &manifest,
+                &|| cancel.is_cancelled(),
+            )
+            .map_err(|error| {
+                if cancel.is_cancelled() {
+                    NativePluginBuildFailure::Cancelled
+                } else {
+                    NativePluginBuildFailure::Message(error)
+                }
+            })? {
+                artifacts.push(image.library);
+            }
+            Ok::<_, NativePluginBuildFailure>(artifacts)
         }));
         let completion = match result {
             Ok(Ok(artifacts)) => NativePluginBuildCompletion::Success {
@@ -132,11 +150,12 @@ pub(super) fn spawn_platform_build_thread(
     job_id: EditorJobId,
     params: project::PlatformBuildParams,
     cancel: BuildCancelHandle,
+    builder: std::sync::Arc<dyn PlatformBuilder>,
 ) -> JoinHandle<()> {
     std::thread::spawn(move || {
         let line_tx = tx.clone();
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            project::run_platform_build_blocking(&params, &cancel, |line| {
+            builder.run(&params, &cancel, &mut |line| {
                 let _ = line_tx.send(PlatformBuildMessage::Line { job_id, line });
             })
         }));

@@ -3,16 +3,14 @@
 //! A project's plugin crate declares its editor surface the way it declares
 //! scripts: as plain `'static` data appended to a linkme distributed slice.
 //! [`EDITOR_DECLARATIONS`] is the editor twin of
-//! [`crate::__private::SCRIPT_RECORD_BUILDERS`] - a plugin compiled into the
-//! same cargo graph as the host contributes `'static` entries, and the host
-//! walks the slice once at startup.
+//! [`crate::__private::SCRIPT_RECORD_BUILDERS`]. The image's renderer exports
+//! the declarations as the same document the C# editor emits.
 //!
-//! Nothing here knows about the editor, serde, or JSON. A declaration is
-//! `&'static str`, `i32`, `bool` and `&'static [_]` fields only, so this module stays
-//! `no_std`, allocates nothing, and keeps a plugin free of any dependency on an
-//! editor crate. The editor host owns the translation: it turns the slice into
-//! the same declaration document the C# editor emits, so a Rust plugin and a
-//! C# plugin reach the editor through one shape and one decoder.
+//! Declarations remain plain data, available without std or editor engine
+//! dependencies. The optional std renderer owns JSON translation. Attributes
+//! also emit executable registrations in [`EDITOR_CALLBACKS`]; these run only
+//! in an editor-only image, through acacia-editor-rs's session context. A game's
+//! Play image supplies metadata, never executable editor callbacks.
 //!
 //! A declaration is one `static` element of the slice. `linkme` is re-exported
 //! below so the plugin needs a dependency on this crate only, and
@@ -43,6 +41,11 @@
 //! compile it, or linkme's duplicate-slice guard rejects the merged binary.
 
 use ::linkme::distributed_slice;
+mod gizmo;
+pub use gizmo::{EditorGizmoCallback, GizmoInput, GizmoTarget, GizmoType, EDITOR_GIZMO_CALLBACKS};
+
+#[cfg(feature = "std")]
+pub mod document;
 
 mod build;
 pub use build::{BuildConfiguration, BuildProfile, BuildProfileId, BuildTarget};
@@ -52,21 +55,23 @@ pub use asset_changes::{AssetChangeEvent, AssetChangeKind, AssetChanges};
 /// The linkme re-export a plugin's `#[linkme(crate = ...)]` names, so declaring
 /// an editor extension needs a dependency on this crate only.
 pub use ::linkme;
+pub use acacia_core::AssetId;
 
 /// The declaration attributes: the code and play-mode hooks, menu items,
 /// shortcuts, gizmo drawers, overlays and settings pages. Each appends to
 /// [`EDITOR_DECLARATIONS`] like a hand-written declaration.
 pub use acacia_script_rs_derive::{
-    draw_gizmo, editor_window, menu_item, on_code_deinitializing, on_code_initializing,
-    on_code_loaded, on_code_unloading, on_entering_edit_mode, on_exiting_edit_mode,
-    on_exiting_play_mode, overlay, settings_page, shortcut,
+    asset_postprocessor, build_processor, draw_gizmo, editor_tool, editor_window, menu_item,
+    on_code_deinitializing, on_code_initializing, on_code_loaded, on_code_unloading,
+    on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode, overlay, settings_page,
+    shortcut,
 };
 
 /// One editor extension, declared by one plugin.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct EditorDeclaration {
-    /// The declaring plugin's name. A Rust plugin is compiled into the host
-    /// binary and has no assembly file, so this name is what the host reports
+    /// The declaring plugin's name. A Rust plugin has no managed assembly
+    /// file, so this name is what the host reports
     /// in place of the managed side's loaded assembly name.
     pub plugin: &'static str,
     /// What the plugin declares.
@@ -320,63 +325,6 @@ pub struct EditorGizmoDrawer {
     pub not_selected: bool,
 }
 
-/// The selection states a gizmo drawer runs in, and the one it is called for.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct GizmoType(u8);
-
-impl GizmoType {
-    /// The node is selected.
-    pub const SELECTED: Self = Self(1);
-    /// The node is not selected.
-    pub const NOT_SELECTED: Self = Self(2);
-
-    /// Whether every state in `other` is in `self`.
-    pub const fn contains(self, other: Self) -> bool {
-        self.0 & other.0 == other.0
-    }
-}
-
-impl core::ops::BitOr for GizmoType {
-    type Output = Self;
-
-    fn bitor(self, other: Self) -> Self {
-        Self(self.0 | other.0)
-    }
-}
-
-/// A read-only view of one node's authored values, the target a gizmo drawer
-/// draws for. In edit mode there is no live instance of `T`.
-#[derive(Clone, Copy, Debug)]
-pub struct GizmoTarget<'a, T> {
-    node: &'a str,
-    position: [f32; 3],
-    rotation: [f32; 4],
-    scale: [f32; 3],
-    component: core::marker::PhantomData<fn() -> T>,
-}
-
-impl<T> GizmoTarget<'_, T> {
-    /// The node's id.
-    pub fn node(&self) -> &str {
-        self.node
-    }
-
-    /// The node's world position.
-    pub fn position(&self) -> [f32; 3] {
-        self.position
-    }
-
-    /// The node's world rotation, as a quaternion `[x, y, z, w]`.
-    pub fn rotation(&self) -> [f32; 4] {
-        self.rotation
-    }
-
-    /// The node's world scale.
-    pub fn scale(&self) -> [f32; 3] {
-        self.scale
-    }
-}
-
 /// A page of the settings window, listed under its path.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct EditorSettingsPage {
@@ -401,3 +349,19 @@ pub struct EditorSettingsPage {
 /// order-sensitive.
 #[distributed_slice]
 pub static EDITOR_DECLARATIONS: [EditorDeclaration] = [..];
+
+/// Executable registration emitted beside its declaration by an attribute.
+/// The host never reads function pointers from a game image.
+#[doc(hidden)]
+pub struct EditorCallback {
+    pub plugin: &'static str,
+    pub order: i32,
+    pub kind: &'static str,
+    pub type_name: &'static str,
+    pub method: &'static str,
+    pub invoke: fn(&str) -> Result<alloc::string::String, alloc::string::String>,
+}
+
+#[distributed_slice]
+#[doc(hidden)]
+pub static EDITOR_CALLBACKS: [EditorCallback] = [..];

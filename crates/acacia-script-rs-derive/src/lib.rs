@@ -55,6 +55,7 @@ extern crate proc_macro;
 use proc_macro::TokenStream;
 
 mod editor;
+mod editor_runtime;
 mod editor_types;
 mod emit;
 mod parse;
@@ -196,4 +197,22 @@ pub fn settings_page(attr: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn shortcut(attr: TokenStream, item: TokenStream) -> TokenStream {
     editor::shortcut(attr.into(), item.into()).into()
+}
+
+/// Declare a Default-constructible EditorTool implementation and its callbacks.
+#[proc_macro_attribute]
+pub fn editor_tool(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_runtime::tool(attr.into(), item.into()).into()
+}
+
+/// Declare a Default-constructible BuildProcessor implementation.
+#[proc_macro_attribute]
+pub fn build_processor(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_runtime::processor("BuildProcessor", attr.into(), item.into()).into()
+}
+
+/// Declare a Default-constructible AssetPostprocessor implementation.
+#[proc_macro_attribute]
+pub fn asset_postprocessor(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_runtime::processor("AssetPostprocessor", attr.into(), item.into()).into()
 }

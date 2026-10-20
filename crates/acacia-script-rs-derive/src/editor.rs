@@ -1,11 +1,8 @@
 //! The editor declaration attributes: the code and play-mode hooks,
 //! `#[menu_item]`, `#[shortcut]` and `#[draw_gizmo]`.
 //!
-//! Each attribute leaves its function untouched and appends `'static`
-//! declarations to `::acacia_script_rs::editor::EDITOR_DECLARATIONS`, the same
-//! slice a hand-written declaration joins. The function itself is only named
-//! by a signature check: the editor reads a Rust plugin's declarations from
-//! its emitted document and never calls into the plugin.
+//! Attributes emit one declaration and its executable registration. Function
+//! pointers stay in the editor image; hosts consume only declaration JSON.
 
 use proc_macro2::TokenStream;
 use quote::quote;
@@ -15,10 +12,17 @@ use syn::{Expr, ExprLit, Lit, Token};
 
 pub(crate) type Args = Punctuated<Expr, Token![,]>;
 
+#[derive(Clone, Copy)]
+enum Signature {
+    Plain,
+    Gizmo,
+    Menu,
+}
+
 /// Expand a hook attribute: `label` is how errors spell it, `kind` the
 /// document's camelCase hook kind.
 pub fn hook(label: &str, kind: &str, attr: TokenStream, item: TokenStream) -> TokenStream {
-    expand(label, attr, item, true, |args, function| {
+    expand(label, attr, item, Signature::Plain, |args, function| {
         let mut order = None;
         for arg in args {
             match named_argument(&arg) {
@@ -35,17 +39,26 @@ pub fn hook(label: &str, kind: &str, attr: TokenStream, item: TokenStream) -> To
         }
         let order = order.unwrap_or(0);
         let method = function.sig.ident.to_string();
-        Ok((
-            quote!(fn()),
-            declaration(quote! {
-                Hook(::acacia_script_rs::editor::EditorHook {
-                    kind: #kind,
-                    type_name: ::core::module_path!(),
-                    method: #method,
-                    order: #order,
-                })
+        let ident = &function.sig.ident;
+        let callback = callback(
+            kind,
+            quote!(::core::module_path!()),
+            &method,
+            quote!(|_| {
+                #ident();
+                ::core::result::Result::Ok(::core::default::Default::default())
             }),
-        ))
+            order,
+        );
+        let declaration = declaration(quote! {
+            Hook(::acacia_script_rs::editor::EditorHook {
+                kind: #kind,
+                type_name: ::core::module_path!(),
+                method: #method,
+                order: #order,
+            })
+        });
+        Ok((quote!(fn()), quote!(#declaration #callback)))
     })
 }
 
@@ -56,9 +69,9 @@ pub fn hook(label: &str, kind: &str, attr: TokenStream, item: TokenStream) -> To
 pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
     const LABEL: &str = "#[menu_item]";
     const USAGE: &str = "#[menu_item] takes a menu path, then an optional `order = <integer>` \
-                         and `shortcut = \"<chord>\"`, as in #[menu_item(\"Tools/Bake\", order = 10)]";
+                         `shortcut = \"<chord>\"` and `validate = <bool>`, as in #[menu_item(\"Tools/Bake\", order = 10)]";
     let call_site = attr.clone();
-    expand(LABEL, attr, item, true, |args, function| {
+    expand(LABEL, attr, item, Signature::Menu, |args, function| {
         let mut args = args.into_iter();
         let path = match args.next() {
             Some(Expr::Lit(ExprLit {
@@ -70,6 +83,7 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
         };
         let mut order = None;
         let mut shortcut = None;
+        let mut validate = None;
         for arg in args {
             match named_argument(&arg) {
                 Some((name, value)) if name == "order" && order.is_none() => {
@@ -77,6 +91,15 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
                 }
                 Some((name, value)) if name == "shortcut" && shortcut.is_none() => {
                     shortcut = Some(string_value("shortcut", value)?)
+                }
+                Some((
+                    name,
+                    Expr::Lit(ExprLit {
+                        lit: Lit::Bool(value),
+                        ..
+                    }),
+                )) if name == "validate" && validate.is_none() => {
+                    validate = Some(value.value);
                 }
                 _ => return Err(syn::Error::new_spanned(arg, USAGE)),
             }
@@ -92,6 +115,24 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
         }
         let segments: Vec<&str> = value.split('/').collect();
         let command_id = format!("menu:{value}");
+        let ident = &function.sig.ident;
+        if validate.unwrap_or(false) {
+            let callback = callback(
+                "validator",
+                quote!(::core::concat!(
+                    ::core::module_path!(),
+                    "::",
+                    ::core::stringify!(#ident)
+                )),
+                &command_id,
+                quote!(|_| ::core::result::Result::Ok(
+                    if #ident() { "true" } else { "false" }.into()
+                )),
+                0,
+            );
+            return Ok((quote!(fn() -> bool), callback));
+        }
+        let callback = command_callback(&command_id, ident);
         let display_name = segments[segments.len() - 1];
         let category = segments[0];
         let command = declaration(quote! {
@@ -144,7 +185,7 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
                 })
             })
         });
-        Ok((quote!(fn()), quote! { #command #entry #shortcut }))
+        Ok((quote!(fn()), quote! { #command #entry #shortcut #callback }))
     })
 }
 
@@ -152,10 +193,10 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// nodes carrying the script `Type`, in one or both selection states.
 pub fn draw_gizmo(attr: TokenStream, item: TokenStream) -> TokenStream {
     const LABEL: &str = "#[draw_gizmo]";
-    const USAGE: &str = "#[draw_gizmo] takes a script type, then `selected`, `not_selected` or \
-                         both, as in #[draw_gizmo(Turret, selected)]";
+    const USAGE: &str = "#[draw_gizmo] takes a marker type, `selected`, `not_selected` or both, \
+                         and optional `component_id = \"game_crate::Type\"`, as in #[draw_gizmo(Turret, selected)]";
     let call_site = attr.clone();
-    expand(LABEL, attr, item, false, |args, function| {
+    expand(LABEL, attr, item, Signature::Gizmo, |args, function| {
         let mut args = args.into_iter();
         let component = match args.next() {
             Some(Expr::Path(path)) if path.qself.is_none() => path.path,
@@ -163,7 +204,14 @@ pub fn draw_gizmo(attr: TokenStream, item: TokenStream) -> TokenStream {
             None => return Err(syn::Error::new_spanned(call_site, USAGE)),
         };
         let (mut selected, mut not_selected) = (false, false);
+        let mut component_id = None;
         for arg in args {
+            if let Some((name, value)) = named_argument(&arg) {
+                if name == "component_id" && component_id.is_none() {
+                    component_id = Some(string_value("component_id", value)?);
+                    continue;
+                }
+            }
             let state = match &arg {
                 Expr::Path(path) if path.path.is_ident("selected") => &mut selected,
                 Expr::Path(path) if path.path.is_ident("not_selected") => &mut not_selected,
@@ -182,9 +230,13 @@ pub fn draw_gizmo(attr: TokenStream, item: TokenStream) -> TokenStream {
             .map(|segment| segment.ident.to_string())
             .unwrap_or_default();
         let method = function.sig.ident.to_string();
+        let component_id = component_id.map_or_else(
+            || quote!(::core::concat!(::core::env!("CARGO_CRATE_NAME"), "::", #script)),
+            |id| quote!(#id),
+        );
         let declarations = declaration(quote! {
             GizmoDrawer(::acacia_script_rs::editor::EditorGizmoDrawer {
-                component: ::core::concat!(::core::env!("CARGO_CRATE_NAME"), "::", #script),
+                component: #component_id,
                 type_name: ::core::module_path!(),
                 method: #method,
                 selected: #selected,
@@ -197,7 +249,20 @@ pub fn draw_gizmo(attr: TokenStream, item: TokenStream) -> TokenStream {
                 ::acacia_script_rs::editor::GizmoType,
             )
         };
-        Ok((signature, declarations))
+        let ident = &function.sig.ident;
+        let callback = quote! {
+            const _: () = {
+                #[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_GIZMO_CALLBACKS)]
+                #[linkme(crate = ::acacia_script_rs::editor::linkme)]
+                static CALLBACK: ::acacia_script_rs::editor::EditorGizmoCallback = ::acacia_script_rs::editor::EditorGizmoCallback {
+                    plugin: ::core::env!("CARGO_CRATE_NAME"),
+                    type_name: ::core::module_path!(),
+                    method: #method,
+                    invoke: |input, kind| #ident(::acacia_script_rs::editor::GizmoTarget::from_input(input), kind),
+                };
+            };
+        };
+        Ok((signature, quote!(#declarations #callback)))
     })
 }
 
@@ -209,7 +274,7 @@ pub fn shortcut(attr: TokenStream, item: TokenStream) -> TokenStream {
     const USAGE: &str = "#[shortcut] takes a command id and a chord, then an optional \
                          `context = \"<window id>\"`, as in #[shortcut(\"acme.next\", \"Tab\")]";
     let call_site = attr.clone();
-    expand(LABEL, attr, item, true, |args, function| {
+    expand(LABEL, attr, item, Signature::Plain, |args, function| {
         let mut args = args.into_iter();
         let mut text = || match args.next() {
             Some(Expr::Lit(ExprLit {
@@ -250,8 +315,22 @@ pub fn shortcut(attr: TokenStream, item: TokenStream) -> TokenStream {
                 context: #context,
             })
         });
-        Ok((quote!(fn()), quote! { #command #shortcut }))
+        let callback = command_callback(&command_id, &function.sig.ident);
+        Ok((quote!(fn()), quote! { #command #shortcut #callback }))
     })
+}
+
+fn command_callback(id: &str, ident: &syn::Ident) -> TokenStream {
+    callback(
+        "command",
+        quote!(""),
+        id,
+        quote!(|_| {
+            #ident();
+            ::core::result::Result::Ok(::core::default::Default::default())
+        }),
+        0,
+    )
 }
 
 /// Parse the arguments and the function, check its shape, and emit it beside
@@ -262,11 +341,11 @@ fn expand(
     label: &str,
     attr: TokenStream,
     item: TokenStream,
-    plain: bool,
+    shape: Signature,
     declarations: impl FnOnce(Args, &syn::ItemFn) -> syn::Result<(TokenStream, TokenStream)>,
 ) -> TokenStream {
     let expanded = syn::parse2::<syn::ItemFn>(item.clone()).and_then(|function| {
-        check_signature(label, &function.sig, plain)?;
+        check_signature(label, &function.sig, shape)?;
         let args = Args::parse_terminated.parse2(attr)?;
         let (signature, declarations) = declarations(args, &function)?;
         let ident = &function.sig.ident;
@@ -302,7 +381,33 @@ pub(crate) fn declaration(kind: TokenStream) -> TokenStream {
     }
 }
 
-fn check_signature(label: &str, sig: &syn::Signature, plain: bool) -> syn::Result<()> {
+pub(crate) fn callback(
+    kind: &str,
+    type_name: TokenStream,
+    method: &str,
+    invoke: TokenStream,
+    order: i32,
+) -> TokenStream {
+    quote! {
+        const _: () = {
+            #[::acacia_script_rs::editor::linkme::distributed_slice(
+                ::acacia_script_rs::editor::EDITOR_CALLBACKS
+            )]
+            #[linkme(crate = ::acacia_script_rs::editor::linkme)]
+            static __ACACIA_EDITOR_CALLBACK: ::acacia_script_rs::editor::EditorCallback =
+                ::acacia_script_rs::editor::EditorCallback {
+                    plugin: ::core::env!("CARGO_CRATE_NAME"),
+                    order: #order,
+                    kind: #kind,
+                    type_name: #type_name,
+                    method: #method,
+                    invoke: #invoke,
+                };
+        };
+    }
+}
+
+fn check_signature(label: &str, sig: &syn::Signature, shape: Signature) -> syn::Result<()> {
     let name = &sig.ident;
     if !sig.generics.params.is_empty() || sig.generics.where_clause.is_some() {
         return Err(syn::Error::new_spanned(
@@ -316,7 +421,11 @@ fn check_signature(label: &str, sig: &syn::Signature, plain: bool) -> syn::Resul
             matches!(ty.as_ref(), syn::Type::Tuple(tuple) if tuple.elems.is_empty())
         }
     };
-    if plain && (!sig.inputs.is_empty() || !unit_return || sig.asyncness.is_some()) {
+    let menu_bool = matches!(shape, Signature::Menu)
+        && matches!(&sig.output, syn::ReturnType::Type(_, ty)
+            if matches!(ty.as_ref(), syn::Type::Path(path) if path.path.is_ident("bool")));
+    let plain = !matches!(shape, Signature::Gizmo);
+    if plain && (!sig.inputs.is_empty() || !(unit_return || menu_bool) || sig.asyncness.is_some()) {
         return Err(syn::Error::new_spanned(
             sig,
             format!("{label} function `{name}` must take no parameters and return nothing"),
@@ -332,7 +441,7 @@ fn check_signature(label: &str, sig: &syn::Signature, plain: bool) -> syn::Resul
 }
 
 /// The name and value of a `name = <expr>` argument.
-fn named_argument(arg: &Expr) -> Option<(&syn::Ident, &Expr)> {
+pub(crate) fn named_argument(arg: &Expr) -> Option<(&syn::Ident, &Expr)> {
     match arg {
         Expr::Assign(assign) => match assign.left.as_ref() {
             Expr::Path(path) => path
@@ -345,7 +454,7 @@ fn named_argument(arg: &Expr) -> Option<(&syn::Ident, &Expr)> {
     }
 }
 
-fn string_value(name: &str, expr: &Expr) -> syn::Result<String> {
+pub(crate) fn string_value(name: &str, expr: &Expr) -> syn::Result<String> {
     match expr {
         Expr::Lit(ExprLit {
             lit: Lit::Str(text),
@@ -358,7 +467,7 @@ fn string_value(name: &str, expr: &Expr) -> syn::Result<String> {
     }
 }
 
-fn order_value(expr: &Expr) -> syn::Result<i32> {
+pub(crate) fn order_value(expr: &Expr) -> syn::Result<i32> {
     const USAGE: &str = "`order` takes an integer literal";
     let (negated, inner) = match expr {
         Expr::Unary(syn::ExprUnary {

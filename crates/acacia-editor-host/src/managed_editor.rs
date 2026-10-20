@@ -15,7 +15,7 @@ mod invocations;
 mod snapshots;
 pub(crate) use snapshots::window_snapshot;
 mod tools;
-pub use gizmos::ManagedGizmoDrawing;
+pub use gizmos::EditorGizmoDrawing;
 pub use snapshots::{open_windows, viewport_overlays, ManagedWindowContent, ViewportOverlayState};
 pub use tools::{
     activate_tool, draw_tool, tool_available, tool_key, tool_pointer, ToolModifiers, ToolPointer,

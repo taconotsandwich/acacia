@@ -158,6 +158,7 @@ fn dispatch_live(
     dock_changed: &mut bool,
 ) -> EditorHostResponse {
     match arguments {
+        LiveArguments::BuildPipelineBuild(request) => services.build_pipeline_build(request),
         LiveArguments::ViewportRenderFrame { width, height } => {
             capture(services, metrics, LiveSurface::Viewport, width, height)
         }

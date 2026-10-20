@@ -54,7 +54,9 @@ impl EditorServices {
     pub fn initialize_extensions(self: &Rc<Self>, strict: bool) -> Result<(), String> {
         let _host = self.extension_scope();
         let loaded = match self.project_root() {
-            Some(project) => load_project_editor_declarations(&project, None),
+            Some(project) => {
+                load_project_editor_declarations(&project, None, &|| self.shutdown_rust_editor())
+            }
             None => load_builtin_editor_declarations(),
         };
         let declarations = match loaded {
@@ -111,7 +113,8 @@ impl EditorServices {
             .project_root()
             .ok_or_else(|| ManagedEditorLoadError::Project("No project is open".into()))?;
         let _host = self.extension_scope();
-        let declarations = load_project_editor_declarations(&project, assembly)?;
+        let declarations =
+            load_project_editor_declarations(&project, assembly, &|| self.shutdown_rust_editor())?;
         self.install_extensions(declarations)
             .map_err(ManagedEditorLoadError::Project)?;
         Ok(Some(manifest))
@@ -131,6 +134,7 @@ impl EditorServices {
     }
 
     pub fn install_extensions(&self, loaded: LoadedEditorDeclarations) -> Result<(), String> {
+        let rust_editor = self.prepare_rust_editor(loaded.rust_image.as_ref(), &loaded.document)?;
         self.session
             .borrow_mut()
             .close_operation_scopes(0, "the editor extension code reloaded");
@@ -182,11 +186,14 @@ impl EditorServices {
             .set_extension_gizmos(crate::render_coordinator::gizmos::ExtensionGizmos::new(
                 &declarations.gizmos,
                 loaded.invocations.gizmos(),
-                Box::new(crate::managed_editor::ManagedGizmoDrawing::default()),
+                Box::new(crate::managed_editor::EditorGizmoDrawing::new(
+                    rust_editor.clone(),
+                )),
             ));
         *self.managed_editor.borrow_mut() = declarations;
         *self.extension_invocations.borrow_mut() = loaded.invocations;
-        self.connect_editor_events();
+        self.replace_rust_editor(rust_editor);
+        self.connect_extension_events();
         *self.extension_windows.borrow_mut() = Default::default();
         self.viewport_overlays.borrow_mut().reset_session();
         self.reset_extension_tool();
@@ -209,9 +216,17 @@ impl EditorServices {
         }
         match self.extension_invocations.borrow().command(id)? {
             ExtensionProvider::CoreClr => Ok(()),
-            ExtensionProvider::Rust => Err(format!(
-                "Editor command '{id}' has Rust metadata but no executable Rust command handler."
-            )),
+            ExtensionProvider::Rust => {
+                let image = self.rust_editor.borrow().clone();
+                if let Some(image) = image {
+                    if image.call("hasCommand", id.into(), None)?.as_bool() == Some(true) {
+                        return Ok(());
+                    }
+                }
+                Err(format!(
+                    "Editor command '{id}' has Rust metadata but no executable Rust command handler."
+                ))
+            }
         }
     }
 
@@ -230,7 +245,13 @@ impl EditorServices {
         }
         let result = {
             let _host = self.extension_scope();
-            crate::managed_editor::execute_command(id).map_err(|error| error.to_string())
+            let provider = self.extension_invocations.borrow().command(id)?;
+            match provider {
+                ExtensionProvider::CoreClr => {
+                    crate::managed_editor::execute_command(id).map_err(|error| error.to_string())
+                }
+                ExtensionProvider::Rust => self.call_rust_editor("command", id.into()).map(|_| ()),
+            }
         };
         self.editor_events.invalidate_menu_state();
         let windows = self.refresh_managed_windows();
@@ -245,6 +266,7 @@ impl EditorServices {
     pub(super) fn shutdown_extensions(&self) {
         self.render.set_extension_gizmos(None);
         self.editor_events.disconnect();
+        self.shutdown_rust_editor();
         if self.extensions_active.replace(false)
             && self.extension_invocations.borrow().uses_coreclr()
         {
@@ -273,31 +295,6 @@ impl EditorServices {
         feature = "editor-package-acacia-ui"
     )))]
     fn shutdown_managed_session(&self) {}
-
-    /// Hooks and events go to the CoreCLR session when the extensions run
-    /// there; Rust extensions are metadata only and hear nothing.
-    #[cfg(all(
-        feature = "editor-package-acacia-rendering",
-        feature = "editor-package-acacia-ui"
-    ))]
-    fn connect_editor_events(&self) {
-        if self.extension_invocations.borrow().uses_coreclr() {
-            self.editor_events.connect(
-                Rc::new(crate::editor_events::ManagedEditorCode),
-                &self.session.borrow(),
-            );
-        } else {
-            self.editor_events.disconnect();
-        }
-    }
-
-    #[cfg(not(all(
-        feature = "editor-package-acacia-rendering",
-        feature = "editor-package-acacia-ui"
-    )))]
-    fn connect_editor_events(&self) {
-        self.editor_events.disconnect();
-    }
 }
 
 #[cfg(test)]

@@ -140,9 +140,7 @@ impl BuildUpdate {
         let mut session = session.borrow_mut();
         if result.is_success() {
             session.complete_job(pending.job_id, result.message);
-            self.extension_reload = Some(EditorExtensionReload {
-                assembly: Some(assembly),
-            });
+            self.extension_reload = Some(EditorExtensionReload { assembly });
             self.warnings.extend(warning);
             self.ready_follow_up = Some(pending.follow_up);
         } else {

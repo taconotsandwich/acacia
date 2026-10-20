@@ -1,10 +1,10 @@
 use std::process::Command;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// Cargo feature selection for one native plugin, shared by inspection and
 /// shipping builds so both resolve the same script and extension graph.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Serialize, Eq, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct NativePluginFeatures {
     #[serde(rename = "default-features")]

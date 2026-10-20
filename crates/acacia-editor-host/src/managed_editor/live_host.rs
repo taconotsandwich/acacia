@@ -111,7 +111,7 @@ unsafe extern "C" fn report(level: i32, message: *const u8, length: i32) {
     }
 }
 
-unsafe extern "C" fn dispatch(
+pub(crate) unsafe extern "C" fn dispatch(
     request: *const u8,
     length: i32,
     output: *mut u8,

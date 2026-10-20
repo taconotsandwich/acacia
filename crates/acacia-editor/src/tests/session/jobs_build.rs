@@ -101,7 +101,7 @@ fn apply_script_build_result_success_marks_scripts_saved_and_reports_info() {
         info_message: "C# scripts built to /tmp/out.".to_string(),
         descriptor_warning: None,
         descriptor_level: None,
-        script_assembly_path: std::path::PathBuf::from("/tmp/out/GameAssembly.dll"),
+        script_assembly_path: Some(std::path::PathBuf::from("/tmp/out/GameAssembly.dll")),
     };
     let result = session.apply_script_build_result(Ok(outcome));
 
@@ -134,7 +134,7 @@ fn apply_script_build_result_surfaces_descriptor_warning() {
         info_message: "C# scripts built to /tmp/out.".to_string(),
         descriptor_warning: Some(warning.clone()),
         descriptor_level: Some(crate::state::ConsoleLevel::Warn),
-        script_assembly_path: std::path::PathBuf::from("/tmp/out/GameAssembly.dll"),
+        script_assembly_path: Some(std::path::PathBuf::from("/tmp/out/GameAssembly.dll")),
     };
     let result = session.apply_script_build_result(Ok(outcome));
 
@@ -317,7 +317,7 @@ fn managed_build_outcome() -> project::BuildOutcome {
         info_message: "C# scripts built to /tmp/out.".to_string(),
         descriptor_warning: None,
         descriptor_level: None,
-        script_assembly_path: std::path::PathBuf::from("/tmp/out/GameAssembly.dll"),
+        script_assembly_path: Some(std::path::PathBuf::from("/tmp/out/GameAssembly.dll")),
     }
 }
 

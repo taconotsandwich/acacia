@@ -81,7 +81,11 @@ pub enum GizmoShape {
 
 /// Runs a batch's drawers in the code that declared them.
 pub trait GizmoDrawing {
-    fn draw(&mut self, batch: &GizmoBatch) -> Result<GizmoBatchResult, String>;
+    fn draw(
+        &mut self,
+        provider: ExtensionProvider,
+        batch: &GizmoBatch,
+    ) -> Result<GizmoBatchResult, String>;
 }
 
 /// One rendered frame's gizmos: the segments to draw and the errors not
@@ -95,8 +99,7 @@ pub struct GizmoFrame {
 /// The loaded session's gizmo drawers, grouped by script type in declaration
 /// order, and the code that runs them.
 pub struct ExtensionGizmos {
-    components: Vec<(String, Vec<GizmoDrawerDeclaration>)>,
-    unsupported: Vec<GizmoDrawerDeclaration>,
+    components: Vec<(String, ExtensionProvider, Vec<GizmoDrawerDeclaration>)>,
     drawing: Box<dyn GizmoDrawing>,
     reported: HashSet<String>,
 }
@@ -112,25 +115,24 @@ impl ExtensionGizmos {
         if drawers.is_empty() {
             return None;
         }
-        let mut components: Vec<(String, Vec<GizmoDrawerDeclaration>)> = Vec::new();
-        let mut unsupported = Vec::new();
+        assert_eq!(
+            drawers.len(),
+            providers.len(),
+            "Every gizmo drawer must have a provider"
+        );
+        let mut components: Vec<(String, ExtensionProvider, Vec<GizmoDrawerDeclaration>)> =
+            Vec::new();
         for (index, drawer) in drawers.iter().enumerate() {
-            // Rust drawers are declared but have no executable host yet.
-            if providers.get(index) != Some(&ExtensionProvider::CoreClr) {
-                unsupported.push(drawer.clone());
-                continue;
-            }
-            match components
-                .iter_mut()
-                .find(|(component, _)| *component == drawer.component)
-            {
-                Some((_, list)) => list.push(drawer.clone()),
-                None => components.push((drawer.component.clone(), vec![drawer.clone()])),
+            let provider = providers[index];
+            match components.iter_mut().find(|(component, source, _)| {
+                *component == drawer.component && *source == provider
+            }) {
+                Some((_, _, list)) => list.push(drawer.clone()),
+                None => components.push((drawer.component.clone(), provider, vec![drawer.clone()])),
             }
         }
         Some(Self {
             components,
-            unsupported,
             drawing,
             reported: HashSet::new(),
         })
@@ -140,17 +142,11 @@ impl ExtensionGizmos {
     /// is returned once, the first frame it occurs.
     pub fn draw(&mut self, published: &EditorPanelSnapshot) -> GizmoFrame {
         let mut frame = GizmoFrame::default();
-        for drawer in &self.unsupported {
-            frame.errors.push(format!(
-                "Gizmo drawer '{}.{}' has Rust metadata but no executable Rust gizmo drawer.",
-                drawer.type_name, drawer.method
-            ));
-        }
-        for (component, drawers) in &self.components {
+        for (component, provider, drawers) in &self.components {
             let Some(batch) = batch(published, component, drawers) else {
                 continue;
             };
-            match self.drawing.draw(&batch) {
+            match self.drawing.draw(*provider, &batch) {
                 Ok(result) => {
                     for shape in &result.shapes {
                         push_segments(&mut frame.lines, shape);

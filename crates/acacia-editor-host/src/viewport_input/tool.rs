@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use super::ViewportPointer;
 use crate::editor_services::EditorServices;
-use crate::managed_editor::{self, ToolModifiers, ToolPointer, ToolPointerPhase, ToolResponse};
+use crate::managed_editor::{ToolModifiers, ToolPointer, ToolPointerPhase, ToolResponse};
 use crate::render_coordinator::VIEWPORT_SINGLE_FRAME_REQUEST;
 use crate::viewport_contract::{GizmoTool, ViewportRenderer};
 use acacia_editor::session::EditorCommandResult;
@@ -107,12 +107,12 @@ impl EditorServices {
         };
         let response = {
             let _scope = self.extension_scope();
-            managed_editor::tool_pointer(&event)
+            self.invoke_tool_pointer(&id, &event)
         };
         let response = match response {
             Ok(response) => response,
             Err(error) => {
-                self.tool_failed(&id, "OnPointer", &error.to_string());
+                self.tool_failed(&id, "OnPointer", &error);
                 return true;
             }
         };
@@ -143,7 +143,7 @@ impl EditorServices {
         };
         let response = {
             let _scope = self.extension_scope();
-            managed_editor::tool_key(key, pressed, modifiers)
+            self.invoke_tool_key(&id, key, pressed, modifiers)
         };
         match response {
             Ok(ToolResponse::Ignored) => false,
@@ -153,7 +153,7 @@ impl EditorServices {
                 true
             }
             Err(error) => {
-                self.tool_failed(&id, "OnKey", &error.to_string());
+                self.tool_failed(&id, "OnKey", &error);
                 true
             }
         }

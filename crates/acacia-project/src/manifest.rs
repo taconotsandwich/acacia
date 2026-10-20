@@ -98,6 +98,9 @@ pub struct ProjectManifest {
     pub native_plugins: HashMap<String, NativePluginDep>,
 
     #[serde(default)]
+    pub editor_plugins: HashMap<String, EditorPluginDep>,
+
+    #[serde(default)]
     pub packages: HashMap<String, RawPackageDep>,
 
     #[serde(default)]
@@ -162,6 +165,14 @@ pub struct BundleIosSection {
 pub struct NativePluginDep {
     pub path: String,
     pub importers: bool,
+    #[serde(flatten)]
+    pub cargo: crate::native_plugin_features::NativePluginFeatures,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EditorPluginDep {
+    pub path: String,
     #[serde(flatten)]
     pub cargo: crate::native_plugin_features::NativePluginFeatures,
 }

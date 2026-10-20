@@ -188,7 +188,7 @@ fn script_outcome() -> BuildOutcome {
         info_message: "Built scripts".into(),
         descriptor_warning: None,
         descriptor_level: None,
-        script_assembly_path: "/tmp/workflow-output/GameAssembly.dll".into(),
+        script_assembly_path: Some("/tmp/workflow-output/GameAssembly.dll".into()),
     }
 }
 
