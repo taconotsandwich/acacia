@@ -213,6 +213,10 @@ impl WorkspaceDomain {
         self.reread_player_settings();
     }
 
+    pub(super) fn clear_operation_history(&mut self) {
+        self.history = OperationHistory::default();
+    }
+
     /// Undo the filesystem operations of `transaction_ids`, in that order.
     pub(super) fn undo_operation(
         &mut self,

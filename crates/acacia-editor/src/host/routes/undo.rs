@@ -15,6 +15,7 @@ pub(in crate::host) fn dispatch(
     match route {
         UndoRoute::UndoEditorUndoExecute => operations::execute(host, request),
         UndoRoute::UndoEditorUndoRecord => operations::record(host, request),
+        UndoRoute::UndoEditorUndoClear => command_response(host.clear_undo_history(), None),
         UndoRoute::UndoEditorUndoCanUndo => snapshot_queries::can_undo(&host.snapshot()),
         UndoRoute::UndoEditorUndoCanRedo => snapshot_queries::can_redo(&host.snapshot()),
         UndoRoute::UndoEditorUndoNextUndoLabel => {

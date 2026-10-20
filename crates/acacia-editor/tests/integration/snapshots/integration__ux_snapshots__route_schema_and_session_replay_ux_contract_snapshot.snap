@@ -3,8 +3,8 @@ source: crates/acacia-editor/tests/integration/ux_snapshots.rs
 expression: value
 ---
 {
-  "describedRouteCount": 167,
-  "registeredRouteCount": 167,
+  "describedRouteCount": 168,
+  "registeredRouteCount": 168,
   "replay": {
     "entryCount": 7,
     "formatVersion": 1,
@@ -1980,6 +1980,19 @@ expression: value
           "type": "object EditorOperation"
         }
       ],
+      "kind": "command",
+      "refresh": [
+        "history"
+      ],
+      "requirements": [],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Undo.EditorUndo.Clear",
+      "arguments": [],
       "kind": "command",
       "refresh": [
         "history"

@@ -27,6 +27,17 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::History],
         notes: ["Validates on detached state, without applying the edit again. Joins an open operation scope. Refuses operations without a complete inverse."],
     }
+    UNDO_EDITOR_UNDO_CLEAR => UndoEditorUndoClear {
+        api: "Acacia.Editor.Undo.EditorUndo.Clear",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Undo(UndoRoute::UndoEditorUndoClear)),
+        description: "Clear undo and redo while preserving the current editor state.",
+        arguments: [],
+        result: "command result",
+        requirements: [],
+        refresh: [crate::routes::RefreshTarget::History],
+        notes: ["Refused while an operation scope is open; end the scope first."],
+    }
     UNDO_EDITOR_UNDO_CAN_UNDO => UndoEditorUndoCanUndo {
         api: "Acacia.Editor.Undo.EditorUndo.CanUndo",
         kind: Query,

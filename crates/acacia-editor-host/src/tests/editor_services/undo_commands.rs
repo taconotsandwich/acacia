@@ -283,3 +283,89 @@ fn record_refuses_descriptors_without_a_complete_inverse() {
     }
     services.shutdown();
 }
+
+#[test]
+fn clear_empties_both_stacks_without_reverting_the_current_edit() {
+    let services = crate::startup::tests::services_for_session(EditorSession::new());
+    services.session().borrow_mut().activate_tool("move");
+    services.session().borrow_mut().activate_tool("rotate");
+    assert!(dispatch(
+        &services,
+        EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO)
+    )
+    .is_success());
+    let before = services.session().borrow().snapshot();
+    assert!(before.can_undo && before.can_redo);
+    let cleared = dispatch(
+        &services,
+        EditorHostRequest::new(api::UNDO_EDITOR_UNDO_CLEAR),
+    );
+    assert!(cleared.is_success(), "clear: {cleared:?}");
+    assert!(cleared.refresh_hints.iter().any(|hint| hint == "History"));
+    let after = services.session().borrow().snapshot();
+    assert_eq!(after.active_tool, before.active_tool);
+    assert!(!after.can_undo && !after.can_redo);
+    assert!(after.undo_label.is_empty() && after.redo_label.is_empty());
+    assert_eq!(
+        services.session().borrow().undo_history_head(),
+        (None, None)
+    );
+    assert!(dispatch(
+        &services,
+        EditorHostRequest::new(api::UNDO_EDITOR_UNDO_CLEAR)
+    )
+    .is_success());
+    assert!(dispatch(
+        &services,
+        EditorHostRequest::new(api::UNDO_EDITOR_UNDO_REDO)
+    )
+    .is_success());
+    assert_eq!(
+        services.session().borrow().snapshot().active_tool,
+        before.active_tool
+    );
+    services.shutdown();
+}
+
+#[test]
+fn clear_is_refused_in_an_open_scope_and_preserves_the_collected_edits() {
+    let services = crate::startup::tests::services_for_session(EditorSession::new());
+    services.session().borrow_mut().activate_tool("move");
+    let scope = services
+        .session()
+        .borrow_mut()
+        .begin_operation_scope("Pending tool");
+    services.session().borrow_mut().activate_tool("rotate");
+    let head = services.session().borrow().undo_history_head();
+    let refused = dispatch(
+        &services,
+        EditorHostRequest::new(api::UNDO_EDITOR_UNDO_CLEAR),
+    );
+    let error = refused.error.expect("clear inside a scope is refused");
+    assert_eq!(
+        error.kind,
+        acacia_editor_protocol::EditorHostErrorKind::State
+    );
+    assert!(error.message.contains("Pending tool"), "{error:?}");
+    assert_eq!(services.session().borrow().operation_scope_depth(), 1);
+    assert_eq!(services.session().borrow().undo_history_head(), head);
+    assert!(services
+        .session()
+        .borrow_mut()
+        .end_operation_scope(scope)
+        .is_success());
+    assert_eq!(
+        services.session().borrow().snapshot().undo_label,
+        "Pending tool"
+    );
+    assert!(dispatch(
+        &services,
+        EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO)
+    )
+    .is_success());
+    assert_eq!(
+        services.session().borrow().snapshot().active_tool.as_str(),
+        "move"
+    );
+    services.shutdown();
+}

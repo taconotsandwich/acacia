@@ -5,6 +5,10 @@ use super::EditorState;
 use crate::{EditorHistoryReplay, EditorTransactionId};
 
 impl EditorState {
+    pub(crate) fn clear_undo_history(&mut self) {
+        self.history.clear();
+    }
+
     pub fn undo(&mut self) -> Option<EditorHistoryReplay> {
         let Some(command) = self.history.undo_stack.pop() else {
             self.console_entries

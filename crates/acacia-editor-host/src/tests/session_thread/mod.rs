@@ -19,7 +19,7 @@ use super::*;
 /// kind fails with a routing message rather than a silent gap in the round trip
 /// below.
 const HOST_QUERY_ROUTES: usize = 48;
-const HOST_MUTATING_ROUTES: usize = 110;
+const HOST_MUTATING_ROUTES: usize = 111;
 
 /// How long a test waits for the session thread before calling it hung. Every
 /// wait here is on work that takes microseconds; the margin is for a loaded box.
