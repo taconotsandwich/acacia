@@ -26,6 +26,7 @@ mod requests;
 #[cfg(test)]
 #[path = "tests/native_dialogs/mod.rs"]
 mod tests;
+mod window_close;
 use requests::{FileAction, PendingDialog};
 
 enum DialogKind {
@@ -37,6 +38,7 @@ enum DialogKind {
     ImportAsset(FileSelection),
     MoveAsset(FileSelection),
     SaveChanges,
+    WindowClose(acacia_editor_host::managed_editor::WindowClosePrompt),
     World,
     Rebuild,
 }
@@ -58,9 +60,12 @@ pub fn install(app: &mut App) {
         ..EditorPlatform::default()
     });
     app.add_resource(NativeDialogs::default());
-    let mut close = WindowCloseRequests::default();
-    close.defer(PRIMARY_WINDOW_ID);
-    app.add_resource(close);
+    if app.world.get_resource::<WindowCloseRequests>().is_none() {
+        app.add_resource(WindowCloseRequests::default());
+    }
+    app.world
+        .resource_mut::<WindowCloseRequests>()
+        .defer(PRIMARY_WINDOW_ID);
     app.add_exclusive_system(Phase::LateUpdate, update);
 }
 
@@ -137,6 +142,9 @@ fn update(world: &mut World) {
                             .decide(&mut services.session().borrow_mut(), decision)
                     });
                     pending = present_document_update(world, &session, update);
+                }
+                (DialogKind::WindowClose(prompt), DialogResponse::SaveChanges(decision)) => {
+                    window_close::decide(world, &session, prompt, decision);
                 }
                 (DialogKind::World, DialogResponse::File(path)) => {
                     let update = transition(&session, move |services| {
@@ -224,6 +232,7 @@ fn update(world: &mut World) {
                     )
                 }),
             PlatformRequest::RebuildBeforePlay(prompt) => Some(rebuild::prompt(world, prompt)),
+            PlatformRequest::WindowClose(prompt) => Some(window_close::prompt(world, prompt)),
             PlatformRequest::OpenUrl(url) => {
                 if let Err(error) = opener::open_browser(&url) {
                     let entry = open_url_error(&url, error);

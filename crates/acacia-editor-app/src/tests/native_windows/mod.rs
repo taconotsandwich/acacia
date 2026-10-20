@@ -75,6 +75,7 @@ fn world_with_main_window(desktop_origin: Option<[i32; 2]>) -> World {
         ..Default::default()
     }));
     world.insert_resource(WindowCommands::default());
+    world.insert_resource(acacia_window::WindowCloseRequests::default());
     world
 }
 
@@ -133,11 +134,11 @@ fn an_unchanged_frame_does_not_ask_the_session_for_the_dock() {
             managed_editor: Default::default(),
             dock: DockState::new(),
             renderers: VisibleRenderers {
-                viewport: ViewportRenderer::new(1, 1),
-                asset_preview: ViewportRenderer::new(1, 1),
-                game_view: ViewportRenderer::new(1, 1),
+                viewport: ViewportRenderer::new_without_gpu(1, 1),
+                asset_preview: ViewportRenderer::new_without_gpu(1, 1),
+                game_view: ViewportRenderer::new_without_gpu(1, 1),
             },
-            thumbnail_renderer: ViewportRenderer::new(1, 1),
+            thumbnail_renderer: ViewportRenderer::new_without_gpu(1, 1),
             logs,
         })
     })

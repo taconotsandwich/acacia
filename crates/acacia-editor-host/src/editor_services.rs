@@ -69,6 +69,9 @@ pub struct EditorServices {
     /// the session.
     route_dispatches: Cell<u64>,
     build_request: Cell<bool>,
+    /// Editor code ran from a delivery that could not refresh the managed
+    /// windows; the next full delivery refreshes them.
+    window_refresh_due: Cell<bool>,
     #[cfg(feature = "editor-package-acacia-input")]
     gamepads: RefCell<Option<crate::play_gamepads::PlayGamepads>>,
     shut_down: Cell<bool>,
@@ -127,6 +130,7 @@ impl EditorServices {
             extension_tool: RefCell::default(),
             route_dispatches: Cell::new(0),
             build_request: Cell::new(false),
+            window_refresh_due: Cell::new(false),
             #[cfg(feature = "editor-package-acacia-input")]
             gamepads: RefCell::default(),
             shut_down: Cell::new(false),
@@ -142,8 +146,22 @@ impl EditorServices {
 
     /// Tell the loaded editor code what changed since it last heard. Call
     /// with no session borrow held and the live host entered.
-    pub fn deliver_editor_events(&self) {
-        self.editor_events.deliver(&self.session);
+    pub fn deliver_editor_events(self: &Rc<Self>) {
+        self.deliver_pending_editor_events();
+        if self.window_refresh_due.take() && self.extension_invocations.borrow().uses_coreclr() {
+            if let Err(error) = self.refresh_managed_windows() {
+                self.report_window_error(error);
+            }
+        }
+    }
+
+    /// Deliver where no `Rc` is at hand to refresh the managed windows
+    /// with, as inside a route. The next [`Self::deliver_editor_events`]
+    /// refreshes the windows the editor code changed.
+    pub(crate) fn deliver_pending_editor_events(&self) {
+        if self.editor_events.deliver(&self.session) {
+            self.window_refresh_due.set(true);
+        }
     }
 
     /// Start a player build of the selected target once its build
@@ -328,7 +346,7 @@ impl EditorServices {
         for report in reports {
             self.postprocess_player_build(report);
         }
-        self.deliver_editor_events();
+        self.deliver_pending_editor_events();
         self.shutdown_extensions();
         let mut session = self.session.borrow_mut();
         if session.play_session_state().can_stop() || session.play_backend_active() {

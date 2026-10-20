@@ -3,108 +3,17 @@ using Acacia.Engine.UI;
 
 namespace Acacia.Editor;
 
-internal sealed class ManagedEditorWindowHost
+internal sealed partial class ManagedEditorWindowHost
 {
     private static long nextInstance;
+    private static long nextCloseRequest;
     private readonly Dictionary<string, ManagedWindowRegistration> registrations = new(StringComparer.Ordinal);
     private readonly Dictionary<string, OpenWindowState> openWindows = new(StringComparer.Ordinal);
     private readonly Dictionary<Type, bool> updateOverrides = new();
     private string? focusedWindow;
+    private bool retiring;
 
-    internal bool UpdateWindows(double now)
-    {
-        var updated = false;
-        foreach (var (id, open) in openWindows.ToArray())
-        {
-            if (!open.Visible || !open.HasUpdate || !openWindows.TryGetValue(id, out var current) || !ReferenceEquals(open, current))
-                continue;
-            if (open.NextUpdate is null)
-            {
-                open.NextUpdate = now + open.Window.UpdateInterval.TotalMilliseconds;
-                continue;
-            }
-            if (now < open.NextUpdate.Value)
-                continue;
-            updated = true;
-            RunCallback(id, open.Window, window => window.Update());
-            open.NextUpdate = now + open.Window.UpdateInterval.TotalMilliseconds;
-        }
-        return updated;
-    }
-
-    private bool OverridesUpdate(Type type)
-    {
-        if (!updateOverrides.TryGetValue(type, out var updates))
-        {
-            var definition = type.IsGenericType ? type.GetGenericTypeDefinition() : type;
-            updates = EditorDeclarationTable.Read(definition.Assembly)?.UpdatingWindows.Contains(
-                definition.FullName ?? definition.Name) == true;
-            updateOverrides.Add(type, updates);
-        }
-        return updates;
-    }
-
-    internal void OnEditorEvent(EditorEventKind kind)
-    {
-        Action<EditorWindow>? callback = kind switch
-        {
-            EditorEventKind.SelectionChanged => window => window.OnSelectionChanged(),
-            EditorEventKind.HierarchyChanged => window => window.HierarchyChanged(),
-            EditorEventKind.AssetsChanged => window => window.ProjectChanged(),
-            _ => null,
-        };
-        if (callback is null)
-            return;
-        foreach (var (id, open) in openWindows.ToArray())
-        {
-            if (openWindows.TryGetValue(id, out var current) && ReferenceEquals(open, current))
-                RunCallback(id, open.Window, callback);
-        }
-    }
-
-    internal void SetVisibility(IReadOnlyCollection<string> visible)
-    {
-        var shown = visible.ToHashSet(StringComparer.Ordinal);
-        foreach (var (id, open) in openWindows.ToArray())
-        {
-            if (!openWindows.TryGetValue(id, out var current) || !ReferenceEquals(open, current))
-                continue;
-            var isVisible = shown.Contains(id);
-            if (open.Visible == isVisible)
-                continue;
-            open.Visible = isVisible;
-            open.NextUpdate = null;
-            if (!isVisible && focusedWindow == id)
-                SetFocus(id, null);
-            if (openWindows.TryGetValue(id, out current) && ReferenceEquals(open, current))
-                RunCallback(id, open.Window, isVisible ? window => window.BecameVisible() : window => window.BecameInvisible());
-        }
-    }
-
-    internal void SetFocus(string? previous, string? current)
-    {
-        if (current is null && focusedWindow != previous)
-            return;
-        if (current is not null && (!openWindows.TryGetValue(current, out var candidate) || !candidate.Visible))
-            current = null;
-        if (focusedWindow == current)
-            return;
-        var lost = focusedWindow;
-        focusedWindow = null;
-        if (lost is not null && openWindows.TryGetValue(lost, out var old))
-            RunCallback(lost, old.Window, window => window.OnLostFocus());
-        if (current is not null && openWindows.TryGetValue(current, out var next) && next.Visible)
-        {
-            focusedWindow = current;
-            RunCallback(current, next.Window, window => window.OnFocus());
-        }
-    }
-
-    private static void RunCallback(string id, EditorWindow window, Action<EditorWindow> callback)
-    {
-        try { callback(window); }
-        catch (Exception error) { EditorReports.Error($"Acacia editor window '{id}' callback failed: {error}"); }
-    }
+    internal void BeginRetirement() => retiring = true;
 
     public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
     {
@@ -159,7 +68,9 @@ internal sealed class ManagedEditorWindowHost
         GetRegisteredWindows().Select(descriptor => new EditorWindowDeclaration(
             descriptor.Id, descriptor.Title, descriptor.Category,
             descriptor.DefaultDockArea.ToString(), descriptor.Instances.ToString())).ToArray(),
-        GetOpenWindowContents());
+        GetOpenWindowContents(),
+        openWindows.Values.Select(open => open.PendingClose).OfType<EditorWindowClosePrompt>()
+            .OrderBy(prompt => prompt.Request).ToArray());
 
     /// <summary>Runs the open window's handlers for <paramref name="action"/>; false when the window is not open.</summary>
     public bool DispatchAction(string id, UiActionEvent action)
@@ -407,7 +318,7 @@ internal sealed class ManagedEditorWindowHost
         var window = RequiredArgument<EditorWindow>(request, "window");
         var id = openWindows.FirstOrDefault(entry => ReferenceEquals(entry.Value.Window, window)).Key;
         if (id is not null)
-            CloseOpen(id);
+            RequestClose(id);
         return EditorHostResponse.Success();
     }
 
@@ -425,11 +336,67 @@ internal sealed class ManagedEditorWindowHost
     private EditorHostResponse Close(EditorHostRequest request)
     {
         var id = RequiredArgument<string>(request, "id");
-        CloseOpen(id);
+        RequestClose(id);
         return EditorHostResponse.Success();
     }
 
-    private void CloseOpen(string id)
+    private void RequestClose(string id)
+    {
+        if (!openWindows.TryGetValue(id, out var open))
+            return;
+        if (retiring)
+        {
+            CloseOpen(id, userClose: false);
+            return;
+        }
+        if (open.PendingClose is not null)
+            return;
+        if (!open.Window.HasUnsavedChanges)
+        {
+            CloseOpen(id);
+            return;
+        }
+        var title = string.IsNullOrWhiteSpace(open.Window.Title)
+            ? registrations[open.DeclarationId].Descriptor.Title
+            : open.Window.Title;
+        var message = open.Window.CloseMessage;
+        open.PendingClose = new EditorWindowClosePrompt(id, open.Instance,
+            (ulong)Interlocked.Increment(ref nextCloseRequest), title,
+            string.IsNullOrWhiteSpace(message) ? "Save your changes before closing?" : message);
+    }
+
+    internal void CompleteClose(string id, ulong instance, ulong request, string decision)
+    {
+        if (decision is not ("save" or "discard" or "cancel"))
+            throw new ArgumentException($"Unknown window close decision '{decision}'.");
+        if (retiring || !openWindows.TryGetValue(id, out var open) || open.Instance != instance || open.PendingClose?.Request != request)
+            return;
+        if (decision == "cancel")
+        {
+            open.PendingClose = null;
+            return;
+        }
+        try
+        {
+            if (decision == "save") open.Window.Save();
+            else open.Window.Discard();
+        }
+        catch
+        {
+            open.Window.MarkUnsaved();
+            throw;
+        }
+        finally
+        {
+            open.PendingClose = null;
+        }
+        if (openWindows.TryGetValue(id, out var current) && ReferenceEquals(open, current))
+            CloseOpen(id);
+    }
+
+    internal void Retire(string id) => CloseOpen(id, userClose: false);
+
+    private void CloseOpen(string id, bool userClose = true)
     {
         if (!openWindows.Remove(id, out var open))
             return;
@@ -440,7 +407,9 @@ internal sealed class ManagedEditorWindowHost
         }
         if (open.Visible)
             RunCallback(id, open.Window, window => window.BecameInvisible());
-        open.Window.OnDisable();
+        RunCallback(id, open.Window, window => window.OnDisable());
+        if (userClose)
+            RunCallback(id, open.Window, window => window.Closed());
     }
 
     private static EditorWindow CreateWindow(ManagedWindowRegistration registration)
@@ -478,6 +447,7 @@ internal sealed class ManagedEditorWindowHost
 
     private sealed class OpenWindowState(string declarationId, EditorWindow window, bool hasUpdate)
     {
+        public EditorWindowClosePrompt? PendingClose { get; set; }
         public bool HasUpdate { get; } = hasUpdate;
         public double? NextUpdate { get; set; }
         public bool Visible { get; set; }
@@ -506,4 +476,7 @@ internal sealed record ClosedEditorWindow(string Id, string DeclarationId, Edito
 
 internal sealed record EditorWindowSnapshot(
     IReadOnlyList<EditorWindowDeclaration> Registered,
-    IReadOnlyDictionary<string, EditorWindowContent> Open);
+    IReadOnlyDictionary<string, EditorWindowContent> Open,
+    IReadOnlyList<EditorWindowClosePrompt> ClosePrompts);
+
+internal sealed record EditorWindowClosePrompt(string Id, ulong Instance, ulong Request, string Title, string Message);

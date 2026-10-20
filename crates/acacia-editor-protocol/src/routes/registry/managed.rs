@@ -49,8 +49,6 @@ managed_routes! {
     WORLD_WORLD_NODES_SET_VIEWPORT_STATE => "Acacia.Editor.World.WorldNodes.SetViewportState";
     WINDOWS_EDITOR_WINDOW_REPAINT => "Acacia.Editor.Windows.EditorWindow.Repaint";
     WINDOWS_EDITOR_WINDOW_CLOSE => "Acacia.Editor.Windows.EditorWindow.Close";
-    WINDOWS_EDITOR_WINDOW_SAVE_CHANGES => "Acacia.Editor.Windows.EditorWindow.SaveChanges";
-    WINDOWS_EDITOR_WINDOW_DISCARD_CHANGES => "Acacia.Editor.Windows.EditorWindow.DiscardChanges";
     WINDOWS_EDITOR_WINDOW_REGISTRY_REGISTER => "Acacia.Editor.Windows.EditorWindowRegistry.Register";
     WINDOWS_EDITOR_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS => "Acacia.Editor.Windows.EditorWindowRegistry.GetRegisteredWindows";
     WINDOWS_EDITOR_WINDOWS_OPEN => "Acacia.Editor.Windows.EditorWindows.Open";

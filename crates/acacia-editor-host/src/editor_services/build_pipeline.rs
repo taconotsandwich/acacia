@@ -97,7 +97,7 @@ impl EditorServices {
             Some(build.clone()),
             request.options.run_after_build,
         );
-        self.deliver_editor_events();
+        self.deliver_pending_editor_events();
         let report = match start.job_id {
             Some(job_id) => {
                 let report = self
@@ -105,7 +105,7 @@ impl EditorServices {
                     .wait_player_build(&self.session, job_id)
                     .map_err(|error| (EditorHostErrorKind::State, error))?;
                 self.postprocess_player_build(report.clone());
-                self.deliver_editor_events();
+                self.deliver_pending_editor_events();
                 report
             }
             None => PlayerBuildReport {

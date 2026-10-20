@@ -51,6 +51,7 @@
     <Compile Include="ManagedEditorDeclarations.Validation.cs" />
     <Compile Include="ManagedEditorDeclarations.cs" />
     <Compile Include="ManagedEditorOverlayHost.cs" />
+    <Compile Include="ManagedEditorWindowHost.Lifecycle.cs" />
     <Compile Include="ManagedEditorWindowHost.cs" />
     <Compile Include="NativeEditorHost.Conversion.cs" />
     <Compile Include="NativeEditorHost.Decoding.cs" />

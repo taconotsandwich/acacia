@@ -1,6 +1,29 @@
 use super::*;
 use acacia_editor::state::{ConsoleEntry, ConsoleLevel};
 
+#[test]
+fn window_close_prompt_uses_save_discard_cancel_and_cancels_without_an_answer() {
+    use rfd::MessageDialogResult;
+    for (response, expected) in [
+        (
+            MessageDialogResult::Custom("Save".into()),
+            SaveDecision::Save,
+        ),
+        (
+            MessageDialogResult::Custom("Discard".into()),
+            SaveDecision::Discard,
+        ),
+        (
+            MessageDialogResult::Custom("Cancel".into()),
+            SaveDecision::Cancel,
+        ),
+        (MessageDialogResult::Cancel, SaveDecision::Cancel),
+        (MessageDialogResult::Yes, SaveDecision::Cancel),
+    ] {
+        assert_eq!(window_close::decision(response), expected);
+    }
+}
+
 /// Revealing or opening an asset's source logs Slint's words under its
 /// project path (`asset_actions/edit.rs` 51-106).
 #[test]

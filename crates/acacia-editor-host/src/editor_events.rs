@@ -373,14 +373,15 @@ impl EditorEvents {
     }
 
     /// Tell the code what changed since it last heard, in a fixed order:
-    /// play mode, world, selection, undo, then the build and asset events
+    /// play mode, world, hierarchy, selection, undo, then build and asset events
     /// raised since. Handlers call back into the editor, so no session borrow may
     /// be held. A change a handler makes is told on the next delivery.
-    pub fn deliver(&self, session: &RefCell<EditorSession>) {
+    /// Returns whether handlers or validators ran.
+    pub fn deliver(&self, session: &RefCell<EditorSession>) -> bool {
         let (code, events) = {
             let mut connected = self.connected.borrow_mut();
             let Some((code, observed)) = connected.as_mut() else {
-                return;
+                return false;
             };
             let next = Observed::of(&session.borrow());
             let mut events = observed.changes(&next);
@@ -400,6 +401,7 @@ impl EditorEvents {
         if menu_stale {
             self.read_menu_state(code.as_ref(), session);
         }
+        menu_stale
     }
 
     // After the handlers ran, so a validator sees what they changed. A

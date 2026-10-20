@@ -34,6 +34,8 @@ pub struct SessionFrame {
     pub is_building: bool,
     /// Play is waiting on the user to decide whether to rebuild first.
     pub rebuild_prompt: Option<PlayBuildPrompt>,
+    /// User closes waiting for a Save, Discard or Cancel answer.
+    pub window_close_prompts: Vec<crate::managed_editor::WindowClosePrompt>,
     /// The presentation command batches editor code on the session thread
     /// wrote since the last frame, oldest first, for the frontend to apply
     /// to its UI world before that lays out.
@@ -70,6 +72,11 @@ impl SessionFrame {
                 .or(older.game_view_camera_status),
             profiler: self.profiler.or(older.profiler),
             rebuild_prompt: self.rebuild_prompt.or(older.rebuild_prompt),
+            window_close_prompts: older
+                .window_close_prompts
+                .into_iter()
+                .chain(self.window_close_prompts)
+                .collect(),
             presentation: older
                 .presentation
                 .into_iter()
@@ -354,6 +361,7 @@ impl SessionState {
                     Ok(PlayBuildProgress::Prompt(prompt)) => Some(prompt),
                     _ => None,
                 },
+                window_close_prompts: services.take_window_close_prompts(),
                 presentation: presentation.take(),
             },
         })

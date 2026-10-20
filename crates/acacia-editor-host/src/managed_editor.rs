@@ -16,7 +16,9 @@ mod snapshots;
 pub(crate) use snapshots::window_snapshot;
 mod tools;
 pub use gizmos::EditorGizmoDrawing;
-pub use snapshots::{open_windows, viewport_overlays, ManagedWindowContent, ViewportOverlayState};
+pub use snapshots::{
+    open_windows, viewport_overlays, ManagedWindowContent, ViewportOverlayState, WindowClosePrompt,
+};
 pub use tools::{
     activate_tool, draw_tool, tool_available, tool_key, tool_pointer, ToolModifiers, ToolPointer,
     ToolPointerPhase, ToolResponse,
@@ -142,6 +144,24 @@ pub fn open_window(window_id: &str) -> Result<(), ManagedEditorInvokeError> {
 
 pub fn close_window(window_id: &str) -> Result<(), ManagedEditorInvokeError> {
     invoke_startup_string("CloseStartupWindow", window_id)
+}
+
+pub(crate) fn retire_window(window_id: &str) -> Result<(), ManagedEditorInvokeError> {
+    invoke_startup_string("RetireStartupWindow", window_id)
+}
+
+pub(crate) fn complete_window_close(
+    prompt: &WindowClosePrompt,
+    decision: crate::document_workflow::SaveDecision,
+) -> Result<(), ManagedEditorInvokeError> {
+    use crate::document_workflow::SaveDecision;
+    let decision = match decision {
+        SaveDecision::Save => "save",
+        SaveDecision::Discard => "discard",
+        SaveDecision::Cancel => "cancel",
+    };
+    let json = serde_json::json!({ "id": prompt.id, "instance": prompt.instance, "request": prompt.request, "decision": decision }).to_string();
+    invoke_startup_string("CompleteStartupWindowClose", &json)
 }
 
 pub(crate) fn set_window_visibility(ids: &[String]) -> Result<(), ManagedEditorInvokeError> {

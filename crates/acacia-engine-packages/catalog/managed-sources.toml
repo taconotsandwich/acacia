@@ -878,6 +878,7 @@ files = [
   "ManagedEditorDeclarations.Validation.cs",
   "ManagedEditorDeclarations.cs",
   "ManagedEditorOverlayHost.cs",
+  "ManagedEditorWindowHost.Lifecycle.cs",
   "ManagedEditorWindowHost.cs",
   "NativeEditorHost.Conversion.cs",
   "NativeEditorHost.Decoding.cs",

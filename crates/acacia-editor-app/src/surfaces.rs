@@ -80,6 +80,16 @@ fn receive(world: &mut World) {
             .push(acacia_editor_ui::platform::PlatformRequest::RebuildBeforePlay(prompt));
         platform.dialog_open = true;
     }
+    if !frame.window_close_prompts.is_empty() {
+        let platform = world.resource_mut::<acacia_editor_ui::platform::EditorPlatform>();
+        platform.requests.extend(
+            frame
+                .window_close_prompts
+                .into_iter()
+                .map(acacia_editor_ui::platform::PlatformRequest::WindowClose),
+        );
+        platform.dialog_open = true;
+    }
     let frames = world.resource_mut::<SurfaceFrames>();
     frames.receive(
         SurfaceKind::World,

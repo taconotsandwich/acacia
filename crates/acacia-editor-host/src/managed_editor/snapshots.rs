@@ -28,14 +28,26 @@ pub struct ManagedWindowContent {
     pub repaints: u64,
 }
 
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WindowClosePrompt {
+    pub id: String,
+    pub instance: u64,
+    pub request: u64,
+    pub title: String,
+    pub message: String,
+}
+
 pub fn open_windows() -> Result<BTreeMap<String, ManagedWindowContent>, ManagedEditorInvokeError> {
     window_snapshot().map(|snapshot| snapshot.open)
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct ManagedWindowSnapshot {
     pub registered: Vec<super::EditorWindowDeclaration>,
     pub open: BTreeMap<String, ManagedWindowContent>,
+    pub close_prompts: Vec<WindowClosePrompt>,
 }
 
 pub(crate) fn window_snapshot() -> Result<ManagedWindowSnapshot, ManagedEditorInvokeError> {

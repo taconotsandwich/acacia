@@ -5,10 +5,12 @@ use acacia_core::{Entity, Resource};
 use acacia_ecs::{Phase, World};
 use acacia_editor::dock::controller::{DockLeaf, DockTab, DockWindow};
 use acacia_editor_host::{dock_windows::DockSnapshot, session_thread::SessionHandle};
-use acacia_editor_ui::dock::{DockFrame, EditorDock};
+use acacia_editor_ui::dock::{DockAction, DockFrame, EditorDock};
 use acacia_scripting_core::PendingScriptFields;
 use acacia_ui::{UICanvas, UiDocumentStore};
-use acacia_window::{WindowCommands, WindowDescriptor, WindowId, Windows, PRIMARY_WINDOW_ID};
+use acacia_window::{
+    WindowCloseRequests, WindowCommands, WindowDescriptor, WindowId, Windows, PRIMARY_WINDOW_ID,
+};
 
 mod actions;
 mod drag;
@@ -32,6 +34,9 @@ struct DockWindows {
 impl Resource for DockWindows {}
 
 pub fn install(app: &mut App) {
+    if app.world.get_resource::<WindowCloseRequests>().is_none() {
+        app.add_resource(WindowCloseRequests::default());
+    }
     app.add_resource(EditorDock::default());
     app.add_resource(DockWindows::default());
     app.add_exclusive_system(Phase::LateUpdate, sync);
@@ -48,6 +53,12 @@ fn sync(world: &mut World) {
     let requests = std::mem::take(&mut world.resource_mut::<EditorDock>().requests);
     let bounds = world.resource::<EditorDock>().bounds.clone();
     let windows = world.resource::<Windows>().states.clone();
+    let mut native_closes = Vec::new();
+    for (id, floating) in &state.floating {
+        if world.resource_mut::<WindowCloseRequests>().take(*id) {
+            native_closes.push(floating.panel.clone());
+        }
+    }
     let main_size = windows
         .get(&PRIMARY_WINDOW_ID)
         .map(|window| {
@@ -62,6 +73,7 @@ fn sync(world: &mut World) {
         .map(|(id, floating)| (*id, floating.panel.clone(), floating.confirmed))
         .collect();
     for (id, _, _) in &closed {
+        world.resource_mut::<WindowCloseRequests>().forget(*id);
         if let Some(floating) = state.floating.remove(id) {
             world.despawn(floating.canvas);
         }
@@ -75,7 +87,11 @@ fn sync(world: &mut World) {
     let inputs = handle.dock_revision();
     // The UI solves size-only changes from the published tree. The session
     // needs current bounds only when it handles a dock mutation or a drag.
-    if requests.is_empty() && closed.is_empty() && state.synced.as_ref() == Some(&inputs) {
+    if requests.is_empty()
+        && closed.is_empty()
+        && native_closes.is_empty()
+        && state.synced.as_ref() == Some(&inputs)
+    {
         *world.resource_mut::<DockWindows>() = state;
         return;
     }
@@ -92,19 +108,28 @@ fn sync(world: &mut World) {
         for (_, panel, confirmed) in closed {
             let owner = DockWindow::Floating(panel.clone());
             services.clear_window_input(&owner);
-            let mut dock = services.dock().borrow_mut();
-            dock.cancel_panel_drag(&owner);
+            services.dock().borrow_mut().cancel_panel_drag(&owner);
             if confirmed {
-                dock.close_floating_window(&panel);
+                services.dock().borrow_mut().close_floating_window(&panel);
             } else {
-                let error = format!("Failed to create window for {}.", dock.title_for(&panel));
-                acacia_editor_host::dock_windows::complete_floating_window(
-                    &mut dock,
-                    &mut services.session().borrow_mut(),
-                    &panel,
-                    Err(error),
+                let error = format!(
+                    "Failed to create window for {}.",
+                    services.dock().borrow().title_for(&panel)
                 );
+                services.complete_floating_window(&panel, Err(error));
             }
+        }
+        for panel in native_closes {
+            match services.request_extension_window_close(&panel) {
+                Ok(true) => {}
+                Ok(false) => {
+                    services.dock().borrow_mut().close_floating_window(&panel);
+                }
+                Err(error) => services.session().borrow_mut().push_console_entry(
+                    acacia_editor::state::ConsoleEntry::error(error, "editor windows"),
+                ),
+            }
+            save = true;
         }
         if let Some([x, y, width, height]) = bounds.get(&0).copied() {
             let mut dock = services.dock().borrow_mut();
@@ -117,6 +142,24 @@ fn sync(world: &mut World) {
                 continue;
             };
             actions::translate(&mut request.action, request.window, &windows);
+            if let DockAction::Toggle(panel) = &request.action {
+                let mounted = services.dock().borrow().is_panel_mounted(panel);
+                if mounted {
+                    match services.request_extension_window_close(panel) {
+                        Ok(true) => {
+                            save = true;
+                            continue;
+                        }
+                        Ok(false) => {}
+                        Err(error) => {
+                            services.session().borrow_mut().push_console_entry(
+                                acacia_editor::state::ConsoleEntry::error(error, "editor windows"),
+                            );
+                            continue;
+                        }
+                    }
+                }
+            }
             save |= actions::apply(services, owner, request.action);
         }
         let effects = before.effects(&services.dock().borrow());
@@ -180,6 +223,7 @@ fn sync(world: &mut World) {
     for id in removed {
         let window = state.floating.remove(&id).unwrap();
         world.despawn(window.canvas);
+        world.resource_mut::<WindowCloseRequests>().forget(id);
         world.resource_mut::<WindowCommands>().request_close_for(id);
         world.resource_mut::<EditorDock>().bounds.remove(&id.0);
     }
@@ -188,6 +232,7 @@ fn sync(world: &mut World) {
             continue;
         }
         if let Some((id, canvas)) = create_canvas_window(world, title) {
+            world.resource_mut::<WindowCloseRequests>().defer(id);
             state.floating.insert(
                 id,
                 FloatingWindow {

@@ -217,6 +217,7 @@ public static partial class EditorPluginBootstrap
                 {
                     Invoke(() =>
                     {
+                        host.Windows.BeginRetirement();
                         RunHooks(EditorHook.CodeDeinitializing);
                         Tools.Disable();
                         var closed = host.Windows.CloseAll();

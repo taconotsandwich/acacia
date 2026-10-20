@@ -16,6 +16,7 @@ pub enum PlatformRequest {
     OpenRecentProject(std::path::PathBuf),
     Document(acacia_editor_host::document_workflow::DocumentIntent),
     RebuildBeforePlay(acacia_editor_host::play_builds::PlayBuildPrompt),
+    WindowClose(acacia_editor_host::managed_editor::WindowClosePrompt),
     /// A web page to open in the browser, such as a component's help page.
     OpenUrl(String),
 }

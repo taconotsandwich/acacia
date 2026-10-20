@@ -120,9 +120,19 @@ public abstract class EditorWindow
 
     public void Close() => EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE, EditorApi.Arg("window", this));
 
-    public void SaveChanges() => EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_SAVE_CHANGES, EditorApi.Arg("window", this));
+    protected virtual string SaveChangesMessage => "Save your changes before closing?";
 
-    public void DiscardChanges() => EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_DISCARD_CHANGES, EditorApi.Arg("window", this));
+    protected virtual void SaveChanges() => HasUnsavedChanges = false;
+
+    protected virtual void DiscardChanges() => HasUnsavedChanges = false;
+
+    protected virtual void OnClosed() { }
+
+    internal string CloseMessage => SaveChangesMessage;
+    internal void Save() => SaveChanges();
+    internal void Discard() => DiscardChanges();
+    internal void Closed() => OnClosed();
+    internal void MarkUnsaved() => HasUnsavedChanges = true;
 }
 
 public static class EditorWindowRegistry

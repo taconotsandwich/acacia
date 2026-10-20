@@ -1,6 +1,13 @@
 use super::*;
 use acacia_editor::panels::INSPECTOR;
 
+#[cfg(all(
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-ui"
+))]
+#[path = "dock_windows/managed.rs"]
+mod managed;
+
 #[test]
 fn failed_window_creation_restores_and_persists_the_panel() {
     let temp = tempfile::tempdir().unwrap();

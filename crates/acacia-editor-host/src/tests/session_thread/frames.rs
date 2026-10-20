@@ -136,6 +136,7 @@ fn frame() -> SessionFrame {
         profiler: None,
         is_building: false,
         rebuild_prompt: None,
+        window_close_prompts: Vec::new(),
         presentation: Vec::new(),
     }
 }
@@ -143,6 +144,52 @@ fn frame() -> SessionFrame {
 /// An Asset Preview still, as a tick that decodes an image asset makes one.
 fn asset_preview_still() -> AssetPreviewPicture {
     AssetPreviewPicture::Image(Arc::new(image::RgbaImage::new(1, 1)))
+}
+
+#[test]
+fn a_window_close_prompt_wakes_the_frontend_and_survives_a_parked_frame() {
+    let temp = tempfile::tempdir().unwrap();
+    let session = isolated_session(temp.path().join("recent-projects.toml"));
+    let feed = Arc::new(SessionFeed::default());
+    let mut pump = Pump::new(feed.clone(), session.snapshot_handle());
+    let wakes = Arc::new(Wakes::default());
+    pump.run_frames(TICK, Waker::from(wakes.clone()));
+    pump.ticked(tick(frame()), None);
+    let _ = feed.take();
+    let before = wakes.count();
+    let prompt = crate::managed_editor::WindowClosePrompt {
+        id: "palette".into(),
+        instance: 1,
+        request: 1,
+        title: "Palette".into(),
+        message: "Save the palette edits?".into(),
+    };
+    pump.ticked(
+        tick(SessionFrame {
+            window_close_prompts: vec![prompt.clone()],
+            ..frame()
+        }),
+        None,
+    );
+    assert_eq!(
+        wakes.count(),
+        before + 1,
+        "a prompt alone wakes an idle frontend"
+    );
+    pump.ticked(
+        tick(SessionFrame {
+            is_building: true,
+            ..frame()
+        }),
+        None,
+    );
+    let taken = feed.take().unwrap();
+    assert!(taken.is_building);
+    assert_eq!(
+        taken.window_close_prompts,
+        vec![prompt],
+        "a newer parked frame keeps an unanswered prompt"
+    );
 }
 
 /// A live profiler update listing frames up to `newest`.
