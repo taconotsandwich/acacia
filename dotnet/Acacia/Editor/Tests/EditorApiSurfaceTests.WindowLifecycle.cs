@@ -5,6 +5,21 @@ namespace Acacia.Editor.Tests;
 
 public sealed partial class EditorApiSurfaceTests
 {
+    [Theory]
+    [InlineData("Acacia.Editor.Windows.EditorWindow.Unknown")]
+    [InlineData(EditorRoutes.EDITOR_APPLICATION_SESSION)]
+    public void WindowHost_RefusesRoutesItDoesNotOwn(string api)
+    {
+        var host = new ManagedEditorWindowHost();
+        var handled = host.TryDispatch(new EditorHostRequest(api,
+            new Dictionary<string, object?>(), ExpectedResultType: null), out var response);
+        Assert.False(handled);
+        Assert.Null(response.Value);
+        Assert.NotNull(response.Error);
+        Assert.Equal(EditorHostErrorKind.MissingRoute, response.Error.Kind);
+        Assert.Contains(api, response.Error.Message);
+    }
+
     [Fact]
     public void WindowUpdates_RequirePositiveIntervalsAndDefaultTo100Milliseconds()
     {

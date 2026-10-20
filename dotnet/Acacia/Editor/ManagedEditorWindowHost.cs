@@ -30,7 +30,8 @@ internal sealed partial class ManagedEditorWindowHost
                 EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE => CloseInstance(request),
                 EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT => Repaint(request),
                 EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_OPEN_WINDOWS => EditorHostResponse.Success(GetOpenWindows()),
-                _ => EditorHostResponse.Success(),
+                _ => EditorHostResponse.Failure(EditorHostErrorKind.MissingRoute,
+                    $"Editor window host does not handle route '{request.Api}'."),
             };
         }
         catch (ArgumentException ex)
