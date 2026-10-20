@@ -103,15 +103,7 @@ impl EditorSession {
         }
         match panel.target.target_type.as_str() {
             "node" if snapshot.inspector_selection_count <= 1 => {
-                let id = &panel.target.id;
-                if self.is_running_only_node(id) {
-                    return self.edit_running_node(id, Some(LiveNodeEdit::Name), |state| {
-                        state.rename_node(id, name)
-                    });
-                }
-                self.acting_on_game(id, Some(LiveNodeEdit::Name), |session| {
-                    session.rename_node(id, name)
-                })
+                self.rename_node(&panel.target.id, name)
             }
             "asset" => self.rename_asset(&panel.target.id, name),
             _ => rejected("This inspector target cannot be renamed."),

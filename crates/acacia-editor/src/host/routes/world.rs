@@ -17,7 +17,6 @@ use crate::{
         bool_arg, command_response, i32_arg, object_field, object_string_field,
         optional_string_arg, quat_arg, queries::world as snapshot_queries, string_arg, vec3_arg,
     },
-    session::EditorCommandStatus,
     state::{NewNodeParent, NodeDimension},
 };
 
@@ -159,17 +158,15 @@ impl EditorSession {
             Ok(node_id) => node_id,
             Err(response) => return response,
         };
-        self.select_node(&node_id);
-        let result = match command {
-            WorldNodeCommand::Duplicate => self.duplicate_selected_node(),
-            WorldNodeCommand::Delete => self.delete_selected_node(),
-        };
-        let value = (matches!(command, WorldNodeCommand::Duplicate)
-            && result.status != EditorCommandStatus::Failed)
-            .then(|| self.snapshot().selected_node_id)
-            .filter(|id| !id.is_empty())
-            .map(EditorHostValue::String);
-        command_response(result, value)
+        match command {
+            WorldNodeCommand::Duplicate => {
+                let (result, ids) = self.duplicate_nodes(&[node_id.as_str()]);
+                command_response(result, ids.into_iter().next().map(EditorHostValue::String))
+            }
+            WorldNodeCommand::Delete => {
+                command_response(self.delete_nodes(&[node_id.as_str()]), None)
+            }
+        }
     }
 
     fn reparent_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {

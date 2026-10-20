@@ -17,6 +17,12 @@ use super::play::{inspector, lamp_session};
 use super::play_node_actions::lamp_and_fan_session;
 use super::{EditorSession, InspectorFieldEdit, InspectorNodeAction};
 
+#[path = "play_hierarchy_actions.rs"]
+mod hierarchy_actions;
+
+#[path = "play_host_values.rs"]
+mod host_values;
+
 /// The running game's world, which a test changes the way the game would.
 #[derive(Debug, Default)]
 struct Game {
@@ -96,6 +102,40 @@ impl PlayModeBackend for RunningGame {
 
     fn scripts_loaded(&self) -> bool {
         false
+    }
+
+    fn delete_nodes(&mut self, ids: &[Uuid]) -> Result<(), PlayError> {
+        let mut game = self.game.lock().unwrap();
+        if game.refuses
+            || ids
+                .iter()
+                .any(|id| !game.nodes.iter().any(|node| node.id == *id))
+        {
+            return Err(PlayError::backend("the game refused deletion"));
+        }
+        game.nodes.retain(|node| !ids.contains(&node.id));
+        Ok(())
+    }
+
+    fn duplicate_nodes(&mut self, ids: &[Uuid]) -> Result<Vec<Uuid>, PlayError> {
+        let mut game = self.game.lock().unwrap();
+        if game.refuses {
+            return Err(PlayError::backend("the game refused duplication"));
+        }
+        let mut copies = Vec::new();
+        for id in ids {
+            let mut node = game
+                .nodes
+                .iter()
+                .find(|node| node.id == *id)
+                .cloned()
+                .ok_or_else(|| PlayError::backend("the node no longer exists"))?;
+            node.id = Uuid::new_v4();
+            copies.push(node);
+        }
+        let ids = copies.iter().map(|node| node.id).collect();
+        game.nodes.extend(copies);
+        Ok(ids)
     }
 
     fn apply_node(&mut self, node: &NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {
@@ -199,6 +239,52 @@ fn authored(session: &EditorSession) -> Vec<String> {
         .iter()
         .map(|node| node.name.clone())
         .collect()
+}
+
+#[test]
+fn hierarchy_rename_during_play_reaches_the_running_game() {
+    let (mut session, game) = playing();
+    let lamp = game.lock().unwrap().nodes[0].id;
+    session.begin_node_rename(&lamp.to_string());
+    let result = session.finish_node_rename(&lamp.to_string(), "Lantern");
+    assert!(result.is_success(), "{result:?}");
+    assert_eq!(sent(&game), [(lamp, LiveNodeEdit::Name)]);
+    assert_eq!(game_node(&game, lamp).name.as_ref(), "Lantern");
+    session.exit_play_mode().unwrap();
+}
+
+#[test]
+fn hierarchy_rename_of_an_uninspected_spawned_node_reaches_the_running_game() {
+    let (mut session, game) = playing();
+    session.set_play_world_view(hierarchy_view());
+    let bullet = spawn(&game, "Bullet");
+    session.step_play_mode(1).unwrap();
+    let undo = session.snapshot().undo_label;
+    session.begin_node_rename(&bullet.to_string());
+    assert!(crate::presentation::rename::RenameSession::world(&session.snapshot()).is_some());
+    let result = session.finish_node_rename(&bullet.to_string(), "Shell");
+    assert!(result.is_success(), "{result:?}");
+    assert_eq!(sent(&game), [(bullet, LiveNodeEdit::Name)]);
+    assert_eq!(game_node(&game, bullet).name.as_ref(), "Shell");
+    assert_eq!(authored(&session), ["Lamp"]);
+    assert_eq!(session.snapshot().undo_label, undo);
+    session.exit_play_mode().unwrap();
+}
+
+#[test]
+fn hierarchy_rename_host_route_reaches_the_running_game_once() {
+    use acacia_editor_protocol::EditorHostRequest;
+
+    let (mut session, game) = playing();
+    let bullet = inspect_spawned(&mut session, &game, "Bullet");
+    let request = EditorHostRequest::new("Acacia.Editor.World.WorldNodes.Rename")
+        .with_argument("node", bullet.to_string().into())
+        .with_argument("name", "Shell".into());
+    let response = crate::host::EditorHost::new().dispatch(&mut session, request);
+    assert!(response.is_success(), "{response:?}");
+    assert_eq!(sent(&game), [(bullet, LiveNodeEdit::Name)]);
+    assert_eq!(game_node(&game, bullet).name.as_ref(), "Shell");
+    session.exit_play_mode().unwrap();
 }
 
 #[test]
@@ -490,19 +576,19 @@ fn an_inspector_locked_on_a_node_the_game_created_keeps_it() {
     assert_eq!(inspector(&session).target.name, "Lamp");
 }
 
-/// A selection made off a node the game created goes back to that node on
-/// undo while Play runs, and to nothing once Play has ended and the node
-/// with it, without a warning either way.
+/// Selection history cannot replay while Play runs. Once Play ends, a
+/// selection made off a runtime node undoes to nothing, without a warning.
 #[test]
-fn undoing_a_selection_made_off_a_node_the_game_created_does_not_warn() {
+fn selection_history_off_a_runtime_node_is_refused_in_play_and_scrubbed_on_stop() {
     let (mut session, game) = playing();
-    let bullet = inspect_spawned(&mut session, &game, "Bullet").to_string();
+    inspect_spawned(&mut session, &game, "Bullet");
     let lamp = session.snapshot().nodes[0].id.clone();
     session.select_node(&lamp);
 
-    session.undo();
-    assert_eq!(session.snapshot().selected_node_ids, [bullet]);
-    session.redo();
+    let head = session.undo_history_head();
+    assert!(!session.undo().is_success());
+    assert!(!session.redo().is_success());
+    assert_eq!(session.undo_history_head(), head);
     assert_eq!(session.snapshot().selected_node_ids, [lamp]);
     session.exit_play_mode().unwrap();
     session.undo();

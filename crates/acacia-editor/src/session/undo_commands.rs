@@ -2,7 +2,7 @@ use super::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, Edit
 
 impl EditorSession {
     pub(crate) fn clear_undo_history(&mut self) -> EditorCommandResult {
-        if let Some(refused) = self.refuse_history_inside_operation_scope("Clear") {
+        if let Some(refused) = self.refuse_history_replay("Clear") {
             return refused;
         }
         self.workspace.state.clear_undo_history();

@@ -19,12 +19,10 @@ impl EditorSession {
         self.play.live_nodes()
     }
 
-    /// Whether `id` names a node of the running world that the authored one
-    /// lacks.
-    pub(in crate::session) fn is_running_only_node(&self, id: &str) -> bool {
-        self.play
-            .live_nodes()
-            .is_some_and(|nodes| nodes.iter().any(|node| node.id == id))
+    /// Whether an edit to `id` must resolve through the running world. The
+    /// backend checks existence even before a panel has fetched its nodes.
+    pub(crate) fn is_running_only_node(&self, id: &str) -> bool {
+        self.play_session_state().is_active()
             && !self
                 .workspace
                 .state
@@ -36,7 +34,7 @@ impl EditorSession {
     /// Edit `id`, a node only the running game holds, with `write`, and send
     /// the game `named`, the part of the node the edit names, then each
     /// other part it changed.
-    pub(in crate::session) fn edit_running_node(
+    pub(crate) fn edit_running_node(
         &mut self,
         id: &str,
         named: Option<LiveNodeEdit>,
@@ -70,13 +68,7 @@ impl EditorSession {
         if !self.play.is_runtime_active() {
             return Err("no play session is active".to_string());
         }
-        // The Inspector reads the node it shows whole; the rest of the
-        // running world the editor holds only in outline.
-        let node = self
-            .play
-            .inspected_live_node(id)
-            .cloned()
-            .ok_or_else(|| "the running node is not loaded yet".to_string())?;
+        let node = self.play.node_for_edit(id)?;
         let mut state = self.workspace.state.for_running_node(node);
         let before = state
             .node_data_for_live_edit(id)

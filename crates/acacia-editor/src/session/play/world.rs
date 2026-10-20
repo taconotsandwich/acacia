@@ -1,7 +1,8 @@
 //! The running world as the Hierarchy, the Inspector and the scene view read
 //! it, kept in step with the session through diffs.
 //!
-//! The editor asks for the world only while one of those panels shows it.
+//! The editor asks for the world while a panel shows it, or an explicit edit
+//! needs its complete target.
 //! A step asks with the step itself, and a session that does not advance
 //! is asked only when a panel wants what the editor does not hold. A
 //! session on a loop of its own advances with no step, so what the editor
@@ -102,6 +103,21 @@ impl PlayDomain {
             return Ok(false);
         }
         let query = self.world.query().expect("a view wants the world");
+        self.read_world(query.view)
+    }
+
+    pub(super) fn refresh_world(&mut self) -> Result<bool, String> {
+        self.read_world(self.world.view.unwrap_or_default())
+    }
+
+    pub(super) fn read_world(&mut self, view: PlayWorldView) -> Result<bool, String> {
+        if !self.session_state.is_active() {
+            return Err("No active play session.".to_string());
+        }
+        let query = PlayWorldQuery {
+            since: self.world.mirror.revision(),
+            view,
+        };
         let backend = self
             .backend
             .as_mut()
@@ -110,6 +126,24 @@ impl PlayDomain {
             .snapshot_since(query)
             .map_err(|error| format!("Play world update failed: {error}"))?;
         Ok(self.world.accept(query.view, diff))
+    }
+
+    pub(super) fn node_for_edit(&mut self, id: &str) -> Result<Node, String> {
+        if !self.world.stale {
+            if let Some(node) = self.inspected_live_node(id) {
+                return Ok(node.clone());
+            }
+        }
+        let inspect = id
+            .parse::<uuid::Uuid>()
+            .map_err(|error| format!("Invalid node id: {error}"))?;
+        self.read_world(PlayWorldView {
+            inspect: Some(inspect),
+            ui_canvases: false,
+        })?;
+        self.inspected_live_node(id)
+            .cloned()
+            .ok_or_else(|| "the running node no longer exists".to_string())
     }
 
     /// What to ask a step for, while a panel shows the world.

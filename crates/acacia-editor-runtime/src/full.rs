@@ -44,6 +44,7 @@ mod camera_status;
 mod clock;
 #[cfg(feature = "editor-package-acacia-window")]
 mod cursor;
+mod enter;
 #[cfg(feature = "editor-package-acacia-rendering")]
 mod imported_assets;
 mod input;
@@ -53,6 +54,7 @@ mod logs;
 #[cfg(feature = "native-play")]
 mod native_play;
 mod navmesh;
+mod node_hierarchy;
 mod offscreen_render;
 #[cfg(feature = "editor-package-acacia-rendering")]
 mod present;

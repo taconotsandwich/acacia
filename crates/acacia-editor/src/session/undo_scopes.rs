@@ -49,10 +49,15 @@ impl EditorSession {
         true
     }
 
-    pub(super) fn refuse_history_inside_operation_scope(
-        &self,
-        action: &str,
-    ) -> Option<EditorCommandResult> {
+    pub(super) fn refuse_history_replay(&self, action: &str) -> Option<EditorCommandResult> {
+        if self.play_session_state().is_active() {
+            return Some(EditorCommandResult::failed(
+                format!("{action} is refused during Play."),
+                "history",
+                EditorCommandErrorKind::State,
+                Vec::new(),
+            ));
+        }
         let label = self.workspace.state.open_operation_scope_label()?;
         Some(EditorCommandResult::failed(
             format!(

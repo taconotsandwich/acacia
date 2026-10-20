@@ -5,10 +5,8 @@ impl EditorSession {
     pub fn begin_node_rename(&mut self, target: &str) {
         self.presentation.rename = None;
         let snapshot = self.snapshot();
-        if snapshot.play_session_state.is_active() {
-            return;
-        }
-        if let Some(node) = snapshot.nodes.iter().find(|node| node.id == target) {
+        let nodes = snapshot.play_nodes.as_deref().unwrap_or(&snapshot.nodes);
+        if let Some(node) = nodes.iter().find(|node| node.id == target) {
             self.presentation.rename = Some(RenameSession {
                 project: snapshot.project_path,
                 document: snapshot.world_document_path.unwrap_or_default(),
@@ -43,13 +41,17 @@ impl EditorSession {
             return stale_rename();
         };
         let snapshot = self.snapshot();
-        if snapshot.play_session_state.is_active()
-            || !edit.matches(
-                &snapshot.project_path,
-                snapshot.world_document_path.as_deref().unwrap_or_default(),
-                RenameKind::Node,
-                target,
-            )
+        if !edit.matches(
+            &snapshot.project_path,
+            snapshot.world_document_path.as_deref().unwrap_or_default(),
+            RenameKind::Node,
+            target,
+        ) || !snapshot
+            .play_nodes
+            .as_deref()
+            .unwrap_or(&snapshot.nodes)
+            .iter()
+            .any(|node| node.id == target)
         {
             return stale_rename();
         }

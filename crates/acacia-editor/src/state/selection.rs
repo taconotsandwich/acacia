@@ -61,6 +61,7 @@ impl EditorState {
     ) {
         if !selection.node_id.is_empty() && !self.holds_node(&selection.node_id) {
             self.selected_node_id.clear();
+            self.selected_node_ids.clear();
             self.selected_asset_id.clear();
             self.viewport_status = "Selection target no longer exists.".to_string();
             self.console_entries.push(ConsoleEntry::warn(
@@ -77,6 +78,7 @@ impl EditorState {
                 .any(|asset| asset.id == selection.asset_id)
         {
             self.selected_node_id.clear();
+            self.selected_node_ids.clear();
             self.selected_asset_id.clear();
             self.viewport_status = "Selection target no longer exists.".to_string();
             self.console_entries.push(ConsoleEntry::warn(
@@ -195,6 +197,13 @@ impl EditorState {
         if !ids.iter().any(|id| !authored(id) && held(id)) {
             return false;
         }
+        self.set_running_node_selection(ids, running);
+        true
+    }
+
+    pub(crate) fn set_running_node_selection(&mut self, ids: &[String], running: &[Node]) {
+        let authored = |id: &str| self.expanded_nodes.iter().any(|node| node.id == id);
+        let held = |id: &str| running.iter().any(|node| node.id == id);
         let valid: Vec<String> = ids
             .iter()
             .filter(|id| authored(id) || held(id))
@@ -202,18 +211,27 @@ impl EditorState {
             .collect();
         self.running_node_ids
             .extend(valid.iter().filter(|id| !authored(id)).cloned());
+        let active = valid.first().cloned().unwrap_or_default();
         let name = running
             .iter()
             .chain(&self.expanded_nodes)
-            .find(|node| node.id == valid[0])
+            .find(|node| node.id == active)
             .map(|node| node.name.clone())
             .unwrap_or_default();
         self.project_settings_target = false;
         self.selected_asset_id.clear();
-        self.selected_node_id = valid[0].clone();
+        self.selected_node_id = active;
         self.selected_node_ids = valid;
-        self.viewport_status = format!("Selected node: {name}");
-        true
+        self.viewport_status = if self.selected_node_id.is_empty() {
+            "Selection cleared.".to_string()
+        } else {
+            format!("Selected node: {name}")
+        };
+        if self.inspector_locked_target.as_ref().is_some_and(|target| {
+            !target.node_id.is_empty() && !running.iter().any(|node| node.id == target.node_id)
+        }) {
+            self.inspector_locked_target = None;
+        }
     }
 
     /// Forget the nodes only the running game held, once Play ends: they

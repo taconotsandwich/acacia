@@ -132,6 +132,12 @@ pub enum Request {
         node: NodeData,
         edit: LiveNodeEdit,
     },
+    DeleteNodes {
+        ids: Vec<uuid::Uuid>,
+    },
+    DuplicateNodes {
+        ids: Vec<uuid::Uuid>,
+    },
     ReloadScripts {
         project_root: PathBuf,
     },
@@ -167,7 +173,7 @@ pub enum Request {
 #[derive(Debug, Deserialize, Serialize)]
 pub enum Response {
     /// Answer to the methods that return no value on success:
-    /// `set_viewport`, `exit`, `send_command`, `send_input`, `apply_node`,
+    /// `set_viewport`, `exit`, `send_command`, `send_input`, `apply_node`, `delete_nodes`,
     /// `set_present`, `share_frame_slots` and `set_run_mode`.
     Ack(Result<(), PlayError>),
     /// Answer to `enter` and `step`.
@@ -175,6 +181,7 @@ pub enum Response {
     Snapshot(Result<NodeFile, PlayError>),
     UiCanvasSnapshots(Result<Vec<PlayUiCanvasSnapshot>, PlayError>),
     WorldDiff(Result<PlayWorldDiff, PlayError>),
+    NodeIds(Result<Vec<uuid::Uuid>, PlayError>),
     CameraStatus(Option<String>),
     InputState(Result<PlayInputState, PlayError>),
     RenderFrame(Result<RenderedFrame, PlayError>),

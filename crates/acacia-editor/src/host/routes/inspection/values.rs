@@ -54,6 +54,12 @@ impl EditorSession {
             }
         };
         // Edits target the request's `node` directly; no selection side effect.
+        if self.is_running_only_node(&entity) {
+            let result = self.edit_running_node(&entity, None, |state| {
+                state.mutate_node_component_array(&entity, &component, &path, op)
+            });
+            return command_response(result, None);
+        }
         let result = self.acting_on_game(&entity, None, |session| {
             session.mutate_node_component_array(&entity, &component, &path, op)
         });
@@ -85,6 +91,7 @@ impl EditorSession {
                 ),
             );
         };
+        let running = self.is_running_only_node(&entity);
         let (descriptor_name, root_ty) = {
             let snapshot = self.snapshot();
             if !snapshot.component_manifest_available {
@@ -107,13 +114,15 @@ impl EditorSession {
                     format!("Component '{}' has no field '{root}'.", descriptor.name),
                 );
             };
-            let Some(node) = snapshot.nodes.iter().find(|node| node.id == entity) else {
+            let node = snapshot.nodes.iter().find(|node| node.id == entity);
+            if node.is_none() && !running {
                 return EditorHostResponse::error(
                     EditorHostErrorKind::State,
                     format!("Node '{entity}' was not found."),
                 );
-            };
-            if !node.components.contains_key(&descriptor.name) {
+            }
+            if !running && !node.is_some_and(|node| node.components.contains_key(&descriptor.name))
+            {
                 return EditorHostResponse::error(
                     EditorHostErrorKind::State,
                     format!(
@@ -137,6 +146,17 @@ impl EditorSession {
                     )
                 }
             };
+            if running {
+                let result = self.edit_running_node(&entity, named, |state| {
+                    state.set_node_component_reference_type(
+                        &entity,
+                        &descriptor_name,
+                        &path,
+                        selected_type,
+                    )
+                });
+                return command_response(result, None);
+            }
             let result = self.acting_on_game(&entity, named, |session| {
                 session.set_node_component_reference_type(
                     &entity,
@@ -150,6 +170,24 @@ impl EditorSession {
         // Arrays and tables are written as values. Like ArrayEdit, the edit
         // targets the request's `node` and leaves the selection alone.
         if is_structured_property_value(requested_value) {
+            if running {
+                let result = self.edit_running_node(&entity, named, |state| {
+                    state.set_node_component_field_with(
+                        &entity,
+                        &descriptor_name,
+                        &path,
+                        |leaf_ty| {
+                            property_value_to_field_value(
+                                leaf_ty,
+                                requested_value,
+                                &descriptor_name,
+                                &path,
+                            )
+                        },
+                    )
+                });
+                return command_response(result, None);
+            }
             let result = self.acting_on_game(&entity, named, |session| {
                 session.set_node_component_field_with(&entity, &descriptor_name, &path, |leaf_ty| {
                     property_value_to_field_value(leaf_ty, requested_value, &descriptor_name, &path)
@@ -163,6 +201,12 @@ impl EditorSession {
                 return EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message)
             }
         };
+        if running {
+            let result = self.edit_running_node(&entity, named, |state| {
+                state.set_node_component_field(&entity, &descriptor_name, &path, &edit_value)
+            });
+            return command_response(result, None);
+        }
         self.select_node(&entity);
         let result = self.acting_on_game(&entity, named, |session| {
             session.set_selected_node_component_field(&descriptor_name, &path, &edit_value)

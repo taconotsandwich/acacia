@@ -162,6 +162,8 @@ fn label(request: &Request) -> String {
             params.agent_radius
         ),
         Request::ApplyNode { node, .. } => format!("ApplyNode {}", &*node.name),
+        Request::DeleteNodes { ids } => format!("DeleteNodes {ids:?}"),
+        Request::DuplicateNodes { ids } => format!("DuplicateNodes {ids:?}"),
         Request::ReloadScripts { project_root } => {
             format!("ReloadScripts {}", project_root.display())
         }
@@ -197,7 +199,9 @@ fn answer_well(id: u64, request: &Request) -> Option<ResponseEnvelope> {
         | Request::SetRunMode { .. }
         | Request::SendCommand { .. }
         | Request::Input(_)
-        | Request::ApplyNode { .. } => Response::Ack(Ok(())),
+        | Request::ApplyNode { .. }
+        | Request::DeleteNodes { .. } => Response::Ack(Ok(())),
+        Request::DuplicateNodes { ids } => Response::NodeIds(Ok(ids.clone())),
         Request::Enter { .. } => Response::Step(Ok(PlayStepResult {
             frame: 0,
             logs: vec![PlayLog::info("entered")],
@@ -389,6 +393,16 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
         !backend.scripts_loaded(),
         "a Flag(false) answer must read as false"
     );
+    let ids = vec![minimal_node().id];
+    backend
+        .delete_nodes(&ids)
+        .expect("a forwarded deletion must answer");
+    assert_eq!(
+        backend
+            .duplicate_nodes(&ids)
+            .expect("a forwarded duplication must answer"),
+        ids
+    );
     backend.exit().expect("a forwarded exit must be accepted");
 
     drop(backend);
@@ -418,8 +432,10 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
             "17 TargetFrameRate",
             "18 IsActive",
             "19 ScriptsLoaded",
-            "20 Exit",
-            "21 Shutdown",
+            "20 DeleteNodes [00000000-0000-0000-00c0-ffee00000002]",
+            "21 DuplicateNodes [00000000-0000-0000-00c0-ffee00000002]",
+            "22 Exit",
+            "23 Shutdown",
         ],
         "each call must send exactly one request, in order, with a fresh id"
     );
