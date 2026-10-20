@@ -844,6 +844,7 @@ files = [
   "ProjectTestEditorHost.cs",
   "Properties/AssemblyInfo.cs",
   "Reflection.cs",
+  "Shared/EditorShortcutChord.cs",
   "World.cs",
 ]
 
