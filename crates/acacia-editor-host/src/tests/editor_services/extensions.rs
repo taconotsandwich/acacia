@@ -199,11 +199,11 @@ fn code_reload_waits_until_the_build_finished_event_reaches_its_session() {
     services
         .editor_events
         .connect(code.clone(), &services.session().borrow());
-    let build = PlayerBuild {
-        target: acacia_engine_packages::platform_build_target("web").unwrap(),
-        profile: "dev",
-    };
-    services.editor_events.build_started(build);
+    let build = PlayerBuild::new(
+        acacia_engine_packages::platform_build_target("web").unwrap(),
+        "dev",
+    );
+    services.editor_events.build_started(build.clone());
     services.deliver_editor_events();
 
     services.reload_extensions(None).unwrap();

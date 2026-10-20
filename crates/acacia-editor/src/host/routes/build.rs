@@ -40,6 +40,12 @@ impl EditorSession {
             profile: optional_string_arg(request, "profile").unwrap_or_else(|| "dev".to_string()),
             target: optional_string_arg(request, "target"),
             headless,
+            output_path: optional_string_arg(request, "outputPath").map(Into::into),
+            startup_node_asset: optional_string_arg(request, "startupNodeAsset"),
+            aot: match request.arguments.get("aot") {
+                Some(EditorHostValue::Bool(value)) => Some(*value),
+                _ => None,
+            },
         };
         let (result, output) = self.build_player(options);
         command_response(result, output.map(EditorHostValue::String))

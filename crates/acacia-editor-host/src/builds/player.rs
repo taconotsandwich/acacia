@@ -6,19 +6,35 @@ use std::time::Duration;
 use acacia_engine_packages::PlatformBuildTargetSpec;
 
 /// One player build: a target the project enables and a cargo profile.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlayerBuild {
     pub target: &'static PlatformBuildTargetSpec,
     /// `dev` or `release`.
     pub profile: &'static str,
+    pub output_path: Option<std::path::PathBuf>,
+    pub startup_node_asset: Option<String>,
+    pub aot: Option<bool>,
 }
 
 impl PlayerBuild {
-    pub(crate) fn to_json(self) -> serde_json::Value {
+    pub fn new(target: &'static PlatformBuildTargetSpec, profile: &'static str) -> Self {
+        Self {
+            target,
+            profile,
+            output_path: None,
+            startup_node_asset: None,
+            aot: None,
+        }
+    }
+
+    pub(crate) fn to_json(&self) -> serde_json::Value {
         serde_json::json!({
             "target": self.target.token,
             "label": self.target.label,
             "profile": self.profile,
+            "outputPath": self.output_path.as_ref().map(|path| path.to_string_lossy()).unwrap_or_default(),
+            "startupNodeAsset": self.startup_node_asset.as_deref().unwrap_or_default(),
+            "aot": self.aot.unwrap_or(false),
         })
     }
 }

@@ -128,10 +128,36 @@ fn shutdown_cancels_and_joins_the_active_worker() {
 }
 
 fn web_build() -> PlayerBuild {
-    PlayerBuild {
-        target: acacia_engine_packages::platform_build_target("web").unwrap(),
-        profile: "dev",
-    }
+    PlayerBuild::new(
+        acacia_engine_packages::platform_build_target("web").unwrap(),
+        "dev",
+    )
+}
+
+#[test]
+fn profile_payload_preserves_the_fields_of_the_rust_profile_twin() {
+    use acacia_script_rs::editor::{BuildConfiguration, BuildProfile, BuildProfileId, BuildTarget};
+    let profile = BuildProfile {
+        id: BuildProfileId("linux-release"),
+        name: "Linux",
+        target: BuildTarget::Linux,
+        configuration: BuildConfiguration::Release,
+        output_path: "artifacts/player",
+        startup_node_asset: "assets/start.acacia",
+        development: false,
+        aot: true,
+    };
+    let mut build = PlayerBuild::new(
+        acacia_engine_packages::platform_build_target("linux").unwrap(),
+        "release",
+    );
+    build.output_path = Some(profile.output_path.into());
+    build.startup_node_asset = Some(profile.startup_node_asset.into());
+    build.aot = Some(profile.aot);
+    let json = build.to_json();
+    assert_eq!(json["outputPath"], profile.output_path);
+    assert_eq!(json["startupNodeAsset"], profile.startup_node_asset);
+    assert_eq!(json["aot"], profile.aot);
 }
 
 /// A player build of the web target whose worker is running.
@@ -214,8 +240,8 @@ fn an_ended_player_build_reports_how_it_ended() {
             panic!("one report per ended build, not {reports:?}");
         };
         assert_eq!(
-            (report.build, report.result, &report.errors),
-            (web_build(), ended, &errors)
+            (&report.build, report.result, &report.errors),
+            (&web_build(), ended, &errors)
         );
         assert!(work.player.is_none());
         assert!(!work.is_building());

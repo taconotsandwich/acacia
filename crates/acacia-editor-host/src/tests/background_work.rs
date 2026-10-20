@@ -220,7 +220,7 @@ fn preprocess_runs_before_the_player_build_and_a_throw_fails_it() {
         heard,
         [serde_json::json!({
             "stage": "preprocess",
-            "build": { "target": "web", "label": "Web", "profile": "dev" },
+            "build": PlayerBuild::new(acacia_engine_packages::platform_build_target("web").unwrap(), "dev").to_json(),
             "jobs": 0,
         })],
         "the preprocessors run before the build has a job, with no session borrow \

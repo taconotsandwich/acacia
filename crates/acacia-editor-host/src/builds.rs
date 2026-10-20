@@ -239,7 +239,9 @@ impl BuildService {
             });
             return refused;
         }
-        let PlayerBuild { target, profile } = build;
+        let PlayerBuild {
+            target, profile, ..
+        } = &build;
         let run = run && target.run_supported;
         let label = format!(
             "{} {} ({profile})",
@@ -254,7 +256,10 @@ impl BuildService {
             profile,
             run,
         ) {
-            Ok(params) => {
+            Ok(mut params) => {
+                params.options.output_path = build.output_path.clone();
+                params.options.startup_node_asset = build.startup_node_asset.clone();
+                params.options.aot = build.aot;
                 session.push_console_entry(ConsoleEntry::info(
                     format!("Using acacia CLI: {}", params.acacia_bin.display()),
                     "build",

@@ -47,11 +47,20 @@ impl EditorServices {
             },
             _ => "dev",
         };
-        let build = PlayerBuild { target, profile };
+        let mut build = PlayerBuild::new(target, profile);
+        if let Some(EditorHostValue::String(path)) = request.arguments.get("outputPath") {
+            build.output_path = Some(path.into());
+        }
+        if let Some(EditorHostValue::String(path)) = request.arguments.get("startupNodeAsset") {
+            build.startup_node_asset = Some(path.clone());
+        }
+        if let Some(EditorHostValue::Bool(aot)) = request.arguments.get("aot") {
+            build.aot = Some(*aot);
+        }
         if let Err(error) = self.editor_events.preprocess_build(&build) {
             return self.refuse_player_build(error, EditorCommandErrorKind::Validation);
         }
-        self.editor_events.build_started(build);
+        self.editor_events.build_started(build.clone());
         let started = std::time::Instant::now();
         let response = host.dispatch_spec(&mut self.session.borrow_mut(), spec, request);
         let errors: Vec<String> = response

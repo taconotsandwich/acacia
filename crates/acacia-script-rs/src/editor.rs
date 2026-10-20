@@ -43,6 +43,9 @@
 
 use ::linkme::distributed_slice;
 
+mod build;
+pub use build::{BuildConfiguration, BuildProfile, BuildProfileId, BuildTarget};
+
 /// The linkme re-export a plugin's `#[linkme(crate = ...)]` names, so declaring
 /// an editor extension needs a dependency on this crate only.
 pub use ::linkme;

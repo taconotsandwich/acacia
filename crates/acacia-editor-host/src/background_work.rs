@@ -130,7 +130,7 @@ impl BackgroundWorkCoordinator {
                     }
                 }
                 Ok(()) => {
-                    events.build_started(build);
+                    events.build_started(build.clone());
                     self.state
                         .borrow_mut()
                         .as_mut()
@@ -173,7 +173,7 @@ impl BackgroundWorkCoordinator {
                 worker_started: false,
             })?;
         let profile = if build.release { "release" } else { "dev" };
-        Ok(PlayerBuild { target, profile })
+        Ok(PlayerBuild::new(target, profile))
     }
 
     pub fn cancel_job(

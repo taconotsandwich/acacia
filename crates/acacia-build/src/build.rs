@@ -74,6 +74,8 @@ mod packages;
 mod particle_validation;
 #[path = "build/player_testing.rs"]
 mod player_testing;
+#[path = "build/profile_options.rs"]
+mod profile_options;
 pub use player_testing::{build_packaged_project_tests, TestPlayerBuild, TestPlayerBuildOptions};
 #[path = "build/progress.rs"]
 mod progress;
@@ -196,6 +198,10 @@ pub struct BuildOptions {
     /// `bundle/`, for a product bundler that keeps app bundles out of the
     /// source tree.
     pub bundle_dir: Option<PathBuf>,
+    /// Override the project-relative startup node for this build only.
+    pub startup_node_asset: Option<String>,
+    /// Requested AOT state; fixed targets must agree with their runtime.
+    pub aot: Option<bool>,
 }
 
 pub fn cmd_build(
@@ -254,7 +260,7 @@ pub fn build_project(
 
 fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf, CliError> {
     ctx.import_worker = options.import_worker.clone();
-    ctx.bundle_dir = options.bundle_dir.clone();
+    let managed_mode = profile_options::apply(&mut ctx, &options)?;
     for (key, features) in &options.native_plugin_features {
         let plugin = ctx.manifest.native_plugins.get_mut(key).ok_or_else(|| {
             CliError::Other(format!(
@@ -266,7 +272,7 @@ fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf
         }
         plugin.cargo = features.clone();
     }
-    validate_host_build_config(&ctx, options.managed_mode.is_some())?;
+    validate_host_build_config(&ctx, managed_mode.is_some())?;
     window_config::validate_window_build_config(
         ctx.target,
         !ctx.is_server()
@@ -289,7 +295,7 @@ fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf
     // device, and dev-profile builds where the runtime is fixed. The manifest
     // `[scripting].runtime` value is deliberately NOT validated here — it keeps
     // its existing behavior of being ignored where inapplicable.
-    if let Some(mode) = options.managed_mode {
+    if let Some(mode) = managed_mode {
         validate_managed_mode_override(ctx.target, ctx.profile, mode)
             .map_err(|err| CliError::Other(err.to_string()))?;
         ctx.managed_mode_override = Some(mode);

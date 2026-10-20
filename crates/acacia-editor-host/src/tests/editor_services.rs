@@ -333,6 +333,10 @@ fn build_player_route_runs_processors_before_launch_and_after_failure() {
     assert_eq!(heard[0]["jobs"], 0, "callbacks can borrow the session");
 
     code.fail_builds(&[]);
+    let request = request
+        .with_argument("outputPath", "artifacts/player".into())
+        .with_argument("startupNodeAsset", "assets/start.acacia".into())
+        .with_argument("aot", true.into());
     // The project has no manifest, so even an available CLI fails before a build.
     let failed = services.dispatch(&host, metrics, &request);
     services.deliver_editor_events();
@@ -355,6 +359,9 @@ fn build_player_route_runs_processors_before_launch_and_after_failure() {
     assert_eq!(heard[1]["jobs"], 0, "postprocessors can borrow the session");
     assert_eq!(heard[1]["build"], heard[0]["build"]);
     assert_eq!(heard[1]["build"], heard[3]["build"]);
+    assert_eq!(heard[0]["build"]["outputPath"], "artifacts/player");
+    assert_eq!(heard[0]["build"]["startupNodeAsset"], "assets/start.acacia");
+    assert_eq!(heard[0]["build"]["aot"], true);
     assert!(!heard[1]["errors"].as_array().unwrap().is_empty());
     services.shutdown_with_host();
 }
