@@ -1,6 +1,43 @@
 route_group! {
     pub enum UndoRoute;
     pub static ROUTES;
+    UNDO_EDITOR_UNDO_EXECUTE => UndoEditorUndoExecute {
+        api: "Acacia.Editor.Undo.EditorUndo.Execute",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Undo(UndoRoute::UndoEditorUndoExecute)),
+        description: "Apply an editor operation through its journaled edit handler as one undo step.",
+        arguments: [
+            ("operation", "object EditorOperation", true, "Operation kind, label, and edit arguments."),
+        ],
+        result: "command result",
+        requirements: [],
+        refresh: [crate::routes::RefreshTarget::History],
+        notes: ["Joins an open operation scope. Operations without an undo-capable edit handler are refused."],
+    }
+    UNDO_EDITOR_UNDO_RECORD => UndoEditorUndoRecord {
+        api: "Acacia.Editor.Undo.EditorUndo.Record",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Undo(UndoRoute::UndoEditorUndoRecord)),
+        description: "Record an already-applied world edit with its supplied undo and redo data.",
+        arguments: [
+            ("operation", "object EditorOperation", true, "Operation with complete previous and new values."),
+        ],
+        result: "command result",
+        requirements: [],
+        refresh: [crate::routes::RefreshTarget::History],
+        notes: ["Validates on detached state, without applying the edit again. Joins an open operation scope. Refuses operations without a complete inverse."],
+    }
+    UNDO_EDITOR_UNDO_CLEAR => UndoEditorUndoClear {
+        api: "Acacia.Editor.Undo.EditorUndo.Clear",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Undo(UndoRoute::UndoEditorUndoClear)),
+        description: "Clear undo and redo while preserving the current editor state.",
+        arguments: [],
+        result: "command result",
+        requirements: [],
+        refresh: [crate::routes::RefreshTarget::History],
+        notes: ["Refused while an operation scope is open; end the scope first."],
+    }
     UNDO_EDITOR_UNDO_CAN_UNDO => UndoEditorUndoCanUndo {
         api: "Acacia.Editor.Undo.EditorUndo.CanUndo",
         kind: Query,

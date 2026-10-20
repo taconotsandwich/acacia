@@ -7,6 +7,34 @@ namespace Acacia.Editor.Tests;
 public sealed class EditorUndoTests
 {
     [Fact]
+    public void ExecuteSendsTheCompleteOperationToTheHost()
+    {
+        var transport = new OperationTransport();
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            EditorUndo.Execute(new CreateNodeOperation("Add logic", new("Logic", Dimension: Acacia.Engine.NodeDimension.General)));
+        }
+
+        using var request = JsonDocument.Parse(transport.Request!);
+        var operation = request.RootElement.GetProperty("arguments").GetProperty("operation");
+        Assert.Equal("CreateNode", operation.GetProperty("kind").GetString());
+        Assert.Equal("Add logic", operation.GetProperty("label").GetString());
+        Assert.Equal("Logic", operation.GetProperty("options").GetProperty("name").GetString());
+        Assert.Equal("general", operation.GetProperty("options").GetProperty("dimension").GetString());
+    }
+
+    private sealed class OperationTransport : IEditorHostTransport
+    {
+        public string? Request { get; private set; }
+
+        public string Dispatch(string requestJson)
+        {
+            Request = requestJson;
+            return """{"value":null,"error":null,"message":"","refreshHints":[]}""";
+        }
+    }
+
+    [Fact]
     public void OperationScopeEndsWithTheIdItsBeginReturned()
     {
         var transport = new OperationScopeTransport();

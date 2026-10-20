@@ -257,3 +257,7 @@ impl EditorServices {
 #[cfg(test)]
 #[path = "../tests/editor_services/extensions.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/editor_services/undo_commands.rs"]
+mod undo_commands;

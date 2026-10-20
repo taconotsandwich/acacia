@@ -4,8 +4,8 @@ assertion_line: 32
 expression: value
 ---
 {
-  "describedRouteCount": 166,
-  "registeredRouteCount": 166,
+  "describedRouteCount": 169,
+  "registeredRouteCount": 169,
   "replay": {
     "entryCount": 7,
     "formatVersion": 1,
@@ -1974,6 +1974,57 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "no-op command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Undo.EditorUndo.Execute",
+      "arguments": [
+        {
+          "name": "operation",
+          "required": true,
+          "type": "object EditorOperation"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "history"
+      ],
+      "requirements": [],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Undo.EditorUndo.Record",
+      "arguments": [
+        {
+          "name": "operation",
+          "required": true,
+          "type": "object EditorOperation"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "history"
+      ],
+      "requirements": [],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Undo.EditorUndo.Clear",
+      "arguments": [],
+      "kind": "command",
+      "refresh": [
+        "history"
+      ],
+      "requirements": [],
+      "result": "command result",
       "surfaces": [
         "host"
       ]
