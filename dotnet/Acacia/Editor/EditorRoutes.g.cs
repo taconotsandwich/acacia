@@ -210,7 +210,9 @@ internal static class EditorRoutes
     internal const string WINDOWS_EDITOR_WINDOW_DISCARD_CHANGES = "Acacia.Editor.Windows.EditorWindow.DiscardChanges";
     internal const string WINDOWS_EDITOR_WINDOW_REGISTRY_REGISTER = "Acacia.Editor.Windows.EditorWindowRegistry.Register";
     internal const string WINDOWS_EDITOR_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS = "Acacia.Editor.Windows.EditorWindowRegistry.GetRegisteredWindows";
-    internal const string WINDOWS_EDITOR_WINDOW_REGISTRY_OPEN = "Acacia.Editor.Windows.EditorWindowRegistry.Open";
+    internal const string WINDOWS_EDITOR_WINDOWS_OPEN = "Acacia.Editor.Windows.EditorWindows.Open";
+    internal const string WINDOWS_EDITOR_WINDOWS_OPEN_NEW = "Acacia.Editor.Windows.EditorWindows.OpenNew";
+    internal const string WINDOWS_EDITOR_WINDOWS_TRY_FIND = "Acacia.Editor.Windows.EditorWindows.TryFind";
     internal const string WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE = "Acacia.Editor.Windows.EditorWindowRegistry.Close";
     internal const string WINDOWS_EDITOR_WINDOW_REGISTRY_GET_OPEN_WINDOWS = "Acacia.Editor.Windows.EditorWindowRegistry.GetOpenWindows";
     internal const string WINDOWS_EDITOR_COMMANDS_REGISTER = "Acacia.Editor.Windows.EditorCommands.Register";

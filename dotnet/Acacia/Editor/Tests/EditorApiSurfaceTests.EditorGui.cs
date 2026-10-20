@@ -19,7 +19,7 @@ public sealed partial class EditorApiSurfaceTests
             RegisterGuiWindow();
             Assert.Empty(host.Windows.GetOpenWindowContents());
 
-            EditorWindowRegistry.Open(GuiWindowId);
+            EditorWindows.Open<GuiWindow>();
 
             var content = Assert.Single(host.Windows.GetOpenWindowContents(), entry => entry.Key == GuiWindowId).Value;
             Assert.Equal("Editor/Palette.html", content.Document);
@@ -40,7 +40,7 @@ public sealed partial class EditorApiSurfaceTests
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
             RegisterGuiWindow();
-            EditorWindowRegistry.Open(GuiWindowId);
+            EditorWindows.Open<GuiWindow>();
             var window = GuiWindow.Last!;
 
             window.Gui!.RequestRepaint();
@@ -62,7 +62,7 @@ public sealed partial class EditorApiSurfaceTests
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
             RegisterGuiWindow();
-            EditorWindowRegistry.Open(GuiWindowId);
+            EditorWindows.Open<GuiWindow>();
             var window = GuiWindow.Last!;
             window.Gui!.OnAction("apply", action => window.Handled.Add("second:" + action.Kind));
 

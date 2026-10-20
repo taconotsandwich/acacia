@@ -156,15 +156,15 @@ public static partial class EditorPluginBootstrap
             {
                 started = true;
                 RunHooks(EditorHook.CodeLoaded);
-                var restored = previous.Select(state => (state.Id, Window: Restore(state))).ToArray();
+                var restored = previous.Select(state => (state.Id, state.DeclarationId, Window: Restore(state))).ToArray();
                 RunHooks(EditorHook.CodeInitializing);
                 Tools.Enable(toolEntries);
                 RegisterWindowShortcuts();
-                foreach (var (id, window) in restored)
+                foreach (var (id, declarationId, window) in restored)
                 {
                     try
                     {
-                        host.Windows.Reopen(id, window);
+                        host.Windows.Reopen(id, declarationId, window);
                     }
                     catch (Exception error)
                     {
@@ -220,7 +220,7 @@ public static partial class EditorPluginBootstrap
                         var closed = host.Windows.CloseAll();
                         if (capture)
                         {
-                            captured = closed.Select(entry => Capture(entry.Key, entry.Value)).ToArray();
+                            captured = closed.Select(entry => Capture(entry.Id, entry.DeclarationId, entry.Window)).ToArray();
                         }
 
                         foreach (var viewport in host.Overlays.OpenViewports)
@@ -400,7 +400,7 @@ public static partial class EditorPluginBootstrap
             }
         }
 
-        private EditorWindowState Capture(string id, EditorWindow window)
+        private EditorWindowState Capture(string id, string declarationId, EditorWindow window)
         {
             var type = window.GetType();
             var fields = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -427,7 +427,7 @@ public static partial class EditorPluginBootstrap
                 }
             }
 
-            return new EditorWindowState(id, type.FullName ?? type.Name, fields);
+            return new EditorWindowState(id, declarationId, type.FullName ?? type.Name, fields);
         }
 
         // A new instance of the reloaded window type with the captured fields
@@ -513,6 +513,7 @@ public static partial class EditorPluginBootstrap
     /// <summary>A window open when its session stopped, with its kept fields as JSON.</summary>
     internal sealed record EditorWindowState(
         string Id,
+        string DeclarationId,
         string TypeName,
         IReadOnlyDictionary<string, string> Fields);
 }

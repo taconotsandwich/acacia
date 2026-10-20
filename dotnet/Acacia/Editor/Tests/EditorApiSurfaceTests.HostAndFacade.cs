@@ -9,6 +9,7 @@ using Acacia.Editor.Reflection;
 using Acacia.Editor.World;
 using Acacia.Editor.Undo;
 using Acacia.Editor.Viewports;
+using Acacia.Editor.Windows;
 using Acacia.Engine;
 using Acacia.Engine.Persistence;
 using Xunit;
@@ -17,6 +18,56 @@ namespace Acacia.Editor.Tests;
 
 public sealed partial class EditorApiSurfaceTests
 {
+    [Fact]
+    public void Open_ReturnsTheOpenInstanceOrOpensOne()
+    {
+        var transport = new RecordingTransport();
+        var host = new NativeEditorHost(transport);
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            var created = 0;
+            EditorWindowRegistry.Register(
+                new EditorWindowDescriptor("tests.typed", "Typed", "Tests", DockArea.Right),
+                () => { created++; return new TypedWindow(); });
+            Assert.False(EditorWindows.TryFind<TypedWindow>(out var absent));
+            Assert.Null(absent);
+            var first = EditorWindows.Open<TypedWindow>();
+            Assert.Same(first, EditorWindows.Open<TypedWindow>());
+            Assert.True(EditorWindows.TryFind<TypedWindow>(out var found));
+            Assert.Same(first, found);
+            Assert.Equal(1, created);
+            Assert.Throws<InvalidOperationException>(() => EditorWindows.OpenNew<TypedWindow>());
+            first.Close();
+            Assert.False(EditorWindows.TryFind<TypedWindow>(out _));
+            Assert.NotSame(first, EditorWindows.Open<TypedWindow>());
+            Assert.Equal(2, created);
+        }
+        Assert.Empty(transport.RequestJsons);
+    }
+
+    [Fact]
+    public void OpenNew_OpensIndependentInstancesWhenThePolicyAllows()
+    {
+        var host = new NativeEditorHost(new RecordingTransport());
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            EditorWindowRegistry.Register(
+                new EditorWindowDescriptor("tests.multiple", "Multiple", "Tests", DockArea.Right, EditorWindowInstances.Multiple),
+                () => new TypedWindow());
+            var first = EditorWindows.OpenNew<TypedWindow>();
+            var second = EditorWindows.OpenNew<TypedWindow>();
+            Assert.NotSame(first, second);
+            Assert.Same(first, EditorWindows.Open<TypedWindow>());
+            Assert.Equal(2, EditorWindowRegistry.GetOpenWindows().Count);
+            first.Close();
+            Assert.True(EditorWindows.TryFind<TypedWindow>(out var remaining));
+            Assert.Same(second, remaining);
+            second.Close();
+            Assert.False(EditorWindows.TryFind<TypedWindow>(out _));
+        }
+    }
+
+    private sealed class TypedWindow : EditorWindow { }
 
     [Fact]
     public void NativeEditorHost_MapsHeadlessInspectorResponses()

@@ -80,6 +80,11 @@ impl super::SessionHandle {
                     if let Err(error) = crate::managed_editor::present_windows(&canvases) {
                         tracing::error!(%error, "managed window presentation failed");
                     }
+                    if let Some(services) = state.services() {
+                        if let Err(error) = services.refresh_managed_windows() {
+                            tracing::error!(%error, "managed window state refresh failed");
+                        }
+                    }
                 }
                 let _ = taken.send(presentation.take());
             }

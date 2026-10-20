@@ -241,7 +241,32 @@ fn managed_window_document_shows_in_its_panel_and_click_reaches_handler_in_the_s
             .as_deref(),
         Ok("idle")
     );
+    let new = acacia_ui::presentation_element_rect(
+        &app.world,
+        reloaded,
+        reloaded.element_handle("palette-new").unwrap(),
+    )
+    .unwrap();
+    let center = [
+        new.x + new.width.get() / 2.0,
+        new.y + new.height.get() / 2.0,
+    ];
     drop(store);
+    pointer_frame(&mut app, center, true);
+    pointer_frame(&mut app, center, false);
+    let declarations = thread
+        .handle()
+        .with_services(|services| EditorDeclarationSnapshot::from_services(services))
+        .unwrap();
+    assert_eq!(
+        declarations.windows.len(),
+        2,
+        "a window opened by an action reaches its dock panel"
+    );
+    assert!(declarations
+        .windows
+        .iter()
+        .all(|view| view.declaration_id == PALETTE && view.error.is_none()));
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

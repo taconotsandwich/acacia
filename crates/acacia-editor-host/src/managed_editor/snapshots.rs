@@ -20,7 +20,9 @@ pub struct ViewportOverlayState {
 
 /// What one open managed window presents through its `EditorGui`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ManagedWindowContent {
+    pub declaration_id: String,
     pub instance: u64,
     pub document: Option<String>,
     pub repaints: u64,

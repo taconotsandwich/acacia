@@ -8,19 +8,17 @@ public static class WindowFixture
     [OnCodeInitializing]
     private static void Initialize()
     {
-        foreach (var id in new[] { "main", "failure", "self-close", "startup" })
-            EditorWindowRegistry.Register(new EditorWindowDescriptor(id, "GENERATION " + id, "Fixture", DockArea.Right), () => new FixtureWindow(id));
-        EditorCommands.Register(new CommandDescriptor("open", "Open", "Fixture", ""), _ => EditorWindowRegistry.Open("main"));
+        EditorCommands.Register(new CommandDescriptor("open", "Open", "Fixture", ""), _ => EditorWindows.Open<MainFixtureWindow>());
         EditorCommands.Register(new CommandDescriptor("close", "Close", "Fixture", ""), _ => FixtureWindow.Main!.Close());
         EditorCommands.Register(new CommandDescriptor("repaint", "Repaint", "Fixture", ""), _ => FixtureWindow.Main!.Repaint());
-        EditorWindowRegistry.Open("startup");
+        EditorWindows.Open<StartupFixtureWindow>();
     }
 
     [OnCodeDeinitializing]
     private static void Deinitialize() => Log("deinitialize");
 }
 
-public sealed class FixtureWindow(string id) : EditorWindow
+public class FixtureWindow(string id) : EditorWindow
 {
     internal static FixtureWindow? Main;
     private static bool failed;
@@ -42,3 +40,15 @@ public sealed class FixtureWindow(string id) : EditorWindow
     }
     public override void OnDisable() => WindowFixture.Log(id + ":disable");
 }
+
+[EditorWindow("main", Title = "GENERATION main", Category = "Fixture", Dock = DockArea.Right)]
+public sealed class MainFixtureWindow() : FixtureWindow("main") { }
+
+[EditorWindow("failure", Title = "GENERATION failure", Category = "Fixture", Dock = DockArea.Right)]
+public sealed class FailureFixtureWindow() : FixtureWindow("failure") { }
+
+[EditorWindow("self-close", Title = "GENERATION self-close", Category = "Fixture", Dock = DockArea.Right)]
+public sealed class SelfCloseFixtureWindow() : FixtureWindow("self-close") { }
+
+[EditorWindow("startup", Title = "GENERATION startup", Category = "Fixture", Dock = DockArea.Right)]
+public sealed class StartupFixtureWindow() : FixtureWindow("startup") { }

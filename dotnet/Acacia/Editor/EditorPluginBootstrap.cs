@@ -126,7 +126,7 @@ public static partial class EditorPluginBootstrap
 
     [UnmanagedCallersOnly(EntryPoint = nameof(OpenStartupWindow))]
     public static unsafe int OpenStartupWindow(byte* windowIdPtr, int windowIdLen) =>
-        InvokeStartupString(windowIdPtr, windowIdLen, windowId => EditorWindowRegistry.Open(windowId));
+        InvokeStartupString(windowIdPtr, windowIdLen, windowId => startupSession!.Windows.OpenById(windowId));
 
     [UnmanagedCallersOnly(EntryPoint = nameof(CloseStartupWindow))]
     public static unsafe int CloseStartupWindow(byte* windowIdPtr, int windowIdLen) =>

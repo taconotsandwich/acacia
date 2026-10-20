@@ -106,7 +106,7 @@ public static class EditorWindowRegistry
     public static void Register<TWindow>(EditorWindowDescriptor descriptor, Func<TWindow> factory)
         where TWindow : EditorWindow => Register(typeof(TWindow), descriptor, factory);
 
-    internal static void Register(Type windowType, EditorWindowDescriptor descriptor, Delegate factory) =>
+    internal static void Register(Type windowType, EditorWindowDescriptor descriptor, Func<EditorWindow> factory) =>
         EditorApi.Invoke(
             EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_REGISTER,
             EditorApi.Arg("windowType", windowType),
@@ -116,14 +116,27 @@ public static class EditorWindowRegistry
     public static IReadOnlyList<EditorWindowDescriptor> GetRegisteredWindows() =>
         EditorApi.Invoke<IReadOnlyList<EditorWindowDescriptor>>(EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS);
 
-    public static void Open(string id) =>
-        EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_OPEN, EditorApi.Arg("id", id));
-
     public static void Close(string id) =>
         EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE, EditorApi.Arg("id", id));
 
     public static IReadOnlyList<string> GetOpenWindows() =>
         EditorApi.Invoke<IReadOnlyList<string>>(EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_OPEN_WINDOWS);
+}
+
+public static class EditorWindows
+{
+    public static TWindow Open<TWindow>() where TWindow : EditorWindow =>
+        EditorApi.Invoke<TWindow>(EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN, EditorApi.Arg("windowType", typeof(TWindow)));
+
+    public static TWindow OpenNew<TWindow>() where TWindow : EditorWindow =>
+        EditorApi.Invoke<TWindow>(EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN_NEW, EditorApi.Arg("windowType", typeof(TWindow)));
+
+    public static bool TryFind<TWindow>([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TWindow? window)
+        where TWindow : EditorWindow
+    {
+        window = EditorApi.Invoke<TWindow?>(EditorRoutes.WINDOWS_EDITOR_WINDOWS_TRY_FIND, EditorApi.Arg("windowType", typeof(TWindow)));
+        return window is not null;
+    }
 }
 
 public static class EditorCommands

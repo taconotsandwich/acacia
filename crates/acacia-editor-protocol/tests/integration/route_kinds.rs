@@ -34,7 +34,7 @@ const TOTAL_COMMAND: usize = 62;
 const TOTAL_COMMAND_VALUE: usize = 52;
 
 /// Managed route ids carry no spec; `route_ids` chains them after the specs.
-const MANAGED_ROUTE_IDS: usize = 78;
+const MANAGED_ROUTE_IDS: usize = 80;
 const DECLARED_ROUTE_IDS: usize = TOTAL_ROUTES + MANAGED_ROUTE_IDS;
 
 /// `ROUTE_GROUPS` in declaration order, with the group size each one pins.

@@ -1,5 +1,113 @@
 use super::*;
 
+fn window_services() -> std::rc::Rc<crate::editor_services::EditorServices> {
+    use crate::{
+        editor_services::{EditorServiceInputs, EditorServices},
+        render_coordinator::VisibleRenderers,
+        viewport_contract::ViewportRenderer,
+    };
+    let (_, logs) = acacia_console::LogCollector::channel();
+    let renderer = || ViewportRenderer::new_without_gpu(1, 1);
+    std::rc::Rc::new(
+        EditorServices::new(EditorServiceInputs {
+            session: std::rc::Rc::new(std::cell::RefCell::new(
+                acacia_editor::session::EditorSession::new(),
+            )),
+            managed_editor: Default::default(),
+            dock: acacia_editor::dock::controller::DockState::new(),
+            renderers: VisibleRenderers {
+                viewport: renderer(),
+                asset_preview: renderer(),
+                game_view: renderer(),
+            },
+            thumbnail_renderer: renderer(),
+            logs,
+        })
+        .unwrap(),
+    )
+}
+
+#[test]
+fn multiple_window_instances_keep_their_panels_and_fields_across_reload() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let fixture = tempfile::tempdir().unwrap();
+    let marker = fixture.path().join("values.txt");
+    let source = r#"
+using Acacia.Editor;
+using Acacia.Editor.Windows;
+
+[EditorWindow("palette", Title = "Palette", Instances = EditorWindowInstances.Multiple)]
+public sealed class Palette : EditorWindow
+{
+    public int Value;
+    public override void OnEnable() => System.IO.File.AppendAllText(MARKER, Value + "\n");
+}
+
+public static class PaletteCommands
+{
+    private static int created;
+    [MenuItem("Tools/New Palette")]
+    public static void NewPalette() => EditorWindows.OpenNew<Palette>().Value = ++created;
+}
+"#
+    .replace(
+        "MARKER",
+        &serde_json::to_string(marker.to_str().unwrap()).unwrap(),
+    );
+    let assembly = build_fixture_assembly(&managed_editor_dir(), fixture.path(), &source);
+    let services = window_services();
+    let install = || {
+        let document = CoreClrDeclarationProducer
+            .startup_declarations(Some(&assembly), &|_| Ok(()))
+            .unwrap();
+        services
+            .install_extensions(LoadedEditorDeclarations::from_provider(
+                document,
+                ExtensionProvider::CoreClr,
+            ))
+            .unwrap();
+        services.sync_extension_windows();
+    };
+    install();
+    for _ in 0..2 {
+        services
+            .execute_extension_command("menu:Tools/New Palette")
+            .unwrap();
+    }
+    let open = open_windows().unwrap();
+    assert_eq!(open.len(), 2);
+    assert!(open
+        .values()
+        .all(|content| content.declaration_id == "palette"));
+    assert!(open
+        .keys()
+        .all(|id| services.dock().borrow().is_panel_mounted(id)));
+    let second = open.keys().find(|id| id.as_str() != "palette").unwrap();
+    assert!(services.dock().borrow_mut().float_panel(second));
+    let views =
+        crate::managed_editor::presentation::EditorDeclarationSnapshot::from_services(&services);
+    assert_eq!(views.windows.len(), 2);
+    assert!(views
+        .windows
+        .iter()
+        .all(|view| view.declaration_id == "palette" && view.error.is_none()));
+    write(&marker, "");
+
+    install();
+    assert_eq!(
+        open_windows().unwrap().keys().collect::<Vec<_>>(),
+        open.keys().collect::<Vec<_>>()
+    );
+    assert!(
+        services.dock().borrow().is_floating(second),
+        "reload keeps each instance's dock placement"
+    );
+    assert_eq!(std::fs::read_to_string(&marker).unwrap(), "1\n2\n");
+    shutdown_startup_session().unwrap();
+}
+
 fn source(marker: &Path, generation: &str) -> String {
     include_str!("window_fixture.cs")
         .replace(
@@ -18,8 +126,7 @@ fn registered_windows_follow_mounts_commands_reload_failure_and_shutdown() {
     let fixture = tempfile::tempdir().unwrap();
     let marker = fixture.path().join("windows.txt");
     let assembly = build_fixture_assembly(&dotnet, fixture.path(), &source(&marker, "first"));
-    let services =
-        crate::startup::tests::services_for_session(acacia_editor::session::EditorSession::new());
+    let services = window_services();
     let install = || {
         let document = CoreClrDeclarationProducer
             .startup_declarations(Some(&assembly), &|_| Ok(()))
@@ -161,8 +268,7 @@ fn open_window_documents_and_repaints_reach_their_panel_views() {
     let fixture = tempfile::tempdir().unwrap();
     let marker = fixture.path().join("windows.txt");
     let assembly = build_fixture_assembly(&dotnet, fixture.path(), &source(&marker, "first"));
-    let services =
-        crate::startup::tests::services_for_session(acacia_editor::session::EditorSession::new());
+    let services = window_services();
     let document = CoreClrDeclarationProducer
         .startup_declarations(Some(&assembly), &|_| Ok(()))
         .unwrap();
@@ -182,6 +288,7 @@ fn open_window_documents_and_repaints_reach_their_panel_views() {
     };
     let closed = RegisteredWindowView {
         id: "main".into(),
+        declaration_id: "main".into(),
         ..Default::default()
     };
     assert_eq!(view("main"), closed);

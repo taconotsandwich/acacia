@@ -17,7 +17,9 @@ internal sealed class ManagedEditorWindowHost
             {
                 EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_REGISTER => Register(request),
                 EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS => EditorHostResponse.Success(GetRegisteredWindows()),
-                EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_OPEN => Open(request),
+                EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN => OpenType(request, createNew: false),
+                EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN_NEW => OpenType(request, createNew: true),
+                EditorRoutes.WINDOWS_EDITOR_WINDOWS_TRY_FIND => EditorHostResponse.Success(Find(RequiredArgument<Type>(request, "windowType"))),
                 EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE => Close(request),
                 EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE => CloseInstance(request),
                 EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT => Repaint(request),
@@ -38,7 +40,9 @@ internal sealed class ManagedEditorWindowHost
 
         return request.Api is EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_REGISTER
             or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS
-            or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_OPEN
+            or EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN
+            or EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN_NEW
+            or EditorRoutes.WINDOWS_EDITOR_WINDOWS_TRY_FIND
             or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE
             or EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE
             or EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT
@@ -51,7 +55,7 @@ internal sealed class ManagedEditorWindowHost
             .OrderBy(entry => entry.Key, StringComparer.Ordinal)
             .ToDictionary(
                 entry => entry.Key,
-                entry => new EditorWindowContent(entry.Value.Gui.DocumentPath, entry.Value.Repaints, entry.Value.Instance),
+                entry => new EditorWindowContent(entry.Value.DeclarationId, entry.Value.Gui.DocumentPath, entry.Value.Repaints, entry.Value.Instance),
                 StringComparer.Ordinal);
 
     /// <summary>Runs the open window's handlers for <paramref name="action"/>; false when the window is not open.</summary>
@@ -112,7 +116,7 @@ internal sealed class ManagedEditorWindowHost
     {
         var windowType = RequiredArgument<Type>(request, "windowType");
         var descriptor = RequiredArgument<EditorWindowDescriptor>(request, "descriptor");
-        var factory = RequiredArgument<Delegate>(request, "factory");
+        var factory = RequiredArgument<Func<EditorWindow>>(request, "factory");
         if (!typeof(EditorWindow).IsAssignableFrom(windowType))
         {
             return EditorHostResponse.Failure(
@@ -180,12 +184,12 @@ internal sealed class ManagedEditorWindowHost
     /// Close every open window for a reload or shutdown, in id order, and hand
     /// back the closed instances so their fields can be captured.
     /// </summary>
-    internal IReadOnlyList<KeyValuePair<string, EditorWindow>> CloseAll()
+    internal IReadOnlyList<ClosedEditorWindow> CloseAll()
     {
         var closed = openWindows.OrderBy(entry => entry.Key, StringComparer.Ordinal)
-            .Select(entry => new KeyValuePair<string, EditorWindow>(entry.Key, entry.Value.Window)).ToArray();
+            .Select(entry => new ClosedEditorWindow(entry.Key, entry.Value.DeclarationId, entry.Value.Window)).ToArray();
         openWindows.Clear();
-        foreach (var (id, window) in closed)
+        foreach (var (id, _, window) in closed)
         {
             try
             {
@@ -205,40 +209,75 @@ internal sealed class ManagedEditorWindowHost
     /// the registered type is shown as is; otherwise the factory makes a new
     /// one. A window no longer registered stays closed.
     /// </summary>
-    internal void Reopen(string id, EditorWindow? restored)
+    internal void Reopen(string id, string declarationId, EditorWindow? restored)
     {
-        if (openWindows.ContainsKey(id) || !registrations.TryGetValue(id, out var registration))
+        if (!registrations.TryGetValue(declarationId, out var registration))
         {
             return;
         }
+        if (registration.Descriptor.Instances == EditorWindowInstances.Single)
+        {
+            if (openWindows.Values.Any(open => open.DeclarationId == declarationId))
+                return;
+            id = declarationId;
+        }
+        if (openWindows.ContainsKey(id))
+            return;
 
-        Show(id, registration.WindowType.IsInstanceOfType(restored) ? restored! : CreateWindow(registration));
+        Show(id, declarationId, registration.WindowType.IsInstanceOfType(restored) ? restored! : CreateWindow(registration));
     }
 
-    private EditorHostResponse Open(EditorHostRequest request)
+    internal EditorWindow OpenById(string id)
     {
-        var id = RequiredArgument<string>(request, "id");
-        if (openWindows.ContainsKey(id))
+        if (openWindows.TryGetValue(id, out var open))
         {
-            return EditorHostResponse.Success();
+            return open.Window;
         }
 
         if (!registrations.TryGetValue(id, out var registration))
         {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.MissingRoute,
-                $"No editor window is registered with id '{id}'.");
+            throw new ArgumentException($"No editor window is registered with id '{id}'.");
         }
 
-        Show(id, CreateWindow(registration));
-        return EditorHostResponse.Success();
+        var window = CreateWindow(registration);
+        Show(id, id, window);
+        return window;
+    }
+
+    private EditorWindow? Find(Type windowType) =>
+        openWindows.Values
+            .Where(open => registrations[open.DeclarationId].WindowType == windowType)
+            .MinBy(open => open.Instance)?.Window;
+
+    private EditorHostResponse OpenType(EditorHostRequest request, bool createNew)
+    {
+        var type = RequiredArgument<Type>(request, "windowType");
+        var existing = Find(type);
+        if (!createNew && existing is not null)
+            return EditorHostResponse.Success(existing);
+        var matching = registrations.Values.Where(entry => entry.WindowType == type).ToArray();
+        if (matching.Length != 1)
+            throw new InvalidOperationException($"Editor window type '{type.FullName}' must have exactly one registration; found {matching.Length}.");
+        var registration = matching[0];
+        if (existing is not null && registration.Descriptor.Instances == EditorWindowInstances.Single)
+            throw new InvalidOperationException($"Editor window '{registration.Descriptor.Id}' allows only one open instance.");
+
+        var id = registration.Descriptor.Id;
+        if (openWindows.ContainsKey(id))
+        {
+            do { id = registration.Descriptor.Id + ":" + Guid.NewGuid().ToString("N"); }
+            while (openWindows.ContainsKey(id) || registrations.ContainsKey(id));
+        }
+        var window = CreateWindow(registration);
+        Show(id, registration.Descriptor.Id, window);
+        return EditorHostResponse.Success(window);
     }
 
     // Enable the window, then build its UI unless OnEnable closed it. A
     // failure closes it again and is reported to the caller.
-    private void Show(string id, EditorWindow window)
+    private void Show(string id, string declarationId, EditorWindow window)
     {
-        var open = new OpenWindowState(window);
+        var open = new OpenWindowState(declarationId, window);
         openWindows[id] = open;
         try
         {
@@ -292,10 +331,13 @@ internal sealed class ManagedEditorWindowHost
 
     private static EditorWindow CreateWindow(ManagedWindowRegistration registration)
     {
-        var value = registration.Factory.Method.Invoke(
-            registration.Factory.Target,
-            Array.Empty<object>());
-        if (value is EditorWindow window)
+        EditorWindow? value;
+        try { value = registration.Factory(); }
+        catch (Exception error)
+        {
+            throw new InvalidOperationException($"Editor window factory for '{registration.Descriptor.Id}' failed: {error.Message}", error);
+        }
+        if (value is EditorWindow window && registration.WindowType.IsInstanceOfType(window))
         {
             return window;
         }
@@ -320,8 +362,9 @@ internal sealed class ManagedEditorWindowHost
             $"Editor host route '{request.Api}' expected argument '{name}' to be {typeof(T).FullName}.");
     }
 
-    private sealed class OpenWindowState(EditorWindow window)
+    private sealed class OpenWindowState(string declarationId, EditorWindow window)
     {
+        public string DeclarationId { get; } = declarationId;
         public ulong Instance { get; } = (ulong)Interlocked.Increment(ref nextInstance);
         public ulong Canvas { get; set; }
 
@@ -336,8 +379,10 @@ internal sealed class ManagedEditorWindowHost
     private sealed record ManagedWindowRegistration(
         Type WindowType,
         EditorWindowDescriptor Descriptor,
-        Delegate Factory);
+        Func<EditorWindow> Factory);
 }
 
 /// <summary>The document an open editor window presents, and the number of repaints it requested.</summary>
-internal sealed record EditorWindowContent(string? Document, ulong Repaints, ulong Instance);
+internal sealed record EditorWindowContent(string DeclarationId, string? Document, ulong Repaints, ulong Instance);
+
+internal sealed record ClosedEditorWindow(string Id, string DeclarationId, EditorWindow Window);

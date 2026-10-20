@@ -219,6 +219,7 @@ pub struct EditorDeclarationSnapshot {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RegisteredWindowView {
     pub id: String,
+    pub declaration_id: String,
     pub instance: u64,
     pub error: Option<String>,
     /// The project-relative document the open window presents in its panel.
@@ -239,17 +240,20 @@ impl EditorDeclarationSnapshot {
             entry
         };
         Self {
-            windows: declarations
-                .windows
-                .iter()
-                .map(|window| {
-                    let content = services
-                        .extension_window_content(&window.id)
-                        .unwrap_or_default();
+            windows: services
+                .extension_window_ids()
+                .into_iter()
+                .map(|id| {
+                    let content = services.extension_window_content(&id).unwrap_or_default();
                     RegisteredWindowView {
-                        id: window.id.clone(),
+                        declaration_id: if content.declaration_id.is_empty() {
+                            id.clone()
+                        } else {
+                            content.declaration_id
+                        },
+                        error: services.extension_window_error(&id),
+                        id,
                         instance: content.instance,
-                        error: services.extension_window_error(&window.id),
                         document: content.document,
                         repaints: content.repaints,
                     }

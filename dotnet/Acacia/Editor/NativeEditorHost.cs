@@ -36,7 +36,8 @@ internal sealed class NativeEditorHost : IEditorHost
     public EditorHostResponse Dispatch(EditorHostRequest request)
     {
         if (!presentWindows && request.Api is
-            EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_OPEN or
+            EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN or
+            EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN_NEW or
             EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE or
             EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT or
             EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE or
