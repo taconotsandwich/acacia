@@ -175,7 +175,7 @@ impl EditorSession {
     }
 
     pub fn undo(&mut self) -> EditorCommandResult {
-        if let Some(refused) = self.refuse_history_inside_operation_scope("Undo") {
+        if let Some(refused) = self.refuse_history_replay("Undo") {
             return refused;
         }
         let transaction_ids = self.workspace.state.next_undo_transaction_ids();
@@ -206,7 +206,7 @@ impl EditorSession {
     }
 
     pub fn redo(&mut self) -> EditorCommandResult {
-        if let Some(refused) = self.refuse_history_inside_operation_scope("Redo") {
+        if let Some(refused) = self.refuse_history_replay("Redo") {
             return refused;
         }
         let transaction_ids = self.workspace.state.next_redo_transaction_ids();

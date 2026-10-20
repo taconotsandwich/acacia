@@ -166,6 +166,10 @@ impl EditorSession {
     /// Show the running world in `snapshot`: the Hierarchy lists its nodes,
     /// and the Inspector shows the running node it targets.
     pub(in crate::session) fn fill_play_world(&self, snapshot: &mut EditorPanelSnapshot) {
+        if self.play_session_state().is_active() {
+            snapshot.can_undo = false;
+            snapshot.can_redo = false;
+        }
         snapshot.play_nodes = self.play.live_nodes();
         if snapshot.inspector_target_type != "node" {
             return;

@@ -536,19 +536,19 @@ fn an_inspector_locked_on_a_node_the_game_created_keeps_it() {
     assert_eq!(inspector(&session).target.name, "Lamp");
 }
 
-/// A selection made off a node the game created goes back to that node on
-/// undo while Play runs, and to nothing once Play has ended and the node
-/// with it, without a warning either way.
+/// Selection history cannot replay while Play runs. Once Play ends, a
+/// selection made off a runtime node undoes to nothing, without a warning.
 #[test]
-fn undoing_a_selection_made_off_a_node_the_game_created_does_not_warn() {
+fn selection_history_off_a_runtime_node_is_refused_in_play_and_scrubbed_on_stop() {
     let (mut session, game) = playing();
-    let bullet = inspect_spawned(&mut session, &game, "Bullet").to_string();
+    inspect_spawned(&mut session, &game, "Bullet");
     let lamp = session.snapshot().nodes[0].id.clone();
     session.select_node(&lamp);
 
-    session.undo();
-    assert_eq!(session.snapshot().selected_node_ids, [bullet]);
-    session.redo();
+    let head = session.undo_history_head();
+    assert!(!session.undo().is_success());
+    assert!(!session.redo().is_success());
+    assert_eq!(session.undo_history_head(), head);
     assert_eq!(session.snapshot().selected_node_ids, [lamp]);
     session.exit_play_mode().unwrap();
     session.undo();
