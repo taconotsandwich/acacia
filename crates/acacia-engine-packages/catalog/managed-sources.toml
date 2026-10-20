@@ -844,6 +844,7 @@ files = [
   "ProjectTestEditorHost.cs",
   "Properties/AssemblyInfo.cs",
   "Reflection.cs",
+  "Shared/EditorShortcutChord.cs",
   "World.cs",
 ]
 
@@ -865,6 +866,7 @@ files = [
   "EditorDeclarations.cs",
   "EditorGui.cs",
   "EditorPluginBootstrap.ComponentEditors.cs",
+  "EditorPluginBootstrap.Declarations.cs",
   "EditorPluginBootstrap.Menus.cs",
   "EditorPluginBootstrap.Tools.cs",
   "EditorPluginBootstrap.cs",

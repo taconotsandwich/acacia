@@ -13,7 +13,6 @@
   </PropertyGroup>
   <Import Project="Acacia.Editor.PackageSources.props" />
   <ItemGroup>
-    <Compile Include="../Shared/EditorShortcutChord.cs" Link="EditorShortcutChord.cs" />
     <ProjectReference Include="../Engine/Acacia.Engine.csproj" />
   </ItemGroup>
 </Project>
