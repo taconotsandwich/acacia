@@ -301,20 +301,6 @@ namespace Acacia.SourceGenerator
         private static int HookOrder(IMethodSymbol method) =>
             ExecutionOrder(method) ?? ExecutionOrder(method.ContainingType) ?? 0;
 
-        // The [ExecutionOrder] declared on the symbol itself, or null.
-        private static int? ExecutionOrder(ISymbol symbol)
-        {
-            foreach (AttributeData attribute in symbol.GetAttributes())
-            {
-                if (IsExactEngineType(attribute.AttributeClass, "ExecutionOrderAttribute") &&
-                    attribute.ConstructorArguments.Length == 1 &&
-                    attribute.ConstructorArguments[0].Value is int order)
-                    return order;
-            }
-
-            return null;
-        }
-
         private static void AddEditorMethod(
             Compilation compilation,
             EditorDeclarationScan scan,

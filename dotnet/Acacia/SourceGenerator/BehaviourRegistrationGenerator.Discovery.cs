@@ -43,16 +43,7 @@ namespace Acacia.SourceGenerator
 
             ushort callbackMask = ComputeCallbackMask(symbol);
 
-            int executionOrder = 0;
-            foreach (var attr in symbol.GetAttributes())
-            {
-                if (IsExactEngineType(attr.AttributeClass, "ExecutionOrderAttribute") &&
-                    attr.ConstructorArguments.Length == 1 &&
-                    attr.ConstructorArguments[0].Value is int order)
-                {
-                    executionOrder = order;
-                }
-            }
+            int executionOrder = ExecutionOrder(symbol) ?? 0;
             List<RequiredComponentInfo> requiredComponents = ReadRequiredComponents(symbol);
 
             Compilation compilation = ctx.SemanticModel.Compilation;
