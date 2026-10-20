@@ -31,6 +31,7 @@ mod follow_up;
 mod graph;
 mod hierarchy;
 mod inspector;
+mod key_claims;
 mod menus;
 mod modal;
 mod native_context;
@@ -268,7 +269,7 @@ impl Update for EditorShell {
         changed |= self.menu_text_focused != text_focused;
         self.menu_text_focused = text_focused;
         changed |= self.observe_panel_focus(cx, window);
-        let (menu_changed, shortcut) =
+        let (menu_changed, claimed) =
             self.menu_actions(cx, &session, window, text_focused, metrics);
         changed |= menu_changed;
         let now = cx.elapsed();
@@ -517,7 +518,7 @@ impl Update for EditorShell {
             changed |= self.assets.cancel(&session);
         } else {
             changed |= self.open_native_context(cx, &session);
-            changed |= self.keyboard(cx, &session, window, text_focused, shortcut);
+            changed |= self.keyboard(cx, &session, window, text_focused, claimed);
         }
         if let Some(mut commands) = cx.resource_mut::<WindowCommands>() {
             self.viewport.hold_cursor(&session, &mut commands);

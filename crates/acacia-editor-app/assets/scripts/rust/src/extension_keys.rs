@@ -119,9 +119,9 @@ impl EditorShell {
         cx: &mut ScriptCtx,
         window: Option<WindowId>,
         text_focused: bool,
-    ) -> (Vec<String>, bool) {
+    ) -> (Vec<String>, crate::key_claims::KeyClaims) {
         let Some(window) = window else {
-            return (Vec::new(), false);
+            return (Vec::new(), Default::default());
         };
         let presses = cx
             .resource::<WindowInputFrames>()
@@ -139,19 +139,32 @@ impl EditorShell {
                 .map(str::to_owned)
         });
         let Some(mut menus) = cx.resource_mut::<WindowMenus>() else {
-            return (Vec::new(), false);
+            return (Vec::new(), Default::default());
         };
         let mut queued = menus.take_actions(window);
+        let mut claimed = crate::key_claims::KeyClaims::default();
+        for press in &presses {
+            if queued.iter().any(|action| {
+                menus
+                    .get(window)
+                    .iter()
+                    .find_map(|menu| menu.item(action))
+                    .filter(|item| item.enabled_for(text_focused))
+                    .and_then(|item| item.shortcut.as_ref())
+                    .is_some_and(|shortcut| shortcut.matches(press, cfg!(target_os = "macos")))
+            }) {
+                claimed.claim(press);
+            }
+        }
         if text_focused || self.menus.popup_open() {
-            return (queued, false);
+            return (queued, claimed);
         }
         let mut declared = Vec::new();
-        let mut claimed = false;
         for press in &presses {
             let Some(entry) = binding(&self.authoring, focused.as_deref(), press) else {
                 continue;
             };
-            claimed = true;
+            claimed.claim(press);
             if let Some(index) = queued.iter().position(|action| {
                 menus
                     .get(window)

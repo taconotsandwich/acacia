@@ -8,9 +8,8 @@ impl EditorShell {
         window: Option<acacia_window::WindowId>,
         text_focused: bool,
         metrics: Option<acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics>,
-    ) -> (bool, bool) {
+    ) -> (bool, crate::key_claims::KeyClaims) {
         let (actions, claimed) = self.take_menu_actions(cx, window, text_focused);
-        let shortcut = claimed || !actions.is_empty();
         let mut changed = false;
         for action in actions {
             if cx
@@ -62,7 +61,7 @@ impl EditorShell {
                 changed = true;
             }
         }
-        (changed, shortcut)
+        (changed, claimed)
     }
 
     pub(super) fn command(
