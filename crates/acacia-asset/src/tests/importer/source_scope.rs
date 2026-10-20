@@ -148,3 +148,30 @@ fn an_inactive_scope_preserves_missing_importer_tolerance() {
     );
     assert!(scoped.validate_registry(&registry).is_err());
 }
+
+#[test]
+fn player_validation_excludes_only_editor_folder_bindings() {
+    let catalog = ImporterCatalog::empty();
+    for (path, excluded) in [
+        ("assets/editor/palette.html", true),
+        ("assets/tools/EdItOr/palette.css", true),
+        ("assets/game.html", false),
+        ("assets/editor.html", false),
+    ] {
+        let registry =
+            registry_with_importer_binding(path, "ui-document", ImporterSettings::empty());
+        for role in [crate::ImportRole::Client, crate::ImportRole::Server] {
+            let target = ImportTarget::standard("linux", role).unwrap();
+            assert_eq!(
+                catalog
+                    .validate_registry_for_target(&registry, &target, false)
+                    .is_ok(),
+                excluded,
+                "{role:?}: {path}"
+            );
+        }
+        assert!(catalog
+            .validate_registry_for_target(&registry, &ImportTarget::editor(), false)
+            .is_err());
+    }
+}

@@ -10,6 +10,11 @@ impl ImportPipeline {
         let mut stale = Vec::new();
 
         for entry in self.registry.all_entries() {
+            if self.target.role() != acacia_asset::ImportRole::Editor
+                && entry.key().is_editor_only()
+            {
+                continue;
+            }
             if entry.path().contains('#') {
                 continue;
             }

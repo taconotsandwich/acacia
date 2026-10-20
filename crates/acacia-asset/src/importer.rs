@@ -278,10 +278,36 @@ impl ImporterCatalog {
     }
 
     pub fn validate_registry(&self, registry: &AssetRegistry) -> Result<(), AssetRegistryError> {
-        registry
-            .all_entries()
-            .iter()
-            .try_for_each(|entry| self.validate_registry_entry(entry))
+        self.validate_registry_entries(registry.all_entries(), false)
+            .map(|_| ())
+    }
+
+    pub fn validate_registry_for_target(
+        &self,
+        registry: &AssetRegistry,
+        target: &crate::ImportTarget,
+        tolerate_unbound: bool,
+    ) -> Result<Vec<String>, AssetRegistryError> {
+        self.validate_registry_entries(
+            registry.all_entries().iter().filter(|entry| {
+                target.role() == crate::ImportRole::Editor || !entry.key().is_editor_only()
+            }),
+            tolerate_unbound,
+        )
+    }
+
+    fn validate_registry_entries<'entry>(
+        &self,
+        entries: impl IntoIterator<Item = &'entry RegistryEntry>,
+        tolerate_unbound: bool,
+    ) -> Result<Vec<String>, AssetRegistryError> {
+        let mut skipped = Vec::new();
+        for entry in entries {
+            if self.validate_registry_entry_for_mode(entry, tolerate_unbound)? {
+                skipped.push(entry.path.clone());
+            }
+        }
+        Ok(skipped)
     }
 
     pub fn materialize_registry_defaults(
@@ -327,13 +353,7 @@ impl ImporterCatalog {
         &self,
         registry: &AssetRegistry,
     ) -> Result<Vec<String>, AssetRegistryError> {
-        let mut skipped = Vec::new();
-        for entry in registry.all_entries() {
-            if self.is_registry_entry_unbound(entry)? {
-                skipped.push(entry.path.clone());
-            }
-        }
-        Ok(skipped)
+        self.validate_registry_entries(registry.all_entries(), true)
     }
 
     pub fn is_registry_entry_unbound(
@@ -345,8 +365,18 @@ impl ImporterCatalog {
     }
 
     pub fn validate_registry_entry(&self, entry: &RegistryEntry) -> Result<(), AssetRegistryError> {
+        self.validate_registry_entry_for_mode(entry, false)
+            .map(|_| ())
+    }
+
+    fn validate_registry_entry_for_mode(
+        &self,
+        entry: &RegistryEntry,
+        tolerate_unbound: bool,
+    ) -> Result<bool, AssetRegistryError> {
         match self.classify_registry_entry(entry)? {
-            RegistryEntryValidation::Valid => Ok(()),
+            RegistryEntryValidation::Valid => Ok(false),
+            RegistryEntryValidation::UnboundImporter if tolerate_unbound => Ok(true),
             RegistryEntryValidation::UnboundImporter => {
                 let binding = entry
                     .importer

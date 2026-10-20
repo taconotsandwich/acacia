@@ -536,11 +536,11 @@ pub(super) fn validate_registry_for_build(
     importer_catalog: &acacia_asset::ImporterCatalog,
     registry: &acacia_asset::AssetRegistry,
 ) -> Result<Vec<String>, CliError> {
-    if ctx.host_kind().is_no_std() {
-        return Ok(importer_catalog.validate_registry_tolerating_unbound(registry)?);
-    }
-    importer_catalog.validate_registry(registry)?;
-    Ok(Vec::new())
+    Ok(importer_catalog.validate_registry_for_target(
+        registry,
+        &ctx.import_target()?,
+        ctx.host_kind().is_no_std(),
+    )?)
 }
 
 impl NodeInstanceResolver for ProjectRegistryResolver {

@@ -156,10 +156,6 @@ impl ImporterRegistry {
         self.worker.capacity()
     }
 
-    pub fn validate_registry(&self, registry: &AssetRegistry) -> Result<(), AssetRegistryError> {
-        self.catalog.validate_registry(registry)
-    }
-
     pub fn materialize_registry_defaults(
         &self,
         registry: &mut AssetRegistry,
