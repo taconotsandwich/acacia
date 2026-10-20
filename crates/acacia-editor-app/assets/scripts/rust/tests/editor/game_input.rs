@@ -209,6 +209,7 @@ fn pausing_play_releases_and_resuming_restores_the_cursor() {
     let mut play = Play::with(backend);
     let free = (acacia_app::CursorLockMode::None, true);
     let locked = (acacia_app::CursorLockMode::Locked, false);
+    play.hover(play.point("game-input"));
     play.session(|session| session.step_play_mode(1).map(|_| ()));
     assert_eq!(
         held_cursor(&mut play.app),
@@ -249,6 +250,7 @@ fn plain_escape_reaches_the_game_and_shift_escape_frees_the_cursor() {
     let mut play = Play::with(backend);
     let free = (acacia_app::CursorLockMode::None, true);
     let locked = (acacia_app::CursorLockMode::Locked, false);
+    play.hover(play.point("game-input"));
     let step =
         |session: &mut acacia_editor::session::EditorSession| session.step_play_mode(1).map(|_| ());
     play.session(step);
@@ -309,6 +311,75 @@ const LOCKED: PlayCursor = PlayCursor {
     lock: PlayCursorLock::Locked,
     ..PlayCursor::FREE
 };
+
+#[test]
+fn a_hidden_game_cursor_leaves_editor_chrome_visible() {
+    let backend = Backend::default();
+    let cursor = Arc::clone(&backend.cursor);
+    *cursor.lock().unwrap() = LOCKED;
+    let mut play = Play::with(backend);
+    play.step();
+    let game = play.point("game-input");
+    let status = play.point("status");
+    play.hover(game);
+    assert!(!held_cursor(&mut play.app).1);
+
+    play.hover(status);
+    assert_eq!(play.icon(), WindowCursorIcon::Default);
+    assert!(
+        held_cursor(&mut play.app).1,
+        "the editor pointer shows outside the frame while the game holds it"
+    );
+    assert!(play.shown("game-cursor-hint"));
+
+    play.hover(game);
+    assert!(
+        !held_cursor(&mut play.app).1,
+        "returning to the frame hides it"
+    );
+    *cursor.lock().unwrap() = PlayCursor::FREE;
+    play.step();
+    assert!(
+        held_cursor(&mut play.app).1,
+        "a game that frees it leaves it visible"
+    );
+    *cursor.lock().unwrap() = LOCKED;
+    play.step();
+    assert!(!held_cursor(&mut play.app).1);
+    play.session(|session| session.pause_play_mode().map(|_| ()));
+    assert!(
+        held_cursor(&mut play.app).1,
+        "pausing frees the hidden pointer"
+    );
+    play.finish();
+}
+
+#[test]
+fn dragging_out_of_the_game_view_restores_a_hidden_cursor() {
+    let backend = Backend::default();
+    *backend.cursor.lock().unwrap() = PlayCursor {
+        visible: false,
+        ..PlayCursor::FREE
+    };
+    let mut play = Play::with(backend);
+    play.step();
+    let game = play.point("game-input");
+    let status = play.point("status");
+    play.hover(game);
+    assert!(!held_cursor(&mut play.app).1);
+    pointer_frame(&mut play.app, game, true);
+    pointer_frame(&mut play.app, status, true);
+    run_until_idle(&mut play.app);
+    assert!(
+        held_cursor(&mut play.app).1,
+        "capturing the pointer must not hide it over editor chrome"
+    );
+    pointer_frame(&mut play.app, status, false);
+    run_until_idle(&mut play.app);
+    play.hover(game);
+    assert!(!held_cursor(&mut play.app).1);
+    play.finish();
+}
 
 /// The toolbar tells how to free the cursor only while the game holds it,
 /// never while the game leaves it free, while the Game View has lost the

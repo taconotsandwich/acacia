@@ -385,13 +385,15 @@ fn the_game_view_holds_the_game_cursor_while_it_has_the_keyboard() {
     activity::show(&mut app, "game-view");
     step(&thread);
     run_until_idle(&mut app);
+    let game = menus::point(&app, entity, "game-input", None);
+    pointer_frame(&mut app, game, false);
+    run_until_idle(&mut app);
     assert_eq!(
         held_cursor(&mut app),
         locked,
         "the Game View holds the cursor the game asks for"
     );
 
-    let game = menus::point(&app, entity, "game-input", None);
     window_focus(&mut app, false);
     run_until_idle(&mut app);
     assert_eq!(

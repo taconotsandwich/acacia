@@ -316,5 +316,51 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
         "pointer move y forwarded without buttons"
     );
 
+    let before_reload = drive(&mut backend, &[]);
+    let reloaded = backend.reload_scripts(&project).unwrap();
+    assert_eq!(reloaded.mode, acacia_editor_play::ScriptReloadMode::Full);
+    assert!(
+        backend.scripts_loaded(),
+        "the reloaded script stays attached"
+    );
+    let s = backend.snapshot().unwrap();
+    assert_eq!(ffloat(&s, "X"), ffloat(&before_reload, "X"));
+    assert_eq!(fstr(&s, "Text"), fstr(&before_reload, "Text"));
+    assert_eq!(
+        fint(&s, "SpacePresses"),
+        fint(&before_reload, "SpacePresses")
+    );
+
+    let s = drive(&mut backend, &["ArrowRight"]);
+    assert!(
+        fbool(&s, "RightHeld"),
+        "the reloaded script reads held input"
+    );
+    assert!((ffloat(&s, "X") - ffloat(&before_reload, "X") - 1.0).abs() < 1e-3);
+    let s = drive(&mut backend, &[]);
+    assert!(
+        !fbool(&s, "RightHeld"),
+        "release reaches the reloaded script"
+    );
+    let s = drive(&mut backend, &["Space"]);
+    assert_eq!(
+        fint(&s, "SpacePresses"),
+        fint(&before_reload, "SpacePresses") + 1
+    );
+    let s = drive_text(&mut backend, "Reloaded");
+    assert_eq!(fstr(&s, "Text"), "HeroReloaded");
+    assert_eq!(
+        fint(&s, "TextEvents"),
+        fint(&before_reload, "TextEvents") + 1
+    );
+    let s = drive_pointer(&mut backend, 80.0, 40.0, &["LeftButton"]);
+    assert!(fbool(&s, "MouseLeftStarted"));
+    assert!(fbool(&s, "MouseLeftHeld"));
+    let s = drive_pointer(&mut backend, 80.0, 40.0, &[]);
+    assert!(fbool(&s, "MouseLeftCanceled"));
+    assert!(!fbool(&s, "MouseLeftHeld"));
+
+    backend.exit().unwrap();
+
     let _ = std::fs::remove_dir_all(&project);
 }

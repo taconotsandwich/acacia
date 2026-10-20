@@ -16,13 +16,17 @@ pub(super) struct GameCursor {
     /// The window of the Game View that has the keyboard, and the cursor the
     /// game asks it for.
     shown: Option<(WindowId, PlayCursor)>,
+    over_frame: bool,
 }
 
 /// The window holding a cursor the game holds from the user, and how.
-fn held(shown: Option<(WindowId, PlayCursor)>) -> Option<(WindowId, bool, PlayCursorLock)> {
+fn held(
+    shown: Option<(WindowId, PlayCursor)>,
+    over_frame: bool,
+) -> Option<(WindowId, bool, PlayCursorLock)> {
     shown
         .filter(|(_, cursor)| cursor.is_held())
-        .map(|(window, cursor)| (window, cursor.visible, cursor.lock))
+        .map(|(window, cursor)| (window, cursor.visible || !over_frame, cursor.lock))
 }
 
 impl GameCursor {
@@ -32,11 +36,13 @@ impl GameCursor {
         &mut self,
         window: Option<WindowId>,
         request: Option<PlayCursor>,
+        over_frame: bool,
         commands: &mut WindowCommands,
     ) {
         let wanted = window.zip(request);
-        let (before, after) = (held(self.shown), held(wanted));
+        let (before, after) = (held(self.shown, self.over_frame), held(wanted, over_frame));
         self.shown = wanted;
+        self.over_frame = over_frame;
         if before == after {
             return;
         }
@@ -62,13 +68,12 @@ fn lock_mode(lock: PlayCursorLock) -> CursorLockMode {
 impl Viewport {
     /// Bring the cursor in line with the Game View's keyboard and the game.
     pub fn hold_cursor(&mut self, session: &SessionHandle, commands: &mut WindowCommands) {
-        let window = self
-            .focus
-            .as_ref()
-            .filter(|focus| focus.view == View::Game)
-            .map(|focus| WindowId(focus.window));
+        let focus = self.focus.as_ref().filter(|focus| focus.view == View::Game);
+        let window = focus.map(|focus| WindowId(focus.window));
+        let over_frame = focus
+            .is_some_and(|focus| self.hovered == Some((View::Game, focus.window, focus.element)));
         let request = window.and_then(|_| session.read().snapshot.play_cursor);
-        self.cursor.hold(window, request, commands);
+        self.cursor.hold(window, request, over_frame, commands);
     }
 
     /// The cursor the game asks for while the Game View has the keyboard.
