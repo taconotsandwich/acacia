@@ -177,3 +177,64 @@ fn reloading_the_extension_code_closes_a_scope_left_open() {
         .unwrap();
     assert_eq!(reports(), 1);
 }
+
+#[test]
+fn code_reload_waits_until_the_build_finished_event_reaches_its_session() {
+    use crate::builds::{BuildUpdate, PlayerBuild, PlayerBuildReport, PlayerBuildResult};
+    use crate::editor_events::tests::Recorder;
+
+    let project = tempfile::tempdir().unwrap();
+    std::fs::write(
+        project.path().join("acacia.toml"),
+        "[project]\nname = \"reload-during-build\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.set_project("Reload", project.path().display().to_string(), "Loaded");
+    let services = crate::startup::tests::services_for_session(
+        acacia_editor::session::EditorSession::from_state(state),
+    );
+    services.initialize_extensions(true).unwrap();
+    let code = Recorder::new(services.session());
+    services
+        .editor_events
+        .connect(code.clone(), &services.session().borrow());
+    let build = PlayerBuild {
+        target: acacia_engine_packages::platform_build_target("web").unwrap(),
+        profile: "dev",
+    };
+    services.editor_events.build_started(build);
+    services.deliver_editor_events();
+
+    services.reload_extensions(None).unwrap();
+
+    services.postprocess_player_build(PlayerBuildReport {
+        build,
+        result: PlayerBuildResult::Succeeded,
+        duration: std::time::Duration::ZERO,
+        errors: Vec::new(),
+    });
+    services.reload_extensions(None).unwrap();
+    services.deliver_editor_events();
+    let heard: Vec<serde_json::Value> = code
+        .take()
+        .iter()
+        .map(|json| serde_json::from_str(json).unwrap())
+        .collect();
+    let names: Vec<_> = heard
+        .iter()
+        .map(|json| json.get("kind").unwrap_or(&json["stage"]).as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["buildStarted", "postprocess", "buildFinished"]);
+
+    let mut update = BuildUpdate::default();
+    update.complete_extensions(&services);
+    assert!(
+        update.declarations.is_some(),
+        "the deferred reload runs once"
+    );
+    let mut next = BuildUpdate::default();
+    next.complete_extensions(&services);
+    assert!(next.declarations.is_none());
+    services.shutdown_with_host();
+}

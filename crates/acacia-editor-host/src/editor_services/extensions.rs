@@ -93,7 +93,15 @@ impl EditorServices {
     pub fn reload_extensions(
         self: &Rc<Self>,
         assembly: Option<&std::path::Path>,
-    ) -> Result<acacia_api_manifest::DescriptorManifest, ManagedEditorLoadError> {
+    ) -> Result<Option<acacia_api_manifest::DescriptorManifest>, ManagedEditorLoadError> {
+        if self.extension_reload_blocked() {
+            *self.pending_extension_reload.borrow_mut() =
+                Some(crate::builds::EditorExtensionReload {
+                    assembly: assembly.map(std::path::Path::to_path_buf),
+                });
+            return Ok(None);
+        }
+        self.pending_extension_reload.borrow_mut().take();
         let manifest = match self.session.borrow().component_manifest().cloned() {
             Some(manifest) => manifest,
             None => acacia_editor_manifest::build_builtin_manifest()
@@ -106,7 +114,20 @@ impl EditorServices {
         let declarations = load_project_editor_declarations(&project, assembly)?;
         self.install_extensions(declarations)
             .map_err(ManagedEditorLoadError::Project)?;
-        Ok(manifest)
+        Ok(Some(manifest))
+    }
+
+    fn extension_reload_blocked(&self) -> bool {
+        self.background.is_building() || self.editor_events.build_pending()
+    }
+
+    pub(crate) fn take_pending_extension_reload(
+        &self,
+    ) -> Option<crate::builds::EditorExtensionReload> {
+        if self.extension_reload_blocked() {
+            return None;
+        }
+        self.pending_extension_reload.borrow_mut().take()
     }
 
     pub fn install_extensions(&self, loaded: LoadedEditorDeclarations) -> Result<(), String> {

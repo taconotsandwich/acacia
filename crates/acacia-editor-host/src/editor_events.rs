@@ -212,6 +212,7 @@ pub struct EditorEvents {
     menu_stale: Cell<bool>,
     /// Events the editor raised rather than observed, in order.
     pending: RefCell<Vec<EditorEvent>>,
+    building: Cell<bool>,
 }
 
 impl EditorEvents {
@@ -271,7 +272,17 @@ impl EditorEvents {
 
     /// Tell the code `build` started, on the next delivery.
     pub fn build_started(&self, build: PlayerBuild) {
+        self.building.set(true);
         self.raise_later(EditorEvent::BuildStarted(build));
+    }
+
+    pub(crate) fn build_pending(&self) -> bool {
+        self.building.get()
+            || self
+                .pending
+                .borrow()
+                .iter()
+                .any(|event| matches!(event, EditorEvent::BuildFinished(_)))
     }
 
     /// Run the build postprocessors with how a build ended, then tell the
@@ -280,6 +291,7 @@ impl EditorEvents {
     /// editor, so no session borrow may be held.
     pub fn postprocess_build(&self, report: PlayerBuildReport, session: &RefCell<EditorSession>) {
         let Some(code) = self.code() else {
+            self.building.set(false);
             return;
         };
         let failures = code
@@ -290,6 +302,7 @@ impl EditorEvents {
             console.push_console_entry(ConsoleEntry::error(failure, "build"));
         }
         self.raise_later(EditorEvent::BuildFinished(report));
+        self.building.set(false);
     }
 
     /// Run the asset postprocessors with what an import changed, then tell

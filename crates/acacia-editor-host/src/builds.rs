@@ -15,7 +15,7 @@ mod completion;
 mod player;
 mod workflow;
 pub use player::{BuildStage, PlayerBuild, PlayerBuildReport, PlayerBuildResult};
-pub use workflow::{BuildFollowUp, BuildUpdate};
+pub use workflow::{BuildFollowUp, BuildUpdate, EditorExtensionReload};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum BuildKind {
