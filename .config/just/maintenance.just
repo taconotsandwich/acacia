@@ -285,6 +285,7 @@ warnings-editor:
         --all-targets --locked \
         --features acacia-editor-runtime/editor-package-acacia-rendering \
         --features acacia-editor-runtime/editor-package-acacia-video \
+        --features acacia-editor-runtime/native-play \
         --features acacia-editor-app/editor-package-acacia-editor \
         --features acacia-editor-app/editor-package-acacia-rendering2d \
         --features acacia-editor-app/editor-package-acacia-rendering3d \

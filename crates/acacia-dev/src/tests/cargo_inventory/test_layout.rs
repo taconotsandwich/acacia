@@ -14,6 +14,9 @@ const SEPARATE_BINARIES: &[(&str, &str)] = &[
     ("acacia-editor-runtime", "scripted_play"),
     // Holds its staged payload paths as process state.
     ("acacia-editor-runtime", "editor_play_native_payload"),
+    // Its scene names the script by `module_path!()`, which matches the
+    // `#[script]` component name (crate name and ident) only at a crate root.
+    ("acacia-editor-runtime", "native_live_fields"),
     // Blocks managed-play service starts for the whole process.
     ("acacia-net", "managed_play_admission"),
     // Each starts CoreCLR once per process with its own runtimeconfig;
