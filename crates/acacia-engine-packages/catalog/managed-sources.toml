@@ -873,6 +873,7 @@ files = [
   "EditorPluginStartupSession.cs",
   "EditorTool.cs",
   "EditorToolHost.cs",
+  "EditorWindowAttribute.cs",
   "Gizmos.cs",
   "ManagedEditorDeclarations.Validation.cs",
   "ManagedEditorDeclarations.cs",

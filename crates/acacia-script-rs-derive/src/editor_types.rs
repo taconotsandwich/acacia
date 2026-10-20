@@ -13,6 +13,71 @@ use syn::{DeriveInput, Expr, ExprArray, ExprLit, Lit, LitStr};
 
 use crate::editor::{declaration, Args};
 
+/// Declare a window's identity, dock defaults and instance policy.
+pub fn editor_window(attr: TokenStream, item: TokenStream) -> TokenStream {
+    const USAGE: &str = "#[editor_window] takes `id = \"..\"`, optional `title`, `category`, \
+                         `dock = \"Left\" | \"Right\" | \"Top\" | \"Bottom\" | \"Center\" | \"Floating\"` \
+                         and `instances = \"Single\" | \"Multiple\"`";
+    let call_site = attr.clone();
+    expand("#[editor_window]", attr, item, |args, input| {
+        let mut values = std::collections::BTreeMap::new();
+        for arg in &args {
+            let Some((key, Lit::Str(value))) = named_argument(arg) else {
+                return Err(syn::Error::new_spanned(arg, USAGE));
+            };
+            if !matches!(
+                key.as_str(),
+                "id" | "title" | "category" | "dock" | "instances"
+            ) || values.insert(key, value.clone()).is_some()
+            {
+                return Err(syn::Error::new_spanned(arg, USAGE));
+            }
+        }
+        let id = values
+            .remove("id")
+            .ok_or_else(|| syn::Error::new_spanned(call_site, USAGE))?;
+        if let Some(error) = id_error(&id.value(), "window id") {
+            return Err(syn::Error::new_spanned(id, error));
+        }
+        let id = id.value();
+        let title = values
+            .remove("title")
+            .map(|value| value.value())
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or_else(|| input.ident.to_string());
+        let category = values
+            .remove("category")
+            .map(|value| value.value())
+            .unwrap_or_else(|| "General".to_owned());
+        let dock = values
+            .remove("dock")
+            .unwrap_or_else(|| LitStr::new("Right", input.ident.span()));
+        if !matches!(
+            dock.value().as_str(),
+            "Left" | "Right" | "Top" | "Bottom" | "Center" | "Floating"
+        ) {
+            return Err(syn::Error::new_spanned(dock, USAGE));
+        }
+        let policy = values
+            .remove("instances")
+            .unwrap_or_else(|| LitStr::new("Single", input.ident.span()));
+        let policy = match policy.value().as_str() {
+            "Single" => quote!(Single),
+            "Multiple" => quote!(Multiple),
+            _ => return Err(syn::Error::new_spanned(policy, USAGE)),
+        };
+        Ok(declaration(quote! {
+            Window(::acacia_script_rs::editor::EditorWindow {
+                id: #id,
+                title: #title,
+                category: #category,
+                default_dock_area: #dock,
+                instances: ::acacia_script_rs::editor::EditorWindowInstances::#policy,
+            })
+        }))
+    })
+}
+
 /// Expand `#[overlay(id = "..", title = "..", default_display = true)]` on a
 /// type: a viewport overlay titled after the type unless `title` says otherwise.
 pub fn overlay(attr: TokenStream, item: TokenStream) -> TokenStream {
@@ -236,4 +301,38 @@ fn id_error(id: &str, label: &str) -> Option<String> {
         ));
     }
     None
+}
+
+#[cfg(test)]
+mod window_tests {
+    use super::editor_window;
+    use quote::quote;
+
+    #[test]
+    fn invalid_window_declarations_report_compile_errors() {
+        for args in [
+            quote!(),
+            quote!(id = " "),
+            quote!(id = "acme.palette", dock = "Unknown"),
+            quote!(id = "acme.palette", instances = "Unlimited"),
+            quote!(id = "acme.palette", id = "other"),
+        ] {
+            let output = editor_window(
+                args,
+                quote!(
+                    struct Palette;
+                ),
+            )
+            .to_string();
+            assert!(output.contains("compile_error"), "{output}");
+        }
+        let output = editor_window(
+            quote!(id = "acme.palette"),
+            quote!(
+                struct Palette<T>(T);
+            ),
+        )
+        .to_string();
+        assert!(output.contains("must not be generic"), "{output}");
+    }
 }

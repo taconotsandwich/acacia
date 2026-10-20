@@ -478,6 +478,7 @@ fn a_tick_opens_the_windows_of_mounted_extension_panels() {
                         title: "Rust window".into(),
                         category: "Test".into(),
                         default_dock_area: "Right".into(),
+                        instances: Default::default(),
                     }],
                     ..Default::default()
                 },

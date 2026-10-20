@@ -16,11 +16,18 @@ public readonly record struct DockTarget(string WindowId, DockArea Area);
 
 public sealed record DockLayout(string Id, string Name, string SerializedLayout);
 
+public enum EditorWindowInstances
+{
+    Single,
+    Multiple,
+}
+
 public sealed record EditorWindowDescriptor(
     string Id,
     string Title,
     string Category,
-    DockArea DefaultDockArea);
+    DockArea DefaultDockArea,
+    EditorWindowInstances Instances = EditorWindowInstances.Single);
 
 public sealed record CommandDescriptor(
     string Id,
@@ -97,10 +104,12 @@ public abstract class EditorWindow
 public static class EditorWindowRegistry
 {
     public static void Register<TWindow>(EditorWindowDescriptor descriptor, Func<TWindow> factory)
-        where TWindow : EditorWindow =>
+        where TWindow : EditorWindow => Register(typeof(TWindow), descriptor, factory);
+
+    internal static void Register(Type windowType, EditorWindowDescriptor descriptor, Delegate factory) =>
         EditorApi.Invoke(
             EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_REGISTER,
-            EditorApi.Arg("windowType", typeof(TWindow)),
+            EditorApi.Arg("windowType", windowType),
             EditorApi.Arg("descriptor", descriptor),
             EditorApi.Arg("factory", factory));
 

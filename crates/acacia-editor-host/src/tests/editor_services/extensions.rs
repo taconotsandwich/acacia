@@ -94,6 +94,7 @@ fn unavailable_windows_report_once_per_mount_and_retry_after_reopening() {
                     title: "Rust window".into(),
                     category: "Test".into(),
                     default_dock_area: "Right".into(),
+                    instances: Default::default(),
                 }],
                 ..Default::default()
             },

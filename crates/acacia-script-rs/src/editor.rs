@@ -33,6 +33,7 @@
 //!         title: "Notes",
 //!         category: "General",
 //!         default_dock_area: "Right",
+//!         instances: EditorWindowInstances::Single,
 //!     }),
 //! };
 //! ```
@@ -51,9 +52,9 @@ pub use ::linkme;
 /// shortcuts, gizmo drawers, overlays and settings pages. Each appends to
 /// [`EDITOR_DECLARATIONS`] like a hand-written declaration.
 pub use acacia_script_rs_derive::{
-    draw_gizmo, menu_item, on_code_deinitializing, on_code_initializing, on_code_loaded,
-    on_code_unloading, on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode, overlay,
-    settings_page, shortcut,
+    draw_gizmo, editor_window, menu_item, on_code_deinitializing, on_code_initializing,
+    on_code_loaded, on_code_unloading, on_entering_edit_mode, on_exiting_edit_mode,
+    on_exiting_play_mode, overlay, settings_page, shortcut,
 };
 
 /// One editor extension, declared by one plugin.
@@ -112,6 +113,18 @@ pub struct EditorWindow {
     pub category: &'static str,
     /// One of `Left`, `Right`, `Top`, `Bottom`, `Center`, `Floating`.
     pub default_dock_area: &'static str,
+    /// Whether a request may open another instance of this window type.
+    pub instances: EditorWindowInstances,
+}
+
+/// How many instances of a window type may be open.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum EditorWindowInstances {
+    /// Reuse the one open instance.
+    #[default]
+    Single,
+    /// Allow independent instances of the declared window.
+    Multiple,
 }
 
 /// An invocable editor command.

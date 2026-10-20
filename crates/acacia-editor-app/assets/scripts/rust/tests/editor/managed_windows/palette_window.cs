@@ -3,16 +3,7 @@ using Acacia.Editor.Windows;
 using Acacia.Engine;
 using Acacia.Engine.UI;
 
-public static class PaletteFixture
-{
-    [OnCodeInitializing]
-    private static void Initialize() =>
-        EditorWindowRegistry.Register(
-            new EditorWindowDescriptor("fixture.palette", "Palette", "Tools", DockArea.Right),
-            () => new PaletteWindow());
-
-}
-
+[EditorWindow("fixture.palette", Title = "Palette", Category = "Tools", Dock = DockArea.Right)]
 public sealed class PaletteWindow : EditorWindow
 {
     protected override void CreateGUI(EditorGui gui)

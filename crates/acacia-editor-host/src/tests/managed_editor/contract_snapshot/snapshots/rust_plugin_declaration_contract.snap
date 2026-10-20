@@ -8,7 +8,8 @@ expression: document
       "id": "fixture.window.notes",
       "title": "Fixture Notes",
       "category": "Fixture",
-      "defaultDockArea": "Right"
+      "defaultDockArea": "Right",
+      "instances": "Single"
     }
   ],
   "commands": [

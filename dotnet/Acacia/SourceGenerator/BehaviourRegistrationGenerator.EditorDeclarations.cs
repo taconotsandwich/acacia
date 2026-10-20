@@ -97,17 +97,19 @@ namespace Acacia.SourceGenerator
         // it, and the fields a reload keeps as (declaring type, field name).
         private sealed class EditorWindowModel
         {
-            public EditorWindowModel(string typeName, string codeName, bool creatable, List<KeyValuePair<string, string>> fields)
+            public EditorWindowModel(string typeName, string codeName, bool creatable, List<KeyValuePair<string, string>> fields, string? descriptor)
             {
                 TypeName = typeName;
                 CodeName = codeName;
                 Creatable = creatable;
                 Fields = fields;
+                Descriptor = descriptor;
             }
 
             public string TypeName { get; }
             public string CodeName { get; }
             public bool Creatable { get; }
+            public string? Descriptor { get; }
             public List<KeyValuePair<string, string>> Fields { get; }
         }
 
@@ -147,16 +149,14 @@ namespace Acacia.SourceGenerator
             INamedTypeSymbol? assetPostprocessorBase = compilation.GetTypeByMetadataName(AssetPostprocessorType);
             var scan = new EditorDeclarationScan();
             var menus = new EditorMenuScan();
+            var windowIds = new HashSet<string>(StringComparer.Ordinal);
             var overlayIds = new HashSet<string>(StringComparer.Ordinal);
             var settingsPaths = new HashSet<string>(StringComparer.Ordinal);
             var toolIds = new HashSet<string>(StringComparer.Ordinal);
             var importerIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (INamedTypeSymbol type in SourceTypes(compilation.Assembly.GlobalNamespace))
             {
-                if (windowBase is not null && InheritsFrom(type, windowBase))
-                {
-                    AddEditorWindow(compilation, scan, type, windowBase);
-                }
+                AddEditorWindow(compilation, scan, windowIds, type, windowBase);
 
                 AddEditorOverlay(compilation, scan, overlayIds, overlayBase, type);
                 AddEditorSettingsPage(compilation, scan, settingsPaths, settingsPageBase, type);
@@ -257,9 +257,13 @@ namespace Acacia.SourceGenerator
         private static void AddEditorWindow(
             Compilation compilation,
             EditorDeclarationScan scan,
+            HashSet<string> ids,
             INamedTypeSymbol type,
-            INamedTypeSymbol windowBase)
+            INamedTypeSymbol? windowBase)
         {
+            string? descriptor = DeclaredWindowDescriptor(compilation, scan, ids, type, windowBase);
+            if (windowBase is null || !InheritsFrom(type, windowBase))
+                return;
             if (type.IsAbstract || IsInGenericType(type) ||
                 !compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
                 return;
@@ -283,7 +287,8 @@ namespace Acacia.SourceGenerator
                 MetadataFullName(type),
                 type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
                 creatable,
-                fields));
+                fields,
+                descriptor));
         }
 
         // [ExecutionOrder] on the hook method, else on its class; 0 without one.
@@ -423,7 +428,10 @@ namespace Acacia.SourceGenerator
                         .Append(SymbolDisplay.FormatLiteral(field.Value, true)).AppendLine("),");
                 }
 
-                sb.AppendLine("            });");
+                sb.Append("            }");
+                if (window.Descriptor is not null)
+                    sb.Append(", ").Append(window.Descriptor);
+                sb.AppendLine(");");
             }
 
             AppendEditorGizmos(sb, scan);

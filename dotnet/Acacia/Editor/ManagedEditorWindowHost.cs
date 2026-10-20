@@ -148,6 +148,13 @@ internal sealed class ManagedEditorWindowHost
                 $"Editor window '{descriptor.Id}' has an unknown dock area {(int)descriptor.DefaultDockArea}.");
         }
 
+        if (!Enum.IsDefined(descriptor.Instances))
+        {
+            return EditorHostResponse.Failure(
+                EditorHostErrorKind.InvalidArguments,
+                $"Editor window '{descriptor.Id}' has an unknown instance policy {(int)descriptor.Instances}.");
+        }
+
         if (registrations.ContainsKey(descriptor.Id))
         {
             return EditorHostResponse.Failure(
