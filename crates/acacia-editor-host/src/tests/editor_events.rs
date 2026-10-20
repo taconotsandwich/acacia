@@ -416,8 +416,10 @@ fn asset_postprocessor_failures_reach_the_console_and_the_change_is_still_told()
     let session = editor();
     let events = EditorEvents::default();
     let changes = ImportedAssetChanges {
-        changed: vec![acacia_core::AssetId::new()],
-        removed: Vec::new(),
+        events: vec![crate::import_watcher::AssetChangeEvent::imported(
+            acacia_core::AssetId::new(),
+            "assets/test.asset",
+        )],
     };
     events.postprocess_assets(changes.clone(), &session);
     let code = Recorder::new(&session);

@@ -4,12 +4,10 @@ using Acacia.Engine;
 namespace Acacia.Editor.Assets;
 
 /// <summary>
-/// What one import changed: the assets it imported or imported again, and
-/// the ones no longer in the asset database. A removed asset has no path
-/// any more, so both lists hold ids, sorted; <c>EditorAssets.GetPath</c>
-/// gives an imported asset's path.
+/// Imported, deleted and moved assets, including paths retained before removal
+/// and the previous path of each move.
 /// </summary>
-public sealed record AssetChanges(IReadOnlyList<AssetId> Imported, IReadOnlyList<AssetId> Removed);
+public sealed record AssetChanges(IReadOnlyList<AssetChangeEvent> Changes);
 
 /// <summary>
 /// Runs after the editor imported assets. The editor finds each subclass in
@@ -82,12 +80,28 @@ internal sealed class ManagedAssetPostprocessors
     }
 }
 
-/// <summary>The changes of an import as the native editor sends them: two arrays of asset ids.</summary>
+/// <summary>Typed changes sent by the native editor.</summary>
 internal static class AssetChangesJson
 {
     public static AssetChanges Changes(JsonElement changes) =>
-        new(Ids(changes.GetProperty("imported")), Ids(changes.GetProperty("removed")));
+        new(changes.EnumerateArray().Select(Change).ToArray());
 
-    private static IReadOnlyList<AssetId> Ids(JsonElement array) =>
-        array.EnumerateArray().Select(id => AssetId.Parse(id.GetString() ?? string.Empty)).ToArray();
+    private static AssetChangeEvent Change(JsonElement change)
+    {
+        var kind = change.GetProperty("kind").GetString() switch
+        {
+            "imported" => AssetChangeKind.Imported,
+            "moved" => AssetChangeKind.Moved,
+            "deleted" => AssetChangeKind.Deleted,
+            var other => throw new ArgumentException($"Unknown asset change kind '{other}'."),
+        };
+        var oldPath = change.GetProperty("oldPath").GetString();
+        if (kind == AssetChangeKind.Moved && string.IsNullOrEmpty(oldPath))
+            throw new ArgumentException("A moved asset must include its previous path.");
+        return new AssetChangeEvent(
+            kind,
+            AssetId.Parse(change.GetProperty("asset").GetString() ?? string.Empty),
+            change.GetProperty("path").GetString() ?? string.Empty,
+            oldPath);
+    }
 }

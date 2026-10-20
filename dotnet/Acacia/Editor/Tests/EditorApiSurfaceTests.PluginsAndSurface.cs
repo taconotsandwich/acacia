@@ -212,7 +212,7 @@ public sealed partial class EditorApiSurfaceTests
                     session.AssetPostprocessorTypes,
                     type => type.FullName == typeof(SampleAssetPostprocessor).FullName);
                 Assert.Empty(session.RunAssetPostprocessors(
-                    $$"""{"imported":["{{AssetId.New()}}","{{AssetId.New()}}"],"removed":[]}"""));
+                    $$"""[{"kind":"imported","asset":"{{AssetId.New()}}","path":"assets/first.test","oldPath":null},{"kind":"imported","asset":"{{AssetId.New()}}","path":"assets/second.test","oldPath":null}]"""));
                 Assert.Equal(2, Counter(typeof(SampleAssetPostprocessor), nameof(SampleAssetPostprocessor.ImportedCount)));
             });
         }

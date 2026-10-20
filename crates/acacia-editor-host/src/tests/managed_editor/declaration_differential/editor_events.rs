@@ -172,11 +172,13 @@ fn assets_source(marker: &Path) -> String {
         r#"
 using Acacia.Editor;
 using Acacia.Editor.Assets;
+using System.Linq;
 public static class AssetsFixture {{
     internal static void Log(string what, AssetChanges changes) =>
         System.IO.File.AppendAllText(
             {marker},
-            what + " " + string.Join(",", changes.Imported) + " | " + string.Join(",", changes.Removed) + "\n");
+            what + " " + string.Join(",", changes.Changes.Select(change =>
+                change.Kind + ":" + change.Asset + ":" + change.Path + ":" + change.OldPath)) + "\n");
     [OnCodeInitializing]
     private static void Subscribe() => EditorEvents.AssetsChanged += changes => Log("changed", changes);
 }}
@@ -207,12 +209,26 @@ fn asset_postprocessors_run_before_assets_changed_on_the_session_thread() {
         .unwrap()
         .unwrap();
     let (imported, removed) = (acacia_core::AssetId::new(), acacia_core::AssetId::new());
+    let moved = acacia_core::AssetId::new();
 
     let console = handle
         .with_services(move |services| {
             services.postprocess_assets(crate::import_watcher::ImportedAssetChanges {
-                changed: vec![imported],
-                removed: vec![removed],
+                events: vec![
+                    crate::import_watcher::AssetChangeEvent::imported(
+                        imported,
+                        "assets/imported.test",
+                    ),
+                    crate::import_watcher::AssetChangeEvent::deleted(
+                        removed,
+                        "assets/deleted.test",
+                    ),
+                    crate::import_watcher::AssetChangeEvent::moved(
+                        moved,
+                        "assets/new.test",
+                        "assets/old.test",
+                    ),
+                ],
             });
             services
                 .session()
@@ -229,7 +245,7 @@ fn asset_postprocessors_run_before_assets_changed_on_the_session_thread() {
     assert_eq!(console, ["Asset postprocessor Refuse failed: no room"]);
     assert_eq!(
         std::fs::read_to_string(&marker).unwrap(),
-        format!("postprocess {imported} | {removed}\nchanged {imported} | {removed}\n")
+        format!("postprocess Imported:{imported}:assets/imported.test:,Deleted:{removed}:assets/deleted.test:,Moved:{moved}:assets/new.test:assets/old.test\nchanged Imported:{imported}:assets/imported.test:,Deleted:{removed}:assets/deleted.test:,Moved:{moved}:assets/new.test:assets/old.test\n")
     );
     thread.stop().unwrap();
 }

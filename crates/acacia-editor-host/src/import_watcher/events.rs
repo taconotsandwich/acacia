@@ -1,13 +1,10 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::Path;
 
-use acacia_core::AssetId;
 use acacia_editor::file_stamp::FileStamp;
 use acacia_editor::session::EditorJobId;
-use acacia_editor::state::AssetEntry;
 use acacia_import::{
-    ArtifactChangeKind, ImportBatchCompletion, ImportBatchProgress, ImportFailure, ImportOutcome,
-    ProjectImportService,
+    ImportBatchCompletion, ImportBatchProgress, ImportFailure, ImportOutcome, ProjectImportService,
 };
 
 #[cfg(test)]
@@ -100,133 +97,6 @@ pub(super) enum ImportWorkerMessage {
         job_id: EditorJobId,
         error: String,
     },
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct ImportedAssetChanges {
-    pub changed: Vec<AssetId>,
-    pub removed: Vec<AssetId>,
-}
-
-impl ImportedAssetChanges {
-    pub fn is_empty(&self) -> bool {
-        self.changed.is_empty() && self.removed.is_empty()
-    }
-
-    pub fn extend(&mut self, other: Self) {
-        self.changed.extend(other.changed);
-        self.removed.extend(other.removed);
-        self.changed.sort_by_key(ToString::to_string);
-        self.changed.dedup();
-        self.removed.sort_by_key(ToString::to_string);
-        self.removed.dedup();
-    }
-}
-
-pub struct ImportedAssetActionTracker {
-    action_digests: HashMap<AssetId, String>,
-}
-
-impl ImportedAssetActionTracker {
-    pub fn new(assets: &[AssetEntry]) -> Self {
-        Self {
-            action_digests: asset_action_digests(assets),
-        }
-    }
-
-    pub fn update(&mut self, assets: &[AssetEntry]) -> ImportedAssetChanges {
-        let next = asset_action_digests(assets);
-        let mut changes = ImportedAssetChanges {
-            changed: next
-                .iter()
-                .filter_map(|(id, digest)| {
-                    (self.action_digests.get(id) != Some(digest)).then_some(*id)
-                })
-                .collect(),
-            removed: self
-                .action_digests
-                .keys()
-                .filter(|id| !next.contains_key(id))
-                .copied()
-                .collect(),
-        };
-        changes.changed.sort_by_key(ToString::to_string);
-        changes.removed.sort_by_key(ToString::to_string);
-        self.action_digests = next;
-        changes
-    }
-}
-
-pub(super) fn asset_action_digests(assets: &[AssetEntry]) -> HashMap<AssetId, String> {
-    assets
-        .iter()
-        .filter_map(|asset| {
-            asset
-                .id
-                .parse::<AssetId>()
-                .ok()
-                .map(|id| (id, asset.import_action_sha256.clone()))
-        })
-        .collect()
-}
-
-#[cfg(test)]
-pub(super) fn imported_asset_changes(
-    before: &[AssetEntry],
-    after: &[AssetEntry],
-) -> ImportedAssetChanges {
-    let before: HashMap<AssetId, &str> = before
-        .iter()
-        .filter_map(|asset| {
-            asset
-                .id
-                .parse::<AssetId>()
-                .ok()
-                .map(|id| (id, asset.import_action_sha256.as_str()))
-        })
-        .collect();
-    let after: HashMap<AssetId, &str> = after
-        .iter()
-        .filter_map(|asset| {
-            asset
-                .id
-                .parse::<AssetId>()
-                .ok()
-                .map(|id| (id, asset.import_action_sha256.as_str()))
-        })
-        .collect();
-    let mut changes = ImportedAssetChanges {
-        changed: after
-            .iter()
-            .filter_map(|(id, digest)| (before.get(id).copied() != Some(*digest)).then_some(*id))
-            .collect(),
-        removed: before
-            .keys()
-            .filter(|id| !after.contains_key(id))
-            .copied()
-            .collect(),
-    };
-    changes.changed.sort_by_key(ToString::to_string);
-    changes.removed.sort_by_key(ToString::to_string);
-    changes
-}
-
-pub(super) fn import_outcome_changes(outcomes: &[ImportOutcome]) -> ImportedAssetChanges {
-    let mut changes = ImportedAssetChanges::default();
-    for artifact in outcomes.iter().flat_map(|outcome| &outcome.artifacts) {
-        match artifact.kind {
-            ArtifactChangeKind::Added | ArtifactChangeKind::Updated => {
-                changes.changed.push(artifact.asset_id);
-            }
-            ArtifactChangeKind::Removed => changes.removed.push(artifact.asset_id),
-            ArtifactChangeKind::Unchanged => {}
-        }
-    }
-    changes.changed.sort_by_key(ToString::to_string);
-    changes.changed.dedup();
-    changes.removed.sort_by_key(ToString::to_string);
-    changes.removed.dedup();
-    changes
 }
 
 /// How a filesystem event routes before analyzer-declared dependencies are

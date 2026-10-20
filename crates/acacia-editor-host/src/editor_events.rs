@@ -99,12 +99,20 @@ impl EditorEvent {
     }
 }
 
-/// The changes of an import as editor code reads them: the ids it imported
-/// or imported again, and the ids no longer in the asset database.
+/// Typed asset changes with current paths and the previous path of each move.
 pub fn asset_changes_json(changes: &ImportedAssetChanges) -> serde_json::Value {
-    let ids =
-        |ids: &[acacia_core::AssetId]| ids.iter().map(ToString::to_string).collect::<Vec<_>>();
-    serde_json::json!({ "imported": ids(&changes.changed), "removed": ids(&changes.removed) })
+    changes
+        .events
+        .iter()
+        .map(|event| {
+            serde_json::json!({
+                "kind": event.kind.name(),
+                "asset": event.asset.to_string(),
+                "path": event.path,
+                "oldPath": event.old_path,
+            })
+        })
+        .collect()
 }
 
 /// The loaded editor code that hooks run in and events go to.

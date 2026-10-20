@@ -295,10 +295,12 @@ fn import_batch_runs_on_postprocess_all_assets_then_raises_changed() {
 
     // The postprocessors run first, with no session borrow held; the event
     // follows on the delivery.
-    let changes = serde_json::json!({
-        "imported": [outcomes[0].asset_id.to_string()],
-        "removed": [],
-    });
+    let changes = serde_json::json!([{
+        "kind": "imported",
+        "asset": outcomes[0].asset_id.to_string(),
+        "path": outcomes[0].source_path,
+        "oldPath": null,
+    }]);
     let heard: Vec<serde_json::Value> = code
         .take()
         .iter()

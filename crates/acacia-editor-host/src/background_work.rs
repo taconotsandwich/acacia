@@ -248,11 +248,12 @@ impl BackgroundWorkCoordinator {
             extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Project]);
         }
         if !asset_changes.is_empty() {
-            let visible =
-                render.refresh_imported_assets(&asset_changes.changed, &asset_changes.removed);
+            let changed = asset_changes.changed_ids();
+            let removed = asset_changes.removed_ids();
+            let visible = render.refresh_imported_assets(&changed, &removed);
             let thumbnail = state
                 .model_thumbnails
-                .refresh_imported_assets(&asset_changes.changed, &asset_changes.removed);
+                .refresh_imported_assets(&changed, &removed);
             if let Err(error) = visible.and(thumbnail) {
                 session.push_console_entry(ConsoleEntry::error(error, "assets"));
                 extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Console]);
