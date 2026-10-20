@@ -1,11 +1,10 @@
 ---
 source: crates/acacia-editor/tests/integration/ux_snapshots.rs
-assertion_line: 32
 expression: value
 ---
 {
-  "describedRouteCount": 169,
-  "registeredRouteCount": 169,
+  "describedRouteCount": 170,
+  "registeredRouteCount": 170,
   "replay": {
     "entryCount": 7,
     "formatVersion": 1,
@@ -3612,6 +3611,40 @@ expression: value
       "result": "list<EditorJobSnapshot>",
       "surfaces": [
         "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Build.BuildPipeline.Build",
+      "arguments": [
+        {
+          "name": "id",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "profile",
+          "required": false,
+          "type": "object"
+        },
+        {
+          "name": "options",
+          "required": false,
+          "type": "object | null"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "project",
+        "jobs",
+        "console"
+      ],
+      "requirements": [
+        "visible-editor",
+        "open-project"
+      ],
+      "result": "BuildReport",
+      "surfaces": [
+        "live"
       ]
     },
     {
