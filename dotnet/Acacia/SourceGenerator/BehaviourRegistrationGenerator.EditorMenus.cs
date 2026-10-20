@@ -125,6 +125,12 @@ namespace Acacia.SourceGenerator
                 return;
             }
 
+            if (shortcut is not null && Acacia.Shared.EditorShortcutChord.Error(shortcut) is string shortcutError)
+            {
+                ReportEditorDeclaration(scan, method, $"{label} on '{method.ToDisplayString()}': invalid shortcut '{shortcut}': {shortcutError}.");
+                return;
+            }
+
             if (!menus.Paths.Add(path!))
             {
                 ReportEditorDeclaration(
@@ -157,6 +163,12 @@ namespace Acacia.SourceGenerator
             if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(chord))
             {
                 ReportEditorDeclaration(scan, method, $"{label} on '{name}': the command id and the shortcut must not be empty.");
+                return;
+            }
+
+            if (Acacia.Shared.EditorShortcutChord.Error(chord!) is string chordError)
+            {
+                ReportEditorDeclaration(scan, method, $"{label} on '{name}': invalid shortcut '{chord}': {chordError}.");
                 return;
             }
 
