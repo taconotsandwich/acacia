@@ -941,6 +941,7 @@ name = "acacia-editor-rs"
 version = "0.1.0"
 dependencies = [
  "acacia-dylib",
+ "acacia-editor-protocol",
  "acacia-script-rs",
  "serde",
  "serde_json",

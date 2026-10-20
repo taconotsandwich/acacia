@@ -1,7 +1,16 @@
+mod build;
 mod context;
+pub use build::{
+    BuildConfiguration, BuildOptions, BuildPipeline, BuildProcessor, BuildProfile, BuildProfileId,
+    BuildReport, BuildResultKind, BuildTarget,
+};
+#[cfg(feature = "plugin")]
+mod assets;
+#[cfg(feature = "plugin")]
+pub use assets::{AssetChanges, AssetId, AssetPostprocessor};
 mod tool;
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs::editor::editor_tool;
+pub use acacia_script_rs::editor::{asset_postprocessor, build_processor, editor_tool};
 pub use context::{EditorContext, EditorEvent, EditorEventKind, EditorEvents};
 pub use serde_json::{json, Value};
 #[cfg(feature = "plugin")]
@@ -35,6 +44,8 @@ pub use session::EditorPluginSession;
 #[cfg(feature = "plugin")]
 #[doc(hidden)]
 pub mod __private {
+    pub use crate::assets::run_asset_postprocessor;
+    pub use crate::build::{run_postprocessor, run_preprocessor};
     pub use crate::tool::{ToolFactory, EDITOR_TOOL_FACTORIES};
 }
 

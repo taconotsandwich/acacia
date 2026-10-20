@@ -181,9 +181,10 @@ fn an_ended_player_build_reports_how_it_ended() {
         work.poll_completions(&mut session);
 
         let reports = std::mem::take(&mut work.player_builds);
-        let [report] = reports.as_slice() else {
+        let [(id, report)] = reports.as_slice() else {
             panic!("one report per ended build, not {reports:?}");
         };
+        assert_eq!(*id, Some(job_id));
         assert_eq!(
             (report.build, report.result, &report.errors),
             (web_build(), ended, &errors)
@@ -191,6 +192,38 @@ fn an_ended_player_build_reports_how_it_ended() {
         assert!(work.player.is_none());
         assert!(!work.is_building());
     }
+}
+
+#[test]
+fn waiting_for_one_player_build_preserves_other_completion_reports() {
+    let session = std::cell::RefCell::new(EditorSession::new());
+    let mut work = BuildService::new();
+    let older = session
+        .borrow_mut()
+        .enqueue_job(EditorJobKind::Custom("old".into()), "Old");
+    work.player_builds.push((
+        Some(older),
+        PlayerBuildReport {
+            build: web_build(),
+            result: PlayerBuildResult::Failed,
+            duration: Duration::ZERO,
+            errors: vec!["older".into()],
+        },
+    ));
+    let job_id = running_player_build(&mut session.borrow_mut(), &mut work);
+    work.platform_tx
+        .send(PlatformBuildMessage::Done {
+            job_id,
+            result: Ok(project::PlatformBuildSummary {
+                label: "Done".into(),
+            }),
+        })
+        .unwrap();
+    let report = work.wait_platform(&session, job_id).unwrap();
+    assert_eq!(report.result, PlayerBuildResult::Succeeded);
+    assert_eq!(work.player_builds.len(), 1);
+    assert_eq!(work.player_builds[0].0, Some(older));
+    assert!(!work.is_building());
 }
 
 #[test]
@@ -205,12 +238,15 @@ fn a_player_build_that_cannot_start_still_reports_a_failure() {
     assert!(!start.worker_started);
     assert_eq!(
         work.player_builds,
-        [PlayerBuildReport {
-            build: web_build(),
-            result: PlayerBuildResult::Failed,
-            duration: Duration::ZERO,
-            errors: vec![start.result.message.clone()],
-        }]
+        [(
+            None,
+            PlayerBuildReport {
+                build: web_build(),
+                result: PlayerBuildResult::Failed,
+                duration: Duration::ZERO,
+                errors: vec![start.result.message.clone()],
+            }
+        )]
     );
 }
 

@@ -6,6 +6,7 @@ use serde_json::Value;
 use crate::{EditorContext, EditorEvent, EditorEventKind};
 
 pub(crate) mod commands;
+mod processors;
 mod tools;
 
 pub struct EditorPluginSession {
@@ -119,7 +120,8 @@ impl EditorPluginSession {
             "toolPointer" => self.tools.pointer(arguments),
             "toolKey" => self.tools.key(arguments),
             "drawTool" => self.tools.draw(),
-            "buildProcessors" | "assetPostprocessors" => Ok(serde_json::json!([])),
+            "buildProcessors" => self.build_processors(arguments),
+            "assetPostprocessors" => Ok(self.asset_postprocessors(arguments)),
             _ => Err(format!("Unknown Rust editor operation '{operation}'")),
         })
     }

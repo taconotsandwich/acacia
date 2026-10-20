@@ -48,6 +48,7 @@ pub fn hook(label: &str, kind: &str, attr: TokenStream, item: TokenStream) -> To
                 #ident();
                 ::core::result::Result::Ok(::core::default::Default::default())
             }),
+            order,
         );
         let declaration = declaration(quote! {
             Hook(::acacia_script_rs::editor::EditorHook {
@@ -127,6 +128,7 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
                 quote!(|_| ::core::result::Result::Ok(
                     if #ident() { "true" } else { "false" }.into()
                 )),
+                0,
             );
             return Ok((quote!(fn() -> bool), callback));
         }
@@ -303,6 +305,7 @@ fn command_callback(id: &str, ident: &syn::Ident) -> TokenStream {
             #ident();
             ::core::result::Result::Ok(::core::default::Default::default())
         }),
+        0,
     )
 }
 
@@ -359,6 +362,7 @@ pub(crate) fn callback(
     type_name: TokenStream,
     method: &str,
     invoke: TokenStream,
+    order: i32,
 ) -> TokenStream {
     quote! {
         const _: () = {
@@ -368,6 +372,8 @@ pub(crate) fn callback(
             #[linkme(crate = ::acacia_script_rs::editor::linkme)]
             static __ACACIA_EDITOR_CALLBACK: ::acacia_script_rs::editor::EditorCallback =
                 ::acacia_script_rs::editor::EditorCallback {
+                    plugin: ::core::env!("CARGO_CRATE_NAME"),
+                    order: #order,
                     kind: #kind,
                     type_name: #type_name,
                     method: #method,

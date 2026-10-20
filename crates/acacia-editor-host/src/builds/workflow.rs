@@ -31,7 +31,10 @@ impl BuildService {
         let completions = self.poll_completions(session);
         let mut update = BuildUpdate {
             refresh_hints: completions.refresh_hints,
-            player_builds: std::mem::take(&mut self.player_builds),
+            player_builds: std::mem::take(&mut self.player_builds)
+                .into_iter()
+                .map(|(_, report)| report)
+                .collect(),
             ..Default::default()
         };
         for event in completions.events {

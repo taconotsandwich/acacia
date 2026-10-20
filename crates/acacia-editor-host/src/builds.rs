@@ -12,7 +12,9 @@ use acacia_editor::state::ConsoleEntry;
 mod workers;
 use workers::*;
 mod completion;
+mod platform_builder;
 mod player;
+pub(crate) use platform_builder::PlatformBuilder;
 mod workflow;
 pub use player::{BuildStage, PlayerBuild, PlayerBuildReport, PlayerBuildResult};
 pub use workflow::{BuildFollowUp, BuildUpdate};
@@ -81,7 +83,8 @@ pub struct BuildService {
     /// The running player build, and when it started.
     player: Option<(EditorJobId, PlayerBuild, Instant)>,
     /// Player builds that ended since the last poll.
-    player_builds: Vec<PlayerBuildReport>,
+    player_builds: Vec<(Option<EditorJobId>, PlayerBuildReport)>,
+    builder: std::sync::Arc<dyn PlatformBuilder>,
 }
 
 impl Default for BuildService {
@@ -106,6 +109,7 @@ impl BuildService {
             follow_up: None,
             player: None,
             player_builds: Vec::new(),
+            builder: std::sync::Arc::new(platform_builder::CommandPlatformBuilder),
         }
     }
 
@@ -231,12 +235,15 @@ impl BuildService {
         run: bool,
     ) -> ScriptBuildStart {
         if let Some(refused) = self.refuse_platform(session) {
-            self.player_builds.push(PlayerBuildReport {
-                build,
-                result: PlayerBuildResult::Failed,
-                duration: Duration::ZERO,
-                errors: vec![refused.result.message.clone()],
-            });
+            self.player_builds.push((
+                None,
+                PlayerBuildReport {
+                    build,
+                    result: PlayerBuildResult::Failed,
+                    duration: Duration::ZERO,
+                    errors: vec![refused.result.message.clone()],
+                },
+            ));
             return refused;
         }
         let PlayerBuild { target, profile } = build;
@@ -248,12 +255,10 @@ impl BuildService {
         );
         let job_id = session.enqueue_job(EditorJobKind::Custom("PlatformBuild".into()), label);
         session.start_job(job_id);
-        match project::prepare_platform_build_params(
-            session.project_path(),
-            target.token,
-            profile,
-            run,
-        ) {
+        match self
+            .builder
+            .prepare(session.project_path(), target.token, profile, run)
+        {
             Ok(params) => {
                 session.push_console_entry(ConsoleEntry::info(
                     format!("Using acacia CLI: {}", params.acacia_bin.display()),
@@ -265,6 +270,7 @@ impl BuildService {
                     job_id,
                     params,
                     cancel.clone(),
+                    std::sync::Arc::clone(&self.builder),
                 );
                 self.active = Some(ActiveBuild {
                     job_id,
@@ -283,12 +289,15 @@ impl BuildService {
                     EditorCommandErrorKind::ExternalTool,
                     "Build failed to start.",
                 );
-                self.player_builds.push(PlayerBuildReport {
-                    build,
-                    result: PlayerBuildResult::Failed,
-                    duration: Duration::ZERO,
-                    errors: vec![error.to_string()],
-                });
+                self.player_builds.push((
+                    Some(job_id),
+                    PlayerBuildReport {
+                        build,
+                        result: PlayerBuildResult::Failed,
+                        duration: Duration::ZERO,
+                        errors: vec![error.to_string()],
+                    },
+                ));
                 ScriptBuildStart {
                     result: EditorCommandResult::failed(
                         error.to_string(),

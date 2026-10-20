@@ -1,4 +1,5 @@
 pub mod api {
+    pub const BUILD_BUILD_PIPELINE_BUILD: &str = "Acacia.Editor.Build.BuildPipeline.Build";
     pub const VIEWPORT_RENDER_FRAME: &str = "Acacia.Editor.Viewport.RenderFrame";
     pub const GAME_VIEW_RENDER_FRAME: &str = "Acacia.Editor.GameView.RenderFrame";
     pub const GAME_VIEW_PLAY: &str = "Acacia.Editor.GameView.Play";
@@ -15,6 +16,44 @@ use crate::routes::{
 };
 
 pub static ROUTES: &[RouteSpec] = &[
+    RouteSpec {
+        constant: "BUILD_BUILD_PIPELINE_BUILD",
+        api: api::BUILD_BUILD_PIPELINE_BUILD,
+        kind: RouteKind::CommandValue,
+        requirements: &[
+            RouteRequirement::VisibleEditor,
+            RouteRequirement::OpenProject,
+        ],
+        description: "Build a project player and return its final report.",
+        arguments: &[
+            RouteArgument {
+                name: "id",
+                ty: "string",
+                required: false,
+                description: "Canonical target-dev or target-release profile id.",
+            },
+            RouteArgument {
+                name: "profile",
+                ty: "object",
+                required: false,
+                description: "Build profile, supplied instead of id.",
+            },
+            RouteArgument {
+                name: "options",
+                ty: "object | null",
+                required: false,
+                description: "Build options; omitted means defaults.",
+            },
+        ],
+        result: "BuildReport",
+        refresh: &[
+            RefreshTarget::Project,
+            RefreshTarget::Jobs,
+            RefreshTarget::Console,
+        ],
+        notes: &["Exactly one of id and profile is required."],
+        binding: RouteBinding::Live(LiveRoute::BuildPipelineBuild),
+    },
     RouteSpec {
         constant: "VIEWPORT_RENDER_FRAME",
         api: api::VIEWPORT_RENDER_FRAME,

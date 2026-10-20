@@ -7,6 +7,8 @@ use super::*;
 
 #[path = "rust_extensions/commands.rs"]
 mod commands;
+#[path = "rust_extensions/processors.rs"]
+mod processors;
 #[path = "rust_extensions/tools.rs"]
 mod tools;
 

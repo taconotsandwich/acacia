@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use std::thread::JoinHandle;
 
+use super::PlatformBuilder;
 use acacia_editor::project::{
     self, BuildCancelHandle, BuildOutcome, BuildScriptsParams, EditorProjectError,
 };
@@ -149,11 +150,12 @@ pub(super) fn spawn_platform_build_thread(
     job_id: EditorJobId,
     params: project::PlatformBuildParams,
     cancel: BuildCancelHandle,
+    builder: std::sync::Arc<dyn PlatformBuilder>,
 ) -> JoinHandle<()> {
     std::thread::spawn(move || {
         let line_tx = tx.clone();
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            project::run_platform_build_blocking(&params, &cancel, |line| {
+            builder.run(&params, &cancel, &mut |line| {
                 let _ = line_tx.send(PlatformBuildMessage::Line { job_id, line });
             })
         }));

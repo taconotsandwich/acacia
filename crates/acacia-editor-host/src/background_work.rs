@@ -110,7 +110,17 @@ impl BackgroundWorkCoordinator {
         events: &EditorEvents,
         run: bool,
     ) -> ScriptBuildStart {
-        let build = self.player_build(&session.borrow());
+        self.start_player_build_for(session, events, None, run)
+    }
+
+    pub(crate) fn start_player_build_for(
+        &self,
+        session: &RefCell<EditorSession>,
+        events: &EditorEvents,
+        requested: Option<PlayerBuild>,
+        run: bool,
+    ) -> ScriptBuildStart {
+        let build = self.player_build(&session.borrow(), requested);
         let mut start = match build {
             Err(refused) => refused,
             Ok(build) => match events.preprocess_build(&build) {
@@ -153,11 +163,31 @@ impl BackgroundWorkCoordinator {
     }
 
     /// The build the Build window selects, if one can start now.
-    fn player_build(&self, session: &EditorSession) -> Result<PlayerBuild, ScriptBuildStart> {
+    fn player_build(
+        &self,
+        session: &EditorSession,
+        requested: Option<PlayerBuild>,
+    ) -> Result<PlayerBuild, ScriptBuildStart> {
         let state = self.state.borrow();
         let state = state.as_ref().ok_or_else(shut_down)?;
         if let Some(refused) = state.builds.refuse_platform(session) {
             return Err(refused);
+        }
+        if let Some(build) = requested {
+            let targets = acacia_editor::project_capabilities::enabled_build_targets_for_project(
+                Path::new(session.project_path()),
+            )
+            .map_err(build_validation)?;
+            if !targets
+                .iter()
+                .any(|target| target.token == build.target.token)
+            {
+                return Err(build_validation(format!(
+                    "Build target '{}' is not enabled for this project.",
+                    build.target.token
+                )));
+            }
+            return Ok(build);
         }
         let build = &session.presentation().build;
         let target = build
@@ -174,6 +204,32 @@ impl BackgroundWorkCoordinator {
             })?;
         let profile = if build.release { "release" } else { "dev" };
         Ok(PlayerBuild { target, profile })
+    }
+
+    pub(crate) fn wait_player_build(
+        &self,
+        session: &RefCell<EditorSession>,
+        job_id: EditorJobId,
+    ) -> Result<crate::builds::PlayerBuildReport, String> {
+        self.state
+            .borrow_mut()
+            .as_mut()
+            .ok_or("The build service has shut down")?
+            .builds
+            .wait_platform(session, job_id)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_platform_builder(
+        &self,
+        builder: std::sync::Arc<dyn crate::builds::PlatformBuilder>,
+    ) {
+        self.state
+            .borrow_mut()
+            .as_mut()
+            .unwrap()
+            .builds
+            .set_platform_builder(builder);
     }
 
     pub fn cancel_job(
@@ -317,3 +373,16 @@ fn extend_hints(target: &mut Vec<EditorRefreshHint>, hints: &[EditorRefreshHint]
 #[cfg(test)]
 #[path = "tests/background_work.rs"]
 mod tests;
+
+fn build_validation(message: String) -> ScriptBuildStart {
+    ScriptBuildStart {
+        result: EditorCommandResult::failed(
+            message,
+            "build",
+            EditorCommandErrorKind::Validation,
+            vec![EditorRefreshHint::Project],
+        ),
+        job_id: None,
+        worker_started: false,
+    }
+}

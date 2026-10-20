@@ -131,6 +131,7 @@ impl ExtensionEditorCode {
         managed: impl FnOnce() -> Result<Vec<String>, String>,
         operation: &str,
         arguments: Value,
+        stop_on_failure: bool,
     ) -> Result<Vec<String>, String> {
         let mut values = Vec::new();
         #[cfg(all(
@@ -145,6 +146,9 @@ impl ExtensionEditorCode {
             feature = "editor-package-acacia-ui"
         )))]
         let _ = managed;
+        if stop_on_failure && !values.is_empty() {
+            return Ok(values);
+        }
         values.extend(
             self.rust(operation, arguments)
                 .unwrap_or_else(|error| vec![error]),
@@ -174,6 +178,7 @@ impl EditorCode for ExtensionEditorCode {
             },
             "hooks",
             hook.name().into(),
+            false,
         )?;
         if failures.is_empty() {
             Ok(())
@@ -202,6 +207,7 @@ impl EditorCode for ExtensionEditorCode {
             },
             "event",
             serde_json::from_str(&event.to_json()).map_err(|error| error.to_string())?,
+            false,
         )?;
         if failures.is_empty() {
             Ok(())
@@ -256,6 +262,7 @@ impl EditorCode for ExtensionEditorCode {
             },
             "buildProcessors",
             serde_json::from_str(&stage.to_json()).map_err(|error| error.to_string())?,
+            matches!(stage, BuildStage::Preprocess(_)),
         )
     }
 
@@ -280,6 +287,7 @@ impl EditorCode for ExtensionEditorCode {
             },
             "assetPostprocessors",
             crate::editor_events::asset_changes_json(changes),
+            false,
         )
     }
 }

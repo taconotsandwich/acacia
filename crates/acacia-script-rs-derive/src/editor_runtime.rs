@@ -137,3 +137,65 @@ fn tool_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<Token
         };
     })
 }
+
+pub fn processor(trait_name: &str, attr: TokenStream, item: TokenStream) -> TokenStream {
+    let expanded = (|| {
+        let input = implementation(&item, trait_name)?;
+        let ty = &input.self_ty;
+        let mut order = None;
+        for arg in Args::parse_terminated.parse2(attr)? {
+            match named_argument(&arg) {
+                Some((key, value)) if key == "order" && order.is_none() => {
+                    order = Some(order_value(value)?)
+                }
+                _ => {
+                    return Err(syn::Error::new_spanned(
+                        arg,
+                        "A processor takes only order = <integer>",
+                    ))
+                }
+            }
+        }
+        let order = order.unwrap_or(0);
+        let type_name = quote!(::core::concat!(
+            ::core::module_path!(),
+            "::",
+            ::core::stringify!(#ty)
+        ));
+        let thunks = if trait_name == "BuildProcessor" {
+            vec![
+                ("buildPreprocess", "preprocess", quote!(run_preprocessor)),
+                ("buildPostprocess", "postprocess", quote!(run_postprocessor)),
+            ]
+        } else {
+            vec![(
+                "assetPostprocess",
+                "assets",
+                quote!(run_asset_postprocessor),
+            )]
+        };
+        let callbacks: Vec<_> = thunks
+            .into_iter()
+            .map(|(kind, method, invoke)| {
+                crate::editor::callback(
+                    kind,
+                    type_name.clone(),
+                    method,
+                    quote!(|arguments| ::acacia_editor_rs::__private::#invoke::<#ty>(arguments)),
+                    order,
+                )
+            })
+            .collect();
+        let data = (trait_name == "BuildProcessor").then(|| declaration(quote! {
+            BuildProcessor(::acacia_script_rs::editor::EditorBuildProcessor { type_name: #type_name })
+        }));
+        Ok::<_, syn::Error>(quote!(#data #(#callbacks)*))
+    })();
+    match expanded {
+        Ok(registration) => quote!(#item #registration),
+        Err(error) => {
+            let error = error.to_compile_error();
+            quote!(#error #item)
+        }
+    }
+}

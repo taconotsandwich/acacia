@@ -5,6 +5,27 @@ use acacia_editor_protocol::{
     EditorHostErrorKind,
 };
 
+#[test]
+fn build_pipeline_build_checks_project_state_instead_of_missing_its_route() {
+    let services = crate::startup::tests::services_for_session(EditorSession::new());
+    let request = EditorHostRequest::new(api::BUILD_BUILD_PIPELINE_BUILD).with_argument(
+        "id",
+        acacia_editor_protocol::EditorHostValue::String("linux-dev".into()),
+    );
+    let metrics = crate::render_coordinator::tick::EditorSurfaceMetrics {
+        world: None,
+        asset_preview: None,
+        game_view: None,
+    };
+    let response = services.dispatch(&acacia_editor::host::EditorHost::new(), metrics, &request);
+    assert_eq!(
+        response.error.as_ref().map(|error| &error.kind),
+        Some(&EditorHostErrorKind::State),
+        "{response:?}"
+    );
+    assert!(response.error.unwrap().message.contains("No project"));
+}
+
 fn resolve_control_route_json(line: &str) -> Result<ControlRoute, String> {
     let request =
         acacia_editor_protocol::decode_request(line).map_err(|error| error.to_string())?;

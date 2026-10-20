@@ -21,6 +21,7 @@ use crate::render_coordinator::{
 use crate::viewport_contract::ViewportRenderer;
 use crate::viewport_input::ViewportInput;
 
+mod build_pipeline;
 mod extensions;
 mod overlays;
 mod rust_extensions;
@@ -65,6 +66,7 @@ pub struct EditorServices {
     /// Routes dispatched so far, to tell whether a managed callback changed
     /// the session.
     route_dispatches: Cell<u64>,
+    build_request: Cell<bool>,
     #[cfg(feature = "editor-package-acacia-input")]
     gamepads: RefCell<Option<crate::play_gamepads::PlayGamepads>>,
     shut_down: Cell<bool>,
@@ -121,6 +123,7 @@ impl EditorServices {
             viewport_overlays: RefCell::default(),
             extension_tool: RefCell::default(),
             route_dispatches: Cell::new(0),
+            build_request: Cell::new(false),
             #[cfg(feature = "editor-package-acacia-input")]
             gamepads: RefCell::default(),
             shut_down: Cell::new(false),

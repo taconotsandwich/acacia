@@ -47,14 +47,16 @@ pub mod document;
 /// The linkme re-export a plugin's `#[linkme(crate = ...)]` names, so declaring
 /// an editor extension needs a dependency on this crate only.
 pub use ::linkme;
+pub use acacia_core::AssetId;
 
 /// The declaration attributes: the code and play-mode hooks, menu items,
 /// shortcuts, gizmo drawers, overlays and settings pages. Each appends to
 /// [`EDITOR_DECLARATIONS`] like a hand-written declaration.
 pub use acacia_script_rs_derive::{
-    draw_gizmo, editor_tool, menu_item, on_code_deinitializing, on_code_initializing,
-    on_code_loaded, on_code_unloading, on_entering_edit_mode, on_exiting_edit_mode,
-    on_exiting_play_mode, overlay, settings_page, shortcut,
+    asset_postprocessor, build_processor, draw_gizmo, editor_tool, menu_item,
+    on_code_deinitializing, on_code_initializing, on_code_loaded, on_code_unloading,
+    on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode, overlay, settings_page,
+    shortcut,
 };
 
 /// One editor extension, declared by one plugin.
@@ -380,6 +382,8 @@ pub static EDITOR_DECLARATIONS: [EditorDeclaration] = [..];
 /// The host never reads function pointers from a game image.
 #[doc(hidden)]
 pub struct EditorCallback {
+    pub plugin: &'static str,
+    pub order: i32,
     pub kind: &'static str,
     pub type_name: &'static str,
     pub method: &'static str,

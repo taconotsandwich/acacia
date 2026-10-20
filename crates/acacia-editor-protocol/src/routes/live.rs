@@ -23,6 +23,7 @@ pub enum TimelineScrubAction {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum LiveArguments {
+    BuildPipelineBuild(crate::build::BuildRequest),
     ViewportRenderFrame {
         width: Option<u32>,
         height: Option<u32>,
@@ -52,6 +53,9 @@ pub fn validate_live_arguments(
         .live()
         .ok_or_else(|| format!("Route '{}' has no live binding.", spec.api))?;
     match route {
+        LiveRoute::BuildPipelineBuild => {
+            crate::build::BuildRequest::parse(arguments).map(LiveArguments::BuildPipelineBuild)
+        }
         LiveRoute::ViewportRenderFrame => {
             let (width, height) = render_frame_size(arguments)?;
             Ok(LiveArguments::ViewportRenderFrame { width, height })
