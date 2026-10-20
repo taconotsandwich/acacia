@@ -11,6 +11,8 @@ use crate::{
     ImporterImplementation, ImporterSettingField, ImporterSettingType, ImporterSettings,
 };
 
+mod source_scope;
+
 struct CopyImporter;
 
 impl Importer for CopyImporter {

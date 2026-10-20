@@ -90,22 +90,13 @@ impl ImporterRegistry {
                 .ok_or_else(|| ImporterResolutionError::NonUtf8Extension {
                     path: path.to_path_buf(),
                 })?;
-        self.catalog_entry_for_extension(extension)
-    }
-
-    fn catalog_entry_for_extension(
-        &self,
-        extension: &str,
-    ) -> Result<&ImporterCatalogEntry, ImporterResolutionError> {
         let normalized = normalize_importer_extension(extension).ok_or_else(|| {
             ImporterResolutionError::MalformedExtension {
                 extension: extension.to_string(),
             }
         })?;
         self.catalog
-            .importers()
-            .iter()
-            .find(|entry| entry.metadata().extensions.contains(&normalized))
+            .entry_for_source(path)
             .ok_or(ImporterResolutionError::UnknownExtension {
                 extension: normalized,
             })
@@ -163,10 +154,6 @@ impl ImporterRegistry {
 
     pub(crate) fn worker_capacity(&self) -> usize {
         self.worker.capacity()
-    }
-
-    pub fn validate_registry(&self, registry: &AssetRegistry) -> Result<(), AssetRegistryError> {
-        self.catalog.validate_registry(registry)
     }
 
     pub fn materialize_registry_defaults(

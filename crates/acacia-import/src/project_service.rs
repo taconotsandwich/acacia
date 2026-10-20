@@ -205,7 +205,7 @@ impl ProjectImportService {
         let store = ProjectImportStore::open(&self.inner.project_root)
             .map_err(|error| self.catalog_failure(ImportFailureKind::StoreRejected, error))?;
         catalog
-            .validate_registry_tolerating_unbound(store.registry())
+            .validate_registry_for_target(store.registry(), &self.inner.target, true)
             .map_err(|error| self.catalog_failure(ImportFailureKind::StoreRejected, error))
     }
 
@@ -214,6 +214,14 @@ impl ProjectImportService {
     }
 
     pub fn has_importer_for_file(&self, path: &Path) -> Result<bool, ImportFailure> {
+        let path = if path.is_absolute() {
+            match path.strip_prefix(&self.inner.asset_dir) {
+                Ok(relative) => relative,
+                Err(_) => return Ok(false),
+            }
+        } else {
+            path
+        };
         Ok(self
             .available_catalog()?
             .default_binding_for_source(path)
@@ -241,13 +249,14 @@ impl ProjectImportService {
     /// does not make the store unreadable. Every other defect still errors.
     pub fn validate_registry(&self, registry: &AssetRegistry) -> Result<(), ImportFailure> {
         let catalog = self.available_catalog()?;
-        match self.inner.registry_validation_mode {
-            RegistryValidationMode::Strict => catalog.validate_registry(registry),
-            RegistryValidationMode::TolerateUnbound => catalog
-                .validate_registry_tolerating_unbound(registry)
-                .map(|_| ()),
-        }
-        .map_err(|error| self.catalog_failure(ImportFailureKind::StoreRejected, error))
+        catalog
+            .validate_registry_for_target(
+                registry,
+                &self.inner.target,
+                self.inner.registry_validation_mode == RegistryValidationMode::TolerateUnbound,
+            )
+            .map(|_| ())
+            .map_err(|error| self.catalog_failure(ImportFailureKind::StoreRejected, error))
     }
 
     pub fn prepare_generation_activation(
@@ -433,13 +442,14 @@ impl ProjectImportService {
                 return Err(failure);
             }
         };
-        let validation = match self.inner.registry_validation_mode {
-            RegistryValidationMode::Strict => registry.validate_registry(store.registry()),
-            RegistryValidationMode::TolerateUnbound => registry
-                .catalog()
-                .validate_registry_tolerating_unbound(store.registry())
-                .map(|_| ()),
-        };
+        let validation = registry
+            .catalog()
+            .validate_registry_for_target(
+                store.registry(),
+                &self.inner.target,
+                self.inner.registry_validation_mode == RegistryValidationMode::TolerateUnbound,
+            )
+            .map(|_| ());
         if let Err(error) = validation {
             let failure = self.catalog_failure(ImportFailureKind::StoreRejected, error);
             drop(store);

@@ -5,6 +5,22 @@ use super::settled::settled_changes;
 use super::*;
 
 impl ImportWatcher {
+    pub(super) fn retain_claimed_paths(&mut self) {
+        if !self.pending_imports.has_pending() && self.held_retries.paths().next().is_none() {
+            return;
+        }
+        let Ok(catalog) = self.import_service.catalog_snapshot() else {
+            return;
+        };
+        let claimed = |path: &str| {
+            catalog
+                .entry_for_source(std::path::Path::new(path))
+                .is_some()
+        };
+        self.pending_imports.retain(claimed);
+        self.held_retries.retain(claimed);
+    }
+
     pub(super) fn drain_fs_events(&mut self, session: &mut EditorSession) {
         let changes = settled_changes(&self.watch_root, self.watcher.drain());
         if changes.rescan {
@@ -35,6 +51,7 @@ impl ImportWatcher {
         for target in direct_targets {
             self.pending_imports.note(target);
         }
+        self.retain_claimed_paths();
         let pending_targets = self.pending_imports.pending_paths();
         self.deferred_dependency_events
             .note_later_targets(&pending_targets);
@@ -104,3 +121,7 @@ impl ImportWatcher {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/import_watcher/source_scopes.rs"]
+mod tests;

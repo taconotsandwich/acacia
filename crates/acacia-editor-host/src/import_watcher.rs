@@ -119,6 +119,7 @@ impl ImportWatcher {
         self.refresh_package_importers();
         self.drain_fs_events(session);
         self.reconcile_filesystem(session);
+        self.retain_claimed_paths();
         if let Some(batch) = self.pending_imports.next_batch(
             self.in_flight.is_some()
                 || self.dependency_index_retry_in_flight
@@ -161,6 +162,7 @@ impl ImportWatcher {
             &mut self.held_retries,
             &self.importable_exts,
         );
+        self.retain_claimed_paths();
         match project::project_import_dependency_index(&self.import_service) {
             Ok(index) => self.dependency_index = index,
             Err(_) => {

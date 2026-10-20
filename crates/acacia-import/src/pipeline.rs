@@ -186,14 +186,14 @@ impl ImportPipeline {
     }
 
     fn validate_registry_for_mode(&self) -> Result<(), AssetRegistryError> {
-        if self.registry_validation_mode == RegistryValidationMode::TolerateUnbound {
-            return self
-                .importer_registry
-                .catalog()
-                .validate_registry_tolerating_unbound(&self.registry)
-                .map(|_| ());
-        }
-        self.importer_registry.validate_registry(&self.registry)
+        self.importer_registry
+            .catalog()
+            .validate_registry_for_target(
+                &self.registry,
+                &self.target,
+                self.registry_validation_mode == RegistryValidationMode::TolerateUnbound,
+            )
+            .map(|_| ())
     }
 
     fn ensure_write(&mut self) -> Result<(), AssetRegistryError> {

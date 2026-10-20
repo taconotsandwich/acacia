@@ -24,7 +24,12 @@ impl ImportPipeline {
         })?;
         Ok(files
             .into_iter()
-            .filter(|file_path| self.importer_registry.has_importer_for_file(file_path))
+            .filter(|file_path| {
+                let relative = file_path
+                    .strip_prefix(&self.asset_dir)
+                    .expect("discovered sources lie below the asset root");
+                self.importer_registry.has_importer_for_file(relative)
+            })
             .collect())
     }
 }

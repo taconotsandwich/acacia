@@ -6,11 +6,12 @@ use acacia_ui_core::compiled::CompiledNodeId;
 use super::*;
 
 /// A project holding `sources`, imported the way the editor imports it.
-fn imported_project(sources: &[(&str, &str)]) -> tempfile::TempDir {
+fn imported_project(sources: &[(&str, &str)], ui_package: bool) -> tempfile::TempDir {
     let project = tempfile::tempdir().unwrap();
+    let packages = if ui_package { "\"acacia-ui\"" } else { "" };
     std::fs::write(
         project.path().join("acacia.toml"),
-        "[project]\nname = \"editor-ui-documents\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [\"acacia-ui\"]\n",
+        format!("[project]\nname = \"editor-ui-documents\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [{packages}]\n"),
     )
     .unwrap();
     for (path, contents) in sources {
@@ -56,20 +57,28 @@ fn text_of(document: &CompiledUiDocument) -> String {
 
 #[test]
 fn editor_folder_document_loads_by_its_asset_id() {
-    let project = imported_project(&[(
-        "assets/editor/palette.html",
-        "<html><body><button>Paint</button></body></html>",
-    )]);
-    let id = asset_id(project.path(), "assets/editor/palette.html");
+    for ui_package in [true, false] {
+        let project = imported_project(
+            &[(
+                "assets/editor/palette.html",
+                "<html><body><button>Paint</button></body></html>",
+            )],
+            ui_package,
+        );
+        let id = asset_id(project.path(), "assets/editor/palette.html");
 
-    let document = load_editor_ui_document(project.path(), id).unwrap();
+        let document = load_editor_ui_document(project.path(), id).unwrap();
 
-    assert_eq!(text_of(&document), "Paint");
+        assert_eq!(text_of(&document), "Paint");
+    }
 }
 
 #[test]
 fn loading_names_an_id_that_is_no_imported_ui_document() {
-    let project = imported_project(&[("assets/editor/palette.css", "button { color: red; }")]);
+    let project = imported_project(
+        &[("assets/editor/palette.css", "button { color: red; }")],
+        true,
+    );
     let stylesheet = asset_id(project.path(), "assets/editor/palette.css");
 
     let error = load_editor_ui_document(project.path(), stylesheet).unwrap_err();
@@ -83,16 +92,19 @@ fn loading_names_an_id_that_is_no_imported_ui_document() {
 
 #[test]
 fn a_changed_document_moves_on_and_loads_its_new_content() {
-    let project = imported_project(&[
-        (
-            "assets/editor/palette.html",
-            "<html><body><button>Paint</button></body></html>",
-        ),
-        (
-            "assets/ui/hud.html",
-            "<html><body><p>Score</p></body></html>",
-        ),
-    ]);
+    let project = imported_project(
+        &[
+            (
+                "assets/editor/palette.html",
+                "<html><body><button>Paint</button></body></html>",
+            ),
+            (
+                "assets/ui/hud.html",
+                "<html><body><p>Score</p></body></html>",
+            ),
+        ],
+        true,
+    );
     let palette = asset_id(project.path(), "assets/editor/palette.html");
     let hud = asset_id(project.path(), "assets/ui/hud.html");
     let mut documents = EditorUiDocuments::default();
@@ -132,21 +144,30 @@ fn a_changed_document_moves_on_and_loads_its_new_content() {
 /// other document.
 #[test]
 fn an_edited_stylesheet_moves_on_every_document_that_links_it() {
-    let project = imported_project(&[
-        ("assets/editor/palette.css", "button { color: red; }"),
-        (
-            "assets/editor/palette.html",
-            r#"<html><head><link rel="stylesheet" href="palette.css"></head><body><button>Paint</button></body></html>"#,
-        ),
-        (
-            "assets/editor/tools/brushes.html",
-            r#"<html><head><link rel="stylesheet" href="../palette.css"></head><body><button>Brush</button></body></html>"#,
-        ),
-        (
-            "assets/editor/layers.html",
-            "<html><body><button>Layer</button></body></html>",
-        ),
-    ]);
+    for ui_package in [true, false] {
+        edited_stylesheet_moves_on_linked_documents(ui_package);
+    }
+}
+
+fn edited_stylesheet_moves_on_linked_documents(ui_package: bool) {
+    let project = imported_project(
+        &[
+            ("assets/editor/palette.css", "button { color: red; }"),
+            (
+                "assets/editor/palette.html",
+                r#"<html><head><link rel="stylesheet" href="palette.css"></head><body><button>Paint</button></body></html>"#,
+            ),
+            (
+                "assets/editor/tools/brushes.html",
+                r#"<html><head><link rel="stylesheet" href="../palette.css"></head><body><button>Brush</button></body></html>"#,
+            ),
+            (
+                "assets/editor/layers.html",
+                "<html><body><button>Layer</button></body></html>",
+            ),
+        ],
+        ui_package,
+    );
     let root = project.path();
     let stylesheet = asset_id(root, "assets/editor/palette.css");
     let linking = [
@@ -171,6 +192,14 @@ fn an_edited_stylesheet_moves_on_every_document_that_links_it() {
         .map(|artifact| artifact.asset_id)
         .collect();
     assert_eq!(changed, [stylesheet], "the import changed the stylesheet");
+    assert_eq!(
+        ProjectImportStore::open(root)
+            .unwrap()
+            .read_output(&ImportTarget::editor(), stylesheet)
+            .unwrap()
+            .unwrap(),
+        b"button { color: blue; }",
+    );
 
     documents.refresh_imported_assets(&changed, &[]);
     for id in linking {
@@ -179,6 +208,7 @@ fn an_edited_stylesheet_moves_on_every_document_that_links_it() {
             Some(1),
             "a document that links the stylesheet stayed put"
         );
+        assert_eq!(documents.load(root, id).unwrap().revision, 1);
     }
     assert_eq!(
         documents.revision(layers),

@@ -27,6 +27,7 @@ use std::str::FromStr;
 
 #[cfg(unix)]
 mod command_control;
+mod editor_folder_documents;
 mod engine_paths_tests;
 mod host_config_tests;
 mod native_plugin_control;
