@@ -58,6 +58,13 @@ pub(crate) fn commands(
     presses: &[WindowKeyPress],
 ) -> Vec<String> {
     let declarations = &authoring.declarations;
+    let focused = focused.map(|id| {
+        declarations
+            .windows
+            .iter()
+            .find(|window| window.id == id && !window.declaration_id.is_empty())
+            .map_or(id, |window| window.declaration_id.as_str())
+    });
     let on_menu = |command: &str| {
         declarations
             .menus
@@ -82,4 +89,42 @@ pub(crate) fn commands(
                 .map(|entry| entry.command_id.clone())
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_editor_host::managed_editor::{presentation::RegisteredWindowView, ShortcutChord};
+
+    #[test]
+    fn a_window_shortcut_applies_to_each_instance_of_its_declaration() {
+        let mut authoring = EditorAuthoring::default();
+        let chord = ShortcutChord::parse("F8").unwrap();
+        let press = WindowKeyPress {
+            control_path: chord.control_path(),
+            modifiers: Default::default(),
+            text_before: 0,
+            pointer_sequence: 0,
+        };
+        authoring.declarations.shortcuts.push(ShortcutEntry {
+            command_id: "palette.next".into(),
+            chord,
+            context: Some("palette".into()),
+            enabled: true,
+        });
+        authoring.declarations.windows.push(RegisteredWindowView {
+            id: "palette-second".into(),
+            declaration_id: "palette".into(),
+            ..Default::default()
+        });
+        assert_eq!(
+            commands(
+                &authoring,
+                Some("palette-second"),
+                std::slice::from_ref(&press)
+            ),
+            vec!["palette.next"]
+        );
+        assert!(commands(&authoring, Some("viewport"), &[press]).is_empty());
+    }
 }

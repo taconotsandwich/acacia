@@ -233,8 +233,8 @@ public sealed class EditorDeclarationTable
     /// <c>[NonSerialized]</c>. <paramref name="create"/> is null when the
     /// window has no parameterless constructor the generated code can call.
     /// </summary>
-    public void Window(Type windowType, Func<EditorWindow>? create, EditorWindowField[] fields) =>
-        windows.Add(new EditorWindowEntry(windowType, create, fields));
+    public void Window(Type windowType, Func<EditorWindow>? create, EditorWindowField[] fields, EditorWindowDescriptor? descriptor = null) =>
+        windows.Add(new EditorWindowEntry(windowType, create, fields, descriptor));
 
     /// <summary>
     /// A <c>[DrawGizmo]</c> method: it draws for the nodes carrying the script
@@ -336,6 +336,12 @@ public sealed class EditorDeclarationTable
     /// </summary>
     internal void Register()
     {
+        foreach (var window in windows.Where(entry => entry.Descriptor is not null))
+        {
+            EditorWindowRegistry.Register(window.WindowType, window.Descriptor!, window.Create
+                ?? throw new InvalidOperationException($"Declared window '{window.WindowType.FullName}' has no factory."));
+        }
+
         foreach (var command in commands)
         {
             var run = command.Run;
@@ -383,7 +389,7 @@ internal sealed record EditorMenuValidatorEntry(string CommandId, Func<bool> Val
 
 internal sealed record EditorShortcutEntry(string CommandId, string Shortcut, Type? Context);
 
-internal sealed record EditorWindowEntry(Type WindowType, Func<EditorWindow>? Create, IReadOnlyList<EditorWindowField> Fields);
+internal sealed record EditorWindowEntry(Type WindowType, Func<EditorWindow>? Create, IReadOnlyList<EditorWindowField> Fields, EditorWindowDescriptor? Descriptor);
 
 /// <summary>One window field a reload keeps, bound by its declaring type and name.</summary>
 [EditorBrowsable(EditorBrowsableState.Never)]

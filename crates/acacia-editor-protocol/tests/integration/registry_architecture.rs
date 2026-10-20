@@ -12,6 +12,7 @@ const RUST_PRODUCTION_ROOTS: &[&str] = &[
 ];
 
 const MANAGED_ASSEMBLY_IDENTITIES: &[&str] = &[
+    "Acacia.Editor.csproj",
     "Acacia.Editor.dll",
     "Acacia.Editor.runtimeconfig.json",
     "Acacia.Editor.EditorPluginBootstrap, Acacia.Editor",

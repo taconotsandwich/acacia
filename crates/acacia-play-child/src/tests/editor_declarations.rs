@@ -10,8 +10,25 @@ fn window_entry(plugin: &'static str, id: &'static str) -> EditorDeclaration {
             title: "Window",
             category: "Fixture",
             default_dock_area: "Left",
+            instances: Default::default(),
         }),
     }
+}
+
+#[test]
+fn a_windows_instance_policy_reaches_the_shared_declaration_document() {
+    let mut entry = window_entry("palette_plugin", "palette");
+    let EditorDeclarationKind::Window(ref mut window) = entry.kind else {
+        unreachable!();
+    };
+    window.instances = EditorWindowInstances::Multiple;
+    let document =
+        acacia_script_manifest::editor::parse_declarations(&declarations_json(&[entry]).unwrap())
+            .unwrap();
+    assert_eq!(
+        document.windows[0].instances,
+        acacia_script_manifest::editor::EditorWindowInstances::Multiple
+    );
 }
 
 #[test]

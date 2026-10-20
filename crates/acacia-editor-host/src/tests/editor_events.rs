@@ -126,6 +126,36 @@ fn editor() -> Rc<RefCell<EditorSession>> {
 }
 
 #[test]
+fn hierarchy_notifications_track_structure_and_names_without_transform_edits() {
+    let session = editor();
+    session.borrow_mut().create_node();
+    let node = session.borrow().selected_node_ids()[0].clone();
+    let events = EditorEvents::default();
+    let code = Recorder::new(&session);
+    events.connect(code.clone(), &session.borrow());
+    session.borrow_mut().rename_node(&node, "Renamed");
+    events.deliver(&session);
+    let heard = code.take();
+    assert!(heard.iter().any(
+        |event| serde_json::from_str::<serde_json::Value>(event).unwrap()["kind"]
+            == "hierarchyChanged"
+    ));
+    session
+        .borrow_mut()
+        .set_node_transform(&node, [1.0, 2.0, 3.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]);
+    events.deliver(&session);
+    assert!(!code
+        .take()
+        .iter()
+        .any(
+            |event| serde_json::from_str::<serde_json::Value>(event).unwrap()["kind"]
+                == "hierarchyChanged"
+        ));
+    events.deliver(&session);
+    assert!(code.take().is_empty());
+}
+
+#[test]
 fn selection_change_raises_selection_changed_once() {
     let session = editor();
     session.borrow_mut().create_node();
@@ -177,7 +207,15 @@ fn changes_are_told_in_order_and_only_to_connected_code() {
                 .to_owned()
         })
         .collect();
-    assert_eq!(kinds, ["worldChanged", "selectionChanged", "undoChanged"]);
+    assert_eq!(
+        kinds,
+        [
+            "worldChanged",
+            "hierarchyChanged",
+            "selectionChanged",
+            "undoChanged"
+        ]
+    );
     assert!(
         heard[0].contains("assets/worlds/second.acacia"),
         "{heard:?}"
@@ -213,6 +251,7 @@ fn failures_reach_the_console() {
         messages,
         [
             "Editor exitingPlayMode hooks failed: the hook threw",
+            "Editor events could not reach the editor code: the session is gone",
             "Editor events could not reach the editor code: the session is gone",
             "Editor events could not reach the editor code: the session is gone",
             "Editor menu validators could not be read: a validator threw",
@@ -347,6 +386,7 @@ fn build_events_follow_the_observed_changes() {
         names,
         [
             "postprocess",
+            "hierarchyChanged",
             "selectionChanged",
             "undoChanged",
             "buildStarted",
@@ -355,11 +395,11 @@ fn build_events_follow_the_observed_changes() {
     );
     let build = serde_json::json!({ "target": "web", "label": "Web", "profile": "release" });
     assert_eq!(
-        heard[3],
+        heard[4],
         serde_json::json!({ "kind": "buildStarted", "build": build })
     );
     assert_eq!(
-        heard[4],
+        heard[5],
         serde_json::json!({
             "kind": "buildFinished",
             "build": build,

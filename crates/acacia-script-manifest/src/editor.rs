@@ -89,6 +89,15 @@ pub struct EditorWindowDeclaration {
     pub title: String,
     pub category: String,
     pub default_dock_area: String,
+    #[serde(default)]
+    pub instances: EditorWindowInstances,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+pub enum EditorWindowInstances {
+    #[default]
+    Single,
+    Multiple,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]

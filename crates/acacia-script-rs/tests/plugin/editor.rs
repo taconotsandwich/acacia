@@ -4,11 +4,12 @@
 //! would be.
 
 use acacia_script_rs::editor::{
-    draw_gizmo, menu_item, on_code_deinitializing, on_code_initializing, on_code_loaded,
-    on_code_unloading, on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode, overlay,
-    settings_page, shortcut, EditorAssetAction, EditorCommand, EditorDeclaration,
-    EditorDeclarationKind, EditorGizmoDrawer, EditorHook, EditorMenuItem, EditorNodeCreation,
-    EditorOverlay, EditorSettingsPage, EditorShortcut, GizmoTarget, GizmoType, EDITOR_DECLARATIONS,
+    draw_gizmo, editor_window, menu_item, on_code_deinitializing, on_code_initializing,
+    on_code_loaded, on_code_unloading, on_entering_edit_mode, on_exiting_edit_mode,
+    on_exiting_play_mode, overlay, settings_page, shortcut, EditorAssetAction, EditorCommand,
+    EditorDeclaration, EditorDeclarationKind, EditorGizmoDrawer, EditorHook, EditorMenuItem,
+    EditorNodeCreation, EditorOverlay, EditorSettingsPage, EditorShortcut, GizmoTarget, GizmoType,
+    EDITOR_DECLARATIONS,
 };
 
 use super::crate_name;
@@ -75,6 +76,47 @@ fn declared(kind: EditorDeclarationKind) -> EditorDeclaration {
     EditorDeclaration {
         plugin: crate_name(),
         kind,
+    }
+}
+
+#[editor_window(
+    id = "tests.window.palette",
+    title = "Palette",
+    category = "Tools",
+    dock = "Left",
+    instances = "Multiple"
+)]
+#[allow(dead_code)]
+struct PaletteWindow;
+
+#[editor_window(id = "tests.window.notes")]
+#[allow(dead_code)]
+struct NotesWindow;
+
+#[test]
+fn editor_window_attributes_declare_options_and_defaults() {
+    use acacia_script_rs::editor::EditorWindowInstances::{Multiple, Single};
+    for (id, title, category, dock, instances) in [
+        ("tests.window.palette", "Palette", "Tools", "Left", Multiple),
+        (
+            "tests.window.notes",
+            "NotesWindow",
+            "General",
+            "Right",
+            Single,
+        ),
+    ] {
+        assert!(
+            EDITOR_DECLARATIONS.contains(&declared(EditorDeclarationKind::Window(
+                acacia_script_rs::editor::EditorWindow {
+                    id,
+                    title,
+                    category,
+                    default_dock_area: dock,
+                    instances,
+                }
+            )))
+        );
     }
 }
 
@@ -263,5 +305,5 @@ fn settings_page_declares_the_type_under_its_path_with_scope_and_keywords() {
 
 #[test]
 fn the_attributes_declare_nothing_else() {
-    assert_eq!(EDITOR_DECLARATIONS.len(), 22);
+    assert_eq!(EDITOR_DECLARATIONS.len(), 24);
 }

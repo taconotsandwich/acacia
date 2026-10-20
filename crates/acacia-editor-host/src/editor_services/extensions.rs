@@ -122,14 +122,39 @@ impl EditorServices {
         apply_declared_tools(&mut self.session.borrow_mut(), &declarations);
         {
             let mut dock = self.dock.borrow_mut();
+            let mut panels =
+                crate::managed_editor::presentation::managed_window_panels(&declarations);
             for id in dock.mounted_extension_panels() {
-                if !declarations.windows.iter().any(|window| window.id == id) {
+                let declaration_id = self
+                    .extension_window_content(&id)
+                    .map(|content| content.declaration_id)
+                    .filter(|id| !id.is_empty())
+                    .unwrap_or_else(|| id.clone());
+                let declaration = declarations
+                    .windows
+                    .iter()
+                    .find(|window| window.id == declaration_id);
+                let permitted = declaration.is_some_and(|window| {
+                    id == declaration_id
+                        || window.instances
+                            == acacia_script_manifest::editor::EditorWindowInstances::Multiple
+                });
+                if !permitted {
                     dock.toggle_panel(&id);
+                } else if id != declaration_id {
+                    if let Some(template) = panels
+                        .iter()
+                        .find(|panel| panel.id == declaration_id)
+                        .cloned()
+                    {
+                        panels.push(acacia_editor::dock::controller::ManagedPanelDescriptor {
+                            id,
+                            ..template
+                        });
+                    }
                 }
             }
-            dock.set_managed_panels(crate::managed_editor::presentation::managed_window_panels(
-                &declarations,
-            ));
+            dock.set_managed_panels(panels);
             dock.resolve();
         }
         self.render

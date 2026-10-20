@@ -14,7 +14,7 @@ internal interface IEditorHostTransport
 internal sealed class NativeEditorHost : IEditorHost
 {
     private readonly IEditorHostTransport transport;
-    private readonly ManagedEditorEventHost events = new();
+    private readonly ManagedEditorEventHost events;
     private readonly ManagedEditorDeclarationHost editorDeclarations = new();
     private readonly ManagedEditorWindowHost editorWindows = new();
     private readonly ManagedEditorOverlayHost editorOverlays = new();
@@ -25,6 +25,7 @@ internal sealed class NativeEditorHost : IEditorHost
     {
         this.transport = transport ?? throw new ArgumentNullException(nameof(transport));
         this.presentWindows = presentWindows;
+        events = new ManagedEditorEventHost(editorWindows.OnEditorEvent);
     }
 
     internal ManagedEditorWindowHost Windows => editorWindows;
@@ -36,7 +37,8 @@ internal sealed class NativeEditorHost : IEditorHost
     public EditorHostResponse Dispatch(EditorHostRequest request)
     {
         if (!presentWindows && request.Api is
-            EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_OPEN or
+            EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN or
+            EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN_NEW or
             EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE or
             EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT or
             EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE or

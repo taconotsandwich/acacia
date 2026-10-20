@@ -1,16 +1,58 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use super::EditorServices;
-use crate::managed_editor::{self, ExtensionProvider};
+use crate::managed_editor::{self, ExtensionProvider, ManagedWindowContent};
 
 #[derive(Default)]
 pub(super) struct ExtensionWindows {
     attempted: BTreeMap<String, Result<(), String>>,
-    managed_open: Option<BTreeSet<String>>,
+    managed_open: Option<BTreeMap<String, ManagedWindowContent>>,
+    visible: BTreeMap<String, u64>,
 }
 
 impl EditorServices {
+    pub fn load_window_document(
+        &self,
+        path: &str,
+        previous: Option<(acacia_core::AssetId, u64)>,
+    ) -> Result<
+        Option<(
+            acacia_core::AssetId,
+            crate::editor_ui_documents::EditorUiDocument,
+        )>,
+        String,
+    > {
+        let root = self.project_root().ok_or("No project is open")?;
+        let store =
+            acacia_asset::ProjectImportStore::open(&root).map_err(|error| error.to_string())?;
+        let id = store
+            .registry()
+            .lookup_by_path(path)
+            .ok_or_else(|| format!("Editor UI document '{path}' is not in the asset registry"))?
+            .id();
+        let mut documents = self.editor_ui_documents().borrow_mut();
+        if previous.is_some_and(|(old_id, revision)| {
+            old_id == id && documents.revision(id) == Some(revision)
+        }) {
+            return Ok(None);
+        }
+        documents
+            .load(&root, id)
+            .map(|document| Some((id, document)))
+    }
+
+    /// What the open extension window `id` presents, as of the last time the
+    /// managed host was asked; `None` while the window is not open.
+    pub fn extension_window_content(&self, id: &str) -> Option<ManagedWindowContent> {
+        self.extension_windows
+            .borrow()
+            .managed_open
+            .as_ref()?
+            .get(id)
+            .cloned()
+    }
+
     pub fn extension_window_error(&self, id: &str) -> Option<String> {
         self.extension_windows
             .borrow()
@@ -21,19 +63,46 @@ impl EditorServices {
             .or_else(|| self.extension_window_provider(id).err())
     }
 
+    pub(crate) fn extension_window_ids(&self) -> Vec<String> {
+        let mut ids: Vec<_> = self
+            .managed_editor
+            .borrow()
+            .windows
+            .iter()
+            .map(|window| window.id.clone())
+            .collect();
+        if let Some(open) = &self.extension_windows.borrow().managed_open {
+            for id in open.keys() {
+                if !ids.contains(id) {
+                    ids.push(id.clone());
+                }
+            }
+        }
+        ids
+    }
+
     fn extension_window_provider(&self, id: &str) -> Result<(), String> {
+        let declaration_id = self
+            .extension_window_content(id)
+            .map(|content| content.declaration_id)
+            .filter(|id| !id.is_empty())
+            .unwrap_or_else(|| id.to_owned());
         if !self
             .managed_editor
             .borrow()
             .windows
             .iter()
-            .any(|window| window.id == id)
+            .any(|window| window.id == declaration_id)
         {
             return Err(format!(
                 "Editor window '{id}' is not registered in this session."
             ));
         }
-        match self.extension_invocations.borrow().window(id)? {
+        match self
+            .extension_invocations
+            .borrow()
+            .window(&declaration_id)?
+        {
             ExtensionProvider::CoreClr => Ok(()),
             ExtensionProvider::Rust => Err(format!(
                 "Editor window '{id}' has Rust metadata but no executable Rust window handler."
@@ -50,6 +119,33 @@ impl EditorServices {
         windows.managed_open.is_some()
             && windows.attempted.len() == mounted.len()
             && mounted.iter().all(|id| windows.attempted.contains_key(id))
+            && windows.visible == self.visible_windows(&windows)
+    }
+
+    fn visible_windows(&self, windows: &ExtensionWindows) -> BTreeMap<String, u64> {
+        let dock = self.dock.borrow();
+        windows
+            .managed_open
+            .iter()
+            .flat_map(|open| open.iter())
+            .filter(|(id, _)| dock.is_panel_visible(id))
+            .map(|(id, content)| (id.clone(), content.instance))
+            .collect()
+    }
+
+    pub fn focus_extension_window(
+        self: &Rc<Self>,
+        previous: Option<&str>,
+        current: Option<&str>,
+    ) -> Result<(), String> {
+        self.sync_extension_windows();
+        if !self.extension_invocations.borrow().uses_coreclr() {
+            return Ok(());
+        }
+        let current = current.filter(|id| self.extension_window_provider(id).is_ok());
+        let _scope = self.extension_scope();
+        managed_editor::focus_window(previous, current).map_err(|error| error.to_string())?;
+        self.refresh_managed_windows()
     }
 
     /// Reconcile mounts, not tab visibility: moving a panel keeps its instance alive.
@@ -58,7 +154,7 @@ impl EditorServices {
         if self.extension_windows.borrow().managed_open.is_none() {
             if let Err(error) = self.refresh_managed_windows() {
                 self.report_window_error(error);
-                self.extension_windows.borrow_mut().managed_open = Some(BTreeSet::new());
+                self.extension_windows.borrow_mut().managed_open = Some(BTreeMap::new());
             }
         }
         let mounted = self.dock.borrow().mounted_extension_panels();
@@ -103,7 +199,8 @@ impl EditorServices {
                     .borrow_mut()
                     .managed_open
                     .get_or_insert_default()
-                    .insert(id.clone());
+                    .entry(id.clone())
+                    .or_default();
             }
             self.extension_windows
                 .borrow_mut()
@@ -115,16 +212,49 @@ impl EditorServices {
                 self.report_window_error(error);
             }
         }
+        let visible = self.visible_windows(&self.extension_windows.borrow());
+        if self.extension_windows.borrow().visible != visible {
+            self.extension_windows.borrow_mut().visible = visible.clone();
+            if self.extension_invocations.borrow().uses_coreclr() {
+                let ids = visible.into_keys().collect::<Vec<_>>();
+                let _scope = self.extension_scope();
+                if let Err(error) = managed_editor::set_window_visibility(&ids) {
+                    self.report_window_error(error.to_string());
+                }
+                if let Err(error) = self.refresh_managed_windows() {
+                    self.report_window_error(error);
+                }
+            }
+        }
         before != self.dock.borrow().mounted_extension_panels()
     }
 
-    pub(super) fn refresh_managed_windows(self: &Rc<Self>) -> Result<(), String> {
+    pub(crate) fn refresh_managed_windows(self: &Rc<Self>) -> Result<(), String> {
         if !self.extension_invocations.borrow().uses_coreclr() {
-            self.extension_windows.borrow_mut().managed_open = Some(BTreeSet::new());
+            self.extension_windows.borrow_mut().managed_open = Some(BTreeMap::new());
             return Ok(());
         }
         let _scope = self.extension_scope();
-        let open = managed_editor::open_windows().map_err(|error| error.to_string())?;
+        let snapshot = managed_editor::window_snapshot().map_err(|error| error.to_string())?;
+        let mut invocations = self.extension_invocations.borrow().clone();
+        invocations.register_managed_windows(&snapshot.registered)?;
+        let mut declarations = self.managed_editor.borrow().clone();
+        for registered in snapshot.registered {
+            if let Some(existing) = declarations
+                .windows
+                .iter_mut()
+                .find(|window| window.id == registered.id)
+            {
+                *existing = registered;
+            } else {
+                declarations.windows.push(registered);
+            }
+        }
+        acacia_script_manifest::editor::validate_declarations(&declarations)
+            .map_err(|error| error.to_string())?;
+        *self.managed_editor.borrow_mut() = declarations;
+        *self.extension_invocations.borrow_mut() = invocations;
+        let open = snapshot.open;
         let previous = self
             .extension_windows
             .borrow_mut()
@@ -132,7 +262,25 @@ impl EditorServices {
             .replace(open.clone())
             .unwrap_or_default();
         let mut dock = self.dock.borrow_mut();
-        for id in open.difference(&previous) {
+        let mut panels = crate::managed_editor::presentation::managed_window_panels(
+            &self.managed_editor.borrow(),
+        );
+        for (id, content) in &open {
+            if id != &content.declaration_id {
+                if let Some(template) = panels
+                    .iter()
+                    .find(|panel| panel.id == content.declaration_id)
+                    .cloned()
+                {
+                    panels.push(acacia_editor::dock::controller::ManagedPanelDescriptor {
+                        id: id.clone(),
+                        ..template
+                    });
+                }
+            }
+        }
+        dock.set_managed_panels(panels);
+        for id in open.keys().filter(|id| !previous.contains_key(*id)) {
             if self.extension_window_provider(id).is_ok() {
                 dock.open_or_select_panel(id);
                 self.extension_windows
@@ -141,7 +289,7 @@ impl EditorServices {
                     .insert(id.clone(), Ok(()));
             }
         }
-        for id in previous.difference(&open) {
+        for id in previous.keys().filter(|id| !open.contains_key(*id)) {
             if dock.is_panel_mounted(id) {
                 dock.toggle_panel(id);
             }

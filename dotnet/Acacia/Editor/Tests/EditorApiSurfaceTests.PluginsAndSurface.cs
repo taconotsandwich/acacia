@@ -196,7 +196,7 @@ public sealed partial class EditorApiSurfaceTests
                 EditorCommands.Execute(StartupPlugin.CommandId);
                 Assert.Equal(1, Counter(typeof(StartupPlugin), nameof(StartupPlugin.CommandCount)));
 
-                EditorWindowRegistry.Open(StartupPlugin.WindowId);
+                session.Windows.OpenById(StartupPlugin.WindowId);
                 Assert.Contains(StartupPlugin.WindowId, EditorWindowRegistry.GetOpenWindows());
                 EditorWindowRegistry.Close(StartupPlugin.WindowId);
                 Assert.DoesNotContain(StartupPlugin.WindowId, EditorWindowRegistry.GetOpenWindows());
@@ -435,7 +435,7 @@ public sealed partial class EditorApiSurfaceTests
             EnabledCalled = true;
         }
 
-        public override void CreateGUI()
+        protected override void CreateGUI(EditorGui gui)
         {
             CreatedCalled = true;
         }

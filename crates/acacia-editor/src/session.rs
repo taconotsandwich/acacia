@@ -42,6 +42,7 @@ mod file_facts;
 #[cfg(feature = "editor-package-acacia-graph")]
 #[path = "session/graphs.rs"]
 mod graphs;
+mod hierarchy_view;
 #[path = "session/import_diagnostics.rs"]
 mod import_diagnostics;
 #[path = "session/jobs.rs"]

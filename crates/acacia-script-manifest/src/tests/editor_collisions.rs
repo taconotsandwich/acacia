@@ -185,6 +185,7 @@ fn command_references_and_ids_from_different_kinds_do_not_conflict() {
             title: "Game".to_string(),
             category: "Game".to_string(),
             default_dock_area: "Left".to_string(),
+            instances: Default::default(),
         }],
         menu_items: vec![MenuItemDeclaration {
             path: "Tools/Command".to_string(),
@@ -233,6 +234,7 @@ fn invalid_incoming_declaration_leaves_original_unchanged() {
             title: "Game".to_string(),
             category: "Game".to_string(),
             default_dock_area: "Unknown".to_string(),
+            instances: Default::default(),
         }],
         ..ManagedEditorDeclarations::default()
     };

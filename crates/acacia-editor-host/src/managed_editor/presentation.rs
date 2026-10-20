@@ -216,10 +216,16 @@ pub struct EditorDeclarationSnapshot {
     pub windows: Vec<RegisteredWindowView>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RegisteredWindowView {
     pub id: String,
+    pub declaration_id: String,
+    pub instance: u64,
     pub error: Option<String>,
+    /// The project-relative document the open window presents in its panel.
+    pub document: Option<String>,
+    /// How many repaints the open window requested; a change republishes it.
+    pub repaints: u64,
 }
 
 impl EditorDeclarationSnapshot {
@@ -234,12 +240,23 @@ impl EditorDeclarationSnapshot {
             entry
         };
         Self {
-            windows: declarations
-                .windows
-                .iter()
-                .map(|window| RegisteredWindowView {
-                    id: window.id.clone(),
-                    error: services.extension_window_error(&window.id),
+            windows: services
+                .extension_window_ids()
+                .into_iter()
+                .map(|id| {
+                    let content = services.extension_window_content(&id).unwrap_or_default();
+                    RegisteredWindowView {
+                        declaration_id: if content.declaration_id.is_empty() {
+                            id.clone()
+                        } else {
+                            content.declaration_id
+                        },
+                        error: services.extension_window_error(&id),
+                        id,
+                        instance: content.instance,
+                        document: content.document,
+                        repaints: content.repaints,
+                    }
                 })
                 .collect(),
             nodes: session

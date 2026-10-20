@@ -54,7 +54,9 @@ managed_routes! {
     WINDOWS_EDITOR_WINDOW_DISCARD_CHANGES => "Acacia.Editor.Windows.EditorWindow.DiscardChanges";
     WINDOWS_EDITOR_WINDOW_REGISTRY_REGISTER => "Acacia.Editor.Windows.EditorWindowRegistry.Register";
     WINDOWS_EDITOR_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS => "Acacia.Editor.Windows.EditorWindowRegistry.GetRegisteredWindows";
-    WINDOWS_EDITOR_WINDOW_REGISTRY_OPEN => "Acacia.Editor.Windows.EditorWindowRegistry.Open";
+    WINDOWS_EDITOR_WINDOWS_OPEN => "Acacia.Editor.Windows.EditorWindows.Open";
+    WINDOWS_EDITOR_WINDOWS_OPEN_NEW => "Acacia.Editor.Windows.EditorWindows.OpenNew";
+    WINDOWS_EDITOR_WINDOWS_TRY_FIND => "Acacia.Editor.Windows.EditorWindows.TryFind";
     WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE => "Acacia.Editor.Windows.EditorWindowRegistry.Close";
     WINDOWS_EDITOR_WINDOW_REGISTRY_GET_OPEN_WINDOWS => "Acacia.Editor.Windows.EditorWindowRegistry.GetOpenWindows";
     WINDOWS_EDITOR_COMMANDS_REGISTER => "Acacia.Editor.Windows.EditorCommands.Register";

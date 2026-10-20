@@ -174,6 +174,12 @@ pub fn overlay(attr: TokenStream, item: TokenStream) -> TokenStream {
     editor_types::overlay(attr.into(), item.into()).into()
 }
 
+/// Declare a dockable editor window with `#[editor_window(id = "studio.palette")]`.
+#[proc_macro_attribute]
+pub fn editor_window(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_types::editor_window(attr.into(), item.into()).into()
+}
+
 /// Declare a settings page: `#[settings_page("Project/Acme", scope = "user",
 /// keywords = ["acme", "physics"])]` on a non-generic type. The settings window
 /// lists it under its path and matches its search against the keywords; the

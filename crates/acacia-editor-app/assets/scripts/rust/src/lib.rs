@@ -31,6 +31,7 @@ mod follow_up;
 mod graph;
 mod hierarchy;
 mod inspector;
+pub mod managed_windows;
 mod menus;
 mod modal;
 mod native_context;
@@ -43,6 +44,7 @@ mod rename;
 mod shell_commands;
 mod shell_dock;
 mod shell_keys;
+mod shell_lifecycle;
 mod shell_presentation;
 mod shell_surfaces;
 mod slider;
@@ -104,6 +106,7 @@ pub struct EditorShell {
     projects: projects::Projects,
     authoring: EditorAuthoring,
     panel_focus: extension_keys::PanelFocus,
+    managed_focus: Option<(String, u64)>,
     viewport: viewport::Viewport,
     asset_preview: asset_preview::AssetPreview,
     structure_authoring: asset_structure::authoring::Authoring,

@@ -69,7 +69,7 @@ public sealed class EditorPluginLiveHostTests
         EditorPluginBootstrap.EditorPluginStartupSession? next = null;
         try
         {
-            first.Invoke(() => EditorWindowRegistry.Open(RestoredWindow.Id));
+            first.Invoke(() => first.Windows.OpenById(RestoredWindow.Id));
             var before = first.Windows.OpenWindow(RestoredWindow.Id)!;
             SetField(before, nameof(RestoredWindow.Count), 7);
             SetField(before, "label", "kept");

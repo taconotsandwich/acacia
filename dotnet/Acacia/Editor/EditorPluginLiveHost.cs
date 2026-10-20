@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
-using Acacia.Editor.Windows;
 
 namespace Acacia.Editor;
 
@@ -36,13 +35,29 @@ public static partial class EditorPluginBootstrap
     [ThreadStatic]
     private static byte[]? overlaySnapshot;
 
+    [UnmanagedCallersOnly(EntryPoint = nameof(SetStartupWindowVisibility))]
+    public static unsafe int SetStartupWindowVisibility(byte* input, int length) =>
+        InvokeStartupString(input, length, json => startupSession!.Windows.SetVisibility(
+            JsonSerializer.Deserialize<string[]>(json, JsonOptions)
+                ?? throw new ArgumentException("Window visibility must be an array.")));
+
+    [UnmanagedCallersOnly(EntryPoint = nameof(FocusStartupWindow))]
+    public static unsafe int FocusStartupWindow(byte* input, int length) =>
+        InvokeStartupString(input, length, json =>
+        {
+            using var request = JsonDocument.Parse(json);
+            startupSession!.Windows.SetFocus(
+                request.RootElement.GetProperty("previous").GetString(),
+                request.RootElement.GetProperty("current").GetString());
+        });
+
     [UnmanagedCallersOnly(EntryPoint = nameof(ReadStartupWindows))]
     public static unsafe int ReadStartupWindows(byte* output, int capacity) =>
         ReadStartupSnapshot(
             output,
             capacity,
             ref windowSnapshot,
-            _ => JsonSerializer.SerializeToUtf8Bytes(EditorWindowRegistry.GetOpenWindows()),
+            session => JsonSerializer.SerializeToUtf8Bytes(session.Windows.Snapshot(), JsonOptions),
             "window");
 
     /// <summary>

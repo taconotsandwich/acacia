@@ -35,6 +35,13 @@ public static class EditorEvents
         remove => Unsubscribe(EditorEventKind.WorldChanged, value);
     }
 
+    /// <summary>The world's node hierarchy changed.</summary>
+    public static event Action? HierarchyChanged
+    {
+        add => Subscribe(EditorEventKind.HierarchyChanged, value);
+        remove => Unsubscribe(EditorEventKind.HierarchyChanged, value);
+    }
+
     /// <summary>The undo history changed: a change was recorded, undone or redone.</summary>
     public static event Action? UndoChanged
     {
@@ -95,4 +102,5 @@ internal enum EditorEventKind
     BuildStarted,
     BuildFinished,
     AssetsChanged,
+    HierarchyChanged,
 }

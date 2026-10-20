@@ -115,6 +115,14 @@ fn window_of(window: &EditorWindow) -> EditorWindowDeclaration {
         title: window.title.to_string(),
         category: window.category.to_string(),
         default_dock_area: window.default_dock_area.to_string(),
+        instances: match window.instances {
+            acacia_script_rs::editor::EditorWindowInstances::Single => {
+                acacia_script_manifest::editor::EditorWindowInstances::Single
+            }
+            acacia_script_rs::editor::EditorWindowInstances::Multiple => {
+                acacia_script_manifest::editor::EditorWindowInstances::Multiple
+            }
+        },
     }
 }
 

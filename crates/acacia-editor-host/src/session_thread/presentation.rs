@@ -63,19 +63,43 @@ impl SessionPresentation {
 #[cfg(feature = "editor-package-acacia-ui")]
 impl super::SessionHandle {
     /// Hand the session thread what the shell's world presents to it, and
-    /// wait until it took it in. `false` means no live session took it.
-    pub fn present(&self, forward: UiPresentationForward) -> bool {
+    /// wait for its window handlers. Their presentation batches return with
+    /// the reply; `None` means no live session took the delivery.
+    pub fn present(
+        &self,
+        forward: Option<UiPresentationForward>,
+        canvases: std::collections::BTreeMap<String, acacia_core::Entity>,
+    ) -> Option<Vec<Vec<u8>>> {
         let (taken, took) = std::sync::mpsc::channel();
         self.run_state(move |state| {
             if let Some(presentation) = state.presentation() {
-                presentation.receive(forward);
-                let _ = taken.send(());
+                if let Some(forward) = forward {
+                    presentation.receive(forward);
+                }
+                if !canvases.is_empty() {
+                    if let Err(error) = crate::managed_editor::present_windows(&canvases) {
+                        tracing::error!(%error, "managed window presentation failed");
+                    }
+                    if let Some(services) = state.services() {
+                        if let Err(error) = services.refresh_managed_windows() {
+                            tracing::error!(%error, "managed window state refresh failed");
+                        }
+                    }
+                }
+                let _ = taken.send(presentation.take());
             }
             acacia_editor_protocol::EditorHostResponse::success(None)
         });
-        took.try_recv().is_ok()
+        took.try_recv().ok()
     }
 }
+
+#[cfg(feature = "editor-package-acacia-ui")]
+#[derive(Default)]
+pub struct EditorWindowCanvases(pub std::collections::BTreeMap<String, acacia_core::Entity>);
+
+#[cfg(feature = "editor-package-acacia-ui")]
+impl acacia_ecs::Resource for EditorWindowCanvases {}
 
 /// Bring the session thread up to date with the canvases the shell presents
 /// to it through its [`UiPresentationForwarder`]: an exclusive system for
@@ -87,8 +111,16 @@ pub fn forward_presentation(world: &mut acacia_ecs::World) {
         Some(mut forwarder) => forwarder.forward(world),
         None => return,
     };
-    if let (Some(forward), Some(session)) = (forward, world.get_resource::<super::SessionHandle>())
-    {
-        session.present(forward);
+    let canvases = world
+        .get_resource::<EditorWindowCanvases>()
+        .map(|canvases| canvases.0.clone())
+        .unwrap_or_default();
+    if forward.is_none() && canvases.is_empty() {
+        return;
+    }
+    if let Some(session) = world.get_resource::<super::SessionHandle>() {
+        if let Some(messages) = session.present(forward, canvases) {
+            acacia_ui::script::apply_presentation_messages(world, &messages);
+        }
     }
 }

@@ -121,6 +121,7 @@ fn extension_panels_show_lifecycle_errors_inside_their_selected_dock_bounds() {
         .push(RegisteredWindowView {
             id: "fixture.window".into(),
             error: Some(error.into()),
+            ..Default::default()
         });
     let rect = {
         let frame = app

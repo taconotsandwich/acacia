@@ -126,11 +126,17 @@ public static partial class EditorPluginBootstrap
 
     [UnmanagedCallersOnly(EntryPoint = nameof(OpenStartupWindow))]
     public static unsafe int OpenStartupWindow(byte* windowIdPtr, int windowIdLen) =>
-        InvokeStartupString(windowIdPtr, windowIdLen, windowId => EditorWindowRegistry.Open(windowId));
+        InvokeStartupString(windowIdPtr, windowIdLen, windowId => startupSession!.Windows.OpenById(windowId));
 
     [UnmanagedCallersOnly(EntryPoint = nameof(CloseStartupWindow))]
     public static unsafe int CloseStartupWindow(byte* windowIdPtr, int windowIdLen) =>
         InvokeStartupString(windowIdPtr, windowIdLen, windowId => EditorWindowRegistry.Close(windowId));
+
+    [UnmanagedCallersOnly(EntryPoint = nameof(PresentStartupWindows))]
+    public static unsafe int PresentStartupWindows(byte* jsonPtr, int jsonLen) =>
+        InvokeStartupString(jsonPtr, jsonLen, json => startupSession!.Windows.Present(
+            JsonSerializer.Deserialize<Dictionary<string, ulong>>(json, JsonOptions)
+                ?? throw new ArgumentException("Window canvases must be an object.")));
 
     [UnmanagedCallersOnly(EntryPoint = nameof(OpenStartupViewport))]
     public static unsafe int OpenStartupViewport(byte* viewportIdPtr, int viewportIdLen) =>
@@ -357,7 +363,8 @@ public static partial class EditorPluginBootstrap
             descriptor.Id,
             descriptor.Title,
             descriptor.Category,
-            descriptor.DefaultDockArea.ToString());
+            descriptor.DefaultDockArea.ToString(),
+            descriptor.Instances.ToString());
 
     private static CommandDeclaration ToDto(CommandDescriptor descriptor) =>
         new(descriptor.Id, descriptor.DisplayName, descriptor.Category, descriptor.Description);
@@ -543,7 +550,8 @@ internal sealed record EditorWindowDeclaration(
     string Id,
     string Title,
     string Category,
-    string DefaultDockArea);
+    string DefaultDockArea,
+    string Instances);
 
 internal sealed record CommandDeclaration(
     string Id,

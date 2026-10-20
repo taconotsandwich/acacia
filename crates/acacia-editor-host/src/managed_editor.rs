@@ -9,11 +9,14 @@ mod component_editors;
 mod declarations;
 mod gizmos;
 pub use component_editors::ManagedComponentEditors;
+#[cfg(any(test, feature = "test-support"))]
+pub mod fixture;
 mod invocations;
 mod snapshots;
+pub(crate) use snapshots::window_snapshot;
 mod tools;
 pub use gizmos::ManagedGizmoDrawing;
-pub use snapshots::{open_windows, viewport_overlays, ViewportOverlayState};
+pub use snapshots::{open_windows, viewport_overlays, ManagedWindowContent, ViewportOverlayState};
 pub use tools::{
     activate_tool, draw_tool, tool_available, tool_key, tool_pointer, ToolModifiers, ToolPointer,
     ToolPointerPhase, ToolResponse,
@@ -139,6 +142,30 @@ pub fn open_window(window_id: &str) -> Result<(), ManagedEditorInvokeError> {
 
 pub fn close_window(window_id: &str) -> Result<(), ManagedEditorInvokeError> {
     invoke_startup_string("CloseStartupWindow", window_id)
+}
+
+pub(crate) fn set_window_visibility(ids: &[String]) -> Result<(), ManagedEditorInvokeError> {
+    let json = serde_json::to_string(ids).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    invoke_startup_string("SetStartupWindowVisibility", &json)
+}
+
+pub(crate) fn focus_window(
+    previous: Option<&str>,
+    current: Option<&str>,
+) -> Result<(), ManagedEditorInvokeError> {
+    invoke_startup_string(
+        "FocusStartupWindow",
+        &serde_json::json!({ "previous": previous, "current": current }).to_string(),
+    )
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
+pub(crate) fn present_windows(
+    canvases: &std::collections::BTreeMap<String, acacia_core::Entity>,
+) -> Result<(), ManagedEditorInvokeError> {
+    let json =
+        serde_json::to_string(canvases).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    invoke_startup_string("PresentStartupWindows", &json)
 }
 
 /// Create the declared overlays of viewport `viewport_id` in the managed session.
