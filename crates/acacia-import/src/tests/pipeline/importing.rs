@@ -519,7 +519,7 @@ fn reimport_triggered_when_source_changed() {
 }
 
 #[test]
-fn missing_object_rebuilds_but_tampered_object_is_not_overwritten() {
+fn missing_and_tampered_objects_are_rebuilt_from_trusted_output() {
     let asset_dir = make_temp_dir();
     let cache_dir = asset_dir.parent().unwrap().to_path_buf();
     let source_path = asset_dir.join("guarded.txt");
@@ -545,28 +545,21 @@ fn missing_object_rebuilds_but_tampered_object_is_not_overwritten() {
     );
 
     fs::write(&rebuilt_path, b"tampered").expect("tamper output");
-    let tamper_error = pipeline
-        .import_file(&source_path)
-        .expect_err("tampered immutable object must be rejected");
-    assert!(tamper_error
-        .to_string()
-        .contains("does not match its SHA-256 digest"));
-    assert_eq!(
-        fs::read(&rebuilt_path).expect("read rejected tampered object"),
-        b"tampered",
-        "import must not overwrite an object that violates its digest"
-    );
-
-    fs::remove_file(&rebuilt_path).expect("remove tampered object");
     let rebuilt_tampered = pipeline
         .import_file(&source_path)
-        .expect("rebuild after removing tampered object");
+        .expect("repair tampered output from verified importer bytes");
     assert!(!rebuilt_tampered.is_skipped());
+    assert_eq!(rebuilt_tampered.asset_id, first.asset_id);
     let repaired_path = resolved_output_path(&pipeline, first.asset_id);
+    assert_eq!(repaired_path, rebuilt_path);
     assert_eq!(
         fs::read(&repaired_path).expect("read repaired output"),
         b"trusted output"
     );
+    assert!(pipeline
+        .import_file(&source_path)
+        .expect("reuse repaired output")
+        .is_skipped());
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
