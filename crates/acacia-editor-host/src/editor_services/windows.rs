@@ -8,6 +8,7 @@ use crate::managed_editor::{self, ExtensionProvider, ManagedWindowContent};
 pub(super) struct ExtensionWindows {
     attempted: BTreeMap<String, Result<(), String>>,
     managed_open: Option<BTreeMap<String, ManagedWindowContent>>,
+    visible: BTreeMap<String, u64>,
 }
 
 impl EditorServices {
@@ -118,6 +119,33 @@ impl EditorServices {
         windows.managed_open.is_some()
             && windows.attempted.len() == mounted.len()
             && mounted.iter().all(|id| windows.attempted.contains_key(id))
+            && windows.visible == self.visible_windows(&windows)
+    }
+
+    fn visible_windows(&self, windows: &ExtensionWindows) -> BTreeMap<String, u64> {
+        let dock = self.dock.borrow();
+        windows
+            .managed_open
+            .iter()
+            .flat_map(|open| open.iter())
+            .filter(|(id, _)| dock.is_panel_visible(id))
+            .map(|(id, content)| (id.clone(), content.instance))
+            .collect()
+    }
+
+    pub fn focus_extension_window(
+        self: &Rc<Self>,
+        previous: Option<&str>,
+        current: Option<&str>,
+    ) -> Result<(), String> {
+        self.sync_extension_windows();
+        if !self.extension_invocations.borrow().uses_coreclr() {
+            return Ok(());
+        }
+        let current = current.filter(|id| self.extension_window_provider(id).is_ok());
+        let _scope = self.extension_scope();
+        managed_editor::focus_window(previous, current).map_err(|error| error.to_string())?;
+        self.refresh_managed_windows()
     }
 
     /// Reconcile mounts, not tab visibility: moving a panel keeps its instance alive.
@@ -182,6 +210,20 @@ impl EditorServices {
         if invoked {
             if let Err(error) = self.refresh_managed_windows() {
                 self.report_window_error(error);
+            }
+        }
+        let visible = self.visible_windows(&self.extension_windows.borrow());
+        if self.extension_windows.borrow().visible != visible {
+            self.extension_windows.borrow_mut().visible = visible.clone();
+            if self.extension_invocations.borrow().uses_coreclr() {
+                let ids = visible.into_keys().collect::<Vec<_>>();
+                let _scope = self.extension_scope();
+                if let Err(error) = managed_editor::set_window_visibility(&ids) {
+                    self.report_window_error(error.to_string());
+                }
+                if let Err(error) = self.refresh_managed_windows() {
+                    self.report_window_error(error);
+                }
             }
         }
         before != self.dock.borrow().mounted_extension_panels()

@@ -8,6 +8,68 @@ internal sealed class ManagedEditorWindowHost
     private static long nextInstance;
     private readonly Dictionary<string, ManagedWindowRegistration> registrations = new(StringComparer.Ordinal);
     private readonly Dictionary<string, OpenWindowState> openWindows = new(StringComparer.Ordinal);
+    private string? focusedWindow;
+
+    internal void OnEditorEvent(EditorEventKind kind)
+    {
+        Action<EditorWindow>? callback = kind switch
+        {
+            EditorEventKind.SelectionChanged => window => window.OnSelectionChanged(),
+            EditorEventKind.HierarchyChanged => window => window.HierarchyChanged(),
+            EditorEventKind.AssetsChanged => window => window.ProjectChanged(),
+            _ => null,
+        };
+        if (callback is null)
+            return;
+        foreach (var (id, open) in openWindows.ToArray())
+        {
+            if (openWindows.TryGetValue(id, out var current) && ReferenceEquals(open, current))
+                RunCallback(id, open.Window, callback);
+        }
+    }
+
+    internal void SetVisibility(IReadOnlyCollection<string> visible)
+    {
+        var shown = visible.ToHashSet(StringComparer.Ordinal);
+        foreach (var (id, open) in openWindows.ToArray())
+        {
+            if (!openWindows.TryGetValue(id, out var current) || !ReferenceEquals(open, current))
+                continue;
+            var isVisible = shown.Contains(id);
+            if (open.Visible == isVisible)
+                continue;
+            open.Visible = isVisible;
+            if (!isVisible && focusedWindow == id)
+                SetFocus(id, null);
+            if (openWindows.TryGetValue(id, out current) && ReferenceEquals(open, current))
+                RunCallback(id, open.Window, isVisible ? window => window.BecameVisible() : window => window.BecameInvisible());
+        }
+    }
+
+    internal void SetFocus(string? previous, string? current)
+    {
+        if (current is null && focusedWindow != previous)
+            return;
+        if (current is not null && (!openWindows.TryGetValue(current, out var candidate) || !candidate.Visible))
+            current = null;
+        if (focusedWindow == current)
+            return;
+        var lost = focusedWindow;
+        focusedWindow = null;
+        if (lost is not null && openWindows.TryGetValue(lost, out var old))
+            RunCallback(lost, old.Window, window => window.OnLostFocus());
+        if (current is not null && openWindows.TryGetValue(current, out var next) && next.Visible)
+        {
+            focusedWindow = current;
+            RunCallback(current, next.Window, window => window.OnFocus());
+        }
+    }
+
+    private static void RunCallback(string id, EditorWindow window, Action<EditorWindow> callback)
+    {
+        try { callback(window); }
+        catch (Exception error) { EditorReports.Error($"Acacia editor window '{id}' callback failed: {error}"); }
+    }
 
     public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
     {
@@ -195,6 +257,7 @@ internal sealed class ManagedEditorWindowHost
         var closed = openWindows.OrderBy(entry => entry.Key, StringComparer.Ordinal)
             .Select(entry => new ClosedEditorWindow(entry.Key, entry.Value.DeclarationId, entry.Value.Window)).ToArray();
         openWindows.Clear();
+        focusedWindow = null;
         foreach (var (id, _, window) in closed)
         {
             try
@@ -307,8 +370,8 @@ internal sealed class ManagedEditorWindowHost
     {
         var window = RequiredArgument<EditorWindow>(request, "window");
         var id = openWindows.FirstOrDefault(entry => ReferenceEquals(entry.Value.Window, window)).Key;
-        if (id is not null && openWindows.Remove(id))
-            window.OnDisable();
+        if (id is not null)
+            CloseOpen(id);
         return EditorHostResponse.Success();
     }
 
@@ -326,13 +389,22 @@ internal sealed class ManagedEditorWindowHost
     private EditorHostResponse Close(EditorHostRequest request)
     {
         var id = RequiredArgument<string>(request, "id");
-        if (!openWindows.Remove(id, out var open))
-        {
-            return EditorHostResponse.Success();
-        }
-
-        open.Window.OnDisable();
+        CloseOpen(id);
         return EditorHostResponse.Success();
+    }
+
+    private void CloseOpen(string id)
+    {
+        if (!openWindows.Remove(id, out var open))
+            return;
+        if (focusedWindow == id)
+        {
+            focusedWindow = null;
+            RunCallback(id, open.Window, window => window.OnLostFocus());
+        }
+        if (open.Visible)
+            RunCallback(id, open.Window, window => window.BecameInvisible());
+        open.Window.OnDisable();
     }
 
     private static EditorWindow CreateWindow(ManagedWindowRegistration registration)
@@ -370,6 +442,7 @@ internal sealed class ManagedEditorWindowHost
 
     private sealed class OpenWindowState(string declarationId, EditorWindow window)
     {
+        public bool Visible { get; set; }
         public string DeclarationId { get; } = declarationId;
         public ulong Instance { get; } = (ulong)Interlocked.Increment(ref nextInstance);
         public ulong Canvas { get; set; }

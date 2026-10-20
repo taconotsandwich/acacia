@@ -28,6 +28,94 @@ fn window_services() -> std::rc::Rc<crate::editor_services::EditorServices> {
 }
 
 #[test]
+fn window_hooks_follow_dock_focus_selection_hierarchy_and_asset_changes() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let fixture = tempfile::tempdir().unwrap();
+    let marker = fixture.path().join("hooks.txt");
+    let source = r#"
+using Acacia.Editor;
+using Acacia.Editor.Windows;
+[EditorWindow("hooks")]
+public sealed class Hooks : EditorWindow
+{
+    private static void Log(string name) => System.IO.File.AppendAllText(MARKER, name + "\n");
+    public override void OnFocus() => Log("focus");
+    public override void OnLostFocus() => Log("lost");
+    public override void OnSelectionChanged() => Log("selection");
+    protected override void OnHierarchyChanged() => Log("hierarchy");
+    protected override void OnProjectChanged() => Log("project");
+    protected override void OnBecameVisible() => Log("visible");
+    protected override void OnBecameInvisible() => Log("invisible");
+}
+"#
+    .replace(
+        "MARKER",
+        &serde_json::to_string(marker.to_str().unwrap()).unwrap(),
+    );
+    let assembly = build_fixture_assembly(&managed_editor_dir(), fixture.path(), &source);
+    let services = window_services();
+    services.session().borrow_mut().new_world(None);
+    let document = CoreClrDeclarationProducer
+        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .unwrap();
+    services
+        .install_extensions(LoadedEditorDeclarations::from_provider(
+            document,
+            ExtensionProvider::CoreClr,
+        ))
+        .unwrap();
+    let drain = || {
+        let value = std::fs::read_to_string(&marker).unwrap_or_default();
+        write(&marker, "");
+        value
+    };
+    services.dock().borrow_mut().open_or_select_panel("hooks");
+    services.sync_extension_windows();
+    services.sync_extension_windows();
+    assert_eq!(drain(), "visible\n");
+    services
+        .focus_extension_window(None, Some("hooks"))
+        .unwrap();
+    services
+        .focus_extension_window(None, Some("hooks"))
+        .unwrap();
+    services
+        .focus_extension_window(Some("other"), None)
+        .unwrap();
+    assert_eq!(drain(), "focus\n");
+    services.session().borrow_mut().create_node();
+    services.deliver_editor_events();
+    assert_eq!(drain(), "hierarchy\nselection\n");
+    let node = services.session().borrow().selected_node_ids()[0].clone();
+    services.session().borrow_mut().set_node_transform(
+        &node,
+        [1.0, 2.0, 3.0],
+        [0.0, 0.0, 0.0, 1.0],
+        [1.0; 3],
+    );
+    services.deliver_editor_events();
+    assert!(
+        drain().is_empty(),
+        "transform edits do not change the hierarchy"
+    );
+    services.postprocess_assets(crate::import_watcher::ImportedAssetChanges {
+        changed: vec![acacia_core::AssetId::new()],
+        removed: Vec::new(),
+    });
+    services.deliver_editor_events();
+    assert_eq!(drain(), "project\n");
+    services
+        .dock()
+        .borrow_mut()
+        .open_or_select_panel("inspector");
+    services.sync_extension_windows();
+    assert_eq!(drain(), "lost\ninvisible\n");
+    shutdown_startup_session().unwrap();
+}
+
+#[test]
 fn a_window_registered_at_runtime_can_open_and_keep_its_menu_entry_after_closing() {
     let _lock = MANAGED_TEST_LOCK
         .lock()

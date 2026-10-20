@@ -144,6 +144,21 @@ pub fn close_window(window_id: &str) -> Result<(), ManagedEditorInvokeError> {
     invoke_startup_string("CloseStartupWindow", window_id)
 }
 
+pub(crate) fn set_window_visibility(ids: &[String]) -> Result<(), ManagedEditorInvokeError> {
+    let json = serde_json::to_string(ids).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    invoke_startup_string("SetStartupWindowVisibility", &json)
+}
+
+pub(crate) fn focus_window(
+    previous: Option<&str>,
+    current: Option<&str>,
+) -> Result<(), ManagedEditorInvokeError> {
+    invoke_startup_string(
+        "FocusStartupWindow",
+        &serde_json::json!({ "previous": previous, "current": current }).to_string(),
+    )
+}
+
 #[cfg(feature = "editor-package-acacia-ui")]
 pub(crate) fn present_windows(
     canvases: &std::collections::BTreeMap<String, acacia_core::Entity>,

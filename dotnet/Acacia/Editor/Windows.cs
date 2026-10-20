@@ -92,6 +92,16 @@ public abstract class EditorWindow
     {
     }
 
+    protected virtual void OnHierarchyChanged() { }
+    protected virtual void OnProjectChanged() { }
+    protected virtual void OnBecameVisible() { }
+    protected virtual void OnBecameInvisible() { }
+
+    internal void HierarchyChanged() => OnHierarchyChanged();
+    internal void ProjectChanged() => OnProjectChanged();
+    internal void BecameVisible() => OnBecameVisible();
+    internal void BecameInvisible() => OnBecameInvisible();
+
     public void Repaint() => EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT, EditorApi.Arg("window", this));
 
     public void Close() => EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE, EditorApi.Arg("window", this));

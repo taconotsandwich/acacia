@@ -6,8 +6,13 @@ using Acacia.Engine.UI;
 [EditorWindow("fixture.palette", Title = "Palette", Category = "Tools", Dock = DockArea.Right, Instances = EditorWindowInstances.Multiple)]
 public sealed class PaletteWindow : EditorWindow
 {
+    private EditorGui? gui;
+
+    public override void OnFocus() => gui!.RequestRepaint();
+
     protected override void CreateGUI(EditorGui gui)
     {
+        this.gui = gui;
         gui.Load("assets/editor/Palette.html");
         gui.OnAction("palette-apply", action =>
         {

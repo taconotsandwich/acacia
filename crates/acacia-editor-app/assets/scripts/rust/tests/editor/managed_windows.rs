@@ -171,8 +171,17 @@ fn managed_window_document_shows_in_its_panel_and_click_reaches_handler_in_the_s
         )
     };
 
+    window_focus(&mut app, true);
     pointer_frame(&mut app, center, true);
     pointer_frame(&mut app, center, false);
+    let focused_repaints = thread
+        .handle()
+        .with_services(|services| services.extension_window_content(PALETTE).unwrap().repaints)
+        .unwrap();
+    assert_eq!(
+        focused_repaints, 1,
+        "the dock pointer focus ran OnFocus once"
+    );
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(canvas).unwrap();

@@ -58,6 +58,8 @@ pub enum EditorEvent {
     PlayModeChanged(&'static str),
     /// The open world's project-relative path, empty when none is open.
     WorldChanged(String),
+    /// A structural edit, activation or rename changed the node hierarchy.
+    HierarchyChanged,
     /// The world-node selection changed.
     SelectionChanged {
         previous: Vec<String>,
@@ -80,6 +82,7 @@ impl EditorEvent {
                 serde_json::json!({ "kind": "playModeChanged", "state": state })
             }
             Self::WorldChanged(path) => serde_json::json!({ "kind": "worldChanged", "path": path }),
+            Self::HierarchyChanged => serde_json::json!({ "kind": "hierarchyChanged" }),
             Self::SelectionChanged { previous, current } => serde_json::json!({
                 "kind": "selectionChanged",
                 "previous": previous,
@@ -168,8 +171,18 @@ impl EditorCode for ManagedEditorCode {
 struct Observed {
     play_mode: &'static str,
     world: String,
+    hierarchy: Vec<HierarchyNode>,
     selection: Vec<String>,
     history: (Option<EditorTransactionId>, Option<EditorTransactionId>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct HierarchyNode {
+    id: String,
+    name: String,
+    parent: Option<String>,
+    order: i32,
+    active: bool,
 }
 
 impl Observed {
@@ -177,6 +190,18 @@ impl Observed {
         Self {
             play_mode: session.play_session_state().editor_mode_name(),
             world: session.world_document_path().unwrap_or_default().to_owned(),
+            hierarchy: session.with_hierarchy_nodes(|nodes| {
+                nodes
+                    .iter()
+                    .map(|node| HierarchyNode {
+                        id: node.id.clone(),
+                        name: node.name.clone(),
+                        parent: node.parent_id.clone(),
+                        order: node.order,
+                        active: node.active,
+                    })
+                    .collect()
+            }),
             selection: session.selected_node_ids().to_vec(),
             history: session.undo_history_head(),
         }
@@ -189,6 +214,9 @@ impl Observed {
         }
         if self.world != next.world {
             events.push(EditorEvent::WorldChanged(next.world.clone()));
+        }
+        if self.world != next.world || self.hierarchy != next.hierarchy {
+            events.push(EditorEvent::HierarchyChanged);
         }
         if self.selection != next.selection {
             events.push(EditorEvent::SelectionChanged {

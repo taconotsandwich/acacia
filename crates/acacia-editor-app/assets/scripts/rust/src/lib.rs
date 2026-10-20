@@ -43,6 +43,7 @@ mod projects;
 mod rename;
 mod shell_commands;
 mod shell_keys;
+mod shell_lifecycle;
 mod shell_presentation;
 mod shell_surfaces;
 mod slider;
@@ -104,6 +105,7 @@ pub struct EditorShell {
     projects: projects::Projects,
     authoring: EditorAuthoring,
     panel_focus: extension_keys::PanelFocus,
+    managed_focus: Option<(String, u64)>,
     viewport: viewport::Viewport,
     asset_preview: asset_preview::AssetPreview,
     structure_authoring: asset_structure::authoring::Authoring,
@@ -612,35 +614,6 @@ impl Update for EditorShell {
         let follow_ups = self.follow_up.take();
         if let Some(mut platform) = cx.resource_mut::<EditorPlatform>() {
             platform.follow_ups = follow_ups;
-        }
-    }
-}
-
-impl acacia_script_rs::OnDisable for EditorShell {
-    fn on_disable(&mut self, cx: &mut ScriptCtx) {
-        if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
-            self.dock.cancel(&mut dock);
-        }
-        self.asset_drag.cancel();
-        let canvas = cx.entity();
-        if let Some(mut thumbnails) = cx.resource_mut::<EditorThumbnails>() {
-            thumbnails.targets.retain(|target| target.canvas != canvas);
-        }
-        if let Some(mut surfaces) = cx.resource_mut::<EditorSurfaces>() {
-            surfaces.targets.retain(|target| target.canvas != canvas);
-        }
-        let session = cx.resource::<SessionHandle>().map(|handle| handle.clone());
-        if let Some(session) = session {
-            self.graph.cancel(&session);
-            self.animation.cancel(&session);
-            self.notifications
-                .report(cx.elapsed(), self.timeline.cancel(&session));
-            self.assets.cancel(&session);
-            self.tree_drag.cancel(&session);
-            self.viewport.release(&session);
-            if let Some(mut commands) = cx.resource_mut::<WindowCommands>() {
-                self.viewport.hold_cursor(&session, &mut commands);
-            }
         }
     }
 }

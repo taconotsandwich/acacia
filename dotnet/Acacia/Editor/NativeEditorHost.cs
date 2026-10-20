@@ -14,7 +14,7 @@ internal interface IEditorHostTransport
 internal sealed class NativeEditorHost : IEditorHost
 {
     private readonly IEditorHostTransport transport;
-    private readonly ManagedEditorEventHost events = new();
+    private readonly ManagedEditorEventHost events;
     private readonly ManagedEditorDeclarationHost editorDeclarations = new();
     private readonly ManagedEditorWindowHost editorWindows = new();
     private readonly ManagedEditorOverlayHost editorOverlays = new();
@@ -25,6 +25,7 @@ internal sealed class NativeEditorHost : IEditorHost
     {
         this.transport = transport ?? throw new ArgumentNullException(nameof(transport));
         this.presentWindows = presentWindows;
+        events = new ManagedEditorEventHost(editorWindows.OnEditorEvent);
     }
 
     internal ManagedEditorWindowHost Windows => editorWindows;

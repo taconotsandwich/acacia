@@ -10,7 +10,7 @@ namespace Acacia.Editor;
 /// session closes it before its load context unloads, which drops every
 /// handler, so none runs after a reload or keeps the old code loaded.
 /// </summary>
-internal sealed class ManagedEditorEventHost
+internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer = null)
 {
     private readonly List<(EditorEventKind Kind, Delegate Handler)> subscriptions = new();
     private bool closed;
@@ -60,6 +60,7 @@ internal sealed class ManagedEditorEventHost
             .Where(subscription => subscription.Kind == kind)
             .Select(subscription => subscription.Handler)
             .ToArray();
+        observer?.Invoke(kind);
         foreach (var handler in handlers)
         {
             try
@@ -137,6 +138,7 @@ internal sealed class ManagedEditorEventHost
             EditorEventKind.BuildStarted => typeof(Action<BuildProfile>),
             EditorEventKind.BuildFinished => typeof(Action<BuildReport>),
             EditorEventKind.AssetsChanged => typeof(Action<AssetChanges>),
+            EditorEventKind.HierarchyChanged => typeof(Action),
             _ => throw new ArgumentException($"Unknown editor event kind {kind}."),
         };
         if (handler.GetType() != expected)
@@ -162,6 +164,7 @@ internal sealed class ManagedEditorEventHost
                 EditorEventKind.SelectionChanged,
                 new SelectionChangedEvent(Nodes(root.GetProperty("previous")), Nodes(root.GetProperty("current")))),
             "worldChanged" => (EditorEventKind.WorldChanged, root.GetProperty("path").GetString() ?? string.Empty),
+            "hierarchyChanged" => (EditorEventKind.HierarchyChanged, null),
             "undoChanged" => (EditorEventKind.UndoChanged, null),
             "buildStarted" => (EditorEventKind.BuildStarted, PlayerBuildJson.Profile(root.GetProperty("build"))),
             "buildFinished" => (EditorEventKind.BuildFinished, PlayerBuildJson.Report(root)),

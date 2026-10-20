@@ -47,6 +47,7 @@ impl EditorShell {
                 self.panel_focus.observe(frame, windows.as_deref(), *origin);
             }
         }
+        let focus_changed = self.update_window_focus(cx, session, window);
         let focused = cx
             .resource::<UiPresentationSnapshot>()
             .and_then(|snapshot| {
@@ -56,8 +57,8 @@ impl EditorShell {
                     .find(|document| document.canvas == canvas)
                     .and_then(|document| document.focused.get())
             });
-        let mut changed =
-            cx.resource_mut::<UiPresentationCommands>()
+        let mut changed = focus_changed
+            | cx.resource_mut::<UiPresentationCommands>()
                 .is_some_and(|mut commands| {
                     self.menus.frame(
                         MenuFrame {
