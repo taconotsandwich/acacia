@@ -153,7 +153,7 @@ public abstract partial class ParticleSystem2D : Component2D
     public bool IsEmitting => Native.IsEmitting;
 
     /// <summary>Whether the system has anything left: it is not stopped. A paused system is alive.</summary>
-    public bool IsAlive => Native.IsAlive;
+    public new bool IsAlive => Native.IsAlive;
 
     /// <summary>The number of live particles, sub-emitters' excluded.</summary>
     /// <remarks>
