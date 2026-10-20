@@ -113,7 +113,7 @@
 <!-- Slint's ProfilerPanel: the recording controls, a sparkline of recent
      frames, and the selected frame's phases, systems, spans and GPU passes. -->
 <ui-component name="profiler-panel">
-  <div id="profiler-panel" class="panel">
+  <div id="profiler-panel" class="panel" focusable="true" tab-index="-1">
     <div class="panel-scope preview-scope"><label>Profiler</label><label id="profiler-status" data-bind-text="profiler-status"></label></div>
     <div class="profiler-toolbar">
       <toggle id="profiler-enabled" class="flat-toggle" data-bind-checked="profiler-enabled" focusable="false" accessibility-label="Record profiling samples"><img src="project://assets/ui/icons/video-camera.png"><ui-use component="tooltip" text="Record profiling samples"></ui-use></toggle>

@@ -19,6 +19,8 @@ crate::abi_record! {
         pub enabled: UiBool,
         /// One when the element is visible.
         pub visible: UiBool,
+        /// One when the element or one of its descendants holds keyboard focus.
+        pub focus_within: UiBool,
         /// The element's current value.
         pub value: UiValue,
         /// Selected index, for controls that select by position.

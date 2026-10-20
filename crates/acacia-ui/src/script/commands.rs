@@ -252,6 +252,11 @@ impl UiPresentationCommands {
         self.target(element, UiPresentationCommandData::TryGetVisible)
     }
 
+    /// Read whether an element or one of its descendants holds UI focus.
+    pub fn get_focus_within(&mut self, element: UiElementId) -> UiCommandId {
+        self.target(element, UiPresentationCommandData::TryGetFocusWithin)
+    }
+
     /// Write whether an element is visible.
     pub fn set_visible(&mut self, element: UiElementId, visible: bool) -> UiCommandId {
         self.flag(element, visible, UiPresentationCommandData::TrySetVisible)

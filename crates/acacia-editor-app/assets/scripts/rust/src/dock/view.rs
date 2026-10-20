@@ -26,6 +26,31 @@ pub struct DockView {
 }
 
 impl DockView {
+    pub fn focused_panel<'a>(
+        &self,
+        snapshot: &UiPresentationSnapshot,
+        frame: &'a DockFrame,
+    ) -> Option<&'a str> {
+        let contains_focus = |key: &str| {
+            self.items
+                .get(key)
+                .and_then(|element| snapshot.element(element))
+                .is_some_and(|element| element.visible.get() && element.focus_within.get())
+        };
+        frame
+            .leaves
+            .iter()
+            .find(|leaf| {
+                !leaf.empty
+                    && (contains_focus(&format!("extension:{}", leaf.selected_panel))
+                        || leaf
+                            .tabs
+                            .iter()
+                            .any(|tab| contains_focus(&format!("tab:{}", tab.panel_id))))
+            })
+            .map(|leaf| leaf.selected_panel.as_str())
+    }
+
     pub fn begin_frame(&mut self) {
         self.pointer_terminal = false;
     }

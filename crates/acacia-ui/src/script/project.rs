@@ -21,9 +21,9 @@ use super::snapshot::UiDocumentSnapshot;
 use super::value::{collection_key, wire_value};
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
 use crate::presentation::{
-    presentation_binding, presentation_checked, presentation_element_rect, presentation_enabled,
-    presentation_number, presentation_selected_index, presentation_selected_keys,
-    presentation_text, presentation_visible,
+    focus_paths, presentation_binding, presentation_checked, presentation_element_rect,
+    presentation_enabled, presentation_number, presentation_selected_index,
+    presentation_selected_keys, presentation_text, presentation_visible, FocusPath,
 };
 use crate::systems::{canvas_window_frame, scroll};
 
@@ -41,6 +41,7 @@ pub(super) struct UiMountMark {
     generation: u32,
     revision: u64,
     focused: Option<u32>,
+    mount: Option<crate::UICanvasMount>,
     window: WindowId,
     frame: Option<([f32; 4], (f32, f32))>,
 }
@@ -55,6 +56,7 @@ pub(super) fn mount_marks(world: &World, store: &UiDocumentStore) -> Vec<UiMount
             generation: state.generation(),
             revision: state.presentation_revision,
             focused: state.focused_node,
+            mount: state.mount.map(|mount| mount.target),
             window: state.target_window,
             frame: canvas_window_frame(world, state),
         })
@@ -74,6 +76,7 @@ pub(super) fn project(
     declared: &[UiElementId],
     out: &mut UiMessageArena,
 ) -> Vec<UiDocumentSnapshot> {
+    let focus = focus_paths(store);
     store
         .iter()
         .map(|(&canvas, state)| {
@@ -86,17 +89,18 @@ pub(super) fn project(
                 })
                 .filter_map(|&element| {
                     let node = state.resolve(element).ok()?;
-                    Some(project_element(world, state, element, node, out))
+                    Some(project_element(world, state, element, node, &focus, out))
                 })
                 .collect();
             UiDocumentSnapshot {
                 canvas,
                 document_instance: state.document_instance(),
                 generation: state.generation(),
-                focused: state
-                    .focused_node
-                    .map_or_else(UiOptionElementId::none, |node| {
-                        UiOptionElementId::some(state.identify(node))
+                focused: focus
+                    .iter()
+                    .find(|path| path.contains_canvas(canvas))
+                    .map_or_else(UiOptionElementId::none, |path| {
+                        UiOptionElementId::some(path.focused)
                     }),
                 elements,
             }
@@ -110,6 +114,7 @@ fn project_element(
     state: &MountedUiInstance,
     element: UiElementId,
     node: u32,
+    focus: &[FocusPath],
     out: &mut UiMessageArena,
 ) -> UiElementSnapshot {
     let keys: Vec<UiCollectionKey> = presentation_selected_keys(state, element)
@@ -134,6 +139,7 @@ fn project_element(
         mounted_generation: state.generation(),
         enabled: UiBool::new(presentation_enabled(state, element).unwrap_or(false)),
         visible: UiBool::new(presentation_visible(state, element).unwrap_or(false)),
+        focus_within: UiBool::new(focus.iter().any(|path| path.contains(element))),
         value: element_value(state, element, out),
         selected_index: UiOptionI64::from(
             presentation_selected_index(state, element).unwrap_or_default(),

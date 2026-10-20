@@ -1,12 +1,13 @@
 //! The keys editor code declares. A `[Shortcut]` runs its command anywhere
 //! in the editor, or, given a window, only while that window has focus: the
-//! panel the last pointer press in the window landed in.
+//! panel containing its keyboard focus.
 
 use acacia_editor_host::managed_editor::presentation::ShortcutEntry;
 use acacia_script_rs::ScriptCtx;
+use acacia_ui::script::UiPresentationSnapshot;
+use acacia_ui_api::UiElementId;
 use acacia_window::{
-    WindowId, WindowInputFrame, WindowInputFrames, WindowKeyPress, WindowMenu, WindowMenuEntry,
-    WindowMenus, Windows,
+    WindowId, WindowInputFrames, WindowKeyPress, WindowMenu, WindowMenuEntry, WindowMenus, Windows,
 };
 
 use crate::{
@@ -15,45 +16,21 @@ use crate::{
     EditorShell,
 };
 
-/// Where the last pointer press in this window landed, in its dock's
-/// coordinates. The panel showing there now has focus, so switching a
-/// pane's tab moves focus to the new tab.
-#[derive(Default, Clone)]
-pub(crate) struct PanelFocus(Option<[f32; 2]>);
+/// Native keyboard ownership and the retained control holding its UI focus.
+#[derive(Default, Clone, PartialEq)]
+pub(crate) struct PanelFocus {
+    window: Option<WindowId>,
+    control: Option<UiElementId>,
+    panel: Option<String>,
+}
 
 impl PanelFocus {
-    /// Follows this frame's pointer presses inside the dock at `origin`.
-    pub(crate) fn observe(
-        &mut self,
-        frame: &WindowInputFrame,
-        windows: Option<&Windows>,
-        origin: [f32; 4],
-    ) -> bool {
-        let previous = self.0;
-        let scale = windows
-            .and_then(|windows| windows.get(frame.window()))
-            .map_or(1.0, |state| state.scale_factor as f32);
-        let presses = frame
-            .pointers()
-            .flat_map(|pointer| pointer.transitions())
-            .filter(|edge| edge.pressed && !edge.sample.outside);
-        for edge in presses {
-            let [x, y] = edge.sample.position;
-            self.0 = Some([x / scale - origin[0], y / scale - origin[1]]);
-        }
-        self.0 != previous
-    }
-
-    /// The panel with focus in `dock`, if a press landed in one.
+    /// The panel containing keyboard focus, if it is still shown in `dock`.
     pub(crate) fn panel<'a>(&self, dock: &'a DockFrame) -> Option<&'a str> {
-        let [x, y] = self.0?;
+        let panel = self.panel.as_deref()?;
         dock.leaves
             .iter()
-            .find(|leaf| {
-                !leaf.empty
-                    && (leaf.x..leaf.x + leaf.w).contains(&x)
-                    && (leaf.y..leaf.y + leaf.h).contains(&y)
-            })
+            .find(|leaf| !leaf.empty && leaf.selected_panel == panel)
             .map(|leaf| leaf.selected_panel.as_str())
     }
 }
@@ -65,10 +42,18 @@ fn binding<'a>(
     focused: Option<&str>,
     press: &WindowKeyPress,
 ) -> Option<&'a ShortcutEntry> {
-    let pressed = |entry: &&ShortcutEntry| {
+    preferred_binding(authoring, focused, |entry| {
         crate::menus::model::shortcut(&entry.chord).matches(press, cfg!(target_os = "macos"))
-    };
-    let shortcuts = || authoring.declarations.shortcuts.iter().filter(pressed);
+    })
+}
+
+fn preferred_binding<'a>(
+    authoring: &'a EditorAuthoring,
+    focused: Option<&str>,
+    matches: impl Fn(&ShortcutEntry) -> bool,
+) -> Option<&'a ShortcutEntry> {
+    let matching = |entry: &&ShortcutEntry| matches(entry);
+    let shortcuts = || authoring.declarations.shortcuts.iter().filter(matching);
     shortcuts()
         .find(|entry| entry.context.is_some() && entry.context.as_deref() == focused)
         .or_else(|| shortcuts().find(|entry| entry.context.is_none()))
@@ -76,18 +61,53 @@ fn binding<'a>(
 
 impl EditorShell {
     pub(super) fn observe_panel_focus(&mut self, cx: &ScriptCtx, window: Option<WindowId>) -> bool {
-        let (Some(window), Some(frames), Some(dock)) = (
-            window,
-            cx.resource::<WindowInputFrames>(),
-            cx.resource::<EditorDock>(),
-        ) else {
-            return false;
-        };
-        let (Some(frame), Some(origin)) = (frames.get(window), dock.bounds.get(&window.0)) else {
-            return false;
-        };
-        let windows = cx.resource::<Windows>();
-        self.panel_focus.observe(frame, windows.as_deref(), *origin)
+        let next = (|| {
+            let window = window?;
+            let frames = cx.resource::<WindowInputFrames>()?;
+            let active = frames
+                .get(window)
+                .map(|frame| frame.focused() && !frame.focus_lost())
+                .or_else(|| {
+                    cx.resource::<Windows>()?
+                        .get(window)
+                        .map(|state| state.focused)
+                })
+                .unwrap_or(false);
+            if !active {
+                return None;
+            }
+            let dock = cx.resource::<EditorDock>()?;
+            let frame = dock.frames.get(&window.0)?;
+            let snapshot = cx.resource::<UiPresentationSnapshot>()?;
+            let control = snapshot
+                .documents()
+                .iter()
+                .find(|document| document.canvas == cx.entity())
+                .and_then(|document| document.focused.get());
+            let panel = self.dock.focused_panel(&snapshot, frame).or_else(|| {
+                crate::dock::PANEL_ELEMENTS
+                    .iter()
+                    .find_map(|(panel, name)| {
+                        snapshot
+                            .element(self.elements.get(name)?)
+                            .filter(|element| element.visible.get() && element.focus_within.get())
+                            .map(|_| *panel)
+                    })
+            });
+            let panel = panel.or_else(|| match &frame.owner {
+                acacia_editor::dock::controller::DockWindow::Floating(panel) => Some(panel),
+                acacia_editor::dock::controller::DockWindow::Main => None,
+            });
+            Some(PanelFocus {
+                window: Some(window),
+                control,
+                panel: panel.map(str::to_owned),
+            })
+        })()
+        .unwrap_or_default();
+        let changed = self.panel_focus != next;
+        self.panel_focus = next;
+        changed
     }
 
     /// Replace the queued action of each declared chord with its declaration.
@@ -177,18 +197,26 @@ fn configure_entries(
                 configure_entries(authoring, &mut menu.entries, focused, reports);
                 continue;
             }
-            WindowMenuEntry::Item(item) if !item.id.starts_with("managed:") => item,
+            WindowMenuEntry::Item(item) => item,
             _ => continue,
         };
         let Some(shortcut) = item.shortcut.as_ref() else {
             continue;
         };
-        let mut replaced = false;
+        let winner = preferred_binding(authoring, focused, |entry| {
+            crate::menus::model::shortcut(&entry.chord) == *shortcut
+        });
+        if let Some(command) = item.id.strip_prefix("managed:") {
+            if winner.is_some_and(|entry| entry.command_id != command) {
+                item.shortcut = None;
+            }
+            continue;
+        }
+        let replaced = winner.is_some();
         for declaration in &authoring.declarations.shortcuts {
             if crate::menus::model::shortcut(&declaration.chord) != *shortcut {
                 continue;
             }
-            replaced |= declaration.context.is_none() || declaration.context.as_deref() == focused;
             let chord = declaration.chord.to_string();
             if authoring.reported_shortcut_overrides.insert((
                 declaration.command_id.clone(),

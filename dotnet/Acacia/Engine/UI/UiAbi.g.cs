@@ -1260,6 +1260,7 @@ internal static class UiAbi
         internal const uint TrySetTreeExpanded = 40;
         internal const uint TryFocusCollectionItem = 41;
         internal const uint TrySetScrollOffset = 42;
+        internal const uint TryGetFocusWithin = 43;
     }
     internal static class UiPresentationCommand
     {
@@ -1309,6 +1310,7 @@ internal static class UiAbi
         internal const uint TrySetTreeExpanded = 40;
         internal const uint TryFocusCollectionItem = 41;
         internal const uint TrySetScrollOffset = 42;
+        internal const uint TryGetFocusWithin = 43;
     }
     internal static class UiCommandError
     {
@@ -1379,6 +1381,7 @@ internal static class UiAbi
         internal const int @mounted_generation = 16;
         internal const int @enabled = 20;
         internal const int @visible = 24;
+        internal const int @focus_within = 28;
         internal const int @value = 32;
         internal const int @selected_index = 64;
         internal const int @selected_keys = 80;

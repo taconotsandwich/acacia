@@ -5,11 +5,11 @@ use acacia_editor_host::managed_editor::{
 };
 use acacia_editor_ui::{authoring::EditorAuthoring, dock::EditorDock};
 
-const WINDOW: &str = "fixture.window";
+pub(super) const WINDOW: &str = "fixture.window";
 
 /// A command whose F9 works only in the fixture window. Its Rust provider
 /// has no handler, so running it posts a toast saying so.
-fn install(app: &mut App, thread: &SessionThread, shortcut: &'static str) {
+pub(super) fn install(app: &mut App, thread: &SessionThread, shortcut: &'static str) {
     let declarations = thread
         .handle()
         .with_services(move |services| {
@@ -46,7 +46,7 @@ fn install(app: &mut App, thread: &SessionThread, shortcut: &'static str) {
 }
 
 /// The middle of the pane showing `panel` in the main window.
-fn pane(app: &App, panel: &str) -> [f32; 2] {
+pub(super) fn pane(app: &App, panel: &str) -> [f32; 2] {
     let dock = app.world.resource::<EditorDock>();
     let origin = dock.bounds[&0];
     let leaf = dock.frames[&0]

@@ -43,7 +43,7 @@
 <!-- Slint's BuildPanel: the platform combo, the profile chips, the last
      error, and the footer that starts a build. -->
 <ui-component name="build-panel">
-  <div id="build-panel" class="panel">
+  <div id="build-panel" class="panel" focusable="true" tab-index="-1">
     <div class="panel-scope preview-scope"><label>Build</label><label data-bind-text="build-detail"></label></div>
     <div class="build-body">
       <label class="build-label build-platform-label">Platform</label>

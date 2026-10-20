@@ -14,10 +14,78 @@
 use acacia_core::Entity;
 use acacia_ui_api::{UiActionModifiers, UiCommandError, UiElementId, UiFocusDirection};
 
-use super::element_of;
+use super::{element_of, element_owner};
 use crate::action_stream::{UiActionSource, UiActionStream};
 use crate::systems::{focus_step, focus_target, push_focus_change, seat_focus, UiFocusModality};
-use crate::MountedUiInstance;
+use crate::{MountedUiInstance, UiDocumentStore};
+
+/// Whether `element` contains UI focus, including canvases mounted inside it.
+pub fn presentation_focus_within(
+    store: &UiDocumentStore,
+    element: UiElementId,
+) -> Result<bool, UiCommandError> {
+    element_owner(store, element)?;
+    Ok(focus_paths(store).iter().any(|path| path.contains(element)))
+}
+
+pub(crate) struct FocusPath {
+    pub(crate) focused: UiElementId,
+    ancestors: Vec<(Entity, UiElementId)>,
+}
+
+impl FocusPath {
+    pub(crate) fn contains(&self, element: UiElementId) -> bool {
+        self.ancestors
+            .iter()
+            .any(|(_, ancestor)| *ancestor == element)
+    }
+
+    pub(crate) fn contains_canvas(&self, canvas: Entity) -> bool {
+        self.ancestors.iter().any(|(owner, _)| *owner == canvas)
+    }
+}
+
+/// The composed ancestry of each focused control. A mounted canvas continues
+/// at the element that hosts it, so an undeclared child control still belongs
+/// to its host's focus scope.
+pub(crate) fn focus_paths(store: &UiDocumentStore) -> Vec<FocusPath> {
+    store
+        .iter()
+        .filter_map(|(&canvas, state)| {
+            let mut node = state.focused_node?;
+            let focused = state.identify(node);
+            let mut canvas = canvas;
+            let mut ancestors = Vec::new();
+            let mut visited = Vec::new();
+            loop {
+                if visited.contains(&canvas) {
+                    break;
+                }
+                visited.push(canvas);
+                let state = store.get(canvas)?;
+                loop {
+                    ancestors.push((canvas, state.identify(node)));
+                    let Some(parent) = state.view().parent(node) else {
+                        break;
+                    };
+                    node = parent;
+                }
+                let Some(mount) = state.mount.filter(|mount| mount.placement.is_some()) else {
+                    break;
+                };
+                let Some(host) = store.get(mount.target.host) else {
+                    break;
+                };
+                let Ok(host_node) = host.resolve(mount.target.element) else {
+                    break;
+                };
+                canvas = mount.target.host;
+                node = host_node;
+            }
+            Some(FocusPath { focused, ancestors })
+        })
+        .collect()
+}
 
 /// Seat keyboard focus on the control `element` names, or on the control that
 /// holds it when `element` names one of its parts.

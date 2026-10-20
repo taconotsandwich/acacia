@@ -182,7 +182,7 @@
     </button>
   </ui-template>
   <ui-template name="dock-tab">
-    <div id="dock-tab" class="dock-tab" data-item-key="$key" data-bind-class="$item.class" data-action="dock-select" focusable="false">
+    <div id="dock-tab" class="dock-tab" data-item-key="$key" data-bind-class="$item.class" data-action="dock-select" focusable="true" tab-index="0">
       <label id="dock-tab-title" data-bind-class="$item.size" data-bind-text="$item.title"></label>
       <ui-use component="bound-tooltip" text="$item.tooltip" align="start" variant="inset-tip"></ui-use>
     </div>
@@ -193,7 +193,7 @@
     </div>
   </ui-template>
   <ui-template name="dock-extension">
-    <div id="dock-extension" class="dock-extension" data-item-key="$key">
+    <div id="dock-extension" class="dock-extension" data-item-key="$key" focusable="true" tab-index="0">
       <label data-bind-text="$item.id"></label>
       <label id="dock-extension-error" class="dock-extension-error" data-bind-text="$item.error" data-bind-visible="$item.failed"></label>
     </div>
@@ -233,14 +233,14 @@
     <div id="editor-body">
       <div id="dock-area" class="workspace">
         <div id="dock-leaves" class="dock-layer" data-items="dock-leaves" data-item-template="dock-leaf"></div>
-        <div id="hierarchy-panel" class="panel">
+        <div id="hierarchy-panel" class="panel" focusable="true" tab-index="-1">
           <div class="panel-scope hierarchy-scope"><label>World</label><label>Live nodes</label></div>
           <label id="hierarchy-cue" class="hierarchy-cue" data-bind-visible="hierarchy-has-mark" data-bind-text="hierarchy-mark"></label>
           <div class="hierarchy-filter-strip"><div class="hierarchy-search"></div><input id="hierarchy-filter" tab-index="1" placeholder="Filter  (name, s:script)" data-bind-value="hierarchy-filter"></div>
           <list-view id="hierarchy" data-items="nodes" data-item-template="node-row" item-height="20" overscan="3" data-bind-class="hierarchy-drag"></list-view>
           <div id="hierarchy-blank"></div>
         </div>
-          <div id="world-panel" class="panel">
+          <div id="world-panel" class="panel" focusable="true" tab-index="-1">
             <div id="world-input" class="viewport" tab-index="2" accessibility-label="World viewport" data-drop="asset">
               <img id="world-surface">
               <img id="world-overlay">
@@ -262,7 +262,7 @@
             </div>
           </div>
           <ui-use component="game-view-panel"></ui-use>
-          <div id="assets-panel" class="panel">
+          <div id="assets-panel" class="panel" focusable="true" tab-index="-1">
             <div class="hierarchy-filter-strip"><div class="hierarchy-search"></div><input id="asset-filter" placeholder="Search" data-bind-value="asset-filter"></div>
             <div id="asset-body">
               <list-view id="folders" data-items="folders" data-item-template="folder-row" item-height="20" overscan="3"></list-view>
@@ -273,12 +273,12 @@
               <div id="asset-splitter" focusable="false"><div class="asset-splitter-bar"></div></div>
             </div>
           </div>
-        <div id="structure-panel" class="panel">
+        <div id="structure-panel" class="panel" focusable="true" tab-index="-1">
           <div class="panel-scope hierarchy-scope"><label>Asset Structure</label><label data-bind-text="structure-detail"></label></div>
           <div class="hierarchy-filter-strip"><div class="hierarchy-search"></div><input id="structure-filter" placeholder="Filter Asset Structure" data-bind-value="structure-filter"></div>
           <list-view id="asset-structure" data-items="structure-rows" data-item-template="structure-row" item-height="20" overscan="3" data-bind-class="structure-drag"></list-view>
         </div>
-        <div id="preview-panel" class="panel">
+        <div id="preview-panel" class="panel" focusable="true" tab-index="-1">
           <div class="panel-scope preview-scope"><label>Asset Preview</label><label data-bind-text="preview-label"></label></div>
           <div class="preview-modes" data-bind-visible="preview-ui">
             <button id="preview-mode-document" class="flat-button" data-action="preview-mode-document" data-bind-class="preview-mode-document" focusable="false"><img src="project://assets/ui/icons/rectangle-group.png"><ui-use component="tooltip" text="Document — preview the UI document in isolation"></ui-use></button>
@@ -301,7 +301,7 @@
         </div>
         <ui-use component="graph-panel"></ui-use>
         <ui-use component="build-panel"></ui-use>
-        <div id="inspector-panel" class="panel">
+        <div id="inspector-panel" class="panel" focusable="true" tab-index="-1">
           <div class="inspector-target" data-bind-class="inspector-target-class">
             <toggle id="inspector-enabled" focusable="false" data-bind-visible="inspector-enabled-visible" data-bind-enabled="inspector-enabled-editable" data-bind-checked="inspector-enabled"></toggle>
             <ui-use component="bound-tooltip" text="inspector-enabled-tooltip" anchor="inspector-enabled" align="start"></ui-use>
@@ -331,7 +331,7 @@
         <ui-use component="tasks-panel"></ui-use>
         <ui-use component="debugger-panel"></ui-use>
         <ui-use component="profiler-panel"></ui-use>
-        <div id="timeline-panel" class="panel">
+        <div id="timeline-panel" class="panel" focusable="true" tab-index="-1">
           <div class="panel-scope scope-header"><label data-bind-text="timeline-title"></label><label data-bind-text="timeline-context"></label></div>
           <div class="timeline-toolbar">
             <label data-bind-text="timeline-status"></label>
@@ -355,7 +355,7 @@
           </div>
           <div class="timeline-transport" data-bind-visible="timeline-selected"><label data-bind-text="timeline-playhead"></label><label class="timeline-duration" data-bind-text="timeline-duration"></label><label class="timeline-counts" data-bind-text="timeline-counts"></label></div>
         </div>
-        <div id="animation-panel" class="panel">
+        <div id="animation-panel" class="panel" focusable="true" tab-index="-1">
           <div class="panel-scope scope-header"><label data-bind-text="animation-title"></label><label data-bind-text="animation-context"></label></div>
           <div class="animation-toolbar">
             <label class="animation-status" data-bind-text="animation-status"></label>

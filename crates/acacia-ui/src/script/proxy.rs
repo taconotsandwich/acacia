@@ -256,6 +256,7 @@ impl Proxy {
             | Command::TryGetSelectedKeys(_)
             | Command::TryGetEnabled(_)
             | Command::TryGetVisible(_)
+            | Command::TryGetFocusWithin(_)
             | Command::TryGetState(_)
             | Command::MoveFocus(_)
             | Command::TryGetElementRect(_)

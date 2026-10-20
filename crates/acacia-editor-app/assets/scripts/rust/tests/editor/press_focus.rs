@@ -1,4 +1,5 @@
-//! Where a press leaves keyboard focus. Slint's dock tabs, split handles,
+//! Where a press leaves keyboard focus. Dock tabs own their pane's focus.
+//! Slint's split handles,
 //! hierarchy rows, log rows, timeline playhead, asset preview and asset
 //! tiles take a press in a touch area of their own, so the press reaches no
 //! focus scope: focus stays where it was.
@@ -43,16 +44,17 @@ pub(super) fn focus_the_filter(app: &mut App, entity: acacia_core::Entity) -> Ui
 }
 
 #[test]
-fn a_press_on_a_dock_tab_a_split_handle_or_a_hierarchy_row_leaves_focus_where_it_was() {
+fn a_dock_tab_takes_focus_while_split_handles_and_hierarchy_rows_preserve_it() {
     let (mut app, thread, entity) = fixture();
     let (_, second) = hierarchy::roots(&thread);
     run_until_idle(&mut app);
-    let filter = focus_the_filter(&mut app, entity);
+    focus_the_filter(&mut app, entity);
 
     let tab = item(&app, entity, "dock-tabs", "log", "dock-tab");
     let at = hierarchy::center(&app, entity, tab);
     click_at(&mut app, at);
-    assert_eq!(focused(&app), Some(filter), "a dock tab takes no focus");
+    assert_eq!(focused(&app), Some(tab), "a dock tab owns keyboard focus");
+    let filter = focus_the_filter(&mut app, entity);
 
     let handle = item(&app, entity, "dock-splitters", "0", "dock-splitter");
     let at = hierarchy::center(&app, entity, handle);
