@@ -1,5 +1,5 @@
 use super::*;
-use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS};
+use std::cell::RefCell;
 use std::path::PathBuf;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -20,6 +20,14 @@ pub struct BuildUpdate {
     pub extension_reload: Option<EditorExtensionReload>,
     /// Player builds that ended, whose build postprocessors are still to run.
     pub player_builds: Vec<PlayerBuildReport>,
+    pending_script: Option<PendingScriptBuild>,
+    ready_follow_up: Option<BuildFollowUp>,
+}
+
+struct PendingScriptBuild {
+    job_id: EditorJobId,
+    outcome: BuildOutcome,
+    follow_up: BuildFollowUp,
 }
 
 pub struct EditorExtensionReload {
@@ -27,7 +35,7 @@ pub struct EditorExtensionReload {
 }
 
 impl BuildService {
-    pub fn poll(&mut self, session: &mut EditorSession, render: &RenderCoordinator) -> BuildUpdate {
+    pub fn poll(&mut self, session: &mut EditorSession) -> BuildUpdate {
         let completions = self.poll_completions(session);
         let mut update = BuildUpdate {
             refresh_hints: completions.refresh_hints,
@@ -38,36 +46,12 @@ impl BuildService {
             let follow_up = self.take_follow_up(event.job_id());
             let succeeded = match event {
                 BuildEvent::ScriptsBuilt { job_id, outcome } => {
-                    let assembly = outcome.script_assembly_path.clone();
-                    let warning = outcome.descriptor_warning.clone();
-                    let result =
-                        crate::script_build::apply_script_build(session, outcome, |session| {
-                            let result = crate::play_runtime::exit_play(
-                                session,
-                                || render.clear_timeline_scrub(),
-                                |world| render.restore_play_world(world),
-                            );
-                            if result.is_ok() {
-                                render.request_viewport(VIEWPORT_SETTLE_FRAME_REQUESTS);
-                            }
-                            result
-                        });
-                    update.extend_hints(&result.refresh_hints);
-                    if result.is_success() {
-                        session.complete_job(job_id, result.message);
-                        update.extension_reload = Some(EditorExtensionReload {
-                            assembly: Some(assembly),
-                        });
-                        update.warnings.extend(warning);
-                        true
-                    } else {
-                        session.fail_job(
-                            job_id,
-                            result.error_kind.unwrap_or(EditorCommandErrorKind::State),
-                            result.message,
-                        );
-                        false
-                    }
+                    update.pending_script = Some(PendingScriptBuild {
+                        job_id,
+                        outcome,
+                        follow_up,
+                    });
+                    false
                 }
                 BuildEvent::NativePluginsBuilt { .. } => {
                     update.extension_reload = Some(EditorExtensionReload { assembly: None });
@@ -85,6 +69,17 @@ impl BuildService {
             }
         }
         update
+    }
+
+    /// Start a completed script build's follow-up after its callbacks ran.
+    pub fn continue_pending_builds(
+        &mut self,
+        session: &mut EditorSession,
+        update: &mut BuildUpdate,
+    ) {
+        if let Some(follow_up) = update.ready_follow_up.take() {
+            self.continue_build(session, follow_up, update);
+        }
     }
 
     fn continue_build(
@@ -127,6 +122,38 @@ impl BuildService {
 }
 
 impl BuildUpdate {
+    /// A successful script outcome may stop Play and run editor code. Complete
+    /// it with neither the session nor the build service borrowed, before the
+    /// old editor code is reloaded.
+    pub fn complete_script_builds(
+        &mut self,
+        session: &RefCell<EditorSession>,
+        stop_play: impl FnOnce() -> Result<EditorCommandResult, String>,
+    ) {
+        let Some(pending) = self.pending_script.take() else {
+            return;
+        };
+        let assembly = pending.outcome.script_assembly_path.clone();
+        let warning = pending.outcome.descriptor_warning.clone();
+        let result = crate::script_build::apply_script_build(session, pending.outcome, stop_play);
+        self.extend_hints(&result.refresh_hints);
+        let mut session = session.borrow_mut();
+        if result.is_success() {
+            session.complete_job(pending.job_id, result.message);
+            self.extension_reload = Some(EditorExtensionReload {
+                assembly: Some(assembly),
+            });
+            self.warnings.extend(warning);
+            self.ready_follow_up = Some(pending.follow_up);
+        } else {
+            session.fail_job(
+                pending.job_id,
+                result.error_kind.unwrap_or(EditorCommandErrorKind::State),
+                result.message,
+            );
+        }
+    }
+
     fn extend_hints(&mut self, hints: &[EditorRefreshHint]) {
         for hint in hints {
             if !self.refresh_hints.contains(hint) {

@@ -1,8 +1,8 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use acacia_editor::dock::controller::DockState;
-use acacia_editor::play::{PlayError, PlaySessionState, PlayViewport};
+use acacia_editor::play::{PlayError, PlayViewport};
 use acacia_editor::session::{EditorCommandResult, EditorSession, PlayStatus};
 use acacia_editor_protocol::routes::PlayAction;
 
@@ -16,6 +16,15 @@ use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUEST
 
 mod workflow;
 pub use workflow::{PlayBuildProgress, RebuildDecision};
+
+/// Which stop hooks this presentation still owes, independently of whether a
+/// backend has already died. Clones share the same delivery state.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PlayHooks {
+    Edit,
+    Active,
+    Exiting,
+}
 
 /// Projects the session-owned play lifecycle onto the visible editor surfaces.
 ///
@@ -32,6 +41,7 @@ pub struct PlayPresentation {
     replaced_tab: Rc<RefCell<Option<String>>>,
     /// Where the play-mode hooks run.
     events: Rc<EditorEvents>,
+    hooks: Rc<Cell<PlayHooks>>,
 }
 
 impl PlayPresentation {
@@ -48,6 +58,13 @@ impl PlayPresentation {
             dock: Rc::clone(dock),
             replaced_tab: Rc::default(),
             events: Rc::clone(events),
+            hooks: Rc::new(Cell::new(
+                if session.borrow().play_session_state().can_enter() {
+                    PlayHooks::Edit
+                } else {
+                    PlayHooks::Active
+                },
+            )),
         }
     }
 
@@ -237,6 +254,7 @@ impl PlayPresentation {
         let entering = self.session.borrow().play_session_state().can_enter();
         if entering {
             self.render.clear_timeline_scrub();
+            self.hooks.set(PlayHooks::Active);
             self.events
                 .run_hooks(PlayModeHook::ExitingEditMode, &self.session);
         }
@@ -256,8 +274,7 @@ impl PlayPresentation {
         // unless the cleanup could not stop the runtime: the next Stop then
         // finishes the transition and runs the hooks.
         if entering && result.is_err() && self.session.borrow().play_session_state().can_enter() {
-            self.events
-                .run_hooks(PlayModeHook::EnteringEditMode, &self.session);
+            self.entered_edit();
         }
         let result = result?;
 
@@ -273,20 +290,54 @@ impl PlayPresentation {
 
     /// Give the Game View's tab back to the panel Play replaced, once Play has
     /// stopped. A tab the user picked while it ran stays, as does the Game
-    /// View when Play began on it. Returns whether the dock changed.
+    /// View when Play began on it. Returns whether the dock or a pending hook
+    /// lifecycle changed, so a tick publishes edits made by those hooks.
     pub fn restore_tab_after_play(&self) -> bool {
         if !self.session.borrow().play_session_state().can_enter() {
+            if self.hooks.get() == PlayHooks::Edit {
+                self.hooks.set(PlayHooks::Active);
+            }
             return false;
         }
-        let Some(panel) = self.replaced_tab.borrow_mut().take() else {
-            return false;
+        // A crash has already stopped the backend. Finish its hooks before the
+        // next event delivery or code reload, even when no tab was replaced.
+        let hooks_pending = self.hooks.get() != PlayHooks::Edit;
+        self.begin_stop();
+        if !self.session.borrow().play_session_state().can_enter() {
+            return hooks_pending;
+        }
+        let restored = {
+            let panel = self.replaced_tab.borrow_mut().take();
+            panel.is_some_and(|panel| {
+                let mut dock = self.dock.borrow_mut();
+                let restored =
+                    dock.select_panel_in_place_of(&panel, acacia_editor::panels::GAME_VIEW);
+                if restored {
+                    self.save_dock(&dock);
+                }
+                restored
+            })
         };
-        let mut dock = self.dock.borrow_mut();
-        let restored = dock.select_panel_in_place_of(&panel, acacia_editor::panels::GAME_VIEW);
-        if restored {
-            self.save_dock(&dock);
+        self.entered_edit();
+        restored || hooks_pending
+    }
+
+    fn begin_stop(&self) {
+        let stopping = self.session.borrow().play_session_state().can_stop();
+        if self.hooks.get() != PlayHooks::Exiting
+            && (self.hooks.get() == PlayHooks::Active || stopping)
+        {
+            self.hooks.set(PlayHooks::Exiting);
+            self.events
+                .run_hooks(PlayModeHook::ExitingPlayMode, &self.session);
         }
-        restored
+    }
+
+    fn entered_edit(&self) {
+        if self.hooks.replace(PlayHooks::Edit) != PlayHooks::Edit {
+            self.events
+                .run_hooks(PlayModeHook::EnteringEditMode, &self.session);
+        }
     }
 
     fn save_dock(&self, dock: &DockState) {
@@ -305,13 +356,9 @@ impl PlayPresentation {
     /// and give back the tab Play replaced.
     pub fn exit(&self) -> Result<EditorCommandResult, String> {
         self.cancel_build_check();
-        let state = self.session.borrow().play_session_state();
-        let stopping = state.can_stop();
-        // A stop that failed part way left Play stopping and has told the
-        // code already, so its retry does not tell it again.
-        if stopping && state != PlaySessionState::Stopping {
-            self.events
-                .run_hooks(PlayModeHook::ExitingPlayMode, &self.session);
+        let stopping = self.session.borrow().play_session_state().can_stop();
+        if stopping {
+            self.begin_stop();
         }
         let result = exit_play(
             &mut self.session.borrow_mut(),
@@ -320,23 +367,25 @@ impl PlayPresentation {
         );
         if result.is_ok() {
             self.render.request_viewport(VIEWPORT_SETTLE_FRAME_REQUESTS);
-            self.restore_tab_after_play();
         }
         // Also after a stop that failed part way, once Play is no longer running.
         if stopping && self.session.borrow().play_session_state().can_enter() {
-            self.events
-                .run_hooks(PlayModeHook::EnteringEditMode, &self.session);
+            self.restore_tab_after_play();
         }
         result
     }
 
     /// Pause through the canonical session command and project the new chrome.
     pub fn pause(&self) -> Result<EditorCommandResult, String> {
-        self.session.borrow_mut().pause_play_mode()
+        let result = self.session.borrow_mut().pause_play_mode();
+        self.restore_tab_after_play();
+        result
     }
 
     pub fn resume(&self) -> Result<EditorCommandResult, String> {
-        self.session.borrow_mut().resume_play_mode()
+        let result = self.session.borrow_mut().resume_play_mode();
+        self.restore_tab_after_play();
+        result
     }
 
     /// Step one or more frames through the canonical session command, then
@@ -354,6 +403,7 @@ impl PlayPresentation {
             let viewport = surface.map(|surface| surface.play_viewport(session.play_viewport()));
             session.step_play_frame(frames.max(1), viewport)
         };
+        self.restore_tab_after_play();
         let (result, frame) = stepped?;
         // What the editor cannot show of the frame, such as a node the game
         // spawned, goes to the console as a tick reports it, and the step

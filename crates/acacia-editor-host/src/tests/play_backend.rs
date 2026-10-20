@@ -10,6 +10,7 @@ pub(crate) struct Backend {
     pub(crate) fail_step: bool,
     pub(crate) steps: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     pub(crate) fail_enter: bool,
+    pub(crate) fail_exit: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// Every viewport the session sent, oldest first.
     pub(crate) viewports: std::sync::Arc<std::sync::Mutex<Vec<PlayViewport>>>,
     /// How many times the session asked for the running world.
@@ -50,6 +51,9 @@ impl acacia_editor::play::PlayModeBackend for Backend {
         })
     }
     fn exit(&mut self) -> Result<(), PlayError> {
+        if self.fail_exit.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(PlayError::backend("exit callback failed"));
+        }
         self.world = None;
         Ok(())
     }

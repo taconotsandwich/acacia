@@ -5,27 +5,29 @@ use acacia_editor::session::{
     EditorSession, ScriptChangePolicy, ScriptReloadState,
 };
 use acacia_editor::state::ConsoleEntry;
+use std::cell::RefCell;
 use std::path::Path;
 
 pub fn apply_script_build(
-    session: &mut EditorSession,
+    session: &RefCell<EditorSession>,
     outcome: BuildOutcome,
-    stop_play: impl FnOnce(&mut EditorSession) -> Result<EditorCommandResult, String>,
+    stop_play: impl FnOnce() -> Result<EditorCommandResult, String>,
 ) -> EditorCommandResult {
-    let build_result = session.apply_script_build_result(Ok(outcome));
+    let mut state = session.borrow_mut();
+    let build_result = state.apply_script_build_result(Ok(outcome));
     if build_result.status == EditorCommandStatus::Failed {
         return build_result;
     }
 
-    let play_status = session.play_status();
+    let play_status = state.play_status();
     if !play_status.backend_active || !play_status.scripts_loaded {
-        session.set_script_reload_state(ScriptReloadState::Idle);
+        state.set_script_reload_state(ScriptReloadState::Idle);
         return build_result;
     }
 
-    if session.script_reload_locked() {
-        session.set_script_reload_state(ScriptReloadState::ReloadPending);
-        session.push_console_entry(ConsoleEntry::warn(
+    if state.script_reload_locked() {
+        state.set_script_reload_state(ScriptReloadState::ReloadPending);
+        state.push_console_entry(ConsoleEntry::warn(
             "Script reload is locked; reload remains pending.",
             "script reload pending",
         ));
@@ -35,8 +37,8 @@ pub fn apply_script_build(
         );
     }
 
-    match session.script_change_policy() {
-        ScriptChangePolicy::ReloadAndContinue => match reload_play_scripts(session) {
+    match state.script_change_policy() {
+        ScriptChangePolicy::ReloadAndContinue => match reload_play_scripts(&mut state) {
             Ok(reload) => merge_script_reload_message(build_result, &reload.message),
             Err(message) => EditorCommandResult::failed(
                 format!("C# scripts built, but script reload failed: {message}"),
@@ -50,8 +52,8 @@ pub fn apply_script_build(
             ),
         },
         ScriptChangePolicy::ReloadAfterPlay => {
-            session.set_script_reload_state(ScriptReloadState::ReloadPending);
-            session.push_console_entry(ConsoleEntry::info(
+            state.set_script_reload_state(ScriptReloadState::ReloadPending);
+            state.push_console_entry(ConsoleEntry::info(
                 "Script reload deferred until play mode exits.",
                 "script reload pending",
             ));
@@ -60,36 +62,41 @@ pub fn apply_script_build(
                 "Script reload pending until play mode exits.",
             )
         }
-        ScriptChangePolicy::StopPlayAndReload => match stop_play(session) {
-            Ok(_) => {
-                session.set_script_reload_state(ScriptReloadState::Idle);
-                session.push_console_entry(ConsoleEntry::info(
-                    "Stopped play mode; rebuilt scripts will load on the next play session.",
-                    "script reload after stop",
-                ));
-                merge_script_reload_message(
-                    build_result,
-                    "Stopped play mode; rebuilt scripts will load on next play.",
-                )
+        ScriptChangePolicy::StopPlayAndReload => {
+            drop(state);
+            let stopped = stop_play();
+            let mut state = session.borrow_mut();
+            match stopped {
+                Ok(_) => {
+                    state.set_script_reload_state(ScriptReloadState::Idle);
+                    state.push_console_entry(ConsoleEntry::info(
+                        "Stopped play mode; rebuilt scripts will load on the next play session.",
+                        "script reload after stop",
+                    ));
+                    merge_script_reload_message(
+                        build_result,
+                        "Stopped play mode; rebuilt scripts will load on next play.",
+                    )
+                }
+                Err(err) => {
+                    state.set_script_reload_state(ScriptReloadState::ReloadFailed);
+                    state.push_console_entry(ConsoleEntry::error(
+                        format!("StopPlayAndReload failed: {err}"),
+                        "script reload failed",
+                    ));
+                    EditorCommandResult::failed(
+                        format!("C# scripts built, but stopping play failed: {err}"),
+                        "scripting",
+                        EditorCommandErrorKind::State,
+                        vec![
+                            EditorRefreshHint::Console,
+                            EditorRefreshHint::Project,
+                            EditorRefreshHint::Jobs,
+                        ],
+                    )
+                }
             }
-            Err(err) => {
-                session.set_script_reload_state(ScriptReloadState::ReloadFailed);
-                session.push_console_entry(ConsoleEntry::error(
-                    format!("StopPlayAndReload failed: {err}"),
-                    "script reload failed",
-                ));
-                EditorCommandResult::failed(
-                    format!("C# scripts built, but stopping play failed: {err}"),
-                    "scripting",
-                    EditorCommandErrorKind::State,
-                    vec![
-                        EditorRefreshHint::Console,
-                        EditorRefreshHint::Project,
-                        EditorRefreshHint::Jobs,
-                    ],
-                )
-            }
-        },
+        }
     }
 }
 

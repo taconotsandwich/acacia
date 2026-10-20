@@ -1,4 +1,5 @@
 use super::*;
+use crate::render_coordinator::RenderCoordinator;
 
 fn render() -> RenderCoordinator {
     use crate::render_coordinator::VisibleRenderers;
@@ -17,9 +18,11 @@ fn render() -> RenderCoordinator {
 fn successful_script_completion_reports_warning_and_play_once_but_cancelled_completion_does_neither(
 ) {
     for cancelled in [false, true] {
-        let mut session = EditorSession::new();
-        let job_id = session.enqueue_job(EditorJobKind::BuildScripts, "Build Scripts");
-        session.start_job(job_id);
+        let session = RefCell::new(EditorSession::new());
+        let job_id = session
+            .borrow_mut()
+            .enqueue_job(EditorJobKind::BuildScripts, "Build Scripts");
+        session.borrow_mut().start_job(job_id);
         let mut service = BuildService::new();
         service.active = Some(ActiveBuild {
             job_id,
@@ -29,28 +32,22 @@ fn successful_script_completion_reports_warning_and_play_once_but_cancelled_comp
         });
         service.follow_up = Some((job_id, BuildFollowUp::Play));
         if cancelled {
-            assert!(service.cancel_job(&mut session, job_id));
+            assert!(service.cancel_job(&mut session.borrow_mut(), job_id));
         }
         service
             .script_tx
             .send(BuildScriptsCompletion::Success {
                 job_id,
                 outcome: BuildOutcome {
-                    output_dir: "/tmp/workflow-output".into(),
-                    behaviors: Vec::new(),
-                    reference_metadata:
-                        acacia_editor::state::SerializedReferenceEditorMetadata::from_field_map(
-                            &Default::default(),
-                        ),
-                    info_message: "Built scripts".into(),
                     descriptor_warning: Some("Missing field descriptors".into()),
                     descriptor_level: Some(acacia_editor::state::ConsoleLevel::Warn),
-                    script_assembly_path: "/tmp/workflow-output/GameAssembly.dll".into(),
+                    ..script_outcome()
                 },
             })
             .unwrap();
-        let render = render();
-        let update = service.poll(&mut session, &render);
+        let mut update = service.poll(&mut session.borrow_mut());
+        update.complete_script_builds(&session, || panic!("no Play session is active"));
+        service.continue_pending_builds(&mut session.borrow_mut(), &mut update);
         assert_eq!(update.enter_play, !cancelled);
         assert_eq!(update.extension_reload.is_some(), !cancelled);
         assert!(update.declarations.is_none());
@@ -63,7 +60,7 @@ fn successful_script_completion_reports_warning_and_play_once_but_cancelled_comp
             }
         );
         assert_eq!(
-            job_status(&session, job_id),
+            job_status(&session.borrow(), job_id),
             Some(if cancelled {
                 EditorJobStatus::Cancelled
             } else {
@@ -71,7 +68,7 @@ fn successful_script_completion_reports_warning_and_play_once_but_cancelled_comp
             })
         );
         assert!(!service.is_building());
-        let next = service.poll(&mut session, &render);
+        let next = service.poll(&mut session.borrow_mut());
         assert!(!next.enter_play);
         assert!(next.extension_reload.is_none());
         assert!(next.warnings.is_empty());
@@ -114,4 +111,121 @@ enabled = []
     assert!(!service.is_building());
     assert!(service.follow_up.is_none());
     assert!(session.jobs().is_empty());
+}
+#[test]
+fn script_rebuild_runs_stop_hooks_before_the_old_editor_code_disconnects() {
+    use crate::editor_events::{tests::Recorder, EditorEvents};
+    use crate::play_presentation::PlayPresentation;
+    use crate::test_play_backend::{session, Backend};
+    use acacia_editor::dock::controller::DockState;
+    use acacia_editor::session::ScriptChangePolicy;
+    use std::{cell::RefCell, rc::Rc};
+
+    let session = Rc::new(RefCell::new(session(Backend::default())));
+    session
+        .borrow_mut()
+        .set_script_change_policy(ScriptChangePolicy::StopPlayAndReload);
+    let render = render();
+    let events = Rc::new(EditorEvents::default());
+    let code = Recorder::new(&session);
+    events.connect(code.clone(), &session.borrow());
+    let play = PlayPresentation::new(
+        &session,
+        &render,
+        &Rc::new(RefCell::new(DockState::new())),
+        &events,
+    );
+    play.enter(None).unwrap();
+    events.deliver(&session);
+    code.take();
+
+    let job_id = session
+        .borrow_mut()
+        .enqueue_job(EditorJobKind::BuildScripts, "Build Scripts");
+    session.borrow_mut().start_job(job_id);
+    let mut service = BuildService::new();
+    service.active = Some(ActiveBuild {
+        job_id,
+        kind: BuildKind::Scripts,
+        cancel: BuildCancelHandle::new(),
+        worker: None,
+    });
+    service
+        .script_tx
+        .send(BuildScriptsCompletion::Success {
+            job_id,
+            outcome: script_outcome(),
+        })
+        .unwrap();
+    let mut update = service.poll(&mut session.borrow_mut());
+    update.complete_script_builds(&session, || play.exit());
+    service.continue_pending_builds(&mut session.borrow_mut(), &mut update);
+    assert!(update.extension_reload.is_some());
+    assert!(session.borrow().play_session_state().can_enter());
+    assert_eq!(
+        code.take(),
+        [
+            "hook exitingPlayMode in Playing",
+            "hook enteringEditMode in Edit",
+        ]
+    );
+    update.complete_script_builds(&session, || panic!("the outcome was already completed"));
+    play.restore_tab_after_play();
+    assert!(code.take().is_empty());
+    events.disconnect();
+    events.deliver(&session);
+    assert!(code.take().is_empty());
+    render.shutdown();
+}
+
+fn script_outcome() -> BuildOutcome {
+    BuildOutcome {
+        output_dir: "/tmp/workflow-output".into(),
+        behaviors: Vec::new(),
+        reference_metadata: acacia_editor::state::SerializedReferenceEditorMetadata::from_field_map(
+            &Default::default(),
+        ),
+        info_message: "Built scripts".into(),
+        descriptor_warning: None,
+        descriptor_level: None,
+        script_assembly_path: "/tmp/workflow-output/GameAssembly.dll".into(),
+    }
+}
+
+#[test]
+fn reload_policies_and_the_reload_lock_do_not_stop_play() {
+    use crate::test_play_backend::{session, Backend};
+    use acacia_editor::session::{ScriptChangePolicy, ScriptReloadState};
+
+    for (policy, locked, expected) in [
+        (
+            ScriptChangePolicy::ReloadAndContinue,
+            false,
+            ScriptReloadState::Idle,
+        ),
+        (
+            ScriptChangePolicy::ReloadAfterPlay,
+            false,
+            ScriptReloadState::ReloadPending,
+        ),
+        (
+            ScriptChangePolicy::StopPlayAndReload,
+            true,
+            ScriptReloadState::ReloadPending,
+        ),
+    ] {
+        let session = RefCell::new(session(Backend::default()));
+        session.borrow_mut().set_script_change_policy(policy);
+        session.borrow_mut().enter_play_mode().unwrap();
+        if locked {
+            session.borrow_mut().lock_script_reload();
+        }
+        let result = crate::script_build::apply_script_build(&session, script_outcome(), || {
+            panic!("this policy or reload lock must keep Play running")
+        });
+        assert!(result.is_success(), "{result:?}");
+        assert!(session.borrow().play_session_state().is_active());
+        assert_eq!(session.borrow().script_reload_state(), expected);
+        session.borrow_mut().exit_play_mode().unwrap();
+    }
 }

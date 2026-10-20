@@ -222,7 +222,7 @@ impl BackgroundWorkCoordinator {
         if state.logs.drain_into(session, 256) > 0 {
             update.refresh_hints.push(EditorRefreshHint::Console);
         }
-        update.builds = state.builds.poll(session, render);
+        update.builds = state.builds.poll(session);
         update.is_building = state.builds.is_building();
         let imports = state
             .import_watcher
@@ -290,6 +290,28 @@ impl BackgroundWorkCoordinator {
             watcher.shutdown();
         }
         state.project_windows.reap_finished();
+    }
+
+    /// Finish callback-capable script outcomes after the background tick has
+    /// released its borrows, and before editor extensions are reloaded.
+    pub fn complete_script_builds(
+        &self,
+        update: &mut BackgroundWorkUpdate,
+        session: &RefCell<EditorSession>,
+        play: &crate::play_presentation::PlayPresentation,
+    ) {
+        update
+            .builds
+            .complete_script_builds(session, || play.exit());
+        let mut owner = self.state.borrow_mut();
+        if let Some(state) = owner.as_mut() {
+            state
+                .builds
+                .continue_pending_builds(&mut session.borrow_mut(), &mut update.builds);
+            update.is_building = state.builds.is_building();
+        } else {
+            update.is_building = false;
+        }
     }
 }
 

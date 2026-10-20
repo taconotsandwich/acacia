@@ -92,7 +92,9 @@ fn run_build(
             std::time::Instant::now() < deadline,
             "build worker did not settle"
         );
-        let mut update = work.poll(&mut session.borrow_mut(), services.render());
+        let mut update = work.poll(&mut session.borrow_mut());
+        update.complete_script_builds(session, || services.play_presentation().exit());
+        work.continue_pending_builds(&mut session.borrow_mut(), &mut update);
         update.complete_extensions(services);
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
