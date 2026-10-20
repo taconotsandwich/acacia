@@ -55,6 +55,9 @@ const PLACEHOLDER_ALPHA: f32 = 0.5;
 #[derive(Clone)]
 pub(super) struct TextInputPaintState<'a> {
     pub(super) shaped: Option<&'a ShapedText>,
+    /// The displayed line may be a placeholder while the editable value is
+    /// empty. It still supplies the baseline the painted caret moves with.
+    pub(super) display_shaped: Option<&'a ShapedText>,
     pub(super) text: &'a str,
     pub(super) focused: bool,
     pub(super) caret: usize,
@@ -398,10 +401,11 @@ pub(super) fn append_control_parts(
         Some(ControlKind::TextInput) if text_input.focused => {
             let layout = text_layout;
             let shaped = text_input.shaped;
+            let baseline_shaped = shaped.or(text_input.display_shaped);
             let line_height = style.line_height.resolve(style.font_size);
             let line = text_input_line(layout, style.text_align, line_height, shaped);
             let mut push_text_rect = |rect: UiRectInstance, top: f32| {
-                let baseline = shaped
+                let baseline = baseline_shaped
                     .and_then(|shaped| {
                         shaped
                             .lines

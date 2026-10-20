@@ -316,3 +316,36 @@ fn multiline_caret_keeps_its_line_with_fractional_line_heights() {
         assert!(geometry.control_rect_baselines.values().all(|value| *value == baseline));
     }
 }
+
+#[test]
+fn placeholder_caret_follows_the_display_baseline_without_using_hint_text() {
+    for markup in [
+        r#"<input id="f" placeholder="NAME">"#,
+        r#"<textarea id="f" placeholder="NAME"></textarea>"#,
+    ] {
+        let html = format!(r#"<style>
+            html, body {{ width:100%; height:100%; margin:0; padding:0; }}
+            #f {{ width:200px; height:60px; padding:0; border-width:0;
+                  font-size:20px; line-height:24px; text-align:center;
+                  translate:0 0.4px; }}
+            </style>{markup}"#);
+        let (mut world, entity) = input_canvas(&html, 300, 100);
+        let input = node_index(&world, entity, "#f");
+        placeholder_frame(&mut world);
+        pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
+        pointer_frame(&mut world, [20.0, 14.0], &[]);
+        placeholder_frame(&mut world);
+        let state = canvas(&world, entity);
+        let geometry = state.geometry_cache.get(input).unwrap();
+        let baseline = geometry.text_baselines[&0];
+        let caret = crate::systems::controls::text_input_caret_rect(&state, input).unwrap();
+        assert_close(geometry.control_rects[0].position[0], caret.x, "empty-value caret x");
+        assert_eq!(state.selection().caret(), 0);
+        let hit = crate::systems::controls::text_input_hit(
+            &state, input, [caret.x, caret.y + caret.height * 0.5],
+        ).unwrap();
+        assert_eq!(hit.offset, 0, "the placeholder remains display text");
+        assert_eq!(geometry.control_rect_baselines.get(&0).copied(), Some(baseline),
+            "the caret must follow the displayed placeholder line for {markup}");
+    }
+}
