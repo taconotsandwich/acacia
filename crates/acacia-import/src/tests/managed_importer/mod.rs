@@ -58,6 +58,42 @@ fn managed_importer_runs_in_the_worker_and_writes_its_main_artifact() {
 }
 
 #[test]
+fn editor_only_apis_throw_in_the_worker_and_leave_it_usable() {
+    let importer = ImporterFixture::build_source(1, include_str!("worker_editor_api_importer.cs"));
+    let project = Project::new();
+    let mut pipeline = project.pipeline(&importer);
+
+    for operation in ["windows", "selection", "scene"] {
+        write(&project.source, operation);
+        let failure = pipeline
+            .import_file(&project.source)
+            .expect_err("an editor-only API must throw inside the worker");
+        assert_eq!(failure.kind(), crate::ImportFailureKind::ImporterRejected);
+        assert!(
+            failure
+                .message()
+                .contains("EditorBridgeUnavailableException"),
+            "{operation}: {failure}"
+        );
+        assert!(
+            failure
+                .message()
+                .contains("editor bridge has not been installed"),
+            "{operation}: {failure}"
+        );
+        assert!(pipeline.manifest().get(&project.source_key()).is_none());
+    }
+
+    write(&project.source, "valid");
+    let outcome = pipeline
+        .import_file(&project.source)
+        .expect("the worker remains usable after rejecting editor-only API calls");
+    assert!(outcome.executed);
+    assert_eq!(read_output(&pipeline, outcome.asset_id), "worker survived");
+    pipeline.shutdown().expect("stop the import worker");
+}
+
+#[test]
 fn importer_version_change_reimports() {
     let first = ImporterFixture::build(1);
     let second = ImporterFixture::build(2);
@@ -179,10 +215,14 @@ impl ImporterFixture {
     /// The project lives outside the workspace so the workspace's
     /// `Directory.Build.props` does not apply to it.
     fn build(version: u32) -> Self {
+        Self::build_source(version, IMPORTER_SOURCE)
+    }
+
+    fn build_source(version: u32, source: &str) -> Self {
         let dir = tempfile::tempdir().expect("create the C# fixture project directory");
         let project = dir.path().join("fixture.csproj");
         write(&project, &fixture_project(&managed_editor_dir()));
-        write(&dir.path().join("CsvTableImporter.cs"), IMPORTER_SOURCE);
+        write(&dir.path().join("CsvTableImporter.cs"), source);
         write(
             &dir.path().join("FixtureVersion.cs"),
             &format!(

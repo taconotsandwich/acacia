@@ -24,6 +24,9 @@ pub enum EditorProjectError {
     #[error(transparent)]
     Import(#[from] acacia_import::ImportFailure),
 
+    #[error("managed importers: {0}")]
+    ManagedImporters(String),
+
     #[error(transparent)]
     State(#[from] crate::state::EditorStateError),
 

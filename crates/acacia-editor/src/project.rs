@@ -87,6 +87,9 @@ mod import_settings;
 mod journal;
 #[path = "project/lifecycle.rs"]
 mod lifecycle;
+#[path = "project/managed_importers.rs"]
+mod managed_importers;
+pub use managed_importers::resolve_editor_dotnet_dir;
 #[path = "project/material_inspector.rs"]
 mod material_inspector;
 #[path = "project/native_plugin_freshness.rs"]

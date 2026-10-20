@@ -2,7 +2,7 @@ use std::path::Path;
 
 use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore, ProjectImportWrite};
 use acacia_core::AssetId;
-use acacia_import::{HostPluginRole, ImportFailure, ProjectImportService, RegistryValidationMode};
+use acacia_import::{HostPluginRole, ProjectImportService, RegistryValidationMode};
 
 use super::super::EditorProjectError;
 
@@ -14,11 +14,7 @@ pub(crate) fn project_import_service_for_project(
     // `HostPluginRole` only decides whether importer plugins are built for a
     // dedicated server, and the editor is not one. Every non-server role loads
     // the same importer set.
-    Ok(project_import_service_for_project_target(
-        project_dir,
-        HostPluginRole::Client,
-        &target,
-    )?)
+    project_import_service_for_project_target(project_dir, HostPluginRole::Client, &target)
 }
 
 /// What opening a project had to do about the editor's own import target.
@@ -100,28 +96,21 @@ pub(crate) fn project_import_service_for_project_target(
     project_dir: &Path,
     role: HostPluginRole,
     target: &ImportTarget,
-) -> Result<ProjectImportService, ImportFailure> {
-    #[cfg(not(any(test, feature = "import-worker-fixtures")))]
-    {
-        ProjectImportService::open_with_registry_validation_mode(
-            project_dir,
-            role,
-            target,
-            RegistryValidationMode::TolerateUnbound,
-            acacia_import::ImportPreparationControl::default(),
-        )
-    }
+) -> Result<ProjectImportService, EditorProjectError> {
+    let control = acacia_import::ImportPreparationControl::default();
     #[cfg(any(test, feature = "import-worker-fixtures"))]
-    {
-        let executable = fixture_worker_executable();
-        ProjectImportService::open_with_worker_and_registry_validation_mode(
-            project_dir,
-            role,
-            target,
-            &executable,
-            RegistryValidationMode::TolerateUnbound,
-        )
-    }
+    let control = acacia_import::ImportPreparationControl {
+        worker: Some(fixture_worker_executable()),
+        ..control
+    };
+    Ok(ProjectImportService::open_with_managed_importers(
+        project_dir,
+        role,
+        target,
+        RegistryValidationMode::TolerateUnbound,
+        control,
+        super::super::managed_importers::managed_importer_runtime(project_dir)?,
+    )?)
 }
 
 /// Locate the prebuilt import fixture worker.

@@ -16,6 +16,7 @@ mod managed;
 mod platform;
 #[path = "build/process.rs"]
 mod process;
+pub(in crate::project) use managed::load_metadata_assemblies;
 use managed::{
     bundled_dotnet_dir, ensure_editor_engine_dll, ensure_weaver_dll, refresh_directory_build_props,
     reset_metadata_assembly_list, resolve_editor_dotnet_tools, run_script_metadata_extraction,
