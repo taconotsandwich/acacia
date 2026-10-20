@@ -141,9 +141,10 @@ impl Receiver {
 
     pub(super) fn receive(
         &mut self,
-        generation: u64,
+        descriptor: crate::FrameDescriptor,
         timeout: Duration,
     ) -> io::Result<Vec<SharedTextureMemory>> {
+        let generation = descriptor.generation();
         let deadline = Instant::now() + timeout;
         let mut payload = vec![0; MAX_PAYLOAD];
         let mut space = vec![MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(MAX_MEMORIES))];
@@ -196,12 +197,12 @@ impl Receiver {
                     fds.len()
                 )));
             }
-            if sent < generation {
+            if sent.generation() < generation {
                 continue;
             }
-            if sent > generation {
+            if sent != descriptor {
                 return Err(invalid(format!(
-                    "frame slots of ring generation {sent} came before those of {generation}"
+                    "frame slot descriptor {sent:?} does not match {descriptor:?}"
                 )));
             }
             return Ok(layouts

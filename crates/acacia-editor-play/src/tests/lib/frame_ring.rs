@@ -4,9 +4,14 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::frame_ring::{FrameRing, FrameRingError, FrameStorage, FRAME_RING_SLOTS};
+use crate::FrameDescriptor;
 
 const PRODUCER: u8 = 1;
 const CONSUMER: u8 = 2;
+
+fn descriptor(generation: u64, width: u32, height: u32) -> FrameDescriptor {
+    FrameDescriptor::new(generation, width, height).unwrap()
+}
 
 fn ring_path(dir: &tempfile::TempDir, name: &str) -> std::path::PathBuf {
     dir.path().join(name)
@@ -22,8 +27,8 @@ fn publish(ring: &FrameRing, fill: u8) -> u64 {
 fn consumer_takes_the_newest_ready_frame_it_has_not_shown() {
     let dir = tempfile::tempdir().unwrap();
     let path = ring_path(&dir, "ring");
-    let editor = FrameRing::create(&path, 1, 8, 4, FrameStorage::Memory).unwrap();
-    let child = FrameRing::open(&path, 1).unwrap();
+    let editor = FrameRing::create(&path, descriptor(1, 8, 4), FrameStorage::Memory).unwrap();
+    let child = FrameRing::open(&path, descriptor(1, 8, 4)).unwrap();
 
     assert!(editor.begin_read(0).is_none(), "an empty ring has no frame");
     assert_eq!(publish(&child, 1), 1);
@@ -40,8 +45,8 @@ fn consumer_takes_the_newest_ready_frame_it_has_not_shown() {
 fn producer_and_consumer_never_hold_the_same_slot() {
     let dir = tempfile::tempdir().unwrap();
     let path = ring_path(&dir, "ring");
-    let editor = FrameRing::create(&path, 1, 8, 4, FrameStorage::Memory).unwrap();
-    let child = FrameRing::open(&path, 1).unwrap();
+    let editor = FrameRing::create(&path, descriptor(1, 8, 4), FrameStorage::Memory).unwrap();
+    let child = FrameRing::open(&path, descriptor(1, 8, 4)).unwrap();
 
     publish(&child, 1);
     let read = editor.begin_read(0).unwrap();
@@ -72,8 +77,8 @@ fn producer_and_consumer_never_hold_the_same_slot() {
 fn producer_reuses_the_oldest_ready_slot_and_keeps_the_newest() {
     let dir = tempfile::tempdir().unwrap();
     let path = ring_path(&dir, "ring");
-    let editor = FrameRing::create(&path, 1, 8, 4, FrameStorage::Memory).unwrap();
-    let child = FrameRing::open(&path, 1).unwrap();
+    let editor = FrameRing::create(&path, descriptor(1, 8, 4), FrameStorage::Memory).unwrap();
+    let child = FrameRing::open(&path, descriptor(1, 8, 4)).unwrap();
 
     let mut slots = Vec::new();
     for frame in 1..=FRAME_RING_SLOTS as u8 {
@@ -94,8 +99,8 @@ fn producer_reuses_the_oldest_ready_slot_and_keeps_the_newest() {
 fn full_ring_skips_the_frame() {
     let dir = tempfile::tempdir().unwrap();
     let path = ring_path(&dir, "ring");
-    let editor = FrameRing::create(&path, 1, 8, 4, FrameStorage::Memory).unwrap();
-    let child = FrameRing::open(&path, 1).unwrap();
+    let editor = FrameRing::create(&path, descriptor(1, 8, 4), FrameStorage::Memory).unwrap();
+    let child = FrameRing::open(&path, descriptor(1, 8, 4)).unwrap();
 
     publish(&child, 1);
     let first = editor.begin_read(0).unwrap();
@@ -118,15 +123,16 @@ fn concurrent_producer_and_consumer_never_share_a_slot_or_tear_a_frame() {
     let deadline = Instant::now() + Duration::from_secs(30);
     let dir = tempfile::tempdir().unwrap();
     let path = ring_path(&dir, "ring");
-    let editor = FrameRing::create(&path, 1, 64, 32, FrameStorage::Memory).unwrap();
+    let editor = FrameRing::create(&path, descriptor(1, 64, 32), FrameStorage::Memory).unwrap();
     let holders: Arc<[AtomicU8; FRAME_RING_SLOTS]> =
         Arc::new(std::array::from_fn(|_| AtomicU8::new(0)));
 
     let producer = {
         let path = path.clone();
+        let descriptor = editor.descriptor();
         let holders = Arc::clone(&holders);
         std::thread::spawn(move || {
-            let child = FrameRing::open(&path, 1).unwrap();
+            let child = FrameRing::open(&path, descriptor).unwrap();
             let mut skipped = 0u64;
             while child.newest_sequence() < FRAMES {
                 assert!(Instant::now() < deadline, "the producer stalled");
@@ -178,19 +184,19 @@ fn generation_switch_moves_the_producer_to_the_new_ring() {
     let dir = tempfile::tempdir().unwrap();
     let old_path = ring_path(&dir, "ring-1");
     let new_path = ring_path(&dir, "ring-2");
-    let old = FrameRing::create(&old_path, 1, 8, 4, FrameStorage::Memory).unwrap();
-    let child_old = FrameRing::open(&old_path, 1).unwrap();
+    let old = FrameRing::create(&old_path, descriptor(1, 8, 4), FrameStorage::Memory).unwrap();
+    let child_old = FrameRing::open(&old_path, descriptor(1, 8, 4)).unwrap();
     publish(&child_old, 1);
 
-    let new = FrameRing::create(&new_path, 2, 64, 32, FrameStorage::Memory).unwrap();
+    let new = FrameRing::create(&new_path, descriptor(2, 64, 32), FrameStorage::Memory).unwrap();
     assert!(matches!(
-        FrameRing::open(&new_path, 1),
+        FrameRing::open(&new_path, descriptor(1, 64, 32)),
         Err(FrameRingError::Generation {
             expected: 1,
             found: 2
         })
     ));
-    let child_new = FrameRing::open(&new_path, 2).unwrap();
+    let child_new = FrameRing::open(&new_path, descriptor(2, 64, 32)).unwrap();
     assert_eq!(
         (
             child_new.generation(),
@@ -224,7 +230,7 @@ fn generation_switch_moves_the_producer_to_the_new_ring() {
 fn mapping_with_a_wrong_magic_or_version_is_rejected() {
     let dir = tempfile::tempdir().unwrap();
     let path = ring_path(&dir, "ring");
-    let _editor = FrameRing::create(&path, 1, 8, 4, FrameStorage::Memory).unwrap();
+    let _editor = FrameRing::create(&path, descriptor(1, 8, 4), FrameStorage::Memory).unwrap();
 
     let patch = |offset: u64, bytes: &[u8]| {
         let mut file = std::fs::OpenOptions::new().write(true).open(&path).unwrap();
@@ -232,24 +238,24 @@ fn mapping_with_a_wrong_magic_or_version_is_rejected() {
         file.write_all(bytes).unwrap();
     };
 
-    patch(8, &3u32.to_ne_bytes());
+    patch(8, &4u32.to_ne_bytes());
     assert!(matches!(
-        FrameRing::open(&path, 1),
-        Err(FrameRingError::Version { found: 3 })
+        FrameRing::open(&path, descriptor(1, 8, 4)),
+        Err(FrameRingError::Version { found: 4 })
     ));
-    patch(8, &2u32.to_ne_bytes());
-    FrameRing::open(&path, 1).expect("the restored header");
+    patch(8, &3u32.to_ne_bytes());
+    FrameRing::open(&path, descriptor(1, 8, 4)).expect("the restored header");
 
     patch(0, b"NOTARING");
     assert!(matches!(
-        FrameRing::open(&path, 1),
+        FrameRing::open(&path, descriptor(1, 8, 4)),
         Err(FrameRingError::NotARing)
     ));
 
     let short = ring_path(&dir, "short");
     std::fs::write(&short, b"ACAFRING").unwrap();
     assert!(matches!(
-        FrameRing::open(&short, 1),
+        FrameRing::open(&short, descriptor(1, 8, 4)),
         Err(FrameRingError::NotARing)
     ));
 }
@@ -261,7 +267,7 @@ fn ring_refuses_to_replace_an_existing_file() {
     std::fs::write(&path, b"keep").unwrap();
 
     assert!(matches!(
-        FrameRing::create(&path, 1, 8, 4, FrameStorage::Memory),
+        FrameRing::create(&path, descriptor(1, 8, 4), FrameStorage::Memory),
         Err(FrameRingError::Io(_))
     ));
     assert_eq!(std::fs::read(&path).unwrap(), b"keep");
@@ -274,7 +280,7 @@ fn only_the_user_who_made_a_ring_can_read_or_write_its_file() {
 
     let dir = tempfile::tempdir().unwrap();
     let path = ring_path(&dir, "ring");
-    let _editor = FrameRing::create(&path, 1, 8, 4, FrameStorage::Memory).unwrap();
+    let _editor = FrameRing::create(&path, descriptor(1, 8, 4), FrameStorage::Memory).unwrap();
 
     let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode, 0o600, "the ring file's mode is {mode:o}");
@@ -284,8 +290,8 @@ fn only_the_user_who_made_a_ring_can_read_or_write_its_file() {
 fn an_unlinked_ring_leaves_no_file_and_both_sides_keep_their_mappings() {
     let dir = tempfile::tempdir().unwrap();
     let path = ring_path(&dir, "ring");
-    let mut editor = FrameRing::create(&path, 1, 8, 4, FrameStorage::Memory).unwrap();
-    let child = FrameRing::open(&path, 1).unwrap();
+    let mut editor = FrameRing::create(&path, descriptor(1, 8, 4), FrameStorage::Memory).unwrap();
+    let child = FrameRing::open(&path, descriptor(1, 8, 4)).unwrap();
 
     editor.unlink().unwrap();
 
@@ -325,8 +331,8 @@ fn rings_live_in_the_runtime_directory_the_session_names() {
 
 fn gpu_rings(dir: &tempfile::TempDir) -> (FrameRing, FrameRing) {
     let path = ring_path(dir, "gpu-ring");
-    let editor = FrameRing::create(&path, 1, 8, 4, FrameStorage::Gpu).unwrap();
-    let child = FrameRing::open(&path, 1).unwrap();
+    let editor = FrameRing::create(&path, descriptor(1, 8, 4), FrameStorage::Gpu).unwrap();
+    let child = FrameRing::open(&path, descriptor(1, 8, 4)).unwrap();
     (editor, child)
 }
 
@@ -334,9 +340,9 @@ fn gpu_rings(dir: &tempfile::TempDir) -> (FrameRing, FrameRing) {
 fn a_gpu_ring_file_holds_only_its_header() {
     let dir = tempfile::tempdir().unwrap();
     let path = ring_path(&dir, "ring");
-    let editor = FrameRing::create(&path, 1, 1920, 1080, FrameStorage::Gpu).unwrap();
+    let editor = FrameRing::create(&path, descriptor(1, 1920, 1080), FrameStorage::Gpu).unwrap();
     assert_eq!(std::fs::metadata(&path).unwrap().len(), 4096);
-    let child = FrameRing::open(&path, 1).unwrap();
+    let child = FrameRing::open(&path, editor.descriptor()).unwrap();
     assert_eq!(
         (editor.storage(), child.storage()),
         (FrameStorage::Gpu, FrameStorage::Gpu)
@@ -352,20 +358,20 @@ fn a_gpu_ring_file_holds_only_its_header() {
 fn a_ring_of_unknown_storage_is_rejected() {
     let dir = tempfile::tempdir().unwrap();
     let path = ring_path(&dir, "ring");
-    let _editor = FrameRing::create(&path, 1, 8, 4, FrameStorage::Memory).unwrap();
+    let _editor = FrameRing::create(&path, descriptor(1, 8, 4), FrameStorage::Memory).unwrap();
     let patch = |bytes: &[u8]| {
         let mut file = std::fs::OpenOptions::new().write(true).open(&path).unwrap();
-        file.seek(SeekFrom::Start(40)).unwrap();
+        file.seek(SeekFrom::Start(44)).unwrap();
         file.write_all(bytes).unwrap();
     };
 
     patch(&9u32.to_ne_bytes());
     assert!(matches!(
-        FrameRing::open(&path, 1),
+        FrameRing::open(&path, descriptor(1, 8, 4)),
         Err(FrameRingError::Storage { found: 9 })
     ));
     patch(&1u32.to_ne_bytes());
-    let child = FrameRing::open(&path, 1).expect("the restored header");
+    let child = FrameRing::open(&path, descriptor(1, 8, 4)).expect("the restored header");
     assert_eq!(child.storage(), FrameStorage::Memory);
 }
 
@@ -439,8 +445,8 @@ fn gpu_slots_committed_and_freed_late_are_never_shared() {
     let deadline = Instant::now() + Duration::from_secs(30);
     let dir = tempfile::tempdir().unwrap();
     let path = ring_path(&dir, "ring");
-    let editor = FrameRing::create(&path, 1, 8, 4, FrameStorage::Gpu).unwrap();
-    let child = Arc::new(FrameRing::open(&path, 1).unwrap());
+    let editor = FrameRing::create(&path, descriptor(1, 8, 4), FrameStorage::Gpu).unwrap();
+    let child = Arc::new(FrameRing::open(&path, descriptor(1, 8, 4)).unwrap());
     let holders: Arc<[AtomicU8; FRAME_RING_SLOTS]> =
         Arc::new(std::array::from_fn(|_| AtomicU8::new(0)));
     let (drawn, completed) = std::sync::mpsc::channel::<usize>();
@@ -507,15 +513,15 @@ fn a_resize_moves_gpu_frames_to_a_ring_of_the_next_generation() {
     let (held, _) = old.claim_read(0).unwrap();
 
     let new_path = ring_path(&dir, "gpu-ring-2");
-    let new = FrameRing::create(&new_path, 2, 64, 32, FrameStorage::Gpu).unwrap();
+    let new = FrameRing::create(&new_path, descriptor(2, 64, 32), FrameStorage::Gpu).unwrap();
     assert!(matches!(
-        FrameRing::open(&new_path, 1),
+        FrameRing::open(&new_path, descriptor(1, 64, 32)),
         Err(FrameRingError::Generation {
             expected: 1,
             found: 2
         })
     ));
-    let child_new = FrameRing::open(&new_path, 2).unwrap();
+    let child_new = FrameRing::open(&new_path, descriptor(2, 64, 32)).unwrap();
     assert_eq!(
         (
             child_new.generation(),

@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use acacia_editor_play::frame_handles::FrameHandleReceiver;
 use acacia_editor_play::ipc::{Request, Response};
-use acacia_editor_play::{PlayError, PlayModeBackend};
+use acacia_editor_play::{FrameDescriptor, PlayError, PlayModeBackend};
 
 /// How long the child waits for slot memories the editor named. They travel
 /// ahead of the request that names them, so they are there already unless
@@ -70,8 +70,8 @@ pub fn handle(
             Response::ReloadScripts(backend.reload_scripts(&project_root))
         }
         Request::SetPresent { present } => Response::Ack(backend.set_present(present)),
-        Request::ShareFrameSlots { generation } => {
-            Response::Ack(share_frame_slots(generation, backend, frames))
+        Request::ShareFrameSlots { descriptor } => {
+            Response::Ack(share_frame_slots(descriptor, backend, frames))
         }
         Request::SetRunMode { mode } => Response::Ack(backend.set_run_mode(mode)),
         Request::Poll { world } => Response::Progress(backend.poll(world)),
@@ -82,10 +82,10 @@ pub fn handle(
     }
 }
 
-/// Take the slot memories of ring `generation` off `frames` and hand them to
+/// Take the slot memories for `descriptor` off `frames` and hand them to
 /// `backend`.
 fn share_frame_slots(
-    generation: u64,
+    descriptor: FrameDescriptor,
     backend: &mut dyn PlayModeBackend,
     frames: Option<&mut FrameHandleReceiver>,
 ) -> Result<(), PlayError> {
@@ -93,7 +93,7 @@ fn share_frame_slots(
         PlayError::FramesNotShared("this play child has no frame handle channel".to_string())
     })?;
     let slots = frames
-        .receive(generation, FRAME_SLOTS_TIMEOUT)
+        .receive(descriptor, FRAME_SLOTS_TIMEOUT)
         .map_err(|error| PlayError::FramesNotShared(error.to_string()))?;
     backend.share_frame_slots(slots)
 }

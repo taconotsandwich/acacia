@@ -264,7 +264,9 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
     fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
         let call = format!(
             "set_present({}x{} @ {})",
-            present.width, present.height, present.scale
+            present.descriptor.width(),
+            present.descriptor.height(),
+            present.scale
         );
         let result = self.backend.set_present(present);
         self.note(call, ack(&result));
@@ -275,7 +277,7 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         let call = format!(
             "share_frame_slots({} slots @ generation {})",
             slots.memories.len(),
-            slots.generation
+            slots.descriptor.generation()
         );
         let result = self.backend.share_frame_slots(slots);
         self.note(call, ack(&result));

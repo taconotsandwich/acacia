@@ -1,6 +1,7 @@
 use std::any::Any;
 
-use acacia_editor::play::frame_ring::{FrameFormat, FrameRing, FrameStorage};
+use acacia_editor::play::frame_ring::{FrameRing, FrameStorage};
+use acacia_editor::play::FrameDescriptor;
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_gpu::api::TexelCopyTextureInfo;
 use acacia_gpu::{
@@ -20,7 +21,7 @@ pub(super) struct TexturePresentation {
     consumer: TextureConsumer,
     /// The generation of the ring and the sequence of the frame in it that
     /// was published last, while that frame is the one shown.
-    ring_frame: Option<(u64, u64)>,
+    ring_frame: Option<(FrameDescriptor, u64)>,
     /// The exchange over the slot textures of the ring on the GPU shown
     /// last, which publishes the session's frames where they landed.
     shared: Option<SharedSlots>,
@@ -54,7 +55,7 @@ impl TexturePresentation {
     /// is not one of `ring`'s.
     fn shown_sequence(&self, ring: &FrameRing) -> u64 {
         match self.ring_frame {
-            Some((generation, sequence)) if generation == ring.generation() => sequence,
+            Some((descriptor, sequence)) if descriptor == ring.descriptor() => sequence,
             _ => 0,
         }
     }
@@ -62,7 +63,7 @@ impl TexturePresentation {
     /// The exchange holding the frame shown.
     fn shown_frames(&self) -> &TextureConsumer {
         match (&self.shared, self.ring_frame) {
-            (Some(shared), Some((generation, _))) if shared.generation() == generation => {
+            (Some(shared), Some((descriptor, _))) if shared.descriptor() == descriptor => {
                 shared.consumer()
             }
             _ => &self.consumer,
@@ -151,9 +152,7 @@ impl ViewportRenderer {
         ring: &FrameRing,
         textures: Option<&(dyn Any + Send + Sync)>,
     ) -> Presentation {
-        let format = match ring.format() {
-            FrameFormat::Rgba8UnormSrgb => TextureFormat::Rgba8UnormSrgb,
-        };
+        let format = ring.descriptor().texture_format();
         if !self.gpu_ready() || format != self.target.format {
             return Presentation::Unavailable;
         }
@@ -215,7 +214,7 @@ impl ViewportRenderer {
             return Presentation::Unavailable;
         }
         presentation.producer.publish(slot);
-        presentation.ring_frame = Some((ring.generation(), sequence));
+        presentation.ring_frame = Some((ring.descriptor(), sequence));
         Presentation::Published(PublishedSurface {
             kind: ViewportSurfaceKind::RuntimeGameView,
             width,
@@ -230,7 +229,7 @@ impl ViewportRenderer {
         self.presentation
             .as_ref()
             .and_then(|presentation| presentation.ring_frame)
-            .is_some_and(|(generation, _)| generation == ring.generation())
+            .is_some_and(|(descriptor, _)| descriptor == ring.descriptor())
     }
 
     /// Read back the frame shown, as the UI samples it.
@@ -289,16 +288,19 @@ fn present_shared_frame(
     textures: Option<&SlotTextures>,
     shown: u64,
 ) -> Presentation {
-    let generation = ring.generation();
+    let descriptor = ring.descriptor();
     if presentation
         .shared
         .as_ref()
-        .is_none_or(|shared| shared.generation() != generation)
+        .is_none_or(|shared| shared.descriptor() != descriptor)
     {
         let Some(textures) = textures else {
             return Presentation::Unavailable;
         };
-        presentation.shared = Some(SharedSlots::new(gpu, generation, textures));
+        let Some(shared) = SharedSlots::new(gpu, descriptor, textures) else {
+            return Presentation::Unavailable;
+        };
+        presentation.shared = Some(shared);
     }
     let shared = presentation
         .shared
@@ -306,7 +308,7 @@ fn present_shared_frame(
         .expect("the ring's slots were taken above");
     match shared.publish_newest(ring, shown) {
         Ok(Some(sequence)) => {
-            presentation.ring_frame = Some((generation, sequence));
+            presentation.ring_frame = Some((descriptor, sequence));
             Presentation::Published(PublishedSurface {
                 kind: ViewportSurfaceKind::RuntimeGameView,
                 width: ring.width(),

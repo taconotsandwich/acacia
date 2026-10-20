@@ -7,6 +7,7 @@ use acacia_rhi::SharedTextureMemory;
 use crate::frame_handles::{
     FrameHandleReceiver, FrameHandleSender, SharedFrameSlots, FRAME_HANDLES_ENV,
 };
+use crate::FrameDescriptor;
 
 /// Marks this test binary, started again by a test here, as the child.
 const CHILD_ENV: &str = "ACACIA_FRAME_HANDLES_TEST_CHILD";
@@ -46,7 +47,7 @@ fn child_report(child: std::process::Child) -> Vec<String> {
 
 fn shared(generation: u64, memories: Vec<SharedTextureMemory>) -> SharedFrameSlots {
     SharedFrameSlots {
-        generation,
+        descriptor: FrameDescriptor::new(generation, 64, 32).unwrap(),
         memories,
     }
 }
@@ -66,8 +67,10 @@ fn the_child_side_of_a_frame_handle_test() {
     let mut receiver = FrameHandleReceiver::from_env()
         .expect("take the frame handle channel")
         .expect("the editor gave this child a channel");
-    let slots = receiver.receive(2, TIMEOUT).expect("receive generation 2");
-    assert_eq!(slots.generation, 2);
+    let slots = receiver
+        .receive(FrameDescriptor::new(2, 64, 32).unwrap(), TIMEOUT)
+        .expect("receive generation 2");
+    assert_eq!(slots.descriptor.generation(), 2);
     for memory in &slots.memories {
         println!(
             "frame-handles: layout {}",
@@ -76,7 +79,10 @@ fn the_child_side_of_a_frame_handle_test() {
     }
     platform::report_memories(slots.memories);
     let late = receiver
-        .receive(3, Duration::from_millis(300))
+        .receive(
+            FrameDescriptor::new(3, 64, 32).unwrap(),
+            Duration::from_millis(300),
+        )
         .expect_err("nothing was sent for generation 3");
     println!("frame-handles: generation 3 {:?}", late.kind());
 }

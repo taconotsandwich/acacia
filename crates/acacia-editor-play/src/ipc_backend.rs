@@ -383,7 +383,7 @@ impl PlayModeBackend for IpcPlayBackend {
             ))
         })?;
         self.ack(Request::ShareFrameSlots {
-            generation: slots.generation,
+            descriptor: slots.descriptor,
         })
     }
 

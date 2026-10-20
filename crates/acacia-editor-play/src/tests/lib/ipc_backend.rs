@@ -21,10 +21,10 @@ use crate::backend_contract::{minimal_node, minimal_world, WORLD_NAME};
 use crate::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use crate::ipc_backend::{IpcPlayBackend, REQUEST_TIMEOUT};
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
-    PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayViewport, PlayWorldDiff,
-    PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
-    SharedFrameSlots,
+    FrameDescriptor, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput,
+    PlayInputState, PlayLog, PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult,
+    PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadMode,
+    ScriptReloadResult, SharedFrameSlots,
 };
 
 /// A play viewport of the given size, otherwise as a fresh window opens.
@@ -167,13 +167,15 @@ fn label(request: &Request) -> String {
         }
         Request::SetPresent { present } => format!(
             "SetPresent {}x{} @ {} generation {} at {}",
-            present.width,
-            present.height,
+            present.descriptor.width(),
+            present.descriptor.height(),
             present.scale,
-            present.generation,
+            present.descriptor.generation(),
             present.ring_path.display()
         ),
-        Request::ShareFrameSlots { generation } => format!("ShareFrameSlots {generation}"),
+        Request::ShareFrameSlots { descriptor } => {
+            format!("ShareFrameSlots {}", descriptor.generation())
+        }
         Request::SetRunMode { mode } => format!("SetRunMode {mode:?}"),
         Request::SnapshotSince { query } => format!("SnapshotSince {}", query.since),
         Request::CameraStatus => "CameraStatus".to_owned(),
@@ -368,9 +370,7 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
     backend
         .set_present(PresentTarget {
             ring_path: "/rings/game".into(),
-            generation: 7,
-            width: 64,
-            height: 48,
+            descriptor: FrameDescriptor::new(7, 64, 48).unwrap(),
             scale: 2.0,
         })
         .expect("a forwarded present target must be accepted");
@@ -471,7 +471,7 @@ fn frame_slots_are_refused_without_a_request_when_there_is_no_frame_channel() {
 
     let refused = backend
         .share_frame_slots(SharedFrameSlots {
-            generation: 4,
+            descriptor: FrameDescriptor::new(4, 64, 48).unwrap(),
             memories: Vec::new(),
         })
         .expect_err("a proxy over a bare transport has no frame handle channel");

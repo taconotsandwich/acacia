@@ -16,6 +16,8 @@ use std::time::Duration;
 pub use acacia_rhi::SharedTextureMemory;
 use acacia_rhi::TextureUsages;
 
+use crate::FrameDescriptor;
+
 #[cfg(target_os = "linux")]
 #[path = "frame_handles/linux.rs"]
 mod platform;
@@ -42,8 +44,7 @@ const MAX_PAYLOAD: usize = 16 * 1024;
 /// as the editor exported it for the play child.
 #[derive(Debug)]
 pub struct SharedFrameSlots {
-    /// The generation of the ring whose slots these are.
-    pub generation: u64,
+    pub descriptor: FrameDescriptor,
     pub memories: Vec<SharedTextureMemory>,
 }
 
@@ -52,7 +53,7 @@ impl SharedFrameSlots {
     /// over once more while these are kept.
     pub fn try_clone(&self) -> io::Result<Self> {
         Ok(Self {
-            generation: self.generation,
+            descriptor: self.descriptor,
             memories: self
                 .memories
                 .iter()
@@ -107,7 +108,7 @@ impl FrameHandleSender {
                 memories.len()
             )));
         }
-        let payload = encode(slots.generation, memories)?;
+        let payload = encode(slots.descriptor, memories)?;
         #[cfg(any(target_os = "linux", target_os = "macos"))]
         return self.0.send(&payload, memories, timeout);
         #[cfg(not(any(target_os = "linux", target_os = "macos")))]
@@ -137,30 +138,42 @@ impl FrameHandleReceiver {
         }
     }
 
-    /// Takes the slots sent for ring `generation`, dropping those of older
+    /// Takes the slots sent for `descriptor`, dropping those of older
     /// generations, and waits at most `timeout` for them.
-    pub fn receive(&mut self, generation: u64, timeout: Duration) -> io::Result<SharedFrameSlots> {
+    pub fn receive(
+        &mut self,
+        descriptor: FrameDescriptor,
+        timeout: Duration,
+    ) -> io::Result<SharedFrameSlots> {
+        descriptor
+            .validate()
+            .map_err(|error| invalid(error.to_string()))?;
         #[cfg(any(target_os = "linux", target_os = "macos"))]
         return self
             .0
-            .receive(generation, timeout)
+            .receive(descriptor, timeout)
             .map(|memories| SharedFrameSlots {
-                generation,
+                descriptor,
                 memories,
             });
         #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         {
-            let _ = (generation, timeout);
+            let _ = (descriptor, timeout);
             Err(unsupported())
         }
     }
 }
 
-/// One message: the generation, the count, then each layout behind its
-/// length, all little-endian. The handles travel beside it in the same order.
-fn encode(generation: u64, memories: &[SharedTextureMemory]) -> io::Result<Vec<u8>> {
-    let mut payload = Vec::with_capacity(12);
-    payload.extend_from_slice(&generation.to_le_bytes());
+/// A length-prefixed descriptor, the count, then each opaque layout behind
+/// its length. Lengths are little-endian; handles travel beside the payload.
+fn encode(descriptor: FrameDescriptor, memories: &[SharedTextureMemory]) -> io::Result<Vec<u8>> {
+    descriptor
+        .validate()
+        .map_err(|error| invalid(error.to_string()))?;
+    let descriptor = serde_json::to_vec(&descriptor).map_err(|error| invalid(error.to_string()))?;
+    let mut payload = Vec::new();
+    payload.extend_from_slice(&(descriptor.len() as u32).to_le_bytes());
+    payload.extend_from_slice(&descriptor);
     payload.extend_from_slice(&(memories.len() as u32).to_le_bytes());
     for memory in memories {
         let length = u32::try_from(memory.layout.len())
@@ -177,11 +190,21 @@ fn encode(generation: u64, memories: &[SharedTextureMemory]) -> io::Result<Vec<u
     Ok(payload)
 }
 
-/// The generation and layouts of one message `encode` made.
+/// The descriptor and layouts of one message `encode` made.
 #[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
-fn decode(payload: &[u8]) -> io::Result<(u64, Vec<Vec<u8>>)> {
+fn decode(payload: &[u8]) -> io::Result<(FrameDescriptor, Vec<Vec<u8>>)> {
     let short = || invalid("a frame slot message ends early".to_string());
-    let (generation, rest) = payload.split_first_chunk::<8>().ok_or_else(short)?;
+    let (length, rest) = payload.split_first_chunk::<4>().ok_or_else(short)?;
+    let length = u32::from_le_bytes(*length) as usize;
+    if rest.len() < length {
+        return Err(short());
+    }
+    let (descriptor, rest) = rest.split_at(length);
+    let descriptor: FrameDescriptor =
+        serde_json::from_slice(descriptor).map_err(|error| invalid(error.to_string()))?;
+    descriptor
+        .validate()
+        .map_err(|error| invalid(error.to_string()))?;
     let (count, mut rest) = rest.split_first_chunk::<4>().ok_or_else(short)?;
     let count = u32::from_le_bytes(*count) as usize;
     if count > MAX_MEMORIES {
@@ -203,7 +226,7 @@ fn decode(payload: &[u8]) -> io::Result<(u64, Vec<Vec<u8>>)> {
             "a frame slot message carries bytes past its layouts".to_string(),
         ));
     }
-    Ok((u64::from_le_bytes(*generation), layouts))
+    Ok((descriptor, layouts))
 }
 
 fn invalid(message: String) -> io::Error {

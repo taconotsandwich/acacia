@@ -9,11 +9,10 @@ use acacia_editor::dock::controller::DockState;
 use acacia_editor::panels::GAME_VIEW;
 use acacia_editor::play::frame_handles::FRAME_SLOT_USAGE;
 use acacia_editor::play::frame_ring::{FrameRing, FrameStorage};
-use acacia_editor::play::{PlayError, SharedFrameSlots};
+use acacia_editor::play::{FrameDescriptor, PlayError, SharedFrameSlots};
 use acacia_gpu::api::{TexelCopyTextureInfo, Texture, TextureDescriptor};
 use acacia_gpu::{
     Extent3d, GpuDevice, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureDimension,
-    TextureFormat,
 };
 
 use super::{
@@ -65,9 +64,9 @@ impl SessionGpu {
         let shared = self
             .shared
             .take()
-            .filter(|shared| shared.generation == ring.generation())
+            .filter(|shared| shared.descriptor == ring.descriptor())
             .ok_or_else(|| PlayError::FramesNotShared("no textures for the ring".to_owned()))?;
-        let descriptor = slot_descriptor(ring.width(), ring.height());
+        let descriptor = slot_descriptor(ring.descriptor());
         self.slots = shared
             .memories
             .into_iter()
@@ -119,18 +118,14 @@ impl SessionGpu {
 
 /// The texture behind each slot of a ring on the GPU, as the Game View
 /// makes it.
-fn slot_descriptor(width: u32, height: u32) -> TextureDescriptor<'static> {
+fn slot_descriptor(descriptor: FrameDescriptor) -> TextureDescriptor<'static> {
     TextureDescriptor {
         label: Some("play frame slot"),
-        size: Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        },
+        size: descriptor.texture_size(),
         mip_level_count: 1,
         sample_count: 1,
         dimension: TextureDimension::D2,
-        format: TextureFormat::Rgba8UnormSrgb,
+        format: descriptor.texture_format(),
         usage: FRAME_SLOT_USAGE,
         view_formats: &[],
     }
@@ -141,7 +136,7 @@ fn slot_descriptor(width: u32, height: u32) -> TextureDescriptor<'static> {
 fn shares_textures() -> bool {
     shared_test_gpu()
         .expect("the renderers run on a GPU")
-        .create_shared_texture(&slot_descriptor(1, 1))
+        .create_shared_texture(&slot_descriptor(FrameDescriptor::new(0, 1, 1).unwrap()))
         .is_ok()
 }
 

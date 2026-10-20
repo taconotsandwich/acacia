@@ -150,7 +150,11 @@ impl RuntimePlayBackend {
     /// new present target changes; its focus follows `set_viewport` either way.
     fn game_screen(&self) -> acacia_runtime::OffscreenScreen {
         let (width, height, scale_factor) = match &self.present {
-            Some(present) => (present.width, present.height, present.scale),
+            Some(present) => (
+                present.descriptor.width(),
+                present.descriptor.height(),
+                present.scale,
+            ),
             None => (
                 self.viewport.width,
                 self.viewport.height,

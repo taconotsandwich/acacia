@@ -6,8 +6,8 @@ use std::sync::Arc;
 use crate::play::frame_handles::SharedTextureMemory;
 use crate::play::frame_ring::{ring_directory, FrameRing, FrameStorage};
 use crate::play::{
-    PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayViewport, PresentTarget,
-    SharedFrameSlots,
+    FrameDescriptor, PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayViewport,
+    PresentTarget, SharedFrameSlots,
 };
 
 /// Every ring this editor makes has a generation of its own, so a target the
@@ -18,10 +18,10 @@ static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
 /// the GPU, on the device the Game View samples them with, in memory the play
 /// session can map.
 pub trait FrameSlotExporter: fmt::Debug + Send + Sync {
-    /// One texture of `width` x `height` per slot of a ring, made as
+    /// One texture matching `descriptor` per slot of a ring, made as
     /// [`FRAME_SLOT_USAGE`](crate::play::frame_handles::FRAME_SLOT_USAGE)
     /// says the slots are used, and the memory behind each.
-    fn export(&self, width: u32, height: u32) -> Result<ExportedFrameSlots, String>;
+    fn export(&self, descriptor: FrameDescriptor) -> Result<ExportedFrameSlots, String>;
 }
 
 /// The textures behind the slots of one ring, in slot order.
@@ -198,12 +198,12 @@ fn present_on_gpu(
     exporter: &dyn FrameSlotExporter,
     viewport: PlayViewport,
 ) -> Result<PresentedRing, PlayError> {
-    let exported = exporter
-        .export(viewport.width, viewport.height)
-        .map_err(PlayError::FramesNotShared)?;
     let (ring, target) = new_ring(viewport, FrameStorage::Gpu)?;
+    let exported = exporter
+        .export(ring.descriptor())
+        .map_err(PlayError::FramesNotShared)?;
     backend.share_frame_slots(SharedFrameSlots {
-        generation: ring.generation(),
+        descriptor: ring.descriptor(),
         memories: exported.memories,
     })?;
     backend.set_present(target)?;
@@ -225,19 +225,13 @@ fn new_ring(
         std::process::id(),
         uuid::Uuid::new_v4().simple()
     ));
-    let ring = FrameRing::create(
-        &ring_path,
-        generation,
-        viewport.width,
-        viewport.height,
-        storage,
-    )
-    .map_err(|error| PlayError::backend(error.to_string()))?;
+    let descriptor = FrameDescriptor::new(generation, viewport.width, viewport.height)
+        .map_err(|error| PlayError::backend(error.to_string()))?;
+    let ring = FrameRing::create(&ring_path, descriptor, storage)
+        .map_err(|error| PlayError::backend(error.to_string()))?;
     let target = PresentTarget {
         ring_path,
-        generation,
-        width: viewport.width,
-        height: viewport.height,
+        descriptor,
         scale: viewport.scale_factor,
     };
     Ok((ring, target))

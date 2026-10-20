@@ -14,8 +14,8 @@ use acacia_node::NodeFile;
 use crate::host::EditorHost;
 use crate::play::frame_ring::{ring_directory, FrameRing, FrameStorage};
 use crate::play::{
-    PlayError, PlayModeBackend, PlayStepResult, PlayViewport, PresentTarget, RenderedFrame,
-    ScriptReloadMode, ScriptReloadResult, SharedFrameSlots,
+    FrameDescriptor, PlayError, PlayModeBackend, PlayStepResult, PlayViewport, PresentTarget,
+    RenderedFrame, ScriptReloadMode, ScriptReloadResult, SharedFrameSlots,
 };
 use crate::session::{ExportedFrameSlots, FrameSlotExporter};
 
@@ -59,9 +59,13 @@ impl PlayModeBackend for PresentingBackend {
     }
 
     fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
-        let ring = FrameRing::open(&present.ring_path, present.generation)
+        let ring = FrameRing::open(&present.ring_path, present.descriptor)
             .map_err(|error| PlayError::backend(error.to_string()))?;
-        let shared = self.shared.lock().unwrap().contains(&present.generation);
+        let shared = self
+            .shared
+            .lock()
+            .unwrap()
+            .contains(&present.descriptor.generation());
         if ring.storage() == FrameStorage::Gpu && !shared {
             return Err(PlayError::backend(
                 "told to present on the GPU before the ring's textures were shared",
@@ -78,7 +82,10 @@ impl PlayModeBackend for PresentingBackend {
                 "the session cannot map the textures".to_owned(),
             ));
         }
-        self.shared.lock().unwrap().push(slots.generation);
+        self.shared
+            .lock()
+            .unwrap()
+            .push(slots.descriptor.generation());
         Ok(())
     }
 
@@ -140,7 +147,7 @@ impl PlayModeBackend for PresentingBackend {
             .last()
             .cloned()
             .ok_or_else(|| PlayError::backend("reloaded without a ring to present into"))?;
-        let ring = FrameRing::open(&present.ring_path, present.generation).map_err(|error| {
+        let ring = FrameRing::open(&present.ring_path, present.descriptor).map_err(|error| {
             PlayError::backend(format!(
                 "the restarted session cannot map its ring: {error}"
             ))
@@ -185,7 +192,8 @@ struct Exporter {
 }
 
 impl FrameSlotExporter for Exporter {
-    fn export(&self, width: u32, height: u32) -> Result<ExportedFrameSlots, String> {
+    fn export(&self, descriptor: FrameDescriptor) -> Result<ExportedFrameSlots, String> {
+        let (width, height) = (descriptor.width(), descriptor.height());
         self.exports.lock().unwrap().push((width, height));
         if self.fail {
             return Err("the device cannot export memory".to_owned());
@@ -262,7 +270,11 @@ fn play_presents_into_a_ring_the_size_and_scale_of_the_game_view() {
 
     let entered = target(&targets, 0);
     assert_eq!(
-        (entered.width, entered.height, entered.scale),
+        (
+            entered.descriptor.width(),
+            entered.descriptor.height(),
+            entered.scale
+        ),
         (64, 32, 2.0)
     );
     assert_eq!(entered.ring_path.parent(), Some(ring_directory().as_path()));
@@ -270,7 +282,7 @@ fn play_presents_into_a_ring_the_size_and_scale_of_the_game_view() {
         !entered.ring_path.exists(),
         "the ring's file outlived the session mapping it"
     );
-    assert_eq!(shown(&session), Some(entered.generation));
+    assert_eq!(shown(&session), Some(entered.descriptor.generation()));
     session.set_play_viewport(viewport(64, 32, 2.0)).unwrap();
     assert_eq!(
         targets.lock().unwrap().len(),
@@ -295,21 +307,24 @@ fn a_resized_game_view_shows_the_ring_before_until_play_presents_at_the_new_size
 
     session.set_play_viewport(viewport(96, 48, 1.0)).unwrap();
     let (first, resized) = (target(&targets, 0), target(&targets, 1));
-    assert_eq!((resized.width, resized.height), (96, 48));
-    assert!(resized.generation > first.generation);
+    assert_eq!(
+        (resized.descriptor.width(), resized.descriptor.height()),
+        (96, 48)
+    );
+    assert!(resized.descriptor.generation() > first.descriptor.generation());
     assert!(
         !resized.ring_path.exists(),
         "the new ring's file outlived the session mapping it"
     );
     assert_eq!(
         shown(&session),
-        Some(first.generation),
+        Some(first.descriptor.generation()),
         "the frame shown so far went before one at the new size came"
     );
     session.step_play_mode(1).unwrap();
     assert_eq!(
         shown(&session),
-        Some(resized.generation),
+        Some(resized.descriptor.generation()),
         "the old ring stayed once the new one held a frame"
     );
 
@@ -338,17 +353,17 @@ fn a_reload_that_restarts_the_session_gets_a_ring_it_can_map() {
         .expect("the restarted session maps a ring");
 
     let (entered, reloaded) = (target(&targets, 0), target(&targets, 1));
-    assert!(reloaded.generation > entered.generation);
+    assert!(reloaded.descriptor.generation() > entered.descriptor.generation());
     assert_eq!(
-        (reloaded.width, reloaded.height),
-        (entered.width, entered.height)
+        (reloaded.descriptor.width(), reloaded.descriptor.height()),
+        (entered.descriptor.width(), entered.descriptor.height())
     );
     assert!(
         !reloaded.ring_path.exists(),
         "the ring's file outlived the restarted session mapping it"
     );
     session.step_play_mode(1).unwrap();
-    assert_eq!(shown(&session), Some(reloaded.generation));
+    assert_eq!(shown(&session), Some(reloaded.descriptor.generation()));
 }
 
 #[test]
@@ -425,8 +440,8 @@ fn with_textures_to_share_play_presents_into_them_on_the_gpu() {
     assert_eq!(
         *shared.lock().unwrap(),
         [
-            target(&targets, 0).generation,
-            target(&targets, 1).generation
+            target(&targets, 0).descriptor.generation(),
+            target(&targets, 1).descriptor.generation()
         ],
         "every ring's textures were shared with the session presenting into it"
     );
@@ -483,13 +498,13 @@ fn a_session_that_cannot_draw_into_the_textures_enters_through_memory() {
     session.step_play_mode(1).unwrap();
 
     let (on_gpu, in_memory) = (target(&targets, 0), target(&targets, 1));
-    assert_eq!(*shared.lock().unwrap(), [on_gpu.generation]);
+    assert_eq!(*shared.lock().unwrap(), [on_gpu.descriptor.generation()]);
     assert!(
         !on_gpu.ring_path.exists(),
         "the ring the session refused left its file behind"
     );
     assert_eq!(storage(&session), Some(FrameStorage::Memory));
-    assert_eq!(shown(&session), Some(in_memory.generation));
+    assert_eq!(shown(&session), Some(in_memory.descriptor.generation()));
     assert!(session.play_frame_textures().is_none());
     assert_eq!(memory_reports(&session), 1);
 }

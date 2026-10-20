@@ -97,7 +97,7 @@ impl PlayModeBackend for PresentingBackend {
     }
 
     fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
-        let ring = FrameRing::open(&present.ring_path, present.generation)
+        let ring = FrameRing::open(&present.ring_path, present.descriptor)
             .map_err(|error| PlayError::backend(error.to_string()))?;
         if let Some(gpu) = self.gpu.as_mut() {
             gpu.import(&ring)?;

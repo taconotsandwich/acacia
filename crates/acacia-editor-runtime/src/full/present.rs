@@ -105,22 +105,12 @@ pub(super) fn open(
     present: &PresentTarget,
     shared: &mut Option<SharedFrameSlots>,
 ) -> Result<(), PlayError> {
-    let ring = FrameRing::open(&present.ring_path, present.generation).map_err(|error| {
+    let ring = FrameRing::open(&present.ring_path, present.descriptor).map_err(|error| {
         PlayError::backend(format!(
             "failed to open the frame ring at {}: {error}",
             present.ring_path.display()
         ))
     })?;
-    if (ring.width(), ring.height()) != (present.width, present.height) {
-        return Err(PlayError::backend(format!(
-            "the frame ring at {} holds {}x{} frames, not the {}x{} the Game View shows",
-            present.ring_path.display(),
-            ring.width(),
-            ring.height(),
-            present.width,
-            present.height
-        )));
-    }
     let ring = Arc::new(ring);
     let gpu = world
         .get_resource::<GpuDevice>()
