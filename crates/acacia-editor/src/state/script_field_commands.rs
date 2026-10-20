@@ -10,7 +10,7 @@ use super::field_path::{
 use super::field_values::{
     invalid_script_field, parse_component_field_value, parse_script_field_value,
 };
-use super::{EditorState, EditorStateError};
+use super::{EditorState, EditorStateError, Node};
 
 /// One parsed edit of a script field.
 pub(super) struct ScriptFieldEdit {
@@ -52,15 +52,8 @@ impl EditorState {
         field: &str,
         value: &str,
     ) -> Result<(), EditorStateError> {
-        let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
-            self.console_entries.push(ConsoleEntry::warn(
-                format!("Node '{node_id}' no longer exists."),
-                "inspector",
-            ));
-            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
-        };
-
-        let table = self.nodes[index]
+        let node = self.script_edit_node(node_id)?;
+        let table = node
             .scripts
             .get(script)
             .and_then(acacia_binary::Value::as_table)
@@ -72,7 +65,7 @@ impl EditorState {
             return Ok(());
         }
 
-        let mut next_node = self.nodes[index].clone();
+        let mut next_node = node.clone();
         {
             let table = next_node
                 .scripts
@@ -82,11 +75,51 @@ impl EditorState {
             set_field_path_value(table, &edit.segments, edit.value)
                 .map_err(|message| invalid_script_field(script, field, value, message))?;
         }
-        next_node.refresh_inspector_fields();
+        self.commit_script_field_edit(&node, next_node, script, field)
+    }
 
-        let label_name = self.nodes[index].label_for_status();
+    pub(super) fn script_edit_node(&mut self, node_id: &str) -> Result<Node, EditorStateError> {
+        let nodes = if self.expansion.contains_key(node_id) {
+            &self.expanded_nodes
+        } else {
+            &self.nodes
+        };
+        if let Some(node) = nodes.iter().find(|node| node.id == node_id) {
+            return Ok(node.clone());
+        }
+        self.console_entries.push(ConsoleEntry::warn(
+            format!("Node '{node_id}' no longer exists."),
+            "inspector",
+        ));
+        Err(EditorStateError::InvalidNodeId(node_id.to_string()))
+    }
+
+    pub(super) fn commit_script_field_edit(
+        &mut self,
+        node: &Node,
+        mut next_node: Node,
+        script: &str,
+        field: &str,
+    ) -> Result<(), EditorStateError> {
+        if node.scripts == next_node.scripts && node.refs == next_node.refs {
+            return Ok(());
+        }
+        next_node.refresh_inspector_fields();
+        let label_name = node.label_for_status();
         let mut after = self.current_world_state();
-        after.nodes[index] = next_node;
+        if self.expansion.contains_key(&node.id) {
+            let (root, overrides) =
+                self.instance_overrides_holding(&node.id, node, &next_node, script)?;
+            after.nodes[root].overrides = overrides;
+            after.nodes[root].refresh_inspector_fields();
+        } else {
+            let index = self
+                .nodes
+                .iter()
+                .position(|candidate| candidate.id == node.id)
+                .ok_or_else(|| EditorStateError::InvalidNodeId(node.id.clone()))?;
+            after.nodes[index] = next_node;
+        }
         after.viewport_status = format!("Edited {label_name} {script}.");
 
         self.execute_command(EditorCommand::World {
