@@ -1,12 +1,13 @@
 use std::{
     collections::BTreeSet,
     fs,
-    io::{BufRead as _, BufReader},
+    io::{self, BufRead as _, BufReader, Read as _, Seek as _},
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
 
 use serde_json::Value;
+use sha2::{Digest as _, Sha256};
 
 pub(crate) struct CargoArtifactSelector<'a> {
     pub(crate) label: &'a str,
@@ -126,7 +127,10 @@ pub(crate) fn publish_executable(
     source: &Path,
     destination: &Path,
 ) -> Result<(), String> {
-    let metadata = fs::metadata(source)
+    let mut input = fs::File::open(source)
+        .map_err(|error| format!("open {label} {}: {error}", source.display()))?;
+    let metadata = input
+        .metadata()
         .map_err(|error| format!("inspect {label} {}: {error}", source.display()))?;
     if !metadata.is_file() || metadata.len() == 0 {
         return Err(format!(
@@ -142,42 +146,99 @@ pub(crate) fn publish_executable(
     })?;
     fs::create_dir_all(parent)
         .map_err(|error| format!("create {label} destination {}: {error}", parent.display()))?;
-    let temporary = temporary_path(parent);
-    remove_generated_file(&temporary)?;
-    fs::copy(source, &temporary).map_err(|error| {
+    let expected = executable_digest(&mut input)
+        .map_err(|error| format!("hash {label} source {}: {error}", source.display()))?;
+    if published_executable_matches(destination, &metadata, &expected).map_err(|error| {
+        format!(
+            "verify published {label} {}: {error}",
+            destination.display()
+        )
+    })? {
+        return Ok(());
+    }
+    input
+        .rewind()
+        .map_err(|error| format!("rewind {label} source {}: {error}", source.display()))?;
+    let mut temporary = tempfile::Builder::new()
+        .prefix(".acacia-test-artifact-")
+        .tempfile_in(parent)
+        .map_err(|error| format!("create {label} temporary in {}: {error}", parent.display()))?;
+    let copied = io::copy(&mut input, temporary.as_file_mut()).map_err(|error| {
         format!(
             "copy {label} {} to {}: {error}",
             source.display(),
-            temporary.display()
+            temporary.path().display()
         )
     })?;
-    fs::set_permissions(&temporary, metadata.permissions()).map_err(|error| {
-        format!(
-            "preserve {label} permissions at {}: {error}",
-            temporary.display()
-        )
-    })?;
-    fs::File::open(&temporary)
-        .and_then(|file| file.sync_all())
-        .map_err(|error| format!("synchronize {label} {}: {error}", temporary.display()))?;
-    // One rename replaces the destination, so a step that starts it beside
-    // this one finds either executable, never none.
-    fs::rename(&temporary, destination)
-        .map_err(|error| format!("publish {label} {}: {error}", destination.display()))?;
-    let published = fs::metadata(destination).map_err(|error| {
-        format!(
-            "inspect published {label} {}: {error}",
-            destination.display()
-        )
-    })?;
-    if published.is_file() && published.len() == metadata.len() {
-        Ok(())
-    } else {
-        Err(format!(
-            "published {label} {} does not retain its source size",
-            destination.display()
-        ))
+    if copied != metadata.len() {
+        return Err(format!(
+            "{label} {} changed size during staging",
+            source.display()
+        ));
     }
+    let staged = executable_digest(temporary.as_file_mut()).map_err(|error| {
+        format!(
+            "hash staged {label} {}: {error}",
+            temporary.path().display()
+        )
+    })?;
+    if staged != expected {
+        return Err(format!(
+            "staged {label} does not match its source {}",
+            source.display()
+        ));
+    }
+    temporary
+        .as_file()
+        .set_permissions(metadata.permissions())
+        .map_err(|error| {
+            format!(
+                "preserve {label} permissions at {}: {error}",
+                temporary.path().display()
+            )
+        })?;
+    temporary.as_file().sync_all().map_err(|error| {
+        format!(
+            "synchronize {label} {}: {error}",
+            temporary.path().display()
+        )
+    })?;
+    // Close the writer before the atomic rename makes this executable available.
+    temporary
+        .into_temp_path()
+        .persist(destination)
+        .map_err(|error| format!("publish {label} {}: {error}", destination.display()))
+}
+
+fn published_executable_matches(
+    destination: &Path,
+    source: &fs::Metadata,
+    expected: &[u8; 32],
+) -> io::Result<bool> {
+    let mut file = match fs::File::open(destination) {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error),
+    };
+    let metadata = file.metadata()?;
+    Ok(metadata.is_file()
+        && metadata.len() == source.len()
+        && metadata.permissions() == source.permissions()
+        && executable_digest(&mut file)? == *expected)
+}
+
+fn executable_digest(file: &mut fs::File) -> io::Result<[u8; 32]> {
+    file.rewind()?;
+    let mut digest = Sha256::new();
+    let mut buffer = [0; 8192];
+    loop {
+        let read = file.read(&mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        digest.update(&buffer[..read]);
+    }
+    Ok(digest.finalize().into())
 }
 
 /// The canonical `path`, when it lies inside `root`.
@@ -194,18 +255,6 @@ pub(crate) fn contained(path: &Path, root: &Path, label: &str) -> Result<PathBuf
             path.display(),
             root.display()
         ))
-    }
-}
-
-fn temporary_path(parent: &Path) -> PathBuf {
-    parent.join(format!(".acacia-test-artifact-{}.tmp", std::process::id()))
-}
-
-fn remove_generated_file(path: &Path) -> Result<(), String> {
-    match fs::remove_file(path) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(format!("remove generated file {}: {error}", path.display())),
     }
 }
 
