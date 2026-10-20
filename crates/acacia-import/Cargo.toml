@@ -52,6 +52,7 @@ default = [
     "acacia-particles3d",
 ]
 import-worker = [
+    "acacia-ui",
     "dep:acacia-dylib",
     "dep:acacia-engine-packages",
     "dep:acacia-script-cs",

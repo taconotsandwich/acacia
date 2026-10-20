@@ -6,9 +6,8 @@ use std::sync::Arc;
 
 use acacia_asset::{
     ImportAnalyzeRequest, ImportExecuteRequest, ImportProgressSink, ImportProgressUpdate,
-    ImportRole, ImportTarget, ImportValidateSettingsRequest, Importer, ImporterCatalog,
-    ImporterCatalogEntry, ImporterCatalogError, ImporterImplementation, ImporterRequest,
-    ImporterResponse,
+    ImportTarget, ImportValidateSettingsRequest, Importer, ImporterCatalog, ImporterCatalogEntry,
+    ImporterCatalogError, ImporterImplementation, ImporterRequest, ImporterResponse,
 };
 use acacia_dylib::FunctionRegistry;
 use acacia_import_protocol::{
@@ -258,7 +257,8 @@ impl WorkerRuntime {
     pub(super) fn initialize(
         initialization: &WorkerInitialization,
     ) -> Result<Self, WorkerRuntimeInitializationError> {
-        validate_engine_package_capabilities(initialization.engine_packages())?;
+        let required_packages = builtin_catalog::required_engine_packages(initialization);
+        validate_engine_package_capabilities(&required_packages)?;
         let mut runtime = Self {
             target: initialization.target().clone(),
             engine_identity: initialization.engine_identity().to_string(),
@@ -268,11 +268,9 @@ impl WorkerRuntime {
             _libraries: FunctionRegistry::new(),
         };
         builtins::register_enabled_importers(&mut runtime, |package| {
-            (initialization.target().role() == ImportRole::Editor && package == "acacia-ui")
-                || initialization
-                    .engine_packages()
-                    .binary_search_by(|candidate| candidate.as_str().cmp(package))
-                    .is_ok()
+            required_packages
+                .binary_search_by(|candidate| candidate.as_str().cmp(package))
+                .is_ok()
         });
         runtime.catalog =
             builtin_catalog::scope_editor_ui_importers(runtime.catalog, initialization);
@@ -413,6 +411,17 @@ impl WorkerRuntime {
         entry: &ImporterCatalogEntry,
         request: &ImporterRequest,
     ) -> Result<(), String> {
+        let source_key = match request {
+            ImporterRequest::ValidateSettings(_) => None,
+            ImporterRequest::Analyze(request) => Some(request.source_key()),
+            ImporterRequest::Execute(request) => Some(request.source_key()),
+        };
+        if source_key.is_some_and(|key| !entry.owns_source(std::path::Path::new(key.as_str()))) {
+            return Err(format!(
+                "source is outside the extension and folder scope of importer `{}`",
+                entry.metadata().id
+            ));
+        }
         let settings = match request {
             ImporterRequest::ValidateSettings(request) => &request.settings,
             ImporterRequest::Analyze(request) => request.settings(),

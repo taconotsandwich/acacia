@@ -18,14 +18,11 @@ impl ImportPipeline {
             };
             let full_path = self.asset_dir.join(source_path);
             if self.registry_validation_mode == super::RegistryValidationMode::TolerateUnbound
-                && entry.importer().is_some_and(|binding| {
-                    !self
-                        .importer_registry
-                        .catalog()
-                        .importers()
-                        .iter()
-                        .any(|importer| importer.metadata().id == binding.importer_id())
-                })
+                && self
+                    .importer_registry
+                    .catalog()
+                    .is_registry_entry_unbound(entry)
+                    .unwrap_or(false)
             {
                 continue;
             }

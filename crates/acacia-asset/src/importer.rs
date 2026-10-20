@@ -329,11 +329,19 @@ impl ImporterCatalog {
     ) -> Result<Vec<String>, AssetRegistryError> {
         let mut skipped = Vec::new();
         for entry in registry.all_entries() {
-            if self.classify_registry_entry(entry)? == RegistryEntryValidation::UnboundImporter {
+            if self.is_registry_entry_unbound(entry)? {
                 skipped.push(entry.path.clone());
             }
         }
         Ok(skipped)
+    }
+
+    pub fn is_registry_entry_unbound(
+        &self,
+        entry: &RegistryEntry,
+    ) -> Result<bool, AssetRegistryError> {
+        self.classify_registry_entry(entry)
+            .map(|classification| classification == RegistryEntryValidation::UnboundImporter)
     }
 
     pub fn validate_registry_entry(&self, entry: &RegistryEntry) -> Result<(), AssetRegistryError> {
@@ -367,9 +375,13 @@ impl ImporterCatalog {
             return Ok(RegistryEntryValidation::Valid);
         }
 
-        let owner = self.entry_for_source(Path::new(&entry.path));
+        let path = Path::new(&entry.path);
+        let owner = self.entry_for_source_extension(path);
         match (&entry.importer, owner) {
             (Some(binding), Some(owner)) => {
+                if !owner.owns_source(path) {
+                    return Ok(RegistryEntryValidation::UnboundImporter);
+                }
                 let metadata = owner.metadata();
                 if metadata.id != binding.importer_id() {
                     return Err(AssetRegistryError::Import(format!(
@@ -392,12 +404,14 @@ impl ImporterCatalog {
                 Ok(RegistryEntryValidation::Valid)
             }
             (Some(_), None) => Ok(RegistryEntryValidation::UnboundImporter),
-            (None, Some(owner)) => Err(AssetRegistryError::Import(format!(
-                "importable source '{}' is missing its '{}' importer binding",
-                entry.path,
-                owner.metadata().id
-            ))),
-            (None, None) => Ok(RegistryEntryValidation::Valid),
+            (None, Some(owner)) if owner.owns_source(path) => {
+                Err(AssetRegistryError::Import(format!(
+                    "importable source '{}' is missing its '{}' importer binding",
+                    entry.path,
+                    owner.metadata().id
+                )))
+            }
+            (None, _) => Ok(RegistryEntryValidation::Valid),
         }
     }
 
@@ -478,7 +492,18 @@ impl ImporterCatalog {
     }
 
     pub fn entry_for_source(&self, path: &Path) -> Option<&ImporterCatalogEntry> {
-        self.importers.iter().find(|entry| entry.owns_source(path))
+        self.entry_for_source_extension(path)
+            .filter(|entry| entry.owns_source(path))
+    }
+
+    fn entry_for_source_extension(&self, path: &Path) -> Option<&ImporterCatalogEntry> {
+        let extension = path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .and_then(normalize_importer_extension)?;
+        self.importers
+            .iter()
+            .find(|entry| entry.metadata().extensions.contains(&extension))
     }
 }
 

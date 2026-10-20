@@ -60,3 +60,91 @@ fn registry_binding_validation_respects_source_scope() {
         .unwrap();
     assert!(scoped.validate_registry(&registry).is_err());
 }
+
+#[test]
+fn narrowing_a_scope_treats_retained_bindings_as_unbound_importers() {
+    let entry = catalog_entry("document", "1", "acacia-ui", &["html"]);
+    let unrestricted = ImporterCatalog::new(vec![entry.clone()]).unwrap();
+    let scoped = ImporterCatalog::new(vec![entry
+        .with_editor_only_extensions(vec!["html".to_string()])
+        .unwrap()])
+    .unwrap();
+    let mut registry = registry_with_importer_binding(
+        "assets/unknown.raw",
+        "unavailable",
+        ImporterSettings::empty(),
+    );
+    for path in ["assets/game.html", "assets/Editor/palette.html"] {
+        unrestricted
+            .register_imported_source(&mut registry, path, "document")
+            .unwrap();
+    }
+    let game = registry.lookup_by_path("assets/game.html").unwrap().clone();
+    let mut skipped = scoped
+        .validate_registry_tolerating_unbound(&registry)
+        .unwrap();
+    skipped.sort();
+    assert_eq!(skipped, ["assets/game.html", "assets/unknown.raw"]);
+    assert!(scoped.is_registry_entry_unbound(&game).unwrap());
+    assert_eq!(
+        scoped.materialize_registry_defaults(&mut registry).unwrap(),
+        0
+    );
+    assert_eq!(registry.lookup_by_path("assets/game.html"), Some(&game));
+    assert!(registry
+        .lookup_by_path("assets/Editor/palette.html")
+        .is_some());
+    assert!(registry.lookup_by_path("assets/unknown.raw").is_some());
+    assert!(scoped.validate_registry(&registry).is_err());
+}
+
+#[test]
+fn scoped_out_bindings_defer_settings_validation_until_the_claim_returns() {
+    let entry = catalog_entry("document", "1", "acacia-ui", &["html"]);
+    let unrestricted = ImporterCatalog::new(vec![entry.clone()]).unwrap();
+    let scoped = ImporterCatalog::new(vec![entry
+        .with_editor_only_extensions(vec!["html".to_string()])
+        .unwrap()])
+    .unwrap();
+    let settings =
+        ImporterSettings::new([("unexpected", acacia_binary::Value::Boolean(true))]).unwrap();
+    let registry = registry_with_importer_binding("assets/game.html", "document", settings);
+    let game = registry.lookup_by_path("assets/game.html").unwrap().clone();
+    assert_eq!(
+        scoped
+            .validate_registry_tolerating_unbound(&registry)
+            .unwrap(),
+        ["assets/game.html"]
+    );
+    assert!(scoped
+        .validate_registry(&registry)
+        .unwrap_err()
+        .to_string()
+        .contains("source is not importable"));
+    assert!(unrestricted
+        .validate_registry(&registry)
+        .unwrap_err()
+        .to_string()
+        .contains("invalid settings"));
+    assert_eq!(registry.lookup_by_path("assets/game.html"), Some(&game));
+}
+
+#[test]
+fn an_inactive_scope_preserves_missing_importer_tolerance() {
+    let entry = catalog_entry("document", "1", "acacia-ui", &["html"])
+        .with_editor_only_extensions(vec!["html".to_string()])
+        .unwrap();
+    let scoped = ImporterCatalog::new(vec![entry]).unwrap();
+    let registry = registry_with_importer_binding(
+        "assets/game.html",
+        "unavailable",
+        ImporterSettings::empty(),
+    );
+    assert_eq!(
+        scoped
+            .validate_registry_tolerating_unbound(&registry)
+            .unwrap(),
+        ["assets/game.html"]
+    );
+    assert!(scoped.validate_registry(&registry).is_err());
+}

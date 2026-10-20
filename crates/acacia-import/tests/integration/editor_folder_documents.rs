@@ -4,6 +4,8 @@ use acacia_ui_core::{compiled::CompiledNodeId, CompiledUiDocument};
 
 use crate::support;
 
+mod package_changes;
+
 fn project(ui_package: bool) -> tempfile::TempDir {
     let project = tempfile::tempdir().unwrap();
     write_manifest(project.path(), ui_package);
