@@ -11,6 +11,7 @@ fn presenting_project(root: &Path, packages: &[&str]) -> std::path::PathBuf {
     let software_adapter = match gpu_test_adapter_policy() {
         acacia_gpu::SoftwareAdapterPolicy::Forbid => "forbid",
         acacia_gpu::SoftwareAdapterPolicy::Require => "require",
+        acacia_gpu::SoftwareAdapterPolicy::Allow => "allow",
     };
     write_test_manifest(
         &project,
