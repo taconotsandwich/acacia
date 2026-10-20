@@ -1,6 +1,16 @@
 //! The editor's tool set: the built-in transform tools and the tools editor
 //! plugins declare, each known by its id.
 
+impl super::EditorPanelSnapshot {
+    pub fn tool_dimension(&self, view: i32) -> &'static str {
+        self.nodes
+            .iter()
+            .find(|node| node.id == self.selected_node_id)
+            .map(|node| node.dimension.as_serialized_key())
+            .unwrap_or(if view == 1 { "2d" } else { "3d" })
+    }
+}
+
 /// A tool the editor always has. Its id is also its built-in icon id.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum BuiltinTool {

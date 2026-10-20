@@ -16,9 +16,9 @@ pub(in crate::host) fn answer(
         // Navmesh baking needs the live play backend, so it is a
         // `RouteKind::CommandValue` route, and activating a tool is a command:
         // neither arrives here.
-        AuthoringRoute::AuthoringNavigationBake | AuthoringRoute::AuthoringEditorToolsSetActive => {
-            None
-        }
+        AuthoringRoute::AuthoringNavigationBake
+        | AuthoringRoute::AuthoringEditorToolsSetActive
+        | AuthoringRoute::ViewportsViewportActiveTool => None,
         AuthoringRoute::AuthoringLightingBakeProbes => Some(lighting_bake(request)),
         AuthoringRoute::AuthoringShaderGraphCompile => Some(shader_graph_compile(request)),
     }

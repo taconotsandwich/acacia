@@ -15,8 +15,8 @@ mod tools;
 pub use gizmos::ManagedGizmoDrawing;
 pub use snapshots::{open_windows, viewport_overlays, ViewportOverlayState};
 pub use tools::{
-    activate_tool, draw_tool, tool_key, tool_pointer, ToolModifiers, ToolPointer, ToolPointerPhase,
-    ToolResponse,
+    activate_tool, draw_tool, tool_available, tool_key, tool_pointer, ToolModifiers, ToolPointer,
+    ToolPointerPhase, ToolResponse,
 };
 pub(crate) mod live_host;
 mod node_creation;

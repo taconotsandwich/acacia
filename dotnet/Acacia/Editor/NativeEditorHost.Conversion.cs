@@ -5,6 +5,7 @@ using Acacia.Editor.Inspection;
 using Acacia.Editor.Launcher;
 using Acacia.Editor.Packages;
 using Acacia.Editor.World;
+using Acacia.Editor.Viewports;
 using Acacia.Engine;
 using Acacia.Engine.Mathematics;
 
@@ -93,6 +94,11 @@ internal static partial class NativeEditorHostWire
         if (nonNullableExpectedType == typeof(string))
         {
             return value.AsString();
+        }
+
+        if (nonNullableExpectedType == typeof(ViewportTool))
+        {
+            return new ViewportTool(value.AsString());
         }
 
         if (nonNullableExpectedType == typeof(bool))

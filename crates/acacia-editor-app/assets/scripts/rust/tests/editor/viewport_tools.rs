@@ -150,7 +150,11 @@ fn declared_tools_follow_builtins_in_order_with_project_icons() {
     }
     let point = hierarchy::center(&app, entity, containers[0]);
     click_at(&mut app, point);
-    assert_eq!(thread.handle().read().snapshot.undo_label, "Set tool Early");
+    let snapshot = thread.handle().read().snapshot;
+    assert_eq!(snapshot.active_tool.as_str(), "select");
+    assert!(snapshot.console_entries.iter().any(
+        |entry| entry.message.contains("early") && entry.message.contains("could not activate")
+    ));
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

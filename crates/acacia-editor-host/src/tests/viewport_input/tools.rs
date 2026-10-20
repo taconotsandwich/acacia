@@ -112,6 +112,44 @@ fn select_tool() -> ToolId {
 }
 
 #[test]
+fn active_tool_property_refuses_unavailable_tools_without_deactivating_the_current_tool() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let tools = Tools::install();
+    assert!(tools.activate("fixture.tool.drag").is_success());
+    assert!(tools.services.sync_active_tool());
+    assert_eq!(tools.drain(), "drag:activated\n");
+    let _scope = tools.services.extension_scope();
+    let response = tools.services.dispatch(
+        &acacia_editor::host::EditorHost::new(),
+        crate::render_coordinator::tick::EditorSurfaceMetrics {
+            world: None,
+            asset_preview: None,
+            game_view: None,
+        },
+        &acacia_editor_protocol::EditorHostRequest::new(
+            "Acacia.Editor.Viewports.Viewport.ActiveTool",
+        )
+        .with_argument("id", "world".into())
+        .with_argument("value", "fixture.tool.unavailable".into()),
+    );
+    assert!(!response.is_success(), "{response:?}");
+    assert!(
+        response
+            .error
+            .as_ref()
+            .unwrap()
+            .message
+            .contains("is not available"),
+        "{response:?}"
+    );
+    assert_eq!(tools.active_tool().as_str(), "fixture.tool.drag");
+    assert!(!tools.services.sync_active_tool());
+    assert_eq!(tools.drain(), "");
+}
+
+#[test]
 fn extension_tool_drag_changes_world_in_the_routed_frame() {
     let _lock = MANAGED_TEST_LOCK
         .lock()

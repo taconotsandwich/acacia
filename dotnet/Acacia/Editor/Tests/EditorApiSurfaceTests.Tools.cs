@@ -10,6 +10,25 @@ namespace Acacia.Editor.Tests;
 public sealed partial class EditorApiSurfaceTests
 {
     [Fact]
+    public void NativeEditorHost_MapsActiveToolValueAndArguments()
+    {
+        var transport = new RecordingTransport { ResponseJson = HostSuccessString("move") };
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            var viewport = new Viewport(new ViewportId("world"));
+            Assert.Equal(ViewportTool.Move, viewport.ActiveTool);
+            viewport.ActiveTool = ViewportTool.Scale;
+        }
+
+        Assert.Equal(2, transport.RequestJsons.Count);
+        using var get = System.Text.Json.JsonDocument.Parse(transport.RequestJsons[0]);
+        using var set = System.Text.Json.JsonDocument.Parse(transport.RequestJsons[1]);
+        Assert.Equal("world", get.RootElement.GetProperty("arguments").GetProperty("id").GetString());
+        Assert.False(get.RootElement.GetProperty("arguments").TryGetProperty("value", out _));
+        Assert.Equal("scale", set.RootElement.GetProperty("arguments").GetProperty("value").GetString());
+    }
+
+    [Fact]
     public void StartupSession_DeclaresToolsFromTheGeneratedTable()
     {
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(

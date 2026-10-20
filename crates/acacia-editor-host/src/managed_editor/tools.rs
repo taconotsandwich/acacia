@@ -61,9 +61,16 @@ const LINE_FLOATS: usize = 10;
 /// tool that was active is told it will be deactivated first. `Ok(false)`
 /// means the tool said it is not available, and none is active.
 pub fn activate_tool(id: &str) -> Result<bool, ManagedEditorInvokeError> {
+    tool_bool("ActivateStartupTool", id)
+}
+
+pub fn tool_available(id: &str) -> Result<bool, ManagedEditorInvokeError> {
+    tool_bool("IsStartupToolAvailable", id)
+}
+
+fn tool_bool(method: &str, id: &str) -> Result<bool, ManagedEditorInvokeError> {
     let editor = Editor::bind()?;
-    let activate =
-        editor.callback::<unsafe extern "C" fn(*const u8, i32) -> i32>("ActivateStartupTool")?;
+    let activate = editor.callback::<unsafe extern "C" fn(*const u8, i32) -> i32>(method)?;
     let bytes = id.as_bytes();
     let length = i32::try_from(bytes.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
     match unsafe { activate(bytes.as_ptr(), length) } {

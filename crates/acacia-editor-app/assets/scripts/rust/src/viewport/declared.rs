@@ -31,12 +31,7 @@ impl DeclaredTools {
         rows: &mut UiCollectionRows,
         elements: &Elements,
     ) {
-        let dimension = snapshot
-            .nodes
-            .iter()
-            .find(|node| node.id == snapshot.selected_node_id)
-            .map(|node| node.dimension.as_serialized_key())
-            .unwrap_or(if view == 1 { "2d" } else { "3d" });
+        let dimension = snapshot.tool_dimension(view);
         let tools: Vec<_> = snapshot
             .tools
             .entries()

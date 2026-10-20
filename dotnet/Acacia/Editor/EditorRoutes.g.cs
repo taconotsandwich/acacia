@@ -25,6 +25,7 @@ internal static class EditorRoutes
     internal const string AUTHORING_LIGHTING_BAKE_PROBES = "Acacia.Editor.Authoring.Lighting.BakeProbes";
     internal const string AUTHORING_SHADER_GRAPH_COMPILE = "Acacia.Editor.Authoring.ShaderGraph.Compile";
     internal const string AUTHORING_EDITOR_TOOLS_SET_ACTIVE = "Acacia.Editor.Authoring.EditorTools.SetActive";
+    internal const string VIEWPORTS_VIEWPORT_ACTIVE_TOOL = "Acacia.Editor.Viewports.Viewport.ActiveTool";
     internal const string BUILD_BUILD_SCRIPTS = "Acacia.Editor.Build.BuildScripts";
     internal const string SCRIPTING_SCRIPT_RELOAD_STATE = "Acacia.Editor.Scripting.ScriptReloadState";
     internal const string SCRIPTING_SET_SCRIPT_CHANGE_POLICY = "Acacia.Editor.Scripting.SetScriptChangePolicy";
@@ -230,7 +231,6 @@ internal static class EditorRoutes
     internal const string VIEWPORTS_EDITOR_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS = "Acacia.Editor.Viewports.EditorOverlayRegistry.GetRegisteredOverlays";
     internal const string VIEWPORTS_VIEWPORT_MODE = "Acacia.Editor.Viewports.Viewport.Mode";
     internal const string VIEWPORTS_VIEWPORT_CAMERA = "Acacia.Editor.Viewports.Viewport.Camera";
-    internal const string VIEWPORTS_VIEWPORT_ACTIVE_TOOL = "Acacia.Editor.Viewports.Viewport.ActiveTool";
     internal const string VIEWPORTS_VIEWPORT_TRANSFORM_SPACE = "Acacia.Editor.Viewports.Viewport.TransformSpace";
     internal const string VIEWPORTS_VIEWPORT_SNAP_SETTINGS = "Acacia.Editor.Viewports.Viewport.SnapSettings";
     internal const string VIEWPORTS_VIEWPORT_OPTIONS = "Acacia.Editor.Viewports.Viewport.Options";

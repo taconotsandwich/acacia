@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use acacia_editor::session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint};
 use acacia_editor::state::ConsoleEntry;
 
 use super::EditorServices;
@@ -20,6 +21,53 @@ pub(super) struct ExtensionTool {
 }
 
 impl EditorServices {
+    pub fn activate_tool(&self, id: &str) -> EditorCommandResult {
+        let snapshot = self.session.borrow().snapshot();
+        let Some(tool) = snapshot.tools.get(id) else {
+            return self.session.borrow_mut().activate_tool(id);
+        };
+        let dimension = snapshot.tool_dimension(self.render.viewport_view_state().0.index());
+        if !tool.supports_dimension(dimension) {
+            return self.refuse_tool_activation(format!(
+                "Editor tool '{id}' is not available for {dimension}."
+            ));
+        }
+        if tool.id.builtin().is_none() {
+            let available = self.extension_tool_provider(id).and_then(|()| {
+                managed_editor::tool_available(id).map_err(|error| error.to_string())
+            });
+            match available {
+                Ok(true) => {}
+                Ok(false) => {
+                    return self
+                        .refuse_tool_activation(format!("Editor tool '{id}' is not available."))
+                }
+                Err(error) => {
+                    return self.refuse_tool_activation(format!(
+                        "Editor tool '{id}' could not activate: {error}"
+                    ))
+                }
+            }
+        }
+        let result = self.session.borrow_mut().activate_tool(id);
+        if result.is_success() {
+            self.render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+        }
+        result
+    }
+
+    fn refuse_tool_activation(&self, message: String) -> EditorCommandResult {
+        self.session
+            .borrow_mut()
+            .push_console_entry(ConsoleEntry::warn(&message, "toolbar"));
+        EditorCommandResult::failed(
+            message,
+            "toolbar",
+            EditorCommandErrorKind::Validation,
+            vec![EditorRefreshHint::Console],
+        )
+    }
+
     /// Bring the managed session's active tool in line with the session's.
     /// A tool whose component target the selection no longer holds gives
     /// way to Select first. Changing tools tells the old one it will be

@@ -63,3 +63,9 @@ public sealed class CameraTool : EditorTool
 
     protected override void OnWillBeDeactivated() => ToolFixture.Log("camera:deactivated");
 }
+
+[EditorTool("fixture.tool.unavailable", Name = "Unavailable", Icon = "assets/icons/unavailable.png")]
+public sealed class UnavailableTool : EditorTool
+{
+    public override bool IsAvailable() => Selection.Nodes.Count < 0;
+}

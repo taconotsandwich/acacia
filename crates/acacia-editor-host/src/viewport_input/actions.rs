@@ -6,14 +6,10 @@ use crate::viewport_contract::ViewportViewMode;
 use acacia_editor::project_capabilities::{
     navigation_overlay_capability_for_project, render_authoring_capabilities_for_project,
 };
-use acacia_editor::session::{EditorCommandResult, EditorSession};
+use acacia_editor::session::EditorSession;
 use acacia_editor::state::ConsoleEntry;
 
 impl EditorServices {
-    pub fn activate_tool(&self, id: &str) -> EditorCommandResult {
-        self.session().borrow_mut().activate_tool(id)
-    }
-
     pub fn set_viewport_view_mode(&self, index: i32) -> Result<ViewportViewMode, String> {
         let enabled = self
             .project_root()
