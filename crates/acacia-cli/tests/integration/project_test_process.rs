@@ -7,6 +7,10 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// How long the CLI may take to reach the compiler; its work before the
+/// compiler stretches on a loaded host.
+const COMPILER_ENTRY: Duration = Duration::from_secs(20);
+
 #[test]
 fn interrupting_test_commands_reports_cancellation_and_reaps_the_compiler() {
     for action in ["list", "run"] {
@@ -25,7 +29,10 @@ fn interrupting_test_commands_reports_cancellation_and_reaps_the_compiler() {
 
 #[test]
 fn listing_tests_reports_the_build_deadline_and_reaps_the_compiler() {
-    let mut fixture = Fixture::start("list", "5");
+    // The deadline must outlast the compiler entry. A shorter one can expire
+    // before the compiler starts, and then there is no compiler to reap.
+    let timeout = (COMPILER_ENTRY.as_secs() + 1).to_string();
+    let mut fixture = Fixture::start("list", &timeout);
     fixture.wait_for_compiler();
     fixture.assert_failure("timeout");
 }
@@ -77,6 +84,7 @@ fn editor_build_command_preserves_typed_capability_failures() {
 
 struct Fixture {
     child: Child,
+    build_deadline: Instant,
     compiler_marker: PathBuf,
     stdout: PathBuf,
     stderr: PathBuf,
@@ -149,6 +157,7 @@ game = { path = "scripts", importers = false }
             .unwrap();
         Self {
             child,
+            build_deadline: Instant::now() + Duration::from_secs(timeout.parse().unwrap()),
             compiler_marker,
             stdout,
             stderr,
@@ -163,7 +172,7 @@ game = { path = "scripts", importers = false }
     }
 
     fn wait_for_compiler(&mut self) {
-        let deadline = Instant::now() + Duration::from_secs(20);
+        let deadline = Instant::now() + COMPILER_ENTRY;
         while self.compiler_pids().is_none() {
             assert!(
                 self.child.try_wait().unwrap().is_none() && Instant::now() < deadline,
@@ -174,8 +183,10 @@ game = { path = "scripts", importers = false }
         }
     }
 
-    fn wait(&mut self) -> ExitStatus {
-        let deadline = Instant::now() + Duration::from_secs(15);
+    /// Waits for the CLI to exit within 15 s of `stop`, when it was told to
+    /// stop.
+    fn wait(&mut self, stop: Instant) -> ExitStatus {
+        let deadline = stop + Duration::from_secs(15);
         loop {
             if let Some(status) = self.child.try_wait().unwrap() {
                 return status;
@@ -190,7 +201,13 @@ game = { path = "scripts", importers = false }
     }
 
     fn assert_failure(&mut self, expected: &str) {
-        let status = self.wait();
+        // A CLI that times out stops at its build deadline, not when asked.
+        let stop = if expected == "timeout" {
+            self.build_deadline
+        } else {
+            Instant::now()
+        };
+        let status = self.wait(stop);
         assert!(!status.success(), "{}", self.output());
         // Parsing the entire stream rejects an extra JSON event or diagnostic.
         let document: serde_json::Value = serde_json::from_slice(&fs::read(&self.stdout).unwrap())
@@ -200,7 +217,7 @@ game = { path = "scripts", importers = false }
     }
 
     fn assert_build_canceled(&mut self) {
-        let status = self.wait();
+        let status = self.wait(Instant::now());
         assert!(!status.success(), "{}", self.output());
         let response: Result<acacia_test_runner::TestImage, acacia_test::TestFailure> =
             serde_json::from_slice(&fs::read(&self.stdout).unwrap()).unwrap_or_else(|error| {
