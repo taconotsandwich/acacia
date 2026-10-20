@@ -6,8 +6,9 @@ use std::sync::Arc;
 
 use acacia_asset::{
     ImportAnalyzeRequest, ImportExecuteRequest, ImportProgressSink, ImportProgressUpdate,
-    ImportTarget, ImportValidateSettingsRequest, Importer, ImporterCatalog, ImporterCatalogEntry,
-    ImporterCatalogError, ImporterImplementation, ImporterRequest, ImporterResponse,
+    ImportRole, ImportTarget, ImportValidateSettingsRequest, Importer, ImporterCatalog,
+    ImporterCatalogEntry, ImporterCatalogError, ImporterImplementation, ImporterRequest,
+    ImporterResponse,
 };
 use acacia_dylib::FunctionRegistry;
 use acacia_import_protocol::{
@@ -23,6 +24,7 @@ use super::capabilities::validate_engine_package_capabilities;
 use super::executable::WORKER_SESSION_TOKEN_ENV;
 use crate::managed_importer::{load_managed_importers, LoadedManagedImporter};
 
+mod builtin_catalog;
 mod coordinator_input;
 mod failure_context;
 mod initialization_error;
@@ -266,11 +268,14 @@ impl WorkerRuntime {
             _libraries: FunctionRegistry::new(),
         };
         builtins::register_enabled_importers(&mut runtime, |package| {
-            initialization
-                .engine_packages()
-                .binary_search_by(|candidate| candidate.as_str().cmp(package))
-                .is_ok()
+            (initialization.target().role() == ImportRole::Editor && package == "acacia-ui")
+                || initialization
+                    .engine_packages()
+                    .binary_search_by(|candidate| candidate.as_str().cmp(package))
+                    .is_ok()
         });
+        runtime.catalog =
+            builtin_catalog::scope_editor_ui_importers(runtime.catalog, initialization);
         runtime.load_native_importers(initialization.native_importers())?;
         if let Some(managed) = initialization.managed_importers() {
             runtime.load_managed_importers(managed)?;

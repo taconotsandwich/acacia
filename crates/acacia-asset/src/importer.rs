@@ -12,6 +12,8 @@ use crate::import_action::{
 use crate::importer_settings::{ImporterSettings, ImporterSettingsSchema};
 use crate::registry::{AssetRegistry, RegistryEntry};
 
+#[path = "importer_source_scope.rs"]
+mod source_scope;
 #[path = "importer_validation.rs"]
 mod validation;
 pub(crate) use validation::is_canonical_importer_token;
@@ -136,6 +138,7 @@ pub struct ImporterCatalogEntry {
     declaration: ImporterDeclaration,
     implementation: ImporterImplementation,
     engine_identity: String,
+    editor_only_extensions: Vec<String>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -144,6 +147,7 @@ struct ImporterCatalogEntryFields {
     declaration: ImporterDeclaration,
     implementation: ImporterImplementation,
     engine_identity: String,
+    editor_only_extensions: Vec<String>,
 }
 
 impl ImporterCatalogEntry {
@@ -158,6 +162,7 @@ impl ImporterCatalogEntry {
             declaration,
             implementation,
             engine_identity,
+            editor_only_extensions: Vec::new(),
         })
     }
 
@@ -202,7 +207,8 @@ impl TryFrom<ImporterCatalogEntryFields> for ImporterCatalogEntry {
             fields.declaration,
             fields.implementation,
             fields.engine_identity,
-        )
+        )?
+        .with_editor_only_extensions(fields.editor_only_extensions)
     }
 }
 
@@ -212,6 +218,7 @@ impl From<ImporterCatalogEntry> for ImporterCatalogEntryFields {
             declaration: entry.declaration,
             implementation: entry.implementation,
             engine_identity: entry.engine_identity,
+            editor_only_extensions: entry.editor_only_extensions,
         }
     }
 }
@@ -470,14 +477,8 @@ impl ImporterCatalog {
         Ok(id)
     }
 
-    fn entry_for_source(&self, path: &Path) -> Option<&ImporterCatalogEntry> {
-        let extension = path
-            .extension()
-            .and_then(|extension| extension.to_str())
-            .and_then(normalize_importer_extension)?;
-        self.importers
-            .iter()
-            .find(|entry| entry.metadata().extensions.contains(&extension))
+    pub fn entry_for_source(&self, path: &Path) -> Option<&ImporterCatalogEntry> {
+        self.importers.iter().find(|entry| entry.owns_source(path))
     }
 }
 

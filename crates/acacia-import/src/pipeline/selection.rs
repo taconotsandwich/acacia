@@ -28,7 +28,9 @@ impl ImportPipeline {
             })?;
             let mut owners = graph.owners_for_selected_input(&source_key);
             if self.manifest.get(&source_key).is_some()
-                || self.importer_registry.has_importer_for_file(path)
+                || self
+                    .importer_registry
+                    .has_importer_for_file(std::path::Path::new(&registry_path))
             {
                 owners.insert(source_key.clone());
             }

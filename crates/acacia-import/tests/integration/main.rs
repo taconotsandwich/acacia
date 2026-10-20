@@ -1,5 +1,7 @@
 //! The crate's one integration test binary.
 
+#[cfg(all(feature = "acacia-ui", feature = "import-worker-fixtures"))]
+mod editor_folder_documents;
 #[cfg(all(
     feature = "acacia-graph",
     feature = "acacia-rendering",

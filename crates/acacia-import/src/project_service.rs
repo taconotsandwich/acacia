@@ -214,6 +214,14 @@ impl ProjectImportService {
     }
 
     pub fn has_importer_for_file(&self, path: &Path) -> Result<bool, ImportFailure> {
+        let path = if path.is_absolute() {
+            match path.strip_prefix(&self.inner.asset_dir) {
+                Ok(relative) => relative,
+                Err(_) => return Ok(false),
+            }
+        } else {
+            path
+        };
         Ok(self
             .available_catalog()?
             .default_binding_for_source(path)

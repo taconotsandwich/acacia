@@ -1,4 +1,4 @@
-use acacia_asset::ImporterImplementation;
+use acacia_asset::{ImportRole, ImporterImplementation};
 
 use crate::{Sha256Digest, WorkerInitialization, WorkerReady};
 
@@ -23,6 +23,9 @@ impl WorkerReady {
                         .engine_packages()
                         .binary_search(package)
                         .is_err()
+                        && !(initialization.target().role() == ImportRole::Editor
+                            && package == "acacia-ui"
+                            && entry.editor_only_extensions() == entry.metadata().extensions)
                     {
                         return Err(WorkerCatalogProvenanceError::UndeclaredEnginePackage {
                             importer_id: importer_id.clone(),
@@ -80,6 +83,10 @@ impl WorkerReady {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/editor_folder_provenance.rs"]
+mod tests;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum WorkerCatalogProvenanceError {
