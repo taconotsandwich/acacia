@@ -501,7 +501,7 @@ pub(super) fn render_in_built_player(
     .expect("write runtime manifest");
     pack(data, assets);
 
-    let config = acacia_gpu::test_helpers::gpu_test_graphics_config();
+    let config = super::graphics_config();
     let device = gpu_or_skip(GpuDevice::new_with_config(&config))?;
     let shaders = Arc::new(
         acacia_shader::ShaderLibrary::decode(include_bytes!(env!(

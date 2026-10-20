@@ -29,7 +29,21 @@ use acacia_scripting_core::{
 use glam::{Quat, Vec2, Vec3};
 use uuid::Uuid;
 
-use super::{apply_to_live_world, canonicalize_file};
+use super::{apply_to_live_world as apply_to_world, canonicalize_file};
+
+fn apply_to_live_world(
+    world: &mut World,
+    node: &NodeData,
+    edit: &LiveNodeEdit,
+) -> Result<(), acacia_editor_play::PlayError> {
+    apply_to_world(
+        world,
+        node,
+        edit,
+        #[cfg(feature = "native-play")]
+        None,
+    )
+}
 
 mod cases;
 

@@ -37,7 +37,7 @@ pub(super) fn lamp_and_fan_state() -> crate::state::EditorState {
     let mut manifest = state.component_manifest().cloned().expect("lamp manifest");
     manifest.components.push(fan);
     state.set_component_manifest(manifest);
-    let spin = crate::state::ScriptBehaviorEntry::managed(
+    let mut spin = crate::state::ScriptBehaviorEntry::managed(
         "Game.Spin",
         "Spin",
         1,
@@ -45,6 +45,13 @@ pub(super) fn lamp_and_fan_state() -> crate::state::EditorState {
         crate::state::ScriptDimension::General,
     )
     .unwrap();
+    spin.descriptor
+        .fields
+        .push(acacia_api_desc::field_descriptor!(
+            "speed",
+            "Speed",
+            FieldType::F32
+        ));
     state.set_script_behavior_manifest(vec![spin], None);
     state
 }
@@ -116,6 +123,57 @@ fn route(session: &mut EditorSession, api: &str, arguments: Vec<(&str, EditorHos
     );
     let response = EditorHost::new().dispatch(session, request);
     assert!(response.is_success(), "{api}: {response:?}");
+}
+
+#[test]
+fn world_inspector_component_field_route_during_play_reaches_the_running_game() {
+    let session = lamp_and_fan_session();
+    let (mut session, live_edits) = playing(session);
+    let node = session.snapshot().nodes[0].id.clone();
+    let host = EditorHost::new();
+    let component = host.dispatch(
+        &mut session,
+        EditorHostRequest::new("Acacia.Editor.World.WorldInspector.SetComponentField")
+            .with_argument("node", node.into())
+            .with_argument("component", "Light".into())
+            .with_argument("field", "weight".into())
+            .with_argument("value", "3.0".into()),
+    );
+    assert!(component.is_success(), "component field: {component:?}");
+    assert_eq!(
+        *live_edits.lock().unwrap(),
+        [(
+            "Lamp".to_string(),
+            LiveNodeEdit::ComponentFields("Light".to_string())
+        )]
+    );
+    session.exit_play_mode().unwrap();
+}
+
+#[test]
+fn world_inspector_script_field_route_during_play_reaches_the_running_game() {
+    let mut session = lamp_and_fan_session();
+    route(
+        &mut session,
+        "AttachScript",
+        vec![("script", "Game.Spin".into())],
+    );
+    let (mut session, live_edits) = playing(session);
+    let node = session.snapshot().nodes[0].id.clone();
+    let response = EditorHost::new().dispatch(
+        &mut session,
+        EditorHostRequest::new("Acacia.Editor.World.WorldInspector.SetScriptField")
+            .with_argument("node", node.into())
+            .with_argument("scriptName", "Game.Spin".into())
+            .with_argument("field", "speed".into())
+            .with_argument("value", "2.5".into()),
+    );
+    assert!(response.is_success(), "script field: {response:?}");
+    assert_eq!(
+        *live_edits.lock().unwrap(),
+        [("Lamp".to_string(), LiveNodeEdit::Scripts)]
+    );
+    session.exit_play_mode().unwrap();
 }
 
 /// What a script or a tool changes through the host's Inspector routes

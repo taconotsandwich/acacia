@@ -101,6 +101,9 @@ pub(in crate::full) fn apply_to_live_world(
     world: &mut World,
     node: &NodeData,
     edit: &LiveNodeEdit,
+    #[cfg(feature = "native-play")] native_registry: Option<
+        &acacia_script_rs::NativeScriptRegistry,
+    >,
 ) -> Result<(), PlayError> {
     let entity = world
         .lookup_by_id(node.id)
@@ -124,7 +127,13 @@ pub(in crate::full) fn apply_to_live_world(
         LiveNodeEdit::ComponentEnabled(key) => {
             apply_component_enabled(world, entity, node, key)?;
         }
-        LiveNodeEdit::Scripts => apply_scripts(world, entity, node)?,
+        LiveNodeEdit::Scripts => apply_scripts(
+            world,
+            entity,
+            node,
+            #[cfg(feature = "native-play")]
+            native_registry,
+        )?,
         LiveNodeEdit::ComponentRemoved(key) => remove_component(world, entity, key)?,
         LiveNodeEdit::Name => {
             world.add_component(entity, Name::new(node.name.as_ref()));
@@ -239,12 +248,26 @@ fn remove_component(world: &mut World, entity: Entity, key: &str) -> Result<(), 
 
 /// Scripts, their fields, enable bits and references are reconciled as one,
 /// because managed play attaches and binds them together.
-fn apply_scripts(world: &mut World, entity: Entity, node: &NodeData) -> Result<(), PlayError> {
+fn apply_scripts(
+    world: &mut World,
+    entity: Entity,
+    node: &NodeData,
+    #[cfg(feature = "native-play")] native_registry: Option<
+        &acacia_script_rs::NativeScriptRegistry,
+    >,
+) -> Result<(), PlayError> {
     let application = {
         let registry = world
             .get_resource::<NodeComponentRegistry>()
             .ok_or_else(|| PlayError::backend("node component registry is not registered"))?;
-        prepare_script_application(world, entity, node, &registry)?
+        prepare_script_application(
+            world,
+            entity,
+            node,
+            &registry,
+            #[cfg(feature = "native-play")]
+            native_registry,
+        )?
     };
     apply_script_application(world, entity, application)
         .map_err(|error| terminate_managed_play(world, error))

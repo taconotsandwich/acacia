@@ -47,10 +47,13 @@ impl super::RenderCoordinator {
         let at_size = |ring: &FrameRing| {
             (ring.width(), ring.height()) == (width, height) && ring.newest_sequence() > 0
         };
-        // A new target repaints without an update. A running session that
-        // has not drawn yet may advance for its first capture; a paused one
-        // must stay on its frame while the repaint completes.
-        if !session.play_session_state().is_paused() && !session.play_frames().is_some_and(at_size)
+        // A new target repaints without an update. Only a running session
+        // still at frame zero advances, to draw its first frame; a paused one
+        // stays on its frame while the repaint completes, and a later frame
+        // missing from the ring is still being presented.
+        if !session.play_session_state().is_paused()
+            && session.play_status().frame == 0
+            && !session.play_frames().is_some_and(at_size)
         {
             session.step_play_mode(1)?;
         }

@@ -7,7 +7,7 @@ use acacia_runtime::PlayerComposition;
 use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
 use acacia_scripting_ffi::ffi::application::install_editor_play_native_payload_paths;
 
-use super::backend::scripts_dir_has_runtime_config;
+use super::project_config::scripts_dir_has_runtime_config;
 use super::{
     input, logs, project_config, ui_bridge, world_node, OwnedApp, PlaySession, RuntimePlayBackend,
     SCRIPTS_DIR,

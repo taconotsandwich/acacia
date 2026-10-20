@@ -1,0 +1,116 @@
+use acacia_ecs::LocalTransform3D;
+use acacia_editor_play::{LiveNodeEdit, PlayModeBackend};
+use acacia_editor_runtime::{ControlledClock, RuntimePlayBackend};
+use acacia_node::NodeFile;
+use acacia_script_rs::{script, ScriptCtx, Update};
+
+#[script]
+#[derive(Clone, Default)]
+struct Viewport {
+    #[field]
+    width: f32,
+    ticks: u32,
+}
+
+impl Update for Viewport {
+    fn update(&mut self, cx: &mut ScriptCtx) {
+        self.ticks += 1;
+        let transform = cx.get_mut::<LocalTransform3D>().unwrap();
+        transform.position.x = self.width;
+        transform.position.y = self.ticks as f32;
+    }
+}
+
+fn fixture() -> (tempfile::TempDir, NodeFile, RuntimePlayBackend) {
+    let project = tempfile::tempdir().unwrap();
+    std::fs::write(project.path().join("acacia.toml"),
+        "[project]\nname = \"native-fields\"\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-script-rs\"]\n[build]\nstartup_world = \"scene.acacia\"\n").unwrap();
+    let scene = format!(
+        r#"
+[node_file]
+id = "10000000-0000-4000-8000-000000000001"
+name = "Native fields"
+format_version = 1
+
+[[node]]
+id = "20000000-0000-4000-8000-000000000001"
+name = "Viewport"
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.scripts."{}::Viewport"]
+width = 3.2
+"#,
+        module_path!()
+    );
+    let path = project.path().join("scene.acacia");
+    std::fs::write(&path, scene).unwrap();
+    let world: NodeFile = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut backend = RuntimePlayBackend::new();
+    backend
+        .set_controlled_clock(ControlledClock {
+            frame_delta_secs: 1.0 / 60.0,
+            fixed_delta_secs: None,
+        })
+        .unwrap();
+    backend.enter(&world, project.path()).unwrap();
+    backend.step(1).unwrap();
+    assert_eq!(position(&backend), [3.2, 1.0, 0.0]);
+    (project, world, backend)
+}
+
+fn position(backend: &RuntimePlayBackend) -> [f32; 3] {
+    backend.snapshot().unwrap().nodes[0]
+        .transform_3d
+        .as_ref()
+        .unwrap()
+        .position
+}
+
+#[test]
+fn native_script_field_edits_preserve_runtime_state_without_managed_metadata() {
+    let (_project, mut world, mut backend) = fixture();
+    world.nodes[0]
+        .scripts
+        .values_mut()
+        .next()
+        .unwrap()
+        .as_table_mut()
+        .unwrap()
+        .insert("width".into(), acacia_binary::Value::Float(6.4));
+    let edit = backend.apply_node(&world.nodes[0], &LiveNodeEdit::Scripts);
+    if edit.is_ok() {
+        backend.step(1).unwrap();
+    }
+    let actual = position(&backend);
+    backend.exit().unwrap();
+    assert!(edit.is_ok(), "native live edit: {edit:?}");
+    assert_eq!(actual, [6.4, 2.0, 0.0]);
+}
+
+#[test]
+fn invalid_native_script_fields_leave_the_running_instance_unchanged() {
+    let (_project, mut world, mut backend) = fixture();
+    world.nodes[0]
+        .scripts
+        .values_mut()
+        .next()
+        .unwrap()
+        .as_table_mut()
+        .unwrap()
+        .insert(
+            "width".into(),
+            acacia_binary::Value::String("invalid".into()),
+        );
+    let edit = backend.apply_node(&world.nodes[0], &LiveNodeEdit::Scripts);
+    backend.step(1).unwrap();
+    let actual = position(&backend);
+    backend.exit().unwrap();
+    let error = edit.unwrap_err();
+    assert!(error.to_string().contains("FieldTypeMismatch"), "{error}");
+    assert_eq!(actual, [3.2, 2.0, 0.0]);
+}

@@ -42,10 +42,14 @@ fn a_ring_on_the_gpu_holds_the_frame_the_built_player_renders() {
     ) else {
         return;
     };
-    let config = acacia_gpu::test_helpers::gpu_test_graphics_config();
+    let config = super::graphics_config();
     let Some(editor) = gpu_or_skip(GpuDevice::new_with_config(&config)) else {
         return;
     };
+    if !super::shares_textures(&editor) {
+        eprintln!("skip: the selected backend does not share textures");
+        return;
+    }
     let (ring, present) = new_ring(temp.path(), 1, FrameStorage::Gpu);
     let mut backend = backend(temp.path());
     let textures = share_slots(&mut backend, &editor, 1);
@@ -84,10 +88,14 @@ fn a_session_redraws_into_a_new_ring_on_the_gpu_before_it_answers() {
     ) else {
         return;
     };
-    let config = acacia_gpu::test_helpers::gpu_test_graphics_config();
+    let config = super::graphics_config();
     let Some(editor) = gpu_or_skip(GpuDevice::new_with_config(&config)) else {
         return;
     };
+    if !super::shares_textures(&editor) {
+        eprintln!("skip: the selected backend does not share textures");
+        return;
+    }
     let (first, present) = new_ring(temp.path(), 1, FrameStorage::Gpu);
     let mut backend = backend(temp.path());
     let first_textures = share_slots(&mut backend, &editor, 1);
