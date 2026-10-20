@@ -61,6 +61,7 @@ impl EditorState {
     ) {
         if !selection.node_id.is_empty() && !self.holds_node(&selection.node_id) {
             self.selected_node_id.clear();
+            self.selected_node_ids.clear();
             self.selected_asset_id.clear();
             self.viewport_status = "Selection target no longer exists.".to_string();
             self.console_entries.push(ConsoleEntry::warn(
@@ -77,6 +78,7 @@ impl EditorState {
                 .any(|asset| asset.id == selection.asset_id)
         {
             self.selected_node_id.clear();
+            self.selected_node_ids.clear();
             self.selected_asset_id.clear();
             self.viewport_status = "Selection target no longer exists.".to_string();
             self.console_entries.push(ConsoleEntry::warn(
