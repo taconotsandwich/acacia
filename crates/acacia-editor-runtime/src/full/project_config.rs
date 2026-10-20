@@ -18,6 +18,20 @@ use acacia_project::manifest::{ManifestError, ProjectManifest};
 use acacia_project::native_plugins::ResolvedNativePlugin;
 use acacia_scripting_ffi::ffi::application::editor_play_native_payload_dir;
 
+/// Whether a built managed script assembly is present to load.
+pub(super) fn scripts_dir_has_runtime_config(dir: &Path) -> bool {
+    std::fs::read_dir(dir)
+        .map(|entries| {
+            entries.flatten().any(|entry| {
+                entry
+                    .file_name()
+                    .to_str()
+                    .is_some_and(|name| name.ends_with(".runtimeconfig.json"))
+            })
+        })
+        .unwrap_or(false)
+}
+
 /// Load a project manifest for editor play, treating missing manifests as empty
 /// package declarations for tests and scratch projects.
 fn load_manifest(project_root: &Path, context: &str) -> Result<ProjectManifest, PlayError> {

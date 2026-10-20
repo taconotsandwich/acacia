@@ -11,6 +11,8 @@ use acacia_scripting_core::{
 };
 
 mod desired;
+#[cfg(feature = "native-play")]
+mod native;
 
 use desired::prepare_desired_scripts;
 
@@ -33,6 +35,8 @@ struct CurrentLiveScript {
 }
 
 pub(super) struct PreparedScriptApplication {
+    #[cfg(feature = "native-play")]
+    native: Vec<native::PreparedNativeScript>,
     desired: Vec<PreparedLiveScript>,
     current: Vec<CurrentLiveScript>,
     references: Option<ScriptReferenceTable>,
@@ -45,7 +49,14 @@ pub(super) fn prepare_script_application(
     entity: Entity,
     node: &NodeData,
     registry: &NodeComponentRegistry,
+    #[cfg(feature = "native-play")] native_registry: Option<
+        &acacia_script_rs::NativeScriptRegistry,
+    >,
 ) -> Result<PreparedScriptApplication, PlayError> {
+    #[cfg(feature = "native-play")]
+    let (managed_node, native) = native::prepare(world, entity, node, native_registry)?;
+    #[cfg(feature = "native-play")]
+    let node = &managed_node;
     let current = world
         .get_resource::<ManagedScriptStore>()
         .map(|store| {
@@ -138,6 +149,8 @@ pub(super) fn prepare_script_application(
     }
 
     Ok(PreparedScriptApplication {
+        #[cfg(feature = "native-play")]
+        native,
         desired,
         current,
         references,
@@ -292,6 +305,8 @@ pub(super) fn apply_script_application(
             require_script_status(status, "set enabled state for", type_id)?;
         }
     }
+    #[cfg(feature = "native-play")]
+    native::apply(world, entity, application.native)?;
     Ok(())
 }
 

@@ -96,7 +96,8 @@ impl RuntimePlayBackend {
         // C# (managed) scripting is available when the built assembly's CoreCLR
         // runtimeconfig is present; it gates the managed host, field map, and C#
         // attach below.
-        let want_scripts = scripts_dir.is_dir() && scripts_dir_has_runtime_config(&scripts_dir);
+        let want_scripts =
+            scripts_dir.is_dir() && project_config::scripts_dir_has_runtime_config(&scripts_dir);
         // Native Rust scripts are linked into this executable or supplied by the
         // project's declared native plugins. Both paths need no C# build.
         // Either language keeps the authored per-node script
@@ -511,7 +512,15 @@ impl PlayModeBackend for RuntimePlayBackend {
         self.ensure_drivable()?;
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
         let had_managed_runtime = session.scripting.is_some();
-        let result = world_node::apply_to_live_world(&mut session.app.world, node, edit);
+        #[cfg(feature = "native-play")]
+        let native_registry = acacia_runtime::NativeScriptHost::registry(&session.app);
+        let result = world_node::apply_to_live_world(
+            &mut session.app.world,
+            node,
+            edit,
+            #[cfg(feature = "native-play")]
+            native_registry.as_deref(),
+        );
         let managed_runtime_was_terminated = result.is_err()
             && had_managed_runtime
             && !acacia_runtime::managed_play_is_loaded(&session.app.world);
@@ -622,19 +631,4 @@ impl PlayModeBackend for RuntimePlayBackend {
                 .as_ref()
                 .is_some_and(|pending| pending.scripts_loaded)
     }
-}
-
-/// True when `dir` contains a CoreCLR `*.runtimeconfig.json`, i.e. a built
-/// managed script assembly is present to load.
-pub(super) fn scripts_dir_has_runtime_config(dir: &Path) -> bool {
-    std::fs::read_dir(dir)
-        .map(|entries| {
-            entries.flatten().any(|entry| {
-                entry
-                    .file_name()
-                    .to_str()
-                    .is_some_and(|name| name.ends_with(".runtimeconfig.json"))
-            })
-        })
-        .unwrap_or(false)
 }

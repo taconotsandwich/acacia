@@ -425,6 +425,7 @@ acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-shader-aot = { path = "../acacia-shader-aot", optional = true }
 
 [dev-dependencies]
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
 acacia-engine-identity = { path = "../acacia-engine-identity" }
 acacia-editor = { path = "../acacia-editor", default-features = false }
 # The Game View test runs the editor's own Game View over the real play
@@ -468,3 +469,7 @@ required-features = [
 [[test]]
 name = "render_frame"
 test = false
+
+[[test]]
+name = "native_live_fields"
+required-features = ["native-play"]
