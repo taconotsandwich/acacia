@@ -58,6 +58,12 @@ internal sealed class ManagedEditorWindowHost
                 entry => new EditorWindowContent(entry.Value.DeclarationId, entry.Value.Gui.DocumentPath, entry.Value.Repaints, entry.Value.Instance),
                 StringComparer.Ordinal);
 
+    internal EditorWindowSnapshot Snapshot() => new(
+        GetRegisteredWindows().Select(descriptor => new EditorWindowDeclaration(
+            descriptor.Id, descriptor.Title, descriptor.Category,
+            descriptor.DefaultDockArea.ToString(), descriptor.Instances.ToString())).ToArray(),
+        GetOpenWindowContents());
+
     /// <summary>Runs the open window's handlers for <paramref name="action"/>; false when the window is not open.</summary>
     public bool DispatchAction(string id, UiActionEvent action)
     {
@@ -386,3 +392,7 @@ internal sealed class ManagedEditorWindowHost
 internal sealed record EditorWindowContent(string DeclarationId, string? Document, ulong Repaints, ulong Instance);
 
 internal sealed record ClosedEditorWindow(string Id, string DeclarationId, EditorWindow Window);
+
+internal sealed record EditorWindowSnapshot(
+    IReadOnlyList<EditorWindowDeclaration> Registered,
+    IReadOnlyDictionary<string, EditorWindowContent> Open);

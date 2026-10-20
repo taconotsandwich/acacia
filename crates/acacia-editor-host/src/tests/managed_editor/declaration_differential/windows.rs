@@ -28,6 +28,68 @@ fn window_services() -> std::rc::Rc<crate::editor_services::EditorServices> {
 }
 
 #[test]
+fn a_window_registered_at_runtime_can_open_and_keep_its_menu_entry_after_closing() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let fixture = tempfile::tempdir().unwrap();
+    let assembly = build_fixture_assembly(
+        &managed_editor_dir(),
+        fixture.path(),
+        r#"
+using Acacia.Editor;
+using Acacia.Editor.Windows;
+
+public sealed class RuntimeWindow : EditorWindow { }
+public static class RuntimeCommands
+{
+    [MenuItem("Tools/Open Runtime")]
+    public static void Open()
+    {
+        EditorWindowRegistry.Register(new EditorWindowDescriptor("runtime", "Runtime", "Tools", DockArea.Right), () => new RuntimeWindow());
+        EditorWindows.Open<RuntimeWindow>();
+    }
+    [MenuItem("Tools/Close Runtime")]
+    public static void Close() => EditorWindows.Open<RuntimeWindow>().Close();
+}
+"#,
+    );
+    let services = window_services();
+    let document = CoreClrDeclarationProducer
+        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .unwrap();
+    assert!(document.windows.is_empty());
+    services
+        .install_extensions(LoadedEditorDeclarations::from_provider(
+            document,
+            ExtensionProvider::CoreClr,
+        ))
+        .unwrap();
+    services
+        .execute_extension_command("menu:Tools/Open Runtime")
+        .unwrap();
+    assert!(
+        services.dock().borrow().is_panel_mounted("runtime"),
+        "runtime registration reaches the native dock"
+    );
+    assert!(services.extension_window_error("runtime").is_none());
+    services
+        .execute_extension_command("menu:Tools/Close Runtime")
+        .unwrap();
+    assert!(!services.dock().borrow().is_panel_mounted("runtime"));
+    assert!(
+        services
+            .dock()
+            .borrow()
+            .window_menu_entries()
+            .iter()
+            .any(|entry| entry.id == "runtime"),
+        "closing an instance keeps its runtime registration"
+    );
+    shutdown_startup_session().unwrap();
+}
+
+#[test]
 fn multiple_window_instances_keep_their_panels_and_fields_across_reload() {
     let _lock = MANAGED_TEST_LOCK
         .lock()

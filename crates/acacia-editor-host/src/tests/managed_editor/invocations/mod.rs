@@ -1,5 +1,35 @@
 use super::*;
 
+#[test]
+fn runtime_window_ownership_preserves_other_providers_and_rejects_conflicts_atomically() {
+    let window = |id: &str| super::super::EditorWindowDeclaration {
+        id: id.into(),
+        title: id.into(),
+        category: "Test".into(),
+        default_dock_area: "Right".into(),
+        instances: Default::default(),
+    };
+    let mut routes = LoadedEditorDeclarations::from_provider(
+        ManagedEditorDeclarations {
+            windows: vec![window("rust")],
+            ..Default::default()
+        },
+        ExtensionProvider::Rust,
+    )
+    .invocations;
+    routes
+        .register_managed_windows(&[window("managed")])
+        .unwrap();
+    assert!(routes.uses_coreclr());
+    assert_eq!(routes.window("managed"), Ok(ExtensionProvider::CoreClr));
+    assert_eq!(routes.window("rust"), Ok(ExtensionProvider::Rust));
+    let before = routes.clone();
+    assert!(routes
+        .register_managed_windows(&[window("new"), window("rust")])
+        .is_err());
+    assert_eq!(routes, before);
+}
+
 fn declarations(id: &str, provider: ExtensionProvider) -> LoadedEditorDeclarations {
     LoadedEditorDeclarations::from_provider(
         ManagedEditorDeclarations {

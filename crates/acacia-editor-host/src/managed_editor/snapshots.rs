@@ -29,6 +29,16 @@ pub struct ManagedWindowContent {
 }
 
 pub fn open_windows() -> Result<BTreeMap<String, ManagedWindowContent>, ManagedEditorInvokeError> {
+    window_snapshot().map(|snapshot| snapshot.open)
+}
+
+#[derive(Deserialize)]
+pub(crate) struct ManagedWindowSnapshot {
+    pub registered: Vec<super::EditorWindowDeclaration>,
+    pub open: BTreeMap<String, ManagedWindowContent>,
+}
+
+pub(crate) fn window_snapshot() -> Result<ManagedWindowSnapshot, ManagedEditorInvokeError> {
     read_snapshot("ReadStartupWindows", "window")
 }
 

@@ -41,7 +41,7 @@ public static partial class EditorPluginBootstrap
             output,
             capacity,
             ref windowSnapshot,
-            session => JsonSerializer.SerializeToUtf8Bytes(session.Windows.GetOpenWindowContents(), JsonOptions),
+            session => JsonSerializer.SerializeToUtf8Bytes(session.Windows.Snapshot(), JsonOptions),
             "window");
 
     /// <summary>

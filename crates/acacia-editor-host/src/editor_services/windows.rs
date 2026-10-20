@@ -193,7 +193,26 @@ impl EditorServices {
             return Ok(());
         }
         let _scope = self.extension_scope();
-        let open = managed_editor::open_windows().map_err(|error| error.to_string())?;
+        let snapshot = managed_editor::window_snapshot().map_err(|error| error.to_string())?;
+        let mut invocations = self.extension_invocations.borrow().clone();
+        invocations.register_managed_windows(&snapshot.registered)?;
+        let mut declarations = self.managed_editor.borrow().clone();
+        for registered in snapshot.registered {
+            if let Some(existing) = declarations
+                .windows
+                .iter_mut()
+                .find(|window| window.id == registered.id)
+            {
+                *existing = registered;
+            } else {
+                declarations.windows.push(registered);
+            }
+        }
+        acacia_script_manifest::editor::validate_declarations(&declarations)
+            .map_err(|error| error.to_string())?;
+        *self.managed_editor.borrow_mut() = declarations;
+        *self.extension_invocations.borrow_mut() = invocations;
+        let open = snapshot.open;
         let previous = self
             .extension_windows
             .borrow_mut()
