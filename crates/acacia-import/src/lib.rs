@@ -107,7 +107,7 @@ pub use acacia_asset::ImporterCatalogError;
 pub use acacia_asset::ImporterMetadata;
 pub use acacia_import_protocol::{
     ImportFailure, ImportFailureContext, ImportFailureContractError, ImportFailureKind,
-    ImportFailurePhase,
+    ImportFailurePhase, ManagedImporterAssembly, ManagedImporterRuntime,
 };
 #[cfg(all(
     any(feature = "acacia-animation3d", feature = "acacia-rendering2d"),

@@ -25,6 +25,7 @@ enabled = []
         HostPluginRole::Client,
         &target,
         &ImportPreparationControl::default(),
+        None,
     ) {
         Ok(_) => panic!("invalid engine identity must reject registry preparation"),
         Err(failure) => failure,
@@ -61,6 +62,7 @@ fn project_registry_starts_the_named_worker() {
         HostPluginRole::Client,
         &ImportTarget::default(),
         &control,
+        None,
     ) {
         Ok(_) => panic!("a missing named worker must reject registry preparation"),
         Err(failure) => failure,
@@ -84,6 +86,7 @@ fn project_registry_rejects_native_host_role_target_mismatch() {
         HostPluginRole::Client,
         &target,
         &ImportPreparationControl::default(),
+        None,
     ) {
         Ok(_) => panic!("client native artifacts must not serve a server target"),
         Err(failure) => failure,

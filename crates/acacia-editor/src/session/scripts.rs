@@ -171,13 +171,15 @@ impl EditorSession {
                 // the successful build, but it is reported so the user can act.
                 let mut hints = vec![EditorRefreshHint::Console];
                 if let Ok(service) = self.project_import_service() {
-                    if project::refresh_project_assets_after_script_build(
+                    match project::refresh_project_assets_after_script_build(
                         &service,
                         &mut self.workspace.state,
-                    )
-                    .is_ok()
-                    {
-                        hints.push(EditorRefreshHint::Assets);
+                    ) {
+                        Ok(()) => hints.push(EditorRefreshHint::Assets),
+                        Err(error) => self.workspace.state.report_error(
+                            format!("Asset refresh after script build failed: {error}"),
+                            "assets",
+                        ),
                     }
                 }
                 let result =

@@ -1,5 +1,5 @@
 #[path = "../../../../acacia-engine-packages/src/tests/managed/test_fixture.rs"]
-mod managed_engine_test_fixture;
+pub(super) mod managed_engine_test_fixture;
 
 include!("store_fixtures.rs");
 include!("setup.rs");
@@ -22,6 +22,7 @@ include!("aseprite_import.rs");
 include!("lifecycle.rs");
 include!("dotnet_tools.rs");
 mod import_refresh;
+mod managed_importers;
 #[cfg(feature = "editor-package-acacia-ui")]
 include!("ui_document_css.rs");
 #[cfg(feature = "editor-package-acacia-ui")]

@@ -482,7 +482,9 @@ pub(super) fn reset_metadata_assembly_list(path: &Path) -> Result<(), EditorProj
     Ok(())
 }
 
-fn load_metadata_assemblies(path: &Path) -> Result<Vec<PathBuf>, EditorProjectError> {
+pub(in crate::project) fn load_metadata_assemblies(
+    path: &Path,
+) -> Result<Vec<PathBuf>, EditorProjectError> {
     let text = std::fs::read_to_string(path).map_err(|error| {
         EditorProjectError::ScriptMetadataFailed(format!(
             "managed build did not produce metadata assembly list {}: {error}",

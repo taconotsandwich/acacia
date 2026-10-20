@@ -548,6 +548,7 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::BehaviorManifestUnavailable(_)
         | EditorProjectError::BehaviorManifestInvalid(_)
         | EditorProjectError::DotnetUnavailable(_)
+        | EditorProjectError::ManagedImporters(_)
         | EditorProjectError::PlayerBuildFailed(_)
         | EditorProjectError::PlayerBuildUnavailable(_) => EditorCommandErrorKind::ExternalTool,
         EditorProjectError::Io(_) => EditorCommandErrorKind::Io,
