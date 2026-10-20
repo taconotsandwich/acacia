@@ -75,7 +75,7 @@ fn descriptor_value_to_toml(value: &serde_json::Value) -> Option<acacia_binary::
     descriptor_value_to_toml_inner(value, false, false)
 }
 
-fn script_descriptor_value_to_toml(
+pub(super) fn script_descriptor_value_to_toml(
     value: &serde_json::Value,
     field_type: &FieldType,
 ) -> Option<acacia_binary::Value> {

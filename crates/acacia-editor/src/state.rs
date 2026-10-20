@@ -108,10 +108,12 @@ mod revised;
 mod script_commands;
 #[path = "state/script_field_commands.rs"]
 mod script_field_commands;
+mod script_field_defaults;
 #[path = "state/script_inspector_state.rs"]
 mod script_inspector_state;
 #[path = "state/script_model.rs"]
 mod script_model;
+mod script_override_commands;
 mod section_enable;
 #[path = "state/selection.rs"]
 mod selection;

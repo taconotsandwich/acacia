@@ -89,6 +89,7 @@ xxhash-rust.workspace = true
 [dev-dependencies]
 tracing-subscriber.workspace = true
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring", "async-loading"] }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
 trybuild = "=1.0.121"
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }

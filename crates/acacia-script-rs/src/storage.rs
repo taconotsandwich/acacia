@@ -2,11 +2,16 @@
 
 use alloc::borrow::ToOwned;
 use alloc::boxed::Box;
+use alloc::format;
 use alloc::string::String;
+use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::alloc::{Layout, LayoutError};
 
 use acacia_ecs::{ComponentTypeId, World};
+use acacia_scripting_core::native_script_fields::{
+    NativeScriptFieldReader, NativeScriptFieldReaders,
+};
 
 use crate::mask::Callback;
 use crate::registry::records::{CallbackThunk, RegisterColumnFn};
@@ -72,6 +77,8 @@ pub fn register_script_components(
             register_column: entry.register_column(),
             on_enable: entry.callback(Callback::OnEnable),
             on_disable: entry.callback(Callback::OnDisable),
+            field_access: entry.field_access(),
+            has_fields: !entry.fields().is_empty(),
         });
     }
 
@@ -103,6 +110,21 @@ pub fn register_script_components(
         registry
             .assign_component_type_id(item.script, id)
             .expect("script type was iterated from this registry");
+        if world.get_resource::<NativeScriptFieldReaders>().is_none() {
+            world.insert_resource(NativeScriptFieldReaders::default());
+        }
+        world.resource_mut::<NativeScriptFieldReaders>().0.insert(
+            id,
+            NativeScriptFieldReader {
+                name: name.to_owned(),
+                capture: Arc::new(move |world, entity, component| match item.field_access {
+                    Some(access) => (access.capture)(world, entity, component)
+                        .map_err(|error| format!("native field capture failed: {error:?}")),
+                    None if !item.has_fields => Ok(Vec::new()),
+                    None => Err("native script has no generated field capture".into()),
+                }),
+            },
+        );
     }
 
     Ok(registered)
@@ -116,6 +138,8 @@ struct Pending {
     register_column: RegisterColumnFn,
     on_enable: Option<CallbackThunk>,
     on_disable: Option<CallbackThunk>,
+    field_access: Option<crate::ScriptFieldAccess>,
+    has_fields: bool,
 }
 
 #[cfg(test)]

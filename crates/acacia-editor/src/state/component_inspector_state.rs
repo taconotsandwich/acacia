@@ -464,7 +464,7 @@ fn meta_refs<'a>(
         .unwrap_or(&node.refs)
 }
 
-fn append_table_fields(
+pub(super) fn append_table_fields(
     out: &mut Vec<InspectorField>,
     group: &str,
     component: &str,

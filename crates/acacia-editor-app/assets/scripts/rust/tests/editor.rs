@@ -11,6 +11,8 @@ mod inspector_attributes;
 mod inspector_chrome;
 #[path = "editor/inspector_header.rs"]
 mod inspector_header;
+#[path = "editor/inspector_instance_scripts.rs"]
+mod inspector_instance_scripts;
 #[path = "editor/tree_input.rs"]
 mod tree_input;
 

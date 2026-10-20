@@ -10,6 +10,10 @@ use crate::host::{command_response, request_number, string_arg};
 use crate::play::LiveNodeEdit;
 use crate::session::{EditorSession, InspectorNodeAction};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
+
+#[path = "values/scripts.rs"]
+mod scripts;
+
 impl EditorSession {
     pub(super) fn inspector_array_edit_route(
         &mut self,
@@ -54,6 +58,19 @@ impl EditorSession {
             }
         };
         // Edits target the request's `node` directly; no selection side effect.
+        if let Some(script) = self.inspector_script_name(&component) {
+            let named = Some(LiveNodeEdit::Scripts);
+            if self.is_running_only_node(&entity) {
+                let result = self.edit_running_node(&entity, named, |state| {
+                    state.mutate_node_script_array(&entity, &script, &path, op)
+                });
+                return command_response(result, None);
+            }
+            let result = self.acting_on_game(&entity, named, |session| {
+                session.mutate_node_script_array(&entity, &script, &path, op)
+            });
+            return command_response(result, None);
+        }
         if self.is_running_only_node(&entity) {
             let result = self.edit_running_node(&entity, None, |state| {
                 state.mutate_node_component_array(&entity, &component, &path, op)
@@ -91,6 +108,9 @@ impl EditorSession {
                 ),
             );
         };
+        if let Some(script) = self.inspector_script_name(&component) {
+            return self.inspector_set_script_value(&entity, &script, &path, requested_value);
+        }
         let running = self.is_running_only_node(&entity);
         let (descriptor_name, root_ty) = {
             let snapshot = self.snapshot();
@@ -238,8 +258,14 @@ impl EditorSession {
             Ok(entity) => entity,
             Err(response) => return response,
         };
-        let component = match self.inspector_component_name_arg(request) {
-            Ok(component) => component,
+        let component = match component_type_arg(request) {
+            Ok(component) => match self.inspector_script_name(&component) {
+                Some(script) => script,
+                None => match self.inspector_component_name_arg(request) {
+                    Ok(component) => component,
+                    Err(response) => return response,
+                },
+            },
             Err(response) => return response,
         };
         let path = match property_path_arg(request) {

@@ -75,6 +75,7 @@ mod descriptors;
 mod import_diagnostics;
 #[path = "inspection_values.rs"]
 mod inspection_values;
+mod instance_scripts;
 #[path = "live_transforms.rs"]
 mod live_transforms;
 #[path = "node_assets.rs"]

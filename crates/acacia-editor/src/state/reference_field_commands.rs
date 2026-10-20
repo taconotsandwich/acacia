@@ -27,12 +27,17 @@ use super::node_instance_overrides::{
     set_override_refs, v1_override_delta,
 };
 use super::node_instances::ExpansionMeta;
+use super::script_field_defaults::materialize_script_path;
 use super::{EditorState, EditorStateError, DISABLED_COMPONENT_KEY};
 
 #[path = "reference_field_commands/graph.rs"]
 mod graph;
 #[path = "reference_field_commands/mutations.rs"]
 mod mutations;
+#[path = "reference_field_commands/revert.rs"]
+mod revert;
+#[path = "reference_field_commands/revert_refs.rs"]
+mod revert_refs;
 #[path = "reference_field_commands/selection.rs"]
 mod selection;
 #[path = "reference_field_commands/snapshot_values.rs"]
@@ -462,28 +467,32 @@ fn validate_collection_role_contracts(
     Ok(())
 }
 
-fn role_path_belongs_to_root(path: &str, root: &str) -> bool {
+pub(in crate::state) fn role_path_belongs_to_root(path: &str, root: &str) -> bool {
     path == root
         || path
             .strip_prefix(root)
             .is_some_and(|tail| tail.starts_with('.') || tail.starts_with('['))
 }
 
-fn lowest_unused_rid(table: &SerializedReferenceTable) -> Result<u64, String> {
-    let mut candidate = 1_u64;
-    for (rid, _) in table.entries() {
-        if rid < candidate {
-            continue;
+fn lowest_unused_rid(
+    table: &SerializedReferenceTable,
+    reserved: Option<&SerializedReferenceTable>,
+) -> Result<u64, String> {
+    (1..=MAX_SERIALIZED_REFERENCE_ID)
+        .find(|rid| {
+            table.get(*rid).is_none() && reserved.is_none_or(|source| source.get(*rid).is_none())
+        })
+        .ok_or_else(|| "serialized-reference RID space is exhausted".to_string())
+}
+
+pub(in crate::state) fn restore_missing_baseline_refs(
+    table: &mut SerializedReferenceTable,
+    baseline: &SerializedReferenceTable,
+) -> Result<(), String> {
+    for (rid, entry) in baseline.entries() {
+        if table.get(rid).is_none() {
+            table.insert(rid, entry.clone())?;
         }
-        if rid > candidate {
-            break;
-        }
-        candidate = candidate
-            .checked_add(1)
-            .ok_or_else(|| "serialized-reference RID space is exhausted".to_string())?;
     }
-    if candidate > MAX_SERIALIZED_REFERENCE_ID {
-        return Err("serialized-reference RID space is exhausted".to_string());
-    }
-    Ok(candidate)
+    Ok(())
 }
