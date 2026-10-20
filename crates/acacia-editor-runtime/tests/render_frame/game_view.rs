@@ -14,20 +14,18 @@ use acacia_editor::session::EditorSession;
 use acacia_editor::state::EditorState;
 use acacia_editor_host::render_coordinator::{RenderCoordinator, VisibleRenderers};
 use acacia_editor_host::viewport_contract::ViewportRenderer;
-use acacia_editor_play::frame_handles::FRAME_SLOT_USAGE;
 use acacia_editor_play::frame_ring::{ring_directory, FrameRing, FrameStorage};
 use acacia_editor_play::ipc_backend::CHILD_PATH_VAR;
 use acacia_editor_play::PlayChild;
-use acacia_gpu::api::TextureDescriptor;
-use acacia_gpu::{Extent3d, GpuDevice, TextureDimension, TextureFormat};
+use acacia_gpu::GpuDevice;
 use acacia_gpu_test_support::gpu_or_skip;
 use acacia_node::NodeFile;
 
-use super::one_render_at_a_time;
 use super::player_parity::{
     assert_same_frame, parity_world, render_in_built_player, settle, stage_project, ImportedAsset,
     HEIGHT, WIDTH,
 };
+use super::{one_render_at_a_time, shares_textures};
 
 #[test]
 fn the_game_view_in_play_shows_the_frame_the_built_player_renders() {
@@ -202,7 +200,7 @@ fn stage_parity(temp: &Path) -> Option<Parity> {
         &temp.join("data"),
         (WIDTH, HEIGHT),
     )?;
-    let config = acacia_gpu::test_helpers::gpu_test_graphics_config();
+    let config = super::graphics_config();
     let gpu = gpu_or_skip(GpuDevice::new_with_config(&config))?;
     assert!(
         std::env::var_os(CHILD_PATH_VAR).is_some(),
@@ -314,26 +312,6 @@ impl Parity {
         render.shutdown();
         result
     }
-}
-
-/// Whether `gpu` shares textures at all; where it does not, Play presents
-/// through memory.
-fn shares_textures(gpu: &GpuDevice) -> bool {
-    gpu.create_shared_texture(&TextureDescriptor {
-        label: Some("play frame slot"),
-        size: Extent3d {
-            width: 1,
-            height: 1,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: TextureDimension::D2,
-        format: TextureFormat::Rgba8UnormSrgb,
-        usage: FRAME_SLOT_USAGE,
-        view_formats: &[],
-    })
-    .is_ok()
 }
 
 /// The ring files this editor process has in the directory it makes rings in.

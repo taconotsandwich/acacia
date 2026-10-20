@@ -209,6 +209,44 @@ fn one_render_at_a_time() -> MutexGuard<'static, ()> {
 /// The packages a 3D world renders with.
 const RENDER_3D: &[&str] = &["acacia-rendering", "acacia-rendering3d"];
 
+#[cfg(all(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-ui",
+    feature = "editor-package-acacia-window"
+))]
+fn graphics_config() -> acacia_gpu::GraphicsConfig {
+    let mut config = acacia_gpu::test_helpers::gpu_test_graphics_config();
+    if let Some(backend) =
+        acacia_runtime::graphics_backend_override().expect("the launch backend is valid")
+    {
+        config.backend = backend;
+    }
+    config
+}
+
+#[cfg(all(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-ui",
+    feature = "editor-package-acacia-window"
+))]
+fn shares_textures(gpu: &acacia_gpu::GpuDevice) -> bool {
+    gpu.create_shared_texture(&acacia_gpu::api::TextureDescriptor {
+        label: Some("play frame slot"),
+        size: acacia_gpu::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: acacia_gpu::TextureDimension::D2,
+        format: acacia_gpu::TextureFormat::Rgba8UnormSrgb,
+        usage: acacia_editor_play::frame_handles::FRAME_SLOT_USAGE,
+        view_formats: &[],
+    })
+    .is_ok()
+}
+
 /// A project manifest enabling `packages`, on the adapter the GPU tests run
 /// on.
 fn project_manifest(name: &str, packages: &[&str]) -> String {
