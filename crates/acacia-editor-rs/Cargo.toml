@@ -13,3 +13,4 @@ host = ["dep:acacia-dylib", "acacia-dylib/library"]
 acacia-dylib = { path = "../acacia-dylib", default-features = false, optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std"], optional = true }
 serde_json.workspace = true
+serde.workspace = true

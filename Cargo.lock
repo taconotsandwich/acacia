@@ -942,6 +942,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-dylib",
  "acacia-script-rs",
+ "serde",
  "serde_json",
 ]
 

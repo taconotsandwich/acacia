@@ -52,9 +52,9 @@ pub use ::linkme;
 /// shortcuts, gizmo drawers, overlays and settings pages. Each appends to
 /// [`EDITOR_DECLARATIONS`] like a hand-written declaration.
 pub use acacia_script_rs_derive::{
-    draw_gizmo, menu_item, on_code_deinitializing, on_code_initializing, on_code_loaded,
-    on_code_unloading, on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode, overlay,
-    settings_page, shortcut,
+    draw_gizmo, editor_tool, menu_item, on_code_deinitializing, on_code_initializing,
+    on_code_loaded, on_code_unloading, on_entering_edit_mode, on_exiting_edit_mode,
+    on_exiting_play_mode, overlay, settings_page, shortcut,
 };
 
 /// One editor extension, declared by one plugin.

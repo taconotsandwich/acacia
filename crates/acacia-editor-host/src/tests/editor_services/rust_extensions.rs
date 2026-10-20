@@ -7,6 +7,8 @@ use super::*;
 
 #[path = "rust_extensions/commands.rs"]
 mod commands;
+#[path = "rust_extensions/tools.rs"]
+mod tools;
 
 struct Fixture {
     project: tempfile::TempDir,
@@ -64,33 +66,39 @@ impl Fixture {
             .map(str::to_owned)
             .collect()
     }
-}
 
-#[test]
-fn a_separate_rust_editor_image_runs_hooks_events_services_and_reload() {
-    let fixture = Fixture::new();
-    let first = fixture.build();
-    let mut state = acacia_editor::state::EditorState::default();
-    state.set_project(
-        "rust-editor",
-        fixture.project.path().display().to_string(),
-        "ready",
-    );
-    state.new_world("assets/worlds/main.acacia");
-    let services = crate::startup::tests::services_for_session(
-        acacia_editor::session::EditorSession::from_state(state),
-    );
-    let load = || {
+    fn services(&self) -> std::rc::Rc<EditorServices> {
+        let mut state = acacia_editor::state::EditorState::default();
+        state.set_project(
+            "rust-editor",
+            self.project.path().display().to_string(),
+            "ready",
+        );
+        state.new_world("assets/worlds/main.acacia");
+        crate::startup::tests::services_for_session(
+            acacia_editor::session::EditorSession::from_state(state),
+        )
+    }
+
+    fn install(&self, services: &std::rc::Rc<EditorServices>) {
         let _host = services.extension_scope();
         let loaded = crate::managed_editor::load_project_startup_declarations(
-            fixture.project.path(),
+            self.project.path(),
             None,
             None,
             &|| services.shutdown_rust_editor(),
         )
         .unwrap();
         services.install_extensions(loaded).unwrap();
-    };
+    }
+}
+
+#[test]
+fn a_separate_rust_editor_image_runs_hooks_events_services_and_reload() {
+    let fixture = Fixture::new();
+    let first = fixture.build();
+    let services = fixture.services();
+    let load = || fixture.install(&services);
     load();
     assert_eq!(fixture.calls(), ["first:loaded", "first:initialized"]);
     let probe = crate::managed_editor::load_project_startup_declarations(

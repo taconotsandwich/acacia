@@ -411,7 +411,7 @@ fn check_signature(label: &str, sig: &syn::Signature, shape: Signature) -> syn::
 }
 
 /// The name and value of a `name = <expr>` argument.
-fn named_argument(arg: &Expr) -> Option<(&syn::Ident, &Expr)> {
+pub(crate) fn named_argument(arg: &Expr) -> Option<(&syn::Ident, &Expr)> {
     match arg {
         Expr::Assign(assign) => match assign.left.as_ref() {
             Expr::Path(path) => path
@@ -424,7 +424,7 @@ fn named_argument(arg: &Expr) -> Option<(&syn::Ident, &Expr)> {
     }
 }
 
-fn string_value(name: &str, expr: &Expr) -> syn::Result<String> {
+pub(crate) fn string_value(name: &str, expr: &Expr) -> syn::Result<String> {
     match expr {
         Expr::Lit(ExprLit {
             lit: Lit::Str(text),
@@ -437,7 +437,7 @@ fn string_value(name: &str, expr: &Expr) -> syn::Result<String> {
     }
 }
 
-fn order_value(expr: &Expr) -> syn::Result<i32> {
+pub(crate) fn order_value(expr: &Expr) -> syn::Result<i32> {
     const USAGE: &str = "`order` takes an integer literal";
     let (negated, inner) = match expr {
         Expr::Unary(syn::ExprUnary {

@@ -6,10 +6,13 @@ use serde_json::Value;
 use crate::{EditorContext, EditorEvent, EditorEventKind};
 
 pub(crate) mod commands;
+mod tools;
 
 pub struct EditorPluginSession {
     context: EditorContext,
     active: Cell<bool>,
+    stopping: Cell<bool>,
+    tools: tools::Tools,
 }
 
 impl EditorPluginSession {
@@ -17,6 +20,8 @@ impl EditorPluginSession {
         Self {
             context: EditorContext::new(Rc::new(host)),
             active: Cell::new(true),
+            stopping: Cell::new(false),
+            tools: tools::Tools::default(),
         }
     }
 
@@ -65,10 +70,11 @@ impl EditorPluginSession {
     }
 
     pub fn shutdown(&self) -> Vec<String> {
-        if !self.active.get() {
+        if !self.active.get() || self.stopping.replace(true) {
             return Vec::new();
         }
         let mut failures = self.run_hooks("codeDeinitializing");
+        failures.extend(self.context.with(|| self.tools.disable()));
         failures.extend(self.run_hooks("codeUnloading"));
         failures.extend(self.context.events.clear());
         self.active.set(false);
@@ -76,7 +82,7 @@ impl EditorPluginSession {
     }
 
     pub fn call(&self, operation: &str, arguments: &Value) -> Result<Value, String> {
-        if !self.active.get() {
+        if !self.active.get() || self.stopping.get() {
             return Err("The Rust editor session has unloaded".into());
         }
         self.context.with(|| match operation {
@@ -104,9 +110,25 @@ impl EditorPluginSession {
             )),
             "command" => commands::execute(arguments),
             "disabledCommands" => Ok(self.disabled_commands()),
+            "hasTool" => Ok(serde_json::json!(self
+                .tools
+                .contains(arguments.as_str().ok_or("Missing tool id")?))),
+            "activateTool" => Ok(serde_json::json!(self
+                .tools
+                .activate(arguments.as_str().ok_or("Missing tool id")?)?)),
+            "toolPointer" => self.tools.pointer(arguments),
+            "toolKey" => self.tools.key(arguments),
+            "drawTool" => self.tools.draw(),
             "buildProcessors" | "assetPostprocessors" => Ok(serde_json::json!([])),
             _ => Err(format!("Unknown Rust editor operation '{operation}'")),
         })
+    }
+
+    pub(crate) fn enable_tools(&self) -> Vec<String> {
+        if !self.active.get() || self.stopping.get() {
+            return vec!["The Rust editor session has unloaded".into()];
+        }
+        self.context.with(|| self.tools.enable())
     }
 }
 

@@ -144,17 +144,22 @@ impl EditorContext {
     }
 
     pub fn invoke(&self, route: &str, arguments: Value) -> Result<Value, String> {
+        self.check_active()?;
+        #[cfg(feature = "plugin")]
+        if let Some(result) = crate::session::commands::dispatch(route, &arguments) {
+            return result;
+        }
+        (self.host)(route, arguments)
+    }
+
+    pub(crate) fn check_active(&self) -> Result<(), String> {
         let active = Self::current()
             .ok()
             .is_some_and(|context| Rc::ptr_eq(&context.events.0, &self.events.0));
         if !active || !self.events.0.borrow().active {
             return Err("The editor context is unavailable outside its callback".into());
         }
-        #[cfg(feature = "plugin")]
-        if let Some(result) = crate::session::commands::dispatch(route, &arguments) {
-            return result;
-        }
-        (self.host)(route, arguments)
+        Ok(())
     }
 
     #[cfg(feature = "plugin")]

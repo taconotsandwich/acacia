@@ -147,6 +147,7 @@ fn handle(request: Value, host: Option<HostDispatch>) -> Result<Value, String> {
             SESSION.with(|current| current.set(Rc::into_raw(Rc::clone(&session))));
             let mut failures = session.run_hooks("codeLoaded");
             failures.extend(session.run_hooks("codeInitializing"));
+            failures.extend(session.enable_tools());
             Ok(json!(failures))
         }
         "shutdown" => {

@@ -1,0 +1,139 @@
+use proc_macro2::TokenStream;
+use quote::quote;
+use syn::{parse::Parser, Expr, ExprLit, ItemImpl, Lit};
+
+use crate::editor::{declaration, named_argument, order_value, string_value, Args};
+
+pub fn tool(attr: TokenStream, item: TokenStream) -> TokenStream {
+    let result = tool_registration(attr, &item);
+    match result {
+        Ok(registration) => quote!(#item #registration),
+        Err(error) => {
+            let error = error.to_compile_error();
+            quote!(#error #item)
+        }
+    }
+}
+
+pub(crate) fn implementation(item: &TokenStream, expected: &str) -> syn::Result<ItemImpl> {
+    let input: ItemImpl = syn::parse2(item.clone())?;
+    if !input.generics.params.is_empty() || input.generics.where_clause.is_some() {
+        return Err(syn::Error::new_spanned(
+            &input.generics,
+            "Editor extensions must not be generic",
+        ));
+    }
+    if !input.trait_.as_ref().is_some_and(|(_, path, _)| {
+        path.segments
+            .last()
+            .is_some_and(|part| part.ident == expected)
+    }) {
+        return Err(syn::Error::new_spanned(
+            &input.self_ty,
+            format!("This attribute belongs on an impl {expected} for Type"),
+        ));
+    }
+    Ok(input)
+}
+
+fn tool_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<TokenStream> {
+    let input = implementation(item, "EditorTool")?;
+    let ty = &input.self_ty;
+    let mut args = Args::parse_terminated.parse2(attr.clone())?.into_iter();
+    let id = match args.next() {
+        Some(Expr::Lit(ExprLit {
+            lit: Lit::Str(id), ..
+        })) if !id.value().trim().is_empty() && id.value().trim() == id.value() => id,
+        _ => {
+            return Err(syn::Error::new_spanned(
+                attr.clone(),
+                "#[editor_tool] needs a nonempty tool id, then icon = \"assets/...\"",
+            ))
+        }
+    };
+    if matches!(id.value().as_str(), "select" | "move" | "rotate" | "scale") {
+        return Err(syn::Error::new_spanned(
+            id,
+            "Built-in tool ids cannot be redeclared",
+        ));
+    }
+    let (mut name, mut icon, mut order, mut component, mut dimensions) =
+        (None, None, None, None, None);
+    for arg in args {
+        match named_argument(&arg) {
+            Some((key, value)) if key == "name" && name.is_none() => {
+                name = Some(string_value("name", value)?)
+            }
+            Some((key, value)) if key == "icon" && icon.is_none() => {
+                let value = string_value("icon", value)?;
+                if let Some(error) = crate::parse::project_asset_path_error(&value) {
+                    return Err(syn::Error::new_spanned(
+                        arg,
+                        format!("Tool icon is not a project asset path: {error}"),
+                    ));
+                }
+                icon = Some(value);
+            }
+            Some((key, value)) if key == "order" && order.is_none() => {
+                order = Some(order_value(value)?)
+            }
+            Some((key, value)) if key == "component_target" && component.is_none() => {
+                component = Some(string_value("component_target", value)?)
+            }
+            Some((key, Expr::Array(array))) if key == "dimensions" && dimensions.is_none() => {
+                let mut values = Vec::new();
+                for value in &array.elems {
+                    let text = string_value("dimensions", value)?;
+                    if !matches!(text.as_str(), "general" | "2d" | "3d") {
+                        return Err(syn::Error::new_spanned(
+                            value,
+                            "Tool dimensions must be general, 2d or 3d",
+                        ));
+                    }
+                    if !values.contains(&text) {
+                        values.push(text);
+                    }
+                }
+                dimensions = Some(values);
+            }
+            _ => {
+                return Err(syn::Error::new_spanned(
+                    arg,
+                    "Expected name, icon, order, component_target or dimensions",
+                ))
+            }
+        }
+    }
+    let icon = icon.ok_or_else(|| {
+        syn::Error::new_spanned(&attr, "An editor tool needs icon = \"assets/...\"")
+    })?;
+    let name = name.unwrap_or_else(|| match ty.as_ref() {
+        syn::Type::Path(path) => path.path.segments.last().unwrap().ident.to_string(),
+        _ => quote!(#ty).to_string(),
+    });
+    let order = order.unwrap_or(0);
+    let dimensions = dimensions.unwrap_or_else(|| vec!["general".into(), "2d".into(), "3d".into()]);
+    let component = match component {
+        Some(component) => quote!(::core::option::Option::Some(#component)),
+        None => quote!(::core::option::Option::None),
+    };
+    let data = declaration(quote! {
+        Tool(::acacia_script_rs::editor::EditorTool {
+            id: #id, display_name: #name, dimensions: &[#(#dimensions),*],
+            icon: #icon, order: #order, component_target: #component,
+        })
+    });
+    Ok(quote! {
+        #data
+        impl ::acacia_editor_rs::DeclaredEditorTool for #ty { const ID: &'static str = #id; }
+        const _: () = {
+            #[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_TOOL_FACTORIES)]
+            #[linkme(crate = ::acacia_script_rs::editor::linkme)]
+            static FACTORY: ::acacia_editor_rs::__private::ToolFactory = ::acacia_editor_rs::__private::ToolFactory {
+                id: #id, plugin: ::core::env!("CARGO_CRATE_NAME"),
+                type_name: ::core::concat!(::core::module_path!(), "::", ::core::stringify!(#ty)),
+                create: || ::std::boxed::Box::new(<#ty as ::core::default::Default>::default()),
+            };
+        };
+    })
+}

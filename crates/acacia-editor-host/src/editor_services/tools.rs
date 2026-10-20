@@ -7,10 +7,12 @@ use crate::managed_editor::{self, ExtensionProvider};
 use crate::render_coordinator::VIEWPORT_SINGLE_FRAME_REQUEST;
 use crate::viewport_contract::ToolLine;
 
-/// The declared tool the managed session was last told is active.
+mod invocations;
+
+/// The declared tool its extension session was last told is active.
 #[derive(Default)]
 pub(super) struct ExtensionTool {
-    /// The id the managed session has active; `None` while a built-in tool
+    /// The id its extension session has active; `None` while a built-in tool
     /// is active.
     active: Option<String>,
     /// Whether the active tool holds the pointer until it is released.
@@ -20,7 +22,7 @@ pub(super) struct ExtensionTool {
 }
 
 impl EditorServices {
-    /// Bring the managed session's active tool in line with the session's.
+    /// Bring the extension session's active tool in line with the editor's.
     /// A tool whose component target the selection no longer holds gives
     /// way to Select first. Changing tools tells the old one it will be
     /// deactivated and runs the new one's `OnActivated`, which may change
@@ -42,15 +44,15 @@ impl EditorServices {
             tool.active.take()
         };
         if let Some(previous) = previous {
-            if let Err(error) = managed_editor::activate_tool("") {
+            if let Err(error) = self.invoke_tool_activation(&previous, false) {
                 self.report_tool_error(format!(
                     "Editor tool '{previous}' failed while it was deactivated: {error}"
                 ));
             }
         }
-        match target {
-            Some(id) => self.activate_extension_tool(&id),
-            None => self.set_tool_lines(Vec::new()),
+        self.set_tool_lines(Vec::new());
+        if let Some(id) = target {
+            self.activate_extension_tool(&id);
         }
         self.render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
         true
@@ -59,7 +61,7 @@ impl EditorServices {
     fn activate_extension_tool(self: &Rc<Self>, id: &str) {
         let result = self
             .extension_tool_provider(id)
-            .and_then(|()| managed_editor::activate_tool(id).map_err(|error| error.to_string()));
+            .and_then(|_| self.invoke_tool_activation(id, true));
         match result {
             Ok(true) => self.extension_tool.borrow_mut().active = Some(id.to_owned()),
             Ok(false) => {
@@ -78,16 +80,23 @@ impl EditorServices {
         }
     }
 
-    fn extension_tool_provider(&self, id: &str) -> Result<(), String> {
+    fn extension_tool_provider(&self, id: &str) -> Result<ExtensionProvider, String> {
         match self.extension_invocations.borrow().tool(id)? {
-            ExtensionProvider::CoreClr => Ok(()),
-            ExtensionProvider::Rust => Err(format!(
-                "Editor tool '{id}' has Rust metadata but no executable Rust tool handler."
-            )),
+            ExtensionProvider::CoreClr => Ok(ExtensionProvider::CoreClr),
+            ExtensionProvider::Rust => {
+                if self.rust_editor.borrow().is_some()
+                    && self.call_rust_editor("hasTool", id.into())?.as_bool() == Some(true)
+                {
+                    return Ok(ExtensionProvider::Rust);
+                }
+                Err(format!(
+                    "Editor tool '{id}' has Rust metadata but no executable Rust tool handler."
+                ))
+            }
         }
     }
 
-    /// Forget the managed tool state when a new managed session starts: it
+    /// Forget the tool state when new extension code starts: it
     /// has no tool active yet, and the next sync activates the session's.
     pub(super) fn reset_extension_tool(&self) {
         self.set_tool_lines(Vec::new());
@@ -107,7 +116,7 @@ impl EditorServices {
         let dispatches = self.route_dispatches.get();
         let drawn = {
             let _scope = self.extension_scope();
-            managed_editor::draw_tool()
+            self.invoke_tool_draw(&id)
         };
         match drawn {
             Ok(lines) => {
@@ -115,13 +124,13 @@ impl EditorServices {
                 self.route_dispatches.get() != dispatches
             }
             Err(error) => {
-                self.tool_failed(&id, "OnDraw", &error.to_string());
+                self.tool_failed(&id, "OnDraw", &error);
                 true
             }
         }
     }
 
-    /// The declared tool the managed session has active, and whether it
+    /// The declared tool its extension session has active, and whether it
     /// holds the pointer.
     pub(crate) fn active_extension_tool(&self) -> (Option<String>, bool) {
         let tool = self.extension_tool.borrow();
@@ -138,7 +147,7 @@ impl EditorServices {
         self.give_up_tool();
     }
 
-    /// Leave Select active without telling the managed session: the next
+    /// Leave Select active without telling the extension session: the next
     /// [`Self::sync_active_tool`] does.
     pub(crate) fn give_up_tool(&self) {
         self.extension_tool.borrow_mut().captured = false;

@@ -189,7 +189,7 @@ fn is_absolute_http_url(url: &str) -> bool {
 /// segments, forward slashes, no `.` or `..`), or `None` when it is one. The
 /// component descriptor applies the same rule; whether the asset exists is
 /// checked when the editor loads the script.
-fn project_asset_path_error(path: &str) -> Option<&'static str> {
+pub(crate) fn project_asset_path_error(path: &str) -> Option<&'static str> {
     if path
         .chars()
         .any(|c| (c.is_whitespace() && c != ' ') || c.is_control())
