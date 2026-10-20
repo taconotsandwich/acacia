@@ -11,6 +11,36 @@ pub(super) struct ExtensionWindows {
 }
 
 impl EditorServices {
+    pub fn load_window_document(
+        &self,
+        path: &str,
+        previous: Option<(acacia_core::AssetId, u64)>,
+    ) -> Result<
+        Option<(
+            acacia_core::AssetId,
+            crate::editor_ui_documents::EditorUiDocument,
+        )>,
+        String,
+    > {
+        let root = self.project_root().ok_or("No project is open")?;
+        let store =
+            acacia_asset::ProjectImportStore::open(&root).map_err(|error| error.to_string())?;
+        let id = store
+            .registry()
+            .lookup_by_path(path)
+            .ok_or_else(|| format!("Editor UI document '{path}' is not in the asset registry"))?
+            .id();
+        let mut documents = self.editor_ui_documents().borrow_mut();
+        if previous.is_some_and(|(old_id, revision)| {
+            old_id == id && documents.revision(id) == Some(revision)
+        }) {
+            return Ok(None);
+        }
+        documents
+            .load(&root, id)
+            .map(|document| Some((id, document)))
+    }
+
     /// What the open extension window `id` presents, as of the last time the
     /// managed host was asked; `None` while the window is not open.
     pub fn extension_window_content(&self, id: &str) -> Option<ManagedWindowContent> {

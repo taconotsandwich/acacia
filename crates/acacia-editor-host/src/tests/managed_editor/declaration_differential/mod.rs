@@ -1,6 +1,5 @@
 use std::collections::HashSet;
 use std::hash::Hash;
-use std::sync::OnceLock;
 
 mod declared_menu_items;
 #[cfg(all(
@@ -36,14 +35,9 @@ pub(crate) static MANAGED_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::ne
 
 use super::*;
 
-/// The assembly the C# fixture is built as.
-///
-/// The managed document's `loadedPluginAssemblies` names the assemblies the
-/// bootstrap loaded, and the Rust document names the plugins that contributed a
-/// declaration. Naming the fixture assembly after the Rust fixture's plugin is
-/// what lets that field take part in the comparison like every other: the
-/// difference against the pluginless document is this one name on both sides.
-pub(super) const FIXTURE_ASSEMBLY: &str = "acacia_editor_host_fixture";
+pub(crate) use crate::managed_editor::fixture::{
+    self, dotnet_build, fixture_project, managed_editor_dir, write, FIXTURE_ASSEMBLY,
+};
 
 /// The C# fixture plugin, kept beside this module as real C# so it reads and
 /// diffs as C#. It declares the same thirteen declarations as the Rust fixture in
@@ -242,174 +236,19 @@ fn pretty(json: &str) -> String {
         .unwrap_or_else(|_| json.to_string())
 }
 
-/// The directory the CoreCLR producer loads the managed editor from.
-///
-/// The test is self-sufficient: when the workspace has no managed editor the
-/// host will accept, it builds one with the pinned SDK first. `resolve_dotnet_dir`
-/// looks under the current directory, which for a cargo test is the crate
-/// directory and never the workspace root, so the workspace's build is handed to
-/// the host through the environment variable that same function reads.
-pub(crate) fn managed_editor_dir() -> PathBuf {
-    static DIR: OnceLock<PathBuf> = OnceLock::new();
-    DIR.get_or_init(|| {
-        if let Some(dir) = resolve_dotnet_dir() {
-            return dir;
-        }
-
-        let workspace = workspace_root();
-        let editor_dir = workspace.join("target/dotnet/bin/Acacia.Editor/Debug/net10.0");
-        std::env::set_var("ACACIA_EDITOR_DOTNET_DIR", &editor_dir);
-        if let Some(dir) = resolve_dotnet_dir() {
-            return dir;
-        }
-
-        // Either nothing is built there yet or what is built is not an editor
-        // build: `Acacia.Engine`'s editor-only surface exists only under
-        // `AcaciaEditor`, and the host refuses a directory whose engine assembly
-        // does not carry it.
-        dotnet_build(
-            &workspace.join("dotnet/Acacia/Editor/Acacia.Editor.csproj"),
-            &workspace,
-            &["-p:AcaciaEditor=true"],
-        );
-        resolve_dotnet_dir().unwrap_or_else(|| {
-            panic!(
-                "a managed editor build must exist at {}",
-                editor_dir.display()
-            )
-        })
-    })
-    .clone()
-}
-
-/// Write the C# fixture project into `directory`, build it, and return its dll.
-///
-/// The project references the built editor assemblies directly rather than the
-/// editor's csproj: the differential compares against the editor the host loads,
-/// and referencing what is already built keeps the fixture build to one small
-/// assembly with nothing to restore.
+/// Build the C# fixture with `plugin_source` as its plugin and the fixture's
+/// build processor beside it, and return its dll.
 pub(crate) fn build_fixture_assembly(
     dotnet_dir: &Path,
     directory: &Path,
     plugin_source: &str,
 ) -> PathBuf {
-    let project = directory.join("fixture.csproj");
-    write(&project, &fixture_project(dotnet_dir));
-    write(&directory.join("FixturePlugin.cs"), plugin_source);
-    write(
-        &directory.join("StripDebugSymbols.cs"),
-        FIXTURE_BUILD_PROCESSOR_SOURCE,
-    );
-
-    dotnet_build(&project, directory, &[]);
-
-    let assembly = directory.join(format!("bin/Debug/net10.0/{FIXTURE_ASSEMBLY}.dll"));
-    assert!(
-        assembly.is_file(),
-        "the C# fixture build must produce {}",
-        assembly.display()
-    );
-    assembly
-}
-
-pub(super) fn fixture_project(dotnet_dir: &Path) -> String {
-    let mut references: Vec<String> = std::fs::read_dir(dotnet_dir)
-        .expect("read the managed editor directory")
-        .filter_map(|entry| entry.ok())
-        .map(|entry| entry.path())
-        .filter(|path| {
-            path.extension().is_some_and(|extension| extension == "dll")
-                && path
-                    .file_name()
-                    .and_then(|name| name.to_str())
-                    .is_some_and(|name| name.starts_with("Acacia."))
-        })
-        .map(|path| {
-            let name = path
-                .file_stem()
-                .and_then(|stem| stem.to_str())
-                .expect("managed assembly names are UTF-8")
-                .to_string();
-            format!(
-                "    <Reference Include=\"{name}\">\n      \
-                 <HintPath>{}</HintPath>\n      \
-                 <Private>false</Private>\n    </Reference>",
-                path.display()
-            )
-        })
-        .collect();
-    references.sort();
-
-    format!(
-        "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <PropertyGroup>\n    \
-         <TargetFramework>net10.0</TargetFramework>\n    \
-         <AssemblyName>{FIXTURE_ASSEMBLY}</AssemblyName>\n    \
-         <RootNamespace>AcaciaEditorHostFixture</RootNamespace>\n    \
-         <Nullable>enable</Nullable>\n    \
-         <ImplicitUsings>enable</ImplicitUsings>\n    \
-         <GenerateDocumentationFile>false</GenerateDocumentationFile>\n  \
-         </PropertyGroup>\n  <ItemGroup>\n{}\n    <Analyzer Include=\"{}\" />\n  </ItemGroup>\n</Project>\n",
-        references.join("\n"),
-        source_generator_dll().display()
+    fixture::build_fixture_assembly(
+        dotnet_dir,
+        directory,
+        &[
+            ("FixturePlugin.cs", plugin_source),
+            ("StripDebugSymbols.cs", FIXTURE_BUILD_PROCESSOR_SOURCE),
+        ],
     )
-}
-
-/// The source generator, built once per test run so the fixture lists its
-/// editor declarations through the generator this tree has, as a project
-/// build does.
-fn source_generator_dll() -> PathBuf {
-    static DLL: OnceLock<PathBuf> = OnceLock::new();
-    DLL.get_or_init(|| {
-        let workspace = workspace_root();
-        dotnet_build(
-            &workspace.join("dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj"),
-            &workspace,
-            &[],
-        );
-        let dll = workspace
-            .join("target/dotnet/bin/Acacia.SourceGenerator/Debug/netstandard2.0/Acacia.SourceGenerator.dll");
-        assert!(
-            dll.is_file(),
-            "the source generator build must produce {}",
-            dll.display()
-        );
-        dll
-    })
-    .clone()
-}
-
-pub(super) fn dotnet_build(project: &Path, working_directory: &Path, properties: &[&str]) {
-    let sdk = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
-        .expect("the pinned .NET SDK must be available to build the C# fixture");
-    let output = sdk
-        .command_in(working_directory)
-        .arg("build")
-        .arg(project)
-        .args(["-c", "Debug", "--nologo"])
-        .args(properties)
-        .env("MSBUILDDISABLENODEREUSE", "1")
-        .env("DOTNET_CLI_UI_LANGUAGE", "en-US")
-        .output()
-        .expect("run the pinned dotnet CLI");
-    assert!(
-        output.status.success(),
-        "building {} failed ({}):\n{}\n{}",
-        project.display(),
-        output.status,
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-}
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(2)
-        .expect("the crate directory sits two levels under the workspace root")
-        .to_path_buf()
-}
-
-pub(crate) fn write(path: &Path, contents: &str) {
-    std::fs::write(path, contents)
-        .unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
 }

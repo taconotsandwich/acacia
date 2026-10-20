@@ -188,9 +188,12 @@ fn open_window_documents_and_repaints_reach_their_panel_views() {
 
     services.dock().borrow_mut().open_or_select_panel("main");
     services.sync_extension_windows();
+    let instance = view("main").instance;
+    assert_ne!(instance, 0);
     assert_eq!(
         view("main"),
         RegisteredWindowView {
+            instance,
             document: Some("Editor/first.html".into()),
             ..closed.clone()
         }

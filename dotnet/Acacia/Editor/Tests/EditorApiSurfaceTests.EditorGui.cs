@@ -21,9 +21,10 @@ public sealed partial class EditorApiSurfaceTests
 
             EditorWindowRegistry.Open(GuiWindowId);
 
-            Assert.Equal(
-                new EditorWindowContent("Editor/Palette.html", 0),
-                Assert.Single(host.Windows.GetOpenWindowContents(), entry => entry.Key == GuiWindowId).Value);
+            var content = Assert.Single(host.Windows.GetOpenWindowContents(), entry => entry.Key == GuiWindowId).Value;
+            Assert.Equal("Editor/Palette.html", content.Document);
+            Assert.Equal(0ul, content.Repaints);
+            Assert.NotEqual(0ul, content.Instance);
             EditorWindowRegistry.Close(GuiWindowId);
             Assert.Empty(host.Windows.GetOpenWindowContents());
         }

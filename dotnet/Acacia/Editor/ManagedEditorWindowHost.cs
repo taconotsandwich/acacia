@@ -5,6 +5,7 @@ namespace Acacia.Editor;
 
 internal sealed class ManagedEditorWindowHost
 {
+    private static long nextInstance;
     private readonly Dictionary<string, ManagedWindowRegistration> registrations = new(StringComparer.Ordinal);
     private readonly Dictionary<string, OpenWindowState> openWindows = new(StringComparer.Ordinal);
 
@@ -50,7 +51,7 @@ internal sealed class ManagedEditorWindowHost
             .OrderBy(entry => entry.Key, StringComparer.Ordinal)
             .ToDictionary(
                 entry => entry.Key,
-                entry => new EditorWindowContent(entry.Value.Gui.DocumentPath, entry.Value.Repaints),
+                entry => new EditorWindowContent(entry.Value.Gui.DocumentPath, entry.Value.Repaints, entry.Value.Instance),
                 StringComparer.Ordinal);
 
     /// <summary>Runs the open window's handlers for <paramref name="action"/>; false when the window is not open.</summary>
@@ -63,6 +64,36 @@ internal sealed class ManagedEditorWindowHost
 
         open.Gui.Dispatch(action);
         return true;
+    }
+
+    internal void Present(IReadOnlyDictionary<string, ulong> canvases)
+    {
+        foreach (var (id, canvas) in canvases)
+        {
+            if (!openWindows.TryGetValue(id, out var open))
+                continue;
+            try
+            {
+                if (open.Canvas != canvas)
+                {
+                    open.Canvas = canvas;
+                    open.Cursor = default;
+                    open.Gui.Present(new UiPresentation(new Acacia.Engine.EntityRef(new Acacia.Engine.Entity { Bits = canvas })));
+                }
+                var actions = open.Gui.Presentation.ReadActions(open.Cursor);
+                open.Cursor = actions.NextCursor;
+                foreach (var action in actions.Events)
+                {
+                    if (!openWindows.TryGetValue(id, out var current) || !ReferenceEquals(current, open))
+                        break;
+                    open.Gui.Dispatch(action);
+                }
+            }
+            catch (Exception error)
+            {
+                EditorReports.Error($"Acacia editor window '{id}' presentation failed: {error}");
+            }
+        }
     }
 
     private IReadOnlyList<EditorWindowDescriptor> GetRegisteredWindows() =>
@@ -284,6 +315,10 @@ internal sealed class ManagedEditorWindowHost
 
     private sealed class OpenWindowState(EditorWindow window)
     {
+        public ulong Instance { get; } = (ulong)Interlocked.Increment(ref nextInstance);
+        public ulong Canvas { get; set; }
+
+        public UiActionCursor Cursor { get; set; }
         public EditorWindow Window { get; } = window;
 
         public EditorGui Gui { get; } = new(window.Repaint);
@@ -298,4 +333,4 @@ internal sealed class ManagedEditorWindowHost
 }
 
 /// <summary>The document an open editor window presents, and the number of repaints it requested.</summary>
-internal sealed record EditorWindowContent(string? Document, ulong Repaints);
+internal sealed record EditorWindowContent(string? Document, ulong Repaints, ulong Instance);

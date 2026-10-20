@@ -9,6 +9,8 @@ mod component_editors;
 mod declarations;
 mod gizmos;
 pub use component_editors::ManagedComponentEditors;
+#[cfg(any(test, feature = "test-support"))]
+pub mod fixture;
 mod invocations;
 mod snapshots;
 mod tools;
@@ -139,6 +141,15 @@ pub fn open_window(window_id: &str) -> Result<(), ManagedEditorInvokeError> {
 
 pub fn close_window(window_id: &str) -> Result<(), ManagedEditorInvokeError> {
     invoke_startup_string("CloseStartupWindow", window_id)
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
+pub(crate) fn present_windows(
+    canvases: &std::collections::BTreeMap<String, acacia_core::Entity>,
+) -> Result<(), ManagedEditorInvokeError> {
+    let json =
+        serde_json::to_string(canvases).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    invoke_startup_string("PresentStartupWindows", &json)
 }
 
 /// Create the declared overlays of viewport `viewport_id` in the managed session.

@@ -290,6 +290,7 @@ pub fn service_fixture_in(
 }
 
 pub fn fixture_from(thread: SessionThread) -> (App, SessionThread, acacia_core::Entity) {
+    acacia_runtime::retain_managed_pinvoke_exports();
     let loaded = load_document(include_str!("../../../../ui/editor.html"));
     let id = acacia_core::AssetId::new();
     let document = Handle::new(id);
@@ -307,6 +308,7 @@ pub fn fixture_from(thread: SessionThread) -> (App, SessionThread, acacia_core::
     app.add_resource(Time::new());
     app.world.register_event::<acacia_loader::AssetEvent>();
     app.add_plugin(UiPlugin);
+    acacia_editor_ui::managed_windows::install(&mut app);
     let primary = WindowState {
         width: 1280,
         height: 720,

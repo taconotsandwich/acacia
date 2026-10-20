@@ -31,6 +31,7 @@ mod follow_up;
 mod graph;
 mod hierarchy;
 mod inspector;
+pub mod managed_windows;
 mod menus;
 mod modal;
 mod native_context;

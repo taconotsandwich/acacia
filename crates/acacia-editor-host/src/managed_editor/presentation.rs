@@ -219,6 +219,7 @@ pub struct EditorDeclarationSnapshot {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RegisteredWindowView {
     pub id: String,
+    pub instance: u64,
     pub error: Option<String>,
     /// The project-relative document the open window presents in its panel.
     pub document: Option<String>,
@@ -247,6 +248,7 @@ impl EditorDeclarationSnapshot {
                         .unwrap_or_default();
                     RegisteredWindowView {
                         id: window.id.clone(),
+                        instance: content.instance,
                         error: services.extension_window_error(&window.id),
                         document: content.document,
                         repaints: content.repaints,

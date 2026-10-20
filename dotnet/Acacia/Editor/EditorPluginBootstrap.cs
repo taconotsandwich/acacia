@@ -132,6 +132,12 @@ public static partial class EditorPluginBootstrap
     public static unsafe int CloseStartupWindow(byte* windowIdPtr, int windowIdLen) =>
         InvokeStartupString(windowIdPtr, windowIdLen, windowId => EditorWindowRegistry.Close(windowId));
 
+    [UnmanagedCallersOnly(EntryPoint = nameof(PresentStartupWindows))]
+    public static unsafe int PresentStartupWindows(byte* jsonPtr, int jsonLen) =>
+        InvokeStartupString(jsonPtr, jsonLen, json => startupSession!.Windows.Present(
+            JsonSerializer.Deserialize<Dictionary<string, ulong>>(json, JsonOptions)
+                ?? throw new ArgumentException("Window canvases must be an object.")));
+
     [UnmanagedCallersOnly(EntryPoint = nameof(OpenStartupViewport))]
     public static unsafe int OpenStartupViewport(byte* viewportIdPtr, int viewportIdLen) =>
         InvokeStartupString(viewportIdPtr, viewportIdLen, viewportId => startupSession!.Overlays.OpenViewport(viewportId));

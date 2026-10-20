@@ -10,6 +10,7 @@ public class EditorGui
 {
     private readonly Dictionary<string, List<Action<UiActionEvent>>> handlers = new(StringComparer.Ordinal);
     private readonly Action repaint;
+    private UiPresentation? presentation;
 
     internal EditorGui(Action repaint)
     {
@@ -18,6 +19,14 @@ public class EditorGui
 
     /// <summary>The project-relative path of the loaded document, or null before <see cref="Load"/>.</summary>
     internal string? DocumentPath { get; private set; }
+
+    /// <summary>The retained presentation of the loaded document on this surface's canvas.</summary>
+    /// <exception cref="InvalidOperationException">The surface is not presented yet.</exception>
+    public UiPresentation Presentation =>
+        presentation ?? throw new InvalidOperationException("The editor UI canvas has not been mounted yet.");
+
+    /// <summary>Binds the presentation of this surface's canvas once the editor mounts its document.</summary>
+    internal void Present(UiPresentation canvasPresentation) => presentation = canvasPresentation;
 
     /// <summary>Shows the HTML/CSS document at <paramref name="documentPath"/>, relative to the project root.</summary>
     public void Load(string documentPath)

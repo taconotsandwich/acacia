@@ -21,6 +21,7 @@ pub struct ViewportOverlayState {
 /// What one open managed window presents through its `EditorGui`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 pub struct ManagedWindowContent {
+    pub instance: u64,
     pub document: Option<String>,
     pub repaints: u64,
 }

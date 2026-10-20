@@ -1025,6 +1025,7 @@ dependencies = [
  "acacia-api-desc",
  "acacia-api-manifest",
  "acacia-app",
+ "acacia-asset",
  "acacia-console",
  "acacia-core",
  "acacia-ecs",
@@ -1033,6 +1034,7 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-editor-theme",
  "acacia-graph",
+ "acacia-import",
  "acacia-input",
  "acacia-loader",
  "acacia-node",
@@ -1055,6 +1057,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "toml_edit",
+ "tracing",
 ]
 
 [[package]]

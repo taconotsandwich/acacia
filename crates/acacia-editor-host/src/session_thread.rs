@@ -68,6 +68,8 @@ mod control;
 mod presentation;
 #[cfg(feature = "editor-package-acacia-ui")]
 pub use presentation::forward_presentation;
+#[cfg(feature = "editor-package-acacia-ui")]
+pub use presentation::EditorWindowCanvases;
 mod submit;
 mod thumbnails;
 pub use thumbnails::{AssetThumbnails, WantedThumbnails};
