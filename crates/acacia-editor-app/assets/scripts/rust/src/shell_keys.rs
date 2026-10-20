@@ -1,13 +1,13 @@
 //! The keys of an editor window, taken in Slint's order: a menu shortcut,
-//! then an open popup, then the editor's shortcut scope, then a shortcut
-//! editor code declares, then the focused panel.
+//! then an open popup, then the editor's shortcut scope, then the focused
+//! panel. Declared chords have already claimed their keys before this pass.
 
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::ScriptCtx;
 use acacia_ui::script::{UiPresentationCommands, UiPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames, WindowKeyPress, WindowMenus, Windows};
 
-use crate::{dock::EditorDock, menus::MenuFrame, EditorShell};
+use crate::{menus::MenuFrame, EditorShell};
 
 impl EditorShell {
     /// Runs this frame's keys and the open menu's timers. `shortcut` says a
@@ -37,16 +37,6 @@ impl EditorShell {
                 Some((presses, moved))
             })
             .unwrap_or_default();
-        if let (Some(window), Some(frames), Some(dock)) = (
-            window,
-            cx.resource::<WindowInputFrames>(),
-            cx.resource::<EditorDock>(),
-        ) {
-            if let (Some(frame), Some(origin)) = (frames.get(window), dock.bounds.get(&window.0)) {
-                let windows = cx.resource::<Windows>();
-                self.panel_focus.observe(frame, windows.as_deref(), *origin);
-            }
-        }
         let focused = cx
             .resource::<UiPresentationSnapshot>()
             .and_then(|snapshot| {
@@ -116,25 +106,6 @@ impl EditorShell {
                 changed = true;
             }
         }
-        let declared = match window {
-            Some(window) if !shortcut && !blocked && !text_focused && !scope_took => {
-                let dock = cx.resource::<EditorDock>();
-                let focused = dock
-                    .as_deref()
-                    .and_then(|dock| dock.frames.get(&window.0))
-                    .and_then(|frame| self.panel_focus.panel(frame));
-                crate::extension_keys::commands(&self.authoring, focused, &presses)
-            }
-            _ => Vec::new(),
-        };
-        let declared_took = !declared.is_empty();
-        for command in declared {
-            if let Some(result) = crate::authoring::execute(&format!("managed:{command}"), session)
-            {
-                self.notifications.report(now, result);
-            }
-            changed = true;
-        }
         let escape_used = blocked || (scope_took && scope == Some(true));
         let (Some(frames), Some(snapshot)) = (
             cx.resource::<WindowInputFrames>(),
@@ -147,7 +118,7 @@ impl EditorShell {
         self.viewport
             .keyboard(&frames, windows, &snapshot, session, escape_used);
         let mut results = vec![self.asset_preview.input(&frames, windows, session)];
-        if !shortcut && !scope_took && !declared_took && !menu_open {
+        if !shortcut && !scope_took && !menu_open {
             results.push(self.graph.keyboard(&frames, windows, &snapshot, session));
         }
         for result in results.into_iter().flatten() {

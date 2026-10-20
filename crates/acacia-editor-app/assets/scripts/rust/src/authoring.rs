@@ -7,6 +7,8 @@ use acacia_editor_host::{
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct EditorAuthoring {
     pub declarations: EditorDeclarationSnapshot,
+    pub(crate) reported_shortcut_overrides:
+        std::collections::BTreeSet<(String, Option<String>, String)>,
 }
 impl Resource for EditorAuthoring {}
 

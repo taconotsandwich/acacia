@@ -60,8 +60,7 @@ pub mod workflow;
         UiPresentationSnapshot,
         EditorProfiler,
         Windows,
-        WindowInputFrames,
-        EditorAuthoring
+        WindowInputFrames
     ),
     resource_write(
         UiPresentationCommands,
@@ -70,6 +69,7 @@ pub mod workflow;
         EditorDock,
         EditorPlatform,
         EditorThumbnails,
+        EditorAuthoring,
         WindowMenus,
         WindowCommands
     ),
@@ -267,63 +267,10 @@ impl Update for EditorShell {
             .unwrap_or(false);
         changed |= self.menu_text_focused != text_focused;
         self.menu_text_focused = text_focused;
-        let menu_actions = window
-            .and_then(|window| {
-                cx.resource_mut::<acacia_window::WindowMenus>()
-                    .map(|mut menus| menus.take_actions(window))
-            })
-            .unwrap_or_default();
-        let shortcut = !menu_actions.is_empty();
-        for action in menu_actions {
-            if cx
-                .resource::<EditorPlatform>()
-                .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
-                || self.inspector.picker_open()
-            {
-                continue;
-            }
-            if let Some(result) = authoring::execute(&action, &session) {
-                self.notifications.report(cx.elapsed(), result);
-                changed = true;
-                continue;
-            }
-            if let Some(path) = action.strip_prefix("recent:") {
-                if let Some(mut platform) = cx.resource_mut::<EditorPlatform>() {
-                    if !platform.dialog_open && !platform.new_project.open {
-                        platform
-                            .requests
-                            .push(platform::PlatformRequest::OpenRecentProject(path.into()));
-                    }
-                }
-                changed = true;
-                continue;
-            }
-            if let Some(window) = window {
-                let dock_action = action
-                    .strip_prefix("panel:")
-                    .map(|panel| dock::DockAction::Toggle(panel.into()))
-                    .or_else(|| (action == "reset-layout").then_some(dock::DockAction::Reset));
-                if let Some(action) = dock_action {
-                    if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
-                        dock.requests.push(dock::DockRequest {
-                            window: window.0,
-                            action,
-                        });
-                    }
-                    changed = true;
-                    continue;
-                }
-            }
-            if let Some(result) = self.command(
-                acacia_ui_api::UiActionId::from_name(&action),
-                cx,
-                &session,
-                metrics,
-            ) {
-                self.notifications.report(cx.elapsed(), result);
-                changed = true;
-            }
-        }
+        changed |= self.observe_panel_focus(cx, window);
+        let (menu_changed, shortcut) =
+            self.menu_actions(cx, &session, window, text_focused, metrics);
+        changed |= menu_changed;
         let now = cx.elapsed();
         let events: Vec<_> = cx.events::<UiActionEvent>().iter().cloned().collect();
         self.dock.begin_frame();

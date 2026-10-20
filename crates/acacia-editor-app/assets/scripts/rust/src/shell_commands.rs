@@ -1,6 +1,70 @@
 use super::*;
 
 impl EditorShell {
+    pub(super) fn menu_actions(
+        &mut self,
+        cx: &mut ScriptCtx,
+        session: &SessionHandle,
+        window: Option<acacia_window::WindowId>,
+        text_focused: bool,
+        metrics: Option<acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics>,
+    ) -> (bool, bool) {
+        let (actions, claimed) = self.take_menu_actions(cx, window, text_focused);
+        let shortcut = claimed || !actions.is_empty();
+        let mut changed = false;
+        for action in actions {
+            if cx
+                .resource::<EditorPlatform>()
+                .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
+                || self.inspector.picker_open()
+            {
+                continue;
+            }
+            if let Some(result) = authoring::execute(&action, session) {
+                self.notifications.report(cx.elapsed(), result);
+                changed = true;
+                continue;
+            }
+            if let Some(path) = action.strip_prefix("recent:") {
+                if let Some(mut platform) = cx.resource_mut::<EditorPlatform>() {
+                    if !platform.dialog_open && !platform.new_project.open {
+                        platform
+                            .requests
+                            .push(platform::PlatformRequest::OpenRecentProject(path.into()));
+                    }
+                }
+                changed = true;
+                continue;
+            }
+            if let Some(window) = window {
+                let dock_action = action
+                    .strip_prefix("panel:")
+                    .map(|panel| dock::DockAction::Toggle(panel.into()))
+                    .or_else(|| (action == "reset-layout").then_some(dock::DockAction::Reset));
+                if let Some(action) = dock_action {
+                    if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
+                        dock.requests.push(dock::DockRequest {
+                            window: window.0,
+                            action,
+                        });
+                    }
+                    changed = true;
+                    continue;
+                }
+            }
+            if let Some(result) = self.command(
+                acacia_ui_api::UiActionId::from_name(&action),
+                cx,
+                session,
+                metrics,
+            ) {
+                self.notifications.report(cx.elapsed(), result);
+                changed = true;
+            }
+        }
+        (changed, shortcut)
+    }
+
     pub(super) fn command(
         &mut self,
         action: acacia_ui_api::UiActionId,

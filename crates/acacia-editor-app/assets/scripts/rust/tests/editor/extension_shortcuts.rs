@@ -9,10 +9,10 @@ const WINDOW: &str = "fixture.window";
 
 /// A command whose F9 works only in the fixture window. Its Rust provider
 /// has no handler, so running it posts a toast saying so.
-fn install(app: &mut App, thread: &SessionThread) {
+fn install(app: &mut App, thread: &SessionThread, shortcut: &'static str) {
     let declarations = thread
         .handle()
-        .with_services(|services| {
+        .with_services(move |services| {
             services
                 .install_extensions(LoadedEditorDeclarations::from_provider(
                     ManagedEditorDeclarations {
@@ -30,7 +30,7 @@ fn install(app: &mut App, thread: &SessionThread) {
                         }],
                         shortcuts: vec![ShortcutDeclaration {
                             command_id: "fixture.next".into(),
-                            shortcut: "F9".into(),
+                            shortcut: shortcut.into(),
                             context: Some(WINDOW.into()),
                         }],
                         ..Default::default()
@@ -67,7 +67,7 @@ fn f9(app: &mut App) {
 #[test]
 fn declared_shortcut_runs_its_command_only_in_its_window() {
     let (mut app, thread, entity) = service_fixture();
-    install(&mut app, &thread);
+    install(&mut app, &thread, "F9");
     // The Inspector's pane shows the fixture window in its place.
     for leaf in &mut app
         .world
@@ -205,6 +205,141 @@ fn bracket_and_digit_chords_read_as_their_characters_and_run_their_items() {
     let toasts = notifications::toasts(&app, entity);
     assert_eq!(toasts.len(), 1, "{toasts:?}");
     assert!(toasts[0].0.contains("'fixture.left'"), "{toasts:?}");
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn declared_shortcuts_replace_builtin_chords_and_report_once() {
+    use acacia_editor_host::managed_editor::MenuItemDeclaration;
+    use acacia_window::{WindowMenus, PRIMARY_WINDOW_ID};
+
+    let (mut app, thread, entity) = service_fixture();
+    thread
+        .handle()
+        .with_session(|session| {
+            assert!(session.new_world(None).is_success());
+            assert!(session.create_node().is_success());
+        })
+        .unwrap();
+    let declarations = thread
+        .handle()
+        .with_services(|services| {
+            services
+                .install_extensions(LoadedEditorDeclarations::from_provider(
+                    ManagedEditorDeclarations {
+                        commands: ["fixture.duplicate", "fixture.undo"]
+                            .into_iter()
+                            .map(|id| CommandDeclaration {
+                                id: id.into(),
+                                display_name: id.into(),
+                                category: "Tests".into(),
+                                description: String::new(),
+                            })
+                            .collect(),
+                        menu_items: vec![MenuItemDeclaration {
+                            path: "Tests/Undo".into(),
+                            command_id: "fixture.undo".into(),
+                            order: 0,
+                        }],
+                        shortcuts: [("fixture.duplicate", "Ctrl+D"), ("fixture.undo", "Ctrl+Z")]
+                            .into_iter()
+                            .map(|(command, shortcut)| ShortcutDeclaration {
+                                command_id: command.into(),
+                                shortcut: shortcut.into(),
+                                context: None,
+                            })
+                            .collect(),
+                        ..Default::default()
+                    },
+                    ExtensionProvider::Rust,
+                ))
+                .unwrap();
+            EditorDeclarationSnapshot::from_services(services)
+        })
+        .unwrap();
+    app.world.resource_mut::<EditorAuthoring>().declarations = declarations;
+    run_until_idle(&mut app);
+    let before = shortcut_scope::node_count(&thread);
+    let primary = if cfg!(target_os = "macos") {
+        "LeftSuper"
+    } else {
+        "LeftCtrl"
+    };
+    for key in ["D", "Z", "D"] {
+        viewport::keys(
+            &mut app,
+            &[(primary, true), (key, true), (key, false), (primary, false)],
+        );
+        assert_eq!(shortcut_scope::node_count(&thread), before, "{key}");
+    }
+    let toasts = notifications::toasts(&app, entity);
+    for command in ["fixture.duplicate", "fixture.undo"] {
+        assert!(
+            toasts.iter().any(|toast| toast.0.contains(command)),
+            "{toasts:?}"
+        );
+        let reports: Vec<_> = thread
+            .handle()
+            .read()
+            .snapshot
+            .console_entries
+            .iter()
+            .filter(|entry| entry.source == "shortcuts" && entry.message.contains(command))
+            .map(|entry| entry.message.clone())
+            .collect();
+        assert_eq!(reports.len(), 1, "{reports:?}");
+    }
+    {
+        let menus = app.world.resource::<WindowMenus>();
+        for id in ["duplicate", "undo"] {
+            let builtin = menus
+                .get(PRIMARY_WINDOW_ID)
+                .iter()
+                .find_map(|menu| menu.item(id))
+                .unwrap();
+            assert!(builtin.shortcut.is_none(), "{builtin:?}");
+        }
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn a_window_shortcut_replaces_the_builtin_chord_in_its_context() {
+    let (mut app, thread, entity) = service_fixture();
+    thread
+        .handle()
+        .with_session(|session| {
+            assert!(session.new_world(None).is_success());
+            assert!(session.create_node().is_success());
+        })
+        .unwrap();
+    install(&mut app, &thread, "F2");
+    for leaf in &mut app
+        .world
+        .resource_mut::<EditorDock>()
+        .frames
+        .get_mut(&0)
+        .unwrap()
+        .leaves
+    {
+        if leaf.selected_panel == "inspector" {
+            leaf.selected_panel = WINDOW.into();
+        }
+    }
+    run_until_idle(&mut app);
+    let window = pane(&app, WINDOW);
+    click_at(&mut app, window);
+
+    viewport::keys(&mut app, &[("F2", true), ("F2", false)]);
+
+    assert_eq!(shortcut_scope::renaming(&thread), None);
+    let toasts = notifications::toasts(&app, entity);
+    assert!(
+        toasts.iter().any(|toast| toast.0.contains("fixture.next")),
+        "{toasts:?}"
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
