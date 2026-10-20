@@ -1,5 +1,6 @@
 using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
+using Acacia.Editor.Diagnostics;
 using Acacia.Editor.World;
 
 namespace Acacia.Editor;
@@ -63,6 +64,18 @@ public static class EditorEvents
         remove => Unsubscribe(EditorEventKind.AssetsChanged, value);
     }
 
+    public static event Action<ConsoleLogEntry>? ConsoleEntryReceived
+    {
+        add => Subscribe(EditorEventKind.ConsoleEntryReceived, value);
+        remove => Unsubscribe(EditorEventKind.ConsoleEntryReceived, value);
+    }
+
+    public static event Action<ProfilerFrame>? ProfilerFrameReceived
+    {
+        add => Subscribe(EditorEventKind.ProfilerFrameReceived, value);
+        remove => Unsubscribe(EditorEventKind.ProfilerFrameReceived, value);
+    }
+
     private static void Subscribe(EditorEventKind kind, Delegate? handler)
     {
         if (handler is not null)
@@ -95,4 +108,6 @@ internal enum EditorEventKind
     BuildStarted,
     BuildFinished,
     AssetsChanged,
+    ConsoleEntryReceived,
+    ProfilerFrameReceived,
 }

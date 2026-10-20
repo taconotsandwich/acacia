@@ -1,6 +1,8 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
+using Acacia.Editor.Diagnostics;
 using Acacia.Editor.World;
 
 namespace Acacia.Editor;
@@ -12,6 +14,14 @@ namespace Acacia.Editor;
 /// </summary>
 internal sealed class ManagedEditorEventHost
 {
+    private static readonly JsonSerializerOptions DiagnosticJson = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        RespectRequiredConstructorParameters = true,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
     private readonly List<(EditorEventKind Kind, Delegate Handler)> subscriptions = new();
     private bool closed;
 
@@ -87,6 +97,12 @@ internal sealed class ManagedEditorEventHost
                     case Action<AssetChanges> assets:
                         assets((AssetChanges)argument!);
                         break;
+                    case Action<ConsoleLogEntry> entry:
+                        entry((ConsoleLogEntry)argument!);
+                        break;
+                    case Action<ProfilerFrame> frame:
+                        frame((ProfilerFrame)argument!);
+                        break;
                 }
             }
             catch (Exception error)
@@ -137,6 +153,8 @@ internal sealed class ManagedEditorEventHost
             EditorEventKind.BuildStarted => typeof(Action<BuildProfile>),
             EditorEventKind.BuildFinished => typeof(Action<BuildReport>),
             EditorEventKind.AssetsChanged => typeof(Action<AssetChanges>),
+            EditorEventKind.ConsoleEntryReceived => typeof(Action<ConsoleLogEntry>),
+            EditorEventKind.ProfilerFrameReceived => typeof(Action<ProfilerFrame>),
             _ => throw new ArgumentException($"Unknown editor event kind {kind}."),
         };
         if (handler.GetType() != expected)
@@ -166,9 +184,15 @@ internal sealed class ManagedEditorEventHost
             "buildStarted" => (EditorEventKind.BuildStarted, PlayerBuildJson.Profile(root.GetProperty("build"))),
             "buildFinished" => (EditorEventKind.BuildFinished, PlayerBuildJson.Report(root)),
             "assetsChanged" => (EditorEventKind.AssetsChanged, AssetChangesJson.Changes(root.GetProperty("changes"))),
+            "consoleEntryReceived" => (EditorEventKind.ConsoleEntryReceived, Diagnostic<ConsoleLogEntry>(root.GetProperty("entry"))),
+            "profilerFrameReceived" => (EditorEventKind.ProfilerFrameReceived, Diagnostic<ProfilerFrame>(root.GetProperty("frame"))),
             _ => throw new ArgumentException($"Unknown editor event '{kind}'."),
         };
     }
+
+    private static T Diagnostic<T>(JsonElement value) where T : class =>
+        value.Deserialize<T>(DiagnosticJson)
+        ?? throw new ArgumentException($"An editor event requires a {typeof(T).Name} payload.");
 
     private static IReadOnlyList<NodeRef> Nodes(JsonElement array) =>
         array.EnumerateArray().Select(node => new NodeRef(node.GetString() ?? string.Empty)).ToArray();

@@ -41,8 +41,6 @@ public sealed record ConsoleCommandResult(
 
 public static class EditorConsole
 {
-    public static event Action<ConsoleLogEntry>? EntryReceived;
-
     public static IReadOnlyList<ConsoleLogEntry> GetEntries(ConsoleLogFilter filter = default) =>
         EditorApi.Invoke<IReadOnlyList<ConsoleLogEntry>>(EditorRoutes.DIAGNOSTICS_EDITOR_CONSOLE_GET_ENTRIES, EditorApi.Arg("filter", filter));
 
@@ -63,7 +61,6 @@ public static class EditorConsole
     public static IReadOnlyList<ConsoleCommand> GetCommands() =>
         EditorApi.Invoke<IReadOnlyList<ConsoleCommand>>(EditorRoutes.DIAGNOSTICS_EDITOR_CONSOLE_GET_COMMANDS);
 
-    internal static void RaiseEntryReceived(ConsoleLogEntry entry) => EntryReceived?.Invoke(entry);
 }
 
 public enum ProfilerDetailLevel
@@ -96,8 +93,6 @@ public readonly record struct ProfilerFrameRange(ulong StartFrame, ulong EndFram
 
 public static class EditorProfiler
 {
-    public static event Action<ProfilerFrame>? FrameReceived;
-
     public static ProfilerConfig Config
     {
         get => EditorApi.Invoke<ProfilerConfig>(EditorRoutes.DIAGNOSTICS_EDITOR_PROFILER_CONFIG);
@@ -119,5 +114,4 @@ public static class EditorProfiler
     public static string ExportChromeTrace(ProfilerFrameRange range) =>
         EditorApi.Invoke<string>(EditorRoutes.DIAGNOSTICS_EDITOR_PROFILER_EXPORT_CHROME_TRACE, EditorApi.Arg("range", range));
 
-    internal static void RaiseFrameReceived(ProfilerFrame frame) => FrameReceived?.Invoke(frame);
 }
