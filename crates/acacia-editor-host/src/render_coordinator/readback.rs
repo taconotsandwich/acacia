@@ -50,7 +50,7 @@ impl super::RenderCoordinator {
         // A session draws its current frame into a new ring as it gets one,
         // so only one that has not drawn its first frame yet advances, to
         // draw it.
-        if !session.play_frames().is_some_and(at_size) {
+        if session.play_status().frame == 0 && !session.play_frames().is_some_and(at_size) {
             session.step_play_mode(1)?;
         }
         let deadline = Instant::now() + PRESENTED_FRAME_TIMEOUT;

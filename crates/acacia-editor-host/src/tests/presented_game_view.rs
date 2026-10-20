@@ -57,6 +57,8 @@ struct PresentingBackend {
     /// The device the session draws on when it takes the Game View's
     /// textures; without one it presents through memory.
     gpu: Option<SessionGpu>,
+    /// Simulate a submitted frame whose presentation has not completed.
+    hold_frames: bool,
 }
 
 /// The frame the game draws on `frame`: every pixel names where it is.
@@ -96,7 +98,11 @@ impl PlayModeBackend for PresentingBackend {
 
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
         self.frame = self.frame.wrapping_add(frames as u8);
-        if let Some(ring) = self.ring.as_ref().filter(|_| frames > 0) {
+        if let Some(ring) = self
+            .ring
+            .as_ref()
+            .filter(|_| frames > 0 && !self.hold_frames)
+        {
             let frame = drawn(ring.width(), ring.height(), self.frame);
             match self
                 .gpu
@@ -401,6 +407,36 @@ fn a_game_view_capture_equals_the_frame_the_play_session_renders() {
     }
     session.exit_play_mode().unwrap();
     render.shutdown();
+}
+
+#[test]
+fn a_game_view_capture_waits_for_presentation_without_advancing_paused_play() {
+    let render = render();
+    if !gpu_ready_or_skip(render.state().game_view.gpu_ready()) {
+        render.shutdown();
+        return;
+    }
+    let mut session = session(PresentingBackend {
+        hold_frames: true,
+        ..PresentingBackend::default()
+    });
+    session.set_play_viewport(viewport(WIDTH, HEIGHT)).unwrap();
+    session.enter_play_mode().unwrap();
+    session.pause_play_mode().unwrap();
+    session.step_play_mode(1).unwrap();
+    assert_eq!(session.play_status().frame, 1);
+
+    let capture = render.capture_session_game_view(&mut session, Some(WIDTH), Some(HEIGHT));
+    let frame = session.play_status().frame;
+    session.exit_play_mode().unwrap();
+    render.shutdown();
+
+    let error = capture.expect_err("the submitted frame was never presented");
+    assert!(error.contains("presented no"), "{error}");
+    assert_eq!(
+        frame, 1,
+        "capture advanced the paused game while its frame was pending"
+    );
 }
 
 #[test]
