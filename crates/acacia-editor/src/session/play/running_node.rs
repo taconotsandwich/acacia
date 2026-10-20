@@ -76,6 +76,15 @@ impl EditorSession {
             .play
             .inspected_live_node(id)
             .cloned()
+            .or_else(|| match named.as_ref() {
+                Some(LiveNodeEdit::Name) => self
+                    .play
+                    .live_nodes()?
+                    .iter()
+                    .find(|node| node.id == id)
+                    .cloned(),
+                _ => None,
+            })
             .ok_or_else(|| "the running node is not loaded yet".to_string())?;
         let mut state = self.workspace.state.for_running_node(node);
         let before = state

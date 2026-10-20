@@ -19,7 +19,12 @@ impl RenameSession {
             edit.kind == RenameKind::Node
                 && edit.project == snapshot.project_path
                 && edit.document == snapshot.world_document_path.as_deref().unwrap_or_default()
-                && snapshot.nodes.iter().any(|node| node.id == edit.target)
+                && snapshot
+                    .play_nodes
+                    .as_deref()
+                    .unwrap_or(&snapshot.nodes)
+                    .iter()
+                    .any(|node| node.id == edit.target)
         })
     }
 

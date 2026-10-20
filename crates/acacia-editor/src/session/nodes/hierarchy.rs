@@ -401,31 +401,22 @@ impl EditorSession {
     }
 
     pub fn rename_selected_node(&mut self, name: &str) -> EditorCommandResult {
-        match self.workspace.state.rename_selected_node(name) {
-            Ok(()) => EditorCommandResult::succeeded(
-                format!("Renamed selected node to {name}."),
-                "inspector",
-                vec![
-                    EditorRefreshHint::World,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ],
-            ),
-            Err(err) => {
-                let message = format!("Rename failed: {err}");
-                self.workspace.state.report_error(&message, "inspector");
-                EditorCommandResult::failed(
-                    message,
-                    "inspector",
-                    EditorCommandErrorKind::State,
-                    vec![EditorRefreshHint::Console],
-                )
-            }
-        }
+        let id = self.snapshot().selected_node_id;
+        self.rename_node(&id, name)
     }
 
     pub fn rename_node(&mut self, node_id: &str, name: &str) -> EditorCommandResult {
+        let named = Some(crate::play::LiveNodeEdit::Name);
+        if self.is_running_only_node(node_id) {
+            return self
+                .edit_running_node(node_id, named, |state| state.rename_node(node_id, name));
+        }
+        self.acting_on_game(node_id, named, |session| {
+            session.rename_authored_node(node_id, name)
+        })
+    }
+
+    fn rename_authored_node(&mut self, node_id: &str, name: &str) -> EditorCommandResult {
         match self.workspace.state.rename_node(node_id, name) {
             Ok(()) => EditorCommandResult::succeeded(
                 format!("Renamed node {node_id} to {name}."),

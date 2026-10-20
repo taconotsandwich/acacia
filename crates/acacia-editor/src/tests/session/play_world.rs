@@ -202,6 +202,52 @@ fn authored(session: &EditorSession) -> Vec<String> {
 }
 
 #[test]
+fn hierarchy_rename_during_play_reaches_the_running_game() {
+    let (mut session, game) = playing();
+    let lamp = game.lock().unwrap().nodes[0].id;
+    session.begin_node_rename(&lamp.to_string());
+    let result = session.finish_node_rename(&lamp.to_string(), "Lantern");
+    assert!(result.is_success(), "{result:?}");
+    assert_eq!(sent(&game), [(lamp, LiveNodeEdit::Name)]);
+    assert_eq!(game_node(&game, lamp).name.as_ref(), "Lantern");
+    session.exit_play_mode().unwrap();
+}
+
+#[test]
+fn hierarchy_rename_of_an_uninspected_spawned_node_reaches_the_running_game() {
+    let (mut session, game) = playing();
+    session.set_play_world_view(hierarchy_view());
+    let bullet = spawn(&game, "Bullet");
+    session.step_play_mode(1).unwrap();
+    let undo = session.snapshot().undo_label;
+    session.begin_node_rename(&bullet.to_string());
+    assert!(crate::presentation::rename::RenameSession::world(&session.snapshot()).is_some());
+    let result = session.finish_node_rename(&bullet.to_string(), "Shell");
+    assert!(result.is_success(), "{result:?}");
+    assert_eq!(sent(&game), [(bullet, LiveNodeEdit::Name)]);
+    assert_eq!(game_node(&game, bullet).name.as_ref(), "Shell");
+    assert_eq!(authored(&session), ["Lamp"]);
+    assert_eq!(session.snapshot().undo_label, undo);
+    session.exit_play_mode().unwrap();
+}
+
+#[test]
+fn hierarchy_rename_host_route_reaches_the_running_game_once() {
+    use acacia_editor_protocol::EditorHostRequest;
+
+    let (mut session, game) = playing();
+    let bullet = inspect_spawned(&mut session, &game, "Bullet");
+    let request = EditorHostRequest::new("Acacia.Editor.World.WorldNodes.Rename")
+        .with_argument("node", bullet.to_string().into())
+        .with_argument("name", "Shell".into());
+    let response = crate::host::EditorHost::new().dispatch(&mut session, request);
+    assert!(response.is_success(), "{response:?}");
+    assert_eq!(sent(&game), [(bullet, LiveNodeEdit::Name)]);
+    assert_eq!(game_node(&game, bullet).name.as_ref(), "Shell");
+    session.exit_play_mode().unwrap();
+}
+
+#[test]
 fn a_node_the_game_spawns_shows_in_the_hierarchy_and_leaves_when_destroyed() {
     let (mut session, game) = playing();
     session.set_play_world_view(hierarchy_view());
