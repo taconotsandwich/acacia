@@ -5,7 +5,8 @@ use acacia_script_rs::editor::{menu_item, shortcut, on_code_loaded, on_code_init
 
 fn record(name: &str) {
     let mut file = std::fs::OpenOptions::new().create(true).append(true).open(__LOG_PATH__).unwrap();
-    writeln!(file, "__REVISION__:{name}").unwrap();
+    // One write per line, so lines appended from other threads never interleave.
+    file.write_all(format!("__REVISION__:{name}\n").as_bytes()).unwrap();
 }
 
 #[on_code_loaded]
