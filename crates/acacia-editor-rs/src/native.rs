@@ -1,6 +1,6 @@
 use std::ptr;
 
-pub const ABI_VERSION: u32 = 1;
+pub const ABI_VERSION: u32 = 2;
 pub const MAX_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
 
 pub type HostDispatch = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32;

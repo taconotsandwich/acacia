@@ -5,6 +5,8 @@ use serde_json::Value;
 
 use crate::{EditorContext, EditorEvent, EditorEventKind};
 
+pub(crate) mod commands;
+
 pub struct EditorPluginSession {
     context: EditorContext,
     active: Cell<bool>,
@@ -59,27 +61,7 @@ impl EditorPluginSession {
         if !self.active.get() {
             return Err("The Rust editor session has unloaded".into());
         }
-        let mut callbacks = EDITOR_CALLBACKS.iter().filter(|callback| {
-            callback.kind == kind && callback.type_name == type_name && callback.method == method
-        });
-        let callback = callbacks.next().ok_or_else(|| {
-            format!("No executable Rust {kind} handler for '{type_name}::{method}'")
-        })?;
-        if callbacks.next().is_some() {
-            return Err(format!(
-                "More than one Rust {kind} handler for '{type_name}::{method}'"
-            ));
-        }
-        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            (callback.invoke)(arguments)
-        }))
-        .map_err(|panic| {
-            panic
-                .downcast_ref::<String>()
-                .cloned()
-                .or_else(|| panic.downcast_ref::<&str>().map(|text| (*text).to_owned()))
-                .unwrap_or_else(|| "The callback panicked".to_owned())
-        })?
+        invoke_callback(kind, type_name, method, arguments)
     }
 
     pub fn shutdown(&self) -> Vec<String> {
@@ -117,12 +99,45 @@ impl EditorPluginSession {
                     data: arguments.clone()
                 })))
             }
-            "disabledCommands" | "buildProcessors" | "assetPostprocessors" => {
-                Ok(serde_json::json!([]))
-            }
+            "hasCommand" => Ok(serde_json::json!(
+                self.has_command(arguments.as_str().ok_or("Missing command id")?)
+            )),
+            "command" => commands::execute(arguments),
+            "disabledCommands" => Ok(self.disabled_commands()),
+            "buildProcessors" | "assetPostprocessors" => Ok(serde_json::json!([])),
             _ => Err(format!("Unknown Rust editor operation '{operation}'")),
         })
     }
+}
+
+fn invoke_callback(
+    kind: &str,
+    type_name: &str,
+    method: &str,
+    arguments: &str,
+) -> Result<String, String> {
+    let mut callbacks = EDITOR_CALLBACKS.iter().filter(|callback| {
+        callback.kind == kind && callback.type_name == type_name && callback.method == method
+    });
+    let callback = callbacks
+        .next()
+        .ok_or_else(|| format!("No executable Rust {kind} handler for '{type_name}::{method}'"))?;
+    if callbacks.next().is_some() {
+        return Err(format!(
+            "More than one Rust {kind} handler for '{type_name}::{method}'"
+        ));
+    }
+    catch_callback(|| (callback.invoke)(arguments))
+}
+
+pub(crate) fn catch_callback<T>(callback: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(callback)).map_err(|panic| {
+        panic
+            .downcast_ref::<String>()
+            .cloned()
+            .or_else(|| panic.downcast_ref::<&str>().map(|text| (*text).to_owned()))
+            .unwrap_or_else(|| "The callback panicked".to_owned())
+    })?
 }
 
 impl Drop for EditorPluginSession {

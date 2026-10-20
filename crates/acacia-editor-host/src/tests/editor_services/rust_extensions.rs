@@ -5,6 +5,9 @@ use acacia_project::native_plugins::editor_image::{self, EditorImage};
 
 use super::*;
 
+#[path = "rust_extensions/commands.rs"]
+mod commands;
+
 struct Fixture {
     project: tempfile::TempDir,
     source: PathBuf,

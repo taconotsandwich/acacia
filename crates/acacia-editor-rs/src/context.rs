@@ -150,6 +150,10 @@ impl EditorContext {
         if !active || !self.events.0.borrow().active {
             return Err("The editor context is unavailable outside its callback".into());
         }
+        #[cfg(feature = "plugin")]
+        if let Some(result) = crate::session::commands::dispatch(route, &arguments) {
+            return result;
+        }
         (self.host)(route, arguments)
     }
 

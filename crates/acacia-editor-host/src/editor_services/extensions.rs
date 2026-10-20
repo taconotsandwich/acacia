@@ -168,9 +168,17 @@ impl EditorServices {
         }
         match self.extension_invocations.borrow().command(id)? {
             ExtensionProvider::CoreClr => Ok(()),
-            ExtensionProvider::Rust => Err(format!(
-                "Editor command '{id}' has Rust metadata but no executable Rust command handler."
-            )),
+            ExtensionProvider::Rust => {
+                let image = self.rust_editor.borrow().clone();
+                if let Some(image) = image {
+                    if image.call("hasCommand", id.into(), None)?.as_bool() == Some(true) {
+                        return Ok(());
+                    }
+                }
+                Err(format!(
+                    "Editor command '{id}' has Rust metadata but no executable Rust command handler."
+                ))
+            }
         }
     }
 
@@ -189,7 +197,13 @@ impl EditorServices {
         }
         let result = {
             let _host = self.extension_scope();
-            crate::managed_editor::execute_command(id).map_err(|error| error.to_string())
+            let provider = self.extension_invocations.borrow().command(id)?;
+            match provider {
+                ExtensionProvider::CoreClr => {
+                    crate::managed_editor::execute_command(id).map_err(|error| error.to_string())
+                }
+                ExtensionProvider::Rust => self.call_rust_editor("command", id.into()).map(|_| ()),
+            }
         };
         self.editor_events.invalidate_menu_state();
         let windows = self.refresh_managed_windows();

@@ -1,4 +1,7 @@
-use std::rc::Rc;
+use std::{
+    cell::RefCell,
+    rc::{Rc, Weak},
+};
 
 use serde_json::Value;
 
@@ -11,6 +14,19 @@ use crate::{
 };
 
 impl EditorServices {
+    pub(crate) fn call_rust_editor(
+        &self,
+        operation: &str,
+        arguments: Value,
+    ) -> Result<Value, String> {
+        let image = self
+            .rust_editor
+            .borrow()
+            .clone()
+            .ok_or("No Rust editor image is loaded")?;
+        image.call(operation, arguments, None)
+    }
+
     pub(super) fn prepare_rust_editor(
         &self,
         image: Option<&acacia_project::native_plugins::editor_image::EditorImage>,
@@ -81,6 +97,7 @@ impl EditorServices {
         let code = ExtensionEditorCode {
             coreclr: self.extension_invocations.borrow().uses_coreclr(),
             rust: self.rust_editor.borrow().clone(),
+            session: Rc::downgrade(&self.session),
         };
         if code.coreclr || code.rust.is_some() {
             self.editor_events
@@ -94,6 +111,7 @@ impl EditorServices {
 struct ExtensionEditorCode {
     coreclr: bool,
     rust: Option<Rc<acacia_editor_rs::LoadedEditorImage>>,
+    session: Weak<RefCell<acacia_editor::session::EditorSession>>,
 }
 
 fn strings(value: Result<Value, String>) -> Result<Vec<String>, String> {
@@ -201,7 +219,22 @@ impl EditorCode for ExtensionEditorCode {
         if self.coreclr {
             disabled.extend(crate::editor_events::ManagedEditorCode.disabled_commands()?);
         }
-        disabled.extend(self.rust("disabledCommands", Value::Null)?);
+        if let Some(image) = &self.rust {
+            let state = image.call("disabledCommands", Value::Null, None)?;
+            let commands = strings(Ok(state["disabled"].clone()))?;
+            let failures = strings(Ok(state["failures"].clone()))?;
+            if let Some(session) = self.session.upgrade() {
+                for failure in failures {
+                    session.borrow_mut().push_console_entry(
+                        acacia_editor::state::ConsoleEntry::error(
+                            failure,
+                            "Rust editor extensions",
+                        ),
+                    );
+                }
+            }
+            disabled.extend(commands);
+        }
         Ok(disabled)
     }
 
