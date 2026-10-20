@@ -233,8 +233,7 @@ impl RuntimePlayBackend {
     /// Present into `present` from the next `enter`, or at once in a session
     /// that already presents: a paused Game View repaints the current world
     /// at its new size and scale without the game advancing, as a running
-    /// one does until its next frame. A session that has not run a frame yet
-    /// draws its first one when it does.
+    /// one does until its next frame, including before the first update.
     pub(super) fn present_into(&mut self, present: PresentTarget) -> Result<(), PlayError> {
         let presenting = match self.session.as_mut() {
             Some(session) => {
@@ -260,7 +259,7 @@ impl RuntimePlayBackend {
     /// Draw the world as it is now into the ring, without running the game's
     /// update, so the frame number stays where it is.
     fn redraw(&mut self) -> Result<(), PlayError> {
-        let Some(session) = self.session.as_mut().filter(|session| session.frame > 0) else {
+        let Some(session) = self.session.as_mut() else {
             return Ok(());
         };
         let frame = session.frame;

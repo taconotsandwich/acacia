@@ -202,6 +202,18 @@ fn a_game_view_capture_equals_the_frame_the_play_session_draws_into_shared_textu
     render.shutdown();
 }
 
+#[test]
+fn paused_resize_repaints_shared_textures_without_advancing_the_game() {
+    let render = render();
+    if !gpu_ready_or_skip(render.state().game_view.gpu_ready()) {
+        render.shutdown();
+        return;
+    }
+    let mut session = sharing_session(&render);
+    super::paused_resize(&render, &mut session);
+    render.shutdown();
+}
+
 /// What the editor spends to show one new frame of Play, through memory and
 /// through shared textures, at the sizes a Game View is shown at. A
 /// measurement rather than a check; run it on the hardware GPU with

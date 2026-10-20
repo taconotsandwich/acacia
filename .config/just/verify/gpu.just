@@ -36,6 +36,13 @@ gpu-project-tests-viewport-capture:
 gpu-runtime-offscreen-render: editor-play-child-fixture
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test render_frame --
 
+[group("gpu"), group("gpu-runtime"), group("mac")]
+[metadata("id=gpu.runtime-present", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+gpu-runtime-present:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --lib full::tests::present:: -- --test-threads=1
+
 # GPU texture readback tests
 [group("gpu"), group("gpu-readback"), group("general")]
 [metadata("id=gpu.texture-readback", "timeout=450", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
