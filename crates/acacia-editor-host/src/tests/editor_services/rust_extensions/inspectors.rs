@@ -34,7 +34,7 @@ fn edit(session: &mut EditorSession, value: &str) -> acacia_editor::session::Edi
 #[test]
 fn rust_component_hooks_run_in_the_real_host_with_validation_fixes_bounds_and_atomic_undo() {
     let fixture = Fixture::new();
-    let source = include_str!("../../rust_inspector_fixture.rs");
+    let source = include_str!("../rust_inspector_fixture.rs");
     std::fs::write(&fixture.source, source).unwrap();
     fixture.build();
     let mut state = acacia_editor::state::EditorState::default();
