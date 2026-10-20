@@ -76,11 +76,6 @@ pub enum ViewportKeyAction {
     None,
 }
 
-pub struct GameKeyUpdate {
-    pub text: Option<String>,
-    pub keys: Option<Vec<String>>,
-}
-
 impl ViewportInput {
     pub fn drag_mode(&self) -> Option<DragMode> {
         self.active
@@ -183,15 +178,6 @@ impl ViewportInput {
 
     pub fn game_pointer(&mut self, button: &str, kind: &str) -> Vec<String> {
         play::update_play_buttons(&mut self.play_buttons, button, kind)
-    }
-
-    pub fn game_key(&mut self, text: &str, pressed: bool) -> GameKeyUpdate {
-        let text_input = pressed.then(|| play::play_text_input(text)).flatten();
-        let keys = play::play_key_name(text).map(|key| self.game_control(&key, pressed));
-        GameKeyUpdate {
-            text: text_input,
-            keys,
-        }
     }
 
     /// Physical control transitions and committed text arrive separately from

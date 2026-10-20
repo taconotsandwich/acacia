@@ -27,11 +27,10 @@ fn cancelled_camera_drag_does_not_retain_fly_keys_for_the_next_drag() {
 }
 
 #[test]
-fn inactive_game_events_do_not_latch_controls_for_later_play() {
+fn inactive_game_pointer_does_not_latch_controls_for_later_play() {
     let mut input = ViewportInput::default();
     let mut session =
         crate::test_play_backend::session(crate::test_play_backend::Backend::default());
-    input.forward_game_key(&mut session, "w", true);
     input.forward_game_pointer(&mut session, [2.0, 4.0], Some(("left", "down")));
     assert_eq!(input.release_game_input(), None);
 }
@@ -82,17 +81,10 @@ fn camera_motion_seeds_each_drag_and_gizmo_commit_retains_its_original_target() 
 fn game_input_tracks_controls_independently_from_editor_navigation() {
     let mut input = ViewportInput::default();
     input.begin_camera_drag("right", false);
-    let update = input.game_key("w", true);
-    assert_eq!(update.text.as_deref(), Some("w"));
-    assert_eq!(update.keys, Some(vec!["W".to_string()]));
+    assert_eq!(input.game_control("W", true), vec!["W"]);
     assert_eq!(input.fly_dir(), Vec3::ZERO);
-    input.game_key("Return", true);
-    let update = input.game_key("w", false);
-    assert!(update.text.is_none());
-    assert_eq!(update.keys, Some(vec!["Enter".to_string()]));
-    let update = input.game_key("Hello", true);
-    assert_eq!(update.text.as_deref(), Some("Hello"));
-    assert!(update.keys.is_none());
+    input.game_control("Enter", true);
+    assert_eq!(input.game_control("W", false), vec!["Enter"]);
     input.game_pointer("left", "down");
     assert_eq!(input.play_buttons(), &["LeftButton".to_string()]);
     assert!(input.game_pointer("left", "cancel").is_empty());
@@ -102,11 +94,11 @@ fn game_input_tracks_controls_independently_from_editor_navigation() {
 fn game_focus_loss_releases_both_device_states_once() {
     let mut input = ViewportInput::default();
     input.set_game_position(24.0, 36.0);
-    input.game_key("w", true);
+    input.game_control("W", true);
     input.game_pointer("left", "down");
     assert_eq!(input.release_game_input(), Some([24.0, 36.0]));
     assert!(input.play_buttons().is_empty());
-    assert_eq!(input.game_key("s", true).keys, Some(vec!["S".to_string()]));
+    assert_eq!(input.game_control("S", true), vec!["S"]);
     assert_eq!(input.release_game_input(), Some([24.0, 36.0]));
     assert_eq!(input.release_game_input(), None);
 }

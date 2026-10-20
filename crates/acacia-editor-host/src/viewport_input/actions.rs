@@ -85,17 +85,4 @@ impl ViewportInput {
         }
         let _ = session.send_play_pointer(x, y, self.play_buttons());
     }
-
-    pub fn forward_game_key(&mut self, session: &mut EditorSession, text: &str, pressed: bool) {
-        if !session.play_session_state().is_active() {
-            return;
-        }
-        let update = self.game_key(text, pressed);
-        if let Some(text) = update.text {
-            let _ = session.send_play_text(&text);
-        }
-        if let Some(keys) = update.keys {
-            let _ = session.send_play_input(&keys);
-        }
-    }
 }
