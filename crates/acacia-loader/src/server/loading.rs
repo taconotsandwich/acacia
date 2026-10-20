@@ -2,6 +2,7 @@ impl AssetServer {
     fn start_load<T: Asset>(&self, handle: &Handle<T>) {
         let id = handle.id();
         handle.set_loading();
+        self.discovered_dependencies.remove(&id);
 
         let entry = match self.catalogs.resolve_id(id) {
             Some(e) => e.clone(),
@@ -310,6 +311,9 @@ impl AssetServer {
     }
 
     fn begin_pending_load(&self, pending: PendingLoad) {
+        if pending.completion == PendingCompletion::Load {
+            self.discovered_dependencies.insert(pending.parent_id, pending.dep_ids.clone());
+        }
         for &dep_id in &pending.dep_ids {
             if let Err(err) = self.load_dependency(dep_id) {
                 let err = Arc::new(err);
@@ -340,6 +344,7 @@ impl AssetServer {
                     .parent_handle
                     .erased_reload_with(pending.decoded_data)
                 {
+                    self.discovered_dependencies.insert(pending.parent_id, pending.dep_ids);
                     self.push_event_sync(AssetEvent::Reloaded {
                         id: pending.parent_id,
                     });

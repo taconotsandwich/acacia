@@ -2,7 +2,7 @@ use acacia_ecs::LocalTransform3D;
 use acacia_editor_play::{LiveNodeEdit, PlayModeBackend};
 use acacia_editor_runtime::{ControlledClock, RuntimePlayBackend};
 use acacia_node::NodeFile;
-use acacia_script_rs::{script, ScriptCtx, Update};
+use acacia_script_rs::{script, Awake, ScriptCtx, Start, Update};
 
 #[script]
 #[derive(Clone, Default)]
@@ -10,15 +10,39 @@ struct Viewport {
     #[field]
     width: f32,
     ticks: u32,
+    awake: bool,
+    started: bool,
+}
+
+impl Awake for Viewport {
+    fn awake(&mut self, _cx: &mut ScriptCtx) {
+        self.awake = true;
+    }
+}
+
+impl Start for Viewport {
+    fn start(&mut self, _cx: &mut ScriptCtx) {
+        self.started = true;
+    }
 }
 
 impl Update for Viewport {
     fn update(&mut self, cx: &mut ScriptCtx) {
         self.ticks += 1;
+        cx.get_mut::<acacia_ecs::Name>().unwrap().0 =
+            format!("awake={} start={}", self.awake, self.started);
         let transform = cx.get_mut::<LocalTransform3D>().unwrap();
         transform.position.x = self.width;
         transform.position.y = self.ticks as f32;
     }
+}
+
+#[test]
+fn native_scene_runs_awake_start_and_first_update_after_loading() {
+    let (_project, _world, mut backend) = fixture();
+    let name = backend.snapshot().unwrap().nodes[0].name.clone();
+    backend.exit().unwrap();
+    assert_eq!(name.as_ref(), "awake=true start=true");
 }
 
 fn fixture() -> (tempfile::TempDir, NodeFile, RuntimePlayBackend) {

@@ -94,8 +94,7 @@ pub use animation::ui_animation_system;
 #[cfg(test)]
 use animation::{mount_for_node, tick_animations_for_canvas};
 use canvas_sync::mark_canvas_layout_dirty;
-#[cfg(test)]
-use canvas_sync::resolve_css_href;
+pub(crate) use canvas_sync::resolve_css_href;
 #[cfg(test)]
 use canvas_sync::UiCanvasSyncScratch;
 pub use canvas_sync::{

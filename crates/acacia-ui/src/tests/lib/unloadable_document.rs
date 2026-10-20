@@ -14,8 +14,7 @@ use tracing::{Event, Subscriber};
 use tracing_subscriber::layer::{Context, SubscriberExt};
 use tracing_subscriber::Layer;
 
-/// Every `ERROR` event written on this thread, with its target, so a
-/// diagnostic is asserted on rather than eyeballed.
+/// Errors and per-canvas debug context written on this thread.
 #[derive(Clone, Default)]
 struct ErrorCapture {
     events: std::sync::Arc<Mutex<Vec<String>>>,
@@ -32,7 +31,9 @@ impl ErrorCapture {
 
 impl<S: Subscriber> Layer<S> for ErrorCapture {
     fn on_event(&self, event: &Event<'_>, _ctx: Context<'_, S>) {
-        if *event.metadata().level() != tracing::Level::ERROR {
+        if *event.metadata().level() != tracing::Level::ERROR
+            && event.metadata().target() != "acacia_ui::mount"
+        {
             return;
         }
         struct Visit(String);
@@ -52,9 +53,8 @@ impl<S: Subscriber> Layer<S> for ErrorCapture {
     }
 }
 
-/// Captures errors for as long as the returned guard lives. The default is
-/// per-thread, so tests running beside this one are unaffected.
-fn capture_errors() -> (ErrorCapture, DefaultGuard) {
+/// AssetServer reports the error once; per-canvas context is a debug event.
+fn capture_mount_context() -> (ErrorCapture, DefaultGuard) {
     let capture = ErrorCapture::default();
     let subscriber = tracing_subscriber::registry().with(capture.clone());
     let guard = set_default(subscriber);
@@ -149,7 +149,7 @@ fn canvases_waiting(
 fn a_canvas_whose_document_will_not_load_says_so_once() {
     let handle = refused_document_handle();
     let (mut world, entities) = canvases_waiting(&[("project://ui/title.html", &handle)]);
-    let (errors, _guard) = capture_errors();
+    let (errors, _guard) = capture_mount_context();
 
     for _ in 0..4 {
         ui_canvas_sync_system(&mut world);
@@ -182,7 +182,7 @@ fn a_canvas_whose_document_will_not_load_says_so_once() {
 fn a_document_deleted_under_a_mounted_canvas_is_reported_too() {
     let handle = loaded_document_handle(r#"<div id="a">hi</div>"#);
     let (mut world, entities) = canvases_waiting(&[("project://ui/hud.html", &handle)]);
-    let (errors, _guard) = capture_errors();
+    let (errors, _guard) = capture_mount_context();
 
     ui_canvas_sync_system(&mut world);
     assert!(
@@ -221,7 +221,7 @@ fn a_document_available_in_the_ui_cache_is_not_reported_as_unmounted() {
     let mut assets = crate::UiDocumentAssets::default();
     assets.insert(handle.id(), document.as_ref().clone());
     world.insert_resource(assets);
-    let (errors, _guard) = capture_errors();
+    let (errors, _guard) = capture_mount_context();
 
     for _ in 0..3 {
         ui_canvas_sync_system(&mut world);
@@ -244,7 +244,7 @@ fn each_canvas_left_waiting_is_owed_its_own_line() {
         ("project://ui/title.html", &title),
         ("project://ui/hud.html", &hud),
     ]);
-    let (errors, _guard) = capture_errors();
+    let (errors, _guard) = capture_mount_context();
 
     for _ in 0..3 {
         ui_canvas_sync_system(&mut world);
@@ -277,7 +277,7 @@ fn a_document_no_catalog_can_name_is_reported_by_its_id() {
     world.insert_resource(UiDocumentStore::new());
     let entity = world.spawn();
     world.add_component(entity, overlay_canvas(handle.clone()));
-    let (errors, _guard) = capture_errors();
+    let (errors, _guard) = capture_mount_context();
 
     ui_canvas_sync_system(&mut world);
 

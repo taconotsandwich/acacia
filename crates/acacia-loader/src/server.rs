@@ -176,6 +176,8 @@ pub struct AssetServer {
     providers: Vec<Arc<dyn AssetProvider>>,
     handles: AssetMap<AssetId, UntypedHandle>,
     load_records: AssetMap<AssetId, AssetLoadRecord>,
+    discovered_dependencies: AssetMap<AssetId, Vec<AssetId>>,
+    reported_failures: std::sync::Mutex<HashSet<AssetId>>,
     /// Multi-threaded Tokio runtime for async loads.
     #[cfg(all(not(target_arch = "wasm32"), feature = "async-loading"))]
     runtime: tokio::runtime::Runtime,

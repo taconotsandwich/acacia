@@ -18,6 +18,7 @@ std = [
     "uuid/v4",
     "uuid/js",
     "dep:hashlink",
+    "dep:tracing",
 ]
 async-loading = ["std", "dep:tokio"]
 # Lock-free handle payload slots. On, `PayloadSlot` is an `arc_swap`
@@ -55,6 +56,7 @@ lz4 = ["std", "dep:lz4_flex"]
 zstd = ["std", "dep:zstd"]
 
 [dependencies]
+tracing = { workspace = true, optional = true }
 acacia-engine-identity = { path = "../acacia-engine-identity" }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }

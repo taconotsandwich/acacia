@@ -152,6 +152,10 @@ mod wiring {
         mut registry: NativeScriptRegistry,
         data_registry: NativeDataRegistry,
     ) -> Result<(), String> {
+        acacia_node::plugin::SceneAssetReferences::register(
+            &mut app.world,
+            crate::scene_assets::collect,
+        );
         let data_handle = Arc::new(data_registry);
 
         // A data-only graph still publishes its registry for editor inspection,
@@ -342,7 +346,13 @@ mod wiring {
     /// so tooling can inspect registered script identities and fields without
     /// holding a world borrow.
     pub(crate) fn native_script_registry(app: &App) -> Option<Arc<NativeScriptRegistry>> {
-        app.world
+        native_script_registry_for_world(&app.world)
+    }
+
+    pub(crate) fn native_script_registry_for_world(
+        world: &acacia_ecs::World,
+    ) -> Option<Arc<NativeScriptRegistry>> {
+        world
             .get_resource::<NativeScriptRegistryHandle>()
             .map(|handle| handle.0.clone())
     }
@@ -508,8 +518,8 @@ mod wiring {
 }
 
 pub(crate) use wiring::{
-    native_data_registry, native_script_registry, route_pending_native_scripts,
-    run_native_boot_attach, wire_native_rust_scripts,
+    native_data_registry, native_script_registry, native_script_registry_for_world,
+    route_pending_native_scripts, run_native_boot_attach, wire_native_rust_scripts,
 };
 
 pub struct NativeScriptHost;

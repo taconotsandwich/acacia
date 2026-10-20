@@ -51,10 +51,9 @@ fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
 // External stylesheet loading: request `.css` assets referenced by `<link>`
 // tags, then restyle the canvas once they arrive.
 //
-// Rendering is intentionally progressive: the document renders with its inline
-// stylesheets first, then restyles when external sheets finish loading (no
-// FOUC-blocking wait). External sheets are appended after all inline sheets so
-// they take precedence in the cascade.
+// Scene activation preloads authored references. Authoring views and documents
+// mounted explicitly at runtime still load progressively here. External sheets
+// are appended after all inline sheets so they take precedence in the cascade.
 // ---------------------------------------------------------------------------
 
 /// Request `CascadingStyleSheets` loads for any pending css keys on each canvas.
@@ -87,7 +86,9 @@ pub fn ui_css_load_system(world: &mut World) {
                     state.css_handles.push(handle);
                 }
                 Err(err) => {
-                    tracing::warn!("failed to load external stylesheet '{key}': {err}");
+                    if !acacia_node::plugin::SceneAssetReferences::was_reported(world, &key) {
+                        tracing::warn!("failed to load external stylesheet '{key}': {err}");
+                    }
                 }
             }
         }
@@ -139,11 +140,7 @@ pub fn ui_css_restyle_system(world: &mut World) {
                 }
                 acacia_loader::HandleState::Failed | acacia_loader::HandleState::Missing => {
                     let id = state.css_handles[i].id();
-                    let error = state.css_handles[i]
-                        .error()
-                        .map(|e| e.to_string())
-                        .unwrap_or_else(|| "unknown error".to_string());
-                    tracing::warn!("external stylesheet failed to load: {error}");
+                    tracing::debug!(%id, "external stylesheet is unavailable");
                     state.css_handles.swap_remove(i);
                     if let Some(order) = state.css_asset_orders.remove(&id) {
                         if state

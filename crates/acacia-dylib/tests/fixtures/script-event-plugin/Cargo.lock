@@ -114,6 +114,7 @@ dependencies = [
  "hashlink",
  "serde",
  "thiserror",
+ "tracing",
  "uuid",
 ]
 

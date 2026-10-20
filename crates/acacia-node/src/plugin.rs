@@ -12,6 +12,8 @@ mod descriptors;
 mod initialize;
 #[path = "plugin/lifecycle.rs"]
 mod lifecycle;
+#[cfg(feature = "std")]
+pub(crate) mod readiness;
 #[path = "plugin/registry.rs"]
 mod registry;
 #[path = "plugin/runtime.rs"]
@@ -19,6 +21,9 @@ mod runtime;
 mod tags;
 #[path = "plugin/world_io.rs"]
 mod world_io;
+#[doc(hidden)]
+#[cfg(feature = "std")]
+pub use readiness::SceneAssetReferences;
 
 #[cfg(feature = "console")]
 pub use console::register_node_console_commands;
@@ -30,6 +35,8 @@ pub use lifecycle::{
     NodeAssetReference,
 };
 pub use registry::{LoadedNode, LoadedNodeOwner, LoadedNodeRegistry, NodeDimension, NodeMarker};
+#[cfg(feature = "std")]
+pub(crate) use runtime::with_removed_node_component_registry;
 pub use runtime::{
     create_node, ensure_node_runtime, is_node_entity, loaded_node_id_for_root, mark_node_entities,
     mark_node_entity, mark_node_subtree, node_dimension, register_node_runtime_components,
@@ -67,7 +74,7 @@ fn propagate_transforms_system(world: &mut World) {
 impl Plugin for NodePlugin {
     fn build(&self, app: &mut App) {
         ensure_node_runtime(&mut app.world);
-        app.add_system(Phase::EarlyUpdate, node_load_operation_tick_system);
+        app.add_exclusive_system(Phase::EarlyUpdate, node_load_operation_tick_system);
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
         app.add_exclusive_system_to_set(
             Phase::PreRender,

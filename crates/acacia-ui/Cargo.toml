@@ -27,6 +27,7 @@ dimension-3d = [
 server = []
 
 [dependencies]
+cssparser.workspace = true
 serde = { workspace = true }
 postcard = { workspace = true }
 acacia-binary = { path = "../acacia-binary" }

@@ -1,0 +1,421 @@
+use crate::{
+    canonicalize_node_components, load_node_async, load_node_file_into_world,
+    load_node_file_into_world_with_sources, NodeComponentDescriptor, NodeComponentRegistry,
+    NodeFile, NodePlugin,
+};
+use acacia_app::App;
+use acacia_core::{Asset, AssetId, ComponentTypeId, Resource};
+use acacia_loader::{
+    AssetLoader, AssetLoaderPlugin, AssetProvider, AssetServer, BinaryCatalog, CatalogEntry,
+    GroupDescriptor, HandleState, LoadContext, MemoryProvider,
+};
+use alloc::sync::Arc;
+use core::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Condvar, Mutex};
+use tracing_subscriber::{layer::SubscriberExt, Layer};
+
+struct SceneData;
+impl Resource for SceneData {}
+impl Asset for SceneData {
+    const TYPE_NAME: &'static str = "test.scene-data";
+}
+struct SceneDataLoader;
+impl AssetLoader for SceneDataLoader {
+    type Asset = SceneData;
+    fn load(
+        &self,
+        bytes: &[u8],
+        ctx: &mut LoadContext,
+    ) -> Result<SceneData, acacia_loader::AssetError> {
+        let text = core::str::from_utf8(bytes).unwrap();
+        if text == "missing" {
+            return Err(acacia_loader::AssetError::NotFound(
+                "readiness fixture asset is missing".into(),
+            ));
+        }
+        if let Some(id) = text.strip_prefix("depends:") {
+            ctx.add_dependency(id.parse().unwrap());
+        }
+        Ok(SceneData)
+    }
+    fn extensions(&self) -> &[&str] {
+        &["scene-data"]
+    }
+}
+
+#[derive(acacia_ecs::Component)]
+struct Reference;
+
+fn app(root: AssetId, child: AssetId, failed: bool) -> App {
+    app_with_gate(root, child, failed, None)
+}
+
+#[derive(Default)]
+struct FetchGate {
+    started: AtomicBool,
+    released: Mutex<bool>,
+    changed: Condvar,
+}
+
+impl FetchGate {
+    fn release(&self) {
+        *self.released.lock().unwrap() = true;
+        self.changed.notify_all();
+    }
+}
+
+struct ReleaseFetch(Arc<FetchGate>);
+impl Drop for ReleaseFetch {
+    fn drop(&mut self) {
+        self.0.release();
+    }
+}
+
+struct SceneProvider {
+    data: MemoryProvider,
+    child: AssetId,
+    gate: Option<Arc<FetchGate>>,
+}
+
+impl AssetProvider for SceneProvider {
+    fn can_serve(&self, group: &GroupDescriptor, entry: &CatalogEntry) -> bool {
+        self.data.can_serve(group, entry)
+    }
+
+    fn fetch(
+        &self,
+        group: &GroupDescriptor,
+        entry: &CatalogEntry,
+    ) -> Result<Vec<u8>, acacia_loader::AssetError> {
+        if entry.asset_id == self.child {
+            if let Some(gate) = &self.gate {
+                gate.started.store(true, Ordering::SeqCst);
+                let mut released = gate.released.lock().unwrap();
+                while !*released {
+                    released = gate.changed.wait(released).unwrap();
+                }
+            }
+        }
+        self.data.fetch(group, entry)
+    }
+}
+
+fn app_with_gate(root: AssetId, child: AssetId, failed: bool, gate: Option<Arc<FetchGate>>) -> App {
+    let mut app = App::new();
+    app.add_plugin(NodePlugin);
+    app.add_plugin(AssetLoaderPlugin);
+    app.world.register_component::<Reference>("Reference");
+    let mut schema = acacia_api_desc::component_descriptor!(
+        acacia_api_desc::DescriptorKey::new("test.readiness.Reference").unwrap(),
+        "Reference",
+        "Reference",
+        acacia_api_desc::ComponentCategory::Rendering,
+        acacia_api_desc::ComponentClassification::authoring(),
+        acacia_api_desc::ComponentDimension::Any,
+    );
+    schema.fields = vec![acacia_api_desc::field_descriptor!(
+        "Asset",
+        "Asset",
+        acacia_api_desc::FieldType::AssetRef { asset_type: None }
+    )];
+    app.world
+        .resource_mut::<NodeComponentRegistry>()
+        .register_custom(NodeComponentDescriptor::with_component_descriptor(
+            "Reference",
+            schema,
+            ComponentTypeId::of::<Reference>(),
+            Arc::new(|world, entity, value| {
+                let id = value
+                    .get("Asset")
+                    .unwrap()
+                    .as_str()
+                    .unwrap()
+                    .parse()
+                    .unwrap();
+                world.resource::<AssetServer>().load::<SceneData>(id);
+                world.add_component(entity, Reference);
+                Ok(())
+            }),
+            Vec::new(),
+        ));
+    let entries = [(root, "root"), (child, "child")].map(|(asset_id, name)| CatalogEntry {
+        asset_id,
+        type_name: SceneData::TYPE_NAME.into(),
+        content_group: acacia_loader::GroupId(0),
+        offset: 0,
+        compressed_size: 0,
+        uncompressed_size: 0,
+        dependencies: Vec::new(),
+        keys: vec![format!("project://assets/{name}.scene-data")],
+        labels: Vec::new(),
+    });
+    let groups = [GroupDescriptor {
+        id: acacia_loader::GroupId(0),
+        file: "scene-data".into(),
+        compression: acacia_loader::Compression::None,
+        always_loaded: false,
+    }];
+    let catalog = BinaryCatalog::from_bytes(&BinaryCatalog::encode(&entries, &groups)).unwrap();
+    let mut provider = MemoryProvider::new();
+    provider.insert(
+        root,
+        if failed {
+            b"missing".to_vec()
+        } else {
+            format!("depends:{child}").into_bytes()
+        },
+    );
+    provider.insert(child, b"leaf".to_vec());
+    let server = app.world.resource_mut::<AssetServer>();
+    server.register_loader(SceneDataLoader);
+    server.add_catalog(catalog);
+    server.add_provider(SceneProvider {
+        data: provider,
+        child,
+        gate,
+    });
+    app
+}
+
+fn scene(app: &App, asset: AssetId) -> NodeFile {
+    let source = format!(
+        r#"
+[node_file]
+id = "{}"
+name = "Ready scene"
+format_version = 1
+[[node]]
+id = "{}"
+name = "Reference"
+dimension = "general"
+[node.components.Reference]
+Asset = "{asset}"
+"#,
+        uuid::Uuid::new_v4(),
+        uuid::Uuid::new_v4()
+    );
+    let file = crate::parse_node_file(&source).unwrap();
+    let (file, issues) =
+        canonicalize_node_components(&file, &app.world.resource::<NodeComponentRegistry>());
+    assert!(issues.is_empty(), "{issues:?}");
+    file
+}
+
+#[test]
+fn scene_activation_settles_references_before_creating_entities() {
+    let (root, child) = (AssetId::new(), AssetId::new());
+    let mut app = app(root, child, false);
+    let file = scene(&app, root);
+    let load = load_node_file_into_world(&mut app.world, &file).unwrap();
+    assert_eq!(load.all_entities.len(), 1);
+    let server = app.world.resource::<AssetServer>();
+    for id in [root, child] {
+        assert_eq!(
+            server.get_untyped_handle(id).map(|handle| handle.state()),
+            Some(HandleState::Loaded)
+        );
+    }
+}
+
+#[derive(Clone)]
+struct Messages(Arc<Mutex<Vec<String>>>);
+impl<S: tracing::Subscriber> Layer<S> for Messages {
+    fn on_event(
+        &self,
+        event: &tracing::Event<'_>,
+        _ctx: tracing_subscriber::layer::Context<'_, S>,
+    ) {
+        struct Message<'a>(&'a mut Vec<String>);
+        impl tracing::field::Visit for Message<'_> {
+            fn record_debug(
+                &mut self,
+                field: &tracing::field::Field,
+                value: &dyn core::fmt::Debug,
+            ) {
+                if field.name() == "message" {
+                    self.0.push(format!("{value:?}"));
+                }
+            }
+        }
+        event.record(&mut Message(&mut self.0.lock().unwrap()));
+    }
+}
+
+#[test]
+fn failed_scene_assets_settle_and_report_the_error_once() {
+    let (root, child) = (AssetId::new(), AssetId::new());
+    let mut app = app(root, child, true);
+    let messages = Arc::new(Mutex::new(Vec::new()));
+    let subscriber = tracing_subscriber::registry().with(Messages(messages.clone()));
+    tracing::subscriber::with_default(subscriber, || {
+        for _ in 0..2 {
+            let file = scene(&app, root);
+            assert_eq!(
+                load_node_file_into_world(&mut app.world, &file)
+                    .unwrap()
+                    .all_entities
+                    .len(),
+                1
+            );
+        }
+    });
+    assert_eq!(
+        app.world
+            .resource::<AssetServer>()
+            .get_untyped_handle(root)
+            .unwrap()
+            .state(),
+        HandleState::Failed
+    );
+    assert_eq!(
+        messages
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|line| line.contains("readiness fixture asset is missing"))
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn an_uncatalogued_reference_settles_and_is_reported_once_when_instantiated() {
+    let mut app = app(AssetId::new(), AssetId::new(), false);
+    let unknown = AssetId::new();
+    let messages = Arc::new(Mutex::new(Vec::new()));
+    let subscriber = tracing_subscriber::registry().with(Messages(messages.clone()));
+    tracing::subscriber::with_default(subscriber, || {
+        let file = scene(&app, unknown);
+        let loaded = load_node_file_into_world(&mut app.world, &file).unwrap();
+        assert_eq!(loaded.all_entities.len(), 1);
+        app.world.resource::<AssetServer>().drain_events();
+    });
+    let lines = messages.lock().unwrap();
+    assert_eq!(
+        lines
+            .iter()
+            .filter(|line| line.contains(&unknown.to_string()))
+            .count(),
+        1,
+        "{lines:?}"
+    );
+}
+
+#[test]
+fn authoring_scene_loads_remain_progressive() {
+    let (root, child) = (AssetId::new(), AssetId::new());
+    let mut app = app(root, child, false);
+    let file = scene(&app, root);
+    load_node_file_into_world_with_sources(&mut app.world, &file).unwrap();
+    assert_eq!(
+        app.world
+            .resource::<AssetServer>()
+            .get_untyped_handle(root)
+            .unwrap()
+            .state(),
+        HandleState::Loading
+    );
+}
+
+#[test]
+fn runtime_scene_activation_waits_and_accepts_failed_references() {
+    let (root, child) = (AssetId::new(), AssetId::new());
+    let mut app = app(root, child, true);
+    let file = scene(&app, root);
+    let path = std::env::temp_dir().join(format!("ready-scene-{}.acacia", file.header.id));
+    std::fs::write(&path, crate::binary::write_binary(&file).unwrap()).unwrap();
+    let op = load_node_async(&mut app.world, path.to_str().unwrap());
+    let deadline = std::time::Instant::now() + core::time::Duration::from_secs(5);
+    while !op.is_ready() && !op.has_failed() {
+        assert!(std::time::Instant::now() < deadline);
+        app.update();
+    }
+    assert!(
+        op.is_ready(),
+        "a failed reference must settle without failing the scene"
+    );
+    assert!(app.world.lookup_by_id(file.nodes[0].id).is_none());
+    assert!(op.allow_activation());
+    app.update();
+    assert!(op.is_complete());
+    assert!(app.world.lookup_by_id(file.nodes[0].id).is_some());
+}
+
+#[test]
+fn a_runtime_scene_change_keeps_the_old_scene_until_the_new_closure_settles() {
+    let (root, child) = (AssetId::new(), AssetId::new());
+    let gate = Arc::new(FetchGate::default());
+    let mut app = app_with_gate(root, child, false, Some(gate.clone()));
+    let _release_on_failure = ReleaseFetch(gate.clone());
+    let mut old = scene(&app, root);
+    old.nodes[0].components.clear();
+    let initial = load_node_file_into_world(&mut app.world, &old).unwrap();
+    let old_entity = initial.root_entities[0];
+    for &entity in &initial.all_entities {
+        app.world
+            .add_component(entity, crate::LoadedNodeOwner(initial.node_id));
+    }
+    app.world
+        .resource_mut::<crate::LoadedNodeRegistry>()
+        .register_node(crate::LoadedNode {
+            node_id: initial.node_id,
+            name: initial.node_name,
+            path: "old.acacia".into(),
+            root_entities: initial.root_entities,
+        });
+    let new = scene(&app, root);
+    let path = std::env::temp_dir().join(format!("ready-transition-{}.acacia", new.header.id));
+    std::fs::write(&path, crate::binary::write_binary(&new).unwrap()).unwrap();
+    let operation = load_node_async(&mut app.world, path.to_str().unwrap());
+    let deadline = std::time::Instant::now() + core::time::Duration::from_secs(5);
+    while !gate.started.load(Ordering::SeqCst) && std::time::Instant::now() < deadline {
+        app.update();
+        std::thread::yield_now();
+    }
+    let fetch_started = gate.started.load(Ordering::SeqCst);
+    let old_survived = app.world.is_alive(old_entity);
+    let new_was_absent = app.world.lookup_by_id(new.nodes[0].id).is_none();
+    let ready_before_release = operation.is_ready();
+    gate.release();
+    let deadline = std::time::Instant::now() + core::time::Duration::from_secs(5);
+    while !operation.is_ready() && !operation.has_failed() && std::time::Instant::now() < deadline {
+        app.update();
+        std::thread::yield_now();
+    }
+    let states = [root, child].map(|id| {
+        app.world
+            .resource::<AssetServer>()
+            .get_untyped_handle(id)
+            .map(|handle| handle.state())
+    });
+    if operation.is_ready() {
+        assert!(crate::unload_node(&mut app.world, old.header.id));
+        assert!(operation.allow_activation());
+        app.update();
+    }
+    assert!(
+        fetch_started,
+        "the fixture did not hold the new scene's child asset"
+    );
+    assert!(old_survived && new_was_absent && !ready_before_release);
+    assert_eq!(states, [Some(HandleState::Loaded); 2]);
+    assert!(operation.is_complete());
+    assert!(!app.world.is_alive(old_entity));
+    assert!(app.world.lookup_by_id(new.nodes[0].id).is_some());
+}
+
+#[test]
+fn an_explicit_unrelated_async_load_does_not_delay_scene_activation() {
+    let (root, child) = (AssetId::new(), AssetId::new());
+    let gate = Arc::new(FetchGate::default());
+    let mut app = app_with_gate(root, child, false, Some(gate.clone()));
+    let _release_on_failure = ReleaseFetch(gate.clone());
+    let handle = app.world.resource::<AssetServer>().load::<SceneData>(child);
+    let mut file = scene(&app, root);
+    file.nodes[0].components.clear();
+    let loaded = load_node_file_into_world(&mut app.world, &file).unwrap();
+    let state_at_activation = handle.state();
+    gate.release();
+    assert_eq!(loaded.all_entities.len(), 1);
+    assert_eq!(state_at_activation, HandleState::Loading);
+}
