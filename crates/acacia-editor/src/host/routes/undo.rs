@@ -5,12 +5,15 @@ use acacia_editor_protocol::{
 
 use crate::host::{command_response, queries::session as snapshot_queries, string_arg, u64_arg};
 
+mod operations;
+
 pub(in crate::host) fn dispatch(
     host: &mut EditorSession,
     route: UndoRoute,
     request: &EditorHostRequest,
 ) -> EditorHostResponse {
     match route {
+        UndoRoute::UndoEditorUndoExecute => operations::execute(host, request),
         UndoRoute::UndoEditorUndoCanUndo => snapshot_queries::can_undo(&host.snapshot()),
         UndoRoute::UndoEditorUndoCanRedo => snapshot_queries::can_redo(&host.snapshot()),
         UndoRoute::UndoEditorUndoNextUndoLabel => {
