@@ -71,6 +71,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
             (
                 "acacia-import",
                 "integration",
+                "editor_folder_documents",
+                "all(+acacia-ui,+import-worker-fixtures)",
+            ),
+            (
+                "acacia-import",
+                "integration",
                 "graph_pipeline",
                 "all(+acacia-graph,+acacia-rendering,+import-worker-fixtures)",
             ),
