@@ -237,3 +237,62 @@ fn a_window_position_is_mapped_into_a_mounted_canvas_through_its_element() {
         "a point outside the content box is not on the mounted canvas"
     );
 }
+
+fn assert_hovered(world: &World, entity: acacia_core::Entity, selector: &str, expected: bool) {
+    let state = canvas(world, entity);
+    let node = state.dom().query_selector(selector).unwrap();
+    assert_eq!(
+        state.nodes[node as usize]
+            .pseudo_state
+            .contains(acacia_ui_style::PseudoState::HOVER),
+        expected,
+        "{selector} on {entity:?}"
+    );
+}
+
+#[test]
+fn a_mount_host_resolves_its_hover_style_over_the_mounted_canvas() {
+    let markup = HOST_DOC.replace(
+        "#panel {",
+        "#panel:hover { background-color: #ff0000; }\n#panel {",
+    );
+    let (mut world, host) = input_world_of(&markup);
+    let panel = element(&world, host, "panel");
+    mount_controls(&mut world, host, panel);
+
+    pointer(&mut world, ON_TARGET, &[]);
+    settle(&mut world);
+    assert_hovered(&world, host, "#panel", true);
+    {
+        let state = canvas(&world, host);
+        let panel = state.dom().query_selector("#panel").unwrap();
+        let color = state.style(panel).background_color;
+        assert_eq!([color.r, color.g, color.b, color.a], [1.0, 0.0, 0.0, 1.0]);
+    }
+
+    pointer(&mut world, PAST_PANEL, &[]);
+    settle(&mut world);
+    assert_hovered(&world, host, "#panel", false);
+    let state = canvas(&world, host);
+    let panel = state.dom().query_selector("#panel").unwrap();
+    assert_eq!(state.style(panel).background_color.a, 0.0);
+}
+
+#[test]
+fn hover_reaches_each_mount_host_and_clears_when_the_pointer_leaves() {
+    let (mut world, host) = input_world();
+    let panel = element(&world, host, "panel");
+    let child = mount_controls(&mut world, host, panel);
+    let target = element(&world, child, "target");
+    let inner = mount_controls(&mut world, child, target);
+
+    pointer(&mut world, ON_TARGET, &[]);
+    for (entity, selector) in [(host, "#panel"), (child, "#target"), (inner, "#target")] {
+        assert_hovered(&world, entity, selector, true);
+    }
+
+    pointer(&mut world, PAST_PANEL, &[]);
+    for (entity, selector) in [(host, "#panel"), (child, "#target"), (inner, "#target")] {
+        assert_hovered(&world, entity, selector, false);
+    }
+}
