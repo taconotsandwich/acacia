@@ -183,7 +183,14 @@ fn reloading_the_extension_code_closes_a_scope_left_open() {
 fn code_reload_waits_until_the_build_finished_event_reaches_its_session() {
     use crate::builds::{BuildUpdate, PlayerBuild, PlayerBuildReport, PlayerBuildResult};
     use crate::editor_events::tests::Recorder;
+    use crate::managed_editor::tests::declaration_differential::{
+        managed_editor_dir, MANAGED_TEST_LOCK,
+    };
 
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    managed_editor_dir();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
         project.path().join("acacia.toml"),
