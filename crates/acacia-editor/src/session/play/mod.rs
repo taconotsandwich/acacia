@@ -10,6 +10,7 @@ use crate::play::{
 mod commands;
 mod domain;
 mod frames;
+mod hierarchy;
 mod live_edits;
 mod running_node;
 mod world;

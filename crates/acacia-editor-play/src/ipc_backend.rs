@@ -355,6 +355,17 @@ impl PlayModeBackend for IpcPlayBackend {
         })
     }
 
+    fn delete_nodes(&mut self, ids: &[uuid::Uuid]) -> Result<(), PlayError> {
+        self.ack(Request::DeleteNodes { ids: ids.to_vec() })
+    }
+
+    fn duplicate_nodes(&mut self, ids: &[uuid::Uuid]) -> Result<Vec<uuid::Uuid>, PlayError> {
+        match self.call(Request::DuplicateNodes { ids: ids.to_vec() })? {
+            Response::NodeIds(result) => result,
+            other => Err(mismatch("NodeIds", &other)),
+        }
+    }
+
     fn reload_scripts(&mut self, project_root: &Path) -> Result<ScriptReloadResult, PlayError> {
         let request = Request::ReloadScripts {
             project_root: project_root.to_path_buf(),
@@ -466,6 +477,7 @@ fn variant_name(response: &Response) -> &'static str {
         Response::Snapshot(_) => "Snapshot",
         Response::UiCanvasSnapshots(_) => "UiCanvasSnapshots",
         Response::WorldDiff(_) => "WorldDiff",
+        Response::NodeIds(_) => "NodeIds",
         Response::CameraStatus(_) => "CameraStatus",
         Response::InputState(_) => "InputState",
         Response::RenderFrame(_) => "RenderFrame",

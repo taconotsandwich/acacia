@@ -66,6 +66,8 @@ pub fn handle(
             params,
         } => Response::BakeNavmesh(backend.bake_navmesh(&vertices, &indices, &params)),
         Request::ApplyNode { node, edit } => Response::Ack(backend.apply_node(&node, &edit)),
+        Request::DeleteNodes { ids } => Response::Ack(backend.delete_nodes(&ids)),
+        Request::DuplicateNodes { ids } => Response::NodeIds(backend.duplicate_nodes(&ids)),
         Request::ReloadScripts { project_root } => {
             Response::ReloadScripts(backend.reload_scripts(&project_root))
         }

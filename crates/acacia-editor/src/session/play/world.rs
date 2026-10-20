@@ -106,6 +106,10 @@ impl PlayDomain {
         self.read_world(query.view)
     }
 
+    pub(super) fn refresh_world(&mut self) -> Result<bool, String> {
+        self.read_world(self.world.view.unwrap_or_default())
+    }
+
     pub(super) fn read_world(&mut self, view: PlayWorldView) -> Result<bool, String> {
         if !self.session_state.is_active() {
             return Err("No active play session.".to_string());

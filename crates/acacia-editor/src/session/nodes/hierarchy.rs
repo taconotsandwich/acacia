@@ -247,17 +247,11 @@ impl EditorSession {
     }
 
     pub fn duplicate_selected_node(&mut self) -> EditorCommandResult {
-        self.workspace.state.duplicate_selected_node();
-        EditorCommandResult::succeeded(
-            "Duplicated selected node.",
-            "world nodes",
-            vec![
-                EditorRefreshHint::World,
-                EditorRefreshHint::Inspector,
-                EditorRefreshHint::Console,
-                EditorRefreshHint::History,
-            ],
-        )
+        let id = self.snapshot().selected_node_id;
+        if id.is_empty() {
+            return self.duplicate_nodes(&[]).0;
+        }
+        self.duplicate_nodes(&[id.as_str()]).0
     }
 
     /// Duplicate a set of nodes (each subtree) in one undoable command, returning
@@ -266,6 +260,9 @@ impl EditorSession {
     /// Mirrors [`Self::delete_nodes`]' wrapper: reports a no-op (with no new ids)
     /// when the request duplicated nothing.
     pub fn duplicate_nodes(&mut self, ids: &[&str]) -> (EditorCommandResult, Vec<String>) {
+        if self.play_session_state().is_active() {
+            return self.duplicate_play_nodes(ids);
+        }
         let new_ids = self.workspace.state.duplicate_nodes(ids);
         if new_ids.is_empty() {
             return (
@@ -293,23 +290,20 @@ impl EditorSession {
     }
 
     pub fn delete_selected_node(&mut self) -> EditorCommandResult {
-        self.workspace.state.delete_selected_node();
-        EditorCommandResult::succeeded(
-            "Deleted selected node.",
-            "world nodes",
-            vec![
-                EditorRefreshHint::World,
-                EditorRefreshHint::Inspector,
-                EditorRefreshHint::Console,
-                EditorRefreshHint::History,
-            ],
-        )
+        let id = self.snapshot().selected_node_id;
+        if id.is_empty() {
+            return self.delete_nodes(&[]);
+        }
+        self.delete_nodes(&[id.as_str()])
     }
 
     /// Delete a set of nodes (and their subtrees) in one undoable command. Used
     /// by the hierarchy panel's multi-selection delete. Reports a no-op when the
     /// request changed nothing (e.g. only-root protection refused it).
     pub fn delete_nodes(&mut self, ids: &[&str]) -> EditorCommandResult {
+        if self.play_session_state().is_active() {
+            return self.delete_play_nodes(ids);
+        }
         let before_nodes = self.snapshot().nodes;
         match self.workspace.state.delete_nodes(ids) {
             Ok(()) => {

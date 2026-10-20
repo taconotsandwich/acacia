@@ -255,6 +255,18 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         result
     }
 
+    fn delete_nodes(&mut self, ids: &[uuid::Uuid]) -> Result<(), PlayError> {
+        let result = self.backend.delete_nodes(ids);
+        self.note(format!("delete_nodes({ids:?})"), ack(&result));
+        result
+    }
+
+    fn duplicate_nodes(&mut self, ids: &[uuid::Uuid]) -> Result<Vec<uuid::Uuid>, PlayError> {
+        let result = self.backend.duplicate_nodes(ids);
+        self.note(format!("duplicate_nodes({ids:?})"), payload(&result));
+        result
+    }
+
     fn reload_scripts(&mut self, project_root: &Path) -> Result<ScriptReloadResult, PlayError> {
         let result = self.backend.reload_scripts(project_root);
         self.note("reload_scripts()".to_owned(), payload(&result));

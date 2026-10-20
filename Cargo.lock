@@ -1940,6 +1940,7 @@ dependencies = [
  "acacia-test-host",
  "serde_json",
  "tempfile",
+ "uuid",
 ]
 
 [[package]]

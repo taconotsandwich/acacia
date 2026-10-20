@@ -530,6 +530,22 @@ pub trait PlayModeBackend: std::fmt::Debug {
         ))
     }
 
+    /// Delete nodes and their subtrees from the active world.
+    fn delete_nodes(&mut self, ids: &[uuid::Uuid]) -> Result<(), PlayError> {
+        let _ = ids;
+        Err(PlayError::backend(
+            "this play backend does not support node deletion",
+        ))
+    }
+
+    /// Duplicate subtrees, returning their new root ids in request order.
+    fn duplicate_nodes(&mut self, ids: &[uuid::Uuid]) -> Result<Vec<uuid::Uuid>, PlayError> {
+        let _ = ids;
+        Err(PlayError::backend(
+            "this play backend does not support node duplication",
+        ))
+    }
+
     /// Reload the active play session's managed scripts after Build Scripts has
     /// produced a new assembly. Implementations that own CoreCLR must keep the
     /// reload inside the live play session so the editor never re-initializes the

@@ -17,6 +17,9 @@ use super::play::{inspector, lamp_session};
 use super::play_node_actions::lamp_and_fan_session;
 use super::{EditorSession, InspectorFieldEdit, InspectorNodeAction};
 
+#[path = "play_hierarchy_actions.rs"]
+mod hierarchy_actions;
+
 #[path = "play_host_values.rs"]
 mod host_values;
 
@@ -99,6 +102,40 @@ impl PlayModeBackend for RunningGame {
 
     fn scripts_loaded(&self) -> bool {
         false
+    }
+
+    fn delete_nodes(&mut self, ids: &[Uuid]) -> Result<(), PlayError> {
+        let mut game = self.game.lock().unwrap();
+        if game.refuses
+            || ids
+                .iter()
+                .any(|id| !game.nodes.iter().any(|node| node.id == *id))
+        {
+            return Err(PlayError::backend("the game refused deletion"));
+        }
+        game.nodes.retain(|node| !ids.contains(&node.id));
+        Ok(())
+    }
+
+    fn duplicate_nodes(&mut self, ids: &[Uuid]) -> Result<Vec<Uuid>, PlayError> {
+        let mut game = self.game.lock().unwrap();
+        if game.refuses {
+            return Err(PlayError::backend("the game refused duplication"));
+        }
+        let mut copies = Vec::new();
+        for id in ids {
+            let mut node = game
+                .nodes
+                .iter()
+                .find(|node| node.id == *id)
+                .cloned()
+                .ok_or_else(|| PlayError::backend("the node no longer exists"))?;
+            node.id = Uuid::new_v4();
+            copies.push(node);
+        }
+        let ids = copies.iter().map(|node| node.id).collect();
+        game.nodes.extend(copies);
+        Ok(ids)
     }
 
     fn apply_node(&mut self, node: &NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {

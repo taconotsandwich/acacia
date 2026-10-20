@@ -38,7 +38,7 @@ const ERROR_CASES: [fn() -> PlayError; 6] = [
 
 /// Every response variant that carries a `Result`, so one loop can drive each
 /// error through each of them.
-const FALLIBLE_RESPONSES: [fn(PlayError) -> Response; 8] = [
+const FALLIBLE_RESPONSES: [fn(PlayError) -> Response; 9] = [
     |error| Response::Ack(Err(error)),
     |error| Response::Step(Err(error)),
     |error| Response::Snapshot(Err(error)),
@@ -47,6 +47,7 @@ const FALLIBLE_RESPONSES: [fn(PlayError) -> Response; 8] = [
     |error| Response::RenderFrame(Err(error)),
     |error| Response::BakeNavmesh(Err(error)),
     |error| Response::ReloadScripts(Err(error)),
+    |error| Response::NodeIds(Err(error)),
 ];
 
 fn assert_single_line(frame: &str) {
@@ -150,6 +151,7 @@ fn error_of(response: Response) -> PlayError {
         | Response::Snapshot(Err(error))
         | Response::UiCanvasSnapshots(Err(error))
         | Response::InputState(Err(error))
+        | Response::NodeIds(Err(error))
         | Response::RenderFrame(Err(error))
         | Response::BakeNavmesh(Err(error))
         | Response::ReloadScripts(Err(error)) => error,

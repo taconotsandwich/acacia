@@ -184,6 +184,16 @@ impl PlayModeBackend for RecordingBackend {
         Ok(())
     }
 
+    fn delete_nodes(&mut self, ids: &[uuid::Uuid]) -> Result<(), PlayError> {
+        self.record(format!("delete_nodes({ids:?})"));
+        Ok(())
+    }
+
+    fn duplicate_nodes(&mut self, ids: &[uuid::Uuid]) -> Result<Vec<uuid::Uuid>, PlayError> {
+        self.record(format!("duplicate_nodes({ids:?})"));
+        Ok(ids.to_vec())
+    }
+
     fn reload_scripts(&mut self, project_root: &Path) -> Result<ScriptReloadResult, PlayError> {
         self.record(format!("reload_scripts({})", project_root.display()));
         Ok(ScriptReloadResult {

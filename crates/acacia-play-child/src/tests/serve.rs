@@ -64,6 +64,7 @@ fn expect_backend_error(response: &Response) -> String {
         | Response::Snapshot(Err(error))
         | Response::UiCanvasSnapshots(Err(error))
         | Response::InputState(Err(error))
+        | Response::NodeIds(Err(error))
         | Response::RenderFrame(Err(error))
         | Response::BakeNavmesh(Err(error))
         | Response::ReloadScripts(Err(error)) => error,
@@ -75,7 +76,7 @@ fn expect_backend_error(response: &Response) -> String {
     }
 }
 
-/// One request per trait method, in trait order, ending with the shutdown the
+/// One request per trait method, ending with the shutdown the
 /// wire adds. The defaulted methods are here too: a dispatch that forgot one
 /// would answer nothing at all.
 fn every_method() -> Vec<Request> {
@@ -157,6 +158,12 @@ fn every_method() -> Vec<Request> {
         Request::TargetFrameRate,
         Request::IsActive,
         Request::ScriptsLoaded,
+        Request::DeleteNodes {
+            ids: vec![minimal_node().id],
+        },
+        Request::DuplicateNodes {
+            ids: vec![minimal_node().id],
+        },
         Request::Shutdown,
     ]
 }
@@ -186,6 +193,8 @@ fn every_method_reaches_the_backend_with_its_arguments() {
             "apply_node(ContractRoot, ComponentFields(\"Light\"))",
             "reload_scripts(/projects/demo)",
             "set_present(/rings/demo, generation 4, 640x360, scale 1.5)",
+            "delete_nodes([00000000-0000-0000-00c0-ffee00000002])",
+            "duplicate_nodes([00000000-0000-0000-00c0-ffee00000002])",
         ],
         "every mutating call must arrive once, in order, with its arguments"
     );
@@ -204,7 +213,7 @@ fn every_method_answers_on_the_wire_with_its_result() {
 
     assert_eq!(
         envelopes.len(),
-        24,
+        26,
         "one answer per request, shutdown included"
     );
     for (index, envelope) in envelopes.iter().enumerate() {
@@ -325,7 +334,12 @@ fn every_method_answers_on_the_wire_with_its_result() {
         }
         other => panic!("expected the two predicates, got {other:?}"),
     }
-    match &answers[23] {
+    expect_ack(&answers[23]);
+    match &answers[24] {
+        Response::NodeIds(Ok(ids)) => assert_eq!(ids.as_slice(), &[minimal_node().id]),
+        other => panic!("expected copied node ids, got {other:?}"),
+    }
+    match &answers[25] {
         Response::ShutdownAck => {}
         other => panic!("expected a shutdown acknowledgement, got {other:?}"),
     }
@@ -384,6 +398,12 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
                 query: PlayWorldQuery::default(),
             },
             Request::CameraStatus,
+            Request::DeleteNodes {
+                ids: vec![minimal_node().id],
+            },
+            Request::DuplicateNodes {
+                ids: vec![minimal_node().id],
+            },
         ],
         &mut backend,
     );
@@ -393,7 +413,7 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
         .map(|envelope| envelope.response)
         .collect();
 
-    assert_eq!(answers.len(), 14, "every defaulted method must be answered");
+    assert_eq!(answers.len(), 16, "every defaulted method must be answered");
     match &answers[0] {
         Response::UiCanvasSnapshots(Ok(canvases)) => assert!(
             canvases.is_empty(),
@@ -413,7 +433,7 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
         Response::CameraStatus(None) => {}
         other => panic!("expected no camera status, got {other:?}"),
     }
-    for answer in &answers[1..11] {
+    for answer in answers[1..11].iter().chain(&answers[14..]) {
         let message = expect_backend_error(answer);
         assert!(
             message.contains("this play backend does not"),

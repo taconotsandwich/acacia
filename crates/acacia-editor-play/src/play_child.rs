@@ -176,6 +176,14 @@ impl PlayModeBackend for PlayChild {
         self.proxy_mut()?.apply_node(node, edit)
     }
 
+    fn delete_nodes(&mut self, ids: &[uuid::Uuid]) -> Result<(), PlayError> {
+        self.proxy_mut()?.delete_nodes(ids)
+    }
+
+    fn duplicate_nodes(&mut self, ids: &[uuid::Uuid]) -> Result<Vec<uuid::Uuid>, PlayError> {
+        self.proxy_mut()?.duplicate_nodes(ids)
+    }
+
     fn reload_scripts(&mut self, project_root: &Path) -> Result<ScriptReloadResult, PlayError> {
         if project_has_rust_scripts(project_root)? {
             let world = self.proxy()?.snapshot()?;
