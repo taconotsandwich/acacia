@@ -171,3 +171,95 @@ fn host_set_value_edits_member_script_references_and_numeric_leaves_beside_them(
         Some(12)
     );
 }
+
+#[test]
+fn host_array_edit_mutates_inherited_script_arrays_without_changing_selection() {
+    let (_, root, member) = fixture();
+    for id in [member, root] {
+        let (mut host, selected, _) = fixture();
+        host.session.select_node(&selected);
+        let edit = |op| request("ArrayEdit", &id, "scores").with_argument("op", op);
+        let result = host.dispatch(edit("insert".into()));
+        assert!(result.is_success(), "{result:?}");
+        assert_eq!(host.session.snapshot().selected_node_id, selected);
+        assert_eq!(stored(&host, &id, "scores").as_array().unwrap().len(), 4);
+        assert!(host.session.undo().is_success());
+        assert_eq!(stored(&host, &id, "scores").as_array().unwrap().len(), 3);
+        assert!(host.session.redo().is_success());
+        let result = host.dispatch(
+            edit("move".into())
+                .with_argument("from", EditorHostValue::U64(3))
+                .with_argument("to", EditorHostValue::U64(0)),
+        );
+        assert!(result.is_success(), "{result:?}");
+        assert_eq!(
+            stored(&host, &id, "scores"),
+            Value::Array(vec![
+                Value::Integer(0),
+                Value::Integer(1),
+                Value::Integer(2),
+                Value::Integer(3)
+            ])
+        );
+        let result =
+            host.dispatch(edit("remove".into()).with_argument("index", EditorHostValue::U64(0)));
+        assert!(result.is_success(), "{result:?}");
+        let source = Value::Array(vec![
+            Value::Integer(1),
+            Value::Integer(2),
+            Value::Integer(3),
+        ]);
+        assert_eq!(stored(&host, &id, "scores"), source);
+        let history = host.session.undo_history_head();
+        let invalid =
+            host.dispatch(edit("remove".into()).with_argument("index", EditorHostValue::U64(99)));
+        assert!(!invalid.is_success());
+        assert_eq!(host.session.undo_history_head(), history);
+        assert_eq!(stored(&host, &id, "scores"), source);
+    }
+}
+
+#[test]
+fn host_array_edit_mutates_member_script_reference_collections_and_sweeps_entries() {
+    let (state, _, member, friendly) =
+        crate::state::tests::instance_script_references::reference_instance_state();
+    let mut host = EditorFixture::with_session(EditorSession::from_state(state));
+    let reference_request = |api, path| {
+        request(api, &member, path).with_argument(
+            "componentType",
+            "script://GameAssembly/Game.OwnerScript".into(),
+        )
+    };
+    let result = host.dispatch(reference_request("SetValue", "targets[0]").with_argument(
+        "value",
+        object([
+            ("kind", "ReferenceType".into()),
+            ("typeId", EditorHostValue::U64(friendly)),
+        ]),
+    ));
+    assert!(result.is_success(), "{result:?}");
+    let edit = |op| reference_request("ArrayEdit", "targets").with_argument("op", op);
+    let result = host.dispatch(edit("insert".into()));
+    assert!(result.is_success(), "{result:?}");
+    let result = host.dispatch(
+        edit("move".into())
+            .with_argument("from", EditorHostValue::U64(0))
+            .with_argument("to", EditorHostValue::U64(1)),
+    );
+    assert!(result.is_success(), "{result:?}");
+    let result =
+        host.dispatch(edit("remove".into()).with_argument("index", EditorHostValue::U64(1)));
+    assert!(result.is_success(), "{result:?}");
+    let snapshot = host.session.snapshot();
+    let node = snapshot
+        .nodes
+        .iter()
+        .find(|node| node.id == member)
+        .unwrap();
+    assert_eq!(
+        node.scripts["Game.OwnerScript"]["targets"],
+        Value::Array(vec![Value::Integer(0)])
+    );
+    assert_eq!(node.refs.len(), 2);
+    assert!(snapshot.nodes[0].overrides.is_none());
+}

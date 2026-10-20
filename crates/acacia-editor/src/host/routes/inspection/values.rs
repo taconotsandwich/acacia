@@ -58,6 +58,19 @@ impl EditorSession {
             }
         };
         // Edits target the request's `node` directly; no selection side effect.
+        if let Some(script) = self.inspector_script_name(&component) {
+            let named = Some(LiveNodeEdit::Scripts);
+            if self.is_running_only_node(&entity) {
+                let result = self.edit_running_node(&entity, named, |state| {
+                    state.mutate_node_script_array(&entity, &script, &path, op)
+                });
+                return command_response(result, None);
+            }
+            let result = self.acting_on_game(&entity, named, |session| {
+                session.mutate_node_script_array(&entity, &script, &path, op)
+            });
+            return command_response(result, None);
+        }
         if self.is_running_only_node(&entity) {
             let result = self.edit_running_node(&entity, None, |state| {
                 state.mutate_node_component_array(&entity, &component, &path, op)
