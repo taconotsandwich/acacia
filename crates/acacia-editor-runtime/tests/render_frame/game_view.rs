@@ -17,6 +17,7 @@ use acacia_editor_host::viewport_contract::ViewportRenderer;
 use acacia_editor_play::frame_ring::{ring_directory, FrameRing, FrameStorage};
 use acacia_editor_play::ipc_backend::CHILD_PATH_VAR;
 use acacia_editor_play::PlayChild;
+use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use acacia_gpu::GpuDevice;
 use acacia_gpu_test_support::gpu_or_skip;
 use acacia_node::NodeFile;
@@ -38,6 +39,94 @@ fn the_game_view_in_play_shows_the_frame_the_built_player_renders() {
     let shown = parity.play_in_editor(|_, _, shown| shown);
 
     assert_same_frame("the Game View's capture", &shown, &parity.rendered);
+}
+
+#[test]
+fn inspector_edits_in_play_reach_the_frame_the_game_view_shows() {
+    assert_inspector_edit_reaches_frame(
+        EditorHostRequest::new("Acacia.Editor.World.WorldInspector.SetComponentField")
+            .with_argument("component", "Camera2D".into())
+            .with_argument("field", "Zoom".into())
+            .with_argument("value", "2.0".into()),
+    );
+}
+
+#[test]
+fn typed_inspector_edits_in_play_reach_the_frame_the_game_view_shows() {
+    assert_inspector_edit_reaches_frame(
+        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
+            .with_argument("componentType", "Camera2D".into())
+            .with_argument("path", "Zoom".into())
+            .with_argument(
+                "value",
+                EditorHostValue::Object(std::collections::BTreeMap::from([
+                    ("kind".to_string(), "Double".into()),
+                    ("doubleValue".to_string(), EditorHostValue::F64(2.0)),
+                ])),
+            ),
+    );
+}
+
+fn assert_inspector_edit_reaches_frame(request: EditorHostRequest) {
+    let _guard = one_render_at_a_time();
+    let temp = tempfile::tempdir().expect("tempdir");
+    let Some(parity) = stage_parity(temp.path()) else {
+        return;
+    };
+    let mut edited_world = parity.world.clone();
+    edited_world.nodes[0]
+        .components
+        .get_mut("Camera2D")
+        .expect("camera component")
+        .as_table_mut()
+        .expect("camera fields")
+        .insert("Zoom".into(), acacia_binary::Value::Float(2.0));
+    let Some(edited_player) = render_in_built_player(
+        &edited_world,
+        &parity.project,
+        &parity.assets,
+        &temp.path().join("edited-data"),
+        (WIDTH, HEIGHT),
+    ) else {
+        return;
+    };
+    assert!(
+        edited_player != parity.rendered,
+        "the edited player fixture changed no pixels"
+    );
+    let shown = parity.play_in_editor(|session, render, _| {
+        let response = acacia_editor::host::EditorHost::new().dispatch(
+            session,
+            request.with_argument("node", parity.world.nodes[0].id.to_string().into()),
+        );
+        assert!(response.is_success(), "Inspector edit: {response:?}");
+        let console = session.snapshot().console_entries;
+        assert!(
+            !console
+                .iter()
+                .any(|entry| entry.message.starts_with("Live edit skipped:")),
+            "Inspector live edit: {console:?}"
+        );
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        loop {
+            session
+                .step_play_mode(1)
+                .expect("step after Inspector edit");
+            let pixels = render
+                .capture_session_game_view(session, Some(WIDTH), Some(HEIGHT))
+                .expect("capture the edited Game View")
+                .0;
+            if pixels != parity.rendered || std::time::Instant::now() >= deadline {
+                break pixels;
+            }
+            std::thread::yield_now();
+        }
+    });
+    assert!(
+        shown != parity.rendered,
+        "the Inspector edit changed no pixels"
+    );
+    assert_same_frame("the edited Game View", &shown, &edited_player);
 }
 
 #[test]
@@ -248,6 +337,10 @@ impl Parity {
         let root = self.project.to_str().expect("the project path is UTF-8");
         state.set_project("PlayerParity", root, "");
         state.load_world_document("assets/worlds/parity.acacia", self.world.clone());
+        state.set_component_manifest(
+            acacia_editor_manifest::build_project_component_manifest(&self.project)
+                .expect("the project's component descriptors"),
+        );
         let mut session = EditorSession::from_state(state);
         session
             .install_play_backend(PlayChild::new())

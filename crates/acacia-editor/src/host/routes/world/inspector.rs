@@ -1,4 +1,5 @@
 use crate::host::{command_response, string_arg};
+use crate::play::LiveNodeEdit;
 use crate::session::EditorSession;
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
 
@@ -24,10 +25,12 @@ impl EditorSession {
             Err(response) => return response,
         };
         self.select_node(&entity);
-        command_response(
-            self.set_selected_node_component_field(&component, &field, &value),
-            None,
-        )
+        let result = self.acting_on_game(
+            &entity,
+            Some(LiveNodeEdit::ComponentFields(component.clone())),
+            |session| session.set_selected_node_component_field(&component, &field, &value),
+        );
+        command_response(result, None)
     }
 
     pub(super) fn set_script_field_route(

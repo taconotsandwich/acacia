@@ -114,6 +114,31 @@ fn route(session: &mut EditorSession, api: &str, arguments: Vec<(&str, EditorHos
     assert!(response.is_success(), "{api}: {response:?}");
 }
 
+#[test]
+fn world_inspector_component_field_route_during_play_reaches_the_running_game() {
+    let session = lamp_and_fan_session();
+    let (mut session, live_edits) = playing(session);
+    let node = session.snapshot().nodes[0].id.clone();
+    let host = EditorHost::new();
+    let component = host.dispatch(
+        &mut session,
+        EditorHostRequest::new("Acacia.Editor.World.WorldInspector.SetComponentField")
+            .with_argument("node", node.into())
+            .with_argument("component", "Light".into())
+            .with_argument("field", "weight".into())
+            .with_argument("value", "3.0".into()),
+    );
+    assert!(component.is_success(), "component field: {component:?}");
+    assert_eq!(
+        *live_edits.lock().unwrap(),
+        [(
+            "Lamp".to_string(),
+            LiveNodeEdit::ComponentFields("Light".to_string())
+        )]
+    );
+    session.exit_play_mode().unwrap();
+}
+
 /// What a script or a tool changes through the host's Inspector routes
 /// during play reaches the running game as the part of the node it changes,
 /// the way the same change made in the Inspector does.
