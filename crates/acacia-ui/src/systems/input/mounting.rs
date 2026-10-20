@@ -277,8 +277,11 @@ fn holds(
 }
 
 /// Whether `host`, at `at` in its own space, is pointing at `node` or at
-/// something `node` holds, rather than at a box or a popup drawn over it.
+/// something `node` holds, clear of boxes, scrollbars and popups drawn over it.
 fn shows(host: &MountedUiInstance, at: [f32; 2], node: u32) -> bool {
+    if super::scrolling::bar_at(host, at).is_some() {
+        return false;
+    }
     let view = host.view();
     let mut walked = hit_test_canvas_at(host, at);
     while let Some(current) = walked {

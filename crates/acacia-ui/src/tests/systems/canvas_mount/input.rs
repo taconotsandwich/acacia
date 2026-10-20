@@ -296,3 +296,17 @@ fn hover_reaches_each_mount_host_and_clears_when_the_pointer_leaves() {
         assert_hovered(&world, entity, selector, false);
     }
 }
+
+#[test]
+fn a_host_scrollbar_over_a_mount_takes_the_press_before_the_mounted_canvas() {
+    let (mut world, host) = input_world();
+    let inner = element(&world, host, "inner");
+    mount_controls(&mut world, host, inner);
+
+    assert!(
+        press(&mut world, [695.0, 90.0]).is_empty(),
+        "the scrollbar takes the press before any document element"
+    );
+    let scroller = node_index(&world, host, "#scroller");
+    assert!(canvas(&world, host).nodes[scroller as usize].scroll_offset[1] > 0.0);
+}
