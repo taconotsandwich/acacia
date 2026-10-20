@@ -14,6 +14,7 @@ expression: document
   "overlays": [],
   "componentEditors": [],
   "buildProcessors": [],
+  "assetPostprocessors": [],
   "hooks": [],
   "gizmos": [],
   "settingsPages": [],

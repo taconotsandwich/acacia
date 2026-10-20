@@ -72,7 +72,7 @@ pub struct EditorDeclaration {
     pub kind: EditorDeclarationKind,
 }
 
-/// The fourteen kinds of editor extension, one variant per list in the host's
+/// The fifteen kinds of editor extension, one variant per list in the host's
 /// startup declaration document.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EditorDeclarationKind {
@@ -98,6 +98,8 @@ pub enum EditorDeclarationKind {
     ComponentEditor(EditorComponentEditor),
     /// A build-pipeline processor.
     BuildProcessor(EditorBuildProcessor),
+    /// An asset-pipeline postprocessor.
+    AssetPostprocessor(EditorAssetPostprocessor),
     /// A function the editor runs at one code or play-mode lifecycle point.
     Hook(EditorHook),
     /// A function that draws gizmos for the nodes carrying one component.
@@ -264,6 +266,13 @@ pub struct EditorComponentEditor {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct EditorBuildProcessor {
     /// The processor's type name, as the build pipeline reports it.
+    pub type_name: &'static str,
+}
+
+/// An asset-pipeline postprocessor declaration.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorAssetPostprocessor {
+    /// The postprocessor's type name.
     pub type_name: &'static str,
 }
 

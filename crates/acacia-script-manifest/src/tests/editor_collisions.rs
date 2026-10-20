@@ -16,6 +16,21 @@ fn editor_document(component: &str, editor_type: &str) -> ManagedEditorDeclarati
 }
 
 #[test]
+fn asset_postprocessor_lists_survive_decoding_and_composition() {
+    let mut left =
+        parse_declarations(r#"{"assetPostprocessors":[{"typeName":"rules.First"}]}"#).unwrap();
+    let right =
+        parse_declarations(r#"{"assetPostprocessors":[{"typeName":"rules.Second"}]}"#).unwrap();
+    left.append(right, "first plugin", "second plugin").unwrap();
+    let names: Vec<_> = left
+        .asset_postprocessors
+        .iter()
+        .map(|entry| entry.type_name.as_str())
+        .collect();
+    assert_eq!(names, ["rules.First", "rules.Second"]);
+}
+
+#[test]
 fn composed_component_editor_conflict_names_both_producers_and_keeps_original() {
     let mut managed = editor_document("game.Turret", "Managed.TurretEditor");
     managed.loaded_plugin_assemblies = vec!["managed.dll".to_string()];
@@ -118,6 +133,11 @@ fn shared_validator_rejects_each_kind_of_duplicate_identity() {
         (
             "buildProcessors",
             "build processor",
+            json!({"typeName":"same"}),
+        ),
+        (
+            "assetPostprocessors",
+            "asset postprocessor",
             json!({"typeName":"same"}),
         ),
         (

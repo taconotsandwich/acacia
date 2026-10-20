@@ -46,13 +46,14 @@ use super::*;
 pub(super) const FIXTURE_ASSEMBLY: &str = "acacia_editor_host_fixture";
 
 /// The C# fixture plugin, kept beside this module as real C# so it reads and
-/// diffs as C#. It declares the same thirteen declarations as the Rust fixture in
+/// diffs as C#. It declares the same declarations as the Rust fixture in
 /// [`super::rust_producer`].
 const FIXTURE_PLUGIN_SOURCE: &str = include_str!("fixture_plugin.cs");
 
 /// The fixture's build processor, in its own file because its namespace is what
 /// the declaration's `typeName` is made of.
 const FIXTURE_BUILD_PROCESSOR_SOURCE: &str = include_str!("fixture_build_processor.cs");
+const FIXTURE_ASSET_POSTPROCESSOR_SOURCE: &str = include_str!("fixture_asset_postprocessor.cs");
 
 /// The same extension declared in C# and in Rust must produce the same document.
 ///
@@ -92,7 +93,7 @@ fn declaration_differential_the_two_producers_emit_equivalent_declarations() {
     );
 }
 
-/// The thirteen kinds, each with exactly one entry, so an empty or partial
+/// Each kind has exactly one entry, so an empty or partial
 /// difference can never pass the byte comparison by being empty on both sides.
 fn assert_one_declaration_of_each_kind(added: &ManagedEditorDeclarations) {
     for (kind, count) in [
@@ -107,6 +108,7 @@ fn assert_one_declaration_of_each_kind(added: &ManagedEditorDeclarations) {
         ("overlays", added.overlays.len()),
         ("componentEditors", added.component_editors.len()),
         ("buildProcessors", added.build_processors.len()),
+        ("assetPostprocessors", added.asset_postprocessors.len()),
         ("hooks", added.hooks.len()),
         ("gizmos", added.gizmos.len()),
         ("settingsPages", added.settings_pages.len()),
@@ -172,6 +174,11 @@ fn added_declarations(
         build_processors: added(
             &with_fixture.build_processors,
             &builtin.build_processors,
+            |entry| entry.type_name.clone(),
+        ),
+        asset_postprocessors: added(
+            &with_fixture.asset_postprocessors,
+            &builtin.asset_postprocessors,
             |entry| entry.type_name.clone(),
         ),
         hooks: added(&with_fixture.hooks, &builtin.hooks, |entry| {
@@ -299,6 +306,10 @@ pub(crate) fn build_fixture_assembly(
     write(
         &directory.join("StripDebugSymbols.cs"),
         FIXTURE_BUILD_PROCESSOR_SOURCE,
+    );
+    write(
+        &directory.join("GenerateThumbnails.cs"),
+        FIXTURE_ASSET_POSTPROCESSOR_SOURCE,
     );
 
     dotnet_build(&project, directory, &[]);

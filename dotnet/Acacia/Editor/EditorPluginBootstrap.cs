@@ -310,7 +310,8 @@ public static partial class EditorPluginBootstrap
         IReadOnlyList<GizmoDrawerEntry> gizmos,
         IReadOnlyList<SettingsPageEntry> settingsPages,
         IReadOnlyList<ComponentEditorDeclaration> componentEditors,
-        IReadOnlyList<Type> buildProcessors) =>
+        IReadOnlyList<Type> buildProcessors,
+        IReadOnlyList<Type> assetPostprocessors) =>
         new(
             EditorWindowRegistry.GetRegisteredWindows().Select(ToDto).ToArray(),
             EditorCommands.GetRegisteredCommands().Select(ToDto).ToArray(),
@@ -323,6 +324,7 @@ public static partial class EditorPluginBootstrap
             EditorOverlayRegistry.GetRegisteredOverlays().Select(ToDto).ToArray(),
             componentEditors,
             buildProcessors.Select(ToTypeDto).ToArray(),
+            assetPostprocessors.Select(ToTypeDto).ToArray(),
             hooks.Select(ToDto).ToArray(),
             gizmos.Select(ToDto).ToArray(),
             settingsPages.Select(page => ToDto(page.Descriptor)).ToArray(),
@@ -534,6 +536,7 @@ internal sealed record EditorStartupDeclarations(
     IReadOnlyList<EditorOverlayDeclaration> Overlays,
     IReadOnlyList<ComponentEditorDeclaration> ComponentEditors,
     IReadOnlyList<ManagedTypeDeclaration> BuildProcessors,
+    IReadOnlyList<ManagedTypeDeclaration> AssetPostprocessors,
     IReadOnlyList<EditorHookDeclaration> Hooks,
     IReadOnlyList<GizmoDrawerDeclaration> Gizmos,
     IReadOnlyList<SettingsPageDeclaration> SettingsPages,

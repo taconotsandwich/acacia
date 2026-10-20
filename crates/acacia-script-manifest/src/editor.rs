@@ -40,6 +40,8 @@ pub struct ManagedEditorDeclarations {
     #[serde(default)]
     pub build_processors: Vec<ManagedTypeDeclaration>,
     #[serde(default)]
+    pub asset_postprocessors: Vec<ManagedTypeDeclaration>,
+    #[serde(default)]
     pub hooks: Vec<EditorHookDeclaration>,
     #[serde(default)]
     pub gizmos: Vec<GizmoDrawerDeclaration>,
@@ -71,6 +73,7 @@ impl ManagedEditorDeclarations {
         self.overlays.extend(other.overlays);
         self.component_editors.extend(other.component_editors);
         self.build_processors.extend(other.build_processors);
+        self.asset_postprocessors.extend(other.asset_postprocessors);
         self.hooks.extend(other.hooks);
         self.gizmos.extend(other.gizmos);
         self.settings_pages.extend(other.settings_pages);
@@ -491,6 +494,12 @@ fn declaration_identities(
                 .iter()
                 .map(|entry| ("build processor", Cow::Borrowed(entry.type_name.as_str()))),
         )
+        .chain(declarations.asset_postprocessors.iter().map(|entry| {
+            (
+                "asset postprocessor",
+                Cow::Borrowed(entry.type_name.as_str()),
+            )
+        }))
         .chain(
             declarations
                 .settings_pages

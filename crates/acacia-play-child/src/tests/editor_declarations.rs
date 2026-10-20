@@ -41,6 +41,30 @@ fn link_order_cannot_change_the_emitted_document() {
     );
 }
 
+#[test]
+fn asset_postprocessor_declarations_are_emitted_and_sorted_like_build_processors() {
+    let entry = |type_name| EditorDeclaration {
+        plugin: "asset_rules",
+        kind: EditorDeclarationKind::AssetPostprocessor(EditorAssetPostprocessor { type_name }),
+    };
+    let entries = [entry("rules::Z"), entry("rules::A")];
+    let document = declarations_from(&entries);
+    let names: Vec<_> = document
+        .asset_postprocessors
+        .iter()
+        .map(|entry| entry.type_name.as_str())
+        .collect();
+    assert_eq!(names, ["rules::A", "rules::Z"]);
+    let json = declarations_json(&entries).unwrap();
+    assert_eq!(
+        acacia_script_manifest::editor::parse_declarations(&json).unwrap(),
+        document
+    );
+    let mut reversed = entries;
+    reversed.reverse();
+    assert_eq!(declarations_json(&reversed).unwrap(), json);
+}
+
 fn hook_entry(
     kind: &'static str,
     type_name: &'static str,
