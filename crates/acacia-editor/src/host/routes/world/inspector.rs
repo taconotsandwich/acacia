@@ -41,7 +41,7 @@ impl EditorSession {
             Ok(entity) => entity,
             Err(response) => return response,
         };
-        let script = match string_arg(request, "script") {
+        let script = match string_arg(request, "scriptName") {
             Ok(script) => script,
             Err(response) => return response,
         };
@@ -54,9 +54,9 @@ impl EditorSession {
             Err(response) => return response,
         };
         self.select_node(&entity);
-        command_response(
-            self.set_selected_node_script_field(&script, &field, &value),
-            None,
-        )
+        let result = self.acting_on_game(&entity, Some(LiveNodeEdit::Scripts), |session| {
+            session.set_selected_node_script_field(&script, &field, &value)
+        });
+        command_response(result, None)
     }
 }
