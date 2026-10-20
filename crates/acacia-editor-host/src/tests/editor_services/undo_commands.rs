@@ -369,3 +369,79 @@ fn clear_is_refused_in_an_open_scope_and_preserves_the_collected_edits() {
     );
     services.shutdown();
 }
+
+fn assert_refused_during_play(api_name: &str) {
+    for paused in [false, true] {
+        let services = crate::startup::tests::services_for_session(
+            crate::test_play_backend::session(crate::test_play_backend::Backend::default()),
+        );
+        services
+            .session()
+            .borrow_mut()
+            .install_play_backend(crate::test_play_backend::Backend::default())
+            .unwrap();
+        services.session().borrow_mut().activate_tool("move");
+        services.session().borrow_mut().activate_tool("rotate");
+        assert!(dispatch(
+            &services,
+            EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO)
+        )
+        .is_success());
+        let snapshot = services.session().borrow().snapshot();
+        let node = snapshot.nodes[0].id.clone();
+        let current_name = snapshot.nodes[0].name.clone();
+        let request = if api_name == api::UNDO_EDITOR_UNDO_CLEAR {
+            EditorHostRequest::new(api_name)
+        } else {
+            operation(
+                api_name,
+                serde_json::json!({
+                    "kind": "RenameNode", "label": "During Play", "node": node,
+                    "previousName": "Before", "newName": if api_name == api::UNDO_EDITOR_UNDO_RECORD { current_name.as_str() } else { "During Play" }
+                }),
+            )
+        };
+        services.session().borrow_mut().enter_play_mode().unwrap();
+        if paused {
+            services.session().borrow_mut().pause_play_mode().unwrap();
+        }
+        let before = services.session().borrow().snapshot();
+        let head = services.session().borrow().undo_history_head();
+        let response = dispatch(&services, request.clone());
+        let error = response
+            .error
+            .expect("undo API must be refused during Play");
+        assert_eq!(
+            error.kind,
+            acacia_editor_protocol::EditorHostErrorKind::State,
+            "{error:?}"
+        );
+        assert!(error.message.contains("Play"), "{error:?}");
+        let after = services.session().borrow().snapshot();
+        assert_eq!(after.nodes, before.nodes);
+        assert_eq!(after.undo_label, before.undo_label);
+        assert_eq!(after.redo_label, before.redo_label);
+        assert_eq!(services.session().borrow().undo_history_head(), head);
+        assert_eq!(services.session().borrow().operation_scope_depth(), 0);
+        services.session().borrow_mut().exit_play_mode().unwrap();
+        let after_stop = dispatch(&services, request);
+        assert!(after_stop.is_success(), "{after_stop:?}");
+        services.shutdown();
+        assert!(!services.session().borrow().play_backend_active());
+    }
+}
+
+#[test]
+fn execute_is_refused_while_playing_and_paused() {
+    assert_refused_during_play(api::UNDO_EDITOR_UNDO_EXECUTE);
+}
+
+#[test]
+fn record_is_refused_while_playing_and_paused() {
+    assert_refused_during_play(api::UNDO_EDITOR_UNDO_RECORD);
+}
+
+#[test]
+fn clear_is_refused_while_playing_and_paused() {
+    assert_refused_during_play(api::UNDO_EDITOR_UNDO_CLEAR);
+}

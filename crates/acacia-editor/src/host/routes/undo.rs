@@ -1,6 +1,6 @@
 use crate::session::{EditorCommandResult, EditorSession};
 use acacia_editor_protocol::{
-    routes::UndoRoute, EditorHostRequest, EditorHostResponse, EditorHostValue,
+    routes::UndoRoute, EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
 
 use crate::host::{command_response, queries::session as snapshot_queries, string_arg, u64_arg};
@@ -12,6 +12,18 @@ pub(in crate::host) fn dispatch(
     route: UndoRoute,
     request: &EditorHostRequest,
 ) -> EditorHostResponse {
+    if matches!(
+        route,
+        UndoRoute::UndoEditorUndoExecute
+            | UndoRoute::UndoEditorUndoRecord
+            | UndoRoute::UndoEditorUndoClear
+    ) && (host.play_session_state().is_active() || host.play_backend_active())
+    {
+        return EditorHostResponse::error(
+            EditorHostErrorKind::State,
+            "Editor undo commands are refused while Play is active. Stop Play first.",
+        );
+    }
     match route {
         UndoRoute::UndoEditorUndoExecute => operations::execute(host, request),
         UndoRoute::UndoEditorUndoRecord => operations::record(host, request),
