@@ -109,6 +109,12 @@ fast-import-cli-worker-imports: import-fixture-worker
 fast-sprite-atlas-option-rejection:
     env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-import --lib sprite_atlas_importer::tests::unsupported_atlas_options_are_rejected_instead_of_ignored -- --exact
 
+# build-tool tests with the sibling import fixture worker
+[group("fast"), group("general")]
+[metadata("id=fast.build-tests", "timeout=1200", "host=unix-desktop", "kind=libtest")]
+fast-build-tests: import-build-libtest-worker
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-build
+
 # editor crate unit and integration tests
 [group("fast"), group("unix-desktop")]
 [metadata("id=fast.editor-tests", "timeout=1200", "host=unix-desktop", "kind=libtest")]

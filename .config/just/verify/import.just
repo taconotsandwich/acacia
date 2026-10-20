@@ -5,7 +5,7 @@ import-fixture-worker:
     cargo run -p acacia-dev -- fixture import-worker
 
 # acacia-build sibling import worker fixture
-[group("mac")]
-[metadata("id=import.build-libtest-worker", "timeout=1200", "host=macos-aarch64")]
+[group("fast"), group("mac"), group("general")]
+[metadata("id=import.build-libtest-worker", "timeout=1200", "host=unix-desktop")]
 import-build-libtest-worker: import-fixture-worker
     cargo run -p acacia-dev -- build-import-fixture target/acacia-dev/import-fixture-worker/debug/acacia-import-worker
