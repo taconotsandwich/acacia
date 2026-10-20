@@ -65,6 +65,94 @@ impl EditorState {
             return Ok(());
         }
 
+        self.write_script_field_edit(&node, script, field, edit, value)
+    }
+
+    pub(crate) fn script_field_type(
+        &self,
+        script: &str,
+        field: &str,
+    ) -> Result<FieldType, EditorStateError> {
+        let segments = parse_field_path(field)
+            .ok_or_else(|| invalid_script_field(script, field, "", "malformed field path"))?;
+        let FieldPathSeg::Key(root) = &segments[0] else {
+            return Err(invalid_script_field(
+                script,
+                field,
+                "",
+                "field path must start with a field name",
+            ));
+        };
+        let behavior =
+            self.find_script_behavior(script)
+                .ok_or_else(|| EditorStateError::UnknownScript {
+                    script: script.to_string(),
+                })?;
+        let root = behavior
+            .descriptor
+            .fields
+            .iter()
+            .find(|candidate| candidate.name == *root)
+            .ok_or_else(|| EditorStateError::UnknownScriptField {
+                script: script.to_string(),
+                field: root.clone(),
+            })?;
+        resolve_leaf_type(&root.ty, &segments[1..])
+            .cloned()
+            .ok_or_else(|| {
+                invalid_script_field(
+                    script,
+                    field,
+                    "",
+                    "field path does not match the script's shape",
+                )
+            })
+    }
+
+    pub(crate) fn set_node_script_field_with(
+        &mut self,
+        node_id: &str,
+        script: &str,
+        field: &str,
+        build: impl FnOnce(&FieldType) -> Result<acacia_binary::Value, EditorStateError>,
+    ) -> Result<(), EditorStateError> {
+        let node = self.script_edit_node(node_id)?;
+        if !node
+            .scripts
+            .get(script)
+            .is_some_and(acacia_binary::Value::is_table)
+        {
+            return Err(EditorStateError::UnknownScript {
+                script: script.to_string(),
+            });
+        }
+        let ty = self.script_field_type(script, field)?;
+        let segments = parse_field_path(field).expect("the field type resolved its path");
+        let behavior = self
+            .find_script_behavior(script)
+            .expect("the field type resolved its script");
+        let value = clamp_to_range(&behavior.descriptor.fields, &segments, build(&ty)?);
+        self.write_script_field_edit(
+            &node,
+            script,
+            field,
+            ScriptFieldEdit {
+                segments,
+                value,
+                existing: None,
+            },
+            "",
+        )
+    }
+
+    fn write_script_field_edit(
+        &mut self,
+        node: &Node,
+        script: &str,
+        field: &str,
+        edit: ScriptFieldEdit,
+        value: &str,
+    ) -> Result<(), EditorStateError> {
         let mut next_node = node.clone();
         {
             let table = next_node
@@ -75,7 +163,7 @@ impl EditorState {
             set_field_path_value(table, &edit.segments, edit.value)
                 .map_err(|message| invalid_script_field(script, field, value, message))?;
         }
-        self.commit_script_field_edit(&node, next_node, script, field)
+        self.commit_script_field_edit(node, next_node, script, field)
     }
 
     pub(super) fn script_edit_node(&mut self, node_id: &str) -> Result<Node, EditorStateError> {

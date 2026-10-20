@@ -55,7 +55,8 @@ mod inspector_gestures;
 mod inspector_scripts;
 #[path = "instance_components.rs"]
 mod instance_components;
-mod instance_script_fields;
+pub(crate) mod instance_script_fields;
+pub(crate) mod instance_script_references;
 #[path = "instances.rs"]
 mod instances;
 #[path = "presets.rs"]

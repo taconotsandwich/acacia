@@ -4,6 +4,14 @@ use crate::{
 };
 
 impl EditorSession {
+    pub(crate) fn script_field_type(
+        &self,
+        script: &str,
+        field: &str,
+    ) -> Result<acacia_api_desc::FieldType, EditorStateError> {
+        self.workspace.state.script_field_type(script, field)
+    }
+
     pub fn set_selected_node_script_field(
         &mut self,
         script: &str,
@@ -34,6 +42,27 @@ impl EditorSession {
                 .workspace
                 .state
                 .set_node_script_field(node_id, script, field, value)
+            {
+                Ok(()) => session.script_field_success(script, field),
+                Err(err) => session.script_field_failure(err),
+            }
+        })
+    }
+
+    pub(crate) fn set_node_script_field_with(
+        &mut self,
+        node_id: &str,
+        script: &str,
+        field: &str,
+        build: impl FnOnce(
+            &acacia_api_desc::FieldType,
+        ) -> Result<acacia_binary::Value, EditorStateError>,
+    ) -> EditorCommandResult {
+        self.commit_through_component_editors(Some(field), |session| {
+            match session
+                .workspace
+                .state
+                .set_node_script_field_with(node_id, script, field, build)
             {
                 Ok(()) => session.script_field_success(script, field),
                 Err(err) => session.script_field_failure(err),

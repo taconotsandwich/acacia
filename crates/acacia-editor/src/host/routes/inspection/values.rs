@@ -10,6 +10,10 @@ use crate::host::{command_response, request_number, string_arg};
 use crate::play::LiveNodeEdit;
 use crate::session::{EditorSession, InspectorNodeAction};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
+
+#[path = "values/scripts.rs"]
+mod scripts;
+
 impl EditorSession {
     pub(super) fn inspector_array_edit_route(
         &mut self,
@@ -91,6 +95,9 @@ impl EditorSession {
                 ),
             );
         };
+        if let Some(script) = self.inspector_script_name(&component) {
+            return self.inspector_set_script_value(&entity, &script, &path, requested_value);
+        }
         let running = self.is_running_only_node(&entity);
         let (descriptor_name, root_ty) = {
             let snapshot = self.snapshot();

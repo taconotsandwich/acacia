@@ -3,7 +3,7 @@ use super::*;
 const SOURCE: &str = "node_asset://script-fields";
 const SCRIPT: &str = "Game.Mover";
 
-fn instance_state() -> (EditorState, String, String) {
+pub(crate) fn instance_state() -> (EditorState, String, String) {
     let mut source = typed_node_asset_file_with_child(100.0);
     for node in &mut source.nodes {
         node.scripts.insert(
@@ -11,6 +11,22 @@ fn instance_state() -> (EditorState, String, String) {
             acacia_binary::Value::Table(acacia_binary::Table::from_iter([
                 ("speed".to_string(), acacia_binary::Value::Float(3.5)),
                 ("loops".to_string(), acacia_binary::Value::Integer(2)),
+                (
+                    "mode".to_string(),
+                    acacia_binary::Value::String("Idle".to_string()),
+                ),
+                ("mask".to_string(), acacia_binary::Value::Integer(1)),
+                (
+                    "target".to_string(),
+                    acacia_binary::Value::String(String::new()),
+                ),
+                (
+                    "settings".to_string(),
+                    acacia_binary::Value::Table(acacia_binary::Table::from_iter([
+                        ("gain".to_string(), acacia_binary::Value::Float(2.0)),
+                        ("enabled".to_string(), acacia_binary::Value::Boolean(true)),
+                    ])),
+                ),
                 (
                     "scores".to_string(),
                     acacia_binary::Value::Array(vec![
@@ -32,6 +48,25 @@ fn instance_state() -> (EditorState, String, String) {
         field_with_default("speed", FieldType::F32, 3.5),
         field_with_default("loops", FieldType::I32, 2),
         field_with_default(
+            "mode",
+            FieldType::Enum {
+                variants: vec!["Idle".to_string(), "Run".to_string()],
+            },
+            "Idle",
+        ),
+        field_with_default("mask", FieldType::U32, 1),
+        field_with_default("target", FieldType::EntityRef, ""),
+        field_with_default(
+            "settings",
+            FieldType::Table {
+                fields: vec![
+                    field_with_default("gain", FieldType::F32, 2.0),
+                    field_with_default("enabled", FieldType::Bool, true),
+                ],
+            },
+            serde_json::json!({"gain": 2.0, "enabled": true}),
+        ),
+        field_with_default(
             "scores",
             FieldType::Array {
                 element: Box::new(FieldType::I32),
@@ -39,6 +74,14 @@ fn instance_state() -> (EditorState, String, String) {
             serde_json::json!([1, 2, 3]),
         ),
     ];
+    behavior
+        .descriptor
+        .fields
+        .iter_mut()
+        .find(|field| field.name == "mask")
+        .unwrap()
+        .attributes
+        .push(acacia_api_desc::FieldAttribute::marker("Flags"));
     state.set_script_behavior_manifest(vec![behavior], None);
     state.node_asset_sources.insert(SOURCE.to_string(), source);
     state.set_nodes(vec![instance_node(&root.to_string(), SOURCE, None)]);
