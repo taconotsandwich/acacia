@@ -38,6 +38,8 @@ use crate::session::{EditorJobStatus, ScriptChangePolicy, ScriptReloadState};
 use crate::state::{AssetEntry, ConsoleEntry, Node, ScriptBehaviorEntry};
 use acacia_api_desc::ComponentCategory;
 
+mod script_reference_options;
+
 pub(in crate::presentation) fn node(
     id: &str,
     name: &str,

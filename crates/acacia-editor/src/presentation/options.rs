@@ -334,7 +334,10 @@ fn node_component_filter<'a>(
     if component_type.is_empty() {
         return NodeComponentFilter::Any;
     }
-    if let Some(script_name) = component_type.strip_prefix("script://GameAssembly/") {
+    if let Some(script_name) = [crate::state::MANAGED_SCRIPT_KEY_PREFIX, "script://Rust/"]
+        .into_iter()
+        .find_map(|prefix| component_type.strip_prefix(prefix))
+    {
         return NodeComponentFilter::Script(script_name);
     }
     let names: Vec<&str> = snapshot
