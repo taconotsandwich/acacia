@@ -400,6 +400,21 @@ pub(super) fn append_control_parts(
             let shaped = text_input.shaped;
             let line_height = style.line_height.resolve(style.font_size);
             let line = text_input_line(layout, style.text_align, line_height, shaped);
+            let mut push_text_rect = |rect: UiRectInstance, top: f32| {
+                let baseline = shaped
+                    .and_then(|shaped| {
+                        shaped
+                            .lines
+                            .iter()
+                            .min_by(|a, b| (a.top - top).abs().total_cmp(&(b.top - top).abs()))
+                    })
+                    .map(|line| layout.y + line.y);
+                if let Some(baseline) = baseline {
+                    geo.control_rect_baselines
+                        .insert(geo.control_rects.len(), baseline);
+                }
+                geo.control_rects.push(rect);
+            };
             let color = style.color;
             let alpha = if color.a > 0.0 { color.a } else { 1.0 };
             // Selected text reads through a translucent fill drawn before the
@@ -415,13 +430,16 @@ pub(super) fn append_control_parts(
                 .map_or(SELECTION_FILL, |fill| [fill.r, fill.g, fill.b, fill.a]);
             if let Some(shaped) = shaped {
                 for rect in shaped.selection_rects(text_input.text, text_input.selection.clone()) {
-                    geo.control_rects.push(fill_rect(
-                        text_origin_x(layout, style.text_align, shaped, rect.top) + rect.x,
-                        layout.y + rect.top,
-                        rect.width,
-                        rect.height,
-                        paint_color(highlight, opacity),
-                    ));
+                    push_text_rect(
+                        fill_rect(
+                            text_origin_x(layout, style.text_align, shaped, rect.top) + rect.x,
+                            layout.y + rect.top,
+                            rect.width,
+                            rect.height,
+                            paint_color(highlight, opacity),
+                        ),
+                        rect.top,
+                    );
                 }
             }
             // Slint draws no caret over selected text, and a caret between
@@ -434,25 +452,31 @@ pub(super) fn append_control_parts(
             if let Some(range) = text_input.composition_range {
                 if let Some(shaped) = shaped {
                     for rect in shaped.selection_rects(text_input.text, range) {
-                        geo.control_rects.push(fill_rect(
-                            text_origin_x(layout, style.text_align, shaped, rect.top) + rect.x,
-                            layout.y + rect.top + rect.height - 2.0,
-                            rect.width.max(CARET_WIDTH),
-                            1.0,
-                            paint_color([color.r, color.g, color.b, alpha * 0.65], opacity),
-                        ));
+                        push_text_rect(
+                            fill_rect(
+                                text_origin_x(layout, style.text_align, shaped, rect.top) + rect.x,
+                                layout.y + rect.top + rect.height - 2.0,
+                                rect.width.max(CARET_WIDTH),
+                                1.0,
+                                paint_color([color.r, color.g, color.b, alpha * 0.65], opacity),
+                            ),
+                            rect.top,
+                        );
                     }
                 }
             }
             if text_input.caret_shown && !selecting {
                 let caret = text_input_caret(&line, shaped, text_input.text, text_input.caret);
-                geo.control_rects.push(fill_rect(
-                    caret.x,
-                    caret.y,
-                    caret.width,
-                    caret.height,
-                    paint_color([color.r, color.g, color.b, alpha], opacity),
-                ));
+                push_text_rect(
+                    fill_rect(
+                        caret.x,
+                        caret.y,
+                        caret.width,
+                        caret.height,
+                        paint_color([color.r, color.g, color.b, alpha], opacity),
+                    ),
+                    caret.y - layout.y,
+                );
             }
         }
         // A progress bar is no control kind -- nothing presses one -- so its

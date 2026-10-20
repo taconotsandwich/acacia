@@ -38,6 +38,10 @@ pub struct NodeGeometry {
     /// text, so toggles/sliders/carets stay visible over backgrounds.
     pub control_rects: Vec<UiRectInstance>,
     pub text: Vec<UiTextInstance>,
+    pub text_baselines: HashMap<usize, f32>,
+    pub rect_baselines: HashMap<usize, f32>,
+    pub control_rect_baselines: HashMap<usize, f32>,
+    pub over_text_rect_baselines: HashMap<usize, f32>,
     /// Rules drawn over the glyphs. CSS paints `line-through` after the text it
     /// strikes, while `underline` and `overline` go behind it with the other
     /// rects, so this is the one bucket that replays last.
@@ -50,6 +54,34 @@ pub struct NodeGeometry {
 
 impl NodeGeometry {
     pub(crate) fn append(&mut self, mut other: NodeGeometry) {
+        for (target, source, offset) in [
+            (
+                &mut self.text_baselines,
+                &other.text_baselines,
+                self.text.len(),
+            ),
+            (
+                &mut self.rect_baselines,
+                &other.rect_baselines,
+                self.rects.len(),
+            ),
+            (
+                &mut self.control_rect_baselines,
+                &other.control_rect_baselines,
+                self.control_rects.len(),
+            ),
+            (
+                &mut self.over_text_rect_baselines,
+                &other.over_text_rect_baselines,
+                self.over_text_rects.len(),
+            ),
+        ] {
+            target.extend(
+                source
+                    .iter()
+                    .map(|(&index, &baseline)| (index + offset, baseline)),
+            );
+        }
         self.shadows.append(&mut other.shadows);
         self.rects.append(&mut other.rects);
         self.path_vertices.append(&mut other.path_vertices);
@@ -150,6 +182,10 @@ impl NodeGeometry {
             })
             .collect();
         NodeGeometry {
+            text_baselines: self.text_baselines.clone(),
+            rect_baselines: self.rect_baselines.clone(),
+            control_rect_baselines: self.control_rect_baselines.clone(),
+            over_text_rect_baselines: self.over_text_rect_baselines.clone(),
             shadows,
             rects,
             path_vertices: self

@@ -2767,6 +2767,7 @@ dependencies = [
  "acacia-input",
  "acacia-loader",
  "acacia-node",
+ "acacia-render",
  "acacia-ui-api",
  "acacia-ui-compiler",
  "acacia-ui-controls",

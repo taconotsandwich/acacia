@@ -3,7 +3,9 @@
 use acacia_ecs::World;
 use acacia_window::{WindowId, WindowState, Windows, PRIMARY_WINDOW_ID};
 
-use crate::batch::{UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList};
+use crate::batch::{
+    UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList,
+};
 use crate::layer::{ui_canvas_steps, ui_layer_plan, ui_layer_steps, UiLayerPlan, UiLayerStep};
 use crate::UiPixelGrid;
 
@@ -15,9 +17,8 @@ use crate::UiPixelGrid;
 /// layer is drawn into a surface of its own instead, on that surface's grid.
 /// The steps walked are the ones the render graph draws, so a batch is put
 /// on the grid of the attachment it lands in. A backdrop draws again what
-/// came before it, which keeps the grid it was first drawn on. A world-space
-/// canvas is seen through a camera, which has no grid to give, and stays in
-/// canvas units.
+/// came before it, which keeps the grid it was first drawn on. World canvases
+/// retain canvas units here; text then uses its projected grid when eligible.
 pub(super) fn batch_pixel_grids_into(
     world: &World,
     draw_list: &UiDrawList,
@@ -40,6 +41,35 @@ pub(super) fn batch_pixel_grids_into(
         let end = start.saturating_add(entry.batch_count).min(grids.len());
         let steps = ui_canvas_steps(&draw_list.layers, plans, start..end, entry.id());
         place(grids, draw_list, plans, steps, grid);
+    }
+}
+
+pub(super) fn place_text_grids(world: &World, grids: &mut [UiPixelGrid]) {
+    // Baselines belong to the final target's rows, including when a layer
+    // must rasterize at reduced density to fit the attachment limit.
+    let mut put = |entry: &UiCanvasDrawEntry, grid: UiPixelGrid| {
+        let start = entry.batch_start.min(grids.len());
+        let end = start.saturating_add(entry.batch_count).min(grids.len());
+        grids[start..end].fill(grid);
+    };
+    let overlay = world.get_resource::<UiOverlayDrawList>();
+    let camera = world.get_resource::<UiScreenCameraDrawList>();
+    for entry in overlay
+        .iter()
+        .flat_map(|list| &list.entries)
+        .chain(camera.iter().flat_map(|list| &list.entries))
+    {
+        if let Some(grid) = canvas_grid(world, entry) {
+            put(entry, grid);
+        }
+    }
+    if let Some(list) = world.get_resource::<UiWorldSpaceDrawList>() {
+        for entry in &list.entries {
+            let Some(grid) = crate::renderer::world_ui_pixel_grid(world, entry) else {
+                continue;
+            };
+            put(entry, grid);
+        }
     }
 }
 

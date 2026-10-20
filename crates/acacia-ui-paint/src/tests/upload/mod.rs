@@ -9,6 +9,7 @@ mod fit;
 mod gradients;
 mod nine_slice;
 mod pixels;
+mod text;
 
 fn image_batch(source: &str, instance_start: u32, instance_count: u32) -> UiBatch {
     UiBatch {

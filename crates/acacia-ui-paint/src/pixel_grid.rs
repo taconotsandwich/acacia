@@ -8,6 +8,21 @@ pub struct UiPixelGrid {
     pub offset: [f32; 2],
 }
 
+pub(crate) fn uniform_pixel_grid(map: [f32; 6]) -> Option<UiPixelGrid> {
+    let [a, b, c, d, tx, ty] = map;
+    let tolerance = a.abs().max(d.abs()) * 1.0e-6;
+    (map.iter().all(|value| value.is_finite())
+        && a > 0.0
+        && d > 0.0
+        && b == 0.0
+        && c == 0.0
+        && (a - d).abs() <= tolerance)
+        .then_some(UiPixelGrid {
+            scale: [a, d],
+            offset: [tx, ty],
+        })
+}
+
 impl UiPixelGrid {
     /// The canvas's own units, for a canvas no attachment is known to draw.
     pub const CANVAS: Self = Self {

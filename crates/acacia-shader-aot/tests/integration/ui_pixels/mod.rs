@@ -18,6 +18,7 @@ mod canvas_scale;
 mod colors;
 mod gallery;
 mod glyph_alpha;
+mod glyph_snapping;
 mod gradients;
 mod image_mips;
 mod modes;

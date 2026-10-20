@@ -258,3 +258,61 @@ fn field_content_keeps_textarea_text_at_the_content_top() {
         crate::systems::controls::text_input_caret_rect(&canvas(&world, entity), input).unwrap();
     assert_close(caret.y, 6.0, "textarea caret y");
 }
+
+#[test]
+fn field_glyphs_caret_selection_and_decorations_share_the_line_baseline() {
+    let html = r#"<style>
+        html, body { width:100%; height:100%; margin:0; }
+        #f { width:200px; height:60px; translate:0 0.4px;
+             font-size:20px; line-height:24px; text-decoration:underline line-through; }
+        </style><input id="f">"#;
+    let (mut world, entity) = input_canvas(html, 300, 100);
+    let input = node_index(&world, entity, "#f");
+    pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
+    pointer_frame(&mut world, [20.0, 14.0], &[]);
+    type_frame(&mut world, [20.0, 14.0], "abcdef");
+    key_frame(&mut world, [20.0, 14.0], &[]);
+    for selecting in [false, true] {
+        if selecting {
+            tap_keys(&mut world, &["LeftShift"], &["ArrowLeft"]);
+        }
+        placeholder_frame(&mut world);
+        let state = canvas(&world, entity);
+        let geometry = state.geometry_cache.get(input).unwrap();
+        assert!(!geometry.text_baselines.is_empty());
+        let baseline = geometry.text_baselines[&0];
+        assert!(!geometry.control_rect_baselines.is_empty(), "caret or selection must paint");
+        assert!(!geometry.rect_baselines.is_empty(), "underline must paint");
+        assert!(!geometry.over_text_rect_baselines.is_empty(), "strike must paint");
+        for baselines in [&geometry.text_baselines, &geometry.control_rect_baselines,
+            &geometry.rect_baselines, &geometry.over_text_rect_baselines] {
+            assert!(baselines.values().all(|value| *value == baseline));
+        }
+        let list = world.resource::<UiDrawList>();
+        assert!(list.text_baselines.values().all(|value| *value == baseline));
+        assert!(list.rect_baselines.values().all(|value| *value == baseline));
+    }
+}
+
+#[test]
+fn multiline_caret_keeps_its_line_with_fractional_line_heights() {
+    for height in [23.1, 23.2, 23.3] {
+        let html = format!(r#"<style>
+            html, body {{ width:100%; height:100%; margin:0; }}
+            #f {{ width:200px; height:100px; padding-top:0.4px;
+                  font-size:20px; line-height:{height}px; }}
+            </style><textarea id="f"></textarea>"#);
+        let (mut world, entity) = input_canvas(&html, 300, 200);
+        let input = node_index(&world, entity, "#f");
+        pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
+        pointer_frame(&mut world, [20.0, 14.0], &[]);
+        type_frame(&mut world, [20.0, 14.0], "first\nsecond");
+        key_frame(&mut world, [20.0, 14.0], &[]);
+        placeholder_frame(&mut world);
+        let state = canvas(&world, entity);
+        let geometry = state.geometry_cache.get(input).unwrap();
+        let baseline = geometry.text_baselines[&(geometry.text.len() - 1)];
+        assert!(!geometry.control_rect_baselines.is_empty());
+        assert!(geometry.control_rect_baselines.values().all(|value| *value == baseline));
+    }
+}
