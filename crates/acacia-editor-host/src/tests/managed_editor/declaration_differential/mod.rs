@@ -25,6 +25,7 @@ mod overlays;
     feature = "editor-package-acacia-ui"
 ))]
 mod recovery;
+mod snapshot_errors;
 #[cfg(all(
     feature = "editor-package-acacia-rendering",
     feature = "editor-package-acacia-ui"

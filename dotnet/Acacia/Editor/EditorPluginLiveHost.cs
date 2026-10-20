@@ -94,7 +94,7 @@ public static partial class EditorPluginBootstrap
             snapshot = null;
             startupError = System.Text.Encoding.UTF8.GetBytes(error.ToString());
             Console.Error.WriteLine($"Acacia editor {what} snapshot failed: " + error);
-            return -1;
+            return -2;
         }
     }
 
@@ -104,7 +104,7 @@ public static partial class EditorPluginBootstrap
     /// <summary>
     /// Called with a gizmo batch and no output, runs it with the loaded
     /// session's drawers and returns the result's size; called with no batch
-    /// and a buffer, copies the result. -1 on failure, with the error kept
+    /// and a buffer, copies the result. -2 on managed failure, with the error kept
     /// for <see cref="ReadStartupError"/>.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(DrawStartupGizmos))]
@@ -137,7 +137,7 @@ public static partial class EditorPluginBootstrap
         {
             gizmoResult = null;
             startupError = System.Text.Encoding.UTF8.GetBytes(error.ToString());
-            return -1;
+            return -2;
         }
     }
 }
