@@ -438,3 +438,8 @@ fast-test-framework-clocks:
 [env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
 fast-dotnet-testing-tests:
     dotnet test dotnet/Acacia/Testing/Tests/Acacia.Testing.Tests.csproj --nologo --artifacts-path target/acacia-dev/managed-testing -p:AcaciaEditor=true -p:VSTestNoBuild=false -p:VSTestTestCaseFilter= --logger 'console;verbosity=detailed'
+
+[group("fast"), group("general")]
+[metadata("id=fast.editor-rs-tests", "timeout=900", "host=unix-desktop", "kind=libtest")]
+fast-editor-rs-tests:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-editor-rs --all-features

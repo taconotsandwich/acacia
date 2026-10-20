@@ -126,6 +126,8 @@ pub struct EditorContext {
     host: Host,
     #[cfg(feature = "plugin")]
     windows: Rc<RefCell<std::rc::Weak<crate::window::Windows>>>,
+    #[cfg(feature = "plugin")]
+    panels: Rc<RefCell<std::rc::Weak<crate::panels::Panels>>>,
 }
 
 thread_local! {
@@ -183,12 +185,26 @@ impl EditorContext {
             events: EditorEvents::new(),
             host,
             windows: Default::default(),
+            panels: Default::default(),
         }
     }
 
     #[cfg(feature = "plugin")]
     pub(crate) fn set_windows(&self, windows: std::rc::Weak<crate::window::Windows>) {
         *self.windows.borrow_mut() = windows;
+    }
+
+    #[cfg(feature = "plugin")]
+    pub(crate) fn set_panels(&self, panels: std::rc::Weak<crate::panels::Panels>) {
+        *self.panels.borrow_mut() = panels;
+    }
+    #[cfg(feature = "plugin")]
+    pub(crate) fn panels(&self) -> Result<Rc<crate::panels::Panels>, String> {
+        self.check_active()?;
+        self.panels
+            .borrow()
+            .upgrade()
+            .ok_or_else(|| "The Rust panel session is unavailable".into())
     }
 
     #[cfg(feature = "plugin")]

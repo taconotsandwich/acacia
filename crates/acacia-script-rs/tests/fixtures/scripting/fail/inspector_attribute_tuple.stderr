@@ -1,0 +1,5 @@
+error: #[inspector_attribute] goes on a struct with named fields, which are its arguments, or on a unit struct
+ --> tests/fixtures/scripting/fail/inspector_attribute_tuple.rs:4:14
+  |
+4 | struct Slider(f32);
+  |              ^^^^^

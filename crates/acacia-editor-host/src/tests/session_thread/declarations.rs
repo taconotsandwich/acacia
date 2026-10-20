@@ -34,6 +34,7 @@ fn startup_declaration_replacement_publishes_after_the_session_job() {
                     "script://GameAssembly/Kept",
                     "script://GameAssembly/Removed",
                 ]),
+                None,
             )
         })
         .unwrap();
@@ -44,6 +45,7 @@ fn startup_declaration_replacement_publishes_after_the_session_job() {
             apply_startup_component_editors(
                 session,
                 &managed_editors(&["script://GameAssembly/Kept"]),
+                None,
             )
         })
         .unwrap();
@@ -58,7 +60,7 @@ fn startup_declaration_replacement_publishes_after_the_session_job() {
 
     handle
         .with_session(|session| {
-            apply_startup_component_editors(session, &LoadedEditorDeclarations::default())
+            apply_startup_component_editors(session, &LoadedEditorDeclarations::default(), None)
         })
         .unwrap();
     assert!(handle

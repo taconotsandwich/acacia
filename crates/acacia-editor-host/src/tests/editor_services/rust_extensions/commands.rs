@@ -34,6 +34,7 @@ fn broken_validator() -> bool {{ panic!("broken Rust validator") }}
             fixture.project.path(),
             None,
             None,
+            None,
             &|| services.retire_rust_editor_for_reload(),
         )
         .unwrap();

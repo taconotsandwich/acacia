@@ -5,6 +5,7 @@ use super::{
         property_value_to_edit_string, property_value_to_field_value,
         property_value_to_reference_type,
     },
+    script_values::script_of,
 };
 use crate::host::{command_response, request_number, string_arg};
 use crate::play::LiveNodeEdit;
@@ -114,6 +115,9 @@ impl EditorSession {
         let running = self.is_running_only_node(&entity);
         let (descriptor_name, root_ty) = {
             let snapshot = self.snapshot();
+            if let Some(script) = script_of(&snapshot, &component) {
+                return self.set_script_value(&snapshot, &entity, script, &path, requested_value);
+            }
             if !snapshot.component_manifest_available {
                 return missing_component_manifest_response();
             }

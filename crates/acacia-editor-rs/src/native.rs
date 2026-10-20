@@ -1,6 +1,9 @@
 use std::ptr;
 
-pub const ABI_VERSION: u32 = 3;
+mod window_state;
+pub use window_state::SavedWindow;
+
+pub const ABI_VERSION: u32 = 6;
 
 use serde_json::Value;
 
@@ -16,11 +19,21 @@ pub enum HostRequest {
     },
     ClaimToken,
     Presentation {
-        window: String,
+        owner: GuiTarget,
         instance: u64,
         canvas: u64,
         operation: PresentationOperation,
     },
+}
+
+#[doc(hidden)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+pub enum GuiTarget {
+    Window { id: String },
+    Overlay { viewport: String, id: String },
+    SettingsPage { path: String },
+    Inspector { section: String },
 }
 
 #[doc(hidden)]

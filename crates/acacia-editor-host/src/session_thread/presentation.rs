@@ -63,12 +63,15 @@ impl SessionPresentation {
 #[cfg(feature = "editor-package-acacia-ui")]
 impl super::SessionHandle {
     /// Hand the session thread what the shell's world presents to it, and
-    /// wait for its window handlers. Their presentation batches return with
-    /// the reply; `None` means no live session took the delivery.
+    /// wait for its window, overlay and settings page handlers. Their
+    /// presentation batches return with the reply; `None` means no live
+    /// session took the delivery.
     pub fn present(
         &self,
         forward: Option<UiPresentationForward>,
         canvases: std::collections::BTreeMap<String, acacia_core::Entity>,
+        overlays: OverlayCanvasMap,
+        settings_page: Option<(u64, acacia_core::Entity)>,
     ) -> Option<Vec<Vec<u8>>> {
         let (taken, took) = std::sync::mpsc::channel();
         self.run_state(move |state| {
@@ -80,6 +83,20 @@ impl super::SessionHandle {
                     if let Some(services) = state.services() {
                         if let Err(error) = services.present_extension_windows(&canvases) {
                             tracing::error!(%error, "editor window presentation failed");
+                        }
+                    }
+                }
+                if !overlays.is_empty() {
+                    if let Some(services) = state.services() {
+                        if let Err(error) = services.present_extension_overlays(&overlays) {
+                            tracing::error!(%error, "editor overlay presentation failed");
+                        }
+                    }
+                }
+                if let Some((instance, canvas)) = settings_page {
+                    if let Some(services) = state.services() {
+                        if let Err(error) = services.present_extension_settings(instance, canvas) {
+                            tracing::error!(%error, "editor settings page presentation failed");
                         }
                     }
                 }
@@ -98,6 +115,28 @@ pub struct EditorWindowCanvases(pub std::collections::BTreeMap<String, acacia_co
 #[cfg(feature = "editor-package-acacia-ui")]
 impl acacia_ecs::Resource for EditorWindowCanvases {}
 
+/// Overlay panel canvases by viewport id, then overlay id.
+#[cfg(feature = "editor-package-acacia-ui")]
+pub type OverlayCanvasMap =
+    std::collections::BTreeMap<String, std::collections::BTreeMap<String, acacia_core::Entity>>;
+
+/// The canvases the shell mounted in the viewports' overlay panels.
+#[cfg(feature = "editor-package-acacia-ui")]
+#[derive(Default)]
+pub struct EditorOverlayCanvases(pub OverlayCanvasMap);
+
+#[cfg(feature = "editor-package-acacia-ui")]
+impl acacia_ecs::Resource for EditorOverlayCanvases {}
+
+/// The canvas the shell mounted in the Inspector's settings page area, with
+/// the showing of the page it was mounted for.
+#[cfg(feature = "editor-package-acacia-ui")]
+#[derive(Default)]
+pub struct EditorSettingsPageCanvas(pub Option<(u64, acacia_core::Entity)>);
+
+#[cfg(feature = "editor-package-acacia-ui")]
+impl acacia_ecs::Resource for EditorSettingsPageCanvas {}
+
 /// Bring the session thread up to date with the canvases the shell presents
 /// to it through its [`UiPresentationForwarder`]: an exclusive system for
 /// `Update`, after input published the frame's actions.
@@ -112,11 +151,18 @@ pub fn forward_presentation(world: &mut acacia_ecs::World) {
         .get_resource::<EditorWindowCanvases>()
         .map(|canvases| canvases.0.clone())
         .unwrap_or_default();
-    if forward.is_none() && canvases.is_empty() {
+    let overlays = world
+        .get_resource::<EditorOverlayCanvases>()
+        .map(|canvases| canvases.0.clone())
+        .unwrap_or_default();
+    let settings_page = world
+        .get_resource::<EditorSettingsPageCanvas>()
+        .and_then(|canvas| canvas.0);
+    if forward.is_none() && canvases.is_empty() && overlays.is_empty() && settings_page.is_none() {
         return;
     }
     if let Some(session) = world.get_resource::<super::SessionHandle>() {
-        if let Some(messages) = session.present(forward, canvases) {
+        if let Some(messages) = session.present(forward, canvases, overlays, settings_page) {
             acacia_ui::script::apply_presentation_messages(world, &messages);
         }
     }

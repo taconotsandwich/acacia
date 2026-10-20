@@ -6,8 +6,9 @@
 
 use std::collections::BTreeSet;
 
+use super::component_editor_guis::ComponentEditorGui;
 use super::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
-use crate::state::{ConsoleEntry, HeldScriptChange, HeldWorldCommand, MANAGED_SCRIPT_KEY_PREFIX};
+use crate::state::{ConsoleEntry, HeldScriptChange, HeldWorldCommand};
 
 type Hooks = Box<dyn ComponentEditorHooks + Send>;
 
@@ -20,6 +21,8 @@ pub enum ComponentEditorHook<'a> {
     Validate { changed: &'a str },
     /// A commit of `changed` was accepted.
     Changed { changed: &'a str },
+    /// Frame Selected asks for the bounds to frame the component's node by.
+    FrameBounds,
 }
 
 impl ComponentEditorHook<'_> {
@@ -28,6 +31,7 @@ impl ComponentEditorHook<'_> {
             Self::Added => "OnAdded",
             Self::Validate { .. } => "Validate",
             Self::Changed { .. } => "OnChanged",
+            Self::FrameBounds => "GetFrameBounds",
         }
     }
 }
@@ -58,11 +62,21 @@ pub struct ComponentEditorRefusal {
     pub fixed: bool,
 }
 
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+/// A box in a node's own space, by its centre and half-size; a 2D node
+/// reads their x and y.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ComponentFrameBounds {
+    pub center: [f32; 3],
+    pub extents: [f32; 3],
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct ComponentEditorOutcome {
     pub edits: Vec<ComponentFieldEdit>,
     /// Set only by `Validate`.
     pub refusal: Option<ComponentEditorRefusal>,
+    /// Set only by `FrameBounds`, when the editor has frame bounds.
+    pub frame_bounds: Option<ComponentFrameBounds>,
 }
 
 /// Runs the hooks of the installed component editors.
@@ -79,12 +93,35 @@ pub trait ComponentEditorHooks: std::fmt::Debug {
 pub(super) struct ComponentEditorDomain {
     component_types: BTreeSet<String>,
     hooks: Option<Hooks>,
+    /// The descriptor keys of the inspector attributes a `FieldDrawer`
+    /// draws.
+    field_drawers: BTreeSet<String>,
+    guis: Vec<ComponentEditorGui>,
+}
+
+impl ComponentEditorDomain {
+    pub(super) fn has_editor(&self, component_type: &str) -> bool {
+        self.component_types.contains(component_type)
+    }
+
+    pub(super) fn has_field_drawer(&self, attribute: &str) -> bool {
+        self.field_drawers.contains(attribute)
+    }
+
+    pub(super) fn guis(&self) -> &[ComponentEditorGui] {
+        &self.guis
+    }
+
+    pub(super) fn set_guis(&mut self, guis: Vec<ComponentEditorGui>) {
+        self.guis = guis;
+    }
 }
 
 impl EditorSession {
     /// Install the component types that have a `ComponentEditor<T>`, by
     /// descriptor key, and the hooks that run them, replacing what an earlier
-    /// extension load installed.
+    /// extension load installed. The GUIs the old editors built go with them,
+    /// so the new ones build their own.
     pub fn replace_component_editors(
         &mut self,
         component_types: impl IntoIterator<Item = String>,
@@ -93,11 +130,40 @@ impl EditorSession {
         let editors = self.extensions.component_editors_mut();
         editors.component_types = component_types.into_iter().collect();
         editors.hooks = hooks;
+        editors.guis.clear();
         EditorCommandResult::succeeded(
             "Component editors refreshed.",
             "extensions",
             vec![EditorRefreshHint::Inspector],
         )
+    }
+
+    /// Install the inspector attributes that have a `FieldDrawer`, by
+    /// descriptor key, replacing what an earlier extension load installed.
+    /// The GUIs the old drawers built go with them, so the new ones build
+    /// their own.
+    pub fn replace_field_drawers(
+        &mut self,
+        attributes: impl IntoIterator<Item = String>,
+    ) -> EditorCommandResult {
+        let editors = self.extensions.component_editors_mut();
+        editors.field_drawers = attributes.into_iter().collect();
+        editors.guis.clear();
+        EditorCommandResult::succeeded(
+            "Field drawers refreshed.",
+            "extensions",
+            vec![EditorRefreshHint::Inspector],
+        )
+    }
+
+    /// The descriptor keys of the inspector attributes that have a drawer.
+    pub fn field_drawers(&self) -> Vec<String> {
+        self.extensions
+            .component_editors()
+            .field_drawers
+            .iter()
+            .cloned()
+            .collect()
     }
 
     /// The descriptor keys of the component types that have an editor.
@@ -108,6 +174,52 @@ impl EditorSession {
             .iter()
             .cloned()
             .collect()
+    }
+
+    /// The bounds Frame Selected frames node `node_id` by, in its own space:
+    /// those of the first of its components, in descriptor key order, whose
+    /// editor has frame bounds. None when no editor has them; an editor that
+    /// fails is reported and passed over.
+    pub fn component_editor_frame_bounds(&mut self, node_id: &str) -> Option<ComponentFrameBounds> {
+        let editors = self.extensions.component_editors();
+        let mut scripts = self
+            .workspace
+            .state
+            .expanded_nodes()
+            .iter()
+            .find(|node| node.id == node_id)?
+            .scripts
+            .keys()
+            .filter_map(|script| {
+                let behavior = self.workspace.state.find_script_behavior(script)?;
+                let key = behavior.descriptor.key.as_str();
+                editors
+                    .has_editor(key)
+                    .then(|| (key.to_owned(), script.clone()))
+            })
+            .collect::<Vec<_>>();
+        scripts.sort();
+        let mut hooks = self.extensions.component_editors_mut().hooks.take()?;
+        let bounds = scripts.iter().find_map(|(component_type, script)| {
+            let values = self.workspace.state.script_values(node_id, script)?;
+            let target = ComponentEditorTarget {
+                component_type,
+                values: &values,
+            };
+            match hooks.run(ComponentEditorHook::FrameBounds, &target) {
+                Ok(outcome) => outcome.frame_bounds,
+                Err(error) => {
+                    self.report_component_editor_error(
+                        script,
+                        ComponentEditorHook::FrameBounds,
+                        &error,
+                    );
+                    None
+                }
+            }
+        });
+        self.extensions.component_editors_mut().hooks = Some(hooks);
+        bounds
     }
 
     /// Run `commit` with its world command held back, so the editors of the
@@ -162,7 +274,10 @@ impl EditorSession {
         changed: Option<&str>,
     ) -> Option<String> {
         for change in held.script_changes() {
-            let component_type = format!("{MANAGED_SCRIPT_KEY_PREFIX}{}", change.script);
+            let Some(behavior) = self.workspace.state.find_script_behavior(&change.script) else {
+                continue;
+            };
+            let component_type = behavior.descriptor.key.as_str().to_owned();
             if !self
                 .extensions
                 .component_editors()

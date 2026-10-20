@@ -120,7 +120,11 @@ impl EditorServices {
         for provider in self.window_providers() {
             let canvases: BTreeMap<_, _> = canvases
                 .iter()
-                .filter(|(id, _)| self.extension_window_provider(id) == Ok(provider))
+                .filter(|(id, _)| {
+                    self.extension_window_provider(id)
+                        .or_else(|_| self.extension_component_gui_provider(id))
+                        == Ok(provider)
+                })
                 .map(|(id, canvas)| (id.clone(), *canvas))
                 .collect();
             if canvases.is_empty() {
@@ -131,13 +135,27 @@ impl EditorServices {
                     managed_editor::present_windows(&canvases).map_err(|error| error.to_string())?
                 }
                 ExtensionProvider::Rust => {
+                    let inspector_canvases: BTreeMap<_, _> = canvases
+                        .iter()
+                        .filter(|(id, _)| self.extension_component_gui_provider(id) == Ok(provider))
+                        .map(|(id, canvas)| (id.clone(), *canvas))
+                        .collect();
                     self.call_rust_editor(
                         "windowPresent",
                         serde_json::to_value(canvases).map_err(|error| error.to_string())?,
                     )?;
+                    self.call_rust_editor(
+                        "inspectorPresent",
+                        serde_json::to_value(inspector_canvases)
+                            .map_err(|error| error.to_string())?,
+                    )?;
+                    self.report_rust_result(
+                        self.call_rust_editor("inspectorFailures", Value::Null),
+                    );
                 }
             }
         }
+        self.sync_component_editor_guis();
         self.refresh_managed_windows()
     }
 

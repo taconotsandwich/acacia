@@ -4,20 +4,28 @@ use std::path::{Path, PathBuf};
 
 #[path = "managed_editor/bootstrap.rs"]
 mod bootstrap;
+mod component_editor_hooks;
 mod component_editors;
 #[path = "managed_editor/declarations.rs"]
 mod declarations;
 mod gizmos;
+pub(crate) use component_editors::show_component_editor_sections;
 pub use component_editors::ManagedComponentEditors;
+pub(crate) use component_editors::{section_guis, section_request_json};
 #[cfg(any(test, feature = "test-support"))]
 pub mod fixture;
 mod invocations;
 mod snapshots;
+mod window_state;
 pub(crate) use snapshots::{window_snapshot, ManagedWindowSnapshot};
+pub use window_state::EditorWindowStateLocation;
+pub(crate) use window_state::WindowStateRead;
+pub(crate) use window_state::{read_rust_window_state, write_rust_window_state};
 mod tools;
 pub use gizmos::EditorGizmoDrawing;
 pub use snapshots::{
-    open_windows, viewport_overlays, ManagedWindowContent, ViewportOverlayState, WindowClosePrompt,
+    open_windows, settings_page, viewport_overlays, ManagedWindowContent, SettingsPageState,
+    ViewportOverlayState, WindowClosePrompt,
 };
 pub use tools::{
     activate_tool, draw_tool, tool_available, tool_key, tool_pointer, ToolModifiers, ToolPointer,
@@ -40,7 +48,7 @@ pub use declarations::{
     AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration,
     ComponentEditorDeclaration, ComponentTypeDeclaration, EditorOverlayDeclaration,
     EditorSettingsPageDeclaration, EditorToolDeclaration, EditorWindowDeclaration,
-    ManagedEditorDeclarations, ManagedTypeDeclaration, MenuItemDeclaration,
+    FieldDrawerDeclaration, ManagedEditorDeclarations, ManagedTypeDeclaration, MenuItemDeclaration,
     NodeCreationDeclaration, ShortcutChord, ShortcutDeclaration,
 };
 
@@ -201,6 +209,20 @@ pub(crate) fn present_windows(
     invoke_startup_string("PresentStartupWindows", &json)
 }
 
+/// Bind each overlay's panel content to the canvas the shell mounted for it,
+/// by viewport and overlay id, and run its handlers for that canvas's actions.
+#[cfg(feature = "editor-package-acacia-ui")]
+pub(crate) fn present_overlays(
+    canvases: &std::collections::BTreeMap<
+        String,
+        std::collections::BTreeMap<String, acacia_core::Entity>,
+    >,
+) -> Result<(), ManagedEditorInvokeError> {
+    let json =
+        serde_json::to_string(canvases).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    invoke_startup_string("PresentStartupOverlays", &json)
+}
+
 /// Create the declared overlays of viewport `viewport_id` in the managed session.
 pub fn open_viewport(viewport_id: &str) -> Result<(), ManagedEditorInvokeError> {
     invoke_startup_string("OpenStartupViewport", viewport_id)
@@ -209,6 +231,23 @@ pub fn open_viewport(viewport_id: &str) -> Result<(), ManagedEditorInvokeError> 
 /// Destroy the overlays viewport `viewport_id` holds in the managed session.
 pub fn close_viewport(viewport_id: &str) -> Result<(), ManagedEditorInvokeError> {
     invoke_startup_string("CloseStartupViewport", viewport_id)
+}
+
+/// Show the settings page declared under `path` in the managed session, or
+/// none; the page shown before is deactivated first.
+pub fn show_settings_page(path: Option<&str>) -> Result<(), ManagedEditorInvokeError> {
+    invoke_startup_string("ShowStartupSettingsPage", path.unwrap_or_default())
+}
+
+/// Bind the shown settings page's GUI to the canvas the shell mounted for
+/// showing `instance`, and run its handlers for that canvas's actions.
+#[cfg(feature = "editor-package-acacia-ui")]
+pub(crate) fn present_settings_page(
+    instance: u64,
+    canvas: acacia_core::Entity,
+) -> Result<(), ManagedEditorInvokeError> {
+    let json = serde_json::json!({ "instance": instance, "canvas": canvas }).to_string();
+    invoke_startup_string("PresentStartupSettingsPage", &json)
 }
 
 /// Run one kind of play-mode hook, by its declaration name (`exitingEditMode`,
@@ -234,13 +273,13 @@ pub fn disabled_commands() -> Result<Vec<String>, ManagedEditorInvokeError> {
     let mut ptr: *mut u8 = std::ptr::null_mut();
     let mut len: i32 = 0;
     let rc = unsafe { read(&mut ptr, &mut len) };
-    startup_strings(rc, ptr, len, host, &editor_dll)
+    startup_json(rc, ptr, len, host, &editor_dll)
 }
 
 /// Run one stage of the loaded editor code's build processors, as the
 /// JSON `BuildStage` writes, and return the ones that threw.
 pub fn run_build_processors(stage_json: &str) -> Result<Vec<String>, ManagedEditorInvokeError> {
-    invoke_startup_strings("RunStartupBuildProcessors", stage_json)
+    invoke_startup_json("RunStartupBuildProcessors", stage_json)
 }
 
 /// Run the loaded editor code's asset postprocessors with the changes of
@@ -249,14 +288,14 @@ pub fn run_build_processors(stage_json: &str) -> Result<Vec<String>, ManagedEdit
 pub fn run_asset_postprocessors(
     changes_json: &str,
 ) -> Result<Vec<String>, ManagedEditorInvokeError> {
-    invoke_startup_strings("RunStartupAssetPostprocessors", changes_json)
+    invoke_startup_json("RunStartupAssetPostprocessors", changes_json)
 }
 
-/// Call a startup entry that takes one string and returns a string list.
-fn invoke_startup_strings(
+/// Call a startup entry that takes one string and returns JSON.
+fn invoke_startup_json<T: serde::de::DeserializeOwned>(
     entry: &str,
     input: &str,
-) -> Result<Vec<String>, ManagedEditorInvokeError> {
+) -> Result<T, ManagedEditorInvokeError> {
     let bytes = input.as_bytes();
     let bytes_len =
         i32::try_from(bytes.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
@@ -265,18 +304,18 @@ fn invoke_startup_strings(
     let mut ptr: *mut u8 = std::ptr::null_mut();
     let mut len: i32 = 0;
     let rc = unsafe { run(bytes.as_ptr(), bytes_len, &mut ptr, &mut len) };
-    startup_strings(rc, ptr, len, host, &editor_dll)
+    startup_json(rc, ptr, len, host, &editor_dll)
 }
 
-/// The JSON string list a startup call returned in its pinned buffer, or
-/// the error it reported.
-fn startup_strings(
+/// The JSON a startup call returned in its pinned buffer, or the error it
+/// reported.
+fn startup_json<T: serde::de::DeserializeOwned>(
     rc: i32,
     ptr: *mut u8,
     len: i32,
     host: &acacia_script_cs::hosting::bridge::CoreClrHost,
     editor_dll: &Path,
-) -> Result<Vec<String>, ManagedEditorInvokeError> {
+) -> Result<T, ManagedEditorInvokeError> {
     if rc != 0 {
         return Err(ManagedEditorInvokeError::BootstrapFailed {
             code: rc,

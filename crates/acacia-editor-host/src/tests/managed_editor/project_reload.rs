@@ -3,9 +3,8 @@ use super::declaration_differential::{
     FIXTURE_ASSEMBLY, MANAGED_TEST_LOCK,
 };
 use super::*;
-use acacia_project::native_plugins::play_image::{
-    image_root, ProjectImageBuild, ProjectImageBuildOptions, ScriptImageMode,
-};
+use acacia_project::native_plugins::play_image::image_root;
+use fixture::build_rust_project_metadata as rebuild;
 
 fn project_manifest(has_plugin: bool) -> String {
     let mut manifest = String::from(
@@ -36,68 +35,8 @@ fn fixture() -> tempfile::TempDir {
     project
 }
 
-fn rebuild(project: &Path) -> Result<(), String> {
-    let manifest = acacia_project::manifest::ProjectManifest::load(project).unwrap();
-    let plugins =
-        acacia_project::native_plugins::resolve_native_plugins(project, &manifest, None, &|| false)
-            .unwrap();
-    let build = ProjectImageBuild::generate(
-        project,
-        &plugins,
-        ProjectImageBuildOptions {
-            target: None,
-            release: false,
-            server: false,
-            mode: ScriptImageMode::Play,
-            tests: false,
-        },
-        None,
-        &|| false,
-    )
-    .map_err(|error| error.to_string())?;
-    // Exercise the metadata half of the generated project image; no world or
-    // render backend is needed to export declarations from a rebuilt plugin.
-    let source = image_root(project).join("source");
-    let cargo_file = source.join("Cargo.toml");
-    let mut cargo: toml::Value =
-        toml::from_str(&std::fs::read_to_string(&cargo_file).unwrap()).unwrap();
-    let child = cargo["dependencies"]["acacia-play-child"]
-        .as_table_mut()
-        .unwrap();
-    child.insert("default-features".to_owned(), false.into());
-    child.remove("features");
-    std::fs::write(cargo_file, toml::to_string(&cargo).unwrap()).unwrap();
-    std::fs::write(
-        source.join("src/main.rs"),
-        r#"
-extern crate project_script_0;
-use acacia_play_child::{Command, emit_editor_declarations, emit_script_manifests};
-fn main() {
-    match Command::parse(std::env::args_os().skip(1)).unwrap() {
-        Command::EmitScriptManifests(path) => emit_script_manifests(&path).unwrap(),
-        Command::EmitEditorDeclarations(path) => emit_editor_declarations(&path).unwrap(),
-        Command::Serve | Command::ProjectTests => panic!("the declaration fixture has no play backend"),
-    }
-}
-"#,
-    )
-    .unwrap();
-    let output = build
-        .command()
-        .map_err(|error| error.to_string())?
-        .output()
-        .unwrap();
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).into_owned());
-    }
-    build
-        .publish(None, &|| false)
-        .map(|_| ())
-        .map_err(|error| error.to_string())
-}
-
 fn load(project: &Path) -> ManagedEditorDeclarations {
-    load_project_startup_declarations(project, None, None, &|| Ok(()))
+    load_project_startup_declarations(project, None, None, None, &|| Ok(()))
         .unwrap()
         .document
 }
@@ -153,7 +92,9 @@ fn removed_plugins_and_other_projects_do_not_reuse_a_previous_declaration_set() 
     let root = image_root(project.path());
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(root.join("current.json"), "stale previous image").unwrap();
-    assert!(load_project_startup_declarations(project.path(), None, None, &|| Ok(())).is_err());
+    assert!(
+        load_project_startup_declarations(project.path(), None, None, None, &|| Ok(())).is_err()
+    );
     std::fs::write(project.path().join("acacia.toml"), project_manifest(false)).unwrap();
     assert_eq!(load(project.path()), ManagedEditorDeclarations::default());
     assert_eq!(load(other.path()), ManagedEditorDeclarations::default());
@@ -165,10 +106,14 @@ fn an_invalid_artifact_is_refused_after_a_valid_one() {
     let artifact = directory.path().join("editor-declarations.json");
     acacia_play_child::emit_editor_declarations(&artifact).unwrap();
     let producer = RustDeclarationProducer::new(artifact.clone());
-    let current = producer.startup_declarations(None, &|_| Ok(())).unwrap();
+    let current = producer
+        .startup_declarations(None, None, &|_| Ok(()))
+        .unwrap();
     assert_eq!(current, rust_fixture::declarations());
     std::fs::write(artifact, "invalid json").unwrap();
-    assert!(producer.startup_declarations(None, &|_| Ok(())).is_err());
+    assert!(producer
+        .startup_declarations(None, None, &|_| Ok(()))
+        .is_err());
 }
 
 #[test]
@@ -182,11 +127,11 @@ fn failed_project_reload_preserves_the_active_document_and_registrations() {
     );
     let mut session = acacia_editor::session::EditorSession::from_state(state);
     let current = rust_fixture::declarations();
-    // Only managed component editors register with the session, so the
-    // fixture document stands in for a managed one here.
+    // This fixture supplies metadata without a Rust runtime image.
     apply_startup_component_editors(
         &mut session,
         &LoadedEditorDeclarations::from_provider(current.clone(), ExtensionProvider::CoreClr),
+        None,
     );
     let before = current.clone();
     let editors = session.component_editors();
@@ -285,7 +230,7 @@ fn reload_runs_disable_unload_load_restore_enable_in_order() {
     );
     let producer = CoreClrDeclarationProducer;
     producer
-        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .startup_declarations(Some(&assembly), None, &|_| Ok(()))
         .unwrap();
     open_window("fixture.reload.order").unwrap();
     assert_eq!(
@@ -299,7 +244,7 @@ fn reload_runs_disable_unload_load_restore_enable_in_order() {
     );
     dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
     producer
-        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .startup_declarations(Some(&assembly), None, &|_| Ok(()))
         .unwrap();
     // The old code finishes and unloads before any new code runs, and the
     // window comes back holding the old instance's field before its OnEnable.
@@ -417,6 +362,7 @@ public static class Zeta
         .map(|name| output.join(format!("{name}.dll")).display().to_string());
     let document = super::super::bootstrap::coreclr_declarations(
         &super::super::paths::EditorPluginPaths {
+            state: None,
             packages: paths.to_vec(),
             project: None,
         },

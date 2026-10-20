@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use acacia_console::CommandResult;
 use acacia_core::AssetId;
-use acacia_editor::session::{EditorSession, PlayFrame};
+use acacia_editor::session::{ComponentFrameBounds, EditorSession, PlayFrame};
 use acacia_editor::state::ToolId;
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_node::NodeFile;
@@ -143,6 +143,15 @@ impl RenderCoordinator {
 
     pub fn frame_viewport_node(&self, node_id: &str) -> bool {
         self.state_mut().viewport.frame_node(node_id)
+    }
+
+    /// Frame node `node_id` by `bounds` in its own space.
+    pub fn frame_viewport_node_bounds(&self, node_id: &str, bounds: ComponentFrameBounds) -> bool {
+        self.state_mut().viewport.frame_node_bounds(
+            node_id,
+            glam::Vec3::from_array(bounds.center),
+            glam::Vec3::from_array(bounds.extents),
+        )
     }
 
     pub fn frame_viewport_origin(&self) {

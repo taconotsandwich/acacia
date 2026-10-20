@@ -217,5 +217,8 @@ fn user_settings_without_user_directories_are_not_saved_in_the_project() {
         panic!("{error}");
     };
     assert_eq!(key, "grid");
-    assert!(!SettingsScope::User.file(temp.path(), "grid").exists());
+    assert!(
+        std::fs::read_dir(temp.path()).unwrap().next().is_none(),
+        "nothing is written into the project"
+    );
 }

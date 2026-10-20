@@ -177,6 +177,18 @@ impl EditorShell {
             &mut self.collections,
             &self.elements,
         );
+        viewport::overlays::publish(
+            &mut commands,
+            document,
+            &self.authoring.declarations.overlays,
+            &mut self.collections,
+        );
+        presentation::flag(
+            &mut commands,
+            document,
+            "settings-page-visible",
+            self.authoring.declarations.settings_page.is_some(),
+        );
         let game_cursor = self.viewport.game_cursor();
         self.viewport.game.publish(
             &mut commands,

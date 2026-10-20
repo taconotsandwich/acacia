@@ -28,7 +28,7 @@ pub(super) static STARTUP_LOAD_GATE: Mutex<()> = Mutex::new(());
 pub fn load_startup_declarations(
     extra_plugin_assembly: Option<&Path>,
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
-    default_declaration_producer().startup_declarations(extra_plugin_assembly, &|_| Ok(()))
+    default_declaration_producer().startup_declarations(extra_plugin_assembly, None, &|_| Ok(()))
 }
 
 /// The CoreCLR producer's body. `extra_plugin_assembly` is loaded as the
@@ -49,9 +49,12 @@ pub fn load_startup_declarations(
 /// document, which is decoded and validated again.
 pub(super) fn coreclr_startup_declarations(
     extra_plugin_assembly: Option<&Path>,
+    window_state: Option<&super::EditorWindowStateLocation>,
     validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
-    coreclr_declarations(&editor_plugin_paths(extra_plugin_assembly), validate)
+    let mut paths = editor_plugin_paths(extra_plugin_assembly);
+    paths.state = window_state.cloned();
+    coreclr_declarations(&paths, validate)
 }
 
 pub(super) fn coreclr_builtin_declarations(

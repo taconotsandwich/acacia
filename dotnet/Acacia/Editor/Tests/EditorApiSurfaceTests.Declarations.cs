@@ -43,7 +43,7 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
-    public void StartupSession_CreatesDeclaredOverlaysPerViewportAndDestroysThemWhenTheViewportCloses()
+    public void StartupSession_CreatesDeclaredOverlaysWithTheirPanelContentPerViewportAndDestroysThemWhenTheViewportCloses()
     {
         Assembly? loaded = null;
         string[] Events() =>
@@ -63,16 +63,28 @@ public sealed partial class EditorApiSurfaceTests
 
                 session.Overlays.OpenViewport("left");
                 session.Overlays.OpenViewport("right");
-                Assert.Equal(new[] { "created left", "created right" }, Events());
-                Assert.Contains(new ViewportOverlayState("left", DeclaredOverlay.Id, true), session.Overlays.Snapshot());
+                Assert.Equal(new[] { "created left", "panel left", "created right", "panel right" }, Events());
+                var left = Assert.Single(
+                    session.Overlays.Snapshot(),
+                    state => state.Viewport == "left" && state.Id == DeclaredOverlay.Id);
+                Assert.Equal(
+                    new ViewportOverlayState("left", DeclaredOverlay.Id, true, DeclaredOverlay.Document, 0, left.Instance),
+                    left);
+                Assert.NotEqual(
+                    left.Instance,
+                    Assert.Single(
+                        session.Overlays.Snapshot(),
+                        state => state.Viewport == "right" && state.Id == DeclaredOverlay.Id).Instance);
 
                 session.Overlays.CloseViewport("left");
-                Assert.Equal(new[] { "created left", "created right", "destroyed left" }, Events());
+                Assert.Equal(new[] { "created left", "panel left", "created right", "panel right", "destroyed left" }, Events());
                 Assert.DoesNotContain(session.Overlays.Snapshot(), state => state.Viewport == "left");
             });
         }
 
-        Assert.Equal(new[] { "created left", "created right", "destroyed left", "destroyed right" }, Events());
+        Assert.Equal(
+            new[] { "created left", "panel left", "created right", "panel right", "destroyed left", "destroyed right" },
+            Events());
     }
 
     [Fact]
@@ -103,6 +115,56 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Contains(last, names);
         Assert.True(Array.IndexOf(names, first) < Array.IndexOf(names, last));
     }
+
+    [Fact]
+    public void StartupSession_BuildsTheShownSettingsPageAndDeactivatesItWhenLeftOrWhenItsGuiFails()
+    {
+        Assembly? loaded = null;
+        string[] Events() =>
+            ((IEnumerable<string>)loaded!.GetType(typeof(DeclaredSettingsPage).FullName!)!
+                .GetProperty(nameof(DeclaredSettingsPage.Events))!.GetValue(null)!).ToArray();
+
+        using (var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
+                   new[] { typeof(DeclaredSettingsPage).Assembly.Location }))
+        {
+            session.Invoke(() =>
+            {
+                loaded = session.BuildProcessorTypes
+                    .Single(type => type.FullName == typeof(SampleBuildProcessor).FullName).Assembly;
+                var pages = session.SettingsPages;
+                Assert.Null(pages.Snapshot());
+                Assert.Empty(Events());
+
+                pages.Show(DeclaredSettingsPage.Path);
+                pages.Show(DeclaredSettingsPage.Path);
+                var first = pages.Snapshot()!;
+                Assert.Equal(
+                    new SettingsPageState(DeclaredSettingsPage.Path, DeclaredSettingsPage.Document, 0, first.Instance),
+                    first);
+                Assert.Equal(new[] { "new", "create" }, Events());
+
+                var failed = Assert.Throws<InvalidOperationException>(() => pages.Show(BrokenSettingsPage.Path));
+                Assert.Contains(BrokenSettingsPage.Path, failed.Message);
+                Assert.Null(pages.Snapshot());
+                Assert.Equal(
+                    new[] { "new", "create", "deactivate", "broken:create", "broken:deactivate" },
+                    Events());
+                Assert.Throws<ArgumentException>(() => pages.Show("Preferences/No Such Page"));
+
+                // The page is kept for the session; its GUI is built anew.
+                pages.Show(DeclaredSettingsPage.Path);
+                Assert.NotEqual(first.Instance, pages.Snapshot()!.Instance);
+                pages.Show(null);
+                Assert.Null(pages.Snapshot());
+                pages.Show(DeclaredSettingsPage.Path);
+                Assert.Equal(
+                    new[] { "new", "create", "deactivate", "broken:create", "broken:deactivate", "create", "deactivate", "create" },
+                    Events());
+            });
+        }
+
+        Assert.Equal("deactivate", Events()[^1]);
+    }
 }
 
 [ExecutionOrder(-30)]
@@ -119,10 +181,17 @@ public sealed class DeclaredAssetPostprocessorALast : AssetPostprocessor
 public sealed class DeclaredOverlay : EditorOverlay
 {
     public const string Id = "acacia.tests.declared-overlay";
+    public const string Document = "assets/editor/DeclaredOverlay.html";
 
     public static List<string> Events { get; } = new();
 
     protected override void OnCreated(Viewport viewport) => Events.Add("created " + viewport.Id.Value);
+
+    protected override void CreatePanelContent(EditorGui gui)
+    {
+        Events.Add("panel " + Viewport.Id.Value);
+        gui.Load(Document);
+    }
 
     protected override void OnWillBeDestroyed() => Events.Add("destroyed " + Viewport.Id.Value);
 }
@@ -131,6 +200,33 @@ public sealed class DeclaredOverlay : EditorOverlay
 public sealed class DeclaredSettingsPage : SettingsPage
 {
     public const string Path = "Preferences/Acacia Tests";
+    public const string Document = "assets/editor/DeclaredSettingsPage.html";
+
+    public DeclaredSettingsPage() => Events.Add("new");
+
+    public static List<string> Events { get; } = new();
+
+    protected override void CreateGUI(EditorGui gui)
+    {
+        Events.Add("create");
+        gui.Load(Document);
+    }
+
+    protected override void OnDeactivate() => Events.Add("deactivate");
+}
+
+[SettingsPage(Path)]
+public sealed class BrokenSettingsPage : SettingsPage
+{
+    public const string Path = "Preferences/Acacia Tests Broken";
+
+    protected override void CreateGUI(EditorGui gui)
+    {
+        DeclaredSettingsPage.Events.Add("broken:create");
+        throw new InvalidOperationException("the page cannot build");
+    }
+
+    protected override void OnDeactivate() => DeclaredSettingsPage.Events.Add("broken:deactivate");
 }
 
 public static class DeclaredMenuItems

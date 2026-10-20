@@ -10,6 +10,8 @@ public static partial class EditorPluginBootstrap
     [ThreadStatic]
     private static byte[]? componentEditorReply;
 
+    private static GCHandle componentEditorSectionsHandle;
+
     /// <summary>
     /// Run one <see cref="ComponentEditor{T}"/> hook of the committed session.
     /// <paramref name="request"/> is the hook request as JSON; the reply JSON
@@ -56,6 +58,33 @@ public static partial class EditorPluginBootstrap
             Console.Error.WriteLine("Acacia component editor failed: " + error);
             return -2;
         }
+    }
+
+    /// <summary>
+    /// Show the Inspector's sections for component types with an editor, a
+    /// JSON array, and write what each shows as a JSON array. The buffer stays
+    /// pinned for the native caller until the next call.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(ShowStartupComponentEditorSections))]
+    public static unsafe int ShowStartupComponentEditorSections(
+        byte* sectionsJsonPtr,
+        int sectionsJsonLen,
+        byte** resultJsonPtr,
+        int* resultJsonLen)
+    {
+        IReadOnlyList<ComponentEditorGuiLayout> layouts = Array.Empty<ComponentEditorGuiLayout>();
+        var code = WithStartupSession(
+            sectionsJsonPtr,
+            sectionsJsonLen,
+            (session, json) => session.Invoke(() => layouts = session.ComponentEditors.Show(
+                JsonSerializer.Deserialize<ComponentEditorSection[]>(json, JsonOptions)
+                    ?? throw new ArgumentException("Component editor sections must be an array."))));
+        if (code == 0)
+        {
+            PinJson(ref componentEditorSectionsHandle, layouts, resultJsonPtr, resultJsonLen);
+        }
+
+        return code;
     }
 
     private static ComponentEditorReply RunComponentEditor(ComponentEditorRequest request)

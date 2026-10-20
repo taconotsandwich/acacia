@@ -70,10 +70,21 @@ fn field_metadata_is_absent_when_a_script_has_no_fields() {
 
 #[test]
 fn field_attributes_reach_the_host_and_bad_ones_fail() {
-    static ATTRIBUTES: [FieldAttribute; 3] = [
+    static ATTRIBUTES: [FieldAttribute; 5] = [
         FieldAttribute::Tooltip("Units per second."),
         FieldAttribute::Range { min: 0.0, max: 8.5 },
         FieldAttribute::Bitmask(&["Ground", "Water"]),
+        FieldAttribute::Inspector {
+            name: "test_game::RangeSlider",
+            arguments: &[InspectorArgument {
+                name: "max",
+                value: InspectorValue::Float(90.0),
+            }],
+        },
+        FieldAttribute::Inspector {
+            name: "test_game::Wide",
+            arguments: &[],
+        },
     ];
     static FIELDS: [FieldMeta; 1] = [FieldMeta {
         replication: acacia_scripting_core::ReplicationPolicy::NONE,
@@ -100,10 +111,39 @@ fn field_attributes_reach_the_host_and_bad_ones_fail() {
         max: f32::INFINITY,
     }];
     static REPEATED: [FieldAttribute; 2] = [FieldAttribute::Hide, FieldAttribute::Hide];
+    const fn inspector(
+        name: &'static str,
+        arguments: &'static [InspectorArgument],
+    ) -> FieldAttribute {
+        FieldAttribute::Inspector { name, arguments }
+    }
+    const fn argument(name: &'static str, value: InspectorValue) -> InspectorArgument {
+        InspectorArgument { name, value }
+    }
+    static UNDERIVED: [FieldAttribute; 1] = [inspector("RangeSlider", &[])];
+    static ARGUMENT_TWICE: [FieldAttribute; 1] = [inspector(
+        "test_game::RangeSlider",
+        &[
+            argument("max", InspectorValue::Int(1)),
+            argument("max", InspectorValue::Int(2)),
+        ],
+    )];
+    static ENDLESS: [FieldAttribute; 1] = [inspector(
+        "test_game::RangeSlider",
+        &[argument("max", InspectorValue::Float(f64::NAN))],
+    )];
+    static INSPECTOR_TWICE: [FieldAttribute; 2] = [
+        inspector("test_game::Wide", &[]),
+        inspector("test_game::Wide", &[]),
+    ];
     for (attributes, message) in [
         (&INVERTED[..], "minimum above its maximum"),
         (&UNBOUNDED[..], "not finite"),
         (&REPEATED[..], "more than one `hide`"),
+        (&UNDERIVED[..], "not a `<crate>::<Type>` name"),
+        (&ARGUMENT_TWICE[..], "repeated argument `max`"),
+        (&ENDLESS[..], "`max` is not finite"),
+        (&INSPECTOR_TWICE[..], "more than one `test_game::Wide`"),
     ] {
         let fields: &'static [FieldMeta] = Vec::leak(vec![FieldMeta {
             attributes,

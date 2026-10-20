@@ -1,6 +1,6 @@
 use super::*;
 use acacia_editor_protocol::EditorHostValue;
-use acacia_editor_rs::native::{HostRequest, PresentationOperation};
+use acacia_editor_rs::native::{GuiTarget, HostRequest, PresentationOperation};
 
 /// # Safety
 /// The caller supplies the readable request and separate writable response
@@ -49,7 +49,9 @@ fn execute(request: HostRequest) -> EditorHostResponse {
             );
         }
         HostRequest::ClaimToken => {
-            static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+            // Managed instances use positive Int64 tokens. Reserve the other
+            // half for Rust so delayed mounts cannot match another provider.
+            static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1 << 63);
             NEXT.try_update(
                 std::sync::atomic::Ordering::Relaxed,
                 std::sync::atomic::Ordering::Relaxed,
@@ -59,11 +61,11 @@ fn execute(request: HostRequest) -> EditorHostResponse {
             .map_err(|_| "Window token space exhausted".into())
         }
         HostRequest::Presentation {
-            window,
+            owner,
             instance,
             canvas,
             operation,
-        } => presentation(&services, &window, instance, canvas, operation),
+        } => presentation(&services, &owner, instance, canvas, operation),
     };
     match result {
         Ok(value) => EditorHostResponse::success(Some(EditorHostValue::from_json(value))),
@@ -74,17 +76,17 @@ fn execute(request: HostRequest) -> EditorHostResponse {
 #[cfg(feature = "editor-package-acacia-ui")]
 fn presentation(
     services: &EditorServices,
-    window: &str,
+    owner: &GuiTarget,
     instance: u64,
     canvas: u64,
     operation: PresentationOperation,
 ) -> Result<serde_json::Value, String> {
     let owns = services.call_rust_editor(
-        "windowOwns",
-        serde_json::json!({"id": window, "instance": instance, "canvas": canvas}),
+        "guiOwns",
+        serde_json::json!({"owner": owner, "instance": instance, "canvas": canvas}),
     )?;
     if owns != true {
-        return Err("The Rust editor window no longer owns this presentation".into());
+        return Err("The Rust editor GUI no longer owns this presentation".into());
     }
     let proxy = acacia_ui::script::UiPresentationProxy::bound()
         .ok_or("No editor presentation proxy is bound")?;
@@ -107,7 +109,7 @@ fn presentation(
 #[cfg(not(feature = "editor-package-acacia-ui"))]
 fn presentation(
     _: &EditorServices,
-    _: &str,
+    _: &GuiTarget,
     _: u64,
     _: u64,
     _: PresentationOperation,

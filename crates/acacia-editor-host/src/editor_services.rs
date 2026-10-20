@@ -22,14 +22,18 @@ use crate::viewport_contract::ViewportRenderer;
 use crate::viewport_input::ViewportInput;
 
 mod build_pipeline;
+mod component_guis;
 mod extensions;
 mod overlays;
+mod panel_providers;
 mod player_build;
 mod rust_extensions;
+mod settings_pages;
 mod tools;
 mod windows;
 
 pub use overlays::PresentedOverlay;
+pub use settings_pages::PresentedSettingsPage;
 
 /// The frontend supplies its renderer contexts and panel composition. Services
 /// own the shared editor session and the workers that operate on it.
@@ -63,8 +67,10 @@ pub struct EditorServices {
     pending_extension_reload: RefCell<Option<crate::builds::EditorExtensionReload>>,
     rust_editor: RefCell<Option<Rc<acacia_editor_rs::LoadedEditorImage>>>,
     rust_window_reload: RefCell<serde_json::Value>,
+    rust_window_storage: RefCell<rust_extensions::persistence::RustWindowStorage>,
     extension_windows: RefCell<windows::ExtensionWindows>,
     viewport_overlays: RefCell<overlays::ViewportOverlays>,
+    settings_pages: RefCell<settings_pages::SettingsPages>,
     extension_tool: RefCell<tools::ExtensionTool>,
     /// Routes dispatched so far, to tell whether a managed callback changed
     /// the session.
@@ -127,8 +133,10 @@ impl EditorServices {
             pending_extension_reload: RefCell::default(),
             rust_editor: RefCell::default(),
             rust_window_reload: RefCell::default(),
+            rust_window_storage: RefCell::default(),
             extension_windows: RefCell::default(),
             viewport_overlays: RefCell::default(),
+            settings_pages: RefCell::default(),
             extension_tool: RefCell::default(),
             route_dispatches: Cell::new(0),
             build_request: Cell::new(false),
@@ -150,11 +158,14 @@ impl EditorServices {
     /// with no session borrow held and the live host entered.
     pub fn deliver_editor_events(self: &Rc<Self>) {
         self.deliver_pending_editor_events();
-        if self.window_refresh_due.take() && self.extension_invocations.borrow().uses_coreclr() {
+        if self.window_refresh_due.take() {
             if let Err(error) = self.refresh_managed_windows() {
                 self.report_window_error(error);
             }
+            self.refresh_viewport_overlays();
+            self.refresh_settings_page();
         }
+        self.sync_settings_page();
     }
 
     /// Deliver where no `Rc` is at hand to refresh the managed windows

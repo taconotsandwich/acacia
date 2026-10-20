@@ -165,6 +165,7 @@
         <button id="field-revert" class="field-revert" data-action="inspector-revert" data-bind-visible="$item.revert" focusable="false"><img src="project://assets/ui/icons/arrow-uturn-left.png"><ui-use component="bound-tooltip" text="$item.revert-tooltip"></ui-use></button>
         <div class="field-end"></div>
       </div>
+      <div id="field-gui" class="field-gui" data-bind-visible="$item.component-gui"></div>
     </div>
   </ui-template>
   <ui-template name="field-option">
@@ -199,6 +200,12 @@
     <div id="dock-extension" class="dock-extension" data-item-key="$key" focusable="true" tab-index="0">
       <label data-bind-text="$item.id"></label>
       <label id="dock-extension-error" class="dock-extension-error" data-bind-text="$item.error" data-bind-visible="$item.failed"></label>
+    </div>
+  </ui-template>
+  <ui-template name="viewport-overlay">
+    <div id="viewport-overlay" class="viewport-overlay" data-item-key="$key" data-bind-visible="$item.shown">
+      <label class="viewport-overlay-title" data-bind-text="$item.title"></label>
+      <div id="viewport-overlay-content" class="viewport-overlay-content" data-bind-visible="$item.has-content"></div>
     </div>
   </ui-template>
   <ui-template name="dock-splitter">
@@ -247,6 +254,9 @@
             <div id="world-input" class="viewport" tab-index="2" accessibility-label="World viewport" data-drop="asset">
               <img id="world-surface">
               <img id="world-overlay">
+              <!-- The declared overlays, each a panel whose content its
+                   CreatePanelContent document draws on a canvas of its own. -->
+              <div id="viewport-overlays" class="viewport-overlays" data-items="viewport-overlays" data-item-template="viewport-overlay"></div>
               <!-- Slint's World View tool pill: the transform tools, the 3D and
                    2D views a project with acacia-rendering has, and Frame. -->
               <div id="viewport-tools" class="tool-pill">
@@ -329,6 +339,7 @@
             <label class="inspector-empty-hint">Select a world node or asset to inspect it.</label>
           </div>
           <list-view id="inspector-fields" data-items="inspector-fields" data-item-template="inspector-row" data-bind-visible="inspector-has-selection" estimated-item-height="26" overscan="3"></list-view>
+          <div id="settings-page" data-bind-visible="settings-page-visible"><div id="settings-page-content"></div></div>
           <label class="error" data-bind-visible="inspector-has-error" data-bind-text="inspector-error"></label>
         </div>
         <ui-use component="log-panel"></ui-use>
@@ -445,6 +456,7 @@
   <context-menu id="menu-edit" class="editor-menu bar-menu" popup-placement="bottom" data-items="menu-edit" data-item-template="menu-row"></context-menu>
   <context-menu id="menu-play" class="editor-menu bar-menu" popup-placement="bottom" data-items="menu-play" data-item-template="menu-row"></context-menu>
   <context-menu id="menu-window" class="editor-menu bar-menu" popup-placement="bottom" data-items="menu-window" data-item-template="menu-row"></context-menu>
+  <context-menu id="menu-overlays" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" data-items="menu-overlays" data-item-template="menu-row"></context-menu>
   <context-menu id="menu-managed" class="editor-menu bar-menu" popup-placement="bottom" data-items="menu-managed" data-item-template="menu-row"></context-menu>
   <context-menu id="menu-node" class="editor-menu bar-menu" popup-placement="bottom" data-items="menu-node" data-item-template="menu-row"></context-menu>
   <context-menu id="menu-node-create" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" data-items="menu-node-create" data-item-template="menu-row"></context-menu>

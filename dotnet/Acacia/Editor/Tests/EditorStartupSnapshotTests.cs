@@ -20,6 +20,7 @@ public sealed class EditorStartupSnapshotTests
         {
             CheckSnapshot(&EditorPluginBootstrap.ReadStartupWindows);
             CheckSnapshot(&EditorPluginBootstrap.ReadStartupOverlays);
+            CheckSnapshot(&EditorPluginBootstrap.ReadStartupSettingsPage);
             delegate* unmanaged<byte*, int, byte*, int, int> draw = &EditorPluginBootstrap.DrawStartupGizmos;
             byte[] request = Encoding.UTF8.GetBytes("{}");
             fixed (byte* input = request)

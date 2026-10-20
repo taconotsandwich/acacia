@@ -14,6 +14,6 @@ pub(super) fn declarations() -> super::ManagedEditorDeclarations {
     let artifact = dir.path().join("editor-declarations.json");
     acacia_play_child::emit_editor_declarations(&artifact).unwrap();
     super::RustDeclarationProducer::new(artifact)
-        .startup_declarations(None, &|_| Ok(()))
+        .startup_declarations(None, None, &|_| Ok(()))
         .unwrap()
 }

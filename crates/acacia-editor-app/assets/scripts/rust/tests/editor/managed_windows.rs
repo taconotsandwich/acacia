@@ -163,6 +163,7 @@ fn rust_window_document_shows_in_its_panel_and_click_reaches_handler_in_the_same
 }
 
 fn window_document_in_the_same_frame(backend: Backend) {
+    let _turn = managed_session_turn();
     let (dirs, mut app, thread, entity) = palette_editor(backend);
     let panel = open_palette(&mut app, &thread);
     let view = app

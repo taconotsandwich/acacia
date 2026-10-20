@@ -20,6 +20,18 @@ const FIXTURE_PLUGIN: &str = "acacia_editor_host_fixture";
     ::acacia_script_rs::editor::EDITOR_DECLARATIONS
 )]
 #[linkme(crate = ::acacia_script_rs::editor::linkme)]
+static FIXTURE_FIELD_DRAWER: EditorDeclaration = EditorDeclaration {
+    plugin: FIXTURE_PLUGIN,
+    kind: EditorDeclarationKind::FieldDrawer(EditorFieldDrawer {
+        attribute: "script://GameAssembly/AcaciaEditorHostFixture.FixtureRangeAttribute",
+        drawer_type: "AcaciaEditorHostFixture.FixtureFieldDrawer",
+    }),
+};
+
+#[::acacia_script_rs::editor::linkme::distributed_slice(
+    ::acacia_script_rs::editor::EDITOR_DECLARATIONS
+)]
+#[linkme(crate = ::acacia_script_rs::editor::linkme)]
 static FIXTURE_WINDOW: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
     kind: EditorDeclarationKind::Window(EditorWindow {

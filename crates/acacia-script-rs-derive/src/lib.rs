@@ -40,6 +40,15 @@
 //! `<crate>.<ascii-lowercased TypeIdent>`. It does not implement `Component` or
 //! emit script access, scheduling, callback, or dispatch machinery.
 //!
+//! # `#[inspector_attribute]`
+//!
+//! An argument-free attribute on a non-generic struct: a field attribute of
+//! the project's own, the twin of a C# `InspectorAttribute` subclass. Its
+//! fields are the attribute's arguments, of bool, integer, float or
+//! `&'static str` type. `#[field(inspector = RangeSlider { max: 90.0 })]` puts
+//! it on a field: the field's descriptor carries it under the type's derived
+//! `<crate>::<TypeIdent>` name, with the fields the literal gives.
+//!
 //! # Editor declarations
 //!
 //! `#[on_code_loaded]` and the other hook attributes, `#[menu_item(..)]` and
@@ -55,10 +64,28 @@ extern crate proc_macro;
 use proc_macro::TokenStream;
 
 mod editor;
+mod editor_inspectors;
+mod editor_panels;
+
+#[proc_macro_attribute]
+pub fn component_editor(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_inspectors::expand(attr.into(), item.into(), false).into()
+}
+
+#[proc_macro_attribute]
+pub fn custom_field_drawer(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_inspectors::expand(attr.into(), item.into(), true).into()
+}
+
+#[proc_macro_attribute]
+pub fn field_drawer(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_inspectors::field_drawer(attr.into(), item.into()).into()
+}
 mod editor_runtime;
 mod editor_types;
 mod editor_windows;
 mod emit;
+mod inspector_attribute;
 mod parse;
 
 use parse::{DataInput, ScriptInput};
@@ -86,6 +113,13 @@ pub fn data(attr: TokenStream, item: TokenStream) -> TokenStream {
         Ok(input) => emit::data(&input).into(),
         Err(err) => err.to_compile_error().into(),
     }
+}
+
+/// Declare an inspector attribute: `#[inspector_attribute]` on a non-generic
+/// struct whose fields are its arguments. See the crate docs.
+#[proc_macro_attribute]
+pub fn inspector_attribute(attr: TokenStream, item: TokenStream) -> TokenStream {
+    inspector_attribute::expand(attr.into(), item.into()).into()
 }
 
 /// Declare an editor hook macro: the attribute name, the document kind, and
@@ -216,4 +250,11 @@ pub fn build_processor(attr: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn asset_postprocessor(attr: TokenStream, item: TokenStream) -> TokenStream {
     editor_runtime::processor("AssetPostprocessor", attr.into(), item.into()).into()
+}
+
+mod editor_window_state;
+
+#[proc_macro_attribute]
+pub fn editor_serializable(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_window_state::serializable(attr.into(), item.into()).into()
 }

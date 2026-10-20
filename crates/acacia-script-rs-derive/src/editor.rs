@@ -366,6 +366,10 @@ fn expand(
 
 /// One element of the editor declaration slice.
 pub(crate) fn declaration(kind: TokenStream) -> TokenStream {
+    declaration_with(kind, quote!())
+}
+
+pub(crate) fn declaration_with(kind: TokenStream, factory: TokenStream) -> TokenStream {
     quote! {
         const _: () = {
             #[::acacia_script_rs::editor::linkme::distributed_slice(
@@ -377,6 +381,7 @@ pub(crate) fn declaration(kind: TokenStream) -> TokenStream {
                     plugin: ::core::env!("CARGO_CRATE_NAME"),
                     kind: ::acacia_script_rs::editor::EditorDeclarationKind::#kind,
                 };
+            #factory
         };
     }
 }

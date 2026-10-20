@@ -8,7 +8,7 @@ use crate::ctx::{AssetSeam, CommandSeam, ScriptCtx};
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0xF1E1_DA77;
+pub const SCRIPT_ABI_REVISION: u32 = 0x1A5F_A77E;
 
 pub type CallbackThunk = fn(&mut dyn Any, &mut ScriptCtx<'_>) -> CallbackStatus;
 
@@ -189,6 +189,41 @@ pub enum FieldAttribute {
     /// `bitmask(".."..)`, C# `[Bitmask]`: the field is a bitmask with these
     /// bit names; none falls back to the project's layer names.
     Bitmask(&'static [&'static str]),
+    /// `inspector = T { .. }`, a C# `InspectorAttribute` subclass: the
+    /// attribute type `T` by its [`InspectorAttribute::NAME`], and the fields
+    /// the literal gives, in the order written.
+    Inspector {
+        name: &'static str,
+        arguments: &'static [InspectorArgument],
+    },
+}
+
+/// One argument of a [`FieldAttribute::Inspector`]: a field of the attribute
+/// type and the literal it is given.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct InspectorArgument {
+    pub name: &'static str,
+    pub value: InspectorValue,
+}
+
+/// The literal an [`InspectorArgument`] gives.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum InspectorValue {
+    Bool(bool),
+    Int(i64),
+    Float(f64),
+    Str(&'static str),
+}
+
+/// A field attribute of the project's own, the twin of a C#
+/// `InspectorAttribute` subclass. `#[inspector_attribute]` implements it on a
+/// struct whose fields are the attribute's arguments, and
+/// `#[field(inspector = T { .. })]` puts it on a field.
+pub trait InspectorAttribute {
+    /// The type's derived `<crate>::<TypeIdent>` name. A field's descriptor
+    /// names the attribute `script://Rust/<NAME>`, as a C# one is named
+    /// `script://GameAssembly/<FullName>`.
+    const NAME: &'static str;
 }
 
 impl FieldAttribute {
@@ -205,6 +240,7 @@ impl FieldAttribute {
             Self::FilePath(_) => "file_path",
             Self::FolderPath => "folder_path",
             Self::Bitmask(_) => "bitmask",
+            Self::Inspector { .. } => "inspector",
         }
     }
 }

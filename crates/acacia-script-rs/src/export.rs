@@ -49,6 +49,7 @@ use crate::callbacks::{
 };
 use crate::ctx::ScriptCtx;
 pub use crate::field_access::{CaptureScriptFields, ScriptFieldAccess, ScriptFieldValues};
+pub use crate::inspector_keys::field_drawer_identity;
 use crate::mask::Callback;
 
 // Re-export the third-party crate and ABI types the generated code names, so a
@@ -57,9 +58,10 @@ use crate::mask::Callback;
 // macro, so linkme's own generated code resolves through this re-export too.
 pub use crate::registry::records::{
     AccessList, AccessName, CallbackStatus, CallbackThunk, ConstructThunk, DataRecord,
-    DeserializeStatus, DeserializeThunk, FieldAttribute, FieldKind, FieldMeta, LayoutClaim,
-    OptCallbackThunk, ScriptPresentation, ScriptRecord, CLAIM_AXIS_EVENT_READ,
-    CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, SCRIPT_ABI_REVISION,
+    DeserializeStatus, DeserializeThunk, FieldAttribute, FieldKind, FieldMeta, InspectorArgument,
+    InspectorAttribute, InspectorValue, LayoutClaim, OptCallbackThunk, ScriptPresentation,
+    ScriptRecord, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE,
+    SCRIPT_ABI_REVISION,
 };
 pub use ::linkme;
 

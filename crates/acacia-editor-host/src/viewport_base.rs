@@ -163,6 +163,10 @@ impl ViewportRenderer {
         false
     }
 
+    pub fn frame_node_bounds(&mut self, _node_id: &str, _center: Vec3, _extents: Vec3) -> bool {
+        false
+    }
+
     pub fn try_begin_gizmo_drag(&mut self, _x: f64, _y: f64, _start: TransformValues) -> bool {
         false
     }

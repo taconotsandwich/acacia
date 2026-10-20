@@ -103,11 +103,12 @@ pub trait EditorWindow: Sized + 'static {
         Ok(())
     }
     #[doc(hidden)]
-    fn capture_fields(&self) -> Result<Value, String> {
-        Ok(json!({}))
+    fn capture_fields(&self) -> Result<Vec<u8>, String> {
+        crate::window_state::WindowFieldsWriter::default().finish()
     }
     #[doc(hidden)]
-    fn restore_fields(&mut self, _fields: &Value) -> Result<(), String> {
+    fn restore_fields(&mut self, fields: &[u8]) -> Result<(), String> {
+        crate::window_state::WindowFieldsReader::new(fields)?;
         Ok(())
     }
 }
@@ -178,8 +179,8 @@ impl WindowHandle {
 pub trait WindowInstance {
     fn invoke(&mut self, callback: &str) -> Result<(), String>;
     fn action(&mut self, action: UiAction<'_>) -> Result<(), String>;
-    fn capture(&self) -> Result<Value, String>;
-    fn restore(&mut self, value: &Value) -> Result<(), String>;
+    fn capture(&self) -> Result<Vec<u8>, String>;
+    fn restore(&mut self, value: &[u8]) -> Result<(), String>;
     fn close_message(&self) -> String;
 }
 
@@ -212,10 +213,10 @@ impl<T: EditorWindow> WindowInstance for Instance<T> {
     fn action(&mut self, action: UiAction<'_>) -> Result<(), String> {
         self.gui.dispatch(&mut self.value, action)
     }
-    fn capture(&self) -> Result<Value, String> {
+    fn capture(&self) -> Result<Vec<u8>, String> {
         self.value.capture_fields()
     }
-    fn restore(&mut self, value: &Value) -> Result<(), String> {
+    fn restore(&mut self, value: &[u8]) -> Result<(), String> {
         self.value.restore_fields(value)
     }
     fn close_message(&self) -> String {

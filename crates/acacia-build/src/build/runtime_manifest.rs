@@ -242,10 +242,12 @@ fn skipped_settings_provider(
 fn collect_project_settings_manifest_paths(ctx: &BuildContext) -> Result<Vec<String>, CliError> {
     let mut paths = Vec::new();
     for scope in SettingsScope::RUNTIME {
-        let src_dir = scope.directory(&ctx.project_dir);
-        if !src_dir.is_dir() {
+        let Some(src_dir) = scope
+            .directory(&ctx.project_dir, None)
+            .filter(|dir| dir.is_dir())
+        else {
             continue;
-        }
+        };
         for entry in std::fs::read_dir(&src_dir)? {
             let entry = entry?;
             let path = entry.path();
@@ -277,11 +279,15 @@ fn collect_project_settings_manifest_paths(ctx: &BuildContext) -> Result<Vec<Str
 pub(super) fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), CliError> {
     let mut count = 0;
     for scope in SettingsScope::RUNTIME {
-        let src_dir = scope.directory(&ctx.project_dir);
+        let (Some(src_dir), Some(dst_dir)) = (
+            scope.directory(&ctx.project_dir, None),
+            scope.directory(&ctx.build_dir.join("data"), None),
+        ) else {
+            continue;
+        };
         if !src_dir.is_dir() {
             continue;
         }
-        let dst_dir = scope.directory(&ctx.build_dir.join("data"));
         std::fs::create_dir_all(&dst_dir)?;
         for entry in std::fs::read_dir(&src_dir)? {
             let entry = entry?;

@@ -1,7 +1,9 @@
 using System.Numerics;
 using System.Text.Json.Nodes;
 using Acacia.Editor.Inspection;
+using Acacia.Engine;
 using Acacia.Engine.Cameras2D;
+using Acacia.Engine.Mathematics;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -48,6 +50,41 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
+    public void ComponentEditor_GivesFrameBoundsOnlyWhenItHasThem()
+    {
+        using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
+            new[] { typeof(FramedTestEditor).Assembly.Location });
+        session.Invoke(() =>
+        {
+            ComponentEditorReply Frame(Type editor, JsonObject values) =>
+                session.ComponentEditors.Run(new ComponentEditorRequest(
+                    ComponentEditorRequest.FrameBoundsHook,
+                    Assert.Single(
+                        session.Declarations.ComponentEditors,
+                        declaration => declaration.EditorType == editor.FullName).ComponentType,
+                    null,
+                    values));
+
+            var unframed = Frame(
+                typeof(CameraFollowTestEditor),
+                new JsonObject { ["Offset"] = new JsonArray(1f, 2f), ["Damping"] = 3f });
+            Assert.Null(unframed.FrameBounds);
+            Assert.Empty(unframed.Edits);
+
+            var framed = Frame(typeof(FramedTestEditor), new JsonObject { ["Size"] = new JsonArray(2f, 4f, 0f) });
+            Assert.NotNull(framed.FrameBounds);
+            Assert.Equal(new[] { 0f, 2f, 0f }, framed.FrameBounds.Center);
+            Assert.Equal(new[] { 1f, 2f, 0f }, framed.FrameBounds.Extents);
+            Assert.Empty(framed.Edits);
+            Assert.Null(framed.Refusal);
+
+            var setting = Assert.Throws<InvalidOperationException>(() =>
+                Frame(typeof(FramedTestEditor), new JsonObject { ["Size"] = new JsonArray(0f, 0f, 0f) }));
+            Assert.Contains("GetFrameBounds may not set fields", setting.Message);
+        });
+    }
+
+    [Fact]
     public void InspectorTarget_NamesFieldsOnTheScriptWithoutConstructingIt()
     {
         var values = new JsonObject
@@ -90,7 +127,8 @@ public sealed partial class EditorApiSurfaceTests
                 (ComponentEditorLevel.Package, "PackageOne", [Entry("b", "PackageOneB"), Entry("c", "PackageOneC")]),
                 (ComponentEditorLevel.Package, "PackageTwo", [Entry("c", "PackageTwoC")]),
                 (ComponentEditorLevel.Project, "Project", [Entry("c", "ProjectC")]),
-            });
+            },
+            []);
         Assert.Equal(
             new[]
             {
@@ -106,7 +144,8 @@ public sealed partial class EditorApiSurfaceTests
                 (ComponentEditorLevel.Engine, "Engine", [Entry("b", "EngineB")]),
                 (ComponentEditorLevel.Package, "PackageOne", [Entry("b", "PackageOneB")]),
                 (ComponentEditorLevel.Package, "PackageTwo", [Entry("b", "PackageTwoB")]),
-            }));
+            },
+            []));
         Assert.Equal(
             "'PackageOneB' (PackageOne) and 'PackageTwoB' (PackageTwo) both edit 'b' at the package level; " +
             "one ComponentEditor<T> per component type may be declared there.",
@@ -138,5 +177,31 @@ public sealed class CameraFollowTestEditor : ComponentEditor<CameraFollow2D>
         {
             target.Set(s => s.Offset, Vector2.Zero);
         }
+    }
+}
+
+/// <summary>The script the frame bounds fixture edits; abstract, so nothing registers it.</summary>
+public abstract class FramedTestScript : AcaciaScript
+{
+    public Vector3 Size;
+}
+
+/// <summary>
+/// Frames its node by a box of the script's <c>Size</c> standing on the
+/// node's origin; with no size it tries to give itself one, which it may not.
+/// </summary>
+public sealed class FramedTestEditor : ComponentEditor<FramedTestScript>
+{
+    protected override bool HasFrameBounds => true;
+
+    protected override Bounds3D GetFrameBounds(InspectorTarget<FramedTestScript> target)
+    {
+        var size = target.Get(s => s.Size);
+        if (size == Vector3.Zero)
+        {
+            target.Set(s => s.Size, Vector3.One);
+        }
+
+        return new Bounds3D(new Vector3(0, size.Y / 2, 0), size);
     }
 }

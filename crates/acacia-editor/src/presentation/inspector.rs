@@ -2,7 +2,7 @@ mod array;
 mod panel;
 pub use array::ArrayActions;
 mod target;
-pub use panel::InspectorPanel;
+pub use panel::{component_gui_row_key, shown_component_editor_guis, InspectorPanel};
 pub use target::InspectorTarget;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

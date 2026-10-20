@@ -12,7 +12,7 @@ mod presentation;
 pub(crate) use presentation::project_asset_path_error;
 
 use field_args::parse_field_args;
-pub use field_args::FieldAttr;
+pub use field_args::{FieldAttr, InspectorAttr, InspectorLit};
 pub use presentation::Presentation;
 use presentation::PresentationArgs;
 

@@ -426,6 +426,7 @@ fn field_attribute(attribute: &FieldAttr) -> TokenStream {
         }
         FieldAttr::FolderPath => quote!(#path::FolderPath),
         FieldAttr::Bitmask(names) => quote!(#path::Bitmask(&[ #(#names),* ])),
+        FieldAttr::Inspector(inspector) => crate::inspector_attribute::field_attribute(inspector),
     }
 }
 

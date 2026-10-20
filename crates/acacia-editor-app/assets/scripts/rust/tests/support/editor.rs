@@ -293,6 +293,15 @@ pub fn service_fixture_in(
     fixture_from(thread)
 }
 
+/// Take this test's turn at the managed editor session. The process holds one
+/// C# startup session, and a test that stops its editor retires it, so a test
+/// that loads C# editor code holds the turn until its session thread stops.
+pub fn managed_session_turn() -> std::sync::MutexGuard<'static, ()> {
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    TURN.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 pub fn fixture_from(thread: SessionThread) -> (App, SessionThread, acacia_core::Entity) {
     acacia_runtime::retain_managed_pinvoke_exports();
     let loaded = load_document(include_str!("../../../../ui/editor.html"));

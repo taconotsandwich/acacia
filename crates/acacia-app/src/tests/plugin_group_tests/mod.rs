@@ -54,7 +54,7 @@ fn server_plugins_share_the_canonical_fixed_simulation_clock() {
 #[cfg(feature = "std")]
 fn minimal_plugins_load_player_settings_from_disk() {
     let dir = tempfile::tempdir().unwrap();
-    let settings_dir = SettingsScope::Player.directory(dir.path());
+    let settings_dir = SettingsScope::Player.directory(dir.path(), None).unwrap();
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(
         settings_dir.join("player.acaciadata"),
@@ -84,7 +84,7 @@ fn minimal_plugins_load_player_settings_from_disk() {
 #[cfg(feature = "std")]
 fn player_settings_are_not_loaded_from_project_scope() {
     let dir = tempfile::tempdir().unwrap();
-    let settings_dir = SettingsScope::Project.directory(dir.path());
+    let settings_dir = SettingsScope::Project.directory(dir.path(), None).unwrap();
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(
         settings_dir.join("player.acaciadata"),

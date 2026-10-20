@@ -366,6 +366,53 @@ fn frame_selected_uses_2d_transform_when_no_3d_transform_exists() {
     assert!((renderer.camera().target() - Vec3::new(12.0, -8.0, 0.0)).length() < 1e-4);
 }
 
+/// A component editor's frame bounds are a box in the node's own space: a
+/// 3D node's rotation and scale carry it into the world, and a 2D node's
+/// angle and scale carry its x and y.
+#[test]
+fn frame_node_bounds_frames_a_box_in_the_node_space() {
+    use std::f32::consts::FRAC_PI_2;
+    let mut renderer = ViewportRenderer::new(256, 256);
+    let solid = renderer.app.world.spawn();
+    renderer.app.world.add_component(
+        solid,
+        GlobalTransform3D {
+            position: Vec3::new(1.0, 0.0, 0.0),
+            rotation: Quat::from_rotation_y(FRAC_PI_2),
+            scale: Vec3::splat(2.0),
+        },
+    );
+    renderer.entity_to_node.insert(solid, "solid".to_string());
+    let flat = renderer.app.world.spawn();
+    renderer.app.world.add_component(
+        flat,
+        GlobalTransform2D {
+            position: Vec2::new(10.0, 0.0),
+            rotation: FRAC_PI_2,
+            scale: Vec2::new(2.0, 1.0),
+        },
+    );
+    renderer.entity_to_node.insert(flat, "flat".to_string());
+    let distance = |renderer: &mut ViewportRenderer| {
+        let camera = renderer.camera();
+        camera.eye().distance(camera.target())
+    };
+
+    assert!(renderer.frame_node_bounds("solid", Vec3::X, Vec3::new(1.0, 2.0, 2.0)));
+    assert!((renderer.camera().target() - Vec3::new(1.0, 0.0, -2.0)).length() < 1e-4);
+    assert!((distance(&mut renderer) - 6.0 * 2.5).abs() < 1e-3);
+
+    assert!(renderer.frame_node_bounds(
+        "flat",
+        Vec3::new(1.0, 3.0, 9.0),
+        Vec3::new(3.0, 4.0, 100.0)
+    ));
+    assert!((renderer.camera().target() - Vec3::new(7.0, 2.0, 0.0)).length() < 1e-4);
+    assert!((distance(&mut renderer) - 52.0_f32.sqrt() * 2.5).abs() < 1e-3);
+
+    assert!(!renderer.frame_node_bounds("missing", Vec3::ZERO, Vec3::ONE));
+}
+
 /// Regression coverage for dogfood E15: adding a light gave zero visual
 /// confirmation in the viewport. `presentable_frame` is the exact path the
 /// live UI calls (`poll_pending_frame`), so this exercises the real

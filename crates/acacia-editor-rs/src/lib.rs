@@ -3,7 +3,25 @@ mod context;
 #[cfg(feature = "plugin")]
 mod gui;
 #[cfg(feature = "plugin")]
+mod inspectors;
+#[cfg(feature = "plugin")]
+mod panels;
+#[cfg(feature = "plugin")]
+pub use acacia_script_rs::editor::{component_editor, custom_field_drawer, field_drawer};
+#[cfg(feature = "plugin")]
+pub use acacia_script_rs::editor::{overlay, settings_page};
+#[cfg(feature = "plugin")]
+pub use inspectors::{
+    ComponentEditor, FieldDrawer, FieldHandle, FrameBounds, InspectorGui, InspectorTarget,
+    PropertyValue, ValidationResult,
+};
+#[cfg(feature = "plugin")]
+pub use panels::{EditorOverlay, EditorOverlayDescriptor, EditorOverlayRegistry, SettingsPage};
+#[cfg(feature = "plugin")]
 mod window;
+mod window_state;
+#[cfg(feature = "plugin")]
+pub use acacia_script_rs::editor::editor_serializable;
 #[cfg(feature = "plugin")]
 pub use acacia_script_rs::editor::editor_window;
 pub use acacia_ui_api as ui;
@@ -14,6 +32,7 @@ pub use window::{
     DeclaredEditorWindow, EditorWindow, EditorWindowDescriptor, EditorWindowInstances,
     EditorWindowRegistry, EditorWindows, WindowHandle, WindowProperties,
 };
+pub use window_state::WindowStateValue;
 #[cfg(feature = "plugin")]
 mod gizmos;
 #[cfg(feature = "plugin")]
@@ -61,13 +80,28 @@ mod session;
 #[cfg(feature = "plugin")]
 pub use session::EditorPluginSession;
 
-#[cfg(feature = "plugin")]
 #[doc(hidden)]
 pub mod __private {
+    #[cfg(feature = "plugin")]
     pub use crate::assets::run_asset_postprocessor;
+    #[cfg(feature = "plugin")]
     pub use crate::build::{run_postprocessor, run_preprocessor};
+    #[cfg(feature = "plugin")]
+    pub use crate::gui::Surface;
+    #[cfg(feature = "plugin")]
+    pub use crate::inspectors::{
+        create_component_editor, create_field_drawer, FieldDrawerAttributeKey, InspectorFactory,
+        InspectorFactoryKind, OneFieldDrawerPerAttributeAtThisLevel, EDITOR_INSPECTOR_FACTORIES,
+    };
+    #[cfg(feature = "plugin")]
+    pub use crate::panels::{
+        create_overlay, create_settings_page, PanelFactory, EDITOR_PANEL_FACTORIES,
+    };
+    #[cfg(feature = "plugin")]
     pub use crate::tool::{ToolFactory, EDITOR_TOOL_FACTORIES};
+    #[cfg(feature = "plugin")]
     pub use crate::window::{create_window, WindowFactory, EDITOR_WINDOW_FACTORIES};
+    pub use crate::window_state::{WindowFieldsReader, WindowFieldsWriter};
     pub use serde_json;
 }
 
@@ -77,3 +111,27 @@ extern crate self as acacia_editor_rs;
 #[cfg(all(test, feature = "plugin"))]
 #[path = "tests/mod.rs"]
 mod tests;
+
+#[cfg(all(test, feature = "plugin"))]
+#[path = "tests/window_diagnostics.rs"]
+mod window_diagnostics;
+
+#[cfg(all(test, feature = "plugin"))]
+#[path = "tests/window_state.rs"]
+mod window_state_tests;
+
+#[cfg(all(test, feature = "plugin"))]
+#[path = "tests/panels.rs"]
+mod panel_tests;
+
+#[cfg(all(test, feature = "plugin"))]
+#[path = "tests/inspectors.rs"]
+mod inspector_tests;
+
+#[cfg(all(test, feature = "plugin"))]
+#[path = "tests/inspectors_edges.rs"]
+mod inspector_edge_tests;
+
+#[cfg(all(test, feature = "plugin"))]
+#[path = "tests/field_drawer_diagnostics.rs"]
+mod field_drawer_diagnostics;

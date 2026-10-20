@@ -10,14 +10,52 @@ use crate::settings_fields::SettingsPage;
 
 impl EditorState {
     /// Install the settings pages the loaded plugins declare. The settings
-    /// target lists them in path order after the categories.
+    /// target lists them in path order after the categories. The open page
+    /// stays open while a page is still declared at its path.
     pub fn set_settings_pages(&mut self, mut pages: Vec<SettingsPage>) {
         pages.sort_by(|left, right| left.path.cmp(&right.path));
         self.settings_pages = pages;
+        if self.settings_page().is_none() {
+            self.settings_page = None;
+        }
     }
 
     pub fn settings_pages(&self) -> &[SettingsPage] {
         &self.settings_pages
+    }
+
+    /// The settings page the user opened, whether or not the Inspector shows
+    /// the settings now.
+    pub fn settings_page(&self) -> Option<&SettingsPage> {
+        let path = self.settings_page.as_deref()?;
+        self.settings_pages.iter().find(|page| page.path == path)
+    }
+
+    /// Open the settings page whose header has `fold_key`, or leave it when
+    /// it is the open one. False when no page has that fold key.
+    pub(super) fn toggle_settings_page(&mut self, fold_key: &str) -> bool {
+        let Some(page) = self
+            .settings_pages
+            .iter()
+            .find(|page| page.fold_key() == fold_key)
+        else {
+            return false;
+        };
+        self.settings_page = if self.settings_page.as_ref() == Some(&page.path) {
+            None
+        } else {
+            Some(page.path.clone())
+        };
+        true
+    }
+
+    /// The value the project-settings row `field_key` shows, as
+    /// `<category>/<field>`; `None` when no settings field has that key.
+    pub fn project_setting(&self, field_key: &str) -> Option<String> {
+        self.settings_inspector_fields()
+            .into_iter()
+            .find(|field| field.field_key == field_key)
+            .map(|field| field.value)
     }
 
     /// Set the current user's editor directories, which hold user-scope
@@ -40,14 +78,7 @@ impl EditorState {
         if project_dir.as_os_str().is_empty() {
             return None;
         }
-        match scope {
-            SettingsScope::User => self.user_paths.as_ref().map(|paths| {
-                paths
-                    .project_settings_dir(project_dir)
-                    .join(format!("{key}.acaciadata"))
-            }),
-            scope => Some(scope.file(project_dir, key)),
-        }
+        scope.file(project_dir, self.user_paths.as_ref(), key)
     }
 
     /// The project-settings target's sections: one per category, then a
@@ -60,7 +91,7 @@ impl EditorState {
             InspectorSection {
                 title: page.path.clone(),
                 component: String::new(),
-                collapsed: self.collapsed_sections.contains(&fold_key),
+                collapsed: self.settings_page.as_ref() != Some(&page.path),
                 fold_key,
                 kind: SectionKind::Intrinsic,
                 fields: Vec::new(),
@@ -80,14 +111,16 @@ impl EditorState {
     /// `query`, ignoring case: by its title, a row's label, or for a settings
     /// page one of its keywords.
     pub fn settings_section_matches(&self, section: &InspectorSection, query: &str) -> bool {
-        let query = query.to_lowercase();
-        let matches = |text: &str| text.to_lowercase().contains(&query);
-        matches(&section.title)
-            || section.fields.iter().any(|field| matches(&field.name))
-            || self.settings_pages.iter().any(|page| {
-                page.fold_key() == section.fold_key
-                    && page.keywords.iter().any(|word| matches(word))
-            })
+        let lowered = query.to_lowercase();
+        section.title.to_lowercase().contains(&lowered)
+            || section
+                .fields
+                .iter()
+                .any(|field| field.name.to_lowercase().contains(&lowered))
+            || self
+                .settings_pages
+                .iter()
+                .any(|page| page.fold_key() == section.fold_key && page.matches(query))
     }
 
     /// Build the inspector rows for the project-settings target: one section per

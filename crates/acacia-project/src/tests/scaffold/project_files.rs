@@ -410,6 +410,19 @@ fn settings_files_have_type_field() {
     assert!(!project_path.join("assets/rendering").exists());
 }
 
+/// User settings belong to the user, outside the project: a new project
+/// carries none, so none are committed or shipped with it.
+#[test]
+fn scaffolded_projects_carry_no_user_settings() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_path = dir.path().join("user-settings");
+
+    create_package_project(&project_path, "user-settings", &["acacia-rendering3d"]);
+
+    assert!(project_path.join("settings/project").is_dir());
+    assert!(!project_path.join("settings/user").exists());
+}
+
 #[test]
 fn explicit_csharp_package_creates_csharp_project() {
     let dir = tempfile::tempdir().unwrap();

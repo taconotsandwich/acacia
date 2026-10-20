@@ -7,6 +7,7 @@ publish = false
 [features]
 default = ["std"]
 std = [
+    "dep:acacia-paths",
     "acacia-binary/std",
     "acacia-core/std",
     "acacia-ecs/std",
@@ -31,6 +32,7 @@ profiler-tracy-gpu = ["profiler-gpu", "profiler-tracy", "acacia-profiler?/profil
 acacia-binary = { path = "../acacia-binary", default-features = false }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
+acacia-paths = { path = "../acacia-paths", optional = true }
 acacia-console = { path = "../acacia-console", optional = true }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
 serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }

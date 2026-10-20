@@ -11,6 +11,15 @@ pub enum InspectorFieldEdit<'a> {
     LayerBit { bit: u8, checked: bool },
 }
 
+/// A write to one field of a script on a node.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ScriptFieldWrite<'a> {
+    /// A value in the inspector's text form.
+    Value(&'a str),
+    /// The type of the reference the field holds, or none.
+    ReferenceType(Option<u64>),
+}
+
 pub enum InspectorNodeAction<'a> {
     AttachComponent(&'a str),
     AttachScript(&'a str),
@@ -183,6 +192,34 @@ impl EditorSession {
         };
         if let Some(edit) = live_edit.filter(|_| result.is_success()) {
             if let Err(error) = self.apply_live_node_edit(&panel.target.id, &edit) {
+                self.push_console_entry(ConsoleEntry::warn(error, "play"));
+                result.extend_refresh([EditorRefreshHint::Console]);
+            }
+        }
+        result
+    }
+
+    /// Write `field` of script `script` on world node `node` as its default
+    /// row writes it: the script's component editor runs on the commit,
+    /// which is one undo step, and during play the running game gets the
+    /// node's scripts.
+    pub fn write_node_script_field(
+        &mut self,
+        node: &str,
+        script: &str,
+        field: &str,
+        write: ScriptFieldWrite<'_>,
+    ) -> EditorCommandResult {
+        let mut result = match write {
+            ScriptFieldWrite::Value(value) => {
+                self.set_node_script_field(node, script, field, value)
+            }
+            ScriptFieldWrite::ReferenceType(type_id) => {
+                self.set_node_script_reference_type(node, script, field, type_id)
+            }
+        };
+        if result.is_success() {
+            if let Err(error) = self.apply_live_node_edit(node, &LiveNodeEdit::Scripts) {
                 self.push_console_entry(ConsoleEntry::warn(error, "play"));
                 result.extend_refresh([EditorRefreshHint::Console]);
             }

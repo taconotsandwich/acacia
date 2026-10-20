@@ -19,7 +19,7 @@ public static partial class EditorPluginBootstrap
         var code = WithStartupSession(&none, 0, (session, _) => disabled = session.DisabledCommands());
         if (code == 0)
         {
-            PinStrings(ref disabledCommandsHandle, disabled, resultJsonPtr, resultJsonLen);
+            PinJson(ref disabledCommandsHandle, disabled, resultJsonPtr, resultJsonLen);
         }
 
         return code;

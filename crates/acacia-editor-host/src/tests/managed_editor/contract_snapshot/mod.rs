@@ -8,7 +8,7 @@ use super::*;
 /// surface the contract claims to cover. `the_pinned_document_covers_every_field`
 /// fails the moment the struct and the list disagree, so a renamed, dropped,
 /// added or reordered field cannot slip past the snapshots unnoticed.
-const DOCUMENT_FIELDS: [&str; 16] = [
+const DOCUMENT_FIELDS: [&str; 17] = [
     "windows",
     "commands",
     "menuItems",
@@ -19,6 +19,7 @@ const DOCUMENT_FIELDS: [&str; 16] = [
     "assetPreviewProviders",
     "overlays",
     "componentEditors",
+    "fieldDrawers",
     "buildProcessors",
     "assetPostprocessors",
     "hooks",
@@ -75,6 +76,9 @@ fn sorted_document(document: &ManagedEditorDeclarations) -> ManagedEditorDeclara
     document
         .component_editors
         .sort_by(|left, right| left.component_type.cmp(&right.component_type));
+    document
+        .field_drawers
+        .sort_by(|left, right| left.attribute.cmp(&right.attribute));
     document
         .build_processors
         .sort_by(|left, right| left.type_name.cmp(&right.type_name));

@@ -68,7 +68,7 @@ public static class Runtime
     let mut state = window_state();
     let services = state.services().unwrap().clone();
     let declarations = CoreClrDeclarationProducer
-        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .startup_declarations(Some(&assembly), None, &|_| Ok(()))
         .unwrap();
     services
         .install_extensions(LoadedEditorDeclarations::from_provider(

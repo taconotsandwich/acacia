@@ -11,8 +11,9 @@ use acacia_script_manifest::{DataJson, FieldJson, FieldKind, ScriptJson, ScriptM
 use serde::Serialize;
 
 const SCHEMA_VERSION: u32 = 1;
-/// The descriptor key prefix of a Rust script: `script://Rust/<crate>::<Type>`.
-/// C# scripts sit under `script://GameAssembly/`, so the two never collide.
+/// The descriptor key prefix of a Rust script or inspector attribute:
+/// `script://Rust/<crate>::<Type>`. C# ones sit under `script://GameAssembly/`,
+/// so the two never collide.
 const SCRIPT_KEY_PREFIX: &str = "script://Rust/";
 pub(super) const FILE_NAME: &str = "native_behavior_manifest.json";
 pub(super) const DATA_FILE_NAME: &str = "native_data_manifest.json";
@@ -267,7 +268,7 @@ fn document_fields(fields: &[FieldJson], owner: &str) -> Result<Vec<FieldDescrip
                 .attributes
                 .iter()
                 .map(|attribute| FieldAttribute {
-                    name: attribute.name.clone(),
+                    name: attribute_name(&attribute.name),
                     arguments: attribute.arguments.clone(),
                 })
                 .collect();
@@ -287,6 +288,18 @@ fn document_fields(fields: &[FieldJson], owner: &str) -> Result<Vec<FieldDescrip
             })
         })
         .collect()
+}
+
+/// The descriptor name of a field attribute the document names `name`: a
+/// `<crate>::<Type>` name is a Rust inspector attribute, keyed
+/// `script://Rust/<crate>::<Type>` as a C# one is keyed
+/// `script://GameAssembly/<FullName>`; any other is the C# attribute name.
+fn attribute_name(name: &str) -> String {
+    if !name.starts_with("script://") && name.contains("::") {
+        format!("{SCRIPT_KEY_PREFIX}{name}")
+    } else {
+        name.to_owned()
+    }
 }
 
 /// The attribute that keeps a field out of the inspector; it still

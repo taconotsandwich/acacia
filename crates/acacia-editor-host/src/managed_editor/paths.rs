@@ -9,12 +9,13 @@ pub(super) use acacia_editor::project::resolve_editor_dotnet_dir as resolve_dotn
 pub(super) struct EditorPluginPaths {
     pub(super) packages: Vec<String>,
     pub(super) project: Option<String>,
+    pub(super) state: Option<super::EditorWindowStateLocation>,
 }
 
 impl EditorPluginPaths {
     /// The form the managed bootstrap reads.
     pub(super) fn to_json(&self) -> String {
-        serde_json::json!({ "packages": self.packages, "project": self.project }).to_string()
+        serde_json::json!({ "packages": self.packages, "project": self.project, "state": self.state }).to_string()
     }
 }
 
@@ -34,5 +35,9 @@ pub(super) fn editor_plugin_paths(project_assembly: Option<&Path>) -> EditorPlug
     let project = project_assembly
         .filter(|path| path.is_file())
         .map(|path| path.to_string_lossy().to_string());
-    EditorPluginPaths { packages, project }
+    EditorPluginPaths {
+        packages,
+        project,
+        state: None,
+    }
 }

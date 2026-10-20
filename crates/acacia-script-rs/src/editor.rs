@@ -41,6 +41,7 @@
 //! compile it, or linkme's duplicate-slice guard rejects the merged binary.
 
 use ::linkme::distributed_slice;
+pub use acacia_script_rs_derive::editor_serializable;
 mod gizmo;
 pub use gizmo::{EditorGizmoCallback, GizmoInput, GizmoTarget, GizmoType, EDITOR_GIZMO_CALLBACKS};
 
@@ -61,10 +62,10 @@ pub use acacia_core::AssetId;
 /// shortcuts, gizmo drawers, overlays and settings pages. Each appends to
 /// [`EDITOR_DECLARATIONS`] like a hand-written declaration.
 pub use acacia_script_rs_derive::{
-    asset_postprocessor, build_processor, draw_gizmo, editor_tool, editor_window, menu_item,
-    on_code_deinitializing, on_code_initializing, on_code_loaded, on_code_unloading,
-    on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode, overlay, settings_page,
-    shortcut,
+    asset_postprocessor, build_processor, component_editor, custom_field_drawer, draw_gizmo,
+    editor_tool, editor_window, field_drawer, menu_item, on_code_deinitializing,
+    on_code_initializing, on_code_loaded, on_code_unloading, on_entering_edit_mode,
+    on_exiting_edit_mode, on_exiting_play_mode, overlay, settings_page, shortcut,
 };
 
 /// One editor extension, declared by one plugin.
@@ -78,7 +79,7 @@ pub struct EditorDeclaration {
     pub kind: EditorDeclarationKind,
 }
 
-/// The fifteen kinds of editor extension, one variant per list in the host's
+/// The kinds of editor extension, one variant per list in the host's
 /// startup declaration document.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EditorDeclarationKind {
@@ -102,6 +103,7 @@ pub enum EditorDeclarationKind {
     Overlay(EditorOverlay),
     /// The `ComponentEditor<T>` of a component type.
     ComponentEditor(EditorComponentEditor),
+    FieldDrawer(EditorFieldDrawer),
     /// A build-pipeline processor.
     BuildProcessor(EditorBuildProcessor),
     /// An asset-pipeline postprocessor.
@@ -127,6 +129,24 @@ pub struct EditorWindow {
     pub default_dock_area: &'static str,
     /// Whether a request may open another instance of this window type.
     pub instances: EditorWindowInstances,
+}
+
+/// Compile-time field metadata for generated window state codecs.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorWindowField {
+    pub declaring_type: &'static str,
+    pub name: &'static str,
+    pub schema: &'static str,
+}
+
+/// Data twin of the managed generated codec; executable Rust windows are separate.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorWindowCodec {
+    pub fields: &'static [EditorWindowField],
+}
+
+impl EditorWindowCodec {
+    pub const FORMAT_VERSION: u16 = 1;
 }
 
 /// How many instances of a window type may be open.
@@ -278,6 +298,12 @@ pub struct EditorComponentEditor {
     pub component_type: &'static str,
     /// The editor's full type name.
     pub editor_type: &'static str,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorFieldDrawer {
+    pub attribute: &'static str,
+    pub drawer_type: &'static str,
 }
 
 /// A build-pipeline processor.

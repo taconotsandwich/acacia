@@ -53,10 +53,13 @@ impl EditorServices {
     /// session borrow across callbacks into user code.
     pub fn initialize_extensions(self: &Rc<Self>, strict: bool) -> Result<(), String> {
         let _host = self.extension_scope();
+        let user_paths = self.dock.borrow().user_paths().cloned();
         let loaded = match self.project_root() {
-            Some(project) => load_project_editor_declarations(&project, None, &|| {
-                self.retire_rust_editor_for_reload()
-            }),
+            Some(project) => {
+                load_project_editor_declarations(&project, None, user_paths.as_ref(), &|| {
+                    self.retire_rust_editor_for_reload()
+                })
+            }
             None => load_builtin_editor_declarations(),
         };
         let declarations = match loaded {
@@ -85,10 +88,15 @@ impl EditorServices {
             }
         };
         self.install_extensions(declarations)?;
+        // The managed startup has restored its extra instances. Register all
+        // their panel ids before the saved layout validates its panel set.
+        self.refresh_managed_windows()?;
         crate::startup::initialize_dock(
             &mut self.session.borrow_mut(),
             &mut self.dock.borrow_mut(),
         );
+        // A missing layout still reopens the saved instances in their homes.
+        self.refresh_managed_windows()?;
         Ok(())
     }
 
@@ -113,9 +121,11 @@ impl EditorServices {
             .project_root()
             .ok_or_else(|| ManagedEditorLoadError::Project("No project is open".into()))?;
         let _host = self.extension_scope();
-        let declarations = load_project_editor_declarations(&project, assembly, &|| {
-            self.retire_rust_editor_for_reload()
-        })?;
+        let user_paths = self.dock.borrow().user_paths().cloned();
+        let declarations =
+            load_project_editor_declarations(&project, assembly, user_paths.as_ref(), &|| {
+                self.retire_rust_editor_for_reload()
+            })?;
         self.install_extensions(declarations)
             .map_err(ManagedEditorLoadError::Project)?;
         Ok(Some(manifest))
@@ -141,7 +151,11 @@ impl EditorServices {
         self.session
             .borrow_mut()
             .close_operation_scopes(0, "the editor extension code reloaded");
-        let result = apply_startup_component_editors(&mut self.session.borrow_mut(), &loaded);
+        let result = apply_startup_component_editors(
+            &mut self.session.borrow_mut(),
+            &loaded,
+            rust_editor.as_ref(),
+        );
         if !result.is_success() {
             return Err(result.message);
         }
@@ -195,10 +209,12 @@ impl EditorServices {
             ));
         *self.managed_editor.borrow_mut() = declarations;
         *self.extension_invocations.borrow_mut() = loaded.invocations;
-        self.replace_rust_editor(rust_editor);
+        self.replace_rust_editor(rust_editor, loaded.window_state);
         self.connect_extension_events();
         *self.extension_windows.borrow_mut() = Default::default();
         self.viewport_overlays.borrow_mut().reset_session();
+        self.settings_pages.borrow_mut().reset_session();
+        self.load_overlay_choices();
         self.reset_extension_tool();
         self.extensions_active.set(true);
         self.session.borrow_mut().publish_snapshot();
@@ -271,6 +287,8 @@ impl EditorServices {
         self.editor_events.disconnect();
         self.shutdown_rust_editor();
         self.rust_window_reload.borrow_mut().take();
+        // The managed session deactivates its shown page as it stops.
+        self.settings_pages.borrow_mut().reset_session();
         if self.extensions_active.replace(false)
             && self.extension_invocations.borrow().uses_coreclr()
         {

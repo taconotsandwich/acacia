@@ -12,8 +12,10 @@ use acacia_scripting_core::authored_fields::AuthoredScriptFields;
 use acacia_scripting_core::field_tlv::decode_fields;
 
 use crate::access::AccessAxis;
+use crate::identity::ScriptName;
 use crate::registry::records::{
-    FieldAttribute, FieldKind, FieldMeta, ScriptRecord, CLAIM_AXIS_COUNT,
+    FieldAttribute, FieldKind, FieldMeta, InspectorArgument, InspectorValue, ScriptRecord,
+    CLAIM_AXIS_COUNT,
 };
 use crate::registry::{DeclaredLayoutClaim, RegistryError, ScriptFieldInfo};
 
@@ -96,7 +98,9 @@ fn read_field_metas(
 
 /// Check one field's inspector attributes for what the derive rules out but a
 /// hand-written record could still carry: a range that is not finite or whose
-/// minimum is above its maximum, and an argument given twice.
+/// minimum is above its maximum, an argument given twice, and an inspector
+/// attribute that is not a derived name, sets one of its fields twice or to a
+/// float that is not finite, or sits on the field twice.
 fn check_field_attributes(
     meta: &FieldMeta,
     owner_kind: &str,
@@ -121,15 +125,53 @@ fn check_field_attributes(
                 )));
             }
         }
-        let kind = core::mem::discriminant(attribute);
-        if meta.attributes[..index]
-            .iter()
-            .any(|earlier| core::mem::discriminant(earlier) == kind)
+        if let FieldAttribute::Inspector { name, arguments } = *attribute {
+            check_inspector_attribute(name, arguments).map_err(malformed)?;
+        }
+        let repeats = |earlier: &FieldAttribute| match (earlier, attribute) {
+            (
+                FieldAttribute::Inspector { name: earlier, .. },
+                FieldAttribute::Inspector { name, .. },
+            ) => earlier == name,
+            _ => core::mem::discriminant(earlier) == core::mem::discriminant(attribute),
+        };
+        if meta.attributes[..index].iter().any(repeats) {
+            let spelled = match *attribute {
+                FieldAttribute::Inspector { name, .. } => name,
+                _ => attribute.argument(),
+            };
+            return Err(malformed(format!("has more than one `{spelled}`")));
+        }
+    }
+    Ok(())
+}
+
+/// Check one inspector attribute: its name a derived `<crate>::<TypeIdent>`,
+/// each argument named once, and each float finite.
+fn check_inspector_attribute(name: &str, arguments: &[InspectorArgument]) -> Result<(), String> {
+    if ScriptName::parse(name).is_err() {
+        return Err(format!(
+            "has an inspector attribute named `{name}`, which is not a `<crate>::<Type>` name"
+        ));
+    }
+    for (index, argument) in arguments.iter().enumerate() {
+        if argument.name.is_empty()
+            || arguments[..index]
+                .iter()
+                .any(|earlier| earlier.name == argument.name)
         {
-            return Err(malformed(format!(
-                "has more than one `{}`",
-                attribute.argument()
-            )));
+            return Err(format!(
+                "has an inspector attribute `{name}` with an empty or repeated argument `{}`",
+                argument.name
+            ));
+        }
+        if let InspectorValue::Float(value) = argument.value {
+            if !value.is_finite() {
+                return Err(format!(
+                    "has an inspector attribute `{name}` whose `{}` is not finite: {value}",
+                    argument.name
+                ));
+            }
         }
     }
     Ok(())

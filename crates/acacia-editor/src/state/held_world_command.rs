@@ -2,10 +2,13 @@
 //! to component editor hooks, let them refuse it or add their own field edits
 //! to it, and only then run it as one undo step.
 
+use std::collections::HashMap;
+
 use super::command_state::EditorCommand;
 use super::component_tables::seed_script_table;
 use super::field_path::set_field_path_value;
 use super::field_values::invalid_script_field;
+use super::node_instances::{build_expansion, ExpansionMeta};
 use super::{EditorState, EditorStateError, Node};
 
 /// Whether the next world command runs or is held back.
@@ -20,7 +23,16 @@ pub(super) enum WorldHold {
 
 /// A world command the state was asked to run and held back instead.
 #[derive(Debug)]
-pub(crate) struct HeldWorldCommand(EditorCommand);
+pub(crate) struct HeldWorldCommand {
+    command: EditorCommand,
+    /// The world the command finds and the one it leaves, node instances
+    /// expanded, so a script on an instance's member shows as it does in
+    /// the world.
+    before: Vec<Node>,
+    after: Vec<Node>,
+    /// Where each node of `after` that an instance holds comes from.
+    expansion: HashMap<String, ExpansionMeta>,
+}
 
 /// A script on one node whose table a held command changes.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -33,33 +45,27 @@ pub(crate) struct HeldScriptChange {
 }
 
 impl HeldWorldCommand {
-    fn nodes(&self) -> Option<(&[Node], &[Node])> {
-        match &self.0 {
-            EditorCommand::World { before, after, .. } => {
-                Some((before.nodes.as_slice(), after.nodes.as_slice()))
-            }
-            _ => None,
+    /// The authored nodes the command leaves.
+    fn authored(&self) -> &[Node] {
+        match &self.command {
+            EditorCommand::World { after, .. } => after.nodes.as_slice(),
+            _ => &[],
         }
     }
 
-    fn after_node_mut(&mut self, node_id: &str) -> Option<&mut Node> {
-        match &mut self.0 {
-            EditorCommand::World { after, .. } => {
-                after.nodes.iter_mut().find(|node| node.id == node_id)
-            }
-            _ => None,
+    fn authored_mut(&mut self) -> &mut [Node] {
+        match &mut self.command {
+            EditorCommand::World { after, .. } => after.nodes.as_mut_slice(),
+            _ => &mut [],
         }
     }
 
     /// The scripts this command attaches or whose tables it changes, in node
     /// order.
     pub(crate) fn script_changes(&self) -> Vec<HeldScriptChange> {
-        let Some((before, after)) = self.nodes() else {
-            return Vec::new();
-        };
         let mut changes = Vec::new();
-        for node in after {
-            let previous = before.iter().find(|candidate| candidate.id == node.id);
+        for node in &self.after {
+            let previous = self.before.iter().find(|candidate| candidate.id == node.id);
             for (script, table) in &node.scripts {
                 let old = previous.and_then(|previous| previous.scripts.get(script));
                 if old != Some(table) {
@@ -85,15 +91,40 @@ impl EditorState {
 
     /// End the hold, handing back the command it caught, if any.
     pub(crate) fn take_held_world_command(&mut self) -> Option<HeldWorldCommand> {
-        match std::mem::take(&mut self.history.hold) {
-            WorldHold::Held(command) => Some(HeldWorldCommand(*command)),
-            WorldHold::Off | WorldHold::Armed => None,
-        }
+        let WorldHold::Held(command) = std::mem::take(&mut self.history.hold) else {
+            return None;
+        };
+        // The command has not run, so the world still shows what it finds.
+        let mut held = HeldWorldCommand {
+            command: *command,
+            before: self.expanded_nodes.clone(),
+            after: Vec::new(),
+            expansion: HashMap::new(),
+        };
+        self.expand_held(&mut held);
+        Some(held)
+    }
+
+    /// Expand the world `held` leaves. Where that fails it shows the
+    /// authored nodes; running the command reports the failure.
+    fn expand_held(&mut self, held: &mut HeldWorldCommand) {
+        let authored = held.authored();
+        let (after, expansion) = match build_expansion(
+            authored,
+            &self.project_path,
+            &mut self.node_asset_sources,
+            self.component_manifest.as_ref(),
+        ) {
+            Ok(expansion) => (expansion.nodes, expansion.meta),
+            Err(_) => (authored.to_vec(), HashMap::new()),
+        };
+        held.after = after;
+        held.expansion = expansion;
     }
 
     /// Run a held command as one undo step.
     pub(crate) fn run_held_world_command(&mut self, held: HeldWorldCommand) {
-        self.execute_command(held.0);
+        self.execute_command(held.command);
     }
 
     /// Route `command` through the hold: catch it, or run what the hold
@@ -124,8 +155,26 @@ impl EditorState {
         node_id: &str,
         script: &str,
     ) -> Option<acacia_binary::Table> {
-        let (_, after) = held.nodes()?;
-        let stored = after
+        self.script_values_in(&held.after, node_id, script)
+    }
+
+    /// The fields of `script` on `node_id` as the world shows them, the
+    /// same way.
+    pub(crate) fn script_values(
+        &self,
+        node_id: &str,
+        script: &str,
+    ) -> Option<acacia_binary::Table> {
+        self.script_values_in(&self.expanded_nodes, node_id, script)
+    }
+
+    fn script_values_in(
+        &self,
+        nodes: &[Node],
+        node_id: &str,
+        script: &str,
+    ) -> Option<acacia_binary::Table> {
+        let stored = nodes
             .iter()
             .find(|node| node.id == node_id)?
             .scripts
@@ -145,16 +194,19 @@ impl EditorState {
 
     /// Set fields of `script` on `node_id` inside the held command. `edits`
     /// are field paths with values in the inspector's text form; either all
-    /// of them apply or none does.
+    /// of them apply or none does. On a node instance's root or member they
+    /// are overrides of the instance.
     pub(crate) fn edit_held_script(
-        &self,
+        &mut self,
         held: &mut HeldWorldCommand,
         node_id: &str,
         script: &str,
         edits: &[(&str, &str)],
     ) -> Result<(), EditorStateError> {
         let node = held
-            .after_node_mut(node_id)
+            .after
+            .iter()
+            .find(|node| node.id == node_id)
             .ok_or_else(|| EditorStateError::InvalidNodeId(node_id.to_string()))?;
         let mut next = node.clone();
         {
@@ -172,7 +224,27 @@ impl EditorState {
             }
         }
         next.refresh_inspector_fields();
-        *node = next;
+        if held.expansion.contains_key(node_id) {
+            let (root, overrides) = Self::instance_overrides_holding(
+                held.authored(),
+                &held.expansion,
+                node_id,
+                node,
+                &next,
+                script,
+            )?;
+            let root = &mut held.authored_mut()[root];
+            root.overrides = overrides;
+            root.refresh_inspector_fields();
+        } else {
+            let node = held
+                .authored_mut()
+                .iter_mut()
+                .find(|node| node.id == node_id)
+                .ok_or_else(|| EditorStateError::InvalidNodeId(node_id.to_string()))?;
+            *node = next;
+        }
+        self.expand_held(held);
         Ok(())
     }
 }

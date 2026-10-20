@@ -9,10 +9,14 @@ use super::*;
 mod commands;
 #[path = "rust_extensions/gizmos.rs"]
 mod gizmos;
+#[path = "rust_extensions/inspectors.rs"]
+mod inspectors;
 #[path = "rust_extensions/processors.rs"]
 mod processors;
 #[path = "rust_extensions/tools.rs"]
 mod tools;
+#[path = "rust_extensions/window_restart.rs"]
+mod window_restart;
 #[path = "rust_extensions/windows.rs"]
 mod windows;
 
@@ -92,6 +96,7 @@ impl Fixture {
             self.project.path(),
             None,
             None,
+            None,
             &|| services.retire_rust_editor_for_reload(),
         )
         .unwrap();
@@ -109,6 +114,7 @@ fn a_separate_rust_editor_image_runs_hooks_events_services_and_reload() {
     assert_eq!(fixture.calls(), ["first:loaded", "first:initialized"]);
     let probe = crate::managed_editor::load_project_startup_declarations(
         fixture.project.path(),
+        None,
         None,
         None,
         &|| Ok(()),
@@ -160,6 +166,7 @@ fn a_separate_rust_editor_image_runs_hooks_events_services_and_reload() {
     std::fs::write(&second.declarations, "invalid declarations").unwrap();
     assert!(crate::managed_editor::load_project_startup_declarations(
         fixture.project.path(),
+        None,
         None,
         None,
         &|| panic!("An invalid candidate retired the old session"),

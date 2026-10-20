@@ -15,6 +15,7 @@ pub(super) struct Entry {
     pub gui: Rc<GuiState>,
     pub has_update: bool,
     pub visible: Cell<bool>,
+    pub enabled: Cell<bool>,
     pub next_update: Cell<Option<f64>>,
     pub pending_close: RefCell<Option<Value>>,
     pub failures: Rc<RefCell<Vec<String>>>,
@@ -47,6 +48,9 @@ pub(crate) struct Windows {
     pub(super) focused: RefCell<Option<String>>,
     pub(super) depth: Cell<u32>,
     pub(super) retiring: Cell<bool>,
+    pub(super) initializing: Cell<bool>,
+    pub(super) restoration_ready: Cell<bool>,
+    pub(super) closed_initializing: RefCell<std::collections::BTreeSet<String>>,
     pub(super) failures: Rc<RefCell<Vec<String>>>,
 }
 
@@ -83,6 +87,9 @@ impl Windows {
             focused: Default::default(),
             depth: Cell::new(0),
             retiring: Cell::new(false),
+            initializing: Cell::new(false),
+            restoration_ready: Cell::new(true),
+            closed_initializing: RefCell::default(),
             failures: Default::default(),
         }
     }
@@ -216,6 +223,7 @@ impl Windows {
             gui,
             has_update,
             visible: Cell::new(false),
+            enabled: Cell::new(false),
             next_update: Cell::new(None),
             pending_close: RefCell::new(None),
             failures: self.failures.clone(),
@@ -243,7 +251,11 @@ impl Windows {
         let id = if self.get(declaration).is_some() {
             loop {
                 let id = format!("{declaration}:{}", self.token()?);
-                if self.get(&id).is_none() && !self.registrations.borrow().contains_key(&id) {
+                if self.get(&id).is_none()
+                    && !self.registrations.borrow().contains_key(&id)
+                    && !self.pending.borrow().contains_key(&id)
+                    && !self.deferred.borrow().iter().any(|window| window.id == id)
+                {
                     break id;
                 }
             }
@@ -261,21 +273,31 @@ impl Windows {
         self.open
             .borrow_mut()
             .insert(entry.handle.id().into(), entry.clone());
-        let result = self.invoke(&entry, "enable").and_then(|()| {
-            if self.current(&entry) {
-                self.invoke(&entry, "gui")
+        if self.initializing.get() {
+            return Ok(entry.handle.clone());
+        }
+        self.enable(&entry)?;
+        Ok(entry.handle.clone())
+    }
+    pub(super) fn enable(&self, entry: &Rc<Entry>) -> Result<(), String> {
+        if !self.current(entry) || entry.enabled.replace(true) {
+            return Ok(());
+        }
+        let result = self.invoke(entry, "enable").and_then(|()| {
+            if self.current(entry) {
+                self.invoke(entry, "gui")
             } else {
                 Ok(())
             }
         });
         if let Err(error) = result {
-            self.close_open(&entry, false);
+            self.close_open(entry, false);
             return Err(format!(
                 "Rust editor window '{}' failed to open: {error}",
                 entry.handle.id()
             ));
         }
-        Ok(entry.handle.clone())
+        Ok(())
     }
 
     pub(super) fn invoke(&self, entry: &Entry, callback: &str) -> Result<(), String> {
@@ -327,7 +349,9 @@ impl Windows {
         let entries = std::mem::take(&mut *self.open.borrow_mut());
         self.focused.borrow_mut().take();
         for entry in entries.into_values() {
-            self.record(&entry, self.invoke(&entry, "disable"));
+            if entry.enabled.replace(false) {
+                self.record(&entry, self.invoke(&entry, "disable"));
+            }
             entry.handle.0.active.set(false);
             self.failures.borrow_mut().extend(entry.gui.clear());
         }

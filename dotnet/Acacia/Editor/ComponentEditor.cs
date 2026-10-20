@@ -1,14 +1,15 @@
 using System.Text.Json.Nodes;
 using Acacia.Engine;
+using Acacia.Engine.Mathematics;
 
 namespace Acacia.Editor.Inspection;
 
 /// <summary>
 /// Base of every component editor. Derive from <see cref="ComponentEditor{T}"/>:
 /// the editor finds each subclass by its base class and creates it the first
-/// time one of its hooks runs.
+/// time its section shows or one of its hooks runs.
 /// </summary>
-public abstract class ComponentEditor
+public abstract partial class ComponentEditor
 {
     private protected ComponentEditor()
     {
@@ -22,7 +23,7 @@ public abstract class ComponentEditor
 /// editor: the one its project declares, else a package's, else the engine's.
 /// Every field a hook sets goes into the undo step of the command it runs on.
 /// </summary>
-public abstract class ComponentEditor<T> : ComponentEditor
+public abstract partial class ComponentEditor<T> : ComponentEditor
     where T : AcaciaScript
 {
     /// <summary>Runs when the component is attached, inside the attach's undo step.</summary>
@@ -42,6 +43,19 @@ public abstract class ComponentEditor<T> : ComponentEditor
     protected virtual void OnChanged(InspectorTarget<T> target, PropertyPath changed)
     {
     }
+
+    /// <summary>
+    /// Whether Frame Selected frames the component's node by
+    /// <see cref="GetFrameBounds"/> rather than by the node's own bounds.
+    /// </summary>
+    protected virtual bool HasFrameBounds => false;
+
+    /// <summary>
+    /// The box Frame Selected frames the component's node by, in the node's
+    /// own space; a 2D node reads its X and Y. Asked only when
+    /// <see cref="HasFrameBounds"/> is true, with a target it may not set.
+    /// </summary>
+    protected virtual Bounds3D GetFrameBounds(InspectorTarget<T> target) => default;
 
     internal sealed override ComponentEditorReply Run(ComponentEditorRequest request)
     {
@@ -71,6 +85,14 @@ public abstract class ComponentEditor<T> : ComponentEditor
             case ComponentEditorRequest.ChangedHook:
                 OnChanged(target, changed);
                 return target.Reply(null);
+            case ComponentEditorRequest.FrameBoundsHook:
+                if (!HasFrameBounds)
+                {
+                    return target.Reply(null);
+                }
+
+                target.ReadOnly = true;
+                return target.Reply(null, ComponentFrameBounds.Of(GetFrameBounds(target)));
             default:
                 throw new ArgumentException($"Unknown component editor hook '{request.Hook}'.", nameof(request));
         }
@@ -120,6 +142,7 @@ internal sealed record ComponentEditorRequest(
     public const string AddedHook = "added";
     public const string ValidateHook = "validate";
     public const string ChangedHook = "changed";
+    public const string FrameBoundsHook = "frameBounds";
 }
 
 /// <summary>One field a hook set: its path and its value in the inspector's text form.</summary>
@@ -127,6 +150,15 @@ internal sealed record ComponentFieldEdit(string Path, string Value);
 
 internal sealed record ComponentEditorRefusal(string Message, bool Fixed);
 
+/// <summary>A box by its center and half-size, as <c>GetFrameBounds</c> gives it.</summary>
+internal sealed record ComponentFrameBounds(float[] Center, float[] Extents)
+{
+    public static ComponentFrameBounds Of(Bounds3D bounds) => new(
+        [bounds.Center.X, bounds.Center.Y, bounds.Center.Z],
+        [bounds.Extents.X, bounds.Extents.Y, bounds.Extents.Z]);
+}
+
 internal sealed record ComponentEditorReply(
     IReadOnlyList<ComponentFieldEdit> Edits,
-    ComponentEditorRefusal? Refusal);
+    ComponentEditorRefusal? Refusal,
+    ComponentFrameBounds? FrameBounds = null);

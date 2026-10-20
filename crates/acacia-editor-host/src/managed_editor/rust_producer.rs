@@ -47,6 +47,7 @@ impl DeclarationProducer for RustDeclarationProducer {
     fn startup_declarations(
         &self,
         _extra_plugin_assembly: Option<&Path>,
+        _window_state: Option<&super::EditorWindowStateLocation>,
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
         let json = std::fs::read_to_string(&self.artifact).map_err(|error| {

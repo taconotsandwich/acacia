@@ -12,9 +12,14 @@ using Acacia.Engine.Cameras2D;
 
 namespace AcaciaEditorHostFixture;
 
+public sealed class FixtureRangeAttribute : InspectorAttribute { }
+
+[CustomFieldDrawer(typeof(FixtureRangeAttribute))]
+public sealed class FixtureFieldDrawer : FieldDrawer { }
+
 /// <summary>
 /// The C# half of the declaration differential: one declaration of each of the
-/// fourteen kinds, carrying the same ids, titles, categories, paths, orders and
+/// kinds, carrying the same ids, titles, categories, paths, orders and
 /// shortcut strings as the Rust fixture plugin in
 /// <c>src/tests/managed_editor/rust_producer</c>. The hook is the hooks kind's
 /// declaration and registers eight of the others; the tool, the gizmo drawer,

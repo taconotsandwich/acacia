@@ -35,6 +35,11 @@ impl Windows {
             return;
         }
         let _removed = self.open.borrow_mut().remove(entry.handle.id());
+        if self.initializing.get() && user {
+            self.closed_initializing
+                .borrow_mut()
+                .insert(entry.handle.id().into());
+        }
         if self.focused.borrow().as_deref() == Some(entry.handle.id()) {
             self.focused.borrow_mut().take();
             self.record(entry, self.invoke(entry, "lostFocus"));
@@ -42,7 +47,9 @@ impl Windows {
         if entry.visible.replace(false) {
             self.record(entry, self.invoke(entry, "invisible"));
         }
-        self.record(entry, self.invoke(entry, "disable"));
+        if entry.enabled.replace(false) {
+            self.record(entry, self.invoke(entry, "disable"));
+        }
         if user {
             self.record(entry, self.invoke(entry, "closed"));
         }

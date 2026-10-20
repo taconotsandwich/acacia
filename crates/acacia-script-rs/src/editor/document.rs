@@ -13,6 +13,7 @@ use acacia_script_manifest::editor::{
     ManagedTypeDeclaration, MenuItemDeclaration, NodeCreationDeclaration, ShortcutDeclaration,
     EDITOR_HOOK_KINDS,
 };
+use alloc::borrow::Cow;
 
 /// Render the editor extensions linked into this project image.
 pub fn editor_declarations_json() -> Result<String, serde_json::Error> {
@@ -31,8 +32,7 @@ pub fn declarations_json(entries: &[EditorDeclaration]) -> Result<String, serde_
 /// the rest of the key without a second pass. Hooks then take the run order:
 /// by hook kind and `order`, ties kept in that name order.
 pub fn declarations_from(entries: &[EditorDeclaration]) -> ManagedEditorDeclarations {
-    let mut sorted: Vec<EditorDeclaration> = entries.to_vec();
-    sorted.sort_by_key(ordering_key);
+    let sorted = ordered_declarations(entries);
 
     let mut document = ManagedEditorDeclarations::default();
     let mut plugins: Vec<&'static str> = Vec::with_capacity(sorted.len());
@@ -60,6 +60,14 @@ pub fn declarations_from(entries: &[EditorDeclaration]) -> ManagedEditorDeclarat
             EditorDeclarationKind::Overlay(overlay) => document.overlays.push(overlay_of(overlay)),
             EditorDeclarationKind::ComponentEditor(editor) => {
                 document.component_editors.push(component_editor_of(editor));
+            }
+            EditorDeclarationKind::FieldDrawer(drawer) => {
+                document.field_drawers.push(
+                    acacia_script_manifest::editor::FieldDrawerDeclaration {
+                        attribute: crate::inspector_attribute_key(drawer.attribute),
+                        drawer_type: drawer.drawer_type.into(),
+                    },
+                );
             }
             EditorDeclarationKind::BuildProcessor(processor) => {
                 document
@@ -89,10 +97,17 @@ pub fn declarations_from(entries: &[EditorDeclaration]) -> ManagedEditorDeclarat
     document
 }
 
+#[doc(hidden)]
+pub fn ordered_declarations(entries: &[EditorDeclaration]) -> Vec<&EditorDeclaration> {
+    let mut sorted: Vec<_> = entries.iter().collect();
+    sorted.sort_by_cached_key(|entry| ordering_key(entry));
+    sorted
+}
+
 /// The total order the document is emitted in: kind first (so one sort fills
 /// every list), then the declaration's own identity, then the declaring plugin
 /// so two plugins claiming one id still order the same way on every link.
-fn ordering_key(entry: &EditorDeclaration) -> (u8, &'static str, &'static str, &'static str) {
+fn ordering_key(entry: &EditorDeclaration) -> (u8, Cow<'static, str>, &'static str, &'static str) {
     let (kind, primary, secondary) = match &entry.kind {
         EditorDeclarationKind::Window(window) => (0, window.id, ""),
         EditorDeclarationKind::Command(command) => (1, command.id, ""),
@@ -109,6 +124,13 @@ fn ordering_key(entry: &EditorDeclaration) -> (u8, &'static str, &'static str, &
         EditorDeclarationKind::Hook(hook) => (12, hook.type_name, hook.method),
         EditorDeclarationKind::GizmoDrawer(drawer) => (13, drawer.type_name, drawer.method),
         EditorDeclarationKind::SettingsPage(page) => (14, page.path, ""),
+        EditorDeclarationKind::FieldDrawer(drawer) => (15, drawer.attribute, drawer.drawer_type),
+    };
+    let primary = match entry.kind {
+        EditorDeclarationKind::FieldDrawer(drawer) => {
+            Cow::Owned(crate::inspector_attribute_key(drawer.attribute))
+        }
+        _ => Cow::Borrowed(primary),
     };
     (kind, primary, secondary, entry.plugin)
 }

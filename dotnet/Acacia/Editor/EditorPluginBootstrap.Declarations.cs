@@ -17,7 +17,7 @@ public static partial class EditorPluginBootstrap
         IReadOnlyList<EditorHookEntry> hooks,
         IReadOnlyList<GizmoDrawerEntry> gizmos,
         IReadOnlyList<SettingsPageEntry> settingsPages,
-        IReadOnlyList<ComponentEditorDeclaration> componentEditors,
+        ComponentEditorRegistry inspectors,
         IReadOnlyList<Type> buildProcessors,
         IReadOnlyList<Type> assetPostprocessors) =>
         new(
@@ -30,7 +30,8 @@ public static partial class EditorPluginBootstrap
             AssetActionRegistry.GetRegisteredActions().Select(ToDto).ToArray(),
             AssetPreviewProviderRegistry.GetRegisteredProviders().Select(ToDto).ToArray(),
             EditorOverlayRegistry.GetRegisteredOverlays().Select(ToDto).ToArray(),
-            componentEditors,
+            inspectors.Declarations,
+            inspectors.FieldDrawerDeclarations,
             buildProcessors.Select(ToTypeDto).ToArray(),
             assetPostprocessors.Select(ToTypeDto).ToArray(),
             hooks.Select(ToDto).ToArray(),
@@ -160,7 +161,7 @@ public static partial class EditorPluginBootstrap
 /// The editor assemblies a startup session loads after Acacia.Editor: the
 /// configured plugin packages, then the open project's script assembly.
 /// </summary>
-internal sealed record EditorPluginPaths(IReadOnlyList<string> Packages, string? Project)
+internal sealed record EditorPluginPaths(IReadOnlyList<string> Packages, string? Project, EditorWindowStateLocation? State = null)
 {
     public static EditorPluginPaths None { get; } = new(Array.Empty<string>(), null);
 
@@ -178,6 +179,7 @@ internal sealed record EditorStartupDeclarations(
     IReadOnlyList<AssetPreviewProviderDeclaration> AssetPreviewProviders,
     IReadOnlyList<EditorOverlayDeclaration> Overlays,
     IReadOnlyList<ComponentEditorDeclaration> ComponentEditors,
+    IReadOnlyList<FieldDrawerDeclaration> FieldDrawers,
     IReadOnlyList<ManagedTypeDeclaration> BuildProcessors,
     IReadOnlyList<ManagedTypeDeclaration> AssetPostprocessors,
     IReadOnlyList<EditorHookDeclaration> Hooks,
@@ -248,11 +250,6 @@ internal sealed record EditorOverlayDeclaration(
     string Id,
     string Title,
     bool DefaultDisplay);
-
-/// <summary>The <c>ComponentEditor&lt;T&gt;</c> a session uses for one component type, by descriptor key.</summary>
-internal sealed record ComponentEditorDeclaration(
-    string ComponentType,
-    string EditorType);
 
 internal sealed record ComponentTypeDeclaration(
     string StableId,

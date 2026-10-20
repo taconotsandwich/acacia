@@ -42,7 +42,7 @@ impl Tools {
         session.set_component_manifest(acacia_editor_manifest::build_builtin_manifest().unwrap());
         let services = crate::startup::tests::services_for_session(session);
         let document = CoreClrDeclarationProducer
-            .startup_declarations(Some(&assembly), &|_| Ok(()))
+            .startup_declarations(Some(&assembly), None, &|_| Ok(()))
             .unwrap();
         services
             .install_extensions(LoadedEditorDeclarations::from_provider(

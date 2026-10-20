@@ -1,5 +1,5 @@
 use super::*;
-use quote::quote;
+use quote::{quote, ToTokens};
 
 #[test]
 fn replication_requires_a_script_and_a_known_policy() {
@@ -340,6 +340,22 @@ fn field_inspector_arguments_parse() {
             "bitmask {:?}",
             names.iter().map(syn::LitStr::value).collect::<Vec<_>>()
         ),
+        FieldAttr::Inspector(inspector) => {
+            let arguments = inspector.arguments.iter().map(|(name, value)| {
+                let value = match value {
+                    InspectorLit::Bool(value) => value.to_string(),
+                    InspectorLit::Int(value) => format!("{value}i"),
+                    InspectorLit::Float(value) => format!("{value}f"),
+                    InspectorLit::Str(text) => format!("{:?}", text.value()),
+                };
+                format!(" {name}={value}")
+            });
+            format!(
+                "inspector {}{}",
+                inspector.ty.to_token_stream(),
+                arguments.collect::<String>()
+            )
+        }
     };
 
     let parsed = fields(quote!(#[field(
@@ -379,6 +395,27 @@ fn field_inspector_arguments_parse() {
             .map(summary)
             .collect::<Vec<_>>(),
         ["file_path Some(\"*.png\")", "bitmask []"]
+    );
+    let inspected = fields(quote!(#[field(
+        inspector = RangeSlider { max: 90.0, step: -0.5, notches: -3, label: "Arc", snap: true },
+        inspector = Wide,
+        inspector = attributes::Wide {},
+        inspector = Reach { max: 5.0, ..Default::default() }
+    )]))
+    .unwrap();
+    assert_eq!(
+        inspected[0]
+            .attributes
+            .iter()
+            .map(summary)
+            .collect::<Vec<_>>(),
+        [
+            "inspector RangeSlider max=90f step=-0.5f notches=-3i label=\"Arc\" snap=true",
+            "inspector Wide",
+            "inspector attributes :: Wide",
+            "inspector Reach max=5f",
+        ],
+        "each attribute type once, with the fields its literal gives"
     );
     let replicated = fields(quote!(#[replicated] #[field(tooltip = "Synced.")])).unwrap();
     assert!(replicated[0].replicated);
@@ -424,6 +461,38 @@ fn field_inspector_arguments_parse() {
             "duplicate `range`",
         ),
         (quote!(#[field(hide)] #[field(hide)]), "duplicate `hide`"),
+        (
+            quote!(#[field(inspector = Slider(1.0))]),
+            "`inspector` takes an `#[inspector_attribute]` type",
+        ),
+        (
+            quote!(#[field(inspector = "Slider")]),
+            "`inspector` takes an `#[inspector_attribute]` type",
+        ),
+        (
+            quote!(#[field(inspector = Slider { max })]),
+            "takes a bool, integer, float or string literal",
+        ),
+        (
+            quote!(#[field(inspector = Slider { max: LIMIT })]),
+            "takes a bool, integer, float or string literal",
+        ),
+        (
+            quote!(#[field(inspector = Slider { snap: -true })]),
+            "takes a bool, integer, float or string literal",
+        ),
+        (
+            quote!(#[field(inspector = Slider { max: 1e999 })]),
+            "must be finite",
+        ),
+        (
+            quote!(#[field(inspector = Wide, inspector = Wide {})]),
+            "`inspector` names `Wide` twice",
+        ),
+        (
+            quote!(#[field(inspector = Wide)] #[field(inspector = Wide)]),
+            "`inspector` names `Wide` twice",
+        ),
     ] {
         let error = match fields(marker.clone()) {
             Err(error) => error.to_string(),

@@ -52,7 +52,7 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
     let assembly = build_fixture_assembly(&dotnet, fixture.path(), &source);
     let producer = CoreClrDeclarationProducer;
     let first = producer
-        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .startup_declarations(Some(&assembly), None, &|_| Ok(()))
         .unwrap();
     assert!(first
         .commands
@@ -77,7 +77,7 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
     );
     dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
     let next = producer
-        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .startup_declarations(Some(&assembly), None, &|_| Ok(()))
         .unwrap();
     assert!(!next
         .commands
@@ -111,7 +111,7 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
     );
     dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
     let error = producer
-        .startup_declarations(Some(&assembly), &|candidate| {
+        .startup_declarations(Some(&assembly), None, &|candidate| {
             let mut composed = candidate.clone();
             let mut rust = ManagedEditorDeclarations::default();
             rust.commands.push(
@@ -143,7 +143,7 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
     );
     dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
     let invalid = producer
-        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .startup_declarations(Some(&assembly), None, &|_| Ok(()))
         .unwrap();
     assert!(!invalid
         .windows
@@ -163,7 +163,9 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
         "Invalid declaration"
     );
 
-    let without_plugin = producer.startup_declarations(None, &|_| Ok(())).unwrap();
+    let without_plugin = producer
+        .startup_declarations(None, None, &|_| Ok(()))
+        .unwrap();
     assert!(!without_plugin
         .commands
         .iter()
@@ -229,7 +231,7 @@ fn rejected_managed_rebuild_preserves_uninvoked_private_dependency() {
         .join(format!("bin/Debug/net10.0/{FIXTURE_ASSEMBLY}.dll"));
     let producer = CoreClrDeclarationProducer;
     producer
-        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .startup_declarations(Some(&assembly), None, &|_| Ok(()))
         .unwrap();
     assert!(!marker.exists());
 
@@ -243,11 +245,13 @@ fn rejected_managed_rebuild_preserves_uninvoked_private_dependency() {
     );
     dotnet_build(&project, fixture.path(), &[]);
     assert!(producer
-        .startup_declarations(Some(&assembly), &|_| {
+        .startup_declarations(Some(&assembly), None, &|_| {
             Err(ManagedEditorLoadError::Project("rejected".into()))
         })
         .is_err());
     execute_command("fixture.reload.keep").unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "original helper");
-    producer.startup_declarations(None, &|_| Ok(())).unwrap();
+    producer
+        .startup_declarations(None, None, &|_| Ok(()))
+        .unwrap();
 }

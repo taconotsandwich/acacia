@@ -9,6 +9,7 @@ public partial class SourceGeneratorTests
         #nullable enable
         using System;
         using System.Collections.Generic;
+        using System.Linq;
         using System.Reflection;
 
         namespace Acacia.Editor
@@ -71,14 +72,19 @@ public partial class SourceGeneratorTests
 
             public sealed class EditorWindowField
             {
-                public EditorWindowField(Type declaringType, string name)
+                public EditorWindowField(string declaringType, string name, string schema)
                 {
                     DeclaringType = declaringType;
                     Name = name;
                 }
 
-                public Type DeclaringType { get; }
+                public string DeclaringType { get; }
                 public string Name { get; }
+            }
+
+            public sealed class EditorWindowCodec
+            {
+                public EditorWindowCodec(Func<Windows.EditorWindow, byte[]> capture, Action<Windows.EditorWindow, byte[]> restore) { }
             }
 
             public sealed class EditorDeclarationTable
@@ -119,9 +125,9 @@ public partial class SourceGeneratorTests
                 public void NodeCreation(string commandId, string menuPath, string displayName, int order) =>
                     Entries.Add($"create {commandId}|{menuPath}|{displayName}|{order}");
 
-                public void Window(Type windowType, Func<Acacia.Editor.Windows.EditorWindow>? create, EditorWindowField[] fields, Windows.EditorWindowDescriptor? descriptor = null)
+                public void Window(Type windowType, Func<Acacia.Editor.Windows.EditorWindow>? create, EditorWindowField[] fields, EditorWindowCodec codec, Windows.EditorWindowDescriptor? descriptor = null)
                 {
-                    Entries.Add($"window {windowType.FullName} {(create is null ? "fixed" : "creatable")} [{string.Join(",", Array.ConvertAll(fields, field => field.DeclaringType.Name + "." + field.Name))}]");
+                    Entries.Add($"window {windowType.FullName} {(create is null ? "fixed" : "creatable")} [{string.Join(",", Array.ConvertAll(fields, field => field.DeclaringType.Split('.').Last() + "." + field.Name))}]");
                     if (descriptor is not null)
                         Entries.Add($"declared {descriptor.Id}|{descriptor.Title}|{descriptor.Category}|{descriptor.DefaultDockArea}|{descriptor.Instances}");
                 }
@@ -145,6 +151,12 @@ public partial class SourceGeneratorTests
                     string editorType,
                     Func<Acacia.Editor.Inspection.ComponentEditor> create) =>
                     Entries.Add($"componentEditor {componentType} {editorType} {create().GetType().FullName}");
+
+                public void FieldDrawer(
+                    string attribute,
+                    string drawerType,
+                    Func<Acacia.Editor.Inspection.FieldDrawer> create) =>
+                    Entries.Add($"fieldDrawer {attribute} {drawerType} {create().GetType().FullName}");
 
                 public void BuildProcessor(Type processorType, int order, Func<Acacia.Editor.Build.BuildProcessor> create)
                 {
@@ -310,6 +322,14 @@ public partial class SourceGeneratorTests
         {
             public abstract class ComponentEditor { }
             public abstract class ComponentEditor<T> : ComponentEditor where T : class { }
+            public abstract class FieldDrawer { }
+
+            [AttributeUsage(AttributeTargets.Class, Inherited = false)]
+            public sealed class CustomFieldDrawerAttribute : Attribute
+            {
+                public CustomFieldDrawerAttribute(Type attributeType) { AttributeType = attributeType; }
+                public Type AttributeType { get; }
+            }
         }
 
         namespace Acacia.Editor.Build

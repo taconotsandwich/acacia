@@ -15,9 +15,12 @@ pub trait DeclarationProducer {
     /// Load (or reload) the startup declarations. `extra_plugin_assembly` is the
     /// open project's compiled script assembly, when it already exists, so a
     /// producer can pick up plugin types the project itself defines.
+    /// `window_state` supplies that project's identity and injected storage;
+    /// `None` keeps metadata-only and fixture sessions off the filesystem.
     fn startup_declarations(
         &self,
         extra_plugin_assembly: Option<&Path>,
+        window_state: Option<&super::EditorWindowStateLocation>,
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError>;
 }
@@ -30,9 +33,10 @@ impl DeclarationProducer for CoreClrDeclarationProducer {
     fn startup_declarations(
         &self,
         extra_plugin_assembly: Option<&Path>,
+        window_state: Option<&super::EditorWindowStateLocation>,
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
-        coreclr_startup_declarations(extra_plugin_assembly, validate)
+        coreclr_startup_declarations(extra_plugin_assembly, window_state, validate)
     }
 }
 

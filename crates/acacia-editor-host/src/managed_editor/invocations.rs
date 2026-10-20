@@ -19,6 +19,9 @@ pub struct ExtensionInvocations {
     gizmos: Vec<ExtensionProvider>,
     tools: BTreeMap<String, Result<ExtensionProvider, String>>,
     component_editors: BTreeMap<String, Result<ExtensionProvider, String>>,
+    overlays: BTreeMap<String, Result<ExtensionProvider, String>>,
+    settings_pages: BTreeMap<String, Result<ExtensionProvider, String>>,
+    field_drawers: BTreeMap<String, Result<ExtensionProvider, String>>,
 }
 
 /// Producer ownership belongs to the loaded session, not the declaration artifact.
@@ -27,6 +30,7 @@ pub struct LoadedEditorDeclarations {
     pub document: ManagedEditorDeclarations,
     pub invocations: ExtensionInvocations,
     pub rust_image: Option<acacia_project::native_plugins::editor_image::EditorImage>,
+    pub(crate) window_state: Option<super::WindowStateRead>,
 }
 
 impl LoadedEditorDeclarations {
@@ -45,6 +49,15 @@ impl LoadedEditorDeclarations {
         for tool in &document.tools {
             insert(&mut invocations.tools, &tool.id, Ok(provider));
         }
+        for overlay in &document.overlays {
+            insert(&mut invocations.overlays, &overlay.id, Ok(provider));
+        }
+        for page in &document.settings_pages {
+            invocations
+                .settings_pages
+                .entry(page.path.clone())
+                .or_insert(Ok(provider));
+        }
         for editor in &document.component_editors {
             insert(
                 &mut invocations.component_editors,
@@ -52,10 +65,18 @@ impl LoadedEditorDeclarations {
                 Ok(provider),
             );
         }
+        for drawer in &document.field_drawers {
+            insert(
+                &mut invocations.field_drawers,
+                &drawer.attribute,
+                Ok(provider),
+            );
+        }
         Self {
             document,
             invocations,
             rust_image: None,
+            window_state: None,
         }
     }
 
@@ -72,6 +93,9 @@ impl LoadedEditorDeclarations {
         if other.rust_image.is_some() {
             self.rust_image = other.rust_image;
         }
+        if other.window_state.is_some() {
+            self.window_state = other.window_state;
+        }
         self.invocations.coreclr |= other.invocations.coreclr;
         for (id, provider) in other.invocations.commands {
             insert(&mut self.invocations.commands, &id, provider);
@@ -80,11 +104,23 @@ impl LoadedEditorDeclarations {
             insert(&mut self.invocations.windows, &id, provider);
         }
         self.invocations.gizmos.extend(other.invocations.gizmos);
+        for (id, provider) in other.invocations.overlays {
+            insert(&mut self.invocations.overlays, &id, provider);
+        }
+        for (path, provider) in other.invocations.settings_pages {
+            self.invocations
+                .settings_pages
+                .entry(path)
+                .or_insert(provider);
+        }
         for (id, provider) in other.invocations.tools {
             insert(&mut self.invocations.tools, &id, provider);
         }
         for (id, provider) in other.invocations.component_editors {
             insert(&mut self.invocations.component_editors, &id, provider);
+        }
+        for (id, provider) in other.invocations.field_drawers {
+            insert(&mut self.invocations.field_drawers, &id, provider);
         }
         Ok(())
     }
@@ -135,14 +171,60 @@ impl ExtensionInvocations {
         resolve(&self.tools, id, "tool")
     }
 
-    /// The descriptor keys of the component types whose `ComponentEditor<T>`
-    /// runs in the managed session. A Rust plugin declares its component
-    /// editors as metadata only.
-    pub fn managed_component_editors(&self) -> impl Iterator<Item = &str> {
+    pub fn component_editor(&self, component_type: &str) -> Result<ExtensionProvider, String> {
+        resolve(&self.component_editors, component_type, "component editor")
+    }
+    pub fn field_drawer(&self, attribute: &str) -> Result<ExtensionProvider, String> {
+        resolve(&self.field_drawers, attribute, "field drawer")
+    }
+
+    pub fn overlay(&self, id: &str) -> Result<ExtensionProvider, String> {
+        resolve(&self.overlays, id, "overlay")
+    }
+    pub fn settings_page(&self, path: &str) -> Result<ExtensionProvider, String> {
+        resolve(&self.settings_pages, path, "settings page")
+    }
+    pub(crate) fn register_overlays(
+        &mut self,
+        overlays: &[super::EditorOverlayDeclaration],
+        owner: ExtensionProvider,
+    ) -> Result<(), String> {
+        for overlay in overlays {
+            if self
+                .overlays
+                .get(&overlay.id)
+                .is_some_and(|provider| *provider != Ok(owner))
+            {
+                return Err(format!(
+                    "Editor overlay '{}' is already owned by another provider",
+                    overlay.id
+                ));
+            }
+        }
+        for overlay in overlays {
+            self.overlays.insert(overlay.id.clone(), Ok(owner));
+        }
+        Ok(())
+    }
+
+    pub fn component_editors(&self, rust_executable: bool) -> impl Iterator<Item = &str> {
         self.component_editors
             .iter()
-            .filter(|(_, provider)| matches!(provider, Ok(ExtensionProvider::CoreClr)))
+            .filter(move |(_, provider)| {
+                matches!(provider, Ok(ExtensionProvider::CoreClr))
+                    || rust_executable && matches!(provider, Ok(ExtensionProvider::Rust))
+            })
             .map(|(component_type, _)| component_type.as_str())
+    }
+
+    pub fn field_drawers(&self, rust_executable: bool) -> impl Iterator<Item = &str> {
+        self.field_drawers
+            .iter()
+            .filter(move |(_, provider)| {
+                matches!(provider, Ok(ExtensionProvider::CoreClr))
+                    || rust_executable && matches!(provider, Ok(ExtensionProvider::Rust))
+            })
+            .map(|(attribute, _)| attribute.as_str())
     }
 }
 

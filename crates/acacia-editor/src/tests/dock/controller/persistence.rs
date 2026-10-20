@@ -1,6 +1,44 @@
 use super::*;
 
 #[test]
+fn registered_managed_panels_round_trip_without_requiring_closed_panels() {
+    use crate::dock::controller::ManagedPanelDescriptor;
+    let project = tempfile::tempdir().unwrap();
+    let user = tempfile::tempdir().unwrap();
+    let paths = AcaciaPaths::from_root(user.path());
+    let descriptors = || {
+        [
+            "managed",
+            "managed:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "closed",
+        ]
+        .into_iter()
+        .map(|id| ManagedPanelDescriptor {
+            id: id.into(),
+            title: id.into(),
+            closable: true,
+            role: PanelRole::Tool,
+            default_region: Region::Right,
+            default_floating: false,
+        })
+        .collect()
+    };
+    let mut first = DockState::with_paths(paths.clone());
+    first.set_managed_panels(descriptors());
+    first.bind_project(project.path().to_path_buf()).unwrap();
+    first.open_or_select_panel("managed");
+    first.open_or_select_panel("managed:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+    assert!(first.float_panel("managed:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+    first.save().unwrap();
+    let mut second = DockState::with_paths(paths);
+    second.set_managed_panels(descriptors());
+    second.bind_project(project.path().to_path_buf()).unwrap();
+    assert!(second.is_panel_mounted("managed"));
+    assert!(second.is_floating("managed:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+    assert!(!second.is_panel_mounted("closed"));
+}
+
+#[test]
 fn bind_project_persists_and_restores_across_sessions() {
     let root = std::env::temp_dir().join(format!("acacia-dock-bind-{}", std::process::id()));
     let project = root.join("project");

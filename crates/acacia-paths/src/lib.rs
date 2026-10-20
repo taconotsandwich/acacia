@@ -177,6 +177,14 @@ impl AcaciaPaths {
             .join("scene-view.toml")
     }
 
+    /// Which viewport overlays the user shows or hides in the project at
+    /// `project_root`.
+    pub fn viewport_overlays_file(&self, project_root: &Path) -> PathBuf {
+        self.project_state_dir(project_root)
+            .join("editor")
+            .join("viewport-overlays.toml")
+    }
+
     /// The current user's settings for the project at `project_root`, kept
     /// outside the project.
     pub fn project_settings_dir(&self, project_root: &Path) -> PathBuf {

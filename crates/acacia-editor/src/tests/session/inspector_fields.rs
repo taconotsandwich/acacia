@@ -346,3 +346,131 @@ fn a_missing_script_icon_warns_and_shows_the_default() {
         "{warnings:?}"
     );
 }
+
+const SLIDER: &str = "script://GameAssembly/Game.RangeSliderAttribute";
+
+/// A session whose node carries the `Game.Health` script: its `Range` field
+/// carries the project's `RangeSlider` attribute and its `Speed` field none.
+fn session_with_slider_field() -> EditorSession {
+    let field = |name: &str| {
+        let mut field =
+            acacia_api_desc::FieldDescriptor::new(name, acacia_api_desc::FieldType::F32);
+        field.display_name = name.to_string();
+        field
+    };
+    let mut range = field("Range");
+    range.attributes.push(acacia_api_desc::FieldAttribute {
+        name: SLIDER.to_string(),
+        arguments: serde_json::json!({ "min": 0.0, "max": 90.0 }),
+    });
+    let mut health = crate::state::ScriptBehaviorEntry::managed(
+        "Game.Health",
+        "Health",
+        1,
+        0,
+        crate::state::ScriptDimension::General,
+    )
+    .unwrap();
+    health.descriptor.fields = vec![range, field("Speed")];
+    let mut state = EditorState::default();
+    state.set_project("Inspector", "/tmp/inspector-field-drawer", "Loaded");
+    state.set_script_behavior_manifest(vec![health], None);
+    let mut node = Node::new("a", "A");
+    node.scripts.insert(
+        "Game.Health".to_string(),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
+    );
+    state.set_nodes(vec![node]);
+    state.select_node("a");
+    EditorSession::from_state(state)
+}
+
+/// The rows of the Health section below its header, as (kind, field key,
+/// key, label, value).
+fn health_rows(session: &EditorSession) -> Vec<(String, String, String, String, String)> {
+    panel(session)
+        .rows
+        .into_iter()
+        .filter(|row| row.component == "Game.Health" && row.editor_kind != "section-header")
+        .map(|row| (row.editor_kind, row.field_key, row.key, row.name, row.value))
+        .collect()
+}
+
+/// A field carrying an attribute a `FieldDrawer` draws is a section of its
+/// own, and the GUI the drawer builds for it shows in place of the field's
+/// row; a GUI without a document leaves the row.
+#[test]
+fn field_drawer_replaces_the_row_for_its_attribute() {
+    use crate::presentation::inspector::component_gui_row_key;
+    use crate::session::{ComponentEditorGui, ComponentEditorSection, DrawnField};
+
+    let mut session = session_with_slider_field();
+    assert!(
+        session.component_editor_sections().is_empty(),
+        "no drawer draws the slider yet"
+    );
+    let defaults = health_rows(&session);
+    assert_eq!(
+        defaults
+            .iter()
+            .map(|(_, field, ..)| field.as_str())
+            .collect::<Vec<_>>(),
+        ["", "Range", "Speed"],
+        "the Script row, then the fields"
+    );
+
+    session.replace_field_drawers([SLIDER.to_string()]);
+    let section = ComponentEditorSection {
+        node_id: "a".to_string(),
+        component_type: "script://GameAssembly/Game.Health".to_string(),
+        field: Some(DrawnField {
+            path: "Range".to_string(),
+            label: "Range".to_string(),
+            attribute: SLIDER.to_string(),
+            arguments: serde_json::json!({ "min": 0.0, "max": 90.0 }),
+        }),
+    };
+    assert_eq!(
+        session.component_editor_sections(),
+        std::slice::from_ref(&section)
+    );
+    assert_eq!(
+        section.id(),
+        "field-drawer:a|script://GameAssembly/Game.Health|Range"
+    );
+
+    let mut show = |document: Option<&str>| {
+        session.set_component_editor_guis(vec![ComponentEditorGui {
+            section: section.clone(),
+            document: document.map(str::to_string),
+            default_fields: None,
+            instance: 1,
+        }]);
+        health_rows(&session)
+    };
+    let drawn = show(Some("assets/editor/RangeSlider.html"));
+    assert_eq!(
+        drawn,
+        [
+            defaults[0].clone(),
+            (
+                "component-gui".to_string(),
+                section.id(),
+                component_gui_row_key(&section.id()),
+                "Range".to_string(),
+                "assets/editor/RangeSlider.html".to_string(),
+            ),
+            defaults[2].clone(),
+        ]
+    );
+    assert_eq!(
+        show(None),
+        defaults,
+        "a GUI without a document keeps the row"
+    );
+
+    session.replace_field_drawers(Vec::new());
+    assert!(session.component_editor_sections().is_empty());
+    assert!(session.component_editor_guis().is_empty());
+    assert_eq!(health_rows(&session), defaults);
+}

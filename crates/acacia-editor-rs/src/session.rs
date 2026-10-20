@@ -15,6 +15,8 @@ pub struct EditorPluginSession {
     stopping: Cell<bool>,
     tools: tools::Tools,
     pub(crate) windows: Rc<crate::window::Windows>,
+    panels: Rc<crate::panels::Panels>,
+    inspectors: crate::inspectors::Inspectors,
 }
 
 impl EditorPluginSession {
@@ -22,7 +24,8 @@ impl EditorPluginSession {
         Self::with_transport(move |request| match request {
             crate::native::HostRequest::Editor { api, arguments } => host(&api, arguments),
             crate::native::HostRequest::ClaimToken => {
-                static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+                static NEXT: std::sync::atomic::AtomicU64 =
+                    std::sync::atomic::AtomicU64::new(1 << 63);
                 Ok(serde_json::json!(NEXT
                     .try_update(
                         std::sync::atomic::Ordering::Relaxed,
@@ -41,9 +44,14 @@ impl EditorPluginSession {
         let context = EditorContext::new(Rc::new(host));
         let windows = Rc::new(crate::window::Windows::new(context.clone()));
         context.set_windows(Rc::downgrade(&windows));
+        let panels = Rc::new(crate::panels::Panels::new(context.clone()));
+        context.set_panels(Rc::downgrade(&panels));
+        let inspectors = crate::inspectors::Inspectors::new(context.clone());
         Self {
             context,
             windows,
+            panels,
+            inspectors,
             active: Cell::new(true),
             stopping: Cell::new(false),
             tools: tools::Tools::default(),
@@ -101,6 +109,8 @@ impl EditorPluginSession {
         let mut failures = self.run_hooks("codeDeinitializing");
         failures.extend(self.context.with(|| self.windows.retire()));
         failures.extend(self.context.with(|| self.tools.disable()));
+        failures.extend(self.context.with(|| self.inspectors.retire()));
+        failures.extend(self.context.with(|| self.panels.retire()));
         failures.extend(self.run_hooks("codeUnloading"));
         failures.extend(self.context.events.clear());
         self.active.set(false);
@@ -112,6 +122,10 @@ impl EditorPluginSession {
             return Err("The Rust editor session has unloaded".into());
         }
         self.context.with(|| match operation {
+            "guiOwns" if arguments["owner"]["kind"] == "inspector" => self.inspectors.call("inspectorOwns", arguments),
+            operation if operation.starts_with("inspector") || operation == "componentHook" => self.inspectors.call(operation, arguments),
+            "guiOwns" if arguments["owner"]["kind"] == "window" => self.windows.call("windowOwns", &serde_json::json!({"id": arguments["owner"]["id"], "instance": arguments["instance"], "canvas": arguments["canvas"]})),
+            operation if operation.starts_with("overlay") || operation.starts_with("settings") || matches!(operation, "guiOwns" | "panelFailures") => self.panels.call(operation, arguments),
             operation if operation.starts_with("window") => self.windows.call(operation, arguments),
             "gizmos" => crate::gizmos::draw_batch(arguments),
             "hooks" => Ok(serde_json::json!(

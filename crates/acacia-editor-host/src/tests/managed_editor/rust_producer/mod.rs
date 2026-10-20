@@ -14,6 +14,7 @@ fn the_linked_rust_plugin_declares_one_of_each_kind() {
     assert_eq!(document.asset_preview_providers.len(), 1);
     assert_eq!(document.overlays.len(), 1);
     assert_eq!(document.component_editors.len(), 1);
+    assert_eq!(document.field_drawers.len(), 1);
     assert_eq!(document.build_processors.len(), 1);
     assert_eq!(document.asset_postprocessors.len(), 1);
     assert_eq!(document.hooks.len(), 1);
@@ -114,6 +115,7 @@ fn the_emitted_document_carries_the_managed_field_names() {
         "assetPreviewProviders",
         "overlays",
         "componentEditors",
+        "fieldDrawers",
         "buildProcessors",
         "assetPostprocessors",
         "hooks",

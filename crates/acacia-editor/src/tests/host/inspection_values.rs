@@ -218,3 +218,137 @@ fn set_value_writes_an_array_of_tables_and_undo_restores_it() {
         "one SetValue is one undo step"
     );
 }
+
+const TURRET: &str = "script://GameAssembly/Game.Turret";
+
+/// A turret's component editor: it refuses a negative `Count` and keeps
+/// `Doubled` at twice it.
+#[derive(Debug)]
+struct TurretEditor;
+
+impl crate::session::ComponentEditorHooks for TurretEditor {
+    fn run(
+        &mut self,
+        hook: crate::session::ComponentEditorHook<'_>,
+        target: &crate::session::ComponentEditorTarget<'_>,
+    ) -> Result<crate::session::ComponentEditorOutcome, String> {
+        use crate::session::{ComponentEditorHook, ComponentEditorRefusal, ComponentFieldEdit};
+        let count = target
+            .values
+            .get("Count")
+            .and_then(acacia_binary::Value::as_integer)
+            .unwrap_or_default();
+        let mut outcome = crate::session::ComponentEditorOutcome::default();
+        match hook {
+            ComponentEditorHook::Validate { .. } if count < 0 => {
+                outcome.refusal = Some(ComponentEditorRefusal {
+                    message: "Count must not be negative.".to_string(),
+                    fixed: false,
+                });
+            }
+            ComponentEditorHook::Changed { .. } => outcome.edits.push(ComponentFieldEdit {
+                path: "Doubled".to_string(),
+                value: (count * 2).to_string(),
+            }),
+            _ => {}
+        }
+        Ok(outcome)
+    }
+}
+
+/// A host whose node `a` carries a turret script with a component editor.
+fn turret_host() -> EditorFixture {
+    let field = |name: &str| {
+        acacia_api_desc::FieldDescriptor::new(name, FieldType::I32).with_display_name(name)
+    };
+    let mut turret = crate::state::ScriptBehaviorEntry::managed(
+        "Game.Turret",
+        "Turret",
+        1,
+        0,
+        crate::state::ScriptDimension::General,
+    )
+    .unwrap();
+    turret.descriptor.fields = vec![field("Count"), field("Doubled")];
+    let mut state = EditorState::default();
+    state.set_script_behavior_manifest(vec![turret], None);
+    let mut node = Node::new("a", "A");
+    node.scripts.insert(
+        "Game.Turret".to_string(),
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([
+            ("Count".to_string(), acacia_binary::Value::Integer(1)),
+            ("Doubled".to_string(), acacia_binary::Value::Integer(2)),
+        ])),
+    );
+    state.set_nodes(vec![node]);
+    let mut session = EditorSession::from_state(state);
+    session.replace_component_editors([TURRET.to_string()], Some(Box::new(TurretEditor)));
+    EditorFixture::with_session(session)
+}
+
+fn turret_request(api: &str, path: &str) -> EditorHostRequest {
+    EditorHostRequest::new(format!("Acacia.Editor.Inspection.Inspector.{api}"))
+        .with_argument("node", "a".into())
+        .with_argument(
+            "componentType",
+            object([
+                ("stableId", TURRET.to_string().into()),
+                ("displayName", TURRET.to_string().into()),
+            ]),
+        )
+        .with_argument("path", path.into())
+}
+
+fn turret_count(value: i64) -> EditorHostValue {
+    object([
+        ("kind", "Int64".into()),
+        ("int64Value", EditorHostValue::I64(value)),
+    ])
+}
+
+fn stored_turret(host: &EditorFixture) -> (i64, i64) {
+    let snapshot = host.session.snapshot();
+    let script = &snapshot.nodes[0].scripts["Game.Turret"];
+    let field = |name: &str| script.get(name).and_then(acacia_binary::Value::as_integer);
+    (field("Count").unwrap(), field("Doubled").unwrap())
+}
+
+/// GetValue and SetValue reach a script's top-level fields by its
+/// descriptor key, and write them as the field's default row does: the
+/// script's component editor validates and follows up the edit, which is
+/// one undo step.
+#[test]
+fn set_value_on_a_script_field_runs_its_component_editor_in_one_undo_step() {
+    let mut host = turret_host();
+    let get = host.dispatch(turret_request("GetValue", "Count"));
+    assert_eq!(get.value, Some(turret_count(1)), "{get:?}");
+
+    let set =
+        host.dispatch(turret_request("SetValue", "Count").with_argument("value", turret_count(4)));
+    assert!(set.is_success(), "{set:?}");
+    assert_eq!(stored_turret(&host), (4, 8));
+    let get = host.dispatch(turret_request("GetValue", "Doubled"));
+    assert_eq!(get.value, Some(turret_count(8)), "{get:?}");
+
+    let refused =
+        host.dispatch(turret_request("SetValue", "Count").with_argument("value", turret_count(-3)));
+    assert!(!refused.is_success(), "Validate refuses a negative count");
+    assert_eq!(stored_turret(&host), (4, 8));
+    let structured = object([
+        ("kind", "Array".into()),
+        ("items", EditorHostValue::List(Vec::new())),
+    ]);
+    let nested =
+        host.dispatch(turret_request("SetValue", "Count").with_argument("value", structured));
+    assert!(!nested.is_success(), "a script field takes a single value");
+    let missing = host.dispatch(turret_request("GetValue", "Count.x"));
+    assert!(!missing.is_success(), "only top-level fields are reached");
+
+    let undo = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"));
+    assert!(undo.is_success(), "{undo:?}");
+    assert_eq!(stored_turret(&host), (1, 2));
+    assert!(
+        !host.session.snapshot().can_undo,
+        "one SetValue is one undo step"
+    );
+}

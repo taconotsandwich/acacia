@@ -18,6 +18,7 @@ use super::schema::{
     inspector_context_value, missing_component_manifest_response, property_reference_value,
     property_value_for_field,
 };
+use super::script_values::{script_of, script_value};
 use super::scripts::node_scripts_value;
 use crate::host::{object, string_arg};
 use crate::state::{EditorPanelSnapshot, EditorStateError};
@@ -179,6 +180,9 @@ pub(in crate::host) fn inspector_get_value(
         Ok(path) => path,
         Err(response) => return response,
     };
+    if let Some(script) = script_of(snapshot, &component) {
+        return script_value(snapshot, &entity, script, &path);
+    }
     if !snapshot.component_manifest_available {
         return missing_component_manifest_response();
     }

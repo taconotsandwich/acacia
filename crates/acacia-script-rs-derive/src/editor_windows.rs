@@ -120,22 +120,7 @@ fn registration(attr: TokenStream, item: &TokenStream) -> syn::Result<TokenStrea
         .items
         .push(syn::parse2(quote!(const HAS_UPDATE: bool = #updating;))?);
     if let Some(fields) = fields {
-        if input.items.iter().any(|item| matches!(item, ImplItem::Fn(method) if method.sig.ident == "capture_fields" || method.sig.ident == "restore_fields")) {
-            return Err(syn::Error::new_spanned(input, "Use fields or custom capture/restore methods, not both"));
-        }
-        let keys: Vec<_> = fields.iter().map(ToString::to_string).collect();
-        input.items.push(syn::parse2(quote! {
-            fn capture_fields(&self) -> ::core::result::Result<::acacia_editor_rs::Value, ::std::string::String> {
-                let values = [#((#keys.into(), ::acacia_editor_rs::__private::serde_json::to_value(&self.#fields).map_err(|error| error.to_string())?),)*].into_iter().collect();
-                Ok(::acacia_editor_rs::Value::Object(values))
-            }
-        })?);
-        input.items.push(syn::parse2(quote! {
-            fn restore_fields(&mut self, _fields: &::acacia_editor_rs::Value) -> ::core::result::Result<(), ::std::string::String> {
-                #(if let Some(value) = _fields.get(#keys) { self.#fields = ::acacia_editor_rs::__private::serde_json::from_value(value.clone()).map_err(|error| error.to_string())?; })*
-                Ok(())
-            }
-        })?);
+        crate::editor_window_state::window_fields(&mut input, fields)?;
     }
     let Some(id) = id else {
         return Ok(quote!(#input));

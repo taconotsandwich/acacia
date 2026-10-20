@@ -352,8 +352,7 @@ namespace Acacia.SourceGenerator
                     string[] paramNames = attr.AttributeConstructor?.Parameters
                         .Select(parameter => parameter.Name)
                         .ToArray() ?? Array.Empty<string>();
-                    string fullName = attrClass.ToDisplayString(ClrTypeFormat).Replace("global::", string.Empty);
-                    result.Add(FieldAttributeFrom(ScriptDescriptorKey(fullName), attr, paramNames, includeNamed: true));
+                    result.Add(FieldAttributeFrom(InspectorAttributeKey(attrClass), attr, paramNames, includeNamed: true));
                 }
             }
             return result;

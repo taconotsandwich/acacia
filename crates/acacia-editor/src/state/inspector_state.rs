@@ -161,6 +161,7 @@ impl EditorState {
             // The state owns no job queue; the session overrides this with the
             // live jobs in `EditorSession::snapshot`.
             jobs: Vec::new(),
+            component_editor_guis: Vec::new(),
             script_reload_state: crate::session::ScriptReloadState::Idle,
             script_change_policy: crate::session::ScriptChangePolicy::ReloadAndContinue,
             // Reading the selected timeline's source needs the project dir, which
@@ -306,19 +307,25 @@ impl EditorState {
         sections
     }
 
-    /// Toggle a section's collapsed state (pure UI state, not undoable).
+    /// Toggle a section's collapsed state (pure UI state, not undoable). A
+    /// settings page's header opens the page, or leaves it when it is open.
     pub fn toggle_section_fold(&mut self, fold_key: &str) {
+        if self.toggle_settings_page(fold_key) {
+            return;
+        }
         if !self.collapsed_sections.remove(fold_key) {
             self.collapsed_sections.insert(fold_key.to_string());
         }
     }
 
-    /// Collapse or expand every section of the selected node.
+    /// Collapse or expand every section of the selected node. Collapsing
+    /// them leaves the open settings page.
     pub fn set_all_sections_folded(&mut self, collapsed: bool) {
         if !collapsed {
             self.collapsed_sections.clear();
             return;
         }
+        self.settings_page = None;
         for section in self.current_inspector_sections() {
             self.collapsed_sections.insert(section.fold_key);
         }

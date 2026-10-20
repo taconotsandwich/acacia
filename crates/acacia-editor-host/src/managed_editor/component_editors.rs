@@ -1,16 +1,19 @@
 //! Runs `ComponentEditor<T>` hooks in the managed startup session. Each hook
 //! is one JSON request to `InvokeComponentEditor`: the hook, the component's
 //! descriptor key, the changed field path and the component's values; the
-//! reply carries the fields the hook set and, from `Validate`, a refusal.
+//! reply carries the fields the hook set, from `Validate` a refusal and,
+//! from `GetFrameBounds`, the bounds. The Inspector's sections for component
+//! editors and field drawers are shown the same way.
 
 use acacia_editor::session::{
-    ComponentEditorHook, ComponentEditorHooks, ComponentEditorOutcome, ComponentEditorRefusal,
-    ComponentEditorTarget, ComponentFieldEdit,
+    ComponentEditorGui, ComponentEditorHook, ComponentEditorHooks, ComponentEditorOutcome,
+    ComponentEditorRefusal, ComponentEditorSection, ComponentEditorTarget, ComponentFieldEdit,
+    ComponentFrameBounds, DefaultFields,
 };
 
 use super::{
-    bootstrap, live_host::DetachedHostScope, paths::resolve_dotnet_dir, required_file_for_invoke,
-    shared_managed_editor_host, ManagedEditorInvokeError,
+    bootstrap, invoke_startup_json, live_host::DetachedHostScope, paths::resolve_dotnet_dir,
+    required_file_for_invoke, shared_managed_editor_host, ManagedEditorInvokeError,
 };
 
 type InvokeComponentEditorFn = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32;
@@ -41,6 +44,7 @@ pub(super) fn request_json(
         ComponentEditorHook::Added => ("added", None),
         ComponentEditorHook::Validate { changed } => ("validate", Some(changed)),
         ComponentEditorHook::Changed { changed } => ("changed", Some(changed)),
+        ComponentEditorHook::FrameBounds => ("frameBounds", None),
     };
     let values = serde_json::to_value(target.values)
         .map_err(|error| format!("The component's values could not be encoded: {error}"))?;
@@ -83,7 +87,143 @@ pub(super) fn parse_reply(reply: &str) -> Result<ComponentEditorOutcome, String>
                 .ok_or_else(|| invalid("'fixed' is not a boolean"))?,
         }),
     };
-    Ok(ComponentEditorOutcome { edits, refusal })
+    let frame_bounds = match &reply["frameBounds"] {
+        serde_json::Value::Null => None,
+        bounds => {
+            let vector = |field: &str| -> Result<[f32; 3], String> {
+                let values = bounds[field]
+                    .as_array()
+                    .filter(|values| values.len() == 3)
+                    .ok_or_else(|| invalid(&format!("'{field}' is not three numbers")))?;
+                let mut vector = [0.0; 3];
+                for (slot, value) in vector.iter_mut().zip(values) {
+                    *slot = value
+                        .as_f64()
+                        .map(|value| value as f32)
+                        .filter(|value| value.is_finite())
+                        .ok_or_else(|| {
+                            invalid(&format!("'{field}' is not three finite numbers"))
+                        })?;
+                }
+                Ok(vector)
+            };
+            let extents = vector("extents")?;
+            if extents.iter().any(|extent| *extent < 0.0) {
+                return Err(invalid("'extents' is negative"));
+            }
+            Some(ComponentFrameBounds {
+                center: vector("center")?,
+                extents,
+            })
+        }
+    };
+    Ok(ComponentEditorOutcome {
+        edits,
+        refusal,
+        frame_bounds,
+    })
+}
+
+/// Have the component editors and field drawers of the managed startup
+/// session show the Inspector's `sections`: those no longer listed go, and
+/// each new one builds its GUI. Returns what each shows, in the same order.
+/// Call with the live host entered and no session borrow held, since editor
+/// code calls back into the session.
+pub(crate) fn show_component_editor_sections(
+    sections: &[ComponentEditorSection],
+) -> Result<Vec<ComponentEditorGui>, ManagedEditorInvokeError> {
+    let request =
+        section_request_json(sections).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    let layouts = invoke_startup_json("ShowStartupComponentEditorSections", &request)?;
+    section_guis(sections, layouts).map_err(ManagedEditorInvokeError::InvalidResult)
+}
+
+/// The request that shows `sections`.
+pub(crate) fn section_request_json(
+    sections: &[ComponentEditorSection],
+) -> serde_json::Result<String> {
+    let request = sections
+        .iter()
+        .map(|section| SectionRequest {
+            id: section.id(),
+            node: &section.node_id,
+            component_type: &section.component_type,
+            field: section.field.as_ref().map(|field| FieldRequest {
+                path: &field.path,
+                label: &field.label,
+                attribute: &field.attribute,
+                arguments: &field.arguments,
+            }),
+        })
+        .collect::<Vec<_>>();
+    serde_json::to_string(&request)
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SectionRequest<'a> {
+    id: String,
+    node: &'a str,
+    component_type: &'a str,
+    /// The field a drawer draws; absent for a component editor's section.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    field: Option<FieldRequest<'a>>,
+}
+
+#[derive(serde::Serialize)]
+struct FieldRequest<'a> {
+    path: &'a str,
+    label: &'a str,
+    attribute: &'a str,
+    arguments: &'a serde_json::Value,
+}
+
+/// What the managed side says one section shows.
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SectionLayout {
+    pub id: String,
+    pub document: Option<String>,
+    pub default_fields: Option<String>,
+    pub instance: u64,
+}
+
+pub(crate) fn section_guis(
+    sections: &[ComponentEditorSection],
+    layouts: Vec<SectionLayout>,
+) -> Result<Vec<ComponentEditorGui>, String> {
+    if layouts.len() != sections.len() {
+        return Err(format!(
+            "{} sections were shown but {} came back",
+            sections.len(),
+            layouts.len()
+        ));
+    }
+    sections
+        .iter()
+        .zip(layouts)
+        .map(|(section, layout)| {
+            if layout.id != section.id() {
+                return Err(format!(
+                    "section '{}' came back as '{}'",
+                    section.id(),
+                    layout.id
+                ));
+            }
+            let default_fields = match layout.default_fields.as_deref() {
+                None => None,
+                Some("before") => Some(DefaultFields::BeforeDocument),
+                Some("after") => Some(DefaultFields::AfterDocument),
+                Some(other) => return Err(format!("'{other}' is not where default fields go")),
+            };
+            Ok(ComponentEditorGui {
+                section: section.clone(),
+                document: layout.document,
+                default_fields,
+                instance: layout.instance,
+            })
+        })
+        .collect()
 }
 
 fn invoke(request: &str) -> Result<String, ManagedEditorInvokeError> {

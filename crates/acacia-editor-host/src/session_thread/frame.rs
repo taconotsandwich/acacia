@@ -232,6 +232,13 @@ impl SessionState {
             changed = true;
             services.sync_viewport_overlays();
         }
+        // The Inspector showing a component whose type has an editor has the
+        // editor build its GUI here, which runs its managed CreateInspectorGUI
+        // and may change the session.
+        if !services.component_editor_guis_settled() {
+            changed = true;
+            services.sync_component_editor_guis();
+        }
         // The managed session follows the active tool, which runs a declared
         // tool's OnActivated or OnWillBeDeactivated, and the active tool draws
         // before the viewport renders. Either may change the session.

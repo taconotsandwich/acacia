@@ -172,8 +172,14 @@ impl Fields {
         let mut shown = Vec::new();
         if let (Some(view), Some([scroll, height])) = (view, self.viewport) {
             // Unmeasured rows use the 26px estimate; rows measure 24 to 34px.
-            // Cover either bound while virtualization settles its cache.
-            let first = (scroll.max(0.0) / 34.0).floor() as usize;
+            // Cover either bound while virtualization settles its cache. A
+            // component editor's GUI is as tall as its document, so above
+            // one no row can be told off the scroll.
+            let first = if rows.iter().any(|row| row.editor_kind == "component-gui") {
+                0
+            } else {
+                (scroll.max(0.0) / 34.0).floor() as usize
+            };
             let end = ((scroll.max(0.0) + height) / 24.0).ceil() as usize + 3;
             shown.extend(rows.iter().copied().take(end).skip(first.saturating_sub(3)));
             for row in shown

@@ -95,6 +95,38 @@ fn conflicting_providers_cannot_dispatch_by_load_order() {
 }
 
 #[test]
+fn duplicate_settings_paths_keep_the_first_in_one_provider_and_reject_cross_provider_conflicts() {
+    let page = || super::super::EditorSettingsPageDeclaration {
+        path: "Project/Shared".into(),
+        scope: "project".into(),
+        keywords: vec![],
+    };
+    for (first, second) in [
+        (ExtensionProvider::Rust, ExtensionProvider::CoreClr),
+        (ExtensionProvider::CoreClr, ExtensionProvider::Rust),
+    ] {
+        let document = || ManagedEditorDeclarations {
+            settings_pages: vec![page()],
+            ..Default::default()
+        };
+        let mut duplicated = document();
+        duplicated.settings_pages.push(page());
+        let mut loaded = LoadedEditorDeclarations::from_provider(duplicated, first);
+        assert!(loaded
+            .append(
+                LoadedEditorDeclarations::from_provider(document(), second),
+                "first",
+                "second"
+            )
+            .is_err());
+        assert_eq!(
+            loaded.invocations.settings_page("Project/Shared"),
+            Ok(first)
+        );
+    }
+}
+
+#[test]
 fn only_managed_component_editors_run_their_hooks() {
     let editors = |component_type: &str, provider| {
         LoadedEditorDeclarations::from_provider(
@@ -119,8 +151,47 @@ fn only_managed_component_editors_run_their_hooks() {
     assert_eq!(
         loaded
             .invocations
-            .managed_component_editors()
+            .component_editors(false)
             .collect::<Vec<_>>(),
         ["managed"]
     );
+}
+
+#[test]
+fn only_managed_field_drawers_draw() {
+    let drawers = |attribute: &str, provider| {
+        LoadedEditorDeclarations::from_provider(
+            ManagedEditorDeclarations {
+                field_drawers: vec![super::super::FieldDrawerDeclaration {
+                    attribute: attribute.into(),
+                    drawer_type: format!("{attribute}.Drawer"),
+                }],
+                ..Default::default()
+            },
+            provider,
+        )
+    };
+    let mut loaded = drawers("managed", ExtensionProvider::CoreClr);
+    loaded
+        .append(
+            drawers("rust", ExtensionProvider::Rust),
+            "managed editor",
+            "Rust editor",
+        )
+        .unwrap();
+    assert_eq!(
+        loaded.invocations.field_drawers(false).collect::<Vec<_>>(),
+        ["managed"]
+    );
+    let mut session = acacia_editor::session::EditorSession::from_state(
+        acacia_editor::state::EditorState::default(),
+    );
+    crate::managed_editor::apply_startup_component_editors(&mut session, &loaded, None);
+    assert_eq!(session.field_drawers(), ["managed"]);
+    crate::managed_editor::apply_startup_component_editors(
+        &mut session,
+        &LoadedEditorDeclarations::default(),
+        None,
+    );
+    assert!(session.field_drawers().is_empty());
 }

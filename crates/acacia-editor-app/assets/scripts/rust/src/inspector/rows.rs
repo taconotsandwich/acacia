@@ -54,8 +54,15 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
     let prepare = kind == "ui-authoring-action-row";
     let actions = kind == "inspector-actions";
     let ui_element = kind == "ui-element";
-    let field =
-        !(section || ui_section || foldout || style_section || prepare || actions || ui_element);
+    let gui = kind == "component-gui";
+    let field = !(section
+        || ui_section
+        || foldout
+        || style_section
+        || prepare
+        || actions
+        || ui_element
+        || gui);
     let array = kind == "array-header";
     let toggle = matches!(kind, "bool" | "toggle" | "node-asset-bool");
     let reference = matches!(kind, "asset" | "node");
@@ -86,6 +93,8 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
                 "actions"
             } else if ui_element {
                 "ui-element"
+            } else if gui {
+                "component-gui"
             } else {
                 ""
             },
@@ -152,6 +161,7 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
             },
         )
         .text("tooltip", field_tooltip(kind, row))
+        .flag("component-gui", gui)
         .flag("collapsed", row.collapsed)
         .flag("expanded", !row.collapsed)
         .text("x", &row.value_x)

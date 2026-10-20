@@ -30,6 +30,10 @@ mod snapshot_errors;
     feature = "editor-package-acacia-ui"
 ))]
 mod undo_scope;
+mod window_initialization;
+mod window_restart;
+mod window_restart_dock;
+mod window_serialization;
 mod windows;
 
 use super::*;
@@ -48,6 +52,13 @@ const FIXTURE_PLUGIN_SOURCE: &str = include_str!("fixture_plugin.cs");
 /// the declaration's `typeName` is made of.
 const FIXTURE_BUILD_PROCESSOR_SOURCE: &str = include_str!("fixture_build_processor.cs");
 const FIXTURE_ASSET_POSTPROCESSOR_SOURCE: &str = include_str!("fixture_asset_postprocessor.cs");
+
+#[test]
+fn declaration_differential_rejects_an_omitted_field_drawer() {
+    let mut document = rust_fixture::declarations();
+    document.field_drawers.clear();
+    assert!(std::panic::catch_unwind(|| assert_one_declaration_of_each_kind(&document)).is_err());
+}
 
 /// The same extension declared in C# and in Rust must produce the same document.
 ///
@@ -101,6 +112,7 @@ fn assert_one_declaration_of_each_kind(added: &ManagedEditorDeclarations) {
         ("assetPreviewProviders", added.asset_preview_providers.len()),
         ("overlays", added.overlays.len()),
         ("componentEditors", added.component_editors.len()),
+        ("fieldDrawers", added.field_drawers.len()),
         ("buildProcessors", added.build_processors.len()),
         ("assetPostprocessors", added.asset_postprocessors.len()),
         ("hooks", added.hooks.len()),
@@ -164,6 +176,11 @@ fn added_declarations(
             &with_fixture.component_editors,
             &builtin.component_editors,
             |entry| entry.component_type.clone(),
+        ),
+        field_drawers: added(
+            &with_fixture.field_drawers,
+            &builtin.field_drawers,
+            |entry| entry.attribute.clone(),
         ),
         build_processors: added(
             &with_fixture.build_processors,

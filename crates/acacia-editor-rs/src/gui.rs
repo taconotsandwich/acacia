@@ -13,6 +13,11 @@ use std::{
     rc::Rc,
 };
 
+mod owner;
+pub(crate) use owner::GuiOwner;
+#[doc(hidden)]
+pub use owner::Surface;
+
 type ClearActions = Rc<dyn Fn() -> Vec<String>>;
 
 #[doc(hidden)]
@@ -48,22 +53,28 @@ impl UiAction<'_> {
 type ActionHandler<T> = Rc<dyn Fn(&mut T, &EditorGui<T>, UiAction<'_>) -> Result<(), String>>;
 type Handlers<T> = Rc<RefCell<Vec<(String, ActionHandler<T>)>>>;
 
-pub struct EditorGui<T: EditorWindow> {
-    window: WindowHandle,
+pub struct EditorGui<T: 'static> {
+    owner: GuiOwner,
     state: Rc<GuiState>,
     handlers: Handlers<T>,
 }
-impl<T: EditorWindow> Clone for EditorGui<T> {
+impl<T: 'static> Clone for EditorGui<T> {
     fn clone(&self) -> Self {
         Self {
-            window: self.window.clone(),
+            owner: self.owner.clone(),
             state: self.state.clone(),
             handlers: self.handlers.clone(),
         }
     }
 }
-impl<T: EditorWindow> EditorGui<T> {
+impl<T: 'static> EditorGui<T> {
+    pub(crate) fn check(&self) -> Result<(), String> {
+        self.owner.check()
+    }
     pub(crate) fn new(window: WindowHandle, state: Rc<GuiState>) -> Self {
+        Self::for_owner(GuiOwner::Window(window), state)
+    }
+    pub(crate) fn for_owner(owner: GuiOwner, state: Rc<GuiState>) -> Self {
         let handlers: Handlers<T> = Default::default();
         let weak = Rc::downgrade(&handlers);
         *state.clear.borrow_mut() = Some(Rc::new(move || {
@@ -82,29 +93,26 @@ impl<T: EditorWindow> EditorGui<T> {
                 .collect()
         }));
         Self {
-            window,
+            owner,
             state,
             handlers,
         }
     }
-    pub fn window(&self) -> &WindowHandle {
-        &self.window
-    }
     pub fn presentation(&self) -> Result<UiPresentation, String> {
-        self.window.check()?;
+        self.owner.check()?;
         let canvas = self.state.canvas.get();
         if canvas == 0 {
             return Err("The editor UI canvas has not been mounted yet".into());
         }
         Ok(UiPresentation {
-            window: self.window.clone(),
+            owner: self.owner.clone(),
             state: self.state.clone(),
             canvas,
             last_error: Rc::new(Cell::new(None)),
         })
     }
     pub fn load(&self, path: &str) -> Result<(), String> {
-        self.window.check()?;
+        self.owner.check()?;
         if path.trim().is_empty()
             || path.starts_with('/')
             || path.contains('\\')
@@ -122,7 +130,7 @@ impl<T: EditorWindow> EditorGui<T> {
         element: &str,
         handler: impl Fn(&mut T, &EditorGui<T>, UiAction<'_>) -> Result<(), String> + 'static,
     ) -> Result<(), String> {
-        self.window.check()?;
+        self.owner.check()?;
         if element.trim().is_empty() {
             return Err("An action element id must not be empty".into());
         }
@@ -132,10 +140,10 @@ impl<T: EditorWindow> EditorGui<T> {
         Ok(())
     }
     pub fn request_repaint(&self) -> Result<(), String> {
-        self.window.repaint()
+        self.owner.repaint()
     }
     pub(crate) fn dispatch(&self, window: &mut T, action: UiAction<'_>) -> Result<(), String> {
-        self.window.check()?;
+        self.owner.check()?;
         let id = action.authored_id()?;
         let handlers: Vec<_> = self
             .handlers
@@ -145,7 +153,7 @@ impl<T: EditorWindow> EditorGui<T> {
             .map(|(_, handler)| handler.clone())
             .collect();
         for handler in handlers {
-            self.window.check()?;
+            self.owner.check()?;
             let result = crate::session::catch_callback(|| handler(window, self, action));
             let dropped = crate::session::catch_callback(|| {
                 drop(handler);
@@ -160,21 +168,30 @@ impl<T: EditorWindow> EditorGui<T> {
 
 #[derive(Clone)]
 pub struct UiPresentation {
-    window: WindowHandle,
+    owner: GuiOwner,
     state: Rc<GuiState>,
     canvas: u64,
     last_error: Rc<Cell<Option<UiCommandError>>>,
 }
 
+impl<T: EditorWindow> EditorGui<T> {
+    pub fn window(&self) -> &WindowHandle {
+        match &self.owner {
+            GuiOwner::Window(window) => window,
+            GuiOwner::Surface(_) => panic!("This GUI belongs to a panel, not a window"),
+        }
+    }
+}
+
 impl UiPresentation {
     fn reach(&self, operation: PresentationOperation) -> Result<serde_json::Value, String> {
-        self.window.check()?;
+        self.owner.check()?;
         if self.state.canvas.get() != self.canvas {
             return Err("The editor UI presentation has been remounted".into());
         }
         EditorContext::current()?.transport(HostRequest::Presentation {
-            window: self.window.id().into(),
-            instance: self.window.instance(),
+            owner: self.owner.target(),
+            instance: self.owner.instance(),
             canvas: self.canvas,
             operation,
         })

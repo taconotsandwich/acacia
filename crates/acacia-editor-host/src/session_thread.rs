@@ -69,7 +69,9 @@ mod presentation;
 #[cfg(feature = "editor-package-acacia-ui")]
 pub use presentation::forward_presentation;
 #[cfg(feature = "editor-package-acacia-ui")]
-pub use presentation::EditorWindowCanvases;
+pub use presentation::{
+    EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, OverlayCanvasMap,
+};
 mod submit;
 mod thumbnails;
 pub use thumbnails::{AssetThumbnails, WantedThumbnails};

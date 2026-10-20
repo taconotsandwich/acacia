@@ -1,0 +1,29 @@
+use acacia_editor_rs::{field_drawer, FieldDrawer, FieldHandle, EditorGui, PropertyValue, ui::UiActionKind};
+#[derive(Default)]
+struct Range;
+#[field_drawer(drawer_attributes::RangeSlider)]
+impl FieldDrawer for Range {
+    fn create_field_gui(&mut self, gui: &EditorGui<Self>, field: &FieldHandle) -> Result<(),String> {
+        if field.component() != "script://Rust/drawer_game::Turret" || field.path() != "arc" || field.display_name() != "Arc" || field.argument::<String>("label")? != "Arc" || field.has_argument("snap") { return Err("Incorrect Rust field or arguments".into()); }
+        let max = field.argument::<f64>("max")?;
+        if field.get_value()? != (PropertyValue::Double { value: 0.0 }) { return Err("Incorrect Rust field value".into()); }
+        let field = field.clone();
+        gui.load("assets/editor/Turret.html")?;
+        gui.on_action("turret-fire", move |_,gui,action| {
+            if action.event.kind == UiActionKind::Click {
+                assert!(field.set_value(PropertyValue::Array {items:vec![]}).is_err());
+                field.set_value(PropertyValue::Double {value:max})?;
+                if field.get_value()? != (PropertyValue::Double {value:max}) { return Err("Rust field did not change".into()); }
+                let p = gui.presentation()?;
+                if let Some(status)=p.find_element("turret-status")? { p.set_text(status,"fired")?; }
+            }
+            Ok(())
+        })
+    }
+}
+#[derive(Default)]
+struct Later;
+#[field_drawer(drawer_attributes::Alternate)]
+impl FieldDrawer for Later {
+    fn create_field_gui(&mut self, _: &EditorGui<Self>, _: &FieldHandle) -> Result<(),String> { Err("A later attribute must not win".into()) }
+}

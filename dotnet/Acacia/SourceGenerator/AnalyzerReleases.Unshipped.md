@@ -38,3 +38,4 @@ ACACIA402 | Acacia.Morphs | Error | Duplicate morph binding managed type
 ACACIA501 | Acacia.Audio | Error | Invalid audio mixer configuration
 ACACIA601 | Acacia.Testing | Error | Invalid project test declaration
 ACACIA701 | Acacia.Editor | Error | Invalid editor declaration
+ACACIA702 | Acacia.Editor | Error | Unsupported editor window state

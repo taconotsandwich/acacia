@@ -210,8 +210,14 @@ impl EditorState {
         let label_name = node.label_for_status();
         let mut after = self.current_world_state();
         if self.expansion.contains_key(&node.id) {
-            let (root, overrides) =
-                self.instance_overrides_holding(&node.id, node, &next_node, script)?;
+            let (root, overrides) = Self::instance_overrides_holding(
+                &self.nodes,
+                &self.expansion,
+                &node.id,
+                node,
+                &next_node,
+                script,
+            )?;
             after.nodes[root].overrides = overrides;
             after.nodes[root].refresh_inspector_fields();
         } else {

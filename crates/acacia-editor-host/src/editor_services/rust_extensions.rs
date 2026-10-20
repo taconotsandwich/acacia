@@ -5,6 +5,8 @@ use std::{
 
 use serde_json::Value;
 
+pub(super) mod persistence;
+
 use super::EditorServices;
 use crate::{
     builds::BuildStage,
@@ -60,9 +62,11 @@ impl EditorServices {
     pub(super) fn replace_rust_editor(
         &self,
         image: Option<Rc<acacia_editor_rs::LoadedEditorImage>>,
+        saved: Option<crate::managed_editor::WindowStateRead>,
     ) {
         self.shutdown_rust_editor();
-        let state = self.rust_window_reload.borrow_mut().take();
+        let reload = self.rust_window_reload.borrow_mut().take();
+        let state = self.restore_rust_window_state(reload, saved);
         if let Some(image) = image {
             *self.rust_editor.borrow_mut() = Some(Rc::clone(&image));
             // SAFETY: The process owns this callback for the entire editor
@@ -80,6 +84,15 @@ impl EditorServices {
     pub(super) fn shutdown_rust_editor(&self) {
         let old = self.rust_editor.borrow().clone();
         if let Some(old) = old {
+            if self.rust_window_reload.borrow().is_null() {
+                match old.call("windowCapture", Value::Null, None) {
+                    Ok(state) => {
+                        self.report_rust_result(Ok(state["failures"].clone()));
+                        self.persist_rust_window_state(&state);
+                    }
+                    Err(error) => self.report_rust_result(Err(error)),
+                }
+            }
             self.report_rust_result(old.call("shutdown", Value::Null, None));
         }
         self.rust_editor.borrow_mut().take();
@@ -94,6 +107,7 @@ impl EditorServices {
                 .call("windowCapture", Value::Null, None)
                 .map_err(crate::managed_editor::ManagedEditorLoadError::Project)?;
             self.report_rust_result(Ok(state["failures"].clone()));
+            self.persist_rust_window_state(&state);
             *self.rust_window_reload.borrow_mut() = state;
             self.editor_events.disconnect();
             self.render.set_extension_gizmos(None);
@@ -102,7 +116,7 @@ impl EditorServices {
         Ok(())
     }
 
-    fn report_rust_result(&self, result: Result<Value, String>) {
+    pub(super) fn report_rust_result(&self, result: Result<Value, String>) {
         let failures = strings(result).unwrap_or_else(|error| vec![error]);
         for failure in failures {
             self.session.borrow_mut().push_console_entry(

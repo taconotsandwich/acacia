@@ -6,6 +6,7 @@ pub(crate) mod declaration_differential;
 mod project_reload;
 mod rust_fixture;
 mod rust_producer;
+mod window_state;
 
 #[test]
 fn parses_managed_node_declarations() {
@@ -66,6 +67,7 @@ fn rejects_unknown_node_dimension() {
         asset_preview_providers: Vec::new(),
         overlays: Vec::new(),
         component_editors: Vec::new(),
+        field_drawers: Vec::new(),
         build_processors: Vec::new(),
         asset_postprocessors: Vec::new(),
         hooks: Vec::new(),
@@ -180,6 +182,7 @@ impl DeclarationProducer for FixedJsonProducer {
     fn startup_declarations(
         &self,
         _extra_plugin_assembly: Option<&Path>,
+        _window_state: Option<&super::EditorWindowStateLocation>,
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
         let declarations = parse_declarations(self.0)?;
@@ -192,7 +195,9 @@ impl DeclarationProducer for FixedJsonProducer {
 fn a_producer_yields_the_same_declarations_as_the_direct_parse() {
     let producer: &dyn DeclarationProducer = &FixedJsonProducer(PRODUCER_FIXTURE_JSON);
 
-    let produced = producer.startup_declarations(None, &|_| Ok(())).unwrap();
+    let produced = producer
+        .startup_declarations(None, None, &|_| Ok(()))
+        .unwrap();
     let parsed_directly = parse_declarations(PRODUCER_FIXTURE_JSON).unwrap();
 
     assert_eq!(produced, parsed_directly);

@@ -56,6 +56,7 @@ namespace Acacia.SourceGenerator
             public readonly List<EditorToolModel> Tools = new List<EditorToolModel>();
             public readonly List<EditorImporterModel> Importers = new List<EditorImporterModel>();
             public readonly List<EditorComponentEditorModel> ComponentEditors = new List<EditorComponentEditorModel>();
+            public readonly List<EditorFieldDrawerModel> FieldDrawers = new List<EditorFieldDrawerModel>();
             public readonly List<EditorProcessorModel> BuildProcessors = new List<EditorProcessorModel>();
             public readonly List<EditorProcessorModel> AssetPostprocessors = new List<EditorProcessorModel>();
 
@@ -73,6 +74,7 @@ namespace Acacia.SourceGenerator
                 && Tools.Count == 0
                 && Importers.Count == 0
                 && ComponentEditors.Count == 0
+                && FieldDrawers.Count == 0
                 && BuildProcessors.Count == 0
                 && AssetPostprocessors.Count == 0;
         }
@@ -99,12 +101,12 @@ namespace Acacia.SourceGenerator
         // it, and the fields a reload keeps as (declaring type, field name).
         private sealed class EditorWindowModel
         {
-            public EditorWindowModel(string typeName, string codeName, bool creatable, List<KeyValuePair<string, string>> fields, string? descriptor)
+            public EditorWindowModel(string typeName, string codeName, bool creatable, WindowCodecModel codec, string? descriptor)
             {
                 TypeName = typeName;
                 CodeName = codeName;
                 Creatable = creatable;
-                Fields = fields;
+                Codec = codec;
                 Descriptor = descriptor;
             }
 
@@ -112,7 +114,7 @@ namespace Acacia.SourceGenerator
             public string CodeName { get; }
             public bool Creatable { get; }
             public string? Descriptor { get; }
-            public List<KeyValuePair<string, string>> Fields { get; }
+            public WindowCodecModel Codec { get; }
         }
 
         private static void RegisterEditorDeclarations(IncrementalGeneratorInitializationContext context)
@@ -131,12 +133,15 @@ namespace Acacia.SourceGenerator
                     spc.AddSource(
                         "EditorDeclarations.g.cs",
                         SourceText.From(BuildEditorDeclarations(result), Encoding.UTF8));
+                    if (result.Windows.Count != 0)
+                        spc.AddSource("EditorWindowCodecs.g.cs", SourceText.From(BuildWindowCodecs(result), Encoding.UTF8));
                 }
             });
         }
 
         private static EditorDeclarationScan ScanEditorDeclarations(Compilation compilation)
         {
+            compilation = compilation.WithOptions(compilation.Options.WithMetadataImportOptions(MetadataImportOptions.All));
             if (compilation.GetTypeByMetadataName(EditorTableType) is null)
             {
                 return EditorDeclarationScan.Empty;
@@ -147,6 +152,8 @@ namespace Acacia.SourceGenerator
             INamedTypeSymbol? settingsPageBase = compilation.GetTypeByMetadataName(EditorSettingsNamespace + ".SettingsPage");
             INamedTypeSymbol? toolBase = compilation.GetTypeByMetadataName(EditorAuthoringNamespace + ".EditorTool");
             INamedTypeSymbol? componentEditorBase = compilation.GetTypeByMetadataName(ComponentEditorBase);
+            INamedTypeSymbol? fieldDrawerBase = compilation.GetTypeByMetadataName(FieldDrawerBase);
+            INamedTypeSymbol? fieldDrawerAttribute = compilation.GetTypeByMetadataName(CustomFieldDrawerAttributeName);
             INamedTypeSymbol? buildProcessorBase = compilation.GetTypeByMetadataName(BuildProcessorType);
             INamedTypeSymbol? assetPostprocessorBase = compilation.GetTypeByMetadataName(AssetPostprocessorType);
             var scan = new EditorDeclarationScan();
@@ -172,6 +179,11 @@ namespace Acacia.SourceGenerator
                 if (componentEditorBase is not null)
                 {
                     AddComponentEditor(compilation, scan, type, componentEditorBase);
+                }
+
+                if (fieldDrawerBase is not null)
+                {
+                    AddFieldDrawer(compilation, scan, type, fieldDrawerBase, fieldDrawerAttribute);
                 }
 
                 if (buildProcessorBase is not null && InheritsFrom(type, buildProcessorBase))
@@ -215,6 +227,7 @@ namespace Acacia.SourceGenerator
             scan.Tools.Sort((left, right) => string.CompareOrdinal(left.Id, right.Id));
             scan.Importers.Sort((left, right) => string.CompareOrdinal(left.Id, right.Id));
             SortComponentEditors(scan);
+            SortFieldDrawers(scan);
             SortEditorProcessors(scan.BuildProcessors);
             SortEditorProcessors(scan.AssetPostprocessors);
             return scan;
@@ -253,10 +266,8 @@ namespace Acacia.SourceGenerator
             return false;
         }
 
-        // A window the generated code can name is listed with the fields a
-        // reload keeps, by the rule script fields follow. A generic window, or
-        // one nested out of the assembly's reach, is not listed and reopens
-        // fresh after a reload.
+        // Unsupported persistent shapes are errors, including runtime-only
+        // windows; never silently omit their fields from the generated table.
         private static void AddEditorWindow(
             Compilation compilation,
             EditorDeclarationScan scan,
@@ -271,21 +282,17 @@ namespace Acacia.SourceGenerator
                 return;
             if (OverridesWindowUpdate(type, windowBase))
                 scan.WindowUpdates.Add(MetadataFullName(type));
+            WindowCodecModel codec;
+            try { codec = BuildWindowCodec(compilation, type, windowBase); }
+            catch (WindowCodecError error)
+            {
+                scan.Diagnostics.Add(Diagnostic.Create(InvalidWindowStateRule,
+                    error.Symbol.Locations.FirstOrDefault(location => location.IsInSource) ?? type.Locations.FirstOrDefault(),
+                    error.Message));
+                return;
+            }
             if (IsInGenericType(type) || !compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
                 return;
-
-            var fields = new List<KeyValuePair<string, string>>();
-            for (INamedTypeSymbol? current = type;
-                 current is not null && !SymbolEqualityComparer.Default.Equals(current, windowBase);
-                 current = current.BaseType)
-            {
-                string declaring = current.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                foreach (IFieldSymbol field in current.GetMembers().OfType<IFieldSymbol>())
-                {
-                    if (!field.IsImplicitlyDeclared && IsSerializableAggregateField(field))
-                        fields.Add(new KeyValuePair<string, string>(declaring, field.Name));
-                }
-            }
 
             bool creatable = type.InstanceConstructors.Any(ctor =>
                 ctor.Parameters.Length == 0 && compilation.IsSymbolAccessibleWithin(ctor, compilation.Assembly));
@@ -293,7 +300,7 @@ namespace Acacia.SourceGenerator
                 MetadataFullName(type),
                 type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
                 creatable,
-                fields,
+                codec,
                 descriptor));
         }
 
@@ -410,20 +417,22 @@ namespace Acacia.SourceGenerator
             foreach (string typeName in scan.WindowUpdates)
                 sb.Append("            table.WindowUpdates(")
                     .Append(SymbolDisplay.FormatLiteral(typeName, true)).AppendLine(");");
-            foreach (EditorWindowModel window in scan.Windows)
+            for (int windowIndex = 0; windowIndex < scan.Windows.Count; windowIndex++)
             {
+                EditorWindowModel window = scan.Windows[windowIndex];
                 sb.Append("            table.Window(typeof(").Append(window.CodeName).Append("), ")
                     .Append(window.Creatable ? "static () => new " + window.CodeName + "()" : "null")
                     .AppendLine(", new global::Acacia.Editor.EditorWindowField[]")
                     .AppendLine("            {");
-                foreach (KeyValuePair<string, string> field in window.Fields)
+                foreach (WindowFieldModel field in window.Codec.Fields)
                 {
-                    sb.Append("                new global::Acacia.Editor.EditorWindowField(typeof(")
-                        .Append(field.Key).Append("), ")
-                        .Append(SymbolDisplay.FormatLiteral(field.Value, true)).AppendLine("),");
+                    sb.Append("                new global::Acacia.Editor.EditorWindowField(")
+                        .Append(JsonString(MetadataFullName(field.Field.ContainingType))).Append(", ")
+                        .Append(JsonString(field.Field.Name)).Append(", ").Append(JsonString(field.Schema)).AppendLine("),");
                 }
 
-                sb.Append("            }");
+                sb.Append("            }, new global::Acacia.Editor.EditorWindowCodec(WindowCodec_")
+                    .Append(windowIndex).Append(".Save, WindowCodec_").Append(windowIndex).Append(".Load)");
                 if (window.Descriptor is not null)
                     sb.Append(", ").Append(window.Descriptor);
                 sb.AppendLine(");");
@@ -442,6 +451,7 @@ namespace Acacia.SourceGenerator
                     .Append(editor.CodeName).AppendLine("());");
             }
 
+            AppendFieldDrawers(sb, scan);
             AppendEditorProcessors(sb, scan);
             sb.AppendLine("        }");
             sb.AppendLine("    }");

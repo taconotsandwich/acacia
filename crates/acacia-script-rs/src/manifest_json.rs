@@ -35,7 +35,9 @@ use acacia_scripting_core::field_tlv::AuthoredValue;
 use acacia_scripting_core::{ScriptReferenceField, ScriptReferenceFieldRegistry};
 
 use crate::access::AccessAxis;
-use crate::registry::records::{FieldAttribute, FieldKind, SCRIPT_ABI_REVISION};
+use crate::registry::records::{
+    FieldAttribute, FieldKind, InspectorArgument, InspectorValue, SCRIPT_ABI_REVISION,
+};
 use crate::registry::{
     DataTypeEntry, DeclaredLayoutClaim, NativeDataRegistry, NativeScriptRegistry, ScriptFieldInfo,
     ScriptTypeEntry,
@@ -212,6 +214,9 @@ fn field_json(field: &ScriptFieldInfo) -> FieldJson {
 
 /// One field attribute under the name and arguments the matching C# field
 /// attribute has in a C# script's descriptor, so the editor reads both alike.
+/// An inspector attribute keeps its derived `<crate>::<Type>` name, which the
+/// editor turns into its descriptor key, and its fields by name, or `null`
+/// when it gives none, as a C# attribute without arguments has.
 fn attribute_json(attribute: &FieldAttribute) -> FieldAttributeJson {
     let text = |key: &str, value: &str| serde_json::json!({ key: value });
     let (name, arguments) = match *attribute {
@@ -228,11 +233,31 @@ fn attribute_json(attribute: &FieldAttribute) -> FieldAttributeJson {
         FieldAttribute::FilePath(filter) => ("FilePath", text("filter", filter)),
         FieldAttribute::FolderPath => ("DirPath", serde_json::Value::Null),
         FieldAttribute::Bitmask(names) => ("Flags", serde_json::json!({ "names": names })),
+        FieldAttribute::Inspector { name, arguments } => (name, inspector_arguments(arguments)),
     };
     FieldAttributeJson {
         name: name.to_owned(),
         arguments,
     }
+}
+
+fn inspector_arguments(arguments: &[InspectorArgument]) -> serde_json::Value {
+    if arguments.is_empty() {
+        return serde_json::Value::Null;
+    }
+    let value = |value: InspectorValue| match value {
+        InspectorValue::Bool(value) => serde_json::Value::Bool(value),
+        InspectorValue::Int(value) => serde_json::Value::from(value),
+        InspectorValue::Float(value) => serde_json::Number::from_f64(value)
+            .map_or(serde_json::Value::Null, serde_json::Value::Number),
+        InspectorValue::Str(value) => serde_json::Value::String(value.to_owned()),
+    };
+    serde_json::Value::Object(
+        arguments
+            .iter()
+            .map(|argument| (argument.name.to_owned(), value(argument.value)))
+            .collect(),
+    )
 }
 
 /// An `f32` as the JSON number with its shortest decimal, the one C# writes

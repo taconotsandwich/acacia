@@ -1,18 +1,5 @@
 use super::*;
-use serde::{Deserialize, Serialize};
-
-#[derive(Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct SavedWindow {
-    id: String,
-    declaration_id: String,
-    fields: Value,
-    title: String,
-    min_size: [f32; 2],
-    max_size: [Option<f32>; 2],
-    unsaved: bool,
-    update_interval: Duration,
-}
+pub(super) use crate::native::SavedWindow;
 
 impl Windows {
     pub(crate) fn call(&self, operation: &str, arguments: &Value) -> Result<Value, String> {
@@ -24,6 +11,9 @@ impl Windows {
         };
         match operation {
             "windowStage" => {
+                self.initializing.set(true);
+                self.restoration_ready.set(false);
+                self.closed_initializing.borrow_mut().clear();
                 if !arguments.is_null() {
                     *self.deferred.borrow_mut() =
                         serde_json::from_value(arguments["windows"].clone())
@@ -95,10 +85,12 @@ impl Windows {
                     && entry.gui.canvas.get() != 0))),
             "windowCapture" => self.capture(),
             "windowRestore" => {
+                self.restoration_ready.set(true);
                 self.restore(arguments)?;
                 Ok(json!(std::mem::take(&mut *self.failures.borrow_mut())))
             }
             "windowResume" => {
+                self.restoration_ready.set(true);
                 self.restore_registered();
                 self.deferred.borrow_mut().clear();
                 let pending = std::mem::take(&mut *self.pending.borrow_mut());
@@ -112,6 +104,16 @@ impl Windows {
                         })
                     {
                         if let Err(error) = self.show(entry) {
+                            self.failures.borrow_mut().push(error);
+                        }
+                    }
+                }
+                if self.initializing.replace(false) {
+                    self.closed_initializing.borrow_mut().clear();
+                    let mut entries = self.entries();
+                    entries.sort_by_key(|entry| entry.handle.instance());
+                    for entry in entries {
+                        if let Err(error) = self.enable(&entry) {
                             self.failures.borrow_mut().push(error);
                         }
                     }
@@ -138,7 +140,7 @@ impl Windows {
                 }
                 let bytes: Vec<u8> = serde_json::from_value(self.context.transport(
                     crate::native::HostRequest::Presentation {
-                        window: id.clone(),
+                        owner: crate::native::GuiTarget::Window { id: id.clone() },
                         instance: entry.handle.instance(),
                         canvas,
                         operation: crate::native::PresentationOperation::ReadActions {
@@ -172,7 +174,7 @@ impl Windows {
             {
                 return Err("Window sizes cannot be captured because they are invalid".into());
             }
-            windows.push(SavedWindow {
+            let saved = SavedWindow {
                 id: entry.handle.id().into(),
                 declaration_id: entry.declaration.clone(),
                 fields,
@@ -187,7 +189,9 @@ impl Windows {
                 }),
                 unsaved: properties.has_unsaved_changes,
                 update_interval: properties.update_interval(),
-            });
+            };
+            saved.validate()?;
+            windows.push(saved);
         }
         Ok(
             json!({"windows": windows, "failures": std::mem::take(&mut *self.failures.borrow_mut())}),
@@ -204,6 +208,9 @@ impl Windows {
     }
 
     pub(super) fn restore_registered(&self) {
+        if !self.restoration_ready.get() {
+            return;
+        }
         let windows = std::mem::take(&mut *self.deferred.borrow_mut());
         for mut window in windows {
             let policy = self
@@ -217,19 +224,27 @@ impl Windows {
             };
             if policy == EditorWindowInstances::Single {
                 window.id = window.declaration_id.clone();
-                if self.pending.borrow().contains_key(&window.id)
-                    || self.open.borrow().contains_key(&window.id)
-                {
+                if self.pending.borrow().contains_key(&window.id) {
                     continue;
                 }
             }
+            if self.closed_initializing.borrow().contains(&window.id) {
+                continue;
+            }
             let result: Result<(), String> = (|| {
-                if self.pending.borrow().contains_key(&window.id)
-                    || self.open.borrow().contains_key(&window.id)
-                {
+                if self.pending.borrow().contains_key(&window.id) {
                     return Err("Duplicate restored window id".into());
                 }
-                let entry = self.construct(window.id, &window.declaration_id)?;
+                let existing = self.get(&window.id).filter(|entry| {
+                    self.initializing.get() && entry.declaration == window.declaration_id
+                });
+                if self.get(&window.id).is_some() && existing.is_none() {
+                    return Err("Duplicate restored window id".into());
+                }
+                let entry = match existing {
+                    Some(entry) => entry,
+                    None => self.construct(window.id, &window.declaration_id)?,
+                };
                 self.with_code(&entry, |code| code.restore(&window.fields))?;
                 {
                     let mut properties = entry.handle.properties_mut()?;
@@ -240,9 +255,11 @@ impl Windows {
                     properties.has_unsaved_changes = window.unsaved;
                     properties.set_update_interval(window.update_interval)?;
                 }
-                self.pending
-                    .borrow_mut()
-                    .insert(entry.handle.id().into(), entry);
+                if !self.current(&entry) {
+                    self.pending
+                        .borrow_mut()
+                        .insert(entry.handle.id().into(), entry);
+                }
                 Ok(())
             })();
             if let Err(error) = result {

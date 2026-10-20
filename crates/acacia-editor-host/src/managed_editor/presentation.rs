@@ -214,6 +214,10 @@ pub struct EditorDeclarationSnapshot {
     pub asset_menus: Vec<ManagedMenuEntry>,
     pub shortcuts: Vec<ShortcutEntry>,
     pub windows: Vec<RegisteredWindowView>,
+    /// The overlays each open viewport holds.
+    pub overlays: Vec<crate::editor_services::PresentedOverlay>,
+    /// The settings page Project Settings shows.
+    pub settings_page: Option<crate::editor_services::PresentedSettingsPage>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -280,6 +284,8 @@ impl EditorDeclarationSnapshot {
                 .into_iter()
                 .map(menu)
                 .collect(),
+            overlays: services.viewport_overlays(),
+            settings_page: services.settings_page(),
             shortcuts: shortcut_entries(&declarations)
                 .into_iter()
                 .map(|mut entry| {

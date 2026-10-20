@@ -1,6 +1,7 @@
 //! The live state the managed editor session reports on request: its open
-//! windows and the overlays of its open viewports. Each is one two-phase read
-//! of a JSON snapshot: a call with no buffer for the size, then one that copies.
+//! windows, the overlays of its open viewports and the settings page it
+//! shows. Each is one two-phase read of a JSON snapshot: a call with no buffer
+//! for the size, then one that copies.
 
 use std::collections::BTreeMap;
 
@@ -9,13 +10,20 @@ use serde::Deserialize;
 
 use super::{required_file_for_invoke, shared_managed_editor_host, ManagedEditorInvokeError};
 
-/// One live overlay of one open viewport, with what its `Visible` reads now.
+/// One live overlay of one open viewport, with what its `Visible` reads now
+/// and what its panel content presents.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ViewportOverlayState {
     pub viewport: String,
     pub id: String,
     pub visible: bool,
+    /// The project-relative document its `CreatePanelContent` loaded.
+    pub document: Option<String>,
+    /// How many repaints the panel content asked for.
+    pub repaints: u64,
+    /// The managed instance, unique within the editor process.
+    pub instance: u64,
 }
 
 /// What one open managed window presents through its `EditorGui`.
@@ -59,6 +67,24 @@ pub(crate) fn window_snapshot() -> Result<ManagedWindowSnapshot, ManagedEditorIn
 /// The overlays every open viewport of the managed session holds.
 pub fn viewport_overlays() -> Result<Vec<ViewportOverlayState>, ManagedEditorInvokeError> {
     read_snapshot("ReadStartupOverlays", "overlay")
+}
+
+/// The settings page the managed session shows, with what its GUI presents.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SettingsPageState {
+    pub path: String,
+    /// The project-relative document its `CreateGUI` loaded.
+    pub document: Option<String>,
+    /// How many repaints its GUI asked for.
+    pub repaints: u64,
+    /// This showing of the page, unique within the editor process.
+    pub instance: u64,
+}
+
+/// The settings page the managed session shows, if any.
+pub fn settings_page() -> Result<Option<SettingsPageState>, ManagedEditorInvokeError> {
+    read_snapshot("ReadStartupSettingsPage", "settings page")
 }
 
 fn read_snapshot<T: DeserializeOwned>(

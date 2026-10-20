@@ -1,7 +1,7 @@
 use acacia_core::Entity;
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, LocalTransform2D};
 use acacia_render3d::components::MeshFilter3D;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
 use super::camera::framed_view_height;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
@@ -35,10 +35,7 @@ impl ViewportRenderer {
     }
 
     pub(super) fn selected_entity(&self) -> Option<Entity> {
-        let node_id = self.selected_node.as_deref()?;
-        self.entity_to_node
-            .iter()
-            .find_map(|(entity, id)| (id == node_id).then_some(*entity))
+        self.entity_of(self.selected_node.as_deref()?)
     }
 
     /// World-space position of `entity` from the preview world's transforms, or
@@ -78,11 +75,7 @@ impl ViewportRenderer {
     /// entity carries no transform (a general node), which is the signal the
     /// caller uses to walk up to a frameable ancestor or no-op with a status.
     pub fn frame_node(&mut self, node_id: &str) -> bool {
-        let Some(entity) = self
-            .entity_to_node
-            .iter()
-            .find_map(|(entity, id)| (id == node_id).then_some(*entity))
-        else {
+        let Some(entity) = self.entity_of(node_id) else {
             return false;
         };
         let Some(position) = self.world_position_of(entity) else {
@@ -90,13 +83,64 @@ impl ViewportRenderer {
         };
         let bounds = self.framing_bounds(entity);
         let center = bounds.map_or(position, |(center, _)| center);
-        if self.editor_2d_view_requested() {
-            self.frame_in_2d_view(center, bounds.map(|(_, radius)| radius));
-            return true;
-        }
-        self.editor_camera
-            .frame(center, bounds.map_or(1.0, |(_, radius)| radius));
+        self.frame_at(center, bounds.map(|(_, radius)| radius));
         true
+    }
+
+    /// Frame node `node_id` by a box in its own space, with `center` and
+    /// half-size `extents`, as a component editor gives it; a 2D node reads
+    /// their x and y. Returns false when the id resolves to no loaded entity
+    /// or the entity carries no transform.
+    pub fn frame_node_bounds(&mut self, node_id: &str, center: Vec3, extents: Vec3) -> bool {
+        let Some((center, radius)) = self
+            .entity_of(node_id)
+            .and_then(|entity| self.world_box(entity, center, extents))
+        else {
+            return false;
+        };
+        self.frame_at(center, Some(radius));
+        true
+    }
+
+    fn entity_of(&self, node_id: &str) -> Option<Entity> {
+        self.entity_to_node
+            .iter()
+            .find_map(|(entity, id)| (id == node_id).then_some(*entity))
+    }
+
+    /// Frame a sphere at `center`, of `radius` when known, in the view the
+    /// editor shows.
+    fn frame_at(&mut self, center: Vec3, radius: Option<f32>) {
+        if self.editor_2d_view_requested() {
+            self.frame_in_2d_view(center, radius);
+            return;
+        }
+        self.editor_camera.frame(center, radius.unwrap_or(1.0));
+    }
+
+    /// The world centre and radius of the box at `center` with half-size
+    /// `extents` in `entity`'s space.
+    fn world_box(&self, entity: Entity, center: Vec3, extents: Vec3) -> Option<(Vec3, f32)> {
+        let world = &self.app.world;
+        if let Some(transform) = world.get_component::<GlobalTransform3D>(entity) {
+            return Some((
+                transform.position + transform.rotation * (center * transform.scale),
+                (extents * transform.scale.abs()).length(),
+            ));
+        }
+        let (position, rotation, scale) = world
+            .get_component::<GlobalTransform2D>(entity)
+            .map(|t| (t.position, t.rotation, t.scale))
+            .or_else(|| {
+                world
+                    .get_component::<LocalTransform2D>(entity)
+                    .map(|t| (t.position, t.rotation, t.scale))
+            })?;
+        let offset = Vec2::from_angle(rotation).rotate(center.truncate() * scale);
+        Some((
+            (position + offset).extend(0.0),
+            (extents.truncate() * scale.abs()).length(),
+        ))
     }
 
     /// The world centre and radius of `entity`'s mesh bounds or sprite quad.

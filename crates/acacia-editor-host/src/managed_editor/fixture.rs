@@ -6,6 +6,10 @@ use std::sync::OnceLock;
 
 use super::paths::resolve_dotnet_dir;
 
+mod native_project;
+pub use acacia_editor_manifest::refresh_native_script_manifest;
+pub use native_project::build_rust_project_metadata;
+
 /// The assembly a C# fixture is built as.
 ///
 /// The managed document's `loadedPluginAssemblies` names the assemblies the

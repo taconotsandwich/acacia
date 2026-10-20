@@ -20,7 +20,12 @@ impl DockState {
         self.floating_origin.clear();
         self.layout_root = Some(project_root.clone());
         let restored = match &self.user_paths {
-            Some(paths) => persist::load(paths, &project_root, &self.available_builtin_panels),
+            Some(paths) => persist::load(
+                paths,
+                &project_root,
+                &self.available_builtin_panels,
+                &self.managed_panels,
+            ),
             None => Ok(None),
         };
         let result = restored.map(|layout| {

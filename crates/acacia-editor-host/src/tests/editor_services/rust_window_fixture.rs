@@ -1,4 +1,4 @@
-use acacia_editor_rs::{editor_window, EditorGui, EditorWindow, EditorWindows, WindowHandle, Value};
+use acacia_editor_rs::{editor_window, EditorGui, EditorWindow, EditorWindows, WindowHandle};
 
 fn control() -> String { std::fs::read_to_string(__CONTROL_PATH__).unwrap_or_default() }
 fn window_record(name: &str, value: i32) { record(&format!("window.{name}:{value}")); }
@@ -41,10 +41,13 @@ impl EditorWindow for Palette {
 struct Capture;
 #[editor_window(id = "fixture.capture")]
 impl EditorWindow for Capture {
-    fn capture_fields(&self) -> Result<Value, String> { if control() == "capture" { Err("fixture capture refused".into()) } else { Ok(Value::Null) } }
+    fn capture_fields(&self) -> Result<Vec<u8>, String> { if control() == "capture" { Err("fixture capture refused".into()) } else { acacia_editor_rs::__private::WindowFieldsWriter::default().finish() } }
 }
 
 #[acacia_script_rs::editor::menu_item("Fixture/Dirty Window")]
 fn dirty_window() { EditorWindows::open::<Palette>().unwrap().properties_mut().unwrap().has_unsaved_changes = true; }
 #[acacia_script_rs::editor::menu_item("Fixture/New Window")]
 fn new_window() { EditorWindows::open_new::<Palette>().unwrap(); }
+
+#[acacia_script_rs::editor::on_code_loaded]
+fn open_during_startup() { if control() == "startup-open" { EditorWindows::open::<Palette>().unwrap(); } }

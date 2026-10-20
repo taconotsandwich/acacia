@@ -248,6 +248,8 @@ pub struct EditorState {
     settings_categories: Vec<crate::settings_fields::SettingsCategory>,
     /// The settings pages the loaded plugins declare, in path order.
     settings_pages: Vec<crate::settings_fields::SettingsPage>,
+    /// The path of the settings page the user opened; at most one is open.
+    settings_page: Option<String>,
     /// The current user's editor directories. User-scope settings are stored
     /// under them, outside the project; `None` leaves user settings unstored.
     user_paths: Option<acacia_paths::AcaciaPaths>,
@@ -301,6 +303,7 @@ impl Default for EditorState {
             project_settings_target: false,
             settings_categories: Vec::new(),
             settings_pages: Vec::new(),
+            settings_page: None,
             user_paths: None,
             inspector_debug: false,
             asset_browser_folder: String::new(),

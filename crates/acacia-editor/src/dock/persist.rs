@@ -13,7 +13,8 @@ use std::path::{Path, PathBuf};
 use acacia_paths::AcaciaPaths;
 use serde::{Deserialize, Serialize};
 
-use crate::panels::{self, PanelAvailability};
+use super::controller::ManagedPanelDescriptor;
+use crate::panels::{self, PanelAvailability, PanelRole};
 
 use super::model::{DockNode, DockTree};
 
@@ -75,6 +76,7 @@ pub fn load(
     paths: &AcaciaPaths,
     project_root: &Path,
     availability: &PanelAvailability,
+    managed: &[ManagedPanelDescriptor],
 ) -> std::io::Result<Option<RestoredLayout>> {
     let path = layout_path(paths, project_root);
     let text = match fs::read_to_string(&path) {
@@ -97,7 +99,7 @@ pub fn load(
             ),
         ));
     }
-    validate_layout_file(&file, availability).ok_or_else(|| {
+    validate_layout_file(&file, availability, managed).ok_or_else(|| {
         std::io::Error::new(
             std::io::ErrorKind::InvalidData,
             format!("dock layout {} violates v1 invariants", path.display()),
@@ -109,13 +111,19 @@ pub fn load(
     }))
 }
 
-fn validate_layout_file(file: &LayoutFile, availability: &PanelAvailability) -> Option<()> {
+fn validate_layout_file(
+    file: &LayoutFile,
+    availability: &PanelAvailability,
+    managed: &[ManagedPanelDescriptor],
+) -> Option<()> {
     let mut docked = Vec::new();
-    collect_docked_panels(&file.root, availability, &mut docked)?;
+    collect_docked_panels(&file.root, availability, managed, &mut docked)?;
 
     let mut all = docked.clone();
     for panel in &file.floating {
-        if !availability.contains(panel) || all.iter().any(|seen| seen == panel) {
+        if known_role(panel, availability, managed).is_none()
+            || all.iter().any(|seen| seen == panel)
+        {
             return None;
         }
         all.push(panel.clone());
@@ -126,9 +134,8 @@ fn validate_layout_file(file: &LayoutFile, availability: &PanelAvailability) -> 
             return None;
         }
     }
-    if all.len() != availability.descriptor_ids().count() {
-        return None;
-    }
+    // Builtins form the required v1 set; registered extensions are optional
+    // mounts, so closed windows do not make a saved layout incomplete.
 
     let tree = DockTree::new(file.root.clone());
     let mut normalized = tree.clone();
@@ -143,6 +150,7 @@ fn validate_layout_file(file: &LayoutFile, availability: &PanelAvailability) -> 
 fn collect_docked_panels(
     node: &DockNode,
     availability: &PanelAvailability,
+    managed: &[ManagedPanelDescriptor],
     docked: &mut Vec<String>,
 ) -> Option<()> {
     match node {
@@ -152,16 +160,13 @@ fn collect_docked_panels(
             }
             let mut role = None;
             for tab in tabs {
-                if !availability.contains(tab) {
-                    return None;
-                }
-                let descriptor = panels::descriptor(tab)?;
+                let tab_role = known_role(tab, availability, managed)?;
                 if docked.iter().any(|seen| seen == tab) {
                     return None;
                 }
                 match role {
-                    None => role = Some(descriptor.role),
-                    Some(existing) if existing == descriptor.role => {}
+                    None => role = Some(tab_role),
+                    Some(existing) if existing == tab_role => {}
                     Some(_) => return None,
                 }
                 docked.push(tab.clone());
@@ -176,11 +181,25 @@ fn collect_docked_panels(
                 if !child.weight.is_finite() || child.weight <= 0.0 {
                     return None;
                 }
-                collect_docked_panels(&child.node, availability, docked)?;
+                collect_docked_panels(&child.node, availability, managed, docked)?;
             }
             Some(())
         }
     }
+}
+
+fn known_role(
+    id: &str,
+    availability: &PanelAvailability,
+    managed: &[ManagedPanelDescriptor],
+) -> Option<PanelRole> {
+    if let Some(descriptor) = panels::descriptor(id) {
+        return availability.contains(id).then_some(descriptor.role);
+    }
+    managed
+        .iter()
+        .find(|descriptor| descriptor.id == id)
+        .map(|descriptor| descriptor.role)
 }
 
 #[cfg(test)]

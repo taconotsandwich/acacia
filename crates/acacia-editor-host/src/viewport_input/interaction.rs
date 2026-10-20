@@ -107,8 +107,11 @@ impl ViewportInput {
     }
 }
 
+/// Frame the selected node: by the bounds one of its component editors
+/// gives, else by its own, else by its dimensional ancestor; with nothing
+/// selected, frame the origin.
 pub fn frame_selection(session: &mut EditorSession, render: &RenderCoordinator) {
-    if !render.frame_viewport_selection() {
+    if !frame_by_component_editor(session, render) && !render.frame_viewport_selection() {
         let selected = render.selected_viewport_node_id();
         let ancestor = selected
             .as_deref()
@@ -126,4 +129,15 @@ pub fn frame_selection(session: &mut EditorSession, render: &RenderCoordinator) 
         }
     }
     render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+}
+
+/// Frame the selected node by the bounds the first of its component editors
+/// with frame bounds gives, when one does.
+fn frame_by_component_editor(session: &mut EditorSession, render: &RenderCoordinator) -> bool {
+    let Some(node_id) = render.selected_viewport_node_id() else {
+        return false;
+    };
+    session
+        .component_editor_frame_bounds(&node_id)
+        .is_some_and(|bounds| render.frame_viewport_node_bounds(&node_id, bounds))
 }

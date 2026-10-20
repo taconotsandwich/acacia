@@ -9,6 +9,7 @@ mod cursor;
 mod declared;
 pub(crate) mod game_view;
 mod keyboard;
+pub(crate) mod overlays;
 mod pointer;
 pub(crate) mod toolbar;
 

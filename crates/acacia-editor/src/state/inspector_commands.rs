@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use super::command_state::{EditorCommand, SelectionState};
 use super::component_tables::component_default_table;
 use super::console::ConsoleEntry;
@@ -7,6 +9,7 @@ use super::node_instance_overrides::{
     prune_overrides, remove_override_owner, remove_override_refs, set_override_owner_removed,
     set_override_owner_table, set_override_refs, v1_override_delta,
 };
+use super::node_instances::ExpansionMeta;
 use super::requirements::with_requirements;
 use super::{
     component_attaches_to, component_dimension_label, dimension_label, EditorState,
@@ -83,8 +86,14 @@ impl EditorState {
         let label_name = node.label_for_status();
         let mut after = self.current_world_state();
         if instance {
-            let (root, overrides) =
-                self.instance_overrides_holding(node_id, &node, &next_node, &descriptor.name)?;
+            let (root, overrides) = Self::instance_overrides_holding(
+                &self.nodes,
+                &self.expansion,
+                node_id,
+                &node,
+                &next_node,
+                &descriptor.name,
+            )?;
             after.nodes[root].overrides = overrides;
             after.nodes[root].refresh_inspector_fields();
         } else {
@@ -111,7 +120,8 @@ impl EditorState {
         Ok(())
     }
 
-    /// The overrides of the node instance holding `node_id`, which expanded
+    /// The overrides of the node instance holding `node_id` in the world of
+    /// authored `nodes` that expands as `expansion`, where the node expanded
     /// as `before`, once the node holds `after`'s components, scripts and
     /// references, with the index of the instance's root. Each component or
     /// script `after` adds or changes is no longer removed and overrides its
@@ -119,21 +129,21 @@ impl EditorState {
     /// the source's again. `owner`, the component or script the change is
     /// for, names a reference table that does not serialize.
     pub(super) fn instance_overrides_holding(
-        &self,
+        nodes: &[Node],
+        expansion: &HashMap<String, ExpansionMeta>,
         node_id: &str,
         before: &Node,
         after: &Node,
         owner: &str,
     ) -> Result<(usize, Option<acacia_binary::Table>), EditorStateError> {
-        let meta = &self.expansion[node_id];
+        let meta = &expansion[node_id];
         let key = meta.source_node_key.as_str();
-        let root = self
-            .nodes
+        let root = nodes
             .iter()
             .position(|node| node.id == meta.instance_root_id)
             .ok_or_else(|| EditorStateError::InvalidNodeId(meta.instance_root_id.clone()))?;
         let mut overrides =
-            v1_override_delta(self.nodes[root].overrides.as_ref(), &meta.instance_root_id)?;
+            v1_override_delta(nodes[root].overrides.as_ref(), &meta.instance_root_id)?;
         let sections = [
             (
                 "components",

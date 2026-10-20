@@ -68,7 +68,7 @@ fn window_fixture(source: &str) -> (tempfile::TempDir, Rc<EditorServices>, std::
     );
     services.session().borrow_mut().new_world(None);
     let declarations = CoreClrDeclarationProducer
-        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .startup_declarations(Some(&assembly), None, &|_| Ok(()))
         .unwrap();
     services
         .install_extensions(LoadedEditorDeclarations::from_provider(
@@ -253,7 +253,7 @@ public sealed class ReloadWindow : EditorWindow
 "#,
     );
     let declarations = CoreClrDeclarationProducer
-        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .startup_declarations(Some(&assembly), None, &|_| Ok(()))
         .unwrap();
     services
         .install_extensions(LoadedEditorDeclarations::from_provider(

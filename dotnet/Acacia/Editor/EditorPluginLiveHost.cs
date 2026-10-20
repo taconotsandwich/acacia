@@ -35,6 +35,9 @@ public static partial class EditorPluginBootstrap
     [ThreadStatic]
     private static byte[]? overlaySnapshot;
 
+    [ThreadStatic]
+    private static byte[]? settingsPageSnapshot;
+
     [UnmanagedCallersOnly(EntryPoint = nameof(RetireStartupWindow))]
     public static unsafe int RetireStartupWindow(byte* input, int length) =>
         InvokeStartupString(input, length, id => startupSession!.Windows.Retire(id));
@@ -97,6 +100,20 @@ public static partial class EditorPluginBootstrap
             ref overlaySnapshot,
             session => JsonSerializer.SerializeToUtf8Bytes(session.Overlays.Snapshot(), JsonOptions),
             "overlay");
+
+    /// <summary>
+    /// Read the settings page Project Settings shows as camelCase JSON
+    /// <c>{path, document, repaints, instance}</c>, or <c>null</c> when none
+    /// is shown, in the same two calls as <see cref="ReadStartupOverlays"/>.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(ReadStartupSettingsPage))]
+    public static unsafe int ReadStartupSettingsPage(byte* output, int capacity) =>
+        ReadStartupSnapshot(
+            output,
+            capacity,
+            ref settingsPageSnapshot,
+            session => JsonSerializer.SerializeToUtf8Bytes(session.SettingsPages.Snapshot(), JsonOptions),
+            "settings page");
 
     private static unsafe int ReadStartupSnapshot(
         byte* output,

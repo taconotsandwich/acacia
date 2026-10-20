@@ -128,8 +128,14 @@ impl EditorState {
         let label_name = node.label_for_status();
         let mut after = self.current_world_state();
         if instance {
-            let (root, overrides) =
-                self.instance_overrides_holding(node_id, &node, &next_node, &script_name)?;
+            let (root, overrides) = Self::instance_overrides_holding(
+                &self.nodes,
+                &self.expansion,
+                node_id,
+                &node,
+                &next_node,
+                &script_name,
+            )?;
             after.nodes[root].overrides = overrides;
             after.nodes[root].refresh_inspector_fields();
         } else {

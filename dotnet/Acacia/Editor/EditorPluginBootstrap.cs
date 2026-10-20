@@ -95,9 +95,9 @@ public static partial class EditorPluginBootstrap
                 FreeResultHandle();
                 var previous = startupSession;
                 startupSession = null;
-                var windows = previous?.Stop() ?? Array.Empty<EditorWindowState>();
+                var windows = previous?.Stop();
                 startupSession = next;
-                next.Start(windows);
+                next.Start(previous is not null && next.SharesProjectWith(previous) ? windows : null);
                 WatchUnload(previous, EditorReports.Warn);
                 WriteResult(next.Declarations, resultJsonPtr, resultJsonLen);
             }
@@ -116,28 +116,6 @@ public static partial class EditorPluginBootstrap
     [UnmanagedCallersOnly(EntryPoint = nameof(ExecuteStartupCommand))]
     public static unsafe int ExecuteStartupCommand(byte* commandIdPtr, int commandIdLen) =>
         InvokeStartupString(commandIdPtr, commandIdLen, commandId => EditorCommands.Execute(commandId));
-
-    [UnmanagedCallersOnly(EntryPoint = nameof(OpenStartupWindow))]
-    public static unsafe int OpenStartupWindow(byte* windowIdPtr, int windowIdLen) =>
-        InvokeStartupString(windowIdPtr, windowIdLen, windowId => startupSession!.Windows.OpenById(windowId));
-
-    [UnmanagedCallersOnly(EntryPoint = nameof(CloseStartupWindow))]
-    public static unsafe int CloseStartupWindow(byte* windowIdPtr, int windowIdLen) =>
-        InvokeStartupString(windowIdPtr, windowIdLen, windowId => EditorWindowRegistry.Close(windowId));
-
-    [UnmanagedCallersOnly(EntryPoint = nameof(PresentStartupWindows))]
-    public static unsafe int PresentStartupWindows(byte* jsonPtr, int jsonLen) =>
-        InvokeStartupString(jsonPtr, jsonLen, json => startupSession!.Windows.Present(
-            JsonSerializer.Deserialize<Dictionary<string, ulong>>(json, JsonOptions)
-                ?? throw new ArgumentException("Window canvases must be an object.")));
-
-    [UnmanagedCallersOnly(EntryPoint = nameof(OpenStartupViewport))]
-    public static unsafe int OpenStartupViewport(byte* viewportIdPtr, int viewportIdLen) =>
-        InvokeStartupString(viewportIdPtr, viewportIdLen, viewportId => startupSession!.Overlays.OpenViewport(viewportId));
-
-    [UnmanagedCallersOnly(EntryPoint = nameof(CloseStartupViewport))]
-    public static unsafe int CloseStartupViewport(byte* viewportIdPtr, int viewportIdLen) =>
-        InvokeStartupString(viewportIdPtr, viewportIdLen, viewportId => startupSession!.Overlays.CloseViewport(viewportId));
 
     [UnmanagedCallersOnly(EntryPoint = nameof(RunStartupHooks))]
     public static unsafe int RunStartupHooks(byte* hookPtr, int hookLen) =>
@@ -167,7 +145,7 @@ public static partial class EditorPluginBootstrap
             (session, stageJson) => failures = session.RunBuildProcessors(stageJson));
         if (code == 0)
         {
-            PinStrings(ref buildFailuresHandle, failures, resultJsonPtr, resultJsonLen);
+            PinJson(ref buildFailuresHandle, failures, resultJsonPtr, resultJsonLen);
         }
 
         return code;
@@ -192,7 +170,7 @@ public static partial class EditorPluginBootstrap
             (session, changesJson) => failures = session.RunAssetPostprocessors(changesJson));
         if (code == 0)
         {
-            PinStrings(ref assetFailuresHandle, failures, resultJsonPtr, resultJsonLen);
+            PinJson(ref assetFailuresHandle, failures, resultJsonPtr, resultJsonLen);
         }
 
         return code;
@@ -220,10 +198,11 @@ public static partial class EditorPluginBootstrap
 
     internal static EditorPluginStartupSession CreateStartupSessionForTesting(
         IReadOnlyList<string> pluginPaths,
-        string? projectPath = null)
+        string? projectPath = null,
+        EditorWindowStateLocation? state = null)
     {
-        var session = EditorPluginStartupSession.Create(new EditorPluginPaths(pluginPaths, projectPath));
-        session.Start(Array.Empty<EditorWindowState>());
+        var session = EditorPluginStartupSession.Create(new EditorPluginPaths(pluginPaths, projectPath, state));
+        session.Start(null);
         return session;
     }
 
@@ -234,7 +213,8 @@ public static partial class EditorPluginBootstrap
         string? projectPath = null)
     {
         var next = EditorPluginStartupSession.Create(new EditorPluginPaths(pluginPaths, projectPath));
-        next.Start(current.Stop());
+        var windows = current.Stop();
+        next.Start(next.SharesProjectWith(current) ? windows : null);
         return next;
     }
 
@@ -347,11 +327,11 @@ public static partial class EditorPluginBootstrap
         *resultJsonLen = bytes.Length;
     }
 
-    // Write `strings` as a JSON array pinned in `handle`, which keeps it for
-    // the native caller until the next call of its kind.
-    private static unsafe void PinStrings(
+    // Write `value` as JSON pinned in `handle`, which keeps it for the native
+    // caller until the next call of its kind.
+    private static unsafe void PinJson<T>(
         ref System.Runtime.InteropServices.GCHandle handle,
-        IReadOnlyList<string> strings,
+        T value,
         byte** resultJsonPtr,
         int* resultJsonLen)
     {
@@ -360,7 +340,7 @@ public static partial class EditorPluginBootstrap
             handle.Free();
         }
 
-        var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(strings, JsonOptions));
+        var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(value, JsonOptions));
         handle = System.Runtime.InteropServices.GCHandle.Alloc(
             bytes,
             System.Runtime.InteropServices.GCHandleType.Pinned);

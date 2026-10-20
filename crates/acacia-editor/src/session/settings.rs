@@ -8,6 +8,24 @@ impl EditorSession {
         self.workspace.state.set_settings_pages(pages);
     }
 
+    /// The settings page the Project Settings view shows: the one the user
+    /// opened, while the Inspector shows the settings and the settings search
+    /// keeps the page.
+    pub fn shown_settings_page(&self) -> Option<&str> {
+        let state = &self.workspace.state;
+        let page = state
+            .settings_page()
+            .filter(|_| state.project_settings_target())?;
+        let search = self.presentation.inspector.settings_search.trim();
+        (search.is_empty() || page.matches(search)).then_some(page.path.as_str())
+    }
+
+    /// The value of project-settings field `field_key`, `<category>/<field>`,
+    /// as its Inspector row shows it; `None` when no field has that key.
+    pub fn project_setting(&self, field_key: &str) -> Option<String> {
+        self.workspace.state.project_setting(field_key)
+    }
+
     /// Set the current user's editor directories. User-scope settings are
     /// stored under them, outside the project; without them a user setting
     /// cannot be saved.

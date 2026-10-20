@@ -1,14 +1,18 @@
 using Acacia.Editor.Viewports;
+using Acacia.Engine.UI;
 
 namespace Acacia.Editor;
 
 /// <summary>
 /// The overlays registered in one editor session and the instances each open
 /// viewport holds. Opening a viewport creates one instance of every registered
-/// overlay; closing it, or ending the session, destroys them.
+/// overlay and builds its panel content; closing it, or ending the session,
+/// destroys them.
 /// </summary>
 internal sealed class ManagedEditorOverlayHost
 {
+    private static long nextInstance;
+
     private readonly SortedDictionary<string, OverlayRegistration> registrations = new(StringComparer.Ordinal);
     private readonly SortedDictionary<string, List<LiveOverlay>> viewports = new(StringComparer.Ordinal);
 
@@ -41,9 +45,10 @@ internal sealed class ManagedEditorOverlayHost
     internal IReadOnlyList<string> OpenViewports => viewports.Keys.ToArray();
 
     /// <summary>
-    /// Create every registered overlay for <paramref name="viewport"/>. An
-    /// overlay whose factory or <c>OnCreated</c> throws is left out and named
-    /// in the exception thrown once the others are created.
+    /// Create every registered overlay for <paramref name="viewport"/> and
+    /// build its panel content. An overlay whose factory, <c>OnCreated</c> or
+    /// <c>CreatePanelContent</c> throws is left out, destroyed if it was
+    /// created, and named in the exception thrown once the others are created.
     /// </summary>
     internal void OpenViewport(string viewport)
     {
@@ -58,16 +63,28 @@ internal sealed class ManagedEditorOverlayHost
         var failures = new List<string>();
         foreach (var registration in registrations.Values)
         {
+            var id = registration.Descriptor.Id;
+            LiveOverlay? entry = null;
             try
             {
                 var overlay = registration.Factory()
                     ?? throw new InvalidOperationException("its factory returned null");
                 overlay.Create(new Viewport(new ViewportId(viewport)));
-                live.Add(new LiveOverlay(registration.Descriptor.Id, overlay));
+                entry = new LiveOverlay(id, overlay);
+                overlay.BuildPanelContent(entry.Gui);
+                live.Add(entry);
             }
             catch (Exception error)
             {
-                failures.Add($"Overlay '{registration.Descriptor.Id}' could not be created in viewport '{viewport}': {error.Message}");
+                failures.Add($"Overlay '{id}' could not be created in viewport '{viewport}': {error.Message}");
+                try
+                {
+                    entry?.Overlay.Destroy();
+                }
+                catch (Exception cleanup)
+                {
+                    failures.Add($"Overlay '{id}' failed while destroyed in viewport '{viewport}': {cleanup.Message}");
+                }
             }
         }
 
@@ -108,8 +125,8 @@ internal sealed class ManagedEditorOverlayHost
     }
 
     /// <summary>
-    /// Every live overlay with what its <c>Visible</c> reads now. An overlay
-    /// whose <c>Visible</c> throws reads as hidden.
+    /// Every live overlay with what its <c>Visible</c> reads now and what its
+    /// panel presents. An overlay whose <c>Visible</c> throws reads as hidden.
     /// </summary>
     internal IReadOnlyList<ViewportOverlayState> Snapshot()
     {
@@ -129,12 +146,55 @@ internal sealed class ManagedEditorOverlayHost
                     visible = false;
                 }
 
-                states.Add(new ViewportOverlayState(viewport, entry.Id, visible));
+                states.Add(new ViewportOverlayState(
+                    viewport, entry.Id, visible, entry.Gui.DocumentPath, entry.Repaints, entry.Instance));
             }
         }
 
         return states;
     }
+
+    /// <summary>
+    /// Bind each live overlay's panel content to the canvas the editor mounted
+    /// for it, by viewport and overlay id, and run its handlers for the
+    /// actions that canvas raised since the last call.
+    /// </summary>
+    internal void Present(IReadOnlyDictionary<string, Dictionary<string, ulong>> canvases)
+    {
+        foreach (var (viewport, overlays) in canvases)
+        {
+            foreach (var (id, canvas) in overlays)
+            {
+                var entry = Find(viewport, id);
+                if (entry is null)
+                    continue;
+                try
+                {
+                    if (entry.Canvas != canvas)
+                    {
+                        entry.Canvas = canvas;
+                        entry.Cursor = default;
+                        entry.Gui.Present(new UiPresentation(new Acacia.Engine.EntityRef(new Acacia.Engine.Entity { Bits = canvas })));
+                    }
+                    var actions = entry.Gui.Presentation.ReadActions(entry.Cursor);
+                    entry.Cursor = actions.NextCursor;
+                    foreach (var action in actions.Events)
+                    {
+                        if (!ReferenceEquals(Find(viewport, id), entry))
+                            break;
+                        entry.Gui.Dispatch(action);
+                    }
+                }
+                catch (Exception error)
+                {
+                    EditorReports.Error($"Acacia editor overlay '{id}' presentation failed in viewport '{viewport}': {error}");
+                }
+            }
+        }
+    }
+
+    private LiveOverlay? Find(string viewport, string id) =>
+        viewports.TryGetValue(viewport, out var live) ? live.Find(entry => entry.Id == id) : null;
 
     private EditorHostResponse Register(EditorHostRequest request)
     {
@@ -179,8 +239,29 @@ internal sealed class ManagedEditorOverlayHost
 
     private sealed record OverlayRegistration(EditorOverlayDescriptor Descriptor, Func<EditorOverlay> Factory);
 
-    private sealed record LiveOverlay(string Id, EditorOverlay Overlay);
+    private sealed class LiveOverlay
+    {
+        public LiveOverlay(string id, EditorOverlay overlay)
+        {
+            Id = id;
+            Overlay = overlay;
+            Gui = new EditorGui(() => Repaints++);
+        }
+
+        public string Id { get; }
+        public EditorOverlay Overlay { get; }
+        public ulong Instance { get; } = (ulong)Interlocked.Increment(ref nextInstance);
+        public EditorGui Gui { get; }
+        public ulong Canvas { get; set; }
+        public UiActionCursor Cursor { get; set; }
+        public ulong Repaints { get; private set; }
+    }
 }
 
-/// <summary>One live overlay of one viewport, as the editor host reads it.</summary>
-internal sealed record ViewportOverlayState(string Viewport, string Id, bool Visible);
+/// <summary>
+/// One live overlay of one viewport, as the editor host reads it: what its
+/// <c>Visible</c> reads, the document its panel presents and the repaints
+/// it asked for.
+/// </summary>
+internal sealed record ViewportOverlayState(
+    string Viewport, string Id, bool Visible, string? Document, ulong Repaints, ulong Instance);

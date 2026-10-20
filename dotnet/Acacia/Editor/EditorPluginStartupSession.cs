@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Text.Json;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Inspection;
@@ -23,6 +22,9 @@ public static partial class EditorPluginBootstrap
     internal sealed class EditorPluginStartupSession : IDisposable
     {
         private readonly NativeEditorHost host;
+        private readonly EditorWindowStateStore? stateStore;
+        private readonly string? projectIdentity;
+        private readonly bool ignoreSavedState;
         private IEditorBridge? bridge;
         private EditorPluginLoadContext? loadContext;
         private EditorHookEntry[] hooks = Array.Empty<EditorHookEntry>();
@@ -39,6 +41,9 @@ public static partial class EditorPluginBootstrap
 
         private EditorPluginStartupSession(EditorPluginPaths paths)
         {
+            stateStore = paths.State is null ? null : new EditorWindowStateStore(paths.State);
+            ignoreSavedState = paths.State?.IgnoreSavedState ?? false;
+            projectIdentity = paths.State?.ProjectIdentity ?? (paths.Project is null ? null : Path.GetFullPath(paths.Project));
             host = new NativeEditorHost(new CallbackEditorHostTransport(() => startupHostCallback));
             bridge = new EditorHostBridge(host);
             loadContext = new EditorPluginLoadContext(paths.All);
@@ -48,8 +53,15 @@ public static partial class EditorPluginBootstrap
 
         internal ManagedEditorWindowHost Windows => host.Windows;
 
+        internal bool SharesProjectWith(EditorPluginStartupSession previous) =>
+            (stateStore is null) == (previous.stateStore is null) &&
+            string.Equals(projectIdentity, previous.projectIdentity, StringComparison.Ordinal);
+
         /// <summary>The overlays this session registered and the instances its open viewports hold.</summary>
         internal ManagedEditorOverlayHost Overlays => host.Overlays;
+
+        /// <summary>The settings pages this session declares and the one Project Settings shows.</summary>
+        internal ManagedEditorSettingsPageHost SettingsPages { get; private set; } = new(Array.Empty<SettingsPageEntry>());
 
         internal EditorToolHost Tools { get; } = new();
 
@@ -115,6 +127,7 @@ public static partial class EditorPluginBootstrap
                     session.windowTypes = tables.SelectMany(source => source.Table.Windows).ToArray();
                     session.gizmos = tables.SelectMany(source => source.Table.Gizmos).ToArray();
                     session.settingsPages = tables.SelectMany(source => source.Table.SettingsPages).ToArray();
+                    session.SettingsPages = new ManagedEditorSettingsPageHost(session.settingsPages);
                     session.toolEntries = tables.SelectMany(source => source.Table.Tools).ToArray();
                     session.validators = tables.SelectMany(source => source.Table.Validators).ToArray();
                     session.windowShortcuts = tables.SelectMany(source => source.Table.WindowShortcuts).ToArray();
@@ -122,16 +135,17 @@ public static partial class EditorPluginBootstrap
                         tables.SelectMany(source => source.Table.BuildProcessors));
                     session.assetPostprocessors = new ManagedAssetPostprocessors(
                         tables.SelectMany(source => source.Table.AssetPostprocessors));
-                    session.ComponentEditors = ComponentEditorRegistry.Create(tables.Select(source => (
-                        source.Level,
-                        source.Assembly.GetName().Name ?? source.Assembly.FullName ?? string.Empty,
-                        source.Table.ComponentEditors)));
+                    static string Name(Assembly assembly) =>
+                        assembly.GetName().Name ?? assembly.FullName ?? string.Empty;
+                    session.ComponentEditors = ComponentEditorRegistry.Create(
+                        tables.Select(source => (source.Level, Name(source.Assembly), source.Table.ComponentEditors)),
+                        tables.Select(source => (source.Level, Name(source.Assembly), source.Table.FieldDrawers)));
                     session.Declarations = CreateDeclarations(
                         session.assemblies,
                         session.hooks,
                         session.gizmos,
                         session.settingsPages,
-                        session.ComponentEditors.Declarations,
+                        session.ComponentEditors,
                         session.buildProcessors.Types,
                         session.assetPostprocessors.Types);
                 });
@@ -151,13 +165,17 @@ public static partial class EditorPluginBootstrap
         /// CreateGUI. The shortcuts limited to a window are bound once the
         /// hooks registered the windows.
         /// </summary>
-        public void Start(IReadOnlyList<EditorWindowState> previous)
+        public void Start(IReadOnlyList<EditorWindowState>? previous)
         {
             Invoke(() =>
             {
                 started = true;
+                host.Windows.BeginInitialization();
                 RunHooks(EditorHook.CodeLoaded);
+                previous ??= ReadWindowState();
                 var restored = previous.Select(state => (state.Id, state.DeclarationId, Window: Restore(state))).ToArray();
+                foreach (var (id, declarationId, window) in restored)
+                    host.Windows.StageRestored(id, declarationId, window);
                 RunHooks(EditorHook.CodeInitializing);
                 Tools.Enable(toolEntries);
                 RegisterWindowShortcuts();
@@ -173,12 +191,14 @@ public static partial class EditorPluginBootstrap
                     }
                 }
 
+                host.Windows.CompleteInitialization();
+
                 Declarations = CreateDeclarations(
                     assemblies,
                     hooks,
                     gizmos,
                     settingsPages,
-                    ComponentEditors.Declarations,
+                    ComponentEditors,
                     buildProcessors.Types,
                     assetPostprocessors.Types);
             });
@@ -194,14 +214,25 @@ public static partial class EditorPluginBootstrap
 
         /// <summary>
         /// Run the unload side of a reload: <c>[OnCodeDeinitializing]</c>,
-        /// disable the tools, close the windows (OnDisable), capture their
-        /// fields, then <c>[OnCodeUnloading]</c>, and unload the assemblies.
+        /// disable the tools, close windows and component sections, capture
+        /// window fields, destroy overlays and deactivate settings pages, then
+        /// <c>[OnCodeUnloading]</c>, and unload the assemblies.
         /// Returns the captured windows for the next session.
         /// </summary>
         public IReadOnlyList<EditorWindowState> Stop() => Retire(capture: true);
 
-        /// <summary>Stop for good: the same hooks and unload, with nothing captured.</summary>
-        public void Dispose() => Retire(capture: false);
+        /// <summary>Stop for good, persisting open windows when storage was supplied.</summary>
+        public void Dispose() => Retire(capture: stateStore is not null);
+
+        private IReadOnlyList<EditorWindowState> ReadWindowState()
+        {
+            try { return ignoreSavedState ? Array.Empty<EditorWindowState>() : stateStore?.Read() ?? Array.Empty<EditorWindowState>(); }
+            catch (Exception error)
+            {
+                EditorReports.Warn($"Acacia editor window state could not be loaded: {error.Message}");
+                return Array.Empty<EditorWindowState>();
+            }
+        }
 
         private IReadOnlyList<EditorWindowState> Retire(bool capture)
         {
@@ -221,9 +252,15 @@ public static partial class EditorPluginBootstrap
                         RunHooks(EditorHook.CodeDeinitializing);
                         Tools.Disable();
                         var closed = host.Windows.CloseAll();
+                        ComponentEditors.Close();
                         if (capture)
                         {
                             captured = closed.Select(entry => Capture(entry.Id, entry.DeclarationId, entry.Window)).ToArray();
+                            try { stateStore?.Write(captured); }
+                            catch (Exception error)
+                            {
+                                EditorReports.Warn($"Acacia editor window state could not be saved: {error.Message}");
+                            }
                         }
 
                         foreach (var viewport in host.Overlays.OpenViewports)
@@ -236,6 +273,15 @@ public static partial class EditorPluginBootstrap
                             {
                                 Console.Error.WriteLine("Acacia editor overlay shutdown failed: " + error);
                             }
+                        }
+
+                        try
+                        {
+                            SettingsPages.Close();
+                        }
+                        catch (Exception error)
+                        {
+                            Console.Error.WriteLine("Acacia editor settings page shutdown failed: " + error);
                         }
 
                         RunHooks(EditorHook.CodeUnloading);
@@ -252,6 +298,7 @@ public static partial class EditorPluginBootstrap
                 windowTypes = Array.Empty<EditorWindowEntry>();
                 gizmos = Array.Empty<GizmoDrawerEntry>();
                 settingsPages = Array.Empty<SettingsPageEntry>();
+                SettingsPages = new ManagedEditorSettingsPageHost(settingsPages);
                 toolEntries = Array.Empty<EditorToolEntry>();
                 validators = Array.Empty<EditorMenuValidatorEntry>();
                 windowShortcuts = Array.Empty<EditorShortcutEntry>();
@@ -339,6 +386,13 @@ public static partial class EditorPluginBootstrap
             return failures;
         }
 
+        /// <summary>Present the canvases the editor mounted: the windows' and the inspector GUIs'.</summary>
+        internal void Present(IReadOnlyDictionary<string, ulong> canvases)
+        {
+            host.Windows.Present(canvases);
+            ComponentEditors.Present(canvases);
+        }
+
         /// <summary>Run the <see cref="EditorEvents"/> handlers for one event the native editor sent.</summary>
         public void RaiseEvent(string eventJson) => Invoke(() => host.Events.Raise(eventJson));
 
@@ -406,32 +460,21 @@ public static partial class EditorPluginBootstrap
         private EditorWindowState Capture(string id, string declarationId, EditorWindow window)
         {
             var type = window.GetType();
-            var fields = new Dictionary<string, string>(StringComparer.Ordinal);
             var entry = windowTypes.FirstOrDefault(candidate => candidate.WindowType == type);
-            if (entry is not null)
+            byte[] payload = Array.Empty<byte>();
+            try
             {
-                // A fresh options instance per window, so no serializer cache
-                // outlives the load context being unloaded.
-                var options = new JsonSerializerOptions { IncludeFields = true };
-                foreach (var field in entry.Fields)
-                {
-                    try
-                    {
-                        fields[field.Key] = JsonSerializer.Serialize(
-                            field.Field.GetValue(window),
-                            field.Field.FieldType,
-                            options);
-                    }
-                    catch (Exception error)
-                    {
-                        EditorReports.Warn(
-                            $"Acacia editor window '{id}' field {field.Key} was not kept across the reload: {error.Message}");
-                    }
-                }
+                if (entry is not null) payload = entry.Codec.Capture(window);
+            }
+            catch (Exception error)
+            {
+                EditorReports.Warn($"Acacia editor window '{id}' state could not be captured: {error.Message}");
             }
 
-            return new EditorWindowState(id, declarationId, type.FullName ?? type.Name, fields);
+            return new EditorWindowState(id, declarationId, WindowTypeKey(type), payload);
         }
+
+        private static string WindowTypeKey(Type type) => type.Assembly.GetName().Name + ":" + (type.FullName ?? type.Name);
 
         // A new instance of the reloaded window type with the captured fields
         // that still exist and still read back; null when the type is gone or
@@ -439,7 +482,7 @@ public static partial class EditorPluginBootstrap
         private EditorWindow? Restore(EditorWindowState state)
         {
             var entry = windowTypes.FirstOrDefault(candidate =>
-                string.Equals(candidate.WindowType.FullName, state.TypeName, StringComparison.Ordinal));
+                string.Equals(WindowTypeKey(candidate.WindowType), state.TypeName, StringComparison.Ordinal));
             if (entry?.Create is null)
             {
                 return null;
@@ -448,7 +491,7 @@ public static partial class EditorPluginBootstrap
             EditorWindow window;
             try
             {
-                window = entry.Create();
+                window = host.Windows.RestorationTarget(state.Id, state.DeclarationId, entry.WindowType) ?? entry.Create();
             }
             catch (Exception error)
             {
@@ -456,23 +499,14 @@ public static partial class EditorPluginBootstrap
                 return null;
             }
 
-            var options = new JsonSerializerOptions { IncludeFields = true };
-            foreach (var field in entry.Fields)
+            try
             {
-                if (!state.Fields.TryGetValue(field.Key, out var json))
-                {
-                    continue;
-                }
-
-                try
-                {
-                    field.Field.SetValue(window, JsonSerializer.Deserialize(json, field.Field.FieldType, options));
-                }
-                catch (Exception error)
-                {
-                    EditorReports.Warn(
-                        $"Acacia editor window '{state.Id}' field {field.Key} was not restored: {error.Message}");
-                }
+                if (state.Payload.Length != 0) entry.Codec.Restore(window, state.Payload);
+            }
+            catch (Exception error)
+            {
+                EditorReports.Warn($"Acacia editor window '{state.Id}' state could not be restored: {error.Message}");
+                return null;
             }
 
             return window;
@@ -513,10 +547,10 @@ public static partial class EditorPluginBootstrap
         }
     }
 
-    /// <summary>A window open when its session stopped, with its kept fields as JSON.</summary>
+    /// <summary>A window open when its session stopped, with generated binary field data.</summary>
     internal sealed record EditorWindowState(
         string Id,
         string DeclarationId,
         string TypeName,
-        IReadOnlyDictionary<string, string> Fields);
+        byte[] Payload);
 }

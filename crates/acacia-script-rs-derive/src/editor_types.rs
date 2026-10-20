@@ -92,50 +92,62 @@ pub(crate) fn window_declaration(
 /// type: a viewport overlay titled after the type unless `title` says otherwise.
 pub fn overlay(attr: TokenStream, item: TokenStream) -> TokenStream {
     const LABEL: &str = "#[overlay]";
-    const USAGE: &str = "#[overlay] takes `id = \"..\"`, then optional `title = \"..\"` and \
-                         `default_display = <bool>`, as in \
-                         #[overlay(id = \"studio.stats\", title = \"Stats\", default_display = true)]";
-    let call_site = attr.clone();
-    expand(LABEL, attr, item, |args, input| {
-        let mut id = None;
-        let mut title = None;
-        let mut default_display = None;
-        for arg in &args {
-            let Some((key, lit)) = named_argument(arg) else {
-                return Err(syn::Error::new_spanned(arg, USAGE));
-            };
-            match (key.as_str(), lit) {
-                ("id", Lit::Str(value)) if id.is_none() => id = Some(value.clone()),
-                ("title", Lit::Str(value)) if title.is_none() => title = Some(value.value()),
-                ("default_display", Lit::Bool(value)) if default_display.is_none() => {
-                    default_display = Some(value.value)
-                }
-                _ => return Err(syn::Error::new_spanned(arg, USAGE)),
-            }
-        }
-        let Some(id) = id else {
-            return Err(syn::Error::new_spanned(call_site, USAGE));
+    if syn::parse2::<syn::ItemImpl>(item.clone()).is_ok() {
+        return crate::editor_panels::expand(attr, item, true);
+    }
+    expand(LABEL, attr.clone(), item, |args, input| {
+        overlay_declaration(args, &input.ident, &attr, quote!())
+    })
+}
+
+pub(crate) fn overlay_declaration(
+    args: Args,
+    name: &syn::Ident,
+    call_site: &TokenStream,
+    factory: TokenStream,
+) -> syn::Result<TokenStream> {
+    const LABEL: &str = "#[overlay]";
+    const USAGE: &str = "#[overlay] takes `id = \"..\"`, then optional `title = \"..\"` and `default_display = <bool>`, as in #[overlay(id = \"studio.stats\", title = \"Stats\", default_display = true)]";
+    let mut id = None;
+    let mut title = None;
+    let mut default_display = None;
+    for arg in &args {
+        let Some((key, lit)) = named_argument(arg) else {
+            return Err(syn::Error::new_spanned(arg, USAGE));
         };
-        let name = &input.ident;
-        let value = id.value();
-        if let Some(error) = id_error(&value, "overlay id") {
-            return Err(syn::Error::new_spanned(
-                id,
-                format!("{LABEL} on `{name}`: {error}"),
-            ));
+        match (key.as_str(), lit) {
+            ("id", Lit::Str(value)) if id.is_none() => id = Some(value.clone()),
+            ("title", Lit::Str(value)) if title.is_none() => title = Some(value.value()),
+            ("default_display", Lit::Bool(value)) if default_display.is_none() => {
+                default_display = Some(value.value)
+            }
+            _ => return Err(syn::Error::new_spanned(arg, USAGE)),
         }
-        let title = title
-            .filter(|title| !title.trim().is_empty())
-            .unwrap_or_else(|| name.to_string());
-        let default_display = default_display.unwrap_or(false);
-        Ok(declaration(quote! {
+    }
+    let Some(id) = id else {
+        return Err(syn::Error::new_spanned(call_site, USAGE));
+    };
+    let value = id.value();
+    if let Some(error) = id_error(&value, "overlay id") {
+        return Err(syn::Error::new_spanned(
+            id,
+            format!("{LABEL} on `{name}`: {error}"),
+        ));
+    }
+    let title = title
+        .filter(|title| !title.trim().is_empty())
+        .unwrap_or_else(|| name.to_string());
+    let default_display = default_display.unwrap_or(false);
+    Ok(crate::editor::declaration_with(
+        quote! {
             Overlay(::acacia_script_rs::editor::EditorOverlay {
                 id: #value,
                 title: #title,
                 default_display: #default_display,
             })
-        }))
-    })
+        },
+        factory,
+    ))
 }
 
 /// Expand `#[settings_page("Project/Acme", scope = "user", keywords = ["a"])]`
@@ -143,70 +155,82 @@ pub fn overlay(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// `scope` says `"user"`.
 pub fn settings_page(attr: TokenStream, item: TokenStream) -> TokenStream {
     const LABEL: &str = "#[settings_page]";
-    const USAGE: &str = "#[settings_page] takes a settings path, then optional \
-                         `scope = \"project\" | \"user\"` and `keywords = [\"..\", ..]`, as in \
-                         #[settings_page(\"Project/Acme\", scope = \"user\", keywords = [\"acme\"])]";
-    let call_site = attr.clone();
-    expand(LABEL, attr, item, |args, input| {
-        let name = &input.ident;
-        let mut args = args.into_iter();
-        let path = match args.next() {
-            Some(Expr::Lit(ExprLit {
-                lit: Lit::Str(path),
-                ..
-            })) => path,
-            Some(other) => return Err(syn::Error::new_spanned(other, USAGE)),
-            None => return Err(syn::Error::new_spanned(call_site, USAGE)),
-        };
-        let mut scope = None;
-        let mut keywords = None;
-        for arg in args {
-            match named_argument(&arg) {
-                Some((key, Lit::Str(value))) if key == "scope" && scope.is_none() => {
-                    scope = Some(value.clone())
-                }
-                None if keywords.is_none() => match keyword_array(&arg) {
-                    Some(values) => keywords = Some(values),
-                    None => return Err(syn::Error::new_spanned(&arg, USAGE)),
-                },
-                _ => return Err(syn::Error::new_spanned(&arg, USAGE)),
+    if syn::parse2::<syn::ItemImpl>(item.clone()).is_ok() {
+        return crate::editor_panels::expand(attr, item, false);
+    }
+    expand(LABEL, attr.clone(), item, |args, input| {
+        settings_declaration(args, &input.ident, &attr, quote!())
+    })
+}
+
+pub(crate) fn settings_declaration(
+    args: Args,
+    name: &syn::Ident,
+    call_site: &TokenStream,
+    factory: TokenStream,
+) -> syn::Result<TokenStream> {
+    const LABEL: &str = "#[settings_page]";
+    const USAGE: &str = "#[settings_page] takes a settings path, then optional `scope = \"project\" | \"user\"` and `keywords = [\"..\", ..]`, as in #[settings_page(\"Project/Acme\", scope = \"user\", keywords = [\"acme\"])]";
+    let mut args = args.into_iter();
+    let path = match args.next() {
+        Some(Expr::Lit(ExprLit {
+            lit: Lit::Str(path),
+            ..
+        })) => path,
+        Some(other) => return Err(syn::Error::new_spanned(other, USAGE)),
+        None => return Err(syn::Error::new_spanned(call_site, USAGE)),
+    };
+    let mut scope = None;
+    let mut keywords = None;
+    for arg in args {
+        match named_argument(&arg) {
+            Some((key, Lit::Str(value))) if key == "scope" && scope.is_none() => {
+                scope = Some(value.clone())
             }
+            None if keywords.is_none() => match keyword_array(&arg) {
+                Some(values) => keywords = Some(values),
+                None => return Err(syn::Error::new_spanned(&arg, USAGE)),
+            },
+            _ => return Err(syn::Error::new_spanned(&arg, USAGE)),
         }
-        let value = path.value();
-        if let Some(error) = settings_path_error(&value) {
+    }
+    let value = path.value();
+    if let Some(error) = settings_path_error(&value) {
+        return Err(syn::Error::new_spanned(
+            path,
+            format!("{LABEL} on `{name}`: {error}"),
+        ));
+    }
+    let scope = match scope {
+        Some(scope) if !matches!(scope.value().as_str(), "project" | "user") => {
             return Err(syn::Error::new_spanned(
-                path,
-                format!("{LABEL} on `{name}`: {error}"),
-            ));
+                scope,
+                format!("{LABEL} on `{name}`: the scope must be \"project\" or \"user\""),
+            ))
         }
-        let scope = match scope {
-            Some(scope) if !matches!(scope.value().as_str(), "project" | "user") => {
-                return Err(syn::Error::new_spanned(
-                    scope,
-                    format!("{LABEL} on `{name}`: the scope must be \"project\" or \"user\""),
-                ))
-            }
-            Some(scope) => scope.value(),
-            None => "project".to_owned(),
-        };
-        let keywords = keywords.unwrap_or_default();
-        if let Some(blank) = keywords
-            .iter()
-            .find(|keyword| keyword.value().trim().is_empty())
-        {
-            return Err(syn::Error::new_spanned(
-                blank,
-                format!("{LABEL} on `{name}`: a keyword must not be empty"),
-            ));
-        }
-        Ok(declaration(quote! {
+        Some(scope) => scope.value(),
+        None => "project".to_owned(),
+    };
+    let keywords = keywords.unwrap_or_default();
+    if let Some(blank) = keywords
+        .iter()
+        .find(|keyword| keyword.value().trim().is_empty())
+    {
+        return Err(syn::Error::new_spanned(
+            blank,
+            format!("{LABEL} on `{name}`: a keyword must not be empty"),
+        ));
+    }
+    Ok(crate::editor::declaration_with(
+        quote! {
             SettingsPage(::acacia_script_rs::editor::EditorSettingsPage {
                 path: #value,
                 scope: #scope,
                 keywords: &[#(#keywords),*],
             })
-        }))
-    })
+        },
+        factory,
+    ))
 }
 
 /// Parse the arguments and the type, reject generics, and emit the type

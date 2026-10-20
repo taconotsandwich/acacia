@@ -13,6 +13,7 @@ expression: document
   "assetPreviewProviders": [],
   "overlays": [],
   "componentEditors": [],
+  "fieldDrawers": [],
   "buildProcessors": [],
   "assetPostprocessors": [],
   "hooks": [],

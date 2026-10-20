@@ -9,11 +9,16 @@ internal sealed partial class ManagedEditorWindowHost
     private static long nextCloseRequest;
     private readonly Dictionary<string, ManagedWindowRegistration> registrations = new(StringComparer.Ordinal);
     private readonly Dictionary<string, OpenWindowState> openWindows = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ClosedEditorWindow> retirementWindows = new(StringComparer.Ordinal);
     private readonly Dictionary<Type, bool> updateOverrides = new();
     private string? focusedWindow;
     private bool retiring;
 
-    internal void BeginRetirement() => retiring = true;
+    internal void BeginRetirement()
+    {
+        retiring = true;
+        retirementWindows.Clear();
+    }
 
     public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
     {
@@ -182,6 +187,7 @@ internal sealed partial class ManagedEditorWindowHost
         }
 
         registrations[descriptor.Id] = new ManagedWindowRegistration(windowType, descriptor, factory);
+        NormalizeInitialization(registrations[descriptor.Id]);
         return EditorHostResponse.Success();
     }
 
@@ -203,11 +209,17 @@ internal sealed partial class ManagedEditorWindowHost
     {
         var closed = openWindows.OrderBy(entry => entry.Key, StringComparer.Ordinal)
             .Select(entry => new ClosedEditorWindow(entry.Key, entry.Value.DeclarationId, entry.Value.Window)).ToArray();
+        foreach (var entry in closed) retirementWindows[entry.Id] = entry;
+        var captured = retirementWindows.Values.OrderBy(entry => entry.Id, StringComparer.Ordinal).ToArray();
+        retirementWindows.Clear();
+        var enabled = openWindows.Values.Where(open => open.Enabled).Select(open => open.Window)
+            .ToHashSet(ReferenceEqualityComparer.Instance);
         openWindows.Clear();
         updateOverrides.Clear();
         focusedWindow = null;
         foreach (var (id, _, window) in closed)
         {
+            if (!enabled.Contains(window)) continue;
             try
             {
                 window.OnDisable();
@@ -218,7 +230,7 @@ internal sealed partial class ManagedEditorWindowHost
             }
         }
 
-        return closed;
+        return captured;
     }
 
     /// <summary>
@@ -232,6 +244,9 @@ internal sealed partial class ManagedEditorWindowHost
         {
             return;
         }
+        if (initializing && (closedDuringInitialization.Contains(id) ||
+            (registration.Descriptor.Instances == EditorWindowInstances.Single && closedDuringInitialization.Contains(declarationId))))
+            return;
         if (registration.Descriptor.Instances == EditorWindowInstances.Single)
         {
             if (openWindows.Values.Any(open => open.DeclarationId == declarationId))
@@ -248,7 +263,7 @@ internal sealed partial class ManagedEditorWindowHost
     {
         if (openWindows.TryGetValue(id, out var open))
         {
-            return open.Window;
+            return RecordInitializationOpen(open.Window);
         }
 
         if (!registrations.TryGetValue(id, out var registration))
@@ -258,12 +273,12 @@ internal sealed partial class ManagedEditorWindowHost
 
         var window = CreateWindow(registration);
         Show(id, id, window);
-        return window;
+        return RecordInitializationOpen(window);
     }
 
     private EditorWindow? Find(Type windowType) =>
         openWindows.Values
-            .Where(open => registrations[open.DeclarationId].WindowType == windowType)
+            .Where(open => registrations.TryGetValue(open.DeclarationId, out var registration) && registration.WindowType == windowType)
             .MinBy(open => open.Instance)?.Window;
 
     private EditorHostResponse OpenType(EditorHostRequest request, bool createNew)
@@ -271,7 +286,7 @@ internal sealed partial class ManagedEditorWindowHost
         var type = RequiredArgument<Type>(request, "windowType");
         var existing = Find(type);
         if (!createNew && existing is not null)
-            return EditorHostResponse.Success(existing);
+            return EditorHostResponse.Success(RecordInitializationOpen(existing));
         var matching = registrations.Values.Where(entry => entry.WindowType == type).ToArray();
         if (matching.Length != 1)
             throw new InvalidOperationException($"Editor window type '{type.FullName}' must have exactly one registration; found {matching.Length}.");
@@ -287,7 +302,7 @@ internal sealed partial class ManagedEditorWindowHost
         }
         var window = CreateWindow(registration);
         Show(id, registration.Descriptor.Id, window);
-        return EditorHostResponse.Success(window);
+        return EditorHostResponse.Success(RecordInitializationOpen(window));
     }
 
     // Enable the window, then build its UI unless OnEnable closed it. A
@@ -296,6 +311,13 @@ internal sealed partial class ManagedEditorWindowHost
     {
         var open = new OpenWindowState(declarationId, window, OverridesUpdate(window.GetType()));
         openWindows[id] = open;
+        if (!initializing) Enable(id, open);
+    }
+
+    private void Enable(string id, OpenWindowState open)
+    {
+        var window = open.Window;
+        open.Enabled = true;
         try
         {
             window.OnEnable();
@@ -401,6 +423,8 @@ internal sealed partial class ManagedEditorWindowHost
     {
         if (!openWindows.Remove(id, out var open))
             return;
+        if (retiring) retirementWindows[id] = new ClosedEditorWindow(id, open.DeclarationId, open.Window);
+        if (initializing) closedDuringInitialization.Add(id);
         if (focusedWindow == id)
         {
             focusedWindow = null;
@@ -408,7 +432,7 @@ internal sealed partial class ManagedEditorWindowHost
         }
         if (open.Visible)
             RunCallback(id, open.Window, window => window.BecameInvisible());
-        RunCallback(id, open.Window, window => window.OnDisable());
+        if (open.Enabled) RunCallback(id, open.Window, window => window.OnDisable());
         if (userClose)
             RunCallback(id, open.Window, window => window.Closed());
     }
@@ -448,6 +472,7 @@ internal sealed partial class ManagedEditorWindowHost
 
     private sealed class OpenWindowState(string declarationId, EditorWindow window, bool hasUpdate)
     {
+        public bool Enabled { get; set; }
         public EditorWindowClosePrompt? PendingClose { get; set; }
         public bool HasUpdate { get; } = hasUpdate;
         public double? NextUpdate { get; set; }

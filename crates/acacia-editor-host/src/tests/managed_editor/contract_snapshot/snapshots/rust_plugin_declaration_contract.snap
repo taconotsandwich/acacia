@@ -96,6 +96,12 @@ expression: document
       "editorType": "AcaciaEditorHostFixture.FixtureCameraFollowEditor"
     }
   ],
+  "fieldDrawers": [
+    {
+      "attribute": "script://GameAssembly/AcaciaEditorHostFixture.FixtureRangeAttribute",
+      "drawerType": "AcaciaEditorHostFixture.FixtureFieldDrawer"
+    }
+  ],
   "buildProcessors": [
     {
       "typeName": "Fixture.Build.StripDebugSymbols"

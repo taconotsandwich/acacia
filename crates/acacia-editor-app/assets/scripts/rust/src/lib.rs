@@ -24,6 +24,7 @@ mod browser;
 mod build;
 mod collection_elements;
 mod combo;
+mod component_guis;
 pub mod dock;
 mod elements;
 mod extension_keys;

@@ -478,12 +478,16 @@ fn click_on_second_field_after_drafting_the_first_reaches_it() {
     thread.stop().unwrap();
 }
 
+#[path = "editor/component_guis.rs"]
+mod component_guis;
 #[path = "editor/dock.rs"]
 mod dock;
 #[path = "editor/dock_gestures.rs"]
 mod dock_gestures;
 #[path = "editor/dock_view.rs"]
 mod dock_view;
+#[path = "editor/field_drawers.rs"]
+mod field_drawers;
 #[path = "editor/managed_windows.rs"]
 mod managed_windows;
 #[path = "editor/session_presentation.rs"]
@@ -531,10 +535,14 @@ mod extension_shortcuts;
 #[path = "editor/modal.rs"]
 mod modal;
 
+#[path = "editor/rust_plugins.rs"]
+mod rust_plugins;
 #[path = "editor/viewport.rs"]
 mod viewport;
 #[path = "editor/viewport_chrome.rs"]
 mod viewport_chrome;
+#[path = "editor/viewport_overlays.rs"]
+mod viewport_overlays;
 
 #[path = "editor/asset_preview.rs"]
 mod asset_preview;

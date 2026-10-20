@@ -49,6 +49,7 @@ acacia-input = { path = "../../../../acacia-input" }
 acacia-runtime = { path = "../../../../acacia-runtime", default-features = false, features = ["scripting-rs", "acacia-ui"] }
 acacia-scripting-core = { path = "../../../../acacia-scripting-core" }
 acacia-ui-compiler = { path = "../../../../acacia-ui-compiler" }
+acacia-ui-paint = { path = "../../../../acacia-ui-paint" }
 acacia-ui-style = { path = "../../../../acacia-ui-style" }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]

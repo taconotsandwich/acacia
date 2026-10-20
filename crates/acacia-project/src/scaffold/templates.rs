@@ -118,6 +118,4 @@ pub(super) const DEFAULT_PLAYER: &str = include_str!("data/player.toml");
 
 pub(super) const DEFAULT_PERSISTENCE: &str = include_str!("data/persistence.toml");
 
-pub(super) const DEFAULT_EDITOR: &str = include_str!("data/editor.toml");
-
 pub(super) const DEFAULT_TAGS: &str = include_str!("data/tags.toml");

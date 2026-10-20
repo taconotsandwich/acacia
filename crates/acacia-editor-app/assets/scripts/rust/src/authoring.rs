@@ -21,6 +21,21 @@ pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), Strin
                 .unwrap_or_else(|| Err("The editor services are unavailable.".into())),
         );
     }
+    if let Some(id) = action.strip_prefix("overlay:") {
+        let id = id.to_owned();
+        return Some(
+            session
+                .with_services(move |services| {
+                    let displayed = services
+                        .viewport_overlays()
+                        .iter()
+                        .find(|overlay| overlay.id == id)
+                        .is_some_and(|overlay| overlay.displayed);
+                    services.set_overlay_displayed(&id, !displayed)
+                })
+                .unwrap_or_else(|| Err("The editor services are unavailable.".into())),
+        );
+    }
     if let Some(key) = action.strip_prefix("node:") {
         let key = key.to_owned();
         return Some(

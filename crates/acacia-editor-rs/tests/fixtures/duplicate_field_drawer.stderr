@@ -1,0 +1,41 @@
+error[E0283]: type annotations needed
+  --> tests/fixtures/duplicate_field_drawer.rs:5:1
+   |
+ 5 | #[custom_field_drawer("script://Rust/attributes::Range")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot infer type
+   |
+note: multiple `impl`s satisfying `acacia_editor_rs::__private::FieldDrawerAttributeKey<14257739316125349047138579228690593273>: acacia_editor_rs::__private::OneFieldDrawerPerAttributeAtThisLevel<91874131408521648743003115976418075531, _>` found
+  --> tests/fixtures/duplicate_field_drawer.rs:5:1
+   |
+ 5 | #[custom_field_drawer("script://Rust/attributes::Range")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+10 | #[custom_field_drawer("script://Rust/attributes::Range")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `_::_::require_one_field_drawer_for_this_attribute`
+  --> tests/fixtures/duplicate_field_drawer.rs:5:1
+   |
+ 5 | #[custom_field_drawer("script://Rust/attributes::Range")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `require_one_field_drawer_for_this_attribute`
+   = note: this error originates in the attribute macro `custom_field_drawer` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0283]: type annotations needed
+  --> tests/fixtures/duplicate_field_drawer.rs:10:1
+   |
+10 | #[custom_field_drawer("script://Rust/attributes::Range")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot infer type
+   |
+note: multiple `impl`s satisfying `acacia_editor_rs::__private::FieldDrawerAttributeKey<14257739316125349047138579228690593273>: acacia_editor_rs::__private::OneFieldDrawerPerAttributeAtThisLevel<91874131408521648743003115976418075531, _>` found
+  --> tests/fixtures/duplicate_field_drawer.rs:5:1
+   |
+ 5 | #[custom_field_drawer("script://Rust/attributes::Range")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+10 | #[custom_field_drawer("script://Rust/attributes::Range")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `_::_::require_one_field_drawer_for_this_attribute`
+  --> tests/fixtures/duplicate_field_drawer.rs:10:1
+   |
+10 | #[custom_field_drawer("script://Rust/attributes::Range")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `require_one_field_drawer_for_this_attribute`
+   = note: this error originates in the attribute macro `custom_field_drawer` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -81,11 +81,16 @@ pub mod ctx;
 pub mod diagnostics;
 pub mod field_access;
 pub mod identity;
+#[cfg(any(feature = "std", feature = "plugin"))]
+mod inspector_keys;
 pub mod lifecycle;
 pub mod mask;
 pub mod parallel;
 pub mod reference;
 pub mod registry;
+#[cfg(feature = "std")]
+#[doc(hidden)]
+pub use inspector_keys::inspector_attribute_key;
 #[cfg(feature = "replication")]
 pub mod replication;
 pub mod runners;
@@ -169,10 +174,10 @@ pub mod __private;
 pub mod rpc;
 
 // The author-facing macros. `#[script]` marks and registers a Rust script;
-// `#[data]` does the same for a data-asset type. All generated paths go through
-// `__private`.
+// `#[data]` does the same for a data-asset type; `#[inspector_attribute]`
+// declares a field attribute. All generated paths go through `__private`.
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs_derive::{data, script};
+pub use acacia_script_rs_derive::{data, inspector_attribute, script};
 
 pub use access::{
     event_name, read_component, read_event_stream, read_resource, resolve_script_access,
@@ -209,10 +214,11 @@ pub use parallel::{install_declared_script_nodes, DeclaredScriptNode};
 pub use reference::NodeRef;
 pub use registry::records::{
     AccessList, AccessName, CallbackStatus, CallbackThunk, ConstructThunk, DataRecord,
-    DeserializeStatus, DeserializeThunk, FieldAttribute, FieldKind, FieldMeta, LayoutClaim,
-    OptCallbackThunk, ScriptPresentation, ScriptRecord, CLAIM_AXIS_COMPONENT_READ,
-    CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_COUNT, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ,
-    CLAIM_AXIS_RESOURCE_WRITE, SCRIPT_ABI_REVISION,
+    DeserializeStatus, DeserializeThunk, FieldAttribute, FieldKind, FieldMeta, InspectorArgument,
+    InspectorAttribute, InspectorValue, LayoutClaim, OptCallbackThunk, ScriptPresentation,
+    ScriptRecord, CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_COUNT,
+    CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE,
+    SCRIPT_ABI_REVISION,
 };
 pub use registry::{
     register_native_records, DataTypeEntry, DeclaredLayoutClaim, ForeignClaim, ForeignClaimTable,

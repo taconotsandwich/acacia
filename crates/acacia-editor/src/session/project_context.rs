@@ -528,6 +528,7 @@ impl EditorSession {
         // override it here. The shell's Jobs refresh hint reads this to feed the
         // Tasks panel without poking the private job list directly.
         snapshot.jobs = self.jobs();
+        snapshot.component_editor_guis = self.component_editor_guis().to_vec();
         snapshot.script_reload_state = self.script_reload_state();
         snapshot.script_change_policy = self.script_change_policy();
         // Query routes are answered from the published snapshot alone, so every

@@ -4,7 +4,7 @@ use acacia_window::{WindowMenu, WindowMenuEntry as Entry, WindowMenuItem, Window
 
 use crate::{authoring::EditorAuthoring, dock::DockFrame, workflow::EditorWorkflow};
 
-pub const GROUPS: [(&str, &str); 12] = [
+pub const GROUPS: [(&str, &str); 13] = [
     ("File", "menu-file"),
     ("New World", "menu-world"),
     ("Open Recent", "menu-recent"),
@@ -16,6 +16,7 @@ pub const GROUPS: [(&str, &str); 12] = [
     ("Create", "menu-asset-create"),
     ("New Data Asset", "menu-data-assets"),
     ("Window", "menu-window"),
+    ("Overlays", "menu-overlays"),
     ("Managed", "menu-managed"),
 ];
 
@@ -181,6 +182,9 @@ pub fn build(
         })
         .collect();
     panels.push(Entry::Separator);
+    if let Some(overlays) = overlays(authoring) {
+        panels.push(overlays);
+    }
     panels.push(item("reset-layout", "Reset Layout", true, None, true));
     // Slint always declares Managed, with each command's title; a validator
     // disables an item, and a declared chord is its shortcut.
@@ -212,6 +216,23 @@ pub fn build(
         WindowMenu::new("menu-window", "Window", panels),
         WindowMenu::new("menu-managed", "Managed", managed),
     ]
+}
+
+/// Window > Overlays: each declared overlay, checked while it is displayed,
+/// as the open viewports hold them; `None` while none does.
+fn overlays(authoring: &EditorAuthoring) -> Option<Entry> {
+    let mut entries = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+    for overlay in &authoring.declarations.overlays {
+        if !seen.insert(overlay.id.as_str()) {
+            continue;
+        }
+        let mut item = WindowMenuItem::new(format!("overlay:{}", overlay.id), &overlay.title, true);
+        item.checked = Some(overlay.displayed);
+        entries.push(Entry::Item(item));
+    }
+    (!entries.is_empty())
+        .then(|| Entry::Menu(WindowMenu::new("menu-overlays", "Overlays", entries)))
 }
 
 /// Slint drops a separator that opens or ends a menu or follows another

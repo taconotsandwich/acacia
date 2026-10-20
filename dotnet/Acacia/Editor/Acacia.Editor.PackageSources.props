@@ -34,6 +34,8 @@
     <Compile Include="AssetImporter.cs" />
     <Compile Include="Authoring.cs" />
     <Compile Include="CallbackEditorHostTransport.cs" />
+    <Compile Include="ComponentEditor.InspectorGui.cs" />
+    <Compile Include="ComponentEditorRegistry.Sections.cs" />
     <Compile Include="EditorAssets.cs" />
     <Compile Include="EditorCodeUnloadWatch.cs" />
     <Compile Include="EditorDeclarations.cs" />
@@ -41,6 +43,7 @@
     <Compile Include="EditorPluginBootstrap.ComponentEditors.cs" />
     <Compile Include="EditorPluginBootstrap.Declarations.cs" />
     <Compile Include="EditorPluginBootstrap.Menus.cs" />
+    <Compile Include="EditorPluginBootstrap.Surfaces.cs" />
     <Compile Include="EditorPluginBootstrap.Tools.cs" />
     <Compile Include="EditorPluginBootstrap.cs" />
     <Compile Include="EditorPluginLoadContext.cs" />
@@ -49,11 +52,16 @@
     <Compile Include="EditorTool.cs" />
     <Compile Include="EditorToolHost.cs" />
     <Compile Include="EditorWindowAttribute.cs" />
+    <Compile Include="EditorWindowStateStore.cs" />
+    <Compile Include="FieldDrawer.cs" />
     <Compile Include="Gizmos.cs" />
+    <Compile Include="InspectorGui.cs" />
     <Compile Include="ManagedEditorDeclarations.Validation.cs" />
     <Compile Include="ManagedEditorDeclarations.cs" />
     <Compile Include="ManagedEditorOverlayHost.cs" />
+    <Compile Include="ManagedEditorWindowHost.Initialization.cs" />
     <Compile Include="ManagedEditorWindowHost.Lifecycle.cs" />
+    <Compile Include="ManagedEditorSettingsPageHost.cs" />
     <Compile Include="ManagedEditorWindowHost.cs" />
     <Compile Include="NativeEditorHost.Conversion.cs" />
     <Compile Include="NativeEditorHost.Decoding.cs" />

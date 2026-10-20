@@ -46,7 +46,7 @@ fn save_then_load_round_trips_the_default_tree() {
     let paths = project.paths();
     let tree = registry::default_tree();
     save(&paths, project.path(), &tree, &[]).unwrap();
-    let loaded = load(&paths, project.path(), &all_panels())
+    let loaded = load(&paths, project.path(), &all_panels(), &[])
         .unwrap()
         .expect("a saved layout loads");
     assert_eq!(loaded.tree, tree);
@@ -57,7 +57,7 @@ fn save_then_load_round_trips_the_default_tree() {
 #[test]
 fn load_missing_file_returns_none() {
     let project = TempProject::new("missing");
-    assert!(load(&project.paths(), project.path(), &all_panels())
+    assert!(load(&project.paths(), project.path(), &all_panels(), &[])
         .unwrap()
         .is_none());
 }
@@ -71,10 +71,10 @@ fn load_requires_schema_v1() {
     let body = "floating = []\n[root]\nkind = \"leaf\"\ntabs = [\"viewport\"]\nselected = 0\n";
 
     fs::write(&path, body).unwrap();
-    assert!(load(&paths, project.path(), &all_panels()).is_err());
+    assert!(load(&paths, project.path(), &all_panels(), &[]).is_err());
 
     fs::write(&path, format!("schema = {}\n{body}", u32::MAX)).unwrap();
-    let error = load(&paths, project.path(), &all_panels())
+    let error = load(&paths, project.path(), &all_panels(), &[])
         .err()
         .expect("unsupported schemas must fail");
     assert!(error.to_string().contains("expected v1"));
@@ -90,7 +90,7 @@ fn load_rejects_layouts_that_mix_panel_homes() {
         "[root]\nkind = \"leaf\"\ntabs = [\"timeline\", \"inspector\"]\nselected = 0\n",
     );
     assert!(
-        load(&paths, project.path(), &all_panels()).is_err(),
+        load(&paths, project.path(), &all_panels(), &[]).is_err(),
         "layouts mixing tool panels with Inspector panels are invalid"
     );
 }
@@ -107,7 +107,7 @@ fn load_rejects_unknown_panels() {
         ],
     ));
     save(&paths, project.path(), &tree, &[]).unwrap();
-    assert!(load(&paths, project.path(), &all_panels()).is_err());
+    assert!(load(&paths, project.path(), &all_panels(), &[]).is_err());
 }
 
 #[test]
@@ -119,7 +119,7 @@ fn load_rejects_missing_builtin_panels() {
         &path,
         "floating = []\n[root]\nkind = \"leaf\"\ntabs = [\"viewport\"]\nselected = 0\n",
     );
-    assert!(load(&paths, project.path(), &all_panels()).is_err());
+    assert!(load(&paths, project.path(), &all_panels(), &[]).is_err());
 }
 
 #[test]
@@ -133,7 +133,7 @@ fn load_rejects_panels_disabled_by_current_packages() {
     let availability = PanelAvailability::for_packages(&packages);
 
     assert!(
-            load(&paths, project.path(), &availability).is_err(),
+            load(&paths, project.path(), &availability, &[]).is_err(),
             "a layout saved with Timeline/Animation/Build must not load when those packages are disabled"
         );
 }
@@ -151,7 +151,7 @@ fn save_then_load_round_trips_the_floating_set() {
         &[panels::INSPECTOR.to_string()],
     )
     .unwrap();
-    let loaded = load(&paths, project.path(), &all_panels())
+    let loaded = load(&paths, project.path(), &all_panels(), &[])
         .unwrap()
         .expect("a layout with a float loads");
     assert!(
@@ -171,7 +171,7 @@ fn load_rejects_unknown_floating_panels() {
     let paths = project.paths();
     let tree = registry::default_tree();
     save(&paths, project.path(), &tree, &["ghost".to_string()]).unwrap();
-    assert!(load(&paths, project.path(), &all_panels()).is_err());
+    assert!(load(&paths, project.path(), &all_panels(), &[]).is_err());
 }
 
 #[test]
@@ -186,7 +186,7 @@ fn load_rejects_panel_that_is_docked_and_floating() {
         &[panels::INSPECTOR.to_string()],
     )
     .unwrap();
-    assert!(load(&paths, project.path(), &all_panels()).is_err());
+    assert!(load(&paths, project.path(), &all_panels(), &[]).is_err());
 }
 
 #[test]
@@ -199,7 +199,7 @@ fn load_rejects_duplicate_docked_panels() {
             "floating = [\"world-hierarchy\", \"asset-structure\", \"asset-preview\", \"game-view\", \"inspector\", \"assets\", \"log\", \"debugger\", \"profiler\", \"timeline\", \"animation\", \"tasks\"]\n\
              [root]\nkind = \"leaf\"\ntabs = [\"viewport\", \"viewport\"]\nselected = 0\n",
         );
-    assert!(load(&paths, project.path(), &all_panels()).is_err());
+    assert!(load(&paths, project.path(), &all_panels(), &[]).is_err());
 }
 
 #[test]
@@ -211,5 +211,5 @@ fn load_rejects_missing_floating_field() {
         &path,
         "[root]\nkind = \"leaf\"\ntabs = [\"viewport\"]\nselected = 0\n",
     );
-    assert!(load(&paths, project.path(), &all_panels()).is_err());
+    assert!(load(&paths, project.path(), &all_panels(), &[]).is_err());
 }

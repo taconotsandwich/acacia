@@ -314,6 +314,21 @@ impl EditorState {
             .find(|node| node.id == self.selected_node_id)
     }
 
+    /// The one world node the Inspector shows: the node it is locked to, else
+    /// the selection while it is a single node. `None` while it shows several
+    /// nodes, an asset, the project settings or nothing.
+    pub fn inspected_node(&self) -> Option<&Node> {
+        if self.project_settings_target
+            || (!self.inspector_locked() && self.selected_node_ids.len() > 1)
+        {
+            return None;
+        }
+        let target = self.inspector_target();
+        self.expanded_nodes
+            .iter()
+            .find(|node| !target.node_id.is_empty() && node.id == target.node_id)
+    }
+
     /// Current project assets as shown by the Assets panel.
     pub fn assets(&self) -> &[AssetEntry] {
         &self.assets

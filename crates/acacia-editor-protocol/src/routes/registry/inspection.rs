@@ -217,4 +217,18 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Inspector, crate::routes::RefreshTarget::World],
         notes: [],
     }
+    SETTINGS_SETTINGS_PAGE_VALUE => SettingsSettingsPageValue {
+        api: "Acacia.Editor.Settings.SettingsPage.Value",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::SettingsSettingsPageValue)),
+        description: "Read one project-settings field as its Inspector row shows it, or set it as editing that row does and read it back.",
+        arguments: [
+            ("field", "string", true, "Qualified settings field key, <category>/<field>."),
+            ("value", "string", false, "New value; omitted, the field is only read."),
+        ],
+        result: "string",
+        requirements: [crate::routes::RouteRequirement::OpenProject],
+        refresh: [crate::routes::RefreshTarget::Inspector, crate::routes::RefreshTarget::History],
+        notes: ["A set is validated against the category's schema, saved to the category's settings file and undoable."],
+    }
 }

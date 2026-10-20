@@ -332,3 +332,68 @@ fn rust_field_attributes_match_csharp_descriptor() {
         );
     }
 }
+
+/// A field attribute of this crate's own, the Rust twin of a C#
+/// `InspectorAttribute` subclass.
+#[acacia_script_rs::inspector_attribute]
+#[derive(Default)]
+struct RangeSlider {
+    max: f32,
+    step: f32,
+    label: &'static str,
+    snap: bool,
+    notches: i32,
+}
+
+#[acacia_script_rs::inspector_attribute]
+struct Wide;
+
+#[acacia_script_rs::script]
+#[derive(Default, Clone)]
+struct Turret {
+    #[field(
+        inspector = RangeSlider { max: 90.0, step: -0.5, label: "Arc", snap: true, notches: -3 },
+        tooltip = "Aim.",
+        inspector = Wide
+    )]
+    arc: f32,
+    #[field(inspector = RangeSlider { max: 5.0, ..Default::default() })]
+    reach: f32,
+}
+
+/// A Rust inspector attribute reaches the field descriptor as a C# one does:
+/// keyed by its type, with the fields its literal gives by name, or `null`
+/// when it gives none.
+#[test]
+fn rust_inspector_attributes_reach_the_field_descriptor() {
+    let document = acacia_script_rs::render_manifest_from_registry().unwrap();
+    let turret = document
+        .scripts
+        .into_iter()
+        .find(|script| script.name.ends_with("::Turret"))
+        .expect("the Turret script is linked into this test");
+    let descriptor = behavior_descriptor(turret).unwrap();
+    let slider = "script://Rust/acacia_editor_manifest::RangeSlider";
+    assert_eq!(
+        descriptor["fields"][0]["attributes"],
+        serde_json::json!([
+            {
+                "name": slider,
+                "arguments": {
+                    "max": 90.0,
+                    "step": -0.5,
+                    "label": "Arc",
+                    "snap": true,
+                    "notches": -3,
+                },
+            },
+            { "name": "Tooltip", "arguments": { "text": "Aim." } },
+            { "name": "script://Rust/acacia_editor_manifest::Wide" },
+        ])
+    );
+    assert_eq!(
+        descriptor["fields"][1]["attributes"],
+        serde_json::json!([{ "name": slider, "arguments": { "max": 5.0 } }]),
+        "a field the literal leaves to its default is not an argument"
+    );
+}

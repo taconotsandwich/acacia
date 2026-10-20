@@ -92,6 +92,9 @@ pub struct EditorPanelSnapshot {
     /// in `EditorState::snapshot`; the session snapshot overrides it with the
     /// live queue so the Jobs refresh hint can feed the panel from the snapshot.
     pub jobs: Vec<crate::session::EditorJobSnapshot>,
+    /// The GUIs the component editors built for the Inspector's sections.
+    /// Empty in `EditorState::snapshot`; the session snapshot overrides it.
+    pub component_editor_guis: Vec<crate::session::ComponentEditorGui>,
     /// Script reload lifecycle for editor chrome. Empty authoring state snapshots
     /// default this to `Idle`; the session snapshot overrides it with the
     /// session-owned live value.

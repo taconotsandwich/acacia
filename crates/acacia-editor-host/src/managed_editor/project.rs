@@ -27,17 +27,26 @@ pub fn load_project_startup_declarations(
     project_root: &Path,
     managed: Option<&dyn DeclarationProducer>,
     extra_plugin_assembly: Option<&Path>,
+    user_paths: Option<&acacia_paths::AcaciaPaths>,
     retire_rust: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
 ) -> Result<LoadedEditorDeclarations, ManagedEditorLoadError> {
+    let mut window_state = user_paths
+        .map(|paths| super::EditorWindowStateLocation::for_project(paths, project_root))
+        .transpose()?;
+    let saved_state = window_state.as_mut().map(|location| {
+        let state = super::read_rust_window_state(location);
+        location.ignore_saved_state = state.is_err();
+        state
+    });
     let mut rust = match RustDeclarationProducer::for_project(project_root)? {
-        Some(producer) => producer.startup_declarations(None, &|_| Ok(()))?,
+        Some(producer) => producer.startup_declarations(None, None, &|_| Ok(()))?,
         None => ManagedEditorDeclarations::default(),
     };
     let rust_image = acacia_project::native_plugins::editor_image::EditorImage::load(project_root)
         .map_err(ManagedEditorLoadError::Project)?;
     if let Some(image) = &rust_image {
         let editor = RustDeclarationProducer::new(image.declarations.clone())
-            .startup_declarations(None, &|_| Ok(()))?;
+            .startup_declarations(None, None, &|_| Ok(()))?;
         // SAFETY: The separate editor builder publishes this image and its
         // generated C ABI. Validate its document before retiring old code.
         let executable = unsafe { acacia_editor_rs::LoadedEditorImage::load(&image.library) }
@@ -57,14 +66,18 @@ pub fn load_project_startup_declarations(
     let retired = std::cell::Cell::new(false);
     let mut declarations = match managed {
         Some(producer) => LoadedEditorDeclarations::from_provider(
-            producer.startup_declarations(extra_plugin_assembly, &|candidate| {
-                let mut composed = candidate.clone();
-                composed.append(rust.clone(), "managed editor", "Rust editor")?;
-                if !retired.replace(true) {
-                    retire_rust()?;
-                }
-                Ok(())
-            })?,
+            producer.startup_declarations(
+                extra_plugin_assembly,
+                window_state.as_ref(),
+                &|candidate| {
+                    let mut composed = candidate.clone();
+                    composed.append(rust.clone(), "managed editor", "Rust editor")?;
+                    if !retired.replace(true) {
+                        retire_rust()?;
+                    }
+                    Ok(())
+                },
+            )?,
             ExtensionProvider::CoreClr,
         ),
         None => LoadedEditorDeclarations::default(),
@@ -75,6 +88,7 @@ pub fn load_project_startup_declarations(
         "Rust editor",
     )?;
     declarations.rust_image = rust_image;
+    declarations.window_state = saved_state;
     if !retired.replace(true) {
         retire_rust()?;
     }
@@ -83,19 +97,25 @@ pub fn load_project_startup_declarations(
 
 /// Install only the session-facing declaration registrations. The shell owns
 /// the full document and projects its menus and windows from that same value.
-/// Only managed component editors get hooks; a Rust editor is metadata until
-/// Rust editor code runs in the editor.
+/// Executable providers install their component hooks and field drawers.
+/// A declaration without a loaded Rust editor image keeps the default rows.
 pub fn apply_startup_component_editors(
     session: &mut acacia_editor::session::EditorSession,
     loaded: &LoadedEditorDeclarations,
+    rust_image: Option<&std::rc::Rc<acacia_editor_rs::LoadedEditorImage>>,
 ) -> acacia_editor::session::EditorCommandResult {
+    session.replace_field_drawers(
+        loaded
+            .invocations
+            .field_drawers(rust_image.is_some())
+            .map(str::to_owned),
+    );
     let component_types: Vec<String> = loaded
         .invocations
-        .managed_component_editors()
+        .component_editors(rust_image.is_some())
         .map(str::to_owned)
         .collect();
-    let hooks: Option<Box<dyn acacia_editor::session::ComponentEditorHooks + Send>> =
-        (!component_types.is_empty()).then(|| Box::new(super::ManagedComponentEditors) as _);
+    let hooks = super::component_editor_hooks::hooks(&loaded.invocations, rust_image);
     session.replace_component_editors(component_types, hooks)
 }
 
@@ -148,6 +168,7 @@ pub fn apply_declared_tools(
 pub fn load_project_editor_declarations(
     project_root: &Path,
     extra_plugin_assembly: Option<&Path>,
+    user_paths: Option<&acacia_paths::AcaciaPaths>,
     retire_rust: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
 ) -> Result<LoadedEditorDeclarations, super::ManagedEditorLoadError> {
     let assembly = match extra_plugin_assembly {
@@ -169,6 +190,7 @@ pub fn load_project_editor_declarations(
         project_root,
         managed,
         assembly.as_deref(),
+        user_paths,
         retire_rust,
     )
 }

@@ -173,6 +173,7 @@ route-samples = ["editor-package-acacia-editor"]
 test-support = ["dep:acacia-gpu-test-support", "acacia-editor?/test-support"]
 
 [dependencies]
+sha2.workspace = true
 acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, features = ["host"], optional = true }
 acacia-animation2d = { path = "../acacia-animation2d", optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }

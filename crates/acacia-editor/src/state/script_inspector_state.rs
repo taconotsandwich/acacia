@@ -27,7 +27,7 @@ use super::{
 impl EditorState {
     /// Resolve the behaviour-manifest entry for an attached script key. Node
     /// files store script keys as the generated full runtime/world name.
-    pub(super) fn find_script_behavior(&self, script_key: &str) -> Option<&ScriptBehaviorEntry> {
+    pub(crate) fn find_script_behavior(&self, script_key: &str) -> Option<&ScriptBehaviorEntry> {
         self.script_behaviors
             .iter()
             .find(|behavior| behavior.full_name == script_key)

@@ -24,12 +24,17 @@ mod asset_bytes;
 #[path = "session/assets.rs"]
 mod assets;
 pub use asset_browser::AssetCreation;
+pub use component_editor_guis::{
+    ComponentEditorGui, ComponentEditorSection, DefaultFields, DrawnField,
+};
 pub use component_editors::{
     ComponentEditorHook, ComponentEditorHooks, ComponentEditorOutcome, ComponentEditorRefusal,
-    ComponentEditorTarget, ComponentFieldEdit,
+    ComponentEditorTarget, ComponentFieldEdit, ComponentFrameBounds,
 };
 #[path = "session/build.rs"]
 mod build;
+#[path = "session/component_editor_guis.rs"]
+mod component_editor_guis;
 #[path = "session/component_editors.rs"]
 mod component_editors;
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -108,7 +113,7 @@ pub enum EditorCommandStatus {
 }
 
 mod inspector;
-pub use inspector::{InspectorFieldEdit, InspectorNodeAction};
+pub use inspector::{InspectorFieldEdit, InspectorNodeAction, ScriptFieldWrite};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum EditorCommandErrorKind {

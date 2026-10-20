@@ -393,7 +393,7 @@ fn settings_path(dir: &Path, key: &str) -> PathBuf {
     } else {
         SettingsScope::Project
     };
-    scope.file(dir, key)
+    scope.file(dir, None, key).unwrap()
 }
 
 #[test]

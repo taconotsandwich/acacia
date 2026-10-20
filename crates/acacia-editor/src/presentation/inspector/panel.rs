@@ -8,8 +8,9 @@ use crate::presentation::asset_inspector::node_asset_inspector_rows;
 #[cfg(feature = "editor-package-acacia-ui")]
 use crate::presentation::ui_document::ui_document_inspector_rows;
 use crate::presentation::{asset_structure::AssetStructurePanel, AssetElementSelection};
-use crate::state::EditorPanelSnapshot;
-use std::collections::HashMap;
+use crate::session::{ComponentEditorGui, DefaultFields};
+use crate::state::{EditorPanelSnapshot, InspectorSection, SectionKind};
+use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InspectorPanel {
@@ -68,11 +69,15 @@ impl InspectorPanel {
                 .iter()
                 .filter(|section| snapshot.inspector_debug || !is_internal_node_section(section))
             {
-                panel.rows.extend(inspector_section_rows_for_mode(
+                let rows = rows_with_drawers(
+                    snapshot,
                     section,
-                    &options,
-                    snapshot.inspector_debug,
-                ));
+                    inspector_section_rows_for_mode(section, &options, snapshot.inspector_debug),
+                );
+                match section_gui(snapshot, section) {
+                    Some(gui) => panel.rows.extend(rows_with_gui(section, gui, rows)),
+                    None => panel.rows.extend(rows),
+                }
             }
             if let Some(rows) = node_asset_inspector_rows(snapshot, selected_structure_id) {
                 panel.rows.extend(rows);
@@ -141,6 +146,9 @@ impl InspectorPanel {
             let repeat = repeats.entry(identity.clone()).or_insert(0usize);
             row.key = format!("{identity}#{repeat}");
             *repeat += 1;
+            if row.editor_kind == COMPONENT_GUI_ROW {
+                row.key = component_gui_row_key(&row.field_key);
+            }
             row.stamp = serde_json::to_string(&(
                 &snapshot.project_path,
                 &snapshot.world_document_path,
@@ -160,4 +168,133 @@ impl InspectorPanel {
         }
         panel
     }
+}
+
+/// The key of the row that shows the GUI a component editor or a field
+/// drawer built for the section `section_id` names, so a frontend finds the
+/// row to show it in.
+pub fn component_gui_row_key(section_id: &str) -> String {
+    format!("component-gui:{section_id}")
+}
+
+/// The kind of the row that shows a component editor's or a field drawer's
+/// GUI.
+const COMPONENT_GUI_ROW: &str = "component-gui";
+
+/// The GUIs component editors and field drawers built that the Inspector
+/// shows: those that loaded a document, while it shows the one node they
+/// were built for.
+/// Several nodes show the default rows, which refuse the edit.
+pub fn shown_component_editor_guis(
+    snapshot: &EditorPanelSnapshot,
+) -> impl Iterator<Item = &ComponentEditorGui> {
+    let one_node =
+        snapshot.inspector_target_type == "node" && snapshot.inspector_selection_count == 1;
+    snapshot.component_editor_guis.iter().filter(move |gui| {
+        one_node && gui.document.is_some() && gui.section.node_id == snapshot.inspector_target_id
+    })
+}
+
+/// The shown GUIs built for the script `section`: its component editor's,
+/// and its field drawers'.
+fn section_guis<'a>(
+    snapshot: &'a EditorPanelSnapshot,
+    section: &'a InspectorSection,
+) -> impl Iterator<Item = &'a ComponentEditorGui> {
+    let script = section.kind == SectionKind::Script;
+    let key = snapshot
+        .script_behaviors
+        .iter()
+        .find(|behavior| behavior.full_name == section.component)
+        .map(|behavior| behavior.descriptor.key.as_str());
+    shown_component_editor_guis(snapshot)
+        .filter(move |gui| script && Some(gui.section.component_type.as_str()) == key)
+}
+
+/// The shown GUI a component editor built for the script `section`.
+fn section_gui<'a>(
+    snapshot: &'a EditorPanelSnapshot,
+    section: &'a InspectorSection,
+) -> Option<&'a ComponentEditorGui> {
+    section_guis(snapshot, section).find(|gui| gui.section.field.is_none())
+}
+
+/// `rows` of `section` with each field a field drawer drew shown by the
+/// drawer's GUI: it takes the place of the field's first row, and the
+/// field's other rows (an array's elements) go.
+fn rows_with_drawers(
+    snapshot: &EditorPanelSnapshot,
+    section: &InspectorSection,
+    rows: Vec<InspectorRow>,
+) -> Vec<InspectorRow> {
+    let drawn = section_guis(snapshot, section)
+        .filter_map(|gui| Some((gui.section.field.as_ref()?.path.as_str(), gui)))
+        .collect::<Vec<_>>();
+    if drawn.is_empty() {
+        return rows;
+    }
+    let mut placed = HashSet::new();
+    let mut shown = Vec::with_capacity(rows.len());
+    for row in rows {
+        let header = matches!(row.editor_kind.as_str(), "section-header" | "group-header");
+        let drawer = drawn
+            .iter()
+            .find(|(path, _)| !header && shows_field(&row.field_key, path));
+        let Some(&(path, gui)) = drawer else {
+            shown.push(row);
+            continue;
+        };
+        if placed.insert(path) {
+            let mut gui_row = blank_inspector_row(COMPONENT_GUI_ROW);
+            gui_row.group = row.group;
+            gui_row.name = row.name;
+            gui_row.component = row.component;
+            gui_row.script = true;
+            gui_row.hints = row.hints;
+            gui_row.field_key = gui.section.id();
+            gui_row.value = gui.document.clone().unwrap_or_default();
+            shown.push(gui_row);
+        }
+    }
+    shown
+}
+
+/// Whether the row editing `field_key` shows the field at `path` or a part
+/// of it.
+fn shows_field(field_key: &str, path: &str) -> bool {
+    field_key
+        .strip_prefix(path)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with(['.', '[']))
+}
+
+/// `section`'s rows with `gui` in place of its default rows, which go
+/// where the GUI put them. A collapsed section is its header alone.
+fn rows_with_gui(
+    section: &InspectorSection,
+    gui: &ComponentEditorGui,
+    rows: Vec<InspectorRow>,
+) -> Vec<InspectorRow> {
+    if section.collapsed {
+        return rows;
+    }
+    let mut gui_row = blank_inspector_row(COMPONENT_GUI_ROW);
+    gui_row.group.clone_from(&section.title);
+    gui_row.component.clone_from(&section.component);
+    gui_row.script = true;
+    gui_row.field_key = gui.section.id();
+    gui_row.value = gui.document.clone().unwrap_or_default();
+    let mut rows = rows.into_iter();
+    let mut shown = rows.next().into_iter().collect::<Vec<_>>();
+    match gui.default_fields {
+        None => shown.push(gui_row),
+        Some(DefaultFields::AfterDocument) => {
+            shown.push(gui_row);
+            shown.extend(rows);
+        }
+        Some(DefaultFields::BeforeDocument) => {
+            shown.extend(rows);
+            shown.push(gui_row);
+        }
+    }
+    shown
 }

@@ -3,8 +3,8 @@ source: crates/acacia-editor/tests/integration/ux_snapshots.rs
 expression: value
 ---
 {
-  "describedRouteCount": 170,
-  "registeredRouteCount": 170,
+  "describedRouteCount": 171,
+  "registeredRouteCount": 171,
   "replay": {
     "entryCount": 7,
     "formatVersion": 1,
@@ -3101,6 +3101,33 @@ expression: value
         "active-world"
       ],
       "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Settings.SettingsPage.Value",
+      "arguments": [
+        {
+          "name": "field",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "value",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "inspector",
+        "history"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "string",
       "surfaces": [
         "host"
       ]

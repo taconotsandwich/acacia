@@ -38,6 +38,8 @@ pub struct ManagedEditorDeclarations {
     #[serde(default)]
     pub component_editors: Vec<ComponentEditorDeclaration>,
     #[serde(default)]
+    pub field_drawers: Vec<FieldDrawerDeclaration>,
+    #[serde(default)]
     pub build_processors: Vec<ManagedTypeDeclaration>,
     #[serde(default)]
     pub asset_postprocessors: Vec<ManagedTypeDeclaration>,
@@ -72,6 +74,7 @@ impl ManagedEditorDeclarations {
             .extend(other.asset_preview_providers);
         self.overlays.extend(other.overlays);
         self.component_editors.extend(other.component_editors);
+        self.field_drawers.extend(other.field_drawers);
         self.build_processors.extend(other.build_processors);
         self.asset_postprocessors.extend(other.asset_postprocessors);
         self.hooks.extend(other.hooks);
@@ -290,6 +293,17 @@ pub struct ComponentEditorDeclaration {
     pub editor_type: String,
 }
 
+/// The `FieldDrawer` that draws the fields carrying one inspector attribute:
+/// the one a project declares, else a package's, else the engine's.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FieldDrawerDeclaration {
+    /// The attribute's descriptor key.
+    pub attribute: String,
+    /// The drawer's full type name.
+    pub drawer_type: String,
+}
+
 /// Decode one startup declaration document. Every declaration producer -- the
 /// CoreCLR one today, any other later -- hands its JSON here so that all of
 /// them share a single decoding and validation path.
@@ -497,6 +511,12 @@ fn declaration_identities(
                 Cow::Borrowed(entry.component_type.as_str()),
             )
         }))
+        .chain(
+            declarations
+                .field_drawers
+                .iter()
+                .map(|entry| ("field drawer", Cow::Borrowed(entry.attribute.as_str()))),
+        )
         .chain(
             declarations
                 .build_processors

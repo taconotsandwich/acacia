@@ -1,11 +1,18 @@
 use acacia_script_rs::__private::DeserializeFields;
-use acacia_script_rs::{data, script};
+use acacia_script_rs::{data, inspector_attribute, script};
 use acacia_scripting_core::{encode_fields, AuthoredScriptFields, AuthoredValue};
+
+#[inspector_attribute]
+struct Slider {
+    max: f32,
+    label: &'static str,
+    snap: bool,
+}
 
 #[script(execution_order(-10), access(read(game::Position), write(game::Velocity)))]
 #[derive(Clone, Default)]
 struct Motion {
-    #[field]
+    #[field(inspector = Slider { max: 5.0, label: "Speed" })]
     speed: f32,
     #[field]
     #[field]

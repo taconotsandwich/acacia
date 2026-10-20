@@ -81,6 +81,15 @@ impl SettingsPage {
     pub fn fold_key(&self) -> String {
         format!("settings-page:{}", self.path)
     }
+
+    /// Whether the settings search `query` finds the page: in its path or
+    /// one of its keywords, ignoring case.
+    pub fn matches(&self, query: &str) -> bool {
+        let query = query.to_lowercase();
+        std::iter::once(&self.path)
+            .chain(&self.keywords)
+            .any(|text| text.to_lowercase().contains(&query))
+    }
 }
 
 /// A fixed-size array field whose single schema entry is rendered as one indexed

@@ -131,6 +131,11 @@ fn shared_validator_rejects_each_kind_of_duplicate_identity() {
             serde_json::to_value(editor("same", "Editor")).unwrap(),
         ),
         (
+            "fieldDrawers",
+            "field drawer",
+            json!({"attribute":"same","drawerType":"Drawer"}),
+        ),
+        (
             "buildProcessors",
             "build processor",
             json!({"typeName":"same"}),

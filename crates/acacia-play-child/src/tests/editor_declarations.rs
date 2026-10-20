@@ -1,6 +1,32 @@
 use crate::emit::editor_declarations::*;
 use acacia_script_rs::editor::*;
 
+#[test]
+fn field_drawer_names_are_qualified_only_for_rust_attributes() {
+    let drawer = |attribute| EditorDeclaration {
+        plugin: "drawers",
+        kind: EditorDeclarationKind::FieldDrawer(EditorFieldDrawer {
+            attribute,
+            drawer_type: "drawers::Slider",
+        }),
+    };
+    let declarations = declarations_from(&[
+        drawer("ranges::Slider"),
+        drawer("script://GameAssembly/Game.SliderAttribute"),
+    ]);
+    assert_eq!(
+        declarations
+            .field_drawers
+            .iter()
+            .map(|drawer| drawer.attribute.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "script://GameAssembly/Game.SliderAttribute",
+            "script://Rust/ranges::Slider"
+        ]
+    );
+}
+
 /// A window declaration under a chosen plugin and id, for the ordering tests.
 fn window_entry(plugin: &'static str, id: &'static str) -> EditorDeclaration {
     EditorDeclaration {

@@ -1,20 +1,26 @@
 //! The `#[field(...)]` arguments that say how the inspector shows an authored
 //! field: `name`, `order`, `tooltip`, `range(min, max)`, `group`, `end_group`,
-//! `hide`, `file_path`, `folder_path` and `bitmask(..)`. Nothing at runtime
-//! reads them; the editor lowers each into the field's descriptor attribute,
-//! the one the matching C# field attribute (`[InspectorName]`,
-//! `[InspectorOrder]`, `[Tooltip]`, `[Range]`, `[Group]`, `[EndGroup]`,
-//! `[HideInInspector]`, `[FilePath]`, `[DirPath]`, `[Bitmask]`) gives.
+//! `hide`, `file_path`, `folder_path`, `bitmask(..)` and `inspector = T {..}`.
+//! Nothing at runtime reads them; the editor lowers each into the field's
+//! descriptor attribute, the one the matching C# field attribute
+//! (`[InspectorName]`, `[InspectorOrder]`, `[Tooltip]`, `[Range]`, `[Group]`,
+//! `[EndGroup]`, `[HideInInspector]`, `[FilePath]`, `[DirPath]`, `[Bitmask]`,
+//! or a project's own `InspectorAttribute` subclass) gives.
 
 use quote::ToTokens;
 use syn::punctuated::Punctuated;
-use syn::{Attribute, Expr, Lit, Meta, Path, Token};
+use syn::{Attribute, Expr, Lit, Member, Meta, Path, Token};
 
 use super::int_literal;
 
 const USAGE: &str = "expected `name = \"..\"`, `order = n`, `tooltip = \"..\"`, \
                      `range(min, max)`, `group = \"..\"`, `end_group`, `hide`, `file_path`, \
-                     `file_path = \"..\"`, `folder_path` or `bitmask(\"..\", ..)`";
+                     `file_path = \"..\"`, `folder_path`, `bitmask(\"..\", ..)` or \
+                     `inspector = Attribute { .. }`";
+
+const INSPECTOR_USAGE: &str = "`inspector` takes an `#[inspector_attribute]` type as a unit or \
+                               struct literal of literal values, e.g. \
+                               `inspector = RangeSlider { max: 90.0, label: \"Arc\" }`";
 
 /// One inspector argument of a `#[field]`.
 pub enum FieldAttr {
@@ -38,6 +44,28 @@ pub enum FieldAttr {
     FolderPath,
     /// `bitmask` or `bitmask(".."..)`: a bitmask with these bit names.
     Bitmask(Vec<syn::LitStr>),
+    /// `inspector = T { .. }`: an attribute type of the project's own.
+    Inspector(Box<InspectorAttr>),
+}
+
+/// One `inspector = T { .. }` argument: the type, declared with
+/// `#[inspector_attribute]`, and the literal values its fields are given.
+pub struct InspectorAttr {
+    /// The attribute type, as written.
+    pub ty: Path,
+    /// The literal as written. The expansion builds it, in code that never
+    /// runs, so the compiler checks its fields and their types.
+    pub value: Expr,
+    /// The fields the literal gives, in the order written.
+    pub arguments: Vec<(syn::Ident, InspectorLit)>,
+}
+
+/// The literal one argument of an [`InspectorAttr`] is given.
+pub enum InspectorLit {
+    Bool(bool),
+    Int(i64),
+    Float(f64),
+    Str(syn::LitStr),
 }
 
 impl FieldAttr {
@@ -53,13 +81,15 @@ impl FieldAttr {
             Self::FilePath(_) => "file_path",
             Self::FolderPath => "folder_path",
             Self::Bitmask(_) => "bitmask",
+            Self::Inspector(_) => "inspector",
         }
     }
 }
 
 /// Add the arguments of one `#[field]` marker to `attributes`, in the order
 /// written. A bare `#[field]` adds none; an argument already given, by this
-/// marker or an earlier one on the same field, is an error.
+/// marker or an earlier one on the same field, is an error. `inspector` may be
+/// given once per attribute type, as a C# field carries each attribute once.
 pub(super) fn parse_field_args(
     attr: &Attribute,
     attributes: &mut Vec<FieldAttr>,
@@ -79,7 +109,18 @@ pub(super) fn parse_field_args(
     let entries = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
     for entry in entries {
         let (path, parsed) = parse_entry(&entry)?;
-        if attributes
+        if let FieldAttr::Inspector(inspector) = &parsed {
+            let ty = inspector.ty.to_token_stream().to_string();
+            if attributes.iter().any(|earlier| {
+                matches!(earlier, FieldAttr::Inspector(earlier)
+                    if earlier.ty.to_token_stream().to_string() == ty)
+            }) {
+                return Err(syn::Error::new_spanned(
+                    &inspector.ty,
+                    format!("`inspector` names `{ty}` twice"),
+                ));
+            }
+        } else if attributes
             .iter()
             .any(|earlier| earlier.argument() == parsed.argument())
         {
@@ -146,6 +187,9 @@ fn parse_entry(entry: &Meta) -> syn::Result<(&Path, FieldAttr)> {
                 })?;
             FieldAttr::Bitmask(names.into_iter().collect())
         }
+        ("inspector", Meta::NameValue(value)) => {
+            FieldAttr::Inspector(Box::new(inspector(&value.value)?))
+        }
         ("end_group", Meta::Path(_)) => FieldAttr::EndGroup,
         ("hide", Meta::Path(_)) => FieldAttr::Hide,
         ("folder_path", Meta::Path(_)) => FieldAttr::FolderPath,
@@ -158,6 +202,70 @@ fn parse_entry(entry: &Meta) -> syn::Result<(&Path, FieldAttr)> {
         }
     };
     Ok((path, parsed))
+}
+
+/// The attribute an `inspector = ..` argument puts on the field: a unit
+/// struct's path or a struct literal whose fields are all literals.
+fn inspector(value: &Expr) -> syn::Result<InspectorAttr> {
+    let usage = || syn::Error::new_spanned(value, INSPECTOR_USAGE);
+    let (ty, fields) = match value {
+        Expr::Path(path) if path.qself.is_none() => (&path.path, None),
+        Expr::Struct(literal) if literal.qself.is_none() => (&literal.path, Some(&literal.fields)),
+        _ => return Err(usage()),
+    };
+    let mut arguments = Vec::new();
+    for field in fields.into_iter().flatten() {
+        let Member::Named(name) = &field.member else {
+            return Err(usage());
+        };
+        arguments.push((name.clone(), inspector_literal(&field.expr)?));
+    }
+    Ok(InspectorAttr {
+        ty: ty.clone(),
+        value: value.clone(),
+        arguments,
+    })
+}
+
+/// A bool, integer, float or string literal; a number may be negated.
+fn inspector_literal(expr: &Expr) -> syn::Result<InspectorLit> {
+    let usage = || {
+        syn::Error::new_spanned(
+            expr,
+            "an `inspector` field takes a bool, integer, float or string literal",
+        )
+    };
+    let (negated, lit) = match expr {
+        Expr::Lit(lit) => (false, &lit.lit),
+        Expr::Unary(syn::ExprUnary {
+            op: syn::UnOp::Neg(_),
+            expr: inner,
+            ..
+        }) => match inner.as_ref() {
+            Expr::Lit(lit) => (true, &lit.lit),
+            _ => return Err(usage()),
+        },
+        _ => return Err(usage()),
+    };
+    Ok(match lit {
+        Lit::Bool(value) if !negated => InspectorLit::Bool(value.value),
+        Lit::Str(text) if !negated => InspectorLit::Str(text.clone()),
+        Lit::Int(int) => {
+            let magnitude: i64 = int.base10_parse()?;
+            InspectorLit::Int(if negated { -magnitude } else { magnitude })
+        }
+        Lit::Float(float) => {
+            let magnitude: f64 = float.base10_parse()?;
+            if !magnitude.is_finite() {
+                return Err(syn::Error::new_spanned(
+                    expr,
+                    "an `inspector` float must be finite",
+                ));
+            }
+            InspectorLit::Float(if negated { -magnitude } else { magnitude })
+        }
+        _ => return Err(usage()),
+    })
 }
 
 /// The string `value` assigns to the argument `name`.

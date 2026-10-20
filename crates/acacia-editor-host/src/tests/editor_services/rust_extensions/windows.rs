@@ -5,7 +5,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-fn source(fixture: &Fixture, revision: &str) {
+pub(super) fn source(fixture: &Fixture, revision: &str) {
     fixture.write_source(revision);
     let extra = include_str!("../rust_window_fixture.rs").replace(
         "__CONTROL_PATH__",
@@ -68,6 +68,7 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
         let _scope = services.extension_scope();
         assert!(crate::managed_editor::load_project_startup_declarations(
             fixture.project.path(),
+            None,
             None,
             None,
             &|| panic!("invalid declarations retired the window")
@@ -203,6 +204,7 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
         let _scope = services.extension_scope();
         let rejected = crate::managed_editor::load_project_startup_declarations(
             fixture.project.path(),
+            None,
             None,
             None,
             &|| services.retire_rust_editor_for_reload(),

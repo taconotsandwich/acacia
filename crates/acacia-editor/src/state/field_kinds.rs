@@ -115,14 +115,18 @@ pub fn flags_attribute_names(field: &FieldDescriptor) -> Option<Vec<String>> {
 
 /// The project's own `InspectorAttribute` subclasses on `field`, by the
 /// descriptor key the generator names each one with (the managed script key
-/// prefix and the attribute's full name), in the order written. A field
-/// carrying one keeps the row its type and engine attributes give it.
+/// prefix and the attribute's full name, or its Rust descriptor key), in the order written. A field
+/// carrying one keeps the row its type and engine attributes give it, unless
+/// a `FieldDrawer` draws one of them: then the first such one is drawn in
+/// place of the row.
 pub fn inspector_attribute_keys(field: &FieldDescriptor) -> impl Iterator<Item = &str> {
     field
         .attributes
         .iter()
         .map(|attribute| attribute.name.as_str())
-        .filter(|name| name.starts_with(MANAGED_SCRIPT_KEY_PREFIX))
+        .filter(|name| {
+            name.starts_with(MANAGED_SCRIPT_KEY_PREFIX) || name.starts_with("script://Rust/")
+        })
 }
 
 /// Like `editor_kind_for_field` but consults the descriptor's attributes

@@ -14,8 +14,10 @@ use super::{EditorProjectError, SettingsFileRewrite};
 /// The player settings file of the project at `project_dir`, or none for a
 /// session without a project.
 pub(crate) fn player_settings_file(project_dir: &Path) -> Option<PathBuf> {
-    (!project_dir.as_os_str().is_empty())
-        .then(|| SettingsScope::Player.file(project_dir, PlayerConfig::KEY))
+    if project_dir.as_os_str().is_empty() {
+        return None;
+    }
+    SettingsScope::Player.file(project_dir, None, PlayerConfig::KEY)
 }
 
 /// The window size the player settings `file` gives the built player, read

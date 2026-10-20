@@ -157,6 +157,7 @@ public sealed class EditorDeclarationTable
     private readonly List<EditorToolEntry> tools = new();
     private readonly List<AssetImporterEntry> importers = new();
     private readonly List<ComponentEditorEntry> componentEditors = new();
+    private readonly List<FieldDrawerEntry> fieldDrawers = new();
     private readonly List<EditorBuildProcessorEntry> buildProcessors = new();
     private readonly List<EditorAssetPostprocessorEntry> assetPostprocessors = new();
 
@@ -178,6 +179,8 @@ public sealed class EditorDeclarationTable
     internal IReadOnlyList<AssetImporterEntry> Importers => importers;
 
     internal IReadOnlyList<ComponentEditorEntry> ComponentEditors => componentEditors;
+
+    internal IReadOnlyList<FieldDrawerEntry> FieldDrawers => fieldDrawers;
 
     internal IReadOnlyList<EditorMenuValidatorEntry> Validators => validators;
 
@@ -235,8 +238,8 @@ public sealed class EditorDeclarationTable
     /// <c>[NonSerialized]</c>. <paramref name="create"/> is null when the
     /// window has no parameterless constructor the generated code can call.
     /// </summary>
-    public void Window(Type windowType, Func<EditorWindow>? create, EditorWindowField[] fields, EditorWindowDescriptor? descriptor = null) =>
-        windows.Add(new EditorWindowEntry(windowType, create, fields, descriptor));
+    public void Window(Type windowType, Func<EditorWindow>? create, EditorWindowField[] fields, EditorWindowCodec codec, EditorWindowDescriptor? descriptor = null) =>
+        windows.Add(new EditorWindowEntry(windowType, create, fields, codec, descriptor));
 
     /// <summary>A window type with a generated, possibly inherited, OnUpdate override.</summary>
     public void WindowUpdates(string typeName) => windowUpdates.Add(typeName);
@@ -284,6 +287,10 @@ public sealed class EditorDeclarationTable
     /// <summary>The <c>ComponentEditor&lt;T&gt;</c> for the component with descriptor key <paramref name="componentType"/>.</summary>
     public void ComponentEditor(string componentType, string editorType, Func<Inspection.ComponentEditor> create) =>
         componentEditors.Add(new ComponentEditorEntry(componentType, editorType, create));
+
+    /// <summary>The <c>FieldDrawer</c> for the inspector attribute with descriptor key <paramref name="attribute"/>.</summary>
+    public void FieldDrawer(string attribute, string drawerType, Func<Inspection.FieldDrawer> create) =>
+        fieldDrawers.Add(new FieldDrawerEntry(attribute, drawerType, create));
 
     /// <summary>
     /// A <see cref="Acacia.Editor.Build.BuildProcessor"/> subclass, its <c>[ExecutionOrder]</c>
@@ -394,25 +401,32 @@ internal sealed record EditorMenuValidatorEntry(string CommandId, Func<bool> Val
 
 internal sealed record EditorShortcutEntry(string CommandId, string Shortcut, Type? Context);
 
-internal sealed record EditorWindowEntry(Type WindowType, Func<EditorWindow>? Create, IReadOnlyList<EditorWindowField> Fields, EditorWindowDescriptor? Descriptor);
+internal sealed record EditorWindowEntry(Type WindowType, Func<EditorWindow>? Create, IReadOnlyList<EditorWindowField> Fields, EditorWindowCodec Codec, EditorWindowDescriptor? Descriptor);
 
 /// <summary>One window field a reload keeps, bound by its declaring type and name.</summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
 public sealed class EditorWindowField
 {
-    public EditorWindowField(Type declaringType, string name)
+    public EditorWindowField(string declaringType, string name, string schema)
     {
-        Field = declaringType.GetField(
-            name,
-            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
-            ?? throw new MissingFieldException(declaringType.FullName, name);
-        Key = declaringType.FullName + ":" + name;
+        DeclaringType = declaringType;
+        Name = name;
+        Schema = schema;
     }
+    public string DeclaringType { get; }
+    public string Name { get; }
+    public string Schema { get; }
+}
 
-    internal FieldInfo Field { get; }
-
-    /// <summary>The name a captured value is matched by in the reloaded type.</summary>
-    internal string Key { get; }
+/// <summary>Generated binary window serialization; delegates belong to one plugin load.</summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
+public sealed class EditorWindowCodec
+{
+    public const ushort FormatVersion = 1;
+    public EditorWindowCodec(Func<EditorWindow, byte[]> capture, Action<EditorWindow, byte[]> restore)
+    { Capture = capture; Restore = restore; }
+    internal Func<EditorWindow, byte[]> Capture { get; }
+    internal Action<EditorWindow, byte[]> Restore { get; }
 }
 internal sealed record SettingsPageEntry(SettingsPageDescriptor Descriptor, Func<SettingsPage> Create);
 
@@ -420,3 +434,8 @@ internal sealed record ComponentEditorEntry(
     string ComponentType,
     string EditorType,
     Func<Inspection.ComponentEditor> Create);
+
+internal sealed record FieldDrawerEntry(
+    string Attribute,
+    string DrawerType,
+    Func<Inspection.FieldDrawer> Create);

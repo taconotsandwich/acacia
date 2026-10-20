@@ -38,13 +38,17 @@ public sealed class InspectorTarget<T>
         return InspectorValues.Read<TValue>(path.Find(values), path.Text);
     }
 
-    /// <summary>Set <paramref name="field"/>; not allowed in <c>Validate</c>, except in its fix.</summary>
+    /// <summary>
+    /// Set <paramref name="field"/>; not allowed in <c>Validate</c>, except in
+    /// its fix, nor in <c>GetFrameBounds</c>.
+    /// </summary>
     public void Set<TValue>(Expression<Func<T, TValue>> field, TValue value)
     {
         if (ReadOnly)
         {
             throw new InvalidOperationException(
-                "Validate may not set fields; return ValidationResult.Refuse with a fix that sets them.");
+                "Validate and GetFrameBounds may not set fields; Validate may return " +
+                "ValidationResult.Refuse with a fix that sets them.");
         }
 
         var path = FieldPath.Of(field);
@@ -54,7 +58,8 @@ public sealed class InspectorTarget<T>
         edits.Add(new ComponentFieldEdit(path.Text, text));
     }
 
-    internal ComponentEditorReply Reply(ComponentEditorRefusal? refusal) => new(edits.ToArray(), refusal);
+    internal ComponentEditorReply Reply(ComponentEditorRefusal? refusal, ComponentFrameBounds? frameBounds = null) =>
+        new(edits.ToArray(), refusal, frameBounds);
 }
 
 /// <summary>A field path read off a selector: member names and constant indices.</summary>

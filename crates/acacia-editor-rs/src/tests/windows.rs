@@ -294,7 +294,14 @@ fn reload_captures_before_disable_and_restores_before_enable_without_user_close(
     old.call("windowUpdate", &json!(25)).unwrap();
     let instance = snapshot(&old)["open"]["test.palette"]["instance"].clone();
     let captured = old.call("windowCapture", &Value::Null).unwrap();
-    assert_eq!(captured["windows"][0]["fields"]["value"], 1);
+    let fields: Vec<u8> = serde_json::from_value(captured["windows"][0]["fields"].clone()).unwrap();
+    assert_eq!(
+        crate::window_state::WindowFieldsReader::new(&fields)
+            .unwrap()
+            .field::<i32>("value")
+            .unwrap(),
+        Some(1)
+    );
     names(&calls);
     old.shutdown();
     assert_eq!(names(&calls), ["disable"]);
@@ -323,4 +330,38 @@ fn closing_on_enable_skips_gui_and_failed_gui_disables_the_instance() {
         .contains("fixture GUI failed"));
     assert_eq!(names(&calls), ["broken.disabled"]);
     assert!(snapshot(&session)["open"].as_object().unwrap().is_empty());
+}
+
+#[test]
+fn startup_defers_enable_restores_in_place_and_respects_an_explicit_close() {
+    let calls = Calls::default();
+    let fail = Rc::new(Cell::new(false));
+    let old = session(&calls, &fail);
+    old.call("windowOpen", &json!("test.palette")).unwrap();
+    old.call("windowVisibility", &json!(["test.palette"]))
+        .unwrap();
+    old.call("windowUpdate", &json!(0)).unwrap();
+    old.call("windowUpdate", &json!(25)).unwrap();
+    let state = old.call("windowCapture", &Value::Null).unwrap();
+    old.shutdown();
+    names(&calls);
+    let next = session(&calls, &fail);
+    next.call("windowStage", &state).unwrap();
+    next.call("windowOpen", &json!("test.palette")).unwrap();
+    assert!(names(&calls).is_empty());
+    next.call("windowRestore", &Value::Null).unwrap();
+    assert!(names(&calls).is_empty());
+    next.call("windowResume", &Value::Null).unwrap();
+    assert_eq!(*calls.borrow(), [("enable".into(), 1), ("gui".into(), 1)]);
+    next.shutdown();
+    names(&calls);
+    let closed = session(&calls, &fail);
+    closed.call("windowStage", &state).unwrap();
+    closed.call("windowOpen", &json!("test.palette")).unwrap();
+    closed.call("windowClose", &json!("test.palette")).unwrap();
+    assert_eq!(names(&calls), ["closed"]);
+    closed.call("windowRestore", &Value::Null).unwrap();
+    closed.call("windowResume", &Value::Null).unwrap();
+    assert!(snapshot(&closed)["open"].as_object().unwrap().is_empty());
+    assert!(names(&calls).is_empty());
 }
