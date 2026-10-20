@@ -47,7 +47,7 @@ clippy-dev:
     @cargo clippy --no-deps -p acacia-dev --all-targets
 
 clippy-editor:
-    @cargo clippy --no-deps -p acacia-editor -p acacia-editor-runtime -p acacia-editor-mcp --all-targets
+    @cargo clippy --no-deps -p acacia-editor -p acacia-editor-host -p acacia-editor-runtime -p acacia-editor-mcp --all-targets -- -D warnings
 
 warnings-runtime:
     @cargo clippy \

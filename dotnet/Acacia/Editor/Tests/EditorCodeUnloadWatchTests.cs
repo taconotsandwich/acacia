@@ -12,7 +12,7 @@ public sealed class EditorCodeUnloadWatchTests
     private static readonly string[] Paths = { typeof(LeakingSubscriber).Assembly.Location };
 
     [Fact]
-    public void A_reload_that_leaves_the_old_code_loaded_warns_once()
+    public async Task A_reload_that_leaves_the_old_code_loaded_warns_once()
     {
         var warnings = new ConcurrentQueue<string>();
         AppDomain.CurrentDomain.SetData(Gate, Environment.CurrentManagedThreadId);
@@ -22,7 +22,8 @@ public sealed class EditorCodeUnloadWatchTests
         {
             (next, var watch) = Reload(warnings.Enqueue);
 
-            Assert.True(watch.Wait(TimeSpan.FromSeconds(30)));
+            AppDomain.CurrentDomain.SetData(Gate, null);
+            await watch.WaitAsync(TimeSpan.FromSeconds(30));
             var warning = Assert.Single(warnings);
             Assert.StartsWith(Warning, warning);
             Assert.Contains("a static event, a cache, a thread or a timer", warning);
@@ -37,7 +38,7 @@ public sealed class EditorCodeUnloadWatchTests
     }
 
     [Fact]
-    public void A_reload_that_unloads_the_old_code_does_not_warn()
+    public async Task A_reload_that_unloads_the_old_code_does_not_warn()
     {
         var warnings = new ConcurrentQueue<string>();
         EditorPluginBootstrap.EditorPluginStartupSession? next = null;
@@ -45,7 +46,7 @@ public sealed class EditorCodeUnloadWatchTests
         {
             (next, var watch) = Reload(warnings.Enqueue);
 
-            Assert.True(watch.Wait(TimeSpan.FromSeconds(30)));
+            await watch.WaitAsync(TimeSpan.FromSeconds(30));
             Assert.Empty(warnings);
         }
         finally

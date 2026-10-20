@@ -76,7 +76,12 @@ impl ImportBatchPlan {
         self.claimed_source_keys.iter().flatten()
     }
 
-    #[cfg(all(test, feature = "import-worker-fixtures"))]
+    #[cfg(all(
+        test,
+        feature = "import-worker-fixtures",
+        feature = "acacia-animation2d",
+        feature = "acacia-animation3d"
+    ))]
     pub(super) fn into_dependency_order(mut self) -> Vec<PlannedImport> {
         self.graph
             .topological_order()

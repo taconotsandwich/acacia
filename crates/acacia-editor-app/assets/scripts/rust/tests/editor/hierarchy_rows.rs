@@ -186,8 +186,8 @@ pub(super) fn type_text(app: &mut App, text: &str) {
     run_until_idle(app);
 }
 
-/// Slint's row selects on release: a press alone changes nothing, Control
-/// held at the release adds the row, and Shift held at the release replaces
+/// Slint's row selects on release: a press alone changes nothing, the primary
+/// modifier held at the release adds the row, and Shift held at the release replaces
 /// the selection with the range from the last clicked row.
 #[test]
 fn a_row_click_selects_on_release_with_the_modifiers_held_at_release() {
@@ -210,7 +210,7 @@ fn a_row_click_selects_on_release_with_the_modifiers_held_at_release() {
     );
 
     let point = middle(row(&app, entity, c));
-    click_with(&mut app, point, Some("LeftCtrl"));
+    click_with(&mut app, point, Some(PRIMARY_MODIFIER));
     assert_eq!(selected(&thread), sorted(&[a, c]));
     let point = middle(row(&app, entity, a));
     click_with(&mut app, point, Some("LeftShift"));

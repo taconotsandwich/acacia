@@ -67,7 +67,10 @@ fn executable_publication_preserves_exact_bytes() {
 
     publish_executable("fixture", &source, &destination).unwrap();
 
-    assert_eq!(fs::read(destination).unwrap(), b"fixture executable");
+    assert_eq!(fs::read(&destination).unwrap(), b"fixture executable");
+    fs::write(&source, b"changed executable").unwrap();
+    publish_executable("fixture", &source, &destination).unwrap();
+    assert_eq!(fs::read(destination).unwrap(), b"changed executable");
 }
 
 #[test]
@@ -80,29 +83,104 @@ fn executable_publication_rejects_empty_sources() {
 }
 
 #[test]
-fn executable_publication_never_leaves_the_destination_missing() {
+fn concurrent_executable_publications_keep_complete_destination() {
     let directory = tempfile::tempdir().unwrap();
     let source = directory.path().join("source");
     let destination = directory.path().join("destination");
-    fs::write(&source, b"fixture executable").unwrap();
+    let contents = b"fixture executable".repeat(1024);
+    fs::write(&source, &contents).unwrap();
     publish_executable("fixture", &source, &destination).unwrap();
     let done = std::sync::atomic::AtomicBool::new(false);
-    let missing = std::thread::scope(|scope| {
+    let start = std::sync::Barrier::new(3);
+    let (first, second, incomplete) = std::thread::scope(|scope| {
         let watcher = scope.spawn(|| {
-            let mut missing = 0;
+            start.wait();
+            let mut incomplete = 0;
             while !done.load(std::sync::atomic::Ordering::Relaxed) {
-                missing += usize::from(fs::symlink_metadata(&destination).is_err());
+                incomplete +=
+                    usize::from(!fs::read(&destination).is_ok_and(|bytes| bytes == contents));
             }
-            missing
+            incomplete
         });
-        for _ in 0..200 {
-            publish_executable("fixture", &source, &destination).unwrap();
-        }
+        let concurrent = scope.spawn(|| {
+            start.wait();
+            (0..200).try_for_each(|_| publish_executable("fixture", &source, &destination))
+        });
+        start.wait();
+        let first = (0..200).try_for_each(|_| publish_executable("fixture", &source, &destination));
+        let second = concurrent.join();
         done.store(true, std::sync::atomic::Ordering::Relaxed);
-        watcher.join().unwrap()
+        (first, second, watcher.join().unwrap())
     });
+    first.expect("first publisher succeeds");
+    second.unwrap().expect("second publisher succeeds");
     assert_eq!(
-        missing, 0,
-        "a reader beside the publisher found no executable"
+        incomplete, 0,
+        "a reader beside concurrent publishers found a missing or partial executable"
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn an_identical_fixture_can_launch_while_it_is_republished() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let directory = tempfile::tempdir().unwrap();
+    let source = directory.path().join("source");
+    let destination = directory.path().join("destination");
+    fs::write(&source, b"#!/bin/sh\nexit 0\n").unwrap();
+    fs::set_permissions(&source, fs::Permissions::from_mode(0o755)).unwrap();
+    publish_executable("fixture", &source, &destination).unwrap();
+    fs::set_permissions(&destination, fs::Permissions::from_mode(0o644)).unwrap();
+    publish_executable("fixture", &source, &destination).unwrap();
+
+    let start = std::sync::Barrier::new(2);
+    let (published, launched) = std::thread::scope(|scope| {
+        let launches = scope.spawn(|| {
+            start.wait();
+            (0..200).try_for_each(|_| {
+                let output = Command::new(&destination)
+                    .output()
+                    .map_err(|error| format!("launch published fixture: {error}"))?;
+                if output.status.success() {
+                    Ok(())
+                } else {
+                    Err(format!("published fixture exited with {}", output.status))
+                }
+            })
+        });
+        start.wait();
+        let published =
+            (0..200).try_for_each(|_| publish_executable("fixture", &source, &destination));
+        (published, launches.join())
+    });
+    published.expect("publication succeeds while the fixture runs");
+    launched
+        .unwrap()
+        .expect("the published fixture stays executable");
+}
+
+#[test]
+fn concurrent_first_publications_preserve_source_bytes() {
+    let directory = tempfile::tempdir().unwrap();
+    let source = directory.path().join("source");
+    let contents = b"fixture executable".repeat(1024);
+    fs::write(&source, &contents).unwrap();
+
+    for attempt in 0..32 {
+        let destination = directory.path().join(format!("destination-{attempt}"));
+        let start = std::sync::Barrier::new(2);
+        let (first, second) = std::thread::scope(|scope| {
+            let concurrent = scope.spawn(|| {
+                start.wait();
+                publish_executable("fixture", &source, &destination)
+            });
+            start.wait();
+            let first = publish_executable("fixture", &source, &destination);
+            (first, concurrent.join())
+        });
+        first.expect("first publication succeeds");
+        second.unwrap().expect("concurrent publication succeeds");
+        assert_eq!(fs::read(destination).unwrap(), contents);
+    }
 }

@@ -26,6 +26,12 @@ use acacia_window::{WindowState, Windows, PRIMARY_WINDOW_ID};
 mod support;
 use support::*;
 
+const PRIMARY_MODIFIER: &str = if cfg!(target_os = "macos") {
+    "LeftSuper"
+} else {
+    "LeftCtrl"
+};
+
 fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
     let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();

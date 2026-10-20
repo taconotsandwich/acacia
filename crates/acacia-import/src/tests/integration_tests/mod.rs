@@ -5,7 +5,10 @@ mod sprite_sheet;
 #[cfg(feature = "acacia-terrain3d")]
 mod terrain;
 
-#[cfg(feature = "import-worker-fixtures")]
+#[cfg(all(
+    feature = "import-worker-fixtures",
+    any(feature = "acacia-rendering2d", feature = "acacia-terrain3d")
+))]
 fn fixture_import_service(
     project_root: &std::path::Path,
     target: acacia_asset::ImportTarget,

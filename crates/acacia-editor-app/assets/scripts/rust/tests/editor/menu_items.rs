@@ -60,11 +60,16 @@ pub(super) fn row_text(
     }
 }
 
-/// Slint's File and Edit items: Open Project… is Ctrl+Shift+O, Rename is a
-/// bare F2, Project Settings… is Ctrl+, and always enabled, and New World,
+/// Slint's File and Edit items: Open Project… is Primary+Shift+O, Rename is a
+/// bare F2, Project Settings… is Primary+, and always enabled, and New World,
 /// Open World… and Build Scripts need no project (`main.slint` 74-273).
 #[test]
 fn file_and_edit_items_declare_the_slint_shortcuts_and_rules() {
+    let primary = if cfg!(target_os = "macos") {
+        "Cmd"
+    } else {
+        "Ctrl"
+    };
     let (mut app, thread, entity) = fixture();
     run_until_idle(&mut app);
     let open_project = item(&app, "open-project").unwrap();
@@ -74,7 +79,7 @@ fn file_and_edit_items_declare_the_slint_shortcuts_and_rules() {
     );
     assert_eq!(
         row_text(&app, entity, "menu-file", "open-project", "shortcut"),
-        "Ctrl+Shift+O"
+        format!("{primary}+Shift+O")
     );
     let rename = item(&app, "rename").unwrap();
     assert_eq!(
@@ -89,7 +94,7 @@ fn file_and_edit_items_declare_the_slint_shortcuts_and_rules() {
     assert!(settings.enabled, "Project Settings… has no enable rule");
     assert_eq!(
         row_text(&app, entity, "menu-edit", "project-settings", "shortcut"),
-        "Ctrl+,"
+        format!("{primary}+,")
     );
     for id in ["new-world", "open-world", "build-scripts"] {
         assert!(item(&app, id).unwrap().enabled, "{id} is enabled");
@@ -103,7 +108,7 @@ fn file_and_edit_items_declare_the_slint_shortcuts_and_rules() {
     assert_eq!(pause.checked, Some(false));
     assert_eq!(
         row_text(&app, entity, "menu-play", "pause", "shortcut"),
-        "Ctrl+Shift+P"
+        format!("{primary}+Shift+P")
     );
     let step = item(&app, "step").unwrap();
     assert!(!step.enabled);

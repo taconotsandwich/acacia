@@ -12,45 +12,38 @@ use acacia_asset::{
 };
 use acacia_core::AssetId;
 
-/// The `acacia-import-worker` Cargo built for this test run.
-///
-/// `import-worker-fixtures` implies the bin's `required-features`, so Cargo's
-/// default `cargo test` target selection builds the worker in the same
-/// invocation and uplifts it into the profile directory. The unit-test
-/// executable runs one level below that, out of `deps`, and Cargo sets
-/// `CARGO_BIN_EXE_*` only for integration tests, so the path is derived from
-/// the running test executable instead. A run narrowed to `--lib` selects no
-/// bin at all; that is the case the panic below tells you how to repair.
-///
-/// `worker::resolve_worker_executable` is the shipped rule and deliberately not
-/// reused here: it looks for the worker beside the host, which is where an
-/// installed bundle puts it but one directory below where Cargo puts it. Only
-/// the validation half is shared.
+/// The full-featured worker staged by the verify recipes, independent of the
+/// feature selection used to compile these library tests.
 #[cfg(feature = "import-worker-fixtures")]
 pub(crate) fn fixture_worker_path() -> std::path::PathBuf {
-    let host = std::env::current_exe().expect("locate the running test executable");
-    let directory = host
-        .parent()
-        .unwrap_or_else(|| panic!("test executable `{}` has no directory", host.display()));
-    let profile = if directory.file_name() == Some(std::ffi::OsStr::new("deps")) {
-        directory.parent().unwrap_or(directory)
-    } else {
-        directory
-    };
-    let candidate = profile.join(format!(
-        "acacia-import-worker{}",
-        std::env::consts::EXE_SUFFIX
-    ));
+    let candidate = std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| {
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../target/acacia-dev/import-fixture-worker/debug")
+                .join(format!(
+                    "acacia-import-worker{}",
+                    std::env::consts::EXE_SUFFIX
+                ))
+        });
+    assert!(
+        candidate.is_absolute(),
+        "ACACIA_IMPORT_FIXTURE_WORKER_PATH must be absolute"
+    );
     crate::worker::validate_worker_executable(candidate).unwrap_or_else(|error| {
         panic!(
-            "{error}\nbuild it with `cargo build -p acacia-import --bin acacia-import-worker \
-             --features import-worker-fixtures`, or run the whole suite with `cargo test -p \
-             acacia-import --features import-worker-fixtures` so Cargo builds it for you"
+            "{error}\nstage the full fixture worker with \
+             `just verify import-fixture-worker`, or set \
+             ACACIA_IMPORT_FIXTURE_WORKER_PATH to its absolute path"
         )
     })
 }
 
-#[cfg(feature = "import-worker-fixtures")]
+#[cfg(all(
+    feature = "import-worker-fixtures",
+    feature = "acacia-animation2d",
+    feature = "acacia-animation3d"
+))]
 pub(crate) fn fixture_importer_registry(
     target: ImportTarget,
     engine_packages: &[&str],

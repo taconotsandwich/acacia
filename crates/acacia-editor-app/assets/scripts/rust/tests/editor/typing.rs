@@ -116,7 +116,7 @@ fn typed(
 
 #[test]
 fn select_all_typed_between_letters_in_one_frame_takes_in_the_letters_before_it() {
-    let rest = [typing("bc"), chord(&["LeftCtrl"], "A"), typing("x")];
+    let rest = [typing("bc"), chord(&[PRIMARY_MODIFIER], "A"), typing("x")];
     for id in ["hierarchy-filter", "new-project-name"] {
         assert_eq!(typed_in(id, &[typing("a")], &rest), "x", "{id}");
     }

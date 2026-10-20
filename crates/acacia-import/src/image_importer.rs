@@ -49,16 +49,16 @@ impl Importer for ImageImporter {
         request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         let settings = decode_image_import_settings(request.settings())?;
-        let mut analysis = ImportAnalysis::new(self.metadata().algorithm_version)?;
+        let analysis = ImportAnalysis::new(self.metadata().algorithm_version)?;
         match settings.asset_kind {
             ImageAssetKind::Texture => Ok(analysis),
             ImageAssetKind::Sprite => {
                 #[cfg(feature = "acacia-rendering2d")]
                 if !settings.texture.sibling_normal.is_empty() {
-                    analysis = analysis.with_resolved_asset_references(
+                    return Ok(analysis.with_resolved_asset_references(
                         request,
                         [settings.texture.sibling_normal],
-                    )?;
+                    )?);
                 }
                 Ok(analysis)
             }
