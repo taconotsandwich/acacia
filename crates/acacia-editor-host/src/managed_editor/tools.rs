@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use super::{required_file_for_invoke, shared_managed_editor_host, ManagedEditorInvokeError};
-use crate::viewport_contract::ToolLine;
+use crate::viewport_contract::GizmoLine;
 
 /// What a tool did with an event. A captured pointer goes to the tool alone
 /// until it is released.
@@ -115,7 +115,7 @@ pub fn tool_key(
 }
 
 /// Run the active tool's draw callback and return the lines it drew.
-pub fn draw_tool() -> Result<Vec<ToolLine>, ManagedEditorInvokeError> {
+pub fn draw_tool() -> Result<Vec<GizmoLine>, ManagedEditorInvokeError> {
     let editor = Editor::bind()?;
     let draw = editor.callback::<unsafe extern "C" fn(*mut f32, i32) -> i32>("DrawStartupTool")?;
     let count = unsafe { draw(std::ptr::null_mut(), 0) };
@@ -133,7 +133,7 @@ pub fn draw_tool() -> Result<Vec<ToolLine>, ManagedEditorInvokeError> {
     let (lines, _) = values.as_chunks::<LINE_FLOATS>();
     Ok(lines
         .iter()
-        .map(|&[fx, fy, fz, tx, ty, tz, r, g, b, a]| ToolLine {
+        .map(|&[fx, fy, fz, tx, ty, tz, r, g, b, a]| GizmoLine {
             from: [fx, fy, fz],
             to: [tx, ty, tz],
             rgba: [r, g, b, a].map(|channel| (channel.clamp(0.0, 1.0) * 255.0).round() as u8),

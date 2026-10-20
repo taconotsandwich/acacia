@@ -127,7 +127,7 @@ impl ViewportRenderer {
         ([0.0; 3], [0.0; 3])
     }
 
-    pub fn set_tool_lines(&mut self, _lines: Vec<crate::viewport_contract::ToolLine>) {}
+    pub fn set_tool_lines(&mut self, _lines: Vec<crate::viewport_contract::GizmoLine>) {}
 
     pub fn set_gizmo_tool(&mut self, _tool: GizmoTool) {}
 

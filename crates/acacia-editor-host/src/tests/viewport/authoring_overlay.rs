@@ -136,7 +136,7 @@ fn the_active_tools_lines_paint_the_overlay() {
     let mut r = ViewportRenderer::new(64, 64);
     let red = [255, 0, 0, 255];
 
-    r.set_tool_lines(vec![crate::viewport_contract::ToolLine {
+    r.set_tool_lines(vec![crate::viewport_contract::GizmoLine {
         from: [-1.0, 0.0, 0.0],
         to: [1.0, 0.0, 0.0],
         rgba: red,

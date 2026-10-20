@@ -6,7 +6,7 @@ use acacia_editor::state::ConsoleEntry;
 use super::EditorServices;
 use crate::managed_editor::{self, ExtensionProvider};
 use crate::render_coordinator::VIEWPORT_SINGLE_FRAME_REQUEST;
-use crate::viewport_contract::ToolLine;
+use crate::viewport_contract::GizmoLine;
 
 /// The declared tool the managed session was last told is active.
 #[derive(Default)]
@@ -17,7 +17,7 @@ pub(super) struct ExtensionTool {
     /// Whether the active tool holds the pointer until it is released.
     captured: bool,
     /// What the active tool last drew.
-    lines: Vec<ToolLine>,
+    lines: Vec<GizmoLine>,
 }
 
 impl EditorServices {
@@ -195,7 +195,7 @@ impl EditorServices {
         }
     }
 
-    fn set_tool_lines(&self, lines: Vec<ToolLine>) {
+    fn set_tool_lines(&self, lines: Vec<GizmoLine>) {
         let mut tool = self.extension_tool.borrow_mut();
         if tool.lines != lines {
             tool.lines = lines.clone();
@@ -204,7 +204,7 @@ impl EditorServices {
     }
 
     #[cfg(test)]
-    pub(crate) fn extension_tool_lines(&self) -> Vec<ToolLine> {
+    pub(crate) fn extension_tool_lines(&self) -> Vec<GizmoLine> {
         self.extension_tool.borrow().lines.clone()
     }
 

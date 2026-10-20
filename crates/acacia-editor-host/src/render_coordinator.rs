@@ -11,7 +11,7 @@ use acacia_node::NodeFile;
 use acacia_profiler::ProfilerSnapshot;
 
 use crate::viewport_contract::{
-    ImportedAssetRefresh, ToolLine, TransformValues, ViewportDebugStats, ViewportRenderer,
+    GizmoLine, ImportedAssetRefresh, TransformValues, ViewportDebugStats, ViewportRenderer,
     ViewportViewMode,
 };
 
@@ -218,7 +218,7 @@ impl RenderCoordinator {
         self.state().viewport_requests > 0
     }
 
-    pub fn set_viewport_tool_lines(&self, lines: Vec<ToolLine>) {
+    pub fn set_viewport_tool_lines(&self, lines: Vec<GizmoLine>) {
         self.state_mut().viewport.set_tool_lines(lines);
     }
 

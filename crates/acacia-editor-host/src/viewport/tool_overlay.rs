@@ -2,7 +2,7 @@ use glam::Vec3;
 
 use super::drawing::OverlayMarks;
 use super::ViewportRenderer;
-use crate::viewport_contract::ToolLine;
+use crate::viewport_contract::GizmoLine;
 
 impl ViewportRenderer {
     /// The world ray (origin, normalized direction) through render-buffer
@@ -13,7 +13,7 @@ impl ViewportRenderer {
     }
 
     /// Replace the lines the active editor tool draws over the view.
-    pub fn set_tool_lines(&mut self, lines: Vec<ToolLine>) {
+    pub fn set_tool_lines(&mut self, lines: Vec<GizmoLine>) {
         self.tool_lines = lines;
     }
 

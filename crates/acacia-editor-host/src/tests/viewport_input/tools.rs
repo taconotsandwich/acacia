@@ -17,7 +17,7 @@ use crate::managed_editor::{
     shutdown_startup_session, CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider,
     LoadedEditorDeclarations, ToolModifiers,
 };
-use crate::viewport_contract::ToolLine;
+use crate::viewport_contract::GizmoLine;
 use crate::viewport_input::{WorldPointer, WorldPointerPhase};
 
 /// The editor services with the tools of `tool_fixture.cs` installed, and
@@ -202,7 +202,7 @@ fn extension_tool_drag_changes_world_in_the_routed_frame() {
     assert!(!tools.services.draw_extension_tool());
     assert_eq!(
         tools.services.extension_tool_lines(),
-        vec![ToolLine {
+        vec![GizmoLine {
             from: [0.0, 0.0, 0.0],
             to: [1.0, 0.0, 0.0],
             rgba: [255, 0, 0, 255],
