@@ -177,6 +177,10 @@ fn resolve_profile(selection: BuildSelection) -> Result<(PlayerBuild, BuildProfi
         (!profile.output_path.is_empty()).then(|| profile.output_path.clone().into());
     build.startup_node_asset =
         (!profile.startup_node_asset.is_empty()).then(|| profile.startup_node_asset.clone());
-    build.aot = profile.aot.then_some(true);
+    build.aot = profile.aot;
     Ok((build, profile))
 }
+
+#[cfg(test)]
+#[path = "../tests/editor_services/build_profiles.rs"]
+mod tests;

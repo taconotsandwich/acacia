@@ -1,4 +1,5 @@
 using Acacia.Editor.Build;
+using System.Text.Json;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -6,6 +7,18 @@ namespace Acacia.Editor.Tests;
 public sealed class ManagedBuildProcessorsTests
 {
     private const string Build = """{"target":"ios-sim","label":"iOS Simulator","profile":"release","outputPath":"artifacts/player","startupNodeAsset":"assets/scenes/start.acacia","aot":true}""";
+
+    [Theory]
+    [InlineData("false")]
+    [InlineData("true")]
+    [InlineData("null")]
+    public void Run_PreservesTheAotChoice(string aotJson)
+    {
+        var build = Build.Replace("\"aot\":true", $"\"aot\":{aotJson}");
+        Assert.Empty(Processors().Run($$"""{"stage":"preprocess","build":{{build}}}"""));
+        var profile = Assert.IsType<BuildProfile>(StampProcessor.LastProfile);
+        Assert.Equal(aotJson, JsonSerializer.Serialize(profile.Aot));
+    }
 
     [Fact]
     public void Preprocessors_RunInOrder_AndTheFirstThrowStopsTheRest()

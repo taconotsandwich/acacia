@@ -34,9 +34,18 @@ mod native_plugin_control;
 mod native_plugin_staging;
 
 fn fixture_import_worker_path() -> PathBuf {
-    std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
-        .map(PathBuf::from)
-        .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the exact fixture worker")
+    use acacia_paths::install::{InstallLayout, Tool};
+
+    let worker = InstallLayout::current()
+        .expect("locate the acacia-build test executable")
+        .tool(Tool::ImportWorker);
+    assert!(
+        worker.is_file(),
+        "acacia-build tests need the import fixture worker at {}. \
+         Run `just verify fast-build-tests` to build and stage it beside the test executable.",
+        worker.display()
+    );
+    worker
 }
 
 fn step_import(ctx: &BuildContext) -> Result<(), CliError> {

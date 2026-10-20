@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use acacia_ecs::{Active, Resource, World};
@@ -16,17 +16,21 @@ use crate::packages::UiPackageRegistry;
 use super::mount::CanvasMount;
 use super::{push_ui_action, UiActionSource};
 
+mod mount_cycles;
+
+type CanvasHosts = HashMap<acacia_core::Entity, (WindowId, Option<acacia_core::Entity>)>;
+
 #[derive(Default)]
 pub(super) struct UiCanvasSyncScratch {
     pub(super) active_entities: HashSet<acacia_core::Entity>,
     pub(super) stale_entities: Vec<acacia_core::Entity>,
     /// Every active canvas's own window and the host it is mounted in, for
     /// the walk to the window a mounted canvas is drawn on.
-    hosts: HashMap<acacia_core::Entity, (WindowId, Option<acacia_core::Entity>)>,
+    hosts: CanvasHosts,
+    reported_cycles: BTreeSet<Vec<acacia_core::Entity>>,
     /// Which canvases have already been told about a document that will not
-    /// arrive. Unlike the two above this is not cleared each frame: a canvas
-    /// is visited every frame, and the same refusal sixty times a second is
-    /// noise rather than diagnosis.
+    /// arrive. This survives frames: a canvas is visited every frame, and
+    /// the same refusal sixty times a second is noise rather than diagnosis.
     reported_failures: HashSet<(acacia_core::Entity, acacia_core::AssetId)>,
 }
 
@@ -128,13 +132,8 @@ fn report_unloadable_document(
 }
 
 /// The window `canvas` is drawn on: its own, or for a mounted canvas the one
-/// its outermost host is drawn on. A chain of hosts that loops stops after as
-/// many steps as there are canvases; it is never placed, so whichever window
-/// it stops at draws nothing of it.
-fn drawn_window(
-    hosts: &HashMap<acacia_core::Entity, (WindowId, Option<acacia_core::Entity>)>,
-    canvas: acacia_core::Entity,
-) -> Option<WindowId> {
+/// its outermost host is drawn on. Cyclic mount edges have already been refused.
+fn drawn_window(hosts: &CanvasHosts, canvas: acacia_core::Entity) -> Option<WindowId> {
     let (mut window, mut host) = *hosts.get(&canvas)?;
     for _ in 0..hosts.len() {
         let Some(&(host_window, next)) = host.and_then(|host| hosts.get(&host)) else {
@@ -180,12 +179,13 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             );
         },
     );
+    let refused = mount_cycles::refuse(&mut scratch.hosts, &mut scratch.reported_cycles);
 
     world.query_each::<(acacia_core::Entity, &UICanvas, Option<&UICanvasMount>), Active, ()>(
         |(entity, canvas, mount)| {
             let target_window =
                 drawn_window(&scratch.hosts, entity).unwrap_or(canvas.target_window);
-            let mount = mount.copied();
+            let mount = mount.copied().filter(|_| !refused.contains(&entity));
             scratch.active_entities.insert(entity);
             let cached = assets
                 .as_deref()

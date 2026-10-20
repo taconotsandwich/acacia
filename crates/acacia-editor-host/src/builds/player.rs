@@ -34,7 +34,7 @@ impl PlayerBuild {
             "profile": self.profile,
             "outputPath": self.output_path.as_ref().map(|path| path.to_string_lossy()).unwrap_or_default(),
             "startupNodeAsset": self.startup_node_asset.as_deref().unwrap_or_default(),
-            "aot": self.aot.unwrap_or(false),
+            "aot": self.aot,
         })
     }
 }

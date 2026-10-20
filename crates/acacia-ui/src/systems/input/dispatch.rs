@@ -252,9 +252,14 @@ pub(super) fn route_step(
                 }
             }
 
+            let host_hover = popups.reached(
+                state.view(),
+                entity,
+                pointing.hovered_host(entity, pointers.primary_index()),
+            );
             reduce::refresh_pseudo_states(
                 state,
-                hovered_node,
+                hovered_node.or(host_hover),
                 primary.pressed.filter(|_| pointer.any_held),
             );
 

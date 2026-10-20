@@ -80,11 +80,10 @@ impl<'a> Scrolling<'a> {
             .iter()
             .map(|position| {
                 let position = (*position)?;
-                scroll::bar::hit(state.scroll_view(), state.root(), position).filter(|hit| {
+                bar_at(state, position).filter(|hit| {
                     self.popups
                         .reached(state.view(), self.canvas, Some(hit.node))
                         .is_some()
-                        && !covered(state, position, hit.node)
                 })
             })
             .collect()
@@ -304,6 +303,12 @@ fn wheel_axes(wheel: [f32; 2], modifiers: UiActionModifiers, macos: bool) -> [f3
     } else {
         wheel
     }
+}
+
+/// The bar under `position`, accounting for popups drawn over its box.
+pub(super) fn bar_at(state: &MountedUiInstance, position: [f32; 2]) -> Option<scroll::bar::BarHit> {
+    scroll::bar::hit(state.scroll_view(), state.root(), position)
+        .filter(|hit| !covered(state, position, hit.node))
 }
 
 /// Whether an open popup stands over `position` in front of the box `node`

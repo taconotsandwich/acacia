@@ -77,3 +77,18 @@ fn build_report_uses_the_managed_millisecond_wire_contract() {
         assert!(serde_json::from_value::<BuildReport>(invalid).is_err());
     }
 }
+
+#[test]
+fn build_profiles_preserve_all_three_aot_choices() {
+    let profile = BuildProfile::platform(
+        BuildTarget::Linux,
+        BuildConfiguration::Release,
+        "Linux".into(),
+    );
+    for choice in [json!(false), json!(true), json!(null)] {
+        let mut value = serde_json::to_value(&profile).unwrap();
+        value["aot"] = choice.clone();
+        let profile: BuildProfile = serde_json::from_value(value).unwrap();
+        assert_eq!(serde_json::to_value(profile).unwrap()["aot"], choice);
+    }
+}

@@ -168,7 +168,9 @@ internal static partial class NativeEditorHostWire
                     ["outputPath"] = EditorHostWireValue.String(typed.OutputPath),
                     ["startupNodeAsset"] = EditorHostWireValue.String(typed.StartupNodeAsset),
                     ["development"] = EditorHostWireValue.Bool(typed.Development),
-                    ["aot"] = EditorHostWireValue.Bool(typed.Aot),
+                    ["aot"] = typed.Aot is { } aot
+                        ? EditorHostWireValue.Bool(aot)
+                        : EditorHostWireValue.Null(),
                 }),
             BuildOptions typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)

@@ -306,11 +306,14 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Empty(transport.RequestJsons);
     }
 
-    [Fact]
-    public void NativeEditorHost_ForwardsTheBuildRoute()
+    [Theory]
+    [InlineData("false")]
+    [InlineData("true")]
+    [InlineData("null")]
+    public void NativeEditorHost_ForwardsTheBuildRoute(string aotJson)
     {
         var transport = new RecordingTransport();
-        var profile = TestBuildProfile();
+        var profile = TestBuildProfile() with { Aot = JsonSerializer.Deserialize<bool?>(aotJson) };
         transport.ResponsesByApi[EditorRoutes.BUILD_BUILD_PIPELINE_BUILD] =
             HostSuccessBuildReport(profile.Id, BuildResultKind.Succeeded, "/tmp/acacia-player");
 
@@ -336,6 +339,7 @@ public sealed partial class EditorApiSurfaceTests
             .GetProperty("profile")
             .GetProperty("id")
             .GetString());
+        Assert.Equal(aotJson, arguments.GetProperty("profile").GetProperty("aot").GetRawText());
         Assert.True(arguments
             .GetProperty("options")
             .GetProperty("clean")
