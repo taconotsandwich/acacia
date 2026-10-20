@@ -158,7 +158,8 @@ impl EditorState {
                         ),
                     ));
                 }
-                let rid = lowest_unused_rid(&next_node.refs)
+                let reserved = meta.as_ref().map(|meta| &meta.source_baseline_refs);
+                let rid = lowest_unused_rid(&next_node.refs, reserved)
                     .map_err(|message| owner.invalid(field, &selected_value, message))?;
                 let entry = SerializedReferenceEntry::new(
                     type_id,
@@ -188,6 +189,13 @@ impl EditorState {
             )
             .map_err(|error| owner.invalid(field, &selected_value, error.to_string()))?;
         let next_table = owner_table_mut(&mut next_node, owner)?;
+        if let ReferenceFieldOwner::Script(script) = owner {
+            let behavior = self
+                .find_script_behavior(script)
+                .expect("the reference type resolved its script");
+            materialize_script_path(next_table, &behavior.descriptor.fields, &segments)
+                .map_err(|message| owner.invalid(field, &selected_value, message))?;
+        }
         apply_replaced_role_to_table(
             &layout,
             role.slot(),

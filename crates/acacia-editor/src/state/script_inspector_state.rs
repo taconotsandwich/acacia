@@ -3,16 +3,20 @@ use std::path::Path;
 
 use acacia_api_desc::FieldType;
 
+use super::component_inspector_state::append_table_fields;
+use super::component_tables::seed_script_table;
 use super::field_display::{
     format_component_field, format_component_value, raw_number_field, raw_number_value,
     scalar_value_string,
 };
+use super::field_path::{field_path_value, parse_field_path};
 use super::inspector::InspectorField;
 use super::inspector_rows::{raw_script_field_rows, script_header_row, script_notice_row};
 use super::reference_field_commands::{
     reference_role_display, reference_role_option_values, reference_role_variants,
     EditorReferenceRole,
 };
+use super::script_field_defaults::script_field_value;
 use super::FieldHints;
 use super::{
     asset_type_for_field, editor_kind_for_descriptor_field, editor_kind_for_field, field_label,
@@ -44,6 +48,7 @@ impl EditorState {
     pub(super) fn script_inspector_fields(&self, node: &Node) -> Vec<InspectorField> {
         let mut fields = Vec::new();
         for (script_name, script_value) in &node.scripts {
+            let first = fields.len();
             // Defensive: a non-table script value should not occur, but keep it
             // visible as a read-only row rather than dropping it.
             let Some(table) = script_value.as_table() else {
@@ -76,8 +81,64 @@ impl EditorState {
                     fields.extend(raw_script_field_rows(script_name, table));
                 }
             }
+            self.mark_script_overrides(node, script_name, &mut fields[first..]);
         }
         fields
+    }
+
+    fn mark_script_overrides(&self, node: &Node, script: &str, rows: &mut [InspectorField]) {
+        let Some(meta) = self.expansion.get(&node.id) else {
+            return;
+        };
+        let mut baseline = node.clone();
+        baseline.components = meta.source_baseline_components.clone();
+        baseline.scripts = meta.source_baseline_scripts.clone();
+        baseline.refs = meta.source_baseline_refs.clone();
+        let behavior = self.find_script_behavior(script);
+        let defaults = behavior.map(seed_script_table).unwrap_or_default();
+        baseline
+            .scripts
+            .entry(script.to_string())
+            .or_insert_with(|| acacia_binary::Value::Table(defaults));
+        let table = baseline
+            .scripts
+            .get(script)
+            .and_then(acacia_binary::Value::as_table);
+        let Some(table) = table else {
+            return;
+        };
+        let original = match behavior {
+            Some(behavior) => self.descriptor_script_field_rows(&baseline, script, behavior, table),
+            None => raw_script_field_rows(script, table),
+        };
+        let current = node
+            .scripts
+            .get(script)
+            .and_then(acacia_binary::Value::as_table);
+        for row in rows.iter_mut().filter(|row| !row.field_key.is_empty()) {
+            let source_row = original
+                .iter()
+                .find(|source| source.field_key == row.field_key);
+            let stored = parse_field_path(&row.field_key).and_then(|path| {
+                Some((
+                    field_path_value(current?, &path)?,
+                    field_path_value(table, &path)?,
+                ))
+            });
+            row.is_overridden |= stored.map_or_else(
+                || {
+                    source_row.is_none_or(|source| {
+                        row.value != source.value || row.raw_value != source.raw_value
+                    })
+                },
+                |(current, source)| current != source,
+            );
+            row.revert_value = row.is_overridden.then(|| {
+                source_row
+                    .map(|source| source.value.clone())
+                    .unwrap_or_default()
+            });
+        }
     }
 
     /// Typed rows for a script whose behaviour entry was found. One row per
@@ -114,7 +175,8 @@ impl EditorState {
             .unwrap_or_default();
         let shown = ordered(behavior.editor_visible_fields());
         for field in shown.iter().copied() {
-            let stored = table.get(&field.name);
+            let effective = script_field_value(field, table.get(&field.name));
+            let stored = Some(&effective);
             let value = reference_picker_display(
                 &field.ty,
                 &node.refs,
@@ -235,21 +297,26 @@ impl EditorState {
                 }
             }
 
-            // An array of an inline-editable element type expands into one
-            // header row (element count) plus one editable row per element, so
-            // each element edits in place via `name[i]` through the same
-            // path-traversing script write path. Gated to non-instance nodes
-            // because script edits on node_asset members are not supported (the
-            // write path operates on the authored node, mirroring
-            // `set_node_script_field`). Arrays of non-editable element types
-            // (nested arrays, tables, bytes, custom) and instance members keep
-            // the single read-only summary row below.
+            if let FieldType::Table { fields } = &field.ty {
+                let first = rows.len();
+                append_table_fields(
+                    &mut rows,
+                    script_name,
+                    script_name,
+                    &field.name,
+                    fields,
+                    stored,
+                    Path::new(&self.project_path),
+                );
+                for row in &mut rows[first..] {
+                    row.is_script = true;
+                }
+                continue;
+            }
+
             if let FieldType::Array { element } = &field.ty {
                 let (elem_kind, elem_variants, elem_editable) = editor_kind_for_field(element);
-                if elem_editable
-                    && !element.contains_reference()
-                    && !self.expansion.contains_key(&node.id)
-                {
+                if elem_editable && !element.contains_reference() {
                     let elements = stored.and_then(acacia_binary::Value::as_array);
                     let count = elements.map(Vec::len).unwrap_or(0);
                     rows.push(InspectorField {

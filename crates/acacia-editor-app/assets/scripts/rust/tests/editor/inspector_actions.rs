@@ -1,7 +1,12 @@
 use super::*;
 use acacia_editor::presentation::inspector::InspectorRow;
 
-fn row_point(app: &App, entity: acacia_core::Entity, row: &InspectorRow, id: &str) -> [f32; 2] {
+pub(super) fn row_point(
+    app: &App,
+    entity: acacia_core::Entity,
+    row: &InspectorRow,
+    id: &str,
+) -> [f32; 2] {
     let element = fields::element(app, entity, row, id);
     let store = app.world.resource::<UiDocumentStore>();
     let rect =

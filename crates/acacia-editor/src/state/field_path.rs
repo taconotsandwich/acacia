@@ -86,6 +86,23 @@ pub(super) fn resolve_leaf_type<'a>(
     Some(ty)
 }
 
+pub(super) fn field_path_value<'a>(
+    table: &'a acacia_binary::Table,
+    segments: &[FieldPathSeg],
+) -> Option<&'a acacia_binary::Value> {
+    let FieldPathSeg::Key(root) = segments.first()? else {
+        return None;
+    };
+    let mut value = table.get(root)?;
+    for segment in &segments[1..] {
+        value = match segment {
+            FieldPathSeg::Key(key) => value.as_table()?.get(key)?,
+            FieldPathSeg::Index(index) => value.as_array()?.get(*index)?,
+        };
+    }
+    Some(value)
+}
+
 /// Set the leaf at `segs` within a component's TOML table to `leaf`. `segs[0]`
 /// keys into `table`; deeper segments traverse existing nested tables/arrays
 /// (intermediate containers must already exist). Returns a human-readable error

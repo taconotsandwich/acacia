@@ -258,8 +258,14 @@ impl EditorSession {
             Ok(entity) => entity,
             Err(response) => return response,
         };
-        let component = match self.inspector_component_name_arg(request) {
-            Ok(component) => component,
+        let component = match component_type_arg(request) {
+            Ok(component) => match self.inspector_script_name(&component) {
+                Some(script) => script,
+                None => match self.inspector_component_name_arg(request) {
+                    Ok(component) => component,
+                    Err(response) => return response,
+                },
+            },
             Err(response) => return response,
         };
         let path = match property_path_arg(request) {

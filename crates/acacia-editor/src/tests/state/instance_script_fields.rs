@@ -269,6 +269,13 @@ fn instance_script_array_edits_override_the_root_and_round_trip() {
 #[test]
 fn instance_script_array_insert_materializes_an_absent_array() {
     let (mut state, _, member) = instance_state();
+    state.script_behaviors[0]
+        .descriptor
+        .fields
+        .iter_mut()
+        .find(|field| field.name == "scores")
+        .unwrap()
+        .default_value = None;
     for node in &mut state.node_asset_sources.get_mut(SOURCE).unwrap().nodes {
         node.scripts
             .get_mut(SCRIPT)

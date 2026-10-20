@@ -1,13 +1,21 @@
 use super::*;
 
 pub(crate) fn reference_instance_state() -> (EditorState, String, String, u64) {
-    let (mut state, _, _, friendly) = graph_reference_script_state();
+    let (state, _, _, friendly) = graph_reference_script_state();
+    instance_from_reference_state(state, friendly)
+}
+
+pub(super) fn instance_from_reference_state(
+    mut state: EditorState,
+    friendly: u64,
+) -> (EditorState, String, String, u64) {
     let mut source = graph_reference_node_asset_file(&state.nodes[0]);
     let mut child = source.nodes[0].clone();
     child.id = Uuid::from_u128(0x703);
     child.parent = Some(source.nodes[0].id);
     child.name = "Script Member".into();
     source.nodes[0].scripts.clear();
+    source.nodes[0].components.clear();
     source.nodes[0].refs = Default::default();
     source.nodes.push(child);
     let path = "node_asset://script-references";

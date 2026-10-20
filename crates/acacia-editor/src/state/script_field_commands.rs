@@ -10,14 +10,13 @@ use super::field_path::{
 use super::field_values::{
     invalid_script_field, parse_component_field_value, parse_script_field_value,
 };
+use super::script_field_defaults::{materialize_script_path, normalize_script_table};
 use super::{EditorState, EditorStateError, Node};
 
 /// One parsed edit of a script field.
 pub(super) struct ScriptFieldEdit {
     pub(super) segments: Vec<FieldPathSeg>,
     pub(super) value: acacia_binary::Value,
-    /// The stored value a top-level edit replaces.
-    pub(super) existing: Option<acacia_binary::Value>,
 }
 
 impl EditorState {
@@ -61,10 +60,6 @@ impl EditorState {
                 script: script.to_string(),
             })?;
         let edit = self.parse_script_field_edit(table, script, field, value)?;
-        if edit.segments.len() == 1 && edit.existing.as_ref() == Some(&edit.value) {
-            return Ok(());
-        }
-
         self.write_script_field_edit(&node, script, field, edit, value)
     }
 
@@ -136,11 +131,7 @@ impl EditorState {
             &node,
             script,
             field,
-            ScriptFieldEdit {
-                segments,
-                value,
-                existing: None,
-            },
+            ScriptFieldEdit { segments, value },
             "",
         )
     }
@@ -160,10 +151,16 @@ impl EditorState {
                 .get_mut(script)
                 .and_then(acacia_binary::Value::as_table_mut)
                 .expect("script sub-table existed when the field was read above");
+            if edit.segments.len() > 1 {
+                if let Some(behavior) = self.find_script_behavior(script) {
+                    materialize_script_path(table, &behavior.descriptor.fields, &edit.segments)
+                        .map_err(|message| invalid_script_field(script, field, value, message))?;
+                }
+            }
             set_field_path_value(table, &edit.segments, edit.value)
                 .map_err(|message| invalid_script_field(script, field, value, message))?;
         }
-        self.commit_script_field_edit(node, next_node, script, field)
+        self.commit_script_field_edit(node, next_node, script, field, "Edit")
     }
 
     pub(super) fn script_edit_node(&mut self, node_id: &str) -> Result<Node, EditorStateError> {
@@ -188,7 +185,24 @@ impl EditorState {
         mut next_node: Node,
         script: &str,
         field: &str,
+        verb: &str,
     ) -> Result<(), EditorStateError> {
+        if let (Some(meta), Some(behavior)) = (
+            self.expansion.get(&node.id),
+            self.find_script_behavior(script),
+        ) {
+            if let (Some(table), Some(baseline)) = (
+                next_node
+                    .scripts
+                    .get_mut(script)
+                    .and_then(acacia_binary::Value::as_table_mut),
+                meta.source_baseline_scripts
+                    .get(script)
+                    .and_then(acacia_binary::Value::as_table),
+            ) {
+                normalize_script_table(table, baseline, &behavior.descriptor.fields);
+            }
+        }
         if node.scripts == next_node.scripts && node.refs == next_node.refs {
             return Ok(());
         }
@@ -208,11 +222,16 @@ impl EditorState {
                 .ok_or_else(|| EditorStateError::InvalidNodeId(node.id.clone()))?;
             after.nodes[index] = next_node;
         }
-        after.viewport_status = format!("Edited {label_name} {script}.");
+        let status_verb = match verb {
+            "Edit" => "Edited",
+            "Revert" => "Reverted",
+            other => other,
+        };
+        after.viewport_status = format!("{status_verb} {label_name} {script}.");
 
         self.execute_command(EditorCommand::World {
             transaction_id: crate::EditorTransactionId::new(),
-            label: format!("Edit {label_name} {script}.{field}"),
+            label: format!("{verb} {label_name} {script}.{field}"),
             before: self.current_world_state(),
             after,
         });
@@ -282,7 +301,6 @@ impl EditorState {
         Ok(ScriptFieldEdit {
             segments,
             value: parsed,
-            existing,
         })
     }
 
@@ -392,9 +410,11 @@ impl EditorState {
                 .get_mut(script)
                 .and_then(acacia_binary::Value::as_table_mut)
                 .expect("script sub-table existed when checked above");
-            if segments.len() == 1 && !table.contains_key(&root_field) {
-                table.insert(root_field.clone(), acacia_binary::Value::Array(Vec::new()));
-            }
+            let behavior = self
+                .find_script_behavior(script)
+                .expect("the array type resolved its script");
+            materialize_script_path(table, &behavior.descriptor.fields, &segments)
+                .map_err(|message| invalid_script_field(script, path, "", message))?;
             let array = array_at_path(table, &segments)
                 .map_err(|message| invalid_script_field(script, path, "", message))?;
             match op {
@@ -424,6 +444,6 @@ impl EditorState {
                 }
             }
         }
-        self.commit_script_field_edit(&node, next_node, script, path)
+        self.commit_script_field_edit(&node, next_node, script, path, "Edit")
     }
 }

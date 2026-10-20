@@ -263,3 +263,16 @@ fn host_array_edit_mutates_member_script_reference_collections_and_sweeps_entrie
     assert_eq!(node.refs.len(), 2);
     assert!(snapshot.nodes[0].overrides.is_none());
 }
+
+#[test]
+fn host_revert_property_removes_a_member_script_field_override() {
+    let (mut host, _, member) = fixture();
+    assert!(host
+        .session
+        .set_node_script_field(&member, SCRIPT, "speed", "9")
+        .is_success());
+    let response = host.dispatch(request("RevertProperty", &member, "speed"));
+    assert!(response.is_success(), "{response:?}");
+    assert_eq!(stored(&host, &member, "speed").as_float(), Some(3.5));
+    assert!(host.session.snapshot().nodes[0].overrides.is_none());
+}

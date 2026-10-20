@@ -56,6 +56,7 @@ mod inspector_scripts;
 #[path = "instance_components.rs"]
 mod instance_components;
 pub(crate) mod instance_script_fields;
+mod instance_script_overrides;
 pub(crate) mod instance_script_references;
 #[path = "instances.rs"]
 mod instances;

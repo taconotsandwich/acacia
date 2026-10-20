@@ -196,10 +196,7 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
             "badge-visible",
             section && (row.script || (cx.asset && row.group == "Import")),
         )
-        .flag(
-            "modified",
-            section && row.is_modified && !row.script && !cx.asset,
-        )
+        .flag("modified", section && row.is_modified && !cx.asset)
         .flag("section-toggle", check)
         .flag("section-editable", check && !cx.multi)
         .flag("section-enabled", row.enabled)
