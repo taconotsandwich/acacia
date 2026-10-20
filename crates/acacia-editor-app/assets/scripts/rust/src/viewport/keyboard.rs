@@ -5,15 +5,15 @@ use acacia_window::{WindowId, WindowInputFrames, WindowPointerId, Windows};
 
 impl Viewport {
     /// Runs the keys of the focused view, and the wheel over a view.
-    /// `escape_used` says this frame's Escape closed a popup or cleared the
-    /// selection, so it cancels nothing.
+    /// World tools receive only unclaimed presses and the releases of keys
+    /// they received. Game input retains its separate routing policy.
     pub fn keyboard(
         &mut self,
         frames: &WindowInputFrames,
         windows: Option<&Windows>,
         snapshot: &UiPresentationSnapshot,
         session: &SessionHandle,
-        escape_used: bool,
+        claimed: &crate::key_claims::KeyClaims,
     ) {
         if self
             .hovered
@@ -53,7 +53,29 @@ impl Viewport {
         let Some(frame) = frame else {
             return;
         };
-        let keys = frame.key_transitions().to_vec();
+        let keys = frame
+            .key_transitions()
+            .iter()
+            .filter(|key| {
+                if focus.view == View::Game {
+                    return true;
+                }
+                if key.pressed {
+                    if claimed.contains(&key.control_path, key.modifiers)
+                        || key.modifiers.control
+                        || key.modifiers.meta
+                        || key.modifiers.alt
+                    {
+                        return false;
+                    }
+                    self.world_keys.insert(key.control_path.clone());
+                    true
+                } else {
+                    self.world_keys.remove(&key.control_path)
+                }
+            })
+            .cloned()
+            .collect::<Vec<_>>();
         let text = frame.committed_text().to_owned();
         // The wheel over the focused Game View reaches the game, as a built
         // game's window takes it, with the deltas the platform reported.
@@ -107,18 +129,10 @@ impl Viewport {
                 }
             } else {
                 for key in keys {
-                    if key.pressed
-                        && (key.modifiers.control || key.modifiers.meta || key.modifiers.alt)
-                    {
-                        continue;
-                    }
                     let Some(name) = key.control_path.strip_prefix("Keyboard/") else {
                         continue;
                     };
                     if name == "Escape" && key.pressed {
-                        if escape_used {
-                            continue;
-                        }
                         if let Some(result) = services.escape_world_view() {
                             services.render().refresh_editor(
                                 &mut services.session().borrow_mut(),

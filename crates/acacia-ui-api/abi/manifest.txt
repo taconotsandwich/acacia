@@ -871,6 +871,7 @@ enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
   variant TrySetTreeExpanded = 40
   variant TryFocusCollectionItem = 41
   variant TrySetScrollOffset = 42
+  variant TryGetFocusWithin = 43
 
 union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandKind payload_offset=8 payload_size=144 lifetime=arena
   variant TryGetText = 0 payload=UiCommandTarget
@@ -916,6 +917,7 @@ union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandK
   variant TrySetTreeExpanded = 40 payload=UiCommandTreeKeyFlag
   variant TryFocusCollectionItem = 41 payload=UiCommandCollectionFocus
   variant TrySetScrollOffset = 42 payload=UiCommandScrollOffset
+  variant TryGetFocusWithin = 43 payload=UiCommandTarget
 
 enum UiCommandError size=4 align=4 repr=u32 lifetime=inline
   variant UnknownElement = 0
@@ -964,6 +966,7 @@ record UiElementSnapshot size=152 align=8 lifetime=arena
   field mounted_generation: u32 offset=16 size=4 align=4 lifetime=inline
   field enabled: u32 offset=20 size=4 align=4 constraint=boolean lifetime=inline
   field visible: u32 offset=24 size=4 align=4 constraint=boolean lifetime=inline
+  field focus_within: u32 offset=28 size=4 align=4 constraint=boolean lifetime=inline
   field value: UiValue offset=32 size=32 align=8 lifetime=arena
   field selected_index: UiOptionI64 offset=64 size=16 align=8 lifetime=inline
   field selected_keys: UiSliceRef element=UiCollectionKey offset=80 size=8 align=4 lifetime=arena

@@ -49,12 +49,14 @@ pub(crate) struct Viewport {
     focus: Option<Focus>,
     hovered: Option<(View, u64, UiElementId)>,
     cursor: cursor::GameCursor,
+    world_keys: std::collections::BTreeSet<String>,
     pub game: game_view::GameView,
     pub tools: declared::DeclaredTools,
 }
 
 impl Viewport {
     pub fn release(&mut self, session: &SessionHandle) {
+        self.world_keys.clear();
         if let Some(focus) = self.focus.take() {
             session.with_services(move |services| {
                 services.release_input(&focus.owner, &focus.claim);

@@ -265,3 +265,77 @@ enabled = []
         .contains(&acacia_editor::session::EditorRefreshHint::Console));
     play.render.shutdown();
 }
+#[test]
+fn backend_failure_delivers_stop_hooks_once_before_the_edit_notification() {
+    for direct_step in [false, true] {
+        for began_on_game_view in [false, true] {
+            let (play, events, code) = heard_by(Backend {
+                fail_step: true,
+                ..Default::default()
+            });
+            if began_on_game_view {
+                play.dock().borrow_mut().select_panel(GAME_VIEW);
+            }
+            play.enter(None).unwrap();
+            events.deliver(&play.session);
+            code.take();
+            if direct_step {
+                assert!(play.step(None, 1).is_err());
+            } else {
+                assert!(play.session.borrow_mut().step_play_at(1, None).is_err());
+                assert!(
+                    play.restore_tab_after_play(),
+                    "pending hooks change the tick even without a replaced tab"
+                );
+            }
+            assert_eq!(
+                code.take(),
+                [
+                    "hook exitingPlayMode in Edit",
+                    "hook enteringEditMode in Edit",
+                ]
+            );
+            events.deliver(&play.session);
+            assert_eq!(
+                code.take(),
+                [EditorEvent::PlayModeChanged("Edit").to_json()]
+            );
+            assert!(!play.restore_tab_after_play());
+            play.apply(None, PlayAction::Stop).unwrap();
+            events.deliver(&play.session);
+            assert!(
+                code.take().is_empty(),
+                "a detected crash finishes the lifecycle once"
+            );
+            play.render.shutdown();
+        }
+    }
+}
+
+#[test]
+fn retrying_an_incomplete_stop_delivers_each_stop_hook_once() {
+    use std::sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    };
+
+    let fail_exit = Arc::new(AtomicBool::new(true));
+    let (play, events, code) = heard_by(Backend {
+        fail_exit: fail_exit.clone(),
+        ..Default::default()
+    });
+    play.enter(None).unwrap();
+    code.take();
+    assert!(play.exit().is_err());
+    assert_eq!(code.take(), ["hook exitingPlayMode in Playing"]);
+    assert_eq!(play.status().state, PlaySessionState::Stopping);
+    fail_exit.store(false, Ordering::SeqCst);
+    // A clone must share which hooks were already delivered.
+    play.clone().exit().unwrap();
+    assert_eq!(code.take(), ["hook enteringEditMode in Edit"]);
+    play.restore_tab_after_play();
+    play.exit().unwrap();
+    events.deliver(&play.session);
+    assert!(code.take().is_empty());
+    play.render.shutdown();
+}

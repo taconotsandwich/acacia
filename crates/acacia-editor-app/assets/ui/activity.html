@@ -85,7 +85,7 @@
 <!-- Slint's LogPanel: a toolbar of icon buttons and the command field, the
      entries, and the selected entry's detail pane. -->
 <ui-component name="log-panel">
-  <div id="log-panel" class="panel">
+  <div id="log-panel" class="panel" focusable="true" tab-index="-1">
     <div class="log-toolbar">
       <button id="log-clear" class="flat-button" data-action="log-clear" focusable="false" accessibility-label="Clear log"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Clear log"></ui-use></button>
       <button id="log-help" class="flat-button" data-action="log-help" focusable="false" accessibility-label="List available commands"><img src="project://assets/ui/icons/question-mark-circle.png"><ui-use component="tooltip" text="List available commands"></ui-use></button>
@@ -108,7 +108,7 @@
   </div>
 </ui-component>
 <ui-component name="tasks-panel">
-  <div id="tasks-panel" class="panel">
+  <div id="tasks-panel" class="panel" focusable="true" tab-index="-1">
     <div class="panel-scope preview-scope"><label>Tasks</label><label>Imports, builds, and saves</label></div>
     <label class="empty-state activity-empty" data-bind-visible="no-tasks">No queued tasks</label>
     <list-view id="tasks" data-items="tasks" data-item-template="task-row" item-height="20" overscan="3" data-bind-visible="has-tasks"></list-view>
@@ -118,7 +118,7 @@
   </div>
 </ui-component>
 <ui-component name="debugger-panel">
-  <div id="debugger-panel" class="panel">
+  <div id="debugger-panel" class="panel" focusable="true" tab-index="-1">
     <div class="panel-scope preview-scope"><label>Debugger</label><label data-bind-text="debugger-session"></label></div>
     <label class="empty-state activity-empty" data-bind-visible="no-debugger">No runtime diagnostics</label>
     <div class="debugger-columns" data-bind-visible="has-debugger"><div class="debugger-icon"></div><label class="debugger-scope">Scope</label><label class="debugger-signal">Signal</label><label class="debugger-state">State</label><label class="debugger-detail">Detail</label></div>

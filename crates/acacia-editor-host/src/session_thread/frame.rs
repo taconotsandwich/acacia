@@ -231,11 +231,19 @@ impl SessionState {
         );
         // A panel that came to show the running world read it from the session.
         changed |= render.play_world_changed;
+        // A dead play backend has already stopped. Finish its hooks while the
+        // old editor code is still loaded, before any background reload.
+        changed |= services.play_presentation().restore_tab_after_play();
         let mut background = services.background().tick(
             &mut services.session().borrow_mut(),
             services.render(),
             thumbnails,
             now,
+        );
+        services.background().complete_script_builds(
+            &mut background,
+            services.session(),
+            services.play_presentation(),
         );
         background.builds.complete_extensions(services);
         // An editor UI document the import changed moves on, so the window
@@ -257,8 +265,6 @@ impl SessionState {
         services
             .play_presentation()
             .complete_build_update(&mut background.builds, surface);
-        // A script build that stops Play gives the tab back as Stop does.
-        changed |= services.play_presentation().restore_tab_after_play();
         let play_build = services
             .play_presentation()
             .advance_build_check(services.background(), surface)

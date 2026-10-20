@@ -35,7 +35,7 @@
      camera status over a black stage, which centres the frame at the
      profile's aspect. The script sizes the frame. -->
 <ui-component name="game-view-panel">
-  <div id="game-panel" class="panel">
+  <div id="game-panel" class="panel" focusable="true" tab-index="-1">
     <div class="game-toolbar">
       <button id="game-profile" class="game-combo" data-action="game-profile" focusable="false"><label id="game-profile-value" data-bind-text="game-profile-label"></label><img src="project://assets/ui/icons/chevron-down.png"><ui-use component="tooltip" text="Choose Game View preview profile"></ui-use></button>
       <div class="game-separator"></div>

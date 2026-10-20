@@ -1,24 +1,24 @@
 //! The keys of an editor window, taken in Slint's order: a menu shortcut,
-//! then an open popup, then the editor's shortcut scope, then a shortcut
-//! editor code declares, then the focused panel.
+//! then an open popup, then the editor's shortcut scope, then the focused
+//! panel. Declared chords have already claimed their keys before this pass.
 
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::ScriptCtx;
 use acacia_ui::script::{UiPresentationCommands, UiPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames, WindowKeyPress, WindowMenus, Windows};
 
-use crate::{dock::EditorDock, menus::MenuFrame, EditorShell};
+use crate::{menus::MenuFrame, EditorShell};
 
 impl EditorShell {
-    /// Runs this frame's keys and the open menu's timers. `shortcut` says a
-    /// menu shortcut took this frame's key, which nothing else then sees.
+    /// Runs this frame's keys and the open menu's timers. Each scope claims
+    /// its presses before the focused panel sees the remaining keys.
     pub(super) fn keyboard(
         &mut self,
         cx: &mut ScriptCtx,
         session: &SessionHandle,
         window: Option<WindowId>,
         text_focused: bool,
-        shortcut: bool,
+        mut claimed: crate::key_claims::KeyClaims,
     ) -> bool {
         let now = cx.elapsed();
         let canvas = cx.entity();
@@ -37,16 +37,6 @@ impl EditorShell {
                 Some((presses, moved))
             })
             .unwrap_or_default();
-        if let (Some(window), Some(frames), Some(dock)) = (
-            window,
-            cx.resource::<WindowInputFrames>(),
-            cx.resource::<EditorDock>(),
-        ) {
-            if let (Some(frame), Some(origin)) = (frames.get(window), dock.bounds.get(&window.0)) {
-                let windows = cx.resource::<Windows>();
-                self.panel_focus.observe(frame, windows.as_deref(), *origin);
-            }
-        }
         let focus_changed = self.update_window_focus(cx, session, window);
         let focused = cx
             .resource::<UiPresentationSnapshot>()
@@ -57,6 +47,7 @@ impl EditorShell {
                     .find(|document| document.canvas == canvas)
                     .and_then(|document| document.focused.get())
             });
+        let popup_before = self.menus.popup_open();
         let mut changed = focus_changed
             | cx.resource_mut::<UiPresentationCommands>()
                 .is_some_and(|mut commands| {
@@ -93,17 +84,31 @@ impl EditorShell {
         // An open popup takes the keys, and the Escape that closed one is
         // spent, as Slint hands keys to the popup before the window.
         let menu_open = self.menus.is_open();
-        let blocked = self.menus.take_escaped() | self.menus.popup_open();
-        let scope = if shortcut || blocked || text_focused {
+        let blocked = popup_before | self.menus.take_escaped() | self.menus.popup_open();
+        // The graph owns its text palette's keys. Only the menu and selection
+        // scopes precede it; the World View must also yield to text input.
+        let shortcut = !claimed.is_empty();
+        if blocked || text_focused {
+            for press in &presses {
+                claimed.claim(press);
+            }
+        }
+        let scope = if blocked || text_focused {
             None
         } else {
-            presses.iter().find_map(scope_key)
+            presses.iter().find_map(|press| {
+                if claimed.contains(&press.control_path, press.modifiers) {
+                    return None;
+                }
+                scope_key(press).map(|escape| (press, escape))
+            })
         };
         let mut scope_took = false;
-        if let Some(escape) = scope {
+        if let Some((press, escape)) = scope {
             let model = session.read().snapshot;
             if !model.play_session_state.is_active() && !model.selected_node_id.is_empty() {
                 scope_took = true;
+                claimed.claim(press);
                 if let Some(result) = session.command(move |session| {
                     if escape {
                         session.clear_selection()
@@ -117,26 +122,6 @@ impl EditorShell {
                 changed = true;
             }
         }
-        let declared = match window {
-            Some(window) if !shortcut && !blocked && !text_focused && !scope_took => {
-                let dock = cx.resource::<EditorDock>();
-                let focused = dock
-                    .as_deref()
-                    .and_then(|dock| dock.frames.get(&window.0))
-                    .and_then(|frame| self.panel_focus.panel(frame));
-                crate::extension_keys::commands(&self.authoring, focused, &presses)
-            }
-            _ => Vec::new(),
-        };
-        let declared_took = !declared.is_empty();
-        for command in declared {
-            if let Some(result) = crate::authoring::execute(&format!("managed:{command}"), session)
-            {
-                self.notifications.report(now, result);
-            }
-            changed = true;
-        }
-        let escape_used = blocked || (scope_took && scope == Some(true));
         let (Some(frames), Some(snapshot)) = (
             cx.resource::<WindowInputFrames>(),
             cx.resource::<UiPresentationSnapshot>(),
@@ -146,9 +131,9 @@ impl EditorShell {
         let windows = cx.resource::<Windows>();
         let windows = windows.as_deref();
         self.viewport
-            .keyboard(&frames, windows, &snapshot, session, escape_used);
+            .keyboard(&frames, windows, &snapshot, session, &claimed);
         let mut results = vec![self.asset_preview.input(&frames, windows, session)];
-        if !shortcut && !scope_took && !declared_took && !menu_open {
+        if !shortcut && !scope_took && !menu_open {
             results.push(self.graph.keyboard(&frames, windows, &snapshot, session));
         }
         for result in results.into_iter().flatten() {

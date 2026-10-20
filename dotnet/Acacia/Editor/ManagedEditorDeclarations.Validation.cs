@@ -56,6 +56,11 @@ internal sealed partial class ManagedEditorDeclarationHost
     {
         RequireId(shortcut.CommandId, "shortcut command id");
         RequireText(shortcut.Shortcut, "shortcut");
+        string? error = Acacia.Shared.EditorShortcutChord.Error(shortcut.Shortcut);
+        if (error is not null)
+        {
+            throw new ArgumentException($"Invalid shortcut '{shortcut.Shortcut}': {error}.");
+        }
         if (shortcut.Context is not null)
         {
             RequireId(shortcut.Context, "shortcut context window id");

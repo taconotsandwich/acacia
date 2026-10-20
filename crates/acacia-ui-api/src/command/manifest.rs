@@ -391,6 +391,8 @@ crate::abi_union! {
             /// Materialize and focus a keyed record local element.
             TryFocusCollectionItem = 41 (arguments: UiCommandCollectionFocus),
             TrySetScrollOffset = 42 (arguments: UiCommandScrollOffset),
+            /// Read whether the target contains keyboard focus.
+            TryGetFocusWithin = 43 (arguments: UiCommandTarget),
         }
     }
 }

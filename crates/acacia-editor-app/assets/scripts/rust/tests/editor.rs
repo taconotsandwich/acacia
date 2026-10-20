@@ -505,6 +505,8 @@ mod menu_items;
 mod menu_keys;
 #[path = "editor/menus.rs"]
 mod menus;
+#[path = "editor/shortcut_precedence.rs"]
+mod shortcut_precedence;
 #[path = "editor/shortcut_scope.rs"]
 mod shortcut_scope;
 
@@ -513,6 +515,8 @@ mod projects;
 
 #[path = "editor/authoring.rs"]
 mod authoring;
+#[path = "editor/extension_focus.rs"]
+mod extension_focus;
 #[path = "editor/extension_shortcuts.rs"]
 mod extension_shortcuts;
 

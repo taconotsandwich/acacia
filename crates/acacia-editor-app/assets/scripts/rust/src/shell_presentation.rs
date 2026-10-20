@@ -111,6 +111,25 @@ impl EditorShell {
         if native_menus {
             menu_model.insert(0, menus::model::application_menu());
         }
+        let focused = dock_frame
+            .as_ref()
+            .and_then(|frame| self.panel_focus.panel(frame));
+        let reports = cx
+            .resource_mut::<EditorAuthoring>()
+            .map(|mut authoring| {
+                extension_keys::configure(&mut authoring, &mut menu_model, focused)
+            })
+            .unwrap_or_default();
+        if !reports.is_empty() {
+            session.with_session(move |session| {
+                for message in reports {
+                    session.push_console_entry(acacia_editor::state::ConsoleEntry::warn(
+                        message,
+                        "shortcuts",
+                    ));
+                }
+            });
+        }
         if cx
             .resource::<EditorPlatform>()
             .is_some_and(|platform| platform.dialog_open || platform.new_project.open)

@@ -1,7 +1,5 @@
 using System.Collections.Concurrent;
-using System.Reflection;
 using System.Runtime.CompilerServices;
-using Acacia.Editor.Diagnostics;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -18,6 +16,7 @@ public sealed class EditorCodeUnloadWatchTests
     {
         var warnings = new ConcurrentQueue<string>();
         AppDomain.CurrentDomain.SetData(Gate, Environment.CurrentManagedThreadId);
+        AppDomain.CurrentDomain.SetData(Gate + ".handlers", new List<Action>());
         EditorPluginBootstrap.EditorPluginStartupSession? next = null;
         try
         {
@@ -33,7 +32,7 @@ public sealed class EditorCodeUnloadWatchTests
         {
             AppDomain.CurrentDomain.SetData(Gate, null);
             next?.Dispose();
-            ForgetLeakedHandlers();
+            AppDomain.CurrentDomain.SetData(Gate + ".handlers", null);
         }
     }
 
@@ -73,42 +72,25 @@ public sealed class EditorCodeUnloadWatchTests
         return (next, watch);
     }
 
-    // The leaked handlers stay in the shared event otherwise, and keep their
-    // load contexts for the rest of the run.
-    private static void ForgetLeakedHandlers()
-    {
-        var field = typeof(EditorConsole).GetField(
-            nameof(EditorConsole.EntryReceived),
-            BindingFlags.NonPublic | BindingFlags.Static)!;
-        var handlers = (Delegate?)field.GetValue(null);
-        foreach (var handler in handlers?.GetInvocationList() ?? Array.Empty<Delegate>())
-        {
-            if (handler.Method.DeclaringType?.FullName == typeof(LeakingSubscriber).FullName)
-            {
-                handlers = Delegate.Remove(handlers, handler);
-            }
-        }
-
-        field.SetValue(null, handlers);
-    }
-
     /// <summary>
     /// The mistake the warning is for: each copy of this editor code that
-    /// loads while a test on this thread listens stores a handler in a static
-    /// event of the shared Acacia.Editor assembly, which keeps the copy loaded.
+    /// loads while a test on this thread listens stores a handler in a shared
+    /// cache, which keeps the copy loaded.
     /// </summary>
     public static class LeakingSubscriber
     {
         [OnCodeInitializing]
         private static void Subscribe()
         {
-            if (AppDomain.CurrentDomain.GetData(Gate) is int thread && thread == Environment.CurrentManagedThreadId)
+            if (AppDomain.CurrentDomain.GetData(Gate) is int thread
+                && thread == Environment.CurrentManagedThreadId
+                && AppDomain.CurrentDomain.GetData(Gate + ".handlers") is List<Action> handlers)
             {
-                EditorConsole.EntryReceived += Heard;
+                handlers.Add(Heard);
             }
         }
 
-        private static void Heard(ConsoleLogEntry entry)
+        private static void Heard()
         {
         }
     }
