@@ -11,6 +11,14 @@ fn instance_state() -> (EditorState, String, String) {
             acacia_binary::Value::Table(acacia_binary::Table::from_iter([
                 ("speed".to_string(), acacia_binary::Value::Float(3.5)),
                 ("loops".to_string(), acacia_binary::Value::Integer(2)),
+                (
+                    "scores".to_string(),
+                    acacia_binary::Value::Array(vec![
+                        acacia_binary::Value::Integer(1),
+                        acacia_binary::Value::Integer(2),
+                        acacia_binary::Value::Integer(3),
+                    ]),
+                ),
             ])),
         );
     }
@@ -23,6 +31,13 @@ fn instance_state() -> (EditorState, String, String) {
     behavior.descriptor.fields = vec![
         field_with_default("speed", FieldType::F32, 3.5),
         field_with_default("loops", FieldType::I32, 2),
+        field_with_default(
+            "scores",
+            FieldType::Array {
+                element: Box::new(FieldType::I32),
+            },
+            serde_json::json!([1, 2, 3]),
+        ),
     ];
     state.set_script_behavior_manifest(vec![behavior], None);
     state.node_asset_sources.insert(SOURCE.to_string(), source);
@@ -142,4 +157,92 @@ fn instance_script_field_auto_revert_keeps_other_edits_and_instances() {
         state.node_asset_sources[SOURCE].nodes[1].scripts[SCRIPT]["speed"].as_float(),
         Some(3.5)
     );
+}
+
+fn scores(state: &EditorState, id: &str) -> Vec<i64> {
+    expanded(state, id).scripts[SCRIPT]["scores"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|value| value.as_integer().unwrap())
+        .collect()
+}
+
+#[test]
+fn instance_script_array_edits_override_the_root_and_round_trip() {
+    let (_, root, member) = instance_state();
+    for id in [member, root] {
+        let (mut state, _, _) = instance_state();
+        let history = state.history.undo_stack.len();
+        state
+            .mutate_node_script_array(&id, SCRIPT, "scores", ComponentArrayOp::Insert)
+            .unwrap();
+        assert_eq!(state.history.undo_stack.len(), history + 1);
+        assert_eq!(scores(&state, &id), [1, 2, 3, 0]);
+        assert_eq!(
+            script_override(&state, &id)["scores"]
+                .as_array()
+                .unwrap()
+                .len(),
+            4
+        );
+        assert!(state.nodes[0].scripts.is_empty());
+        assert_eq!(scores(&reload(&state), &id), [1, 2, 3, 0]);
+        state.undo();
+        assert_eq!(scores(&state, &id), [1, 2, 3]);
+        assert!(state.nodes[0].overrides.is_none());
+        state.redo();
+        assert_eq!(scores(&state, &id), [1, 2, 3, 0]);
+        state
+            .mutate_node_script_array(
+                &id,
+                SCRIPT,
+                "scores",
+                ComponentArrayOp::Move { from: 3, to: 0 },
+            )
+            .unwrap();
+        assert_eq!(scores(&state, &id), [0, 1, 2, 3]);
+        state
+            .mutate_node_script_array(&id, SCRIPT, "scores", ComponentArrayOp::Remove(0))
+            .unwrap();
+        assert_eq!(scores(&state, &id), [1, 2, 3]);
+        assert!(state.nodes[0].overrides.is_none());
+        state.undo();
+        assert_eq!(scores(&state, &id), [0, 1, 2, 3]);
+        state.undo();
+        assert_eq!(scores(&state, &id), [1, 2, 3, 0]);
+        state.redo();
+        assert_eq!(scores(&state, &id), [0, 1, 2, 3]);
+        let before = state.nodes.clone();
+        let history = state.history.undo_stack.len();
+        assert!(state
+            .mutate_node_script_array(&id, SCRIPT, "scores", ComponentArrayOp::Remove(99))
+            .is_err());
+        assert_eq!(state.nodes, before);
+        assert_eq!(state.history.undo_stack.len(), history);
+    }
+}
+
+#[test]
+fn instance_script_array_insert_materializes_an_absent_array() {
+    let (mut state, _, member) = instance_state();
+    for node in &mut state.node_asset_sources.get_mut(SOURCE).unwrap().nodes {
+        node.scripts
+            .get_mut(SCRIPT)
+            .unwrap()
+            .as_table_mut()
+            .unwrap()
+            .remove("scores");
+    }
+    state.rebuild_expanded();
+    state.select_node(&member);
+    state
+        .mutate_selected_node_script_array(SCRIPT, "scores", ComponentArrayOp::Insert)
+        .unwrap();
+    assert_eq!(scores(&state, &member), [0]);
+    state.undo();
+    assert!(expanded(&state, &member).scripts[SCRIPT]
+        .get("scores")
+        .is_none());
+    assert!(state.nodes[0].overrides.is_none());
 }

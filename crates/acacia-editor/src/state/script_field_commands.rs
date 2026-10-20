@@ -285,14 +285,8 @@ impl EditorState {
             );
         }
 
-        let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
-            self.console_entries.push(ConsoleEntry::warn(
-                format!("Node '{node_id}' no longer exists."),
-                "inspector",
-            ));
-            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
-        };
-        if self.nodes[index]
+        let node = self.script_edit_node(node_id)?;
+        if node
             .scripts
             .get(script)
             .and_then(acacia_binary::Value::as_table)
@@ -303,7 +297,7 @@ impl EditorState {
             });
         }
 
-        let mut next_node = self.nodes[index].clone();
+        let mut next_node = node.clone();
         {
             let table = next_node
                 .scripts
@@ -342,18 +336,6 @@ impl EditorState {
                 }
             }
         }
-        next_node.refresh_inspector_fields();
-
-        let label_name = self.nodes[index].label_for_status();
-        let mut after = self.current_world_state();
-        after.nodes[index] = next_node;
-        after.viewport_status = format!("Edited {label_name} {script}.");
-        self.execute_command(EditorCommand::World {
-            transaction_id: crate::EditorTransactionId::new(),
-            label: format!("Edit {label_name} {script}.{path}"),
-            before: self.current_world_state(),
-            after,
-        });
-        Ok(())
+        self.commit_script_field_edit(&node, next_node, script, path)
     }
 }
