@@ -866,6 +866,7 @@ files = [
   "EditorDeclarations.cs",
   "EditorGui.cs",
   "EditorPluginBootstrap.ComponentEditors.cs",
+  "EditorPluginBootstrap.Declarations.cs",
   "EditorPluginBootstrap.Menus.cs",
   "EditorPluginBootstrap.Tools.cs",
   "EditorPluginBootstrap.cs",

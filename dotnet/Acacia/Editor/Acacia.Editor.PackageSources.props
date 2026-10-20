@@ -39,6 +39,7 @@
     <Compile Include="EditorDeclarations.cs" />
     <Compile Include="EditorGui.cs" />
     <Compile Include="EditorPluginBootstrap.ComponentEditors.cs" />
+    <Compile Include="EditorPluginBootstrap.Declarations.cs" />
     <Compile Include="EditorPluginBootstrap.Menus.cs" />
     <Compile Include="EditorPluginBootstrap.Tools.cs" />
     <Compile Include="EditorPluginBootstrap.cs" />
