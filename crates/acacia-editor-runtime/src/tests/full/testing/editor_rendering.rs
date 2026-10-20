@@ -102,14 +102,15 @@ fn captures_authoring_mutations_and_undo_from_each_scoped_viewport() {
                     host: TestHost::Editor,
                     fixture: "fixture".into(),
                     presentation: TestPresentation::Offscreen,
-                    gpu_adapter: Some(match acacia_gpu::test_helpers::gpu_test_adapter_policy() {
+                    gpu_adapter: match acacia_gpu::test_helpers::gpu_test_adapter_policy() {
                         acacia_gpu::SoftwareAdapterPolicy::Forbid => {
-                            acacia_test::TestGpuAdapter::Hardware
+                            Some(acacia_test::TestGpuAdapter::Hardware)
                         }
                         acacia_gpu::SoftwareAdapterPolicy::Require => {
-                            acacia_test::TestGpuAdapter::Software
+                            Some(acacia_test::TestGpuAdapter::Software)
                         }
-                    }),
+                        acacia_gpu::SoftwareAdapterPolicy::Allow => None,
+                    },
                     ..Default::default()
                 },
                 artifact_root: project.path().join("results"),
