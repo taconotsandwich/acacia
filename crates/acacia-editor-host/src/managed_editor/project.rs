@@ -109,6 +109,7 @@ pub fn apply_declared_tools(
                     tool.order,
                 )
                 .with_component_target(tool.component_target.clone())
+                .with_dimensions(tool.dimensions.clone())
             })
             .collect(),
     );

@@ -6,6 +6,9 @@ use acacia_editor::{session::EditorSession, state::EditorState};
 use acacia_editor_ui::surfaces::EditorSurfaces;
 use acacia_ui_api::UiElementRect;
 
+#[path = "viewport_tools.rs"]
+mod declared_tools;
+
 fn manifest(root: &std::path::Path, packages: &[&str]) {
     let packages = packages
         .iter()

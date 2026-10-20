@@ -35,9 +35,14 @@ pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(
             .position(|name| action == UiActionId::from_name(&format!("{prefix}{name}")))
             .map(|index| index as i32)
     };
-    let picked = BuiltinTool::ALL
-        .into_iter()
-        .find(|tool| action == UiActionId::from_name(&format!("viewport-tool-{}", tool.id())));
+    let picked = if event.authored_id() == "declared-tool" {
+        event.item_text_key().map(str::to_owned)
+    } else {
+        BuiltinTool::ALL
+            .into_iter()
+            .find(|tool| action == UiActionId::from_name(&format!("viewport-tool-{}", tool.id())))
+            .map(|tool| tool.id().to_owned())
+    };
     let view_index = named("viewport-view-", &VIEWS);
     let navigation = action == UiActionId::from_name("viewport-navigation");
     if picked.is_none() && view_index.is_none() && !navigation {
@@ -47,7 +52,7 @@ pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(
         session
             .with_services(move |services| {
                 if let Some(picked) = picked {
-                    tool(services, picked.id())
+                    tool(services, &picked)
                 } else if let Some(index) = view_index {
                     services.set_viewport_view_mode(index).map(|_| ())
                 } else {

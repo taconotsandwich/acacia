@@ -136,6 +136,7 @@ impl EditorShell {
             self.rename = rename::Rename::default();
             self.build = build::Build::default();
             self.viewport.game = Default::default();
+            self.viewport.tools = Default::default();
             self.activity.clear(&mut commands);
             self.presented = false;
         }
@@ -149,6 +150,14 @@ impl EditorShell {
         }
         presentation::publish(&mut commands, document, &snapshot.snapshot);
         viewport::toolbar::publish(&mut commands, document, &snapshot.snapshot, viewport_view.0);
+        self.viewport.tools.publish(
+            &mut commands,
+            document,
+            &snapshot.snapshot,
+            viewport_view.0 .0,
+            &mut self.collections,
+            &self.elements,
+        );
         let game_cursor = self.viewport.game_cursor();
         self.viewport.game.publish(
             &mut commands,

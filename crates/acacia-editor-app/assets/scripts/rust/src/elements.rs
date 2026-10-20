@@ -121,6 +121,7 @@ impl Elements {
             "world-surface",
             "world-overlay",
             "world-input",
+            "viewport-declared-tools",
             "game-stage",
             "game-input",
             "game-surface",

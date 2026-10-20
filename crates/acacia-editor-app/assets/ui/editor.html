@@ -1,6 +1,9 @@
 <html>
 <head><link rel="ui-component" href="graph.html"><link rel="ui-component" href="build.html"><link rel="ui-component" href="activity.html"><link rel="ui-component" href="profiler.html"><link rel="ui-component" href="slider.html"><link rel="ui-component" href="transport.html"><link rel="ui-component" href="game_view.html"><link rel="ui-component" href="tooltip.html"><link rel="stylesheet" href="editor.css"></head>
 <body>
+  <ui-template name="declared-tool">
+    <button id="declared-tool" data-action="viewport-declared-tool" data-item-key="$key" data-bind-class="$item.state" data-bind-enabled="$item.enabled" focusable="false"><img id="declared-tool-icon" src="project://assets/ui/icons/wrench-screwdriver.png"><ui-use component="bound-tooltip" text="$item.label"></ui-use></button>
+  </ui-template>
   <ui-template name="notification">
     <button id="notification" class="notification" data-bind-class="$item.severity" data-item-key="$key" data-action="dismiss-notification" focusable="false"><div class="notification-icon"></div><label id="notification-message" class="notification-message" data-bind-text="$item.message"></label><div class="notification-slack"></div></button>
   </ui-template>
@@ -251,6 +254,7 @@
                 <button id="viewport-tool-move" data-action="viewport-tool-move" data-bind-class="viewport-tool-move" data-bind-enabled="viewport-editable" focusable="false"><img src="project://assets/ui/icons/arrows-pointing-out.png"><ui-use component="tooltip" text="Move tool"></ui-use></button>
                 <button id="viewport-tool-rotate" data-action="viewport-tool-rotate" data-bind-class="viewport-tool-rotate" data-bind-enabled="viewport-editable" focusable="false"><img src="project://assets/ui/icons/arrow-path.png"><ui-use component="tooltip" text="Rotate tool"></ui-use></button>
                 <button id="viewport-tool-scale" data-action="viewport-tool-scale" data-bind-class="viewport-tool-scale" data-bind-enabled="viewport-editable" focusable="false"><img src="project://assets/ui/icons/arrows-pointing-in.png"><ui-use component="tooltip" text="Scale tool"></ui-use></button>
+                <div id="viewport-declared-tools" data-items="viewport-declared-tools" data-item-template="declared-tool" data-bind-visible="viewport-has-declared-tools"></div>
                 <div class="pill-divider" data-bind-visible="viewport-view-modes"></div>
                 <button id="viewport-view-3d" data-action="viewport-view-3d" data-bind-class="viewport-view-3d" data-bind-visible="viewport-view-modes" data-bind-enabled="viewport-editable" focusable="false"><img src="project://assets/ui/icons/cube.png"><ui-use component="tooltip" text="3D view"></ui-use></button>
                 <button id="viewport-view-2d" data-action="viewport-view-2d" data-bind-class="viewport-view-2d" data-bind-visible="viewport-view-modes" data-bind-enabled="viewport-editable" focusable="false"><img src="project://assets/ui/icons/squares-2x2.png"><ui-use component="tooltip" text="2D view"></ui-use></button>
