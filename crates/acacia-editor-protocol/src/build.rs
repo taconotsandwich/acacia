@@ -101,7 +101,7 @@ pub struct BuildProfile {
     pub output_path: String,
     pub startup_node_asset: String,
     pub development: bool,
-    pub aot: bool,
+    pub aot: Option<bool>,
 }
 
 impl BuildProfile {
@@ -114,7 +114,7 @@ impl BuildProfile {
             output_path: String::new(),
             startup_node_asset: String::new(),
             development: configuration == BuildConfiguration::Debug,
-            aot: false,
+            aot: None,
         }
     }
 }

@@ -75,7 +75,7 @@ struct NativeBuild {
     label: String,
     output_path: String,
     startup_node_asset: String,
-    aot: bool,
+    aot: Option<bool>,
 }
 
 #[cfg(feature = "plugin")]

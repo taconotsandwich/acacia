@@ -49,5 +49,5 @@ pub struct BuildProfile<'a> {
     pub output_path: &'a str,
     pub startup_node_asset: &'a str,
     pub development: bool,
-    pub aot: bool,
+    pub aot: Option<bool>,
 }

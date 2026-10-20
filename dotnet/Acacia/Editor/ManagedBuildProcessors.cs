@@ -102,6 +102,7 @@ internal static class PlayerBuildJson
         var target = build.GetProperty("target").GetString() ?? string.Empty;
         var profile = build.GetProperty("profile").GetString() ?? string.Empty;
         var release = profile == "release";
+        var aot = build.GetProperty("aot");
         return new BuildProfile(
             new BuildProfileId($"{target}-{profile}"),
             build.GetProperty("label").GetString() ?? target,
@@ -110,7 +111,7 @@ internal static class PlayerBuildJson
             OutputPath: build.GetProperty("outputPath").GetString() ?? string.Empty,
             StartupNodeAsset: build.GetProperty("startupNodeAsset").GetString() ?? string.Empty,
             Development: !release,
-            Aot: build.GetProperty("aot").GetBoolean());
+            Aot: aot.ValueKind == JsonValueKind.Null ? null : aot.GetBoolean());
     }
 
     public static BuildReport Report(JsonElement report)

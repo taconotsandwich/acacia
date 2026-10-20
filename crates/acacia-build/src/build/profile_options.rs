@@ -34,11 +34,18 @@ fn managed_mode(
             "AOT and managed-mode choices cannot be combined".into(),
         ));
     }
-    if matches!(target, TargetPlatform::Web | TargetPlatform::Bare)
-        || target.requires_nativeaot()
-        || profile == BuildProfile::Dev
+    if target.requires_nativeaot() {
+        if !aot {
+            return Err(CliError::Other(format!(
+                "Target '{}' requires AOT; it cannot be disabled",
+                target.package_token(),
+            )));
+        }
+        return Ok(None);
+    }
+    if matches!(target, TargetPlatform::Web | TargetPlatform::Bare) || profile == BuildProfile::Dev
     {
-        if aot != target.requires_nativeaot() {
+        if aot {
             return Err(CliError::Other(format!(
                 "AOT {aot} is incompatible with target '{}' and profile '{}'",
                 target.package_token(),

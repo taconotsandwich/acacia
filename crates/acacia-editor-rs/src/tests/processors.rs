@@ -5,6 +5,22 @@ use acacia_script_rs::editor::{
 };
 use std::{cell::RefCell, rc::Rc};
 
+#[test]
+fn typed_processors_preserve_the_platform_default_aot_choice() {
+    #[derive(Default)]
+    struct DefaultAot;
+    impl BuildProcessor for DefaultAot {
+        fn on_preprocess_build(&mut self, profile: &BuildProfile) -> Result<(), String> {
+            assert!(serde_json::to_value(profile).unwrap()["aot"].is_null());
+            Ok(())
+        }
+    }
+    crate::build::run_preprocessor::<DefaultAot>(
+        r#"{"build":{"target":"linux","profile":"release","label":"Linux","outputPath":"","startupNodeAsset":"","aot":null}}"#,
+    )
+    .unwrap();
+}
+
 #[linkme::distributed_slice(EDITOR_DECLARATIONS)]
 #[linkme(crate = acacia_script_rs::editor::linkme)]
 static PROCESSOR: EditorDeclaration = EditorDeclaration {

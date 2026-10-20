@@ -145,7 +145,7 @@ fn profile_payload_preserves_the_fields_of_the_rust_profile_twin() {
         output_path: "artifacts/player",
         startup_node_asset: "assets/start.acacia",
         development: false,
-        aot: true,
+        aot: Some(true),
     };
     let mut build = PlayerBuild::new(
         acacia_engine_packages::platform_build_target("linux").unwrap(),
@@ -153,11 +153,17 @@ fn profile_payload_preserves_the_fields_of_the_rust_profile_twin() {
     );
     build.output_path = Some(profile.output_path.into());
     build.startup_node_asset = Some(profile.startup_node_asset.into());
-    build.aot = Some(profile.aot);
-    let json = build.to_json();
-    assert_eq!(json["outputPath"], profile.output_path);
-    assert_eq!(json["startupNodeAsset"], profile.startup_node_asset);
-    assert_eq!(json["aot"], profile.aot);
+    for choice in [None, Some(false), Some(true)] {
+        let profile = BuildProfile {
+            aot: choice,
+            ..profile
+        };
+        build.aot = profile.aot;
+        let json = build.to_json();
+        assert_eq!(json["outputPath"], profile.output_path);
+        assert_eq!(json["startupNodeAsset"], profile.startup_node_asset);
+        assert_eq!(json["aot"], serde_json::json!(profile.aot));
+    }
 }
 
 /// A player build of the web target whose worker is running.

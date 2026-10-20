@@ -56,3 +56,22 @@ fn fixed_runtimes_accept_matching_aot_choices_and_reject_conflicts() {
         Some(ManagedRuntimeRequest::CoreClr)
     );
 }
+
+#[test]
+fn required_aot_cannot_be_disabled_and_explains_why() {
+    for target in [
+        TargetPlatform::Android,
+        TargetPlatform::Ios,
+        TargetPlatform::IosSimulator,
+    ] {
+        let options = BuildOptions {
+            aot: Some(false),
+            ..Default::default()
+        };
+        let error = managed_mode(target, BuildProfile::Release, &options)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("requires AOT"), "{error}");
+        assert!(error.contains(target.package_token()), "{error}");
+    }
+}
