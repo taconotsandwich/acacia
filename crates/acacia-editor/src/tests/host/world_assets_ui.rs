@@ -305,12 +305,14 @@ fn host_routes_ui_document_stylesheet_field_edit() {
     );
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 #[test]
 fn host_routes_css_asset_stylesheet_field_edit() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let mut host = EditorFixture::with_session(session);
+    enable_ui_package(&mut host);
     let stylesheet_file = project_dir.join("assets/ui/theme.css");
     std::fs::create_dir_all(stylesheet_file.parent().unwrap()).unwrap();
     std::fs::write(&stylesheet_file, ".root {\n  color: white;\n}\n").unwrap();

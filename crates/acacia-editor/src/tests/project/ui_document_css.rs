@@ -83,10 +83,11 @@ fn edit_ui_document_stylesheet_field_journaled_rewrites_linked_css() {
 #[test]
 fn edit_css_stylesheet_field_journaled_rewrites_css_asset() {
     let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
+    write_ui_test_project_manifest(temp.path());
     let mut state = EditorState::default();
-    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
-    let css_file = project_dir.join("assets/ui/theme.css");
+    state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
+    let service = project_import_service_for_project(temp.path()).unwrap();
+    let css_file = temp.path().join("assets/ui/theme.css");
     std::fs::create_dir_all(css_file.parent().unwrap()).unwrap();
     std::fs::write(&css_file, ".panel {\n  color: white;\n}\n").unwrap();
     refresh_project_assets(&service, &mut state).unwrap();
