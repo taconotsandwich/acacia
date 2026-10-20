@@ -735,6 +735,7 @@ dependencies = [
  "acacia-editor-runtime",
  "acacia-editor-ui",
  "acacia-gpu",
+ "acacia-input",
  "acacia-loader",
  "acacia-mesh",
  "acacia-node",

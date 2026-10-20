@@ -27,19 +27,9 @@ struct DockWindows {
     floating: BTreeMap<WindowId, FloatingWindow>,
     previous: Option<DockSnapshot>,
     /// What the last sync read, once it left nothing to retry.
-    synced: Option<DockInputs>,
+    synced: Option<u64>,
 }
 impl Resource for DockWindows {}
-
-/// What a dock sync reads besides its requests and closed windows. A frame
-/// that brings none of those and reads the same has nothing new to sync.
-#[derive(PartialEq)]
-struct DockInputs {
-    dock_revision: u64,
-    bounds: BTreeMap<u64, [f32; 4]>,
-    /// Each window's size and scale.
-    sizes: Vec<(WindowId, u32, u32, f64)>,
-}
 
 pub fn install(app: &mut App) {
     app.add_resource(EditorDock::default());
@@ -82,14 +72,9 @@ fn sync(world: &mut World) {
     }
     // Read before the round trip: a dock change made after this raises the
     // revision again and is synced on the frame that follows.
-    let inputs = DockInputs {
-        dock_revision: handle.dock_revision(),
-        bounds: bounds.clone(),
-        sizes: windows
-            .iter()
-            .map(|(id, window)| (*id, window.width, window.height, window.scale_factor))
-            .collect(),
-    };
+    let inputs = handle.dock_revision();
+    // The UI solves size-only changes from the published tree. The session
+    // needs current bounds only when it handles a dock mutation or a drag.
     if requests.is_empty() && closed.is_empty() && state.synced.as_ref() == Some(&inputs) {
         *world.resource_mut::<DockWindows>() = state;
         return;
@@ -173,9 +158,14 @@ fn sync(world: &mut World) {
                 (panel, title)
             })
             .collect::<Vec<_>>();
-        (DockSnapshot::capture(&dock), main, floating)
+        (
+            DockSnapshot::capture(&dock),
+            dock.tree().clone(),
+            main,
+            floating,
+        )
     });
-    let Some((snapshot, main, floating)) = result else {
+    let Some((snapshot, tree, main, floating)) = result else {
         state.synced = None;
         *world.resource_mut::<DockWindows>() = state;
         return;
@@ -269,6 +259,7 @@ fn sync(world: &mut World) {
     // The editor script draws these on the next frame; a layout that changed
     // here, after it ran, asks for that frame.
     let dock = world.resource_mut::<EditorDock>();
+    dock.main_tree = Some(tree);
     if dock.frames != frames {
         dock.frames = frames;
         world.resource::<FrameDemand>().request_frame();

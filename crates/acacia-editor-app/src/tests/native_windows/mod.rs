@@ -18,6 +18,55 @@ use acacia_window::{WindowCommand, WindowCommands, WindowDescriptor, WindowState
 
 use super::{open_floating_window, sync, DockWindows};
 
+#[allow(dead_code)]
+#[path = "../../../assets/scripts/rust/tests/support/editor.rs"]
+mod driver;
+
+#[test]
+fn a_resized_window_reflows_its_panels_within_one_frame() {
+    let (mut app, thread, entity) = driver::service_fixture();
+    super::install(&mut app);
+    driver::run_until_idle(&mut app);
+    for scale in [1.0, 2.0] {
+        let windows = app.world.resource_mut::<Windows>();
+        let state = windows.primary_mut().unwrap();
+        state.width = 1600;
+        state.height = 1000;
+        state.scale_factor = scale;
+        *app.world.resource_mut::<WindowState>() = state.clone();
+        let mut matched = None;
+        for frame in 1..=driver::FRAME_CAP {
+            driver::host_frame(&mut app);
+            let store = app.world.resource::<acacia_ui::UiDocumentStore>();
+            let document = store.get(entity).unwrap();
+            let area = document
+                .layout_rect(
+                    document
+                        .resolve(document.element_handle("dock-area").unwrap())
+                        .unwrap(),
+                )
+                .unwrap();
+            let panel = document
+                .layout_rect(
+                    document
+                        .resolve(document.element_handle("inspector-panel").unwrap())
+                        .unwrap(),
+                )
+                .unwrap();
+            if (panel.x + panel.width - area.x - area.width).abs() < 0.5
+                && (panel.y + panel.height - area.y - area.height).abs() < 0.5
+            {
+                matched = Some(frame);
+                break;
+            }
+        }
+        eprintln!("dock reflow at scale {scale}: {matched:?} frames");
+        assert_eq!(matched, Some(1));
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 fn world_with_main_window(desktop_origin: Option<[i32; 2]>) -> World {
     let mut world = World::new();
     world.insert_resource(Windows::from_primary(WindowState {
@@ -70,7 +119,7 @@ fn without_the_main_window_origin_the_platform_places_a_floating_panel() {
 }
 
 /// A frame with no dock request, no closed window and the dock area it had
-/// leaves the session thread alone; a new dock area still reaches it.
+/// leaves the session thread alone, including a size-only change.
 #[test]
 fn an_unchanged_frame_does_not_ask_the_session_for_the_dock() {
     let temp = tempfile::tempdir().unwrap();
@@ -123,7 +172,11 @@ fn an_unchanged_frame_does_not_ask_the_session_for_the_dock() {
         .bounds
         .insert(0, [0.0, 40.0, 1000.0, 680.0]);
     sync(&mut world);
-    assert!(handle.version() > asked, "a new dock area reaches the dock");
+    assert_eq!(
+        handle.version(),
+        asked,
+        "a resize needs no session round trip"
+    );
     thread.stop().unwrap();
 }
 
