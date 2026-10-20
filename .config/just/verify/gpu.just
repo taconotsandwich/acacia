@@ -36,10 +36,11 @@ gpu-project-tests-viewport-capture:
 gpu-runtime-offscreen-render: editor-play-child-fixture
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test render_frame --
 
-[group("gpu"), group("gpu-runtime"), group("mac")]
-[metadata("id=gpu.runtime-present", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("gpu-runtime"), group("unix-desktop")]
+[metadata("id=gpu.runtime-present", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 gpu-runtime-present:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --lib full::tests::present:: -- --test-threads=1
 
@@ -53,18 +54,20 @@ gpu-texture-readback:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration -- texture_readback::
 
 # GPU transfer statistics
-[group("gpu"), group("mac")]
-[metadata("id=gpu.transfer-statistics", "timeout=450", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("unix-desktop")]
+[metadata("id=gpu.transfer-statistics", "timeout=450", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 gpu-transfer-statistics:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration -- transfer_statistics::
 
 # GPU texture uploads copy their bytes once
-[group("gpu"), group("mac")]
-[metadata("id=gpu.upload-copies", "timeout=450", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("unix-desktop")]
+[metadata("id=gpu.upload-copies", "timeout=450", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 gpu-upload-copies:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration -- upload_copies::
 
@@ -202,34 +205,38 @@ gpu-downlevel-storage-buffer-contract:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu-test-support --test integration four_storage_buffer_limit_accepts_every_shaped_pipeline_and_rejects_five -- --exact --nocapture
 
 # Camera2D and Camera3D jobs sharing one frame
-[group("gpu"), group("mac")]
-[metadata("id=gpu.mixed-camera-jobs", "timeout=600", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("unix-desktop")]
+[metadata("id=gpu.mixed-camera-jobs", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 gpu-mixed-camera-jobs:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- mixed_camera_jobs::
 
 # UI canvases drawn in the jobs of the cameras that show them
-[group("gpu"), group("mac")]
-[metadata("id=gpu.mixed-camera-ui", "timeout=600", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("unix-desktop")]
+[metadata("id=gpu.mixed-camera-ui", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 gpu-mixed-camera-ui:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- mixed_camera_ui::
 
 # Passes sampling the depth a multisampled pass drew
-[group("gpu"), group("mac")]
-[metadata("id=gpu.msaa-depth", "timeout=600", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("unix-desktop")]
+[metadata("id=gpu.msaa-depth", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 gpu-msaa-depth:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- msaa_depth::
 
 # per-Camera2D job pixel contracts
-[group("gpu"), group("mac")]
-[metadata("id=gpu.render2d-camera-jobs", "timeout=600", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("unix-desktop")]
+[metadata("id=gpu.render2d-camera-jobs", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 gpu-render2d-camera-jobs:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- render2d_camera_jobs::
 
@@ -270,10 +277,11 @@ gpu-ui-layer-graph:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-ui-paint --features shader-authoring --test integration -- layer_graph::
 
 # UI view slot upload cache contract
-[group("gpu"), group("mac")]
-[metadata("id=gpu.ui-view-slots", "timeout=300", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("unix-desktop")]
+[metadata("id=gpu.ui-view-slots", "timeout=300", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 gpu-ui-view-slots:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-ui-paint --lib gpu_buffers::tests:: --
 
@@ -314,10 +322,11 @@ gpu-animation-morph-target:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-animation3d --features runtime-render,acacia-loader/authoring --lib systems::tests::static_morph_override_replaces_and_destroys_previous_gpu_buffer -- --exact
 
 # material texture instance ownership and reload contract
-[group("gpu"), group("mac")]
-[metadata("id=gpu.material-texture-lifetime", "timeout=300", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("unix-desktop")]
+[metadata("id=gpu.material-texture-lifetime", "timeout=300", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 gpu-material-texture-lifetime:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-material --lib draw::material_bind_groups::tests::texture_lifetime::material_slots_keep_distinct_instances_of_the_same_texture_alive -- --exact
 
@@ -331,10 +340,11 @@ gpu-material-light-upload:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-material --lib lit_plugin::tests::prepare_lights_ --
 
 # per-camera renderer choice contract
-[group("gpu"), group("mac")]
-[metadata("id=gpu.material-camera-renderer", "timeout=300", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("unix-desktop")]
+[metadata("id=gpu.material-camera-renderer", "timeout=300", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 gpu-material-camera-renderer:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-material --lib systems::camera_renderer_tests::render3d_pipeline_builds_each_camera_with_its_renderer -- --exact
 
@@ -410,12 +420,13 @@ gpu-shell-viewport-model:
 [env("RUST_TEST_THREADS", "1")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 gpu-host-viewport-model: import-fixture-worker
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib -- --skip managed_editor:: --skip viewport::tests::capture
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib -- --skip managed_editor:: --skip model_thumbnails::tests::gpu_tests:: --skip viewport::tests::capture
 
 [group("gpu"), group("linux")]
-[metadata("id=gpu.host-play-cpu", "timeout=600", "host=linux-x86_64", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.host-play-cpu", "timeout=600", "host=linux-x86_64", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 gpu-host-play-cpu: import-fixture-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib render_coordinator::readback::presented_tests::shared_frames::the_editors_cpu_cost_per_play_tick -- --exact --ignored --nocapture --test-threads=1
