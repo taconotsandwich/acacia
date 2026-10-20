@@ -17,6 +17,9 @@ use super::play::{inspector, lamp_session};
 use super::play_node_actions::lamp_and_fan_session;
 use super::{EditorSession, InspectorFieldEdit, InspectorNodeAction};
 
+#[path = "play_host_values.rs"]
+mod host_values;
+
 /// The running game's world, which a test changes the way the game would.
 #[derive(Debug, Default)]
 struct Game {
