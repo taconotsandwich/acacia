@@ -70,8 +70,47 @@ pub struct DockRequest {
 #[derive(Default)]
 pub struct EditorDock {
     pub frames: BTreeMap<u64, DockFrame>,
+    pub main_tree: Option<acacia_editor::dock::model::DockTree>,
     pub bounds: BTreeMap<u64, [f32; 4]>,
     pub requests: Vec<DockRequest>,
 }
 
 impl Resource for EditorDock {}
+
+impl EditorDock {
+    /// Reflow the published tree locally; geometry does not mutate the dock.
+    pub(crate) fn reflow(&mut self, window: u64, bounds: [f32; 4]) -> Option<DockFrame> {
+        let previous = self.bounds.insert(window, bounds);
+        let frame = self.frames.get_mut(&window)?;
+        if previous != Some(bounds) {
+            let [_, _, width, height] = bounds;
+            match &frame.owner {
+                DockWindow::Main => {
+                    if let Some(tree) = &self.main_tree {
+                        let layout = acacia_editor::dock::solve::solve(
+                            tree,
+                            acacia_editor::dock::solve::Size {
+                                w: width,
+                                h: height,
+                            },
+                        );
+                        for (leaf, solved) in frame.leaves.iter_mut().zip(layout.leaves) {
+                            leaf.x = solved.rect.x;
+                            leaf.y = solved.rect.y;
+                            leaf.w = solved.rect.w;
+                            leaf.h = solved.rect.h;
+                        }
+                        frame.splitters = layout.splitters;
+                    }
+                }
+                DockWindow::Floating(_) => {
+                    if let Some(leaf) = frame.leaves.first_mut() {
+                        leaf.w = width;
+                        leaf.h = height;
+                    }
+                }
+            }
+        }
+        Some(frame.clone())
+    }
+}

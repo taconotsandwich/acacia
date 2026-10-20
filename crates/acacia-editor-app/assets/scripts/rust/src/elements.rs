@@ -46,6 +46,7 @@ impl Elements {
         }
         self.resolved.clear();
         for name in [
+            "editor",
             "hierarchy",
             "folders",
             "assets",

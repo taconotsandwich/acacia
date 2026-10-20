@@ -41,6 +41,7 @@ pub mod profiler;
 mod projects;
 mod rename;
 mod shell_commands;
+mod shell_dock;
 mod shell_keys;
 mod shell_presentation;
 mod shell_surfaces;
@@ -139,28 +140,15 @@ impl Update for EditorShell {
             found.extend(self.graph.poll(&snapshot));
             found.extend(self.menus.poll(&snapshot));
         }
-        let dock_bounds = cx
-            .resource::<UiPresentationSnapshot>()
-            .and_then(|snapshot| {
-                let rect = snapshot
-                    .element(self.elements.get("dock-area")?)?
-                    .rect
-                    .get()?;
-                Some((
-                    rect.window,
-                    [rect.x, rect.y, rect.width.get(), rect.height.get()],
-                ))
-            });
-        // The host lays a window's dock out for the area reported the frame
-        // before, so the layout fits once that area stops moving, or at once
-        // when the host keeps no dock for the window.
+        let dock_bounds = self.current_dock_bounds(cx);
         let mut settled = dock_bounds.is_some();
         let dock_frame = cx.resource_mut::<dock::EditorDock>().and_then(|mut dock| {
             let (window, bounds) = dock_bounds?;
-            let previous = dock.bounds.insert(window, bounds);
-            let frame = dock.frames.get(&window).cloned();
-            settled = frame.is_none() || previous == Some(bounds);
-            frame
+            settled = window != 0
+                || dock.main_tree.is_some()
+                || dock.bounds.get(&window) == Some(&bounds)
+                || !dock.frames.contains_key(&window);
+            dock.reflow(window, bounds)
         });
         if dock_bounds.is_some() && !settled && !self.presented {
             if let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() {

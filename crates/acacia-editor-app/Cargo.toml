@@ -41,6 +41,7 @@ image = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
+acacia-input = { path = "../acacia-input" }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support"] }
 # Tests stage UI documents the way a project does: markup compiled to the bytes
 # an import writes.

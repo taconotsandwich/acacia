@@ -170,6 +170,10 @@ impl DockState {
         &self.layout
     }
 
+    pub fn tree(&self) -> &DockTree {
+        &self.tree
+    }
+
     /// Whether the profiler panel is currently docked.
     #[cfg(test)]
     pub fn is_profiler_mounted(&self) -> bool {
