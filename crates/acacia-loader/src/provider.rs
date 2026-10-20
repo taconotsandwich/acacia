@@ -1,3 +1,4 @@
+use alloc::sync::Arc;
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 
@@ -7,6 +8,9 @@ use acacia_core::AssetId;
 use crate::catalog::{CatalogEntry, Compression, GroupDescriptor};
 use crate::compress::decompress;
 use crate::error::AssetError;
+
+mod group_reads;
+use group_reads::GroupReads;
 
 fn group_compression_v1(compression: Compression) -> AssetGroupCompressionV1 {
     match compression {
@@ -181,11 +185,15 @@ impl AssetProvider for PackedMemoryProvider {
 /// Reads asset data from the local filesystem relative to a root directory.
 pub struct LocalProvider {
     root: PathBuf,
+    reads: Arc<GroupReads>,
 }
 
 impl LocalProvider {
     pub fn new(root: impl Into<PathBuf>) -> LocalProvider {
-        LocalProvider { root: root.into() }
+        LocalProvider {
+            root: root.into(),
+            reads: Arc::new(GroupReads::default()),
+        }
     }
 
     pub fn root(&self) -> &Path {
@@ -230,9 +238,21 @@ impl AssetProvider for LocalProvider {
 
     fn fetch(&self, group: &GroupDescriptor, entry: &CatalogEntry) -> Result<Vec<u8>, AssetError> {
         let path = self.group_path(group)?;
-        let data = std::fs::read(&path)?;
-        extract_group_entry_bytes(group, entry, &data, &path.display().to_string())
+        fetch_local_entry(&self.reads, &path, group, entry)
     }
+}
+
+fn fetch_local_entry(
+    reads: &GroupReads,
+    path: &Path,
+    group: &GroupDescriptor,
+    entry: &CatalogEntry,
+) -> Result<Vec<u8>, AssetError> {
+    reads.with_bytes(
+        path,
+        || std::fs::read(path),
+        |data| extract_group_entry_bytes(group, entry, data, &path.display().to_string()),
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -399,10 +419,16 @@ impl AsyncAssetProvider for LocalProvider {
     ) -> Result<Vec<u8>, AssetError> {
         let path = self.group_path(group)?;
         #[cfg(feature = "async-loading")]
-        let data = tokio::fs::read(&path).await?;
+        {
+            let reads = Arc::clone(&self.reads);
+            let group = group.clone();
+            let entry = entry.clone();
+            tokio::task::spawn_blocking(move || fetch_local_entry(&reads, &path, &group, &entry))
+                .await
+                .map_err(|error| AssetError::Provider(format!("group read task failed: {error}")))?
+        }
         #[cfg(not(feature = "async-loading"))]
-        let data = std::fs::read(&path)?;
-        extract_group_entry_bytes(group, entry, &data, &path.display().to_string())
+        fetch_local_entry(&self.reads, &path, group, entry)
     }
 
     async fn fetch_group(&self, group: &GroupDescriptor) -> Result<Vec<u8>, AssetError> {
