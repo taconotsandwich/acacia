@@ -24,9 +24,9 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayProgress,
-    PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery,
-    PresentTarget, RenderedFrame, ScriptReloadResult,
+    FrameDescriptor, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput,
+    PlayInputState, PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
+    PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult,
 };
 
 /// A request paired with the id its answer must echo, or with no id when the
@@ -144,10 +144,10 @@ pub enum Request {
     SetPresent {
         present: PresentTarget,
     },
-    /// The slot memories of ring `generation`, which travel ahead of this
+    /// The slot memories described by `descriptor`, which travel ahead of this
     /// request on the frame handle channel, never on this wire.
     ShareFrameSlots {
-        generation: u64,
+        descriptor: FrameDescriptor,
     },
     SetRunMode {
         mode: PlayRunMode,

@@ -26,6 +26,8 @@ pub mod ipc;
 // neither side waits on the other.
 pub mod frame_ring;
 
+mod frame_descriptor;
+
 // When both processes share one adapter, the ring's slots are GPU textures, and
 // their memory reaches the child over a channel beside the wire too.
 pub mod frame_handles;
@@ -53,6 +55,7 @@ mod input;
 mod world_diff;
 
 pub use cursor::{PlayCursor, PlayCursorIcon, PlayCursorLock};
+pub use frame_descriptor::FrameDescriptor;
 pub use frame_handles::SharedFrameSlots;
 pub use input::{PlayGamepadValue, PlayInput, PlayInputState};
 pub use play_child::PlayChild;
@@ -181,15 +184,13 @@ impl Default for PlayViewport {
 }
 
 /// Where a play session shows its frames: the [`frame_ring`] the editor created
-/// at `ring_path` for `generation`, holding frames of `width` x `height` pixels
-/// that the editor draws at `scale`. The game sees that size and scale as its
-/// window.
+/// at `ring_path`, holding frames described by `descriptor` that the editor
+/// draws at `scale`. The game sees that size and scale as its window.
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub struct PresentTarget {
     pub ring_path: PathBuf,
-    pub generation: u64,
-    pub width: u32,
-    pub height: u32,
+    #[serde(flatten)]
+    pub descriptor: FrameDescriptor,
     pub scale: f64,
 }
 
@@ -569,7 +570,7 @@ pub trait PlayModeBackend: std::fmt::Debug {
     }
 
     /// Take the memory of the GPU textures behind the slots of the ring
-    /// `slots.generation` names, before that ring is presented into. A backend
+    /// `slots.descriptor` describes, before that ring is presented into. A backend
     /// that cannot use them answers [`PlayError::FramesNotShared`], here or
     /// when the ring is presented into.
     fn share_frame_slots(&mut self, slots: SharedFrameSlots) -> Result<(), PlayError> {

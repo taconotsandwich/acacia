@@ -9,11 +9,11 @@ use std::sync::Arc;
 
 use acacia_editor::play::frame_handles::FRAME_SLOT_USAGE;
 use acacia_editor::play::frame_ring::{FrameRing, FRAME_RING_SLOTS};
+use acacia_editor::play::FrameDescriptor;
 use acacia_editor::session::{ExportedFrameSlots, FrameSlotExporter};
 use acacia_gpu::api::{Texture, TextureDescriptor};
 use acacia_gpu::{
-    texture_exchange_over, Extent3d, GpuDevice, GpuError, TextureConsumer, TextureDimension,
-    TextureFormat, TextureProducer,
+    texture_exchange_over, GpuDevice, GpuError, TextureConsumer, TextureDimension, TextureProducer,
 };
 
 use super::ViewportRenderer;
@@ -41,8 +41,8 @@ impl fmt::Debug for GameViewFrameSlots {
 }
 
 impl FrameSlotExporter for GameViewFrameSlots {
-    fn export(&self, width: u32, height: u32) -> Result<ExportedFrameSlots, String> {
-        let descriptor = slot_descriptor(width, height);
+    fn export(&self, frame: FrameDescriptor) -> Result<ExportedFrameSlots, String> {
+        let descriptor = slot_descriptor(frame);
         let mut textures = Vec::with_capacity(FRAME_RING_SLOTS);
         let mut memories = Vec::with_capacity(FRAME_RING_SLOTS);
         for _ in 0..FRAME_RING_SLOTS {
@@ -55,25 +55,24 @@ impl FrameSlotExporter for GameViewFrameSlots {
         }
         Ok(ExportedFrameSlots {
             memories,
-            textures: Arc::new(SlotTextures(textures)),
+            textures: Arc::new(SlotTextures {
+                descriptor: frame,
+                textures,
+            }),
         })
     }
 }
 
 /// The texture behind each slot of a `width` x `height` ring on the GPU. The
 /// session imports the memory with the same.
-fn slot_descriptor(width: u32, height: u32) -> TextureDescriptor<'static> {
+fn slot_descriptor(descriptor: FrameDescriptor) -> TextureDescriptor<'static> {
     TextureDescriptor {
         label: Some("play frame slot"),
-        size: Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        },
+        size: descriptor.texture_size(),
         mip_level_count: 1,
         sample_count: 1,
         dimension: TextureDimension::D2,
-        format: TextureFormat::Rgba8UnormSrgb,
+        format: descriptor.texture_format(),
         usage: FRAME_SLOT_USAGE,
         view_formats: &[],
     }
@@ -81,12 +80,15 @@ fn slot_descriptor(width: u32, height: u32) -> TextureDescriptor<'static> {
 
 /// The textures behind the slots of one ring, in slot order, as
 /// [`GameViewFrameSlots`] made them.
-pub(super) struct SlotTextures(Vec<Texture>);
+pub(super) struct SlotTextures {
+    descriptor: FrameDescriptor,
+    textures: Vec<Texture>,
+}
 
 /// The exchange that publishes the frames of one ring on the GPU in the
 /// slot textures they landed in.
 pub(super) struct SharedSlots {
-    generation: u64,
+    descriptor: FrameDescriptor,
     producer: TextureProducer,
     consumer: TextureConsumer,
     /// The slots of the ring the Game View claimed, until they are neither
@@ -95,19 +97,26 @@ pub(super) struct SharedSlots {
 }
 
 impl SharedSlots {
-    pub(super) fn new(gpu: &GpuDevice, generation: u64, textures: &SlotTextures) -> Self {
-        let (producer, consumer) = texture_exchange_over(gpu, textures.0.clone());
-        Self {
-            generation,
+    pub(super) fn new(
+        gpu: &GpuDevice,
+        descriptor: FrameDescriptor,
+        textures: &SlotTextures,
+    ) -> Option<Self> {
+        if textures.descriptor != descriptor {
+            return None;
+        }
+        let (producer, consumer) = texture_exchange_over(gpu, textures.textures.clone());
+        Some(Self {
+            descriptor,
             producer,
             consumer,
             held: Vec::with_capacity(FRAME_RING_SLOTS),
-        }
+        })
     }
 
-    /// The generation of the ring whose slots these are.
-    pub(super) fn generation(&self) -> u64 {
-        self.generation
+    /// The frame descriptor of the ring whose slots these are.
+    pub(super) fn descriptor(&self) -> FrameDescriptor {
+        self.descriptor
     }
 
     pub(super) fn consumer(&self) -> &TextureConsumer {

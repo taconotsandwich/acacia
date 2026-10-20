@@ -91,6 +91,14 @@ impl RenderCoordinator {
                 step_error = Some(format!("play stopped: {error}"));
             }
         } else {
+            if session.play_session_state().is_paused() {
+                if let Some(surface) = shared_game_view_surface {
+                    let viewport = surface.play_viewport(session.play_viewport());
+                    if let Err(error) = session.set_play_viewport(viewport) {
+                        step_error = Some(error);
+                    }
+                }
+            }
             match session.sync_play_world() {
                 Ok(changed) => play_world_changed = changed,
                 Err(error) => step_error = Some(error),

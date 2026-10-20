@@ -252,6 +252,9 @@ insta = { workspace = true }
 tempfile = { workspace = true }
 tracing-subscriber = { workspace = true }
 
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+libc.workspace = true
+
 [build-dependencies]
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-shader-aot = { path = "../acacia-shader-aot", optional = true }

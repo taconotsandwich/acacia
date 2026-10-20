@@ -112,3 +112,21 @@ gpu-software-upload-copies:
 gpu-software-msaa-depth:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- msaa_depth::
 
+
+[group("gpu-software"), group("linux")]
+[metadata("id=gpu-software.runtime-present", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "software")]
+[env("LP_NUM_THREADS", "0")]
+gpu-software-runtime-present:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --lib full::tests::present:: -- --test-threads=1
+
+[group("gpu-software"), group("linux")]
+[metadata("id=gpu-software.host-play-cpu", "timeout=600", "host=linux-x86_64", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "software")]
+[env("LP_NUM_THREADS", "0")]
+[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
+gpu-software-host-play-cpu: import-fixture-worker
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib render_coordinator::readback::presented_tests::shared_frames::the_editors_cpu_cost_per_play_tick -- --exact --ignored --nocapture --test-threads=1
+

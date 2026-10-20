@@ -107,6 +107,7 @@ impl GpuDevice {
             backend: selected.backend,
             diagnostics: Arc::new(selected.diagnostics),
             latest_submission: Arc::new(Mutex::new(None)),
+            completion: Arc::default(),
             device_lost: Arc::new(AtomicBool::new(false)),
             surface_presentations: Arc::new(Mutex::new(HashMap::new())),
         }

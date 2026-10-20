@@ -410,3 +410,48 @@ fn a_given_slot_is_spare_once_the_device_completes_its_sampling() {
         "the shown slot is not spare"
     );
 }
+
+#[test]
+fn idle_texture_exchange_operations_do_not_poll_the_device() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let (mut producer, _consumer) = texture_exchange_over(&gpu, given_textures(&gpu, 3));
+    let before = crate::device::poll_calls_on_this_thread();
+    for _ in 0..32 {
+        assert!(producer.is_spare(2).unwrap());
+        assert!(producer.acquire_slot(1).unwrap().is_some());
+        assert!(producer.acquire(4, 4).unwrap().is_some());
+    }
+    assert_eq!(crate::device::poll_calls_on_this_thread(), before);
+}
+
+#[test]
+fn sampled_slots_complete_without_foreground_gpu_polling() {
+    let Some(_probe) = try_init_gpu() else { return };
+    let config = crate::test_helpers::gpu_test_graphics_config();
+    let gpu = GpuDevice::new_with_config(&config).expect("a device for this completion test");
+    let (mut producer, consumer) = texture_exchange_over(&gpu, given_textures(&gpu, 2));
+    let slot = producer.acquire_slot(0).unwrap().unwrap();
+    producer.publish(slot);
+    let frame = consumer.latest().unwrap();
+    let slot = producer.acquire_slot(1).unwrap().unwrap();
+    producer.publish(slot);
+    let submitted = gpu
+        .submit(
+            gpu.create_command_encoder(&CommandEncoderDescriptor {
+                label: Some("texture exchange completion"),
+            })
+            .finish(),
+        )
+        .unwrap();
+    let before = crate::device::poll_calls_on_this_thread();
+    consumer.mark_sampled(frame.generation, submitted);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !producer.is_spare(0).unwrap() {
+        assert!(
+            Instant::now() < deadline,
+            "sampling completion was not reported"
+        );
+        std::thread::yield_now();
+    }
+    assert_eq!(crate::device::poll_calls_on_this_thread(), before);
+}

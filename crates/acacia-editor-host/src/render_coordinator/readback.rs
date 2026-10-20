@@ -47,10 +47,11 @@ impl super::RenderCoordinator {
         let at_size = |ring: &FrameRing| {
             (ring.width(), ring.height()) == (width, height) && ring.newest_sequence() > 0
         };
-        // A session draws its current frame into a new ring as it gets one,
-        // so only one that has not drawn its first frame yet advances, to
-        // draw it.
-        if !session.play_frames().is_some_and(at_size) {
+        // A new target repaints without an update. A running session that
+        // has not drawn yet may advance for its first capture; a paused one
+        // must stay on its frame while the repaint completes.
+        if !session.play_session_state().is_paused() && !session.play_frames().is_some_and(at_size)
+        {
             session.step_play_mode(1)?;
         }
         let deadline = Instant::now() + PRESENTED_FRAME_TIMEOUT;

@@ -1,6 +1,6 @@
 use super::*;
 use acacia_editor_play::frame_ring::{FrameRing, FrameStorage};
-use acacia_editor_play::PresentTarget;
+use acacia_editor_play::{FrameDescriptor, PresentTarget};
 use acacia_gpu::test_helpers::{gpu_requirement, gpu_test_adapter_policy, GpuRequirement};
 
 /// A project with `packages` whose authored adapter policy is the one the
@@ -29,18 +29,18 @@ fn present_target(
     scale: f64,
 ) -> (FrameRing, PresentTarget) {
     let ring_path = root.join(format!("game-{generation}.ring"));
-    let ring =
-        FrameRing::create(&ring_path, generation, width, height, FrameStorage::Memory).unwrap();
-    (
-        ring,
-        PresentTarget {
-            ring_path,
-            generation,
-            width,
-            height,
-            scale,
-        },
+    let ring = FrameRing::create(
+        &ring_path,
+        FrameDescriptor::new(generation, width, height).unwrap(),
+        FrameStorage::Memory,
     )
+    .unwrap();
+    let target = PresentTarget {
+        ring_path,
+        descriptor: ring.descriptor(),
+        scale,
+    };
+    (ring, target)
 }
 
 /// Enter Play, or report that this machine has no GPU to present with when
@@ -52,15 +52,16 @@ fn enter_presenting(
 ) -> bool {
     match backend.enter_with(&two_root_world(), project, install) {
         Ok(_) => true,
-        Err(error)
-            if error.to_string().contains("no GPU adapter")
-                && gpu_requirement() == GpuRequirement::Optional =>
-        {
+        Err(error) if skip_if_no_gpu(&error) => {
             eprintln!("skip: {error}");
             false
         }
         Err(error) => panic!("enter play: {error}"),
     }
+}
+
+fn skip_if_no_gpu(error: &PlayError) -> bool {
+    error.to_string().contains("no GPU adapter") && gpu_requirement() == GpuRequirement::Optional
 }
 
 #[cfg(feature = "editor-package-acacia-window")]
@@ -178,6 +179,62 @@ mod screen {
             }
         );
         assert!(!step_and_see(&mut backend).resized);
+        backend.exit().unwrap();
+    }
+
+    #[test]
+    fn a_present_target_with_a_stride_different_from_its_ring_is_rejected() {
+        let temp = tempfile::tempdir().unwrap();
+        let project = presenting_project(temp.path(), &["acacia-rendering", "acacia-window"]);
+        let (_ring, present) = present_target(temp.path(), 1, 64, 48, 1.0);
+        let mut backend = RuntimePlayBackend::new()
+            .with_user_paths(AcaciaPaths::from_root(temp.path().join("user")));
+        backend.set_present(present).unwrap();
+        if !enter_presenting(&mut backend, &project, |_| Ok(())) {
+            return;
+        }
+        let (ring, present) = present_target(temp.path(), 2, 96, 64, 1.0);
+        let mut wire = serde_json::to_value(present).unwrap();
+        wire["row_stride"] = serde_json::json!(ring.row_stride() + 256);
+        let present = serde_json::from_value(wire).unwrap();
+        assert!(
+            backend.set_present(present).is_err(),
+            "the child accepted a target with a different stride from its ring"
+        );
+        backend.exit().unwrap();
+    }
+
+    #[test]
+    fn resizing_before_the_first_update_presents_without_ticking() {
+        let temp = tempfile::tempdir().unwrap();
+        let project = presenting_project(temp.path(), &["acacia-rendering", "acacia-window"]);
+        let (_ring, present) = present_target(temp.path(), 1, 64, 48, 1.0);
+        let mut backend = RuntimePlayBackend::new()
+            .with_user_paths(AcaciaPaths::from_root(temp.path().join("user")));
+        backend.set_present(present).unwrap();
+        if !enter_presenting(&mut backend, &project, |app| {
+            app.add_resource(SeenWindows::default());
+            app.add_exclusive_system(acacia_ecs::Phase::Update, see_window);
+            Ok(())
+        }) {
+            return;
+        }
+        let (resized, present) = present_target(temp.path(), 2, 96, 64, 1.0);
+        backend.set_present(present).unwrap();
+        assert!(
+            resized.newest_sequence() > 0,
+            "the resize presented no frame"
+        );
+        assert_eq!(backend.step(0).unwrap().frame, 0);
+        assert!(backend
+            .session
+            .as_ref()
+            .unwrap()
+            .app
+            .world
+            .resource::<SeenWindows>()
+            .0
+            .is_empty());
         backend.exit().unwrap();
     }
 

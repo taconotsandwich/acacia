@@ -324,9 +324,10 @@ impl Receiver {
 
     pub(super) fn receive(
         &mut self,
-        generation: u64,
+        descriptor: crate::FrameDescriptor,
         timeout: Duration,
     ) -> io::Result<Vec<SharedTextureMemory>> {
+        let generation = descriptor.generation();
         let deadline = Instant::now() + timeout;
         loop {
             if Instant::now() >= deadline {
@@ -358,12 +359,12 @@ impl Receiver {
                 status => return Err(mach_error("mach_msg receive", status)),
             }
             let (sent, memories) = take_slots(&mut message.slots)?;
-            if sent < generation {
+            if sent.generation() < generation {
                 continue;
             }
-            if sent > generation {
+            if sent != descriptor {
                 return Err(invalid(format!(
-                    "frame slots of ring generation {sent} came before those of {generation}"
+                    "frame slot descriptor {sent:?} does not match {descriptor:?}"
                 )));
             }
             return Ok(memories);
@@ -371,9 +372,11 @@ impl Receiver {
     }
 }
 
-/// The generation and memories of a slots message just received. The rights
+/// The descriptor and memories of a slots message just received. The rights
 /// of a malformed message are released.
-fn take_slots(message: &mut Slots) -> io::Result<(u64, Vec<SharedTextureMemory>)> {
+fn take_slots(
+    message: &mut Slots,
+) -> io::Result<(crate::FrameDescriptor, Vec<SharedTextureMemory>)> {
     let size = message.header.msgh_size as usize;
     let length = message.length as usize;
     let well_formed = message.header.msgh_id == SLOTS_ID
@@ -399,7 +402,7 @@ fn take_slots(message: &mut Slots) -> io::Result<(u64, Vec<SharedTextureMemory>)
         .filter(|port| port.name != MACH_PORT_NULL)
         .map(|port| unsafe { MachSendRight::from_raw(port.name) })
         .collect::<Vec<_>>();
-    let (generation, layouts) = decode(&message.payload[..length])?;
+    let (descriptor, layouts) = decode(&message.payload[..length])?;
     if layouts.len() != rights.len() {
         return Err(invalid(format!(
             "a frame slot message names {} slots and carries {} handles",
@@ -415,7 +418,7 @@ fn take_slots(message: &mut Slots) -> io::Result<(u64, Vec<SharedTextureMemory>)
             handle: SharedMemoryHandle::MachPort(port),
         })
         .collect();
-    Ok((generation, memories))
+    Ok((descriptor, memories))
 }
 
 /// A receive right of this task, destroyed when dropped.

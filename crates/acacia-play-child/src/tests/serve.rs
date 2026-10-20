@@ -7,8 +7,9 @@ use std::io::Cursor;
 use acacia_editor_play::backend_contract::{minimal_node, minimal_world, ROOT_NODE_NAME};
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use acacia_editor_play::{
-    LiveNodeEdit, NavBakeParams, PlayError, PlayInput, PlayLogLevel, PlayModeBackend, PlayRunMode,
-    PlayViewport, PlayWorldQuery, PlayWorldView, PresentTarget, ScriptReloadMode,
+    FrameDescriptor, LiveNodeEdit, NavBakeParams, PlayError, PlayInput, PlayLogLevel,
+    PlayModeBackend, PlayRunMode, PlayViewport, PlayWorldQuery, PlayWorldView, PresentTarget,
+    ScriptReloadMode,
 };
 
 use crate::serve;
@@ -145,9 +146,7 @@ fn every_method() -> Vec<Request> {
         Request::SetPresent {
             present: PresentTarget {
                 ring_path: "/rings/demo".into(),
-                generation: 4,
-                width: 640,
-                height: 360,
+                descriptor: FrameDescriptor::new(4, 640, 360).unwrap(),
                 scale: 1.5,
             },
         },
@@ -387,9 +386,7 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
             Request::SetPresent {
                 present: PresentTarget {
                     ring_path: "/rings/demo".into(),
-                    generation: 1,
-                    width: 1,
-                    height: 1,
+                    descriptor: FrameDescriptor::new(1, 1, 1).unwrap(),
                     scale: 1.0,
                 },
             },
@@ -451,7 +448,9 @@ fn frame_slots_are_refused_on_the_wire_by_a_child_without_a_frame_channel() {
 
     let envelopes = drive(
         vec![
-            Request::ShareFrameSlots { generation: 3 },
+            Request::ShareFrameSlots {
+                descriptor: FrameDescriptor::new(3, 64, 48).unwrap(),
+            },
             Request::IsActive,
         ],
         &mut backend,

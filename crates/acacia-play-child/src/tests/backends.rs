@@ -205,14 +205,15 @@ impl PlayModeBackend for RecordingBackend {
     fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
         let PresentTarget {
             ring_path,
-            generation,
-            width,
-            height,
+            descriptor,
             scale,
         } = present;
         self.record(format!(
-            "set_present({}, generation {generation}, {width}x{height}, scale {scale})",
-            ring_path.display()
+            "set_present({}, generation {}, {}x{}, scale {scale})",
+            ring_path.display(),
+            descriptor.generation(),
+            descriptor.width(),
+            descriptor.height()
         ));
         Ok(())
     }

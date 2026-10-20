@@ -36,6 +36,13 @@ gpu-project-tests-viewport-capture:
 gpu-runtime-offscreen-render: editor-play-child-fixture
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test render_frame --
 
+[group("gpu"), group("gpu-runtime"), group("mac")]
+[metadata("id=gpu.runtime-present", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+gpu-runtime-present:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --lib full::tests::present:: -- --test-threads=1
+
 # GPU texture readback tests
 [group("gpu"), group("gpu-readback"), group("general")]
 [metadata("id=gpu.texture-readback", "timeout=450", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
@@ -404,4 +411,12 @@ gpu-shell-viewport-model:
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 gpu-host-viewport-model: import-fixture-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib -- --skip managed_editor:: --skip viewport::tests::capture
+
+[group("gpu"), group("linux")]
+[metadata("id=gpu.host-play-cpu", "timeout=600", "host=linux-x86_64", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
+gpu-host-play-cpu: import-fixture-worker
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib render_coordinator::readback::presented_tests::shared_frames::the_editors_cpu_cost_per_play_tick -- --exact --ignored --nocapture --test-threads=1
 

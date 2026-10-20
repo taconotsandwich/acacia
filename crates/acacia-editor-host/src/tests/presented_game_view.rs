@@ -66,37 +66,9 @@ fn drawn(width: u32, height: u32, frame: u8) -> Vec<u8> {
         .collect()
 }
 
-impl PlayModeBackend for PresentingBackend {
-    fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
-        Ok(())
-    }
-
-    fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
-        let ring = FrameRing::open(&present.ring_path, present.generation)
-            .map_err(|error| PlayError::backend(error.to_string()))?;
-        if let Some(gpu) = self.gpu.as_mut() {
-            gpu.import(&ring)?;
-        }
-        self.ring = Some(ring);
-        Ok(())
-    }
-
-    fn share_frame_slots(&mut self, slots: SharedFrameSlots) -> Result<(), PlayError> {
-        let gpu = self.gpu.as_mut().ok_or_else(|| {
-            PlayError::FramesNotShared("this session presents through memory".to_owned())
-        })?;
-        gpu.share(slots);
-        Ok(())
-    }
-
-    fn enter(&mut self, world: &NodeFile, _root: &Path) -> Result<PlayStepResult, PlayError> {
-        self.world = Some(world.clone());
-        Ok(PlayStepResult::default())
-    }
-
-    fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
-        self.frame = self.frame.wrapping_add(frames as u8);
-        if let Some(ring) = self.ring.as_ref().filter(|_| frames > 0) {
+impl PresentingBackend {
+    fn repaint(&self) -> Result<(), PlayError> {
+        if let Some(ring) = self.ring.as_ref().filter(|_| self.world.is_some()) {
             let frame = drawn(ring.width(), ring.height(), self.frame);
             match self
                 .gpu
@@ -114,6 +86,43 @@ impl PlayModeBackend for PresentingBackend {
                     }
                 }
             }
+        }
+        Ok(())
+    }
+}
+
+impl PlayModeBackend for PresentingBackend {
+    fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
+        Ok(())
+    }
+
+    fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
+        let ring = FrameRing::open(&present.ring_path, present.descriptor)
+            .map_err(|error| PlayError::backend(error.to_string()))?;
+        if let Some(gpu) = self.gpu.as_mut() {
+            gpu.import(&ring)?;
+        }
+        self.ring = Some(ring);
+        self.repaint()
+    }
+
+    fn share_frame_slots(&mut self, slots: SharedFrameSlots) -> Result<(), PlayError> {
+        let gpu = self.gpu.as_mut().ok_or_else(|| {
+            PlayError::FramesNotShared("this session presents through memory".to_owned())
+        })?;
+        gpu.share(slots);
+        Ok(())
+    }
+
+    fn enter(&mut self, world: &NodeFile, _root: &Path) -> Result<PlayStepResult, PlayError> {
+        self.world = Some(world.clone());
+        Ok(PlayStepResult::default())
+    }
+
+    fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
+        self.frame = self.frame.wrapping_add(frames as u8);
+        if frames > 0 {
+            self.repaint()?;
         }
         Ok(PlayStepResult {
             frame: u64::from(self.frame),
@@ -460,6 +469,62 @@ fn a_running_game_view_shows_the_newest_frame_and_the_games_camera_without_readi
         0,
         "the Game View read the game's UI to show frames the game drew"
     );
+    session.exit_play_mode().unwrap();
+    render.shutdown();
+}
+
+#[test]
+fn paused_resize_repaints_without_advancing_the_game() {
+    let render = render();
+    if !gpu_ready_or_skip(render.state().game_view.gpu_ready()) {
+        render.shutdown();
+        return;
+    }
+    let mut session = session(PresentingBackend::default());
+    paused_resize(&render, &mut session);
+    render.shutdown();
+}
+
+fn paused_resize(render: &RenderCoordinator, session: &mut EditorSession) {
+    session.presentation_mut().game_view.profile_index = 0;
+    session.set_play_viewport(viewport(32, 16)).unwrap();
+    session.enter_play_mode().unwrap();
+    session.step_play_mode(1).unwrap();
+    session.pause_play_mode().unwrap();
+    let frame = session.play_status().frame;
+    let mut dock = DockState::new();
+    dock.select_panel(GAME_VIEW);
+    let update = tick_game_view(render, session, &dock);
+    assert_eq!(update.surfaces.play_error, None);
+    let shown = update.surfaces.game_view_frame.expect("the resized frame");
+    assert_eq!((shown.width, shown.height), (WIDTH, HEIGHT));
+    assert_eq!(session.play_status().frame, frame);
+    let (pixels, width, height) = render
+        .capture_session_game_view(session, None, None)
+        .unwrap();
+    assert_eq!((width, height), (WIDTH, HEIGHT));
+    assert_eq!(pixels, drawn(WIDTH, HEIGHT, frame as u8));
+    session.exit_play_mode().unwrap();
+}
+
+#[test]
+fn paused_capture_at_a_new_size_does_not_advance_the_game() {
+    let render = render();
+    if !gpu_ready_or_skip(render.state().game_view.gpu_ready()) {
+        render.shutdown();
+        return;
+    }
+    let mut session = session(PresentingBackend::default());
+    session.set_play_viewport(viewport(32, 16)).unwrap();
+    session.enter_play_mode().unwrap();
+    session.pause_play_mode().unwrap();
+    let frame = session.play_status().frame;
+    let (pixels, width, height) = render
+        .capture_session_game_view(&mut session, Some(WIDTH), Some(HEIGHT))
+        .unwrap();
+    assert_eq!((width, height), (WIDTH, HEIGHT));
+    assert_eq!(session.play_status().frame, frame);
+    assert_eq!(pixels, drawn(WIDTH, HEIGHT, frame as u8));
     session.exit_play_mode().unwrap();
     render.shutdown();
 }

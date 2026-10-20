@@ -10,7 +10,9 @@ use std::time::{Duration, Instant};
 
 use acacia_editor_play::frame_handles::FRAME_SLOT_USAGE;
 use acacia_editor_play::frame_ring::{FrameRing, FrameStorage, FRAME_RING_SLOTS};
-use acacia_editor_play::{PlayError, PlayModeBackend, PresentTarget, SharedFrameSlots};
+use acacia_editor_play::{
+    FrameDescriptor, PlayError, PlayModeBackend, PresentTarget, SharedFrameSlots,
+};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_gpu::api::{Texture, TextureDescriptor};
 use acacia_gpu::{read_texture_rgba8, Extent3d, GpuDevice, TextureDimension, TextureFormat};
@@ -206,7 +208,7 @@ fn share_slots(
         .unzip();
     backend
         .share_frame_slots(SharedFrameSlots {
-            generation,
+            descriptor: FrameDescriptor::new(generation, WIDTH, HEIGHT).unwrap(),
             memories,
         })
         .expect("share the slots");
@@ -217,13 +219,15 @@ fn share_slots(
 /// target that names it.
 fn new_ring(temp: &Path, generation: u64, storage: FrameStorage) -> (FrameRing, PresentTarget) {
     let ring_path: PathBuf = temp.join(format!("game-{generation}.ring"));
-    let ring =
-        FrameRing::create(&ring_path, generation, WIDTH, HEIGHT, storage).expect("create ring");
+    let ring = FrameRing::create(
+        &ring_path,
+        FrameDescriptor::new(generation, WIDTH, HEIGHT).unwrap(),
+        storage,
+    )
+    .expect("create ring");
     let present = PresentTarget {
         ring_path,
-        generation,
-        width: WIDTH,
-        height: HEIGHT,
+        descriptor: ring.descriptor(),
         scale: 1.0,
     };
     (ring, present)

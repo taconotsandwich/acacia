@@ -90,7 +90,7 @@ fn exchange(
         tickets: 0,
     };
     let consumer = TextureConsumer {
-        device: gpu.id(),
+        gpu: gpu.clone(),
         shared,
     };
     (producer, consumer)
@@ -196,7 +196,7 @@ impl TextureProducer {
     /// offers a slot of that size. A slot acquired earlier and never
     /// published is given up.
     pub fn acquire(&mut self, width: u32, height: u32) -> Result<Option<ExchangeSlot>, GpuError> {
-        let completed = self.gpu.poll()?.latest_completed;
+        let completed = self.gpu.completed_submission()?;
         self.acquire_at(width, height, completed)
     }
 
@@ -234,7 +234,7 @@ impl TextureProducer {
     /// has no texture. A slot acquired earlier and never published is given
     /// up.
     pub fn acquire_slot(&mut self, index: usize) -> Result<Option<ExchangeSlot>, GpuError> {
-        let completed = self.gpu.poll()?.latest_completed;
+        let completed = self.gpu.completed_submission()?;
         Ok(self.acquire_slot_at(index, completed))
     }
 
@@ -258,7 +258,7 @@ impl TextureProducer {
     /// Whether slot `index` may take a new frame: it is not shown, no
     /// sampling of it is pending and it is not acquired for writing.
     pub fn is_spare(&self, index: usize) -> Result<bool, GpuError> {
-        let completed = self.gpu.poll()?.latest_completed;
+        let completed = self.gpu.completed_submission()?;
         Ok(self.is_spare_at(index, completed))
     }
 
@@ -341,7 +341,7 @@ impl TextureProducer {
 /// travel to the code that records the sampling.
 #[derive(Clone)]
 pub struct TextureConsumer {
-    device: GpuDeviceId,
+    gpu: GpuDevice,
     shared: Arc<Mutex<Exchange>>,
 }
 
@@ -376,7 +376,7 @@ impl TextureConsumer {
             height: target.texture.height(),
             format: target.texture.format(),
             generation: slot.generation,
-            device: self.device,
+            device: self.gpu.id(),
         };
         slot.lent = true;
         Some(frame)
@@ -387,11 +387,17 @@ impl TextureConsumer {
     /// the queue completes it after anything submitted for them.
     pub fn mark_sampled(&self, generation: u64, submission: SubmissionId) {
         let mut exchange = self.shared.lock().unwrap();
+        let mut marked = false;
         for slot in &mut exchange.slots {
             if slot.lent && slot.generation <= generation {
                 slot.lent = false;
                 slot.sampled = slot.sampled.max(Some(submission));
+                marked = true;
             }
+        }
+        drop(exchange);
+        if marked {
+            self.gpu.track_completion(submission);
         }
     }
 }

@@ -24,16 +24,14 @@ use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use memmap2::MmapRaw;
 use serde::{Deserialize, Serialize};
 
+use crate::FrameDescriptor;
+
 /// Slots in every ring: one the editor reads, one holding the newest frame,
 /// and one the child writes.
 pub const FRAME_RING_SLOTS: usize = 3;
 
 const MAGIC: [u8; 8] = *b"ACAFRING";
-const VERSION: u32 = 2;
-// Rows start where a GPU buffer copy wants them, so a readback lands in a slot
-// as one copy with no repacking.
-const ROW_ALIGNMENT: u32 = 256;
-const BYTES_PER_PIXEL: u32 = 4;
+const VERSION: u32 = 3;
 const STORAGE_OFFSET: usize = 4096;
 
 const FREE: u32 = 0;
@@ -48,13 +46,13 @@ pub enum FrameFormat {
 }
 
 impl FrameFormat {
-    fn code(self) -> u32 {
+    pub(crate) fn code(self) -> u32 {
         match self {
             Self::Rgba8UnormSrgb => 1,
         }
     }
 
-    fn from_code(code: u32) -> Option<Self> {
+    pub(crate) fn from_code(code: u32) -> Option<Self> {
         (code == 1).then_some(Self::Rgba8UnormSrgb)
     }
 }
@@ -102,6 +100,13 @@ pub enum FrameRingError {
     Storage { found: u32 },
     #[error("frame ring is generation {found}, expected {expected}")]
     Generation { expected: u64, found: u64 },
+    #[error("frame row stride is {found}, expected {expected}")]
+    Stride { expected: u32, found: u32 },
+    #[error("frame ring descriptor {found:?} does not match {expected:?}")]
+    Descriptor {
+        expected: FrameDescriptor,
+        found: FrameDescriptor,
+    },
     #[error("frame ring of {width}x{height} pixels cannot be laid out")]
     Size { width: u32, height: u32 },
     #[error("frame ring is {found} bytes, its layout needs {expected}")]
@@ -121,14 +126,10 @@ struct SlotHeader {
 struct RingHeader {
     magic: [u8; 8],
     version: u32,
-    format: u32,
-    generation: u64,
-    width: u32,
-    height: u32,
-    row_stride: u32,
+    reserved: u32,
+    descriptor: FrameDescriptor,
     slot_count: u32,
     storage: u32,
-    reserved: u32,
     newest_ready: AtomicU64,
     slots: [SlotHeader; FRAME_RING_SLOTS],
 }
@@ -164,10 +165,7 @@ pub(crate) fn runtime_directory(value: Option<std::ffi::OsString>) -> Option<Pat
 #[derive(Debug)]
 pub struct FrameRing {
     map: MmapRaw,
-    generation: u64,
-    width: u32,
-    height: u32,
-    row_stride: u32,
+    descriptor: FrameDescriptor,
     storage: FrameStorage,
     slot_len: usize,
     created: Option<PathBuf>,
@@ -179,12 +177,10 @@ impl FrameRing {
     /// bytes.
     pub fn create(
         path: &Path,
-        generation: u64,
-        width: u32,
-        height: u32,
+        descriptor: FrameDescriptor,
         storage: FrameStorage,
     ) -> Result<Self, FrameRingError> {
-        let (row_stride, slot_len) = layout(width, height, storage)?;
+        let slot_len = layout(descriptor, storage)?;
         let len = STORAGE_OFFSET + slot_len * FRAME_RING_SLOTS;
         let mut options = OpenOptions::new();
         options.read(true).write(true).create_new(true);
@@ -197,14 +193,10 @@ impl FrameRing {
         let header = RingHeader {
             magic: MAGIC,
             version: VERSION,
-            format: FrameFormat::Rgba8UnormSrgb.code(),
-            generation,
-            width,
-            height,
-            row_stride,
+            reserved: 0,
+            descriptor,
             slot_count: FRAME_RING_SLOTS as u32,
             storage: storage.code(),
-            reserved: 0,
             newest_ready: AtomicU64::new(0),
             slots: std::array::from_fn(|_| SlotHeader {
                 state: AtomicU32::new(FREE),
@@ -217,10 +209,7 @@ impl FrameRing {
         unsafe { map.as_mut_ptr().cast::<RingHeader>().write(header) };
         Ok(Self {
             map,
-            generation,
-            width,
-            height,
-            row_stride,
+            descriptor,
             storage,
             slot_len,
             created: Some(path.to_path_buf()),
@@ -228,8 +217,9 @@ impl FrameRing {
     }
 
     /// Maps the ring the editor created at `path`, refusing any file that is
-    /// not a ring of this version and of the expected generation.
-    pub fn open(path: &Path, generation: u64) -> Result<Self, FrameRingError> {
+    /// not a ring of this version with the expected descriptor.
+    pub fn open(path: &Path, descriptor: FrameDescriptor) -> Result<Self, FrameRingError> {
+        descriptor.validate()?;
         let file = OpenOptions::new().read(true).write(true).open(path)?;
         let found = file.metadata()?.len();
         if found < STORAGE_OFFSET as u64 {
@@ -247,36 +237,32 @@ impl FrameRing {
                 found: header.version,
             });
         }
-        if FrameFormat::from_code(header.format).is_none() {
-            return Err(FrameRingError::Format {
-                found: header.format,
-            });
-        }
+        header.descriptor.validate()?;
         if header.slot_count as usize != FRAME_RING_SLOTS {
             return Err(FrameRingError::NotARing);
         }
-        if header.generation != generation {
+        if header.descriptor.generation() != descriptor.generation() {
             return Err(FrameRingError::Generation {
-                expected: generation,
-                found: header.generation,
+                expected: descriptor.generation(),
+                found: header.descriptor.generation(),
+            });
+        }
+        if header.descriptor != descriptor {
+            return Err(FrameRingError::Descriptor {
+                expected: descriptor,
+                found: header.descriptor,
             });
         }
         let storage = FrameStorage::from_code(header.storage).ok_or(FrameRingError::Storage {
             found: header.storage,
         })?;
-        let (row_stride, slot_len) = layout(header.width, header.height, storage)?;
-        if header.row_stride != row_stride {
-            return Err(FrameRingError::NotARing);
-        }
+        let slot_len = layout(descriptor, storage)?;
         let expected = (STORAGE_OFFSET + slot_len * FRAME_RING_SLOTS) as u64;
         if found < expected {
             return Err(FrameRingError::Truncated { expected, found });
         }
         Ok(Self {
-            generation,
-            width: header.width,
-            height: header.height,
-            row_stride,
+            descriptor,
             storage,
             slot_len,
             map,
@@ -296,24 +282,28 @@ impl FrameRing {
     }
 
     pub fn generation(&self) -> u64 {
-        self.generation
+        self.descriptor.generation()
     }
 
     pub fn width(&self) -> u32 {
-        self.width
+        self.descriptor.width()
     }
 
     pub fn height(&self) -> u32 {
-        self.height
+        self.descriptor.height()
     }
 
     /// Bytes from the start of one row to the start of the next.
     pub fn row_stride(&self) -> u32 {
-        self.row_stride
+        self.descriptor.row_stride()
     }
 
     pub fn format(&self) -> FrameFormat {
-        FrameFormat::Rgba8UnormSrgb
+        self.descriptor.format()
+    }
+
+    pub fn descriptor(&self) -> FrameDescriptor {
+        self.descriptor
     }
 
     /// Where the pixels of this ring's slots live.
@@ -526,21 +516,20 @@ fn claim(slot: &SlotHeader, from: u32, to: u32) -> bool {
         .is_ok()
 }
 
-fn layout(width: u32, height: u32, storage: FrameStorage) -> Result<(u32, usize), FrameRingError> {
+fn layout(descriptor: FrameDescriptor, storage: FrameStorage) -> Result<usize, FrameRingError> {
+    descriptor.validate()?;
+    let (width, height) = (descriptor.width(), descriptor.height());
     let invalid = || FrameRingError::Size { width, height };
-    if width == 0 || height == 0 {
-        return Err(invalid());
-    }
-    let row_stride = width
-        .checked_mul(BYTES_PER_PIXEL)
-        .and_then(|row| row.checked_next_multiple_of(ROW_ALIGNMENT))
-        .ok_or_else(invalid)?;
-    let slot_len = (row_stride as usize)
+    let slot_len = (descriptor.row_stride() as usize)
         .checked_mul(height as usize)
-        .filter(|len| len.checked_mul(FRAME_RING_SLOTS).is_some())
+        .filter(|len| {
+            len.checked_mul(FRAME_RING_SLOTS)
+                .and_then(|len| len.checked_add(STORAGE_OFFSET))
+                .is_some()
+        })
         .ok_or_else(invalid)?;
     match storage {
-        FrameStorage::Memory => Ok((row_stride, slot_len)),
-        FrameStorage::Gpu => Ok((row_stride, 0)),
+        FrameStorage::Memory => Ok(slot_len),
+        FrameStorage::Gpu => Ok(0),
     }
 }

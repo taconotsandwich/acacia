@@ -3,22 +3,24 @@
 //! View shows them where they landed.
 
 use std::fmt;
-use std::time::{Duration, Instant};
+#[cfg(target_os = "linux")]
+use std::time::Duration;
 
+#[cfg(target_os = "linux")]
 use acacia_editor::dock::controller::DockState;
+#[cfg(target_os = "linux")]
 use acacia_editor::panels::GAME_VIEW;
 use acacia_editor::play::frame_handles::FRAME_SLOT_USAGE;
 use acacia_editor::play::frame_ring::{FrameRing, FrameStorage};
-use acacia_editor::play::{PlayError, SharedFrameSlots};
+use acacia_editor::play::{FrameDescriptor, PlayError, SharedFrameSlots};
 use acacia_gpu::api::{TexelCopyTextureInfo, Texture, TextureDescriptor};
 use acacia_gpu::{
     Extent3d, GpuDevice, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureDimension,
-    TextureFormat,
 };
 
-use super::{
-    first_difference, render, tick_game_view_at, viewport, PresentingBackend, HEIGHT, WIDTH,
-};
+#[cfg(target_os = "linux")]
+use super::tick_game_view_at;
+use super::{first_difference, render, viewport, PresentingBackend, HEIGHT, WIDTH};
 use crate::render_coordinator::RenderCoordinator;
 use crate::test_play_backend::session;
 use crate::viewport::gpu_ready_or_skip;
@@ -65,9 +67,9 @@ impl SessionGpu {
         let shared = self
             .shared
             .take()
-            .filter(|shared| shared.generation == ring.generation())
+            .filter(|shared| shared.descriptor == ring.descriptor())
             .ok_or_else(|| PlayError::FramesNotShared("no textures for the ring".to_owned()))?;
-        let descriptor = slot_descriptor(ring.width(), ring.height());
+        let descriptor = slot_descriptor(ring.descriptor());
         self.slots = shared
             .memories
             .into_iter()
@@ -119,18 +121,14 @@ impl SessionGpu {
 
 /// The texture behind each slot of a ring on the GPU, as the Game View
 /// makes it.
-fn slot_descriptor(width: u32, height: u32) -> TextureDescriptor<'static> {
+fn slot_descriptor(descriptor: FrameDescriptor) -> TextureDescriptor<'static> {
     TextureDescriptor {
         label: Some("play frame slot"),
-        size: Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        },
+        size: descriptor.texture_size(),
         mip_level_count: 1,
         sample_count: 1,
         dimension: TextureDimension::D2,
-        format: TextureFormat::Rgba8UnormSrgb,
+        format: descriptor.texture_format(),
         usage: FRAME_SLOT_USAGE,
         view_formats: &[],
     }
@@ -141,7 +139,7 @@ fn slot_descriptor(width: u32, height: u32) -> TextureDescriptor<'static> {
 fn shares_textures() -> bool {
     shared_test_gpu()
         .expect("the renderers run on a GPU")
-        .create_shared_texture(&slot_descriptor(1, 1))
+        .create_shared_texture(&slot_descriptor(FrameDescriptor::new(0, 1, 1).unwrap()))
         .is_ok()
 }
 
@@ -202,25 +200,39 @@ fn a_game_view_capture_equals_the_frame_the_play_session_draws_into_shared_textu
     render.shutdown();
 }
 
-/// What the editor spends to show one new frame of Play, through memory and
-/// through shared textures, at the sizes a Game View is shown at. A
-/// measurement rather than a check; run it on the hardware GPU with
-/// `--ignored --nocapture`.
 #[test]
-#[ignore = "a measurement, for the hardware GPU"]
-fn the_editors_cost_per_presented_frame() {
+fn paused_resize_repaints_shared_textures_without_advancing_the_game() {
+    let render = render();
+    if !gpu_ready_or_skip(render.state().game_view.gpu_ready()) {
+        render.shutdown();
+        return;
+    }
+    let mut session = sharing_session(&render);
+    super::paused_resize(&render, &mut session);
+    render.shutdown();
+}
+
+/// Render-thread CPU per paused Play tick, idle and showing a new frame.
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "a CPU measurement, for both adapters"]
+fn the_editors_cpu_cost_per_play_tick() {
     let render = render();
     if !gpu_ready_or_skip(render.state().game_view.gpu_ready()) {
         render.shutdown();
         return;
     }
     let gpu = shared_test_gpu().expect("the renderers run on a GPU");
+    let sharing = shares_textures();
     for size in [(1280, 720), (1920, 1080)] {
         for storage in [FrameStorage::Memory, FrameStorage::Gpu] {
-            let (thread, done) = cost_per_frame(&render, &gpu, size, storage);
+            if storage == FrameStorage::Gpu && !sharing {
+                eprintln!("shared texture measurement unavailable on this adapter");
+                continue;
+            }
+            let (idle, presented) = cost_per_tick(&render, &gpu, size, storage);
             eprintln!(
-                "{}x{} through {storage:?}: {thread:.3} ms on the editor's thread, \
-                 {done:.3} ms until its GPU is done",
+                "{}x{} through {storage:?}: idle {idle:.3} us/tick; new frame {presented:.3} us/tick",
                 size.0, size.1
             );
         }
@@ -228,11 +240,8 @@ fn the_editors_cost_per_presented_frame() {
     render.shutdown();
 }
 
-/// The median time, in milliseconds, of a Game View tick that shows a new
-/// frame of a paused session presenting through `storage`: on the editor's
-/// thread, and until the editor's GPU has done what the tick submitted. The
-/// session draws each frame before the tick, untimed.
-fn cost_per_frame(
+#[cfg(target_os = "linux")]
+fn cost_per_tick(
     render: &RenderCoordinator,
     gpu: &GpuDevice,
     (width, height): (u32, u32),
@@ -240,6 +249,7 @@ fn cost_per_frame(
 ) -> (f64, f64) {
     const WARM_UP: usize = 10;
     const FRAMES: usize = 120;
+    const IDLE_BATCH: u32 = 1000;
     let mut session = match storage {
         FrameStorage::Memory => session(PresentingBackend::default()),
         FrameStorage::Gpu => sharing_session(render),
@@ -255,29 +265,77 @@ fn cost_per_frame(
         Some(storage),
         "Play presents through {storage:?}"
     );
-    let (mut thread, mut done) = (Vec::new(), Vec::new());
+    session.step_play_mode(1).unwrap();
+    let first = tick_game_view_at(render, &mut session, &dock, (width, height));
+    sample(gpu, &first.surfaces.game_view_frame.unwrap());
+    for _ in 0..WARM_UP {
+        tick_game_view_at(render, &mut session, &dock, (width, height));
+    }
+    let mut idle = Vec::new();
+    for _ in 0..15 {
+        let start = thread_cpu_time();
+        for _ in 0..IDLE_BATCH {
+            let update = tick_game_view_at(render, &mut session, &dock, (width, height));
+            assert!(update.surfaces.game_view_frame.is_none());
+            assert_eq!(update.surfaces.play_error, None);
+        }
+        idle.push((thread_cpu_time() - start) / IDLE_BATCH);
+    }
+    let mut presented = Vec::new();
     for frame in 0..WARM_UP + FRAMES {
+        // The child produces its frame before the editor's timed tick.
         session.step_play_mode(1).unwrap();
         gpu.poll_wait().unwrap();
-        let start = Instant::now();
+        let start = thread_cpu_time();
         let update = tick_game_view_at(render, &mut session, &dock, (width, height));
-        let ticked = start.elapsed();
-        gpu.poll_wait().unwrap();
-        let finished = start.elapsed();
-        assert!(
-            update.surfaces.game_view_frame.is_some(),
-            "the Game View showed no frame {frame}"
-        );
+        let ticked = thread_cpu_time() - start;
+        let shown = update
+            .surfaces
+            .game_view_frame
+            .expect("a new frame is shown");
+        sample(gpu, &shown);
         if frame >= WARM_UP {
-            thread.push(ticked);
-            done.push(finished);
+            presented.push(ticked);
         }
     }
     session.exit_play_mode().unwrap();
-    (median_ms(thread), median_ms(done))
+    (median_us(idle), median_us(presented))
 }
 
-fn median_ms(mut times: Vec<Duration>) -> f64 {
+#[cfg(target_os = "linux")]
+fn sample(gpu: &GpuDevice, surface: &crate::viewport_contract::PublishedSurface) {
+    let frame = surface.frames.latest().unwrap();
+    let submitted = gpu
+        .submit(
+            gpu.create_command_encoder(&acacia_gpu::api::CommandEncoderDescriptor {
+                label: Some("play measurement sampling"),
+            })
+            .finish(),
+        )
+        .unwrap();
+    surface.frames.mark_sampled(frame.generation, submitted);
+    gpu.wait_for(submitted).unwrap();
+}
+
+#[cfg(target_os = "linux")]
+fn thread_cpu_time() -> Duration {
+    let mut stamp = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    // SAFETY: stamp is writable and lives through the clock call.
+    assert_eq!(
+        unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut stamp) },
+        0
+    );
+    Duration::new(
+        stamp.tv_sec.try_into().unwrap(),
+        stamp.tv_nsec.try_into().unwrap(),
+    )
+}
+
+#[cfg(target_os = "linux")]
+fn median_us(mut times: Vec<Duration>) -> f64 {
     times.sort();
-    times[times.len() / 2].as_secs_f64() * 1000.0
+    times[times.len() / 2].as_secs_f64() * 1_000_000.0
 }

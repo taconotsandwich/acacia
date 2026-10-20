@@ -8,11 +8,9 @@ use std::thread::{self, JoinHandle};
 
 use acacia_editor_play::frame_handles::{SharedFrameSlots, FRAME_SLOT_USAGE};
 use acacia_editor_play::frame_ring::{FrameRing, FRAME_RING_SLOTS};
-use acacia_editor_play::PlayError;
+use acacia_editor_play::{FrameDescriptor, PlayError};
 use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyTextureInfo, Texture, TextureDescriptor};
-use acacia_gpu::{
-    Extent3d, GpuDevice, Origin3d, SubmissionId, TextureAspect, TextureDimension, TextureFormat,
-};
+use acacia_gpu::{Extent3d, GpuDevice, Origin3d, SubmissionId, TextureAspect, TextureDimension};
 
 /// The slot textures of one ring, and the thread that publishes the frames
 /// copied into them.
@@ -30,7 +28,7 @@ impl GpuSlots {
         shared: Option<SharedFrameSlots>,
     ) -> Result<Self, PlayError> {
         let shared = shared
-            .filter(|shared| shared.generation == ring.generation())
+            .filter(|shared| shared.descriptor == ring.descriptor())
             .ok_or_else(|| {
                 PlayError::FramesNotShared(format!(
                     "the editor shared no textures for the frame ring of generation {}",
@@ -43,7 +41,7 @@ impl GpuSlots {
                 shared.memories.len()
             )));
         }
-        let descriptor = slot_descriptor(ring.width(), ring.height());
+        let descriptor = slot_descriptor(ring.descriptor());
         let textures = shared
             .memories
             .into_iter()
@@ -106,18 +104,14 @@ impl GpuSlots {
 
 /// The texture behind each slot of a `width` x `height` ring that keeps its
 /// frames on the GPU. The editor makes its textures with the same.
-fn slot_descriptor(width: u32, height: u32) -> TextureDescriptor<'static> {
+fn slot_descriptor(descriptor: FrameDescriptor) -> TextureDescriptor<'static> {
     TextureDescriptor {
         label: Some("play frame slot"),
-        size: Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        },
+        size: descriptor.texture_size(),
         mip_level_count: 1,
         sample_count: 1,
         dimension: TextureDimension::D2,
-        format: TextureFormat::Rgba8UnormSrgb,
+        format: descriptor.texture_format(),
         usage: FRAME_SLOT_USAGE,
         view_formats: &[],
     }

@@ -1,6 +1,7 @@
 const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-animation3d/src/tests/systems/render_targets.rs",
     "crates/acacia-cloth/src/tests/mesh_output/mod.rs",
+    "crates/acacia-editor-runtime/src/tests/full/present.rs",
     "crates/acacia-editor-runtime/tests/render_frame.rs",
     "crates/acacia-editor-runtime/tests/render_frame/activity.rs",
     "crates/acacia-editor-runtime/tests/render_frame/game_view.rs",
@@ -111,6 +112,7 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
 const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-animation3d/src/tests/systems/render_targets.rs", &["gpu.animation-morph-target"]),
     ("crates/acacia-cloth/src/tests/mesh_output/mod.rs", &["gpu.cloth-mesh-output"]),
+    ("crates/acacia-editor-runtime/src/tests/full/present.rs", &["gpu.runtime-present", "gpu-software.runtime-present"]),
     ("crates/acacia-editor-runtime/tests/render_frame.rs", &["gpu.runtime-offscreen-render"]),
     ("crates/acacia-editor-runtime/tests/render_frame/activity.rs", &["gpu.runtime-offscreen-render"]),
     ("crates/acacia-editor-runtime/tests/render_frame/game_view.rs", &["gpu.runtime-offscreen-render"]),

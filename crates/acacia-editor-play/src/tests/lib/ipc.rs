@@ -199,8 +199,11 @@ fn sizing_and_stepping_requests_round_trip() {
         other => panic!("expected a step request, got {other:?}"),
     }
 
-    match round_trip_request(Request::ShareFrameSlots { generation: 7 }) {
-        Request::ShareFrameSlots { generation } => assert_eq!(generation, 7),
+    let descriptor = crate::FrameDescriptor::new(7, 64, 48).unwrap();
+    match round_trip_request(Request::ShareFrameSlots { descriptor }) {
+        Request::ShareFrameSlots {
+            descriptor: carried,
+        } => assert_eq!(carried, descriptor),
         other => panic!("expected a frame slot request, got {other:?}"),
     }
 }
