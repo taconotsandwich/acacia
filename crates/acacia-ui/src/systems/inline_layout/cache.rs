@@ -22,11 +22,13 @@ use super::format::{self, FormattedContext, InlineItem};
 #[derive(Default)]
 pub(crate) struct FormatCache {
     entries: HashMap<(u32, bool), Entry>,
+    revision: u64,
 }
 
-struct Entry {
+pub(super) struct Entry {
     key: Key,
-    formatted: FormattedContext,
+    pub(super) formatted: FormattedContext,
+    pub(super) revision: u64,
 }
 
 /// Everything a layout can move that a context was formatted from.
@@ -36,27 +38,53 @@ struct Entry {
 #[derive(PartialEq)]
 struct Key {
     width: u32,
-    /// The root, every text run on the lines and every inline element around
-    /// one, with the layout revision each was read at. Any of them marked for
-    /// layout since reads differently.
-    reads: Vec<(u32, u64)>,
+    reads: Vec<crate::canvas_state::TextMeasureKey>,
+    owners: Vec<(u32, [acacia_ui_style::LengthPercentage; 8])>,
+    alignment: acacia_ui_style::TextAlign,
     /// Every box on the lines, with the size it took there.
     boxes: Vec<(u32, [u32; 2])>,
 }
 
 impl Key {
     fn of(state: &MountedUiInstance, root: u32, width: f32, items: &[InlineItem]) -> Self {
-        let read = |node: u32| (node, state.nodes[node as usize].layout_revision);
+        let root_style = state.style(root);
+        let read = |node: u32| {
+            super::super::layout::text_measure_key(
+                node,
+                0,
+                state.text_at(node).unwrap_or_default(),
+                state.style(node),
+                super::super::layout::text_direction(root_style),
+                super::super::layout::line_overflow(root_style.text_overflow, width),
+            )
+        };
         let mut key = Self {
             width: width.to_bits(),
             reads: vec![read(root)],
+            owners: Vec::new(),
+            alignment: root_style.text_align,
             boxes: Vec::new(),
         };
         for item in items {
             match item {
                 InlineItem::Text { node, owners, .. } => {
                     key.reads.push(read(*node));
-                    key.reads.extend(owners.iter().map(|&owner| read(owner)));
+                    for &owner in owners {
+                        let style = state.style(owner);
+                        key.owners.push((
+                            owner,
+                            [
+                                style.padding.top,
+                                style.padding.right,
+                                style.padding.bottom,
+                                style.padding.left,
+                                style.border_width.top,
+                                style.border_width.right,
+                                style.border_width.bottom,
+                                style.border_width.left,
+                            ],
+                        ));
+                    }
                 }
                 InlineItem::Box { node, size } => {
                     key.boxes.push((*node, size.map(f32::to_bits)));
@@ -68,6 +96,10 @@ impl Key {
 }
 
 impl FormatCache {
+    pub(super) fn laid_out(&self, root: u32) -> &FormattedContext {
+        &self.entries[&(root, true)].formatted
+    }
+
     /// Forget everything formatted, for a change no node records.
     pub(crate) fn clear(&mut self) {
         self.entries.clear();
@@ -81,7 +113,7 @@ pub(super) fn formatted<'a>(
     root: u32,
     width: f32,
     font_system: &mut FontSystem,
-) -> &'a FormattedContext {
+) -> &'a Entry {
     let items = format::collect_context(state, root, width);
     let key = Key::of(state, root, width, &items);
     let slot = (root, width.is_finite());
@@ -93,13 +125,21 @@ pub(super) fn formatted<'a>(
         .is_some_and(|entry| entry.key == key);
     if !kept {
         let formatted = format::format_context(state, root, width, items, font_system);
-        state
-            .inline_layout
-            .formatted
-            .entries
-            .insert(slot, Entry { key, formatted });
+        let cache = &mut state.inline_layout.formatted;
+        cache.revision = cache
+            .revision
+            .checked_add(1)
+            .expect("inline format revision exhausted");
+        cache.entries.insert(
+            slot,
+            Entry {
+                key,
+                formatted,
+                revision: cache.revision,
+            },
+        );
     }
-    &state.inline_layout.formatted.entries[&slot].formatted
+    &state.inline_layout.formatted.entries[&slot]
 }
 
 #[cfg(test)]

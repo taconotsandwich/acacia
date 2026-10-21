@@ -147,6 +147,7 @@ pub struct InlineLayoutState {
     /// What each context was last formatted into, kept until something it
     /// was formatted from moves.
     pub(crate) formatted: crate::systems::inline_layout::FormatCache,
+    pub(crate) installed: HashMap<u32, crate::systems::inline_layout::InstalledContext>,
 }
 
 impl InlineLayoutState {

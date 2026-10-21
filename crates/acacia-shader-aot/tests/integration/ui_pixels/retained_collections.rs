@@ -272,7 +272,16 @@ fn retained_collection_layout_preserves_streamed_pixels_without_rebuilding_the_c
         assert!(expected
             .chunks_exact(4)
             .any(|pixel| pixel[..3].iter().any(|&channel| channel != 0)));
-        assert_eq!(actual, expected, "{}", case.name);
+        let changed = actual
+            .chunks_exact(4)
+            .zip(expected.chunks_exact(4))
+            .filter(|(actual, expected)| actual != expected)
+            .count();
+        assert!(
+            actual == expected,
+            "{}: {changed} changed pixels",
+            case.name
+        );
     }
     assert!(
         scaffold_rebuilds.iter().all(|(_, count)| *count == 0),

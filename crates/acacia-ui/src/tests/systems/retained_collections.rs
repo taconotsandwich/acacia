@@ -63,6 +63,8 @@ fn fixture_with(markup: &str, count: i64) -> (World, acacia_core::Entity) {
     (world, entity)
 }
 
+#[path = "retained_collections/cache.rs"]
+mod cache;
 #[path = "retained_collections/dependencies.rs"]
 mod dependencies;
 

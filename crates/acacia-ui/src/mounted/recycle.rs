@@ -78,7 +78,6 @@ impl MountedUiInstance {
             let fresh = &mut self.nodes[node as usize];
             fresh.taffy_node = previous.taffy_node;
             fresh.computed_style = previous.computed_style;
-            fresh.layout_revision = previous.layout_revision;
             fresh.dirty = acacia_ui_layout::DirtyFlags::STYLE_DIRTY
                 | acacia_ui_layout::DirtyFlags::PAINT_DIRTY
                 | acacia_ui_layout::DirtyFlags::SEMANTICS_DIRTY;

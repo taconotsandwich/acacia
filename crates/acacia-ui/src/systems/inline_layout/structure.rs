@@ -87,6 +87,7 @@ impl MountedUiInstance {
             .filter(|node| nodes.contains(node) && !discovery.roots.contains(node))
             .collect();
         for node in obsolete {
+            super::install::discard_context(self, node);
             let context = self.inline_layout.contexts.remove(&node).unwrap();
             self.layout_tree.set_children(context.taffy_node, &[]);
             self.inline_layout.retired_contexts.insert(node, context);

@@ -402,6 +402,9 @@ pub(crate) fn resolve_styles_for_canvas(
         };
         state.nodes[i].dirty.remove(DirtyFlags::STYLE_DIRTY);
         state.nodes[i].mark(DirtyFlags::from(damage));
+        if DirtyFlags::from(damage).contains(DirtyFlags::LAYOUT_DIRTY) {
+            state.nodes[i].mark(DirtyFlags::PAINT_DIRTY);
+        }
 
         let taffy_style = computed_to_taffy(&state.nodes[i].computed_style);
         if let Some(taffy_id) = state.nodes[i].taffy_node {

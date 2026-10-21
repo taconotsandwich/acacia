@@ -412,11 +412,7 @@ fn document_package_refusal(
 }
 
 pub(super) fn mark_canvas_layout_dirty(state: &mut MountedUiInstance) {
-    state.mark_all_dirty(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
-    state.shaped_text.clear();
-    state.shaped_text_keys.clear();
-    state.shaped_text_atlas_keys.clear();
-    state.geometry_cache.clear();
+    state.mark_all_dirty(DirtyFlags::LAYOUT_DIRTY);
 }
 
 /// Mount `doc` on a canvas built to `config`.

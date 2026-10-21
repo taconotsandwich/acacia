@@ -406,14 +406,8 @@ impl MountedUiInstance {
         wrote
     }
 
-    /// Rebuild the layout scaffold for the tree this instance now holds.
-    ///
-    /// Layout nodes and the anonymous contexts around them are built once from
-    /// a tree's shape, so a projection that changed that shape rebuilds them
-    /// rather than patching them. Everything derived from the old scaffold --
-    /// derived boxes, the visual order, the shaping and geometry caches --
-    /// goes with it, and every node is left to be resolved, laid out and
-    /// painted again.
+    /// Rebuild derived layout after wholesale snapshot restoration. Ordinary
+    /// collection edits retain their arena and reconcile affected child lists.
     pub(crate) fn rebuild_layout_scaffold(&mut self) {
         self.pending_layout_structure.clear();
         #[cfg(any(test, feature = "test-support"))]

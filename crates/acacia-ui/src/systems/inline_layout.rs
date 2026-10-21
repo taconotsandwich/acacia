@@ -12,6 +12,7 @@ mod install;
 mod structure;
 
 pub(crate) use cache::FormatCache;
+pub(crate) use install::InstalledContext;
 
 pub(crate) fn build_inline_layout_state(
     view: MountedDom<'_>,
@@ -72,6 +73,7 @@ pub(crate) fn build_inline_layout_state(
         node_boxes: HashMap::new(),
         fragments: HashMap::new(),
         formatted: FormatCache::default(),
+        installed: HashMap::new(),
     }
 }
 
@@ -114,7 +116,9 @@ pub(super) fn prepare_inline_layout_styles(
             // The anonymous box must contribute text width before its flex/grid
             // owner is measured. Measuring only after layout leaves an auto-sized
             // title at zero width and puts all its glyphs after the center point.
-            let measured = cache::formatted(state, root, f32::INFINITY, font_system).intrinsic_size;
+            let measured = cache::formatted(state, root, f32::INFINITY, font_system)
+                .formatted
+                .intrinsic_size;
             let context = state.inline_layout.contexts.get_mut(&root).unwrap();
             let width = measured[0];
             context.max_content_width = if width.is_finite() {
@@ -159,9 +163,6 @@ pub(super) fn format_inline_layout(
     font_system: &mut acacia_ui_text::FontSystem,
     fallback_width: f32,
 ) -> bool {
-    state.inline_layout.node_boxes.clear();
-    state.inline_layout.fragments.clear();
-
     let mut roots: Vec<u32> = state.inline_layout.contexts.keys().copied().collect();
     roots.sort_by_key(|root| std::cmp::Reverse(node_depth(state.view(), *root)));
 
@@ -174,9 +175,12 @@ pub(super) fn format_inline_layout(
         } else {
             fallback_width
         };
-        let formatted = cache::formatted(state, root, width.max(0.0), font_system).clone();
-
-        install::install_context(state, root, context_layout, formatted);
+        let entry = cache::formatted(state, root, width.max(0.0), font_system);
+        let revision = entry.revision;
+        if !install::is_current(state, root, revision, context_layout) {
+            let formatted = state.inline_layout.formatted.laid_out(root).clone();
+            install::install_context(state, root, revision, context_layout, formatted);
+        }
         let fill = inline_context_fills_width(state.style(root));
         let context = state
             .inline_layout
