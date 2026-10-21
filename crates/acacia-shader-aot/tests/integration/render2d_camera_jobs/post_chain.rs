@@ -182,3 +182,67 @@ fn a_2d_layer_drawn_into_hdr_keeps_its_colours_at_the_outputs_exposure() {
 
     assert_pixels(&pixels, &[(32, 32, grey(GREY as f32 / 255.0))]);
 }
+
+struct CompositeLdrInput(acacia_gpu::TextureHandle);
+
+impl acacia_render::RenderFeature for CompositeLdrInput {
+    fn id(&self) -> &'static str {
+        "fixture::composite_ldr_input"
+    }
+    fn name(&self) -> &str {
+        "Composite LDR input"
+    }
+    fn requires(&self) -> Vec<acacia_render::PipelineSlot> {
+        Vec::new()
+    }
+    fn produces(&self) -> Vec<acacia_render::PipelineSlot> {
+        vec![acacia_render::PipelineSlot::Color("ldr".into())]
+    }
+    fn build(&self, graph: &mut acacia_render::RenderGraph, _world: &World) {
+        graph.import_texture("ldr", self.0);
+    }
+}
+
+#[test]
+fn composite_keeps_the_ldr_colour_in_every_frame_output_format() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let registries: Vec<CrateRegistry> = RENDER2D_REGISTRIES
+        .iter()
+        .copied()
+        .chain([(
+            "acacia-post",
+            acacia_post::shader_registry::SHARED_VARIANT_SETS,
+        )])
+        .collect();
+    for format in [
+        TextureFormat::Rgba8UnormSrgb,
+        TextureFormat::Bgra8UnormSrgb,
+        TextureFormat::Rgba8Unorm,
+        TextureFormat::Bgra8Unorm,
+    ] {
+        let mut app = super::super::render2d_frame::render2d_resources(
+            &gpu,
+            &registries,
+            RenderPipeline::new(),
+        );
+        let image = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
+        let ldr = image.get().unwrap().gpu_texture.unwrap();
+        let mut pipeline = RenderPipeline::new();
+        pipeline.add_feature(Box::new(CompositeLdrInput(ldr)));
+        pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
+        app.add_resource(pipeline);
+        acacia_post::install_fullscreen_pipelines(&mut app.world);
+        let (mut app, output) = window_app(&gpu, app, format);
+        app.add_exclusive_system(Phase::Render, acacia_render::render_pipeline_system);
+        let pixels = render(&mut app, &gpu, output);
+        let got = &pixels[((32 * SIZE + 32) * 4) as usize..][..4];
+        assert!(
+            got.iter()
+                .zip([GREY, GREY, GREY, 255])
+                .all(|(got, want)| got.abs_diff(want) <= 1),
+            "{format:?}: got {got:?}, want the LDR colour encoded once for the frame output"
+        );
+    }
+}
