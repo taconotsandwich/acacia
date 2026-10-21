@@ -32,6 +32,7 @@ pub struct SpritePlugin;
 
 impl Plugin for SpritePlugin {
     fn build(&self, app: &mut App) {
+        acacia_render::render_texture_asset::register_render_texture_assets::<Camera2D>(app);
         // ECS component registration.
         app.world
             .register_component::<LocalTransform2D>("LocalTransform2D");

@@ -4,6 +4,33 @@ use acacia_script_rs::editor::{menu_item, shortcut};
 
 use crate::{json, EditorContext, EditorPluginSession};
 
+#[test]
+fn section_enable_wrapper_preserves_all_component_keys_and_scripts() {
+    for key in [
+        "acacia.render2d.SpriteRenderer",
+        "SpriteRenderer",
+        "123456789",
+        "Sprite Renderer",
+        "script:Game.Actor",
+    ] {
+        let expected = key.to_string();
+        let context = EditorContext::new(Rc::new(move |request| {
+            let crate::native::HostRequest::Editor { api, arguments } = request else {
+                panic!("expected editor request");
+            };
+            assert_eq!(api, "Acacia.Editor.Inspection.Inspector.SetSectionEnabled");
+            assert_eq!(arguments["node"], "actor");
+            assert_eq!(arguments["section"], expected);
+            assert!(arguments["enabled"].is_boolean());
+            Ok(json!(null))
+        }));
+        context.with(|| {
+            context.set_section_enabled("actor", key, false).unwrap();
+            context.set_section_enabled("actor", key, true).unwrap();
+        });
+    }
+}
+
 #[menu_item("Tools/Conditional Rust")]
 fn conditional_command() {}
 

@@ -2,7 +2,7 @@ use acacia_api_desc::ComponentDescriptor;
 
 use super::{EditorDiagnostic, Node, ScriptBehaviorEntry, DISABLED_COMPONENT_KEY};
 
-pub(super) fn component_descriptor_matches_name(
+pub(crate) fn component_descriptor_matches_name(
     descriptor: &ComponentDescriptor,
     name: &str,
 ) -> bool {

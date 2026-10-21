@@ -23,7 +23,7 @@ required 0
 layout_hash None
 field 0 Mesh
   id 682de11f-eac5-5bb6-b724-0c83990d74de
-  type AssetRef { asset_type: None }
+  type AssetRef { asset_type: Some(DescriptorRef { id: DescriptorId(4cac5560), key: DescriptorKey(\"acacia.mesh.mesh\") }) }
   display Mesh
   default None
   attributes []

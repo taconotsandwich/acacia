@@ -180,6 +180,13 @@ public static class Inspector
             EditorApi.Arg("node", node),
             EditorApi.Arg("componentType", componentType));
 
+    public static void SetSectionEnabled(NodeRef node, string section, bool enabled) =>
+        EditorApi.Invoke(
+            EditorRoutes.INSPECTION_INSPECTOR_SET_SECTION_ENABLED,
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("section", section),
+            EditorApi.Arg("enabled", enabled));
+
     /// <summary>Revert a single overridden property on a node-asset instance back to
     /// the node-asset baseline. <paramref name="node"/> may be the instance root or
     /// any expanded descendant.</summary>

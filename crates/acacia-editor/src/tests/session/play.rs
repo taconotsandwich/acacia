@@ -28,6 +28,7 @@ pub(super) struct LifecycleBackend {
     world: Option<NodeFile>,
     enter_logs: Vec<PlayLog>,
     live_edits: LiveEdits,
+    pub(super) applied_nodes: Arc<Mutex<Vec<NodeData>>>,
 }
 
 impl LifecycleBackend {
@@ -37,6 +38,7 @@ impl LifecycleBackend {
             world: None,
             enter_logs: vec![PlayLog::error("runtime error")],
             live_edits: LiveEdits::default(),
+            applied_nodes: Default::default(),
         }
     }
 
@@ -46,6 +48,7 @@ impl LifecycleBackend {
             world: None,
             enter_logs: Vec::new(),
             live_edits: Arc::clone(live_edits),
+            applied_nodes: Default::default(),
         }
     }
 }
@@ -96,6 +99,7 @@ impl PlayModeBackend for LifecycleBackend {
     }
 
     fn apply_node(&mut self, node: &NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {
+        self.applied_nodes.lock().unwrap().push(node.clone());
         self.live_edits
             .lock()
             .unwrap()

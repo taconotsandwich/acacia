@@ -47,6 +47,14 @@ impl EditorState {
             .as_ref()
             .map(|manifest| manifest.components.clone())
             .unwrap_or_default();
+        let mut data_asset_types = self.data_asset_type_names.clone();
+        let render_texture_type = "RenderTextureAsset";
+        if component_descriptors.iter().flat_map(|component| &component.fields).any(|field| {
+            matches!(&field.ty, acacia_api_desc::FieldType::AssetRef { asset_type: Some(asset_type) }
+                if asset_type.key.as_str() == render_texture_type)
+        }) && !data_asset_types.iter().any(|name| name == render_texture_type) {
+            data_asset_types.push(render_texture_type.to_string());
+        }
         let mut diagnostics = editor_diagnostics_for_nodes(
             &self.expanded_nodes,
             self.component_manifest
@@ -68,10 +76,11 @@ impl EditorState {
                 .flat_map(|section| section.fields.iter().cloned())
                 .collect(),
             assets: self.assets.to_vec(),
+            camera_renderer_defaults: self.camera_renderer_defaults(),
             component_descriptors,
             script_behaviors: self.script_behaviors.clone(),
             script_behavior_discovery_error: self.script_behavior_discovery_error.clone(),
-            data_asset_types: self.data_asset_type_names.clone(),
+            data_asset_types,
             console_entries: self.console_entries.clone(),
             component_manifest_available: self.component_manifest.is_some(),
             diagnostics,

@@ -125,6 +125,7 @@ impl InspectorPanel {
         panel.rows.push(blank_inspector_row("inspector-actions"));
         let mut repeats = HashMap::new();
         for (index, row) in panel.rows.iter_mut().enumerate() {
+            super::renderers::resolve_camera_renderer_row(snapshot, row);
             row.editable &=
                 !(panel.target.target_type == "node" && snapshot.inspector_selection_count > 1);
             // The key leaves out everything an edit changes, the kind too: a

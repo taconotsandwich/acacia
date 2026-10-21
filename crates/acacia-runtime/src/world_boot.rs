@@ -280,15 +280,54 @@ pub(crate) fn apply_project_renderer_merge(
             continue;
         }
         let pipeline = decode_baked_renderer(&renderer.pipeline)?;
-        // A renderer of the other camera kind has no chain of its own to
-        // compose onto: in a mixed build Camera2D jobs draw through the chain
-        // `InterleavedCamera2DPlugin` builds, whatever renderer they name.
-        if acacia_render::config::is_2d_renderer_config(&pipeline) != draws_2d {
+        let kind = if acacia_render::config::is_2d_renderer_config(&pipeline) {
+            acacia_render::CameraSourceKind::Camera2D
+        } else {
+            acacia_render::CameraSourceKind::Camera3D
+        };
+        if acacia_render::config::is_2d_renderer_config(&pipeline) != draws_2d
+            && !world
+                .get_resource::<acacia_render::CameraRenderers>()
+                .is_some_and(|renderers| renderers.kind_pipeline(kind).is_some())
+        {
             continue;
         }
         let dropped =
-            acacia_render::config::compose_camera_renderer(world, renderer.id, &pipeline)?;
+            acacia_render::config::compose_camera_renderer(world, renderer.id, kind, &pipeline)?;
         log_dropped_features(&dropped);
+    }
+    for (kind, renderer) in [
+        (
+            acacia_render::CameraSourceKind::Camera2D,
+            config.renderers.default_camera2d,
+        ),
+        (
+            acacia_render::CameraSourceKind::Camera3D,
+            config.renderers.default_camera3d,
+        ),
+    ] {
+        let Some(renderer) = renderer else {
+            continue;
+        };
+        if config.renderers.pipeline(renderer).is_none() {
+            continue;
+        }
+        if Some(renderer) != default
+            && !world
+                .get_resource::<acacia_render::CameraRenderers>()
+                .is_some_and(|renderers| renderers.pipeline(renderer).is_some())
+        {
+            continue;
+        }
+        if world
+            .get_resource::<acacia_render::CameraRenderers>()
+            .is_none()
+        {
+            world.insert_resource(acacia_render::CameraRenderers::default());
+        }
+        world
+            .resource_mut::<acacia_render::CameraRenderers>()
+            .set_default(kind, renderer);
     }
     let Some(payload) = default.and_then(|id| config.renderers.pipeline(id)) else {
         return Ok(());

@@ -45,6 +45,11 @@ fn apply_to_live_world(
     )
 }
 
+#[cfg(all(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-rendering3d"
+))]
+mod camera_assets;
 mod cases;
 
 thread_local! {

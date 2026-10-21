@@ -323,11 +323,27 @@ impl Default for RenderPipeline {
 pub struct CameraRenderers {
     pipelines: HashMap<AssetId, RenderPipeline>,
     kinds: HashMap<CameraSourceKind, RenderPipeline>,
+    defaults: HashMap<CameraSourceKind, AssetId>,
 }
 
 impl Resource for CameraRenderers {}
 
 impl CameraRenderers {
+    pub fn set_default(&mut self, kind: CameraSourceKind, renderer: AssetId) {
+        self.defaults.insert(kind, renderer);
+    }
+
+    pub fn resolve(
+        &self,
+        renderer: Option<AssetId>,
+        kind: Option<CameraSourceKind>,
+    ) -> acacia_core::AssetReferenceResolution {
+        let default = kind.and_then(|kind| self.defaults.get(&kind).copied());
+        acacia_core::resolve_asset_reference(renderer, default, |id| {
+            self.pipelines.contains_key(&id) || Some(id) == default
+        })
+    }
+
     pub fn insert(&mut self, renderer: AssetId, pipeline: RenderPipeline) {
         self.pipelines.insert(renderer, pipeline);
     }

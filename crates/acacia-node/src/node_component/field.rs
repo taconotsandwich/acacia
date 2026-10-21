@@ -9,7 +9,7 @@
 
 use acacia_api_desc::FieldType;
 use acacia_binary::Value;
-use acacia_core::{Asset, AssetId};
+use acacia_core::{Asset, AssetId, AssetRef};
 use acacia_loader::Handle;
 
 use crate::error::NodeError;
@@ -107,13 +107,12 @@ impl DescriptorField for AssetId {
     }
 
     fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
+        if asset_reference_is_none(value) {
+            return Ok(AssetId::NIL);
+        }
         let Some(text) = value.as_str() else {
             return Err(field_error(component, field, "must be an asset id string"));
         };
-        // A reference cleared in the editor's picker is the empty string.
-        if text.is_empty() {
-            return Ok(AssetId::NIL);
-        }
         text.parse::<AssetId>().map_err(|error| {
             field_error(
                 component,
@@ -124,12 +123,19 @@ impl DescriptorField for AssetId {
     }
 }
 
+pub fn asset_reference_is_none(value: &Value) -> bool {
+    value.as_integer() == Some(0)
+        || value.as_str().is_some_and(|text| {
+            text.is_empty() || text.parse::<AssetId>().ok() == Some(AssetId::NIL)
+        })
+}
+
 /// A handle is an asset reference on the wire and in the schema: only the
 /// asset id is authored, and decoding mints an unloaded handle for it, which
 /// is the state the loader expects to resolve.
 impl<T: Asset> DescriptorField for Handle<T> {
     fn descriptor_field_type() -> FieldType {
-        AssetId::descriptor_field_type()
+        AssetRef::<T>::descriptor_field_type()
     }
 
     fn descriptor_default() -> Self {
@@ -142,6 +148,29 @@ impl<T: Asset> DescriptorField for Handle<T> {
 
     fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
         AssetId::decode_field(component, field, value).map(Handle::new)
+    }
+}
+
+impl<T: Asset> DescriptorField for AssetRef<T> {
+    fn descriptor_field_type() -> FieldType {
+        FieldType::AssetRef {
+            asset_type: Some(acacia_api_desc::DescriptorRef::new(
+                acacia_api_desc::DescriptorKey::new(T::TYPE_NAME)
+                    .expect("an asset type name is a descriptor key"),
+            )),
+        }
+    }
+
+    fn descriptor_default() -> Self {
+        Self::nil()
+    }
+
+    fn encode_field(&self) -> Value {
+        self.id().encode_field()
+    }
+
+    fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
+        AssetId::decode_field(component, field, value).map(Self::new)
     }
 }
 

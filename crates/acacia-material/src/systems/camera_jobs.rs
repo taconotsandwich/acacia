@@ -108,6 +108,9 @@ pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraS
         |(entity, camera, _)| {
             if camera.render_type == CameraRenderType::Base
                 && ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
+                && acacia_render::render_texture_asset::render_texture_ready::<Camera3D>(
+                    world, entity,
+                )
                 && best
                     .as_ref()
                     .is_none_or(|(priority, _)| camera.priority > *priority)
@@ -137,7 +140,11 @@ pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJ
     let mut overlay_cameras = Vec::new();
     world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), Active, ()>(
         |(entity, camera, transform)| {
-            if !ExclusiveCamera3D::admits(exclusive.as_ref(), entity) {
+            if !ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
+                || !acacia_render::render_texture_asset::render_texture_ready::<Camera3D>(
+                    world, entity,
+                )
+            {
                 return;
             }
             let job = CameraRenderJob {

@@ -96,6 +96,7 @@ mod references;
 mod routing_architecture;
 #[path = "scripts.rs"]
 mod scripts;
+mod section_enable;
 #[path = "snapshots_console.rs"]
 mod snapshots_console;
 #[path = "transforms.rs"]

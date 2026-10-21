@@ -126,11 +126,17 @@ pub fn apply_authored_pipeline(
 pub fn compose_camera_renderer(
     world: &mut World,
     renderer: AssetId,
+    kind: crate::CameraSourceKind,
     config: &PipelineConfig,
 ) -> Result<Vec<String>, String> {
     let Some(mut pipeline) = world
-        .get_resource::<RenderPipeline>()
-        .map(|live| RenderPipeline::clone(&live))
+        .get_resource::<CameraRenderers>()
+        .and_then(|renderers| renderers.kind_pipeline(kind).cloned())
+        .or_else(|| {
+            world
+                .get_resource::<RenderPipeline>()
+                .map(|live| RenderPipeline::clone(&live))
+        })
     else {
         return Err(MISSING_PIPELINE.to_string());
     };

@@ -9,6 +9,29 @@ use super::FieldHints;
 use crate::settings_fields::SettingsPage;
 
 impl EditorState {
+    pub(super) fn camera_renderer_defaults(&self) -> std::collections::HashMap<String, String> {
+        let table = self
+            .settings_file(SettingsScope::Project, "render_pipeline")
+            .and_then(|path| read_settings_file(&path));
+        [
+            ("Camera2D", "default_camera2d_renderer"),
+            ("Camera3D", "default_camera3d_renderer"),
+        ]
+        .into_iter()
+        .map(|(camera, key)| {
+            (
+                camera.to_string(),
+                table
+                    .as_ref()
+                    .and_then(|table| table.get(key))
+                    .and_then(acacia_binary::Value::as_str)
+                    .unwrap_or_default()
+                    .to_string(),
+            )
+        })
+        .collect()
+    }
+
     /// Install the settings pages the loaded plugins declare. The settings
     /// target lists them in path order after the categories. The open page
     /// stays open while a page is still declared at its path.

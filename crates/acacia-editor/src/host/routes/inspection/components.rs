@@ -61,11 +61,18 @@ impl EditorSession {
         request: &EditorHostRequest,
     ) -> Result<String, EditorHostResponse> {
         let component = component_type_arg(request)?;
+        self.inspector_component_name(&component)
+    }
+
+    pub(super) fn inspector_component_name(
+        &self,
+        component: &str,
+    ) -> Result<String, EditorHostResponse> {
         let snapshot = self.snapshot();
         if !snapshot.component_manifest_available {
             return Err(missing_component_manifest_response());
         }
-        component_descriptor(&snapshot.component_descriptors, &component)
+        component_descriptor(&snapshot.component_descriptors, component)
             .map(|descriptor| descriptor.name.clone())
             .ok_or_else(|| {
                 EditorHostResponse::error(

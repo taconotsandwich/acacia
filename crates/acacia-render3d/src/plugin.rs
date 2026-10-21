@@ -64,6 +64,7 @@ impl Plugin for RenderPlugin3D {
         }
 
         app.add_plugin(RenderCorePlugin);
+        acacia_render::render_texture_asset::register_render_texture_assets::<crate::Camera3D>(app);
         install_render3d_domain(app);
         app.schedule.add_system_to_set(
             Phase::PreRender,

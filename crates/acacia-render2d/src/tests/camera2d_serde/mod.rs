@@ -92,7 +92,7 @@ field 8 ViewportHeight
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 9 TargetTexture
   id 1bc9c54b-9eca-5ba9-a5e9-77452778a693
-  type U64
+  type AssetRef { asset_type: Some(DescriptorRef { id: DescriptorId(20d105a3), key: DescriptorKey(\"RenderTextureAsset\") }) }
   display Target Texture
   default None
   attributes []
@@ -138,7 +138,7 @@ table
   CullingMask = int 4294967295
   Priority = int 0
   Renderer = string \"00000000-0000-0000-0000-000000000000\"
-  TargetTexture = int 0
+  TargetTexture = string \"\"
   ViewportHeight = float 1.0
   ViewportWidth = float 1.0
   ViewportX = float 0.0
@@ -220,7 +220,10 @@ fn descriptor_round_trips() {
     assert_eq!(camera.zoom, 2.0);
     assert_eq!(camera.background_color, [0.1, 0.2, 0.3, 1.0]);
     assert_eq!(camera.viewport, [0.25, 0.0, 0.5, 1.0]);
-    assert_eq!(camera.target_texture, 9);
+    assert_eq!(
+        camera.target_texture, 0,
+        "runtime handles are not authored asset ids"
+    );
     assert_eq!(camera.culling_mask, 0xff);
     assert_eq!(camera.priority, 7);
     assert_eq!(camera.clear_mode, 3);

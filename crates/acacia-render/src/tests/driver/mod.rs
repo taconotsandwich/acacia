@@ -183,6 +183,52 @@ fn an_output_draws_through_its_camera_kinds_pipeline_unless_its_renderer_has_one
 }
 
 #[test]
+fn renderer_resolution_and_output_choose_the_same_project_default() {
+    use acacia_core::AssetReferenceResolution;
+    let mut world = World::new();
+    world.insert_resource(pipeline_of("live"));
+    let explicit = AssetId::from_stable_name("explicit-renderer");
+    let project = AssetId::from_stable_name("project-renderer");
+    let missing = AssetId::from_stable_name("missing-renderer");
+    let mut renderers = CameraRenderers::default();
+    renderers.insert(explicit, pipeline_of("explicit"));
+    renderers.insert(project, pipeline_of("project"));
+    renderers.insert_kind(CameraSourceKind::Camera2D, pipeline_of("builtin"));
+    renderers.set_default(CameraSourceKind::Camera2D, project);
+    world.insert_resource(renderers);
+    for (assigned, resolution, feature) in [
+        (
+            Some(explicit),
+            AssetReferenceResolution::Assigned(explicit),
+            "explicit",
+        ),
+        (
+            None,
+            AssetReferenceResolution::ProjectDefault(project),
+            "project",
+        ),
+        (
+            Some(missing),
+            AssetReferenceResolution::ProjectDefault(project),
+            "project",
+        ),
+    ] {
+        assert_eq!(
+            world
+                .resource::<CameraRenderers>()
+                .resolve(assigned, Some(CameraSourceKind::Camera2D)),
+            resolution
+        );
+        assert!(with_output_pipeline(
+            &world,
+            assigned,
+            Some(CameraSourceKind::Camera2D),
+            |pipeline| pipeline.has_feature(feature)
+        ));
+    }
+}
+
+#[test]
 fn a_frame_knows_each_target_an_output_drew_into() {
     let mut world = World::new();
     world.insert_resource(pipeline_of("live"));

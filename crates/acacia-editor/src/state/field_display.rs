@@ -74,6 +74,11 @@ fn is_f32_valued(ty: &FieldType) -> bool {
 }
 
 pub fn format_component_value(ty: &FieldType, value: &acacia_binary::Value) -> String {
+    if matches!(ty, FieldType::AssetRef { .. })
+        && acacia_node::node_component::asset_reference_is_none(value)
+    {
+        return String::new();
+    }
     if is_f32_valued(ty) {
         return match value.as_array() {
             Some(items) => items
@@ -107,6 +112,15 @@ fn f32_value_string(value: &acacia_binary::Value) -> String {
 }
 
 fn format_component_json(ty: &FieldType, value: &serde_json::Value) -> String {
+    if matches!(ty, FieldType::AssetRef { .. })
+        && (value.as_i64() == Some(0)
+            || value
+                .as_str()
+                .and_then(|value| value.parse::<acacia_core::AssetId>().ok())
+                == Some(acacia_core::AssetId::NIL))
+    {
+        return String::new();
+    }
     if is_f32_valued(ty) {
         return match value.as_array() {
             Some(items) => items

@@ -24,7 +24,7 @@ pub mod equivalence;
 mod field;
 mod group;
 
-pub use field::{expect_table, field_error, DescriptorField};
+pub use field::{asset_reference_is_none, expect_table, field_error, DescriptorField};
 pub use group::{encode_group_default, group_key, DescriptorFieldGroup};
 
 /// The descriptor and codecs `#[derive(NodeComponent)]` generates.
