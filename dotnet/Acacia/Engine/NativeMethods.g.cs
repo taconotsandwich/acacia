@@ -7379,7 +7379,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    /// <summary>Set a convex polygon collider from a contiguous (x, y) f32 vertex buffer. Vertices must be convex and supplied in counter-clockwise order.</summary>
+    /// <summary>Set a simple convex or concave polygon collider from a contiguous (x, y) f32 vertex buffer in either winding. Self-intersecting or degenerate outlines are skipped by the physics backend with a warning.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_polygon_collider_2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_polygon_collider_2d_set_native(Entity entity, IntPtr vertices_ptr, int vertex_count);

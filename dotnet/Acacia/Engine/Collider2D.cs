@@ -274,7 +274,7 @@ public sealed partial class CapsuleCollider2D : Collider2D
     }
 }
 
-/// <summary>Convex polygon collider component for 2D physics. Vertices must be supplied in counter-clockwise order.</summary>
+/// <summary>Simple convex or concave polygon collider component for 2D physics, accepting vertices in either winding.</summary>
 public sealed partial class PolygonCollider2D : Collider2D
 {
     internal PolygonCollider2D(EntityRef entity) : base(entity) { }
@@ -327,7 +327,7 @@ public sealed partial class PolygonCollider2D : Collider2D
         return result;
     }
 
-    /// <summary>Replace the polygon's vertex list. The polygon must be convex and CCW-ordered.</summary>
+    /// <summary>Replace the polygon's vertex list with a simple convex or concave outline in either winding.</summary>
     public unsafe void SetVertices(Vector2[] vertices)
     {
         if (vertices == null)

@@ -129,7 +129,7 @@ params = [
     { name = "vertices_ptr", type = "*const f32" },
     { name = "vertex_count", type = "i32" },
 ]
-doc = "Set a convex polygon collider from a contiguous (x, y) f32 vertex buffer. Vertices must be convex and supplied in counter-clockwise order."
+doc = "Set a simple convex or concave polygon collider from a contiguous (x, y) f32 vertex buffer in either winding. Self-intersecting or degenerate outlines are skipped by the physics backend with a warning."
 
 [[functions]]
 name = "acacia_polygon_collider_2d_get_vertex_count"

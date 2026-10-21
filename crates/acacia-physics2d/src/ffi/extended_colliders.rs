@@ -148,8 +148,8 @@ pub unsafe extern "C" fn acacia_capsule_collider_2d_set(
 
 /// Replace the entity's `Collider2D` with `Polygon`. Vertices are read as
 /// contiguous `(x, y)` `f32` pairs from `vertices_ptr` (`vertex_count` pairs).
-/// The polygon must be convex with vertices in counter-clockwise order; the
-/// rapier layer rejects non-convex input and the collider is then skipped.
+/// Simple convex and concave outlines are accepted in either winding. The
+/// rapier layer skips self-intersecting or degenerate outlines with a warning.
 ///
 /// # Safety
 ///

@@ -14,11 +14,10 @@ use super::material::PhysicsMaterial2D;
 /// * `Capsule { half_height, radius }` — capsule whose axis is the local
 ///   **Y** axis (`SharedShape::capsule_y` semantics in rapier2d 0.32). The
 ///   total length is `2 * half_height + 2 * radius`.
-/// * `Polygon { vertices }` — **convex** polygon. Vertices must be supplied
-///   in counter-clockwise order and form a convex polyline; non-convex input
-///   is rejected by rapier (the shape build returns `None` and the collider
-///   is skipped with a `tracing::warn!`). Concave decomposition is out of
-///   scope for slice B.
+/// * `Polygon { vertices }` — simple convex or concave polygon in either
+///   winding. Concave outlines are decomposed into convex parts. Outlines
+///   with fewer than three vertices, non-finite coordinates, self-intersections
+///   or no area are skipped by rapier with a `tracing::warn!`.
 /// * `Edge { points }` — infinitely thin open polyline through `points`, one
 ///   segment between each consecutive pair. It needs at least
 ///   [`Collider2D::EDGE_MIN_POINTS`] finite points (see
@@ -55,9 +54,8 @@ impl Collider2D {
             radius,
         }
     }
-    /// Construct a convex polygon collider. Caller must supply vertices in
-    /// counter-clockwise order and ensure the shape is convex; non-convex
-    /// input is rejected at the rapier layer and the collider is skipped.
+    /// Construct a simple convex or concave polygon collider in either winding.
+    /// Invalid outlines are skipped at the rapier layer with a warning.
     pub fn polygon(vertices: Vec<Vec2>) -> Self {
         Self::Polygon { vertices }
     }
