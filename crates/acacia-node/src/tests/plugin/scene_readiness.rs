@@ -419,3 +419,6 @@ fn an_explicit_unrelated_async_load_does_not_delay_scene_activation() {
     assert_eq!(loaded.all_entities.len(), 1);
     assert_eq!(state_at_activation, HandleState::Loading);
 }
+
+#[path = "scene_discovery.rs"]
+mod discovery;

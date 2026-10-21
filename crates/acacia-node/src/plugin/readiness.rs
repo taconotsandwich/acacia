@@ -41,6 +41,13 @@ impl SceneAssetReferences {
     }
 }
 
+#[derive(PartialEq, Eq)]
+struct DiscoveryInputs {
+    files: usize,
+    collectors: usize,
+    assets: Vec<(AssetId, HandleState)>,
+}
+
 pub(crate) struct SceneAssets {
     files: Vec<NodeFile>,
     node_assets: HashSet<AssetId>,
@@ -49,6 +56,8 @@ pub(crate) struct SceneAssets {
     handles: HashMap<AssetId, UntypedHandle>,
     ids: Vec<AssetId>,
     last_ready: bool,
+    collected_inputs: Option<DiscoveryInputs>,
+    dependency_states: HashMap<AssetId, HandleState>,
 }
 
 impl SceneAssets {
@@ -71,6 +80,8 @@ impl SceneAssets {
             handles: HashMap::new(),
             ids: Vec::new(),
             last_ready: false,
+            collected_inputs: None,
+            dependency_states: HashMap::new(),
         })
     }
 
@@ -105,17 +116,38 @@ impl SceneAssets {
             .get_resource::<SceneAssetReferences>()
             .map(|sources| sources.collectors.clone())
             .unwrap_or_default();
-        for collector in collectors {
-            for file in &self.files {
-                self.requests
-                    .extend(collector(world, file, registry, &self.ids));
+        let inputs = DiscoveryInputs {
+            files: self.files.len(),
+            collectors: collectors.len(),
+            assets: self
+                .ids
+                .iter()
+                .map(|&id| (id, self.asset_state(id)))
+                .collect(),
+        };
+        // Package metadata and decoded assets are unchanged while workers load.
+        // Collect again when a file, collector or asset state becomes available.
+        if self.collected_inputs.as_ref() != Some(&inputs) {
+            for collector in collectors {
+                for file in &self.files {
+                    self.requests
+                        .extend(collector(world, file, registry, &self.ids));
+                }
             }
+            self.collected_inputs = Some(inputs);
         }
         let mut errors = Vec::new();
         let mut changed = false;
         let mut pending = false;
         if let Some(server) = world.get_resource::<AssetServer>() {
             for &id in &self.ids {
+                let state = self.asset_state(id);
+                if self.dependency_states.insert(id, state) == Some(state) {
+                    continue;
+                }
+                // Catalog edges are available immediately. Decode-time edges
+                // are also complete once the parent settles; the server loads
+                // them independently while that parent is still pending.
                 self.requests.extend(
                     server
                         .dependencies_of(id)
@@ -188,6 +220,12 @@ impl SceneAssets {
         let settled = ready && (self.last_ready || self.ids.is_empty());
         self.last_ready = ready;
         settled
+    }
+
+    fn asset_state(&self, id: AssetId) -> HandleState {
+        self.handles
+            .get(&id)
+            .map_or(HandleState::Missing, UntypedHandle::state)
     }
 
     pub(crate) fn wait(mut self, world: &mut World, registry: &NodeComponentRegistry) {
