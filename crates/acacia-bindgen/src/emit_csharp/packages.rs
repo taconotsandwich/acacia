@@ -143,6 +143,8 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         | "DirectionalLight3D"
         | "PointLight3D"
         | "SpotLight3D"
+        | "RectLight"
+        | "DiscLight"
         | "LineRenderer3D"
         | "TrailRenderer3D"
         | "MeshRenderer3D"

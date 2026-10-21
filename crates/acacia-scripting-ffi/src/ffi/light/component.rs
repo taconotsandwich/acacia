@@ -40,7 +40,11 @@ fn require_spot_angle(value: f32, name: &str) -> Result<(), StatusCode> {
 
 pub(crate) fn validate_light(data: &FfiLight) -> Result<(), StatusCode> {
     match data.light_type {
-        FfiLightType::DIRECTIONAL | FfiLightType::POINT | FfiLightType::SPOT => {}
+        FfiLightType::DIRECTIONAL
+        | FfiLightType::POINT
+        | FfiLightType::SPOT
+        | FfiLightType::RECT
+        | FfiLightType::DISC => {}
         _ => return invalid_light("invalid LightType"),
     }
 
@@ -75,6 +79,14 @@ pub(crate) fn validate_light(data: &FfiLight) -> Result<(), StatusCode> {
         }
     }
 
+    if data.light_type == FfiLightType::RECT {
+        require_positive(data.size_x, "rect light width")?;
+        require_positive(data.size_y, "rect light height")?;
+    }
+    if data.light_type == FfiLightType::DISC {
+        require_positive(data.radius, "disc light radius")?;
+    }
+
     Ok(())
 }
 
@@ -95,6 +107,10 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             angular_diameter: dl.angular_diameter,
             source_radius: 0.0,
             shadow_resolution: dl.shadow_resolution,
+            size_x: 0.0,
+            size_y: 0.0,
+            radius: 0.0,
+            luminance: 0.0,
         });
     }
     if let Some(pl) = world.get_component::<acacia_light3d::PointLight3D>(entity) {
@@ -112,6 +128,10 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             angular_diameter: 0.0,
             source_radius: pl.source_radius,
             shadow_resolution: pl.shadow_resolution,
+            size_x: 0.0,
+            size_y: 0.0,
+            radius: 0.0,
+            luminance: 0.0,
         });
     }
     if let Some(sl) = world.get_component::<acacia_light3d::SpotLight3D>(entity) {
@@ -129,9 +149,77 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             angular_diameter: 0.0,
             source_radius: sl.source_radius,
             shadow_resolution: sl.shadow_resolution,
+            size_x: 0.0,
+            size_y: 0.0,
+            radius: 0.0,
+            luminance: 0.0,
+        });
+    }
+    if let Some(light) = world.get_component::<acacia_light3d::RectLight>(entity) {
+        return Some(FfiLight {
+            light_type: FfiLightType::RECT,
+            color_r: light.color.x,
+            color_g: light.color.y,
+            color_b: light.color.z,
+            intensity: light.intensity,
+            range: 0.0,
+            inner_angle: 0.0,
+            outer_angle: 0.0,
+            casts_shadows: u8::from(light.casts_shadows),
+            contact_shadows: u8::from(light.contact_shadows),
+            angular_diameter: 0.0,
+            source_radius: 0.0,
+            shadow_resolution: light.shadow_resolution,
+            size_x: light.size.x,
+            size_y: light.size.y,
+            radius: 0.0,
+            luminance: light.luminance(),
+        });
+    }
+    if let Some(light) = world.get_component::<acacia_light3d::DiscLight>(entity) {
+        return Some(FfiLight {
+            light_type: FfiLightType::DISC,
+            color_r: light.color.x,
+            color_g: light.color.y,
+            color_b: light.color.z,
+            intensity: light.intensity,
+            range: 0.0,
+            inner_angle: 0.0,
+            outer_angle: 0.0,
+            casts_shadows: u8::from(light.casts_shadows),
+            contact_shadows: u8::from(light.contact_shadows),
+            angular_diameter: 0.0,
+            source_radius: 0.0,
+            shadow_resolution: light.shadow_resolution,
+            size_x: 0.0,
+            size_y: 0.0,
+            radius: light.radius,
+            luminance: light.luminance(),
         });
     }
     None
+}
+
+fn rect_light(data: &FfiLight) -> acacia_light3d::RectLight {
+    acacia_light3d::RectLight {
+        color: glam::Vec3::new(data.color_r, data.color_g, data.color_b),
+        intensity: data.intensity,
+        size: glam::Vec2::new(data.size_x, data.size_y),
+        casts_shadows: data.casts_shadows != 0,
+        contact_shadows: data.contact_shadows != 0,
+        shadow_resolution: data.shadow_resolution,
+    }
+}
+
+fn disc_light(data: &FfiLight) -> acacia_light3d::DiscLight {
+    acacia_light3d::DiscLight {
+        color: glam::Vec3::new(data.color_r, data.color_g, data.color_b),
+        intensity: data.intensity,
+        radius: data.radius,
+        casts_shadows: data.casts_shadows != 0,
+        contact_shadows: data.contact_shadows != 0,
+        shadow_resolution: data.shadow_resolution,
+    }
 }
 
 /// Write an FfiLight back to the appropriate ECS component based on light_type.
@@ -182,6 +270,10 @@ pub(crate) fn write_light(
                 shadow_resolution: data.shadow_resolution,
             },
         );
+    } else if data.light_type == FfiLightType::RECT {
+        world.add_component(entity, rect_light(data));
+    } else if data.light_type == FfiLightType::DISC {
+        world.add_component(entity, disc_light(data));
     }
 }
 
@@ -239,10 +331,15 @@ pub unsafe extern "C" fn acacia_light_set(entity: FfiEntity, data: *const FfiLig
         return StatusCode::InvalidArgument;
     }
 
-    let ffi_light = unsafe { *data };
+    let mut ffi_light = unsafe { *data };
     if let Err(status) = validate_light(&ffi_light) {
         return status;
     }
+    ffi_light.luminance = match ffi_light.light_type {
+        FfiLightType::RECT => rect_light(&ffi_light).luminance(),
+        FfiLightType::DISC => disc_light(&ffi_light).luminance(),
+        _ => 0.0,
+    };
 
     if acacia_scripting_core::script_commands::is_deferred() {
         let e = acacia_core::Entity::from(entity);

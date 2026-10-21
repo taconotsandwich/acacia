@@ -1,6 +1,7 @@
 use acacia_ecs::world::World;
 
 use super::*;
+mod area;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{FfiEntity, FfiLight, FfiLightType, StatusCode};
@@ -34,6 +35,10 @@ fn directional_light_round_trip() {
         angular_diameter: 0.53,
         source_radius: 0.0,
         shadow_resolution: 512,
+        size_x: 0.0,
+        size_y: 0.0,
+        radius: 0.0,
+        luminance: 0.0,
     };
 
     let status = unsafe { acacia_light_set(entity, &light as *const FfiLight) };
@@ -53,6 +58,10 @@ fn directional_light_round_trip() {
         angular_diameter: 0.53,
         source_radius: 0.0,
         shadow_resolution: 1024,
+        size_x: 0.0,
+        size_y: 0.0,
+        radius: 0.0,
+        luminance: 0.0,
     };
     let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::Ok);
@@ -90,6 +99,10 @@ fn point_light_round_trip() {
         angular_diameter: 0.53,
         source_radius: 0.15,
         shadow_resolution: 256,
+        size_x: 0.0,
+        size_y: 0.0,
+        radius: 0.0,
+        luminance: 0.0,
     };
 
     let status = unsafe { acacia_light_set(entity, &light as *const FfiLight) };
@@ -109,6 +122,10 @@ fn point_light_round_trip() {
         angular_diameter: 0.53,
         source_radius: 0.0,
         shadow_resolution: 1024,
+        size_x: 0.0,
+        size_y: 0.0,
+        radius: 0.0,
+        luminance: 0.0,
     };
     let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::Ok);
@@ -143,6 +160,10 @@ fn spot_light_round_trip() {
         angular_diameter: 0.53,
         source_radius: 0.25,
         shadow_resolution: 512,
+        size_x: 0.0,
+        size_y: 0.0,
+        radius: 0.0,
+        luminance: 0.0,
     };
 
     let status = unsafe { acacia_light_set(entity, &light as *const FfiLight) };
@@ -162,6 +183,10 @@ fn spot_light_round_trip() {
         angular_diameter: 0.53,
         source_radius: 0.0,
         shadow_resolution: 1024,
+        size_x: 0.0,
+        size_y: 0.0,
+        radius: 0.0,
+        luminance: 0.0,
     };
     let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::Ok);
@@ -197,6 +222,10 @@ fn light_set_rejects_invalid_ffi_values() {
         angular_diameter: 0.53,
         source_radius: 0.0,
         shadow_resolution: 1024,
+        size_x: 0.0,
+        size_y: 0.0,
+        radius: 0.0,
+        luminance: 0.0,
     };
 
     light.light_type = FfiLightType(255);
@@ -304,6 +333,10 @@ fn light_get_no_component() {
         angular_diameter: 0.53,
         source_radius: 0.0,
         shadow_resolution: 1024,
+        size_x: 0.0,
+        size_y: 0.0,
+        radius: 0.0,
+        luminance: 0.0,
     };
     let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::ComponentNotFound);
@@ -345,6 +378,10 @@ fn light_get_dead_entity() {
         angular_diameter: 0.53,
         source_radius: 0.0,
         shadow_resolution: 1024,
+        size_x: 0.0,
+        size_y: 0.0,
+        radius: 0.0,
+        luminance: 0.0,
     };
     let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::EntityDead);
@@ -369,6 +406,10 @@ fn light_get_no_world() {
         angular_diameter: 0.53,
         source_radius: 0.0,
         shadow_resolution: 1024,
+        size_x: 0.0,
+        size_y: 0.0,
+        radius: 0.0,
+        luminance: 0.0,
     };
     let status = unsafe { acacia_light_get(FfiEntity(1), &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::InternalError);
@@ -414,6 +455,10 @@ fn deferred_light_read_your_writes() {
             angular_diameter: 0.53,
             source_radius: 0.0,
             shadow_resolution: 1024,
+            size_x: 0.0,
+            size_y: 0.0,
+            radius: 0.0,
+            luminance: 0.0,
         },
     );
 
@@ -434,6 +479,10 @@ fn deferred_light_read_your_writes() {
         angular_diameter: 0.53,
         source_radius: 0.3,
         shadow_resolution: 128,
+        size_x: 0.0,
+        size_y: 0.0,
+        radius: 0.0,
+        luminance: 0.0,
     };
     let status = unsafe { acacia_light_set(entity, &written as *const FfiLight) };
     assert_eq!(status, StatusCode::Ok);
@@ -452,6 +501,10 @@ fn deferred_light_read_your_writes() {
         angular_diameter: 0.53,
         source_radius: 0.0,
         shadow_resolution: 1024,
+        size_x: 0.0,
+        size_y: 0.0,
+        radius: 0.0,
+        luminance: 0.0,
     };
     let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::Ok);

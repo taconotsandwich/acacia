@@ -6,6 +6,7 @@
 //! node descriptors live here, and the renderer (`acacia-render3d`, materials,
 //! post) consumes them.
 
+mod area;
 pub mod bake;
 pub mod components;
 pub mod ibl_brdf_lut;
@@ -17,6 +18,7 @@ pub mod shader_registry;
 pub mod shadow;
 pub mod units;
 
+pub use area::{DiscLight, RectLight};
 pub use bake::{bake_light_probes, BakeDirectionalLight, BakePointLight, ProbeSample};
 pub use components::{DirectionalLight3D, PointLight3D, SpotLight3D};
 pub use ibl_brdf_lut::{IblBrdfLut, BRDF_LUT_SIZE};
@@ -48,10 +50,14 @@ impl Plugin for LightPlugin3D {
             .register_component::<DirectionalLight3D>("DirectionalLight3D");
         app.world.register_component::<PointLight3D>("PointLight3D");
         app.world.register_component::<SpotLight3D>("SpotLight3D");
+        app.world.register_component::<RectLight>("RectLight");
+        app.world.register_component::<DiscLight>("DiscLight");
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
             register_directional_light_descriptor(registry);
             register_point_light_descriptor(registry);
             register_spot_light_descriptor(registry);
+            node_descriptors::register_rect_light_descriptor(registry);
+            node_descriptors::register_disc_light_descriptor(registry);
         }
     }
 }

@@ -506,6 +506,8 @@ impl FfiLightType {
     pub const DIRECTIONAL: Self = Self(0);
     pub const POINT: Self = Self(1);
     pub const SPOT: Self = Self(2);
+    pub const RECT: Self = Self(3);
+    pub const DISC: Self = Self(4);
 }
 
 #[repr(C)]
@@ -524,6 +526,10 @@ pub struct FfiLight {
     pub angular_diameter: f32,
     pub source_radius: f32,
     pub shadow_resolution: u32,
+    pub size_x: f32,
+    pub size_y: f32,
+    pub radius: f32,
+    pub luminance: f32,
 }
 
 #[repr(C)]

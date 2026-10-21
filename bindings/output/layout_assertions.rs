@@ -265,7 +265,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiJoint2D, enable_collision) == 64);
     assert!(std::mem::offset_of!(FfiJoint2D, has_limits) == 65);
     assert!(std::mem::offset_of!(FfiJoint2D, has_motor) == 66);
-    assert!(std::mem::size_of::<FfiLight>() == 48);
+    assert!(std::mem::size_of::<FfiLight>() == 64);
     assert!(std::mem::offset_of!(FfiLight, light_type) == 0);
     assert!(std::mem::offset_of!(FfiLight, color_r) == 4);
     assert!(std::mem::offset_of!(FfiLight, color_g) == 8);
@@ -279,6 +279,10 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiLight, angular_diameter) == 36);
     assert!(std::mem::offset_of!(FfiLight, source_radius) == 40);
     assert!(std::mem::offset_of!(FfiLight, shadow_resolution) == 44);
+    assert!(std::mem::offset_of!(FfiLight, size_x) == 48);
+    assert!(std::mem::offset_of!(FfiLight, size_y) == 52);
+    assert!(std::mem::offset_of!(FfiLight, radius) == 56);
+    assert!(std::mem::offset_of!(FfiLight, luminance) == 60);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, flags) == 0);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, bus_id) == 4);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, volume) == 8);

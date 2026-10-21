@@ -165,6 +165,8 @@ typedef uint8_t acacia_light_type;
 #define ACACIA_LIGHT_TYPE_DIRECTIONAL 0
 #define ACACIA_LIGHT_TYPE_POINT 1
 #define ACACIA_LIGHT_TYPE_SPOT 2
+#define ACACIA_LIGHT_TYPE_RECT 3
+#define ACACIA_LIGHT_TYPE_DISC 4
 
 typedef enum acacia_line_alignment {
     ACACIA_LINE_ALIGNMENT_VIEW = 0,
@@ -344,6 +346,10 @@ struct acacia_light {
     float angular_diameter;
     float source_radius;
     uint32_t shadow_resolution;
+    float size_x;
+    float size_y;
+    float radius;
+    float luminance;
 };
 
 struct acacia_nav_mesh_bake_settings_ffi {

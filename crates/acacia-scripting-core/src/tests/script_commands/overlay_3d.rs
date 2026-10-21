@@ -144,6 +144,10 @@ fn sample_light(intensity: f32) -> FfiLight {
         angular_diameter: 0.53,
         source_radius: 0.0,
         shadow_resolution: 1024,
+        size_x: 0.0,
+        size_y: 0.0,
+        radius: 0.0,
+        luminance: 0.0,
     }
 }
 

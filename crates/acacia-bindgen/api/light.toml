@@ -4,7 +4,7 @@ kind = "enum"
 repr = "u8"
 generate_ffi = true
 public = true
-variants = ["Directional", "Point", "Spot"]
+variants = ["Directional", "Point", "Spot", "Rect", "Disc"]
 
 [[types]]
 name = "Light"
@@ -25,6 +25,10 @@ fields = [
     { name = "angular_diameter", type = "f32" },
     { name = "source_radius", type = "f32" },
     { name = "shadow_resolution", type = "u32" },
+    { name = "size_x", type = "f32" },
+    { name = "size_y", type = "f32" },
+    { name = "radius", type = "f32" },
+    { name = "luminance", type = "f32" },
 ]
 
 [[functions]]

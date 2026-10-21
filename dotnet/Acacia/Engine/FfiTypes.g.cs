@@ -517,6 +517,8 @@ public enum LightType : byte
     Directional = 0,
     Point = 1,
     Spot = 2,
+    Rect = 3,
+    Disc = 4,
 }
 
 #endif
@@ -537,6 +539,10 @@ internal struct FfiLight
     public float AngularDiameter;
     public float SourceRadius;
     public uint ShadowResolution;
+    public float SizeX;
+    public float SizeY;
+    public float Radius;
+    public float Luminance;
 }
 
 #endif
