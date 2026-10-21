@@ -139,6 +139,7 @@ pub(crate) struct InlineContextState {
 #[derive(Default)]
 pub struct InlineLayoutState {
     pub(crate) contexts: HashMap<u32, InlineContextState>,
+    pub(crate) retired_contexts: HashMap<u32, InlineContextState>,
     pub(crate) managed_by: HashMap<u32, u32>,
     pub(crate) box_owner: HashMap<u32, u32>,
     pub(crate) node_boxes: HashMap<u32, LayoutResult>,

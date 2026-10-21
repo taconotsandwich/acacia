@@ -74,8 +74,15 @@ impl MountedUiInstance {
         }
         self.gestures.forget_nodes(holds);
         for node in item.root..item.root + item.length {
-            self.nodes[node as usize] = MountedNode::new();
-            self.nodes[node as usize].visible = false;
+            let previous = std::mem::replace(&mut self.nodes[node as usize], MountedNode::new());
+            let fresh = &mut self.nodes[node as usize];
+            fresh.taffy_node = previous.taffy_node;
+            fresh.computed_style = previous.computed_style;
+            fresh.layout_revision = previous.layout_revision;
+            fresh.dirty = acacia_ui_layout::DirtyFlags::STYLE_DIRTY
+                | acacia_ui_layout::DirtyFlags::PAINT_DIRTY
+                | acacia_ui_layout::DirtyFlags::SEMANTICS_DIRTY;
+            fresh.visible = false;
             self.text_fields.remove(&node);
             self.transitions.remove(&node);
             self.wheel_boxes.remove(&node);

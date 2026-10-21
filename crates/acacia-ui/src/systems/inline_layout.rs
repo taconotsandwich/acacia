@@ -9,6 +9,7 @@ mod cache;
 mod format;
 mod geometry;
 mod install;
+mod structure;
 
 pub(crate) use cache::FormatCache;
 
@@ -65,6 +66,7 @@ pub(crate) fn build_inline_layout_state(
 
     InlineLayoutState {
         contexts,
+        retired_contexts: HashMap::new(),
         managed_by: discovery.managed_by,
         box_owner: discovery.box_owner,
         node_boxes: HashMap::new(),

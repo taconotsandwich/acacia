@@ -123,9 +123,6 @@ impl MountedUiInstance {
             moved |= attached;
             wrote |= driven;
         }
-        if moved {
-            self.rebuild_layout_scaffold();
-        }
         moved || wrote
     }
 
@@ -246,6 +243,10 @@ impl MountedUiInstance {
         self.restore_collection_focus(index);
         self.record_collection_focus(previous_focus);
         let wrote = self.write_items(index, template, records, &indices);
+        if moved {
+            self.mark_dirty(element, DirtyFlags::STYLE_DIRTY | DirtyFlags::LAYOUT_DIRTY);
+            self.retain_layout_subtree(element);
+        }
         (moved, wrote || geometry_changed)
     }
 

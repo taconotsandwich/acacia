@@ -87,7 +87,6 @@ pub(super) fn settle(state: &mut MountedUiInstance) -> bool {
     let views = Arc::clone(&state.collection_views);
     let templates = Arc::clone(&state.item_templates);
     let mut changed = super::tables::settle(state);
-    let mut moved = false;
     for (index, view) in views.iter().enumerate() {
         let Some(layout) = view.layout else {
             continue;
@@ -119,11 +118,7 @@ pub(super) fn settle(state: &mut MountedUiInstance) -> bool {
             continue;
         };
         let (attached, wrote) = state.project_view(index, view.element, template, &records, None);
-        moved |= attached;
         changed |= attached || wrote;
-    }
-    if moved {
-        state.rebuild_layout_scaffold();
     }
     changed
 }
