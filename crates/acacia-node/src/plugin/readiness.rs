@@ -56,6 +56,7 @@ pub(crate) struct SceneAssets {
     handles: HashMap<AssetId, UntypedHandle>,
     ids: Vec<AssetId>,
     last_ready: bool,
+    waiting: bool,
     collected_inputs: Option<DiscoveryInputs>,
     dependency_states: HashMap<AssetId, HandleState>,
 }
@@ -80,13 +81,25 @@ impl SceneAssets {
             handles: HashMap::new(),
             ids: Vec::new(),
             last_ready: false,
+            waiting: false,
             collected_inputs: None,
             dependency_states: HashMap::new(),
         })
     }
 
-    /// One dependency-discovery pass, without running any scene systems.
+    /// Discover dependencies until settled or awaiting asset completion.
     pub(crate) fn poll(&mut self, world: &mut World, registry: &NodeComponentRegistry) -> bool {
+        loop {
+            if self.discover(world, registry) {
+                return true;
+            }
+            if self.waiting {
+                return false;
+            }
+        }
+    }
+
+    fn discover(&mut self, world: &mut World, registry: &NodeComponentRegistry) -> bool {
         if let Some(server) = world.get_resource::<AssetServer>() {
             server.process_dependencies();
             for &id in &self.ids {
@@ -127,7 +140,10 @@ impl SceneAssets {
         };
         // Package metadata and decoded assets are unchanged while workers load.
         // Collect again when a file, collector or asset state becomes available.
-        if self.collected_inputs.as_ref() != Some(&inputs) {
+        let inputs_changed = self.collected_inputs.as_ref() != Some(&inputs);
+        // A loaded value can be republished without a handle-state change.
+        // Re-read metadata on confirmation before allowing scene activation.
+        if inputs_changed || self.last_ready {
             for collector in collectors {
                 for file in &self.files {
                     self.requests
@@ -142,7 +158,7 @@ impl SceneAssets {
         if let Some(server) = world.get_resource::<AssetServer>() {
             for &id in &self.ids {
                 let state = self.asset_state(id);
-                if self.dependency_states.insert(id, state) == Some(state) {
+                if self.dependency_states.insert(id, state) == Some(state) && !self.last_ready {
                     continue;
                 }
                 // Catalog edges are available immediately. Decode-time edges
@@ -216,6 +232,10 @@ impl SceneAssets {
                 }
             }
         }
+        // Yield when discovery stops making progress and a reference remains
+        // unsettled. Propagate synchronous completions through the closure in
+        // this poll.
+        self.waiting = pending && !changed && !inputs_changed;
         let ready = !changed && !pending;
         let settled = ready && (self.last_ready || self.ids.is_empty());
         self.last_ready = ready;

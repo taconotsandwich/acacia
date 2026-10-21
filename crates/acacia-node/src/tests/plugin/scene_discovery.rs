@@ -118,3 +118,103 @@ fn newly_loaded_assets_are_collected_before_scene_activation() {
         "project://assets/collector-missing.scene-data"
     ));
 }
+
+#[test]
+fn a_resident_scene_closure_settles_in_one_poll() {
+    let (root, child) = (AssetId::new(), AssetId::new());
+    let mut app = app(root, child, false);
+    let file = scene(&app, root);
+    load_node_file_into_world(&mut app.world, &file).unwrap();
+    let registry = app
+        .world
+        .remove_resource::<NodeComponentRegistry>()
+        .unwrap();
+    let mut assets =
+        crate::plugin::readiness::SceneAssets::new(&app.world, &registry, &file).unwrap();
+    assert!(
+        assets.poll(&mut app.world, &registry),
+        "a resident closure must converge without yielding to a polling sleep"
+    );
+}
+
+struct ReferenceMetadata(Option<String>);
+impl Resource for ReferenceMetadata {}
+impl Asset for ReferenceMetadata {
+    const TYPE_NAME: &'static str = "test.readiness-metadata";
+}
+
+struct MetadataLoader;
+impl AssetLoader for MetadataLoader {
+    type Asset = ReferenceMetadata;
+    fn load(
+        &self,
+        _bytes: &[u8],
+        _ctx: &mut LoadContext,
+    ) -> Result<ReferenceMetadata, acacia_loader::AssetError> {
+        Ok(ReferenceMetadata(None))
+    }
+    fn extensions(&self) -> &[&str] {
+        &["readiness-metadata"]
+    }
+}
+
+struct RepublishingMetadata {
+    handle: acacia_loader::Handle<ReferenceMetadata>,
+    child: AssetId,
+    published: AtomicBool,
+}
+impl Resource for RepublishingMetadata {}
+
+fn republished_references(
+    world: &acacia_ecs::World,
+    _file: &NodeFile,
+    _registry: &NodeComponentRegistry,
+    ids: &[AssetId],
+) -> Vec<String> {
+    let metadata = world.resource::<RepublishingMetadata>();
+    let snapshot = metadata.handle.get().unwrap();
+    let mut references = vec![metadata.handle.id().to_string()];
+    if let Some(reference) = &snapshot.0 {
+        references.push(reference.clone());
+    }
+    if ids.contains(&metadata.child) && !metadata.published.swap(true, Ordering::SeqCst) {
+        // Publish a new loaded value after this pass took its snapshot, as an
+        // asset reload completing during collection can do.
+        assert!(metadata.handle.reload_with(ReferenceMetadata(Some(
+            "project://assets/republished-missing.scene-data".into()
+        ))));
+        assert_eq!(metadata.handle.state(), HandleState::Loaded);
+    }
+    references
+}
+
+#[test]
+fn republished_loaded_metadata_is_reconfirmed_before_activation() {
+    let (root, child) = (AssetId::new(), AssetId::new());
+    let mut app = app(root, child, false);
+    let file = scene(&app, root);
+    load_node_file_into_world(&mut app.world, &file).unwrap();
+    let handle = {
+        let server = app.world.resource_mut::<AssetServer>();
+        server.register_loader(MetadataLoader);
+        server.load_from_bytes::<ReferenceMetadata>(AssetId::new(), b"")
+    };
+    assert_eq!(handle.state(), HandleState::Loaded);
+    app.world.insert_resource(RepublishingMetadata {
+        handle,
+        child,
+        published: AtomicBool::new(false),
+    });
+    crate::plugin::SceneAssetReferences::register(&mut app.world, republished_references);
+    let registry = app
+        .world
+        .remove_resource::<NodeComponentRegistry>()
+        .unwrap();
+    crate::plugin::readiness::SceneAssets::new(&app.world, &registry, &file)
+        .unwrap()
+        .wait(&mut app.world, &registry);
+    assert!(crate::plugin::SceneAssetReferences::was_reported(
+        &app.world,
+        "project://assets/republished-missing.scene-data"
+    ));
+}
