@@ -56,7 +56,7 @@ pub struct Camera2D {
     pub background_color: [f32; 4],
     #[node_component(rename = "Viewport", group = crate::camera2d_serde::ViewportRectKeys)]
     pub viewport: [f32; 4],
-    #[node_component(rename = "TargetTexture")]
+    #[node_component(rename = "TargetTexture", group = acacia_render::render_texture_asset::RenderTextureAssetField)]
     pub target_texture: u64,
     #[node_component(rename = "CullingMask", default = u32::MAX, attribute = "RenderLayers")]
     pub culling_mask: u32,
@@ -135,6 +135,15 @@ impl Camera2D {
 
     pub fn clear_mode(&self) -> CameraClearMode {
         clear_mode_from_raw(self.clear_mode)
+    }
+}
+
+impl acacia_render::render_texture_asset::RenderTextureCamera for Camera2D {
+    fn target_texture(&self) -> u64 {
+        self.target_texture
+    }
+    fn set_target_texture(&mut self, handle: u64) {
+        self.target_texture = handle;
     }
 }
 

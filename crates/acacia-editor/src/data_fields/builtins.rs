@@ -16,6 +16,15 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
         None => return None,
     };
     match short {
+        "RenderTextureAsset" => Some(schema(
+            type_header,
+            "RenderTextureAsset",
+            vec![
+                defaulted("width", FieldType::U32, toml::Value::Integer(256)),
+                defaulted("height", FieldType::U32, toml::Value::Integer(256)),
+                defaulted("format", FieldType::U32, toml::Value::Integer(0)),
+            ],
+        )),
         "AcaciaRendererAsset3D" => Some(renderer_schema(
             type_header,
             "AcaciaRendererAsset3D",

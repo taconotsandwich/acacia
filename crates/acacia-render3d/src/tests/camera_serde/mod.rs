@@ -169,7 +169,7 @@ field 19 CullingMask
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 20 TargetTexture
   id 8986dae4-f53b-51e9-8267-7a99050fe510
-  type U64
+  type AssetRef { asset_type: Some(DescriptorRef { id: DescriptorId(20d105a3), key: DescriptorKey(\"RenderTextureAsset\") }) }
   display Target Texture
   default None
   attributes []
@@ -204,7 +204,7 @@ table
   ProjectionType = string \"Perspective\"
   RenderType = string \"Base\"
   Renderer = string \"00000000-0000-0000-0000-000000000000\"
-  TargetTexture = int 0
+  TargetTexture = string \"\"
   ViewportHeight = float 1.0
   ViewportWidth = float 1.0
   ViewportX = float 0.0
@@ -426,7 +426,10 @@ fn camera_output_metadata_round_trips() {
         }
     );
     assert_eq!(camera.culling_mask, 0b101);
-    assert_eq!(camera.target_texture, 42);
+    assert_eq!(
+        camera.target_texture, 0,
+        "runtime handles are not authored asset ids"
+    );
     assert_eq!(camera.renderer.asset(), Some(renderer_asset()));
 }
 

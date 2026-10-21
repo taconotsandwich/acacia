@@ -70,7 +70,11 @@ pub fn main_camera3d(world: &World) -> Option<(Entity, Camera3D, GlobalTransform
     let mut selector = MainCameraSelector3D { selected: None };
     world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), Active, ()>(
         |(entity, camera, transform)| {
-            if ExclusiveCamera3D::admits(exclusive.as_ref(), entity) {
+            if ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
+                && acacia_render::render_texture_asset::render_texture_ready::<Camera3D>(
+                    world, entity,
+                )
+            {
                 selector.consider(entity, camera, *transform);
             }
         },
@@ -87,7 +91,12 @@ pub fn render_camera3d(world: &World) -> Option<(Entity, Camera3D, GlobalTransfo
     let current = world
         .get_resource::<CurrentRenderCamera>()
         .and_then(|current| current.entity)
-        .filter(|&entity| ExclusiveCamera3D::admits(exclusive.as_ref(), entity))
+        .filter(|&entity| {
+            ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
+                && acacia_render::render_texture_asset::render_texture_ready::<Camera3D>(
+                    world, entity,
+                )
+        })
         .and_then(|entity| {
             let row = world.query_one::<(&Camera3D, &GlobalTransform3D), Active, ()>(entity)?;
             let (camera, transform) = row.get();

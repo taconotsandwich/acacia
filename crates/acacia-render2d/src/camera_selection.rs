@@ -91,7 +91,9 @@ pub fn active_camera2d(world: &World) -> Option<(Entity, Camera2D)> {
     let exclusive = ExclusiveCamera2D::of(world);
     let mut selector = CameraSelector2D { selected: None };
     world.query_each::<(Entity, &Camera2D), Active, ()>(|(entity, camera)| {
-        if ExclusiveCamera2D::admits(exclusive.as_ref(), entity) {
+        if ExclusiveCamera2D::admits(exclusive.as_ref(), entity)
+            && acacia_render::render_texture_asset::render_texture_ready::<Camera2D>(world, entity)
+        {
             selector.consider(entity, *camera, ());
         }
     });
@@ -109,7 +111,11 @@ pub fn active_camera2d_with_transform(
     let mut selector = CameraSelector2D { selected: None };
     world.query_each::<(Entity, &Camera2D, &GlobalTransform2D), Active, ()>(
         |(entity, camera, transform)| {
-            if ExclusiveCamera2D::admits(exclusive.as_ref(), entity) {
+            if ExclusiveCamera2D::admits(exclusive.as_ref(), entity)
+                && acacia_render::render_texture_asset::render_texture_ready::<Camera2D>(
+                    world, entity,
+                )
+            {
                 selector.consider(entity, *camera, *transform);
             }
         },
@@ -146,7 +152,9 @@ pub(crate) fn current_camera2d_job(world: &World) -> Option<RenderCamera2D> {
 /// `entity` as a `Camera2D` job, if it is an active camera with a transform
 /// that an [`ExclusiveCamera2D`] admits.
 pub(crate) fn camera2d_job(world: &World, entity: Entity) -> Option<RenderCamera2D> {
-    if !ExclusiveCamera2D::admits(ExclusiveCamera2D::of(world).as_ref(), entity) {
+    if !ExclusiveCamera2D::admits(ExclusiveCamera2D::of(world).as_ref(), entity)
+        || !acacia_render::render_texture_asset::render_texture_ready::<Camera2D>(world, entity)
+    {
         return None;
     }
     let row = world.query_one::<(&Camera2D, &GlobalTransform2D), Active, ()>(entity)?;

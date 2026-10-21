@@ -352,6 +352,9 @@ fn collect_asset_refs_from_value(
 ) -> Result<(), String> {
     match field_type {
         desc::FieldType::AssetRef { .. } => {
+            if crate::node_component::asset_reference_is_none(value) {
+                return Ok(());
+            }
             let Some(text) = value.as_str() else {
                 return Err("asset reference field must be an asset id string".to_string());
             };

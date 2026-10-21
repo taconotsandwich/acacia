@@ -26,7 +26,11 @@ pub fn camera2d_render_jobs(world: &World) -> Vec<RenderCamera2D> {
     let mut jobs = Vec::new();
     world.query_each::<(Entity, &Camera2D, &GlobalTransform2D), Active, ()>(
         |(entity, camera, transform)| {
-            if ExclusiveCamera2D::admits(exclusive.as_ref(), entity) {
+            if ExclusiveCamera2D::admits(exclusive.as_ref(), entity)
+                && acacia_render::render_texture_asset::render_texture_ready::<Camera2D>(
+                    world, entity,
+                )
+            {
                 jobs.push(RenderCamera2D {
                     entity,
                     camera: *camera,

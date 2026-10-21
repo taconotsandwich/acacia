@@ -136,7 +136,7 @@ pub struct Camera3D {
     pub viewport: CameraViewport,
     #[node_component(rename = "CullingMask", default = u32::MAX, attribute = "RenderLayers")]
     pub culling_mask: u32,
-    #[node_component(rename = "TargetTexture")]
+    #[node_component(rename = "TargetTexture", group = acacia_render::render_texture_asset::RenderTextureAssetField)]
     pub target_texture: u64,
     #[node_component(rename = "Renderer")]
     pub renderer: Renderer3DId,
@@ -149,6 +149,15 @@ pub fn camera3d_viewports_into(world: &World, viewports: &mut HashMap<Entity, Ca
             viewports.insert(entity, camera.viewport.sanitized());
         }
     });
+}
+
+impl acacia_render::render_texture_asset::RenderTextureCamera for Camera3D {
+    fn target_texture(&self) -> u64 {
+        self.target_texture
+    }
+    fn set_target_texture(&mut self, handle: u64) {
+        self.target_texture = handle;
+    }
 }
 
 pub fn is_camera3d_target(world: &World, target: Entity) -> bool {

@@ -21,6 +21,7 @@ pub mod immediate;
 pub mod pass;
 pub mod pipeline;
 pub mod plugin;
+pub mod render_texture_asset;
 pub mod resource;
 pub mod screen;
 pub mod settings;

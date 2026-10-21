@@ -30,6 +30,7 @@ fn enable_test_engine_package(project_dir: &std::path::Path, package: &str) {
 mod architecture;
 #[path = "asset_history.rs"]
 mod asset_history;
+mod camera_asset_fields;
 mod camera_renderers;
 #[path = "editing.rs"]
 mod editing;

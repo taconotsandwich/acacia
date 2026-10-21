@@ -28,7 +28,7 @@ pub struct EditorPanelSnapshot {
     pub component_descriptors: Vec<ComponentDescriptor>,
     pub script_behaviors: Vec<ScriptBehaviorEntry>,
     pub script_behavior_discovery_error: Option<String>,
-    /// Short names of the harvested data-asset types, in manifest order. Drives the
+    /// Short names of the available data-asset types, in manifest order. Drives the
     /// shell's "New Data Asset" type picker; empty when no schema has been built.
     pub data_asset_types: Vec<String>,
     pub console_entries: Vec<ConsoleEntry>,

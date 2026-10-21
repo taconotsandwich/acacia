@@ -500,6 +500,7 @@ pub(super) fn append_table_fields(
         row.enum_variants = variants;
         row.editable = editable;
         row.hints = FieldHints::of(field);
+        row.asset_type = asset_type_for_field(&field.ty);
         out.push(row);
     }
 }

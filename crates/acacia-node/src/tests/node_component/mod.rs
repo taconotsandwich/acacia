@@ -300,7 +300,11 @@ impl acacia_core::Asset for ProbeAsset {
 fn asset_handle_fields_are_asset_references_on_the_wire() {
     assert_eq!(
         <acacia_loader::Handle<ProbeAsset> as DescriptorField>::descriptor_field_type(),
-        desc::FieldType::AssetRef { asset_type: None }
+        desc::FieldType::AssetRef {
+            asset_type: Some(desc::DescriptorRef::new(
+                desc::DescriptorKey::new("ProbeAsset").unwrap()
+            ))
+        }
     );
 
     let id = AssetId::new();
@@ -314,6 +318,31 @@ fn asset_handle_fields_are_asset_references_on_the_wire() {
 
     let missing = <acacia_loader::Handle<ProbeAsset> as DescriptorField>::descriptor_default();
     assert_eq!(missing.id(), AssetId::NIL);
+}
+
+#[test]
+fn typed_asset_references_keep_their_asset_kind_and_round_trip_ids() {
+    use acacia_core::AssetRef;
+    assert_eq!(
+        AssetRef::<ProbeAsset>::descriptor_field_type(),
+        <acacia_loader::Handle<ProbeAsset> as DescriptorField>::descriptor_field_type()
+    );
+    let id = AssetId::new();
+    let reference = AssetRef::<ProbeAsset>::new(id);
+    let decoded =
+        AssetRef::<ProbeAsset>::decode_field("Probe", "Asset", &reference.encode_field()).unwrap();
+    assert_eq!(decoded.id(), id);
+    let cleared = AssetRef::<ProbeAsset>::decode_field(
+        "Probe",
+        "Asset",
+        &acacia_binary::Value::String(String::new()),
+    )
+    .unwrap();
+    assert!(cleared.is_nil());
+    let zero =
+        AssetRef::<ProbeAsset>::decode_field("Probe", "Asset", &acacia_binary::Value::Integer(0))
+            .unwrap();
+    assert!(zero.is_nil());
 }
 
 /// The editor's reference picker clears a field to the empty string, which
