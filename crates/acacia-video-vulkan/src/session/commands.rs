@@ -3,6 +3,7 @@ use ash::vk::native::{StdVideoDecodeAV1PictureInfo, StdVideoDecodeAV1ReferenceIn
 
 use super::error::{vk_error, SessionError};
 use super::readback::PlaneCopyLayout;
+use crate::barrier::PipelineBarrier2;
 
 #[derive(Clone, Copy)]
 pub(super) struct PictureResourceRecord {
@@ -61,6 +62,7 @@ pub(super) struct DecodeRecord<'a> {
 
 pub(super) struct CommandRecorder<'a> {
     pub(super) device: &'a ash::Device,
+    pub(super) pipeline_barrier2: PipelineBarrier2,
     pub(super) video_queue: &'a ash::khr::video_queue::Device,
     pub(super) video_decode: &'a ash::khr::video_decode_queue::Device,
     pub(super) command_buffer: vk::CommandBuffer,
@@ -189,8 +191,8 @@ impl CommandRecorder<'_> {
         // SAFETY: decode has ended, and this same-layout dependency makes the
         // setup write visible before a later coding scope reads or reuses it.
         unsafe {
-            self.device
-                .cmd_pipeline_barrier2(self.command_buffer, &dependency)
+            self.pipeline_barrier2
+                .record(self.command_buffer, &dependency)
         };
     }
 
@@ -271,8 +273,8 @@ impl CommandRecorder<'_> {
         // SAFETY: each image is private to this session, starts in UNDEFINED,
         // and the synchronization2 barriers cover every declared DPB layer.
         unsafe {
-            self.device
-                .cmd_pipeline_barrier2(self.command_buffer, &dependency)
+            self.pipeline_barrier2
+                .record(self.command_buffer, &dependency)
         };
     }
 
@@ -292,8 +294,8 @@ impl CommandRecorder<'_> {
         // SAFETY: the host write is complete before submission and this barrier
         // covers the exact buffer range consumed by video decode.
         unsafe {
-            self.device
-                .cmd_pipeline_barrier2(self.command_buffer, &dependency)
+            self.pipeline_barrier2
+                .record(self.command_buffer, &dependency)
         };
     }
 
@@ -320,8 +322,8 @@ impl CommandRecorder<'_> {
         // SAFETY: video coding has ended and the barrier covers the same image
         // subresource that decode produced.
         unsafe {
-            self.device
-                .cmd_pipeline_barrier2(self.command_buffer, &to_transfer_dependency);
+            self.pipeline_barrier2
+                .record(self.command_buffer, &to_transfer_dependency);
             self.device.cmd_copy_image_to_buffer(
                 self.command_buffer,
                 resource.image,
@@ -357,8 +359,8 @@ impl CommandRecorder<'_> {
         // SAFETY: the copy command precedes these barriers in the same command
         // buffer; both destination resources and ranges remain alive.
         unsafe {
-            self.device
-                .cmd_pipeline_barrier2(self.command_buffer, &dependency)
+            self.pipeline_barrier2
+                .record(self.command_buffer, &dependency)
         };
     }
 }

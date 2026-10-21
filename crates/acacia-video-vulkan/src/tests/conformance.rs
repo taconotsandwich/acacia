@@ -9,13 +9,14 @@
 
 use std::sync::Arc;
 
+use acacia_gpu::GpuDevice;
 use acacia_video::decode::av1::Av1Backend;
 use acacia_video::decode::registry::{BackendId, BackendRegistry, DecodeBackend};
 use acacia_video_fixtures::conformance::{
     committed_fixtures, BackendRun, ConformanceSuite, BACKEND_TOLERANCES, RAV1D_BACKEND_NAME,
 };
 
-use super::device;
+use super::gpu_or_skip;
 use crate::VulkanBackend;
 
 /// Judge one backend of the hardware-carrying registry over every fixture.
@@ -25,9 +26,9 @@ use crate::VulkanBackend;
 /// until its evidence exists, and evidence produced by turning it on in the
 /// shipping registry would be evidence about a different registry than the one
 /// that ships.
-fn run_forcing(forced: BackendId) -> BackendRun {
+fn run_forcing(device: &GpuDevice, forced: BackendId) -> BackendRun {
     let registry = BackendRegistry::new(vec![
-        Arc::new(VulkanBackend::new(device())) as Arc<dyn DecodeBackend>,
+        Arc::new(VulkanBackend::new(device)) as Arc<dyn DecodeBackend>,
         Arc::new(Av1Backend) as Arc<dyn DecodeBackend>,
     ])
     .expect("Vulkan ahead of the terminal software backend is a valid registry");
@@ -43,7 +44,10 @@ fn run_forcing(forced: BackendId) -> BackendRun {
 
 #[test]
 fn vulkan_conforms_on_every_fixture_it_accepts_and_names_the_ones_it_declines() {
-    let run = run_forcing(BackendId::Vulkan);
+    let Some(device) = gpu_or_skip() else {
+        return;
+    };
+    let run = run_forcing(device, BackendId::Vulkan);
     for verdict in &run.verdicts {
         println!("{verdict}");
     }
@@ -74,7 +78,10 @@ fn vulkan_conforms_on_every_fixture_it_accepts_and_names_the_ones_it_declines() 
 /// so rather than agreeing with whatever the table happens to hold.
 #[test]
 fn the_declared_vulkan_tolerance_is_the_delta_this_hardware_measured() {
-    let run = run_forcing(BackendId::Vulkan);
+    let Some(device) = gpu_or_skip() else {
+        return;
+    };
+    let run = run_forcing(device, BackendId::Vulkan);
     let failures = run.failures().map(ToString::to_string).collect::<Vec<_>>();
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 
@@ -108,7 +115,10 @@ fn the_declared_vulkan_tolerance_is_the_delta_this_hardware_measured() {
 /// refused it.
 #[test]
 fn the_software_backend_decodes_the_same_fixtures_when_selection_skips_the_hardware_one() {
-    let run = run_forcing(BackendId::Av1Software);
+    let Some(device) = gpu_or_skip() else {
+        return;
+    };
+    let run = run_forcing(device, BackendId::Av1Software);
     for verdict in &run.verdicts {
         println!("{verdict}");
     }

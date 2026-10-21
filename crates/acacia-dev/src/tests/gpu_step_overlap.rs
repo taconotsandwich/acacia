@@ -21,7 +21,7 @@ fn no_gpu_source_test_runs_in_two_steps() {
                         .iter()
                         .any(|package| packages.contains(package))
                 })
-                && gpu_host_gate_holds(step)
+                && gpu_hosts::gate_holds(step.host.as_deref())
         })
         .collect::<Vec<_>>();
     let tests = crate::step_catalog::cargo_tests(&inventory, &steps)
@@ -49,9 +49,9 @@ fn no_gpu_source_test_runs_in_two_steps() {
     let mut runners = std::collections::BTreeMap::<(String, String), Vec<&str>>::new();
     let mut reached = std::collections::BTreeSet::new();
     for placement in tree.placements.iter().filter(|placement| {
-        GPU_PROBE_TEST_SOURCE_INVENTORY
-            .iter()
-            .any(|source| placement.file == std::path::Path::new(source))
+        GPU_PROBE_TEST_SOURCE_INVENTORY.iter().any(|source| {
+            gpu_hosts::source_runs_here(source) && placement.file == std::path::Path::new(source)
+        })
     }) {
         let (package, target) = metadata
             .packages
@@ -115,9 +115,14 @@ fn no_gpu_source_test_runs_in_two_steps() {
     // wrong, which would pass every test as unshared.
     let unreached = GPU_PROBE_TEST_SOURCE_INVENTORY
         .iter()
-        .filter(|source| !reached.contains(std::path::Path::new(source)))
+        .filter(|source| {
+            gpu_hosts::source_runs_here(source) && !reached.contains(std::path::Path::new(source))
+        })
         .collect::<Vec<_>>();
-    assert!(unreached.is_empty(), "no step here runs a test of {unreached:?}");
+    assert!(
+        unreached.is_empty(),
+        "no step here runs a test of {unreached:?}"
+    );
     let shared = runners
         .iter()
         .filter(|(_, owners)| owners.len() > 1)

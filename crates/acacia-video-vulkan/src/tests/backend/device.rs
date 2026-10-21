@@ -1,6 +1,6 @@
 use std::ffi::CStr;
 
-use acacia_gpu::{GpuDevice, VulkanInterop};
+use acacia_gpu::{GpuDevice, VideoDecodeProfile, VulkanInterop};
 use ash::vk;
 use ash::vk::native::StdVideoAV1Profile_STD_VIDEO_AV1_PROFILE_MAIN;
 
@@ -14,15 +14,27 @@ pub(super) struct PhysicalDeviceSupport {
     pub(super) minimum_height: u32,
 }
 
+/// What the physical device behind `device` reports for AV1 Main 8-bit 4:2:0
+/// decode, read without the backend under test.
+///
+/// A device whose own profile fact says it decodes AV1 must lend its Vulkan
+/// device to the decoder, so that fact is checked before anything else.
 pub(super) fn physical_device_support(device: &GpuDevice) -> Option<PhysicalDeviceSupport> {
-    let interop = device.vulkan_interop()?;
+    let decodes = device
+        .video_decode_profile_support(VideoDecodeProfile::Av1Main8Bit420)
+        .expect("the renderer device answers the AV1 profile query")
+        == Some(true);
+    let Some(interop) = device.vulkan_interop() else {
+        assert!(
+            !decodes,
+            "the renderer device decodes AV1 Main 8-bit 4:2:0 but lends no Vulkan device to decode it on"
+        );
+        return None;
+    };
     let instance = interop.instance();
     let physical_device = interop.physical_device();
     // SAFETY: the physical-device handle belongs to the renderer's live instance.
     let properties = unsafe { instance.get_physical_device_properties(physical_device) };
-    if properties.api_version < vk::API_VERSION_1_3 {
-        return None;
-    }
     // SAFETY: the physical-device handle belongs to the renderer's live
     // instance, and ash owns the temporary result allocation.
     let Ok(extensions) =
@@ -42,6 +54,16 @@ pub(super) fn physical_device_support(device: &GpuDevice) -> Option<PhysicalDevi
                 .is_ok_and(|name| name == *required)
         })
     }) {
+        return None;
+    }
+    // Vulkan Video depends on synchronization2: core from Vulkan 1.3, an
+    // extension before it.
+    let synchronization2_extension = extensions.iter().any(|extension| {
+        extension
+            .extension_name_as_c_str()
+            .is_ok_and(|name| name == ash::khr::synchronization2::NAME)
+    });
+    if properties.api_version < vk::API_VERSION_1_3 && !synchronization2_extension {
         return None;
     }
     let required_instance_procedures = [

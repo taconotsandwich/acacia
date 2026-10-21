@@ -27,6 +27,7 @@ pub(crate) use self::readback::DecodedPlanes;
 use self::readback::PlaneCopyLayout;
 use self::resources::{BufferResource, ImageResource};
 use crate::av1::ReferenceSlots;
+use crate::barrier::PipelineBarrier2;
 use crate::probe::{OutputMode, ProbeSupport};
 
 const REFERENCE_NAME_COUNT: usize = 8;
@@ -64,6 +65,7 @@ pub(crate) struct Session {
     interop: VulkanInterop,
     video_queue: ash::khr::video_queue::Device,
     video_decode: ash::khr::video_decode_queue::Device,
+    pipeline_barrier2: PipelineBarrier2,
     support: ProbeSupport,
     request: VideoSessionRequest,
     // Multi-planar 4:2:0 images require even allocation dimensions, while AV1
@@ -103,6 +105,7 @@ impl Session {
         let video_queue = ash::khr::video_queue::Device::new(interop.instance(), interop.device());
         let video_decode =
             ash::khr::video_decode_queue::Device::new(interop.instance(), interop.device());
+        let pipeline_barrier2 = PipelineBarrier2::load(&interop);
         // SAFETY: the physical device belongs to this live instance.
         let properties = unsafe {
             interop
@@ -113,6 +116,7 @@ impl Session {
             interop,
             video_queue,
             video_decode,
+            pipeline_barrier2,
             support,
             request,
             image_extent,
@@ -344,6 +348,7 @@ impl Session {
     fn recorder(&self) -> CommandRecorder<'_> {
         CommandRecorder {
             device: self.interop.device(),
+            pipeline_barrier2: self.pipeline_barrier2,
             video_queue: &self.video_queue,
             video_decode: &self.video_decode,
             command_buffer: self.command_buffer,

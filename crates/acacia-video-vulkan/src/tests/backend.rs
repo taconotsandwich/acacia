@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use acacia_gpu::GpuDevice;
 use acacia_video::decode::av1::Av1Backend;
 use acacia_video::decode::registry::{
     BackendId, BackendPolicy, BackendRegistry, DeclineReason, DecodeBackend, DecodeOptions,
@@ -9,11 +10,39 @@ use acacia_video::decode::{FramePayload, VideoDecoder, VideoError, VideoFrame};
 use acacia_video::{Demuxer, MemorySource, VideoCodec};
 
 use self::device::{physical_device_support, PhysicalDeviceSupport};
-use super::device;
+use super::gpu_or_skip;
 use crate::probe::DpbLayout;
 use crate::VulkanBackend;
 
 mod device;
+
+#[test]
+fn the_native_decode_device_exposes_its_logical_synchronization2_command() {
+    let Some(device) = gpu_or_skip() else {
+        return;
+    };
+    let interop = device.vulkan_interop().expect("the native Vulkan device");
+    if interop.queue_family_index().is_none() {
+        return;
+    }
+    let expected = if interop.api_version() >= ash::vk::API_VERSION_1_3 {
+        c"vkCmdPipelineBarrier2"
+    } else {
+        assert!(interop.has_device_extension(ash::khr::synchronization2::NAME));
+        c"vkCmdPipelineBarrier2KHR"
+    };
+    assert_eq!(
+        crate::barrier::PipelineBarrier2::command_name(&interop),
+        Some(expected)
+    );
+    // SAFETY: this read-only query borrows the retained logical device.
+    let command = unsafe {
+        interop
+            .instance()
+            .get_device_proc_addr(interop.device().handle(), expected.as_ptr())
+    };
+    assert!(command.is_some(), "the logical device exposes {expected:?}");
+}
 
 const TINY_WEBM: &[u8] =
     include_bytes!("../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_opus.webm");
@@ -25,11 +54,15 @@ const HARDWARE_WEBM: &[u8] =
 /// Say out loud which adapter the renderer picked and whether it can decode
 /// AV1, so a run that took the no-hardware path is legible as unrun evidence
 /// rather than reading as a passing hardware test.
-fn report_host(test: &str, expected_layout: Option<DpbLayout>, selected_layout: Option<DpbLayout>) {
-    let adapter = device().adapter_info();
+fn report_host(
+    test: &str,
+    device: &GpuDevice,
+    expected_layout: Option<DpbLayout>,
+    selected_layout: Option<DpbLayout>,
+) {
+    let adapter = device.adapter_info();
     eprintln!(
-        "{test}: adapter '{}' class {:?}, AV1 decode capability {}; expected DPB layout {}, selected DPB layout {}",
-        adapter.name,
+        "{test}: adapter class {:?}, AV1 decode capability {}; expected DPB layout {}, selected DPB layout {}",
         adapter.device_class,
         if expected_layout.is_some() {
             "present, exercising the hardware path"
@@ -75,7 +108,6 @@ fn assert_device_reason_names_the_failed_check(reason: &str) {
         "VK_KHR_video_decode_av1",
         "VK_QUEUE_VIDEO_DECODE_BIT_KHR",
         "AV1 Main 8-bit 4:2:0",
-        "core Vulkan 1.3",
         "synchronization2",
         "logical device",
         "video queue",
@@ -103,11 +135,14 @@ fn assert_device_reason_names_the_failed_check(reason: &str) {
 
 #[test]
 fn the_probe_accepts_supported_hardware_or_names_the_missing_vulkan_capability() {
-    let backend = VulkanBackend::new(device());
-    let expected = physical_device_support(device());
+    let Some(device) = gpu_or_skip() else {
+        return;
+    };
+    let backend = VulkanBackend::new(device);
+    let expected = physical_device_support(device);
     let expected_layout = expected.map(|support| support.dpb_layout);
     let selected_layout = backend.selected_dpb_layout();
-    report_host("probe", expected_layout, selected_layout);
+    report_host("probe", device, expected_layout, selected_layout);
     let fixture = expected.map_or(TINY_WEBM, |_| HARDWARE_WEBM);
     match (expected, backend.probe(&request(fixture, true))) {
         (Some(expected), Ok(())) => {
@@ -129,11 +164,14 @@ fn the_probe_accepts_supported_hardware_or_names_the_missing_vulkan_capability()
 
 #[test]
 fn decoding_is_complete_on_supported_hardware_and_open_declines_cleanly_without_it() {
-    let backend = Arc::new(VulkanBackend::new(device()));
-    let expected = physical_device_support(device());
+    let Some(device) = gpu_or_skip() else {
+        return;
+    };
+    let backend = Arc::new(VulkanBackend::new(device));
+    let expected = physical_device_support(device);
     let expected_layout = expected.map(|support| support.dpb_layout);
     let selected_layout = backend.selected_dpb_layout();
-    report_host("decode", expected_layout, selected_layout);
+    report_host("decode", device, expected_layout, selected_layout);
     if let Some(expected) = expected {
         let request = request(HARDWARE_WEBM, true);
         assert_eq!((request.width, request.height), (256, 256));
