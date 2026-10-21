@@ -118,7 +118,7 @@ fn cam_uniform_matches_cam_position() {
 }
 
 #[test]
-fn lighting_reconstructs_world_positions_from_offset_target_uvs() {
+fn lighting_reconstructs_world_positions_over_the_target_or_the_cameras_viewport() {
     use glam::Vec2;
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
@@ -147,19 +147,26 @@ fn lighting_reconstructs_world_positions_from_offset_target_uvs() {
     );
     run_system(&mut world);
     let vp = world.resource::<LightViewport2D>();
-    let [cx, cy, hw, hh] = vp.cam_uniform;
-    for point in [
-        Vec2::new(100.0, 160.0),
-        Vec2::new(300.0, 320.0),
-        Vec2::new(500.0, 480.0),
-    ] {
-        let lighting_world = Vec2::new(
-            cx + (point.x / 800.0 * 2.0 - 1.0) * hw,
-            cy + (1.0 - point.y / 640.0 * 2.0) * hh,
-        );
-        let projected_world =
-            crate::screen_to_world(&camera, position, point, &screen, &PixelsPerUnit(100.0));
-        assert!((lighting_world - projected_world).length() < 0.001);
+    // A pass lights all of the target, or just the camera's viewport.
+    let own = vp.viewport.pixel_rect(800, 640);
+    for rect in [(0, 0, 800, 640), (own.x, own.y, own.width, own.height)] {
+        let [cx, cy, hw, hh] = vp.uniform_over(800, 640, rect);
+        let (x, y, width, height) = (rect.0 as f32, rect.1 as f32, rect.2 as f32, rect.3 as f32);
+        for point in [
+            Vec2::new(100.0, 160.0),
+            Vec2::new(300.0, 320.0),
+            Vec2::new(500.0, 480.0),
+        ] {
+            let uv = Vec2::new((point.x - x) / width, (point.y - y) / height);
+            let lighting_world =
+                Vec2::new(cx + (uv.x * 2.0 - 1.0) * hw, cy + (1.0 - uv.y * 2.0) * hh);
+            let projected_world =
+                crate::screen_to_world(&camera, position, point, &screen, &PixelsPerUnit(100.0));
+            assert!(
+                (lighting_world - projected_world).length() < 0.001,
+                "{rect:?} at {point}: {lighting_world} rather than {projected_world}"
+            );
+        }
     }
     assert!((vp.world_rect[2] - vp.world_rect[0] - 4.0).abs() < 0.001);
     assert!((vp.world_rect[3] - vp.world_rect[1] - 3.2).abs() < 0.001);

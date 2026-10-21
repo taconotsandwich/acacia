@@ -56,7 +56,7 @@ fn prepare_lights_2d_no_op_without_gpu() {
 fn make_viewport(min_x: f32, min_y: f32, max_x: f32, max_y: f32) -> LightViewport2D {
     LightViewport2D {
         world_rect: [min_x, min_y, max_x, max_y],
-        cam_uniform: [0.0; 4],
+        ..Default::default()
     }
 }
 

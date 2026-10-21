@@ -85,20 +85,9 @@ pub fn prepare_light2d_viewport_system(
     let half_h = (rect.max.y - rect.min.y) * 0.5;
 
     viewport.world_rect = [rect.min.x, rect.min.y, rect.max.x, rect.max.y];
-    // The lighting pass samples full-target UVs, while the world pass fills
-    // only the camera's pixel viewport. Express that UV mapping as an
-    // equivalent full-target camera; culling keeps the actual world bounds.
-    let pixels = cam.viewport().pixel_rect(screen.width, screen.height);
-    let full_half_w = half_w * screen.width.max(1) as f32 / pixels.width as f32;
-    let full_half_h = half_h * screen.height.max(1) as f32 / pixels.height as f32;
-    let center_x = (pixels.x as f32 + pixels.width as f32 * 0.5) / screen.width.max(1) as f32;
-    let center_y = (pixels.y as f32 + pixels.height as f32 * 0.5) / screen.height.max(1) as f32;
-    viewport.cam_uniform = [
-        cam_pos.x + (1.0 - 2.0 * center_x) * full_half_w,
-        cam_pos.y + (2.0 * center_y - 1.0) * full_half_h,
-        full_half_w,
-        full_half_h,
-    ];
+    // The lighting pass maps this onto the part of the target it lights.
+    viewport.cam_uniform = [cam_pos.x, cam_pos.y, half_w, half_h];
+    viewport.viewport = cam.viewport();
 }
 
 /// Register the viewport-prep system into `PreRender` under the label

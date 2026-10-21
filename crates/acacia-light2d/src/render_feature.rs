@@ -93,6 +93,16 @@ impl RenderFeature for LightRenderFeature2D {
         let target: &str = &self.target;
         let shader_package =
             crate::shader_package::variant(world, "light2d", light2d_defines(format));
+        // The pass lights the part of the output the graph renders: all of an
+        // intermediate target, which holds just that part, or that part of
+        // the output itself.
+        let native = graph.native_output_rect();
+        let output_rect =
+            (self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT).then_some(native);
+        let camera = world
+            .get_resource::<LightViewport2D>()
+            .zip(output_extent(graph, world))
+            .map(|(viewport, (width, height))| viewport.uniform_over(width, height, native));
 
         graph.add_pass("light2d", move |b| {
             b.read("sprite_color");
@@ -106,11 +116,8 @@ impl RenderFeature for LightRenderFeature2D {
                     return;
                 };
 
-                let Some(viewport) = world
-                    .get_resource::<LightViewport2D>()
-                    .map(|viewport| *viewport)
-                else {
-                    tracing::warn!("light2d: LightViewport2D missing; skipping pass");
+                let Some(camera) = camera else {
+                    tracing::warn!("light2d: LightViewport2D or the output missing; skipping pass");
                     return;
                 };
 
@@ -179,7 +186,7 @@ impl RenderFeature for LightRenderFeature2D {
                     sprite_color_view,
                     sprite_normal_view,
                     shadow_map_view,
-                    &view_buffer,
+                    camera,
                     format,
                 ) else {
                     tracing::warn!("light2d: failed to build draw resources");
@@ -187,6 +194,10 @@ impl RenderFeature for LightRenderFeature2D {
                 };
 
                 let pass = ctx.pass();
+                if let Some((x, y, width, height)) = output_rect {
+                    pass.set_viewport(x as f32, y as f32, width as f32, height as f32, 0.0, 1.0);
+                    pass.set_scissor_rect(x, y, width, height);
+                }
                 pass.set_pipeline(&draw.pipeline);
                 pass.set_bind_group(0, &draw.sprite_bind_group, &[]);
                 pass.set_bind_group(1, light_bg, &[]);
@@ -195,6 +206,14 @@ impl RenderFeature for LightRenderFeature2D {
             });
         });
     }
+}
+
+/// The size of the graph's output, the target the camera renders to.
+fn output_extent(graph: &RenderGraph, world: &World) -> Option<(u32, u32)> {
+    let texture = graph.imported_texture(acacia_render::FRAME_TARGET_GRAPH_OUTPUT)?;
+    let textures = world.get_resource::<acacia_gpu::TextureStore>()?;
+    let texture = textures.texture(texture).ok()?;
+    Some((texture.width(), texture.height()))
 }
 
 /// The defines the lighting pass compiles with for a `format` target: the lit

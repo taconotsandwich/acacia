@@ -5,7 +5,7 @@
 use acacia_app::App;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, TextureFormat, TextureHandle};
-use acacia_light2d::{AmbientLight2D, LightPlugin2D};
+use acacia_light2d::{AmbientLight2D, LightPlugin2D, PointLight2D};
 use acacia_render::{CameraClearMode, RenderPipeline};
 use acacia_render2d::{Rect2, Sprite, SpriteRenderer};
 use acacia_shader_aot::CrateRegistry;
@@ -15,7 +15,7 @@ use super::super::render2d_frame::{
     add_render2d_plugins, atlas, loaded, render2d_resources, RENDER2D_REGISTRIES, SIZE,
 };
 use super::post_chain::{linear_to_srgb, srgb_to_linear};
-use super::{camera, camera_app_from, render, spawn_camera};
+use super::{assert_pixels, camera, camera_app_from, render, spawn_camera};
 
 /// An sRGB grey, as an atlas texel.
 const GREY: u8 = 128;
@@ -28,6 +28,45 @@ const WINDOW_FORMATS: [TextureFormat; 2] =
 /// A 2D app with 2D lighting and a sprite of [`GREY`] covering the view of
 /// its one `Camera2D`, rendering into a 64x64 window of `format`.
 fn lit_app(gpu: &GpuDevice, format: TextureFormat) -> (App, TextureHandle) {
+    let (mut app, output) = lit_app_without_camera(gpu, format);
+    spawn_full_camera(&mut app);
+    (app, output)
+}
+
+/// A `Camera2D` that sees world [-32, 32] on both axes in all of the window.
+fn spawn_full_camera(app: &mut App) {
+    spawn_camera(
+        app,
+        camera(
+            0,
+            [0.0, 0.0, 1.0, 1.0],
+            CameraClearMode::SolidColor,
+            [0.0, 0.0, 0.0, 1.0],
+        ),
+        Vec2::ZERO,
+    );
+}
+
+/// [`lit_app`] with no camera yet.
+fn lit_app_without_camera(gpu: &GpuDevice, format: TextureFormat) -> (App, TextureHandle) {
+    let (mut app, output) = lit_scene(gpu, format);
+    let atlas = atlas(&mut app, gpu, [GREY, GREY, GREY, 255]);
+    let sprite = loaded(Sprite::from_atlas(
+        atlas,
+        Rect2::new(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+        Vec2::splat(0.5),
+        1.0,
+    ));
+    let entity = app.world.spawn();
+    app.world.add_component(entity, SpriteRenderer::new(sprite));
+    app.world
+        .add_component(entity, GlobalTransform2D::default());
+    (app, output)
+}
+
+/// A 2D app with 2D lighting, nothing to draw and no camera, rendering into a
+/// 64x64 window of `format`.
+fn lit_scene(gpu: &GpuDevice, format: TextureFormat) -> (App, TextureHandle) {
     let registries: Vec<CrateRegistry> = RENDER2D_REGISTRIES
         .iter()
         .copied()
@@ -43,29 +82,7 @@ fn lit_app(gpu: &GpuDevice, format: TextureFormat) -> (App, TextureHandle) {
     app.add_resource(BindGroupStore::new());
     app.add_plugin(LightPlugin2D);
     add_render2d_plugins(&mut app);
-    let atlas = atlas(&mut app, gpu, [GREY, GREY, GREY, 255]);
-    let sprite = loaded(Sprite::from_atlas(
-        atlas,
-        Rect2::new(Vec2::ZERO, Vec2::splat(SIZE as f32)),
-        Vec2::splat(0.5),
-        1.0,
-    ));
-    let entity = app.world.spawn();
-    app.world.add_component(entity, SpriteRenderer::new(sprite));
-    app.world
-        .add_component(entity, GlobalTransform2D::default());
-    let (mut app, output) = camera_app_from(gpu, app, format);
-    spawn_camera(
-        &mut app,
-        camera(
-            0,
-            [0.0, 0.0, 1.0, 1.0],
-            CameraClearMode::SolidColor,
-            [0.0, 0.0, 0.0, 1.0],
-        ),
-        Vec2::ZERO,
-    );
-    (app, output)
+    camera_app_from(gpu, app, format)
 }
 
 /// The byte a window stores for [`GREY`] lit by `light`, a linear factor.
@@ -120,5 +137,75 @@ fn a_2d_light_scales_the_linear_light_of_a_sprite_in_every_window() {
         let pixels = render(&mut app, &gpu, output);
 
         assert_middle(&pixels, format, lit_grey(0.5));
+    }
+}
+
+/// The column of the brightest pixel in row `y` of `pixels`, from `start` on.
+fn brightest_column(pixels: &[u8], y: u32, start: u32) -> u32 {
+    (start..SIZE)
+        .max_by_key(|&x| {
+            let red = pixels[((y * SIZE + x) * 4) as usize];
+            // The first of equally bright pixels.
+            (red, std::cmp::Reverse(x))
+        })
+        .unwrap()
+}
+
+#[test]
+fn a_lit_camera2d_lights_only_its_viewport_and_places_its_lights_there() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    const BLUE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
+    const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
+    // The lit camera clears the whole window when it renders first, and
+    // only its viewport after a camera that drew the rest.
+    for camera_before in [false, true] {
+        let (mut app, output) = lit_app_without_camera(&gpu, TextureFormat::Rgba8UnormSrgb);
+        if camera_before {
+            // Sees nothing of the sprite.
+            spawn_camera(
+                &mut app,
+                camera(0, [0.0, 0.0, 1.0, 1.0], CameraClearMode::SolidColor, BLUE),
+                Vec2::splat(1000.0),
+            );
+        }
+        // The right half of the window, seeing world x in [-16, 16].
+        spawn_camera(
+            &mut app,
+            camera(1, [0.5, 0.0, 0.5, 1.0], CameraClearMode::SolidColor, RED),
+            Vec2::ZERO,
+        );
+        // Lights world x in [-16, 0], centred on the window column 40.
+        let light = app.world.spawn();
+        app.world.add_component(
+            light,
+            PointLight2D {
+                radius: 8.0,
+                ..Default::default()
+            },
+        );
+        app.world.add_component(
+            light,
+            GlobalTransform2D {
+                position: Vec2::new(-8.0, 0.0),
+                ..Default::default()
+            },
+        );
+
+        let pixels = render(&mut app, &gpu, output);
+
+        let left = if camera_before {
+            [0, 0, 255, 255]
+        } else {
+            [255, 0, 0, 255]
+        };
+        // The light reaches no sprite at world x = 8.
+        assert_pixels(&pixels, &[(16, 32, left), (56, 32, [0, 0, 0, 255])]);
+        let brightest = brightest_column(&pixels, 32, SIZE / 2);
+        assert!(
+            (39..=40).contains(&brightest),
+            "camera before: {camera_before}: the light is brightest at column {brightest}"
+        );
     }
 }
