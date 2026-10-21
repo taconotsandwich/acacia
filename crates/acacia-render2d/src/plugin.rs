@@ -39,6 +39,7 @@ impl Plugin for SpritePlugin {
         app.world
             .register_component::<GlobalTransform2D>("GlobalTransform2D");
         app.world.register_component::<Camera2D>("Camera2D");
+        crate::camera_viewports::register(app);
         app.world.register_component::<YSort>("YSort");
         app.world
             .register_component::<IsometricSort>("IsometricSort");

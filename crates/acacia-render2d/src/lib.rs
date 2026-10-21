@@ -25,6 +25,8 @@ pub mod camera_jobs;
 #[cfg(feature = "render")]
 pub mod camera_selection;
 #[cfg(feature = "render")]
+mod camera_viewports;
+#[cfg(feature = "render")]
 pub mod effective_sprite;
 #[cfg(feature = "ffi")]
 pub mod ffi;
@@ -152,10 +154,7 @@ pub use sprite_asset::{
     SpriteWrap, StoredAtlasEntry, StoredSprite, StoredSpriteMesh, StoredTextureAtlas, TextureAtlas,
 };
 #[cfg(feature = "ui-integration")]
-pub use ui_integration::{
-    camera2d_ui_viewports_into, is_camera2d_target, register_ui_integration,
-    resolve_sprite_ui_image,
-};
+pub use ui_integration::{register_ui_integration, resolve_sprite_ui_image};
 pub use units::{PixelsPerUnit, DEFAULT_PIXELS_PER_UNIT};
 #[cfg(feature = "render")]
 pub use view_uniform::{build_view_projection, SpriteViewBuffer};

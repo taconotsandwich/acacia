@@ -358,7 +358,7 @@ impl RenderFeature for RenderFeature2D {
                         let Some((output_width, output_height)) = output else {
                             return;
                         };
-                        let Some(rect) = camera2d_pass_rect(
+                        let Some(rect) = camera_pass_rect(
                             camera
                                 .camera
                                 .viewport()

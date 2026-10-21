@@ -3,8 +3,8 @@ use acacia_ecs::{GlobalTransform2D, World};
 use acacia_gpu::api::Color;
 use acacia_render::camera::Renderer2DId;
 use acacia_render::{
-    CameraClearMode, CameraSourceKind, CameraViewport, CameraViewportPixels, CurrentRenderCamera,
-    CurrentRenderView, InterleavedCameraJobs, RenderOutputDescriptor, RenderViewSpace,
+    CameraClearMode, CameraSourceKind, CameraViewport, CurrentRenderCamera, CurrentRenderView,
+    InterleavedCameraJobs, RenderOutputDescriptor, RenderViewSpace,
 };
 use glam::{Mat4, Quat, Vec2, Vec3};
 
@@ -207,39 +207,6 @@ fn a_skybox_camera2d_clears_with_its_background() {
 }
 
 #[test]
-fn camera2d_pass_rect_maps_the_camera_viewport_into_the_pass_target() {
-    let right_half = CameraViewportPixels {
-        x: 32,
-        y: 0,
-        width: 32,
-        height: 64,
-    };
-    let rect = |x, y, width, height| CameraViewportPixels {
-        x,
-        y,
-        width,
-        height,
-    };
-
-    assert_eq!(
-        camera2d_pass_rect(right_half, (0, 0, 64, 64), None),
-        Some(right_half)
-    );
-    assert_eq!(
-        camera2d_pass_rect(right_half, (0, 0, 64, 64), Some((32, 32))),
-        Some(rect(16, 0, 16, 32))
-    );
-    assert_eq!(
-        camera2d_pass_rect(right_half, (32, 0, 32, 64), Some((32, 64))),
-        Some(rect(0, 0, 32, 64))
-    );
-    assert_eq!(
-        camera2d_pass_rect(rect(0, 0, 16, 16), (32, 0, 32, 64), Some((32, 64))),
-        None
-    );
-}
-
-#[test]
 fn the_2d_layer_draws_from_the_view_of_the_output_being_rendered() {
     let mut world = world();
     let rendered = spawn_camera(
@@ -392,24 +359,26 @@ fn a_camera2d_with_a_target_texture_renders_into_it() {
 }
 
 #[test]
-fn each_camera2d_output_carries_its_zone_position_and_layers() {
-    let mut world = world();
-    let position = Vec2::new(3.0, -4.0);
-    let entity = spawn_camera(
-        &mut world,
+fn camera2d_viewports_are_available_without_ui_images() {
+    let mut app = acacia_app::App::new();
+    app.add_plugin(crate::SpritePlugin);
+    let camera = app.world.spawn();
+    app.world.add_component(
+        camera,
         Camera2D {
-            zone_layers: 0b1010,
+            viewport: [0.5, 0.0, 0.5, 1.0],
             ..Default::default()
         },
-        position,
     );
-    let jobs = camera2d_render_jobs(&world);
-    assert_eq!(jobs.len(), 1);
-    assert_eq!(jobs[0].entity, entity);
-    let output = output(&jobs[0], true, true);
+    let mut viewports = std::collections::HashMap::new();
+    acacia_render::collect_camera_viewports(&app.world, &mut viewports);
     assert_eq!(
-        output.zone_point,
-        Some(acacia_render::ZonePoint::Point2D(position))
+        viewports.get(&camera),
+        Some(&acacia_render::CameraViewport {
+            x: 0.5,
+            width: 0.5,
+            ..acacia_render::CameraViewport::FULL
+        })
     );
-    assert_eq!(output.zone_layers, 0b1010);
+    assert!(acacia_render::is_camera_target(&app.world, camera));
 }

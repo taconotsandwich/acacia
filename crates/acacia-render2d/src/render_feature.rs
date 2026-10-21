@@ -28,6 +28,7 @@ use acacia_ecs::world::World;
 use acacia_ecs::RenderLayers;
 use acacia_gpu::TextureHandle;
 use acacia_loader::Handle;
+use acacia_render::camera_pass_rect;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
@@ -35,7 +36,7 @@ use glam::Vec2;
 
 use crate::atlas_upload::SpriteAtlasTextures;
 use crate::camera2d::{camera2d_clear_color, camera2d_target_size, viewport_rect, PixelsPerUnit};
-use crate::camera_jobs::{camera2d_clears_color, camera2d_pass_rect};
+use crate::camera_jobs::camera2d_clears_color;
 use crate::camera_selection::{
     active_render_camera2d, current_camera2d_job, output_color_scale, render2d_view, Render2DView,
 };

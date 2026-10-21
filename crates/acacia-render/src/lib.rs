@@ -1,6 +1,7 @@
 pub mod allocator;
 pub mod builder;
 pub mod camera;
+mod camera_rect;
 pub mod camera_source;
 pub mod capabilities;
 pub mod compile;
@@ -40,6 +41,7 @@ pub use camera::{
     CameraViewportProvider, CameraViewportProviders, CurrentRenderCamera, CurrentRenderView,
     RenderViewSpace, Renderer2DId, Renderer3DId,
 };
+pub use camera_rect::camera_pass_rect;
 pub use camera_source::CameraSourceKind;
 pub use capabilities::MultiviewSupport;
 pub use compile::{CompiledGraph, ResourceLifetime};
