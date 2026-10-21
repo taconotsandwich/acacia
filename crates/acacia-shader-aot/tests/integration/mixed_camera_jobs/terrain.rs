@@ -2,16 +2,18 @@
 
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_6};
 
-use acacia_app::App;
+use acacia_app::{App, FrameExecution};
 use acacia_core::AssetId;
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::GlobalTransform3D;
-use acacia_gpu::GpuDevice;
+use acacia_gpu::{
+    GpuDevice, RenderTextureFormat, RenderTextureRegistry, TextureFormat, TextureStore,
+};
 use acacia_light3d::DirectionalLight3D;
 use acacia_material::{MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
-use acacia_render::RenderPipeline;
-use acacia_render3d::{MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_render::{FrameTargetDescriptor, FrameTargetKind, RenderPipeline};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
 use acacia_shader::ShaderVariantSet;
 use acacia_terrain::tile_loader::rebuild_derived_tile_data;
 use acacia_terrain::{
@@ -116,12 +118,17 @@ fn add_terrain(app: &mut App, clipmap_base_resolution: u32) {
 /// target filled with green.
 fn overlay_image(gpu: &GpuDevice, terrain: Extra) -> Vec<u8> {
     let (mut app, target, _, _) = world_space_app(gpu, 1, glowing_blue(), terrain);
+    show_lod_overlay_only(&mut app);
+    fill_green(&app, &target, gpu);
+    render(&mut app, &target, gpu)
+}
+
+/// Turns the terrain's LOD overlay on and its G-buffer pass off.
+fn show_lod_overlay_only(app: &mut App) {
     app.world.resource_mut::<TerrainDebugSettings>().lod_overlay = true;
     app.world
         .resource_mut::<RenderPipeline>()
         .set_feature_enabled("acacia::terrain_gbuffer", false);
-    fill_green(&app, &target, gpu);
-    render(&mut app, &target, gpu)
 }
 
 #[test]
@@ -166,6 +173,61 @@ fn a_terrain_draws_its_lod_overlay() {
 #[test]
 fn a_terrain_past_the_largest_base_resolution_draws_at_the_largest() {
     check_lod_overlay(OVERSIZED_TERRAIN);
+}
+
+#[test]
+fn the_terrain_lod_overlay_draws_into_a_render_texture_of_another_format() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, _, camera3d, _) = world_space_app(&gpu, 1, glowing_blue(), TERRAIN);
+    show_lod_overlay_only(&mut app);
+    // A window in BGRA, as a swapchain often is, and the camera drawing into
+    // an RGBA render texture instead.
+    let window = FrameTargetDescriptor::new(
+        FrameTargetKind::Swapchain,
+        "bgra_window",
+        SIZE,
+        SIZE,
+        TextureFormat::Bgra8UnormSrgb,
+    )
+    .create(&gpu, app.world.resource_mut::<TextureStore>());
+    app.add_resource(window);
+    let mut render_textures = RenderTextureRegistry::new();
+    let render_texture = render_textures
+        .create_with_gpu(
+            SIZE,
+            SIZE,
+            RenderTextureFormat::Default,
+            &gpu,
+            app.world.resource_mut::<TextureStore>(),
+        )
+        .expect("a render texture");
+    app.world.insert_resource(render_textures);
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .target_texture = render_texture.to_bits();
+
+    app.run_frame(FrameExecution::UpdateAndRender);
+
+    let texture = app
+        .world
+        .resource::<RenderTextureRegistry>()
+        .get(render_texture)
+        .and_then(|target| target.color_texture)
+        .expect("the render texture's colour target");
+    let textures = app.world.resource::<TextureStore>();
+    let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
+        &gpu,
+        textures.texture(texture).unwrap(),
+        SIZE,
+        SIZE,
+    ));
+    let got = below_middle(&pixels);
+    // The finest band of the overlay, in the texture's sRGB.
+    let want = Pixel::Is([249, 149, 149, 255]);
+    assert!(want.matches(got), "got {got:?}, want {want:?}");
 }
 
 #[test]

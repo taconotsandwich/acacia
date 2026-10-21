@@ -164,7 +164,8 @@ impl RenderFeature for TerrainGBufferFeature {
 enum TerrainPassKind {
     GBuffer,
     Shadow,
-    Debug,
+    /// The LOD overlay, drawn into an output of this format.
+    Debug(TextureFormat),
 }
 
 fn frustum_for_pass(
@@ -174,7 +175,7 @@ fn frustum_for_pass(
 ) -> Option<Frustum> {
     match kind {
         TerrainPassKind::Shadow => shadow_view_proj.map(Frustum::from_view_proj),
-        TerrainPassKind::GBuffer | TerrainPassKind::Debug => active_camera_frustum(world),
+        TerrainPassKind::GBuffer | TerrainPassKind::Debug(_) => active_camera_frustum(world),
     }
 }
 
@@ -220,11 +221,16 @@ fn draw_terrain_passes(
     let frustum = frustum_for_pass(world, kind, shadow_view_proj);
 
     let pipeline = match kind {
-        TerrainPassKind::GBuffer => &resources.gbuffer_pipeline,
-        TerrainPassKind::Shadow => &resources.shadow_pipeline,
-        TerrainPassKind::Debug => &resources.debug_pipeline,
+        TerrainPassKind::GBuffer => resources.gbuffer_pipeline.clone(),
+        TerrainPassKind::Shadow => resources.shadow_pipeline.clone(),
+        TerrainPassKind::Debug(color_format) => {
+            let Some(pipeline) = resources.debug_pipeline_for(gpu, color_format) else {
+                return;
+            };
+            pipeline
+        }
     };
-    context.pass().set_pipeline(pipeline);
+    context.pass().set_pipeline(&pipeline);
     let view_bg = view_bind_group_override.unwrap_or(&resources.view_bind_group);
     context.pass().set_bind_group(0, view_bg, &[]);
 

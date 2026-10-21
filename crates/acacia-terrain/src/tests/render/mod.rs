@@ -122,6 +122,13 @@ fn debug_lod_feature_respects_settings() {
 
     let mut enabled = World::new();
     enabled.insert_resource(TerrainDebugSettings { lod_overlay: true });
+    enabled.insert_resource(acacia_render::FrameTarget::imported(
+        acacia_render::FrameTargetKind::Test,
+        acacia_gpu::TextureHandle::PLACEHOLDER,
+        1280,
+        720,
+        TextureFormat::Rgba8UnormSrgb,
+    ));
     assert_eq!(debug_lod_passes(&enabled), 2);
 
     // Without an output to draw over, the overlay adds nothing.
@@ -148,7 +155,12 @@ fn feature_ids_are_stable_and_distinct() {
         Frustum::from_view_proj(shadow_view_proj).planes
     );
     assert!(frustum_for_pass(&world, TerrainPassKind::GBuffer, None).is_none());
-    assert!(frustum_for_pass(&world, TerrainPassKind::Debug, None).is_none());
+    assert!(frustum_for_pass(
+        &world,
+        TerrainPassKind::Debug(TextureFormat::Rgba8UnormSrgb),
+        None
+    )
+    .is_none());
 }
 
 #[test]
