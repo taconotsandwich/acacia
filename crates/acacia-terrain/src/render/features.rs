@@ -34,16 +34,9 @@ impl RenderFeature for TerrainShadowFeature {
         }
         let _ = world;
         graph.add_pass(TERRAIN_SHADOW_PASS, |b| {
-            // The atlas is already declared by the mesh shadow pass as a
-            // depth target. Attach it as a *depth* attachment that loads
-            // (preserves) the mesh contribution so terrain depth
-            // accumulates into the same texture. `read_depth` gives the
-            // load-not-clear depth-stencil binding the depth-only shadow
-            // pipeline needs — `write_to` would (incorrectly) bind the
-            // `Depth32Float` atlas as a color attachment, which fails wgpu
-            // validation ("not a color format") the moment this pass
-            // actually executes against a real adapter.
-            b.read_depth(resources::SHADOW_ATLAS);
+            // Reuse the mesh atlas as a depth writer so the graph keeps this
+            // contribution live and loads the depth already written by meshes.
+            b.write_depth(resources::SHADOW_ATLAS, TextureFormat::Depth32Float);
             b.set_execute_with_world(|ctx, world, res| {
                 let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
                     return;
