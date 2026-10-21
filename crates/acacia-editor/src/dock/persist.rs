@@ -19,6 +19,9 @@ use crate::panels::{self, PanelAvailability, PanelRole};
 use super::model::{DockNode, DockTree};
 
 const DOCK_LAYOUT_SCHEMA_V1: u32 = 1;
+// Split edits accumulate f32 rounding. Accept sums within 1e-5 of one without
+// changing the saved weights; structural invariants remain exact.
+const WEIGHT_SUM_TOLERANCE: f64 = 1e-5;
 
 /// The restored layout: the docked tree plus the set of panels that were
 /// floating (in their own OS windows) when the layout was last saved. The caller
@@ -137,13 +140,6 @@ fn validate_layout_file(
     // Builtins form the required v1 set; registered extensions are optional
     // mounts, so closed windows do not make a saved layout incomplete.
 
-    let tree = DockTree::new(file.root.clone());
-    let mut normalized = tree.clone();
-    normalized.normalize();
-    if normalized != tree {
-        return None;
-    }
-
     Some(())
 }
 
@@ -154,8 +150,8 @@ fn collect_docked_panels(
     docked: &mut Vec<String>,
 ) -> Option<()> {
     match node {
-        DockNode::Leaf { tabs, .. } => {
-            if tabs.is_empty() {
+        DockNode::Leaf { tabs, selected } => {
+            if tabs.is_empty() || *selected >= tabs.len() {
                 return None;
             }
             let mut role = None;
@@ -173,7 +169,10 @@ fn collect_docked_panels(
             }
             Some(())
         }
-        DockNode::Split { children, .. } => {
+        DockNode::Split {
+            orientation,
+            children,
+        } => {
             if children.len() < 2 {
                 return None;
             }
@@ -181,7 +180,16 @@ fn collect_docked_panels(
                 if !child.weight.is_finite() || child.weight <= 0.0 {
                     return None;
                 }
+                if matches!(&child.node, DockNode::Split { orientation: child_orientation, .. }
+                    if child_orientation == orientation)
+                {
+                    return None;
+                }
                 collect_docked_panels(&child.node, availability, managed, docked)?;
+            }
+            let total: f64 = children.iter().map(|child| f64::from(child.weight)).sum();
+            if (total - 1.0).abs() > WEIGHT_SUM_TOLERANCE {
+                return None;
             }
             Some(())
         }
