@@ -1,0 +1,110 @@
+use acacia_core::{AssetId, Entity};
+use acacia_loader::Handle;
+use acacia_mesh::{BoundingBox, Mesh};
+use bytemuck::Zeroable;
+
+use crate::components::MaterialId;
+use crate::instance_buffer::InstanceData;
+use crate::static_instances::{
+    InstanceRange, StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner,
+};
+
+fn instances(count: usize) -> Vec<InstanceData> {
+    (0..count)
+        .map(|index| {
+            let mut instance = InstanceData::zeroed();
+            instance.model_matrix =
+                glam::Mat4::from_translation(glam::Vec3::X * index as f32).to_cols_array_2d();
+            instance
+        })
+        .collect()
+}
+
+fn batch(first: u32, count: u32) -> StaticInstanceBatch {
+    StaticInstanceBatch {
+        mesh: Handle::<Mesh>::new(AssetId::new()),
+        material: MaterialId(AssetId::new()),
+        range: InstanceRange { first, count },
+        bounds: BoundingBox {
+            min: [0.0; 3],
+            max: [1.0; 3],
+        },
+        casts_shadows: true,
+    }
+}
+
+fn owner(key: u64) -> StaticInstanceOwner {
+    StaticInstanceOwner {
+        entity: Entity::new(4, 1),
+        key,
+    }
+}
+
+#[test]
+fn insert_queues_one_upload_and_replace_queues_another() {
+    let mut batches = StaticInstanceBatches::new();
+
+    batches.insert(owner(0), instances(3), vec![batch(0, 3)]);
+    assert_eq!(batches.pending_upload_count(), 1);
+    assert_eq!(
+        batches.draws().count(),
+        0,
+        "nothing draws before its upload"
+    );
+
+    let uploaded = batches.take_pending();
+    assert_eq!(uploaded.len(), 1);
+    assert_eq!(uploaded[0].0, owner(0));
+    assert_eq!(uploaded[0].1.len(), 3);
+    assert_eq!(batches.pending_upload_count(), 0);
+    assert!(
+        batches.take_pending().is_empty(),
+        "one insert is one upload"
+    );
+
+    // Two replacements before the next upload send only the latest instances.
+    batches.insert(owner(0), instances(1), vec![batch(0, 1)]);
+    batches.insert(owner(0), instances(2), vec![batch(0, 1), batch(1, 1)]);
+    assert_eq!(batches.len(), 1);
+    assert_eq!(batches.pending_upload_count(), 1);
+
+    let uploaded = batches.take_pending();
+    assert_eq!(uploaded.len(), 1);
+    assert_eq!(uploaded[0].1.len(), 2);
+    assert_eq!(uploaded[0].1[1].model_matrix[3][0], 1.0);
+}
+
+#[test]
+fn remove_frees_the_owner_entry() {
+    let mut batches = StaticInstanceBatches::new();
+    batches.insert(owner(0), instances(2), vec![batch(0, 2)]);
+    batches.insert(owner(1), instances(1), vec![batch(0, 1)]);
+
+    assert!(batches.remove(owner(0)));
+
+    assert!(!batches.contains(owner(0)));
+    assert!(batches.contains(owner(1)));
+    assert_eq!(batches.len(), 1);
+    assert_eq!(batches.pending_upload_count(), 1);
+    let uploaded = batches.take_pending();
+    assert_eq!(uploaded.len(), 1);
+    assert_eq!(uploaded[0].0, owner(1));
+    assert!(
+        !batches.remove(owner(0)),
+        "a removed owner has no entry left"
+    );
+}
+
+#[test]
+#[should_panic(expected = "reaches past 2 instances")]
+fn insert_rejects_a_batch_range_past_its_instances() {
+    let mut batches = StaticInstanceBatches::new();
+    batches.insert(owner(0), instances(2), vec![batch(1, 2)]);
+}
+
+#[test]
+#[should_panic(expected = "static instance range overflows")]
+fn insert_rejects_an_overflowing_instance_range() {
+    let mut batches = StaticInstanceBatches::new();
+    batches.insert(owner(0), instances(2), vec![batch(u32::MAX, 2)]);
+}

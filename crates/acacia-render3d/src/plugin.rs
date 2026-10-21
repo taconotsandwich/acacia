@@ -26,6 +26,7 @@ use crate::node_descriptors::{
     register_skinned_mesh_renderer_descriptor,
 };
 use crate::skinned_mesh::{SkinnedMeshGpuStore, SkinnedMeshRenderer3D};
+use crate::static_instances::{upload_static_instance_batches_system, StaticInstanceBatches};
 use crate::systems::{frustum_cull_system, sync_referenced_mesh_assets};
 use crate::visibility::VisibilityBitset3D;
 
@@ -86,6 +87,11 @@ impl Plugin for RenderPlugin3D {
             .add_system_to_set(Phase::PreRender, "EvictMeshGpu", evict_unreferenced_meshes);
         app.schedule.add_system_to_set(
             Phase::PreRender,
+            "UploadStaticInstances",
+            upload_static_instance_batches_system,
+        );
+        app.schedule.add_system_to_set(
+            Phase::PreRender,
             "ExtractInstanceBuffer",
             extract_instance_buffer_system,
         );
@@ -131,6 +137,9 @@ fn install_render3d_domain(app: &mut App) {
     }
     if app.world.get_resource::<VisibilityBitset3D>().is_none() {
         app.add_resource(VisibilityBitset3D::new());
+    }
+    if app.world.get_resource::<StaticInstanceBatches>().is_none() {
+        app.add_resource(StaticInstanceBatches::new());
     }
     if app.world.get_resource::<LodConfig>().is_none() {
         app.add_resource(LodConfig::default());
