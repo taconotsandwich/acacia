@@ -118,7 +118,7 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
     // pbr/pipeline.rs `PbrPipelineRes::new`
     assert_eq!(
         define_sets_of(&PBR_GBUFFER),
-        as_sets(&[&[], &["LOD_CROSSFADE"]])
+        as_sets(&[&[], &["LOD_CROSSFADE"], &["STORAGE_INSTANCES"]])
     );
     // pbr/deferred.rs `DeferredLightingPipelineRes::new`
     assert_eq!(

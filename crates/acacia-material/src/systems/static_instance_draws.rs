@@ -49,7 +49,9 @@ pub(super) fn collect_static_instance_draws(
             && info.is_some_and(|info| {
                 matches!(
                     info.pipeline,
-                    MaterialPipelineKind::Unlit | MaterialPipelineKind::Lit
+                    MaterialPipelineKind::Unlit
+                        | MaterialPipelineKind::Lit
+                        | MaterialPipelineKind::Pbr
                 ) && !matches!(info.alpha_mode, AlphaMode::Blend)
                     && !info.passes.contains(MaterialPassMask::TRANSPARENT)
                     && !info.passes.contains(MaterialPassMask::FORWARD_TRANSMISSIVE)

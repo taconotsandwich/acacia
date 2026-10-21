@@ -283,3 +283,97 @@ fn static_batches_coexist_with_a_renderer_on_the_same_owner() {
     assert_colored_pixels(&pixels, &[16, 48, 80], 0);
     assert_colored_pixels(&pixels, &[64], 2);
 }
+
+impl Scene {
+    fn pbr(&mut self, path: i64, extended: bool) {
+        self.app
+            .world
+            .get_component_mut::<Camera3D>(self.camera)
+            .unwrap()
+            .exposure
+            .ev100 = -4.0;
+        self.app.world.resource_mut::<MaterialStore>().insert(
+            self.material,
+            acacia_material::PbrMaterial {
+                base_color: [0.0, 0.0, 0.0, 1.0],
+                emissive_color: [1.0, 0.0, 0.0],
+                clearcoat: if extended { 1.0 } else { 0.0 },
+                lobe_flags: if extended {
+                    acacia_material::MATERIAL_FLAG_CLEARCOAT
+                } else {
+                    0
+                },
+                double_sided: true,
+                alpha_mode: acacia_material::AlphaMode::Cutoff(0.5),
+                ..Default::default()
+            },
+        );
+        self.path(path);
+    }
+}
+
+#[test]
+fn static_batch_fills_the_gbuffer() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut scene = Scene::new(&gpu);
+    scene.pbr(2, false);
+    scene.insert(0.0);
+    let pixels = scene.render(&gpu);
+    assert_eq!(scene.app.world.resource::<DrawLists>().gbuffer.len(), 1);
+    assert!(scene
+        .app
+        .world
+        .resource::<acacia_render::RenderPipeline>()
+        .feature_info()
+        .iter()
+        .any(|feature| feature.id == "acacia::gbuffer" && feature.enabled));
+    assert_colored_pixels(&pixels, &[16, 48, 80], 0);
+}
+
+#[test]
+fn static_batch_draws_in_forward_pbr() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut scene = Scene::new(&gpu);
+    for (path, extended) in [(0, false), (0, true), (1, false), (1, true), (2, true)] {
+        scene.pbr(path, extended);
+        scene.insert(0.0);
+        let pixels = scene.render(&gpu);
+        let lists = scene.app.world.resource::<DrawLists>();
+        assert_eq!(
+            if extended {
+                lists.forward_pbr.len()
+            } else {
+                lists.gbuffer.len()
+            },
+            1
+        );
+        assert_colored_pixels(&pixels, &[16, 48, 80], 0);
+    }
+}
+
+#[test]
+fn transmissive_static_batches_are_skipped() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut scene = Scene::new(&gpu);
+    scene.app.world.resource_mut::<MaterialStore>().insert(
+        scene.material,
+        acacia_material::PbrMaterial {
+            transmission: 1.0,
+            lobe_flags: acacia_material::MATERIAL_FLAG_TRANSMISSION,
+            ..Default::default()
+        },
+    );
+    scene.insert(0.0);
+    let pixels = scene.render(&gpu);
+    let lists = scene.app.world.resource::<DrawLists>();
+    assert!(
+        lists.gbuffer.is_empty() && lists.forward_pbr.is_empty() && lists.transmissive.is_empty()
+    );
+    assert_eq!(pixel(&pixels, 48), [0, 0, 0, 255]);
+}

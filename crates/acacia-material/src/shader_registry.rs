@@ -102,7 +102,7 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/pbr/gbuffer_lighting.wgsl"),
         include_pair!("shaders/light/types.wgsl"),
     ],
-    define_sets: &[&[], &["LOD_CROSSFADE"]],
+    define_sets: &[&[], &["LOD_CROSSFADE"], &["STORAGE_INSTANCES"]],
 };
 
 /// Deferred lighting fullscreen shader, compiled by
