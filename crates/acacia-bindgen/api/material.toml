@@ -174,7 +174,7 @@ params = [
     { name = "id_hi", type = "u64" },
     { name = "out_asset_id", type = "*mut u8" },
 ]
-doc = "Read the metallic-roughness texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned."
+doc = "Read the packed occlusion/roughness/metallic texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned."
 
 [[functions]]
 name = "acacia_material_set_metallic_roughness_texture"
@@ -184,27 +184,7 @@ params = [
     { name = "id_hi", type = "u64" },
     { name = "asset_id_ptr", type = "*const u8" },
 ]
-doc = "Set the metallic-roughness texture asset ID of a PBR material. Pass an all-zero ID to clear it."
-
-[[functions]]
-name = "acacia_material_get_occlusion_texture"
-returns = "StatusCode"
-params = [
-    { name = "id_lo", type = "u64" },
-    { name = "id_hi", type = "u64" },
-    { name = "out_asset_id", type = "*mut u8" },
-]
-doc = "Read the occlusion texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned."
-
-[[functions]]
-name = "acacia_material_set_occlusion_texture"
-returns = "StatusCode"
-params = [
-    { name = "id_lo", type = "u64" },
-    { name = "id_hi", type = "u64" },
-    { name = "asset_id_ptr", type = "*const u8" },
-]
-doc = "Set the occlusion texture asset ID of a PBR material. Pass an all-zero ID to clear it."
+doc = "Set the packed occlusion/roughness/metallic texture asset ID of a PBR material. Pass an all-zero ID to clear it."
 
 [[functions]]
 name = "acacia_material_get_emissive_texture"

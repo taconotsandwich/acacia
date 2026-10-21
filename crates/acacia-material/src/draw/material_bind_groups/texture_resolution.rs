@@ -6,20 +6,15 @@ use crate::material::{
 };
 
 const BASE_TEXTURE_COLOR_SPACES: [UploadColorSpace; 1] = [UploadColorSpace::Srgb];
-const PBR_TEXTURE_COLOR_SPACES: [UploadColorSpace; 15] = [
+const PBR_TEXTURE_COLOR_SPACES: [UploadColorSpace; 10] = [
     UploadColorSpace::Srgb,
-    UploadColorSpace::Linear,
-    UploadColorSpace::Linear,
-    UploadColorSpace::Linear,
-    UploadColorSpace::Srgb,
-    UploadColorSpace::Linear,
-    UploadColorSpace::Linear,
     UploadColorSpace::Linear,
     UploadColorSpace::Linear,
     UploadColorSpace::Srgb,
     UploadColorSpace::Linear,
-    UploadColorSpace::Srgb,
     UploadColorSpace::Linear,
+    UploadColorSpace::Srgb,
+    UploadColorSpace::Srgb,
     UploadColorSpace::Linear,
     UploadColorSpace::Linear,
 ];
@@ -125,18 +120,13 @@ impl MaterialBindGroupStore {
                     base,
                     normal: resolve(sources.normal, color_spaces[1]),
                     metallic_roughness: resolve(sources.metallic_roughness, color_spaces[2]),
-                    occlusion: resolve(sources.occlusion, color_spaces[3]),
-                    emissive: resolve(sources.emissive, color_spaces[4]),
-                    alpha: resolve(sources.alpha, color_spaces[5]),
-                    clearcoat: resolve(sources.clearcoat, color_spaces[6]),
-                    clearcoat_roughness: resolve(sources.clearcoat_roughness, color_spaces[7]),
-                    clearcoat_normal: resolve(sources.clearcoat_normal, color_spaces[8]),
-                    sheen_color: resolve(sources.sheen_color, color_spaces[9]),
-                    sheen_roughness: resolve(sources.sheen_roughness, color_spaces[10]),
-                    specular: resolve(sources.specular, color_spaces[11]),
-                    transmission: resolve(sources.transmission, color_spaces[12]),
-                    thickness: resolve(sources.thickness, color_spaces[13]),
-                    anisotropy: resolve(sources.anisotropy, color_spaces[14]),
+                    emissive: resolve(sources.emissive, color_spaces[3]),
+                    clearcoat: resolve(sources.clearcoat, color_spaces[4]),
+                    clearcoat_normal: resolve(sources.clearcoat_normal, color_spaces[5]),
+                    sheen_color: resolve(sources.sheen_color, color_spaces[6]),
+                    specular: resolve(sources.specular, color_spaces[7]),
+                    transmission: resolve(sources.transmission, color_spaces[8]),
+                    anisotropy: resolve(sources.anisotropy, color_spaces[9]),
                 })
             }
             MaterialTextureSources::Stylized(sources) => {
@@ -329,17 +319,12 @@ fn visit_asset_sources(
             visit(sources.base.asset, UploadColorSpace::Srgb);
             visit(sources.normal.asset, UploadColorSpace::Linear);
             visit(sources.metallic_roughness.asset, UploadColorSpace::Linear);
-            visit(sources.occlusion.asset, UploadColorSpace::Linear);
             visit(sources.emissive.asset, UploadColorSpace::Srgb);
-            visit(sources.alpha.asset, UploadColorSpace::Linear);
             visit(sources.clearcoat.asset, UploadColorSpace::Linear);
-            visit(sources.clearcoat_roughness.asset, UploadColorSpace::Linear);
             visit(sources.clearcoat_normal.asset, UploadColorSpace::Linear);
             visit(sources.sheen_color.asset, UploadColorSpace::Srgb);
-            visit(sources.sheen_roughness.asset, UploadColorSpace::Linear);
             visit(sources.specular.asset, UploadColorSpace::Srgb);
             visit(sources.transmission.asset, UploadColorSpace::Linear);
-            visit(sources.thickness.asset, UploadColorSpace::Linear);
             visit(sources.anisotropy.asset, UploadColorSpace::Linear);
         }
         MaterialTextureSources::Stylized(sources) => {

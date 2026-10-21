@@ -68,7 +68,7 @@ impl TextureEncoder for AtexTextureEncoder {
                 max_size: self.max_size,
                 generate_mips: true,
                 format: self.texture_format,
-                premultiply: self.premultiply,
+                premultiply: self.premultiply && !request.preserve_channels,
                 input_space,
             },
         )

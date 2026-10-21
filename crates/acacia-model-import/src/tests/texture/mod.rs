@@ -4,6 +4,7 @@ use super::*;
 fn extension_prefers_source_name() {
     let encoded = PassthroughEncoder
         .encode(TextureEncodeRequest {
+            preserve_channels: false,
             bytes: b"not really an image",
             color_space: ColorSpace::Srgb,
             suggested_name: Some("textures/hair.TGA"),
@@ -18,6 +19,7 @@ fn extension_falls_back_to_magic_bytes() {
     let png = [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1a, b'\n', 0, 1, 2];
     let encoded = PassthroughEncoder
         .encode(TextureEncodeRequest {
+            preserve_channels: false,
             bytes: &png,
             color_space: ColorSpace::Linear,
             suggested_name: None,

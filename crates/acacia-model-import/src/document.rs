@@ -278,6 +278,7 @@ pub struct MaterialTextures {
 /// keeping default-valued keys out of the emitted material file.
 #[derive(Debug, Clone, Default)]
 pub struct MaterialExt {
+    pub lobe_flags: Option<u32>,
     pub double_sided: Option<bool>,
     pub uv_rotation: Option<f32>,
     pub emissive_strength: Option<f32>,

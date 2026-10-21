@@ -121,7 +121,7 @@
 #[macro_export]
 macro_rules! model_import_algorithm {
     () => {
-        "emit14"
+        "emit15"
     };
 }
 
@@ -133,6 +133,7 @@ mod frontend_helpers;
 mod material;
 mod morph_schema;
 mod node_build;
+mod packing;
 mod settings;
 mod settings_decode;
 mod settings_resolve;

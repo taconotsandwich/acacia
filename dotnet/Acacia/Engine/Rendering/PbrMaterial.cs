@@ -114,18 +114,11 @@ public sealed class PbrMaterial : Material
         set => WriteTextureAsset(PbrTextureSlot.Normal, value);
     }
 
-    /// <summary>Metallic-roughness texture asset.</summary>
+    /// <summary>Packed occlusion/roughness/metallic texture asset.</summary>
     public AssetRef<TextureAsset> MetallicRoughnessTextureAsset
     {
         get => ReadTextureAsset(PbrTextureSlot.MetallicRoughness);
         set => WriteTextureAsset(PbrTextureSlot.MetallicRoughness, value);
-    }
-
-    /// <summary>Occlusion texture asset.</summary>
-    public AssetRef<TextureAsset> OcclusionTextureAsset
-    {
-        get => ReadTextureAsset(PbrTextureSlot.Occlusion);
-        set => WriteTextureAsset(PbrTextureSlot.Occlusion, value);
     }
 
     /// <summary>Emissive texture asset.</summary>
@@ -139,7 +132,6 @@ public sealed class PbrMaterial : Material
     {
         Normal,
         MetallicRoughness,
-        Occlusion,
         Emissive,
     }
 
@@ -159,7 +151,6 @@ public sealed class PbrMaterial : Material
             {
                 PbrTextureSlot.Normal => NativeMethods.acacia_material_get_normal_texture(IdLo, IdHi, (nint)assetId),
                 PbrTextureSlot.MetallicRoughness => NativeMethods.acacia_material_get_metallic_roughness_texture(IdLo, IdHi, (nint)assetId),
-                PbrTextureSlot.Occlusion => NativeMethods.acacia_material_get_occlusion_texture(IdLo, IdHi, (nint)assetId),
                 PbrTextureSlot.Emissive => NativeMethods.acacia_material_get_emissive_texture(IdLo, IdHi, (nint)assetId),
                 _ => StatusCode.InvalidArgument,
             };
@@ -178,7 +169,6 @@ public sealed class PbrMaterial : Material
             {
                 PbrTextureSlot.Normal => NativeMethods.acacia_material_set_normal_texture(IdLo, IdHi, (nint)assetId),
                 PbrTextureSlot.MetallicRoughness => NativeMethods.acacia_material_set_metallic_roughness_texture(IdLo, IdHi, (nint)assetId),
-                PbrTextureSlot.Occlusion => NativeMethods.acacia_material_set_occlusion_texture(IdLo, IdHi, (nint)assetId),
                 PbrTextureSlot.Emissive => NativeMethods.acacia_material_set_emissive_texture(IdLo, IdHi, (nint)assetId),
                 _ => StatusCode.InvalidArgument,
             };

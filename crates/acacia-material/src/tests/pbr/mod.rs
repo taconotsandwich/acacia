@@ -1,6 +1,20 @@
 use super::*;
 
 #[test]
+#[cfg(feature = "shader-authoring")]
+fn all_lobes_fit_ten_texture_slots() {
+    let source = PbrMaterial::gbuffer_shader_source();
+    let textures = source
+        .lines()
+        .filter(|line| line.contains("@group(3)") && line.contains("texture_2d<f32>"))
+        .count();
+    assert!(
+        textures <= 10,
+        "all-lobe material binds {textures} textures"
+    );
+}
+
+#[test]
 fn default_is_white_pbr() {
     let mat = PbrMaterial::default();
     assert_eq!(mat.base_color, [1.0, 1.0, 1.0, 1.0]);
@@ -9,10 +23,8 @@ fn default_is_white_pbr() {
     assert!(mat.albedo_texture.is_none());
     assert!(mat.normal_texture.is_none());
     assert!(mat.metallic_roughness_texture.is_none());
-    assert!(mat.occlusion_texture.is_none());
     assert_eq!(mat.emissive_color, [0.0, 0.0, 0.0]);
     assert!(mat.emissive_texture.is_none());
-    assert!(mat.alpha_texture.is_none());
     assert_eq!(mat.normal_scale, 1.0);
     assert_eq!(mat.occlusion_strength, 1.0);
     assert_eq!(mat.emissive_strength, 1.0);
@@ -49,9 +61,7 @@ fn uniforms_carry_texture_flags() {
     let flags = crate::material::PBR_TEXTURE_BASE_COLOR
         | crate::material::PBR_TEXTURE_NORMAL
         | crate::material::PBR_TEXTURE_METALLIC_ROUGHNESS
-        | crate::material::PBR_TEXTURE_OCCLUSION
-        | crate::material::PBR_TEXTURE_EMISSIVE
-        | crate::material::PBR_TEXTURE_ALPHA;
+        | crate::material::PBR_TEXTURE_EMISSIVE;
     let mat = PbrMaterial::default();
     let u = mat.to_uniforms_with_texture_flags(flags);
     assert_eq!(u.texture_flags, [flags, 0, 0, 0]);
@@ -95,8 +105,8 @@ fn gbuffer_shader_preprocesses_successfully() {
     assert!(source.contains("fn fs_main"));
     assert!(source.contains("fn fs_forward_main"));
     assert!(source.contains("GBufferOutput"));
-    assert!(source.contains("occlusion_texture"));
-    assert!(source.contains("alpha_texture"));
+    assert!(source.contains("mr_texture"));
+    assert!(source.contains("albedo_texture"));
 }
 
 #[test]

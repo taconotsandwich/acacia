@@ -78,7 +78,6 @@ roughness = 0.4
 albedo_texture = "550e8400-e29b-41d4-a716-446655440000"
 normal_texture = "550e8400-e29b-41d4-a716-446655440001"
 emissive_texture = "550e8400-e29b-41d4-a716-446655440002"
-alpha_texture = "550e8400-e29b-41d4-a716-446655440003"
 emissive_color = [0.1, 0.2, 0.3]
 emissive_strength = 2.0
 "#;
@@ -89,11 +88,10 @@ emissive_strength = 2.0
     assert_eq!(mat.roughness, 0.4);
     assert_eq!(mat.emissive_color, [0.1, 0.2, 0.3]);
     assert_eq!(mat.emissive_strength, 2.0);
-    assert_eq!(ctx.dependencies.len(), 4);
+    assert_eq!(ctx.dependencies.len(), 3);
     assert!(mat.albedo_texture.is_some());
     assert!(mat.normal_texture.is_some());
     assert!(mat.emissive_texture.is_some());
-    assert!(mat.alpha_texture.is_some());
 }
 
 #[test]

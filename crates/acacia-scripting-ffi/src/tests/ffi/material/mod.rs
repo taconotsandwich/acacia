@@ -104,7 +104,6 @@ fn pbr_texture_slots_round_trip_and_clear() {
 
     let normal = uuid::Uuid::new_v4();
     let metallic_roughness = uuid::Uuid::new_v4();
-    let occlusion = uuid::Uuid::new_v4();
     let emissive = uuid::Uuid::new_v4();
 
     assert_eq!(
@@ -119,10 +118,6 @@ fn pbr_texture_slots_round_trip_and_clear() {
                 metallic_roughness.as_bytes().as_ptr(),
             )
         },
-        StatusCode::Ok
-    );
-    assert_eq!(
-        unsafe { acacia_material_set_occlusion_texture(lo, hi, occlusion.as_bytes().as_ptr()) },
         StatusCode::Ok
     );
     assert_eq!(
@@ -142,11 +137,6 @@ fn pbr_texture_slots_round_trip_and_clear() {
     );
     assert_eq!(out, *metallic_roughness.as_bytes());
     assert_eq!(
-        unsafe { acacia_material_get_occlusion_texture(lo, hi, out.as_mut_ptr()) },
-        StatusCode::Ok
-    );
-    assert_eq!(out, *occlusion.as_bytes());
-    assert_eq!(
         unsafe { acacia_material_get_emissive_texture(lo, hi, out.as_mut_ptr()) },
         StatusCode::Ok
     );
@@ -154,11 +144,11 @@ fn pbr_texture_slots_round_trip_and_clear() {
 
     let empty = [0u8; 16];
     assert_eq!(
-        unsafe { acacia_material_set_occlusion_texture(lo, hi, empty.as_ptr()) },
+        unsafe { acacia_material_set_metallic_roughness_texture(lo, hi, empty.as_ptr()) },
         StatusCode::Ok
     );
     assert_eq!(
-        unsafe { acacia_material_get_occlusion_texture(lo, hi, out.as_mut_ptr()) },
+        unsafe { acacia_material_get_metallic_roughness_texture(lo, hi, out.as_mut_ptr()) },
         StatusCode::Ok
     );
     assert_eq!(out, empty);

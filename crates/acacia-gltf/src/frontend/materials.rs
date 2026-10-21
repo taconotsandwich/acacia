@@ -133,6 +133,9 @@ impl<'a> Builder<'a> {
         let offset = over.as_ref().map(|o| o.offset).unwrap_or(tt_offset);
 
         let pipeline = self.effective_pipeline(material);
+        if pipeline == MaterialPipeline::Pbr {
+            self.diagnose_material_uv_sets(&name, material);
+        }
 
         let core = match pipeline {
             MaterialPipeline::Pbr => {
@@ -357,9 +360,7 @@ impl<'a> Builder<'a> {
             };
             ext.specular_texture = specular_texture;
             ext.specular_color_texture = color_texture;
-            // The renderer has one combined specular map. The material loader
-            // prefers the color texture when both source maps are present, so
-            // carry the sampler for that same chosen texture.
+            // The packed RGB and alpha share the color map's sampler when present.
             ext.samplers.specular = if color_texture.is_some() {
                 color_sampler
             } else {
@@ -373,16 +374,6 @@ impl<'a> Builder<'a> {
                     "material '{material_name}': KHR_materials_specular factor and color textures \
                      use different samplers; Acacia's combined specular slot uses the color \
                      texture sampler"
-                ));
-            }
-            if factor_source
-                .zip(color_source)
-                .is_some_and(|(factor, color)| factor != color)
-            {
-                self.diagnostics.push(format!(
-                    "material '{material_name}': KHR_materials_specular factor and color maps \
-                     reference distinct source textures; Acacia's combined specular slot uses \
-                     the color map's RGB and ignores the factor map's alpha"
                 ));
             }
         }
@@ -453,7 +444,6 @@ impl<'a> Builder<'a> {
             }
         }
 
-        self.diagnose_shared_extension_samplers(material_name, &ext.samplers);
         self.diagnose_extension_texture_transforms(material_name, material, shared_uv_transform);
     }
 }

@@ -154,7 +154,6 @@ pub(super) fn set_material_base_runtime_texture(
 pub(super) enum PbrTextureSlot {
     Normal,
     MetallicRoughness,
-    Occlusion,
     Emissive,
 }
 
@@ -169,7 +168,6 @@ pub(super) fn pbr_texture_slot(
         PbrTextureSlot::MetallicRoughness => {
             mat.metallic_roughness_texture.as_ref().map(Handle::id)
         }
-        PbrTextureSlot::Occlusion => mat.occlusion_texture.as_ref().map(Handle::id),
         PbrTextureSlot::Emissive => mat.emissive_texture.as_ref().map(Handle::id),
     }
 }
@@ -187,7 +185,6 @@ pub(super) fn set_pbr_texture_slot(
     match slot {
         PbrTextureSlot::Normal => mat.normal_texture = texture,
         PbrTextureSlot::MetallicRoughness => mat.metallic_roughness_texture = texture,
-        PbrTextureSlot::Occlusion => mat.occlusion_texture = texture,
         PbrTextureSlot::Emissive => mat.emissive_texture = texture,
     }
     true

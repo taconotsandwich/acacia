@@ -141,34 +141,6 @@ pub unsafe extern "C" fn acacia_material_set_metallic_roughness_texture(
 ///
 /// `out_asset_id` must point to 16 writable bytes.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_material_get_occlusion_texture(
-    id_lo: u64,
-    id_hi: u64,
-    out_asset_id: *mut u8,
-) -> StatusCode {
-    unsafe {
-        acacia_material_get_pbr_texture_slot(id_lo, id_hi, out_asset_id, PbrTextureSlot::Occlusion)
-    }
-}
-
-/// # Safety
-///
-/// `asset_id_ptr` must point to 16 bytes. All-zero clears the texture.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_material_set_occlusion_texture(
-    id_lo: u64,
-    id_hi: u64,
-    asset_id_ptr: *const u8,
-) -> StatusCode {
-    unsafe {
-        acacia_material_set_pbr_texture_slot(id_lo, id_hi, asset_id_ptr, PbrTextureSlot::Occlusion)
-    }
-}
-
-/// # Safety
-///
-/// `out_asset_id` must point to 16 writable bytes.
-#[no_mangle]
 pub unsafe extern "C" fn acacia_material_get_emissive_texture(
     id_lo: u64,
     id_hi: u64,

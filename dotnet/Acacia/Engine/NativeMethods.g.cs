@@ -11326,7 +11326,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the metallic-roughness texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned.</summary>
+    /// <summary>Read the packed occlusion/roughness/metallic texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_metallic_roughness_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_material_get_metallic_roughness_texture_native(ulong id_lo, ulong id_hi, IntPtr out_asset_id);
@@ -11350,7 +11350,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set the metallic-roughness texture asset ID of a PBR material. Pass an all-zero ID to clear it.</summary>
+    /// <summary>Set the packed occlusion/roughness/metallic texture asset ID of a PBR material. Pass an all-zero ID to clear it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_metallic_roughness_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_material_set_metallic_roughness_texture_native(ulong id_lo, ulong id_hi, IntPtr asset_id_ptr);
@@ -11369,54 +11369,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_set_metallic_roughness_texture", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the occlusion texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_occlusion_texture")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_material_get_occlusion_texture_native(ulong id_lo, ulong id_hi, IntPtr out_asset_id);
-
-    internal static StatusCode acacia_material_get_occlusion_texture(ulong id_lo, ulong id_hi, IntPtr out_asset_id)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_material_get_occlusion_texture_native(id_lo, id_hi, out_asset_id);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_material_get_occlusion_texture_native(id_lo, id_hi, out_asset_id);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_get_occlusion_texture", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set the occlusion texture asset ID of a PBR material. Pass an all-zero ID to clear it.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_occlusion_texture")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_material_set_occlusion_texture_native(ulong id_lo, ulong id_hi, IntPtr asset_id_ptr);
-
-    internal static StatusCode acacia_material_set_occlusion_texture(ulong id_lo, ulong id_hi, IntPtr asset_id_ptr)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_material_set_occlusion_texture_native(id_lo, id_hi, asset_id_ptr);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_material_set_occlusion_texture_native(id_lo, id_hi, asset_id_ptr);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_set_occlusion_texture", __ffiStart);
         }
     }
 

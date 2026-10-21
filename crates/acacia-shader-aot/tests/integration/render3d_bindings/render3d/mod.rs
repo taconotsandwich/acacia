@@ -9,7 +9,7 @@ mod culling;
 mod deferred;
 mod frame;
 mod geometry;
-mod scene;
+pub(super) mod scene;
 
 pub fn portable_gpu() -> Option<GpuDevice> {
     acacia_gpu_test_support::gpu_or_skip(GpuDevice::new_with_backend_factory(

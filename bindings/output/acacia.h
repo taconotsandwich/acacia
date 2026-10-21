@@ -1768,8 +1768,6 @@ acacia_status_code acacia_material_get_normal_texture(uint64_t id_lo, uint64_t i
 acacia_status_code acacia_material_set_normal_texture(uint64_t id_lo, uint64_t id_hi, const uint8_t* asset_id_ptr);
 acacia_status_code acacia_material_get_metallic_roughness_texture(uint64_t id_lo, uint64_t id_hi, uint8_t* out_asset_id);
 acacia_status_code acacia_material_set_metallic_roughness_texture(uint64_t id_lo, uint64_t id_hi, const uint8_t* asset_id_ptr);
-acacia_status_code acacia_material_get_occlusion_texture(uint64_t id_lo, uint64_t id_hi, uint8_t* out_asset_id);
-acacia_status_code acacia_material_set_occlusion_texture(uint64_t id_lo, uint64_t id_hi, const uint8_t* asset_id_ptr);
 acacia_status_code acacia_material_get_emissive_texture(uint64_t id_lo, uint64_t id_hi, uint8_t* out_asset_id);
 acacia_status_code acacia_material_set_emissive_texture(uint64_t id_lo, uint64_t id_hi, const uint8_t* asset_id_ptr);
 acacia_status_code acacia_material_get_normal_scale(uint64_t id_lo, uint64_t id_hi, float* out_value);

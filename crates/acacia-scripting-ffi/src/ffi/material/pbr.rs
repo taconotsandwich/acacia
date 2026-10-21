@@ -254,9 +254,8 @@ pub unsafe extern "C" fn acacia_material_set_base_texture(
 mod textures;
 pub use textures::{
     acacia_material_get_emissive_texture, acacia_material_get_metallic_roughness_texture,
-    acacia_material_get_normal_texture, acacia_material_get_occlusion_texture,
-    acacia_material_set_emissive_texture, acacia_material_set_metallic_roughness_texture,
-    acacia_material_set_normal_texture, acacia_material_set_occlusion_texture,
+    acacia_material_get_normal_texture, acacia_material_set_emissive_texture,
+    acacia_material_set_metallic_roughness_texture, acacia_material_set_normal_texture,
 };
 
 unsafe fn acacia_material_get_pbr_scalar_slot(

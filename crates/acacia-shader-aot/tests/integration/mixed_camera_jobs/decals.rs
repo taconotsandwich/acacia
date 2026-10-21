@@ -41,11 +41,11 @@ const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 fn occluded(base_color: [f32; 4], occlusion: u8) -> PbrMaterial {
     PbrMaterial {
         base_color,
-        occlusion_texture: Some(loaded(Texture {
+        metallic_roughness_texture: Some(loaded(Texture {
             width: 1,
             height: 1,
             format: ImageFormat::Rgba8,
-            data: vec![occlusion, occlusion, occlusion, 255],
+            data: vec![occlusion, 255, 255, 255],
             mips: Vec::new(),
         })),
         ..PbrMaterial::default()

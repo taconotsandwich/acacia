@@ -15,26 +15,21 @@ fn resolved_binding(texture: TextureHandle, sampler: SamplerHandle) -> ResolvedT
 }
 
 fn pbr_bindings(
-    textures: [TextureHandle; 15],
-    samplers: [SamplerHandle; 15],
+    textures: [TextureHandle; 10],
+    samplers: [SamplerHandle; 10],
 ) -> MaterialTextureBindings {
     let binding = |slot| resolved_binding(textures[slot], samplers[slot]);
     MaterialTextureBindings::Pbr(PbrTextureBindings {
         base: binding(0),
         normal: binding(1),
         metallic_roughness: binding(2),
-        occlusion: binding(3),
-        emissive: binding(4),
-        alpha: binding(5),
-        clearcoat: binding(6),
-        clearcoat_roughness: binding(7),
-        clearcoat_normal: binding(8),
-        sheen_color: binding(9),
-        sheen_roughness: binding(10),
-        specular: binding(11),
-        transmission: binding(12),
-        thickness: binding(13),
-        anisotropy: binding(14),
+        emissive: binding(3),
+        clearcoat: binding(4),
+        clearcoat_normal: binding(5),
+        sheen_color: binding(6),
+        specular: binding(7),
+        transmission: binding(8),
+        anisotropy: binding(9),
     })
 }
 
@@ -75,8 +70,8 @@ fn sampler_or_extension_texture_only_change_invalidates_same_id_cached_bind_grou
     let second_sampler = unsafe { SamplerHandle::from_bits((1_u64 << 32) | 1) };
     let first_texture = unsafe { TextureHandle::from_bits(1_u64 << 32) };
     let second_texture = unsafe { TextureHandle::from_bits((1_u64 << 32) | 1) };
-    let initial_samplers = [first_sampler; 15];
-    let initial_textures = [first_texture; 15];
+    let initial_samplers = [first_sampler; 10];
+    let initial_textures = [first_texture; 10];
     let initial_signature = pbr_signature(&pbr_bindings(initial_textures, initial_samplers));
 
     let material_id = MaterialId(AssetId::new());
@@ -96,7 +91,7 @@ fn sampler_or_extension_texture_only_change_invalidates_same_id_cached_bind_grou
     );
 
     let mut changed_samplers = initial_samplers;
-    changed_samplers[6] = second_sampler;
+    changed_samplers[2] = second_sampler;
     let changed_signature = pbr_signature(&pbr_bindings(initial_textures, changed_samplers));
     assert_eq!(
         store.cached_bind_group(material_id, &changed_signature),
@@ -105,12 +100,12 @@ fn sampler_or_extension_texture_only_change_invalidates_same_id_cached_bind_grou
     );
 
     let mut unused_shared_slot_change = initial_samplers;
-    unused_shared_slot_change[12] = second_sampler;
+    unused_shared_slot_change[8] = second_sampler;
     let normalized_signature =
         pbr_signature(&pbr_bindings(initial_textures, unused_shared_slot_change));
     assert_eq!(
         initial_signature, normalized_signature,
-        "shared slots 11-14 must use slot 11's effective sampler identity"
+        "shared map slots must use their effective sampler identity"
     );
 
     let mut changed_textures = initial_textures;
@@ -279,10 +274,7 @@ fn pipeline_texture_slots_select_expected_color_spaces() {
     let pbr = texture_resolution::pipeline_texture_color_spaces(MaterialPipelineKind::Pbr);
     assert_eq!(
         pbr,
-        &[
-            srgb, linear, linear, linear, srgb, linear, linear, linear, linear, srgb, linear, srgb,
-            linear, linear, linear,
-        ]
+        &[srgb, linear, linear, srgb, linear, linear, srgb, srgb, linear, linear,]
     );
     assert_eq!(
         image_wgpu_format(ImageFormat::Rgba8, pbr[0]),
