@@ -43,6 +43,8 @@ mod reconciliation;
 mod settled;
 use pending::*;
 mod filesystem;
+mod script_refresh;
+pub(crate) use script_refresh::ScriptRefresh;
 mod terminal;
 use terminal::{
     apply_background_import_failure, apply_background_import_terminal, BackgroundImportResult,

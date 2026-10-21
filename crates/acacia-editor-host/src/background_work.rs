@@ -13,6 +13,7 @@ use crate::builds::{BuildFollowUp, BuildService, BuildUpdate, PlayerBuild, Scrip
 use crate::editor_events::EditorEvents;
 use crate::import_watcher::{
     build_import_watcher, ImportWatcher, ImportedAssetActionTracker, ImportedAssetChanges,
+    ScriptRefresh,
 };
 use crate::logs::LogService;
 use crate::model_thumbnails::ModelThumbnails;
@@ -27,6 +28,7 @@ struct BackgroundWorkState {
     logs: LogService,
     builds: BuildService,
     import_watcher: Option<ImportWatcher>,
+    script_refresh: ScriptRefresh,
     imported_asset_actions: ImportedAssetActionTracker,
     last_import_action_scan: Instant,
     model_thumbnails: ModelThumbnails,
@@ -45,6 +47,7 @@ pub struct BackgroundWorkUpdate {
     /// The assets the import changed or removed since the last tick, for
     /// the editor UI documents and the asset postprocessors.
     pub imported_assets: ImportedAssetChanges,
+    auto_script_build_due: bool,
 }
 
 impl BackgroundWorkCoordinator {
@@ -59,6 +62,7 @@ impl BackgroundWorkCoordinator {
                 logs: LogService::new(logs),
                 builds: BuildService::new(),
                 import_watcher: build_import_watcher(session),
+                script_refresh: ScriptRefresh::new(session),
                 imported_asset_actions: ImportedAssetActionTracker::new(session.assets()),
                 last_import_action_scan: Instant::now(),
                 model_thumbnails: ModelThumbnails::new(thumbnail_renderer),
@@ -83,7 +87,12 @@ impl BackgroundWorkCoordinator {
             .borrow_mut()
             .as_mut()
             .map_or_else(shut_down, |state| {
-                state.builds.start_scripts(session, defer_play)
+                let was_building = state.builds.is_building();
+                let start = state.builds.start_scripts(session, defer_play);
+                if !was_building {
+                    state.script_refresh.built(session);
+                }
+                start
             })
     }
 
@@ -280,6 +289,8 @@ impl BackgroundWorkCoordinator {
         }
         update.builds = state.builds.poll(session);
         update.is_building = state.builds.is_building();
+        state.script_refresh.observe(session, now);
+        update.auto_script_build_due = state.script_refresh.ready(now);
         let imports = state
             .import_watcher
             .as_mut()
@@ -369,6 +380,17 @@ impl BackgroundWorkCoordinator {
             update.is_building = state.builds.is_building();
         } else {
             update.is_building = false;
+        }
+        let start_auto = update.auto_script_build_due && !update.is_building && owner.is_some();
+        drop(owner);
+        if start_auto {
+            let defer_play = update.builds.enter_play;
+            let start = self.start_script_build(&mut session.borrow_mut(), defer_play);
+            extend_hints(&mut update.refresh_hints, &start.result.refresh_hints);
+            if start.worker_started {
+                update.builds.enter_play = false;
+            }
+            update.is_building = self.is_building();
         }
     }
 }
