@@ -51,7 +51,7 @@ fn assert_malformed_event_is_reported_and_skipped() {
 
     let before = InputProjection::capture(&input, action);
     input
-        .poll_tick()
+        .poll_tick(1.0 / 60.0)
         .expect("a malformed raw event is skipped, not a failed poll");
     let after = InputProjection::capture(&input, action);
 

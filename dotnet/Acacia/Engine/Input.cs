@@ -9,15 +9,15 @@ public static class Input
     /// <summary>The current input frame number.</summary>
     public static ulong FrameNumber => NativeMethods.acacia_input_get_frame_number();
 
-    /// <summary>The timestamp of the current input frame.</summary>
+    /// <summary>The elapsed time in the current input frame.</summary>
     public static TimeSpan FrameTime
     {
         get
         {
-            double seconds = NativeMethods.acacia_input_get_frame_timestamp();
+            double seconds = NativeMethods.acacia_input_get_frame_delta();
             InputGuards.RequireFinite(seconds, nameof(FrameTime));
             if (seconds < 0.0)
-                throw new InvalidOperationException("Input frame timestamp must be non-negative.");
+                throw new InvalidOperationException("Input frame delta must be non-negative.");
             return TimeSpan.FromSeconds(seconds);
         }
     }

@@ -40,13 +40,7 @@ pub(super) fn install_input_resource(app: &mut acacia_app::App) {
     }
     let queue = InputQueue::install(app.world.resource_mut::<InputResource>());
     app.world.insert_resource(queue);
-    if app
-        .world
-        .get_resource::<acacia_input::InputSettings>()
-        .is_none()
-    {
-        app.register_settings::<acacia_input::InputSettings>();
-    }
+    app.add_plugin(acacia_input::InputPlugin);
 }
 
 #[cfg(feature = "editor-package-acacia-input")]
@@ -56,18 +50,10 @@ pub(super) fn apply_pending_input(session: &mut PlaySession) -> Result<(), PlayE
         .world
         .get_resource::<InputQueue>()
         .map(|queue| queue.clone());
-    let delta = session
-        .app
-        .world
-        .get_resource::<acacia_app::Time>()
-        .map(|time| time.delta_secs());
-    if let Some(input) = session.app.world.get_resource_mut::<InputResource>() {
+    if let Some(input) = session.app.world.get_resource::<InputResource>() {
         let queue =
             queue.ok_or_else(|| PlayError::backend("play input provider is not installed"))?;
-        if let Some(delta) = delta.filter(|delta| delta.is_finite() && *delta > 0.0) {
-            input.tick_rate = f64::from(delta);
-        }
-        session.pending_input.apply_to(input, &queue);
+        session.pending_input.apply_to(&input, &queue);
     }
     #[cfg(feature = "editor-package-acacia-window")]
     report_input_to_window(session);

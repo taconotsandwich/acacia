@@ -248,7 +248,7 @@ fn tick_resource(res: &mut InputResource, events: Vec<RawInputEvent>) {
         &mut res.prev_values,
         &mut res.pending_action_events,
         &mut res.interaction_states,
-        res.tick_rate,
+        1.0 / 60.0,
     );
 }
 
@@ -258,14 +258,14 @@ fn resolve_current_raw_state_reuses_active_map_scratch() {
     res.scratch.active_maps_owned.reserve(4);
     let active_maps_capacity = res.scratch.active_maps_owned.capacity();
 
-    res.resolve_current_raw_state();
+    res.resolve_current_raw_state(1.0 / 60.0);
     assert_eq!(
         res.scratch.active_maps_owned.capacity(),
         active_maps_capacity
     );
     let active_action_capacity = res.scratch.active_action_ids.capacity();
 
-    res.resolve_current_raw_state();
+    res.resolve_current_raw_state(1.0 / 60.0);
     assert_eq!(
         res.scratch.active_maps_owned.capacity(),
         active_maps_capacity

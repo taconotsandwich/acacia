@@ -47,7 +47,7 @@ pub use schemes::{
 mod system;
 
 pub use system::{
-    acacia_input_get_frame_number, acacia_input_get_frame_timestamp, acacia_input_has_keyboard,
+    acacia_input_get_frame_delta, acacia_input_get_frame_number, acacia_input_has_keyboard,
     acacia_input_has_mouse,
 };
 

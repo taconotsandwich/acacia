@@ -114,9 +114,31 @@ fn get_frame_number_no_world_returns_zero() {
 }
 
 #[test]
-fn get_frame_timestamp_no_world_returns_zero() {
+fn get_frame_delta_no_world_returns_zero() {
     clear_world_ptr();
-    assert_eq!(acacia_input_get_frame_timestamp(), 0.0);
+    assert_eq!(acacia_input_get_frame_delta(), 0.0);
+}
+
+#[test]
+fn frame_time_reports_the_last_delta_instead_of_accumulated_time() {
+    let mut world = setup_world_with_input();
+    world
+        .resource_mut::<InputResource>()
+        .poll_tick(0.25)
+        .unwrap();
+    world
+        .resource_mut::<InputResource>()
+        .poll_tick(0.125)
+        .unwrap();
+    set_world_ptr(&mut world as *mut World);
+    assert_eq!(acacia_input_get_frame_delta(), 0.125);
+    world
+        .resource_mut::<InputResource>()
+        .poll_tick(0.0)
+        .unwrap();
+    assert_eq!(acacia_input_get_frame_delta(), 0.0);
+    assert_eq!(world.resource::<InputResource>().time, 0.375);
+    clear_world_ptr();
 }
 
 // --- drain events ---
@@ -152,7 +174,7 @@ fn drain_events_with_payloads_copies_custom_payload() {
             }],
         });
         input
-            .poll_tick()
+            .poll_tick(1.0 / 60.0)
             .expect("valid injected custom input should poll");
     }
     set_world_ptr(&mut world as *mut World);

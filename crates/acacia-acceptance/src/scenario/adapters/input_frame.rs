@@ -114,9 +114,8 @@ impl InputFrameAdapter {
     pub fn configure_from_toml(&self, source: &str) -> Result<(), String> {
         let config = InputConfig::from_toml(source)
             .map_err(|error| format!("parse reviewed input configuration: {error}"))?;
-        let mut resource = InputResource::with_config(&config)
+        let resource = InputResource::with_config(&config)
             .map_err(|error| format!("build reviewed input configuration: {error}"))?;
-        resource.tick_rate = f64::from(self.fixed_seconds);
         let mut state = self
             .state
             .try_borrow_mut()
@@ -129,6 +128,10 @@ impl InputFrameAdapter {
         }
         state.resource = Some(resource);
         Ok(())
+    }
+
+    pub fn delta_seconds(&self) -> f64 {
+        f64::from(self.fixed_seconds)
     }
 
     pub fn resource(&self) -> Result<Ref<'_, InputResource>, String> {

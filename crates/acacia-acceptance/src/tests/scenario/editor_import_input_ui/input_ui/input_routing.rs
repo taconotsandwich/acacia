@@ -20,11 +20,11 @@ fn space_to_jump_has_exact_neutral_press_held_release_frame_projection() {
     let unrelated = action_id(&input, "Gameplay/Unrelated").unwrap();
 
     let actual = vec![
-        drive_and_project(&mut input, &[], jump, unrelated).unwrap(),
-        drive_and_project(&mut input, &["Space"], jump, unrelated).unwrap(),
-        drive_and_project(&mut input, &["Space"], jump, unrelated).unwrap(),
-        drive_and_project(&mut input, &[], jump, unrelated).unwrap(),
-        drive_and_project(&mut input, &[], jump, unrelated).unwrap(),
+        drive_and_project(&mut input, &[], jump, unrelated, 1.0 / 60.0).unwrap(),
+        drive_and_project(&mut input, &["Space"], jump, unrelated, 1.0 / 60.0).unwrap(),
+        drive_and_project(&mut input, &["Space"], jump, unrelated, 1.0 / 60.0).unwrap(),
+        drive_and_project(&mut input, &[], jump, unrelated, 1.0 / 60.0).unwrap(),
+        drive_and_project(&mut input, &[], jump, unrelated, 1.0 / 60.0).unwrap(),
     ];
     let expected = reviewed_routing_projection();
 

@@ -28,7 +28,7 @@ fn poll_button_events(input: &mut InputResource, events: Vec<RawInputEvent>) {
         provider.enqueue(event);
     }
     input.set_provider(Box::new(provider));
-    input.poll_tick().unwrap();
+    input.poll_tick(1.0 / 60.0).unwrap();
 }
 
 fn button_phases(input: &InputResource) -> Vec<crate::types::ActionPhase> {

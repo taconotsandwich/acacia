@@ -4,7 +4,7 @@ use crate::ControlId;
 fn apply(pending: &mut PendingInput, input: &mut InputResource, provider: &InputQueue) {
     pending.apply_to(input, provider);
     pending.finish_frame();
-    input.poll_tick().unwrap();
+    input.poll_tick(1.0 / 60.0).unwrap();
 }
 
 #[test]
@@ -82,6 +82,7 @@ fn pending_play_input_applies_text_for_one_frame() {
 #[test]
 fn queued_provider_uses_the_normal_application_poll_once_per_frame() {
     let mut app = acacia_app::App::new();
+    app.add_plugins(acacia_app::MinimalPlugins);
     app.add_plugin(crate::InputPlugin);
     let queue = InputQueue::install(app.world.resource_mut::<InputResource>());
     let mut pending = PendingInput::default();
@@ -99,6 +100,24 @@ fn queued_provider_uses_the_normal_application_poll_once_per_frame() {
     let input = app.world.resource::<InputResource>();
     assert!(!input.raw_state.keyboard.is_down(space));
     assert!(input.raw_state.keyboard.is_held(space));
+    drop(input);
+    app.shutdown().unwrap();
+}
+
+#[test]
+fn registering_the_input_plugin_twice_keeps_one_poll_per_frame() {
+    let mut app = acacia_app::App::new();
+    app.add_plugins(acacia_app::MinimalPlugins);
+    app.add_plugin(crate::InputPlugin);
+    app.add_plugin(crate::InputPlugin);
+    app.world
+        .resource_mut::<acacia_app::Time>()
+        .advance_seconds_before_schedule(0.125);
+    app.update();
+    let input = app.world.resource::<InputResource>();
+    assert_eq!(input.frame, 1);
+    assert_eq!(input.time, 0.125);
+    assert_eq!(input.frame_delta, 0.125);
     drop(input);
     app.shutdown().unwrap();
 }

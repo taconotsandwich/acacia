@@ -16,6 +16,7 @@ pub(super) fn detect_and_update_scheme(events: &[RawInputEvent], input: &mut Inp
 #[test]
 fn input_poll_drains_pending_providers_without_replacing_existing_ones() {
     let mut app = App::new();
+    app.add_resource(acacia_app::Time::new());
     let mut input = InputResource::new();
     input.add_provider(Box::new(MockProvider::with_devices(vec![DeviceInfo {
         id: DeviceId(50),

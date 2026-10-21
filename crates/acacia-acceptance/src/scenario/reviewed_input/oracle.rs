@@ -111,9 +111,10 @@ pub(in crate::scenario) fn drive_and_project(
     held: &[&str],
     jump: ActionId,
     unrelated: ActionId,
+    delta: f64,
 ) -> Result<RoutingFrameProjection, String> {
     input.drive_keyboard_held(held);
-    input.resolve_current_raw_state();
+    input.resolve_current_raw_state(delta);
     let snapshot = input
         .last_snapshot()
         .ok_or_else(|| "resolved reviewed input frame did not publish a snapshot".to_owned())?;

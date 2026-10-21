@@ -843,9 +843,9 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-input")]
         fn acacia_input_gamepad_name();
         #[cfg(feature = "acacia-input")]
-        fn acacia_input_get_frame_number();
+        fn acacia_input_get_frame_delta();
         #[cfg(feature = "acacia-input")]
-        fn acacia_input_get_frame_timestamp();
+        fn acacia_input_get_frame_number();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_get_phase();
         #[cfg(feature = "acacia-input")]
@@ -2878,9 +2878,9 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_gamepad_name as *const () as usize);
     #[cfg(feature = "acacia-input")]
-    black_box(acacia_input_get_frame_number as *const () as usize);
+    black_box(acacia_input_get_frame_delta as *const () as usize);
     #[cfg(feature = "acacia-input")]
-    black_box(acacia_input_get_frame_timestamp as *const () as usize);
+    black_box(acacia_input_get_frame_number as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_get_phase as *const () as usize);
     #[cfg(feature = "acacia-input")]

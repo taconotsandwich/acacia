@@ -119,7 +119,7 @@ fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> ActionPhase {
         });
     }
     input.set_provider(Box::new(provider));
-    input.poll_tick().unwrap();
+    input.poll_tick(1.0 / 60.0).unwrap();
     assert_eq!(input.active_scheme.as_deref(), Some("gamepad"));
     let action = input
         .pending_action_events

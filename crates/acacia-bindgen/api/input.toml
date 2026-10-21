@@ -637,10 +637,10 @@ params = []
 doc = "Get the current input frame number."
 
 [[functions]]
-name = "acacia_input_get_frame_timestamp"
+name = "acacia_input_get_frame_delta"
 returns = "f64"
 params = []
-doc = "Get the current input frame timestamp."
+doc = "Get the current input frame delta in seconds."
 
 # --- Drain events ---
 

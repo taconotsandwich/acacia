@@ -29,6 +29,26 @@ fn ticks(backend: &RuntimePlayBackend) -> u32 {
         .0
 }
 
+#[cfg(feature = "editor-package-acacia-input")]
+#[test]
+fn normal_play_input_uses_the_current_frame_delta() {
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &["acacia-input"], "");
+    let world = two_root_world();
+    let mut backend = RuntimePlayBackend::new();
+    backend.enter(&world, project.path()).unwrap();
+    let mut previous_input_time = 0.0;
+    for _ in 0..3 {
+        backend.step(1).unwrap();
+        let app = &backend.session.as_ref().unwrap().app;
+        let input_time = app.world.resource::<InputResource>().time;
+        let delta = f64::from(app.world.resource::<Time>().delta_secs());
+        assert_eq!(input_time, previous_input_time + delta);
+        previous_input_time = input_time;
+    }
+    backend.exit().unwrap();
+}
+
 #[test]
 fn controlled_frames_execute_zero_one_or_multiple_fixed_ticks() {
     let project = tempfile::tempdir().unwrap();

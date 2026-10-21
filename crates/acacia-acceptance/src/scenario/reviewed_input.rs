@@ -223,7 +223,11 @@ impl AcceptanceWorld {
                 let mut frames = Vec::with_capacity(5);
                 for held in [&[][..], &["Space"][..], &["Space"][..], &[][..], &[][..]] {
                     frames.push(oracle::drive_and_project(
-                        &mut input, held, jump, unrelated,
+                        &mut input,
+                        held,
+                        jump,
+                        unrelated,
+                        self.scope.input_frame()?.delta_seconds(),
                     )?);
                 }
                 ReviewedInputResult::Routing(frames)
@@ -250,7 +254,7 @@ impl AcceptanceWorld {
                 let mut input = self.scope.input_frame()?.resource_mut()?;
                 input.set_provider(Box::new(provider));
                 input
-                    .poll_tick()
+                    .poll_tick(self.scope.input_frame()?.delta_seconds())
                     .map_err(|error| format!("a malformed raw event failed the poll: {error}"))?;
                 let error = input.rejected_events.first().cloned().ok_or_else(|| {
                     "poll_tick accepted the malformed HandJoint schema-hash mismatch".to_owned()

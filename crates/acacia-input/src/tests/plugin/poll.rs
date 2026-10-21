@@ -26,3 +26,35 @@ fn invalid_event_does_not_drop_a_release_in_the_same_poll() {
         "the NaN axis event never reaches device state"
     );
 }
+
+#[test]
+fn hold_completes_after_real_time_not_frame_count() {
+    use crate::types::ActionPhase::Performed;
+    let mut app = App::new();
+    app.add_resource(acacia_app::Time::new());
+    app.add_resource(PendingInputProviders::default());
+    let mut input = button_resource("Keyboard/W", "interaction = \"Hold(0.5)\"");
+    let mut provider = MockProvider::with_keyboard_and_mouse();
+    provider.enqueue(make_event("Keyboard/W", ActionValue::Bool(true)));
+    input.set_provider(Box::new(provider));
+    app.add_resource(input);
+    app.add_system(Phase::EarlyUpdate, input_poll);
+
+    // W goes down on the first frame and stays held at 120 frames a second.
+    let mut performed_after = None;
+    for frame in 0..90 {
+        app.world
+            .resource_mut::<acacia_app::Time>()
+            .advance_seconds_before_schedule(1.0 / 120.0);
+        app.update();
+        if button_phases(&app.world.resource::<InputResource>()).contains(&Performed) {
+            performed_after = Some(frame);
+            break;
+        }
+    }
+    assert_eq!(
+        performed_after,
+        Some(60),
+        "a 0.5 s hold performs 60 frames after the press at 120 frames a second"
+    );
+}

@@ -10482,25 +10482,25 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Get the current input frame timestamp.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_get_frame_timestamp")]
+    /// <summary>Get the current input frame delta in seconds.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_get_frame_delta")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial double acacia_input_get_frame_timestamp_native();
+    private static partial double acacia_input_get_frame_delta_native();
 
-    internal static double acacia_input_get_frame_timestamp()
+    internal static double acacia_input_get_frame_delta()
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_input_get_frame_timestamp_native();
+            return acacia_input_get_frame_delta_native();
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_input_get_frame_timestamp_native();
+            return acacia_input_get_frame_delta_native();
         }
         finally
         {
-            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_get_frame_timestamp", __ffiStart);
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_get_frame_delta", __ffiStart);
         }
     }
 

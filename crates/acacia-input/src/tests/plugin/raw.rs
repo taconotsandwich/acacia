@@ -307,12 +307,11 @@ fn poll_tick_rejects_unregistered_custom_provider_payload() {
     });
     res.set_provider(Box::new(provider));
 
-    res.poll_tick()
+    res.poll_tick(1.0 / 60.0)
         .expect("a malformed event is skipped, not a failed poll");
     assert_eq!(
         res.rejected_events,
-        vec![
-        InputPollError::UnregisteredCustomValue {
+        vec![InputPollError::UnregisteredCustomValue {
             location: InputValueLocation::RawEvent {
                 control_path: "XRController/Left/Joint".to_string(),
             },
@@ -336,7 +335,7 @@ fn poll_tick_accepts_registered_custom_provider_payload() {
     });
     res.set_provider(Box::new(provider));
 
-    res.poll_tick()
+    res.poll_tick(1.0 / 60.0)
         .expect("registered custom input should poll");
 
     let id = res.interner.lookup("XRController/Left/Joint").unwrap();
@@ -384,7 +383,7 @@ path = "XRController/Left/Marker"
     });
     res.set_provider(Box::new(provider));
 
-    res.poll_tick()
+    res.poll_tick(1.0 / 60.0)
         .expect("valid presence custom input should poll");
 
     let evt = res
@@ -435,7 +434,7 @@ path = "Mouse/LeftButton"
     });
     res.set_provider(Box::new(provider));
 
-    res.poll_tick().expect("valid input should poll");
+    res.poll_tick(1.0 / 60.0).expect("valid input should poll");
     let capacity = res.scratch.consume_all_action_ids.capacity();
     assert!(capacity >= 2);
     assert!(res.scratch.consume_all_action_ids.is_empty());
@@ -455,7 +454,7 @@ path = "Mouse/LeftButton"
         value: ActionValue::Bool(false),
     });
     res.set_provider(Box::new(provider));
-    res.poll_tick().expect("valid input should poll");
+    res.poll_tick(1.0 / 60.0).expect("valid input should poll");
     assert_eq!(res.scratch.consume_all_action_ids.capacity(), capacity);
     assert!(res.scratch.consume_all_action_ids.is_empty());
 }
@@ -474,12 +473,11 @@ fn poll_tick_rejects_wrong_schema_hash_custom_provider_payload() {
     });
     res.set_provider(Box::new(provider));
 
-    res.poll_tick()
+    res.poll_tick(1.0 / 60.0)
         .expect("a malformed event is skipped, not a failed poll");
     assert_eq!(
         res.rejected_events,
-        vec![
-        InputPollError::CustomValueSchemaHashMismatch {
+        vec![InputPollError::CustomValueSchemaHashMismatch {
             location: InputValueLocation::RawEvent {
                 control_path: "XRController/Left/Joint".to_string(),
             },
@@ -527,7 +525,7 @@ value = "HandJoint"
     });
 
     let error = res
-        .poll_tick()
+        .poll_tick(1.0 / 60.0)
         .expect_err("wrong custom payload size must be rejected");
     assert_eq!(
         error,

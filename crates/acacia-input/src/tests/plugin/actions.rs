@@ -33,7 +33,7 @@ fn resolve_current_raw_state_resolves_virtual_raw_actions() {
         &mut res.raw_state,
         &mut res.interner,
     );
-    res.resolve_current_raw_state();
+    res.resolve_current_raw_state(1.0 / 60.0);
 
     assert!(res.intent_log.is_pressed(jump_id, None));
     assert!(res
@@ -44,7 +44,7 @@ fn resolve_current_raw_state_resolves_virtual_raw_actions() {
     ));
 
     res.raw_state.begin_frame();
-    res.resolve_current_raw_state();
+    res.resolve_current_raw_state(1.0 / 60.0);
 
     assert!(res.intent_log.is_pressed(jump_id, None));
     assert!(
@@ -223,7 +223,8 @@ fn rebind_wired_into_poll_tick() {
         },
         res.time,
     );
-    res.poll_tick().expect("valid rebind input should poll");
+    res.poll_tick(1.0 / 60.0)
+        .expect("valid rebind input should poll");
     assert_eq!(
         res.last_rebind_status,
         Some(crate::rebind::RebindStatus::Completed {
@@ -243,7 +244,8 @@ fn touch_simulation_mirrors_mouse_click() {
         value: ActionValue::Bool(true),
     });
     res.set_provider(Box::new(mock));
-    res.poll_tick().expect("valid mouse input should poll");
+    res.poll_tick(1.0 / 60.0)
+        .expect("valid mouse input should poll");
     assert!(matches!(
         res.raw_state.touch.fingers[0].phase,
         crate::raw::touch::TouchPhase::Began
@@ -261,7 +263,8 @@ fn touch_simulation_rejects_mouse_left_alias() {
         value: ActionValue::Bool(true),
     });
     res.set_provider(Box::new(mock));
-    res.poll_tick().expect("valid mouse alias input should poll");
+    res.poll_tick(1.0 / 60.0)
+        .expect("valid mouse alias input should poll");
     assert!(matches!(
         res.raw_state.touch.fingers[0].phase,
         crate::raw::touch::TouchPhase::None
@@ -273,11 +276,13 @@ fn device_connected_event_emitted_on_new_device() {
     let mut res = InputResource::new();
     let mock = crate::provider::MockProvider::with_keyboard_and_mouse();
     res.set_provider(Box::new(mock));
-    res.poll_tick().expect("valid device state should poll");
+    res.poll_tick(1.0 / 60.0)
+        .expect("valid device state should poll");
     assert_eq!(res.pending_device_connected.len(), 2);
     // Second tick: no new devices
     let mock2 = crate::provider::MockProvider::with_keyboard_and_mouse();
     res.set_provider(Box::new(mock2));
-    res.poll_tick().expect("valid device state should poll");
+    res.poll_tick(1.0 / 60.0)
+        .expect("valid device state should poll");
     assert_eq!(res.pending_device_connected.len(), 0);
 }

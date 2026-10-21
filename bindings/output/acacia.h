@@ -1890,7 +1890,7 @@ acacia_status_code acacia_input_pop_context(uint32_t context_id);
 acacia_status_code acacia_input_pop_session_contexts(uint64_t session);
 int32_t acacia_input_context_consumer_bit(uint32_t context_id);
 uint64_t acacia_input_get_frame_number(void);
-double acacia_input_get_frame_timestamp(void);
+double acacia_input_get_frame_delta(void);
 acacia_status_code acacia_input_set_scheme(const uint8_t* scheme_ptr, int32_t scheme_len);
 int32_t acacia_input_drain_events(acacia_action_event* out_ptr, int32_t out_capacity);
 int32_t acacia_input_drain_events_with_payloads(acacia_action_event* out_ptr, int32_t out_capacity, uint8_t* payload_ptr, int32_t payload_capacity, int32_t* out_payload_required);

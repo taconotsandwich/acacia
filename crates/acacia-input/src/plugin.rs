@@ -153,7 +153,7 @@ pub struct InputResource {
     pub providers: InputProviderRegistry,
     pub frame: u64,
     pub time: f64,
-    pub tick_rate: f64,
+    pub frame_delta: f64,
     #[cfg(feature = "action-maps")]
     pub prev_values: HashMap<ActionId, ActionValue>,
     #[cfg(feature = "action-maps")]
@@ -232,7 +232,7 @@ impl InputResource {
             providers: InputProviderRegistry::new(),
             frame: 0,
             time: 0.0,
-            tick_rate: 1.0 / 60.0,
+            frame_delta: 0.0,
             #[cfg(feature = "action-maps")]
             prev_values: HashMap::default(),
             #[cfg(feature = "action-maps")]
@@ -274,7 +274,7 @@ impl InputResource {
             providers: InputProviderRegistry::new(),
             frame: 0,
             time: 0.0,
-            tick_rate: 1.0 / 60.0,
+            frame_delta: 0.0,
             prev_values: HashMap::default(),
             injected_frame: None,
             snapshot_history: VecDeque::with_capacity(SNAPSHOT_HISTORY_CAPACITY),
@@ -320,7 +320,7 @@ impl InputResource {
 
     /// Rebuild action maps, accessibility, and log capacity from an
     /// [`InputConfig`]. Preserves the current provider, frame counter, time,
-    /// tick rate, and snapshot history.
+    /// and snapshot history.
     #[cfg(feature = "action-maps")]
     pub fn reload_config(
         &mut self,
@@ -485,14 +485,14 @@ use event_processing::{apply_detected_scheme, detect_scheme};
 pub fn input_poll(
     mut input: acacia_ecs::system::param::ResMut<InputResource>,
     mut pending: acacia_ecs::system::param::ResMut<PendingInputProviders>,
-    cursor: Option<acacia_ecs::system::param::Res<crate::cursor::CursorState>>,
+    time: acacia_ecs::system::param::Res<acacia_app::Time>,
 ) {
     if !pending.0.is_empty() {
         for provider in pending.0.drain(..) {
             input.add_provider(provider);
         }
     }
-    if let Err(error) = input.poll_tick() {
+    if let Err(error) = input.poll_tick(f64::from(time.delta_secs())) {
         tracing::warn!(?error, "Input poll rejected malformed input");
         return;
     }
@@ -508,8 +508,15 @@ pub fn input_poll(
 
 pub struct InputPlugin;
 
+struct InputPluginInstalled;
+
+impl Resource for InputPluginInstalled {}
+
 impl Plugin for InputPlugin {
     fn build(&self, app: &mut App) {
+        if app.world.get_resource::<InputPluginInstalled>().is_some() {
+            return;
+        }
         app.register_settings::<crate::InputSettings>();
         if app.world.get_resource::<PendingInputProviders>().is_none() {
             app.add_resource(PendingInputProviders::default());
@@ -548,8 +555,8 @@ impl Plugin for InputPlugin {
             app.add_event::<SchemeChangedEvent>();
             app.add_event::<ActionEvent>();
         }
-        app.schedule
-            .add_system_to_set(Phase::EarlyUpdate, "input_poll", input_poll);
+        app.add_system(Phase::EarlyUpdate, input_poll);
+        app.add_resource(InputPluginInstalled);
     }
 }
 

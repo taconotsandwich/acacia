@@ -7,7 +7,7 @@ impl InputResource {
     /// This is the same logic as the `input_poll` system, extracted so that
     /// callers without an ECS scheduler (e.g. the editor) can drive the
     /// pipeline directly.
-    pub fn poll_tick(&mut self) -> Result<(), InputPollError> {
+    pub fn poll_tick(&mut self, delta: f64) -> Result<(), InputPollError> {
         // 1. Check for injected FrameInput -- bypass polling if present
         #[cfg(feature = "action-maps")]
         {
@@ -16,7 +16,9 @@ impl InputResource {
             }
             if let Some(mut frame_input) = self.injected_frame.take() {
                 self.frame += 1;
-                self.time += self.tick_rate;
+                self.time += delta;
+                self.frame_delta = delta;
+                self.pending_scheme_changes.clear();
                 self.pending_action_events.clear();
                 normalize_frame_input(&self.action_maps, &mut frame_input);
                 inject(&frame_input, &mut self.intent_log);
@@ -52,7 +54,8 @@ impl InputResource {
 
         // 3. Advance the frame.
         self.frame += 1;
-        self.time += self.tick_rate;
+        self.time += delta;
+        self.frame_delta = delta;
         #[cfg(feature = "action-maps")]
         {
             self.pending_action_events.clear();
@@ -239,7 +242,7 @@ impl InputResource {
                 &mut self.prev_values,
                 &mut self.pending_action_events,
                 &mut self.interaction_states,
-                self.tick_rate,
+                delta,
                 false,
             );
 
@@ -288,9 +291,10 @@ impl InputResource {
     /// scripts reading `InputAction` and scripts reading raw controls observe the
     /// same frame.
     #[cfg(feature = "action-maps")]
-    pub fn resolve_current_raw_state(&mut self) {
+    pub fn resolve_current_raw_state(&mut self, delta: f64) {
         self.frame += 1;
-        self.time += self.tick_rate;
+        self.time += delta;
+        self.frame_delta = delta;
 
         self.pending_action_events.clear();
 
@@ -325,7 +329,7 @@ impl InputResource {
             &mut self.prev_values,
             &mut self.pending_action_events,
             &mut self.interaction_states,
-            self.tick_rate,
+            delta,
             false,
         );
 

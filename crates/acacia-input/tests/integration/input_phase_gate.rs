@@ -86,7 +86,7 @@ fn tick(input: &mut InputResource, events: Vec<RawInputEvent>) {
         &mut input.prev_values,
         &mut input.pending_action_events,
         &mut input.interaction_states,
-        input.tick_rate,
+        1.0 / 60.0,
     );
 }
 
