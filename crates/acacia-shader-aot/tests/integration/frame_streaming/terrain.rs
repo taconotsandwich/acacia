@@ -14,6 +14,12 @@ const FRAMES: usize = 8;
 /// a buffer makes every copy before it reuses one.
 const STILL_FROM: usize = 4;
 
+/// Nothing: the app without the terrain renderer.
+const NO_TERRAIN: Extra = Extra {
+    registries: &[],
+    setup: |_| {},
+};
+
 /// The terrain renderer with nothing to draw.
 const TERRAIN_RENDERER: Extra = Extra {
     registries: TERRAIN.registries,
@@ -30,6 +36,19 @@ fn still_frame_writes(gpu: &GpuDevice, extra: Extra) -> Vec<BufferWrites> {
         app.run_frame(FrameExecution::UpdateAndRender);
     });
     written[STILL_FROM..].to_vec()
+}
+
+#[test]
+fn still_frames_write_no_terrain_view() {
+    if try_init_gpu().is_none() {
+        return;
+    }
+    let gpu = counting_device();
+    let bare = still_frame_writes(&gpu, NO_TERRAIN);
+    let renderer = still_frame_writes(&gpu, TERRAIN_RENDERER);
+    // A still camera finds the view the renderer streamed the frame before
+    // in place.
+    assert_eq!(renderer, bare);
 }
 
 #[test]

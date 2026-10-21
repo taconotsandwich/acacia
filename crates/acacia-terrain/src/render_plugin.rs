@@ -95,9 +95,9 @@ impl Plugin for TerrainRenderPlugin {
         // `TerrainGpuStorage`.
         app.add_exclusive_system(Phase::PreRender, upload_terrain_layer_textures_system);
         // View uniform write (PreRender, last). Reads the active
-        // camera's transform + projection, writes to
-        // `TerrainRenderResources.view_buffer`. Must run after the
-        // lazy-init system (EarlyUpdate) has built the buffer.
+        // camera's transform + projection, streams them through
+        // `TerrainRenderResources.view`. Must run after the
+        // lazy-init system (EarlyUpdate) has built the resources.
         app.add_exclusive_system(Phase::PreRender, prepare_terrain_view_uniform_system);
         // Grid-mesh cache population (PreRender). Ensures the
         // shared index buffer for every spawned terrain's base

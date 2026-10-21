@@ -19,10 +19,14 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_ecs::{Phase, Resource};
-use acacia_gpu::api::{BufferUsages, Sampler, SamplerDescriptor, ShaderModule, TextureFormat};
-use acacia_gpu::{GpuDevice, GpuError, StreamedBuffers};
+use acacia_gpu::api::{
+    BindGroup, BindGroupLayout, BufferUsages, Sampler, SamplerDescriptor, ShaderModule,
+    TextureFormat,
+};
+use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, StreamedBuffers};
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
+use bytemuck::Zeroable;
 
 use crate::grid_mesh::ClipmapGridMesh;
 use crate::pipeline::{
@@ -62,14 +66,14 @@ pub struct TerrainRenderResources {
     /// pipeline-cache's lazy-init / invalidate-on-format-drift
     /// lifecycle and never outlives the pipelines that consume it.
     pub grid_meshes: HashMap<u32, ClipmapGridMesh>,
-    /// Per-frame view uniform buffer (group 0). Written each frame
-    /// by `prepare_terrain_view_uniform_system` with the active
-    /// camera's `ViewUniform { view_projection, camera_world }`.
-    pub view_buffer: acacia_gpu::api::Buffer,
-    /// Pre-built bind group binding `view_buffer` at group 0. Reused
-    /// every frame; the contents change via `queue.write_buffer` so
-    /// the bind group itself never needs to rebuild.
-    pub view_bind_group: acacia_gpu::api::BindGroup,
+    /// The view uniform (group 0) each frame hands the GPU:
+    /// `prepare_terrain_view_uniform_system` streams the active
+    /// camera's `ViewUniform { view_projection, camera_world }` through
+    /// it, so a still camera writes nothing.
+    pub(crate) view: StreamedBuffer,
+    /// The bind group of the copy of `view` this frame reads. Each copy
+    /// keeps its own, so a frame binds without making one.
+    pub view_bind_group: BindGroup,
     /// The frame uniform of each terrain, in the order the passes draw
     /// the terrains. Every pass of a frame draws a terrain with the same
     /// frame, ring and layer uniforms, so the passes after the first find
@@ -158,19 +162,8 @@ impl TerrainRenderResources {
             mipmap_filter: acacia_gpu::api::MipmapFilterMode::Linear,
             ..Default::default()
         })?;
-        let view_buffer = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-            label: Some("acacia.terrain.view_uniform"),
-            size: std::mem::size_of::<ViewUniform>() as u64,
-            usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-        })?;
-        let view_bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-            label: Some("acacia.terrain.view_bg"),
-            layout: &view_bgl,
-            entries: &[acacia_gpu::api::BindGroupEntry {
-                binding: 0,
-                resource: view_buffer.as_entire_binding(),
-            }],
-        })?;
+        let view = StreamedBuffer::new("acacia.terrain.view_uniform", BufferUsages::UNIFORM);
+        let view_bind_group = stream_view_uniform(gpu, &view, &view_bgl, &ViewUniform::zeroed())?;
         Ok(Self {
             gbuffer_shader,
             shadow_shader,
@@ -185,7 +178,7 @@ impl TerrainRenderResources {
             gbuffer_targets,
             debug_color_format,
             grid_meshes: HashMap::new(),
-            view_buffer,
+            view,
             view_bind_group,
             frame_uniforms: StreamedBuffers::new(
                 "acacia.terrain.frame_uniform",
@@ -204,6 +197,17 @@ impl TerrainRenderResources {
                 BufferUsages::UNIFORM,
             ),
         })
+    }
+
+    /// Streams `uniform` as this frame's view and binds the copy it lands
+    /// in.
+    pub(crate) fn stream_view(
+        &mut self,
+        gpu: &GpuDevice,
+        uniform: &ViewUniform,
+    ) -> Result<(), GpuError> {
+        self.view_bind_group = stream_view_uniform(gpu, &self.view, &self.view_bgl, uniform)?;
+        Ok(())
     }
 
     /// True when the cached pipelines match the current debug colour
@@ -246,6 +250,26 @@ impl TerrainRenderResources {
             .get(&resolution)
             .expect("terrain grid mesh inserted above"))
     }
+}
+
+/// Streams `uniform` through `view` and returns the bind group, through
+/// `layout`, of the copy it lands in.
+fn stream_view_uniform(
+    gpu: &GpuDevice,
+    view: &StreamedBuffer,
+    layout: &BindGroupLayout,
+    uniform: &ViewUniform,
+) -> Result<BindGroup, GpuError> {
+    view.upload_bound(gpu, bytemuck::bytes_of(uniform), |buffer| {
+        gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+            label: Some("acacia.terrain.view_bg"),
+            layout,
+            entries: &[acacia_gpu::api::BindGroupEntry {
+                binding: 0,
+                resource: buffer.as_entire_binding(),
+            }],
+        })
+    })
 }
 
 /// `EarlyUpdate` system: if `TerrainRenderResources` is missing or
