@@ -77,4 +77,80 @@ fn light3d_plugin_registers_components_and_node_descriptors() {
     assert!(registry.get_by_name("SpotLight3D").is_some());
     assert!(registry.get_by_name("RectLight").is_some());
     assert!(registry.get_by_name("DiscLight").is_some());
+    assert!(registry.get_by_name("ReflectionProbe").is_some());
+}
+#[test]
+fn reflection_probe_data_round_trips_and_is_keyed_by_scene_and_node() {
+    use crate::ReflectionProbeData;
+    let node = "d30d537a-dc23-42ba-a417-063c6158d05a".parse().unwrap();
+    let path = ReflectionProbeData::baked_path(std::path::Path::new("scenes/room.acacia"), node);
+    assert_eq!(
+        path,
+        std::path::Path::new(
+            "scenes/room.lighting.acaciadata/reflections/d30d537a-dc23-42ba-a417-063c6158d05a.cube"
+        )
+    );
+    let pixels = vec![0x3c00; (4 + 1) * 6 * 4];
+    let data = ReflectionProbeData::new(2, 2, pixels).unwrap();
+    assert_eq!(
+        &data.encode()[..16],
+        &[65, 67, 85, 66, 1, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0]
+    );
+    assert_eq!(ReflectionProbeData::decode(&data.encode()).unwrap(), data);
+    assert!(ReflectionProbeData::new(2, 2, vec![0; 24]).is_err());
+    let mut trailing = data.encode();
+    trailing.push(0);
+    assert!(ReflectionProbeData::decode(&trailing).is_err());
+    for (face, mips) in [(0, 1), (3, 1), (2, 0), (2, 3), (1 << 31, 1)] {
+        assert!(ReflectionProbeData::new(face, mips, Vec::new()).is_err());
+    }
+    use acacia_loader::AssetLoader;
+    let mut context = acacia_loader::LoadContext::new(acacia_core::AssetId::new());
+    assert_eq!(
+        crate::reflection_data::ReflectionProbeDataLoader
+            .load(&data.encode(), &mut context)
+            .unwrap(),
+        data
+    );
+    assert!(crate::reflection_data::ReflectionProbeDataLoader
+        .load(&trailing, &mut context)
+        .is_err());
+}
+
+#[test]
+fn reflection_probe_settings_round_trip_through_the_scene_descriptor() {
+    let mut app = App::new();
+    app.add_plugin(NodePlugin);
+    app.add_plugin(LightPlugin3D);
+    let source = app.world.spawn();
+    let target = app.world.spawn();
+    let probe = ReflectionProbe {
+        mode: ReflectionProbeMode::Realtime,
+        update: ReflectionProbeUpdate::OnDemand,
+        time_sliced: false,
+        influence: ReflectionProbeInfluence::Sphere,
+        center: glam::Vec3::new(1.0, 2.0, 3.0),
+        size: glam::Vec3::new(8.0, 6.0, 4.0),
+        radius: 4.0,
+        blend_distance: 0.5,
+        box_projection: false,
+        importance: 5,
+        culling_mask: 0x1234,
+    };
+    app.world.add_component(source, probe.clone());
+    let registry = app
+        .world
+        .remove_resource::<NodeComponentRegistry>()
+        .unwrap();
+    let descriptor = registry.get_by_name("ReflectionProbe").unwrap();
+    let data = descriptor.serialize_fn.as_ref().unwrap()(&app.world, source)
+        .unwrap()
+        .unwrap();
+    (descriptor.deserialize_fn)(&mut app.world, target, &data).unwrap();
+    assert_eq!(
+        app.world
+            .get_component::<ReflectionProbe>(target)
+            .as_deref(),
+        Some(&probe)
+    );
 }

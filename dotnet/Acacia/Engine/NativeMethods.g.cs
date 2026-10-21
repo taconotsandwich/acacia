@@ -16882,6 +16882,75 @@ internal static partial class NativeMethods
         }
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_reflection_probe_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_reflection_probe_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_reflection_probe_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_reflection_probe_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_reflection_probe_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_reflection_probe_get", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_reflection_probe_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_reflection_probe_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_reflection_probe_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_reflection_probe_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_reflection_probe_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_reflection_probe_set", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_reflection_probe_data_bytes")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_reflection_probe_data_bytes_native(ulong handle, IntPtr out_ptr, int out_len);
+
+    internal static int acacia_reflection_probe_data_bytes(ulong handle, IntPtr out_ptr, int out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_reflection_probe_data_bytes_native(handle, out_ptr, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_reflection_probe_data_bytes_native(handle, out_ptr, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_reflection_probe_data_bytes", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Get the number of features in the render pipeline.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_get_feature_count")]

@@ -78,6 +78,7 @@ internal enum ManagedComponentKind : uint
     GpuParticleSystem2D = 67,
     RectLight = 68,
     DiscLight = 69,
+    ReflectionProbe = 70,
 }
 
 internal enum NativeComponentCategory : uint
@@ -323,6 +324,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
         RegisterNativeKind<global::Acacia.Engine.Lighting3D.DiscLight>(ManagedComponentKind.DiscLight);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+        RegisterNativeKind<global::Acacia.Engine.Lighting3D.ReflectionProbe>(ManagedComponentKind.ReflectionProbe);
 #endif
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
@@ -583,6 +587,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
             ManagedComponentKind.DiscLight => new global::Acacia.Engine.Lighting3D.DiscLight(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+            ManagedComponentKind.ReflectionProbe => new global::Acacia.Engine.Lighting3D.ReflectionProbe(entityRef),
 #endif
             _ => null,
         };

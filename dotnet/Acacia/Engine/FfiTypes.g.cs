@@ -820,6 +820,45 @@ internal struct FfiRaycastHit2D
 }
 
 #endif
+public enum ReflectionProbeMode : byte
+{
+    Baked = 0,
+    Realtime = 1,
+}
+
+public enum ReflectionProbeUpdate : byte
+{
+    OnLoad = 0,
+    EveryFrame = 1,
+    OnDemand = 2,
+}
+
+public enum ReflectionProbeInfluence : byte
+{
+    Box = 0,
+    Sphere = 1,
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiReflectionProbe
+{
+    public ReflectionProbeMode Mode;
+    public ReflectionProbeUpdate Update;
+    public byte TimeSliced;
+    public ReflectionProbeInfluence Influence;
+    public float CenterX;
+    public float CenterY;
+    public float CenterZ;
+    public float SizeX;
+    public float SizeY;
+    public float SizeZ;
+    public float Radius;
+    public float BlendDistance;
+    public byte BoxProjection;
+    public int Importance;
+    public uint CullingMask;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 public enum BodyType3D : byte
 {

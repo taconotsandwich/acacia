@@ -13,6 +13,8 @@ pub mod ibl_brdf_lut;
 pub mod ibl_irradiance;
 pub mod ibl_prefilter;
 pub mod node_descriptors;
+mod reflection;
+mod reflection_data;
 #[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
 pub mod shadow;
@@ -28,6 +30,10 @@ pub use node_descriptors::{
     register_directional_light_descriptor, register_point_light_descriptor,
     register_spot_light_descriptor,
 };
+pub use reflection::{
+    ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeUpdate,
+};
+pub use reflection_data::ReflectionProbeData;
 pub use shadow::{
     compute_cascade_splits, compute_cascade_view_proj, CascadeData, LightShadowSlots, ShadowAtlas,
     ShadowBuffer, ShadowConfig, ShadowState, MAX_CASCADES,
@@ -52,12 +58,25 @@ impl Plugin for LightPlugin3D {
         app.world.register_component::<SpotLight3D>("SpotLight3D");
         app.world.register_component::<RectLight>("RectLight");
         app.world.register_component::<DiscLight>("DiscLight");
+        app.world
+            .register_component::<ReflectionProbe>("ReflectionProbe");
+        if app
+            .world
+            .get_resource::<acacia_loader::AssetServer>()
+            .is_none()
+        {
+            app.add_resource(acacia_loader::AssetServer::new());
+        }
+        app.world
+            .resource_mut::<acacia_loader::AssetServer>()
+            .register_loader(reflection_data::ReflectionProbeDataLoader);
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
             register_directional_light_descriptor(registry);
             register_point_light_descriptor(registry);
             register_spot_light_descriptor(registry);
             node_descriptors::register_rect_light_descriptor(registry);
             node_descriptors::register_disc_light_descriptor(registry);
+            reflection::register_descriptor(registry);
         }
     }
 }

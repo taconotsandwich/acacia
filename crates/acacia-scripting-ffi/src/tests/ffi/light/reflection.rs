@@ -1,0 +1,123 @@
+use super::*;
+use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+
+#[test]
+fn reflection_probe_round_trips_settings_discovery_and_deferred_writes() {
+    let mut world = acacia_ecs::World::new();
+    world.register_component::<ReflectionProbe>("ReflectionProbe");
+    let entity = world.spawn();
+    let authored = ReflectionProbe {
+        mode: ReflectionProbeMode::Realtime,
+        update: ReflectionProbeUpdate::OnDemand,
+        time_sliced: false,
+        influence: ReflectionProbeInfluence::Sphere,
+        center: glam::Vec3::new(1.0, 2.0, 3.0),
+        size: glam::Vec3::new(8.0, 6.0, 4.0),
+        radius: 4.0,
+        blend_distance: 0.5,
+        box_projection: false,
+        importance: 5,
+        culling_mask: 0x1234,
+    };
+    let mut data = encode(&authored);
+    assert!(set_world_ptr(&mut world));
+    assert_eq!(
+        unsafe { acacia_reflection_probe_set(entity.into(), &data) },
+        StatusCode::Ok
+    );
+    assert_eq!(
+        unsafe { acacia_reflection_probe_get(entity.into(), &mut data) },
+        StatusCode::Ok
+    );
+    assert_eq!(decode(data), Some(authored.clone()));
+    assert_eq!(
+        crate::ffi::component_probe::managed_component_exists(&world, entity, 70),
+        Some(true)
+    );
+    let count = crate::ffi::component_probe::managed_component_count(&world, entity, 0).unwrap();
+    assert!(
+        (0..count).any(|index| crate::ffi::component_probe::managed_component_at(
+            &world, entity, 0, index
+        ) == Some(70))
+    );
+    for invalid in [
+        FfiReflectionProbe {
+            radius: f32::NAN,
+            ..data
+        },
+        FfiReflectionProbe {
+            size_x: 0.0,
+            ..data
+        },
+        FfiReflectionProbe {
+            mode: FfiReflectionProbeMode(255),
+            ..data
+        },
+        FfiReflectionProbe {
+            blend_distance: -1.0,
+            ..data
+        },
+    ] {
+        assert_eq!(
+            unsafe { acacia_reflection_probe_set(entity.into(), &invalid) },
+            StatusCode::InvalidArgument
+        );
+    }
+    script_commands::enter_deferred();
+    script_commands::begin_script_overlay();
+    data.importance = 9;
+    assert_eq!(
+        read_world(|_| unsafe { acacia_reflection_probe_set(entity.into(), &data) }).unwrap(),
+        StatusCode::Ok
+    );
+    let mut read = data;
+    assert_eq!(
+        unsafe { acacia_reflection_probe_get(entity.into(), &mut read) },
+        StatusCode::Ok
+    );
+    assert_eq!(read.importance, 9);
+    assert_eq!(
+        world
+            .get_component::<ReflectionProbe>(entity)
+            .unwrap()
+            .importance,
+        5
+    );
+    script_commands::end_script_overlay();
+    script_commands::exit_deferred();
+    assert_eq!(
+        script_commands::flush_core_commands(&mut world),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        world
+            .get_component::<ReflectionProbe>(entity)
+            .unwrap()
+            .importance,
+        9
+    );
+    assert!(clear_world_ptr());
+}
+
+#[test]
+fn reflection_probe_asset_bytes_match_the_baked_cube_codec() {
+    use acacia_loader::{Handle, UntypedHandle};
+    let data = acacia_light3d::ReflectionProbeData::new(1, 1, vec![0x3c00; 24]).unwrap();
+    let expected = data.encode();
+    let handle = Handle::new(acacia_core::AssetId::new());
+    handle.set_loading();
+    assert!(handle.set_loaded(data));
+    let handle =
+        acacia_scripting_core::assets::alloc_asset_handle(UntypedHandle::from_typed(&handle));
+    let length = unsafe { acacia_reflection_probe_data_bytes(handle, std::ptr::null_mut(), 0) };
+    let mut bytes = vec![0; length as usize];
+    assert_eq!(
+        unsafe { acacia_reflection_probe_data_bytes(handle, bytes.as_mut_ptr(), length) },
+        length
+    );
+    assert_eq!(bytes, expected);
+    assert_eq!(
+        crate::ffi::asset::acacia_handle_release(handle),
+        StatusCode::Ok
+    );
+}

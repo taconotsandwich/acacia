@@ -1,0 +1,198 @@
+use acacia_light3d::{
+    ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeUpdate,
+};
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::{read_world, write_world};
+use acacia_scripting_core::script_commands;
+use acacia_scripting_core::{
+    FfiEntity, FfiReflectionProbe, FfiReflectionProbeInfluence, FfiReflectionProbeMode,
+    FfiReflectionProbeUpdate, StatusCode,
+};
+
+const KEY: &str = "acacia.render3d.ReflectionProbe";
+
+fn decode(data: FfiReflectionProbe) -> Option<ReflectionProbe> {
+    let mode = match data.mode {
+        FfiReflectionProbeMode::BAKED => ReflectionProbeMode::Baked,
+        FfiReflectionProbeMode::REALTIME => ReflectionProbeMode::Realtime,
+        _ => return None,
+    };
+    let update = match data.update {
+        FfiReflectionProbeUpdate::ON_LOAD => ReflectionProbeUpdate::OnLoad,
+        FfiReflectionProbeUpdate::EVERY_FRAME => ReflectionProbeUpdate::EveryFrame,
+        FfiReflectionProbeUpdate::ON_DEMAND => ReflectionProbeUpdate::OnDemand,
+        _ => return None,
+    };
+    let influence = match data.influence {
+        FfiReflectionProbeInfluence::BOX => ReflectionProbeInfluence::Box,
+        FfiReflectionProbeInfluence::SPHERE => ReflectionProbeInfluence::Sphere,
+        _ => return None,
+    };
+    let center = glam::Vec3::new(data.center_x, data.center_y, data.center_z);
+    let size = glam::Vec3::new(data.size_x, data.size_y, data.size_z);
+    if !center.is_finite()
+        || !size.is_finite()
+        || size.min_element() <= 0.0
+        || !data.radius.is_finite()
+        || data.radius <= 0.0
+        || !data.blend_distance.is_finite()
+        || data.blend_distance < 0.0
+        || data.time_sliced > 1
+        || data.box_projection > 1
+    {
+        return None;
+    }
+    Some(ReflectionProbe {
+        mode,
+        update,
+        influence,
+        center,
+        size,
+        radius: data.radius,
+        blend_distance: data.blend_distance,
+        time_sliced: data.time_sliced != 0,
+        box_projection: data.box_projection != 0,
+        importance: data.importance,
+        culling_mask: data.culling_mask,
+    })
+}
+
+fn encode(probe: &ReflectionProbe) -> FfiReflectionProbe {
+    FfiReflectionProbe {
+        mode: match probe.mode {
+            ReflectionProbeMode::Baked => FfiReflectionProbeMode::BAKED,
+            ReflectionProbeMode::Realtime => FfiReflectionProbeMode::REALTIME,
+        },
+        update: match probe.update {
+            ReflectionProbeUpdate::OnLoad => FfiReflectionProbeUpdate::ON_LOAD,
+            ReflectionProbeUpdate::EveryFrame => FfiReflectionProbeUpdate::EVERY_FRAME,
+            ReflectionProbeUpdate::OnDemand => FfiReflectionProbeUpdate::ON_DEMAND,
+        },
+        influence: match probe.influence {
+            ReflectionProbeInfluence::Box => FfiReflectionProbeInfluence::BOX,
+            ReflectionProbeInfluence::Sphere => FfiReflectionProbeInfluence::SPHERE,
+        },
+        time_sliced: u8::from(probe.time_sliced),
+        box_projection: u8::from(probe.box_projection),
+        center_x: probe.center.x,
+        center_y: probe.center.y,
+        center_z: probe.center.z,
+        size_x: probe.size.x,
+        size_y: probe.size.y,
+        size_z: probe.size.z,
+        radius: probe.radius,
+        blend_distance: probe.blend_distance,
+        importance: probe.importance,
+        culling_mask: probe.culling_mask,
+    }
+}
+
+/// # Safety
+/// `out` must be writable for one `FfiReflectionProbe`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_reflection_probe_get(
+    entity: FfiEntity,
+    out: *mut FfiReflectionProbe,
+) -> StatusCode {
+    if out.is_null() {
+        return StatusCode::InvalidArgument;
+    }
+    read_world(|world| {
+        let entity = entity.into();
+        if !world.is_alive(entity) {
+            return StatusCode::EntityDead;
+        }
+        let pending = script_commands::is_deferred()
+            .then(|| script_commands::overlay_get_value(entity, KEY))
+            .flatten();
+        let value = pending.or_else(|| {
+            world
+                .get_component::<ReflectionProbe>(entity)
+                .map(|probe| encode(&probe))
+        });
+        if let Some(value) = value {
+            unsafe {
+                *out = value;
+            }
+            StatusCode::Ok
+        } else {
+            StatusCode::ComponentNotFound
+        }
+    })
+    .unwrap_or(StatusCode::InternalError)
+}
+
+/// # Safety
+/// `data` must be readable for one `FfiReflectionProbe`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_reflection_probe_set(
+    entity: FfiEntity,
+    data: *const FfiReflectionProbe,
+) -> StatusCode {
+    if data.is_null() {
+        return StatusCode::InvalidArgument;
+    }
+    let value = unsafe { *data };
+    let Some(probe) = decode(value) else {
+        set_last_error("invalid reflection probe mode, influence or dimensions");
+        return StatusCode::InvalidArgument;
+    };
+    let entity = entity.into();
+    if script_commands::is_deferred() {
+        return read_world(|world| {
+            if !world.is_alive(entity) {
+                return StatusCode::EntityDead;
+            }
+            script_commands::overlay_record_value(entity, KEY, value);
+            script_commands::push_world_command(move |world| {
+                if world.is_alive(entity) {
+                    world.add_component(entity, probe);
+                }
+            });
+            StatusCode::Ok
+        })
+        .unwrap_or(StatusCode::InternalError);
+    }
+    write_world(|world| {
+        if !world.is_alive(entity) {
+            return StatusCode::EntityDead;
+        }
+        world.add_component(entity, probe);
+        StatusCode::Ok
+    })
+    .unwrap_or(StatusCode::InternalError)
+}
+
+/// # Safety
+/// When non-null, `out_ptr` must be writable for `out_len` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_reflection_probe_data_bytes(
+    handle: u64,
+    out_ptr: *mut u8,
+    out_len: i32,
+) -> i32 {
+    if out_len < 0 {
+        return -1;
+    }
+    let Some(data) =
+        acacia_scripting_core::assets::loaded_asset::<acacia_light3d::ReflectionProbeData>(handle)
+    else {
+        set_last_error("handle is not loaded reflection probe data");
+        return -1;
+    };
+    let bytes = data.encode();
+    if !out_ptr.is_null() && out_len > 0 {
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                bytes.as_ptr(),
+                out_ptr,
+                bytes.len().min(out_len as usize),
+            );
+        }
+    }
+    bytes.len() as i32
+}
+
+#[cfg(test)]
+#[path = "../../tests/ffi/light/reflection.rs"]
+mod tests;

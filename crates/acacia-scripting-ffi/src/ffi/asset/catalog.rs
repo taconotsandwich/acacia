@@ -33,6 +33,7 @@ const REQUESTED_TYPE_NAMES: &[&str] = &[
     "acacia.uitext.font",
     "acacia.node.nodeasset",
     "acacia.mesh.mesh",
+    "acacia.light3d.reflectionprobedata",
     "acacia.image.texture",
     MATERIAL_REQUEST,
     "acacia.shader.shader",

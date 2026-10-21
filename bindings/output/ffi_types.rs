@@ -785,6 +785,54 @@ pub struct FfiRaycastHit2DFfi {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiReflectionProbeMode(pub u8);
+
+impl FfiReflectionProbeMode {
+    pub const BAKED: Self = Self(0);
+    pub const REALTIME: Self = Self(1);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiReflectionProbeUpdate(pub u8);
+
+impl FfiReflectionProbeUpdate {
+    pub const ON_LOAD: Self = Self(0);
+    pub const EVERY_FRAME: Self = Self(1);
+    pub const ON_DEMAND: Self = Self(2);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiReflectionProbeInfluence(pub u8);
+
+impl FfiReflectionProbeInfluence {
+    pub const BOX: Self = Self(0);
+    pub const SPHERE: Self = Self(1);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiReflectionProbe {
+    pub mode: FfiReflectionProbeMode,
+    pub update: FfiReflectionProbeUpdate,
+    pub time_sliced: u8,
+    pub influence: FfiReflectionProbeInfluence,
+    pub center_x: f32,
+    pub center_y: f32,
+    pub center_z: f32,
+    pub size_x: f32,
+    pub size_y: f32,
+    pub size_z: f32,
+    pub radius: f32,
+    pub blend_distance: f32,
+    pub box_projection: u8,
+    pub importance: i32,
+    pub culling_mask: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiBodyType3D(pub u8);
 
 impl FfiBodyType3D {

@@ -1,0 +1,74 @@
+[[types]]
+name = "ReflectionProbeMode"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Baked", "Realtime"]
+
+[[types]]
+name = "ReflectionProbeUpdate"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["OnLoad", "EveryFrame", "OnDemand"]
+
+[[types]]
+name = "ReflectionProbeInfluence"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Box", "Sphere"]
+
+[[types]]
+name = "ReflectionProbe"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiReflectionProbe"
+fields = [
+    { name = "mode", type = "ReflectionProbeMode" },
+    { name = "update", type = "ReflectionProbeUpdate" },
+    { name = "time_sliced", type = "u8" },
+    { name = "influence", type = "ReflectionProbeInfluence" },
+    { name = "center_x", type = "f32" },
+    { name = "center_y", type = "f32" },
+    { name = "center_z", type = "f32" },
+    { name = "size_x", type = "f32" },
+    { name = "size_y", type = "f32" },
+    { name = "size_z", type = "f32" },
+    { name = "radius", type = "f32" },
+    { name = "blend_distance", type = "f32" },
+    { name = "box_projection", type = "u8" },
+    { name = "importance", type = "i32" },
+    { name = "culling_mask", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_reflection_probe_get"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut ReflectionProbe" },
+]
+
+[[functions]]
+name = "acacia_reflection_probe_set"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const ReflectionProbe" },
+]
+
+[[functions]]
+name = "acacia_reflection_probe_data_bytes"
+package = "acacia-rendering3d"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_len", type = "i32" },
+]

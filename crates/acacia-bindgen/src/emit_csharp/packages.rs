@@ -145,6 +145,7 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         | "SpotLight3D"
         | "RectLight"
         | "DiscLight"
+        | "ReflectionProbe"
         | "LineRenderer3D"
         | "TrailRenderer3D"
         | "MeshRenderer3D"

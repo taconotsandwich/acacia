@@ -503,3 +503,10 @@ name = "DiscLight"
 enableable = true
 csharp_type = "global::Acacia.Engine.Lighting3D.DiscLight"
 rust_probe = "world.get_component::<acacia_light3d::DiscLight>(entity).is_some()"
+
+[[managed_components]]
+id = 70
+name = "ReflectionProbe"
+enableable = true
+csharp_type = "global::Acacia.Engine.Lighting3D.ReflectionProbe"
+rust_probe = "world.get_component::<acacia_light3d::ReflectionProbe>(entity).is_some()"
