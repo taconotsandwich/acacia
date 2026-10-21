@@ -93,9 +93,23 @@ impl RenderFeature for LightRenderFeature2D {
                 .unwrap_or_default()
                 .ldr_format
         };
+        // Sprite preparation leaves a clearing camera's background in
+        // linear light. The actual lighting target determines its store
+        // encoding, including when it differs from the frame output.
+        let background = if world
+            .get_resource::<acacia_render::CurrentRenderCamera>()
+            .is_some_and(|camera| camera.kind == Some(acacia_render::CameraSourceKind::Camera3D))
+        {
+            None
+        } else {
+            graph.color_clear()
+        };
+        let encode_output =
+            self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT && !format.is_srgb();
+        let target_clear = background.map(|color| target_clear(color, encode_output));
         let target: &str = &self.target;
         let shader_package =
-            crate::shader_package::variant(world, "light2d", light2d_defines(format));
+            crate::shader_package::variant(world, "light2d", light2d_defines(encode_output));
         // The pass lights the part of the output the graph renders: all of an
         // intermediate target, which holds just that part, or that part of
         // the output itself.
@@ -111,7 +125,11 @@ impl RenderFeature for LightRenderFeature2D {
             b.read("sprite_color");
             b.read("sprite_normal");
             b.read(SHADOW_MAP_2D_NAME);
-            b.write_color(target, format);
+            if let Some(clear) = target_clear {
+                b.write_color_with_clear(target, format, clear);
+            } else {
+                b.write_color(target, format);
+            }
 
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(light_buffer) = world.get_resource::<LightBuffer2D>() else {
@@ -190,6 +208,7 @@ impl RenderFeature for LightRenderFeature2D {
                     sprite_normal_view,
                     shadow_map_view,
                     camera,
+                    background,
                     format,
                 ) else {
                     tracing::warn!("light2d: failed to build draw resources");
@@ -211,6 +230,25 @@ impl RenderFeature for LightRenderFeature2D {
     }
 }
 
+fn target_clear(color: acacia_gpu::api::Color, encode_output: bool) -> acacia_gpu::api::Color {
+    if !encode_output {
+        return color;
+    }
+    let encode = |channel: f64| {
+        if channel <= 0.0031308 {
+            channel * 12.92
+        } else {
+            1.055 * channel.powf(1.0 / 2.4) - 0.055
+        }
+    };
+    acacia_gpu::api::Color {
+        r: encode(color.r),
+        g: encode(color.g),
+        b: encode(color.b),
+        a: color.a,
+    }
+}
+
 /// The size of the graph's output, the target the camera renders to.
 fn output_extent(graph: &RenderGraph, world: &World) -> Option<(u32, u32)> {
     let texture = graph.imported_texture(acacia_render::FRAME_TARGET_GRAPH_OUTPUT)?;
@@ -222,9 +260,9 @@ fn output_extent(graph: &RenderGraph, world: &World) -> Option<(u32, u32)> {
 /// The defines the lighting pass compiles with for a `format` target: the lit
 /// sprites are linear light, which a format that does not encode to sRGB on
 /// store takes encoded.
-fn light2d_defines(format: acacia_gpu::api::TextureFormat) -> std::collections::BTreeSet<String> {
+fn light2d_defines(encode_output: bool) -> std::collections::BTreeSet<String> {
     let mut defines = std::collections::BTreeSet::new();
-    if !format.is_srgb() {
+    if encode_output {
         defines.insert("TARGET_NEEDS_SRGB_ENCODE".to_string());
     }
     defines
@@ -244,7 +282,8 @@ fn build_draw_resources(
     color_view: &acacia_gpu::api::TextureView,
     normal_view: &acacia_gpu::api::TextureView,
     shadow_view: &acacia_gpu::api::TextureView,
-    view_buffer: &acacia_gpu::api::Buffer,
+    camera: [f32; 4],
+    background: Option<acacia_gpu::api::Color>,
     format: acacia_gpu::api::TextureFormat,
 ) -> Result<LightDrawResources2D, acacia_gpu::GpuError> {
     let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
@@ -306,6 +345,21 @@ fn build_draw_resources(
                 count: None,
             }],
         })?;
+    let view_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+        label: Some("light2d_view_uniform_buf"),
+        contents: bytemuck::bytes_of(&[
+            camera,
+            background.map_or([0.0; 4], |color| {
+                [
+                    color.r as f32,
+                    color.g as f32,
+                    color.b as f32,
+                    color.a as f32,
+                ]
+            }),
+        ]),
+        usage: acacia_gpu::api::BufferUsages::UNIFORM,
+    })?;
     let view_bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
         label: Some("light2d_view_uniform_bg"),
         layout: &view_layout,
@@ -343,9 +397,12 @@ fn build_draw_resources(
             entry_point: Some("fs_main"),
             targets: &[Some(acacia_gpu::api::ColorTargetState {
                 format,
-                // The sprite color is premultiplied, so the lit sprites go
-                // over what the target already holds.
-                blend: Some(acacia_gpu::api::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                // A clearing camera replaces its view with the lit sprites
+                // over its unlit background. A loading camera composites
+                // only its sprites over the previous output.
+                blend: background
+                    .is_none()
+                    .then_some(acacia_gpu::api::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
                 write_mask: acacia_gpu::api::ColorWrites::ALL,
             })],
             compilation_options: Default::default(),

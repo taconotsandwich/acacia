@@ -183,7 +183,7 @@ fn a_2d_layer_drawn_into_hdr_keeps_its_colours_at_the_outputs_exposure() {
     assert_pixels(&pixels, &[(32, 32, grey(GREY as f32 / 255.0))]);
 }
 
-struct CompositeLdrInput(acacia_gpu::TextureHandle);
+pub(super) struct CompositeLdrInput(pub(super) acacia_gpu::TextureHandle);
 
 impl acacia_render::RenderFeature for CompositeLdrInput {
     fn id(&self) -> &'static str {

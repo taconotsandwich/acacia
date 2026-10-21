@@ -248,33 +248,19 @@ impl RenderFeature for RenderFeature2D {
         match job {
             Some(job) if camera2d_clears_color(&job.camera) => {
                 let background = job.camera.background_color;
-                let clear_target = if lit {
-                    acacia_render::FRAME_TARGET_GRAPH_OUTPUT
-                } else {
-                    self.target.as_ref()
-                };
-                if graph.clears_color(clear_target) {
-                    // A lit camera's lighting pass writes the display image
-                    // the graph clears.
-                    let (output_format, output_space) = if lit {
-                        let format = acacia_render::graph_output_format(graph, world)
-                            .unwrap_or(settings.ldr_format);
-                        (format, SpriteTargetSpace::Display)
-                    } else {
-                        (format, space)
-                    };
+                if lit {
+                    // The lighting pass clears its actual output and keeps
+                    // the background separate from the lit sprite buffers.
                     graph.set_clear_color(camera2d_clear_color(
-                        background,
-                        output_format,
-                        output_space,
-                        color_scale,
+                        background, format, SpriteTargetSpace::Linear, color_scale,
+                    ));
+                } else if graph.clears_color(&self.target) {
+                    graph.set_clear_color(camera2d_clear_color(
+                        background, format, space, color_scale,
                     ));
                 } else {
                     fill = Some(camera2d_clear_color(
-                        background,
-                        format,
-                        space,
-                        color_scale,
+                        background, format, space, color_scale,
                     ));
                 }
             }

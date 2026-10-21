@@ -63,6 +63,7 @@ struct LightBuffer2D {
 //   world_y = cam_y + (1 - uv.y * 2) * half_h
 struct LightViewUniform {
     cam_uniform: vec4<f32>,
+    background: vec4<f32>,
 };
 @group(2) @binding(0) var<uniform> view_2d: LightViewUniform;
 
@@ -106,12 +107,23 @@ fn target_color(color: vec4<f32>) -> vec4<f32> {
 #endif
 }
 
+// Camera clears store straight RGB, including when their alpha is below
+// one. Compose the premultiplied sprites over that clear in the target's
+// blend space, matching attachment clear followed by sprite blending.
+fn over_background(color: vec4<f32>) -> vec4<f32> {
+    var background = view_2d.background;
+#ifdef TARGET_NEEDS_SRGB_ENCODE
+    background = vec4<f32>(linear_to_srgb(background.rgb), background.a);
+#endif
+    return target_color(color) + background * (1.0 - color.a);
+}
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let sprite = textureSample(sprite_color_texture, sprite_color_sampler, in.uv);
     let count = light_buffer.count;
-    if (count == 0u) {
-        return target_color(sprite);
+    if (count == 0u || sprite.a <= 0.0) {
+        return over_background(sprite);
     }
 
     // sprite_normal is `Rgba16Float`: the sprite shader writes the normalized
@@ -196,5 +208,5 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         }
     }
 
-    return target_color(vec4<f32>(lit, sprite.a));
+    return over_background(vec4<f32>(lit, sprite.a));
 }

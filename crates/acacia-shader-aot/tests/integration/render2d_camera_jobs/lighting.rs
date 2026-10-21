@@ -303,3 +303,178 @@ fn each_camera2d_lights_its_own_view_with_the_lights_it_sees() {
         }
     }
 }
+
+#[test]
+fn a_lit_camera2d_keeps_its_clear_unlit_and_replaces_the_view_it_clears() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for format in WINDOW_FORMATS {
+        for alpha in [1.0, 0.5] {
+            for camera_before in [false, true] {
+                let (mut app, output) = lit_scene(&gpu, format);
+                if camera_before {
+                    spawn_camera(
+                        &mut app,
+                        camera(
+                            0,
+                            [0.0, 0.0, 1.0, 1.0],
+                            CameraClearMode::SolidColor,
+                            [0.0, 0.0, 1.0, 1.0],
+                        ),
+                        Vec2::splat(1000.0),
+                    );
+                }
+                let grey = GREY as f32 / 255.0;
+                spawn_camera(
+                    &mut app,
+                    camera(
+                        1,
+                        [0.5, 0.0, 0.5, 1.0],
+                        CameraClearMode::SolidColor,
+                        [grey, grey, grey, alpha],
+                    ),
+                    Vec2::ZERO,
+                );
+                let light = app.world.spawn();
+                app.world.add_component(
+                    light,
+                    AmbientLight2D {
+                        color: Vec3::ONE,
+                        intensity: 0.25,
+                    },
+                );
+                let pixels = render(&mut app, &gpu, output);
+                let clear = [GREY, GREY, GREY, (alpha * 255.0_f32).round() as u8];
+                let left = if camera_before {
+                    [0, 0, 255, 255]
+                } else {
+                    clear
+                };
+                for (x, want) in [(16, left), (48, clear)] {
+                    let offset = ((32 * SIZE + x) * 4) as usize;
+                    let got = &pixels[offset..offset + 4];
+                    assert!(got.iter().zip(want).all(|(got, want)| got.abs_diff(want) <= 1),
+                        "{format:?}, alpha {alpha}, earlier camera {camera_before}, column {x}: got {got:?}, want the unlit camera clear {want:?}");
+                }
+            }
+        }
+    }
+}
+#[test]
+fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for format in WINDOW_FORMATS {
+        for ldr_format in WINDOW_FORMATS {
+            let registries: Vec<CrateRegistry> = RENDER2D_REGISTRIES
+                .iter()
+                .copied()
+                .chain([
+                    (
+                        "acacia-light2d",
+                        acacia_light2d::shader_registry::VARIANT_SETS,
+                    ),
+                    (
+                        "acacia-post",
+                        acacia_post::shader_registry::SHARED_VARIANT_SETS,
+                    ),
+                ])
+                .collect();
+            let mut pipeline = RenderPipeline::new();
+            pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
+            let mut app = render2d_resources(&gpu, &registries, pipeline);
+            app.world
+                .resource_mut::<acacia_render::RenderTargetSettings>()
+                .ldr_format = ldr_format;
+            app.add_resource(BufferStore::new());
+            app.add_resource(BindGroupStore::new());
+            app.add_plugin(LightPlugin2D);
+            add_render2d_plugins(&mut app);
+            acacia_post::install_fullscreen_pipelines(&mut app.world);
+            let (mut app, output) = camera_app_from(&gpu, app, format);
+            let ldr = super::super::render2d_frame::texture(
+                &gpu,
+                app.world.resource_mut::<acacia_gpu::TextureStore>(),
+                ldr_format,
+            );
+            let mut chain = RenderPipeline::new();
+            chain.add_feature(Box::new(super::post_chain::CompositeLdrInput(ldr)));
+            chain.add_feature(Box::new(acacia_render2d::RenderFeature2D::camera2d_layer(
+                "sprite_color",
+            )));
+            chain.add_feature(Box::new(acacia_light2d::LightRenderFeature2D::with_target(
+                "ldr",
+            )));
+            chain.add_feature(Box::new(acacia_post::CompositeFeature));
+            let mut renderers = acacia_render::CameraRenderers::default();
+            renderers.insert_kind(acacia_render::CameraSourceKind::Camera2D, chain);
+            app.add_resource(renderers);
+            let grey = GREY as f32 / 255.0;
+            spawn_camera(
+                &mut app,
+                camera(
+                    0,
+                    [0.0, 0.0, 1.0, 1.0],
+                    CameraClearMode::SolidColor,
+                    [grey, grey, grey, 1.0],
+                ),
+                Vec2::ZERO,
+            );
+            let image = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
+            let sprite = loaded(Sprite::from_atlas(
+                image,
+                Rect2::new(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+                Vec2::splat(0.5),
+                1.0,
+            ));
+            let entity = app.world.spawn();
+            app.world.add_component(entity, SpriteRenderer::new(sprite));
+            app.world.add_component(
+                entity,
+                GlobalTransform2D {
+                    position: Vec2::new(-32.0, 0.0),
+                    ..Default::default()
+                },
+            );
+            let light = app.world.spawn();
+            app.world.add_component(
+                light,
+                AmbientLight2D {
+                    color: Vec3::ONE,
+                    intensity: 0.25,
+                },
+            );
+            let pixels = render(&mut app, &gpu, output);
+            assert!(
+                app.world
+                    .resource::<acacia_render::RenderGraph>()
+                    .has_resource("ldr"),
+                "the probe must select the LDR camera chain"
+            );
+            let textures = app.world.resource::<acacia_gpu::TextureStore>();
+            let ldr_pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
+                &gpu,
+                textures.texture(ldr).unwrap(),
+                SIZE,
+                SIZE,
+            ));
+            for (x, want) in [(48, [GREY, GREY, GREY, 255]), (16, lit_grey(0.25))] {
+                let offset = ((32 * SIZE + x) * 4) as usize;
+                let raw = if ldr_format.is_srgb() {
+                    want
+                } else {
+                    let channel = (srgb_to_linear(want[0] as f32 / 255.0) * 255.0).round() as u8;
+                    [channel, channel, channel, want[3]]
+                };
+                let got = &ldr_pixels[offset..offset + 4];
+                assert!(got.iter().zip(raw).all(|(got, want)| got.abs_diff(want) <= 1),
+                    "{format:?} frame, {ldr_format:?} LDR, column {x}: got {got:?}, want linear light in the LDR attachment {raw:?}");
+                let got = &pixels[offset..offset + 4];
+                assert!(got.iter().zip(want).all(|(got, want)| got.abs_diff(want) <= 1),
+                    "{format:?} frame, {ldr_format:?} LDR, column {x}: got {got:?}, want sprites and their unlit clear encoded once {want:?}");
+            }
+        }
+    }
+}
