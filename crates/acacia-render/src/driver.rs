@@ -210,13 +210,14 @@ impl RenderPipelineFrame<'_> {
         configure_graph_extents(self.graph, viewport, &settings);
         self.graph
             .set_sample_count(self.target_settings.sample_count());
-        let color_clear =
-            if output.capture || viewport_covers_target(viewport, output_width, output_height) {
-                output.color_clear
-            } else {
-                None
-            };
-        if let Some(color) = color_clear {
+        // The camera clears its own view, but a viewport that leaves part of
+        // the target to other cameras keeps the target's pixels.
+        self.graph.set_imported_color_load(!viewport_covers_target(
+            viewport,
+            output_width,
+            output_height,
+        ));
+        if let Some(color) = output.color_clear {
             self.graph
                 .set_clear_color(scene_referred_clear(color, output.exposure_multiplier));
         } else {
@@ -233,7 +234,7 @@ impl RenderPipelineFrame<'_> {
         self.graph.set_output(self.frame_target.output_resource());
         world.insert_resource(CurrentRenderCameraOutput {
             clear_mode: output.clear_mode,
-            clears_color: color_clear.is_some(),
+            clears_color: output.color_clear.is_some(),
             clears_depth: output.clear_depth,
             draws_sky: output.draws_sky,
             environment_effects: output.environment_effects,

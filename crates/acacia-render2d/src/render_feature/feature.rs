@@ -236,13 +236,18 @@ impl RenderFeature for RenderFeature2D {
         let job = current_camera2d_job(world);
 
         // A Camera2D job clears every target it draws into. When its viewport
-        // leaves part of the target to other cameras the driver loads the
+        // leaves part of the target to other cameras the driver keeps the
         // target instead, and the pass fills the viewport with the colour.
         let mut fill = None;
         match job {
             Some(job) if camera2d_clears_color(&job.camera) => {
                 let background = job.camera.background_color;
-                if graph.color_clear().is_some() {
+                let clear_target = if lit {
+                    acacia_render::FRAME_TARGET_GRAPH_OUTPUT
+                } else {
+                    self.target.as_ref()
+                };
+                if graph.clears_color(clear_target) {
                     // A lit camera's lighting pass writes the display image
                     // the graph clears.
                     let (output_format, output_space) = if lit {

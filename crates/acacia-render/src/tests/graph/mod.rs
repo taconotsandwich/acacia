@@ -166,6 +166,35 @@ fn set_clear_color_updates_color_load_policy() {
 }
 
 #[test]
+fn a_graph_keeping_imported_textures_still_clears_its_own_targets() {
+    let mut graph = RenderGraph::new(1920, 1080);
+    let draw = graph.add_pass("draw", |b| {
+        b.write_color("hdr", TextureFormat::Rgba16Float);
+    });
+    graph.import_texture("output", TextureHandle::PLACEHOLDER);
+    let composite = graph.add_pass("composite", |b| {
+        b.read("hdr");
+        b.write_to("output");
+    });
+    let (hdr, output) = (
+        graph.resource_id("hdr").unwrap(),
+        graph.resource_id("output").unwrap(),
+    );
+    graph.set_clear_color(Color::WHITE);
+
+    assert_eq!(
+        graph.color_load(composite, output),
+        LoadOp::Clear(Color::WHITE)
+    );
+    assert!(graph.clears_color("output"));
+    graph.set_imported_color_load(true);
+    assert_eq!(graph.color_load(draw, hdr), LoadOp::Clear(Color::WHITE));
+    assert!(graph.clears_color("hdr"));
+    assert_eq!(graph.color_load(composite, output), LoadOp::Load);
+    assert!(!graph.clears_color("output"));
+}
+
+#[test]
 fn set_depth_clear_updates_depth_policy() {
     let mut graph = RenderGraph::new(1920, 1080);
     assert!(graph.clear_depth());

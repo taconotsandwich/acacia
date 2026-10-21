@@ -60,7 +60,8 @@ pub struct RenderGraph {
     pub(crate) native_output_rect: (u32, u32, u32, u32),
     pub(crate) sample_count: u32,
     pub(crate) color_clear: Option<Color>,
-    pub(crate) owned_color_clear: Option<Color>,
+    /// Imported textures load instead of clearing.
+    pub(crate) loads_imported_color: bool,
     pub(crate) clear_depth: bool,
     /// Whether the graph is a frame graph: it has no output and keeps
     /// every pass.
@@ -93,7 +94,7 @@ impl RenderGraph {
             native_output_rect: (0, 0, viewport_width, viewport_height),
             sample_count: 1,
             color_clear: Some(Color::BLACK),
-            owned_color_clear: None,
+            loads_imported_color: false,
             clear_depth: true,
             frame_scoped: false,
             kept: Vec::new(),
@@ -326,11 +327,32 @@ impl RenderGraph {
         self.color_clear
     }
 
+    /// Keep what imported textures hold instead of clearing them, while the
+    /// graph's own targets still clear. A pass clears the whole of its
+    /// attachment, so an output whose native rect covers only part of its
+    /// texture loads it, keeping the pixels other outputs drew around it.
+    pub fn set_imported_color_load(&mut self, load: bool) {
+        self.loads_imported_color = load;
+    }
+
+    /// Whether a pass drawing into the color output `name` without reading
+    /// it clears it.
+    pub fn clears_color(&self, name: &str) -> bool {
+        self.color_clear.is_some()
+            && !(self.loads_imported_color && self.imported_texture(name).is_some())
+    }
+
     /// How `pass` starts its color output `resource`: it loads what an
-    /// earlier writer left there when it reads it, else applies its clear.
+    /// earlier writer left there when it reads it, or when the resource is
+    /// an imported texture the graph keeps, else applies its clear.
     pub(crate) fn color_load(&self, pass: PassId, resource: VirtualResourceId) -> LoadOp<Color> {
         let desc = &self.passes[pass.0 as usize];
-        if desc.reads.contains(&resource) {
+        let kept = self.loads_imported_color
+            && matches!(
+                self.resources[resource.0 as usize].desc,
+                VirtualResourceDesc::ImportedTexture { .. }
+            );
+        if kept || desc.reads.contains(&resource) {
             return LoadOp::Load;
         }
         let owned_clear = match self.resources[resource.0 as usize].desc {

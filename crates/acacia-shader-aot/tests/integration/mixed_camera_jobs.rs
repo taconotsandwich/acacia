@@ -25,6 +25,8 @@ use glam::{Quat, Vec2, Vec3};
 mod decals;
 mod emissive;
 mod multisampling;
+mod viewports;
+use multisampling::check_same_under_4x;
 mod rendering_path;
 mod target_settings;
 pub(super) mod terrain;
@@ -33,7 +35,7 @@ use super::render2d_frame::{
     loaded, shader_backend, spawn_white_tile, white_atlas, RENDER2D_REGISTRIES, SIZE,
 };
 
-pub(super) const TEAL: [f32; 4] = [0.0, 0.5, 1.0, 1.0];
+pub(super) const TEAL: [f32; 4] = [0.0, 128.0 / 255.0, 1.0, 1.0];
 pub(super) const FULL: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 const WHITE: Pixel = Pixel::Is([255; 4]);
 pub(super) const TEAL_PIXEL: Pixel = Pixel::Is([0, 128, 255, 255]);
@@ -314,6 +316,13 @@ fn a_lit_camera2d_draws_over_or_clears_the_camera3d_it_follows() {
             // Sees world x in [0, 64]: the sprite covers the left half.
             (CameraClearMode::DontClear, FULL, 32.0, WHITE, red),
             (CameraClearMode::SolidColor, FULL, 32.0, WHITE, TEAL_PIXEL),
+            (
+                CameraClearMode::SolidColor,
+                [0.5, 0.0, 0.5, 1.0],
+                64.0,
+                red,
+                TEAL_PIXEL,
+            ),
         ],
     );
 }
@@ -588,27 +597,6 @@ fn fill_green(app: &App, target: &FrameTarget, gpu: &GpuDevice) {
         },
     )
     .unwrap();
-}
-
-/// Check that the [`world_space_pixels`] with the box drawn in
-/// `box_material`, the features `disabled` turned off and what `extra` adds
-/// are the same at 4x as at 1x, where they are `want`.
-fn check_same_under_4x<M: Material + Clone>(
-    gpu: &GpuDevice,
-    box_material: &M,
-    disabled: &[&str],
-    extra: Extra,
-    want: [Pixel; 3],
-) {
-    let single = world_space_pixels(gpu, 1, box_material, disabled, extra);
-    assert!(
-        want.iter().zip(single).all(|(want, got)| want.matches(got)),
-        "got {single:?} at 1x, want {want:?}"
-    );
-    assert_eq!(
-        world_space_pixels(gpu, 4, box_material, disabled, extra),
-        single
-    );
 }
 
 #[test]
