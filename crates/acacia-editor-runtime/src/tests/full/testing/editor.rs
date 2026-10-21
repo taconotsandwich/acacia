@@ -9,7 +9,7 @@ fn project() -> tempfile::TempDir {
     let root = tempfile::tempdir().unwrap();
     std::fs::write(
         root.path().join("acacia.toml"),
-        "[engine.packages]\nenabled = []\n",
+        "[engine.packages]\nenabled = [\"acacia-script-rs\"]\n",
     )
     .unwrap();
     EditorSession::create_project(root.path().join("fixture"), None).unwrap();

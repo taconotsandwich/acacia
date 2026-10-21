@@ -30,6 +30,7 @@ mod enter_hooks;
 mod enter_hydration;
 mod logs;
 mod native_plugins;
+mod package_parity;
 #[cfg(feature = "editor-package-acacia-rendering")]
 mod present;
 mod preview_lifecycle;
@@ -209,7 +210,7 @@ fn audio_output_turn() -> std::sync::MutexGuard<'static, ()> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-fn write_test_manifest(project: &Path, packages: &[&str], extra: &str) {
+pub(in crate::full) fn write_test_manifest(project: &Path, packages: &[&str], extra: &str) {
     let packages = packages
         .iter()
         .map(|package| format!("\"{package}\""))
@@ -220,6 +221,12 @@ fn write_test_manifest(project: &Path, packages: &[&str], extra: &str) {
         format!("[engine.packages]\nenabled = [{packages}]\n{extra}"),
     )
     .unwrap();
+}
+
+fn physics_project() -> tempfile::TempDir {
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &["acacia-physics3d"], "");
+    project
 }
 
 fn write_test_setting(project: &Path, relative: &str, content: &str) {

@@ -77,7 +77,7 @@ fn captures_authoring_mutations_and_undo_from_each_scoped_viewport() {
         let project = tempfile::tempdir().unwrap();
         std::fs::write(
             project.path().join("acacia.toml"),
-            "[engine.packages]\nenabled = [\"acacia-rendering3d\"]\n",
+            "[engine.packages]\nenabled = [\"acacia-rendering3d\", \"acacia-script-rs\"]\n",
         )
         .unwrap();
         EditorSession::create_project(project.path().join("fixture"), None).unwrap();

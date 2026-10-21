@@ -2238,6 +2238,8 @@ dependencies = [
  "acacia-material",
  "acacia-mesh",
  "acacia-navigation-core",
+ "acacia-navigation2d",
+ "acacia-navigation3d",
  "acacia-net",
  "acacia-node",
  "acacia-physics2d",

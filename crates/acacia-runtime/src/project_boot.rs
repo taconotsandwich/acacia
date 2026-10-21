@@ -211,6 +211,11 @@ pub(crate) fn boot_project(
     if let Some(prepare) = before_script_attach {
         if let Err(error) = prepare(app, &info) {
             StartupFailure::record(app, format!("failed to prepare application: {error}"));
+            #[cfg(any(
+                feature = "project-tests",
+                feature = "scripting",
+                feature = "scripting-rs"
+            ))]
             return;
         }
     }

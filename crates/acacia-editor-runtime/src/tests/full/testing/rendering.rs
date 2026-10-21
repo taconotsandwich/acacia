@@ -52,7 +52,7 @@ fn capture_running_world() {
     };
     std::fs::write(
         project.path().join("acacia.toml"),
-        format!("[engine.packages]\nenabled = [\"acacia-rendering3d\"]\n[graphics]\nsoftware_adapter = \"{authored_policy}\"\n"),
+        format!("[engine.packages]\nenabled = [\"acacia-rendering3d\", \"acacia-script-rs\"]\n[graphics]\nsoftware_adapter = \"{authored_policy}\"\n"),
     )
     .unwrap();
     let mut fixture = crate::full::tests::render3d_authoring_world();

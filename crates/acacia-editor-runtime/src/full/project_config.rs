@@ -2,13 +2,9 @@ use std::path::Path;
 
 use acacia_app::App;
 use acacia_editor_play::PlayError;
-#[cfg(feature = "editor-package-acacia-compute")]
-use acacia_gpu::GpuComputePlugin;
 #[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_gpu::GpuPlugin;
 use acacia_paths::AcaciaPaths;
-#[cfg(feature = "editor-package-acacia-physics3d")]
-use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_project::bundle_staging::{host_platform_token, stage_editor_play_native_payload};
 #[cfg(feature = "editor-package-acacia-persistence")]
 use acacia_project::manifest::load_persistence_settings;
@@ -16,6 +12,7 @@ use acacia_project::manifest::load_persistence_settings;
 use acacia_project::manifest::{GraphicsDevicePreference, GraphicsSoftwareAdapterPolicy};
 use acacia_project::manifest::{ManifestError, ProjectManifest};
 use acacia_project::native_plugins::ResolvedNativePlugin;
+use acacia_runtime::{OffscreenScreen, PlayerComposition, PlayerGraphics, PlayerOutput};
 use acacia_scripting_ffi::ffi::application::editor_play_native_payload_dir;
 
 /// Whether a built managed script assembly is present to load.
@@ -140,17 +137,22 @@ pub(super) fn graphics_config(
 /// Apply runtime packages declared by the source project manifest before
 /// loading the authored world. This mirrors `acacia build`'s explicit
 /// `[engine.packages]` model for editor play.
-pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Result<(), PlayError> {
+pub(super) fn apply_engine_packages(
+    app: &mut App,
+    project_root: &Path,
+    screen: OffscreenScreen,
+) -> Result<(), PlayError> {
     let manifest = load_manifest(project_root, "play mode")?;
     let packages = manifest.resolve_engine_packages().map_err(|err| {
         PlayError::backend(format!(
             "failed to resolve engine packages for play mode: {err}"
         ))
     })?;
-    let _ = &packages;
+    #[allow(unused_mut)]
+    let mut graphics = PlayerGraphics::Open;
     #[cfg(feature = "editor-package-acacia-rendering")]
     if packages.contains("acacia-rendering") {
-        if _app
+        if app
             .world
             .get_resource::<acacia_gpu::GraphicsConfig>()
             .is_none()
@@ -161,7 +163,7 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
             if manifest.graphics.software_adapter != GraphicsSoftwareAdapterPolicy::Require {
                 config.adapter.software = acacia_gpu::test_helpers::gpu_test_adapter_policy();
             }
-            _app.add_resource(config);
+            app.add_resource(config);
         }
         // Without this every play-mode test opens its own backend device, and
         // this suite runs with libtest at its default width, so on a many-core
@@ -174,88 +176,29 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
         // device already owned by the offscreen app: replacing its stores here
         // invalidates the material pipelines and buffers created with that device.
         #[cfg(test)]
-        if _app.world.get_resource::<acacia_gpu::GpuDevice>().is_none()
-            && *_app.world.resource::<acacia_gpu::GraphicsConfig>()
+        if app.world.get_resource::<acacia_gpu::GpuDevice>().is_none()
+            && *app.world.resource::<acacia_gpu::GraphicsConfig>()
                 == acacia_gpu::test_helpers::gpu_test_graphics_config()
         {
             if let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() {
-                GpuPlugin::insert_device(_app, gpu);
+                GpuPlugin::insert_device(app, gpu);
             }
         }
-        GpuPlugin::try_build(_app).map_err(|err| {
+        GpuPlugin::try_build(app).map_err(|err| {
             PlayError::backend(format!("failed to initialize play-mode graphics: {err}"))
         })?;
+        graphics = PlayerGraphics::Device {
+            device: app.world.resource::<acacia_gpu::GpuDevice>().clone(),
+            shaders: super::app_stack::shader_library(),
+        };
     }
-    // The 3D counterpart of the `acacia-rendering2d` branch below: register the 3D
-    // components and their `.node` descriptors so an authored Camera3D or
-    // DirectionalLight3D survives canonicalization instead of being dropped.
-    // `RenderPlugin3D` is data-only -- its PreRender systems early-return
-    // without a GPU device, so the physics and scripting backends can install it.
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    if packages.contains("acacia-rendering3d") {
-        _app.add_plugin(acacia_render3d::RenderPlugin3D);
-    }
-    #[cfg(feature = "editor-package-acacia-compute")]
-    if packages.contains("acacia-compute") {
-        _app.add_plugin(GpuComputePlugin);
-    }
-    // Per-dimension registration: a project that selects only the 3D physics
-    // package gets `PhysicsPlugin3D`, and a 2D-only selection gets only
-    // `PhysicsPlugin2D` (added below). The plugins themselves guard against a
-    // duplicate `build` when `build_physics_app` already added the base stack,
-    // so a repeat add here is a no-op rather than a double physics step.
-    #[cfg(feature = "editor-package-acacia-physics3d")]
-    if packages.contains("acacia-physics3d") {
-        _app.add_plugin(PhysicsPlugin3D);
-    }
-    #[cfg(all(
-        feature = "editor-package-acacia-animation3d",
-        not(feature = "editor-package-acacia-rendering3d")
-    ))]
-    if packages.contains("acacia-animation3d") {
-        _app.add_plugin(acacia_animation3d::AnimationRuntimePlugin);
-    }
-    #[cfg(all(
-        feature = "editor-package-acacia-animation3d",
-        feature = "editor-package-acacia-rendering3d"
-    ))]
-    if packages.contains("acacia-animation3d") {
-        if packages.contains("acacia-rendering3d") {
-            _app.add_plugin(acacia_animation3d::AnimationPlugin3D);
-        } else {
-            _app.add_plugin(acacia_animation3d::AnimationRuntimePlugin);
-        }
-    }
-    #[cfg(feature = "editor-package-acacia-audio")]
-    if packages.contains("acacia-audio") {
-        _app.add_plugin(acacia_audio::AudioPlugin::without_output());
-    }
-    #[cfg(feature = "editor-package-acacia-tweening")]
-    if packages.contains("acacia-tweening") {
-        _app.add_plugin(acacia_tween::TweenPlugin::default());
-    }
-    #[cfg(feature = "editor-package-acacia-ui")]
-    if packages.contains("acacia-ui") {
-        _app.add_plugin(acacia_ui::UiPlugin);
-    }
-    #[cfg(feature = "editor-package-acacia-rendering2d")]
-    if packages.contains("acacia-rendering2d") {
-        _app.add_plugin(acacia_render2d::SpritePlugin);
-    }
-    #[cfg(feature = "editor-package-acacia-animation2d")]
-    if packages.contains("acacia-animation2d") {
-        _app.add_plugin(acacia_animation2d::AnimationPlugin2D);
-    }
-    #[cfg(feature = "editor-package-acacia-physics2d")]
-    if packages.contains("acacia-physics2d") {
-        _app.add_plugin(acacia_physics2d_rapier::PhysicsPlugin2D);
-    }
-    #[cfg(feature = "editor-package-acacia-tilemap")]
-    if packages.contains("acacia-tilemap") {
-        _app.add_plugin(acacia_tilemap::TilemapPlugin);
-    }
-
-    Ok(())
+    PlayerComposition::new(
+        packages.enabled().to_vec(),
+        Default::default(),
+        PlayerOutput::Offscreen(screen),
+    )
+    .add_plugins(app, graphics)
+    .map_err(PlayError::backend)
 }
 
 /// Open the project's audio output the way the player's `boot_project` does,

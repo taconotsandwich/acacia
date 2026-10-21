@@ -71,6 +71,7 @@ fn unresolved_skinned_renderers_lose_the_skinned_marker() {
 
 #[test]
 fn double_enter_and_inactive_calls_error() {
+    let project = physics_project();
     let world = falling_body_world(5.0);
     let mut backend = RuntimePlayBackend::new();
 
@@ -78,9 +79,9 @@ fn double_enter_and_inactive_calls_error() {
     assert!(matches!(backend.step(1), Err(PlayError::NotActive)));
     assert!(matches!(backend.snapshot(), Err(PlayError::NotActive)));
 
-    backend.enter(&world, Path::new(".")).unwrap();
+    backend.enter(&world, project.path()).unwrap();
     assert!(matches!(
-        backend.enter(&world, Path::new(".")),
+        backend.enter(&world, project.path()),
         Err(PlayError::AlreadyActive)
     ));
 

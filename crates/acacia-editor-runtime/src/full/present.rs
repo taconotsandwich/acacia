@@ -81,16 +81,6 @@ pub(super) fn build_player_app(
         .map_err(|error| {
             PlayError::backend(format!("failed to assemble the player's plugins: {error}"))
         })?;
-    // The editor's input reaches the game through the same provider the
-    // headless session reads.
-    #[cfg(feature = "editor-package-acacia-input")]
-    if app
-        .world
-        .get_resource::<acacia_input::InputResource>()
-        .is_some()
-    {
-        super::input::install_input_resource(&mut app);
-    }
     if managed {
         app_stack::install_scripting(&mut app);
     }
