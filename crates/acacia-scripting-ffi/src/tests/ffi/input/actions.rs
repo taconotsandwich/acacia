@@ -123,7 +123,6 @@ fn is_pressed_with_intent() {
             value: ActionValue::Bool(true),
             timestamp: 0.1,
             frame: 1,
-            consumed: 0,
         });
     }
     set_world_ptr(&mut world as *mut World);
@@ -171,7 +170,6 @@ fn get_value_with_axis_intent() {
             value: ActionValue::Axis(0.75),
             timestamp: 0.1,
             frame: 1,
-            consumed: 0,
         });
     }
     set_world_ptr(&mut world as *mut World);
@@ -253,7 +251,6 @@ fn get_value_tagged_reads_pose_value() {
             },
             timestamp: 0.1,
             frame: 1,
-            consumed: 0,
         });
     }
     set_world_ptr(&mut world as *mut World);
@@ -287,7 +284,6 @@ fn get_value_custom_reads_matching_payload() {
             value: ActionValue::custom(type_id, schema_hash, [1, 2, 3, 4]),
             timestamp: 0.1,
             frame: 1,
-            consumed: 0,
         });
     }
     set_world_ptr(&mut world as *mut World);
@@ -357,7 +353,6 @@ fn get_value_custom_distinguishes_empty_payload_from_missing_value() {
             value: ActionValue::custom(type_id, schema_hash, []),
             timestamp: 0.1,
             frame: 1,
-            consumed: 0,
         });
     }
     set_world_ptr(&mut world as *mut World);
@@ -447,7 +442,6 @@ fn read_history_with_payloads_copies_custom_payload() {
             value: ActionValue::custom(type_id, schema_hash, [9, 8, 7, 6]),
             timestamp: 0.1,
             frame: 1,
-            consumed: 0,
         });
     }
     set_world_ptr(&mut world as *mut World);
@@ -486,7 +480,6 @@ fn read_history_with_payloads_copies_custom_payload() {
         payload_len: 0,
         timestamp: 0.0,
         frame: 0,
-        consumed: 0,
     };
     let mut payload = [0u8; 4];
     let count = unsafe {

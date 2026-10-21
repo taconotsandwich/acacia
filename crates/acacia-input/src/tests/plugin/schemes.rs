@@ -211,10 +211,10 @@ path = "Keyboard/Space"
         .push(crate::context::InputContextDescriptor {
             name: "Gameplay".to_string(),
             priority: 0,
-            maps: vec!["Gameplay".to_string()],
-            consume_all: false,
-            modal: false,
-        });
+            map: "Gameplay".to_string(),
+            blocking: crate::InputBlocking::None,
+        })
+        .expect("input context should fit");
     res
 }
 

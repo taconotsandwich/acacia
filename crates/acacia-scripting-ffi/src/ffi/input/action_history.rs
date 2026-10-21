@@ -1,8 +1,7 @@
 use super::common::{action_id_from_ffi, custom_payload_required, write_custom_payload};
 use acacia_input::InputResource;
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiActionPhase, FfiBool, FfiIntentEntry, StatusCode};
+use acacia_scripting_core::ffi::access::read_world as with_world;
+use acacia_scripting_core::{FfiActionPhase, FfiBool, FfiIntentEntry};
 
 #[no_mangle]
 pub extern "C" fn acacia_input_get_phase(action_id: u64) -> FfiActionPhase {
@@ -12,11 +11,11 @@ pub extern "C" fn acacia_input_get_phase(action_id: u64) -> FfiActionPhase {
     with_world(|world| {
         let input = world.resource::<InputResource>();
         let rings = &input.intent_log;
-        let val = rings.current_value(action_id, None);
+        let val = rings.current_value(action_id);
         if val.as_bool() {
             if input
                 .intent_log
-                .was_pressed_this_frame(action_id, input.frame, None)
+                .was_pressed_this_frame(action_id, input.frame)
             {
                 FfiActionPhase::STARTED
             } else {
@@ -24,7 +23,7 @@ pub extern "C" fn acacia_input_get_phase(action_id: u64) -> FfiActionPhase {
             }
         } else if input
             .intent_log
-            .was_released_this_frame(action_id, input.frame, None)
+            .was_released_this_frame(action_id, input.frame)
         {
             FfiActionPhase::CANCELED
         } else {
@@ -41,12 +40,11 @@ pub extern "C" fn acacia_input_was_performed_within(action_id: u64, window_secs:
     };
     with_world(|world| {
         let input = world.resource::<InputResource>();
-        FfiBool::from(input.intent_log.was_performed_within(
-            action_id,
-            input.time,
-            window_secs,
-            None,
-        ))
+        FfiBool::from(
+            input
+                .intent_log
+                .was_performed_within(action_id, input.time, window_secs),
+        )
     })
     .unwrap_or(FfiBool::FALSE)
 }
@@ -58,12 +56,11 @@ pub extern "C" fn acacia_input_was_released_within(action_id: u64, window_secs: 
     };
     with_world(|world| {
         let input = world.resource::<InputResource>();
-        FfiBool::from(input.intent_log.was_released_within(
-            action_id,
-            input.time,
-            window_secs,
-            None,
-        ))
+        FfiBool::from(
+            input
+                .intent_log
+                .was_released_within(action_id, input.time, window_secs),
+        )
     })
     .unwrap_or(FfiBool::FALSE)
 }
@@ -89,7 +86,7 @@ pub extern "C" fn acacia_input_press_count(action_id: u64, window_secs: f64) -> 
         let input = world.resource::<InputResource>();
         input
             .intent_log
-            .press_count(action_id, input.time, window_secs, None)
+            .press_count(action_id, input.time, window_secs)
     })
     .unwrap_or(0)
 }
@@ -184,24 +181,4 @@ pub unsafe extern "C" fn acacia_input_read_history_with_payloads(
         count
     })
     .unwrap_or(0)
-}
-
-#[no_mangle]
-pub extern "C" fn acacia_input_consume(action_id: u64, consumer_bit: u8) -> StatusCode {
-    let Some(action_id) = action_id_from_ffi(action_id) else {
-        set_last_error("invalid action id");
-        return StatusCode::InvalidArgument;
-    };
-    match with_world_mut(|world| {
-        let input = world.resource_mut::<InputResource>();
-        let frame = input.frame;
-        input.intent_log.consume(action_id, frame, consumer_bit);
-        StatusCode::Ok
-    }) {
-        Some(s) => s,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
 }

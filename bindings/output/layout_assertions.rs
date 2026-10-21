@@ -207,7 +207,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiActionEvent, payload_len) == 64);
     assert!(std::mem::offset_of!(FfiActionEvent, timestamp) == 72);
     assert!(std::mem::offset_of!(FfiActionEvent, frame) == 80);
-    assert!(std::mem::size_of::<FfiIntentEntry>() == 96);
+    assert!(std::mem::size_of::<FfiIntentEntry>() == 88);
     assert!(std::mem::offset_of!(FfiIntentEntry, action_id) == 0);
     assert!(std::mem::offset_of!(FfiIntentEntry, phase) == 8);
     assert!(std::mem::offset_of!(FfiIntentEntry, value_type) == 9);
@@ -225,7 +225,6 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiIntentEntry, payload_len) == 64);
     assert!(std::mem::offset_of!(FfiIntentEntry, timestamp) == 72);
     assert!(std::mem::offset_of!(FfiIntentEntry, frame) == 80);
-    assert!(std::mem::offset_of!(FfiIntentEntry, consumed) == 88);
     assert!(std::mem::size_of::<FfiControlValue>() == 56);
     assert!(std::mem::offset_of!(FfiControlValue, value_type) == 0);
     assert!(std::mem::offset_of!(FfiControlValue, value_f0) == 4);

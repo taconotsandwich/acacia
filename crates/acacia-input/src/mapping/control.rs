@@ -91,67 +91,96 @@ fn parse_finger_index(segment: &str) -> Option<usize> {
     segment.strip_prefix("Finger")?.parse().ok()
 }
 
+#[cfg(test)]
 pub(super) fn resolve_composite(
     composite: &CompositeBinding,
     raw_state: &RawDeviceState,
     interner: &ControlPathInterner,
 ) -> ActionValue {
+    resolve_composite_with(composite, |path| {
+        resolve_control_value(path, raw_state, interner)
+    })
+}
+
+pub(super) struct ControlValues<'a> {
+    pub raw_state: &'a RawDeviceState,
+    pub interner: &'a ControlPathInterner,
+    pub blocked: &'a crate::hash::HashSet<String>,
+}
+
+impl ControlValues<'_> {
+    pub fn unavailable(&self, source: &super::BindingSource) -> bool {
+        match source {
+            super::BindingSource::Simple { path } => self.blocked.contains(path),
+            super::BindingSource::Composite(CompositeBinding::OneModifier {
+                modifier,
+                binding,
+            }) => self.blocked.contains(modifier) || self.blocked.contains(binding),
+            super::BindingSource::Composite(CompositeBinding::TwoModifier {
+                modifier1,
+                modifier2,
+                binding,
+            }) => {
+                self.blocked.contains(modifier1)
+                    || self.blocked.contains(modifier2)
+                    || self.blocked.contains(binding)
+            }
+            _ => super::blocking::control_paths(source)
+                .iter()
+                .all(|path| self.blocked.contains(*path)),
+        }
+    }
+
+    fn read(&self, path: &str) -> ActionValue {
+        if self.blocked.contains(path) {
+            ActionValue::None
+        } else {
+            resolve_control_value(path, self.raw_state, self.interner)
+        }
+    }
+
+    pub fn source(&self, source: &super::BindingSource) -> ActionValue {
+        match source {
+            super::BindingSource::Simple { path } => self.read(path),
+            super::BindingSource::Composite(composite) => {
+                resolve_composite_with(composite, |path| self.read(path))
+            }
+        }
+    }
+}
+
+pub(super) fn resolve_composite_with(
+    composite: &CompositeBinding,
+    read: impl Fn(&str) -> ActionValue,
+) -> ActionValue {
     match composite {
         CompositeBinding::Wasd => {
-            let up = bool_value(resolve_control_value("Keyboard/W", raw_state, interner));
-            let down = bool_value(resolve_control_value("Keyboard/S", raw_state, interner));
-            let left = bool_value(resolve_control_value("Keyboard/A", raw_state, interner));
-            let right = bool_value(resolve_control_value("Keyboard/D", raw_state, interner));
+            let up = bool_value(read("Keyboard/W"));
+            let down = bool_value(read("Keyboard/S"));
+            let left = bool_value(read("Keyboard/A"));
+            let right = bool_value(read("Keyboard/D"));
             combine_directions(up, down, left, right)
         }
 
         CompositeBinding::ArrowKeys => {
-            let up = bool_value(resolve_control_value(
-                "Keyboard/ArrowUp",
-                raw_state,
-                interner,
-            ));
-            let down = bool_value(resolve_control_value(
-                "Keyboard/ArrowDown",
-                raw_state,
-                interner,
-            ));
-            let left = bool_value(resolve_control_value(
-                "Keyboard/ArrowLeft",
-                raw_state,
-                interner,
-            ));
-            let right = bool_value(resolve_control_value(
-                "Keyboard/ArrowRight",
-                raw_state,
-                interner,
-            ));
+            let up = bool_value(read("Keyboard/ArrowUp"));
+            let down = bool_value(read("Keyboard/ArrowDown"));
+            let left = bool_value(read("Keyboard/ArrowLeft"));
+            let right = bool_value(read("Keyboard/ArrowRight"));
             combine_directions(up, down, left, right)
         }
 
         CompositeBinding::DpadButtons => {
-            let up = bool_value(resolve_control_value("Gamepad/DpadUp", raw_state, interner));
-            let down = bool_value(resolve_control_value(
-                "Gamepad/DpadDown",
-                raw_state,
-                interner,
-            ));
-            let left = bool_value(resolve_control_value(
-                "Gamepad/DpadLeft",
-                raw_state,
-                interner,
-            ));
-            let right = bool_value(resolve_control_value(
-                "Gamepad/DpadRight",
-                raw_state,
-                interner,
-            ));
+            let up = bool_value(read("Gamepad/DpadUp"));
+            let down = bool_value(read("Gamepad/DpadDown"));
+            let left = bool_value(read("Gamepad/DpadLeft"));
+            let right = bool_value(read("Gamepad/DpadRight"));
             combine_directions(up, down, left, right)
         }
 
         CompositeBinding::TwoKey { negative, positive } => {
-            let neg = bool_value(resolve_control_value(negative, raw_state, interner));
-            let pos = bool_value(resolve_control_value(positive, raw_state, interner));
+            let neg = bool_value(read(negative));
+            let pos = bool_value(read(positive));
             let v = (pos as i32 - neg as i32) as f32;
             ActionValue::Axis(v)
         }
@@ -162,19 +191,19 @@ pub(super) fn resolve_composite(
             left,
             right,
         } => {
-            let u = bool_value(resolve_control_value(up, raw_state, interner));
-            let d = bool_value(resolve_control_value(down, raw_state, interner));
-            let l = bool_value(resolve_control_value(left, raw_state, interner));
-            let r = bool_value(resolve_control_value(right, raw_state, interner));
+            let u = bool_value(read(up));
+            let d = bool_value(read(down));
+            let l = bool_value(read(left));
+            let r = bool_value(read(right));
             combine_directions(u, d, l, r)
         }
 
         CompositeBinding::OneModifier { modifier, binding } => {
-            let mod_held = bool_value(resolve_control_value(modifier, raw_state, interner));
+            let mod_held = bool_value(read(modifier));
             if !mod_held {
                 return ActionValue::default();
             }
-            resolve_control_value(binding, raw_state, interner)
+            read(binding)
         }
 
         CompositeBinding::TwoModifier {
@@ -182,12 +211,12 @@ pub(super) fn resolve_composite(
             modifier2,
             binding,
         } => {
-            let mod1_held = bool_value(resolve_control_value(modifier1, raw_state, interner));
-            let mod2_held = bool_value(resolve_control_value(modifier2, raw_state, interner));
+            let mod1_held = bool_value(read(modifier1));
+            let mod2_held = bool_value(read(modifier2));
             if !mod1_held || !mod2_held {
                 return ActionValue::default();
             }
-            resolve_control_value(binding, raw_state, interner)
+            read(binding)
         }
     }
 }

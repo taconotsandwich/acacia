@@ -50,13 +50,15 @@ fn mapped_navigation(fixture: &mut Fixture) {
         }],
     );
     input.action_maps.maps.insert("ui".into(), map);
-    let context = input.context_stack.push(InputContextDescriptor {
-        name: "secondary_ui".into(),
-        priority: 10,
-        maps: vec!["ui".into()],
-        consume_all: false,
-        modal: false,
-    });
+    let context = input
+        .context_stack
+        .push(InputContextDescriptor {
+            name: "secondary_ui".into(),
+            priority: 10,
+            map: "ui".into(),
+            blocking: acacia_input::InputBlocking::None,
+        })
+        .expect("input context should fit");
 
     assert_eq!(
         poll_and_route(fixture, Some(true)),

@@ -18,7 +18,7 @@ pub extern "C" fn acacia_input_is_pressed(action_id: u64) -> FfiBool {
     };
     with_world(|world| {
         let input = world.resource::<InputResource>();
-        FfiBool::from(input.intent_log.is_pressed(action_id, None))
+        FfiBool::from(input.intent_log.is_pressed(action_id))
     })
     .unwrap_or(FfiBool::FALSE)
 }
@@ -33,7 +33,7 @@ pub extern "C" fn acacia_input_was_pressed(action_id: u64) -> FfiBool {
         FfiBool::from(
             input
                 .intent_log
-                .was_pressed_this_frame(action_id, input.frame, None),
+                .was_pressed_this_frame(action_id, input.frame),
         )
     })
     .unwrap_or(FfiBool::FALSE)
@@ -49,7 +49,7 @@ pub extern "C" fn acacia_input_was_released(action_id: u64) -> FfiBool {
         FfiBool::from(
             input
                 .intent_log
-                .was_released_this_frame(action_id, input.frame, None),
+                .was_released_this_frame(action_id, input.frame),
         )
     })
     .unwrap_or(FfiBool::FALSE)
@@ -65,7 +65,7 @@ pub extern "C" fn acacia_input_was_performed(action_id: u64) -> FfiBool {
         FfiBool::from(
             input
                 .intent_log
-                .was_performed_this_frame(action_id, input.frame, None),
+                .was_performed_this_frame(action_id, input.frame),
         )
     })
     .unwrap_or(FfiBool::FALSE)
@@ -84,7 +84,7 @@ pub unsafe extern "C" fn acacia_input_get_value(action_id: u64, out_value: *mut 
     };
     match with_world(|world| {
         let input = world.resource::<InputResource>();
-        let val = input.intent_log.current_value(action_id, None);
+        let val = input.intent_log.current_value(action_id);
         unsafe { *out_value = val.as_f32() };
         StatusCode::Ok
     }) {
@@ -105,7 +105,7 @@ pub unsafe extern "C" fn acacia_input_get_value_bool(action_id: u64) -> FfiBool 
     };
     with_world(|world| {
         let input = world.resource::<InputResource>();
-        let val = input.intent_log.current_value(action_id, None);
+        let val = input.intent_log.current_value(action_id);
         FfiBool::from(val.as_bool())
     })
     .unwrap_or(FfiBool::FALSE)
@@ -127,7 +127,7 @@ pub unsafe extern "C" fn acacia_input_get_value_vec2(
     };
     match with_world(|world| {
         let input = world.resource::<InputResource>();
-        let val = input.intent_log.current_value(action_id, None);
+        let val = input.intent_log.current_value(action_id);
         let v = val.as_vec2();
         unsafe { *out_value = FfiVec2 { x: v[0], y: v[1] } };
         StatusCode::Ok
@@ -156,7 +156,7 @@ pub unsafe extern "C" fn acacia_input_get_value_tagged(
     };
     match with_world(|world| {
         let input = world.resource::<InputResource>();
-        let value = input.intent_log.current_value(action_id, None);
+        let value = input.intent_log.current_value(action_id);
         let value = validated_action_value(&input, action_id, value);
         unsafe { *out_value = action_value_to_ffi_control_value(&value) };
         StatusCode::Ok
@@ -192,7 +192,7 @@ pub unsafe extern "C" fn acacia_input_get_value_custom(
     };
     match with_world(|world| {
         let input = world.resource::<InputResource>();
-        let value = input.intent_log.current_value(action_id, None);
+        let value = input.intent_log.current_value(action_id);
         let ActionValue::Custom {
             type_id: value_type_id,
             schema_hash: value_schema_hash,

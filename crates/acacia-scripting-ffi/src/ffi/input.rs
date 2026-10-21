@@ -19,8 +19,8 @@ pub use action_state::{
 mod action_history;
 
 pub use action_history::{
-    acacia_input_consume, acacia_input_get_phase, acacia_input_phase_duration,
-    acacia_input_press_count, acacia_input_read_history, acacia_input_read_history_with_payloads,
+    acacia_input_get_phase, acacia_input_phase_duration, acacia_input_press_count,
+    acacia_input_read_history, acacia_input_read_history_with_payloads,
     acacia_input_was_performed_within, acacia_input_was_released_within,
 };
 
@@ -53,17 +53,7 @@ pub use system::{
 
 mod contexts;
 
-pub use contexts::{
-    acacia_input_context_consumer_bit, acacia_input_pop_context, acacia_input_pop_session_contexts,
-    acacia_input_push_context,
-};
-
-mod test_world;
-
-pub use test_world::{
-    acacia_input_test_world_inject_button, acacia_input_test_world_install,
-    acacia_input_test_world_uninstall,
-};
+pub use contexts::{acacia_input_pop_context, acacia_input_push_context};
 
 mod events;
 

@@ -60,7 +60,6 @@ pub fn inject(frame_input: &FrameInput, intent_log: &mut IntentLog) {
             value: state.value.clone(),
             timestamp: frame_input.timestamp,
             frame: frame_input.frame,
-            consumed: 0,
         };
 
         intent_log.push(intent);

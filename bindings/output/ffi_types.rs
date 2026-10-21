@@ -383,6 +383,16 @@ impl FfiActionPhase {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiInputBlocking(pub u8);
+
+impl FfiInputBlocking {
+    pub const NONE: Self = Self(0);
+    pub const BOUND_CONTROLS: Self = Self(1);
+    pub const ALL: Self = Self(2);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiGamepadModel(pub u8);
 
 impl FfiGamepadModel {
@@ -434,7 +444,6 @@ pub struct FfiIntentEntry {
     pub payload_len: i32,
     pub timestamp: f64,
     pub frame: u64,
-    pub consumed: u64,
 }
 
 #[repr(C)]

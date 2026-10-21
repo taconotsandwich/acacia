@@ -19,7 +19,9 @@ use crate::intent_log::IntentLog;
 #[cfg(feature = "action-maps")]
 use crate::interaction::{Interaction, InteractionDescriptor};
 #[cfg(feature = "action-maps")]
-use crate::mapping::{cancel_inactive_bindings, resolve_bindings_for_map_names, ActionMapSet};
+use crate::mapping::{
+    cancel_inactive_bindings, context_maps, resolve_bindings_for_maps, ActionMapSet, MapResolution,
+};
 use crate::provider::{InputProvider, InputProviderRegistry, PendingInputProviders, RawInputEvent};
 use crate::raw::RawDeviceState;
 #[cfg(feature = "action-maps")]
@@ -209,7 +211,7 @@ struct InputScratch {
     #[cfg(feature = "action-maps")]
     active_action_ids: Vec<ActionId>,
     #[cfg(feature = "action-maps")]
-    consume_all_action_ids: Vec<ActionId>,
+    active_maps: Vec<MapResolution>,
     drive_desired_control_ids: Vec<ControlId>,
     drive_release_control_ids: Vec<ControlId>,
 }

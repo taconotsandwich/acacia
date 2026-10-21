@@ -11,16 +11,18 @@ fn pushing_a_blocking_context_cancels_a_held_gameplay_action() {
         .action_maps
         .maps
         .insert("Menu".into(), crate::mapping::ActionMap::new("Menu"));
-    input.context_stack.push(crate::InputContextDescriptor {
-        name: "Menu".into(),
-        priority: 10,
-        maps: vec!["Menu".into()],
-        consume_all: false,
-        modal: true,
-    });
+    input
+        .context_stack
+        .push(crate::InputContextDescriptor {
+            name: "Menu".into(),
+            priority: 10,
+            map: "Menu".into(),
+            blocking: crate::InputBlocking::All,
+        })
+        .expect("input context should fit");
     poll_button_events(&mut input, vec![]);
     assert_eq!(button_phases(&input), vec![Canceled]);
-    assert!(!input.intent_log.is_pressed(action, None));
+    assert!(!input.intent_log.is_pressed(action));
     assert!(input
         .last_snapshot()
         .unwrap()
@@ -48,22 +50,24 @@ fn blocking_a_passthrough_map_clears_its_live_value() {
         &mut input,
         vec![make_event("Keyboard/Space", ActionValue::Bool(true))],
     );
-    assert!(input.intent_log.is_pressed(action, None));
+    assert!(input.intent_log.is_pressed(action));
     input
         .action_maps
         .maps
         .insert("Menu".into(), crate::mapping::ActionMap::new("Menu"));
-    input.context_stack.push(crate::InputContextDescriptor {
-        name: "Menu".into(),
-        priority: 10,
-        maps: vec!["Menu".into()],
-        consume_all: false,
-        modal: true,
-    });
+    input
+        .context_stack
+        .push(crate::InputContextDescriptor {
+            name: "Menu".into(),
+            priority: 10,
+            map: "Menu".into(),
+            blocking: crate::InputBlocking::All,
+        })
+        .expect("input context should fit");
     poll_button_events(&mut input, vec![]);
-    assert!(!input.intent_log.is_pressed(action, None));
+    assert!(!input.intent_log.is_pressed(action));
     assert_eq!(
-        input.intent_log.current_value(action, None),
+        input.intent_log.current_value(action),
         ActionValue::Bool(false)
     );
     assert_eq!(
@@ -84,7 +88,7 @@ fn popping_a_map_cancels_a_virtual_held_action() {
     let action = ActionId(input.interner.lookup("Gameplay/Click").unwrap());
     input.drive_keyboard_held(&["Space"]);
     input.resolve_current_raw_state(0.25);
-    assert!(input.intent_log.is_pressed(action, None));
+    assert!(input.intent_log.is_pressed(action));
     let context = input.context_stack.iter().next().unwrap().id;
     input.context_stack.pop(context).unwrap();
     input.resolve_current_raw_state(0.25);
@@ -92,7 +96,7 @@ fn popping_a_map_cancels_a_virtual_held_action() {
         button_phases(&input),
         vec![crate::types::ActionPhase::Canceled]
     );
-    assert!(!input.intent_log.is_pressed(action, None));
+    assert!(!input.intent_log.is_pressed(action));
     assert_eq!(
         input.last_snapshot().unwrap().actions[0].phase,
         crate::types::ActionPhase::Canceled
@@ -111,13 +115,15 @@ fn reactivating_a_map_starts_a_new_hold_window() {
         .action_maps
         .maps
         .insert("Menu".into(), crate::mapping::ActionMap::new("Menu"));
-    let menu = input.context_stack.push(crate::InputContextDescriptor {
-        name: "Menu".into(),
-        priority: 10,
-        maps: vec!["Menu".into()],
-        consume_all: false,
-        modal: true,
-    });
+    let menu = input
+        .context_stack
+        .push(crate::InputContextDescriptor {
+            name: "Menu".into(),
+            priority: 10,
+            map: "Menu".into(),
+            blocking: crate::InputBlocking::All,
+        })
+        .expect("input context should fit");
     input.resolve_current_raw_state(0.25);
     assert_eq!(button_phases(&input), vec![Canceled]);
     input.resolve_current_raw_state(0.5);

@@ -35,10 +35,8 @@ fn resolve_current_raw_state_resolves_virtual_raw_actions() {
     );
     res.resolve_current_raw_state(1.0 / 60.0);
 
-    assert!(res.intent_log.is_pressed(jump_id, None));
-    assert!(res
-        .intent_log
-        .was_pressed_this_frame(jump_id, res.frame, None));
+    assert!(res.intent_log.is_pressed(jump_id));
+    assert!(res.intent_log.was_pressed_this_frame(jump_id, res.frame));
     assert!(res.pending_action_events.iter().any(
         |event| event.action_id == jump_id && event.phase == crate::types::ActionPhase::Started
     ));
@@ -46,10 +44,9 @@ fn resolve_current_raw_state_resolves_virtual_raw_actions() {
     res.raw_state.begin_frame();
     res.resolve_current_raw_state(1.0 / 60.0);
 
-    assert!(res.intent_log.is_pressed(jump_id, None));
+    assert!(res.intent_log.is_pressed(jump_id));
     assert!(
-        !res.intent_log
-            .was_pressed_this_frame(jump_id, res.frame, None),
+        !res.intent_log.was_pressed_this_frame(jump_id, res.frame),
         "holding a virtual key must not repeat a Started edge"
     );
 }
@@ -88,15 +85,11 @@ fn held_action_does_not_repeat_performed() {
         &mut res,
         vec![make_event("Keyboard/Space", ActionValue::Bool(true))],
     );
-    assert!(res
-        .intent_log
-        .was_performed_this_frame(jump_id, res.frame, None));
+    assert!(res.intent_log.was_performed_this_frame(jump_id, res.frame));
     tick_resource(&mut res, vec![]);
     assert!(res.pending_action_events.is_empty());
-    assert!(!res
-        .intent_log
-        .was_performed_this_frame(jump_id, res.frame, None));
-    assert!(res.intent_log.is_pressed(jump_id, None));
+    assert!(!res.intent_log.was_performed_this_frame(jump_id, res.frame));
+    assert!(res.intent_log.is_pressed(jump_id));
 }
 
 #[test]

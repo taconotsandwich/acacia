@@ -12,13 +12,15 @@ path = "{path}"
     ))
     .unwrap();
     let mut input = InputResource::with_config(&config).unwrap();
-    input.context_stack.push(crate::InputContextDescriptor {
-        name: "Gameplay".into(),
-        priority: 0,
-        maps: vec!["Gameplay".into()],
-        consume_all: false,
-        modal: false,
-    });
+    input
+        .context_stack
+        .push(crate::InputContextDescriptor {
+            name: "Gameplay".into(),
+            priority: 0,
+            map: "Gameplay".into(),
+            blocking: crate::InputBlocking::None,
+        })
+        .expect("input context should fit");
     input
 }
 
@@ -57,13 +59,11 @@ fn quick_button_click_keeps_both_edges_and_released_snapshot() {
             vec![Started, Performed, Canceled],
             "{path}"
         );
+        assert!(input.intent_log.was_pressed_this_frame(action, input.frame));
         assert!(input
             .intent_log
-            .was_pressed_this_frame(action, input.frame, None));
-        assert!(input
-            .intent_log
-            .was_released_this_frame(action, input.frame, None));
-        assert!(!input.intent_log.is_pressed(action, None));
+            .was_released_this_frame(action, input.frame));
+        assert!(!input.intent_log.is_pressed(action));
         let frame = input.last_snapshot().unwrap();
         assert_eq!(
             frame
@@ -75,13 +75,10 @@ fn quick_button_click_keeps_both_edges_and_released_snapshot() {
         );
         let mut replayed = crate::intent_log::IntentLog::new(16);
         crate::snapshot::inject(frame, &mut replayed);
-        assert!(replayed.was_pressed_this_frame(action, frame.frame, None));
-        assert!(replayed.was_released_this_frame(action, frame.frame, None));
-        assert!(!replayed.is_pressed(action, None));
-        assert_eq!(
-            replayed.current_value(action, None),
-            ActionValue::Bool(false)
-        );
+        assert!(replayed.was_pressed_this_frame(action, frame.frame));
+        assert!(replayed.was_released_this_frame(action, frame.frame));
+        assert!(!replayed.is_pressed(action));
+        assert_eq!(replayed.current_value(action), ActionValue::Bool(false));
         poll_button_events(&mut input, vec![]);
         assert!(
             input.pending_action_events.is_empty(),
@@ -177,16 +174,18 @@ fn quick_chords_respect_modifier_order_in_the_event_stream() {
 }
 
 #[test]
-fn consume_all_context_consumes_both_edges_of_a_quick_click() {
+fn all_blocking_preserves_its_own_short_click() {
     let path = "Mouse/LeftButton";
     let mut input = button_resource(path, "");
-    input.context_stack.push(crate::InputContextDescriptor {
-        name: "Modal".into(),
-        priority: 10,
-        maps: vec!["Gameplay".into()],
-        consume_all: true,
-        modal: true,
-    });
+    input
+        .context_stack
+        .push(crate::InputContextDescriptor {
+            name: "Modal".into(),
+            priority: 10,
+            map: "Gameplay".into(),
+            blocking: crate::InputBlocking::All,
+        })
+        .expect("input context should fit");
     poll_button_events(
         &mut input,
         vec![
@@ -194,18 +193,12 @@ fn consume_all_context_consumes_both_edges_of_a_quick_click() {
             make_event(path, ActionValue::Bool(false)),
         ],
     );
-    let action = ActionId(input.interner.lookup("Gameplay/Click").unwrap());
-    assert!(!input.intent_log.was_pressed_this_frame(
-        action,
-        input.frame,
-        Some(crate::intent_log::CONSUME_ALL_BIT)
-    ));
-    assert!(!input.intent_log.was_released_this_frame(
-        action,
-        input.frame,
-        Some(crate::intent_log::CONSUME_ALL_BIT)
-    ));
-    assert!(!input
-        .intent_log
-        .is_pressed(action, Some(crate::intent_log::CONSUME_ALL_BIT)));
+    assert_eq!(
+        button_phases(&input),
+        vec![
+            crate::ActionPhase::Started,
+            crate::ActionPhase::Performed,
+            crate::ActionPhase::Canceled
+        ]
+    );
 }

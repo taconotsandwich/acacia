@@ -1,7 +1,6 @@
 #[test]
 fn push_context_null_name_returns_max() {
-    let id =
-        unsafe { acacia_input_push_context(std::ptr::null(), 0, 0, std::ptr::null(), 0, 0, 0, 1) };
+    let id = unsafe { acacia_input_push_context(std::ptr::null(), 0, 0, std::ptr::null(), 0, 0) };
     assert_eq!(id, u32::MAX);
 }
 
@@ -14,9 +13,8 @@ fn push_context_no_world_returns_max() {
             name.as_ptr(),
             name.len() as i32,
             0,
-            std::ptr::null(),
-            0,
-            0,
+            name.as_ptr(),
+            name.len() as i32,
             0,
             1,
         )
@@ -38,8 +36,6 @@ fn push_pop_context_round_trip() {
             maps.as_ptr(),
             maps.len() as i32,
             0,
-            0,
-            1,
         )
     };
     assert_ne!(id, u32::MAX);
@@ -95,14 +91,6 @@ fn pop_context_unknown_id_returns_invalid() {
     set_world_ptr(&mut world as *mut World);
     assert_eq!(acacia_input_pop_context(999), StatusCode::InvalidArgument);
     clear_world_ptr();
-}
-
-// --- context consumer bit ---
-
-#[test]
-fn context_consumer_bit_no_world_returns_negative() {
-    clear_world_ptr();
-    assert_eq!(acacia_input_context_consumer_bit(0), -1);
 }
 
 // --- frame ---
@@ -349,5 +337,50 @@ fn drain_scheme_changes_without_input_resource_is_empty() {
     set_world_ptr(&mut world as *mut World);
     let count = unsafe { acacia_input_drain_scheme_changes(std::ptr::null_mut(), 0) };
     assert_eq!(count, 0);
+    clear_world_ptr();
+}
+
+#[test]
+fn push_context_rejects_invalid_blocking_without_mutating_the_stack() {
+    let mut world = setup_world_with_input();
+    set_world_ptr(&mut world as *mut World);
+    let name = b"Gameplay";
+    let id = unsafe {
+        acacia_input_push_context(
+            name.as_ptr(),
+            name.len() as i32,
+            0,
+            name.as_ptr(),
+            name.len() as i32,
+            255,
+        )
+    };
+    assert_eq!(id, u32::MAX);
+    assert!(world.resource::<InputResource>().context_stack.is_empty());
+    clear_world_ptr();
+}
+
+#[test]
+fn context_capacity_error_does_not_abort_and_pop_restores_capacity() {
+    let mut world = setup_world_with_input();
+    set_world_ptr(&mut world as *mut World);
+    let name = b"Gameplay";
+    let push = || unsafe {
+        acacia_input_push_context(
+            name.as_ptr(),
+            name.len() as i32,
+            0,
+            name.as_ptr(),
+            name.len() as i32,
+            1,
+        )
+    };
+    for id in 0..64 {
+        assert_eq!(push(), id);
+    }
+    assert_eq!(push(), u32::MAX);
+    assert_eq!(world.resource::<InputResource>().context_stack.len(), 64);
+    assert_eq!(acacia_input_pop_context(0), StatusCode::Ok);
+    assert_eq!(push(), 64);
     clear_world_ptr();
 }

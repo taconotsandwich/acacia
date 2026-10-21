@@ -227,7 +227,7 @@ pub(in crate::scenario) fn unrelated_event_count(actual: &[RoutingFrameProjectio
 }
 
 fn action_projection(input: &InputResource, action: ActionId) -> ActionProjection {
-    let actuated = input.intent_log.is_pressed(action, None);
+    let actuated = input.intent_log.is_pressed(action);
     let phase = input
         .pending_action_events
         .iter()
@@ -337,7 +337,7 @@ impl InputProjection {
             known_device_ids,
             gamepad_devices,
             generic_controls,
-            action_value: input.intent_log.current_value(action, None),
+            action_value: input.intent_log.current_value(action),
             previous_action_value: input.prev_values.get(&action).cloned(),
             pending_action_events: input
                 .pending_action_events

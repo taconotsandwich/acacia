@@ -7,7 +7,7 @@ fn invalid_event_does_not_drop_a_release_in_the_same_poll() {
         &mut input,
         vec![make_event("Keyboard/W", ActionValue::Bool(true))],
     );
-    assert!(input.intent_log.is_pressed(action, None));
+    assert!(input.intent_log.is_pressed(action));
 
     poll_button_events(
         &mut input,
@@ -19,7 +19,7 @@ fn invalid_event_does_not_drop_a_release_in_the_same_poll() {
 
     let w = ControlId(input.interner.lookup("Keyboard/W").unwrap());
     assert!(!input.raw_state.keyboard.is_held(w), "W is released");
-    assert!(!input.intent_log.is_pressed(action, None));
+    assert!(!input.intent_log.is_pressed(action));
     assert_eq!(button_phases(&input), vec![Canceled]);
     assert!(
         input.raw_state.gamepads.is_empty(),

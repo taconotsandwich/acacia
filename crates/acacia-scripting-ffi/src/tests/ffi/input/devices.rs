@@ -1,17 +1,3 @@
-#[test]
-fn consume_no_world_returns_error() {
-    clear_world_ptr();
-    assert_eq!(acacia_input_consume(1, 0), StatusCode::InternalError);
-}
-
-#[test]
-fn consume_with_world_succeeds() {
-    let mut world = setup_world_with_input();
-    set_world_ptr(&mut world as *mut World);
-    assert_eq!(acacia_input_consume(1, 0), StatusCode::Ok);
-    clear_world_ptr();
-}
-
 // --- keyboard ---
 
 #[test]

@@ -139,13 +139,15 @@ impl AcceptanceWorld {
                 let adapter = self.scope.input_frame()?;
                 adapter.configure_from_toml(oracle::ROUTING_CONFIG)?;
                 let mut input = adapter.resource_mut()?;
-                input.context_stack.push(InputContextDescriptor {
-                    name: "Gameplay".to_owned(),
-                    priority: 0,
-                    maps: vec!["Gameplay".to_owned()],
-                    consume_all: false,
-                    modal: false,
-                });
+                input
+                    .context_stack
+                    .push(InputContextDescriptor {
+                        name: "Gameplay".to_owned(),
+                        priority: 0,
+                        map: "Gameplay".to_owned(),
+                        blocking: acacia_input::InputBlocking::None,
+                    })
+                    .expect("input context should fit");
                 let jump = oracle::action_id(&input, "Gameplay/Jump")?;
                 let unrelated = oracle::action_id(&input, "Gameplay/Unrelated")?;
                 if input.frame != 0
@@ -168,13 +170,15 @@ impl AcceptanceWorld {
                 let adapter = self.scope.input_frame()?;
                 adapter.configure_from_toml(oracle::CUSTOM_CONFIG)?;
                 let mut input = adapter.resource_mut()?;
-                input.context_stack.push(InputContextDescriptor {
-                    name: "Debug".to_owned(),
-                    priority: 0,
-                    maps: vec!["Debug".to_owned()],
-                    consume_all: false,
-                    modal: false,
-                });
+                input
+                    .context_stack
+                    .push(InputContextDescriptor {
+                        name: "Debug".to_owned(),
+                        priority: 0,
+                        map: "Debug".to_owned(),
+                        blocking: acacia_input::InputBlocking::None,
+                    })
+                    .expect("input context should fit");
                 let action = oracle::action_id(&input, "Debug/Hand")?;
                 let type_id = custom_value_type_id("HandJoint");
                 let valid_schema_hash = input.action_maps.custom_value_schema_hash(type_id);

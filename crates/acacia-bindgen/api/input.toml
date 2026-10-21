@@ -9,6 +9,14 @@ public = true
 variants = ["Waiting", "Started", "Performed", "Canceled"]
 
 [[types]]
+name = "InputBlocking"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["None", "BoundControls", "All"]
+
+[[types]]
 name = "GamepadModel"
 kind = "enum"
 repr = "u8"
@@ -62,7 +70,6 @@ fields = [
     { name = "payload_len", type = "i32" },
     { name = "timestamp", type = "f64" },
     { name = "frame", type = "u64" },
-    { name = "consumed", type = "u64" },
 ]
 
 [[types]]
@@ -268,17 +275,6 @@ params = [
     { name = "out_payload_required", type = "*mut i32" },
 ]
 doc = "Read action intent history and copy custom payload bytes into a caller-owned payload buffer. Returns count."
-
-[[functions]]
-name = "acacia_input_consume"
-returns = "StatusCode"
-params = [
-    { name = "action_id", type = "u64" },
-    { name = "consumer_bit", type = "u8" },
-]
-doc = "Consume an action for a given consumer bit."
-
-# --- Raw keyboard ---
 
 [[functions]]
 name = "acacia_input_keyboard_is_down"
@@ -598,11 +594,9 @@ params = [
     { name = "name_ptr", type = "*const u8" },
     { name = "name_len", type = "i32" },
     { name = "priority", type = "i32" },
-    { name = "maps_ptr", type = "*const u8" },
-    { name = "maps_len", type = "i32" },
-    { name = "consume_all", type = "u8" },
-    { name = "modal", type = "u8" },
-    { name = "session", type = "u64" },
+    { name = "map_ptr", type = "*const u8" },
+    { name = "map_len", type = "i32" },
+    { name = "blocking", type = "u8" },
 ]
 doc = "Push an input context owned by a script session. Returns context ID or u32::MAX on error."
 
@@ -613,22 +607,6 @@ params = [
     { name = "context_id", type = "u32" },
 ]
 doc = "Pop an input context by ID."
-
-[[functions]]
-name = "acacia_input_pop_session_contexts"
-returns = "StatusCode"
-params = [
-    { name = "session", type = "u64" },
-]
-doc = "Pop every input context pushed by a script session."
-
-[[functions]]
-name = "acacia_input_context_consumer_bit"
-returns = "i32"
-params = [
-    { name = "context_id", type = "u32" },
-]
-doc = "Get the consumer bit for a context. Returns -1 if not found."
 
 [[functions]]
 name = "acacia_input_get_frame_number"

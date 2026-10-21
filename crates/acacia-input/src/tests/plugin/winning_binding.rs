@@ -12,13 +12,15 @@ composite = "Wasd"
     )
     .unwrap();
     let mut input = InputResource::with_config(&config).unwrap();
-    input.context_stack.push(crate::InputContextDescriptor {
-        name: "Gameplay".into(),
-        priority: 0,
-        maps: vec!["Gameplay".into()],
-        consume_all: false,
-        modal: false,
-    });
+    input
+        .context_stack
+        .push(crate::InputContextDescriptor {
+            name: "Gameplay".into(),
+            priority: 0,
+            map: "Gameplay".into(),
+            blocking: crate::InputBlocking::None,
+        })
+        .expect("input context should fit");
     input
 }
 
@@ -37,7 +39,7 @@ fn stick_drift_inside_deadzone_does_not_mask_keyboard() {
     );
     let action = ActionId(input.interner.lookup("Gameplay/Move").unwrap());
     assert_eq!(
-        input.intent_log.current_value(action, None),
+        input.intent_log.current_value(action),
         ActionValue::Vector2([0.0, 1.0])
     );
 }
@@ -57,7 +59,7 @@ fn larger_processed_magnitude_wins_over_an_earlier_binding() {
     );
     let action = ActionId(input.interner.lookup("Gameplay/Move").unwrap());
     assert_eq!(
-        input.intent_log.current_value(action, None),
+        input.intent_log.current_value(action),
         ActionValue::Vector2([0.0, 1.0])
     );
 }
@@ -87,7 +89,7 @@ fn equal_processed_magnitudes_keep_binding_order() {
         ],
     );
     assert_eq!(
-        input.intent_log.current_value(action, None),
+        input.intent_log.current_value(action),
         ActionValue::Vector2([0.75, 0.0])
     );
 }

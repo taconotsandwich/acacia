@@ -437,6 +437,13 @@ public enum ActionPhase : byte
     Canceled = 3,
 }
 
+public enum InputBlocking : byte
+{
+    None = 0,
+    BoundControls = 1,
+    All = 2,
+}
+
 public enum GamepadModel : byte
 {
     Xbox = 0,
@@ -487,7 +494,6 @@ internal struct IntentEntry
     public int PayloadLen;
     public double Timestamp;
     public ulong Frame;
-    public ulong Consumed;
 }
 
 [StructLayout(LayoutKind.Sequential)]

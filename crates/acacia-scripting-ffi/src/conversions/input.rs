@@ -149,7 +149,6 @@ pub fn intent_to_ffi_entry(i: &acacia_input::ActionIntent) -> FfiIntentEntry {
         payload_len: value.payload_len,
         timestamp: i.timestamp,
         frame: i.frame,
-        consumed: i.consumed,
     }
 }
 

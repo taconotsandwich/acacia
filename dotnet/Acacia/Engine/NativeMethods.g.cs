@@ -9580,28 +9580,6 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Consume an action for a given consumer bit.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_consume")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_input_consume_native(ulong action_id, byte consumer_bit);
-
-    internal static StatusCode acacia_input_consume(ulong action_id, byte consumer_bit)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_input_consume_native(action_id, consumer_bit);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_input_consume_native(action_id, consumer_bit);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_consume", __ffiStart);
-        }
-    }
-
     /// <summary>Check whether a keyboard key was pressed this frame.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_keyboard_is_down")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10375,18 +10353,18 @@ internal static partial class NativeMethods
     /// <summary>Push an input context owned by a script session. Returns context ID or u32::MAX on error.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_push_context")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial uint acacia_input_push_context_native(IntPtr name_ptr, int name_len, int priority, IntPtr maps_ptr, int maps_len, byte consume_all, byte modal, ulong session);
+    private static partial uint acacia_input_push_context_native(IntPtr name_ptr, int name_len, int priority, IntPtr map_ptr, int map_len, byte blocking);
 
-    internal static uint acacia_input_push_context(IntPtr name_ptr, int name_len, int priority, IntPtr maps_ptr, int maps_len, byte consume_all, byte modal, ulong session)
+    internal static uint acacia_input_push_context(IntPtr name_ptr, int name_len, int priority, IntPtr map_ptr, int map_len, byte blocking)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_input_push_context_native(name_ptr, name_len, priority, maps_ptr, maps_len, consume_all, modal, session);
+            return acacia_input_push_context_native(name_ptr, name_len, priority, map_ptr, map_len, blocking);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_input_push_context_native(name_ptr, name_len, priority, maps_ptr, maps_len, consume_all, modal, session);
+            return acacia_input_push_context_native(name_ptr, name_len, priority, map_ptr, map_len, blocking);
         }
         finally
         {
@@ -10413,50 +10391,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_pop_context", __ffiStart);
-        }
-    }
-
-    /// <summary>Pop every input context pushed by a script session.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_pop_session_contexts")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_input_pop_session_contexts_native(ulong session);
-
-    internal static StatusCode acacia_input_pop_session_contexts(ulong session)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_input_pop_session_contexts_native(session);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_input_pop_session_contexts_native(session);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_pop_session_contexts", __ffiStart);
-        }
-    }
-
-    /// <summary>Get the consumer bit for a context. Returns -1 if not found.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_context_consumer_bit")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_input_context_consumer_bit_native(uint context_id);
-
-    internal static int acacia_input_context_consumer_bit(uint context_id)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_input_context_consumer_bit_native(context_id);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_input_context_consumer_bit_native(context_id);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_context_consumer_bit", __ffiStart);
         }
     }
 

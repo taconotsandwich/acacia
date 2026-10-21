@@ -21,13 +21,6 @@ internal static class InputGuards
             throw new ArgumentException($"{name} must not be empty.", name);
     }
 
-    internal static void RequireContextMapName(string? value, string name)
-    {
-        RequireName(value, name);
-        if (value!.Contains(',', StringComparison.Ordinal))
-            throw new ArgumentException("Input context map names must not contain ','.", name);
-    }
-
     internal static void RequireFinite(float value, string name)
     {
         if (!float.IsFinite(value))

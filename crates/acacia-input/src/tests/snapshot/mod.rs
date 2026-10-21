@@ -10,7 +10,6 @@ fn capture_started_action() {
         value: ActionValue::Bool(true),
         timestamp: 1.0,
         frame: 10,
-        consumed: 0,
     });
 
     let fi = capture(&log, &[action_id], 10, 1.0);
@@ -40,7 +39,6 @@ fn capture_performed_action() {
         value: ActionValue::Bool(true),
         timestamp: 1.0,
         frame: 5,
-        consumed: 0,
     });
     log.push(ActionIntent {
         action_id,
@@ -48,7 +46,6 @@ fn capture_performed_action() {
         value: ActionValue::Bool(true),
         timestamp: 2.0,
         frame: 6,
-        consumed: 0,
     });
 
     let fi = capture(&log, &[action_id], 6, 2.0);
@@ -65,7 +62,6 @@ fn capture_canceled_action() {
         value: ActionValue::Bool(true),
         timestamp: 1.0,
         frame: 5,
-        consumed: 0,
     });
     log.push(ActionIntent {
         action_id,
@@ -73,7 +69,6 @@ fn capture_canceled_action() {
         value: ActionValue::Bool(false),
         timestamp: 2.0,
         frame: 6,
-        consumed: 0,
     });
 
     let fi = capture(&log, &[action_id], 6, 2.0);
@@ -96,7 +91,7 @@ fn inject_pushes_intents_to_log() {
     let mut log = IntentLog::new(16);
     inject(&fi, &mut log);
 
-    assert!(log.was_pressed_this_frame(action_id, 3, None));
+    assert!(log.was_pressed_this_frame(action_id, 3));
 }
 
 #[test]
@@ -115,8 +110,8 @@ fn inject_skips_waiting_phase() {
     let mut log = IntentLog::new(16);
     inject(&fi, &mut log);
 
-    assert!(!log.is_pressed(action_id, None));
-    assert!(!log.was_pressed_this_frame(action_id, 1, None));
+    assert!(!log.is_pressed(action_id));
+    assert!(!log.was_pressed_this_frame(action_id, 1));
 }
 
 #[test]
@@ -129,7 +124,6 @@ fn round_trip_capture_serialize_inject_query() {
         value: ActionValue::Axis(0.8),
         timestamp: 5.0,
         frame: 100,
-        consumed: 0,
     });
 
     let fi = capture(&log, &[action_id], 100, 5.0);
@@ -139,8 +133,8 @@ fn round_trip_capture_serialize_inject_query() {
     let mut log2 = IntentLog::new(16);
     inject(&fi2, &mut log2);
 
-    assert!(log2.was_pressed_this_frame(action_id, 100, None));
-    assert_eq!(log2.current_value(action_id, None), ActionValue::Axis(0.8));
+    assert!(log2.was_pressed_this_frame(action_id, 100));
+    assert_eq!(log2.current_value(action_id), ActionValue::Axis(0.8));
 }
 
 #[test]
@@ -154,10 +148,9 @@ fn held_button_has_no_phase_entry_after_the_press_frame() {
             value: ActionValue::Bool(true),
             timestamp: 0.1,
             frame: 1,
-            consumed: 0,
         });
     }
     let frame = capture(&log, &[action], 2, 0.2);
     assert!(frame.actions.is_empty());
-    assert!(log.is_pressed(action, None));
+    assert!(log.is_pressed(action));
 }

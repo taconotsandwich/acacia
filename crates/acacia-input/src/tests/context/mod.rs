@@ -1,149 +1,153 @@
 use super::*;
 
-fn descriptor(name: &str, priority: i32, maps: &[&str], modal: bool) -> InputContextDescriptor {
+fn descriptor(
+    name: &str,
+    priority: i32,
+    map: &str,
+    blocking: InputBlocking,
+) -> InputContextDescriptor {
     InputContextDescriptor {
-        name: name.to_string(),
+        name: name.into(),
         priority,
-        maps: maps.iter().map(|s| s.to_string()).collect(),
-        consume_all: false,
-        modal,
+        map: map.into(),
+        blocking,
     }
 }
 
 #[test]
 fn push_single_context_is_returned() {
     let mut stack = ContextStack::new();
-    let ctx = stack.push(descriptor("gameplay", 0, &["gameplay"], false));
-    assert_eq!(ctx.id, 0);
-    assert_eq!(ctx.descriptor.name, "gameplay");
+    let context = stack
+        .push(descriptor("gameplay", 0, "Gameplay", InputBlocking::None))
+        .unwrap();
+    assert_eq!(context.id, 0);
+    assert_eq!(context.descriptor.name, "gameplay");
     assert_eq!(stack.len(), 1);
 }
 
 #[test]
-fn push_multiple_sorted_by_priority_desc() {
+fn contexts_resolve_by_descending_priority_then_newest_first() {
     let mut stack = ContextStack::new();
-    let low = stack.push(descriptor("low", 0, &["low"], false));
-    let high = stack.push(descriptor("high", 10, &["high"], false));
-    let mid = stack.push(descriptor("mid", 5, &["mid"], false));
-
-    let ids: Vec<u32> = stack.iter().map(|c| c.id).collect();
-    assert_eq!(ids[0], high.id);
-    assert_eq!(ids[1], mid.id);
-    assert_eq!(ids[2], low.id);
+    let low = stack
+        .push(descriptor("low", 0, "Low", InputBlocking::None))
+        .unwrap();
+    let first = stack
+        .push(descriptor("first", 10, "First", InputBlocking::None))
+        .unwrap();
+    let mid = stack
+        .push(descriptor("mid", 5, "Mid", InputBlocking::None))
+        .unwrap();
+    let second = stack
+        .push(descriptor("second", 10, "Second", InputBlocking::None))
+        .unwrap();
+    assert_eq!(
+        stack.iter().map(|context| context.id).collect::<Vec<_>>(),
+        vec![second.id, first.id, mid.id, low.id]
+    );
 }
 
 #[test]
-fn push_same_priority_sorted_by_id_desc() {
+fn pop_removes_only_the_requested_context() {
     let mut stack = ContextStack::new();
-    let first = stack.push(descriptor("first", 5, &[], false));
-    let second = stack.push(descriptor("second", 5, &[], false));
-
-    let ids: Vec<u32> = stack.iter().map(|c| c.id).collect();
-    assert_eq!(ids[0], second.id);
-    assert_eq!(ids[1], first.id);
+    let first = stack
+        .push(descriptor("first", 0, "First", InputBlocking::None))
+        .unwrap();
+    let second = stack
+        .push(descriptor("second", 0, "Second", InputBlocking::None))
+        .unwrap();
+    assert_eq!(stack.pop(first.id).unwrap().id, first.id);
+    assert_eq!(stack.len(), 1);
+    assert_eq!(stack.iter().next().unwrap().id, second.id);
+    assert!(stack.pop(first.id).is_none());
+    assert!(stack.pop(999).is_none());
 }
 
 #[test]
-fn pop_removes_context_and_recycles_bit() {
+fn all_blocks_lower_and_older_equal_priority_contexts() {
     let mut stack = ContextStack::new();
-    let ctx = stack.push(descriptor("a", 0, &[], false));
-    let bit = ctx.consumer_bit;
-    let removed = stack.pop(ctx.id).expect("should remove");
-    assert_eq!(removed.id, ctx.id);
-    assert_eq!(stack.len(), 0);
-    assert!(stack.free_bits.contains(&bit));
-}
-
-#[test]
-fn pop_returns_none_for_unknown_id() {
-    let mut stack = ContextStack::new();
-    assert!(stack.pop(99).is_none());
-}
-
-#[test]
-fn is_blocked_modal_context_blocks_lower_priority() {
-    let mut stack = ContextStack::new();
-    let low = stack.push(descriptor("low", 0, &[], false));
-    stack.push(descriptor("modal", 10, &[], true));
-
+    let low = stack
+        .push(descriptor("low", 0, "Low", InputBlocking::None))
+        .unwrap();
+    let older = stack
+        .push(descriptor("older", 10, "Older", InputBlocking::None))
+        .unwrap();
+    let blocker = stack
+        .push(descriptor("blocker", 10, "Menu", InputBlocking::All))
+        .unwrap();
+    let higher = stack
+        .push(descriptor("higher", 11, "Debug", InputBlocking::None))
+        .unwrap();
     assert!(stack.is_blocked(low.id));
+    assert!(stack.is_blocked(older.id));
+    assert!(!stack.is_blocked(blocker.id));
+    assert!(!stack.is_blocked(higher.id));
+    assert!(!stack.is_blocked(999));
+    assert_eq!(stack.active_maps(), vec!["Debug", "Menu"]);
 }
 
 #[test]
-fn is_blocked_non_modal_does_not_block() {
+fn bound_controls_keeps_lower_maps_available_for_control_masking() {
     let mut stack = ContextStack::new();
-    let low = stack.push(descriptor("low", 0, &[], false));
-    stack.push(descriptor("high", 10, &[], false));
-
+    let low = stack
+        .push(descriptor("gameplay", 0, "Gameplay", InputBlocking::None))
+        .unwrap();
+    stack
+        .push(descriptor("menu", 10, "Menu", InputBlocking::BoundControls))
+        .unwrap();
     assert!(!stack.is_blocked(low.id));
+    assert_eq!(stack.active_maps(), vec!["Menu", "Gameplay"]);
 }
 
 #[test]
-fn is_blocked_modal_does_not_block_same_or_higher_priority() {
+fn duplicate_maps_are_selected_once_at_the_highest_context() {
     let mut stack = ContextStack::new();
-    let high = stack.push(descriptor("high", 10, &[], false));
-    stack.push(descriptor("modal", 5, &[], true));
-
-    assert!(!stack.is_blocked(high.id));
+    stack
+        .push(descriptor("first", 0, "Gameplay", InputBlocking::None))
+        .unwrap();
+    stack
+        .push(descriptor("menu", 5, "Menu", InputBlocking::None))
+        .unwrap();
+    stack
+        .push(descriptor("second", 10, "Gameplay", InputBlocking::None))
+        .unwrap();
+    assert_eq!(stack.active_maps(), vec!["Gameplay", "Menu"]);
 }
 
 #[test]
-fn active_maps_collects_from_non_blocked_contexts() {
+fn failed_push_keeps_existing_contexts_and_allows_a_later_push_after_pop() {
     let mut stack = ContextStack::new();
-    let _low = stack.push(descriptor("low", 0, &["low_map"], false));
-    stack.push(descriptor("modal", 10, &["modal_map"], true));
-
-    let maps = stack.active_maps();
-    assert!(maps.contains(&"modal_map"));
-    assert!(!maps.contains(&"low_map"));
-}
-
-#[test]
-fn active_maps_all_when_no_modal() {
-    let mut stack = ContextStack::new();
-    stack.push(descriptor("a", 0, &["map_a"], false));
-    stack.push(descriptor("b", 5, &["map_b"], false));
-
-    let maps = stack.active_maps();
-    assert!(maps.contains(&"map_a"));
-    assert!(maps.contains(&"map_b"));
-}
-
-#[test]
-fn active_maps_into_reuses_storage_and_matches_active_maps() {
-    let mut stack = ContextStack::new();
-    stack.push(descriptor("a", 0, &["map_a"], false));
-    stack.push(descriptor("b", 5, &["map_b"], false));
-
-    let expected = stack.active_maps();
-    let mut maps = Vec::with_capacity(4);
-    let capacity = maps.capacity();
-    stack.active_maps_into(&mut maps);
-
-    assert_eq!(maps.capacity(), capacity);
-    assert_eq!(maps.len(), expected.len());
-    for expected_map in expected {
-        assert!(maps.iter().any(|map| map == expected_map));
+    let first = stack
+        .push(descriptor("first", 0, "Gameplay", InputBlocking::None))
+        .unwrap();
+    for _ in 1..64 {
+        stack
+            .push(descriptor("next", 0, "Gameplay", InputBlocking::None))
+            .unwrap();
     }
+    assert_eq!(
+        stack
+            .push(descriptor("full", 0, "Gameplay", InputBlocking::None))
+            .unwrap_err(),
+        InputContextError::Capacity
+    );
+    assert_eq!(stack.len(), 64);
+    stack.pop(first.id).unwrap();
+    let next = stack
+        .push(descriptor("next", 0, "Gameplay", InputBlocking::None))
+        .unwrap();
+    assert_eq!(next.id, 64);
 }
 
 #[test]
-fn consumer_bit_for_returns_correct_bit() {
+fn an_empty_map_is_a_recoverable_error() {
     let mut stack = ContextStack::new();
-    let ctx = stack.push(descriptor("x", 0, &[], false));
-    assert_eq!(stack.consumer_bit_for(ctx.id), Some(ctx.consumer_bit));
-    assert_eq!(stack.consumer_bit_for(999), None);
-}
-
-#[test]
-fn bit_recycling_reuses_freed_bit() {
-    let mut stack = ContextStack::new();
-    let first = stack.push(descriptor("first", 0, &[], false));
-    let first_bit = first.consumer_bit;
-    stack.pop(first.id);
-
-    let second = stack.push(descriptor("second", 0, &[], false));
-    assert_eq!(second.consumer_bit, first_bit);
+    assert_eq!(
+        stack
+            .push(descriptor("empty", 0, "", InputBlocking::None))
+            .unwrap_err(),
+        InputContextError::InvalidMap
+    );
+    assert!(stack.is_empty());
 }
 
 #[test]

@@ -18,9 +18,6 @@ public readonly struct InputIntent
     /// <summary>The input frame number when this entry was recorded.</summary>
     public readonly ulong Frame;
 
-    /// <summary>Bitmask of consumers that have consumed this entry.</summary>
-    public readonly ulong Consumed;
-
     internal InputIntent(IntentEntry entry)
         : this(entry, ReadOnlySpan<byte>.Empty)
     {
@@ -51,7 +48,6 @@ public readonly struct InputIntent
             entry.CustomActuated != 0);
         Timestamp = TimeSpan.FromSeconds(entry.Timestamp);
         Frame = entry.Frame;
-        Consumed = entry.Consumed;
     }
 
     private static ReadOnlySpan<byte> SlicePayload(ReadOnlySpan<byte> payloadBuffer, int offset, int length)

@@ -31,13 +31,15 @@ fn assert_malformed_event_is_reported_and_skipped() {
     let config = InputConfig::from_toml(CUSTOM_CONFIG).expect("reviewed custom map must parse");
     let mut input =
         InputResource::with_config(&config).expect("reviewed custom map must build publicly");
-    input.context_stack.push(InputContextDescriptor {
-        name: "Debug".to_owned(),
-        priority: 0,
-        maps: vec!["Debug".to_owned()],
-        consume_all: false,
-        modal: false,
-    });
+    input
+        .context_stack
+        .push(InputContextDescriptor {
+            name: "Debug".to_owned(),
+            priority: 0,
+            map: "Debug".to_owned(),
+            blocking: acacia_input::InputBlocking::None,
+        })
+        .expect("input context should fit");
     let action = action_id(&input, "Debug/Hand").unwrap();
     let type_id = custom_value_type_id("HandJoint");
     let valid_schema_hash = input.action_maps.custom_value_schema_hash(type_id);

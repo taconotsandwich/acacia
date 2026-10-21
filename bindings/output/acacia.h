@@ -163,6 +163,11 @@ typedef uint8_t acacia_action_phase;
 #define ACACIA_ACTION_PHASE_PERFORMED 2
 #define ACACIA_ACTION_PHASE_CANCELED 3
 
+typedef uint8_t acacia_input_blocking;
+#define ACACIA_INPUT_BLOCKING_NONE 0
+#define ACACIA_INPUT_BLOCKING_BOUND_CONTROLS 1
+#define ACACIA_INPUT_BLOCKING_ALL 2
+
 typedef uint8_t acacia_gamepad_model;
 #define ACACIA_GAMEPAD_MODEL_XBOX 0
 #define ACACIA_GAMEPAD_MODEL_PLAY_STATION 1
@@ -804,7 +809,6 @@ struct acacia_intent_entry {
     int32_t payload_len;
     double timestamp;
     uint64_t frame;
-    uint64_t consumed;
 };
 
 struct acacia_control_value {
@@ -1849,7 +1853,6 @@ double acacia_input_phase_duration(uint64_t action_id);
 uint32_t acacia_input_press_count(uint64_t action_id, double window_secs);
 int32_t acacia_input_read_history(uint64_t action_id, double window_secs, acacia_intent_entry* out_ptr, int32_t out_capacity);
 int32_t acacia_input_read_history_with_payloads(uint64_t action_id, double window_secs, acacia_intent_entry* out_ptr, int32_t out_capacity, uint8_t* payload_ptr, int32_t payload_capacity, int32_t* out_payload_required);
-acacia_status_code acacia_input_consume(uint64_t action_id, uint8_t consumer_bit);
 uint8_t acacia_input_keyboard_is_down(const uint8_t* key_ptr, int32_t key_len);
 uint8_t acacia_input_keyboard_is_held(const uint8_t* key_ptr, int32_t key_len);
 uint8_t acacia_input_keyboard_is_up(const uint8_t* key_ptr, int32_t key_len);
@@ -1885,10 +1888,8 @@ acacia_status_code acacia_input_read_control_custom(const uint8_t* path_ptr, int
 int32_t acacia_input_active_scheme(uint8_t* out_ptr, int32_t out_capacity);
 uint8_t acacia_input_has_keyboard(void);
 uint8_t acacia_input_has_mouse(void);
-uint32_t acacia_input_push_context(const uint8_t* name_ptr, int32_t name_len, int32_t priority, const uint8_t* maps_ptr, int32_t maps_len, uint8_t consume_all, uint8_t modal, uint64_t session);
+uint32_t acacia_input_push_context(const uint8_t* name_ptr, int32_t name_len, int32_t priority, const uint8_t* map_ptr, int32_t map_len, uint8_t blocking);
 acacia_status_code acacia_input_pop_context(uint32_t context_id);
-acacia_status_code acacia_input_pop_session_contexts(uint64_t session);
-int32_t acacia_input_context_consumer_bit(uint32_t context_id);
 uint64_t acacia_input_get_frame_number(void);
 double acacia_input_get_frame_delta(void);
 acacia_status_code acacia_input_set_scheme(const uint8_t* scheme_ptr, int32_t scheme_len);

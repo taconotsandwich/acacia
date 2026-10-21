@@ -2,7 +2,7 @@ use super::*;
 
 impl InputResource {
     /// Run one tick of the input pipeline: poll provider, update raw state,
-    /// resolve bindings, enforce consume_all contexts, and capture a snapshot.
+    /// resolve bindings through context masks, and capture a snapshot.
     ///
     /// This is the same logic as the `input_poll` system, extracted so that
     /// callers without an ECS scheduler (e.g. the editor) can drive the
@@ -196,8 +196,7 @@ impl InputResource {
         {
             let detected_scheme = detect_scheme(&self.scratch.events, &self.action_maps);
             apply_detected_scheme(detected_scheme, self);
-            self.context_stack
-                .active_maps_into(&mut self.scratch.active_maps_owned);
+            self.select_active_maps();
             self.cancel_inactive_maps();
         }
 
@@ -207,9 +206,9 @@ impl InputResource {
             process_raw_event(event, &mut self.raw_state, &mut self.interner);
             #[cfg(feature = "action-maps")]
             if matches!(event.value, ActionValue::Bool(_)) {
-                resolve_bindings_for_map_names(
+                resolve_bindings_for_maps(
                     &self.action_maps,
-                    &self.scratch.active_maps_owned,
+                    &self.scratch.active_maps,
                     &self.raw_state,
                     &self.interner,
                     &mut self.intent_log,
@@ -226,14 +225,14 @@ impl InputResource {
         }
 
         // Steps 6 to 9 are action resolution: scheme detection, binding
-        // resolution, consume_all contexts and the frame snapshot. A build
+        // resolution and the frame snapshot. A build
         // without action maps stops at raw device state.
         #[cfg(feature = "action-maps")]
         {
             // 7. Resolve held buttons, timed interactions and value actions.
-            resolve_bindings_for_map_names(
+            resolve_bindings_for_maps(
                 &self.action_maps,
-                &self.scratch.active_maps_owned,
+                &self.scratch.active_maps,
                 &self.raw_state,
                 &self.interner,
                 &mut self.intent_log,
@@ -254,23 +253,19 @@ impl InputResource {
                 );
             }
 
-            // 8. Enforce consume_all contexts
-            for ctx in self.context_stack.iter() {
-                if ctx.descriptor.consume_all {
-                    self.action_maps.active_action_ids_for_map_names_into(
-                        &ctx.descriptor.maps,
-                        &mut self.scratch.consume_all_action_ids,
-                    );
-                    self.intent_log
-                        .consume_all_for_context(&self.scratch.consume_all_action_ids, self.frame);
-                }
-            }
-            self.scratch.consume_all_action_ids.clear();
-
             // 9. Capture a frame snapshot and push to rolling history
             self.capture_current_frame();
         }
         Ok(())
+    }
+
+    #[cfg(feature = "action-maps")]
+    fn select_active_maps(&mut self) {
+        self.scratch.active_maps = context_maps(&self.action_maps, &self.context_stack);
+        self.scratch.active_maps_owned.clear();
+        self.scratch
+            .active_maps_owned
+            .extend(self.scratch.active_maps.iter().map(|map| map.name.clone()));
     }
 
     #[cfg(feature = "action-maps")]
@@ -340,13 +335,12 @@ impl InputResource {
             self.last_rebind_status = None;
         }
 
-        self.context_stack
-            .active_maps_into(&mut self.scratch.active_maps_owned);
+        self.select_active_maps();
         self.cancel_inactive_maps();
 
-        resolve_bindings_for_map_names(
+        resolve_bindings_for_maps(
             &self.action_maps,
-            &self.scratch.active_maps_owned,
+            &self.scratch.active_maps,
             &self.raw_state,
             &self.interner,
             &mut self.intent_log,
@@ -359,18 +353,6 @@ impl InputResource {
             delta,
             false,
         );
-
-        for ctx in self.context_stack.iter() {
-            if ctx.descriptor.consume_all {
-                self.action_maps.active_action_ids_for_map_names_into(
-                    &ctx.descriptor.maps,
-                    &mut self.scratch.consume_all_action_ids,
-                );
-                self.intent_log
-                    .consume_all_for_context(&self.scratch.consume_all_action_ids, self.frame);
-            }
-        }
-        self.scratch.consume_all_action_ids.clear();
 
         self.capture_current_frame();
     }

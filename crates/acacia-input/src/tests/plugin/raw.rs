@@ -368,10 +368,10 @@ path = "XRController/Left/Marker"
         .push(crate::context::InputContextDescriptor {
             name: "XR".to_string(),
             priority: 0,
-            maps: vec!["XR".to_string()],
-            consume_all: false,
-            modal: false,
-        });
+            map: "XR".to_string(),
+            blocking: crate::InputBlocking::None,
+        })
+        .expect("input context should fit");
     let action_id = ActionId(res.interner.lookup("XR/Marker").unwrap());
     let type_id = crate::types::custom_value_type_id("Marker");
     let schema_hash = res.action_maps.custom_value_schema_hash(type_id);
@@ -393,70 +393,6 @@ path = "XRController/Left/Marker"
         .expect("presence marker should emit a pass-through event");
     assert_eq!(evt.phase, ActionPhase::Performed);
     assert!(evt.value.as_bool());
-}
-
-#[test]
-fn consume_all_reuses_action_id_scratch() {
-    let config = crate::config::InputConfig::from_toml(
-        r#"
-[input]
-log_capacity = 64
-
-[input.maps.Gameplay.actions.Jump]
-type = "Button"
-
-[[input.maps.Gameplay.actions.Jump.bindings]]
-path = "Keyboard/Space"
-
-[input.maps.Gameplay.actions.Fire]
-type = "Button"
-
-[[input.maps.Gameplay.actions.Fire.bindings]]
-path = "Mouse/LeftButton"
-"#,
-    )
-    .unwrap();
-    let mut res = InputResource::with_config(&config).unwrap();
-    res.context_stack
-        .push(crate::context::InputContextDescriptor {
-            name: "Gameplay".to_string(),
-            priority: 0,
-            maps: vec!["Gameplay".to_string()],
-            consume_all: true,
-            modal: false,
-        });
-    let jump_id = ActionId(res.interner.lookup("Gameplay/Jump").unwrap());
-    let mut provider = MockProvider::with_keyboard_and_mouse();
-    provider.enqueue(RawInputEvent {
-        device_id: DeviceId(0),
-        control_path: "Keyboard/Space".to_string(),
-        value: ActionValue::Bool(true),
-    });
-    res.set_provider(Box::new(provider));
-
-    res.poll_tick(1.0 / 60.0).expect("valid input should poll");
-    let capacity = res.scratch.consume_all_action_ids.capacity();
-    assert!(capacity >= 2);
-    assert!(res.scratch.consume_all_action_ids.is_empty());
-    assert!(
-        !res.intent_log.was_pressed_this_frame(
-            jump_id,
-            res.frame,
-            Some(crate::intent_log::CONSUME_ALL_BIT)
-        ),
-        "consume_all context should mark this frame's intent with the reserved bit"
-    );
-
-    let mut provider = MockProvider::with_keyboard_and_mouse();
-    provider.enqueue(RawInputEvent {
-        device_id: DeviceId(0),
-        control_path: "Keyboard/Space".to_string(),
-        value: ActionValue::Bool(false),
-    });
-    res.set_provider(Box::new(provider));
-    res.poll_tick(1.0 / 60.0).expect("valid input should poll");
-    assert_eq!(res.scratch.consume_all_action_ids.capacity(), capacity);
-    assert!(res.scratch.consume_all_action_ids.is_empty());
 }
 
 #[test]
@@ -537,10 +473,7 @@ value = "HandJoint"
             actual: 3,
         }
     );
-    assert_eq!(
-        res.intent_log.current_value(action_id, None),
-        ActionValue::None
-    );
+    assert_eq!(res.intent_log.current_value(action_id), ActionValue::None);
     assert_eq!((res.frame, res.snapshot_history.len()), (0, 0));
     assert!(res.injected_frame.is_some());
 }
@@ -578,4 +511,27 @@ fn snapshot_history_caps_at_capacity() {
     }
     assert_eq!(res.snapshot_history.len(), SNAPSHOT_HISTORY_CAPACITY);
     assert_eq!(res.last_snapshot().unwrap().frame, 69);
+}
+
+#[test]
+fn pushing_the_same_map_twice_resolves_each_binding_once() {
+    let mut input = button_resource("Keyboard/Space", "");
+    let map = input.action_maps.maps.get_mut("Gameplay").unwrap();
+    map.actions.get_mut("Click").unwrap().action_type = crate::ActionType::PassThrough;
+    input
+        .context_stack
+        .push(crate::InputContextDescriptor {
+            name: "Second".into(),
+            priority: 10,
+            map: "Gameplay".into(),
+            blocking: crate::InputBlocking::None,
+        })
+        .expect("input context should fit");
+    poll_button_events(
+        &mut input,
+        vec![make_event("Keyboard/Space", ActionValue::Bool(true))],
+    );
+    assert_eq!(button_phases(&input), vec![ActionPhase::Performed]);
+    poll_button_events(&mut input, vec![]);
+    assert_eq!(button_phases(&input), vec![ActionPhase::Performed]);
 }

@@ -795,10 +795,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-input")]
         fn acacia_input_active_scheme();
         #[cfg(feature = "acacia-input")]
-        fn acacia_input_consume();
-        #[cfg(feature = "acacia-input")]
-        fn acacia_input_context_consumer_bit();
-        #[cfg(feature = "acacia-input")]
         fn acacia_input_device_control_binding_kind();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_device_control_count();
@@ -2829,10 +2825,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_input_action_value_type_id as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_active_scheme as *const () as usize);
-    #[cfg(feature = "acacia-input")]
-    black_box(acacia_input_consume as *const () as usize);
-    #[cfg(feature = "acacia-input")]
-    black_box(acacia_input_context_consumer_bit as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_device_control_binding_kind as *const () as usize);
     #[cfg(feature = "acacia-input")]

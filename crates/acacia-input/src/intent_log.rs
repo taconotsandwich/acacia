@@ -1,4 +1,5 @@
 use crate::hash::HashMap;
+use crate::mapping::source::BindingSample;
 use serde::{Deserialize, Serialize};
 
 use crate::control_path::ActionId;
@@ -11,7 +12,6 @@ pub struct ActionIntent {
     pub value: ActionValue,
     pub timestamp: f64,
     pub frame: u64,
-    pub consumed: u64,
 }
 
 impl Default for ActionIntent {
@@ -22,7 +22,6 @@ impl Default for ActionIntent {
             value: ActionValue::default(),
             timestamp: 0.0,
             frame: 0,
-            consumed: 0,
         }
     }
 }
@@ -100,24 +99,13 @@ impl IntentRing {
     }
 }
 
-fn is_consumed(intent: &ActionIntent, consumer_bit: Option<u8>) -> bool {
-    match consumer_bit {
-        None => false,
-        Some(bit) => {
-            let mask = 1u64 << (bit as u64);
-            intent.consumed & mask != 0
-        }
-    }
-}
-
 struct LiveActionValue {
     value: ActionValue,
     actuated: bool,
-    frame: u64,
-    consumed: u64,
 }
 
 pub struct IntentLog {
+    live_sources: HashMap<ActionId, Vec<BindingSample>>,
     live_values: HashMap<ActionId, LiveActionValue>,
     rings: HashMap<ActionId, IntentRing>,
     default_capacity: usize,
@@ -127,6 +115,7 @@ impl IntentLog {
     pub fn new(capacity: usize) -> Self {
         Self {
             live_values: HashMap::default(),
+            live_sources: HashMap::default(),
             rings: HashMap::default(),
             default_capacity: capacity,
         }
@@ -138,8 +127,6 @@ impl IntentLog {
             LiveActionValue {
                 value: intent.value.clone(),
                 actuated: matches!(intent.phase, ActionPhase::Started | ActionPhase::Performed),
-                frame: intent.frame,
-                consumed: intent.consumed,
             },
         );
         let cap = self.default_capacity;
@@ -149,67 +136,41 @@ impl IntentLog {
             .push(intent);
     }
 
-    pub fn was_pressed_this_frame(
-        &self,
-        action_id: ActionId,
-        frame: u64,
-        consumer_bit: Option<u8>,
-    ) -> bool {
+    pub fn was_pressed_this_frame(&self, action_id: ActionId, frame: u64) -> bool {
         let Some(ring) = self.rings.get(&action_id) else {
             return false;
         };
-        ring.iter().any(|e| {
-            e.frame == frame && e.phase == ActionPhase::Started && !is_consumed(e, consumer_bit)
-        })
+        ring.iter()
+            .any(|e| e.frame == frame && e.phase == ActionPhase::Started)
     }
 
-    pub fn was_released_this_frame(
-        &self,
-        action_id: ActionId,
-        frame: u64,
-        consumer_bit: Option<u8>,
-    ) -> bool {
+    pub fn was_released_this_frame(&self, action_id: ActionId, frame: u64) -> bool {
         let Some(ring) = self.rings.get(&action_id) else {
             return false;
         };
-        ring.iter().any(|e| {
-            e.frame == frame && e.phase == ActionPhase::Canceled && !is_consumed(e, consumer_bit)
-        })
+        ring.iter()
+            .any(|e| e.frame == frame && e.phase == ActionPhase::Canceled)
     }
 
-    pub fn was_performed_this_frame(
-        &self,
-        action_id: ActionId,
-        frame: u64,
-        consumer_bit: Option<u8>,
-    ) -> bool {
+    pub fn was_performed_this_frame(&self, action_id: ActionId, frame: u64) -> bool {
         let Some(ring) = self.rings.get(&action_id) else {
             return false;
         };
-        ring.iter().any(|e| {
-            e.frame == frame && e.phase == ActionPhase::Performed && !is_consumed(e, consumer_bit)
-        })
+        ring.iter()
+            .any(|e| e.frame == frame && e.phase == ActionPhase::Performed)
     }
 
-    pub fn is_pressed(&self, action_id: ActionId, consumer_bit: Option<u8>) -> bool {
-        self.live_values.get(&action_id).is_some_and(|state| {
-            state.actuated && consumer_bit.is_none_or(|bit| state.consumed & (1u64 << bit) == 0)
-        })
-    }
-
-    pub fn current_value(&self, action_id: ActionId, consumer_bit: Option<u8>) -> ActionValue {
+    pub fn is_pressed(&self, action_id: ActionId) -> bool {
         self.live_values
             .get(&action_id)
-            .filter(|state| consumer_bit.is_none_or(|bit| state.consumed & (1u64 << bit) == 0))
-            .map(|state| state.value.clone())
-            .unwrap_or_default()
+            .is_some_and(|state| state.actuated)
     }
 
-    pub(crate) fn actuated_action_ids(&self) -> impl Iterator<Item = ActionId> + '_ {
+    pub fn current_value(&self, action_id: ActionId) -> ActionValue {
         self.live_values
-            .iter()
-            .filter(|(_, value)| value.actuated)
-            .map(|(id, _)| *id)
+            .get(&action_id)
+            .map(|state| state.value.clone())
+            .unwrap_or_default()
     }
 
     pub(crate) fn set_current_value(
@@ -217,79 +178,39 @@ impl IntentLog {
         action_id: ActionId,
         value: ActionValue,
         actuated: bool,
-        frame: u64,
     ) {
-        let consumed = self
-            .live_values
-            .get(&action_id)
-            .filter(|state| state.frame == frame)
-            .map_or(0, |state| state.consumed);
-        self.live_values.insert(
-            action_id,
-            LiveActionValue {
-                actuated,
-                value,
-                frame,
-                consumed,
-            },
-        );
+        self.live_values
+            .insert(action_id, LiveActionValue { value, actuated });
     }
 
-    pub fn was_performed_within(
-        &self,
-        action_id: ActionId,
-        timestamp: f64,
-        window: f64,
-        consumer_bit: Option<u8>,
-    ) -> bool {
+    pub fn was_performed_within(&self, action_id: ActionId, timestamp: f64, window: f64) -> bool {
         let Some(ring) = self.rings.get(&action_id) else {
             return false;
         };
         let start = timestamp - window;
         ring.iter().any(|e| {
-            e.phase == ActionPhase::Performed
-                && e.timestamp >= start
-                && e.timestamp <= timestamp
-                && !is_consumed(e, consumer_bit)
+            e.phase == ActionPhase::Performed && e.timestamp >= start && e.timestamp <= timestamp
         })
     }
 
-    pub fn was_released_within(
-        &self,
-        action_id: ActionId,
-        timestamp: f64,
-        window: f64,
-        consumer_bit: Option<u8>,
-    ) -> bool {
+    pub fn was_released_within(&self, action_id: ActionId, timestamp: f64, window: f64) -> bool {
         let Some(ring) = self.rings.get(&action_id) else {
             return false;
         };
         let start = timestamp - window;
         ring.iter().any(|e| {
-            e.phase == ActionPhase::Canceled
-                && e.timestamp >= start
-                && e.timestamp <= timestamp
-                && !is_consumed(e, consumer_bit)
+            e.phase == ActionPhase::Canceled && e.timestamp >= start && e.timestamp <= timestamp
         })
     }
 
-    pub fn press_count(
-        &self,
-        action_id: ActionId,
-        timestamp: f64,
-        window: f64,
-        consumer_bit: Option<u8>,
-    ) -> u32 {
+    pub fn press_count(&self, action_id: ActionId, timestamp: f64, window: f64) -> u32 {
         let Some(ring) = self.rings.get(&action_id) else {
             return 0;
         };
         let start = timestamp - window;
         ring.iter()
             .filter(|e| {
-                e.phase == ActionPhase::Started
-                    && e.timestamp >= start
-                    && e.timestamp <= timestamp
-                    && !is_consumed(e, consumer_bit)
+                e.phase == ActionPhase::Started && e.timestamp >= start && e.timestamp <= timestamp
             })
             .count() as u32
     }
@@ -338,49 +259,34 @@ impl IntentLog {
             .get(&action_id)
             .into_iter()
             .flat_map(|ring| ring.iter())
-            .filter(|intent| intent.frame == frame && !is_consumed(intent, None))
+            .filter(|intent| intent.frame == frame)
             .collect();
         entries.reverse();
         entries
     }
 
-    pub fn consume(&mut self, action_id: ActionId, frame: u64, consumer_bit: u8) {
-        if let Some(state) = self
-            .live_values
-            .get_mut(&action_id)
-            .filter(|state| state.frame == frame)
-        {
-            state.consumed |= 1u64 << consumer_bit;
-        }
-        let Some(ring) = self.rings.get_mut(&action_id) else {
-            return;
-        };
-        let mask = 1u64 << (consumer_bit as u64);
-        let len = ring.len();
-        for i in 0..len {
-            if let Some(entry) = ring.get_mut(i) {
-                if entry.frame == frame {
-                    entry.consumed |= mask;
-                }
-            }
+    pub(crate) fn clear_binding_samples(&mut self, action: ActionId) {
+        self.live_sources.remove(&action);
+    }
+
+    pub(crate) fn binding_samples(&self, action: ActionId) -> Vec<BindingSample> {
+        self.live_sources.get(&action).cloned().unwrap_or_default()
+    }
+
+    pub(crate) fn set_binding_samples(&mut self, action: ActionId, samples: Vec<BindingSample>) {
+        if self.is_pressed(action) {
+            self.live_sources.insert(action, samples);
+        } else {
+            self.live_sources.remove(&action);
         }
     }
 
-    /// Consumes all intents for each of the given action IDs on the given frame
-    /// using the reserved `consume_all` consumer bit (bit 63). This is used to
-    /// enforce `consume_all` contexts so that lower-priority contexts cannot
-    /// observe the same intents.
-    pub fn consume_all_for_context(&mut self, action_ids: &[ActionId], frame: u64) {
-        for &action_id in action_ids {
-            self.consume(action_id, frame, CONSUME_ALL_BIT);
-        }
+    pub(crate) fn actuated_action_ids(&self) -> impl Iterator<Item = ActionId> + '_ {
+        self.live_values
+            .iter()
+            .filter_map(|(id, state)| state.actuated.then_some(*id))
     }
 }
-
-/// Reserved consumer bit used by `consume_all` context enforcement.
-/// Bit 63 is never assigned to a regular context (the pool asserts `bit < 64`
-/// and regular context bits are 0..=62), so it is safe to use here.
-pub const CONSUME_ALL_BIT: u8 = 63;
 
 #[cfg(test)]
 #[path = "tests/intent_log/mod.rs"]

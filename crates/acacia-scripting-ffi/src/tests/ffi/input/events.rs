@@ -8,10 +8,10 @@ fn drain_events_omits_waiting_and_unchanged_actions() {
             .push(acacia_input::InputContextDescriptor {
                 name: "Gameplay".into(),
                 priority: 0,
-                maps: vec!["Test".into()],
-                consume_all: false,
-                modal: false,
-            });
+                map: "Test".into(),
+                blocking: acacia_input::InputBlocking::None,
+            })
+            .expect("input context should fit");
         input.drive_keyboard_held(&["Space"]);
         input.resolve_current_raw_state(1.0 / 60.0);
     }
