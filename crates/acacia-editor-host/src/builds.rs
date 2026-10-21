@@ -70,6 +70,7 @@ impl BuildEvent {
 struct BuildCompletions {
     pub events: Vec<BuildEvent>,
     pub refresh_hints: Vec<EditorRefreshHint>,
+    native_scripts_failed: bool,
 }
 
 /// Owns the exclusive build lease, worker channels, cancellation, and joins.

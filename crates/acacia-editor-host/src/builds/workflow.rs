@@ -17,6 +17,7 @@ pub struct BuildUpdate {
     pub declarations: Option<acacia_api_manifest::DescriptorManifest>,
     pub warnings: Vec<String>,
     pub enter_play: bool,
+    pub(crate) native_scripts_failed: bool,
     pub extension_reload: Option<EditorExtensionReload>,
     /// Player builds that ended, whose build postprocessors are still to run.
     pub player_builds: Vec<PlayerBuildReport>,
@@ -40,6 +41,7 @@ impl BuildService {
         let completions = self.poll_completions(session);
         let mut update = BuildUpdate {
             refresh_hints: completions.refresh_hints,
+            native_scripts_failed: completions.native_scripts_failed,
             player_builds: self.take_player_builds(),
             ..Default::default()
         };
@@ -155,6 +157,7 @@ impl BuildUpdate {
             self.warnings.extend(warning);
             self.ready_follow_up = Some(pending.follow_up);
         } else {
+            self.native_scripts_failed |= pending.native_changed;
             session.fail_job(
                 pending.job_id,
                 result.error_kind.unwrap_or(EditorCommandErrorKind::State),

@@ -378,6 +378,9 @@ impl BackgroundWorkCoordinator {
             .complete_script_builds(session, || play.exit());
         let mut owner = self.state.borrow_mut();
         if let Some(state) = owner.as_mut() {
+            if std::mem::take(&mut update.builds.native_scripts_failed) {
+                state.script_refresh.native_build_failed();
+            }
             state
                 .builds
                 .continue_pending_builds(&mut session.borrow_mut(), &mut update.builds);

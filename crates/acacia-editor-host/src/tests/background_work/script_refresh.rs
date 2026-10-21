@@ -194,6 +194,8 @@ impl Fixture {
     }
 }
 
+#[path = "script_refresh/failures.rs"]
+mod failures;
 #[path = "script_refresh/native.rs"]
 mod native;
 

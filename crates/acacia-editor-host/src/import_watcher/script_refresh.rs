@@ -74,6 +74,10 @@ impl ScriptRefresh {
     pub(crate) fn native_changed(&self) -> bool {
         self.native_changed
     }
+
+    pub(crate) fn native_build_failed(&mut self) {
+        self.native_changed = true;
+    }
 }
 
 fn script_sources(project: &Path) -> Option<BTreeMap<PathBuf, SourceStamp>> {
