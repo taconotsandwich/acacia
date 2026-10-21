@@ -7,6 +7,7 @@ include!("retained_changes.rs");
 include!("actions.rs");
 include!("button_edges.rs");
 include!("poll.rs");
+include!("winning_binding.rs");
 include!("history.rs");
 
 pub(super) fn detect_and_update_scheme(events: &[RawInputEvent], input: &mut InputResource) {

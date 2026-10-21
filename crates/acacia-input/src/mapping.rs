@@ -542,34 +542,28 @@ fn resolve_best_binding_with_interaction<'a>(
     raw_state: &RawDeviceState,
     interner: &ControlPathInterner,
 ) -> (ActionValue, Option<&'a InteractionDescriptor>) {
+    let mut best: Option<(ActionValue, Option<&InteractionDescriptor>)> = None;
     for binding in bindings {
-        let value = action_maps.normalize_action_value(match &binding.source {
+        let raw = match &binding.source {
             BindingSource::Simple { path } => resolve_control_value(path, raw_state, interner),
             BindingSource::Composite(composite) => {
                 resolve_composite(composite, raw_state, interner)
             }
+        };
+        let processed = action_maps.normalize_action_value(apply_chain(
+            &binding.processors,
+            action_maps.normalize_action_value(raw),
+        ));
+        let replace = best.as_ref().is_none_or(|(value, _)| {
+            (is_active(&processed) && !is_active(value))
+                || (is_active(&processed) == is_active(value)
+                    && processed.as_f32().abs() > value.as_f32().abs())
         });
-        if is_active(&value) {
-            return (
-                apply_chain(&binding.processors, value),
-                binding.interaction.as_ref(),
-            );
+        if replace {
+            best = Some((processed, binding.interaction.as_ref()));
         }
     }
-    if let Some(first) = bindings.first() {
-        let value = action_maps.normalize_action_value(match &first.source {
-            BindingSource::Simple { path } => resolve_control_value(path, raw_state, interner),
-            BindingSource::Composite(composite) => {
-                resolve_composite(composite, raw_state, interner)
-            }
-        });
-        (
-            apply_chain(&first.processors, value),
-            first.interaction.as_ref(),
-        )
-    } else {
-        (ActionValue::default(), None)
-    }
+    best.unwrap_or_default()
 }
 
 fn is_active(value: &ActionValue) -> bool {

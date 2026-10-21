@@ -1,0 +1,93 @@
+fn move_resource() -> InputResource {
+    let config = crate::config::InputConfig::from_toml(
+        r#"
+[input.maps.Gameplay.actions.Move]
+type = "Vector2"
+[[input.maps.Gameplay.actions.Move.bindings]]
+path = "XRController/Left/Thumbstick"
+processors = ["StickDeadzone(0.2, 1.0)"]
+[[input.maps.Gameplay.actions.Move.bindings]]
+composite = "Wasd"
+"#,
+    )
+    .unwrap();
+    let mut input = InputResource::with_config(&config).unwrap();
+    input.context_stack.push(crate::InputContextDescriptor {
+        name: "Gameplay".into(),
+        priority: 0,
+        maps: vec!["Gameplay".into()],
+        consume_all: false,
+        modal: false,
+    });
+    input
+}
+
+#[test]
+fn stick_drift_inside_deadzone_does_not_mask_keyboard() {
+    let mut input = move_resource();
+    poll_button_events(
+        &mut input,
+        vec![
+            make_event(
+                "XRController/Left/Thumbstick",
+                ActionValue::Vector2([0.05, 0.0]),
+            ),
+            make_event("Keyboard/W", ActionValue::Bool(true)),
+        ],
+    );
+    let action = ActionId(input.interner.lookup("Gameplay/Move").unwrap());
+    assert_eq!(
+        input.intent_log.current_value(action, None),
+        ActionValue::Vector2([0.0, 1.0])
+    );
+}
+
+#[test]
+fn larger_processed_magnitude_wins_over_an_earlier_binding() {
+    let mut input = move_resource();
+    poll_button_events(
+        &mut input,
+        vec![
+            make_event(
+                "XRController/Left/Thumbstick",
+                ActionValue::Vector2([0.8, 0.0]),
+            ),
+            make_event("Keyboard/W", ActionValue::Bool(true)),
+        ],
+    );
+    let action = ActionId(input.interner.lookup("Gameplay/Move").unwrap());
+    assert_eq!(
+        input.intent_log.current_value(action, None),
+        ActionValue::Vector2([0.0, 1.0])
+    );
+}
+
+#[test]
+fn equal_processed_magnitudes_keep_binding_order() {
+    let mut input = move_resource();
+    let action = ActionId(input.interner.lookup("Gameplay/Move").unwrap());
+    input
+        .action_maps
+        .maps
+        .get_mut("Gameplay")
+        .unwrap()
+        .bindings
+        .get_mut(&action)
+        .unwrap()[1]
+        .processors
+        .push(crate::processor::Processor::Scale(0.75));
+    poll_button_events(
+        &mut input,
+        vec![
+            make_event(
+                "XRController/Left/Thumbstick",
+                ActionValue::Vector2([0.8, 0.0]),
+            ),
+            make_event("Keyboard/W", ActionValue::Bool(true)),
+        ],
+    );
+    assert_eq!(
+        input.intent_log.current_value(action, None),
+        ActionValue::Vector2([0.75, 0.0])
+    );
+}
