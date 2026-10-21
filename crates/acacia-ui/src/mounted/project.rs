@@ -284,6 +284,9 @@ impl MountedUiInstance {
                     let copy = &projection.items[item];
                     for node in copy.root..copy.root + copy.length {
                         self.nodes[node as usize].visible = true;
+                        // A free copy may have resolved its closed visibility
+                        // gate during an earlier frame.
+                        self.nodes[node as usize].mark(DirtyFlags::STYLE_DIRTY);
                     }
                     item
                 }
