@@ -2,14 +2,14 @@ use acacia_ecs::World;
 use acacia_gpu::api::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
     BindGroupLayoutEntry, BindingResource, BindingType, Buffer, BufferBindingType,
-    BufferInitDescriptor, ColorTargetState, FilterMode, FragmentState, PipelineCompilationOptions,
+    ColorTargetState, FilterMode, FragmentState, PipelineCompilationOptions,
     PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, Sampler,
     SamplerBindingType, SamplerDescriptor, ShaderModule, ShaderModuleDescriptor, TextureSampleType,
     TextureView, TextureViewDimension, VertexState,
 };
 use acacia_gpu::{
-    BufferUsages, ColorWrites, GpuDevice, GpuError, MipmapFilterMode, MultisampleState,
-    PrimitiveState, PrimitiveTopology, ShaderArtifactPackage, ShaderStages, TextureFormat,
+    ColorWrites, GpuDevice, GpuError, MipmapFilterMode, MultisampleState, PrimitiveState,
+    PrimitiveTopology, ShaderArtifactPackage, ShaderStages, TextureFormat,
 };
 
 pub(super) struct BloomShaderPackages {
@@ -41,18 +41,6 @@ pub(super) fn linear_sampler(gpu: &GpuDevice, label: &'static str) -> Result<Sam
         min_filter: FilterMode::Linear,
         mipmap_filter: MipmapFilterMode::Linear,
         ..Default::default()
-    })
-}
-
-pub(super) fn uniform_buffer(
-    gpu: &GpuDevice,
-    label: &'static str,
-    contents: &[u8],
-) -> Result<Buffer, GpuError> {
-    gpu.create_buffer_init(&BufferInitDescriptor {
-        label: Some(label),
-        contents,
-        usage: BufferUsages::UNIFORM,
     })
 }
 

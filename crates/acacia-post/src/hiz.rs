@@ -5,11 +5,12 @@
 use acacia_ecs::World;
 use acacia_gpu::api::{
     BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource, BindingType,
-    BufferBindingType, BufferInitDescriptor, ComputePipeline, ComputePipelineDescriptor,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
-    TextureSampleType, TextureViewDimension,
+    BufferBindingType, ComputePipeline, ComputePipelineDescriptor, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, ShaderModuleDescriptor, TextureSampleType, TextureViewDimension,
 };
-use acacia_gpu::{GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages};
+use acacia_gpu::{
+    BufferUsages, GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages, StreamedBuffers,
+};
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 
@@ -79,19 +80,21 @@ fn mip_offset_elements(width: u32, height: u32, level: u32) -> u32 {
 /// parent level.
 pub struct HiZBuildFeature {
     config: HiZConfig,
+    params: StreamedBuffers,
 }
 
 impl HiZBuildFeature {
     /// Create a new HiZ builder with default configuration.
     pub fn new() -> Self {
-        Self {
-            config: HiZConfig::default(),
-        }
+        Self::with_config(HiZConfig::default())
     }
 
     /// Create a new HiZ builder with the given configuration.
     pub fn with_config(config: HiZConfig) -> Self {
-        Self { config }
+        Self {
+            config,
+            params: StreamedBuffers::new("hiz_build_params", BufferUsages::UNIFORM),
+        }
     }
 }
 
@@ -138,6 +141,7 @@ impl RenderFeature for HiZBuildFeature {
         let levels = mip_level_count(vp_width, vp_height, max_levels);
         let buf_size = pyramid_buffer_size(vp_width, vp_height, levels);
         let shader_package = crate::shader_package::fixed(world, "hiz_build");
+        let params_streams = self.params.clone();
 
         graph.add_compute_pass("hiz_build", |b| {
             b.read("depth_linear");
@@ -201,11 +205,12 @@ impl RenderFeature for HiZBuildFeature {
                         src_dims: [src_w, src_h].into(),
                         dst_dims: [dst_w, dst_h].into(),
                     };
-                    let Ok(params_buffer) = device.create_buffer_init(&BufferInitDescriptor {
-                        label: Some("hiz_build_params"),
-                        contents: &params.encode(),
-                        usage: acacia_gpu::BufferUsages::UNIFORM,
-                    }) else {
+                    let streamed = params_streams.get(level as usize);
+                    let Ok(params_buffer) =
+                        streamed.write(device, &params.encode(), |buffer, bytes| {
+                            ctx.write_buffer(buffer, 0, bytes);
+                        })
+                    else {
                         return;
                     };
                     let Ok(bind_group) =

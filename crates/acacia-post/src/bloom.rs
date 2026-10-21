@@ -10,13 +10,14 @@
 use std::sync::Arc;
 
 use acacia_ecs::World;
+use acacia_gpu::{BufferUsages, StreamedBuffer};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings};
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use crate::uniforms::{BloomBlurParamsGpu, BloomCombineParamsGpu, BloomPrefilterParamsGpu};
 use gpu::{
-    combine_bind_group, linear_sampler, texture_params_bind_group, uniform_buffer, BloomPipelines,
+    combine_bind_group, linear_sampler, texture_params_bind_group, BloomPipelines,
     BloomShaderPackages,
 };
 
@@ -72,20 +73,24 @@ pub struct BloomFeature {
     /// shared by all three per-frame execute closures. Keyed on the `f16`/`f32`
     /// shader variant and the HDR target format.
     pipelines: Arc<PostPipelineCell<BloomPipelines>>,
+    prefilter_params: StreamedBuffer,
+    blur_params: StreamedBuffer,
+    combine_params: StreamedBuffer,
 }
 
 impl BloomFeature {
     pub fn new() -> Self {
-        Self {
-            config: BloomConfig::default(),
-            pipelines: PostPipelineCell::new(),
-        }
+        Self::with_config(BloomConfig::default())
     }
 
     pub fn with_config(config: BloomConfig) -> Self {
+        let params = |label| StreamedBuffer::new(label, BufferUsages::UNIFORM);
         Self {
             config,
             pipelines: PostPipelineCell::new(),
+            prefilter_params: params("bloom_prefilter_params"),
+            blur_params: params("bloom_blur_params"),
+            combine_params: params("bloom_combine_params"),
         }
     }
 
@@ -143,6 +148,7 @@ impl RenderFeature for BloomFeature {
 
         let prefilter_cell = Arc::clone(&self.pipelines);
         let prefilter_shaders = Arc::clone(&shader_packages);
+        let prefilter_params = self.prefilter_params.clone();
         graph.add_pass("bloom_prefilter", move |b| {
             b.read("hdr");
             b.write_color_scaled_matching("bloom_prefilter", hdr_format, "hdr", 0.5);
@@ -175,7 +181,9 @@ impl RenderFeature for BloomFeature {
                     _padding: glam::Vec2::ZERO,
                 };
                 let Ok(params_buffer) =
-                    uniform_buffer(device, "bloom_prefilter_params", &params.encode())
+                    prefilter_params.write(device, &params.encode(), |buffer, bytes| {
+                        ctx.write_buffer(buffer, 0, bytes);
+                    })
                 else {
                     return;
                 };
@@ -199,6 +207,7 @@ impl RenderFeature for BloomFeature {
 
         let blur_cell = Arc::clone(&self.pipelines);
         let blur_shaders = Arc::clone(&shader_packages);
+        let blur_params = self.blur_params.clone();
         graph.add_pass("bloom_blur", move |b| {
             b.read("bloom_prefilter");
             b.write_color_matching("bloom_result", hdr_format, "bloom_prefilter");
@@ -231,7 +240,9 @@ impl RenderFeature for BloomFeature {
                     _padding: 0.0,
                 };
                 let Ok(params_buffer) =
-                    uniform_buffer(device, "bloom_blur_params", &params.encode())
+                    blur_params.write(device, &params.encode(), |buffer, bytes| {
+                        ctx.write_buffer(buffer, 0, bytes);
+                    })
                 else {
                     return;
                 };
@@ -255,6 +266,7 @@ impl RenderFeature for BloomFeature {
 
         let combine_cell = Arc::clone(&self.pipelines);
         let combine_shaders = Arc::clone(&shader_packages);
+        let combine_params = self.combine_params.clone();
         graph.add_pass("bloom_combine", move |b| {
             b.read("hdr");
             b.read("bloom_result");
@@ -300,7 +312,9 @@ impl RenderFeature for BloomFeature {
                     _padding: glam::Vec2::ZERO,
                 };
                 let Ok(params_buffer) =
-                    uniform_buffer(device, "bloom_combine_params", &params.encode())
+                    combine_params.write(device, &params.encode(), |buffer, bytes| {
+                        ctx.write_buffer(buffer, 0, bytes);
+                    })
                 else {
                     return;
                 };

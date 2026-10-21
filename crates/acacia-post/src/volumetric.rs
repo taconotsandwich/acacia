@@ -12,13 +12,14 @@ use std::sync::Arc;
 use acacia_ecs::World;
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, Buffer, BufferBindingType, BufferInitDescriptor,
-    ComputePipelineDescriptor, FilterMode, PipelineCompilationOptions, PipelineLayoutDescriptor,
-    SamplerBindingType, SamplerDescriptor, ShaderModuleDescriptor, StorageTextureAccess,
-    TextureDescriptor, TextureSampleType, TextureViewDescriptor, TextureViewDimension,
+    BindingResource, BindingType, Buffer, BufferBindingType, ComputePipelineDescriptor, FilterMode,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, SamplerBindingType, SamplerDescriptor,
+    ShaderModuleDescriptor, StorageTextureAccess, TextureDescriptor, TextureSampleType,
+    TextureViewDescriptor, TextureViewDimension,
 };
 use acacia_gpu::{
-    CompareFunction, Extent3d, ShaderArtifactPackage, ShaderStages, TextureDimension, TextureUsages,
+    BufferUsages, CompareFunction, Extent3d, ShaderArtifactPackage, ShaderStages, StreamedBuffer,
+    TextureDimension, TextureUsages,
 };
 use acacia_light3d::shadow::ShadowUniformBuffer;
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
@@ -38,17 +39,24 @@ use crate::VolumetricConfig;
 /// the grid to produce a screen-space volumetric result texture.
 pub struct VolumetricFeature {
     config: VolumetricConfig,
+    scatter_params: StreamedBuffer,
+    no_shadow_uniforms: StreamedBuffer,
+    integrate_params: StreamedBuffer,
 }
 
 impl VolumetricFeature {
     pub fn new() -> Self {
-        Self {
-            config: VolumetricConfig::default(),
-        }
+        Self::with_config(VolumetricConfig::default())
     }
 
     pub fn with_config(config: VolumetricConfig) -> Self {
-        Self { config }
+        let uniform = |label| StreamedBuffer::new(label, BufferUsages::UNIFORM);
+        Self {
+            config,
+            scatter_params: uniform("volumetric_scatter_params"),
+            no_shadow_uniforms: uniform("volumetric_scatter_dummy_shadow_uniforms"),
+            integrate_params: uniform("volumetric_integrate_params"),
+        }
     }
 }
 

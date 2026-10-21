@@ -3,6 +3,7 @@ fn add_volumetric_integrate_pass(
     grid_size: [u32; 3],
     viewport_size: [u32; 2],
     shaders: Arc<VolumetricShaderPackages>,
+    params_stream: StreamedBuffer,
 ) {
     graph.add_compute_pass("volumetric_integrate", |builder| {
         builder.read_buffer("froxel_grid");
@@ -48,10 +49,8 @@ fn add_volumetric_integrate_pass(
                     _padding: Vec2::ZERO,
                 },
             };
-            let Ok(params_buffer) = gpu.create_buffer_init(&BufferInitDescriptor {
-                label: Some("volumetric_integrate_params"),
-                contents: &params.encode(),
-                usage: acacia_gpu::BufferUsages::UNIFORM | acacia_gpu::BufferUsages::COPY_DST,
+            let Ok(params_buffer) = params_stream.write(gpu, &params.encode(), |buffer, bytes| {
+                context.write_buffer(buffer, 0, bytes);
             }) else {
                 return;
             };

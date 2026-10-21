@@ -14,17 +14,17 @@ use std::sync::Arc;
 use acacia_ecs::World;
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, BufferBindingType, BufferInitDescriptor,
-    ColorTargetState, ComputePass, ComputePipeline, ComputePipelineDescriptor, FilterMode,
-    FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline,
-    RenderPipelineDescriptor, SamplerBindingType, SamplerDescriptor, ShaderModuleDescriptor,
-    StorageTextureAccess, TexelCopyBufferLayout, TexelCopyTextureInfo, Texture, TextureDescriptor,
-    TextureSampleType, TextureView, TextureViewDescriptor, TextureViewDimension, VertexState,
+    BindGroupLayoutEntry, BindingResource, BindingType, BufferBindingType, ColorTargetState,
+    ComputePass, ComputePipeline, ComputePipelineDescriptor, FilterMode, FragmentState,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor,
+    SamplerBindingType, SamplerDescriptor, ShaderModuleDescriptor, StorageTextureAccess,
+    TexelCopyBufferLayout, TexelCopyTextureInfo, Texture, TextureDescriptor, TextureSampleType,
+    TextureView, TextureViewDescriptor, TextureViewDimension, VertexState,
 };
 use acacia_gpu::{
-    BlendState, ColorWrites, Extent3d, GpuDevice, GpuError, MultisampleState, Origin3d,
-    PrimitiveState, PrimitiveTopology, ShaderArtifactPackage, ShaderStages, TextureAspect,
-    TextureDimension, TextureFormat, TextureUsages,
+    BlendState, BufferUsages, ColorWrites, Extent3d, GpuDevice, GpuError, MultisampleState,
+    Origin3d, PrimitiveState, PrimitiveTopology, ShaderArtifactPackage, ShaderStages,
+    StreamedBuffer, StreamedBuffers, TextureAspect, TextureDimension, TextureFormat, TextureUsages,
 };
 use acacia_light3d::{IblPrefilteredEnv, PREFILTER_MIP_COUNT};
 use acacia_render::context::ComputePassContext;
@@ -63,15 +63,14 @@ pub struct SsrFeature {
     /// Build-once cache for the SSR composite pipeline. Keyed on the format
     /// and sample count of "hdr".
     composite: Arc<PostPipelineCell<SsrCompositePipeline>>,
+    hiz_params: StreamedBuffers,
+    params: StreamedBuffer,
+    temporal_params: StreamedBuffer,
 }
 
 impl SsrFeature {
     pub fn new() -> Self {
-        Self {
-            config: SsrConfig::default(),
-            pipelines: PostPipelineCell::new(),
-            composite: PostPipelineCell::new(),
-        }
+        Self::with_config(SsrConfig::default())
     }
 
     pub fn with_config(config: SsrConfig) -> Self {
@@ -79,6 +78,9 @@ impl SsrFeature {
             config,
             pipelines: PostPipelineCell::new(),
             composite: PostPipelineCell::new(),
+            hiz_params: StreamedBuffers::new("ssr_hiz_params", BufferUsages::UNIFORM),
+            params: StreamedBuffer::new("ssr_params_buffer", BufferUsages::UNIFORM),
+            temporal_params: StreamedBuffer::new("ssr_temporal_params_buf", BufferUsages::UNIFORM),
         }
     }
 }

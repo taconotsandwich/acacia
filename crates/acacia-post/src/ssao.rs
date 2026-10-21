@@ -12,12 +12,14 @@ use std::sync::Arc;
 use acacia_ecs::World;
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, BufferBindingType, BufferInitDescriptor,
-    ComputePass, ComputePipeline, ComputePipelineDescriptor, PipelineCompilationOptions,
+    BindGroupLayoutEntry, BindingResource, BindingType, BufferBindingType, ComputePass,
+    ComputePipeline, ComputePipelineDescriptor, PipelineCompilationOptions,
     PipelineLayoutDescriptor, ShaderModuleDescriptor, StorageTextureAccess, TextureSampleType,
     TextureView, TextureViewDescriptor, TextureViewDimension,
 };
-use acacia_gpu::{GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages};
+use acacia_gpu::{
+    BufferUsages, GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages, StreamedBuffer,
+};
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_render3d::render_camera3d;
@@ -40,20 +42,21 @@ pub struct SsaoFeature {
     /// Build-once cache for the SSAO + blur compute pipelines, shared by both
     /// per-frame execute closures. Keyed on the `f16`/`f32` shader variant.
     pipelines: Arc<PostPipelineCell<SsaoPipelines>>,
+    params: StreamedBuffer,
+    temporal_params: StreamedBuffer,
 }
 
 impl SsaoFeature {
     pub fn new() -> Self {
-        Self {
-            config: SsaoConfig::default(),
-            pipelines: PostPipelineCell::new(),
-        }
+        Self::with_config(SsaoConfig::default())
     }
 
     pub fn with_config(config: SsaoConfig) -> Self {
         Self {
             config,
             pipelines: PostPipelineCell::new(),
+            params: StreamedBuffer::new("ssao_params_buf", BufferUsages::UNIFORM),
+            temporal_params: StreamedBuffer::new("ssao_temporal_params_buf", BufferUsages::UNIFORM),
         }
     }
 }
@@ -139,6 +142,7 @@ impl RenderFeature for SsaoFeature {
         // --- Pass 1: SSAO ---
         let main_cell = Arc::clone(&self.pipelines);
         let main_shaders = Arc::clone(&shader_packages);
+        let params_stream = self.params.clone();
         graph.add_compute_pass("ssao", move |b| {
             b.read("depth_linear");
             b.read("normal");
@@ -213,11 +217,11 @@ impl RenderFeature for SsaoFeature {
                     viewport_size: [vp_width as f32, vp_height as f32].into(),
                     _padding: glam::Vec2::ZERO,
                 };
-                let Ok(uniform_buffer) = device.create_buffer_init(&BufferInitDescriptor {
-                    label: Some("ssao_params_buf"),
-                    contents: &params.encode(),
-                    usage: acacia_gpu::BufferUsages::UNIFORM | acacia_gpu::BufferUsages::COPY_DST,
-                }) else {
+                let Ok(uniform_buffer) =
+                    params_stream.write(device, &params.encode(), |buffer, bytes| {
+                        ctx.write_buffer(buffer, 0, bytes);
+                    })
+                else {
                     return;
                 };
 
@@ -267,6 +271,7 @@ impl RenderFeature for SsaoFeature {
         // --- Pass 2: Temporal resolve (only with valid prior-frame history) ---
         if use_temporal {
             let temporal_shaders = Arc::clone(&shader_packages);
+            let temporal_stream = self.temporal_params.clone();
             graph.add_compute_pass("ssao_temporal", |b| {
                 b.read("ao");
                 b.read("depth_linear");
@@ -338,12 +343,11 @@ impl RenderFeature for SsaoFeature {
                         history_weight,
                         depth_reject: DISOCCLUSION_TOLERANCE,
                     };
-                    let Ok(uniform_buffer) = device.create_buffer_init(&BufferInitDescriptor {
-                        label: Some("ssao_temporal_params_buf"),
-                        contents: &params.encode(),
-                        usage: acacia_gpu::BufferUsages::UNIFORM
-                            | acacia_gpu::BufferUsages::COPY_DST,
-                    }) else {
+                    let written =
+                        temporal_stream.write(device, &params.encode(), |buffer, bytes| {
+                            ctx.write_buffer(buffer, 0, bytes);
+                        });
+                    let Ok(uniform_buffer) = written else {
                         return;
                     };
 

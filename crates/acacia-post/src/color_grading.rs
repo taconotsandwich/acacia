@@ -9,14 +9,15 @@ use acacia_ecs::World;
 use acacia_gpu::api::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
     BindGroupLayoutEntry, BindingResource, BindingType, Buffer, BufferBindingType,
-    BufferInitDescriptor, ColorTargetState, FilterMode, FragmentState, PipelineCompilationOptions,
+    ColorTargetState, FilterMode, FragmentState, PipelineCompilationOptions,
     PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, Sampler,
     SamplerBindingType, SamplerDescriptor, ShaderModuleDescriptor, TextureSampleType, TextureView,
     TextureViewDimension, VertexState,
 };
 use acacia_gpu::{
     BufferUsages, ColorWrites, GpuDevice, GpuError, MipmapFilterMode, MultisampleState,
-    PrimitiveState, PrimitiveTopology, ShaderArtifactPackage, ShaderStages, TextureFormat,
+    PrimitiveState, PrimitiveTopology, ShaderArtifactPackage, ShaderStages, StreamedBuffer,
+    TextureFormat,
 };
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings};
@@ -112,20 +113,19 @@ pub struct ColorGradingFeature {
     /// Build-once cache for the color-grading pipeline. Keyed on the HDR target
     /// format (the shader has no `f16` variant).
     pipeline: Arc<PostPipelineCell<ColorGradingPipeline>>,
+    params: StreamedBuffer,
 }
 
 impl ColorGradingFeature {
     pub fn new() -> Self {
-        Self {
-            config: ColorGradingConfig::default(),
-            pipeline: PostPipelineCell::new(),
-        }
+        Self::with_config(ColorGradingConfig::default())
     }
 
     pub fn with_config(config: ColorGradingConfig) -> Self {
         Self {
             config,
             pipeline: PostPipelineCell::new(),
+            params: StreamedBuffer::new("color_grading_params", BufferUsages::UNIFORM),
         }
     }
 
@@ -179,6 +179,7 @@ impl RenderFeature for ColorGradingFeature {
         let shader_package = crate::shader_package::fixed(world, "color_grading");
 
         let cell = Arc::clone(&self.pipeline);
+        let params_stream = self.params.clone();
         graph.add_pass("color_grading", move |b| {
             let input = if b.has_resource("bloomed_hdr") {
                 "bloomed_hdr"
@@ -234,7 +235,9 @@ impl RenderFeature for ColorGradingFeature {
                     _pad2: 0.0,
                 };
                 let Ok(params_buffer) =
-                    uniform_buffer(device, "color_grading_params", &params.encode())
+                    params_stream.write(device, &params.encode(), |buffer, bytes| {
+                        ctx.write_buffer(buffer, 0, bytes);
+                    })
                 else {
                     return;
                 };
@@ -269,18 +272,6 @@ fn linear_sampler(gpu: &GpuDevice, label: &'static str) -> Result<Sampler, GpuEr
         min_filter: FilterMode::Linear,
         mipmap_filter: MipmapFilterMode::Linear,
         ..Default::default()
-    })
-}
-
-fn uniform_buffer(
-    gpu: &GpuDevice,
-    label: &'static str,
-    contents: &[u8],
-) -> Result<Buffer, GpuError> {
-    gpu.create_buffer_init(&BufferInitDescriptor {
-        label: Some(label),
-        contents,
-        usage: BufferUsages::UNIFORM,
     })
 }
 
