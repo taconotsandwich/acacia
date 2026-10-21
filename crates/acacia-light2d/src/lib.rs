@@ -100,9 +100,9 @@ impl Plugin for LightPlugin2D {
         frame_prep::register_frame_prep_system(app);
 
         // GPU resources (`LightBuffer2D`, `ShadowMap2D`). Created only when a
-        // live `GpuDevice` + `BufferStore` + `BindGroupStore` are present;
-        // skipped in headless tests. Pattern from `UnlitPlugin::try_init_gpu`
-        // at `crates/acacia-material/src/plugin.rs:117-201`.
+        // live `GpuDevice` is present; skipped in headless tests. Pattern from
+        // `UnlitPlugin::try_init_gpu` at
+        // `crates/acacia-material/src/plugin.rs:117-201`.
         try_init_gpu(app);
 
         // Render feature registration (no-op when RenderPipeline is absent, e.g.
@@ -137,36 +137,25 @@ fn light2d_output_target(pipeline: &RenderPipeline) -> &'static str {
 /// and the render features warn-and-return at execute time.
 ///
 /// Inserts:
-/// - `LightBuffer2D` — the per-frame light storage buffer + bind group.
-/// - `ShadowMap2D` — the three shadow-pass storage buffers (edges, ranges,
+/// - `LightBuffer2D` — the per-frame light storage stream + bind group.
+/// - `ShadowMap2D` — the three shadow-pass storage streams (edges, ranges,
 ///   per-light position+radius rows).
 fn try_init_gpu(app: &mut App) {
-    use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice};
-
     let world = &mut app.world;
-
-    if world.get_resource::<GpuDevice>().is_none()
-        || world.get_resource::<BufferStore>().is_none()
-        || world.get_resource::<BindGroupStore>().is_none()
-    {
+    let Some(gpu) = world
+        .get_resource::<acacia_gpu::GpuDevice>()
+        .map(|gpu| gpu.clone())
+    else {
         return;
-    }
-
-    // Remove temporarily to avoid borrow conflicts during construction.
-    let gpu = world.remove_resource::<GpuDevice>().unwrap();
-    let mut buffers = world.remove_resource::<BufferStore>().unwrap();
-    let mut bind_groups = world.remove_resource::<BindGroupStore>().unwrap();
+    };
 
     if world.get_resource::<LightBuffer2D>().is_none() {
-        let light_buffer = LightBuffer2D::new(&gpu, &mut buffers, &mut bind_groups);
-        world.insert_resource(light_buffer);
+        match LightBuffer2D::new(&gpu) {
+            Ok(light_buffer) => world.insert_resource(light_buffer),
+            Err(error) => tracing::warn!("light2d: light buffer layout creation failed: {error}"),
+        }
     }
     if world.get_resource::<ShadowMap2D>().is_none() {
-        let shadow_map = ShadowMap2D::new(&gpu, &mut buffers);
-        world.insert_resource(shadow_map);
+        world.insert_resource(ShadowMap2D::new());
     }
-
-    world.insert_resource(gpu);
-    world.insert_resource(buffers);
-    world.insert_resource(bind_groups);
 }

@@ -43,12 +43,11 @@ fn directional_gpu_light_fields() {
 #[test]
 fn prepare_lights_2d_no_op_without_gpu() {
     let world = World::new();
-    // No GpuDevice, BufferStore, or LightBuffer2D in the world.
+    // No GpuDevice or LightBuffer2D in the world.
     // The system should not panic — it exits early via the Option guards.
     // We can't drive the system through the scheduler in a unit test, so
     // validate the guard logic through the type constraints instead.
     assert!(world.get_resource::<GpuDevice>().is_none());
-    assert!(world.get_resource::<BufferStore>().is_none());
     assert!(world.get_resource::<LightBuffer2D>().is_none());
 }
 

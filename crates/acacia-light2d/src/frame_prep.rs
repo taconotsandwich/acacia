@@ -1,5 +1,5 @@
-//! `PreRender`-phase system that collects active 2D lights and uploads them
-//! to the `LightBuffer2D` each frame.
+//! `PreRender`-phase system that collects active 2D lights and streams them
+//! through the `LightBuffer2D` each frame.
 //!
 //! Ordering mirrors `crates/acacia-material/src/lit_plugin.rs:15-24`:
 //! the system is registered under the label `"PrepareLights2D"` in `PreRender`,
@@ -9,7 +9,7 @@ use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::Active;
-use acacia_gpu::{BufferStore, GpuDevice};
+use acacia_gpu::GpuDevice;
 
 use crate::components::{AmbientLight2D, DirectionalLight2D, LightViewport2D, PointLight2D};
 use crate::light_buffer::{
@@ -31,7 +31,7 @@ type LightQueries2D<'w> = (
 
 /// Runs in `PreRender`. Collects all 2D light components, packs them into a
 /// `Vec<GpuLight2D>` (ambient first, then directional, then point), and
-/// uploads the result to `LightBuffer2D`.
+/// streams the result through `LightBuffer2D`.
 ///
 /// Point lights are CPU-culled against the camera viewport (read from
 /// [`LightViewport2D`]). When `LightViewport2D` is absent (no camera this
@@ -45,10 +45,9 @@ pub fn prepare_lights_2d(
     viewport: Option<Res<LightViewport2D>>,
     shadow_frame: Option<Res<ShadowPreparedFrame>>,
     gpu: Option<Res<GpuDevice>>,
-    buffers: Option<Res<BufferStore>>,
     light_buf: Option<ResMut<LightBuffer2D>>,
 ) {
-    let (Some(gpu), Some(buffers), Some(mut light_buf)) = (gpu, buffers, light_buf) else {
+    let (Some(gpu), Some(mut light_buf)) = (gpu, light_buf) else {
         return;
     };
 
@@ -113,7 +112,9 @@ pub fn prepare_lights_2d(
         });
     }
 
-    light_buf.upload(&gpu, &buffers, &lights);
+    if let Err(error) = light_buf.upload(&gpu, &lights) {
+        tracing::warn!("light2d: light upload failed: {error}");
+    }
 }
 
 /// Returns `true` when a point light's bounding circle overlaps the viewport

@@ -6,6 +6,8 @@
 //! the 2D sprite pipeline.
 
 use acacia_ecs::World;
+use acacia_gpu::api::BufferUsages;
+use acacia_gpu::StreamedBuffer;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::RenderTargetSettings;
@@ -24,13 +26,13 @@ pub struct LightRenderFeature2D {
     /// Graph resource that receives the lit 2D color. In a 2D-only runtime this
     /// is the frame target; inside the composite pipeline this is `"ldr"`.
     pub target: std::borrow::Cow<'static, str>,
+    /// The camera viewport the pass reconstructs world positions from.
+    view: StreamedBuffer,
 }
 
 impl Default for LightRenderFeature2D {
     fn default() -> Self {
-        Self {
-            target: acacia_render::FRAME_TARGET_GRAPH_OUTPUT.into(),
-        }
+        Self::with_target(acacia_render::FRAME_TARGET_GRAPH_OUTPUT)
     }
 }
 
@@ -42,6 +44,7 @@ impl LightRenderFeature2D {
     pub fn with_target(target: impl Into<std::borrow::Cow<'static, str>>) -> Self {
         Self {
             target: target.into(),
+            view: StreamedBuffer::new("light2d_view_uniform_buf", BufferUsages::UNIFORM),
         }
     }
 }
@@ -89,6 +92,7 @@ impl RenderFeature for LightRenderFeature2D {
         };
         let target: &str = &self.target;
         let shader_package = crate::shader_package::fixed(world, "light2d");
+        let view_stream = self.view.clone();
 
         graph.add_pass("light2d", move |b| {
             b.read("sprite_color");
@@ -110,8 +114,8 @@ impl RenderFeature for LightRenderFeature2D {
                     return;
                 };
 
-                let Ok(light_bg) = res.bind_groups.get_group(light_buffer.bind_group) else {
-                    tracing::warn!("light2d: light bind group lookup failed");
+                let Some(light_bg) = light_buffer.bind_group() else {
+                    tracing::warn!("light2d: lights not streamed; skipping pass");
                     return;
                 };
 
@@ -156,24 +160,26 @@ impl RenderFeature for LightRenderFeature2D {
                     return;
                 };
 
-                let Ok(light_bgl) = res.bind_groups.get_layout(light_buffer.bind_group_layout)
-                else {
-                    tracing::warn!("light2d: light bind group layout lookup failed");
-                    return;
-                };
-
                 let Some(shader_package) = shader_package.as_ref() else {
                     tracing::warn!("light2d: baked shader package is not linked");
+                    return;
+                };
+                let Ok(view_buffer) = view_stream.write(
+                    res.gpu,
+                    bytemuck::bytes_of(&viewport.cam_uniform),
+                    |buffer, bytes| ctx.write_buffer(buffer, 0, bytes),
+                ) else {
+                    tracing::warn!("light2d: view uniform buffer creation failed");
                     return;
                 };
                 let Ok(draw) = build_draw_resources(
                     res.gpu,
                     shader_package,
-                    light_bgl,
+                    light_buffer.layout(),
                     sprite_color_view,
                     sprite_normal_view,
                     shadow_map_view,
-                    viewport.cam_uniform,
+                    &view_buffer,
                     format,
                 ) else {
                     tracing::warn!("light2d: failed to build draw resources");
@@ -205,7 +211,7 @@ fn build_draw_resources(
     color_view: &acacia_gpu::api::TextureView,
     normal_view: &acacia_gpu::api::TextureView,
     shadow_view: &acacia_gpu::api::TextureView,
-    camera: [f32; 4],
+    view_buffer: &acacia_gpu::api::Buffer,
     format: acacia_gpu::api::TextureFormat,
 ) -> Result<LightDrawResources2D, acacia_gpu::GpuError> {
     let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
@@ -267,11 +273,6 @@ fn build_draw_resources(
                 count: None,
             }],
         })?;
-    let view_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
-        label: Some("light2d_view_uniform_buf"),
-        contents: bytemuck::bytes_of(&camera),
-        usage: acacia_gpu::api::BufferUsages::UNIFORM,
-    })?;
     let view_bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
         label: Some("light2d_view_uniform_bg"),
         layout: &view_layout,

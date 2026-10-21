@@ -21,8 +21,8 @@ fn gpu_light2d_zeroed_is_valid() {
 }
 
 #[test]
-fn buffer_size_fits_max_lights() {
-    assert_eq!(BUFFER_SIZE, 16 + 256 * 64);
+fn header_is_one_vec4() {
+    assert_eq!(HEADER_SIZE, 16);
 }
 
 #[test]

@@ -14,7 +14,8 @@
 //! `crates/acacia-render/src/allocator.rs:249-285`).
 
 use acacia_ecs::{Resource, World};
-use acacia_gpu::{BufferDescriptor, BufferHandle, BufferStore, GpuDevice};
+use acacia_gpu::api::BufferUsages;
+use acacia_gpu::{GpuDevice, StreamedBuffer};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 
@@ -38,68 +39,38 @@ pub const MAX_SHADOW_EDGES_2D: usize = 1024;
 /// and read by `light2d`.
 pub const SHADOW_MAP_2D_NAME: &str = "shadow_map_2d";
 
-/// Storage buffers and pipeline handles for the `shadow2d` compute pass.
+/// The storage buffers the `shadow2d` compute pass streams each frame's
+/// shadow data through.
 ///
 /// The actual texture is owned by the render graph and allocated through
-/// `ResourceAllocations`; this resource only holds the upload buffers and
-/// the cached pipeline.
+/// `ResourceAllocations`; this resource only holds the upload streams.
 pub struct ShadowMap2D {
-    /// Storage buffer for the flat edge list. Sized for
-    /// [`MAX_SHADOW_EDGES_2D`] entries.
-    pub edges_buffer: BufferHandle,
-    /// Storage buffer for per-light `(start, count, _, _)` ranges. Sized for
-    /// [`SHADOW_LIGHT_SLOTS`] entries (16).
-    pub light_ranges_buffer: BufferHandle,
-    /// Storage buffer for per-light position+radius rows. Sized for
-    /// [`SHADOW_LIGHT_SLOTS`] entries (16).
-    pub light_positions_buffer: BufferHandle,
+    /// The flat edge list, at most [`MAX_SHADOW_EDGES_2D`] entries of 16
+    /// bytes.
+    edges: StreamedBuffer,
+    /// Per-light `(start, count, _, _)` ranges, [`SHADOW_LIGHT_SLOTS`]
+    /// entries (16) of 16 bytes.
+    light_ranges: StreamedBuffer,
+    /// Per-light position+radius rows, [`SHADOW_LIGHT_SLOTS`] entries (16)
+    /// of 16 bytes.
+    light_positions: StreamedBuffer,
 }
 
 impl Resource for ShadowMap2D {}
 
+impl Default for ShadowMap2D {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ShadowMap2D {
-    /// Allocate the three storage upload buffers. Idempotent because each
-    /// caller passes a fresh `BufferStore` slot.
-    pub fn new(gpu: &GpuDevice, buffers: &mut BufferStore) -> Self {
-        // 16 bytes per edge.
-        let edges_size = (MAX_SHADOW_EDGES_2D as u64) * 16;
-        // 16 bytes per range entry (vec4<u32>).
-        let ranges_size = (SHADOW_LIGHT_SLOTS as u64) * 16;
-        // 16 bytes per light position+radius (vec4<f32>).
-        let positions_size = (SHADOW_LIGHT_SLOTS as u64) * 16;
-
-        let edges_buffer = buffers.create(
-            gpu,
-            &BufferDescriptor {
-                label: "shadow2d_edges",
-                size: edges_size,
-                usage: acacia_gpu::api::BufferUsages::STORAGE
-                    | acacia_gpu::api::BufferUsages::COPY_DST,
-            },
-        );
-        let light_ranges_buffer = buffers.create(
-            gpu,
-            &BufferDescriptor {
-                label: "shadow2d_light_ranges",
-                size: ranges_size,
-                usage: acacia_gpu::api::BufferUsages::STORAGE
-                    | acacia_gpu::api::BufferUsages::COPY_DST,
-            },
-        );
-        let light_positions_buffer = buffers.create(
-            gpu,
-            &BufferDescriptor {
-                label: "shadow2d_light_positions",
-                size: positions_size,
-                usage: acacia_gpu::api::BufferUsages::STORAGE
-                    | acacia_gpu::api::BufferUsages::COPY_DST,
-            },
-        );
-
+    /// The three storage streams, with no copies until a frame streams them.
+    pub fn new() -> Self {
         Self {
-            edges_buffer,
-            light_ranges_buffer,
-            light_positions_buffer,
+            edges: StreamedBuffer::new("shadow2d_edges", BufferUsages::STORAGE),
+            light_ranges: StreamedBuffer::new("shadow2d_light_ranges", BufferUsages::STORAGE),
+            light_positions: StreamedBuffer::new("shadow2d_light_positions", BufferUsages::STORAGE),
         }
     }
 }
@@ -147,8 +118,17 @@ impl RenderFeature for ShadowRenderFeature2D {
                     return;
                 };
 
-                // Always upload per-light range + position buffers, even when
-                // counts are zero, so a previous frame's data doesn't leak.
+                // No light casts a shadow, or there are no edges to ray-test
+                // against: leave the shadow texture unchanged. The light pass
+                // reads it only for lights given a shadow slot, and no light
+                // has one this frame.
+                let edge_count = prepared.edges.len().min(MAX_SHADOW_EDGES_2D);
+                if prepared.light_entities.is_empty() || edge_count == 0 {
+                    return;
+                }
+
+                // Unused slots stream as zero ranges and positions, so a
+                // previous frame's data doesn't leak.
                 let mut ranges_padded: [ShadowLightRange; SHADOW_LIGHT_SOFT_CAP] =
                     [ShadowLightRange::default(); SHADOW_LIGHT_SOFT_CAP];
                 let mut positions_padded: [ShadowLightSlot; SHADOW_LIGHT_SOFT_CAP] =
@@ -166,40 +146,30 @@ impl RenderFeature for ShadowRenderFeature2D {
                     positions_padded[i] = *p;
                 }
 
-                let Ok(edges_buf) = res.buffers.get(shadow_map.edges_buffer) else {
-                    tracing::warn!("shadow2d: edges storage buffer missing");
+                let Ok(ranges_buf) = shadow_map.light_ranges.write(
+                    res.gpu,
+                    bytemuck::cast_slice(&ranges_padded),
+                    |buffer, bytes| ctx.write_buffer(buffer, 0, bytes),
+                ) else {
+                    tracing::warn!("shadow2d: light ranges storage buffer creation failed");
                     return;
                 };
-                let Ok(ranges_buf) = res.buffers.get(shadow_map.light_ranges_buffer) else {
-                    tracing::warn!("shadow2d: light ranges storage buffer missing");
+                let Ok(positions_buf) = shadow_map.light_positions.write(
+                    res.gpu,
+                    bytemuck::cast_slice(&positions_padded),
+                    |buffer, bytes| ctx.write_buffer(buffer, 0, bytes),
+                ) else {
+                    tracing::warn!("shadow2d: light positions storage buffer creation failed");
                     return;
                 };
-                let Ok(positions_buf) = res.buffers.get(shadow_map.light_positions_buffer) else {
-                    tracing::warn!("shadow2d: light positions storage buffer missing");
+                let Ok(edges_buf) = shadow_map.edges.write(
+                    res.gpu,
+                    bytemuck::cast_slice(&prepared.edges[..edge_count]),
+                    |buffer, bytes| ctx.write_buffer(buffer, 0, bytes),
+                ) else {
+                    tracing::warn!("shadow2d: edges storage buffer creation failed");
                     return;
                 };
-
-                ctx.write_buffer(ranges_buf, 0, bytemuck::cast_slice(&ranges_padded));
-                ctx.write_buffer(positions_buf, 0, bytemuck::cast_slice(&positions_padded));
-
-                let edge_count = prepared.edges.len().min(MAX_SHADOW_EDGES_2D);
-                if edge_count > 0 {
-                    ctx.write_buffer(
-                        edges_buf,
-                        0,
-                        bytemuck::cast_slice(&prepared.edges[..edge_count]),
-                    );
-                }
-
-                // No edges to ray-test against — leave the shadow texture
-                // unchanged. The fragment shader treats a `0.0` value as
-                // "no shadow" (any distance > 0 is unobstructed), which
-                // happens naturally when the texture's pool slot was zeroed
-                // or last contained zero rows. Either way the no-shadow
-                // result is correct for the no-occluder case.
-                if prepared.light_entities.is_empty() {
-                    return;
-                }
 
                 let Some(&shadow_id) = res.resource_names.get(SHADOW_MAP_2D_NAME) else {
                     tracing::warn!("shadow2d: {SHADOW_MAP_2D_NAME} resource missing from graph");
@@ -222,9 +192,9 @@ impl RenderFeature for ShadowRenderFeature2D {
                 let Ok(dispatch) = build_dispatch_resources(
                     res.gpu,
                     shader_package,
-                    positions_buf,
-                    edges_buf,
-                    ranges_buf,
+                    &positions_buf,
+                    &edges_buf,
+                    &ranges_buf,
                     shadow_view,
                 ) else {
                     tracing::warn!("shadow2d: failed to build dispatch resources");

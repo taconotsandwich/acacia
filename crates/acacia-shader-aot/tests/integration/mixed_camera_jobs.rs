@@ -41,7 +41,7 @@ pub(super) const TEAL_PIXEL: Pixel = Pixel::Is([0, 128, 255, 255]);
 /// A mixed 2D and 3D app drawing into a 64x64 game view, with a Camera3D
 /// clearing red and no Camera2D. A lit app has 2D lighting and a white sprite;
 /// an unlit one has the white tile of the 2D fixtures.
-fn mixed_app(gpu: &GpuDevice, lit: bool) -> (App, FrameTarget) {
+pub(super) fn mixed_app(gpu: &GpuDevice, lit: bool) -> (App, FrameTarget) {
     let (mut app, target, _) = bare_mixed_app(gpu, lit);
     if lit {
         spawn_white_sprite(&mut app, gpu);
