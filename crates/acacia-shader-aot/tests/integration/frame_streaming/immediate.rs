@@ -1,0 +1,51 @@
+use acacia_app::{App, FrameExecution};
+use acacia_gpu::test_helpers::try_init_gpu;
+use acacia_gpu::GpuDevice;
+use acacia_render::ImmediateDrawQueue;
+
+use super::{counting_device, frame_writes, BufferWrites};
+use crate::mixed_camera_jobs::bare_mixed_app_with;
+
+const FRAMES: usize = 8;
+/// Frames before this one may still make the copies they write into: a
+/// backend that does not report when the GPU is done with a buffer makes
+/// every copy before it reuses one.
+const STILL_FROM: usize = 4;
+
+/// Queues one line and one triangle in each layer, in front of the camera,
+/// which looks along +z.
+fn queue_primitives(app: &mut App) {
+    let queue = app.world.resource_mut::<ImmediateDrawQueue>();
+    let (a, b, c) = ([-8.0, -8.0, 10.0], [8.0, -8.0, 10.0], [0.0, 8.0, 10.0]);
+    let color = [1.0, 1.0, 0.0, 1.0];
+    queue.push_line(a, b, color);
+    queue.push_triangle(a, b, c, color);
+    queue.push_overlay_line(b, c, color);
+    queue.push_overlay_triangle(a, b, c, color);
+}
+
+/// The writes of the still frames of a mixed app that queues the same
+/// immediate primitives every frame, or none.
+fn still_frame_writes(gpu: &GpuDevice, primitives: bool) -> Vec<BufferWrites> {
+    let (mut app, _, _) = bare_mixed_app_with(gpu, false, &[]);
+    let written = frame_writes(gpu, FRAMES, || {
+        if primitives {
+            queue_primitives(&mut app);
+        }
+        app.run_frame(FrameExecution::UpdateAndRender);
+    });
+    written[STILL_FROM..].to_vec()
+}
+
+#[test]
+fn still_frames_write_no_immediate_primitives() {
+    if try_init_gpu().is_none() {
+        return;
+    }
+    let gpu = counting_device();
+    let bare = still_frame_writes(&gpu, false);
+    let drawn = still_frame_writes(&gpu, true);
+    // Each still frame queues the primitives of the frame before, seen from
+    // the same camera, so drawing them writes nothing.
+    assert_eq!(drawn, bare);
+}
