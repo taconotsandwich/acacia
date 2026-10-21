@@ -76,6 +76,13 @@ impl InputResource {
             .extend(self.providers.devices().iter().map(|d| d.id));
         for device in self.providers.devices() {
             if !self.known_device_ids.contains(&device.id) {
+                if device.device_type == "Gamepad" {
+                    self.raw_state.connect_gamepad(
+                        device.id,
+                        device.name.clone(),
+                        self.providers.gamepad_model(device.id),
+                    );
+                }
                 self.pending_device_connected.push(DeviceConnectedEvent {
                     device_type: device.device_type.to_string(),
                     device_name: device.name.clone(),

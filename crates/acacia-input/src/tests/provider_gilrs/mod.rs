@@ -88,6 +88,7 @@ fn events_in_the_connect_poll_carry_the_new_pad() {
                 7,
                 PadEvent::Connected {
                     name: "Pad".to_string(),
+                    model: GamepadModel::Generic,
                 },
             ),
             (7, PadEvent::Button(gilrs::Button::South, true)),
@@ -107,4 +108,31 @@ fn events_in_the_connect_poll_carry_the_new_pad() {
         [(pad, "Gamepad/South"), (pad, "Gamepad/LeftStickX")],
         "a pad's first events carry its own handle, and a pad never connected maps nothing"
     );
+}
+
+#[test]
+fn gamepad_model_uses_the_mapped_or_os_name() {
+    for (name, os_name, model) in [
+        ("Xbox Controller", "", GamepadModel::Xbox),
+        (
+            "DualSense Wireless Controller",
+            "",
+            GamepadModel::PlayStation,
+        ),
+        ("Switch Pro Controller", "", GamepadModel::Switch),
+        (
+            "Controller",
+            "Sony Interactive Entertainment Wireless Controller",
+            GamepadModel::PlayStation,
+        ),
+        ("Controller", "", GamepadModel::Generic),
+    ] {
+        assert_eq!(model_from_names(name, os_name), model);
+    }
+    let mut pads = Pads::<u32>::new();
+    pads.connect(1, "Test pad".to_string(), GamepadModel::Switch);
+    let device = pads.devices[0].id;
+    assert_eq!(pads.models.get(&device), Some(&GamepadModel::Switch));
+    pads.disconnect(1);
+    assert!(!pads.models.contains_key(&device));
 }

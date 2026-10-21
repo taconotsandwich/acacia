@@ -6,7 +6,7 @@ use crate::hash::HashMap;
 use crate::control_path::DeviceId;
 use crate::provider::{ControlInfo, DeviceInfo, InputProvider, RawInputEvent};
 use crate::raw::TextInputEvent;
-use crate::types::{ActionValue, ControlBindingKind};
+use crate::types::{ActionValue, ControlBindingKind, GamepadModel};
 
 pub struct GilrsProvider {
     // Browser gamepads are created, polled, and dropped on winit's JS thread.
@@ -24,7 +24,11 @@ impl GilrsProvider {
         let mut pads = Pads::new();
         for (gid, gamepad) in gilrs_instance.gamepads() {
             if gamepad.is_connected() {
-                pads.connect(gid, gamepad.name().to_string());
+                pads.connect(
+                    gid,
+                    gamepad.name().to_string(),
+                    model_from_names(gamepad.name(), gamepad.os_name()),
+                );
             }
         }
         #[cfg(target_arch = "wasm32")]
@@ -53,6 +57,14 @@ impl InputProvider for GilrsProvider {
         &self.pads.devices
     }
 
+    fn gamepad_model(&self, device_id: DeviceId) -> GamepadModel {
+        self.pads
+            .models
+            .get(&device_id)
+            .copied()
+            .unwrap_or(GamepadModel::Generic)
+    }
+
     fn set_haptics(&mut self, _device_id: DeviceId, _low: f32, _high: f32, _duration_secs: f32) {
         // gilrs force feedback requires building an effect with gilrs::ff,
         // which needs async scheduling. Left as no-op for initial implementation.
@@ -68,7 +80,7 @@ impl InputProvider for GilrsProvider {
 /// on gilrs events, whose pad ids only gilrs can create.
 #[derive(Debug, Clone, PartialEq)]
 enum PadEvent {
-    Connected { name: String },
+    Connected { name: String, model: GamepadModel },
     Disconnected,
     Button(gilrs::Button, bool),
     Axis(gilrs::Axis, f32),
@@ -82,6 +94,7 @@ fn pad_event(
     match event {
         gilrs::EventType::Connected => Some(PadEvent::Connected {
             name: gilrs.gamepad(id).name().to_string(),
+            model: model_from_names(gilrs.gamepad(id).name(), gilrs.gamepad(id).os_name()),
         }),
         gilrs::EventType::Disconnected => Some(PadEvent::Disconnected),
         gilrs::EventType::ButtonPressed(button, _) => Some(PadEvent::Button(button, true)),
@@ -95,6 +108,7 @@ fn pad_event(
 struct Pads<K> {
     devices: Vec<DeviceInfo>,
     ids: HashMap<K, DeviceId>,
+    models: HashMap<DeviceId, GamepadModel>,
     next_device_id: u32,
 }
 
@@ -103,17 +117,19 @@ impl<K: Copy + Eq + Hash> Pads<K> {
         Self {
             devices: Vec::new(),
             ids: HashMap::default(),
+            models: HashMap::default(),
             next_device_id: 100,
         }
     }
 
-    fn connect(&mut self, pad: K, name: String) {
+    fn connect(&mut self, pad: K, name: String, model: GamepadModel) {
         if self.ids.contains_key(&pad) {
             return;
         }
         let device_id = DeviceId(self.next_device_id);
         self.next_device_id += 1;
         self.ids.insert(pad, device_id);
+        self.models.insert(device_id, model);
         self.devices.push(DeviceInfo {
             id: device_id,
             device_type: "Gamepad",
@@ -125,6 +141,7 @@ impl<K: Copy + Eq + Hash> Pads<K> {
     fn disconnect(&mut self, pad: K) {
         if let Some(device_id) = self.ids.remove(&pad) {
             self.devices.retain(|device| device.id != device_id);
+            self.models.remove(&device_id);
         }
     }
 
@@ -140,8 +157,8 @@ impl<K: Copy + Eq + Hash> Pads<K> {
     ) {
         for (pad, event) in pad_events {
             let (name, value) = match event {
-                PadEvent::Connected { name } => {
-                    self.connect(pad, name);
+                PadEvent::Connected { name, model } => {
+                    self.connect(pad, name, model);
                     continue;
                 }
                 PadEvent::Disconnected => {
@@ -163,6 +180,39 @@ impl<K: Copy + Eq + Hash> Pads<K> {
             });
         }
     }
+}
+
+fn model_from_names(name: &str, os_name: &str) -> GamepadModel {
+    for name in [name, os_name] {
+        let name = name.to_ascii_lowercase();
+        if ["xbox", "x-box", "xinput"]
+            .iter()
+            .any(|part| name.contains(part))
+        {
+            return GamepadModel::Xbox;
+        }
+        if [
+            "playstation",
+            "dualshock",
+            "dualsense",
+            "sony",
+            "ps3",
+            "ps4",
+            "ps5",
+        ]
+        .iter()
+        .any(|part| name.contains(part))
+        {
+            return GamepadModel::PlayStation;
+        }
+        if ["switch", "joy-con", "nintendo"]
+            .iter()
+            .any(|part| name.contains(part))
+        {
+            return GamepadModel::Switch;
+        }
+    }
+    GamepadModel::Generic
 }
 
 fn map_button(btn: gilrs::Button) -> Option<&'static str> {

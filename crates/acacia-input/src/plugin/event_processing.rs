@@ -129,13 +129,11 @@ pub fn process_raw_event(
             {
                 &mut raw_state.gamepads[position]
             } else {
-                raw_state
-                    .gamepads
-                    .push(crate::raw::gamepad::GamepadState::new(
-                        event.device_id,
-                        "Gamepad".to_string(),
-                        crate::types::GamepadModel::Generic,
-                    ));
+                raw_state.connect_gamepad(
+                    event.device_id,
+                    "Gamepad".to_string(),
+                    crate::types::GamepadModel::Generic,
+                );
                 raw_state.gamepads.last_mut().unwrap()
             };
             match &event.value {
