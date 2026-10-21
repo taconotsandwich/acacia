@@ -9,6 +9,7 @@ use acacia_render::graph::RenderGraph;
 
 mod gpu_cull;
 mod immediate;
+mod line;
 mod material;
 mod post;
 mod terrain;
