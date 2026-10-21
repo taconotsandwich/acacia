@@ -23,7 +23,7 @@ pub(crate) fn restyle_structural_readers(state: &mut MountedUiInstance) {
 pub(super) fn read_matches(state: &mut MountedUiInstance, node: u32) -> StructuralMatches {
     #[cfg(any(test, feature = "test-support"))]
     crate::test_support::record(crate::test_support::Work::StructuralProbe(node));
-    let tracked = TrackedDom::new(state.view(), node);
+    let tracked = TrackedDom::new(state.view());
     let matched = structural_matches(&tracked, &state.stylesheets, node);
     let reads = tracked.finish();
     state.structural_readers.replace(node, reads);

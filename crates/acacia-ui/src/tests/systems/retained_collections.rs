@@ -67,6 +67,8 @@ fn fixture_with(markup: &str, count: i64) -> (World, acacia_core::Entity) {
 mod cache;
 #[path = "retained_collections/dependencies.rs"]
 mod dependencies;
+#[path = "retained_collections/reader_inputs.rs"]
+mod reader_inputs;
 #[path = "retained_collections/recycle.rs"]
 mod recycle;
 #[path = "retained_collections/revisions.rs"]

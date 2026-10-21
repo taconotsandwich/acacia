@@ -66,24 +66,18 @@ impl RelationIndex {
 
 pub(super) struct TrackedDom<'a> {
     view: MountedDom<'a>,
-    subject: u32,
     reads: RefCell<Vec<Read>>,
 }
 
 impl<'a> TrackedDom<'a> {
-    pub(super) fn new(view: MountedDom<'a>, subject: u32) -> Self {
+    pub(super) fn new(view: MountedDom<'a>) -> Self {
         Self {
             view,
-            subject,
             reads: RefCell::new(Vec::new()),
         }
     }
 
     fn note(&self, read: Read) {
-        // The subject's own input writes already schedule its cascade.
-        if read == Read::Input(self.subject) {
-            return;
-        }
         let mut reads = self.reads.borrow_mut();
         if !reads.contains(&read) {
             reads.push(read);
