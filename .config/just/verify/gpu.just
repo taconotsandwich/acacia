@@ -115,6 +115,14 @@ gpu-phase-gate:
 gpu-particle-parity:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- vfx_particles
 
+[group("gpu"), group("general")]
+[metadata("id=gpu.vfx-depth-collision", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-vfx-depth-collision:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- vfx_depth_collision::
+
 # GPU resource stress tests
 [group("gpu"), group("general")]
 [metadata("id=gpu.stress", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]

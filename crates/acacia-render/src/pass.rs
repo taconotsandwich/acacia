@@ -57,6 +57,7 @@ pub struct PassDescriptor {
     pub(crate) kept: bool,
     pub(crate) name: String,
     pub(crate) kind: PassKind,
+    pub(crate) has_side_effects: bool,
     pub(crate) color_outputs: Vec<VirtualResourceId>,
     /// Color outputs that clear to their own color instead of the graph's.
     pub(crate) color_clears: Vec<(VirtualResourceId, Color)>,
@@ -75,6 +76,7 @@ impl PassDescriptor {
             kept: false,
             name,
             kind,
+            has_side_effects: false,
             color_outputs: Vec::new(),
             color_clears: Vec::new(),
             depth_output: None,

@@ -628,6 +628,7 @@ fn overdraw_chain_topological_order() {
     assert_eq!(names, vec!["first", "second", "third", "output"]);
 }
 
+mod side_effects;
 mod strict;
 
 mod frame_scoped;

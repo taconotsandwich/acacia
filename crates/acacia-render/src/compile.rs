@@ -129,14 +129,30 @@ impl RenderGraph {
             }
         }
 
+        // d) Untracked resource accesses remain in declaration order.
+        for (index, pass) in self.passes.iter().enumerate() {
+            if !pass.has_side_effects {
+                continue;
+            }
+            let effect = PassId(index as u32);
+            for before in 0..index {
+                add_dependency(
+                    &mut adjacency,
+                    &mut in_degree,
+                    PassId(before as u32),
+                    effect,
+                );
+            }
+            for after in (index + 1)..pass_count {
+                add_dependency(&mut adjacency, &mut in_degree, effect, PassId(after as u32));
+            }
+        }
+
         // Step 2: Kahn's algorithm for topological sort
         let topo_order = topological_sort(&adjacency, &in_degree, pass_count)?;
 
-        // Step 3: Dead pass elimination -- BFS backward from output
-        let live_passes = match output {
-            Some(output) => dead_pass_elimination(self, output),
-            None => (0..pass_count as u32).map(PassId).collect(),
-        };
+        // Step 3: Dead pass elimination -- BFS backward from live roots
+        let live_passes = dead_pass_elimination(self, output);
 
         // Step 3.5: Validate all resources read by live passes have writers or are imported
         for &pass_id in &live_passes {
@@ -195,6 +211,7 @@ impl RenderGraph {
         self.passes.len().hash(&mut hasher);
         for pass in &self.passes {
             pass.name.hash(&mut hasher);
+            pass.has_side_effects.hash(&mut hasher);
             match pass.kind {
                 crate::pass::PassKind::Render => 0u8.hash(&mut hasher),
                 crate::pass::PassKind::Compute => 1u8.hash(&mut hasher),
@@ -374,7 +391,7 @@ fn topological_sort(
     Ok(order)
 }
 
-/// BFS backward from the output resource to find all live passes.
+/// BFS backward from the output and external effects to find all live passes.
 fn dead_pass_elimination(graph: &RenderGraph, output: VirtualResourceId) -> HashSet<PassId> {
     let output = &graph.resources[output.0 as usize];
     let kept_passes = graph
@@ -401,9 +418,26 @@ fn dead_pass_elimination(graph: &RenderGraph, output: VirtualResourceId) -> Hash
 
     let mut live = HashSet::new();
     let mut queue = VecDeque::new();
-    for pass in seeds {
-        if live.insert(pass) {
-            queue.push_back(pass);
+
+    for (index, pass) in graph.passes.iter().enumerate() {
+        if pass.has_side_effects {
+            let id = PassId(index as u32);
+            live.insert(id);
+            queue.push_back(id);
+        }
+    }
+
+    // Seed: ALL writers of the output resource (overdraw chains need every writer)
+    for &writer in &graph.resources[output.0 as usize].writers {
+        if live.insert(writer) {
+            queue.push_back(writer);
+        }
+    }
+
+    // Also mark passes that read the output (for imported resources written by external code)
+    for &reader in &graph.resources[output.0 as usize].readers {
+        if live.insert(reader) {
+            queue.push_back(reader);
         }
     }
 

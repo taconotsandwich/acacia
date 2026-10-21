@@ -16,6 +16,14 @@ pub struct PassBuilder<'g> {
 }
 
 impl<'g> PassBuilder<'g> {
+    /// Declare effects on resources owned outside the graph.
+    ///
+    /// Keeps this pass and its inputs live and preserves its declaration order
+    /// relative to other live passes, including during parallel recording.
+    pub fn set_side_effect(&mut self) {
+        self.graph.passes[self.pass_id.0 as usize].has_side_effects = true;
+    }
+
     /// Declare a color attachment output at viewport resolution.
     pub fn write_color(&mut self, name: &str, format: TextureFormat) {
         self.write_color_sized(name, format, ResourceSizing::ViewportRelative(1.0));
