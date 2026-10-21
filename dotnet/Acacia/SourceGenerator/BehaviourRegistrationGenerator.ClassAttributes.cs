@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using EditorIcons = Acacia.Engine.EditorIcons;
+using EditorIcons = Acacia.Tooling.EditorIcons;
 
 namespace Acacia.SourceGenerator
 {

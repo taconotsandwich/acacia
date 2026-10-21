@@ -278,7 +278,7 @@ namespace Acacia.SourceGenerator
     internal sealed class ScriptPresentationInfo
     {
         public static readonly ScriptPresentationInfo Default =
-            new ScriptPresentationInfo(null, 0, false, null, Acacia.Engine.EditorIcons.Script, false);
+            new ScriptPresentationInfo(null, 0, false, null, Acacia.Tooling.EditorIcons.Script, false);
 
         /// <summary>The <c>[AddComponentMenu]</c> path, or null for none.</summary>
         public string? MenuPath { get; }

@@ -3,7 +3,11 @@
 using System;
 using System.Collections.Generic;
 
+#if ACACIA_TOOLING
+namespace Acacia.Tooling
+#else
 namespace Acacia.Engine
+#endif
 {
     #if ACACIA_TOOLING
     internal static class EditorIcons
