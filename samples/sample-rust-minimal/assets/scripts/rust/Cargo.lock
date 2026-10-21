@@ -3,6 +3,15 @@
 version = 4
 
 [[package]]
+name = "acacia-api-desc"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+ "uuid",
+ "xxhash-rust",
+]
+
+[[package]]
 name = "acacia-app"
 version = "0.1.0"
 dependencies = [
@@ -140,6 +149,7 @@ dependencies = [
 name = "acacia-script-rs"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
@@ -156,6 +166,7 @@ dependencies = [
 name = "acacia-script-rs-derive"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "proc-macro2",
  "quote",
  "syn 2.0.118",
