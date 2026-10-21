@@ -92,4 +92,8 @@ pub use systems::{
 #[path = "tests/lib/mod.rs"]
 mod tests;
 
+#[cfg(any(test, feature = "test-support"))]
+#[path = "tests/work.rs"]
+pub mod test_support;
+
 pub use script::execute_presentation_message;

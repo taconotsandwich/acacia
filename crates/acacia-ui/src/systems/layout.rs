@@ -76,6 +76,9 @@ pub fn ui_layout_system(world: &mut World) {
         }
         super::scroll::invalidate_extents(state);
 
+        #[cfg(any(test, feature = "test-support"))]
+        crate::test_support::record_layout(state);
+
         // What each box that has scrolled is showing, measured against the
         // layout about to be replaced. Taken before the passes below move
         // anything, put back once they have stopped moving it.
@@ -417,6 +420,8 @@ fn shape_node_text(
     max_width: f32,
     overflow: LineOverflow,
 ) -> ShapedText {
+    #[cfg(any(test, feature = "test-support"))]
+    crate::test_support::record(crate::test_support::Work::Shape(u32::MAX));
     let font_size = style.font_size;
     let line_height = style.line_height.resolve(font_size);
     let family = style.font_family.clone();

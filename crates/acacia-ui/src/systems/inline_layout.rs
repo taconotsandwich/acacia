@@ -98,6 +98,8 @@ pub(crate) fn establish_context(state: &mut MountedUiInstance, element: u32) -> 
 
 /// A new anonymous context box for `root`, not yet sized to its text.
 fn context_box(layout_tree: &mut LayoutTree, root: u32) -> InlineContextState {
+    #[cfg(any(test, feature = "test-support"))]
+    crate::test_support::record(crate::test_support::Work::LayoutNode(root));
     InlineContextState {
         taffy_node: layout_tree.add_node(inline_context_style(0.0, 0.0, false), root),
         height: 0.0,

@@ -254,6 +254,9 @@ pub(crate) fn resolve_styles_for_canvas(
             continue;
         }
 
+        #[cfg(any(test, feature = "test-support"))]
+        crate::test_support::record(crate::test_support::Work::Style(idx));
+
         let old_style = state.nodes[i].computed_style.clone();
 
         let parent_style = state.dom().nodes[i]

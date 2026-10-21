@@ -414,6 +414,8 @@ impl MountedUiInstance {
     /// goes with it, and every node is left to be resolved, laid out and
     /// painted again.
     pub(crate) fn rebuild_layout_scaffold(&mut self) {
+        #[cfg(any(test, feature = "test-support"))]
+        crate::test_support::record(crate::test_support::Work::Scaffold);
         crate::systems::scroll::invalidate_extents(self);
         for index in 0..self.collection_views.len() {
             if let Some(projection) = self.collections.projection_mut(index) {
@@ -424,6 +426,8 @@ impl MountedUiInstance {
         self.layout_tree = LayoutTree::new();
         for index in 0..self.nodes.len() {
             let style = computed_to_taffy(&self.nodes[index].computed_style);
+            #[cfg(any(test, feature = "test-support"))]
+            crate::test_support::record(crate::test_support::Work::LayoutNode(index as u32));
             let node = self.layout_tree.add_node(style, index as u32);
             self.nodes[index].taffy_node = Some(node);
         }

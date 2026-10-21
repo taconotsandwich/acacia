@@ -25,6 +25,7 @@ dimension-3d = [
     "acacia-ui-paint/dimension-3d",
 ]
 server = []
+test-support = []
 
 [dependencies]
 cssparser.workspace = true

@@ -19,6 +19,7 @@ mod colors;
 mod gallery;
 mod glyph_alpha;
 mod glyph_snapping;
+mod retained_collections;
 mod gradients;
 mod image_mips;
 mod modes;
