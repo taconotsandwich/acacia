@@ -5,10 +5,7 @@ fn on_demand_update_is_consumed_once_while_render_waits_for_readiness() {
     use acacia_app::{FrameDemand, FrameExecution, FrameRenderMode, FrameUpdateMode};
     use acacia_window::{WindowId, PRIMARY_WINDOW_ID};
     let demand = FrameDemand::new(FrameUpdateMode::OnDemand, FrameRenderMode::OnDemand);
-    let mut windows = std::collections::BTreeMap::from([
-        (PRIMARY_WINDOW_ID, SurfaceWork::default()),
-        (WindowId(1), SurfaceWork::default()),
-    ]);
+    let mut windows = windows(&[PRIMARY_WINDOW_ID, WindowId(1)]);
     assert_eq!(
         select_work(demand.take_work(), &mut windows),
         Some(FrameExecution::UpdateAndRender)
@@ -56,11 +53,13 @@ fn repeated_demand_and_resize_preserve_stall_age_until_presented() {
 #[test]
 fn pending_and_unavailable_windows_keep_independent_demand() {
     let mut left = SurfaceWork {
+        content_ready: true,
         requested: true,
         waiting: true,
         ..Default::default()
     };
     let mut right = SurfaceWork {
+        content_ready: true,
         requested: true,
         ..Default::default()
     };
@@ -81,6 +80,7 @@ fn pending_and_unavailable_windows_keep_independent_demand() {
 #[test]
 fn resize_repolls_but_suspend_still_prevents_rendering() {
     let mut work = SurfaceWork {
+        content_ready: true,
         waiting: true,
         suspended: true,
         ..Default::default()
@@ -107,6 +107,33 @@ const IDLE: FrameWork = FrameWork {
     update: false,
     render: false,
 };
+
+#[test]
+fn a_new_secondary_waits_for_content_while_the_main_window_keeps_presenting() {
+    let secondary = WindowId(1);
+    let mut windows = windows(&[PRIMARY_WINDOW_ID, secondary]);
+    windows.insert(secondary, SurfaceWork::default());
+    // The primary already has a painted frame; the secondary has only a
+    // native surface. Redraws alone must not turn that surface into content.
+    windows.get_mut(&PRIMARY_WINDOW_ID).unwrap().presented();
+    let mut main_presents = 0;
+    let mut secondary_presents = 0;
+    for _ in 0..3 {
+        select_work(RENDER, &mut windows);
+        for (id, state) in &mut windows {
+            if state.runnable() {
+                if *id == PRIMARY_WINDOW_ID {
+                    main_presents += 1;
+                } else {
+                    secondary_presents += 1;
+                }
+                state.presented();
+            }
+        }
+    }
+    assert_eq!(main_presents, 3, "secondary setup held the main window");
+    assert_eq!(secondary_presents, 0, "presented an unpainted secondary");
+}
 
 #[test]
 fn a_resized_surface_presents_only_after_the_update_that_reflows_it() {
@@ -142,7 +169,88 @@ fn a_resized_surface_presents_only_after_the_update_that_reflows_it() {
 }
 
 fn windows(ids: &[WindowId]) -> BTreeMap<WindowId, SurfaceWork> {
-    ids.iter().map(|id| (*id, SurfaceWork::default())).collect()
+    ids.iter()
+        .map(|id| {
+            (
+                *id,
+                SurfaceWork {
+                    content_ready: true,
+                    ..Default::default()
+                },
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn prepared_content_consumes_retained_demand_without_another_request() {
+    let secondary = WindowId(1);
+    let mut windows = BTreeMap::from([(secondary, SurfaceWork::default())]);
+    assert_eq!(select_work(RENDER, &mut windows), None);
+    assert!(windows[&secondary].requested);
+    windows.get_mut(&secondary).unwrap().content_ready = true;
+    assert_eq!(
+        select_work(IDLE, &mut windows),
+        Some(FrameExecution::RenderOnly)
+    );
+    windows.get_mut(&secondary).unwrap().presented();
+    assert_eq!(select_work(IDLE, &mut windows), None);
+}
+
+#[test]
+fn an_unregistered_hidden_secondary_can_paint_its_first_frame() {
+    let secondary = WindowId(1);
+    let world = acacia_ecs::World::new();
+    let mut windows = BTreeMap::from([(
+        secondary,
+        SurfaceWork {
+            occluded: true,
+            ..Default::default()
+        },
+    )]);
+    refresh_content_readiness(&world, &mut windows);
+    assert_eq!(
+        select_work(RENDER, &mut windows),
+        Some(FrameExecution::RenderOnly)
+    );
+    assert!(windows[&secondary].runnable());
+    let state = windows.get_mut(&secondary).unwrap();
+    state.presented();
+    state.occluded = true;
+    refresh_content_readiness(&world, &mut windows);
+    assert_eq!(
+        select_work(RENDER, &mut windows),
+        None,
+        "normal occlusion must apply after the first present"
+    );
+}
+
+#[test]
+fn deferred_content_keeps_hidden_acquisition_idle_until_ready() {
+    use acacia_window::WindowPreparation;
+
+    let secondary = WindowId(1);
+    let mut world = acacia_ecs::World::new();
+    let mut preparation = WindowPreparation::default();
+    preparation.defer(secondary, |_, _| false);
+    world.insert_resource(preparation);
+    let mut windows = BTreeMap::from([(
+        secondary,
+        SurfaceWork {
+            occluded: true,
+            ..Default::default()
+        },
+    )]);
+    refresh_content_readiness(&world, &mut windows);
+    assert_eq!(select_work(RENDER, &mut windows), None);
+    world
+        .resource_mut::<WindowPreparation>()
+        .defer(secondary, |_, _| true);
+    refresh_content_readiness(&world, &mut windows);
+    assert_eq!(
+        select_work(IDLE, &mut windows),
+        Some(FrameExecution::RenderOnly)
+    );
 }
 
 /// Runs one loop pass in which every window that draws fails to acquire

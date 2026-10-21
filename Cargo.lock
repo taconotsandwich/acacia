@@ -751,6 +751,7 @@ dependencies = [
  "acacia-ui",
  "acacia-ui-compiler",
  "acacia-ui-paint",
+ "acacia-ui-style",
  "acacia-window",
  "image",
  "opener",

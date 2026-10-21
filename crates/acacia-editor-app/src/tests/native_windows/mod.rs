@@ -21,6 +21,7 @@ use super::{open_floating_window, sync, DockWindows};
 use crate::test_driver as driver;
 
 mod presentation;
+mod tearoff;
 
 #[test]
 fn a_resized_window_reflows_its_panels_within_one_frame() {

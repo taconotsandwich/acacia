@@ -13,7 +13,8 @@ mod native {
     use acacia_gpu::GpuPlugin;
     use acacia_render::FrameTarget;
     use acacia_window::{
-        WindowCommands, WindowDescriptor, WindowId, WindowInputFrames, Windows, PRIMARY_WINDOW_ID,
+        WindowCommands, WindowDescriptor, WindowId, WindowInputFrames, WindowPreparation, Windows,
+        PRIMARY_WINDOW_ID,
     };
     use acacia_winit::{run_winit, WinitPlugin};
 
@@ -23,11 +24,13 @@ mod native {
         renders: usize,
         shutdowns: usize,
         input_frames: usize,
+        secondary_presented: bool,
     }
 
     enum Action {
         Resize,
         CreateSecondary,
+        PrepareSecondary,
         CloseSecondary,
     }
 
@@ -36,6 +39,7 @@ mod native {
         counts: Counts,
         actions: Vec<Action>,
         secondary: Option<WindowId>,
+        secondary_ready: bool,
     }
 
     #[derive(Default)]
@@ -89,6 +93,13 @@ mod native {
         );
         let probe = world.resource::<Probe>().clone();
         let mut state = probe.0.state.lock().unwrap();
+        if let Some(id) = state.secondary {
+            state.counts.secondary_presented = !world.resource::<WindowPreparation>().contains(id);
+            assert!(
+                state.secondary_ready || !state.counts.secondary_presented,
+                "secondary presented before its content was ready"
+            );
+        }
         if world
             .resource::<WindowInputFrames>()
             .iter()
@@ -117,8 +128,20 @@ mod native {
                     world
                         .resource_mut::<WindowCommands>()
                         .create_for(id, descriptor);
+                    world
+                        .resource_mut::<WindowPreparation>()
+                        .defer(id, |world, _| {
+                            world
+                                .resource::<Probe>()
+                                .0
+                                .state
+                                .lock()
+                                .unwrap()
+                                .secondary_ready
+                        });
                     state.secondary = Some(id);
                 }
+                Action::PrepareSecondary => state.secondary_ready = true,
                 Action::CloseSecondary => {
                     world
                         .resource_mut::<WindowCommands>()
@@ -182,11 +205,7 @@ mod native {
         }
         println!("PASS continuous updates with on-demand rendering");
 
-        for action in [
-            Action::Resize,
-            Action::CreateSecondary,
-            Action::CloseSecondary,
-        ] {
+        for action in [Action::Resize, Action::CreateSecondary] {
             let before = probe.counts();
             probe.0.state.lock().unwrap().actions.push(action);
             demand.request_update();
@@ -196,6 +215,45 @@ mod native {
             probe.wait(|c| c.renders > before.renders)?;
             probe.settled()?;
         }
+
+        let before = probe.settled()?;
+        for index in 1..=3 {
+            demand.request_render();
+            probe.wait(|c| c.renders >= before.renders + index)?;
+            let after = probe.settled()?;
+            if after.secondary_presented {
+                return Err("unprepared secondary presented during main redraws".into());
+            }
+        }
+        println!("PASS three main frames while secondary content is unprepared");
+
+        let before = probe.counts();
+        probe
+            .0
+            .state
+            .lock()
+            .unwrap()
+            .actions
+            .push(Action::PrepareSecondary);
+        demand.request_update();
+        probe.wait(|c| c.renders > before.renders)?;
+        probe.settled()?;
+        demand.request_update();
+        probe.wait(|c| c.secondary_presented)?;
+        probe.settled()?;
+        println!("PASS retained secondary demand presents before native show without a new render request");
+
+        let before = probe.counts();
+        probe
+            .0
+            .state
+            .lock()
+            .unwrap()
+            .actions
+            .push(Action::CloseSecondary);
+        demand.request_update();
+        probe.wait(|c| c.updates > before.updates)?;
+        probe.settled()?;
         println!("PASS resize and secondary create/close recover to idle");
         Ok(())
     }
@@ -222,10 +280,15 @@ mod native {
         config
             .prepare_apply(&app.world)
             .map_err(|error| error.to_string())?(&mut app.world);
+        app.add_resource(
+            acacia_gpu::adapter::graphics_config_from_adapter_env()
+                .map_err(|error| error.to_string())?,
+        );
         app.add_plugin(WinitPlugin);
         app.add_plugin(GpuPlugin);
         let probe = Probe::default();
         app.add_resource(probe.clone());
+        app.add_resource(WindowPreparation::default());
         app.add_exclusive_system(Phase::Update, update);
         app.add_exclusive_system(Phase::PreRender, render);
         let shutdown_probe = probe.clone();

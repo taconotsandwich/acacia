@@ -14,6 +14,7 @@ use acacia_window::{
 
 mod actions;
 mod drag;
+mod presentation;
 mod sync_session;
 #[cfg(test)]
 #[path = "tests/native_windows/mod.rs"]
@@ -331,5 +332,6 @@ fn create_canvas_window(world: &mut World, title: &str) -> Option<(WindowId, Ent
         true,
     );
     world.add_component(entity, fields);
+    presentation::defer(world, id);
     Some((id, entity))
 }

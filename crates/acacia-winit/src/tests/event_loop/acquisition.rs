@@ -1,0 +1,78 @@
+use super::*;
+use acacia_app::FrameWork;
+use std::collections::BTreeMap;
+use std::sync::{
+    atomic::{AtomicUsize, Ordering},
+    mpsc, Arc,
+};
+use std::time::Duration;
+
+struct HeldSecondary {
+    work: BTreeMap<AcaciaWindowId, SurfaceWork>,
+    held: Option<mpsc::Receiver<()>>,
+}
+
+impl FrameSource for HeldSecondary {
+    type Frame = AcaciaWindowId;
+
+    fn requested_windows(&self) -> Vec<AcaciaWindowId> {
+        requested_windows(self.work.keys().copied(), &self.work)
+    }
+
+    fn acquire_one(&mut self, id: AcaciaWindowId) -> Option<AcaciaWindowId> {
+        if id != PRIMARY_WINDOW_ID {
+            if let Some(held) = self.held.take() {
+                held.recv().unwrap();
+            }
+        }
+        Some(id)
+    }
+}
+
+#[test]
+fn a_new_secondary_waits_for_content_without_holding_main_frames() {
+    let secondary = AcaciaWindowId(1);
+    let (release, held) = mpsc::channel();
+    let (done, complete) = mpsc::channel();
+    let main_presents = Arc::new(AtomicUsize::new(0));
+    let released_after = {
+        let main_presents = main_presents.clone();
+        std::thread::spawn(move || {
+            // Only an escape from the broken acquisition dependency. The
+            // verdict is the number of main frames before release.
+            let _ = complete.recv_timeout(Duration::from_secs(20));
+            let completed = main_presents.load(Ordering::SeqCst);
+            release.send(()).unwrap();
+            completed
+        })
+    };
+    let mut source = HeldSecondary {
+        work: BTreeMap::from([
+            (PRIMARY_WINDOW_ID, SurfaceWork::default()),
+            (secondary, SurfaceWork::default()),
+        ]),
+        held: Some(held),
+    };
+    source.work.get_mut(&PRIMARY_WINDOW_ID).unwrap().presented();
+    for _ in 0..3 {
+        super::super::surface_work::select_work(
+            FrameWork {
+                update: false,
+                render: true,
+            },
+            &mut source.work,
+        );
+        for id in acquire(&mut source) {
+            if id == PRIMARY_WINDOW_ID {
+                main_presents.fetch_add(1, Ordering::SeqCst);
+            }
+            source.work.get_mut(&id).unwrap().presented();
+        }
+    }
+    let _ = done.send(());
+    let completed = released_after.join().unwrap();
+    assert_eq!(
+        completed, 3,
+        "main frames waited on an unprepared secondary surface"
+    );
+}
