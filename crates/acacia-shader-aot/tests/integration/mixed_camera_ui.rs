@@ -1,6 +1,6 @@
 use acacia_app::App;
 use acacia_ecs::transform2d::GlobalTransform2D;
-use acacia_ecs::{Entity, GlobalTransform3D, Phase, RenderLayers};
+use acacia_ecs::{Entity, GlobalTransform3D, RenderLayers};
 use acacia_gpu::GpuDevice;
 use acacia_render::{CameraClearMode, CameraViewport, FrameTarget, ImmediateDrawQueue};
 use acacia_render2d::Camera2D;
@@ -13,6 +13,8 @@ use acacia_ui_paint::{
 use super::mixed_camera_jobs::{
     bare_mixed_app_with, look_at_z0_from_z111, pixel, render, Pixel, FULL, TEAL, TEAL_PIXEL,
 };
+
+mod formats;
 
 /// The mixed app of the camera job tests with UI, its Camera3D looking at
 /// z = 0 from z = 111, and the Camera3D.
@@ -29,7 +31,16 @@ fn ui_app(gpu: &GpuDevice) -> (App, FrameTarget, Entity) {
     acacia_ui_paint::insert_ui_features(&mut app.world, "ldr");
     app.add_resource(acacia_ui_text::GlyphAtlas::new());
     app.add_resource(UiGpuBuffers::new());
-    app.add_exclusive_system(Phase::PreRender, acacia_ui_paint::ui_gpu_upload_system);
+    if app
+        .world
+        .get_resource::<acacia_render::RenderOutputPreparers>()
+        .is_none()
+    {
+        app.add_resource(acacia_render::RenderOutputPreparers::default());
+    }
+    app.world
+        .resource_mut::<acacia_render::RenderOutputPreparers>()
+        .register(acacia_ui_paint::ui_gpu_upload_system);
     (app, target, camera3d)
 }
 

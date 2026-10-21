@@ -133,11 +133,9 @@ impl RenderFeature for UiWorldSpaceFeature {
                     };
                     let mut viewports = HashMap::new();
                     acacia_render::collect_camera_viewports(world, &mut viewports);
-                    let Some((output_width, output_height)) =
+                    let (output_width, output_height) =
                         render_target_size(res, acacia_render::FRAME_TARGET_GRAPH_OUTPUT)
-                    else {
-                        return;
-                    };
+                            .unwrap_or((width, height));
                     let camera = current_view
                         .entity
                         .and_then(|entity| viewports.get(&entity).copied())

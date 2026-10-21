@@ -192,13 +192,28 @@ impl RenderFeature for UiOverlayTargetFeature {
     }
 }
 
-/// The format of the target a UI pass draws into: the frame target's for the
-/// graph output, else the LDR format.
+fn camera_target_format(world: &World) -> Option<acacia_gpu::api::TextureFormat> {
+    let bits = world
+        .get_resource::<acacia_render::CurrentRenderCamera>()?
+        .target_texture?;
+    // SAFETY: the output names a render texture slot; the registry checks its generation.
+    let handle: acacia_gpu::Handle<acacia_gpu::RenderTexture> =
+        unsafe { acacia_gpu::Handle::from_bits(bits) };
+    let targets = world.get_resource::<acacia_gpu::RenderTextureRegistry>()?;
+    targets
+        .get(handle)
+        .map(|target| target.format.color_format())
+}
+
+/// The format of the target a UI pass draws into: the current output's for
+/// the graph output, else the LDR format.
 pub(crate) fn ui_target_format(world: &World, target: &str) -> acacia_gpu::api::TextureFormat {
     let frame_format = if target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
-        world
-            .get_resource::<acacia_render::FrameTarget>()
-            .map(|target| target.format)
+        camera_target_format(world).or_else(|| {
+            world
+                .get_resource::<acacia_render::FrameTarget>()
+                .map(|target| target.format)
+        })
     } else {
         None
     };
