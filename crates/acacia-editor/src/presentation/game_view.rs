@@ -103,8 +103,10 @@ impl GameViewSize {
         match self {
             Self::Free => panel,
             Self::Player { width, height } => {
-                let physical =
-                    |value: u32| ((value as f32 * display_scale).round() as u32).clamp(1, 4096);
+                let physical = |value: u32| {
+                    ((value.max(1) as f32 * display_scale.max(1.0e-3)).round() as u32)
+                        .clamp(1, 4096)
+                };
                 (physical(width), physical(height))
             }
             Self::Fixed { width, height } => (width, height),

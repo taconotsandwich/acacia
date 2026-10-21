@@ -28,7 +28,7 @@ pub struct GameViewTransform {
     pub size: [f32; 2],
     pub offset: [f32; 2],
     pub pan: [f32; 2],
-    buffer: [f32; 2],
+    factor: f32,
 }
 
 impl GameViewTransform {
@@ -50,13 +50,11 @@ impl GameViewTransform {
             size,
             offset,
             pan,
-            buffer,
+            factor,
         }
     }
 
     pub fn point(self, panel_point: [f32; 2]) -> [f32; 2] {
-        [0, 1].map(|axis| {
-            (panel_point[axis] - self.offset[axis]) * self.buffer[axis] / self.size[axis]
-        })
+        [0, 1].map(|axis| (panel_point[axis] - self.offset[axis]) / self.factor)
     }
 }

@@ -1,4 +1,10 @@
-use acacia_editor::{play::PlayViewport, presentation::GameViewSize};
+use acacia_editor::{
+    play::PlayViewport,
+    presentation::{
+        game_view::{GameViewScale, GameViewTransform},
+        GameViewSize,
+    },
+};
 
 const MAX_VIEWPORT_DEVICE_SIZE: u32 = 4096;
 
@@ -109,15 +115,17 @@ pub fn panel_point_to_buffer_px(
     x: f32,
     y: f32,
 ) -> (f32, f32) {
-    let buffer_w = buffer_width.max(1) as f32;
-    let buffer_h = buffer_height.max(1) as f32;
     let scale = scale_factor.max(1.0e-3);
     let panel_w = (panel_logical_width * scale).max(1.0);
     let panel_h = (panel_logical_height * scale).max(1.0);
-    let fit = (panel_w / buffer_w).min(panel_h / buffer_h);
-    let offset_x = (panel_w - buffer_w * fit) / 2.0;
-    let offset_y = (panel_h - buffer_h * fit) / 2.0;
-    ((x * scale - offset_x) / fit, (y * scale - offset_y) / fit)
+    let transform = GameViewTransform::new(
+        [panel_w, panel_h],
+        (buffer_width, buffer_height),
+        GameViewScale::Fit,
+        [0.0; 2],
+    );
+    let [x, y] = transform.point([x * scale, y * scale]);
+    (x, y)
 }
 
 fn target_render_metrics(

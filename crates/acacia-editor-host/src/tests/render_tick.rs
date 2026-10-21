@@ -6,6 +6,18 @@ use acacia_editor::panels::{ASSET_PREVIEW, GAME_VIEW, PROFILER};
 use acacia_editor::presentation::GameViewSize;
 use std::sync::atomic::Ordering;
 
+#[path = "game_view_child.rs"]
+mod child_sizes;
+
+#[test]
+fn game_view_sizes_resize_the_compiled_child_and_scale_keeps_its_present_target() {
+    let render = render();
+    if crate::viewport::gpu_ready_or_skip(render.state().game_view.gpu_ready()) {
+        child_sizes::resizes(&render);
+    }
+    render.shutdown();
+}
+
 fn render() -> RenderCoordinator {
     RenderCoordinator::new(
         VisibleRenderers {
