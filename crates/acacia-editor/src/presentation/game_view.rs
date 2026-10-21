@@ -1,6 +1,10 @@
+mod custom;
+pub use custom::GameViewCustomSize;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GameViewSettings {
     pub profile_index: i32,
+    custom: Vec<GameViewCustomSize>,
 }
 
 impl GameViewSettings {
@@ -53,7 +57,7 @@ impl GameViewSettings {
 
     pub fn size(&self, player: (u32, u32)) -> Option<GameViewSize> {
         let index = usize::try_from(self.profile_index).ok()?;
-        Self::sizes(player).get(index).copied()
+        Self::sizes(player).get(index).copied().or_else(|| self.custom_entry(self.profile_index).map(|entry| entry.size))
     }
 }
 

@@ -26,9 +26,15 @@
 .game-option.current { background-color: #202020; font-weight: 700; }
 .game-option:hover { background-color: #181818; }
 .game-option:active { background-color: #2b2b2b; }
+.game-option:disabled { color: #838383; cursor: default; }
+.game-custom { width: 300px; padding: 8px; display: flex; flex-direction: column; gap: 6px; border-width: 1px; border-color: #505050; background-color: #111111; font-size: 11px; }
+.game-custom-row { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 22px; }
+.game-custom-row > label { width: 58px; flex-shrink: 0; }
+.game-custom-row input { flex-grow: 1; min-width: 0; height: 22px; background-color: #0c0c0c; border-width: 1px; border-color: #343434; }
+.game-custom-error { color: #f08080; min-height: 28px; }
 </style></head><body>
 <ui-template name="game-profile-option">
-  <button id="game-profile-option" class="game-option" data-action="game-profile-option" data-item-key="$key" data-bind-class="$item.state" focusable="false"><label data-bind-text="$item.label"></label></button>
+  <button id="game-profile-option" class="game-option" data-action="game-profile-option" data-item-key="$key" data-bind-class="$item.state" data-bind-enabled="$item.enabled" focusable="false"><label data-bind-text="$item.label"></label></button>
 </ui-template>
 <!-- Slint's GameViewPanel: the preview profile combo, the camera stats
      toggle, the hint that shows while the game holds the cursor, and the
@@ -59,6 +65,17 @@
 <ui-component name="game-profile-popup">
   <context-menu id="game-profile-popup" class="game-profile-popup" popup-placement="bottom" popup-alignment="start" popup-offset="4" popup-flip="false">
     <div id="game-profile-options" data-items="game-profiles" data-item-template="game-profile-option"></div>
+  </context-menu>
+</ui-component>
+<ui-component name="game-custom-popup">
+  <context-menu id="game-custom-popup" class="game-custom" popup-placement="bottom" popup-alignment="start" popup-offset="4">
+    <label>Custom Game View size</label>
+    <div class="game-custom-row"><label>Label</label><input id="game-custom-label" data-bind-value="game-custom-label" accessibility-label="Custom size label"></div>
+    <div class="game-custom-row"><toggle id="game-custom-aspect" data-bind-checked="game-custom-aspect" accessibility-label="Use aspect ratio"></toggle><span data-bind-text="game-custom-kind"></span></div>
+    <div class="game-custom-row"><label>Width</label><input id="game-custom-width" data-bind-value="game-custom-width" accessibility-label="Custom width or aspect numerator"></div>
+    <div class="game-custom-row"><label>Height</label><input id="game-custom-height" data-bind-value="game-custom-height" accessibility-label="Custom height or aspect denominator"></div>
+    <label id="game-custom-error" class="game-custom-error" data-bind-text="game-custom-error"></label>
+    <div class="game-custom-row"><button id="game-custom-save" class="flat-button" data-action="game-custom-save">Save</button><button id="game-custom-cancel" class="flat-button" data-action="game-custom-cancel">Cancel</button></div>
   </context-menu>
 </ui-component>
 </body></html>

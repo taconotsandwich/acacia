@@ -8,6 +8,8 @@ use acacia_ui_api::UiElementRect;
 
 #[path = "viewport_tools.rs"]
 mod declared_tools;
+#[path = "game_sizes.rs"]
+mod game_sizes;
 
 fn manifest(root: &std::path::Path, packages: &[&str]) {
     let packages = packages

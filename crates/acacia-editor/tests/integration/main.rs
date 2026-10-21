@@ -4,6 +4,7 @@
 mod control_parity;
 mod headless_panel_consumer;
 mod hud_corpus_round_trip;
+mod game_view_custom;
 #[cfg(all(
     feature = "import-worker-fixtures",
     feature = "editor-package-acacia-rendering3d",

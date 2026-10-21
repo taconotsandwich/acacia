@@ -120,7 +120,11 @@ fn the_game_view_offers_a_free_size_and_the_players_window_size() {
         GameViewSettings::default().size((640, 360)),
         Some(GameViewSize::Free)
     );
-    let chosen = |profile_index| GameViewSettings { profile_index }.size((640, 360));
+    let chosen = |profile_index| {
+        let mut settings = GameViewSettings::default();
+        settings.profile_index = profile_index;
+        settings.size((640, 360))
+    };
     assert_eq!(chosen(0), Some(GameViewSize::Free));
     assert_eq!(chosen(12), None);
     assert_eq!(chosen(-1), None);

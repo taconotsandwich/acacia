@@ -1,6 +1,6 @@
 use acacia_editor::{
     play::{PlayCursor, PlayCursorIcon},
-    presentation::{GameViewSettings, GameViewSize},
+    presentation::GameViewSize,
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
@@ -19,11 +19,14 @@ use crate::{
     presentation::{flag, text},
 };
 
+mod custom;
+
 /// Slint's Game View toolbar: the preview profile combo, whose list opens
 /// under it as Slint's combo list does, and the camera stats toggle.
 #[derive(Clone, Default)]
 pub(crate) struct GameView {
     list: ComboList,
+    custom: custom::CustomEditor,
     /// Whether the camera stats show over the frame.
     stats: bool,
     /// The stage size the frame was last fitted to.
@@ -43,11 +46,17 @@ impl GameView {
         snapshot: &UiPresentationSnapshot,
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
+        if let Some(result) = self.custom.handle(event, session) {
+            return Some(result);
+        }
         match (event.authored_id(), event.kind(), event.payload()) {
             ("game-profile", UiActionKind::Command, _) => self.list.ask(event, Some(snapshot)),
             ("game-profile-popup", UiActionKind::PopupClosed, _) => self.list.close(),
             ("game-profile-option", UiActionKind::Command, _) => {
                 self.list.close();
+                if let Some(result) = event.item_text_key().and_then(|key| self.custom.menu(key, session)) {
+                    return Some(result);
+                }
                 let index = event
                     .item_text_key()
                     .and_then(|key| key.parse::<i32>().ok());
@@ -118,21 +127,20 @@ impl GameView {
             };
         }
         let index = snapshot.presentation.game_view.profile_index;
-        let labels = GameViewSettings::sizes(snapshot.player_window_size).map(GameViewSize::label);
+        let labels = snapshot.presentation.game_view.labels(snapshot.player_window_size);
+        let mut options: Vec<_> = labels.iter().enumerate().map(|(row, label)| {
+            let current = i32::try_from(row).is_ok_and(|row| row == index);
+            UiCollectionRow::new(row.to_string())
+                .text("label", label)
+                .text("state", if current { "current" } else { "" })
+                .flag("enabled", true)
+        }).collect();
+        options.extend(custom::menu_rows(&snapshot.presentation.game_view));
         rows.publish(
             commands,
             document,
             "game-profiles",
-            labels
-                .iter()
-                .enumerate()
-                .map(|(row, label)| {
-                    let current = i32::try_from(row).is_ok_and(|row| row == index);
-                    UiCollectionRow::new(row.to_string())
-                        .text("label", label)
-                        .text("state", if current { "current" } else { "" })
-                })
-                .collect(),
+            options,
         );
         let label = usize::try_from(index)
             .ok()
@@ -177,8 +185,9 @@ impl GameView {
             commands,
             elements.get("game-profile"),
             elements.get("game-profile-popup"),
-            labels.len(),
+            labels.len() + 3,
         );
+        self.custom.publish(commands, document, elements);
     }
 
     /// Give the frame the keyboard once Play shows it, as Unity's Game View
