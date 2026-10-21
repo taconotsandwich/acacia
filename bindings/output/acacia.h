@@ -45,6 +45,7 @@ typedef struct acacia_box_collider2_d acacia_box_collider2_d;
 typedef struct acacia_capsule_collider2_d acacia_capsule_collider2_d;
 typedef struct acacia_edge_collider2_d acacia_edge_collider2_d;
 typedef struct acacia_ffi_atmosphere acacia_ffi_atmosphere;
+typedef struct acacia_ffi_sky_cubemap acacia_ffi_sky_cubemap;
 typedef struct acacia_action_event acacia_action_event;
 typedef struct acacia_intent_entry acacia_intent_entry;
 typedef struct acacia_control_value acacia_control_value;
@@ -268,6 +269,28 @@ struct acacia_circle_collider2_d {
 struct acacia_capsule_collider2_d {
     float half_height;
     float radius;
+};
+
+struct acacia_ffi_sky_cubemap {
+    acacia_asset_ref_t positive_x;
+    acacia_asset_ref_t negative_x;
+    acacia_asset_ref_t positive_y;
+    acacia_asset_ref_t negative_y;
+    acacia_asset_ref_t positive_z;
+    acacia_asset_ref_t negative_z;
+    float luminance;
+    float rotation;
+};
+
+struct acacia_light {
+    acacia_light_type light_type;
+    float color_r;
+    float color_g;
+    float color_b;
+    float intensity;
+    float range;
+    float inner_angle;
+    float outer_angle;
 };
 
 struct acacia_b_vec3 {
@@ -1696,6 +1719,8 @@ acacia_status_code acacia_entity_set_render_layers(acacia_entity entity, uint32_
 acacia_status_code acacia_entity_destroy_deferred(acacia_entity entity, float delay_seconds);
 acacia_status_code acacia_environment_atmosphere_get(acacia_entity entity, acacia_ffi_atmosphere* out_data);
 acacia_status_code acacia_environment_atmosphere_set(acacia_entity entity, const acacia_ffi_atmosphere* data);
+acacia_status_code acacia_environment_sky_cubemap_get(acacia_entity entity, acacia_ffi_sky_cubemap* out_data);
+acacia_status_code acacia_environment_sky_cubemap_set(acacia_entity entity, const acacia_ffi_sky_cubemap* data);
 int32_t acacia_get_last_error(uint8_t* buf, int32_t buf_len);
 void acacia_clear_error(void);
 acacia_entity acacia_find_entity_by_name(const uint8_t* name_ptr, int32_t name_len);

@@ -106,19 +106,6 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
                 field("sharpness", FieldType::F32),
             ],
         )),
-        "AcaciaSkyboxFeature" => Some(feature_schema(
-            type_header,
-            "AcaciaSkyboxFeature",
-            vec![
-                field("face_px", FieldType::String),
-                field("face_nx", FieldType::String),
-                field("face_py", FieldType::String),
-                field("face_ny", FieldType::String),
-                field("face_pz", FieldType::String),
-                field("face_nz", FieldType::String),
-                field("intensity", FieldType::F32),
-            ],
-        )),
         "AcaciaTonemapFeature" => Some(feature_schema(
             type_header,
             "AcaciaTonemapFeature",
@@ -141,6 +128,7 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
         | "AcaciaDepthCopyFeature"
         | "AcaciaDeferredLightingFeature"
         | "AcaciaDecalFeature"
+        | "AcaciaSkyboxFeature"
         | "AcaciaRenderFeature2D"
         | "AcaciaUiOverlayFeature"
         | "AcaciaUiScreenCameraFeature"

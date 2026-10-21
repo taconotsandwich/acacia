@@ -43,3 +43,27 @@ fn constructs_a_feature_from_empty_settings() {
         .expect("opaque_unlit constructs from empty settings");
     assert_eq!(feature.id(), "acacia::opaque_unlit");
 }
+
+#[test]
+fn sky_capability_rejects_scene_content_in_baked_settings() {
+    let mut registry = RenderFeatureConstructorRegistry::new();
+    register_authored_feature_constructors(&mut registry);
+    for key in [
+        "face_px",
+        "face_nx",
+        "face_py",
+        "face_ny",
+        "face_pz",
+        "face_nz",
+        "intensity",
+        "luminance",
+    ] {
+        let settings = Table::from([(key.into(), acacia_binary::Value::Float(1.0))]);
+        assert!(
+            registry
+                .construct("acacia::skybox", &settings, RendererContext::Renderer3D)
+                .is_err(),
+            "accepted {key}"
+        );
+    }
+}

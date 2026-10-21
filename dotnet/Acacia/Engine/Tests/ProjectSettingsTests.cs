@@ -377,30 +377,10 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererAsset3D_PipelineConfigPayloadSerializesSkyboxCubemapSettings()
+    public void AcaciaRendererAsset3D_PipelineConfigPayloadCarriesNoSkyboxSettings()
     {
-        DataBridge.ClearCache();
-        var skyboxId = AssetId.New();
-        LoadDataAsset(
-            skyboxId.ToString(),
-            "type = \"AcaciaSkyboxFeature\"\nintensity = 1.5\nface_px = \"project://assets/sky/px.png\"\nface_nx = \"project://assets/sky/nx.png\"\nface_py = \"project://assets/sky/py.png\"\nface_ny = \"project://assets/sky/ny.png\"\nface_pz = \"project://assets/sky/pz.png\"\nface_nz = \"project://assets/sky/nz.png\"");
-        var s = new AcaciaRendererAsset3D
-        {
-            feature_assets = new[] { skyboxId.ToString() },
-        };
-
-        var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());
-        var settings = TestDataPayload.Table(
-            TestDataPayload.Feature(config, "acacia::skybox"),
-            "settings");
-        Assert.Equal(1.5, Assert.IsType<double>(settings["intensity"]), 5);
-        Assert.Equal("project://assets/sky/px.png", settings["face_px"]);
-        Assert.Equal("project://assets/sky/nz.png", settings["face_nz"]);
-    }
-
-    [Fact]
-    public void AcaciaRendererAsset3D_PipelineConfigPayloadOmitsUnsetSkyboxFaces()
-    {
+        // The cubemap sky is authored on the scene with SkyCubemap; the
+        // skybox feature only places its draw in the pipeline.
         DataBridge.ClearCache();
         var skyboxId = AssetId.New();
         LoadDataAsset(
@@ -415,29 +395,7 @@ public partial class ProjectSettingsTests
         var settings = TestDataPayload.Table(
             TestDataPayload.Feature(config, "acacia::skybox"),
             "settings");
-        Assert.Equal(1.0, Assert.IsType<double>(settings["intensity"]), 5);
-        Assert.DoesNotContain("face_px", settings.Keys);
-    }
-
-    [Fact]
-    public void AcaciaSkyboxFeature_ValidateRejectsPartialFacesAndBadIntensity()
-    {
-        DataBridge.ClearCache();
-        var skyboxId = AssetId.New();
-        LoadDataAsset(
-            skyboxId.ToString(),
-            "type = \"AcaciaSkyboxFeature\"\nintensity = -1.0\nface_px = \"project://assets/sky/px.png\"");
-        var s = new AcaciaRendererAsset3D
-        {
-            feature_assets = new[] { skyboxId.ToString() },
-        };
-
-        var diagnostics = s.Validate();
-
-        Assert.Contains(diagnostics, d => d.Code == "ACRP120" && d.Message.Contains("intensity", StringComparison.Ordinal));
-        Assert.Contains(diagnostics, d => d.Code == "ACRP120" && d.Message.Contains("face_nx", StringComparison.Ordinal));
-        Assert.Contains(diagnostics, d => d.Code == "ACRP120" && d.Message.Contains("face_nz", StringComparison.Ordinal));
-        Assert.DoesNotContain(diagnostics, d => d.Code == "ACRP120" && d.Message.Contains("'face_px'", StringComparison.Ordinal));
+        Assert.Empty(settings);
     }
 
     [Fact]

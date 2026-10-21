@@ -356,6 +356,14 @@ gpu-animation-morph-target:
 gpu-material-texture-lifetime:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-material --lib draw::material_bind_groups::tests::texture_lifetime::material_slots_keep_distinct_instances_of_the_same_texture_alive -- --exact
 
+[group("gpu"), group("unix-desktop")]
+[metadata("id=gpu.material-sky-cubemap", "timeout=300", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-material-sky-cubemap:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-material --lib skybox_load::tests::gpu::
+
 # photometric light upload contract
 [group("gpu"), group("general")]
 [metadata("id=gpu.material-light-upload", "timeout=300", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]

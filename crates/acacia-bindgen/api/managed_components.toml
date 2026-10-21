@@ -496,3 +496,10 @@ name = "Atmosphere"
 enableable = true
 csharp_type = "global::Acacia.Engine.Environments.Atmosphere"
 rust_probe = "world.get_component::<acacia_environment::Atmosphere>(entity).is_some()"
+
+[[managed_components]]
+id = 71
+name = "SkyCubemap"
+enableable = true
+csharp_type = "global::Acacia.Engine.Environments.SkyCubemap"
+rust_probe = "world.get_component::<acacia_environment::SkyCubemap>(entity).is_some()"

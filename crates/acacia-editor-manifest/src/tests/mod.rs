@@ -63,6 +63,7 @@ fn builtin_manifest_contains_new_subsystem_components() {
         "Terrain3D",
         "Cloth",
         "Atmosphere",
+        "SkyCubemap",
         "NavMeshSurface3D",
         "NavMeshAgent3D",
         "NavMeshObstacle3D",
@@ -337,6 +338,11 @@ fn suffixed_builtin_components_keep_canonical_dimensions_and_ids() {
         (
             "Atmosphere",
             "acacia.environment.Atmosphere",
+            acacia_api_desc::ComponentDimension::Requires3D,
+        ),
+        (
+            "SkyCubemap",
+            "acacia.environment.SkyCubemap",
             acacia_api_desc::ComponentDimension::Requires3D,
         ),
     ] {

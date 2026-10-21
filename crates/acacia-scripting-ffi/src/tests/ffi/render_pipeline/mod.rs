@@ -1,5 +1,4 @@
 use acacia_light3d::shadow::{ShadowConfig, ShadowQuality};
-use acacia_material::SkyboxCubemapConfig;
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::{RenderFeature, RenderGraph, RenderPipeline};
 

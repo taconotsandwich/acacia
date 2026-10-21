@@ -43,6 +43,7 @@ pub fn default_descriptor_key_for_component(name: &str) -> DescriptorKey {
         "Tilemap2D" => "acacia.render2d.Tilemap2D".to_string(),
         "Cloth" => "acacia.cloth.Cloth".to_string(),
         "Atmosphere" => "acacia.environment.Atmosphere".to_string(),
+        "SkyCubemap" => "acacia.environment.SkyCubemap".to_string(),
         "BoxCollider3D"
         | "SphereCollider3D"
         | "CapsuleCollider3D"

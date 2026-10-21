@@ -118,7 +118,7 @@ pub use shadow_feature::{
     ShadowFeature,
 };
 pub use skybox_feature::{SkyboxFeature, SkyboxParams, SkyboxPipelineRes};
-pub use skybox_load::{load_skybox_cubemap, SkyboxCubemapConfig, SkyboxLoadState};
+pub use skybox_load::{load_skybox_cubemap, SkyboxLoadState};
 pub use sort_key::SortKey;
 pub use stylized::{StylizedMaterial, StylizedMaterialUniforms, StylizedPipelineRes};
 pub use systems::{collect_draw_lists, prepare_camera_uniforms, render3d_pipeline_system};

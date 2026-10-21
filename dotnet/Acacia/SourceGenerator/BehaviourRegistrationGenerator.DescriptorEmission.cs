@@ -348,6 +348,8 @@ namespace Acacia.SourceGenerator
                     return "acacia.cloth.Cloth";
                 case "Atmosphere":
                     return "acacia.environment.Atmosphere";
+                case "SkyCubemap":
+                    return "acacia.environment.SkyCubemap";
                 case "BoxCollider3D":
                 case "SphereCollider3D":
                 case "CapsuleCollider3D":

@@ -29,6 +29,14 @@ ffi = [
     "runtime",
     "dep:acacia-scripting-core",
     "acacia-scripting-core/managed",
+    "dep:uuid",
+]
+# What the renderer takes from the scene: the cubemap sky a scene authors
+# reaches the 3D renderer through this tier, so a gpu-free build of the
+# components stays free of the render crates.
+runtime-render = [
+    "runtime",
+    "dep:acacia-render3d",
 ]
 
 [dependencies]
@@ -37,9 +45,11 @@ acacia-app = { path = "../acacia-app", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
+acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 glam.workspace = true
 serde = { workspace = true, optional = true }
+uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }

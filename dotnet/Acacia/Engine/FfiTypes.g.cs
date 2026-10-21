@@ -388,6 +388,21 @@ internal struct FfiAtmosphere
 }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiSkyCubemap
+{
+    public FfiAssetRef PositiveX;
+    public FfiAssetRef NegativeX;
+    public FfiAssetRef PositiveY;
+    public FfiAssetRef NegativeY;
+    public FfiAssetRef PositiveZ;
+    public FfiAssetRef NegativeZ;
+    public float Luminance;
+    public float Rotation;
+}
+
+#endif
 public enum ActionPhase : byte
 {
     Waiting = 0,

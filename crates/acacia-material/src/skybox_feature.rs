@@ -141,8 +141,8 @@ unsafe impl Sync for SkyboxPipelineRes {}
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct SkyboxParams {
     pub intensity: f32,
-    pub _pad0: f32,
-    pub _pad1: f32,
+    pub rotation_sin: f32,
+    pub rotation_cos: f32,
     pub _pad2: f32,
 }
 
@@ -157,6 +157,7 @@ impl SkyboxPipelineRes {
         camera_bg_layout_ref: &acacia_gpu::api::BindGroupLayout,
         cubemap_view: &acacia_gpu::api::TextureView,
         intensity: f32,
+        rotation: f32,
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
         let bg_layout =
@@ -196,16 +197,17 @@ impl SkyboxPipelineRes {
                 ],
             })?;
 
+        let (rotation_sin, rotation_cos) = rotation.rem_euclid(360.0).to_radians().sin_cos();
         let params = SkyboxParams {
             intensity,
-            _pad0: 0.0,
-            _pad1: 0.0,
+            rotation_sin,
+            rotation_cos,
             _pad2: 0.0,
         };
         let params_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
             label: Some("skybox_params"),
             contents: bytemuck::bytes_of(&params),
-            usage: acacia_gpu::api::BufferUsages::UNIFORM,
+            usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
         })?;
 
         let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
@@ -276,16 +278,18 @@ impl SkyboxPipelineRes {
         })
     }
 
-    /// Update the intensity parameter on the GPU.
-    pub fn update_intensity(
+    /// Update the luminance and rotation parameters on the GPU.
+    pub fn update_parameters(
         &self,
         gpu: &GpuDevice,
         intensity: f32,
+        rotation: f32,
     ) -> Result<(), acacia_gpu::GpuError> {
+        let (rotation_sin, rotation_cos) = rotation.rem_euclid(360.0).to_radians().sin_cos();
         let params = SkyboxParams {
             intensity,
-            _pad0: 0.0,
-            _pad1: 0.0,
+            rotation_sin,
+            rotation_cos,
             _pad2: 0.0,
         };
         gpu.write_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&params))?;

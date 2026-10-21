@@ -19,6 +19,8 @@
 
 use acacia_shader::ShaderVariantSet;
 
+const SKY_ROTATION: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/sky/rotation.wgsl"));
+
 const IBL_BRDF_LUT: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ibl/brdf_lut.wgsl"));
 const IBL_PREFILTER_ENV: &str =
     include_str!(concat!(env!("OUT_DIR"), "/shaders/ibl/prefilter_env.wgsl"));
@@ -36,7 +38,7 @@ pub const IBL_PREFILTER_ENV_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ibl_prefilter_env",
     root_path: "shaders/ibl/prefilter_env.wgsl",
     root_source: IBL_PREFILTER_ENV,
-    includes: &[],
+    includes: &[("shaders/sky/rotation.wgsl", SKY_ROTATION)],
     define_sets: &[&[]],
 };
 
@@ -44,7 +46,7 @@ pub const IBL_IRRADIANCE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ibl_irradiance",
     root_path: "shaders/ibl/irradiance.wgsl",
     root_source: IBL_IRRADIANCE,
-    includes: &[],
+    includes: &[("shaders/sky/rotation.wgsl", SKY_ROTATION)],
     define_sets: &[&[]],
 };
 

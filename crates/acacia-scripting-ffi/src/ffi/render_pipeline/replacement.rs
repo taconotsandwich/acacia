@@ -4,9 +4,7 @@ use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, SamplerCache, TextureSt
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_light3d::shadow::{ShadowConfig, ShadowUniformBuffer};
 #[cfg(feature = "acacia-rendering3d")]
-use acacia_material::{
-    DefaultMaterialBindGroups, MaterialBindGroupStore, ShadowDepthPipelineRes, SkyboxCubemapConfig,
-};
+use acacia_material::{DefaultMaterialBindGroups, MaterialBindGroupStore, ShadowDepthPipelineRes};
 use acacia_render::config::carry_over_features;
 use acacia_render::RenderPipeline;
 #[cfg(feature = "acacia-rendering3d")]
@@ -163,14 +161,6 @@ pub(super) fn apply_built_pipeline(world: &mut World, built: BuiltPipeline) -> S
         }
     } else {
         world.remove_resource::<IndirectDrawBuffer>();
-    }
-    // The cubemap itself is built by the load_skybox_cubemap PreRender
-    // system, which also tears the skybox down when the config goes away.
-    #[cfg(feature = "acacia-rendering3d")]
-    if let Some(skybox_config) = built.skybox_config {
-        world.insert_resource(skybox_config);
-    } else {
-        world.remove_resource::<SkyboxCubemapConfig>();
     }
     #[cfg(feature = "acacia-rendering3d")]
     {

@@ -302,7 +302,6 @@ pub(crate) fn normalize_feature_settings(
             insert_u32(&mut settings, source, "quality", 2, 0, u32::MAX)?;
             insert_non_negative_f32(&mut settings, source, "sharpness", 0.2)?;
         }
-        "AcaciaSkyboxFeature" => normalize_skybox(&mut settings, source)?,
         "AcaciaTonemapFeature" => {
             insert_non_negative_f32(&mut settings, source, "exposure", 1.0)?;
             insert_non_negative_f32(&mut settings, source, "contrast", 1.0)?;
@@ -344,15 +343,6 @@ fn allowed_fields(authored_type: &str) -> &'static [&'static str] {
             "lut",
         ],
         "AcaciaAntiAliasingFeature" => &["mode", "quality", "sharpness"],
-        "AcaciaSkyboxFeature" => &[
-            "face_px",
-            "face_nx",
-            "face_py",
-            "face_ny",
-            "face_pz",
-            "face_nz",
-            "intensity",
-        ],
         "AcaciaTonemapFeature" => &["exposure", "contrast"],
         "AcaciaIndirectDrawFeature" => &["max_draws", "compact_draws"],
         _ => &[],
@@ -495,28 +485,6 @@ fn insert_bool(out: &mut Table, source: &Table, key: &str, default: bool) -> Res
         None => default,
     };
     out.insert(key.to_string(), Value::Boolean(value));
-    Ok(())
-}
-
-fn normalize_skybox(out: &mut Table, source: &Table) -> Result<(), String> {
-    const FACES: [&str; 6] = [
-        "face_px", "face_nx", "face_py", "face_ny", "face_pz", "face_nz",
-    ];
-    insert_non_negative_f32(out, source, "intensity", 1.0)?;
-    let faces = FACES
-        .iter()
-        .map(|key| match source.get(*key) {
-            Some(Value::String(value)) => Ok(value.clone()),
-            Some(_) => Err(format!("setting \"{key}\" must be a string")),
-            None => Ok(String::new()),
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    if faces.iter().any(|face| !face.is_empty()) && faces.iter().any(String::is_empty) {
-        return Err("skybox cubemap needs all six faces when any face is set".to_string());
-    }
-    for (key, value) in FACES.into_iter().zip(faces) {
-        out.insert(key.to_string(), Value::String(value));
-    }
     Ok(())
 }
 

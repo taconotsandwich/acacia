@@ -1121,10 +1121,12 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-node",
+ "acacia-render3d",
  "acacia-scripting-core",
  "glam 0.33.7",
  "serde",
  "serde_json",
+ "uuid",
 ]
 
 [[package]]
@@ -1639,6 +1641,7 @@ dependencies = [
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
+ "acacia-rhi-wgpu",
  "acacia-shader",
  "acacia-ui-paint",
  "acacia-wgsl-minify",
@@ -2569,6 +2572,7 @@ dependencies = [
  "acacia-window",
  "bytemuck",
  "glam 0.33.7",
+ "half",
  "naga",
  "pollster 1.0.1",
  "serde",

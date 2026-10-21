@@ -84,14 +84,17 @@ fn package_filtered_manifest_requires_explicit_environment_package() {
     let manifest = build_builtin_manifest_for_packages(&packages);
 
     assert!(component_opt(&manifest, "Atmosphere").is_none());
+    assert!(component_opt(&manifest, "SkyCubemap").is_none());
 
     let packages =
         acacia_engine_packages::resolve_engine_packages(["acacia-environment3d"]).unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);
 
     component(&manifest, "Atmosphere");
+    component(&manifest, "SkyCubemap");
     component(&manifest, "DirectionalLight3D");
     assert_eq!(component_package_id("Atmosphere"), "acacia-environment3d");
+    assert_eq!(component_package_id("SkyCubemap"), "acacia-environment3d");
 }
 
 #[test]

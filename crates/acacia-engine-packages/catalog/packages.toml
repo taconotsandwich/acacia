@@ -525,7 +525,7 @@ requires = ["acacia-rendering3d"]
 crates = ["acacia-environment"]
 runtime_features = ["acacia-environment3d"]
 editor_features = ["editor-package-acacia-environment3d"]
-runtime_feature_entries = ["dep:acacia-environment", "acacia-environment/runtime", "acacia-script-cs?/acacia-environment3d"]
+runtime_feature_entries = ["dep:acacia-environment", "acacia-environment/runtime-render", "acacia-script-cs?/acacia-environment3d"]
 import_feature_entries = []
 scripting_feature_entries = ["acacia-scripting-ffi/acacia-environment3d"]
 scripting_ffi_feature_entries = ["dep:acacia-environment", "acacia-environment/runtime"]
@@ -534,7 +534,7 @@ editor_manifest_feature_entries = ["dep:acacia-environment", "acacia-environment
 editor_runtime_feature_entries = ["acacia-runtime/acacia-environment3d", "acacia-editor?/editor-package-acacia-environment3d", "acacia-editor-manifest?/editor-package-acacia-environment3d", "acacia-editor-host?/editor-package-acacia-environment3d"]
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-environment3d", "acacia-editor-host/editor-package-acacia-environment3d", "acacia-editor-runtime/editor-package-acacia-environment3d"]
 facade_features = ["acacia-environment3d"]
-facade_feature_entries = ["dep:acacia-environment", "acacia-environment/runtime"]
+facade_feature_entries = ["dep:acacia-environment", "acacia-environment/runtime-render"]
 
 [[packages]]
 id = "acacia-animation3d"

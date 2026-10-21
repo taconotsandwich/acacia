@@ -1,7 +1,7 @@
 use acacia_api_desc as desc;
 use acacia_node::NodeComponentRegistry;
 
-use crate::Atmosphere;
+use crate::{Atmosphere, SkyCubemap};
 
 /// Register the authoring descriptor of [`Atmosphere`], once.
 pub fn register_atmosphere_descriptor(registry: &mut NodeComponentRegistry) {
@@ -35,6 +35,54 @@ fn atmosphere_descriptor() -> desc::ComponentDescriptor {
         desc::field_descriptor!("ground_albedo", "Ground Albedo", desc::FieldType::Vec3),
     ];
     descriptor
+}
+
+/// Register the authoring descriptor of [`SkyCubemap`], once.
+pub fn register_sky_cubemap_descriptor(registry: &mut NodeComponentRegistry) {
+    if registry.get_by_name("SkyCubemap").is_some() {
+        return;
+    }
+    registry.register_with_default_component_descriptor::<SkyCubemap>(
+        "SkyCubemap",
+        sky_cubemap_descriptor(),
+    );
+}
+
+fn sky_cubemap_descriptor() -> desc::ComponentDescriptor {
+    let mut descriptor = desc::component_descriptor!(
+        desc::DescriptorKey::new("acacia.environment.SkyCubemap").unwrap(),
+        "SkyCubemap",
+        "Sky Cubemap",
+        desc::ComponentCategory::Rendering,
+        desc::ComponentClassification::authoring(),
+        desc::ComponentDimension::Requires3D,
+    )
+    .with_icon(desc::EditorIcons::CUBE);
+    descriptor.fields = vec![
+        face("positive_x", "Positive X"),
+        face("negative_x", "Negative X"),
+        face("positive_y", "Positive Y"),
+        face("negative_y", "Negative Y"),
+        face("positive_z", "Positive Z"),
+        face("negative_z", "Negative Z"),
+        desc::field_descriptor!("luminance", "Luminance", desc::FieldType::F32),
+        desc::field_descriptor!("rotation", "Rotation", desc::FieldType::F32),
+    ];
+    descriptor
+}
+
+/// A cubemap face. Declaring it a texture reference is what makes the node
+/// loader fetch the face with the node and the inspector offer textures.
+fn face(name: &'static str, _display_name: &'static str) -> desc::FieldDescriptor {
+    desc::field_descriptor!(
+        name,
+        _display_name,
+        desc::FieldType::AssetRef {
+            asset_type: Some(desc::DescriptorRef::new(
+                desc::DescriptorKey::new("acacia.image.texture").unwrap(),
+            )),
+        }
+    )
 }
 
 #[cfg(test)]

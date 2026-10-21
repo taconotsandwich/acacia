@@ -293,7 +293,7 @@ acacia-animation2d = [
 acacia-environment3d = [
     "acacia-rendering3d",
     "dep:acacia-environment",
-    "acacia-environment/runtime",
+    "acacia-environment/runtime-render",
 ]
 
 [dev-dependencies]

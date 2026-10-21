@@ -34,6 +34,14 @@ pub(super) fn exists(
                 .get_component::<acacia_environment::Atmosphere>(entity)
                 .is_some()
         ),
+        71 => gated_component_exists!(
+            71,
+            feature = "acacia-environment3d",
+            acacia_environment::SkyCubemap,
+            world
+                .get_component::<acacia_environment::SkyCubemap>(entity)
+                .is_some()
+        ),
         _ => None,
     }
 }

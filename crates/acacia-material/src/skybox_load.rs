@@ -1,159 +1,117 @@
-//! Loader that turns the skybox feature asset's six cubemap face images
-//! into the GPU cubemap behind the [`Skybox`] resource.
-//!
-//! The `Skybox` resource defaults to disabled and was previously only ever
-//! populated by tests, so a project could enable the `acacia::skybox` render
-//! feature but had no way to supply a cubemap. The skybox feature asset now
-//! carries six face image keys plus an intensity;
-//! `acacia_render_pipeline_apply_config` parses them into a
-//! [`SkyboxCubemapConfig`] resource, and [`load_skybox_cubemap`] (an
-//! exclusive `PreRender` system) loads the face images through the asset
-//! server, assembles the 6-layer cube texture, and inserts the enabled
-//! `Skybox` plus its [`SkyboxPipelineRes`].
-//!
-//! The load is change-detected against the config value: a re-applied
-//! identical config costs one comparison per frame, while a changed config
-//! destroys the old cubemap and rebuilds. The IBL builder
-//! (`build_ibl_from_skybox`) keys off the cubemap handle, so a rebuilt
-//! skybox re-convolves the IBL resources automatically.
+//! Loads the cubemap sky selected from the scene and owns its GPU resources.
+
+use std::sync::Arc;
 
 use acacia_ecs::{Resource, World};
 use acacia_gpu::{BindGroupStore, GpuDevice, TextureHandle, TextureStore};
 use acacia_image::Texture;
+use acacia_light3d::{IblDiffuseIrradiance, IblPrefilteredEnv};
 use acacia_loader::{AssetServer, Handle, HandleState};
 use acacia_render::RenderTargetSettings;
-use acacia_render3d::skybox::Skybox;
+use acacia_render3d::skybox::{AuthoredSkyCubemap, SkyCubemapSource, Skybox};
 use acacia_shader::ShaderVariantCache;
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::draw::{image_wgpu_format, UploadColorSpace};
+use crate::ibl_build::IblBuildState;
 use crate::skybox_feature::SkyboxPipelineRes;
 
-/// Cubemap face keys and intensity parsed from the `acacia::skybox` feature
-/// settings. Inserted (or removed) by `acacia_render_pipeline_apply_config`;
-/// consumed by [`load_skybox_cubemap`].
-#[derive(Clone, Debug, PartialEq)]
-pub struct SkyboxCubemapConfig {
-    /// Asset catalog keys (`project://assets/...`) for the +X, -X, +Y, -Y,
-    /// +Z, -Z faces, in that order.
-    pub faces: [String; 6],
-    pub intensity: f32,
-}
-
-impl Resource for SkyboxCubemapConfig {}
-
-/// Change-detection and in-flight state for [`load_skybox_cubemap`].
+/// Retains the selected sky's handles so reloads keep the same asset identity.
 #[derive(Default)]
 pub struct SkyboxLoadState {
-    /// Face image handles requested for the config currently being loaded.
-    pending: Option<(SkyboxCubemapConfig, [Handle<Texture>; 6])>,
-    /// Config the current `Skybox` was built from, or that failed terminally
-    /// (bad key, mismatched faces). Skips rework until the config changes.
-    applied_for: Option<SkyboxCubemapConfig>,
-    /// Cubemap texture owned by this loader, destroyed on rebuild/teardown.
+    pending: Option<(SkyCubemapSource, [Handle<Texture>; 6])>,
+    /// The last complete payload processed, including a rejected payload.
+    applied_for: Option<SkyCubemapSource>,
+    applied_images: Option<[Arc<Texture>; 6]>,
     built_cubemap: Option<TextureHandle>,
+    failed_faces: u8,
 }
 
 impl Resource for SkyboxLoadState {}
 
-/// Exclusive `PreRender` system: build the skybox cubemap from the face
-/// images named by [`SkyboxCubemapConfig`] and insert the enabled
-/// [`Skybox`] and [`SkyboxPipelineRes`].
-///
-/// No-op until the GPU device, texture store, camera uniform layout, and
-/// all six face images are available; face loads are polled across frames.
-/// When the config resource is absent (skybox feature removed or has no
-/// faces), tears down any previously built cubemap and disables the skybox.
+/// Load the scene's selected cubemap before rendering. Texture reloads replace
+/// their Arc payload while retaining their asset id and handle.
 pub fn load_skybox_cubemap(world: &mut World) {
-    let Some(config) = world
-        .get_resource::<SkyboxCubemapConfig>()
-        .map(|config| config.clone())
+    let Some(sky) = world
+        .get_resource::<AuthoredSkyCubemap>()
+        .and_then(|authored| authored.0)
     else {
         teardown(world);
         return;
     };
 
-    let already_applied = world
+    let selected = world
         .get_resource::<SkyboxLoadState>()
-        .is_some_and(|s| s.applied_for.as_ref() == Some(&config));
-    if already_applied {
-        return;
-    }
-
-    // Resolve the six face handles once per config; load_key starts the
-    // asynchronous loads. A bad key is terminal for this config.
-    let needs_handles = !world
-        .get_resource::<SkyboxLoadState>()
-        .is_some_and(|s| matches!(&s.pending, Some((c, _)) if c == &config));
-    if needs_handles {
+        .is_some_and(|state| {
+            state
+                .pending
+                .as_ref()
+                .is_some_and(|(selected, _)| *selected == sky)
+        });
+    if !selected {
+        clear_owned_sky(world);
+        {
+            let state = state_mut(world);
+            state.pending = None;
+            state.failed_faces = 0;
+        }
         let Some(server) = world.get_resource::<AssetServer>() else {
             return;
         };
-        let mut handles = Vec::with_capacity(6);
-        let mut failure = None;
-        for key in &config.faces {
-            match server.load_key::<Texture>(key) {
-                Ok(handle) => handles.push(handle),
-                Err(err) => {
-                    failure = Some(format!(
-                        "skybox cubemap face \"{key}\" failed to load: {err}"
-                    ));
-                    break;
-                }
-            }
-        }
+        let handles = sky.faces.map(|face| server.load::<Texture>(face));
         drop(server);
-        if let Some(failure) = failure {
-            tracing::warn!("{failure}");
-            let state = state_mut(world);
-            state.pending = None;
-            state.applied_for = Some(config);
-            return;
-        }
-        let handles: [Handle<Texture>; 6] = handles.try_into().expect("six face handles");
-        state_mut(world).pending = Some((config.clone(), handles));
+        state_mut(world).pending = Some((sky, handles));
     }
 
-    // Poll the face loads; come back next frame while any is in flight.
-    // A failed load (missing bytes, decode error) is terminal for this config.
-    let images = {
-        let Some(state) = world.get_resource::<SkyboxLoadState>() else {
-            return;
-        };
-        let Some((_, handles)) = &state.pending else {
-            return;
-        };
-        if let Some(failed) = handles
+    let (images, failed_faces) = {
+        let state = world.resource::<SkyboxLoadState>();
+        let (_, handles) = state.pending.as_ref().expect("selected sky has handles");
+        let images = handles.iter().map(Handle::get).collect::<Option<Vec<_>>>();
+        let failed_faces = handles
             .iter()
-            .position(|h| h.state() == HandleState::Failed)
-        {
-            tracing::warn!(
-                "skybox cubemap face \"{}\" failed to load",
-                config.faces[failed]
-            );
-            drop(state);
-            let state = state_mut(world);
-            state.pending = None;
-            state.applied_for = Some(config);
-            return;
-        }
-        let loaded: Vec<_> = handles.iter().filter_map(|h| h.get()).collect();
-        if loaded.len() < 6 {
-            return;
-        }
-        loaded
+            .enumerate()
+            .fold(0_u8, |mask, (index, handle)| {
+                mask | (u8::from(handle.state() == HandleState::Failed) << index)
+            });
+        (images, failed_faces)
     };
-
-    if let Err(reason) = validate_cubemap_faces(&images) {
-        tracing::warn!("skybox cubemap rejected: {reason}");
-        let state = state_mut(world);
-        state.pending = None;
-        state.applied_for = Some(config);
+    let previous_failures = state_mut(world).failed_faces;
+    state_mut(world).failed_faces = failed_faces;
+    if failed_faces != 0 && failed_faces != previous_failures {
+        let index = failed_faces.trailing_zeros() as usize;
+        tracing::warn!("skybox cubemap face {:?} failed to load", sky.faces[index]);
+    }
+    let Some(images) = images else {
+        // Retain the handles: the asset server's normal retry/reload path can
+        // publish a repaired payload through them without another sky edit.
+        clear_owned_sky(world);
+        return;
+    };
+    let images: [Arc<Texture>; 6] = images.try_into().expect("six face images");
+    let unchanged = world
+        .get_resource::<SkyboxLoadState>()
+        .is_some_and(|state| {
+            state.applied_for == Some(sky)
+                && state.applied_images.as_ref().is_some_and(|previous| {
+                    previous
+                        .iter()
+                        .zip(&images)
+                        .all(|(previous, image)| Arc::ptr_eq(previous, image))
+                })
+        });
+    if unchanged {
         return;
     }
 
-    // GPU resources must all be present to build; retry next frame otherwise
-    // (the camera uniform layout appears once GPU pipeline init has run).
+    // A selected sky or one of its payloads changed. Its old draw and derived
+    // lighting must not survive a missing, invalid or unsupported replacement.
+    clear_owned_sky(world);
+    if let Err(reason) = validate_cubemap_faces(&images) {
+        tracing::warn!("skybox cubemap rejected: {reason}");
+        record_payload(world, sky, images);
+        return;
+    }
+
     if world.get_resource::<GpuDevice>().is_none()
         || world.get_resource::<TextureStore>().is_none()
         || world.get_resource::<BindGroupStore>().is_none()
@@ -163,27 +121,15 @@ pub fn load_skybox_cubemap(world: &mut World) {
         return;
     }
 
-    let shaders = world
-        .get_resource::<ShaderVariantCache>()
-        .expect("shader cache presence checked")
-        .library()
-        .clone();
+    let shaders = world.resource::<ShaderVariantCache>().library().clone();
     let gpu = world.remove_resource::<GpuDevice>().unwrap();
     let mut textures = world.remove_resource::<TextureStore>().unwrap();
-
-    let faces: [&Texture; 6] = [
-        &images[0], &images[1], &images[2], &images[3], &images[4], &images[5],
-    ];
-    let built = build_cubemap_texture(&gpu, &mut textures, &faces);
-
-    let Some(cubemap) = built else {
-        // Unsupported texture format on this device; terminal for the config.
+    let faces = images.each_ref().map(Arc::as_ref);
+    let Some(cubemap) = build_cubemap_texture(&gpu, &mut textures, &faces) else {
         world.insert_resource(textures);
         world.insert_resource(gpu);
-        tracing::warn!("skybox cubemap face format is not supported by the GPU device");
-        let state = state_mut(world);
-        state.pending = None;
-        state.applied_for = Some(config);
+        tracing::warn!("skybox cubemap face format or upload is not supported");
+        record_payload(world, sky, images);
         return;
     };
 
@@ -212,7 +158,8 @@ pub fn load_skybox_cubemap(world: &mut World) {
                     &shaders,
                     camera_layout,
                     &cube_view,
-                    config.intensity,
+                    sky.luminance,
+                    sky.rotation,
                     &target_settings,
                 )
             })
@@ -230,52 +177,68 @@ pub fn load_skybox_cubemap(world: &mut World) {
             world.insert_resource(textures);
             world.insert_resource(gpu);
             tracing::warn!("skybox pipeline creation failed: {error}");
-            let state = state_mut(world);
-            state.pending = None;
-            state.applied_for = Some(config);
+            record_payload(world, sky, images);
             return;
         }
     };
-
-    // Replace any previous cubemap after the new one is fully built.
-    let previous = state_mut(world).built_cubemap.take();
-    if let Some(old) = previous {
-        let _ = textures.destroy(old);
-    }
 
     world.insert_resource(textures);
     world.insert_resource(gpu);
     world.insert_resource(pipeline_res);
     world.insert_resource(Skybox {
         cubemap,
-        intensity: config.intensity,
+        intensity: sky.luminance,
+        rotation: sky.rotation,
         enabled: true,
     });
-
-    let state = state_mut(world);
-    state.pending = None;
-    state.applied_for = Some(config);
-    state.built_cubemap = Some(cubemap);
+    record_payload(world, sky, images);
+    state_mut(world).built_cubemap = Some(cubemap);
 }
 
-/// Disable and free a previously built skybox when the config goes away.
-fn teardown(world: &mut World) {
-    let had_skybox = world
+fn record_payload(world: &mut World, sky: SkyCubemapSource, images: [Arc<Texture>; 6]) {
+    let state = state_mut(world);
+    state.applied_for = Some(sky);
+    state.applied_images = Some(images);
+}
+
+fn clear_owned_sky(world: &mut World) {
+    let owned = world
         .get_resource::<SkyboxLoadState>()
-        .is_some_and(|s| s.applied_for.is_some() || s.pending.is_some());
-    if !had_skybox {
+        .is_some_and(|state| {
+            state.pending.is_some() || state.applied_for.is_some() || state.built_cubemap.is_some()
+        });
+    if !owned {
         return;
     }
     let state = state_mut(world);
-    state.pending = None;
     state.applied_for = None;
+    state.applied_images = None;
     let built = state.built_cubemap.take();
     if let Some(handle) = built {
         if let Some(textures) = world.get_resource_mut::<TextureStore>() {
-            let _ = textures.destroy(handle);
+            // Existing views and encoded draws retain the old GPU texture.
+            let _ = textures.release(handle);
         }
-        world.remove_resource::<SkyboxPipelineRes>();
+    }
+    world.remove_resource::<SkyboxPipelineRes>();
+    if world
+        .get_resource::<Skybox>()
+        .is_some_and(|skybox| skybox.enabled || skybox.cubemap != TextureHandle::PLACEHOLDER)
+    {
         world.insert_resource(Skybox::default());
+    }
+    world.remove_resource::<IblPrefilteredEnv>();
+    world.remove_resource::<IblDiffuseIrradiance>();
+    if let Some(state) = world.get_resource_mut::<IblBuildState>() {
+        state.built_for = None;
+    }
+}
+
+fn teardown(world: &mut World) {
+    clear_owned_sky(world);
+    if let Some(state) = world.get_resource_mut::<SkyboxLoadState>() {
+        state.pending = None;
+        state.failed_faces = 0;
     }
 }
 
@@ -293,6 +256,11 @@ fn validate_cubemap_faces<I: std::ops::Deref<Target = Texture>>(faces: &[I]) -> 
     for (index, face) in faces.iter().enumerate() {
         if !face.is_data_complete() {
             return Err(format!("face {index} has incomplete image data"));
+        }
+        if face.mip_count() > face.width.ilog2() + 1 {
+            return Err(format!(
+                "face {index} has more mips than its extent supports"
+            ));
         }
         if face.width != face.height {
             return Err(format!(
@@ -343,10 +311,9 @@ fn build_cubemap_texture(
     }
 
     let label = format!("skybox_cubemap_{}x{}", first.width, first.height);
-    let handle = textures.create(
-        gpu,
-        &acacia_gpu::TextureDescriptor {
-            label: &label,
+    let texture = gpu
+        .create_texture(&acacia_gpu::api::TextureDescriptor {
+            label: Some(&label),
             size: acacia_gpu::api::Extent3d {
                 width: first.width,
                 height: first.height,
@@ -357,45 +324,54 @@ fn build_cubemap_texture(
             mip_level_count: first.mip_count(),
             sample_count: 1,
             dimension: acacia_gpu::api::TextureDimension::D2,
-        },
-    );
+            view_formats: &[],
+        })
+        .ok()?;
+    let handle = textures.import_external(&texture, format, texture.size(), 1);
 
     let texture = textures.texture(handle).expect("texture just created");
-    for (face_index, face) in faces.iter().enumerate() {
-        for level in 0..face.mip_count() {
-            let mip = face.mip_level(level)?;
-            // Block-compressed mips smaller than a block must be copied at a
-            // block-aligned extent or wgpu rejects the copy; `physical_extent`
-            // is a no-op for uncompressed formats.
-            let (copy_width, copy_height) = face.format.physical_extent(mip.width, mip.height);
-            let extent = acacia_gpu::api::Extent3d {
-                width: copy_width,
-                height: copy_height,
-                depth_or_array_layers: 1,
-            };
-            gpu.write_texture(
-                acacia_gpu::api::TexelCopyTextureInfo {
-                    texture,
-                    mip_level: level,
-                    origin: acacia_gpu::api::Origin3d {
-                        x: 0,
-                        y: 0,
-                        z: face_index as u32,
+    let uploaded = (|| {
+        for (face_index, face) in faces.iter().enumerate() {
+            for level in 0..face.mip_count() {
+                let mip = face.mip_level(level)?;
+                // Block-compressed mips smaller than a block must be copied at a
+                // block-aligned extent or wgpu rejects the copy; `physical_extent`
+                // is a no-op for uncompressed formats.
+                let (copy_width, copy_height) = face.format.physical_extent(mip.width, mip.height);
+                let extent = acacia_gpu::api::Extent3d {
+                    width: copy_width,
+                    height: copy_height,
+                    depth_or_array_layers: 1,
+                };
+                gpu.write_texture(
+                    acacia_gpu::api::TexelCopyTextureInfo {
+                        texture,
+                        mip_level: level,
+                        origin: acacia_gpu::api::Origin3d {
+                            x: 0,
+                            y: 0,
+                            z: face_index as u32,
+                        },
+                        aspect: acacia_gpu::api::TextureAspect::All,
                     },
-                    aspect: acacia_gpu::api::TextureAspect::All,
-                },
-                mip.data,
-                acacia_gpu::api::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(face.format.bytes_per_row(mip.width)),
-                    rows_per_image: Some(face.format.rows_per_image(mip.height)),
-                },
-                extent,
-            )
-            .ok()?;
+                    mip.data,
+                    acacia_gpu::api::TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(face.format.bytes_per_row(mip.width)),
+                        rows_per_image: Some(face.format.rows_per_image(mip.height)),
+                    },
+                    extent,
+                )
+                .ok()?;
+            }
         }
-    }
 
+        Some(())
+    })();
+    if uploaded.is_none() {
+        let _ = textures.destroy(handle);
+        return None;
+    }
     Some(handle)
 }
 

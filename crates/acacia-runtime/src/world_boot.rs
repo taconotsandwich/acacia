@@ -227,6 +227,10 @@ const PRESENTATION_COMPONENTS: &[PresentationComponent] = &[
         name: "Atmosphere",
         descriptor_key: "acacia.environment.Atmosphere",
     },
+    PresentationComponent {
+        name: "SkyCubemap",
+        descriptor_key: "acacia.environment.SkyCubemap",
+    },
 ];
 
 #[cfg(feature = "server")]

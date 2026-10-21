@@ -81,3 +81,95 @@ fn an_authored_atmosphere_out_of_range_does_not_load() {
     let error = deserialize(table).expect_err("a negative radius must not load");
     assert!(error.contains("planet_radius"), "{error}");
 }
+
+fn sky_cubemap_table(sky: &SkyCubemap) -> acacia_binary::Table {
+    acacia_binary::to_value(sky)
+        .expect("SkyCubemap serializes")
+        .as_table()
+        .expect("SkyCubemap serializes as a table")
+        .clone()
+}
+
+fn dusk() -> SkyCubemap {
+    let face = |name: &str| acacia_core::AssetId::from_stable_name(&format!("test://sky/{name}"));
+    SkyCubemap {
+        positive_x: face("px"),
+        negative_x: face("nx"),
+        positive_y: face("py"),
+        negative_y: face("ny"),
+        positive_z: face("pz"),
+        negative_z: face("nz"),
+        luminance: 2_500.0,
+        rotation: 31.0,
+    }
+}
+
+fn deserialize_sky(table: acacia_binary::Table) -> Result<SkyCubemap, String> {
+    let mut world = World::new();
+    world.register_component::<SkyCubemap>("SkyCubemap");
+    let mut registry = NodeComponentRegistry::new();
+    register_sky_cubemap_descriptor(&mut registry);
+    let descriptor = registry.get_by_name("SkyCubemap").unwrap();
+
+    let entity = world.spawn();
+    (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table))
+        .map_err(|error| error.to_string())?;
+    let sky = world.get_component::<SkyCubemap>(entity).unwrap().clone();
+    Ok(sky)
+}
+
+#[test]
+fn every_serialized_sky_field_is_authored_and_the_faces_are_textures() {
+    let mut registry = NodeComponentRegistry::new();
+    register_sky_cubemap_descriptor(&mut registry);
+    register_sky_cubemap_descriptor(&mut registry);
+    let descriptor = registry.get_by_name("SkyCubemap").unwrap();
+
+    let mut authored: Vec<&str> = descriptor
+        .component_descriptor
+        .fields
+        .iter()
+        .map(|field| field.name.as_str())
+        .collect();
+    let mut serialized: Vec<String> = sky_cubemap_table(&SkyCubemap::default())
+        .keys()
+        .cloned()
+        .collect();
+    authored.sort_unstable();
+    serialized.sort_unstable();
+    assert_eq!(authored, serialized);
+    assert_eq!(
+        descriptor.component_descriptor.dimension,
+        desc::ComponentDimension::Requires3D
+    );
+
+    let texture = desc::DescriptorKey::new("acacia.image.texture").unwrap();
+    for field in &descriptor.component_descriptor.fields {
+        if matches!(field.name.as_str(), "luminance" | "rotation") {
+            assert_eq!(field.ty, desc::FieldType::F32);
+            continue;
+        }
+        assert_eq!(
+            field.ty,
+            desc::FieldType::AssetRef {
+                asset_type: Some(desc::DescriptorRef::new(texture.clone())),
+            },
+            "{} is a texture reference",
+            field.name
+        );
+    }
+}
+
+#[test]
+fn an_authored_sky_cubemap_loads_through_its_descriptor() {
+    assert_eq!(deserialize_sky(sky_cubemap_table(&dusk())), Ok(dusk()));
+}
+
+#[test]
+fn an_authored_sky_with_negative_luminance_does_not_load() {
+    let mut table = sky_cubemap_table(&dusk());
+    table.insert("luminance".to_string(), acacia_binary::Value::Float(-1.0));
+
+    let error = deserialize_sky(table).expect_err("a negative luminance must not load");
+    assert!(error.contains("luminance"), "{error}");
+}

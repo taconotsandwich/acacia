@@ -1,7 +1,7 @@
 //! FFI-surface tests for the environment components.
 //!
-//! The atmosphere is read and written whole. A write is validated before it
-//! reaches for the world, so the rejection cases run without one installed;
+//! The atmosphere and the cubemap sky are read and written whole. A write is
+//! validated before it reaches for the world, so the rejection cases run without one installed;
 //! the rest install a world, and one runs inside a deferred dispatch to hold
 //! that a script reads back what it queued. The last test holds the domain
 //! FFI contract: the export table names every `#[no_mangle]` item this crate
@@ -9,13 +9,14 @@
 
 use std::path::Path;
 
-use acacia_core::Entity;
+use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_environment::ffi::{
-    acacia_environment_atmosphere_get, acacia_environment_atmosphere_set, FfiAtmosphere,
-    DOMAIN_FFI_EXPORTS,
+    acacia_environment_atmosphere_get, acacia_environment_atmosphere_set,
+    acacia_environment_sky_cubemap_get, acacia_environment_sky_cubemap_set, FfiAtmosphere,
+    FfiSkyCubemap, DOMAIN_FFI_EXPORTS,
 };
-use acacia_environment::Atmosphere;
+use acacia_environment::{Atmosphere, SkyCubemap};
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::script_commands::{
@@ -163,6 +164,141 @@ fn a_deferred_atmosphere_write_reads_through_and_flushes() {
             .get_component::<Atmosphere>(entity)
             .map(|atmosphere| atmosphere.clone()),
         Some(Atmosphere::from(hazy()))
+    );
+    clear_world_ptr();
+}
+
+fn face(name: &str) -> AssetId {
+    AssetId::from_stable_name(&format!("test://sky/{name}"))
+}
+
+fn dusk() -> SkyCubemap {
+    SkyCubemap {
+        positive_x: face("px"),
+        negative_x: face("nx"),
+        positive_y: face("py"),
+        negative_y: face("ny"),
+        positive_z: face("pz"),
+        negative_z: face("nz"),
+        luminance: 2_500.0,
+        rotation: 31.0,
+    }
+}
+
+fn world_with_sky() -> (World, Entity) {
+    let mut world = World::new();
+    world.register_component::<SkyCubemap>("SkyCubemap");
+    let entity = world.spawn();
+    world.add_component(entity, SkyCubemap::default());
+    (world, entity)
+}
+
+fn get_sky(entity: Entity) -> Result<SkyCubemap, StatusCode> {
+    let mut data = FfiSkyCubemap::from(&SkyCubemap::default());
+    match unsafe { acacia_environment_sky_cubemap_get(FfiEntity::from(entity), &mut data) } {
+        StatusCode::Ok => Ok(SkyCubemap::from(data)),
+        status => Err(status),
+    }
+}
+
+fn set_sky(entity: Entity, sky: &SkyCubemap) -> StatusCode {
+    let data = FfiSkyCubemap::from(sky);
+    unsafe { acacia_environment_sky_cubemap_set(FfiEntity::from(entity), &data) }
+}
+
+#[test]
+fn an_unset_face_crosses_as_zero_bytes() {
+    let data = FfiSkyCubemap::from(&SkyCubemap::default());
+    assert_eq!(data.positive_x, [0; 16]);
+    assert_eq!(data.negative_z, [0; 16]);
+    assert_eq!(SkyCubemap::from(data), SkyCubemap::default());
+}
+
+#[test]
+fn sky_cubemap_ffi_rejects_invalid_values_before_world_access() {
+    let entity = FfiEntity(1);
+    let negative = FfiSkyCubemap {
+        luminance: -1.0,
+        ..FfiSkyCubemap::from(&dusk())
+    };
+
+    assert_eq!(
+        unsafe { acacia_environment_sky_cubemap_set(entity, &negative) },
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        unsafe { acacia_environment_sky_cubemap_set(entity, std::ptr::null()) },
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        unsafe { acacia_environment_sky_cubemap_get(entity, std::ptr::null_mut()) },
+        StatusCode::InvalidArgument
+    );
+}
+
+#[test]
+fn sky_cubemap_round_trips_through_the_ffi() {
+    let (mut world, entity) = world_with_sky();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(get_sky(entity), Ok(SkyCubemap::default()));
+    assert_eq!(set_sky(entity, &dusk()), StatusCode::Ok);
+    assert_eq!(get_sky(entity), Ok(dusk()));
+    let infinite = SkyCubemap {
+        luminance: f32::INFINITY,
+        ..dusk()
+    };
+    assert_eq!(set_sky(entity, &infinite), StatusCode::InvalidArgument);
+
+    clear_world_ptr();
+    assert_eq!(
+        world
+            .get_component::<SkyCubemap>(entity)
+            .map(|sky| sky.clone()),
+        Some(dusk())
+    );
+}
+
+#[test]
+fn an_entity_without_a_sky_cubemap_is_reported() {
+    let mut world = World::new();
+    world.register_component::<SkyCubemap>("SkyCubemap");
+    let entity = world.spawn();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(get_sky(entity), Err(StatusCode::ComponentNotFound));
+    assert_eq!(set_sky(entity, &dusk()), StatusCode::ComponentNotFound);
+
+    clear_world_ptr();
+    assert!(world.get_component::<SkyCubemap>(entity).is_none());
+}
+
+#[test]
+fn a_deferred_sky_cubemap_write_reads_through_and_flushes() {
+    let (mut world, entity) = world_with_sky();
+    set_world_ptr(&mut world as *mut World);
+
+    enter_deferred();
+    begin_script_overlay();
+
+    assert_eq!(set_sky(entity, &dusk()), StatusCode::Ok);
+    assert_eq!(get_sky(entity), Ok(dusk()));
+    assert_eq!(
+        world
+            .get_component::<SkyCubemap>(entity)
+            .map(|sky| sky.clone()),
+        Some(SkyCubemap::default())
+    );
+
+    end_script_overlay();
+    exit_deferred();
+    flush_core_commands(&mut world);
+
+    assert_eq!(
+        world
+            .get_component::<SkyCubemap>(entity)
+            .map(|sky| sky.clone()),
+        Some(dusk())
     );
     clear_world_ptr();
 }

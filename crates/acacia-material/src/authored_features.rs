@@ -73,7 +73,12 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     registry.register("acacia::deferred_lighting", |_settings, _context| {
         Ok(Box::new(DeferredLightingFeature))
     });
-    registry.register("acacia::skybox", |_settings, _context| {
+    registry.register("acacia::skybox", |settings, _context| {
+        if !settings.is_empty() {
+            return Err(
+                "the skybox feature has no settings; author sky content on SkyCubemap".to_string(),
+            );
+        }
         Ok(Box::new(SkyboxFeature))
     });
     registry.register("acacia::indirect_draw", |settings, _context| {

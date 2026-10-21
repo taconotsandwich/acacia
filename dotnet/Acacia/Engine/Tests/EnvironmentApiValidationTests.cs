@@ -30,6 +30,39 @@ public class EnvironmentApiValidationTests
         Assert.True(typeof(Component3D).IsAssignableFrom(typeof(Atmosphere)));
     }
 
+    [Fact]
+    public void SkyCubemap_RejectsInvalidLuminanceBeforeNativeCall()
+    {
+        var sky = new SkyCubemap(TestEntity(1));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => sky.Luminance = -1f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => sky.Luminance = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => sky.Luminance = float.PositiveInfinity);
+    }
+
+    [Fact]
+    public void SkyCubemap_IsAnEnableableComponent()
+    {
+        Assert.True(typeof(IEnableableComponent).IsAssignableFrom(typeof(SkyCubemap)));
+        Assert.True(typeof(Component3D).IsAssignableFrom(typeof(SkyCubemap)));
+    }
+
+    [Fact]
+    public void SkyCubemap_FacesAreTextureReferences()
+    {
+        foreach (string face in new[] { "PositiveX", "NegativeX", "PositiveY", "NegativeY", "PositiveZ", "NegativeZ" })
+            Assert.Equal(typeof(AssetRef<TextureAsset>), typeof(SkyCubemap).GetProperty(face)!.PropertyType);
+    }
+
+    [Fact]
+    public void SkyRotationRejectsNonFiniteValuesBeforeNativeAccess()
+    {
+        var sky = new SkyCubemap(TestEntity(1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => sky.Rotation = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => sky.Rotation = float.PositiveInfinity);
+        Assert.Throws<ArgumentOutOfRangeException>(() => sky.Rotation = float.NegativeInfinity);
+    }
+
     private static EntityRef TestEntity(ulong bits) =>
         new(new Entity { Bits = bits });
 }

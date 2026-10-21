@@ -3,7 +3,8 @@
 //! The CPU model in [`atmosphere`] is the reference the GPU passes are tested
 //! against and the twin gameplay code queries, so it carries no GPU or ECS
 //! dependency. The components that author it sit behind the `runtime`
-//! feature, and their scripting API behind `ffi`.
+//! feature, what hands them to the renderer behind `runtime-render`, and
+//! their scripting API behind `ffi`.
 
 pub mod atmosphere;
 #[cfg(feature = "runtime")]
@@ -16,11 +17,19 @@ pub mod ffi_medium;
 pub mod node_descriptor;
 #[cfg(feature = "runtime")]
 pub mod plugin;
+#[cfg(feature = "runtime")]
+pub mod sky_cubemap;
+#[cfg(feature = "runtime-render")]
+pub mod sky_cubemap_render;
 
 pub use atmosphere::{mie_phase, rayleigh_phase, AtmosphereMedium, MediumSample};
 #[cfg(feature = "runtime")]
 pub use atmosphere_component::{Atmosphere, InvalidAtmosphere};
 #[cfg(feature = "runtime")]
-pub use node_descriptor::register_atmosphere_descriptor;
+pub use node_descriptor::{register_atmosphere_descriptor, register_sky_cubemap_descriptor};
 #[cfg(feature = "runtime")]
 pub use plugin::EnvironmentPlugin;
+#[cfg(feature = "runtime")]
+pub use sky_cubemap::{InvalidSkyCubemap, SkyCubemap};
+#[cfg(feature = "runtime-render")]
+pub use sky_cubemap_render::author_sky_cubemap;

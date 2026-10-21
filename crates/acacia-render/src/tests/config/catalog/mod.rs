@@ -140,3 +140,32 @@ fn required_package_pins_representative_features() {
     );
     assert_eq!(authored_feature_required_package("acacia::unknown"), None);
 }
+
+#[test]
+fn skybox_feature_refuses_the_cubemap_the_scene_now_authors() {
+    // SkyCubemap carries the cubemap sky's faces and luminance, so a
+    // skybox feature asset that still names them is refused rather than
+    // silently drawing nothing.
+    let descriptor =
+        authored_feature_descriptor("AcaciaSkyboxFeature").expect("skybox is a catalog feature");
+    let mut source = Table::new();
+    for key in [
+        "face_px", "face_nx", "face_py", "face_ny", "face_pz", "face_nz",
+    ] {
+        source.insert(
+            key.to_string(),
+            Value::String(format!("project://assets/sky/{key}.png")),
+        );
+    }
+    source.insert("intensity".to_string(), Value::Float(1.5));
+
+    let error = normalize_feature_settings(descriptor, &source)
+        .expect_err("a skybox feature naming cubemap faces is stale");
+    assert!(error.contains("unknown setting"), "{error}");
+    assert!(
+        normalize_feature_settings(descriptor, &Table::new())
+            .expect("an empty skybox feature normalizes")
+            .is_empty(),
+        "the skybox feature carries no settings of its own"
+    );
+}

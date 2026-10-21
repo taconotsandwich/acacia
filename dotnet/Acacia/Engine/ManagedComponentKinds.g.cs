@@ -77,6 +77,7 @@ internal enum ManagedComponentKind : uint
     GpuParticleSystem3D = 66,
     GpuParticleSystem2D = 67,
     Atmosphere = 70,
+    SkyCubemap = 71,
 }
 
 internal enum NativeComponentCategory : uint
@@ -319,6 +320,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
         RegisterNativeKind<global::Acacia.Engine.Environments.Atmosphere>(ManagedComponentKind.Atmosphere);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+        RegisterNativeKind<global::Acacia.Engine.Environments.SkyCubemap>(ManagedComponentKind.SkyCubemap);
 #endif
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
@@ -576,6 +580,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
             ManagedComponentKind.Atmosphere => new global::Acacia.Engine.Environments.Atmosphere(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+            ManagedComponentKind.SkyCubemap => new global::Acacia.Engine.Environments.SkyCubemap(entityRef),
 #endif
             _ => null,
         };
