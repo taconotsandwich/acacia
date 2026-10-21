@@ -205,7 +205,7 @@ pub(crate) fn tick_animations_for_canvas(state: &mut MountedUiInstance, time_sec
             None => {}
         }
 
-        if any_paint {
+        if any_paint || any_layout {
             node.mark(DirtyFlags::PAINT_DIRTY);
         }
         if any_layout {

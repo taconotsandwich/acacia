@@ -12,6 +12,7 @@ use acacia_ui_api::UiStateId;
 pub use atoms::{AcaciaSelector, AtomIdent, AtomNs, AttrValue};
 pub use authored::{PseudoClass, PseudoElement, SelectorParser};
 pub use canonical::CanonicalSelector;
+pub(crate) use canonical::SelectorKey;
 pub(crate) use compile::parse_selectors;
 use cssparser::{Parser, ParserInput};
 pub use matching::StateReach;

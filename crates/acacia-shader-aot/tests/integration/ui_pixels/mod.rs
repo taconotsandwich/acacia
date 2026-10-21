@@ -23,6 +23,7 @@ mod gradients;
 mod image_mips;
 mod modes;
 mod resize;
+mod retained_collections;
 mod shadows;
 mod small_images;
 mod streaming;

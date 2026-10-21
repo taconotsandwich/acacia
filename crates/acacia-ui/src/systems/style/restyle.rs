@@ -27,6 +27,7 @@ pub(super) fn restyle_custom_property_readers(
     nodes: &mut [MountedNode],
     node: u32,
     changed: &[&str],
+    environment: &std::sync::Arc<acacia_ui_style::CustomProperties>,
 ) {
     let mut slot = 0;
     while slot < dom.nodes[node as usize].children.len() {
@@ -52,8 +53,13 @@ pub(super) fn restyle_custom_property_readers(
         }
         if inherited.iter().any(|name| dependencies.reads(name)) {
             nodes[child as usize].mark(DirtyFlags::STYLE_DIRTY);
+            continue;
         }
-        restyle_custom_property_readers(dom, nodes, child, &inherited);
+        let current = &nodes[child as usize].computed_style.custom_properties;
+        let environment =
+            acacia_ui_style::CustomProperties::inherit_changes(current, environment, &inherited);
+        nodes[child as usize].computed_style.custom_properties = environment.clone();
+        restyle_custom_property_readers(dom, nodes, child, &inherited, &environment);
     }
 }
 

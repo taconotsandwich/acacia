@@ -123,9 +123,6 @@ impl MountedUiInstance {
             moved |= attached;
             wrote |= driven;
         }
-        if moved {
-            self.rebuild_layout_scaffold();
-        }
         moved || wrote
     }
 
@@ -205,7 +202,11 @@ impl MountedUiInstance {
                     .rows
                     .sync(&records, source, layout, node.scroll_offset[1], geometry);
             self.nodes[element as usize].scroll_offset[1] = offset;
-            self.nodes[element as usize].virtual_extent = Some(projection.rows.total());
+            let extent = Some(projection.rows.total());
+            if self.nodes[element as usize].virtual_extent != extent {
+                self.nodes[element as usize].virtual_extent = extent;
+                crate::systems::scroll::invalidate_extents(self);
+            }
             projection.rows.indices.clone()
         } else {
             (0..records.len()).collect()
@@ -242,6 +243,10 @@ impl MountedUiInstance {
         self.restore_collection_focus(index);
         self.record_collection_focus(previous_focus);
         let wrote = self.write_items(index, template, records, &indices);
+        if moved {
+            self.mark_dirty(element, DirtyFlags::LAYOUT_DIRTY);
+            self.queue_layout_subtree(element);
+        }
         (moved, wrote || geometry_changed)
     }
 
@@ -279,6 +284,9 @@ impl MountedUiInstance {
                     let copy = &projection.items[item];
                     for node in copy.root..copy.root + copy.length {
                         self.nodes[node as usize].visible = true;
+                        // A free copy may have resolved its closed visibility
+                        // gate during an earlier frame.
+                        self.nodes[node as usize].mark(DirtyFlags::STYLE_DIRTY);
                     }
                     item
                 }
@@ -401,15 +409,13 @@ impl MountedUiInstance {
         wrote
     }
 
-    /// Rebuild the layout scaffold for the tree this instance now holds.
-    ///
-    /// Layout nodes and the anonymous contexts around them are built once from
-    /// a tree's shape, so a projection that changed that shape rebuilds them
-    /// rather than patching them. Everything derived from the old scaffold --
-    /// derived boxes, the visual order, the shaping and geometry caches --
-    /// goes with it, and every node is left to be resolved, laid out and
-    /// painted again.
+    /// Rebuild derived layout after wholesale snapshot restoration. Ordinary
+    /// collection edits retain their arena and reconcile affected child lists.
     pub(crate) fn rebuild_layout_scaffold(&mut self) {
+        self.pending_layout_structure.clear();
+        #[cfg(any(test, feature = "test-support"))]
+        crate::test_support::record(crate::test_support::Work::Scaffold);
+        crate::systems::scroll::invalidate_extents(self);
         for index in 0..self.collection_views.len() {
             if let Some(projection) = self.collections.projection_mut(index) {
                 projection.rows.spacer = None;
@@ -419,6 +425,8 @@ impl MountedUiInstance {
         self.layout_tree = LayoutTree::new();
         for index in 0..self.nodes.len() {
             let style = computed_to_taffy(&self.nodes[index].computed_style);
+            #[cfg(any(test, feature = "test-support"))]
+            crate::test_support::record(crate::test_support::Work::LayoutNode(index as u32));
             let node = self.layout_tree.add_node(style, index as u32);
             self.nodes[index].taffy_node = Some(node);
         }

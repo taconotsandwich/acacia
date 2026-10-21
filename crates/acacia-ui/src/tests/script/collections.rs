@@ -218,3 +218,58 @@ fn collection_removal_and_replacement_selection_publish_only_the_committed_selec
         vec![UiCollectionKey::integer(2)]
     );
 }
+
+#[test]
+fn batched_collection_queries_keep_order_while_topology_settles_once() {
+    use crate::test_support::{take, Work};
+    let (mut world, canvas) = world(COLLECTION_MARKUP);
+    let instance = collection_instance(&world, canvas);
+    let collection = acacia_ui_api::UiCollectionId::from_name("rows");
+    let list = element(&world, canvas, "list");
+    queue(&mut world, |commands| {
+        let records = [
+            wire_record(commands, 1, "retired"),
+            wire_record(commands, 2, "kept"),
+        ];
+        commands.replace_collection(instance, collection, &records);
+    });
+    frame(&mut world);
+    let retired = collection_element(&world, canvas, 1, "label");
+    let kept = collection_element(&world, canvas, 2, "label");
+    take();
+    let (middle, intermediate, stale, final_text) = queue(&mut world, |commands| {
+        let records = [
+            wire_record(commands, 2, "middle"),
+            wire_record(commands, 3, "temporary"),
+        ];
+        commands.replace_collection(instance, collection, &records);
+        let middle = commands.get_text(kept);
+        let intermediate =
+            commands.find_collection_item(list, UiCollectionKey::integer(3), "label");
+        let stale = commands.get_text(retired);
+        let records = [
+            wire_record(commands, 2, "final"),
+            wire_record(commands, 4, "last"),
+        ];
+        commands.replace_collection(instance, collection, &records);
+        (middle, intermediate, stale, commands.get_text(kept))
+    });
+    frame(&mut world);
+    assert_eq!(served_text(&world, middle), "middle");
+    assert_eq!(served_text(&world, final_text), "final");
+    assert_eq!(refused(&world, stale), UiCommandError::StaleGeneration);
+    let UiCommandResultValueData::Element(temporary) = served(&world, intermediate) else {
+        panic!("the intermediate lookup sees its earlier write");
+    };
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(canvas).unwrap();
+    assert_eq!(state.resolve(temporary), Err(crate::UiHandleRefusal::Stale));
+    assert!(state.resolve(kept).is_ok());
+    let work = take();
+    assert_eq!(
+        work.iter()
+            .filter(|work| matches!(work, Work::Structure(_)))
+            .count(),
+        1
+    );
+}

@@ -243,6 +243,12 @@ impl Formatter<'_> {
         width: f32,
         font_system: &mut FontSystem,
     ) -> ShapedText {
+        #[cfg(any(test, feature = "test-support"))]
+        for item in items {
+            if let InlineItem::Text { node, .. } = item {
+                crate::test_support::record(crate::test_support::Work::Shape(*node));
+            }
+        }
         let spans: Vec<ShapingSpan<'_>> = items
             .iter()
             .filter_map(|item| {

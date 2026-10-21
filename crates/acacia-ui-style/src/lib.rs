@@ -10,6 +10,8 @@ pub mod env;
 pub mod keyframes;
 pub mod media;
 pub mod parser;
+mod style_rules;
+pub use style_rules::StyleRules;
 pub mod property;
 pub mod pseudo;
 pub mod selector;
@@ -26,7 +28,7 @@ pub use authoring::{
 };
 pub use cascade::{
     any_rule_targets, condition_flip_readers, container_flip_readers, state_flip_reach,
-    StyleContext, StyleResolver,
+    structural_matches, StructuralMatches, StyleContext, StyleResolver,
 };
 pub use computed::ComputedStyle;
 pub use custom::{CustomDependencies, CustomProperties};

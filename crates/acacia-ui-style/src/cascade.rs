@@ -1,6 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::LazyLock;
 
+mod structure;
+pub use structure::{structural_matches, StructuralMatches};
+
 use acacia_ui_api::UiPropertyId;
 
 use crate::computed::ComputedStyle;
@@ -252,28 +255,28 @@ impl StyleResolver {
         matched: &mut Vec<MatchedDeclaration<'a>>,
         order: &mut usize,
     ) {
-        for rule in &stylesheet.rules {
+        for (rule_index, selector_index) in stylesheet.rules.candidates(dom, node_index) {
+            let rule = &stylesheet.rules[rule_index];
             // A rule written under a condition reaches the cascade only while
             // that condition holds, so a block that is not in force matches
             // nothing rather than losing to something later.
             if !rule.applies_in(scope.media) || !rule.applies_to(scope.containers, node_index) {
                 continue;
             }
-            for selector in &rule.selectors {
-                let matched_here = selector
-                    .matches_pseudo(dom, node_index, slot)
-                    .then(|| selector.specificity());
-                if let Some(spec) = matched_here {
-                    for declaration in &rule.declarations {
-                        matched.push(MatchedDeclaration {
-                            value: &declaration.value,
-                            important: declaration.important,
-                            specificity: spec,
-                            source_order: *order,
-                            origin,
-                        });
-                        *order += 1;
-                    }
+            let selector = &rule.selectors[selector_index];
+            let matched_here = selector
+                .matches_pseudo(dom, node_index, slot)
+                .then(|| selector.specificity());
+            if let Some(spec) = matched_here {
+                for declaration in &rule.declarations {
+                    matched.push(MatchedDeclaration {
+                        value: &declaration.value,
+                        important: declaration.important,
+                        specificity: spec,
+                        source_order: *order,
+                        origin,
+                    });
+                    *order += 1;
                 }
             }
         }

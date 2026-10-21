@@ -62,7 +62,7 @@ acacia-vfx = { path = "../acacia-vfx", default-features = false, features = ["pa
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["shader-authoring", "lighting-2d"] }
 acacia-image = { path = "../acacia-image" }
 acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
-acacia-ui = { path = "../acacia-ui" }
+acacia-ui = { path = "../acacia-ui", features = ["test-support"] }
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-ui-paint = { path = "../acacia-ui-paint", features = ["dimension-2d", "dimension-3d"] }

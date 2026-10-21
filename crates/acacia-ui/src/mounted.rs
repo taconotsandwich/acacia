@@ -198,6 +198,7 @@ pub struct MountedUiInstance {
     pub measure_cache: HashMap<TextMeasureKey, ShapedText>,
     /// Anonymous inline-formatting contexts and their per-DOM-node fragments.
     pub inline_layout: InlineLayoutState,
+    pub(crate) pending_layout_structure: std::collections::BTreeSet<u32>,
     pub stylesheets: Vec<Stylesheet>,
     /// Number of authored inline sheets at the front of `stylesheets`.
     /// External sheets are appended after this prefix as they load.
@@ -366,6 +367,7 @@ impl MountedUiInstance {
             atlas_placement_revision: 0,
             measure_cache: HashMap::new(),
             inline_layout: InlineLayoutState::default(),
+            pending_layout_structure: Default::default(),
             inline_stylesheet_count: seed.stylesheets.len(),
             stylesheets: seed.stylesheets,
             document_key: document_key.map(str::to_owned),

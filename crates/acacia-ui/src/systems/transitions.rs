@@ -90,7 +90,7 @@ pub(crate) fn tick_transitions_for_canvas(
             sample.running
         });
 
-        if any_paint {
+        if any_paint || any_layout {
             node.mark(DirtyFlags::PAINT_DIRTY);
         }
         if any_layout {

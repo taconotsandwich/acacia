@@ -1,4 +1,3 @@
-
 // -----------------------------------------------------------------------
 // Multi-node TestDom builder for selector matching tests
 // -----------------------------------------------------------------------
@@ -11,6 +10,66 @@ impl TestDom {
 
 struct TestDomBuilder {
     nodes: Vec<TestDomNode>,
+}
+
+#[test]
+fn resolving_an_element_does_not_match_unrelated_selectors() {
+    let dom = TestDom::single("div")
+        .with_class("wanted")
+        .with_class("wanted");
+    CanonicalSelector::take_match_attempts();
+    resolve_style(&dom, 0, None, &[]);
+    let ua_attempts = CanonicalSelector::take_match_attempts();
+
+    let mut css = String::from(".wanted { width: 17px; }");
+    for index in 0..256 {
+        css.push_str(&format!(".unrelated-{index} {{ width: 99px; }}"));
+    }
+    let sheet = parse_stylesheet(&css).unwrap();
+    let style = resolve_style(&dom, 0, None, &[sheet]);
+    assert_eq!(style.width, LengthPercentageAuto::Px(17.0));
+    assert_eq!(
+        CanonicalSelector::take_match_attempts() - ua_attempts,
+        1,
+        "only the selector for this element's class needs matching"
+    );
+}
+
+#[test]
+fn selector_candidates_keep_source_order_and_read_current_hover() {
+    let mut builder = TestDom::multi();
+    let parent = builder.add_node("div", None, &["parent"], None);
+    let target = builder.add_node("button", Some("target"), &["first", "second"], Some(parent));
+    let mut dom = builder.build();
+    let sheets = [parse_stylesheet(
+        r#"
+        .parent > button { width: 10px; }
+        #target { width: 30px; }
+        .first { height: 21px; }
+        .second { height: 22px; }
+        #target { width: 40px; }
+        .first { height: 23px; }
+        :not(.blocked) { min-width: 5px; }
+        .parent .other { min-width: 99px; }
+        #target:hover { width: 41px; }
+        "#,
+    )
+    .unwrap()];
+    let style = resolve_style(&dom, target, None, &sheets);
+    assert_eq!(style.width, LengthPercentageAuto::Px(40.0));
+    assert_eq!(style.height, LengthPercentageAuto::Px(23.0));
+    assert_eq!(style.min_width, LengthPercentageAuto::Px(5.0));
+
+    dom.nodes[target as usize].pseudo_state = PseudoState::HOVER;
+    assert_eq!(
+        resolve_style(&dom, target, None, &sheets).width,
+        LengthPercentageAuto::Px(41.0)
+    );
+    dom.nodes[target as usize].pseudo_state = PseudoState::empty();
+    assert_eq!(
+        resolve_style(&dom, target, None, &sheets).width,
+        LengthPercentageAuto::Px(40.0)
+    );
 }
 
 impl TestDomBuilder {
@@ -80,7 +139,10 @@ fn canonical_text_matcher_supports_all_attribute_operations() {
         );
     }
 
-    assert_eq!(match_selector_text(&dom, 0, "[data-role~='missing']"), Ok(None));
+    assert_eq!(
+        match_selector_text(&dom, 0, "[data-role~='missing']"),
+        Ok(None)
+    );
     assert!(match_selector_text(&dom, 0, "button:unsupported").is_err());
 }
 
@@ -134,8 +196,7 @@ fn child_selector_only_matches_direct_child() {
     let sheet = parse_stylesheet(css).unwrap();
 
     // Direct child span should match
-    let direct_style =
-        resolve_style(&dom, span_direct, None, std::slice::from_ref(&sheet));
+    let direct_style = resolve_style(&dom, span_direct, None, std::slice::from_ref(&sheet));
     assert!(
         (direct_style.color.b - 1.0).abs() < 0.01,
         "direct child span should get color:blue, got {:?}",

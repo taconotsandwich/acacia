@@ -20,19 +20,19 @@ pub struct MountedNode {
     pub(crate) table_sort: Option<bool>,
     /// What must be recomputed for this node before the next frame.
     pub dirty: DirtyFlags,
-    /// How many times this node has been marked for layout. It only moves
-    /// on, so a result derived from what a layout reads of this node holds
-    /// while this number does.
-    pub(crate) layout_revision: u64,
     /// Interaction state the selector engine reads for `:hover`/`:active`/
     /// `:focus`.
     pub pseudo_state: PseudoState,
     /// The style the cascade resolved for this node.
     pub computed_style: ComputedStyle,
+    pub(crate) structural_matches: acacia_ui_style::StructuralMatches,
     /// The layout node this node owns in the canvas's layout tree.
     pub taffy_node: Option<taffy::NodeId>,
     /// How far this node has scrolled its own content.
     pub scroll_offset: [f32; 2],
+    /// Unscrolled content extent, shared by input, paint and readback until
+    /// geometry or clipping changes.
+    pub(crate) scroll_extent: std::sync::OnceLock<[f32; 2]>,
     /// The bar of this box a pointer is on or is holding, which is drawn
     /// hovered, and the button of it the pointer is on or holding down.
     pub(crate) scrollbar_hover: Option<crate::systems::scroll::bar::BarHover>,
@@ -102,16 +102,12 @@ impl MountedNode {
     /// what it means to a reader, so every damage recorded here stales the
     /// semantic derivation with it. The semantics pass is the only one that
     /// clears that flag, which is why it survives the style, layout and paint
-    /// passes clearing their own. Layout damage moves the layout revision on
-    /// too, which is how a result kept across layouts hears of it.
+    /// passes clearing their own.
     pub fn mark(&mut self, flags: DirtyFlags) {
         if flags.is_empty() {
             return;
         }
         self.dirty |= flags | DirtyFlags::SEMANTICS_DIRTY;
-        if flags.intersects(DirtyFlags::LAYOUT_DIRTY) {
-            self.layout_revision += 1;
-        }
     }
 
     /// A node that has been mounted but not yet resolved, laid out or painted.
@@ -122,11 +118,12 @@ impl MountedNode {
             item_expanded: None,
             table_sort: None,
             dirty: DirtyFlags::all(),
-            layout_revision: 0,
             pseudo_state: PseudoState::empty(),
             computed_style: ComputedStyle::default(),
+            structural_matches: Default::default(),
             taffy_node: None,
             scroll_offset: [0.0, 0.0],
+            scroll_extent: std::sync::OnceLock::new(),
             scrollbar_hover: None,
             scrollbar_motion: None,
             virtual_extent: None,

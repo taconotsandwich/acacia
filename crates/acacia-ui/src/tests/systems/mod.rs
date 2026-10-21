@@ -2,6 +2,7 @@ mod colors;
 mod gallery;
 mod keyed;
 mod pointer_order;
+mod retained_collections;
 mod table;
 mod vector_path;
 mod writable_text;
