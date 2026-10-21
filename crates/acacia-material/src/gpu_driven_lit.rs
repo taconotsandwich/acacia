@@ -414,9 +414,9 @@ pub fn build_gpu_driven_lit_batches(world: &mut World) {
     // ineligible leftovers for the legacy lit loop after the GPU-driven batch.
     {
         let draw_lists = world.resource_mut::<DrawLists>();
-        draw_lists
-            .lit
-            .retain(|cmd| !eligible_entity_indices.contains(&cmd.entity_index));
+        draw_lists.lit.retain(|cmd| {
+            cmd.instances.is_some() || !eligible_entity_indices.contains(&cmd.entity_index)
+        });
     }
 
     let state = LitGpuDrivenState {

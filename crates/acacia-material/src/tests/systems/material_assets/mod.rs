@@ -320,3 +320,62 @@ fn a_material_absent_from_the_catalog_is_reported_once() {
         "{warnings:?}"
     );
 }
+
+#[test]
+fn static_batch_material_hydrates_without_a_mesh_renderer() {
+    use acacia_render3d::{
+        InstanceData, InstanceRange, StaticInstanceBatch, StaticInstanceBatches,
+        StaticInstanceOwner,
+    };
+    use bytemuck::Zeroable;
+    let (material_id, type_name, body) = emitted_material(MaterialPipeline::Unlit);
+    let mut world = material_world(material_id, type_name, body);
+    let mut renderers = Vec::new();
+    world.query_each::<acacia_core::Entity, Active, acacia_ecs::With<MeshRenderer3D>>(|entity| {
+        renderers.push(entity)
+    });
+    for entity in renderers {
+        assert!(world.remove_component::<MeshRenderer3D>(entity));
+    }
+    let owner = StaticInstanceOwner {
+        entity: world.spawn(),
+        key: 0,
+    };
+    let mut batches = StaticInstanceBatches::new();
+    batches.insert(
+        owner,
+        vec![InstanceData {
+            model_matrix: glam::Mat4::IDENTITY.to_cols_array_2d(),
+            ..InstanceData::zeroed()
+        }],
+        vec![StaticInstanceBatch {
+            mesh: acacia_loader::Handle::<acacia_mesh::Mesh>::new(AssetId::new()),
+            material: MaterialId(material_id),
+            range: InstanceRange { first: 0, count: 1 },
+            bounds: acacia_mesh::BoundingBox {
+                min: [-0.5; 3],
+                max: [0.5; 3],
+            },
+            casts_shadows: true,
+        }],
+    );
+    world.insert_resource(batches);
+    let mut system = sync_referenced_material_assets.into_system();
+    system.initialize(&mut world);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    loop {
+        system.run(&mut world);
+        if world
+            .resource::<MaterialStore>()
+            .get::<UnlitMaterial>(MaterialId(material_id))
+            .is_some()
+        {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "a static batch loads its material without a mesh renderer"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}

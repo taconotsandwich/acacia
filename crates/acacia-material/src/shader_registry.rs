@@ -60,6 +60,8 @@ pub const LIT_FORWARD: ShaderVariantSet = ShaderVariantSet {
         &["FORWARD_PLUS"],
         &["LOD_CROSSFADE"],
         &["FORWARD_PLUS", "LOD_CROSSFADE"],
+        &["STORAGE_INSTANCES"],
+        &["FORWARD_PLUS", "STORAGE_INSTANCES"],
         &["GPU_DRIVEN_INSTANCING", "BINDLESS"],
     ],
 };
@@ -76,6 +78,7 @@ pub const UNLIT_FORWARD: ShaderVariantSet = ShaderVariantSet {
     ],
     define_sets: &[
         &[],
+        &["STORAGE_INSTANCES"],
         &["GPU_DRIVEN_INSTANCING"],
         &["GPU_DRIVEN_INSTANCING", "BINDLESS"],
     ],

@@ -40,8 +40,8 @@ use crate::scene_color::{prepare_scene_color_target, SceneColorCopyFeature};
 use crate::shadow_feature::{prepare_shadow_output, prepare_shadows, ShadowFeature};
 use crate::skybox_feature::SkyboxFeature;
 use crate::systems::{
-    collect_draw_lists, prepare_camera_uniforms, render3d_pipeline_system,
-    sync_referenced_material_assets,
+    collect_draw_lists, prepare_camera_uniforms, prepare_static_instance_layout,
+    render3d_pipeline_system, sync_referenced_material_assets,
 };
 
 /// Unlit rendering plugin. Registers all shared rendering infrastructure
@@ -217,6 +217,26 @@ impl Plugin for UnlitPlugin {
         app.schedule
             .add_exclusive_system(Phase::Render, render3d_pipeline_system);
 
+        app.schedule.add_system_to_set(
+            Phase::PreRender,
+            "PrepareStaticInstanceLayout",
+            prepare_static_instance_layout,
+        );
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "RetargetMaterialPipelines",
+            "PrepareStaticInstanceLayout",
+        );
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "PrepareStaticInstanceLayout",
+            "UploadStaticInstances",
+        );
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "UploadStaticInstances",
+            "CollectDrawLists",
+        );
         // Ordering: FrustumCull -> PrepareCameraUniforms -> InvalidateMeshGpuCache -> CollectDrawLists -> PrepareShadows
         app.schedule.configure_set_order(
             Phase::PreRender,

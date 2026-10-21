@@ -22,6 +22,7 @@ use crate::{MaterialInstance, MaterialShader};
 pub fn sync_referenced_material_assets(
     renderers: Query<'_, &MeshRenderer3D, Active>,
     server: Option<Res<'_, AssetServer>>,
+    static_batches: Option<Res<'_, acacia_render3d::StaticInstanceBatches>>,
     mut material_store: Option<ResMut<'_, MaterialStore>>,
     mut authored_store: Option<ResMut<'_, AuthoredMaterialStore>>,
     authored_overrides: Option<Res<'_, AuthoredMaterialOverrideStore>>,
@@ -31,28 +32,35 @@ pub fn sync_referenced_material_assets(
     };
 
     let mut live_authored = HashSet::new();
-    for renderer in renderers.iter() {
-        if renderer.material.0 == acacia_core::AssetId::NIL {
+    let static_materials = static_batches
+        .iter()
+        .flat_map(|batches| batches.batches().map(|batch| batch.material));
+    for material in renderers
+        .iter()
+        .map(|renderer| renderer.material)
+        .chain(static_materials)
+    {
+        if material.0 == acacia_core::AssetId::NIL {
             continue;
         }
 
-        let material_id = renderer.material.0;
+        let material_id = material.0;
         if is_authored_material_asset(&server, material_id) {
-            live_authored.insert(renderer.material);
+            live_authored.insert(material);
             if let Some(authored_store) = authored_store.as_deref_mut() {
                 sync_authored_material(
                     &server,
-                    renderer.material,
+                    material,
                     material_id,
                     authored_store,
                     authored_overrides
                         .as_deref()
-                        .and_then(|overrides| overrides.get(renderer.material)),
+                        .and_then(|overrides| overrides.get(material)),
                 );
             }
             continue;
         }
-        if material_store.contains(renderer.material) {
+        if material_store.contains(material) {
             continue;
         }
         if is_stylized_material_asset(&server, material_id) {
@@ -67,7 +75,7 @@ pub fn sync_referenced_material_assets(
             if let Some(material) = handle.get() {
                 let mut material = (*material).clone();
                 bind_stylized_material_dependencies(&server, &mut material);
-                material_store.insert(renderer.material, material);
+                material_store.insert(MaterialId(material_id), material);
             }
         } else if is_pbr_material_asset(&server, material_id) {
             let handle = if let Some(handle) = server.get_handle::<PbrMaterial>(material_id) {
@@ -81,7 +89,7 @@ pub fn sync_referenced_material_assets(
             if let Some(material) = handle.get() {
                 let mut material = (*material).clone();
                 bind_pbr_material_dependencies(&server, &mut material);
-                material_store.insert(renderer.material, material);
+                material_store.insert(MaterialId(material_id), material);
             }
         } else if is_unlit_material_asset(&server, material_id) {
             let handle = if let Some(handle) = server.get_handle::<UnlitMaterial>(material_id) {
@@ -95,14 +103,14 @@ pub fn sync_referenced_material_assets(
             if let Some(material) = handle.get() {
                 let mut material = (*material).clone();
                 bind_unlit_material_dependencies(&server, &mut material);
-                material_store.insert(renderer.material, material);
+                material_store.insert(MaterialId(material_id), material);
             }
         } else {
             // No material loader claims this catalog type name, so the asset
             // can never reach the store and the draw list will skip the entity
             // on every frame from here on. Say which material and which name,
             // once, rather than leaving the renderer silently empty.
-            if material_store.report_unhydratable(renderer.material) {
+            if material_store.report_unhydratable(material) {
                 match server.type_name_for_id(material_id) {
                     Some(type_name) => tracing::warn!(
                         "material {material_id} is catalogued as `{type_name}`, which no material \

@@ -41,6 +41,7 @@ fn draw_command_prefers_vertex_buffer_override() {
         sort_key: SortKey::default(),
         crossfade: false,
         double_sided: false,
+        instances: None,
     };
 
     assert_eq!(cmd.vertex_buffer(), override_buffer);
@@ -83,6 +84,7 @@ fn rebuild_instance_buffer_uses_sorted_draw_order() {
         sort_key: SortKey::encode(0, 10, 0, 7),
         crossfade: false,
         double_sided: false,
+        instances: None,
     });
     lists.gbuffer.push(DrawCommand {
         entity_index: 3,
@@ -105,6 +107,7 @@ fn rebuild_instance_buffer_uses_sorted_draw_order() {
         sort_key: SortKey::encode(0, 0, 0, 3),
         crossfade: false,
         double_sided: false,
+        instances: None,
     });
 
     let mut instances = InstanceBuffer::new();
@@ -172,4 +175,55 @@ fn authored_draws_route_sort_and_join_the_instance_buffer() {
     lists.clear();
     assert!(lists.authored_opaque.is_empty());
     assert!(lists.authored_transparent.is_empty());
+}
+
+#[test]
+fn static_commands_keep_their_range_out_of_frame_buffers() {
+    let command = |instances| DrawCommand {
+        entity_index: 7,
+        material_id: MaterialId(AssetId::NIL),
+        gpu_mesh: GpuMesh {
+            vertex_buffer: BufferHandle::PLACEHOLDER,
+            index_buffer: BufferHandle::PLACEHOLDER,
+            vertex_count: 3,
+            index_count: 3,
+            vertex_format: acacia_mesh::VertexFormat::Position,
+        },
+        vertex_buffer_override: None,
+        model_matrix: Mat4::IDENTITY,
+        bounds_center: Vec3::ZERO,
+        bounds_radius: 1.0,
+        material_bind_groups: MaterialPassBindGroups::for_passes(
+            MaterialPassMask::FORWARD,
+            BindGroupHandle::PLACEHOLDER,
+        ),
+        model_bind_group: BindGroupHandle::PLACEHOLDER,
+        alpha_mode: AlphaMode::Opaque,
+        pipeline_kind: MaterialPipelineKind::Unlit,
+        material_passes: MaterialPassMask::FORWARD,
+        casts_shadows: true,
+        indirect_args_offset: Some(99),
+        sort_key: SortKey::default(),
+        crossfade: false,
+        double_sided: false,
+        instances,
+    };
+    let mut lists = DrawLists::new();
+    lists
+        .unlit
+        .push(command(Some(InstanceRange { first: 4, count: 3 })));
+    // The same entity can also own a conventional renderer; only it contributes
+    // to the per-frame buffers and the entity's indirect offset.
+    lists.unlit.push(command(None));
+    let mut instances = InstanceBuffer::new();
+    lists.rebuild_instance_buffer(&mut instances);
+    assert_eq!(instances.len(), 1);
+    assert_eq!(instances.data()[0].entity_index, 7);
+    let mut indirect = IndirectDrawBuffer::new();
+    lists.rebuild_indirect_draws(&mut indirect);
+    assert_eq!(indirect.args().len(), 1);
+    assert_eq!(lists.unlit[0].indirect_args_offset, None);
+    assert_eq!(lists.unlit[1].indirect_args_offset, Some(0));
+    assert_eq!(lists.unlit[0].instance_range(), 4..7);
+    assert_eq!(lists.unlit[1].instance_range(), 0..1);
 }

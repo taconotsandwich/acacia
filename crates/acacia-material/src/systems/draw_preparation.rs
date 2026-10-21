@@ -23,6 +23,7 @@ pub(super) type CollectDrawSceneResources<'a> = (
     Option<ResMut<'a, SkinnedMeshGpuStore>>,
     Option<ResMut<'a, InstanceBuffer>>,
     Option<ResMut<'a, IndirectDrawBuffer>>,
+    Option<Res<'a, acacia_render3d::StaticInstanceBatches>>,
 );
 
 #[derive(Clone, Copy)]

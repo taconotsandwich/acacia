@@ -41,6 +41,10 @@ mod camera_preparation;
 mod draw_collection;
 mod draw_preparation;
 mod material_assets;
+mod static_instance_draws;
+
+pub(crate) use static_instance_draws::prepare_static_instance_layout;
+use static_instance_draws::{collect_static_instance_draws, StaticDrawResources};
 
 use camera_collection::collect_draw_lists_for_camera;
 use camera_jobs::*;

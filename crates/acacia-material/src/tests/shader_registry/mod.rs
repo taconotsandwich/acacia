@@ -100,6 +100,8 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
             &["FORWARD_PLUS"],
             &["LOD_CROSSFADE"],
             &["FORWARD_PLUS", "LOD_CROSSFADE"],
+            &["STORAGE_INSTANCES"],
+            &["FORWARD_PLUS", "STORAGE_INSTANCES"],
             &["BINDLESS", "GPU_DRIVEN_INSTANCING"],
         ])
     );
@@ -108,6 +110,7 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
         define_sets_of(&UNLIT_FORWARD),
         as_sets(&[
             &[],
+            &["STORAGE_INSTANCES"],
             &["GPU_DRIVEN_INSTANCING"],
             &["BINDLESS", "GPU_DRIVEN_INSTANCING"],
         ])

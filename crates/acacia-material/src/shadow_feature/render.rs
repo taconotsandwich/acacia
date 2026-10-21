@@ -476,7 +476,10 @@ fn draw_shadow_casters(
         .chain(draw_lists.lit.iter())
         .chain(draw_lists.stylized.iter())
     {
-        if !cmd.casts_shadows || !cmd.material_passes.contains(MaterialPassMask::SHADOW) {
+        if cmd.instances.is_some()
+            || !cmd.casts_shadows
+            || !cmd.material_passes.contains(MaterialPassMask::SHADOW)
+        {
             continue;
         }
         let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {

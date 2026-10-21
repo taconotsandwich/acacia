@@ -15,8 +15,7 @@ use acacia_core::Entity;
 use acacia_ecs::system::param::{Res, ResMut};
 use acacia_ecs::Resource;
 use acacia_gpu::api::{
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages,
-    ShaderStages,
+    BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, ShaderStages,
 };
 use acacia_gpu::{
     BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferDescriptor,
@@ -193,6 +192,18 @@ impl StaticInstanceBatches {
             .count()
     }
 
+    /// Every retained batch, including queued replacements, for asset tracking.
+    pub fn batches(&self) -> impl Iterator<Item = &StaticInstanceBatch> {
+        self.entries.values().flat_map(|entry| {
+            entry.batches.iter().chain(
+                entry
+                    .pending
+                    .iter()
+                    .flat_map(|pending| pending.batches.iter()),
+            )
+        })
+    }
+
     /// Every uploaded batch, in owner order.
     pub fn draws(&self) -> impl Iterator<Item = StaticInstanceDraw<'_>> {
         self.entries.iter().flat_map(|(owner, entry)| {
@@ -220,6 +231,23 @@ impl StaticInstanceBatches {
             .collect()
     }
 
+    /// Use the model layout shared by the material pipelines.
+    pub fn initialize_gpu(
+        &mut self,
+        gpu: &GpuDevice,
+        buffers: &mut BufferStore,
+        layout: BindGroupLayoutHandle,
+    ) {
+        if let Some(shared) = &self.shared {
+            assert_eq!(
+                shared.layout, layout,
+                "static instances keep their model layout"
+            );
+        } else {
+            self.shared = Some(create_shared_gpu(gpu, buffers, layout));
+        }
+    }
+
     /// Free retired GPU objects, then copy every queued entry to its storage
     /// buffer and (re)build its bind group. Returns the number of entries
     /// uploaded.
@@ -236,13 +264,17 @@ impl StaticInstanceBatches {
             buffers.release_handle(retired.buffer)?;
         }
 
+        if self.shared.is_none() {
+            return Ok(0);
+        }
         let pending = self.take_pending();
         if pending.is_empty() {
             return Ok(0);
         }
         let shared = self
             .shared
-            .get_or_insert_with(|| create_shared_gpu(gpu, buffers, bind_groups));
+            .as_ref()
+            .expect("static model layout is initialized");
         for (owner, instances) in &pending {
             let entry = self
                 .entries
@@ -257,15 +289,8 @@ impl StaticInstanceBatches {
 fn create_shared_gpu(
     gpu: &GpuDevice,
     buffers: &mut BufferStore,
-    bind_groups: &mut BindGroupStore,
+    layout: BindGroupLayoutHandle,
 ) -> SharedGpu {
-    let layout = bind_groups.create_layout(
-        gpu,
-        &BindGroupLayoutDescriptor {
-            label: Some("static_instances_model"),
-            entries: &MODEL_BIND_GROUP_LAYOUT_ENTRIES,
-        },
-    );
     let identity = glam::Mat4::IDENTITY.to_cols_array_2d();
     let identity_model = buffers.create_init(
         gpu,

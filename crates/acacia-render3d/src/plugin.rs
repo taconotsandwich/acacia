@@ -201,6 +201,7 @@ fn evict_unreferenced_meshes(
     buffers: Option<ResMut<BufferStore>>,
     tick: Option<ResMut<MeshGpuEvictionTick>>,
     meshes: Query<&MeshFilter3D, IncludeInactive>,
+    batches: Option<Res<StaticInstanceBatches>>,
 ) {
     let Some(mut tick) = tick else {
         return;
@@ -219,6 +220,10 @@ fn evict_unreferenced_meshes(
         for lod_mesh in &filter.lod_meshes {
             tick.live_ids_scratch.insert(lod_mesh.id());
         }
+    }
+    if let Some(batches) = batches {
+        tick.live_ids_scratch
+            .extend(batches.batches().map(|batch| batch.mesh.id()));
     }
     store.cleanup_stale_ids(&tick.live_ids_scratch, &mut buffers);
     tick.live_ids_scratch.clear();

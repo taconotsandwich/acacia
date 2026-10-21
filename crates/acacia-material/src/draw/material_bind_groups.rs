@@ -84,6 +84,7 @@ struct MaterialBindGroupEntry {
 
 pub struct MaterialBindGroupStore {
     entries: HashMap<MaterialId, MaterialBindGroupEntry>,
+    reported_unsupported_static: HashSet<MaterialId>,
     textures: HashMap<MaterialTextureKey, MaterialTextureEntry>,
 }
 
@@ -93,8 +94,13 @@ impl MaterialBindGroupStore {
     pub fn new() -> Self {
         Self {
             entries: HashMap::new(),
+            reported_unsupported_static: HashSet::new(),
             textures: HashMap::new(),
         }
+    }
+
+    pub(crate) fn report_unsupported_static_material(&mut self, id: MaterialId) -> bool {
+        self.reported_unsupported_static.insert(id)
     }
 
     #[allow(clippy::too_many_arguments)]

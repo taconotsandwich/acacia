@@ -194,6 +194,7 @@ pub(super) fn collect_draw_lists_for_camera(
                         sort_key,
                         crossfade,
                         double_sided: prepared.double_sided,
+                        instances: None,
                     };
                     push_draw_command(&mut draw_lists, command, prepared.list);
                 }
@@ -345,6 +346,7 @@ pub(super) fn collect_draw_lists_for_camera(
                             sort_key,
                             crossfade,
                             double_sided: prepared.double_sided,
+                            instances: None,
                         };
                         push_draw_command(&mut draw_lists, command, prepared.list);
                     }
@@ -472,6 +474,7 @@ pub(super) fn collect_draw_lists_for_camera(
                         sort_key,
                         crossfade,
                         double_sided: prepared.double_sided,
+                        instances: None,
                     };
                     push_draw_command(&mut draw_lists, command, prepared.list);
                 }
@@ -496,6 +499,41 @@ pub(super) fn collect_draw_lists_for_camera(
                     );
                 }
             }
+        }
+        if let Some(batches) = world
+            .get_resource::<acacia_render3d::StaticInstanceBatches>()
+            .filter(|batches| !batches.is_empty())
+        {
+            let owners = active_entities::<()>(world)
+                .into_iter()
+                .filter(|entity| {
+                    world
+                        .get_component::<RenderLayers>(*entity)
+                        .map(|layers| *layers)
+                        .unwrap_or_default()
+                        .intersects(job.camera.culling_mask)
+                })
+                .collect();
+            collect_static_instance_draws(
+                &batches,
+                Some(&frustum),
+                &owners,
+                &mut draw_lists,
+                StaticDrawResources {
+                    gpu: &gpu,
+                    buffers: &mut buffers,
+                    bind_groups: &mut bind_groups,
+                    textures: &mut textures,
+                    runtime_textures: &mut runtime_textures,
+                    samplers: &mut samplers,
+                    meshes: &mut mesh_gpu_store,
+                    materials: &mut material_bind_groups,
+                    material_store: Some(&material_store),
+                    authored_materials: Some(&authored_materials),
+                    defaults: &default_materials,
+                },
+                &mut live_materials,
+            );
         }
     }
 
