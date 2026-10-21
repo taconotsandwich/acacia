@@ -2,6 +2,9 @@
 **/target/
 /mutants.out/
 
+# Downloaded third-party C++ sources and native setup artifacts.
+/vendor/
+
 # C# / .NET
 **/bin/
 **/obj/
