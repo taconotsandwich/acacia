@@ -43,10 +43,10 @@ public readonly struct InputActionContext
 
     private static ReadOnlySpan<byte> SlicePayload(ReadOnlySpan<byte> payloadBuffer, int offset, int length)
     {
-        if (offset < 0 || length < 0 || offset > payloadBuffer.Length || length > payloadBuffer.Length - offset)
-            throw new ArgumentOutOfRangeException(nameof(length), length, "Input payload range is outside the provided buffer.");
         if (length == 0)
             return ReadOnlySpan<byte>.Empty;
+        if (offset < 0 || length < 0 || offset > payloadBuffer.Length || length > payloadBuffer.Length - offset)
+            throw new ArgumentOutOfRangeException(nameof(length), length, "Input payload range is outside the provided buffer.");
 
         return payloadBuffer.Slice(offset, length);
     }
