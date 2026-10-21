@@ -150,6 +150,55 @@ fn other_baked_renderers_of_the_drawn_camera_kind_compose_onto_the_plugin_baseli
         "the default renderer draws through the live pipeline"
     );
     assert!(renderers.pipeline(sprites.id).is_none());
+    assert_eq!(
+        renderers.resolve(None, Some(acacia_render::CameraSourceKind::Camera3D)),
+        acacia_core::AssetReferenceResolution::ProjectDefault(default.id)
+    );
+}
+
+#[cfg(feature = "acacia-rendering")]
+#[test]
+fn camera_renderer_defaults_use_each_kinds_actual_pipeline() {
+    use acacia_core::AssetReferenceResolution;
+    use acacia_render::{CameraRenderers, CameraSourceKind, RenderPipeline};
+
+    let main = baked_renderer("main-3d", "AcaciaRendererAsset3D", "acacia::bloom");
+    let sprites = baked_renderer("default-2d", "AcaciaRendererAsset2D", "acacia::render2d");
+    let config = RuntimeConfig {
+        renderers: acacia_loader::RendererManifest {
+            renderers: vec![main.clone(), sprites.clone()],
+            default_camera3d: Some(main.id),
+            default_camera2d: Some(sprites.id),
+        },
+        ..RuntimeConfig::default()
+    };
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(RenderPipeline::new());
+    let mut renderers = CameraRenderers::default();
+    let mut builtin_2d = RenderPipeline::new();
+    builtin_2d.add_feature(Box::new(PresenceFeature("builtin-2d")));
+    builtin_2d.add_feature(Box::new(PresenceFeature("acacia::render2d")));
+    renderers.insert_kind(CameraSourceKind::Camera2D, builtin_2d);
+    world.insert_resource(renderers);
+    let mut registry = acacia_render::config::RenderFeatureConstructorRegistry::new();
+    for id in ["acacia::bloom", "acacia::render2d"] {
+        registry.register(id, move |_, _| Ok(Box::new(PresenceFeature(id))));
+    }
+    world.insert_resource(registry);
+    apply_project_renderer_merge(&mut world, &config).unwrap();
+    let renderers = world.resource::<CameraRenderers>();
+    assert_eq!(
+        renderers.resolve(None, Some(CameraSourceKind::Camera2D)),
+        AssetReferenceResolution::ProjectDefault(sprites.id)
+    );
+    assert_eq!(
+        renderers.resolve(None, Some(CameraSourceKind::Camera3D)),
+        AssetReferenceResolution::ProjectDefault(main.id)
+    );
+    let pipeline = renderers.pipeline(sprites.id).unwrap();
+    assert!(pipeline.has_feature("builtin-2d"));
+    assert!(pipeline.has_feature("acacia::render2d"));
+    assert!(!pipeline.has_feature("acacia::bloom"));
 }
 
 #[cfg(all(feature = "acacia-video", not(feature = "server")))]

@@ -476,4 +476,5 @@ fn resolve_reference_label<'a, T: 'a>(
 }
 
 mod edits;
+mod renderers;
 pub use edits::{array_path_from_field_key, component_array_op_from, layer_mask_bit_set};

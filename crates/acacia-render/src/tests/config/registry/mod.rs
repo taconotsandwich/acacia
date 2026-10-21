@@ -238,6 +238,7 @@ fn each_camera_renderer_rebuilds_the_features_it_configures_and_shares_the_rest(
     compose_camera_renderer(
         &mut world,
         soft,
+        crate::CameraSourceKind::Camera3D,
         &pipeline_config(vec![
             bloom_with_intensity(0.5),
             feature_config("acacia::tonemap"),
@@ -247,6 +248,7 @@ fn each_camera_renderer_rebuilds_the_features_it_configures_and_shares_the_rest(
     compose_camera_renderer(
         &mut world,
         strong,
+        crate::CameraSourceKind::Camera3D,
         &pipeline_config(vec![bloom_with_intensity(2.0)]),
     )
     .expect("the strong renderer composes");
@@ -272,7 +274,13 @@ fn composing_a_camera_renderer_without_a_registry_is_an_error() {
     world.insert_resource(RenderPipeline::new());
 
     let renderer = AssetId::from_stable_name("unregistered-renderer");
-    let err = compose_camera_renderer(&mut world, renderer, &pipeline_config(vec![])).unwrap_err();
+    let err = compose_camera_renderer(
+        &mut world,
+        renderer,
+        crate::CameraSourceKind::Camera3D,
+        &pipeline_config(vec![]),
+    )
+    .unwrap_err();
 
     assert!(
         err.contains("RenderFeatureConstructorRegistry"),

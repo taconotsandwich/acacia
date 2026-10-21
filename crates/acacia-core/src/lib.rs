@@ -13,6 +13,7 @@ extern crate std;
 #[doc(hidden)]
 pub mod __private;
 pub mod asset_id;
+mod asset_resolution;
 pub mod dependency_graph;
 pub mod entity;
 
@@ -22,6 +23,7 @@ pub use acacia_reflect::{
     RequiredComponent, RequiredDefaultFn, TypedComponentTypeId,
 };
 pub use asset_id::{Asset, AssetId, AssetIdParseError, AssetRef, AssetTypeId, Resource};
+pub use asset_resolution::{resolve_asset_reference, AssetReferenceResolution};
 pub use dependency_graph::{DependencyGraph, DependencyGraphError};
 pub use entity::{ArchetypeId, Entity, EntityId, EntityMeta};
 

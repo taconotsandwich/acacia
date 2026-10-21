@@ -24,6 +24,7 @@ pub struct EditorPanelSnapshot {
     pub nodes: Vec<Node>,
     pub inspector_fields: Vec<InspectorField>,
     pub assets: Vec<AssetEntry>,
+    pub camera_renderer_defaults: HashMap<String, String>,
     pub component_descriptors: Vec<ComponentDescriptor>,
     pub script_behaviors: Vec<ScriptBehaviorEntry>,
     pub script_behavior_discovery_error: Option<String>,

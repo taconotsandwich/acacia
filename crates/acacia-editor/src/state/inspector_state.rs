@@ -68,6 +68,7 @@ impl EditorState {
                 .flat_map(|section| section.fields.iter().cloned())
                 .collect(),
             assets: self.assets.to_vec(),
+            camera_renderer_defaults: self.camera_renderer_defaults(),
             component_descriptors,
             script_behaviors: self.script_behaviors.clone(),
             script_behavior_discovery_error: self.script_behavior_discovery_error.clone(),

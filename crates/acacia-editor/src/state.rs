@@ -140,6 +140,7 @@ pub use console::{
     console_entries_with_diagnostics, ConsoleEntry, ConsoleLevel, EditorDiagnostic,
     EditorDiagnosticCode, EditorDiagnosticScope, EditorDiagnosticSeverity,
 };
+pub(crate) use diagnostics::component_descriptor_matches_name;
 pub use diagnostics::editor_diagnostics_for_nodes;
 pub use dimensions::{
     component_attaches_to, component_dimension_label, dimension_label, transform_section_title,

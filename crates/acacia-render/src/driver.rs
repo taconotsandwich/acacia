@@ -279,7 +279,12 @@ fn with_output_pipeline<R>(
 ) -> R {
     let renderers = world.get_resource::<CameraRenderers>();
     let pipeline = renderers.as_deref().and_then(|renderers| {
-        renderer
+        let selected = match renderers.resolve(renderer, kind) {
+            acacia_core::AssetReferenceResolution::Assigned(id)
+            | acacia_core::AssetReferenceResolution::ProjectDefault(id) => Some(id),
+            acacia_core::AssetReferenceResolution::BuiltIn => None,
+        };
+        selected
             .and_then(|renderer| renderers.pipeline(renderer))
             .or_else(|| kind.and_then(|kind| renderers.kind_pipeline(kind)))
     });
