@@ -27,7 +27,12 @@ impl EditorShell {
                         if !record.visible.get() {
                             return None;
                         }
-                        let rect = if matches!(
+                        let rect = if kind == SurfaceKind::GameView {
+                            snapshot
+                                .element(self.elements.get("game-stage")?)?
+                                .rect
+                                .get()?
+                        } else if matches!(
                             kind,
                             SurfaceKind::AssetPreview | SurfaceKind::AssetOverlay
                         ) {

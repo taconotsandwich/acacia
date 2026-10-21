@@ -107,7 +107,9 @@ impl EditorSession {
     /// The sizes the Game View offers, from the player settings the published
     /// snapshot shows.
     pub fn game_view_sizes(&self) -> Vec<GameViewSize> {
-        self.presentation.game_view.offered_sizes(self.snapshots.read().snapshot.player_window_size)
+        self.presentation
+            .game_view
+            .offered_sizes(self.snapshots.read().snapshot.player_window_size)
     }
 
     /// The size the Game View gives the game: the chosen one of

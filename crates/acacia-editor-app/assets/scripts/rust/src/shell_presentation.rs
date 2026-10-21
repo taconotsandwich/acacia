@@ -59,9 +59,17 @@ impl EditorShell {
             .resource::<EditorSurfaces>()
             .map(|surfaces| (surfaces.viewport_view, surfaces.camera_status.clone()))
             .unwrap_or_default();
+        let game_display_scale = window
+            .and_then(|window| {
+                cx.resource::<acacia_window::Windows>()
+                    .and_then(|windows| windows.get(window).map(|state| state.scale_factor as f32))
+            })
+            .unwrap_or(1.0)
+            .max(1.0e-3);
         let game_stage = viewport::game_view::GameView::stage(
             cx.resource::<UiPresentationSnapshot>().as_deref(),
             &self.elements,
+            game_display_scale,
         );
         if self.document == Some((document, generation))
             && self.revision == revision
@@ -201,6 +209,7 @@ impl EditorShell {
         );
         self.viewport.game.fit(
             &mut commands,
+            document,
             &snapshot.snapshot,
             game_stage,
             &self.elements,

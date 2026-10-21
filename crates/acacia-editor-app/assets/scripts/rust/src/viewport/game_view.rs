@@ -1,6 +1,5 @@
 use acacia_editor::{
     play::{PlayCursor, PlayCursorIcon},
-    presentation::GameViewSize,
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
@@ -20,6 +19,7 @@ use crate::{
 };
 
 mod custom;
+mod scale;
 
 /// Slint's Game View toolbar: the preview profile combo, whose list opens
 /// under it as Slint's combo list does, and the camera stats toggle.
@@ -27,10 +27,11 @@ mod custom;
 pub(crate) struct GameView {
     list: ComboList,
     custom: custom::CustomEditor,
+    scale: scale::ScaleControl,
     /// Whether the camera stats show over the frame.
     stats: bool,
     /// The stage size the frame was last fitted to.
-    stage: Option<[f32; 2]>,
+    stage: Option<[f32; 3]>,
     /// The game's cursor the frame last showed, while the Game View has the
     /// keyboard.
     cursor: Option<PlayCursor>,
@@ -46,6 +47,9 @@ impl GameView {
         snapshot: &UiPresentationSnapshot,
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
+        if let Some(result) = self.scale.handle(event, self.stage, session) {
+            return Some(result);
+        }
         if let Some(result) = self.custom.handle(event, session) {
             return Some(result);
         }
@@ -54,7 +58,10 @@ impl GameView {
             ("game-profile-popup", UiActionKind::PopupClosed, _) => self.list.close(),
             ("game-profile-option", UiActionKind::Command, _) => {
                 self.list.close();
-                if let Some(result) = event.item_text_key().and_then(|key| self.custom.menu(key, session)) {
+                if let Some(result) = event
+                    .item_text_key()
+                    .and_then(|key| self.custom.menu(key, session))
+                {
                     return Some(result);
                 }
                 let index = event
@@ -127,21 +134,23 @@ impl GameView {
             };
         }
         let index = snapshot.presentation.game_view.profile_index;
-        let labels = snapshot.presentation.game_view.labels(snapshot.player_window_size);
-        let mut options: Vec<_> = labels.iter().enumerate().map(|(row, label)| {
-            let current = i32::try_from(row).is_ok_and(|row| row == index);
-            UiCollectionRow::new(row.to_string())
-                .text("label", label)
-                .text("state", if current { "current" } else { "" })
-                .flag("enabled", true)
-        }).collect();
+        let labels = snapshot
+            .presentation
+            .game_view
+            .labels(snapshot.player_window_size);
+        let mut options: Vec<_> = labels
+            .iter()
+            .enumerate()
+            .map(|(row, label)| {
+                let current = i32::try_from(row).is_ok_and(|row| row == index);
+                UiCollectionRow::new(row.to_string())
+                    .text("label", label)
+                    .text("state", if current { "current" } else { "" })
+                    .flag("enabled", true)
+            })
+            .collect();
         options.extend(custom::menu_rows(&snapshot.presentation.game_view));
-        rows.publish(
-            commands,
-            document,
-            "game-profiles",
-            options,
-        );
+        rows.publish(commands, document, "game-profiles", options);
         let label = usize::try_from(index)
             .ok()
             .and_then(|index| labels.get(index));
@@ -235,13 +244,14 @@ impl GameView {
     pub fn stage(
         snapshot: Option<&UiPresentationSnapshot>,
         elements: &Elements,
-    ) -> Option<[f32; 2]> {
+        display_scale: f32,
+    ) -> Option<[f32; 3]> {
         let rect = snapshot?.element(elements.get("game-stage")?)?.rect.get()?;
-        Some([rect.width.get(), rect.height.get()])
+        Some([rect.width.get(), rect.height.get(), display_scale])
     }
 
     /// Whether the frame was last fitted to a stage of this size.
-    pub fn fitted(&self, stage: Option<[f32; 2]>) -> bool {
+    pub fn fitted(&self, stage: Option<[f32; 3]>) -> bool {
         self.stage == stage
     }
 
@@ -250,37 +260,48 @@ impl GameView {
         self.cursor == cursor
     }
 
-    /// Size the frame as Slint's stage does: the largest box at the
-    /// profile's aspect that fits the stage, or the whole stage for a free
-    /// profile. Whole pixels keep the image the host renders at the frame's
-    /// size covering it row for row.
+    pub fn pan_wheel(&self, session: &SessionHandle, delta: [f32; 2]) {
+        if let Some(stage) = self.stage {
+            let _ = scale::pan(session, stage, delta.map(|value| value * stage[2]));
+        }
+    }
+
     pub fn fit(
         &mut self,
         commands: &mut UiPresentationCommands,
+        document: UiDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
-        stage: Option<[f32; 2]>,
+        stage: Option<[f32; 3]>,
         elements: &Elements,
     ) {
         self.stage = stage;
+        self.scale
+            .publish(commands, document, snapshot, stage, elements);
         let Some(frame) = elements.get("game-input") else {
             return;
         };
-        let aspect = snapshot
-            .presentation
-            .game_view
-            .size(snapshot.player_window_size)
-            .and_then(GameViewSize::aspect);
-        let size = stage
-            .zip(aspect)
-            .map(|(stage, aspect)| letterbox(stage, aspect));
-        for (axis, name) in ["width", "height"].into_iter().enumerate() {
+        let rect = stage.map(|stage| {
+            let geometry = scale::geometry(
+                &snapshot.presentation.game_view,
+                snapshot.player_window_size,
+                stage,
+            );
+            let size = geometry.size.map(|value| value.round() / stage[2]);
+            [
+                (stage[0] - size[0]) / 2.0 + geometry.pan[0] / stage[2],
+                (stage[1] - size[1]) / 2.0 + geometry.pan[1] / stage[2],
+                size[0],
+                size[1],
+            ]
+        });
+        for (axis, name) in ["left", "top", "width", "height"].into_iter().enumerate() {
             let property = acacia_ui::longhand_id(name).unwrap();
-            if let Some(size) = size {
+            if let Some(rect) = rect {
                 commands.set_style(
                     frame,
                     property,
                     UiStyleValue::new(UiStyleValueData::LengthPercentage(UiLengthPercentage::px(
-                        size[axis],
+                        rect[axis],
                     ))),
                 );
             } else {
@@ -288,16 +309,6 @@ impl GameView {
             }
         }
     }
-}
-
-/// The largest box at `aspect` that fits `stage`, in whole pixels.
-fn letterbox([width, height]: [f32; 2], aspect: f32) -> [f32; 2] {
-    let size = if width > height * aspect {
-        [height * aspect, height]
-    } else {
-        [width, width / aspect]
-    };
-    size.map(f32::round)
 }
 
 /// The CSS shape the pointer takes over the frame for the game's `icon`, or

@@ -3,7 +3,10 @@ use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
 use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiValueData};
 
-use crate::{elements::Elements, presentation::{flag, text}};
+use crate::{
+    elements::Elements,
+    presentation::{flag, text},
+};
 
 #[derive(Clone, Default)]
 pub(super) struct CustomEditor {
@@ -26,7 +29,13 @@ impl CustomEditor {
         let view = session.read().snapshot.presentation.game_view.clone();
         let index = view.profile_index;
         match key {
-            "add" => self.draft = Some(Draft { width: "640".into(), height: "360".into(), ..Draft::default() }),
+            "add" => {
+                self.draft = Some(Draft {
+                    width: "640".into(),
+                    height: "360".into(),
+                    ..Draft::default()
+                })
+            }
             "edit" => {
                 let entry = view.custom_entry(index)?;
                 let (width, height, aspect) = match entry.size {
@@ -34,15 +43,32 @@ impl CustomEditor {
                     GameViewSize::Fixed { width, height } => (width, height, false),
                     _ => return Some(Err("This Game View size cannot be edited".into())),
                 };
-                self.draft = Some(Draft { index: Some(index), label: entry.label.clone(), width: width.to_string(), height: height.to_string(), aspect, error: String::new() });
+                self.draft = Some(Draft {
+                    index: Some(index),
+                    label: entry.label.clone(),
+                    width: width.to_string(),
+                    height: height.to_string(),
+                    aspect,
+                    error: String::new(),
+                });
             }
-            "remove" => return Some(session.with_session(move |session| session.remove_game_view_custom(index)).unwrap_or_else(|| Err("Editor session has stopped".into()))),
+            "remove" => {
+                return Some(
+                    session
+                        .with_session(move |session| session.remove_game_view_custom(index))
+                        .unwrap_or_else(|| Err("Editor session has stopped".into())),
+                )
+            }
             _ => return None,
         }
         Some(Ok(()))
     }
 
-    pub fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+    pub fn handle(
+        &mut self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), String>> {
         if event.authored_id() == "game-custom-popup" && event.kind() == UiActionKind::PopupClosed {
             self.draft = None;
             self.shown = false;
@@ -50,7 +76,10 @@ impl CustomEditor {
         }
         let draft = self.draft.as_mut()?;
         match (event.authored_id(), event.kind()) {
-            ("game-custom-label" | "game-custom-width" | "game-custom-height", UiActionKind::TextChanged) => {
+            (
+                "game-custom-label" | "game-custom-width" | "game-custom-height",
+                UiActionKind::TextChanged,
+            ) => {
                 let value = event.text()?.to_owned();
                 match event.authored_id() {
                     "game-custom-label" => draft.label = value,
@@ -60,19 +89,42 @@ impl CustomEditor {
                 draft.error.clear();
             }
             ("game-custom-aspect", UiActionKind::ValueChanged) => {
-                let Some(UiActionPayloadData::Value(value)) = event.payload() else { return None; };
-                let Ok(UiValueData::Boolean(value)) = value.data() else { return None; };
+                let Some(UiActionPayloadData::Value(value)) = event.payload() else {
+                    return None;
+                };
+                let Ok(UiValueData::Boolean(value)) = value.data() else {
+                    return None;
+                };
                 draft.aspect = value.get();
                 draft.error.clear();
             }
-            ("game-custom-cancel", UiActionKind::Command) | (_, UiActionKind::Cancel) => self.draft = None,
-            ("game-custom-save", UiActionKind::Command) | ("game-custom-height", UiActionKind::Submit) => {
+            ("game-custom-cancel", UiActionKind::Command) | (_, UiActionKind::Cancel) => {
+                self.draft = None
+            }
+            ("game-custom-save", UiActionKind::Command)
+            | ("game-custom-height", UiActionKind::Submit) => {
                 let draft = draft.clone();
                 let result = (|| {
-                    let width = draft.width.trim().parse::<u32>().map_err(|_| "Width must be a positive whole number".to_owned())?;
-                    let height = draft.height.trim().parse::<u32>().map_err(|_| "Height must be a positive whole number".to_owned())?;
-                    let size = if draft.aspect { GameViewSize::Aspect { width, height } } else { GameViewSize::Fixed { width, height } };
-                    session.with_session(move |session| session.upsert_game_view_custom(draft.index, &draft.label, size)).unwrap_or_else(|| Err("Editor session has stopped".into()))
+                    let width = draft
+                        .width
+                        .trim()
+                        .parse::<u32>()
+                        .map_err(|_| "Width must be a positive whole number".to_owned())?;
+                    let height = draft
+                        .height
+                        .trim()
+                        .parse::<u32>()
+                        .map_err(|_| "Height must be a positive whole number".to_owned())?;
+                    let size = if draft.aspect {
+                        GameViewSize::Aspect { width, height }
+                    } else {
+                        GameViewSize::Fixed { width, height }
+                    };
+                    session
+                        .with_session(move |session| {
+                            session.upsert_game_view_custom(draft.index, &draft.label, size)
+                        })
+                        .unwrap_or_else(|| Err("Editor session has stopped".into()))
                 })();
                 match result {
                     Ok(()) => self.draft = None,
@@ -84,21 +136,46 @@ impl CustomEditor {
         Some(Ok(()))
     }
 
-    pub fn publish(&mut self, commands: &mut UiPresentationCommands, document: UiDocumentInstanceId, elements: &Elements) {
-        let Some(popup) = elements.get("game-custom-popup") else { return; };
+    pub fn publish(
+        &mut self,
+        commands: &mut UiPresentationCommands,
+        document: UiDocumentInstanceId,
+        elements: &Elements,
+    ) {
+        let Some(popup) = elements.get("game-custom-popup") else {
+            return;
+        };
         let Some(draft) = &self.draft else {
-            if self.shown { commands.close_popup(popup); }
+            if self.shown {
+                commands.close_popup(popup);
+            }
             self.shown = false;
             return;
         };
-        for (name, value) in [("label", &draft.label), ("width", &draft.width), ("height", &draft.height), ("error", &draft.error)] {
+        for (name, value) in [
+            ("label", &draft.label),
+            ("width", &draft.width),
+            ("height", &draft.height),
+            ("error", &draft.error),
+        ] {
             text(commands, document, &format!("game-custom-{name}"), value);
         }
         flag(commands, document, "game-custom-aspect", draft.aspect);
-        text(commands, document, "game-custom-kind", if draft.aspect { "Aspect ratio" } else { "Fixed resolution" });
+        text(
+            commands,
+            document,
+            "game-custom-kind",
+            if draft.aspect {
+                "Aspect ratio"
+            } else {
+                "Fixed resolution"
+            },
+        );
         if !self.shown {
             commands.open_popup(popup, elements.get("game-profile"));
-            if let Some(field) = elements.get("game-custom-label") { commands.focus(field); }
+            if let Some(field) = elements.get("game-custom-label") {
+                commands.focus(field);
+            }
             self.shown = true;
         }
     }
@@ -106,5 +183,17 @@ impl CustomEditor {
 
 pub(super) fn menu_rows(view: &GameViewSettings) -> Vec<acacia_ui::script::UiCollectionRow> {
     let custom = view.custom_entry(view.profile_index).is_some();
-    [("add", "Add custom size...", true), ("edit", "Edit selected size...", custom), ("remove", "Remove selected size", custom)].into_iter().map(|(key, label, enabled)| acacia_ui::script::UiCollectionRow::new(key).text("label", label).text("state", "").flag("enabled", enabled)).collect()
+    [
+        ("add", "Add custom size...", true),
+        ("edit", "Edit selected size...", custom),
+        ("remove", "Remove selected size", custom),
+    ]
+    .into_iter()
+    .map(|(key, label, enabled)| {
+        acacia_ui::script::UiCollectionRow::new(key)
+            .text("label", label)
+            .text("state", "")
+            .flag("enabled", enabled)
+    })
+    .collect()
 }

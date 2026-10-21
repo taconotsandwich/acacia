@@ -481,11 +481,9 @@ impl RenderCoordinator {
         session: &mut acacia_editor::session::EditorSession,
         index: i32,
     ) -> bool {
-        if !usize::try_from(index).is_ok_and(|index| index < session.game_view_sizes().len()) {
+        if session.set_game_view_profile(index).is_err() {
             return false;
         }
-        session.presentation_mut().game_view.profile_index = index;
-        session.publish_snapshot();
         self.request_game_view(VIEWPORT_SETTLE_FRAME_REQUESTS);
         self.request_viewport(VIEWPORT_SETTLE_FRAME_REQUESTS);
         true

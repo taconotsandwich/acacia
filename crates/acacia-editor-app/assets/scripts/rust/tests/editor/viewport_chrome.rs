@@ -286,7 +286,7 @@ fn game_view_toolbar_follows_slint() {
     );
     assert_eq!(
         place(&app, entity, "game-stats", panel),
-        [189.0, 2.0, 28.0, 22.0]
+        [327.0, 2.0, 28.0, 22.0]
     );
     let stage = place(&app, entity, "game-stage", panel);
     assert_eq!(stage[1], 26.0, "the stage starts under the toolbar");

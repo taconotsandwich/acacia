@@ -7,12 +7,14 @@
 .game-combo:active { background-color: #2b2b2b; }
 .game-combo.picker-open { border-color: #343434; }
 .game-combo.picker-open .tooltip { visibility: hidden; }
+.game-toolbar .game-scale { width: 84px; height: 22px; flex-shrink: 0; }
+.game-toolbar .game-scale-label { width: 42px; height: 22px; padding: 0; font-size: 11px; }
 .game-separator { align-self: flex-start; width: 1px; height: 16px; flex-shrink: 0; background-color: #343434; }
 #game-cursor-hint { flex-shrink: 0; height: 22px; align-content: center; white-space: nowrap; color: #9a9a9a; font-size: 11px; pointer-events: none; }
 .game-status { position: relative; flex-grow: 1; min-width: 0; height: 22px; }
 #game-camera-status { position: absolute; left: 0; top: 0; width: 100%; height: 100%; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; color: #9a9a9a; font-size: 11px; pointer-events: none; }
 .game-stage { position: relative; display: flex; flex-direction: row; align-items: center; justify-content: center; flex-grow: 1; min-height: 0; overflow: hidden; background-color: #000000; }
-.game-frame { position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; flex-shrink: 1; overflow: hidden; }
+.game-frame { position: absolute; left: 0; top: 0; width: 100%; height: 100%; min-width: 0; min-height: 0; flex-shrink: 0; overflow: hidden; }
 .game-frame-border { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-width: 1px; border-color: #505050; pointer-events: none; }
 #game-empty { position: absolute; left: 8px; right: 8px; top: 0; bottom: 0; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; color: #9a9a9a; font-size: 12px; pointer-events: none; }
 .game-stats { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-direction: row; align-items: center; max-width: 460px; height: 30px; padding: 0 7px; border-width: 1px; border-color: #343434; background-color: #000000cc; font-size: 11px; pointer-events: none; }
@@ -44,6 +46,8 @@
   <div id="game-panel" class="panel" focusable="true" tab-index="-1">
     <div class="game-toolbar">
       <button id="game-profile" class="game-combo" data-action="game-profile" focusable="false"><label id="game-profile-value" data-bind-text="game-profile-label"></label><img src="project://assets/ui/icons/chevron-down.png"><ui-use component="tooltip" text="Choose Game View preview profile"></ui-use></button>
+      <button id="game-scale-fit" class="flat-button game-scale-label" data-action="game-scale-fit" focusable="false" accessibility-label="Fit Game View"><label data-bind-text="game-scale-label"></label><ui-use component="tooltip" text="Scale in physical pixels. Click to fit; middle-drag or Shift+wheel to pan."></ui-use></button>
+      <slider id="game-scale" class="flat-slider game-scale" min="0" max="1" data-bind-value="game-scale" accessibility-label="Game View scale"><div class="slider-track"><div id="game-scale-fill" class="slider-fill"></div><div id="game-scale-knob" class="slider-knob"></div></div></slider>
       <div class="game-separator"></div>
       <toggle id="game-stats" class="flat-toggle" data-bind-checked="game-stats" focusable="false" accessibility-label="Show camera stats"><img src="project://assets/ui/icons/chart-bar.png"><ui-use component="tooltip" text="Show camera stats"></ui-use></toggle>
       <label id="game-cursor-hint" data-bind-visible="game-cursor-hint">Shift+Esc releases the cursor</label>
