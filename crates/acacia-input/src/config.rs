@@ -48,6 +48,8 @@ pub struct TomlScheme {
 #[derive(Debug, Deserialize)]
 pub struct TomlActionMap {
     #[serde(default)]
+    pub default: bool,
+    #[serde(default)]
     pub actions: StdHashMap<String, TomlAction>,
 }
 
@@ -516,6 +518,7 @@ impl InputConfig {
 
         for (map_name, toml_map) in &self.maps {
             let mut action_map = ActionMap::new(map_name.clone());
+            action_map.default = toml_map.default;
 
             for (action_name, toml_action) in &toml_map.actions {
                 let action_type = parse_action_type(&toml_action.action_type)?;

@@ -69,6 +69,7 @@ pub struct Binding {
 #[derive(Debug, Clone)]
 pub struct ActionMap {
     pub name: String,
+    pub default: bool,
     pub actions: HashMap<String, ActionDef>,
     pub bindings: HashMap<ActionId, Vec<Binding>>,
 }
@@ -77,6 +78,7 @@ impl ActionMap {
     pub fn new(name: impl Into<String>) -> Self {
         Self {
             name: name.into(),
+            default: false,
             actions: HashMap::default(),
             bindings: HashMap::default(),
         }

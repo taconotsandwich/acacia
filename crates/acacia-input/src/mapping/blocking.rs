@@ -35,7 +35,21 @@ pub(crate) fn context_maps(maps: &ActionMapSet, contexts: &ContextStack) -> Vec<
             }
         }
         if context.descriptor.blocking == InputBlocking::All {
-            break;
+            return result;
+        }
+    }
+    let mut defaults = maps
+        .maps
+        .values()
+        .filter(|map| map.default)
+        .collect::<Vec<_>>();
+    defaults.sort_by(|left, right| left.name.cmp(&right.name));
+    for map in defaults {
+        if seen.insert(map.name.clone()) {
+            result.push(MapResolution {
+                name: map.name.clone(),
+                blocked_controls: blocked.clone(),
+            });
         }
     }
     result
