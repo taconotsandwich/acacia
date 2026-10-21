@@ -35,14 +35,10 @@ pub(super) fn install_input_resource(app: &mut acacia_app::App) {
     if app.world.get_resource::<InputQueue>().is_some() {
         return;
     }
-    let queue = if let Some(input) = app.world.get_resource_mut::<InputResource>() {
-        InputQueue::install(input)
-    } else {
-        let mut input = InputResource::new();
-        let queue = InputQueue::install(&mut input);
-        app.world.insert_resource(input);
-        queue
-    };
+    if app.world.get_resource::<InputResource>().is_none() {
+        app.add_plugin(acacia_input::InputPlugin);
+    }
+    let queue = InputQueue::install(app.world.resource_mut::<InputResource>());
     app.world.insert_resource(queue);
     if app
         .world
@@ -71,10 +67,7 @@ pub(super) fn apply_pending_input(session: &mut PlaySession) -> Result<(), PlayE
         if let Some(delta) = delta.filter(|delta| delta.is_finite() && *delta > 0.0) {
             input.tick_rate = f64::from(delta);
         }
-        session
-            .pending_input
-            .apply_to(input, &queue)
-            .map_err(|error| PlayError::backend(format!("play input frame failed: {error}")))?;
+        session.pending_input.apply_to(input, &queue);
     }
     #[cfg(feature = "editor-package-acacia-window")]
     report_input_to_window(session);

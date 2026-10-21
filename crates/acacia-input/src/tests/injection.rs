@@ -2,8 +2,9 @@ use super::*;
 use crate::ControlId;
 
 fn apply(pending: &mut PendingInput, input: &mut InputResource, provider: &InputQueue) {
-    pending.apply_to(input, provider).unwrap();
+    pending.apply_to(input, provider);
     pending.finish_frame();
+    input.poll_tick().unwrap();
 }
 
 #[test]
@@ -85,7 +86,7 @@ fn queued_provider_uses_the_normal_application_poll_once_per_frame() {
     let queue = InputQueue::install(app.world.resource_mut::<InputResource>());
     let mut pending = PendingInput::default();
     pending.queue_key("Space", true);
-    queue.queue(&pending, [0.0, 0.0]);
+    pending.apply_to(app.world.resource_mut::<InputResource>(), &queue);
     pending.finish_frame();
     app.update();
     let input = app.world.resource::<InputResource>();
@@ -93,7 +94,7 @@ fn queued_provider_uses_the_normal_application_poll_once_per_frame() {
     assert!(input.raw_state.keyboard.is_down(space));
     assert!(input.raw_state.keyboard.is_held(space));
     drop(input);
-    queue.queue(&pending, [0.0, 0.0]);
+    pending.apply_to(app.world.resource_mut::<InputResource>(), &queue);
     app.update();
     let input = app.world.resource::<InputResource>();
     assert!(!input.raw_state.keyboard.is_down(space));

@@ -3,6 +3,8 @@ use crate::RuntimePlayBackend;
 use acacia_editor_play::{PlayGamepadValue, PlayInput, PlayModeBackend};
 use acacia_input::DeviceId;
 
+mod edges;
+
 /// A session on a plain world that reads input as a scripted one does.
 fn input_backend() -> RuntimePlayBackend {
     let mut backend = RuntimePlayBackend::new();
@@ -12,7 +14,9 @@ fn input_backend() -> RuntimePlayBackend {
             std::path::Path::new("."),
         )
         .unwrap();
-    install_input_resource(&mut backend.session.as_mut().unwrap().app);
+    let app = &mut backend.session.as_mut().unwrap().app;
+    app.add_plugin(acacia_input::InputPlugin);
+    install_input_resource(app);
     backend
 }
 

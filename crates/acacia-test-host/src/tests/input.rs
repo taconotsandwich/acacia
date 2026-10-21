@@ -95,10 +95,9 @@ fn accepted_commands_use_normal_polling_and_release_controls_on_cleanup() {
     ] {
         queue(&mut world, &mut pending, &command).unwrap();
     }
-    pending
-        .apply_to(world.resource_mut::<InputResource>(), &provider)
-        .unwrap();
+    pending.apply_to(world.resource_mut::<InputResource>(), &provider);
     pending.finish_frame();
+    world.resource_mut::<InputResource>().poll_tick().unwrap();
     let input = world.resource::<InputResource>();
     let space = ControlId(input.interner.lookup("Keyboard/Space").unwrap());
     let south = ControlId(input.interner.lookup("Gamepad/South").unwrap());
@@ -111,9 +110,9 @@ fn accepted_commands_use_normal_polling_and_release_controls_on_cleanup() {
     assert_eq!(input.raw_state.gamepads[0].axis(axis), 0.75);
     drop(input);
     queue(&mut world, &mut pending, &TestCommand::ReleaseAll).unwrap();
-    pending
-        .apply_to(world.resource_mut::<InputResource>(), &provider)
-        .unwrap();
+    pending.apply_to(world.resource_mut::<InputResource>(), &provider);
+    pending.finish_frame();
+    world.resource_mut::<InputResource>().poll_tick().unwrap();
     let input = world.resource::<InputResource>();
     assert!(input.raw_state.keyboard.is_up(space));
     assert!(input.raw_state.gamepads[0].is_up(south));
