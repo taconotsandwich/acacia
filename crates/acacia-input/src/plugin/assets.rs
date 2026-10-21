@@ -31,14 +31,8 @@ impl InputResource {
         asset_id: &str,
         map_set: Option<ActionMapSet>,
     ) -> Result<PreparedAssetMaps, InputConfigError> {
-        let mut action_maps = self.configured_maps.clone();
-        let mut assets = self.asset_maps.iter().collect::<Vec<_>>();
-        assets.sort_by_key(|(left, _)| *left);
-        for (id, existing) in assets {
-            if id != asset_id {
-                action_maps = action_maps.merged(existing)?;
-            }
-        }
+        let mut action_maps =
+            self.merge_asset_maps(self.configured_maps.clone(), Some(asset_id))?;
         if let Some(incoming) = &map_set {
             action_maps = action_maps.merged(incoming)?;
         }
@@ -52,6 +46,21 @@ impl InputResource {
             map_set,
             action_maps,
         })
+    }
+
+    pub(super) fn merge_asset_maps(
+        &self,
+        mut configured_maps: ActionMapSet,
+        excluding: Option<&str>,
+    ) -> Result<ActionMapSet, InputConfigError> {
+        let mut assets = self.asset_maps.iter().collect::<Vec<_>>();
+        assets.sort_by_key(|(left, _)| *left);
+        for (id, existing) in assets {
+            if Some(id.as_str()) != excluding {
+                configured_maps = configured_maps.merged(existing)?;
+            }
+        }
+        Ok(configured_maps)
     }
 
     pub fn apply_prepared_asset_maps(&mut self, prepared: PreparedAssetMaps) {

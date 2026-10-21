@@ -197,9 +197,11 @@ pub struct InputResource {
 #[cfg(feature = "action-maps")]
 pub(crate) struct PreparedInputConfig {
     interner: ControlPathInterner,
+    configured_maps: ActionMapSet,
     action_maps: ActionMapSet,
     accessibility_config: AccessibilityConfig,
     log_capacity: usize,
+    simulate_touch: bool,
 }
 
 impl Resource for InputResource {}
@@ -306,7 +308,7 @@ impl InputResource {
 
     /// Rebuild action maps, accessibility, and log capacity from an
     /// [`InputConfig`]. Preserves the current provider, frame counter, time,
-    /// and snapshot history.
+    /// and raw device state.
     #[cfg(feature = "action-maps")]
     pub fn reload_config(
         &mut self,
@@ -323,23 +325,33 @@ impl InputResource {
         config: &InputConfig,
     ) -> Result<PreparedInputConfig, crate::config::InputConfigError> {
         let mut interner = self.interner.clone();
-        let (action_maps, accessibility_config, log_capacity) = config.build(&mut interner)?;
+        let (configured_maps, accessibility_config, log_capacity) = config.build(&mut interner)?;
+        let action_maps = self.merge_asset_maps(configured_maps.clone(), None)?;
         Ok(PreparedInputConfig {
             interner,
+            configured_maps,
             action_maps,
             accessibility_config,
             log_capacity,
+            simulate_touch: config.simulate_touch.unwrap_or(false),
         })
     }
 
     #[cfg(feature = "action-maps")]
     pub(crate) fn apply_prepared_config(&mut self, prepared: PreparedInputConfig) {
         self.interner = prepared.interner;
-        self.configured_maps = prepared.action_maps.clone();
+        self.configured_maps = prepared.configured_maps;
         self.action_maps = prepared.action_maps;
         self.accessibility = AccessibilityState::new(prepared.accessibility_config);
         self.intent_log = IntentLog::new(prepared.log_capacity);
         self.prev_values.clear();
+        self.interaction_states.clear();
+        self.pending_action_events.clear();
+        self.snapshot_history.clear();
+        self.injected_frame = None;
+        self.rebind = RebindState::new();
+        self.last_rebind_status = None;
+        self.simulate_touch = prepared.simulate_touch;
     }
 
     pub fn set_provider(&mut self, provider: Box<dyn InputProvider>) {
