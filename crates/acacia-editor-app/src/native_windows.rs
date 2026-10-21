@@ -14,6 +14,7 @@ use acacia_window::{
 
 mod actions;
 mod drag;
+mod sync_session;
 #[cfg(test)]
 #[path = "tests/native_windows/mod.rs"]
 mod tests;
@@ -30,8 +31,14 @@ struct DockWindows {
     previous: Option<DockSnapshot>,
     /// What the last sync read, once it left nothing to retry.
     synced: Option<u64>,
+    pending: Option<PendingSync>,
 }
 impl Resource for DockWindows {}
+
+struct PendingSync {
+    inputs: u64,
+    reply: std::sync::Mutex<std::sync::mpsc::Receiver<sync_session::DockProjection>>,
+}
 
 pub fn install(app: &mut App) {
     if app.world.get_resource::<WindowCloseRequests>().is_none() {
@@ -44,12 +51,32 @@ pub fn install(app: &mut App) {
 
 fn sync(world: &mut World) {
     let handle = world.resource::<SessionHandle>().clone();
-    // A submitted command holds the session thread, an import for seconds;
-    // the dock syncs once it ran, and the window keeps drawing meanwhile.
-    if handle.submitting() {
+    let mut state = std::mem::take(world.resource_mut::<DockWindows>());
+    if let Some(mut pending) = state.pending.take() {
+        let result = pending
+            .reply
+            .get_mut()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .try_recv();
+        match result {
+            Ok(result) => {
+                apply_projection(world, &mut state, pending.inputs, result);
+                // Native creation commands run after this update. The next
+                // update may confirm them and collect input that arrived meanwhile.
+                world.resource::<FrameDemand>().request_frame();
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => state.pending = Some(pending),
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                state.synced = Some(handle.dock_revision());
+            }
+        }
+        *world.resource_mut::<DockWindows>() = state;
         return;
     }
-    let mut state = std::mem::take(world.resource_mut::<DockWindows>());
+    if handle.submitting() {
+        *world.resource_mut::<DockWindows>() = state;
+        return;
+    }
     let requests = std::mem::take(&mut world.resource_mut::<EditorDock>().requests);
     let bounds = world.resource::<EditorDock>().bounds.clone();
     let windows = world.resource::<Windows>().states.clone();
@@ -102,117 +129,40 @@ fn sync(world: &mut World) {
         .chain([(0, DockWindow::Main)])
         .collect();
     let previous = state.previous.take();
-    let result = handle.with_services(move |services| {
-        let before = previous.unwrap_or_default();
-        let mut save = !closed.is_empty();
-        for (_, panel, confirmed) in closed {
-            let owner = DockWindow::Floating(panel.clone());
-            services.clear_window_input(&owner);
-            services.dock().borrow_mut().cancel_panel_drag(&owner);
-            if confirmed {
-                services.dock().borrow_mut().close_floating_window(&panel);
-            } else {
-                let error = format!(
-                    "Failed to create window for {}.",
-                    services.dock().borrow().title_for(&panel)
-                );
-                services.complete_floating_window(&panel, Err(error));
-            }
-        }
-        for panel in native_closes {
-            match services.request_extension_window_close(&panel) {
-                Ok(true) => {}
-                Ok(false) => {
-                    services.dock().borrow_mut().close_floating_window(&panel);
-                }
-                Err(error) => services.session().borrow_mut().push_console_entry(
-                    acacia_editor::state::ConsoleEntry::error(error, "editor windows"),
-                ),
-            }
-            save = true;
-        }
-        if let Some([x, y, width, height]) = bounds.get(&0).copied() {
-            let mut dock = services.dock().borrow_mut();
-            dock.set_area_origin(x, y);
-            dock.set_area(width, height);
-            dock.resolve();
-        }
-        for mut request in requests {
-            let Some(owner) = owners.get(&request.window) else {
-                continue;
-            };
-            actions::translate(&mut request.action, request.window, &windows);
-            if let DockAction::Toggle(panel) = &request.action {
-                let mounted = services.dock().borrow().is_panel_mounted(panel);
-                if mounted {
-                    match services.request_extension_window_close(panel) {
-                        Ok(true) => {
-                            save = true;
-                            continue;
-                        }
-                        Ok(false) => {}
-                        Err(error) => {
-                            services.session().borrow_mut().push_console_entry(
-                                acacia_editor::state::ConsoleEntry::error(error, "editor windows"),
-                            );
-                            continue;
-                        }
-                    }
-                }
-            }
-            save |= actions::apply(services, owner, request.action);
-        }
-        let effects = before.effects(&services.dock().borrow());
-        for owner in effects.reset_input {
-            services.clear_window_input(&owner);
-            services.dock().borrow_mut().cancel_panel_drag(&owner);
-        }
-        let mut dock = services.dock().borrow_mut();
-        dock.resolve();
-        if save {
-            if let Err(error) = dock.save() {
-                services.session().borrow_mut().push_console_entry(
-                    acacia_editor::state::ConsoleEntry::error(
-                        format!("Failed to save dock layout: {error}"),
-                        "dock",
-                    ),
-                );
-            }
-        }
-        let menu = dock.window_menu_entries();
-        let main = DockFrame {
-            owner: DockWindow::Main,
-            leaves: dock
-                .layout()
-                .leaves
-                .iter()
-                .map(|leaf| dock.leaf(leaf))
-                .collect(),
-            splitters: dock.layout().splitters.clone(),
-            menu: menu.clone(),
-            drop_rect: drag::preview(&dock),
-            avatar: drag::avatar(&dock, main_size),
-        };
-        let floating = dock
-            .floating_panels()
-            .into_iter()
-            .map(|panel| {
-                let title = dock.title_for(&panel);
-                (panel, title)
-            })
-            .collect::<Vec<_>>();
-        (
-            DockSnapshot::capture(&dock),
-            dock.tree().clone(),
-            main,
-            floating,
-        )
-    });
-    let Some((snapshot, tree, main, floating)) = result else {
-        state.synced = None;
-        *world.resource_mut::<DockWindows>() = state;
-        return;
+    let input = sync_session::SyncInput {
+        previous,
+        closed,
+        native_closes,
+        bounds,
+        owners,
+        windows,
+        requests,
+        main_size,
     };
+    state.pending = handle
+        .request_services(
+            move |services| input.project(services),
+            world.resource::<FrameDemand>().waker(),
+        )
+        .map(|reply| PendingSync {
+            inputs,
+            reply: std::sync::Mutex::new(reply),
+        });
+    if state.pending.is_none() {
+        // A closed session cannot service a retry. Its completion wake must
+        // not turn an idle frontend into an endless request loop.
+        state.synced = Some(inputs);
+    }
+    *world.resource_mut::<DockWindows>() = state;
+}
+
+fn apply_projection(
+    world: &mut World,
+    state: &mut DockWindows,
+    inputs: u64,
+    result: sync_session::DockProjection,
+) {
+    let (snapshot, tree, main, floating) = result;
     state.previous = Some(snapshot);
     let removed: Vec<_> = state
         .floating
@@ -307,9 +257,9 @@ fn sync(world: &mut World) {
     dock.main_tree = Some(tree);
     if dock.frames != frames {
         dock.frames = frames;
+        dock.bounds.clear();
         world.resource::<FrameDemand>().request_frame();
     }
-    *world.resource_mut::<DockWindows>() = state;
 }
 
 /// A floating panel window's logical size when it opens, and the smallest it

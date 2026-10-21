@@ -18,14 +18,15 @@ use acacia_window::{WindowCommand, WindowCommands, WindowDescriptor, WindowState
 
 use super::{open_floating_window, sync, DockWindows};
 
-#[allow(dead_code)]
-#[path = "../../../assets/scripts/rust/tests/support/editor.rs"]
-mod driver;
+use crate::test_driver as driver;
+
+mod presentation;
 
 #[test]
 fn a_resized_window_reflows_its_panels_within_one_frame() {
     let (mut app, thread, entity) = driver::service_fixture();
     super::install(&mut app);
+    settle_dock(&mut app.world, &thread.handle());
     driver::run_until_idle(&mut app);
     for scale in [1.0, 2.0] {
         let windows = app.world.resource_mut::<Windows>();
@@ -153,18 +154,18 @@ fn an_unchanged_frame_does_not_ask_the_session_for_the_dock() {
         .resource_mut::<EditorDock>()
         .bounds
         .insert(0, [0.0, 40.0, 1280.0, 680.0]);
-    sync(&mut world);
+    settle_dock(&mut world, &handle);
     assert!(!world.resource::<EditorDock>().frames.is_empty());
-    // The first sync solved the dock for its area, a change the next one
-    // reads back.
-    sync(&mut world);
     // Every round trip publishes the session snapshot.
     let asked = handle.version();
 
     sync(&mut world);
+    // Drain queued work before counting. This barrier publishes one
+    // snapshot; a dock round trip would publish an additional one.
+    handle.with_session(|_| ()).unwrap();
     assert_eq!(
         handle.version(),
-        asked,
+        asked + 1,
         "the frame asked the session for a dock nothing changed"
     );
 
@@ -173,12 +174,22 @@ fn an_unchanged_frame_does_not_ask_the_session_for_the_dock() {
         .bounds
         .insert(0, [0.0, 40.0, 1000.0, 680.0]);
     sync(&mut world);
+    handle.with_session(|_| ()).unwrap();
     assert_eq!(
         handle.version(),
-        asked,
+        asked + 2,
         "a resize needs no session round trip"
     );
     thread.stop().unwrap();
+}
+
+fn settle_dock(world: &mut World, handle: &acacia_editor_host::session_thread::SessionHandle) {
+    for _ in 0..4 {
+        sync(world);
+        handle.with_session(|_| ()).unwrap();
+    }
+    sync(world);
+    assert!(world.resource::<DockWindows>().pending.is_none());
 }
 
 /// A long submitted command, such as an import, holds the session thread. The

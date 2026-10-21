@@ -222,16 +222,54 @@ impl SessionHandle {
         F: FnOnce(&std::rc::Rc<EditorServices>) -> T + Send + 'static,
         T: Send + 'static,
     {
+        let (values, completed) = self.queue_services(job, Waker::noop().clone())?;
+        completed.recv().ok()?;
+        values.try_recv().ok()
+    }
+
+    /// Queue a frontend operation and wake its caller after the reply is ready.
+    pub fn request_services<T, F>(&self, job: F, waker: Waker) -> Option<Receiver<T>>
+    where
+        F: FnOnce(&std::rc::Rc<EditorServices>) -> T + Send + 'static,
+        T: Send + 'static,
+    {
+        self.queue_services(job, waker).map(|(values, _)| values)
+    }
+
+    fn queue_services<T, F>(
+        &self,
+        job: F,
+        waker: Waker,
+    ) -> Option<(Receiver<T>, Receiver<SessionReply>)>
+    where
+        F: FnOnce(&std::rc::Rc<EditorServices>) -> T + Send + 'static,
+        T: Send + 'static,
+    {
         let (produced, values) = mpsc::channel();
-        self.run_state(move |state| {
+        struct Completion<T> {
+            produced: Option<Sender<T>>,
+            waker: Waker,
+        }
+        impl<T> Drop for Completion<T> {
+            fn drop(&mut self) {
+                drop(self.produced.take());
+                self.waker.wake_by_ref();
+            }
+        }
+        let mut completion = Completion {
+            produced: Some(produced),
+            waker,
+        };
+        let completed = self.queue_state(move |state| {
             if let Some(services) = state.services() {
                 let value = job(services);
                 services.session().borrow_mut().publish_snapshot();
-                let _ = produced.send(value);
+                let _ = completion.produced.take().unwrap().send(value);
             }
+            drop(completion);
             EditorHostResponse::success(None)
-        });
-        values.try_recv().ok()
+        })?;
+        Some((values, completed))
     }
 
     /// Report the surface sizes the frontend measured; ticks render at them
@@ -240,7 +278,7 @@ impl SessionHandle {
         &self,
         metrics: crate::render_coordinator::tick::EditorSurfaceMetrics,
     ) {
-        self.run_state(move |state| {
+        let _ = self.queue_state(move |state| {
             state.set_metrics(metrics);
             EditorHostResponse::success(None)
         });
@@ -308,18 +346,22 @@ impl SessionHandle {
     where
         F: FnOnce(&mut SessionState) -> EditorHostResponse + Send + 'static,
     {
+        self.queue_state(job)
+            .and_then(|replies| replies.recv().ok())
+            .unwrap_or_else(Self::closed)
+    }
+
+    fn queue_state<F>(&self, job: F) -> Option<Receiver<SessionReply>>
+    where
+        F: FnOnce(&mut SessionState) -> EditorHostResponse + Send + 'static,
+    {
         let (reply, replies) = mpsc::channel();
-        let queued = self
-            .commands
+        self.commands
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .send(SessionMessage::Run(Box::new(job), reply));
-        if queued.is_err() {
-            return Self::closed();
-        }
-        // An error here means the thread died holding the reply channel, which
-        // is exactly the panic case: report it instead of blocking forever.
-        replies.recv().unwrap_or_else(|_| Self::closed())
+            .send(SessionMessage::Run(Box::new(job), reply))
+            .ok()?;
+        Some(replies)
     }
 
     fn closed() -> SessionReply {
