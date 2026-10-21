@@ -1,7 +1,10 @@
 use super::*;
 use crate::font_system::FontSystem;
+#[cfg(feature = "embedded-font")]
 use crate::preparation::{prepare_inline_fragments, InlineFragment, InlinePreparation};
 
+#[cfg(feature = "embedded-font")]
+mod bold;
 #[cfg(feature = "embedded-font")]
 mod breaking;
 #[cfg(feature = "embedded-font")]

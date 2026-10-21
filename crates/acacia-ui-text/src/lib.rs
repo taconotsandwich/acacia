@@ -14,6 +14,7 @@ pub mod shaped_text;
 pub mod shaper;
 pub mod shelf_packer;
 mod source_spans;
+mod synthesis;
 mod transform;
 
 pub use atlas::{AtlasRegion, GlyphAtlas, GlyphFallback, GlyphKey};
