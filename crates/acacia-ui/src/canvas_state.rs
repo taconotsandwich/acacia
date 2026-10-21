@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use acacia_core::AssetId;
@@ -132,14 +132,21 @@ pub(crate) struct UiPendingPaste {
 pub(crate) struct InlineContextState {
     pub(crate) taffy_node: taffy::NodeId,
     pub(crate) height: f32,
-    pub(crate) max_content_width: f32,
+    pub(crate) max_content_size: [f32; 2],
     pub(crate) intrinsic_size: [f32; 2],
+    pub(crate) input_revision: u64,
+    pub(crate) intrinsic_revision: u64,
+    pub(crate) natural_revision: u64,
+    pub(crate) prepared_revision: u64,
+    pub(crate) depth: usize,
 }
 
 #[derive(Default)]
 pub struct InlineLayoutState {
     pub(crate) contexts: HashMap<u32, InlineContextState>,
     pub(crate) retired_contexts: HashMap<u32, InlineContextState>,
+    pub(crate) order: Vec<u32>,
+    pub(crate) pending_order: HashSet<u32>,
     pub(crate) managed_by: HashMap<u32, u32>,
     pub(crate) box_owner: HashMap<u32, u32>,
     pub(crate) node_boxes: HashMap<u32, LayoutResult>,

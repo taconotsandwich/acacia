@@ -517,6 +517,9 @@ impl MountedUiInstance {
     /// node that changed. The document is read for topology only; the flags are
     /// this instance's.
     pub fn mark_dirty(&mut self, index: u32, flags: DirtyFlags) {
+        if flags.intersects(DirtyFlags::LAYOUT_DIRTY) {
+            self.inline_layout.invalidate_inputs(index);
+        }
         let (dom, nodes) = self.split_mut();
         nodes[index as usize].mark(flags);
         if flags.intersects(DirtyFlags::LAYOUT_DIRTY) {

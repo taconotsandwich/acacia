@@ -168,10 +168,10 @@ pub(super) fn install_context(
         state.shaped_text_atlas_keys.remove(&node);
     }
 
-    state
+    let context = state
         .inline_layout
         .contexts
         .get_mut(&root)
-        .expect("inline context must remain installed")
-        .intrinsic_size = formatted.intrinsic_size;
+        .expect("inline context must remain installed");
+    super::inputs::set_intrinsic(context, formatted.intrinsic_size);
 }

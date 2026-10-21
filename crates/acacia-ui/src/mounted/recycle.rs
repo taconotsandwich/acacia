@@ -74,6 +74,7 @@ impl MountedUiInstance {
         }
         self.gestures.forget_nodes(holds);
         for node in item.root..item.root + item.length {
+            self.inline_layout.invalidate_inputs(node);
             let previous = std::mem::replace(&mut self.nodes[node as usize], MountedNode::new());
             let fresh = &mut self.nodes[node as usize];
             fresh.taffy_node = previous.taffy_node;

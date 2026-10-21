@@ -87,6 +87,7 @@ impl MountedUiInstance {
             .filter(|node| nodes.contains(node) && !discovery.roots.contains(node))
             .collect();
         for node in obsolete {
+            self.inline_layout.pending_order.insert(node);
             super::install::discard_context(self, node);
             let context = self.inline_layout.contexts.remove(&node).unwrap();
             self.layout_tree.set_children(context.taffy_node, &[]);
@@ -100,7 +101,13 @@ impl MountedUiInstance {
                     .remove(&node)
                     .unwrap_or_else(|| context_box(&mut self.layout_tree, node));
                 self.inline_layout.contexts.insert(node, context);
+                self.inline_layout.pending_order.insert(node);
+            } else if self.inline_layout.contexts[&node].depth
+                != super::node_depth(self.view(), node)
+            {
+                self.inline_layout.pending_order.insert(node);
             }
+            self.inline_layout.invalidate_inputs(node);
         }
         self.inline_layout
             .managed_by

@@ -8,10 +8,12 @@ use crate::mounted::{MountedDom, MountedUiInstance};
 mod cache;
 mod format;
 mod geometry;
+mod inputs;
 mod install;
 mod structure;
 
 pub(crate) use cache::FormatCache;
+pub(crate) use inputs::style_changed;
 pub(crate) use install::InstalledContext;
 
 pub(crate) fn build_inline_layout_state(
@@ -68,6 +70,8 @@ pub(crate) fn build_inline_layout_state(
     InlineLayoutState {
         contexts,
         retired_contexts: HashMap::new(),
+        order: Vec::new(),
+        pending_order: discovery.roots,
         managed_by: discovery.managed_by,
         box_owner: discovery.box_owner,
         node_boxes: HashMap::new(),
@@ -89,6 +93,8 @@ pub(crate) fn stage_context(state: &mut MountedUiInstance, element: u32) {
             .remove(&element)
             .unwrap_or_else(|| context_box(&mut state.layout_tree, element));
         state.inline_layout.contexts.insert(element, context);
+        state.inline_layout.invalidate_inputs(element);
+        state.inline_layout.pending_order.insert(element);
     }
 }
 
@@ -99,8 +105,13 @@ fn context_box(layout_tree: &mut LayoutTree, root: u32) -> InlineContextState {
     InlineContextState {
         taffy_node: layout_tree.add_node(inline_context_style(0.0, 0.0, false), root),
         height: 0.0,
-        max_content_width: 0.0,
+        max_content_size: [0.0, 0.0],
         intrinsic_size: [0.0, 0.0],
+        input_revision: 0,
+        intrinsic_revision: 0,
+        natural_revision: 0,
+        prepared_revision: 0,
+        depth: 0,
     }
 }
 
@@ -109,33 +120,43 @@ pub(super) fn prepare_inline_layout_styles(
     font_system: Option<&mut acacia_ui_text::FontSystem>,
     fallback_width: f32,
 ) {
+    inputs::refresh_order(state);
     if let Some(font_system) = font_system {
-        let mut roots: Vec<u32> = state.inline_layout.contexts.keys().copied().collect();
-        roots.sort_by_key(|root| std::cmp::Reverse(node_depth(state.view(), *root)));
-        for root in roots {
+        let roots = std::mem::take(&mut state.inline_layout.order);
+        for &root in &roots {
             // The anonymous box must contribute text width before its flex/grid
             // owner is measured. Measuring only after layout leaves an auto-sized
             // title at zero width and puts all its glyphs after the center point.
-            let measured = cache::formatted(state, root, f32::INFINITY, font_system)
-                .formatted
-                .intrinsic_size;
+            let entry = cache::formatted(state, root, f32::INFINITY, font_system);
+            let (measured, revision) = (entry.formatted.intrinsic_size, entry.revision);
             let context = state.inline_layout.contexts.get_mut(&root).unwrap();
+            if context.prepared_revision == revision && measured[0].is_finite() {
+                continue;
+            }
+            context.prepared_revision = revision;
             let width = measured[0];
-            context.max_content_width = if width.is_finite() {
+            let width = if width.is_finite() {
                 // Taffy rounds boxes to pixels; never round a measured line down
                 // far enough to wrap a word that fitted its intrinsic width.
                 width.ceil()
             } else {
                 fallback_width
             };
-            context.intrinsic_size = [context.max_content_width, measured[1]];
+            if context.max_content_size != [width, measured[1]] {
+                context.max_content_size = [width, measured[1]];
+                context.natural_revision = context
+                    .natural_revision
+                    .checked_add(1)
+                    .expect("inline natural revision exhausted");
+            }
         }
+        state.inline_layout.order = roots;
     }
     for (&root, context) in &state.inline_layout.contexts {
         let fill = inline_context_fills_width(state.style(root));
         state.layout_tree.set_style(
             context.taffy_node,
-            inline_context_style(context.height, context.max_content_width, fill),
+            inline_context_style(context.height, context.max_content_size[0], fill),
         );
     }
 
@@ -163,11 +184,10 @@ pub(super) fn format_inline_layout(
     font_system: &mut acacia_ui_text::FontSystem,
     fallback_width: f32,
 ) -> bool {
-    let mut roots: Vec<u32> = state.inline_layout.contexts.keys().copied().collect();
-    roots.sort_by_key(|root| std::cmp::Reverse(node_depth(state.view(), *root)));
+    let roots = std::mem::take(&mut state.inline_layout.order);
 
     let mut height_changed = false;
-    for root in roots {
+    for &root in &roots {
         let context_node = state.inline_layout.contexts[&root].taffy_node;
         let context_layout = state.layout_tree.layout(context_node);
         let width = if context_layout.width > 0.0 {
@@ -193,9 +213,10 @@ pub(super) fn format_inline_layout(
         }
         state.layout_tree.set_style(
             context.taffy_node,
-            inline_context_style(context.height, context.max_content_width, fill),
+            inline_context_style(context.height, context.max_content_size[0], fill),
         );
     }
+    state.inline_layout.order = roots;
     height_changed
 }
 

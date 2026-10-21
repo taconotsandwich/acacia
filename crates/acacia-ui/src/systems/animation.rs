@@ -141,6 +141,7 @@ pub(crate) fn tick_animations_for_canvas(state: &mut MountedUiInstance, time_sec
         animations,
         layout_tree,
         compositor_opacity,
+        inline_layout,
         ..
     } = state;
     for (&node_idx, mounted) in animations.iter_mut() {
@@ -209,6 +210,7 @@ pub(crate) fn tick_animations_for_canvas(state: &mut MountedUiInstance, time_sec
             node.mark(DirtyFlags::PAINT_DIRTY);
         }
         if any_layout {
+            inline_layout.invalidate_inputs(node_idx);
             node.mark(DirtyFlags::LAYOUT_DIRTY);
             // Layout reads the style, so the interpolated value has to reach
             // it the same way a cascaded one does.

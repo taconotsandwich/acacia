@@ -52,6 +52,7 @@ pub(crate) fn tick_transitions_for_canvas(
         transitions,
         layout_tree,
         compositor_opacity,
+        inline_layout,
         ..
     } = state;
     for (&node_idx, transitions) in transitions.iter_mut() {
@@ -94,6 +95,7 @@ pub(crate) fn tick_transitions_for_canvas(
             node.mark(DirtyFlags::PAINT_DIRTY);
         }
         if any_layout {
+            inline_layout.invalidate_inputs(node_idx);
             node.mark(DirtyFlags::LAYOUT_DIRTY);
             // Also update the taffy style so layout reflects the
             // interpolated value.
