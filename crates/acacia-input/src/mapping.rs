@@ -251,7 +251,7 @@ impl Default for ActionMapSet {
 
 mod resolve;
 pub use resolve::resolve_bindings;
-pub(crate) use resolve::resolve_bindings_for_map_names;
+pub(crate) use resolve::{cancel_inactive_bindings, resolve_bindings_for_map_names};
 
 mod control;
 

@@ -205,6 +205,13 @@ impl IntentLog {
             .unwrap_or_default()
     }
 
+    pub(crate) fn actuated_action_ids(&self) -> impl Iterator<Item = ActionId> + '_ {
+        self.live_values
+            .iter()
+            .filter(|(_, value)| value.actuated)
+            .map(|(id, _)| *id)
+    }
+
     pub(crate) fn set_current_value(
         &mut self,
         action_id: ActionId,

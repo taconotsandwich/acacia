@@ -356,3 +356,53 @@ fn neutral_value(value: &ActionValue) -> ActionValue {
         },
     }
 }
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn cancel_inactive_bindings(
+    action_maps: &ActionMapSet,
+    active_maps: &[String],
+    intent_log: &mut IntentLog,
+    accessibility: &mut AccessibilityState,
+    prev_values: &mut HashMap<ActionId, ActionValue>,
+    interaction_states: &mut HashMap<ActionId, (InteractionDescriptor, Box<dyn Interaction>)>,
+    events: &mut Vec<ActionEvent>,
+    time: f64,
+    frame: u64,
+) {
+    let mut active = Vec::new();
+    action_maps.active_action_ids_for_map_names_into(active_maps, &mut active);
+    let mut tracked: Vec<_> = prev_values.keys().copied().collect();
+    for id in intent_log.actuated_action_ids() {
+        if !tracked.contains(&id) {
+            tracked.push(id);
+        }
+    }
+    let inactive: Vec<_> = tracked
+        .into_iter()
+        .filter(|id| !active.contains(id))
+        .collect();
+    for action_id in inactive {
+        let previous = prev_values
+            .remove(&action_id)
+            .unwrap_or_else(|| intent_log.current_value(action_id, None));
+        let value = neutral_value(&previous);
+        if intent_log.is_pressed(action_id, None) {
+            record_intent(
+                ActionIntent {
+                    action_id,
+                    phase: ActionPhase::Canceled,
+                    value: value.clone(),
+                    timestamp: time,
+                    frame,
+                    consumed: 0,
+                },
+                intent_log,
+                events,
+            );
+        }
+        intent_log.set_current_value(action_id, value, false, frame);
+        interaction_states.remove(&action_id);
+        accessibility.toggle_state.remove(&action_id);
+        accessibility.auto_repeat_timers.remove(&action_id);
+    }
+}

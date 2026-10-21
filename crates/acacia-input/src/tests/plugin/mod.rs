@@ -48,3 +48,5 @@ fn input_poll_drains_pending_providers_without_replacing_existing_ones() {
     assert!(device_types.contains(&"Mouse"));
     assert!(app.world.resource::<PendingInputProviders>().0.is_empty());
 }
+
+include!("inactive_map.rs");

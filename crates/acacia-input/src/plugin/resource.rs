@@ -198,6 +198,7 @@ impl InputResource {
             apply_detected_scheme(detected_scheme, self);
             self.context_stack
                 .active_maps_into(&mut self.scratch.active_maps_owned);
+            self.cancel_inactive_maps();
         }
 
         // 5. Preserve ordered button transitions before their final held state
@@ -267,19 +268,44 @@ impl InputResource {
             self.scratch.consume_all_action_ids.clear();
 
             // 9. Capture a frame snapshot and push to rolling history
-            self.action_maps.active_action_ids_for_map_names_into(
-                &self.scratch.active_maps_owned,
-                &mut self.scratch.active_action_ids,
-            );
-            let snapshot = capture(
-                &self.intent_log,
-                &self.scratch.active_action_ids,
-                self.frame,
-                self.time,
-            );
-            self.push_snapshot(snapshot);
+            self.capture_current_frame();
         }
         Ok(())
+    }
+
+    #[cfg(feature = "action-maps")]
+    fn cancel_inactive_maps(&mut self) {
+        cancel_inactive_bindings(
+            &self.action_maps,
+            &self.scratch.active_maps_owned,
+            &mut self.intent_log,
+            &mut self.accessibility,
+            &mut self.prev_values,
+            &mut self.interaction_states,
+            &mut self.pending_action_events,
+            self.time,
+            self.frame,
+        );
+    }
+
+    #[cfg(feature = "action-maps")]
+    fn capture_current_frame(&mut self) {
+        self.action_maps.active_action_ids_for_map_names_into(
+            &self.scratch.active_maps_owned,
+            &mut self.scratch.active_action_ids,
+        );
+        for event in &self.pending_action_events {
+            if !self.scratch.active_action_ids.contains(&event.action_id) {
+                self.scratch.active_action_ids.push(event.action_id);
+            }
+        }
+        let snapshot = capture(
+            &self.intent_log,
+            &self.scratch.active_action_ids,
+            self.frame,
+            self.time,
+        );
+        self.push_snapshot(snapshot);
     }
 
     /// Advance the input frame from the current raw device state without polling
@@ -316,6 +342,7 @@ impl InputResource {
 
         self.context_stack
             .active_maps_into(&mut self.scratch.active_maps_owned);
+        self.cancel_inactive_maps();
 
         resolve_bindings_for_map_names(
             &self.action_maps,
@@ -345,17 +372,7 @@ impl InputResource {
         }
         self.scratch.consume_all_action_ids.clear();
 
-        self.action_maps.active_action_ids_for_map_names_into(
-            &self.scratch.active_maps_owned,
-            &mut self.scratch.active_action_ids,
-        );
-        let snapshot = capture(
-            &self.intent_log,
-            &self.scratch.active_action_ids,
-            self.frame,
-            self.time,
-        );
-        self.push_snapshot(snapshot);
+        self.capture_current_frame();
     }
 }
 

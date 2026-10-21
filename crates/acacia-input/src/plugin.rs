@@ -19,7 +19,7 @@ use crate::intent_log::IntentLog;
 #[cfg(feature = "action-maps")]
 use crate::interaction::{Interaction, InteractionDescriptor};
 #[cfg(feature = "action-maps")]
-use crate::mapping::{resolve_bindings_for_map_names, ActionMapSet};
+use crate::mapping::{cancel_inactive_bindings, resolve_bindings_for_map_names, ActionMapSet};
 use crate::provider::{InputProvider, InputProviderRegistry, PendingInputProviders, RawInputEvent};
 use crate::raw::RawDeviceState;
 #[cfg(feature = "action-maps")]
