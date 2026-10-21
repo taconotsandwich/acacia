@@ -20,6 +20,11 @@ fields = [
     { name = "range", type = "f32" },
     { name = "inner_angle", type = "f32" },
     { name = "outer_angle", type = "f32" },
+    { name = "casts_shadows", type = "u8" },
+    { name = "contact_shadows", type = "u8" },
+    { name = "angular_diameter", type = "f32" },
+    { name = "source_radius", type = "f32" },
+    { name = "shadow_resolution", type = "u32" },
 ]
 
 [[functions]]

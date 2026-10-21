@@ -29,6 +29,11 @@ fn directional_light_round_trip() {
         range: 0.0,
         inner_angle: 0.0,
         outer_angle: 0.0,
+        casts_shadows: 0,
+        contact_shadows: 1,
+        angular_diameter: 0.53,
+        source_radius: 0.0,
+        shadow_resolution: 512,
     };
 
     let status = unsafe { acacia_light_set(entity, &light as *const FfiLight) };
@@ -43,6 +48,11 @@ fn directional_light_round_trip() {
         range: 0.0,
         inner_angle: 0.0,
         outer_angle: 0.0,
+        casts_shadows: 1,
+        contact_shadows: 0,
+        angular_diameter: 0.53,
+        source_radius: 0.0,
+        shadow_resolution: 1024,
     };
     let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::Ok);
@@ -51,6 +61,10 @@ fn directional_light_round_trip() {
     assert_eq!(out.color_g, 0.9);
     assert_eq!(out.color_b, 0.8);
     assert_eq!(out.intensity, 2.5);
+    assert_eq!(out.casts_shadows, light.casts_shadows);
+    assert_eq!(out.contact_shadows, light.contact_shadows);
+    assert_eq!(out.angular_diameter, light.angular_diameter);
+    assert_eq!(out.shadow_resolution, light.shadow_resolution);
 
     clear_world_ptr();
 }
@@ -71,6 +85,11 @@ fn point_light_round_trip() {
         range: 25.0,
         inner_angle: 0.0,
         outer_angle: 0.0,
+        casts_shadows: 0,
+        contact_shadows: 1,
+        angular_diameter: 0.53,
+        source_radius: 0.15,
+        shadow_resolution: 256,
     };
 
     let status = unsafe { acacia_light_set(entity, &light as *const FfiLight) };
@@ -85,11 +104,20 @@ fn point_light_round_trip() {
         range: 0.0,
         inner_angle: 0.0,
         outer_angle: 0.0,
+        casts_shadows: 1,
+        contact_shadows: 0,
+        angular_diameter: 0.53,
+        source_radius: 0.0,
+        shadow_resolution: 1024,
     };
     let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(out.light_type, FfiLightType::POINT);
     assert_eq!(out.range, 25.0);
+    assert_eq!(out.casts_shadows, light.casts_shadows);
+    assert_eq!(out.contact_shadows, light.contact_shadows);
+    assert_eq!(out.source_radius, light.source_radius);
+    assert_eq!(out.shadow_resolution, light.shadow_resolution);
 
     clear_world_ptr();
 }
@@ -110,6 +138,11 @@ fn spot_light_round_trip() {
         range: 15.0,
         inner_angle: 0.2,
         outer_angle: 0.5,
+        casts_shadows: 0,
+        contact_shadows: 1,
+        angular_diameter: 0.53,
+        source_radius: 0.25,
+        shadow_resolution: 512,
     };
 
     let status = unsafe { acacia_light_set(entity, &light as *const FfiLight) };
@@ -124,6 +157,11 @@ fn spot_light_round_trip() {
         range: 0.0,
         inner_angle: 0.0,
         outer_angle: 0.0,
+        casts_shadows: 1,
+        contact_shadows: 0,
+        angular_diameter: 0.53,
+        source_radius: 0.0,
+        shadow_resolution: 1024,
     };
     let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::Ok);
@@ -131,6 +169,10 @@ fn spot_light_round_trip() {
     assert_eq!(out.inner_angle, 0.2);
     assert_eq!(out.outer_angle, 0.5);
     assert_eq!(out.range, 15.0);
+    assert_eq!(out.casts_shadows, light.casts_shadows);
+    assert_eq!(out.contact_shadows, light.contact_shadows);
+    assert_eq!(out.source_radius, light.source_radius);
+    assert_eq!(out.shadow_resolution, light.shadow_resolution);
 
     clear_world_ptr();
 }
@@ -150,6 +192,11 @@ fn light_set_rejects_invalid_ffi_values() {
         range: 25.0,
         inner_angle: 0.0,
         outer_angle: 0.0,
+        casts_shadows: 1,
+        contact_shadows: 0,
+        angular_diameter: 0.53,
+        source_radius: 0.0,
+        shadow_resolution: 1024,
     };
 
     light.light_type = FfiLightType(255);
@@ -195,6 +242,45 @@ fn light_set_rejects_invalid_ffi_values() {
         StatusCode::InvalidArgument
     );
 
+    light.outer_angle = 0.5;
+    for invalid in [
+        FfiLight {
+            casts_shadows: 2,
+            ..light
+        },
+        FfiLight {
+            contact_shadows: 2,
+            ..light
+        },
+        FfiLight {
+            source_radius: -0.1,
+            ..light
+        },
+        FfiLight {
+            source_radius: f32::NAN,
+            ..light
+        },
+        FfiLight {
+            shadow_resolution: 0,
+            ..light
+        },
+        FfiLight {
+            light_type: FfiLightType::DIRECTIONAL,
+            angular_diameter: 181.0,
+            ..light
+        },
+        FfiLight {
+            light_type: FfiLightType::DIRECTIONAL,
+            angular_diameter: f32::NAN,
+            ..light
+        },
+    ] {
+        assert_eq!(
+            unsafe { acacia_light_set(entity, &invalid) },
+            StatusCode::InvalidArgument
+        );
+    }
+
     clear_world_ptr();
 }
 
@@ -213,6 +299,11 @@ fn light_get_no_component() {
         range: 0.0,
         inner_angle: 0.0,
         outer_angle: 0.0,
+        casts_shadows: 1,
+        contact_shadows: 0,
+        angular_diameter: 0.53,
+        source_radius: 0.0,
+        shadow_resolution: 1024,
     };
     let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::ComponentNotFound);
@@ -249,6 +340,11 @@ fn light_get_dead_entity() {
         range: 0.0,
         inner_angle: 0.0,
         outer_angle: 0.0,
+        casts_shadows: 1,
+        contact_shadows: 0,
+        angular_diameter: 0.53,
+        source_radius: 0.0,
+        shadow_resolution: 1024,
     };
     let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::EntityDead);
@@ -268,6 +364,11 @@ fn light_get_no_world() {
         range: 0.0,
         inner_angle: 0.0,
         outer_angle: 0.0,
+        casts_shadows: 1,
+        contact_shadows: 0,
+        angular_diameter: 0.53,
+        source_radius: 0.0,
+        shadow_resolution: 1024,
     };
     let status = unsafe { acacia_light_get(FfiEntity(1), &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::InternalError);
@@ -308,6 +409,11 @@ fn deferred_light_read_your_writes() {
             range: 5.0,
             inner_angle: 0.0,
             outer_angle: 0.0,
+            casts_shadows: 1,
+            contact_shadows: 0,
+            angular_diameter: 0.53,
+            source_radius: 0.0,
+            shadow_resolution: 1024,
         },
     );
 
@@ -323,6 +429,11 @@ fn deferred_light_read_your_writes() {
         range: 20.0,
         inner_angle: 0.0,
         outer_angle: 0.0,
+        casts_shadows: 0,
+        contact_shadows: 1,
+        angular_diameter: 0.53,
+        source_radius: 0.3,
+        shadow_resolution: 128,
     };
     let status = unsafe { acacia_light_set(entity, &written as *const FfiLight) };
     assert_eq!(status, StatusCode::Ok);
@@ -336,6 +447,11 @@ fn deferred_light_read_your_writes() {
         range: 0.0,
         inner_angle: 0.0,
         outer_angle: 0.0,
+        casts_shadows: 1,
+        contact_shadows: 0,
+        angular_diameter: 0.53,
+        source_radius: 0.0,
+        shadow_resolution: 1024,
     };
     let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::Ok);
@@ -344,6 +460,10 @@ fn deferred_light_read_your_writes() {
         "getter must read its own deferred write"
     );
     assert_eq!(out.range, 20.0);
+    assert_eq!(out.casts_shadows, written.casts_shadows);
+    assert_eq!(out.contact_shadows, written.contact_shadows);
+    assert_eq!(out.source_radius, written.source_radius);
+    assert_eq!(out.shadow_resolution, written.shadow_resolution);
 
     // Live component is untouched (write was only deferred + overlaid).
     let live = world

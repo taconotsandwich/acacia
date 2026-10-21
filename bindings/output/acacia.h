@@ -240,17 +240,6 @@ struct acacia_capsule_collider2_d {
     float radius;
 };
 
-struct acacia_light {
-    acacia_light_type light_type;
-    float color_r;
-    float color_g;
-    float color_b;
-    float intensity;
-    float range;
-    float inner_angle;
-    float outer_angle;
-};
-
 struct acacia_b_vec3 {
     uint8_t x;
     uint8_t y;
@@ -339,6 +328,22 @@ struct acacia_spatial_handle {
 struct acacia_bvh_handle {
     uint32_t index;
     uint32_t generation;
+};
+
+struct acacia_light {
+    acacia_light_type light_type;
+    float color_r;
+    float color_g;
+    float color_b;
+    float intensity;
+    float range;
+    float inner_angle;
+    float outer_angle;
+    uint8_t casts_shadows;
+    uint8_t contact_shadows;
+    float angular_diameter;
+    float source_radius;
+    uint32_t shadow_resolution;
 };
 
 struct acacia_nav_mesh_bake_settings_ffi {

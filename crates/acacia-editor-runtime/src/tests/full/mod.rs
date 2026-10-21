@@ -94,6 +94,7 @@ pub(in crate::full) fn render3d_authoring_world() -> NodeFile {
         acacia_light3d::DirectionalLight3D {
             color: glam::Vec3::new(1.0, 0.9, 0.8),
             intensity: 2.5,
+            ..Default::default()
         },
     );
 

@@ -1,4 +1,5 @@
 using System.Numerics;
+using Color = Acacia.Engine.Mathematics.Color;
 
 using Acacia.Engine.Cameras;
 using Acacia.Engine.Cameras3D;
@@ -329,10 +330,14 @@ public class RenderingApiValidationTests
         var point = new PointLight3D(TestEntity(12));
         var spot = new SpotLight3D(TestEntity(13));
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => directional.ColorR = -0.01f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => directional.Color = new Color(-0.01f, 1f, 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => directional.Intensity = float.NaN);
         Assert.Throws<ArgumentOutOfRangeException>(() => point.Range = 0f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => spot.ColorB = 1.01f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => directional.AngularDiameter = 181f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => directional.ShadowResolution = 0);
+        Assert.Throws<ArgumentOutOfRangeException>(() => point.SourceRadius = -1f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => spot.SourceRadius = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => spot.Color = new Color(1f, 1f, 1.01f));
         Assert.Throws<ArgumentOutOfRangeException>(() => spot.InnerAngle = float.PositiveInfinity);
         Assert.Throws<ArgumentOutOfRangeException>(() => spot.OuterAngle = -0.01f);
     }

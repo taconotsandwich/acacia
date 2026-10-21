@@ -532,6 +532,11 @@ internal struct FfiLight
     public float Range;
     public float InnerAngle;
     public float OuterAngle;
+    public byte CastsShadows;
+    public byte ContactShadows;
+    public float AngularDiameter;
+    public float SourceRadius;
+    public uint ShadowResolution;
 }
 
 #endif

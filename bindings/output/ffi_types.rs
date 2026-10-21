@@ -519,6 +519,11 @@ pub struct FfiLight {
     pub range: f32,
     pub inner_angle: f32,
     pub outer_angle: f32,
+    pub casts_shadows: u8,
+    pub contact_shadows: u8,
+    pub angular_diameter: f32,
+    pub source_radius: f32,
+    pub shadow_resolution: u32,
 }
 
 #[repr(C)]

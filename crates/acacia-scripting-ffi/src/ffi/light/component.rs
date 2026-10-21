@@ -48,6 +48,20 @@ pub(crate) fn validate_light(data: &FfiLight) -> Result<(), StatusCode> {
     require_unit(data.color_g, "light color green")?;
     require_unit(data.color_b, "light color blue")?;
     require_non_negative(data.intensity, "light intensity")?;
+    if data.casts_shadows > 1 || data.contact_shadows > 1 {
+        return invalid_light("light shadow flags must be 0 or 1");
+    }
+    if data.shadow_resolution == 0 {
+        return invalid_light("light shadow resolution must be greater than zero");
+    }
+    if data.light_type == FfiLightType::DIRECTIONAL {
+        require_non_negative(data.angular_diameter, "light angular diameter")?;
+        if data.angular_diameter > 180.0 {
+            return invalid_light("light angular diameter must not exceed 180 degrees");
+        }
+    } else {
+        require_non_negative(data.source_radius, "light source radius")?;
+    }
 
     if data.light_type == FfiLightType::POINT || data.light_type == FfiLightType::SPOT {
         require_positive(data.range, "light range")?;
@@ -76,6 +90,11 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             range: 0.0,
             inner_angle: 0.0,
             outer_angle: 0.0,
+            casts_shadows: u8::from(dl.casts_shadows),
+            contact_shadows: u8::from(dl.contact_shadows),
+            angular_diameter: dl.angular_diameter,
+            source_radius: 0.0,
+            shadow_resolution: dl.shadow_resolution,
         });
     }
     if let Some(pl) = world.get_component::<acacia_light3d::PointLight3D>(entity) {
@@ -88,6 +107,11 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             range: pl.range,
             inner_angle: 0.0,
             outer_angle: 0.0,
+            casts_shadows: u8::from(pl.casts_shadows),
+            contact_shadows: u8::from(pl.contact_shadows),
+            angular_diameter: 0.0,
+            source_radius: pl.source_radius,
+            shadow_resolution: pl.shadow_resolution,
         });
     }
     if let Some(sl) = world.get_component::<acacia_light3d::SpotLight3D>(entity) {
@@ -100,6 +124,11 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             range: sl.range,
             inner_angle: sl.inner_angle,
             outer_angle: sl.outer_angle,
+            casts_shadows: u8::from(sl.casts_shadows),
+            contact_shadows: u8::from(sl.contact_shadows),
+            angular_diameter: 0.0,
+            source_radius: sl.source_radius,
+            shadow_resolution: sl.shadow_resolution,
         });
     }
     None
@@ -119,6 +148,10 @@ pub(crate) fn write_light(
             acacia_light3d::DirectionalLight3D {
                 color,
                 intensity: data.intensity,
+                casts_shadows: data.casts_shadows != 0,
+                contact_shadows: data.contact_shadows != 0,
+                angular_diameter: data.angular_diameter,
+                shadow_resolution: data.shadow_resolution,
             },
         );
     } else if data.light_type == FfiLightType::POINT {
@@ -128,6 +161,10 @@ pub(crate) fn write_light(
                 color,
                 intensity: data.intensity,
                 range: data.range,
+                casts_shadows: data.casts_shadows != 0,
+                contact_shadows: data.contact_shadows != 0,
+                source_radius: data.source_radius,
+                shadow_resolution: data.shadow_resolution,
             },
         );
     } else if data.light_type == FfiLightType::SPOT {
@@ -139,6 +176,10 @@ pub(crate) fn write_light(
                 range: data.range,
                 inner_angle: data.inner_angle,
                 outer_angle: data.outer_angle,
+                casts_shadows: data.casts_shadows != 0,
+                contact_shadows: data.contact_shadows != 0,
+                source_radius: data.source_radius,
+                shadow_resolution: data.shadow_resolution,
             },
         );
     }

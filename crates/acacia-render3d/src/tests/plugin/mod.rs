@@ -132,6 +132,10 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         DirectionalLight3D {
             color: Vec3::new(1.0, 0.95, 0.9),
             intensity: 2.0,
+            casts_shadows: false,
+            contact_shadows: true,
+            angular_diameter: 0.8,
+            shadow_resolution: 512,
         },
     );
     app.world.add_component(
@@ -140,6 +144,10 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
             color: Vec3::new(0.2, 0.4, 1.0),
             intensity: 500.0,
             range: 12.0,
+            source_radius: 0.15,
+            contact_shadows: true,
+            shadow_resolution: 256,
+            ..Default::default()
         },
     );
     app.world.add_component(
@@ -150,6 +158,10 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
             range: 20.0,
             inner_angle: 0.2,
             outer_angle: 0.6,
+            casts_shadows: false,
+            source_radius: 0.25,
+            shadow_resolution: 128,
+            ..Default::default()
         },
     );
 
@@ -220,4 +232,26 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .world
         .get_component::<SpotLight3D>(loaded)
         .is_some());
+    let sun = loaded_app
+        .world
+        .get_component::<DirectionalLight3D>(loaded)
+        .unwrap();
+    assert!(!sun.casts_shadows);
+    assert!(sun.contact_shadows);
+    assert_eq!(sun.angular_diameter, 0.8);
+    assert_eq!(sun.shadow_resolution, 512);
+    let point = loaded_app
+        .world
+        .get_component::<PointLight3D>(loaded)
+        .unwrap();
+    assert!(point.contact_shadows);
+    assert_eq!(point.source_radius, 0.15);
+    assert_eq!(point.shadow_resolution, 256);
+    let spot = loaded_app
+        .world
+        .get_component::<SpotLight3D>(loaded)
+        .unwrap();
+    assert!(!spot.casts_shadows);
+    assert_eq!(spot.source_radius, 0.25);
+    assert_eq!(spot.shadow_resolution, 128);
 }
