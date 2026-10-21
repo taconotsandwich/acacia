@@ -169,7 +169,7 @@ pub(super) fn compile_embedded_host_runtime(
         super::runtime_cache::engine_source_cache(&host_dir.join("target"), &workspace_root())?;
     let EmbeddedHostCargoLayout {
         cargo_artifact_dir,
-        target_args,
+        target_args: _,
     } = embedded_host_cargo_layout(
         &host_target_dir,
         target_triple,
@@ -179,43 +179,14 @@ pub(super) fn compile_embedded_host_runtime(
 
     remove_runtime_build_receipt(&ctx.build_dir)?;
 
-    let mut command = std::process::Command::new("cargo");
-    acacia_engine_identity::capture::configure(&mut command, &ctx.engine_identity)
-        .map_err(CliError::Other)?;
-    command
-        .arg(runtime_cargo_subcommand(ctx.target)?)
-        .arg("--locked")
-        .arg("--manifest-path")
-        .arg(host_dir.join("Cargo.toml"))
-        .args(runtime_cargo_target_args(ctx.target)?);
-    if uses_host_default_layout {
-        command.env_remove("CARGO_BUILD_TARGET");
-    } else {
-        command.args(target_args.expect("explicit-target layout must include --target"));
-    }
-    command
-        .arg("--profile")
-        .arg(ctx.profile.cargo_profile())
-        .arg("--target-dir")
-        .arg(&host_target_dir);
-    append_explicit_jobs(&mut command);
-    command.env_remove("ACACIA_SERVER");
-    if ctx.is_server() {
-        command.env("ACACIA_SERVER", "1");
-    }
-    if let Some(shader_library) = shader_library {
-        command.env("ACACIA_SHADER_LIBRARY_PATH", shader_library);
-    }
-    // Keep native host toolchain wiring shared with the ordinary runtime build.
-    configure_runtime_build_env(ctx.target, target_triple, &mut command)?;
-    // A project with a native plugin ships this embedded host as its game
-    // executable, so it must honor the same build-std knobs as the ordinary
-    // runtime. Recompiling std requires an explicit target, which selects the
-    // triple-qualified artifact layout above.
-    apply_runtime_build_config(ctx, &mut command);
-    if ctx.profile == BuildProfile::Release {
-        super::release_paths::apply(&ctx.project_dir, &ctx.resolved_target.triple, &mut command);
-    }
+    let mut command = host_command(
+        ctx,
+        &workspace_root(),
+        &host_dir,
+        &host_target_dir,
+        uses_host_default_layout,
+        shader_library,
+    )?;
 
     let output = ctx.run_command(&mut command, "embedded host cargo build")?;
     if !output.status.success() {
@@ -512,3 +483,59 @@ pub(super) fn copy_workspace_cargo_lock(host_dir: &Path) -> Result<(), CliError>
 #[cfg(test)]
 #[path = "../tests/build/embedded_host/mod.rs"]
 mod tests;
+
+fn host_command(
+    ctx: &BuildContext,
+    engine_root: &Path,
+    host_dir: &Path,
+    host_target_dir: &Path,
+    uses_host_default_layout: bool,
+    shader_library: Option<&Path>,
+) -> Result<std::process::Command, CliError> {
+    let target_triple = ctx.rust_target();
+    let mut command = std::process::Command::new("cargo");
+    acacia_engine_identity::capture::configure(&mut command, &ctx.engine_identity)
+        .map_err(CliError::Other)?;
+    command
+        .arg(runtime_cargo_subcommand(ctx.target)?)
+        .arg("--locked")
+        .arg("--manifest-path")
+        .arg(host_dir.join("Cargo.toml"))
+        .args(runtime_cargo_target_args(ctx.target)?);
+    if uses_host_default_layout {
+        command.env_remove("CARGO_BUILD_TARGET");
+    } else {
+        command.arg("--target").arg(target_triple);
+    }
+    command
+        .arg("--profile")
+        .arg(ctx.profile.cargo_profile())
+        .arg("--target-dir")
+        .arg(host_target_dir);
+    append_explicit_jobs(&mut command);
+    command.env_remove("ACACIA_SERVER");
+    if ctx.is_server() {
+        command.env("ACACIA_SERVER", "1");
+    }
+    if let Some(shader_library) = shader_library {
+        command.env("ACACIA_SHADER_LIBRARY_PATH", shader_library);
+    }
+    // Keep native host toolchain wiring shared with the ordinary runtime build.
+    configure_runtime_build_env(ctx.target, target_triple, &mut command)?;
+    // A project with a native plugin ships this embedded host as its game
+    // executable, so it must honor the same build-std knobs as the ordinary
+    // runtime. Recompiling std requires an explicit target, which selects the
+    // triple-qualified artifact layout above.
+    apply_runtime_build_config(ctx, &mut command);
+    if ctx.profile == BuildProfile::Release {
+        super::release_paths::apply(&ctx.project_dir, &ctx.resolved_target.triple, &mut command);
+    }
+
+    acacia_engine_identity::toolchain::configure(&mut command, engine_root)
+        .map_err(CliError::Other)?;
+    Ok(command)
+}
+
+#[cfg(test)]
+#[path = "../tests/build/embedded_host/toolchain.rs"]
+mod toolchain_tests;

@@ -165,8 +165,14 @@ impl ProjectImageBuild {
             deadline,
             should_cancel,
         )?;
-        let engine_source =
-            EngineSource::resolve(&root, plugins, options, deadline, should_cancel)?;
+        let engine_source = EngineSource::resolve(
+            &project_root,
+            &root,
+            plugins,
+            options,
+            deadline,
+            should_cancel,
+        )?;
         let engine_root = engine_source.root.clone();
         let engine_identity = engine_source.identity.clone();
         let (manifest, main) = render(&engine_root, plugins, server, mode, tests)?;
@@ -224,6 +230,7 @@ impl ProjectImageBuild {
         if self.server {
             command.env("ACACIA_SERVER", "1");
         }
+        acacia_engine_identity::toolchain::configure(&mut command, &self.engine_root)?;
         Ok(command)
     }
 
@@ -431,3 +438,7 @@ mod tests;
 #[cfg(test)]
 #[path = "../tests/native_plugins/play_image_lockfile.rs"]
 mod lockfile_tests;
+
+#[cfg(test)]
+#[path = "../tests/native_plugins/play_image/toolchain.rs"]
+mod toolchain_tests;

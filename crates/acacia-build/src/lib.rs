@@ -16,3 +16,7 @@ pub use platform::{
     BuildProfile, ManagedHostMode, ManagedRuntimeRequest, PlatformError, ResolvedBuildTarget,
     TargetPlatform,
 };
+
+#[cfg(test)]
+#[path = "tests/toolchain_support.rs"]
+mod toolchain_test_support;

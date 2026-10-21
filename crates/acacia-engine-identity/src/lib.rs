@@ -10,6 +10,9 @@ pub use identity::EngineBuildIdentity;
 #[cfg(feature = "capture")]
 pub mod capture;
 
+#[cfg(feature = "capture")]
+pub mod toolchain;
+
 pub const ENGINE_IDENTITY_FILE: &str = "engine-build.json";
 pub const ENGINE_IDENTITY_ENV: &str = "ACACIA_ENGINE_IDENTITY";
 pub const ENGINE_VERSION: &str = env!("ACACIA_ENGINE_VERSION");

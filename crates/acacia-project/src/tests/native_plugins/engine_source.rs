@@ -56,6 +56,7 @@ fn graph(
 ) -> Metadata {
     resolve_script_graph(
         root,
+        &engine.root,
         &engine.root.join("Cargo.lock"),
         std::slice::from_ref(plugin),
         ProjectImageBuildOptions {

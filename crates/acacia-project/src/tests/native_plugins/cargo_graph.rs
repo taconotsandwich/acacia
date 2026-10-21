@@ -79,8 +79,15 @@ fn non_utf8_cargo_manifests_are_rejected_without_running_cargo() {
         carries_rust_scripts: false,
         features: Default::default(),
     };
-    let error =
-        super::resolve(&plugin, "x86_64-unknown-linux-gnu", false, None, &|| false).unwrap_err();
+    let error = super::resolve(
+        std::path::Path::new("."),
+        &plugin,
+        "x86_64-unknown-linux-gnu",
+        false,
+        None,
+        &|| false,
+    )
+    .unwrap_err();
     assert!(
         matches!(error, NativePluginError::ScriptDependencies { message, .. }
         if message.contains("Cargo manifest path is not UTF-8"))

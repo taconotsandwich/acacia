@@ -190,15 +190,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
                     .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Acquire))
             },
         )?;
-        let mut command = std::process::Command::new("cargo");
-        command
-            .arg("build")
-            .arg("--target")
-            .arg(&target_triple)
-            .current_dir(crate_dir);
-        super::cargo_jobs::append_explicit_jobs(&mut command);
-        plugin.configure_build(&mut command, ctx.is_server());
-        configure_runtime_build_env(ctx.target, &target_triple, &mut command)?;
+        let mut command = plugin_command(ctx, &workspace_root(), &plugin, &target_triple)?;
         let output = ctx.run_command(&mut command, &format!("build native plugin '{key}'"))?;
         if !output.status.success() {
             return Err(CliError::Other(format!(
@@ -507,3 +499,27 @@ fn engine_checkout_of(crate_dir: &Path) -> PathBuf {
 fn canonical(path: &Path) -> PathBuf {
     std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
+
+fn plugin_command(
+    ctx: &BuildContext,
+    engine_root: &Path,
+    plugin: &acacia_project::native_plugins::ResolvedNativePlugin,
+    target_triple: &str,
+) -> Result<std::process::Command, CliError> {
+    let mut command = std::process::Command::new("cargo");
+    command
+        .arg("build")
+        .arg("--target")
+        .arg(target_triple)
+        .current_dir(&plugin.crate_dir);
+    super::cargo_jobs::append_explicit_jobs(&mut command);
+    plugin.configure_build(&mut command, ctx.is_server());
+    configure_runtime_build_env(ctx.target, target_triple, &mut command)?;
+    acacia_engine_identity::toolchain::configure(&mut command, engine_root)
+        .map_err(CliError::Other)?;
+    Ok(command)
+}
+
+#[cfg(test)]
+#[path = "../tests/build/native_plugins/toolchain.rs"]
+mod toolchain_tests;

@@ -88,12 +88,12 @@ pub fn build(
         .map_err(|error| error.to_string())?;
     std::fs::copy(engine.join("Cargo.lock"), source.join("Cargo.lock"))
         .map_err(|error| error.to_string())?;
-    let mut metadata = command(&source);
+    let mut metadata = command(&source, &engine)?;
     metadata.args(["metadata", "--format-version", "1"]);
     let output = run(&mut metadata, should_cancel)?;
     let graph: Metadata = serde_json::from_slice(&output).map_err(|error| error.to_string())?;
     reject_game_dependencies(&project, manifest, &graph)?;
-    let mut cargo = command(&source);
+    let mut cargo = command(&source, &engine)?;
     cargo
         .arg("build")
         .arg("--target-dir")
@@ -178,13 +178,14 @@ fn game_identities(project: &Path, manifest: &ProjectManifest) -> Result<Vec<Pat
     Ok(games)
 }
 
-fn command(source: &Path) -> Command {
+fn command(source: &Path, engine: &Path) -> Result<Command, String> {
     let mut command = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
     command
         .current_dir(source)
         .env_remove("CARGO_BUILD_TARGET")
         .env_remove("ACACIA_SERVER");
-    command
+    acacia_engine_identity::toolchain::configure(&mut command, engine)?;
+    Ok(command)
 }
 
 fn run(
@@ -337,3 +338,7 @@ fn reject_game_dependencies(
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "../tests/native_plugins/editor_image/toolchain.rs"]
+mod toolchain_tests;

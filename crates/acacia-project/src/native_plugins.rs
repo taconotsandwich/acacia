@@ -99,6 +99,8 @@ pub struct HostPluginArtifact {
 pub enum NativePluginError {
     #[error(transparent)]
     Process(#[from] acacia_process_supervisor::ProcessRunError),
+    #[error("select engine Rust toolchain: {0}")]
+    Toolchain(String),
     #[error("native plugin '{plugin}': failed to resolve script dependencies: {message}")]
     ScriptDependencies { plugin: String, message: String },
     #[error(
@@ -255,8 +257,14 @@ pub fn resolve_native_plugins_for_target(
     let project_dir = resolve_project_dir(project_dir)?;
     let mut plugins = resolve_native_plugins_at(&project_dir, manifest, true)?;
     for plugin in &mut plugins {
-        let (scripts, workspace_root) =
-            cargo_graph::resolve(plugin, target, server, deadline, should_cancel)?;
+        let (scripts, workspace_root) = cargo_graph::resolve(
+            &project_dir,
+            plugin,
+            target,
+            server,
+            deadline,
+            should_cancel,
+        )?;
         plugin.carries_rust_scripts = scripts;
         plugin.workspace_root = workspace_root.into_std_path_buf();
     }
@@ -384,18 +392,7 @@ pub fn prepare_host_importer_artifacts(
         )?;
 
         let target_dir = plugin_cache_dir.join("target");
-        let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
-        let mut command = Command::new(cargo);
-        command
-            .arg("build")
-            .arg("--manifest-path")
-            .arg(plugin.crate_dir.join("Cargo.toml"))
-            .arg("--target")
-            .arg(&host_target)
-            .arg("--target-dir")
-            .arg(&target_dir)
-            .current_dir(&plugin.crate_dir);
-        plugin.configure_build(&mut command, role == HostPluginRole::Server);
+        let mut command = importer_command(&project_dir, &plugin, &host_target, &target_dir, role)?;
         let output = acacia_process_supervisor::run_captured(
             &mut command,
             "build native importer",
@@ -601,3 +598,31 @@ fn validate_host_target(host_target: &str) -> Result<(), NativePluginError> {
 #[cfg(test)]
 #[path = "tests/native_plugins/mod.rs"]
 mod tests;
+
+fn importer_command(
+    project_dir: &Path,
+    plugin: &ResolvedNativePlugin,
+    host_target: &str,
+    target_dir: &Path,
+    role: HostPluginRole,
+) -> Result<Command, NativePluginError> {
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
+    let mut command = Command::new(cargo);
+    command
+        .arg("build")
+        .arg("--manifest-path")
+        .arg(plugin.crate_dir.join("Cargo.toml"))
+        .arg("--target")
+        .arg(host_target)
+        .arg("--target-dir")
+        .arg(target_dir)
+        .current_dir(&plugin.crate_dir);
+    plugin.configure_build(&mut command, role == HostPluginRole::Server);
+    acacia_engine_identity::toolchain::configure(&mut command, &project_dir.join("engine"))
+        .map_err(NativePluginError::Toolchain)?;
+    Ok(command)
+}
+
+#[cfg(test)]
+#[path = "tests/native_plugins/toolchain.rs"]
+mod toolchain_tests;

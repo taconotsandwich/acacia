@@ -1,6 +1,5 @@
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
-    ffi::OsString,
     path::Path,
     process::Command,
 };
@@ -21,24 +20,26 @@ pub(super) fn plugin_target_directory(
 ) -> Result<Utf8PathBuf, CliError> {
     let crate_dir = cargo_path(&plugin.crate_dir)?;
     let mut command = plugin_metadata_command(
+        &super::workspace_root(),
         crate_dir,
         &plugin.cargo_manifest,
         &plugin.features,
         target_triple,
         server,
-    );
+    )?;
     plugin_target_directory_from_command(ctx, crate_dir, &plugin.package_name, &mut command)
 }
 
 fn plugin_metadata_command(
+    engine_root: &Path,
     crate_dir: &Utf8Path,
     cargo_manifest: &toml::Value,
     features: &acacia_project::native_plugin_features::NativePluginFeatures,
     target_triple: &str,
     server: bool,
-) -> Command {
+) -> Result<Command, CliError> {
     let manifest_path = crate_dir.join("Cargo.toml");
-    let mut command = cargo_metadata_command(&manifest_path, target_triple);
+    let mut command = cargo_metadata_command(engine_root, &manifest_path, target_triple)?;
     command.current_dir(crate_dir);
     acacia_project::native_plugins::configure_native_plugin_build(
         &mut command,
@@ -46,7 +47,7 @@ fn plugin_metadata_command(
         features,
         server,
     );
-    command
+    Ok(command)
 }
 
 fn plugin_target_directory_from_command(
@@ -73,7 +74,11 @@ pub(super) fn validate_generated_host_graph(
     host_manifest_path: &Path,
 ) -> Result<(), CliError> {
     let host_manifest_path = cargo_path(host_manifest_path)?;
-    let mut command = cargo_metadata_command(host_manifest_path, ctx.rust_target());
+    let mut command = cargo_metadata_command(
+        &super::workspace_root(),
+        host_manifest_path,
+        ctx.rust_target(),
+    )?;
     let metadata = run_cargo_metadata(ctx, &mut command, "generated release host graph")?;
     package_id(&metadata, host_manifest_path, "acacia-runtime-host")?;
     let mut graph = release_graph_from_cargo_tree(ctx, host_manifest_path, ctx.rust_target())?;
@@ -92,8 +97,12 @@ fn cargo_path(path: &Path) -> Result<&Utf8Path, CliError> {
         .ok_or_else(|| CliError::Other(format!("Cargo path is not UTF-8: {path:?}")))
 }
 
-fn cargo_metadata_command(manifest_path: &Utf8Path, target_triple: &str) -> Command {
-    let mut command = cargo_command();
+fn cargo_metadata_command(
+    engine_root: &Path,
+    manifest_path: &Utf8Path,
+    target_triple: &str,
+) -> Result<Command, CliError> {
+    let mut command = cargo_command(engine_root)?;
     command
         .arg("metadata")
         .arg("--format-version")
@@ -102,12 +111,14 @@ fn cargo_metadata_command(manifest_path: &Utf8Path, target_triple: &str) -> Comm
         .arg(manifest_path)
         .arg("--filter-platform")
         .arg(target_triple);
-    command
+    Ok(command)
 }
 
-fn cargo_command() -> Command {
-    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
-    Command::new(cargo)
+fn cargo_command(engine_root: &Path) -> Result<Command, CliError> {
+    let mut command = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
+    acacia_engine_identity::toolchain::configure(&mut command, engine_root)
+        .map_err(CliError::Other)?;
+    Ok(command)
 }
 
 fn release_graph_from_cargo_tree(
@@ -116,20 +127,7 @@ fn release_graph_from_cargo_tree(
     target_triple: &str,
 ) -> Result<ReleaseGraph, CliError> {
     let description = "generated release host graph";
-    let mut command = cargo_command();
-    command
-        .arg("tree")
-        .arg("--manifest-path")
-        .arg(manifest_path)
-        .arg("--target")
-        .arg(target_triple)
-        .arg("--edges")
-        .arg("normal")
-        .arg("--prefix")
-        .arg("none")
-        .arg("--locked")
-        .arg("--format")
-        .arg("{p}\t{f}");
+    let mut command = tree_command(&super::workspace_root(), manifest_path, target_triple)?;
     let output = ctx.run_command(&mut command, "resolve dependency graph with cargo tree")?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -421,3 +419,29 @@ fn no_std_graph_error(finding: &str) -> Result<(), CliError> {
 #[cfg(test)]
 #[path = "../tests/build/cargo_graph/mod.rs"]
 mod tests;
+
+fn tree_command(
+    engine_root: &Path,
+    manifest_path: &Utf8Path,
+    target_triple: &str,
+) -> Result<Command, CliError> {
+    let mut command = cargo_command(engine_root)?;
+    command
+        .arg("tree")
+        .arg("--manifest-path")
+        .arg(manifest_path)
+        .arg("--target")
+        .arg(target_triple)
+        .arg("--edges")
+        .arg("normal")
+        .arg("--prefix")
+        .arg("none")
+        .arg("--locked")
+        .arg("--format")
+        .arg("{p}\t{f}");
+    Ok(command)
+}
+
+#[cfg(test)]
+#[path = "../tests/build/cargo_graph/toolchain.rs"]
+mod toolchain_tests;

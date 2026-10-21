@@ -32,6 +32,7 @@ impl EngineSource {
     }
 
     pub(super) fn resolve(
+        project_root: &Path,
         build_root: &Path,
         plugins: &[ResolvedNativePlugin],
         options: ProjectImageBuildOptions<'_>,
@@ -44,6 +45,7 @@ impl EngineSource {
         } else {
             Some(resolve_script_graph(
                 build_root,
+                &project_root.join("engine"),
                 &editor.join("Cargo.lock"),
                 plugins,
                 options,
@@ -108,6 +110,7 @@ mod tests;
 
 fn resolve_script_graph(
     build_root: &Path,
+    engine_root: &Path,
     engine_lock: &Path,
     plugins: &[ResolvedNativePlugin],
     options: ProjectImageBuildOptions<'_>,
@@ -152,23 +155,7 @@ fn resolve_script_graph(
             super::rustc_host_target(deadline, should_cancel).map_err(|error| error.to_string())?
         }
     };
-    let mut command = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
-    command
-        .args([
-            "metadata",
-            "--format-version",
-            "1",
-            "--filter-platform",
-            &target,
-        ])
-        .arg("--manifest-path")
-        .arg(probe.join("Cargo.toml"))
-        .current_dir(&probe)
-        .env_remove("CARGO_BUILD_TARGET")
-        .env_remove("ACACIA_SERVER");
-    if options.server {
-        command.env("ACACIA_SERVER", "1");
-    }
+    let mut command = metadata_command(engine_root, &probe, &target, options.server)?;
     let output = acacia_process_supervisor::run_captured(
         &mut command,
         "resolve project script engine",
@@ -257,3 +244,34 @@ fn select_root(metadata: &Metadata, editor: &Path) -> Result<PathBuf, String> {
     }
     Ok(selected)
 }
+
+fn metadata_command(
+    engine_root: &Path,
+    probe: &Path,
+    target: &str,
+    server: bool,
+) -> Result<Command, PlayImageBuildError> {
+    let mut command = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
+    command
+        .args([
+            "metadata",
+            "--format-version",
+            "1",
+            "--filter-platform",
+            target,
+        ])
+        .arg("--manifest-path")
+        .arg(probe.join("Cargo.toml"))
+        .current_dir(probe)
+        .env_remove("CARGO_BUILD_TARGET")
+        .env_remove("ACACIA_SERVER");
+    if server {
+        command.env("ACACIA_SERVER", "1");
+    }
+    acacia_engine_identity::toolchain::configure(&mut command, engine_root)?;
+    Ok(command)
+}
+
+#[cfg(test)]
+#[path = "../tests/native_plugins/engine_source/toolchain.rs"]
+mod toolchain_tests;
