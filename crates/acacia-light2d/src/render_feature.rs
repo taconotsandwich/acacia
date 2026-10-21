@@ -75,6 +75,9 @@ impl RenderFeature for LightRenderFeature2D {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
+        if !graph.has_resource("sprite_color") || !graph.has_resource("sprite_normal") {
+            return;
+        }
         let format = if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
             acacia_render::graph_output_format(graph, world).unwrap_or_else(|| {
                 world

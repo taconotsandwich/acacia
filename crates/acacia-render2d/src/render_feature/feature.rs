@@ -205,10 +205,12 @@ impl RenderFeature for RenderFeature2D {
         let target = PipelineSlot::Color(self.target.to_string());
         match self.layer {
             Render2DLayer::World3D => vec![target],
-            Render2DLayer::All | Render2DLayer::Camera2D => vec![
-                target,
-                PipelineSlot::Color(SPRITE_NORMAL_TARGET.to_string()),
-            ],
+            Render2DLayer::All | Render2DLayer::Camera2D => {
+                let outputs = vec![target, PipelineSlot::Color(SPRITE_NORMAL_TARGET.to_string())];
+                #[cfg(feature = "lighting-2d")]
+                let outputs = outputs.into_iter().chain([PipelineSlot::Color(acacia_light2d::SHADOW_MAP_2D_NAME.into())]).collect();
+                outputs
+            }
         }
     }
 
@@ -218,13 +220,17 @@ impl RenderFeature for RenderFeature2D {
             .map(|settings| *settings)
             .unwrap_or_default();
         let view = render2d_view(world).filter(|view| self.layer.draws(view));
-        if self.layer == Render2DLayer::World3D && view.is_none() {
+        if self.layer != Render2DLayer::All && view.is_none() {
             return;
         }
         let format = render2d_target_format(world, graph, &settings, &self.target);
         // 2D lighting composites onto the tone-mapped image, so it cannot
         // light the sprites drawn among a 3D camera's meshes before that.
         let lit = self.layer != Render2DLayer::World3D && light2d_active(world);
+        #[cfg(feature = "lighting-2d")]
+        if lit {
+            acacia_light2d::ShadowRenderFeature2D.build(graph, world);
+        }
         // The lighting pass lights the sprites in linear light and stores
         // them in the display image it composites them onto.
         let space = if lit {

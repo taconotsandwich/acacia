@@ -246,19 +246,25 @@ fn a_lit_camera2d_chain_lights_its_sprites_into_the_frame() {
         .expect("a Camera2D chain")
         .feature_info();
     let ids: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
-    assert_eq!(
-        ids,
-        vec![
-            "acacia::light2d::shadow",
-            "acacia::render2d",
-            "acacia::light2d"
-        ]
-    );
-    assert!(info[1]
+    assert_eq!(ids, vec!["acacia::render2d", "acacia::light2d"]);
+    assert!(info[0]
         .produces
         .contains(&PipelineSlot::Color(SPRITE_COLOR_TARGET.to_string())));
+    assert!(info[0].produces.contains(&PipelineSlot::Color(
+        acacia_light2d::SHADOW_MAP_2D_NAME.into()
+    )));
     assert_eq!(
-        info[2].produces,
+        info[1].produces,
         vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.to_string())]
     );
+    let pipeline = renderers.kind_pipeline(CameraSourceKind::Camera2D).unwrap();
+    assert!(pipeline.validate().is_ok());
+    let mut graph = acacia_render::RenderGraph::new(64, 64);
+    pipeline.build_graph(&mut graph, &app.world);
+    graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
+    let compiled = graph
+        .compile()
+        .expect("the lit sprite output consumes its shadow map");
+    let passes = acacia_render::debug::compiled_pass_names(&graph, &compiled);
+    assert_eq!(passes, ["shadow2d", "render2d_forward", "light2d"]);
 }

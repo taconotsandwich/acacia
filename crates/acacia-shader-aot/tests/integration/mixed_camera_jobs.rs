@@ -24,6 +24,7 @@ use glam::{Quat, Vec2, Vec3};
 
 mod decals;
 mod emissive;
+mod lighting;
 mod multisampling;
 mod viewports;
 use multisampling::check_same_under_4x;
