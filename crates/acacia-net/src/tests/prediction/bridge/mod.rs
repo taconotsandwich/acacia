@@ -104,3 +104,46 @@ fn first_input_is_replayed_until_acknowledged() {
         BridgeState { x: 5 }
     );
 }
+
+#[test]
+fn disconnect_clears_acks_arriving_in_the_same_frame_in_either_plugin_order() {
+    use crate::core::error::DisconnectReason;
+    use crate::core::net::NetEvent;
+    use crate::prediction::plugin::PredictionPlugin;
+
+    for prediction_first in [true, false] {
+        let mut app = App::new();
+        let entity = app.world.spawn();
+        let server = ConnectionId(1);
+        let prediction = PredictionPlugin::new(BridgeState { x: 0 }, || BridgeInput { dx: 0 })
+            .with_server(server);
+        let bridge = PredictionReplicationBridge::new(entity, |_, _| None::<BridgeState>);
+        if prediction_first {
+            app.add_plugin(prediction);
+            app.add_plugin(bridge);
+        } else {
+            app.add_plugin(bridge);
+            app.add_plugin(prediction);
+        }
+        let inbox = NetInbox::<PredictionInputAck>::new();
+        inbox.handle().lock().unwrap().push_back(NetIncoming {
+            from: server,
+            channel: ChannelKind::Unreliable,
+            message: PredictionInputAck {
+                last_processed_input: InputSeq(501),
+            },
+        });
+        app.add_resource(inbox);
+        app.world.resource_mut::<LatestProcessedInput>().seq = Some(InputSeq(500));
+        app.world.register_event::<NetEvent>();
+        app.world.send_event(NetEvent::Disconnected {
+            conn: server,
+            reason: DisconnectReason::RemoteClose,
+        });
+
+        app.update();
+
+        assert_eq!(app.world.resource::<LatestProcessedInput>().seq, None);
+        assert_eq!(app.world.resource::<PredictionConfig>().server_conn, None);
+    }
+}

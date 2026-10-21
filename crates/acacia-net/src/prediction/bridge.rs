@@ -263,11 +263,13 @@ where
         // EarlyUpdate: drain inbound PredictionInputAck into the stash.
         app.add_exclusive_system_to_set(
             Phase::EarlyUpdate,
-            "net_predict",
+            "net_input_ack",
             net_drain_prediction_input_ack,
         );
         app.schedule
-            .configure_set_order(Phase::EarlyUpdate, "net_drain", "net_predict");
+            .configure_set_order(Phase::EarlyUpdate, "net_drain", "net_input_ack");
+        app.schedule
+            .configure_set_order(Phase::EarlyUpdate, "net_input_ack", "net_predict");
 
         // Update: read ReplicationApplied + LatestProcessedInput,
         // synthesize ServerSnapshot<S> into the prediction inbox.
