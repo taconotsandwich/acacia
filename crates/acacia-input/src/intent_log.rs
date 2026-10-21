@@ -209,7 +209,7 @@ impl IntentLog {
         };
         let start = timestamp - window;
         ring.iter().any(|e| {
-            e.phase == ActionPhase::Started
+            e.phase == ActionPhase::Performed
                 && e.timestamp >= start
                 && e.timestamp <= timestamp
                 && !is_consumed(e, consumer_bit)

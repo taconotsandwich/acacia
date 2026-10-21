@@ -226,9 +226,9 @@ mod intent_log {
     #[test]
     fn was_performed_within_time_window() {
         let mut log = IntentLog::new(16);
-        log.push(make_intent(10, ActionPhase::Started, 1.0, 1));
-        log.push(make_intent(10, ActionPhase::Started, 2.0, 2));
-        log.push(make_intent(10, ActionPhase::Started, 3.0, 3));
+        log.push(make_intent(10, ActionPhase::Performed, 1.0, 1));
+        log.push(make_intent(10, ActionPhase::Performed, 2.0, 2));
+        log.push(make_intent(10, ActionPhase::Performed, 3.0, 3));
         assert!(log.was_performed_within(ActionId(10), 2.5, 1.0, None));
         assert!(!log.was_performed_within(ActionId(10), 2.5, 0.4, None));
     }
