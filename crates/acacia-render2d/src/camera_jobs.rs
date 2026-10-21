@@ -139,6 +139,10 @@ pub(crate) fn prepare_render2d_output(world: &mut World) {
     let Some(view) = render2d_view(world) else {
         return;
     };
+    #[cfg(feature = "lighting-2d")]
+    if let Render2DView::Camera2D(camera) = view {
+        crate::light2d_viewport::prepare_light2d_output(world, &camera);
+    }
     let prepared = world
         .get_resource::<PreparedRender2DView>()
         .is_some_and(|prepared| prepared.0 == Some(view));

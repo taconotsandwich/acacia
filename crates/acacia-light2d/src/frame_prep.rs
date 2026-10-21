@@ -1,15 +1,7 @@
-//! `PreRender`-phase system that collects active 2D lights and streams them
-//! through the `LightBuffer2D` each frame.
-//!
-//! Ordering mirrors `crates/acacia-material/src/lit_plugin.rs:15-24`:
-//! the system is registered under the label `"PrepareLights2D"` in `PreRender`,
-//! ordered before `"CollectDrawLists"`.
-
 use acacia_core::Entity;
-use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::transform2d::GlobalTransform2D;
-use acacia_ecs::Active;
-use acacia_gpu::GpuDevice;
+use acacia_ecs::{Active, World};
+use acacia_gpu::{BufferStore, GpuDevice};
 
 use crate::components::{AmbientLight2D, DirectionalLight2D, LightViewport2D, PointLight2D};
 use crate::light_buffer::{
@@ -18,103 +10,69 @@ use crate::light_buffer::{
 };
 use crate::shadow::ShadowPreparedFrame;
 
-/// Per-frame limit on the shadow-casting subset of non-ambient lights. Shadow
-/// preparation applies this cap before submitting to the shadow-map pass;
-/// `MAX_LIGHTS_2D` is the hard cap for all lights in the fullscreen pass.
 pub const SHADOW_LIGHT_SOFT_CAP: usize = 16;
 
-type LightQueries2D<'w> = (
-    Query<'w, &'static AmbientLight2D, Active>,
-    Query<'w, (&'static GlobalTransform2D, &'static DirectionalLight2D), Active>,
-    Query<'w, (Entity, &'static GlobalTransform2D, &'static PointLight2D), Active>,
-);
-
-/// Runs in `PreRender`. Collects all 2D light components, packs them into a
-/// `Vec<GpuLight2D>` (ambient first, then directional, then point), and
-/// streams the result through `LightBuffer2D`.
-///
-/// Point lights are CPU-culled against the camera viewport (read from
-/// [`LightViewport2D`]). When `LightViewport2D` is absent (no camera this
-/// frame, or the sprite prep hasn't run yet), all point lights pass through.
-///
-/// No-ops when any required GPU resource is absent (headless builds, or before
-/// lazy GPU init completes). Mirrors `prepare_lights` in
-/// `crates/acacia-material/src/lit_plugin.rs:29-96`.
-pub fn prepare_lights_2d(
-    (ambient_lights, dir_lights, point_lights): LightQueries2D<'_>,
-    viewport: Option<Res<LightViewport2D>>,
-    shadow_frame: Option<Res<ShadowPreparedFrame>>,
-    gpu: Option<Res<GpuDevice>>,
-    light_buf: Option<ResMut<LightBuffer2D>>,
-) {
-    let (Some(gpu), Some(mut light_buf)) = (gpu, light_buf) else {
+/// Collect and upload the lights visible in the prepared 2D camera viewport.
+/// Called for each output after its sprite view has been selected.
+pub fn prepare_lights_2d(world: &mut World) {
+    let (Some(gpu), Some(buffers), Some(mut light_buf)) = (
+        world.get_resource::<GpuDevice>(),
+        world.get_resource::<BufferStore>(),
+        world.resources().borrow_mut::<LightBuffer2D>(),
+    ) else {
         return;
     };
-
     let mut lights = Vec::with_capacity(MAX_LIGHTS_2D);
-
-    // Ambient lights (no transform needed — uniform over the whole scene).
-    for light in ambient_lights.iter() {
-        if lights.len() >= MAX_LIGHTS_2D {
-            break;
+    world.query_each::<&AmbientLight2D, Active, ()>(|light| {
+        if lights.len() < MAX_LIGHTS_2D {
+            lights.push(GpuLight2D {
+                position_range: [0.0; 4],
+                direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_AMBIENT],
+                color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
+                spot_angles: [0.0; 4],
+            });
         }
-        lights.push(GpuLight2D {
-            position_range: [0.0, 0.0, 0.0, 0.0],
-            direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_AMBIENT],
-            color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
-            spot_angles: [0.0, 0.0, 0.0, 0.0],
-        });
-    }
-
-    // Directional lights.
-    for (_transform, light) in dir_lights.iter() {
-        if lights.len() >= MAX_LIGHTS_2D {
-            break;
+    });
+    world.query_each::<(&GlobalTransform2D, &DirectionalLight2D), Active, ()>(|(_, light)| {
+        if lights.len() < MAX_LIGHTS_2D {
+            let direction = light.direction.normalize_or_zero();
+            lights.push(GpuLight2D {
+                position_range: [0.0; 4],
+                direction_type: [direction.x, direction.y, 0.0, LIGHT_2D_TYPE_DIRECTIONAL],
+                color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
+                spot_angles: [0.0; 4],
+            });
         }
-        let dir = light.direction.normalize_or_zero();
-        lights.push(GpuLight2D {
-            position_range: [0.0, 0.0, 0.0, 0.0],
-            direction_type: [dir.x, dir.y, 0.0, LIGHT_2D_TYPE_DIRECTIONAL],
-            color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
-            spot_angles: [0.0, 0.0, 0.0, 0.0],
-        });
-    }
-
-    // Point lights: collect candidates in entity-index order, cull against the
-    // viewport (if available), then pack the survivors. `spot_angles[1]`
-    // carries the shadow-map slot index assigned by `prepare_shadow_frame`
-    // (-1.0 when this light is not shadow-casting this frame).
-    let vp = viewport.as_deref().copied();
-    let shadow_frame_ref = shadow_frame.as_deref();
-    for (entity, transform, light) in point_lights.iter() {
-        if lights.len() >= MAX_LIGHTS_2D {
-            break;
-        }
-        let world_x = transform.position.x;
-        let world_y = transform.position.y;
-        let radius = light.radius;
-
-        if let Some(vp) = vp {
-            if !point_light_intersects_viewport(world_x, world_y, radius, &vp) {
-                continue;
+    });
+    let viewport = world.get_resource::<LightViewport2D>();
+    let shadow = world.get_resource::<ShadowPreparedFrame>();
+    world.query_each::<(Entity, &GlobalTransform2D, &PointLight2D), Active, ()>(
+        |(entity, transform, light)| {
+            if lights.len() >= MAX_LIGHTS_2D {
+                return;
             }
-        }
-
-        let slot_index = shadow_frame_ref
-            .map(|f| f.slot_index_for(entity))
-            .unwrap_or(-1.0);
-
-        lights.push(GpuLight2D {
-            position_range: [world_x, world_y, 0.0, radius],
-            direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_POINT],
-            color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
-            spot_angles: [light.falloff, slot_index, 0.0, 0.0],
-        });
-    }
-
-    if let Err(error) = light_buf.upload(&gpu, &lights) {
-        tracing::warn!("light2d: light upload failed: {error}");
-    }
+            let position = transform.position;
+            if viewport.as_deref().is_some_and(|viewport| {
+                !point_light_intersects_viewport(position.x, position.y, light.radius, viewport)
+            }) {
+                return;
+            }
+            lights.push(GpuLight2D {
+                position_range: [position.x, position.y, 0.0, light.radius],
+                direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_POINT],
+                color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
+                spot_angles: [
+                    light.falloff,
+                    shadow
+                        .as_deref()
+                        .map_or(-1.0, |shadow| shadow.slot_index_for(entity)),
+                    0.0,
+                    0.0,
+                ],
+            });
+        },
+    );
+    light_buf.upload(&gpu, &buffers, &lights);
 }
 
 /// Returns `true` when a point light's bounding circle overlaps the viewport
@@ -139,21 +97,6 @@ fn point_light_intersects_viewport(
     let dx = light_x - closest_x;
     let dy = light_y - closest_y;
     dx * dx + dy * dy <= radius * radius
-}
-
-/// Register the `prepare_lights_2d` system into `PreRender`, ordered before
-/// draw-list collection. Called from `LightPlugin2D::build`.
-pub(crate) fn register_frame_prep_system(app: &mut acacia_app::App) {
-    app.schedule.add_system_to_set(
-        acacia_ecs::Phase::PreRender,
-        "PrepareLights2D",
-        prepare_lights_2d,
-    );
-    app.schedule.configure_set_order(
-        acacia_ecs::Phase::PreRender,
-        "PrepareLights2D",
-        "CollectDrawLists",
-    );
 }
 
 #[cfg(test)]

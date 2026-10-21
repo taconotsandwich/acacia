@@ -266,3 +266,57 @@ fn follows_the_exclusive_camera() {
     let [cx, _cy, _hw, _hh] = vp.cam_uniform;
     assert!((cx - 10.0).abs() < 1e-4, "cam_x should be 10, got {cx}");
 }
+
+#[test]
+fn output_preparation_uses_the_camera_being_rendered() {
+    use glam::Vec2;
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.insert_resource(LightActive2D);
+    world.insert_resource(LightViewport2D::default());
+    world.insert_resource(ScreenSize {
+        width: 64,
+        height: 64,
+    });
+    world.insert_resource(PixelsPerUnit(1.0));
+    let mut spawn = |priority, x| {
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            Camera2D {
+                priority,
+                viewport: [0.0, 0.0, 0.5, 1.0],
+                ..Default::default()
+            },
+        );
+        world.add_component(
+            entity,
+            GlobalTransform2D {
+                position: Vec2::new(x, 0.0),
+                ..Default::default()
+            },
+        );
+        entity
+    };
+    let first = spawn(0, -64.0);
+    spawn(1, 64.0);
+    run_system(&mut world);
+    assert_eq!(world.resource::<LightViewport2D>().cam_uniform[0], 64.0);
+    world.insert_resource(acacia_render::CurrentRenderCamera {
+        entity: Some(first),
+        is_main: false,
+        target_texture: None,
+        kind: Some(acacia_render::CameraSourceKind::Camera2D),
+        culling_mask: u32::MAX,
+    });
+    crate::camera_jobs::prepare_render2d_output(&mut world);
+    assert_eq!(
+        world.resource::<LightViewport2D>().cam_uniform,
+        [-64.0, 0.0, 16.0, 32.0]
+    );
+    assert_eq!(
+        world.resource::<LightViewport2D>().world_rect,
+        [-80.0, -32.0, -48.0, 32.0]
+    );
+}

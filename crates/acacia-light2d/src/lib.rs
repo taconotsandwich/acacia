@@ -94,10 +94,9 @@ impl Plugin for LightPlugin2D {
             app.add_resource(ShadowPreparedFrame::default());
         }
 
-        // Per-frame systems. Shadow prep runs first so `prepare_lights_2d`
-        // can encode each light's slot index into `GpuLight2D.spot_angles[1]`.
+        // Shadow geometry is shared by every output. Each 2D view then
+        // uploads its visible lights with the prepared shadow slot indices.
         shadow::register_shadow_prep_system(app);
-        frame_prep::register_frame_prep_system(app);
 
         // GPU resources (`LightBuffer2D`, `ShadowMap2D`). Created only when a
         // live `GpuDevice` is present; skipped in headless tests. Pattern from

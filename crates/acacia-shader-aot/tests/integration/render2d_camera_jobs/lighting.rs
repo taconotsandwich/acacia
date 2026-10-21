@@ -249,3 +249,57 @@ fn a_lit_camera2d_lights_its_tiles_as_its_sprites() {
         );
     }
 }
+
+#[test]
+fn each_camera2d_lights_its_own_view_with_the_lights_it_sees() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for priorities in [[0, 1], [1, 0]] {
+        let (mut app, output) = lit_scene(&gpu, TextureFormat::Rgba8UnormSrgb);
+        let atlas = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
+        let sprite = loaded(Sprite::from_atlas(
+            atlas,
+            Rect2::new(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+            Vec2::splat(0.5),
+            1.0,
+        ));
+        for (index, x, color) in [(0, -64.0, Vec3::X), (1, 64.0, Vec3::Z)] {
+            spawn_camera(
+                &mut app,
+                camera(
+                    priorities[index],
+                    [index as f32 * 0.5, 0.0, 0.5, 1.0],
+                    CameraClearMode::SolidColor,
+                    [0.0, 0.0, 0.0, 1.0],
+                ),
+                Vec2::new(x, 0.0),
+            );
+            let transform = GlobalTransform2D {
+                position: Vec2::new(x, 0.0),
+                ..Default::default()
+            };
+            let entity = app.world.spawn();
+            app.world
+                .add_component(entity, SpriteRenderer::new(sprite.clone()));
+            app.world.add_component(entity, transform);
+            let light = app.world.spawn();
+            app.world.add_component(
+                light,
+                PointLight2D {
+                    color,
+                    radius: 8.0,
+                    ..Default::default()
+                },
+            );
+            app.world.add_component(light, transform);
+        }
+        let pixels = render(&mut app, &gpu, output);
+        for (x, channel) in [(16, 0), (48, 2)] {
+            let offset = ((32 * SIZE + x) * 4) as usize;
+            let got = &pixels[offset..offset + 4];
+            assert!(got[channel] > 90 && got[2 - channel] < 2 && got[1] < 2 && got[3] == 255,
+                "priorities {priorities:?}, column {x}: got {got:?}, want the camera's own point light");
+        }
+    }
+}
