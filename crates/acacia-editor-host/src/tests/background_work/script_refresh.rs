@@ -12,6 +12,7 @@ const QUIET: Duration = Duration::from_millis(400);
 struct Builder {
     failure: Mutex<Option<EditorProjectError>>,
     release: Mutex<std::sync::mpsc::Receiver<()>>,
+    requests: Mutex<Vec<bool>>,
 }
 
 impl ScriptBuilder for Builder {
@@ -19,7 +20,9 @@ impl ScriptBuilder for Builder {
         &self,
         _: &BuildScriptsParams,
         _: &BuildCancelHandle,
+        native_changed: bool,
     ) -> Result<BuildOutcome, EditorProjectError> {
+        self.requests.lock().unwrap().push(native_changed);
         self.release.lock().unwrap().recv().unwrap();
         if let Some(error) = self.failure.lock().unwrap().take() {
             return Err(error);
@@ -54,6 +57,10 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
+        Self::with_native(false)
+    }
+
+    fn with_native(native: bool) -> Self {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
         std::fs::create_dir_all(root.join("assets/scripts/csharp")).unwrap();
@@ -68,6 +75,16 @@ impl Fixture {
             "class Game {}\n",
         )
         .unwrap();
+        if native {
+            std::fs::write(root.join("acacia.toml"), "[project]\nname = \"refresh\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-script-cs\", \"acacia-script-rs\"]\n[native_plugins]\ngame = { path = \"gameplay\", importers = false }\n").unwrap();
+            std::fs::create_dir_all(root.join("gameplay/src")).unwrap();
+            std::fs::write(
+                root.join("gameplay/Cargo.toml"),
+                "[package]\nname = \"game\"\nversion = \"0.1.0\"\n",
+            )
+            .unwrap();
+            std::fs::write(root.join("gameplay/src/lib.rs"), "fn update() {}\n").unwrap();
+        }
         let mut state = acacia_editor::state::EditorState::default();
         state.set_project("Refresh", root.to_str().unwrap(), "Loaded");
         state.new_world("assets/worlds/main.acacia");
@@ -87,6 +104,7 @@ impl Fixture {
         let builder = Arc::new(Builder {
             failure: Mutex::new(None),
             release: Mutex::new(released),
+            requests: Mutex::new(Vec::new()),
         });
         background
             .state
@@ -175,6 +193,9 @@ impl Fixture {
         self.tick(QUIET);
     }
 }
+
+#[path = "script_refresh/native.rs"]
+mod native;
 
 impl Drop for Fixture {
     fn drop(&mut self) {

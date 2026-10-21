@@ -28,6 +28,7 @@ struct PendingScriptBuild {
     job_id: EditorJobId,
     outcome: BuildOutcome,
     follow_up: BuildFollowUp,
+    native_changed: bool,
 }
 
 pub struct EditorExtensionReload {
@@ -45,11 +46,16 @@ impl BuildService {
         for event in completions.events {
             let follow_up = self.take_follow_up(event.job_id());
             let succeeded = match event {
-                BuildEvent::ScriptsBuilt { job_id, outcome } => {
+                BuildEvent::ScriptsBuilt {
+                    job_id,
+                    outcome,
+                    native_changed,
+                } => {
                     update.pending_script = Some(PendingScriptBuild {
                         job_id,
                         outcome,
                         follow_up,
+                        native_changed,
                     });
                     false
                 }
@@ -93,7 +99,7 @@ impl BuildService {
             BuildFollowUp::Play => update.enter_play = true,
             BuildFollowUp::Scripts | BuildFollowUp::ScriptsThenPlay => {
                 let play = follow_up == BuildFollowUp::ScriptsThenPlay;
-                let start = self.start_scripts(session, play);
+                let start = self.start_scripts(session, play, false);
                 update.extend_hints(&start.result.refresh_hints);
                 if !start.worker_started {
                     if start.result.is_success() {
@@ -135,7 +141,12 @@ impl BuildUpdate {
         };
         let assembly = pending.outcome.script_assembly_path.clone();
         let warning = pending.outcome.descriptor_warning.clone();
-        let result = crate::script_build::apply_script_build(session, pending.outcome, stop_play);
+        let result = crate::script_build::apply_script_build(
+            session,
+            pending.outcome,
+            pending.native_changed,
+            stop_play,
+        );
         self.extend_hints(&result.refresh_hints);
         let mut session = session.borrow_mut();
         if result.is_success() {

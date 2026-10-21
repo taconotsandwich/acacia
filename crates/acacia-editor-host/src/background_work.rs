@@ -88,7 +88,11 @@ impl BackgroundWorkCoordinator {
             .as_mut()
             .map_or_else(shut_down, |state| {
                 let was_building = state.builds.is_building();
-                let start = state.builds.start_scripts(session, defer_play);
+                let start = state.builds.start_scripts(
+                    session,
+                    defer_play,
+                    state.script_refresh.native_changed(),
+                );
                 if !was_building {
                     state.script_refresh.built(session);
                 }

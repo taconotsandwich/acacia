@@ -546,6 +546,7 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::BundledEngineMissing(_)
         | EditorProjectError::DotnetBuildFailed(_)
         | EditorProjectError::RustEditorBuildFailed(_)
+        | EditorProjectError::RustScriptBuildFailed(_)
         | EditorProjectError::SourceGeneratorBuildFailed(_)
         | EditorProjectError::EngineBuildFailed(_)
         | EditorProjectError::WeaverBuildFailed(_)

@@ -18,7 +18,11 @@ impl BuildService {
             let cancelled = job_status(session, job_id) == Some(EditorJobStatus::Cancelled);
             let event = match completion {
                 BuildScriptsCompletion::Success { outcome, .. } if !cancelled => {
-                    BuildEvent::ScriptsBuilt { job_id, outcome }
+                    BuildEvent::ScriptsBuilt {
+                        job_id,
+                        outcome,
+                        native_changed: self.native_script_build,
+                    }
                 }
                 completion => {
                     match completion {

@@ -11,6 +11,7 @@ const SAVE_DEBOUNCE: Duration = Duration::from_millis(400);
 struct SourceStamp {
     modified: Option<SystemTime>,
     length: u64,
+    native: bool,
 }
 
 pub(crate) struct ScriptRefresh {
@@ -18,6 +19,7 @@ pub(crate) struct ScriptRefresh {
     sources: BTreeMap<PathBuf, SourceStamp>,
     scanned_at: Option<Instant>,
     changed_at: Option<Instant>,
+    native_changed: bool,
 }
 
 impl ScriptRefresh {
@@ -28,6 +30,7 @@ impl ScriptRefresh {
             project,
             scanned_at: None,
             changed_at: None,
+            native_changed: false,
         }
     }
 
@@ -46,6 +49,10 @@ impl ScriptRefresh {
             return;
         };
         if sources != self.sources {
+            self.native_changed |= sources
+                .iter()
+                .chain(&self.sources)
+                .any(|(path, stamp)| stamp.native && sources.get(path) != self.sources.get(path));
             self.sources = sources;
             self.changed_at = Some(now);
         }
@@ -61,6 +68,11 @@ impl ScriptRefresh {
             self.sources = sources;
         }
         self.changed_at = None;
+        self.native_changed = false;
+    }
+
+    pub(crate) fn native_changed(&self) -> bool {
+        self.native_changed
     }
 }
 
@@ -103,6 +115,7 @@ fn script_sources(project: &Path) -> Option<BTreeMap<PathBuf, SourceStamp>> {
                             SourceStamp {
                                 modified: metadata.modified().ok(),
                                 length: metadata.len(),
+                                native: false,
                             },
                         );
                     }
@@ -110,7 +123,48 @@ fn script_sources(project: &Path) -> Option<BTreeMap<PathBuf, SourceStamp>> {
             });
         }
     }
+    if manifest
+        .resolve_engine_packages()
+        .is_ok_and(|packages| packages.contains("acacia-script-rs"))
+    {
+        for plugin in manifest.native_plugins.values() {
+            let root = project.join(&plugin.path);
+            walk(&root, &mut |path| {
+                if path.extension().is_some_and(|ext| ext == "rs") || is_cargo_manifest(path) {
+                    note_native_source(&mut sources, path);
+                }
+            });
+            let mut ancestor = root.parent();
+            while let Some(directory) = ancestor.filter(|directory| directory.starts_with(project))
+            {
+                for name in ["Cargo.toml", "Cargo.lock"] {
+                    note_native_source(&mut sources, &directory.join(name));
+                }
+                ancestor = directory.parent();
+            }
+        }
+    }
     Some(sources)
+}
+
+fn is_cargo_manifest(path: &Path) -> bool {
+    path.file_name()
+        .is_some_and(|name| name == "Cargo.toml" || name == "Cargo.lock")
+}
+
+fn note_native_source(sources: &mut BTreeMap<PathBuf, SourceStamp>, path: &Path) {
+    if let Ok(metadata) = path.metadata() {
+        if metadata.is_file() {
+            sources.insert(
+                path.to_path_buf(),
+                SourceStamp {
+                    modified: metadata.modified().ok(),
+                    length: metadata.len(),
+                    native: true,
+                },
+            );
+        }
+    }
 }
 
 fn walk(root: &Path, visit: &mut impl FnMut(&Path)) {
