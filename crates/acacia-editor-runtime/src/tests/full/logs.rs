@@ -5,7 +5,7 @@ use acacia_editor_play::PlayLogLevel;
 use super::*;
 
 fn logging_session() -> (tempfile::TempDir, RuntimePlayBackend, LogCollectorSender) {
-    let project = tempfile::tempdir().unwrap();
+    let project = physics_project();
     let mut backend = RuntimePlayBackend::new();
     backend
         .enter(&falling_body_world(10.0), project.path())

@@ -37,6 +37,14 @@ gpu-runtime-offscreen-render: editor-play-child-fixture
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test render_frame --
 
 [group("gpu"), group("gpu-runtime"), group("unix-desktop")]
+[metadata("id=gpu.runtime-packages", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-runtime-packages:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-editor-runtime --lib full::tests::package_parity:: -- --test-threads=1
+
+[group("gpu"), group("gpu-runtime"), group("unix-desktop")]
 [metadata("id=gpu.runtime-present", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]

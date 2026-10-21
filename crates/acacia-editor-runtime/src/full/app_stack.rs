@@ -5,11 +5,14 @@ use std::path::Path;
 mod managed_engine_test_fixture;
 
 use acacia_app::console_plugin::LogReceiverResource;
-use acacia_app::{App, ConsolePlugin, MinimalPlugins};
+#[cfg(test)]
+use acacia_app::MinimalPlugins;
+use acacia_app::{App, ConsolePlugin};
+#[cfg(test)]
 use acacia_node::NodePlugin;
-#[cfg(feature = "editor-package-acacia-physics2d")]
+#[cfg(all(test, feature = "editor-package-acacia-physics2d"))]
 use acacia_physics2d_rapier::PhysicsPlugin2D;
-#[cfg(feature = "editor-package-acacia-physics3d")]
+#[cfg(all(test, feature = "editor-package-acacia-physics3d"))]
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_script_cs::ScriptingPlugin;
 use acacia_scripting_ffi::ffi::debug::init_log_collector;
@@ -18,6 +21,7 @@ use acacia_scripting_ffi::ffi::debug::init_log_collector;
 use super::input;
 use super::session::ScriptingState;
 
+#[cfg(test)]
 pub(super) fn build_physics_app() -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
@@ -49,6 +53,7 @@ pub(super) fn shader_library() -> std::sync::Arc<acacia_shader::ShaderLibrary> {
     )
 }
 
+#[cfg(test)]
 pub(super) fn build_scripting_app() -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);

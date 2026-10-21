@@ -23,6 +23,14 @@ mod hierarchy_actions;
 #[path = "play_host_values.rs"]
 mod host_values;
 
+#[cfg(all(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-physics2d",
+    feature = "editor-package-acacia-audio"
+))]
+#[path = "play_section_enable.rs"]
+mod section_enable;
+
 /// The running game's world, which a test changes the way the game would.
 #[derive(Debug, Default)]
 struct Game {

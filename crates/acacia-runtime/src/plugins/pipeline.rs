@@ -38,6 +38,9 @@ fn add_standard_platform_plugins(app: &mut App, config: &RuntimeConfig, graphics
 }
 
 fn add_gpu_plugin(app: &mut App, config: &RuntimeConfig, graphics: PlayerGraphics) -> bool {
+    if !config.has_rendering() {
+        return true;
+    }
     let _ = &mut *app;
     let _ = (config, &graphics);
 

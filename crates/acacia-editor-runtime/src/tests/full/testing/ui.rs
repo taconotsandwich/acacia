@@ -3,7 +3,7 @@ use acacia_ui::{presentation_checked, UiDocumentStore};
 
 #[test]
 fn semantic_locator_checks_real_state_and_click_uses_production_pointer_routing() {
-    let (_project, mut backend) = start("WaitingCase", 10);
+    let (_project, mut backend) = start("WaitingCase", 10, &["acacia-script-rs", "acacia-ui"]);
     backend.test_session(TestSessionRequest::Advance).unwrap();
     let aliases = backend
         .test_session

@@ -8,24 +8,8 @@
 //! ([`render_frame`](PlayModeBackend::render_frame)) — a headless "screenshot",
 //! no window required — so an agent can *see* what it is building.
 //!
-//! ## Two tiers
-//!
-//! - **Physics-only** ([`RuntimePlayBackend::build_app`]): the node runtime plus
-//!   physics, no window/render and no C#. Physics steps at a fixed internal
-//!   timestep (`PhysicsConfig3D::fixed_timestep`), and with no `FixedTimestep`
-//!   resource installed the scheduler runs the `FixedUpdate` phase exactly once
-//!   per frame (see `acacia_ecs::schedule::Schedule::run_fixed_update`). One
-//!   [`step`](PlayModeBackend::step) therefore advances the simulation by one
-//!   fixed tick **independent of wall-clock time**, so repeated runs of the same
-//!   world produce identical results.
-//! - **Scripting** ([`RuntimePlayBackend::build_scripting_app`]): adds the CoreCLR
-//!   managed runtime so a project's C# scripts run during play, used when the
-//!   project has been built. This tier also adds `MinimalPlugins`, whose
-//!   `update_time_system` advances `Time` from the wall clock so scripts see a
-//!   real frame delta — so the **scripting tier is not deterministic** across
-//!   runs the way the physics-only tier is. The CoreCLR runtime is process-global
-//!   and initialized once; each editor play session loads its gameplay assembly
-//!   into a fresh collectible managed context and tears it down on Stop.
+//! Packages install through the player's composition. Built C# scripts load
+//! into a fresh collectible managed context, which is released on Stop.
 
 use std::path::Path;
 
@@ -282,6 +266,7 @@ impl RuntimePlayBackend {
     /// Build the physics-only simulation `App`: a windowless world with the node
     /// runtime and physics. No `FixedTimestep` resource is installed, so
     /// `FixedUpdate` runs once per frame for deterministic stepping.
+    #[cfg(test)]
     fn build_app() -> App {
         app_stack::build_physics_app()
     }
@@ -290,12 +275,14 @@ impl RuntimePlayBackend {
     /// runtime (`MinimalPlugins` supplies `Time` so scripts see a frame delta),
     /// native script API plugins, and the console plugin so C# `Debug.Log`
     /// output can be drained.
+    #[cfg(test)]
     fn build_scripting_app() -> App {
         app_stack::build_scripting_app()
     }
 
-    fn apply_project_engine_packages(_app: &mut App, project_root: &Path) -> Result<(), PlayError> {
-        project_config::apply_engine_packages(_app, project_root)
+    #[cfg(test)]
+    fn apply_project_engine_packages(app: &mut App, project_root: &Path) -> Result<(), PlayError> {
+        project_config::apply_engine_packages(app, project_root, Self::new().game_screen())
     }
 
     /// Load the source project's native C-ABI plugins into `app` and wire any
@@ -354,7 +341,12 @@ impl RuntimePlayBackend {
     /// error then surfaces from `load_native_play_plugins` during the load itself.
     fn project_has_native_scripts(project_root: &Path) -> bool {
         #[cfg(feature = "native-play")]
-        if acacia_script_rs::NativeScriptRegistry::has_linked_records() {
+        if acacia_script_rs::NativeScriptRegistry::has_linked_records()
+            && acacia_project::manifest::ProjectManifest::load(project_root)
+                .ok()
+                .and_then(|manifest| manifest.resolve_engine_packages().ok())
+                .is_some_and(|packages| packages.contains("acacia-script-rs"))
+        {
             return true;
         }
         project_config::resolve_native_plugins(project_root)

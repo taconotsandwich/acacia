@@ -29,6 +29,14 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
     if config.has_package("acacia-behavior") {
         app.add_plugin(acacia_behavior::BehaviorPlugin);
     }
+    #[cfg(feature = "acacia-navigation2d")]
+    if config.has_package("acacia-navigation2d") {
+        app.add_plugin(acacia_navigation2d::NavigationPlugin2D);
+    }
+    #[cfg(feature = "acacia-navigation3d")]
+    if config.has_package("acacia-navigation3d") {
+        app.add_plugin(acacia_navigation3d::NavigationPlugin3D);
+    }
     #[cfg(feature = "acacia-physics3d")]
     if config.has_physics() {
         app.add_plugin(acacia_physics3d_rapier::PhysicsPlugin3D);

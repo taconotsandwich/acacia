@@ -3,10 +3,11 @@ use acacia_editor_play::LiveNodeEdit;
 
 #[test]
 fn apply_node_updates_live_transform_and_active_state() {
+    let project = physics_project();
     let world = falling_body_world(4.0);
     let node_id = world.nodes[0].id;
     let mut backend = RuntimePlayBackend::new();
-    backend.enter(&world, Path::new(".")).unwrap();
+    backend.enter(&world, project.path()).unwrap();
 
     let mut edit = world.nodes[0].clone();
     let transform = edit.transform_3d.as_mut().unwrap();
@@ -42,10 +43,11 @@ fn apply_node_updates_live_transform_and_active_state() {
 /// during play must leave that pose alone and still reach the game.
 #[test]
 fn apply_node_keeps_the_runtime_pose_when_another_component_is_edited() {
+    let project = physics_project();
     let world = falling_body_world(4.0);
     let node_id = world.nodes[0].id;
     let mut backend = RuntimePlayBackend::new();
-    backend.enter(&world, Path::new(".")).unwrap();
+    backend.enter(&world, project.path()).unwrap();
     backend.step(30).unwrap();
     let fallen = body_y(&backend.snapshot().unwrap());
     assert!(fallen < 4.0, "the body falls during play, y = {fallen}");
@@ -83,10 +85,11 @@ fn apply_node_keeps_the_runtime_pose_when_another_component_is_edited() {
     reason = "the test checks the enable bit live apply writes"
 )]
 fn apply_node_sets_only_the_enable_bit_of_the_named_component() {
+    let project = physics_project();
     let world = falling_body_world(4.0);
     let node_id = world.nodes[0].id;
     let mut backend = RuntimePlayBackend::new();
-    backend.enter(&world, Path::new(".")).unwrap();
+    backend.enter(&world, project.path()).unwrap();
     backend.step(30).unwrap();
     let fallen = body_y(&backend.snapshot().unwrap());
     let live_collider = |backend: &RuntimePlayBackend| {
@@ -122,11 +125,12 @@ fn apply_node_sets_only_the_enable_bit_of_the_named_component() {
 /// the key the editor stores it under or the one the game does.
 #[test]
 fn apply_node_removes_the_named_component_from_the_live_node() {
+    let project = physics_project();
     let world = falling_body_world(4.0);
     let node_id = world.nodes[0].id;
     let entered = || {
         let mut backend = RuntimePlayBackend::new();
-        backend.enter(&world, Path::new(".")).unwrap();
+        backend.enter(&world, project.path()).unwrap();
         backend
     };
     let stored = {
@@ -157,9 +161,10 @@ fn apply_node_removes_the_named_component_from_the_live_node() {
 /// A node the editor renames during play takes the name in the game.
 #[test]
 fn apply_node_renames_the_live_node() {
+    let project = physics_project();
     let world = falling_body_world(4.0);
     let mut backend = RuntimePlayBackend::new();
-    backend.enter(&world, Path::new(".")).unwrap();
+    backend.enter(&world, project.path()).unwrap();
     let mut edit = world.nodes[0].clone();
     edit.name = "Renamed".into();
 
@@ -192,10 +197,11 @@ fn live_collider_edit(
 
 #[test]
 fn apply_node_rejects_short_disabled_component_key() {
+    let project = physics_project();
     let world = falling_body_world(4.0);
     let node_id = world.nodes[0].id;
     let mut backend = RuntimePlayBackend::new();
-    backend.enter(&world, Path::new(".")).unwrap();
+    backend.enter(&world, project.path()).unwrap();
 
     let mut edit = world.nodes[0].clone();
     edit.components.insert(

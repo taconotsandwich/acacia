@@ -48,13 +48,13 @@ impl ScriptTest for WaitingCase {
     }
 }
 
-pub(super) fn start(name: &str, max_frames: u64) -> (tempfile::TempDir, RuntimePlayBackend) {
+pub(super) fn start(
+    name: &str,
+    max_frames: u64,
+    packages: &[&str],
+) -> (tempfile::TempDir, RuntimePlayBackend) {
     let directory = tempfile::tempdir().unwrap();
-    std::fs::write(
-        directory.path().join("acacia.toml"),
-        "[engine.packages]\nenabled = []\n",
-    )
-    .unwrap();
+    crate::full::tests::write_test_manifest(directory.path(), packages, "");
     let descriptor = native::discover()
         .unwrap()
         .into_iter()
@@ -95,7 +95,7 @@ pub(super) fn finish(backend: &mut RuntimePlayBackend) -> TestResult {
 
 #[test]
 fn actual_case_completes_with_fixture_observation_and_teardown_artifact() {
-    let (directory, mut backend) = start("PassingCase", 10);
+    let (directory, mut backend) = start("PassingCase", 10, &["acacia-script-rs"]);
     backend.test_session(TestSessionRequest::Advance).unwrap();
     let result = finish(&mut backend);
     assert!(result.passed(), "{result:?}");
@@ -109,7 +109,7 @@ fn actual_case_completes_with_fixture_observation_and_teardown_artifact() {
 
 #[test]
 fn frame_timeout_retains_cleanup_and_does_not_leave_native_case_running() {
-    let (directory, mut backend) = start("WaitingCase", 1);
+    let (directory, mut backend) = start("WaitingCase", 1, &["acacia-script-rs"]);
     backend.test_session(TestSessionRequest::Advance).unwrap();
     backend.test_session(TestSessionRequest::Advance).unwrap();
     let result = finish(&mut backend);
@@ -126,7 +126,7 @@ fn frame_timeout_retains_cleanup_and_does_not_leave_native_case_running() {
 
 #[test]
 fn shutdown_error_log_fails_an_otherwise_passing_case() {
-    let (_directory, mut backend) = start("PassingCase", 10);
+    let (_directory, mut backend) = start("PassingCase", 10, &["acacia-script-rs"]);
     let shutdown_ran = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let marker = shutdown_ran.clone();
     {
@@ -173,7 +173,7 @@ fn unsupported_capability_rejects_before_case_or_runtime_startup() {
     let directory = tempfile::tempdir().unwrap();
     std::fs::write(
         directory.path().join("acacia.toml"),
-        "[engine.packages]\nenabled = []\n",
+        "[engine.packages]\nenabled = [\"acacia-script-rs\"]\n",
     )
     .unwrap();
     let mut backend = RuntimePlayBackend::new();
@@ -204,7 +204,7 @@ fn failed_setup_clears_the_pending_native_case_before_a_later_start() {
     let directory = tempfile::tempdir().unwrap();
     std::fs::write(
         directory.path().join("acacia.toml"),
-        "[engine.packages]\nenabled = []\n",
+        "[engine.packages]\nenabled = [\"acacia-script-rs\"]\n",
     )
     .unwrap();
     let artifact_root = directory.path().join("occupied");
@@ -236,14 +236,14 @@ fn failed_setup_clears_the_pending_native_case_before_a_later_start() {
         std::fs::read_to_string(artifact_root).unwrap(),
         "keep this file"
     );
-    let (_next, mut next) = start("PassingCase", 10);
+    let (_next, mut next) = start("PassingCase", 10, &["acacia-script-rs"]);
     next.test_session(TestSessionRequest::Advance).unwrap();
     assert!(finish(&mut next).passed());
 }
 
 #[test]
 fn a_second_start_preserves_the_active_case_and_its_cleanup() {
-    let (directory, mut backend) = start("WaitingCase", 20);
+    let (directory, mut backend) = start("WaitingCase", 20, &["acacia-script-rs"]);
     let before = native::snapshot().unwrap();
     let error = backend
         .test_session(TestSessionRequest::Start {
@@ -271,7 +271,7 @@ fn a_second_start_preserves_the_active_case_and_its_cleanup() {
 
 #[test]
 fn dropping_an_active_case_completes_cleanup_before_releasing_its_world() {
-    let (directory, mut backend) = start("WaitingCase", 20);
+    let (directory, mut backend) = start("WaitingCase", 20, &["acacia-script-rs"]);
     backend.test_session(TestSessionRequest::Advance).unwrap();
     drop(backend);
     assert!(native::snapshot().is_none());
@@ -279,7 +279,7 @@ fn dropping_an_active_case_completes_cleanup_before_releasing_its_world() {
         std::fs::read_to_string(directory.path().join("results/cleanup.txt")).unwrap(),
         "canceled"
     );
-    let (_next, mut next) = start("PassingCase", 10);
+    let (_next, mut next) = start("PassingCase", 10, &["acacia-script-rs"]);
     next.test_session(TestSessionRequest::Advance).unwrap();
     assert!(finish(&mut next).passed());
 }
@@ -289,7 +289,7 @@ fn missing_managed_host_rejects_csharp_capability_and_releases_the_started_app()
     let directory = tempfile::tempdir().unwrap();
     std::fs::write(
         directory.path().join("acacia.toml"),
-        "[engine.packages]\nenabled = []\n",
+        "[engine.packages]\nenabled = [\"acacia-script-rs\"]\n",
     )
     .unwrap();
     let descriptor = native::discover()

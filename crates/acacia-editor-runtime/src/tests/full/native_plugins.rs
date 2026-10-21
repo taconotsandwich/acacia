@@ -326,7 +326,7 @@ fn enter_loads_built_native_plugin_and_replays() {
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(
         project.path(),
-        &[],
+        &["acacia-physics3d"],
         &format!(
             "\n[native_plugins]\ndemo = {{ path = {:?}, importers = false }}\n",
             fixture_dir.to_str().unwrap()

@@ -25,12 +25,8 @@ impl RuntimePlayBackend {
                 super::present::build_player_app(_root, managed, self.game_screen(), &graphics)?;
             return Ok((app, Some(composition)));
         }
-        #[allow(unused_mut)]
-        let mut app = if managed {
-            Self::build_scripting_app()
-        } else {
-            Self::build_app()
-        };
+        let mut app = acacia_app::App::new();
+        app.add_plugins(acacia_app::MinimalPlugins);
         #[cfg(all(feature = "project-tests", feature = "editor-package-acacia-rendering"))]
         if let Some(config) = self.test_graphics(_root)? {
             app.add_resource(config);
@@ -134,15 +130,6 @@ impl RuntimePlayBackend {
 
         let (session_app, player) = self.build_session_app(want_scripts, project_root)?;
         let mut app = OwnedApp::new(session_app);
-        // A world scripted only in Rust runs on the plain app (there is no C#
-        // host to build a scripting app around), but its scripts read the same
-        // `InputResource` the managed ones do and the editor's input channel
-        // writes into that resource. Without it every injected key is refused
-        // and Rust scripts can never see input at all.
-        #[cfg(feature = "editor-package-acacia-input")]
-        if want_native_scripts && !want_scripts {
-            input::install_input_resource(&mut app);
-        }
         let mut scripts_loaded = false;
         let preparation = (|| {
             if let Some(field_map) = field_map {
@@ -172,16 +159,21 @@ impl RuntimePlayBackend {
                         ))
                     },
                 )?;
-            if app
-                .world
-                .get_resource::<acacia_loader::AssetServer>()
-                .is_none()
-            {
-                app.add_plugin(acacia_loader::AssetLoaderPlugin);
-            }
             // A presenting session already runs the player's own packages.
             if player.is_none() {
-                Self::apply_project_engine_packages(&mut app, project_root)?;
+                project_config::apply_engine_packages(&mut app, project_root, self.game_screen())?;
+                if want_scripts {
+                    super::app_stack::install_scripting(&mut app);
+                }
+            }
+            #[cfg(feature = "editor-package-acacia-input")]
+            if app
+                .world
+                .get_resource::<acacia_input::InputResource>()
+                .is_some()
+                || (want_native_scripts && !want_scripts)
+            {
+                input::install_input_resource(&mut app);
             }
             project_config::mount_project_imports(&mut app, project_root)?;
 
