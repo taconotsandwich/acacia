@@ -62,6 +62,7 @@ acacia-render2d = { path = "../acacia-render2d", default-features = false, featu
 acacia-terrain = { path = "../acacia-terrain", default-features = false }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false }
 acacia-ui = { path = "../acacia-ui" }
+acacia-water = { path = "../acacia-water", features = ["runtime"] }
 # Both particle emitters must register so their descriptors can be attributed
 # to their owning packages (acacia-particles3d / acacia-particles2d); pin the
 # features rather than leaning on defaults.

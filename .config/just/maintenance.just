@@ -263,6 +263,7 @@ warnings-runtime:
         --features acacia-tween/profiler \
         --features acacia-ui-paint/shader-authoring \
         --features acacia-video-fixtures/generator \
+        --features acacia-water/ffi \
         --features acacia/acacia-audio \
         --features acacia/acacia-input \
         --features acacia/acacia-physics2d \

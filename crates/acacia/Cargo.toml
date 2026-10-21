@@ -64,6 +64,7 @@ acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
 acacia-video = { path = "../acacia-video", optional = true }
+acacia-water = { path = "../acacia-water", default-features = false, optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
 acacia-winit = { path = "../acacia-winit", optional = true }
 
@@ -290,10 +291,10 @@ acacia-animation2d = [
     "acacia-rendering2d",
     "dep:acacia-animation2d",
 ]
-acacia-environment3d = [
+acacia-water = [
     "acacia-rendering3d",
-    "dep:acacia-environment",
-    "acacia-environment/runtime-render",
+    "dep:acacia-water",
+    "acacia-water/runtime",
 ]
 
 [dev-dependencies]

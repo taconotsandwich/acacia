@@ -33,6 +33,7 @@ pub fn default_descriptor_key_for_component(name: &str) -> DescriptorKey {
         "SpotLight3D" => "acacia.render3d.SpotLight3D".to_string(),
         "LineRenderer3D" => "acacia.render3d.LineRenderer3D".to_string(),
         "TrailRenderer3D" => "acacia.render3d.TrailRenderer3D".to_string(),
+        "WaterSurface" => "acacia.water.WaterSurface".to_string(),
         "Animator3D" => "acacia.animation.Animator3D".to_string(),
         "Camera2D" => "acacia.render2d.Camera2D".to_string(),
         "SpriteRenderer" => "acacia.render2d.SpriteRenderer".to_string(),

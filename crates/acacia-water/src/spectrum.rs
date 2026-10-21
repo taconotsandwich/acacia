@@ -126,6 +126,23 @@ impl WaveSpectrum {
         body + self.frequency_density(tail_start) * tail_start / 4.0 * (1.0 - ratio.powi(4))
     }
 
+    /// The variance of the waves with wave numbers in `[k_low, k_high)`
+    /// rad/m, each scaled by `weight(k)` for its wave number `k`: the height
+    /// variance a linear filter with gain `sqrt(weight)` leaves of them.
+    /// `k_high` must be finite.
+    pub fn weighted_height_variance(
+        &self,
+        k_low: f32,
+        k_high: f32,
+        weight: impl Fn(f32) -> f32,
+    ) -> f32 {
+        simpson(
+            |omega| self.frequency_density(omega) * weight(omega * omega / GRAVITY),
+            deep_water_frequency(k_low),
+            deep_water_frequency(k_high),
+        )
+    }
+
     fn wind_and_fetch(&self) -> (f32, f32) {
         (self.wind_speed.max(0.1), self.fetch.max(1.0))
     }

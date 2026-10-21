@@ -65,6 +65,7 @@ dependencies = [
  "acacia-ui",
  "acacia-vfx",
  "acacia-video",
+ "acacia-water",
  "acacia-window",
  "acacia-winit",
  "glam 0.33.7",
@@ -444,7 +445,7 @@ dependencies = [
  "acacia-ui-compiler",
  "acacia-ui-core",
  "acacia-vfx",
- "acacia-zone",
+ "acacia-water",
  "camino",
  "cargo_metadata",
  "libc",
@@ -900,6 +901,7 @@ dependencies = [
  "acacia-tilemap",
  "acacia-ui",
  "acacia-vfx",
+ "acacia-water",
  "serde",
  "serde_json",
  "tempfile",
@@ -2319,6 +2321,7 @@ dependencies = [
  "acacia-ui-paint",
  "acacia-vfx",
  "acacia-video",
+ "acacia-water",
  "acacia-window",
  "acacia-winit",
  "acacia-zone",
@@ -2522,6 +2525,7 @@ dependencies = [
  "acacia-ui-paint",
  "acacia-vfx",
  "acacia-video",
+ "acacia-water",
  "acacia-window",
  "acacia-zone",
  "criterion",
@@ -3087,7 +3091,16 @@ dependencies = [
 name = "acacia-water"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-node",
+ "acacia-scripting-core",
  "glam 0.33.7",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

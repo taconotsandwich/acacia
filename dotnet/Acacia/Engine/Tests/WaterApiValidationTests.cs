@@ -1,0 +1,51 @@
+using System.Numerics;
+
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+public class WaterApiValidationTests
+{
+    [Fact]
+    public void WaterSurface_RejectsInvalidValuesBeforeNativeCall()
+    {
+        var surface = new WaterSurface(TestEntity(1));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => surface.Kind = (WaterKind)2);
+        Assert.Throws<ArgumentOutOfRangeException>(() => surface.WindSpeed = -1f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => surface.WindDirection = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => surface.Fetch = 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => surface.Choppiness = float.PositiveInfinity);
+        Assert.Throws<ArgumentOutOfRangeException>(() => surface.Absorption = new Vector3(0.3f, -0.1f, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => surface.Scattering = new Vector3(float.NaN, 0f, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => surface.Footprint = new Vector2(10f, 0f));
+    }
+
+    [Fact]
+    public void WaterSurface_IsAnEnableableComponent()
+    {
+        Assert.True(typeof(IEnableableComponent).IsAssignableFrom(typeof(WaterSurface)));
+        Assert.True(typeof(Component3D).IsAssignableFrom(typeof(WaterSurface)));
+    }
+
+    [Fact]
+    public void Water_SampleMany_RejectsShortDestinationsAndNonFinitePositionsBeforeNativeCall()
+    {
+        var positions = new[] { Vector3.Zero, Vector3.One };
+
+        Assert.Throws<ArgumentException>(() => Water.SampleMany(positions, new WaterSample[1], new bool[2]));
+        Assert.Throws<ArgumentException>(() => Water.SampleMany(positions, new WaterSample[2], new bool[1]));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Water.SampleMany(new[] { new Vector3(0f, float.NaN, 0f) }, new WaterSample[1], new bool[1]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Water.TrySample(new Vector3(float.PositiveInfinity, 0f, 0f), out _));
+    }
+
+    [Fact]
+    public void Water_SampleMany_OfNoPositionsFindsNoWater()
+    {
+        Assert.Equal(0, Water.SampleMany(ReadOnlySpan<Vector3>.Empty, Span<WaterSample>.Empty, Span<bool>.Empty));
+    }
+
+    private static EntityRef TestEntity(ulong bits) =>
+        new(new Entity { Bits = bits });
+}

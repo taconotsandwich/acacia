@@ -28,7 +28,7 @@ crates = []
 runtime_features = ["scripting"]
 server_runtime_features = ["scripting"]
 editor_features = []
-runtime_feature_entries = ["dep:acacia-script-cs", "dep:acacia-scripting-core", "acacia-script-cs/dotnet", "acacia-node/managed-scripting", "acacia-audio?/ffi", "acacia-cloth-runtime?/ffi", "acacia-environment?/ffi", "acacia-http?/ffi", "acacia-line?/ffi", "acacia-navigation-core?/ffi", "acacia-net?/ffi", "acacia-physics2d?/ffi", "acacia-physics3d?/ffi", "acacia-render2d?/ffi", "acacia-terrain-runtime?/ffi", "acacia-tilemap?/ffi", "acacia-tween?/ffi"]
+runtime_feature_entries = ["dep:acacia-script-cs", "dep:acacia-scripting-core", "acacia-script-cs/dotnet", "acacia-node/managed-scripting", "acacia-audio?/ffi", "acacia-cloth-runtime?/ffi", "acacia-http?/ffi", "acacia-line?/ffi", "acacia-navigation-core?/ffi", "acacia-net?/ffi", "acacia-physics2d?/ffi", "acacia-physics3d?/ffi", "acacia-render2d?/ffi", "acacia-terrain-runtime?/ffi", "acacia-tilemap?/ffi", "acacia-tween?/ffi", "acacia-water?/ffi"]
 
 [[packages]]
 id = "acacia-script-rs"
@@ -799,6 +799,28 @@ editor_runtime_feature_entries = ["acacia-runtime/acacia-particles3d", "acacia-e
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-particles3d", "acacia-editor-host/editor-package-acacia-particles3d", "acacia-editor-runtime/editor-package-acacia-particles3d"]
 facade_features = ["acacia-particles3d"]
 facade_feature_entries = ["dep:acacia-vfx", "acacia-rendering", "acacia-vfx/particles3d"]
+
+[[packages]]
+id = "acacia-water"
+display_name = "Water"
+description = "3D water surfaces: oceans and lakes whose waves the wind raises, and the deterministic height query gameplay reads."
+kind = "optional"
+domain = "feature"
+server_runtime_features = []
+requires = ["acacia-rendering3d"]
+crates = ["acacia-water"]
+runtime_features = ["acacia-water"]
+editor_features = ["editor-package-acacia-water"]
+runtime_feature_entries = ["dep:acacia-water", "acacia-water/runtime", "acacia-script-cs?/acacia-water"]
+import_feature_entries = []
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-water"]
+scripting_ffi_feature_entries = ["dep:acacia-water", "acacia-water/runtime"]
+editor_feature_entries = ["acacia-import/acacia-water"]
+editor_manifest_feature_entries = ["dep:acacia-water", "acacia-water/authoring"]
+editor_runtime_feature_entries = ["acacia-runtime/acacia-water", "acacia-editor?/editor-package-acacia-water", "acacia-editor-manifest?/editor-package-acacia-water", "acacia-editor-host?/editor-package-acacia-water"]
+editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-water", "acacia-editor-host/editor-package-acacia-water", "acacia-editor-runtime/editor-package-acacia-water"]
+facade_features = ["acacia-water"]
+facade_feature_entries = ["dep:acacia-water", "acacia-water/runtime"]
 
 [[packages]]
 id = "acacia-platform-build"

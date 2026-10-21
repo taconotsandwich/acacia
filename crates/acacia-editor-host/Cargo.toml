@@ -45,6 +45,7 @@ default = [
     "editor-package-acacia-collections",
     "editor-package-acacia-particles2d",
     "editor-package-acacia-particles3d",
+    "editor-package-acacia-water",
 ]
 editor-package-acacia-animation2d = [
     "dep:acacia-animation2d",
@@ -166,6 +167,7 @@ editor-package-acacia-video = [
     "dep:acacia-video-ffmpeg",
     "acacia-editor-manifest?/editor-package-acacia-video",
 ]
+editor-package-acacia-water = ["acacia-editor-manifest?/editor-package-acacia-water"]
 editor-package-acacia-window = [
     "dep:acacia-window",
     "acacia-editor-manifest?/editor-package-acacia-window",

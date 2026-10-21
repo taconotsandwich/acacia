@@ -54,6 +54,7 @@ fn oracle_config() -> RuntimeConfig {
         (cfg!(feature = "acacia-timeline"), "acacia-timeline"),
         (cfg!(feature = "acacia-tweening"), "acacia-tweening"),
         (cfg!(feature = "acacia-video"), "acacia-video"),
+        (cfg!(feature = "acacia-water"), "acacia-water"),
     ] {
         if enabled {
             packages.push(package);

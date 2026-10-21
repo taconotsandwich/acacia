@@ -21720,6 +21720,78 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
+    /// <summary>Read the WaterSurface component of an entity.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_water_surface_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_water_surface_get_native(Entity entity, IntPtr out_data);
+
+    internal static StatusCode acacia_water_surface_get(Entity entity, IntPtr out_data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_water_surface_get_native(entity, out_data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_water_surface_get_native(entity, out_data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_water_surface_get", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
+    /// <summary>Replace the WaterSurface component of an entity, after validating every field.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_water_surface_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_water_surface_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_water_surface_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_water_surface_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_water_surface_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_water_surface_set", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
+    /// <summary>Sample the water surface over a batch of world positions, as the last fixed step left it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_water_sample")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_water_sample_native(IntPtr positions, IntPtr out_samples, IntPtr out_found, UIntPtr count);
+
+    internal static StatusCode acacia_water_sample(IntPtr positions, IntPtr out_samples, IntPtr out_found, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_water_sample_native(positions, out_samples, out_found, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_water_sample_native(positions, out_samples, out_found, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.SnapshotRead, "acacia_water_sample", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Return the stable id of the primary runtime window.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_primary_id")]

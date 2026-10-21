@@ -73,6 +73,9 @@ pub(super) fn csharp_package_condition(package: &str) -> Option<&'static str> {
         "acacia-video" => {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO")
         }
+        "acacia-water" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER")
+        }
         "acacia-rendering" => {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING")
         }
@@ -166,6 +169,7 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         }
         "CpuParticleSystem3D" | "GpuParticleSystem3D" => Some("acacia-particles3d"),
         "CpuParticleSystem2D" | "GpuParticleSystem2D" => Some("acacia-particles2d"),
+        "WaterSurface" => Some("acacia-water"),
         "Rigidbody2D"
         | "CharacterController2D"
         | "CircleCollider2D"
@@ -278,12 +282,7 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
             Some("acacia-ui")
         }
         "FfiVideoEvent" => Some("acacia-video"),
-        "FfiAtmosphere"
-        | "FfiAtmosphereMedium"
-        | "FfiMediumSample"
-        | "FfiSkyCubemap"
-        | "FfiVolumetricClouds" => Some("acacia-environment3d"),
-        "FfiTerrainSettings" | "FfiTerrainPhysics" => Some("acacia-terrain3d"),
+        "FfiWaterSurface" | "FfiWaterSample" => Some("acacia-water"),
         "HandleState"
         | "Entity"
         | "Vec2"

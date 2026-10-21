@@ -69,6 +69,7 @@ fn builtin_manifest_contains_new_subsystem_components() {
         "NavMeshObstacle3D",
         "NavMeshAreaModifier",
         "OffMeshLink",
+        "WaterSurface",
     ] {
         assert!(
             names.contains(&expected),
@@ -328,6 +329,11 @@ fn suffixed_builtin_components_keep_canonical_dimensions_and_ids() {
         (
             "DirectionalLight3D",
             "acacia.render3d.DirectionalLight3D",
+            acacia_api_desc::ComponentDimension::Requires3D,
+        ),
+        (
+            "WaterSurface",
+            "acacia.water.WaterSurface",
             acacia_api_desc::ComponentDimension::Requires3D,
         ),
         (

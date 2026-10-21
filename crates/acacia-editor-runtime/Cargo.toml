@@ -48,6 +48,7 @@ default = [
     "editor-package-acacia-collections",
     "editor-package-acacia-particles2d",
     "editor-package-acacia-particles3d",
+    "editor-package-acacia-water",
 ]
 editor-package-acacia-input = [
     "dep:acacia-input",
@@ -328,12 +329,12 @@ editor-package-acacia-animation2d = [
 native-play = ["dep:acacia-script-rs", "acacia-runtime/scripting-rs"]
 project-tests = ["native-play", "dep:acacia-test", "dep:acacia-test-host", "dep:acacia-editor", "dep:acacia-editor-host", "dep:acacia-editor-manifest", "dep:acacia-editor-protocol", "dep:tempfile", "acacia-runtime/project-tests"]
 import-worker-fixtures = ["acacia-editor?/import-worker-fixtures"]
-editor-package-acacia-environment3d = [
+editor-package-acacia-water = [
     "editor-package-acacia-rendering3d",
-    "acacia-runtime/acacia-environment3d",
-    "acacia-editor?/editor-package-acacia-environment3d",
-    "acacia-editor-manifest?/editor-package-acacia-environment3d",
-    "acacia-editor-host?/editor-package-acacia-environment3d",
+    "acacia-runtime/acacia-water",
+    "acacia-editor?/editor-package-acacia-water",
+    "acacia-editor-manifest?/editor-package-acacia-water",
+    "acacia-editor-host?/editor-package-acacia-water",
 ]
 
 [dependencies]

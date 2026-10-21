@@ -4,5 +4,48 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[features]
+default = []
+authoring = [
+    "runtime",
+    "acacia-api-desc/authoring",
+    "acacia-node/authoring",
+]
+# The water surface component, its node descriptor, the resource that keeps
+# the world's surfaces moving and the plugin that registers them. The wave
+# model stays outside it, so a test or a tool can raise a sea without the ECS
+# behind it.
+runtime = [
+    "dep:acacia-api-desc",
+    "dep:acacia-core",
+    "dep:acacia-ecs",
+    "dep:acacia-app",
+    "dep:acacia-node",
+    "dep:serde",
+]
+# The water domain's C ABI for the managed bridge. acacia-runtime turns it on
+# with the acacia-water package so the exports reach the program image the
+# managed side resolves `acacia_ffi` against.
+ffi = [
+    "runtime",
+    "dep:acacia-scripting-core",
+    "acacia-scripting-core/managed",
+]
+
 [dependencies]
+acacia-api-desc = { path = "../acacia-api-desc", optional = true }
+acacia-app = { path = "../acacia-app", optional = true }
+acacia-core = { path = "../acacia-core", optional = true }
+acacia-ecs = { path = "../acacia-ecs", optional = true }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 glam.workspace = true
+serde = { workspace = true, optional = true }
+
+[dev-dependencies]
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+serde_json.workspace = true
+
+[[test]]
+name = "integration"
+required-features = ["ffi"]

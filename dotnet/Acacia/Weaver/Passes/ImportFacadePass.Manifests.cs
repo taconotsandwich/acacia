@@ -131,6 +131,7 @@ public sealed partial class ImportFacadePass
             "SpotLight3D" => "acacia.render3d.SpotLight3D",
             "LineRenderer3D" => "acacia.render3d.LineRenderer3D",
             "TrailRenderer3D" => "acacia.render3d.TrailRenderer3D",
+            "WaterSurface" => "acacia.water.WaterSurface",
             "Animator3D" => "acacia.animation.Animator3D",
             "Camera2D" => "acacia.render2d.Camera2D",
             "SpriteRenderer" => "acacia.render2d.SpriteRenderer",

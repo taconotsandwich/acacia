@@ -105,3 +105,24 @@ fn band_variances_add_up_to_the_whole() {
     assert_eq!(sea.wavenumber_density(Vec2::ZERO), 0.0);
     assert_eq!(sea.frequency_density(0.0), 0.0);
 }
+
+#[test]
+fn weighted_variance_scales_each_wave_by_its_weight() {
+    let sea = open_sea();
+    let (low, high) = (0.05, 1.0);
+    let plain = sea.height_variance(low, high);
+    let unit = sea.weighted_height_variance(low, high, |_| 1.0);
+    assert!(
+        (unit - plain).abs() < 1e-4 * plain,
+        "{unit} against {plain}"
+    );
+
+    // Weighting by a step keeps exactly the waves past it.
+    let split = 0.3;
+    let upper = sea.weighted_height_variance(low, high, |k| if k >= split { 1.0 } else { 0.0 });
+    let expected = sea.height_variance(split, high);
+    assert!(
+        (upper - expected).abs() < 1e-2 * expected,
+        "{upper} against {expected}"
+    );
+}

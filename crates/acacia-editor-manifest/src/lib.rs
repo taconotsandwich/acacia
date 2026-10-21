@@ -64,6 +64,8 @@ use acacia_ui::UiPlugin;
     feature = "editor-package-acacia-particles3d"
 ))]
 use acacia_vfx::VfxPlugin;
+#[cfg(feature = "editor-package-acacia-water")]
+use acacia_water::WaterPlugin;
 
 /// Assemble the manifest of built-in authoring components by harvesting the
 /// descriptors registered by the engine plugins during their headless `build`
@@ -108,6 +110,8 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     app.add_plugin(NavigationPlugin2D);
     #[cfg(feature = "editor-package-acacia-navigation3d")]
     app.add_plugin(NavigationPlugin3D);
+    #[cfg(feature = "editor-package-acacia-water")]
+    app.add_plugin(WaterPlugin);
     // The 2D family. Each plugin's `build` is data-only (no GPU / window /
     // audio): descriptors register through the `NodeComponentRegistry` and the
     // GPU render paths live in separate *RenderPlugin types we don't add here
@@ -264,6 +268,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
 
         "CpuParticleSystem3D" | "GpuParticleSystem3D" => "acacia-particles3d",
         "CpuParticleSystem2D" | "GpuParticleSystem2D" => "acacia-particles2d",
+        "WaterSurface" => "acacia-water",
 
         "UICanvas" | "TextRenderer" => "acacia-ui",
         "GraphViewer" => "acacia-graph",

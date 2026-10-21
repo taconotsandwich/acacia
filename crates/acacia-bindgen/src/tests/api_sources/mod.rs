@@ -79,6 +79,7 @@ fn registry_lists_the_core_catalog() {
             ("terrain", "crates/acacia-terrain/api"),
             ("tilemap", "crates/acacia-tilemap/api"),
             ("tween", "crates/acacia-tween/api"),
+            ("water", "crates/acacia-water/api"),
         ],
         "the descriptor source registry is the only enumeration of API locations; \
          a domain crate that carries its own bindings is added here"

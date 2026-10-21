@@ -51,6 +51,7 @@ default = [
     "acacia-collections",
     "acacia-particles2d",
     "acacia-particles3d",
+    "acacia-water",
 ]
 import-worker = [
     "acacia-ui",
@@ -187,7 +188,7 @@ acacia-animation2d = [
     "acacia-rendering2d",
     "dep:acacia-animation2d",
 ]
-acacia-environment3d = ["acacia-rendering3d"]
+acacia-water = ["acacia-rendering3d"]
 
 [dependencies]
 acacia-ui-text = { path = "../acacia-ui-text", default-features = false, optional = true }

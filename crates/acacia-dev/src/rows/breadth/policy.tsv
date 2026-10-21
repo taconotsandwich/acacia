@@ -94,3 +94,4 @@ default	-	-	acacia-storage	-	-	300	none	none
 default	-	-	acacia-tilemap	test|-p|acacia-tilemap|--no-default-features|--features|physics-2d	-	600	none	none
 default	-	-	acacia-ui-paint	test|-p|acacia-ui-paint|--features|shader-authoring	-	600	none	none
 default	-	-	acacia-vfx	-	-	1200	none	gpu-adapter
+default	-	-	acacia-water	test|-p|acacia-water|--features|ffi,authoring	-	600	none	none

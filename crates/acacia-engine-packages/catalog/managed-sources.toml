@@ -843,6 +843,15 @@ files = [
 ]
 
 [[projects.groups]]
+requirements = [["acacia-water"]]
+files = [
+  "Water/Water.cs",
+  "Water/WaterSample.cs",
+  "Water/WaterSurface.cs",
+  "Enablement/WaterSurface.g.cs",
+]
+
+[[projects.groups]]
 requirements = [["acacia-window"]]
 files = [
   "Cursor.cs",

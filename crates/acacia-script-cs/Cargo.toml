@@ -147,9 +147,9 @@ acacia-animation2d = [
     "acacia-rendering2d",
     "acacia-scripting-ffi/acacia-animation2d",
 ]
-acacia-environment3d = [
+acacia-water = [
     "acacia-rendering3d",
-    "acacia-scripting-ffi/acacia-environment3d",
+    "acacia-scripting-ffi/acacia-water",
 ]
 
 [dependencies]

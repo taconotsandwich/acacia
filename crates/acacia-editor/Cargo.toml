@@ -49,6 +49,7 @@ default = [
     "editor-package-acacia-collections",
     "editor-package-acacia-particles2d",
     "editor-package-acacia-particles3d",
+    "editor-package-acacia-water",
 ]
 editor-package-acacia-input = ["acacia-import/acacia-input"]
 editor-package-acacia-import-aseprite = [
@@ -157,9 +158,9 @@ editor-package-acacia-animation2d = [
     "editor-package-acacia-rendering2d",
     "acacia-import/acacia-animation2d",
 ]
-editor-package-acacia-environment3d = [
+editor-package-acacia-water = [
     "editor-package-acacia-rendering3d",
-    "acacia-import/acacia-environment3d",
+    "acacia-import/acacia-water",
 ]
 
 [dependencies]
