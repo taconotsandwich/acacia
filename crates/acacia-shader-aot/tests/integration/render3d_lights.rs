@@ -18,6 +18,164 @@ use glam::{Quat, Vec3};
 
 use super::render2d_frame::{shader_backend, SIZE};
 
+#[derive(Default)]
+struct OutputShadows(Vec<(acacia_core::Entity, acacia_light3d::shadow::ShadowBuffer)>);
+impl acacia_ecs::Resource for OutputShadows {}
+
+fn record_output_shadows(world: &mut acacia_ecs::World) {
+    use acacia_light3d::shadow::{ShadowBuffer, ShadowState, ShadowUniformBuffer};
+    let camera = world
+        .resource::<acacia_render::CurrentRenderCamera>()
+        .entity
+        .unwrap();
+    let uploaded = {
+        let gpu = world.resource::<GpuDevice>();
+        let buffers = world.resource::<BufferStore>();
+        let handle = world.resource::<ShadowUniformBuffer>().buffer;
+        let bytes = pollster::block_on(gpu.read_buffer(
+            buffers.get(handle).unwrap(),
+            0..std::mem::size_of::<ShadowBuffer>() as u64,
+            None,
+        ))
+        .unwrap();
+        let uploaded: ShadowBuffer = bytemuck::pod_read_unaligned(&bytes);
+        let state = world.resource::<ShadowState>();
+        assert_eq!(uploaded.cascade_count as usize, state.cascades.len());
+        for (index, cascade) in state.cascades.iter().enumerate() {
+            assert_eq!(
+                uploaded.light_vp[index],
+                cascade.view_proj.to_cols_array_2d()
+            );
+            assert_eq!(uploaded.split_depths[index], cascade.split_depth);
+        }
+        uploaded
+    };
+    world
+        .resource_mut::<OutputShadows>()
+        .0
+        .push((camera, uploaded));
+}
+
+#[test]
+fn shadow_cascades_are_fitted_and_uploaded_for_each_camera_output() {
+    use acacia_gpu::api::BufferUsages;
+    use acacia_light3d::shadow::{ShadowBuffer, ShadowUniformBuffer};
+    use acacia_render3d::Projection;
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut app = lit_app(&gpu);
+    let mut cameras = Vec::new();
+    app.world
+        .query_each::<(acacia_core::Entity, &Camera3D), acacia_ecs::Active, ()>(|(entity, _)| {
+            cameras.push(entity)
+        });
+    let first = cameras[0];
+    app.world.add_component(
+        first,
+        Camera3D {
+            projection: Projection::Perspective {
+                fov_y: 0.6,
+                aspect: 1.0,
+                near: 0.2,
+                far: 30.0,
+            },
+            ..Default::default()
+        },
+    );
+    app.world.add_component(
+        first,
+        GlobalTransform3D {
+            position: Vec3::new(-40.0, 2.0, 10.0),
+            ..Default::default()
+        },
+    );
+    let second = app.world.spawn();
+    app.world.add_component(
+        second,
+        Camera3D {
+            projection: Projection::Orthographic {
+                left: -8.0,
+                right: 8.0,
+                bottom: -5.0,
+                top: 5.0,
+                near: 0.5,
+                far: 70.0,
+            },
+            priority: 10,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(
+        second,
+        GlobalTransform3D {
+            position: Vec3::new(70.0, 10.0, 20.0),
+            ..Default::default()
+        },
+    );
+    app.world.resource_mut::<ShadowConfig>().max_distance = 100.0;
+
+    // Readback instrumentation keeps the production uniform layout and adds a copy source.
+    let buffer = app.world.resource_mut::<BufferStore>().create(
+        &gpu,
+        &acacia_gpu::BufferDescriptor {
+            label: "per_output_shadow_readback",
+            size: std::mem::size_of::<ShadowBuffer>() as u64,
+            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
+        },
+    );
+    app.world
+        .resource_mut::<acacia_material::ShadowDepthPipelineRes>()
+        .shadow_uniform_buffer = buffer;
+    app.world.resource_mut::<ShadowUniformBuffer>().buffer = buffer;
+    app.add_resource(OutputShadows::default());
+    if app
+        .world
+        .get_resource::<acacia_render::RenderOutputPreparers>()
+        .is_none()
+    {
+        app.add_resource(acacia_render::RenderOutputPreparers::default());
+    }
+    app.world
+        .resource_mut::<acacia_render::RenderOutputPreparers>()
+        .register(record_output_shadows);
+    app.run_frame(FrameExecution::UpdateAndRender);
+
+    let outputs = app.world.resource::<OutputShadows>();
+    assert_eq!(outputs.0.len(), 2);
+    for ((entity, uploaded), (expected, far)) in
+        outputs.0.iter().zip([(first, 30.0), (second, 70.0)])
+    {
+        assert_eq!(*entity, expected);
+        let last = uploaded.cascade_count as usize - 1;
+        assert!(
+            (uploaded.split_depths[last] - far).abs() < 1e-4,
+            "each output uses its own far clip: got {}, expected {far}",
+            uploaded.split_depths[last]
+        );
+        let camera = app.world.get_component::<Camera3D>(*entity).unwrap();
+        let transform = app
+            .world
+            .get_component::<GlobalTransform3D>(*entity)
+            .unwrap();
+        let inverse = (camera.projection_matrix() * camera.view_matrix(&transform)).inverse();
+        let light = glam::Mat4::from_cols_array_2d(&uploaded.light_vp[last]);
+        for x in [-1.0, 1.0] {
+            for y in [-1.0, 1.0] {
+                let corner = inverse.project_point3(Vec3::new(x, y, 1.0));
+                let clip = light.project_point3(corner);
+                assert!(
+                    clip.x.abs() <= 1.01
+                        && clip.y.abs() <= 1.01
+                        && (-0.01..=1.01).contains(&clip.z),
+                    "the output's far corners lie inside its final cascade: {clip:?}"
+                );
+            }
+        }
+    }
+    assert_ne!(outputs.0[0].1.light_vp, outputs.0[1].1.light_vp);
+}
+
 /// Luminous power of the scene's point light, in lumens.
 const POINT_POWER: f32 = 800.0;
 

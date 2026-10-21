@@ -36,7 +36,7 @@ use crate::project_material::{
 };
 use crate::retarget::retarget_material_pipelines;
 use crate::scene_color::{prepare_scene_color_target, SceneColorCopyFeature};
-use crate::shadow_feature::{prepare_shadows, ShadowFeature};
+use crate::shadow_feature::{prepare_shadow_output, prepare_shadows, ShadowFeature};
 use crate::skybox_feature::SkyboxFeature;
 use crate::systems::{
     collect_draw_lists, prepare_camera_uniforms, render3d_pipeline_system,
@@ -69,6 +69,13 @@ impl Plugin for UnlitPlugin {
         if app.world.get_resource::<GpuDrivenUnlitConfig>().is_none() {
             app.add_resource(GpuDrivenUnlitConfig::default());
         }
+
+        let mut preparers = app
+            .world
+            .remove_resource::<acacia_render::RenderOutputPreparers>()
+            .unwrap_or_default();
+        preparers.register(prepare_shadow_output);
+        app.world.insert_resource(preparers);
 
         // Ensure RenderPipeline exists
         if app.world.get_resource::<RenderPipeline>().is_none() {

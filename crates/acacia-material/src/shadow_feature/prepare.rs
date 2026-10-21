@@ -1,39 +1,7 @@
 use super::*;
 
-/// Compute the 8 corners of a frustum sub-slice between `near_split` and
-/// `far_split` in world space, given the inverse view-projection matrix.
-pub(super) fn frustum_corners_world(inv_view_proj: Mat4, near_ndc: f32, far_ndc: f32) -> [Vec3; 8] {
-    let ndc_corners = [
-        Vec4::new(-1.0, -1.0, near_ndc, 1.0),
-        Vec4::new(1.0, -1.0, near_ndc, 1.0),
-        Vec4::new(-1.0, 1.0, near_ndc, 1.0),
-        Vec4::new(1.0, 1.0, near_ndc, 1.0),
-        Vec4::new(-1.0, -1.0, far_ndc, 1.0),
-        Vec4::new(1.0, -1.0, far_ndc, 1.0),
-        Vec4::new(-1.0, 1.0, far_ndc, 1.0),
-        Vec4::new(1.0, 1.0, far_ndc, 1.0),
-    ];
-
-    let mut world_corners = [Vec3::ZERO; 8];
-    for (i, ndc) in ndc_corners.iter().enumerate() {
-        let world = inv_view_proj * *ndc;
-        world_corners[i] = world.truncate() / world.w;
-    }
-    world_corners
-}
-
-/// Convert a linear depth to an NDC depth value for a perspective projection.
-/// Uses the wgpu/Vulkan convention where NDC z is in [0, 1].
-pub(super) fn linear_depth_to_ndc(depth: f32, near: f32, far: f32) -> f32 {
-    // For an RH perspective with depth [0,1]: z_ndc = far * (1 - near/depth) / (far - near)
-    far * (1.0 - near / depth) / (far - near)
-}
-
-/// System that runs in `Phase::PreRender` after camera uniforms are uploaded.
-/// Computes cascade data from the active camera and primary directional light,
-/// and reserves the shadow slots of every shadowed light in
-/// [`ShadowState::light_slots`]. `prepare_lights` runs after it and writes
-/// those slots into the lights it uploads.
+/// Allocate frame-owned shadow slots and prepare local-light projections.
+/// Directional cascades are fitted and uploaded by the output preparer.
 #[allow(clippy::too_many_arguments)]
 pub fn prepare_shadows(
     cameras: Query<'_, (Entity, &Camera3D, &GlobalTransform3D), Active>,
@@ -43,7 +11,7 @@ pub fn prepare_shadows(
     spot_lights: Query<'_, (Entity, &SpotLight3D, &GlobalTransform3D), Active>,
     config: Option<Res<ShadowConfig>>,
     state: Option<ResMut<ShadowState>>,
-    shadow_pipeline: Option<ResMut<ShadowDepthPipelineRes>>,
+    mut shadow_pipeline: Option<ResMut<ShadowDepthPipelineRes>>,
     gpu: Option<Res<GpuDevice>>,
     buffers: Option<Res<BufferStore>>,
     uploads: Option<ResMut<FrameUploadBatch>>,
@@ -54,6 +22,11 @@ pub fn prepare_shadows(
     // Slots left from an earlier frame would point lights at shadow maps
     // this frame does not render.
     state.light_slots.clear();
+    state.cascades.clear();
+    state.local_shadows.clear();
+    if let Some(pipeline) = shadow_pipeline.as_deref_mut() {
+        pipeline.prepared_frame = None;
+    }
 
     let (Some(config), Some(mut shadow_pipeline), Some(gpu), Some(buffers), Some(mut uploads)) =
         (config, shadow_pipeline, gpu, buffers, uploads)
@@ -61,21 +34,13 @@ pub fn prepare_shadows(
         return;
     };
 
-    state.cascades.clear();
-    state.local_shadows.clear();
-
-    let active_camera = cameras
+    let has_camera = cameras
         .iter()
-        .filter(|(entity, _, _)| ExclusiveCamera3D::admits(exclusive.as_deref(), *entity))
-        .max_by_key(|(_, c, _)| c.priority)
-        .map(|(_, camera, transform)| (camera, transform));
-    let csm_light = directional_lights
-        .iter()
-        .take(MAX_LIGHTS_3D)
-        .find(|(_, light, _)| light.casts_shadows);
+        .any(|(entity, _, _)| ExclusiveCamera3D::admits(exclusive.as_deref(), entity));
+    let csm_light = directional_lights.iter().next();
     let atlas_size = config.atlas_size.max(1);
 
-    let cascade_count = if active_camera.is_some() && csm_light.is_some() {
+    let cascade_count = if has_camera && csm_light.is_some() {
         config.cascade_count.clamp(1, MAX_CASCADES as u32)
     } else {
         0
@@ -135,55 +100,8 @@ pub fn prepare_shadows(
     let layout = compute_shadow_atlas_layout(atlas_size, atlas_tile_offset + planned_local_slots);
     let cascade_resolution = cascade_array_resolution(&config, shadow_cascade_count.max(1));
 
-    if let (Some((camera, cam_transform)), Some((_, _, light_transform))) =
-        (active_camera, csm_light)
-    {
-        let light_dir = (light_transform.rotation * Vec3::Z).normalize();
-        state.light_direction = light_dir;
-
-        let near = camera.near();
-        let far = camera.far().min(config.max_distance).max(near + 0.001);
-        let splits =
-            compute_cascade_splits(near, far, shadow_cascade_count, config.cascade_split_lambda);
-
-        let view = camera.view_matrix(cam_transform);
-        let proj = camera.projection_matrix();
-        let view_proj = proj * view;
-        let inv_view_proj = view_proj.inverse();
-
-        for i in 0..shadow_cascade_count as usize {
-            let split_near = splits[i];
-            let split_far = splits[i + 1];
-
-            let near_ndc = linear_depth_to_ndc(split_near, near, far);
-            let far_ndc = linear_depth_to_ndc(split_far, near, far);
-            let corners = frustum_corners_world(inv_view_proj, near_ndc, far_ndc);
-
-            // Multiview: each cascade owns a full array layer, so its viewport is
-            // the whole layer and its uv_rect is the full [0,1] square. Fallback:
-            // each cascade is an atlas tile.
-            let (viewport, uv_rect) = if use_cascade_array {
-                (
-                    [0, 0, cascade_resolution, cascade_resolution],
-                    [0.0, 0.0, 1.0, 1.0],
-                )
-            } else {
-                let tile_index = i as u32;
-                (
-                    shadow_tile_viewport(layout, tile_index),
-                    shadow_tile_uv_rect(layout, tile_index),
-                )
-            };
-
-            let vp = compute_cascade_view_proj(light_dir, &corners, viewport[2]);
-
-            state.cascades.push(CascadeData {
-                view_proj: vp,
-                split_depth: split_far,
-                viewport,
-                uv_rect,
-            });
-        }
+    if let Some((_, _, transform)) = csm_light {
+        state.light_direction = (transform.rotation * Vec3::Z).normalize();
     }
 
     // The cascades belong to the primary directional light.
@@ -381,15 +299,14 @@ pub fn prepare_shadows(
         }
     }
 
-    shadow_pipeline.upload_shadow_uniforms(
-        &mut uploads,
-        &buffers,
-        &state,
-        &config,
-        pipeline::ShadowSamplingPaths {
+    shadow_pipeline.prepared_frame = Some(super::output::ShadowFrameSetup {
+        cascade_count: shadow_cascade_count,
+        cascade_resolution,
+        layout,
+        paths: pipeline::ShadowSamplingPaths {
             cascade_array: use_cascade_array,
             point_cube_array: use_point_cube_array,
             spot_array: use_spot_array,
         },
-    );
+    });
 }
