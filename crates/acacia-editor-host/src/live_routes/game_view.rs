@@ -6,7 +6,7 @@ use crate::{
 use acacia_editor::{presentation::play::play_session_state_label, session::EditorSession};
 use acacia_editor_protocol::{
     routes::{ApplicationRoute, PlayAction},
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+    EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
 
 pub fn game_view_play(
@@ -18,7 +18,7 @@ pub fn game_view_play(
         Ok(status) => live_success_response(serde_json::json!({
             "state": play_session_state_label(status.state), "playing": status.state.is_active(), "paused": status.state.is_paused(), "active": status.backend_active, "scriptsLoaded": status.scripts_loaded,
         })),
-        Err(error) => live_error_response(&error.to_string()),
+        Err(error) => play_error_response(presentation, &error.to_string()),
     }
 }
 
@@ -56,8 +56,17 @@ pub fn dispatch_play_application_route(
     };
     Some(match result {
         Ok(command) => acacia_editor::host::command_response(command, None),
-        Err(message) => EditorHostResponse::error(EditorHostErrorKind::State, message),
+        Err(message) => play_error_response(presentation, &message),
     })
+}
+
+fn play_error_response(presentation: &PlayPresentation, message: &str) -> EditorHostResponse {
+    presentation.report_error(message);
+    let mut response = live_error_response(message);
+    response
+        .refresh_hints
+        .extend(["Console", "Project"].map(str::to_owned));
+    response
 }
 
 pub fn game_view_input_state(session: &EditorSession) -> EditorHostResponse {

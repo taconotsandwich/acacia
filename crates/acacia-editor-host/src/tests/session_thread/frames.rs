@@ -19,6 +19,8 @@ use crate::{
 };
 
 mod files;
+#[cfg(unix)]
+mod play_failure;
 #[cfg(feature = "editor-package-acacia-ui")]
 mod presentation;
 #[cfg(all(
