@@ -12,7 +12,7 @@ thiserror.workspace = true
 # The decoder borrows the renderer's Vulkan device from the native Vulkan
 # backend, which exists on Linux and Windows only.
 [target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
-acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["wgpu"] }
+acacia-gpu = { path = "../acacia-gpu", default-features = false }
 
 [dev-dependencies]
 # The conformance suite, the committed fixtures, and the rav1d references this

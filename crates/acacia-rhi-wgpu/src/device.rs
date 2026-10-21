@@ -18,13 +18,7 @@ use acacia_rhi::{
 };
 use parking_lot::Mutex;
 
-use crate::shader_artifact::ShaderMetadata;
-
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct VideoQueueSelection {
-    pub(crate) family_index: u32,
-    pub(crate) queue_index: u32,
-}
+use crate::{shader_artifact::ShaderMetadata, vulkan_interop::query_video_decode_profile_support};
 
 #[derive(Clone)]
 pub(crate) struct NativeBuffer {
@@ -167,7 +161,6 @@ pub(crate) struct WgpuDeviceData {
     pub(crate) adapter: wgpu::Adapter,
     pub(crate) device: wgpu::Device,
     pub(crate) queue: wgpu::Queue,
-    pub(crate) video_queue: Option<VideoQueueSelection>,
     pub(crate) info: AdapterInfo,
     pub(crate) lost: Arc<Mutex<Option<String>>>,
     pub(crate) buffers: Mutex<Table<NativeBuffer>>,
@@ -197,7 +190,6 @@ impl WgpuDevice {
         adapter: wgpu::Adapter,
         device: wgpu::Device,
         queue: wgpu::Queue,
-        video_queue: Option<VideoQueueSelection>,
         info: AdapterInfo,
     ) -> Self {
         let lost = Arc::new(Mutex::new(None));
@@ -215,7 +207,6 @@ impl WgpuDevice {
             adapter,
             device,
             queue,
-            video_queue,
             info,
             lost,
             buffers: Mutex::new(Table::new(ObjectKind::Buffer, 1)),
@@ -382,43 +373,4 @@ impl RhiDevice for WgpuDevice {
     fn discard_surface_frame(&self, f: SurfaceFrame) -> RhiResult<()> {
         self.serialized(|| self.finish_surface_frame(f, false))
     }
-}
-
-#[cfg(any(target_os = "linux", target_os = "android", target_os = "windows"))]
-fn query_video_decode_profile_support(
-    adapter: &wgpu::Adapter,
-    profile: VideoDecodeProfile,
-) -> RhiResult<Fact<bool>> {
-    // SAFETY: the returned guard is borrowed only for a synchronous,
-    // side-effect-free physical-device capability query. No HAL object or raw
-    // Vulkan handle is retained or destroyed.
-    let Some(adapter) = (unsafe { adapter.as_hal::<wgpu::hal::api::Vulkan>() }) else {
-        return Ok(Fact::unavailable());
-    };
-    let instance = adapter.shared_instance();
-    let api_version = instance.instance_api_version().min(
-        adapter
-            .physical_device_capabilities()
-            .properties()
-            .api_version,
-    );
-    // SAFETY: all handles and the available API version come from this live
-    // HAL adapter and are borrowed only for the synchronous query.
-    unsafe {
-        acacia_rhi_ash::video_decode_profile_support(
-            instance.entry(),
-            instance.raw_instance(),
-            adapter.raw_physical_device(),
-            api_version,
-            profile,
-        )
-    }
-}
-
-#[cfg(not(any(target_os = "linux", target_os = "android", target_os = "windows")))]
-fn query_video_decode_profile_support(
-    _adapter: &wgpu::Adapter,
-    _profile: VideoDecodeProfile,
-) -> RhiResult<Fact<bool>> {
-    Ok(Fact::unavailable())
 }
