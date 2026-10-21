@@ -43,8 +43,10 @@ pub fn parallax_offset_system(world: &mut World) {
     let Some((_, _, camera_transform)) = active_camera2d_with_transform(world) else {
         return;
     };
-    let cam_pos = camera_transform.position;
+    prepare_parallax(world, camera_transform.position);
+}
 
+pub(crate) fn prepare_parallax(world: &mut World, cam_pos: Vec2) {
     let mut targets = world
         .get_resource_mut::<ParallaxOffsetScratch>()
         .map_or_else(Vec::new, |scratch| std::mem::take(&mut scratch.targets));

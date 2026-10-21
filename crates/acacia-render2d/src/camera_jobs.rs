@@ -115,6 +115,7 @@ pub(crate) fn camera2d_planned_output(camera: &RenderCamera2D) -> PlannedOutput 
 /// Prepare the view, sprites and contributed draws for `camera`, replacing
 /// what `PreRender` prepared for the active camera.
 pub fn prepare_camera2d_job(world: &mut World, camera: &RenderCamera2D) {
+    crate::parallax::prepare_parallax(world, camera.transform.position);
     prepare_sprite_view_uniform(world, Some(camera), output_color_scale(world));
     prepare_sprite_frame(world, Some(&Render2DView::Camera2D(*camera)));
     let hooks: Vec<PrepareRenderDraws2D> = world
@@ -157,6 +158,7 @@ pub(crate) fn prepare_render2d_output(world: &mut World) {
             color_scale,
             ..
         } => {
+            crate::parallax::prepare_parallax(world, glam::Vec2::ZERO);
             prepare_world_sprite_view_uniform(world, view_projection, color_scale);
             prepare_sprite_frame(world, Some(&view));
         }

@@ -150,3 +150,58 @@ fn parallax_reuses_registered_target_scratch() {
         .unwrap();
     assert_eq!(offset.0, Vec2::new(5.0, 10.0));
 }
+
+#[test]
+fn preparing_a_camera_job_recomputes_offsets_for_that_camera() {
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<ParallaxLayer>("ParallaxLayer");
+    world.register_component::<ParallaxOffset>("ParallaxOffset");
+    let camera = Camera2D::default();
+    let transform = make_global(Vec2::new(-10.0, 20.0));
+    let first = world.spawn();
+    world.add_component(first, camera);
+    world.add_component(first, transform);
+    let last = world.spawn();
+    world.add_component(
+        last,
+        Camera2D {
+            priority: 1,
+            ..Default::default()
+        },
+    );
+    world.add_component(last, make_global(Vec2::new(100.0, 200.0)));
+    let sprite = world.spawn();
+    world.add_component(
+        sprite,
+        ParallaxLayer {
+            scroll_factor: Vec2::splat(0.5),
+        },
+    );
+    world.add_component(sprite, make_global(Vec2::ZERO));
+    parallax_offset_system(&mut world);
+    assert_eq!(
+        world.get_component::<ParallaxOffset>(sprite).unwrap().0,
+        Vec2::new(50.0, 100.0)
+    );
+    crate::prepare_camera2d_job(
+        &mut world,
+        &crate::RenderCamera2D {
+            entity: first,
+            camera,
+            transform,
+        },
+    );
+    assert_eq!(
+        world.get_component::<ParallaxOffset>(sprite).unwrap().0,
+        Vec2::new(-5.0, 10.0)
+    );
+    assert_eq!(
+        world
+            .get_component::<GlobalTransform2D>(sprite)
+            .unwrap()
+            .position,
+        Vec2::ZERO
+    );
+}
