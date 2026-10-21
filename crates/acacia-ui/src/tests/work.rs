@@ -8,6 +8,8 @@ pub enum Work {
     Style(u32),
     Layout(u32),
     Shape(u32),
+    Structure(u32),
+    Children(u32),
 }
 
 thread_local! {

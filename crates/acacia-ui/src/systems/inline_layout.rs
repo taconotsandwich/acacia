@@ -75,27 +75,19 @@ pub(crate) fn build_inline_layout_state(
     }
 }
 
-/// Give `element` the anonymous formatting context for the text it now holds
-/// on itself, as a scaffold build would: the context becomes the element's
-/// layout child, between any derived boxes it has.
-///
-/// Returns `false` when that cannot be done in place, because the element has
-/// document children the context would take over.
-pub(crate) fn establish_context(state: &mut MountedUiInstance, element: u32) -> bool {
-    if !state.view().children(element).is_empty() {
-        return false;
+/// Reserve first-write ownership immediately; its child list is attached with
+/// the rest of the batch at the frame boundary.
+pub(crate) fn stage_context(state: &mut MountedUiInstance, element: u32) {
+    if state.nodes[element as usize].taffy_node.is_some()
+        && state.view().children(element).is_empty()
+    {
+        let context = state
+            .inline_layout
+            .retired_contexts
+            .remove(&element)
+            .unwrap_or_else(|| context_box(&mut state.layout_tree, element));
+        state.inline_layout.contexts.insert(element, context);
     }
-    // A node with no layout node is a copy a projection has just made. The
-    // scaffold build that gives it one finds this context from its text.
-    let Some(parent) = state.nodes[element as usize].taffy_node else {
-        return true;
-    };
-    let context = context_box(&mut state.layout_tree, element);
-    let mut children = vec![context.taffy_node];
-    state.generated.bracket(element, &mut children);
-    state.layout_tree.set_children(parent, &children);
-    state.inline_layout.contexts.insert(element, context);
-    true
 }
 
 /// A new anonymous context box for `root`, not yet sized to its text.

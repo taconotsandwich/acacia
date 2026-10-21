@@ -7,9 +7,43 @@ use crate::mounted::MountedUiInstance;
 use super::{context_box, discover_subtree, Discovery};
 
 impl MountedUiInstance {
-    /// Keep the arena and its measured boxes while reconciling one changed
-    /// child list and the inline contexts that own it.
-    pub(crate) fn retain_layout_subtree(&mut self, mut root: u32) {
+    pub(crate) fn queue_layout_subtree(&mut self, root: u32) {
+        self.pending_layout_structure.insert(root);
+    }
+
+    /// Commands still write the logical tree in order. Derived child lists
+    /// are reconciled from their final shape before styles and layout run.
+    pub(crate) fn settle_layout_structure(&mut self) {
+        if self.pending_layout_structure.is_empty() {
+            return;
+        }
+        self.ensure_layout_nodes();
+        let pending = std::mem::take(&mut self.pending_layout_structure);
+        let roots: HashSet<_> = pending
+            .into_iter()
+            .map(|node| self.inline_layout.context_root(node).unwrap_or(node))
+            .collect();
+        let mut roots: Vec<_> = roots
+            .iter()
+            .copied()
+            .filter(|&root| {
+                let mut parent = self.dom.nodes[root as usize].parent;
+                while let Some(node) = parent {
+                    if roots.contains(&node) {
+                        return false;
+                    }
+                    parent = self.dom.nodes[node as usize].parent;
+                }
+                true
+            })
+            .collect();
+        roots.sort_unstable();
+        for root in roots {
+            self.retain_layout_subtree(root);
+        }
+    }
+
+    pub(crate) fn ensure_layout_nodes(&mut self) {
         let initial = self.nodes[self.root() as usize].taffy_node.is_none();
         for (index, node) in self.nodes.iter_mut().enumerate() {
             if node.taffy_node.is_none() {
@@ -22,10 +56,18 @@ impl MountedUiInstance {
             }
         }
         if initial {
-            root = self.root();
             self.layout_tree
-                .set_root(self.nodes[root as usize].taffy_node.unwrap());
-        } else if let Some(owner) = self.inline_layout.context_root(root) {
+                .set_root(self.nodes[self.root() as usize].taffy_node.unwrap());
+            self.pending_layout_structure.insert(self.root());
+        }
+    }
+
+    /// Keep the arena and its measured boxes while reconciling one changed
+    /// child list and the inline contexts that own it.
+    fn retain_layout_subtree(&mut self, mut root: u32) {
+        #[cfg(any(test, feature = "test-support"))]
+        crate::test_support::record(crate::test_support::Work::Structure(root));
+        if let Some(owner) = self.inline_layout.context_root(root) {
             root = owner;
         }
         let mut nodes = HashSet::new();
@@ -61,9 +103,9 @@ impl MountedUiInstance {
         self.inline_layout
             .managed_by
             .retain(|node, owner| !nodes.contains(node) && !nodes.contains(owner));
-        self.inline_layout
-            .box_owner
-            .retain(|node, owner| (*node == root || !nodes.contains(node)) && !nodes.contains(owner));
+        self.inline_layout.box_owner.retain(|node, owner| {
+            (*node == root || !nodes.contains(node)) && !nodes.contains(owner)
+        });
         self.inline_layout.managed_by.extend(discovery.managed_by);
         self.inline_layout.box_owner.extend(discovery.box_owner);
 
@@ -112,6 +154,10 @@ impl MountedUiInstance {
             self.layout_tree.set_children(*parent, &[]);
         }
         for (parent, children) in changed {
+            #[cfg(any(test, feature = "test-support"))]
+            crate::test_support::record(crate::test_support::Work::Children(
+                self.layout_tree.node_data(parent).dom_index,
+            ));
             self.layout_tree.set_children(parent, &children);
         }
     }

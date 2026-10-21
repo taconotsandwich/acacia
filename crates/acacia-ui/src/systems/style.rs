@@ -190,6 +190,7 @@ pub fn ui_style_resolution_system(world: &mut World) {
         // A canvas whose viewport is not known yet is laid out in nothing, and
         // hundredths of nothing are nothing. The size is recorded either way,
         // so the values that read it are resolved again once it is known.
+        state.settle_layout_structure();
         let media = media_for_canvas(state, &frame_context, preferences);
         resolve_styles_for_canvas(state, media, time_secs);
     }
@@ -233,6 +234,9 @@ pub(crate) fn resolve_styles_for_canvas(
     media: MediaEnvironment,
     time_secs: f64,
 ) {
+    if !state.pending_layout_structure.is_empty() {
+        state.ensure_layout_nodes();
+    }
     state.last_style_time_secs = time_secs;
     if state.last_style_environment != Some(media) {
         let previous = state.last_style_environment.replace(media);

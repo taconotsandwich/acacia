@@ -106,6 +106,40 @@ fn retained_collections_warmed_stream_allocates_no_layout_nodes_or_scaffolds() {
 }
 
 #[test]
+fn retained_collections_settle_structural_damage_once_after_ordered_writes() {
+    let (mut world, entity) = fixture(600);
+    let kept = item(&canvas(&world, entity), 599);
+    let retired = item(&canvas(&world, entity), 0);
+    for oldest in 0..4 {
+        replace_oldest(&mut world, entity, oldest, 600);
+        let state = canvas(&world, entity);
+        assert!(state.resolve(kept).is_ok());
+        assert_eq!(state.resolve(retired), Err(crate::UiHandleRefusal::Stale));
+        assert!(state.resolve(item(&state, oldest + 600)).is_ok());
+    }
+    let immediate = take();
+    settle(&mut world);
+    let settled = take();
+    assert_eq!(immediate.iter().filter(|work| matches!(work, Work::Structure(_))).count(), 0,
+        "writes change logical identity immediately; physical topology settles at the frame boundary");
+    assert_eq!(
+        settled
+            .iter()
+            .filter(|work| matches!(work, Work::Structure(_)))
+            .count(),
+        1
+    );
+    assert_eq!(
+        settled
+            .iter()
+            .filter(|work| matches!(work, Work::Children(_)))
+            .count(),
+        1,
+        "the four chart edits patch one final child list"
+    );
+}
+
+#[test]
 fn retained_collections_chart_updates_leave_unrelated_text_and_damage_alone() {
     let (mut world, entity) = fixture(600);
     let chart = node_index(&world, entity, "#chart");

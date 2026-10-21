@@ -120,5 +120,8 @@ pub(super) fn settle(state: &mut MountedUiInstance) -> bool {
         let (attached, wrote) = state.project_view(index, view.element, template, &records, None);
         changed |= attached || wrote;
     }
+    if changed {
+        state.settle_layout_structure();
+    }
     changed
 }

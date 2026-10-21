@@ -245,7 +245,7 @@ impl MountedUiInstance {
         let wrote = self.write_items(index, template, records, &indices);
         if moved {
             self.mark_dirty(element, DirtyFlags::STYLE_DIRTY | DirtyFlags::LAYOUT_DIRTY);
-            self.retain_layout_subtree(element);
+            self.queue_layout_subtree(element);
         }
         (moved, wrote || geometry_changed)
     }
@@ -415,6 +415,7 @@ impl MountedUiInstance {
     /// goes with it, and every node is left to be resolved, laid out and
     /// painted again.
     pub(crate) fn rebuild_layout_scaffold(&mut self) {
+        self.pending_layout_structure.clear();
         #[cfg(any(test, feature = "test-support"))]
         crate::test_support::record(crate::test_support::Work::Scaffold);
         crate::systems::scroll::invalidate_extents(self);
