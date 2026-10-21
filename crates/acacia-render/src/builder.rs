@@ -416,6 +416,14 @@ impl<'g> PassBuilder<'g> {
             .insert(self.pass_id, Box::new(f));
     }
 
+    /// Keep this pass though no later pass reads what it writes, as when
+    /// its result leaves the graph: a buffer it copies for the CPU to read
+    /// back, or a texture it draws into for later frames. The passes it
+    /// reads from are kept with it.
+    pub fn keep(&mut self) {
+        self.graph.passes[self.pass_id.0 as usize].kept = true;
+    }
+
     // -- internal helpers --
 
     fn write_color_impl(

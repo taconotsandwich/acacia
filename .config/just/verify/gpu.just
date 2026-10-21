@@ -466,3 +466,11 @@ gpu-host-play-cpu: import-fixture-worker
 [env("LP_NUM_THREADS", "0")]
 gpu-frame-passes:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- frame_passes::
+
+[group("gpu"), group("general")]
+[metadata("id=gpu.kept-passes", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-kept-passes:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- kept_passes::

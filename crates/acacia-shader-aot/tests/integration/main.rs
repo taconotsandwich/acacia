@@ -2,6 +2,7 @@
 
 mod emission;
 mod frame_passes;
+mod kept_passes;
 mod mixed_camera_jobs;
 mod mixed_camera_ui;
 mod msaa_depth;

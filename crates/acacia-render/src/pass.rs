@@ -54,6 +54,7 @@ pub struct MultiviewConfig {
 
 /// Describes a pass's declared inputs and outputs.
 pub struct PassDescriptor {
+    pub(crate) kept: bool,
     pub(crate) name: String,
     pub(crate) kind: PassKind,
     pub(crate) color_outputs: Vec<VirtualResourceId>,
@@ -71,6 +72,7 @@ pub struct PassDescriptor {
 impl PassDescriptor {
     pub(crate) fn new(name: String, kind: PassKind) -> Self {
         Self {
+            kept: false,
             name,
             kind,
             color_outputs: Vec::new(),

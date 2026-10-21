@@ -202,11 +202,13 @@ impl RenderGraph {
             pass.color_outputs.hash(&mut hasher);
             pass.depth_output.hash(&mut hasher);
             pass.reads.hash(&mut hasher);
+            pass.kept.hash(&mut hasher);
             pass.buffer_writes.hash(&mut hasher);
             pass.buffer_reads.hash(&mut hasher);
         }
 
         self.frame_scoped.hash(&mut hasher);
+        self.kept.hash(&mut hasher);
         self.resources.len().hash(&mut hasher);
         for resource in &self.resources {
             resource.name.hash(&mut hasher);
@@ -360,20 +362,34 @@ fn topological_sort(
 
 /// BFS backward from the output resource to find all live passes.
 fn dead_pass_elimination(graph: &RenderGraph, output: VirtualResourceId) -> HashSet<PassId> {
+    let output = &graph.resources[output.0 as usize];
+    let kept_passes = graph
+        .passes
+        .iter()
+        .enumerate()
+        .filter(|(_, pass)| pass.kept)
+        .map(|(index, _)| PassId(index as u32));
+    let kept_texture_writers = graph
+        .kept
+        .iter()
+        .filter_map(|name| graph.resource_names.get(name))
+        .flat_map(|id| graph.resources[id.0 as usize].writers.iter().copied());
+    // Seed: ALL writers of the output resource (overdraw chains need every
+    // writer), the passes that read it (for imported resources written by
+    // external code), and the passes whose result leaves the graph.
+    let seeds = output
+        .writers
+        .iter()
+        .chain(&output.readers)
+        .copied()
+        .chain(kept_passes)
+        .chain(kept_texture_writers);
+
     let mut live = HashSet::new();
     let mut queue = VecDeque::new();
-
-    // Seed: ALL writers of the output resource (overdraw chains need every writer)
-    for &writer in &graph.resources[output.0 as usize].writers {
-        if live.insert(writer) {
-            queue.push_back(writer);
-        }
-    }
-
-    // Also mark passes that read the output (for imported resources written by external code)
-    for &reader in &graph.resources[output.0 as usize].readers {
-        if live.insert(reader) {
-            queue.push_back(reader);
+    for pass in seeds {
+        if live.insert(pass) {
+            queue.push_back(pass);
         }
     }
 
