@@ -68,7 +68,11 @@ impl EditorSession {
             Err(response) => return response,
         };
         let section = match string_arg(request, "section") {
-            Ok(script) => script,
+            Ok(section) if section.starts_with("script:") => section,
+            Ok(component) => match self.inspector_component_name(&component) {
+                Ok(name) => name,
+                Err(response) => return response,
+            },
             Err(response) => return response,
         };
         let enabled = match bool_arg(request, "enabled") {

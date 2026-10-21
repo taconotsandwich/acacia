@@ -137,6 +137,19 @@ thread_local! {
 }
 
 impl EditorContext {
+    pub fn set_section_enabled(
+        &self,
+        node: &str,
+        section: &str,
+        enabled: bool,
+    ) -> Result<(), String> {
+        self.invoke(
+            acacia_editor_protocol::routes::api::INSPECTION_INSPECTOR_SET_SECTION_ENABLED,
+            serde_json::json!({"node": node, "section": section, "enabled": enabled}),
+        )?;
+        Ok(())
+    }
+
     pub fn current() -> Result<Self, String> {
         CURRENT
             .with(|current| {
