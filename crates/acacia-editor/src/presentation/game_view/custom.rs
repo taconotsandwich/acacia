@@ -3,7 +3,8 @@ use super::{GameViewSettings, GameViewSize};
 const PRESETS: i32 = 12;
 const MAX_CUSTOM: usize = 64;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GameViewCustomSize {
     pub label: String,
     pub size: GameViewSize,

@@ -31,6 +31,8 @@ impl EditorSession {
     /// cannot be saved.
     pub fn set_user_paths(&mut self, paths: Option<acacia_paths::AcaciaPaths>) {
         self.workspace.state.set_user_paths(paths);
+        self.load_game_view_settings();
+        self.publish_snapshot();
     }
 
     /// Edit one project-settings field, identified by the qualified `field_key`

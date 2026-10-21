@@ -2,6 +2,7 @@ mod custom;
 pub use custom::GameViewCustomSize;
 mod transform;
 pub use transform::{GameViewScale, GameViewTransform};
+pub(crate) mod storage;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GameViewSettings {
@@ -68,7 +69,8 @@ impl GameViewSettings {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum GameViewSize {
     Free,
     Player { width: u32, height: u32 },
