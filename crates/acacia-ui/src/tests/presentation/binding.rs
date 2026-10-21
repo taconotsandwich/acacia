@@ -97,6 +97,10 @@ fn every_typed_target_drives_the_facet_it_was_compiled_for() {
         Ok(true)
     );
     assert_eq!(
+        write(&mut state, "shown", UiBindingValue::Boolean(true)),
+        Ok(true)
+    );
+    assert_eq!(
         write(&mut state, "shown", UiBindingValue::Boolean(false)),
         Ok(true)
     );

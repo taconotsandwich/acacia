@@ -420,6 +420,13 @@ impl MountedUiInstance {
             semantics: UiSemanticTree::default(),
             presentation_revision: 0,
         };
+        // An unwritten visibility slot must never expose its element, even
+        // on the first frame of a new or replacement mount.
+        for binding in &instance.bound_elements {
+            if binding.target == acacia_ui_core::CompiledBindingTarget::Visible {
+                instance.nodes[binding.element as usize].visible = false;
+            }
+        }
         crate::systems::controls::radio::initialize(&mut instance);
         crate::systems::controls::select::initialize(&mut instance);
         crate::systems::controls::panels::initialize(&mut instance);
