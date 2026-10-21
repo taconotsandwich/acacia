@@ -122,7 +122,7 @@ impl Plugin for UnlitPlugin {
         // graph is byte-identical to the legacy pipeline. Must precede
         // `OpaqueUnlitFeature` so its `instance_data`/`visible_instances`/
         // `indirect_args` outputs are available to the GPU-driven draw branch.
-        pipeline.add_feature(Box::new(UnlitGpuCullFeature));
+        pipeline.add_feature(Box::new(UnlitGpuCullFeature::default()));
         pipeline.add_feature(Box::new(OpaqueUnlitFeature));
         // Forward-extended opaque PBR pass. Registered after deferred lighting
         // and the opaque forward pass so its lobe shading composites over the

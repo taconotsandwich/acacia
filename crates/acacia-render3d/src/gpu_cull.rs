@@ -5,10 +5,10 @@ use crate::instance_buffer::InstanceBuffer;
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingType, BufferBindingType, BufferDescriptor, ComputePipelineDescriptor,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
+    BindingType, BufferBindingType, ComputePipelineDescriptor, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
-use acacia_gpu::{BufferUsages, ShaderStages};
+use acacia_gpu::{BufferUsages, ShaderStages, StreamedBuffer};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_shader::{ShaderVariantCache, VariantKey};
@@ -172,6 +172,11 @@ pub struct GpuCullFeature {
     /// recovered the same frame instead of after a one-frame lag. See
     /// [`TwoPhaseCull`] for the binding-budget and packing details.
     pub two_phase: Option<TwoPhaseCull>,
+
+    /// The copies the cull parameters stream through. A caller that builds
+    /// the feature anew each frame keeps one stream across frames and hands
+    /// each feature a clone, so a still view writes its parameters once.
+    pub params: StreamedBuffer,
 }
 
 impl Default for GpuCullFeature {
@@ -181,6 +186,7 @@ impl Default for GpuCullFeature {
             hiz_enabled: true,
             multi_batch: None,
             two_phase: None,
+            params: StreamedBuffer::new("gpu_cull_params", BufferUsages::UNIFORM),
         }
     }
 }
@@ -262,6 +268,7 @@ impl RenderFeature for GpuCullFeature {
         let hiz_enabled = self.hiz_enabled;
         let multi_batch = self.multi_batch;
         let rejected_indices_size = self.rejected_indices_size();
+        let params_stream = self.params.clone();
         // Same source the HiZ build uses for its base dims (acacia-post::hiz),
         // so viewport_size and the derived mip count agree with the pyramid.
         let vp_width = graph.viewport_width();
@@ -430,14 +437,13 @@ impl RenderFeature for GpuCullFeature {
                     instance_count,
                     hiz_mip_count,
                 };
-                let Ok(params_buffer) = res.gpu.create_buffer(&BufferDescriptor {
-                    label: Some("gpu_cull_params"),
-                    size: std::mem::size_of::<CullParamsGpu>() as u64,
-                    usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
-                }) else {
+                let written =
+                    params_stream.write(res.gpu, bytemuck::bytes_of(&params), |buffer, bytes| {
+                        ctx.write_buffer(buffer, 0, bytes);
+                    });
+                let Ok(params_buffer) = written else {
                     return;
                 };
-                ctx.write_buffer(&params_buffer, 0, bytemuck::bytes_of(&params));
 
                 // Bindings 0-3 are always present; binding 4 (the HiZ pyramid,
                 // read-only storage) is added only on the HiZ path so the
