@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Acacia.Weaver</AssemblyName>
     <RootNamespace>Acacia.Weaver</RootNamespace>
+    <DefineConstants>$(DefineConstants);ACACIA_TOOLING</DefineConstants>
     <!-- The weaver never ships inside a game; it is host tooling that rewrites
          other assemblies. A deterministic build keeps the tool binary itself
          reproducible, matching the byte-identical guarantee it makes about the
@@ -14,6 +15,7 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);TestFixtures/**;Tests/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Engine/EditorIcons.cs" Link="EditorIcons.cs" />
     <Compile Include="../Shared/ScriptDimensionContract.cs" Link="ScriptDimensionContract.cs" />
     <PackageReference Include="Mono.Cecil" Version="0.11.6" />
   </ItemGroup>

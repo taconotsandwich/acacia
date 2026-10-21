@@ -66,6 +66,7 @@ dimension-3d = [
 ]
 
 [dependencies]
+acacia-api-desc = { path = "../acacia-api-desc", default-features = false }
 acacia-node = { path = "../acacia-node", default-features = false, optional = true }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, optional = true }

@@ -7,6 +7,7 @@ namespace Acacia.Engine.Cameras2D;
 /// A lightweight 2D virtual camera that declares a target pose and lens without
 /// owning the actual Camera2D component.
 /// </summary>
+[Icon(EditorIcons.Camera)]
 public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisable, IOnDestroy
 {
     private static readonly List<VirtualCamera2D> s_all = new();

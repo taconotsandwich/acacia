@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using EditorIcons = Acacia.Engine.EditorIcons;
 
 namespace Acacia.SourceGenerator
 {
@@ -49,7 +50,7 @@ namespace Acacia.SourceGenerator
             int menuOrder = 0;
             AttributeData? hide = null;
             string? helpUrl = null;
-            string? icon = null;
+            string? icon = EditorIcons.Script;
             bool selectionBase = false;
             foreach (AttributeData attr in symbol.GetAttributes())
             {
@@ -102,7 +103,8 @@ namespace Acacia.SourceGenerator
                     attr.ConstructorArguments.Length == 1)
                 {
                     string? path = attr.ConstructorArguments[0].Value as string;
-                    string? reason = ProjectAssetPathError(path);
+                    string? reason = path != null && EditorIcons.Name(path) != null
+                        ? null : ProjectAssetPathError(path);
                     if (reason != null)
                     {
                         violations.Add(new ClassAttributeViolation(

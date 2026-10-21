@@ -314,8 +314,8 @@ pub struct ScriptPresentation {
     /// The script's documentation page, an absolute `http://` or `https://`
     /// URL.
     pub help_url: Option<&'static str>,
-    /// The script's icon, a project asset path under `assets/`; `None` keeps
-    /// the default icon.
+    /// An `EditorIcons` name or a project asset path under `assets/`;
+    /// `None` uses the default script icon.
     pub icon: Option<&'static str>,
     /// A viewport click on a node under the script's node selects the
     /// script's node first; a second click selects the node clicked.

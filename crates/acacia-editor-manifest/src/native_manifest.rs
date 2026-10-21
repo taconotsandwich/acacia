@@ -161,7 +161,12 @@ fn script_descriptor(script: &ScriptJson, name: &str) -> Result<ComponentDescrip
         .with_authoring(display_name, category, classification);
     descriptor.menu_order = script.menu_order;
     descriptor.help_url = script.help_url.clone();
-    descriptor.icon = script.icon.clone();
+    descriptor.icon = Some(
+        script
+            .icon
+            .clone()
+            .unwrap_or_else(|| acacia_api_desc::EditorIcons::SCRIPT.into()),
+    );
     descriptor.selection_base = script.selection_base;
     descriptor.required = script
         .requires

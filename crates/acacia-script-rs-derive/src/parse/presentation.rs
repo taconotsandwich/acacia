@@ -25,9 +25,8 @@ pub struct Presentation {
     pub hide_in_menu: bool,
     /// The authored `help_url`: the script's documentation page.
     pub help_url: Option<syn::LitStr>,
-    /// The authored `icon`, a project asset path; `None` keeps the default
-    /// icon.
-    pub icon: Option<syn::LitStr>,
+    /// An editor icon constant or a project asset path.
+    pub icon: Option<syn::Expr>,
     /// `selection_base`: a viewport click on a node under the script's node
     /// selects that node first.
     pub selection_base: bool,
@@ -93,18 +92,31 @@ impl PresentationArgs {
                 presentation.help_url = Some(url);
             }
             Meta::NameValue(value) if value.path.is_ident("icon") => {
-                let path = string_argument(
-                    value,
-                    presentation.icon.is_some(),
-                    "`icon` takes a string, e.g. `icon = \"assets/icons/health.png\"`",
-                )?;
-                if let Some(reason) = project_asset_path_error(&path.value()) {
-                    return Err(syn::Error::new_spanned(
-                        path,
-                        format!("`icon` is not a project asset path: {reason}"),
-                    ));
+                if presentation.icon.is_some() {
+                    return Err(duplicate(&value.path));
                 }
-                presentation.icon = Some(path);
+                match &value.value {
+                    syn::Expr::Path(_) => {}
+                    syn::Expr::Lit(syn::ExprLit {
+                        lit: syn::Lit::Str(path),
+                        ..
+                    }) => {
+                        let icon = path.value();
+                        if acacia_api_desc::EditorIcons::name(&icon).is_none() {
+                            if let Some(reason) = project_asset_path_error(&icon) {
+                                return Err(syn::Error::new_spanned(path,
+                                    format!("`icon` is not a project asset path or editor icon: {reason}")));
+                            }
+                        }
+                    }
+                    _ => {
+                        return Err(syn::Error::new_spanned(
+                            value,
+                            "`icon` takes a string or EditorIcons constant",
+                        ))
+                    }
+                }
+                presentation.icon = Some(value.value.clone());
             }
             Meta::Path(path) if path.is_ident("selection_base") => {
                 if presentation.selection_base {

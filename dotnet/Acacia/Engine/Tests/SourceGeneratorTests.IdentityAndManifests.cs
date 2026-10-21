@@ -482,10 +482,10 @@ public partial class SourceGeneratorTests
         Assert.Equal("https://docs.example.com/health#top", health.GetProperty("helpUrl").GetString());
         Assert.Equal("assets/icons/health.png", health.GetProperty("icon").GetString());
         Assert.False(components["Plain"].TryGetProperty("helpUrl", out _));
-        Assert.False(components["Plain"].TryGetProperty("icon", out _));
+        Assert.Equal(EditorIcons.Script, components["Plain"].GetProperty("icon").GetString());
         // Neither attribute is inherited.
         Assert.False(components["DerivedHealth"].TryGetProperty("helpUrl", out _));
-        Assert.False(components["DerivedHealth"].TryGetProperty("icon", out _));
+        Assert.Equal(EditorIcons.Script, components["DerivedHealth"].GetProperty("icon").GetString());
     }
 
     [Fact]
@@ -557,7 +557,7 @@ public partial class SourceGeneratorTests
             outside.Location.SourceTree!.GetText().ToString(outside.Location.SourceSpan));
         // A rejected icon is left out, so the descriptor stays well formed.
         Dictionary<string, JsonElement> components = DescriptorComponents(result);
-        Assert.False(components["OutsideAssets"].TryGetProperty("icon", out _));
+        Assert.Equal(EditorIcons.Script, components["OutsideAssets"].GetProperty("icon").GetString());
         Assert.Equal("assets/icons/health.png", components["Valid"].GetProperty("icon").GetString());
     }
 

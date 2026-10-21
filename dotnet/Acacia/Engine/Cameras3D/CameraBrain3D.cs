@@ -18,6 +18,7 @@ namespace Acacia.Engine.Cameras3D;
 /// standard write APIs rather than by the logic tests.
 /// </para>
 /// </summary>
+[Icon(EditorIcons.Camera)]
 public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
 {
     /// <summary>

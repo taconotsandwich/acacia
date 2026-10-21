@@ -82,8 +82,8 @@ pub struct ScriptJson {
     /// URL.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub help_url: Option<String>,
-    /// The authored icon, a project asset path under `assets/`; absent keeps
-    /// the default icon.
+    /// An `EditorIcons` name or project asset path under `assets/`;
+    /// absent uses the default script icon.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
     /// Whether a viewport click on a node under the script's node selects

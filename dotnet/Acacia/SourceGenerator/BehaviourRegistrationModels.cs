@@ -278,7 +278,7 @@ namespace Acacia.SourceGenerator
     internal sealed class ScriptPresentationInfo
     {
         public static readonly ScriptPresentationInfo Default =
-            new ScriptPresentationInfo(null, 0, false, null, null, false);
+            new ScriptPresentationInfo(null, 0, false, null, Acacia.Engine.EditorIcons.Script, false);
 
         /// <summary>The <c>[AddComponentMenu]</c> path, or null for none.</summary>
         public string? MenuPath { get; }
@@ -286,7 +286,7 @@ namespace Acacia.SourceGenerator
         public bool HideInMenu { get; }
         /// <summary>The <c>[HelpURL]</c> page, or null for none.</summary>
         public string? HelpUrl { get; }
-        /// <summary>The <c>[Icon]</c> project asset path, or null for the default icon.</summary>
+        /// <summary>The editor icon name or project asset path.</summary>
         public string? Icon { get; }
         /// <summary>
         /// <c>[SelectionBase]</c>: a viewport click under the script's node

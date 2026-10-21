@@ -141,7 +141,8 @@ impl ScriptBehaviorEntry {
                     simple_name.as_str(),
                     ComponentCategory::Scripting,
                     ComponentClassification::authoring(),
-                );
+                )
+                .with_icon(acacia_api_desc::EditorIcons::SCRIPT);
         Ok(Self {
             full_name,
             simple_name,
