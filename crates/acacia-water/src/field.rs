@@ -188,7 +188,7 @@ fn signed(index: usize, size: usize) -> i32 {
 /// Draw one cascade's amplitudes. A mode's complex amplitude is
 /// `(a + i b) / 2 * sqrt(S(k) dk^2)` for standard normal `a` and `b`, so the
 /// travelling wave it starts carries the spectrum's variance `S(k) dk^2`.
-fn draw_cascade(
+pub(crate) fn draw_cascade(
     spectrum: &WaveSpectrum,
     cascade: &WaveCascade,
     index: u32,

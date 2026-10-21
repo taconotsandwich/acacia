@@ -30,6 +30,12 @@ impl Plugin for WaterPlugin {
         );
         #[cfg(feature = "physics-3d")]
         float_bodies_in_order(app);
+        #[cfg(feature = "runtime-render")]
+        {
+            app.world
+                .insert_resource(crate::gpu::WaterGpuFields::default());
+            app.add_exclusive_system(Phase::PreRender, crate::gpu::update_gpu_water);
+        }
     }
 }
 

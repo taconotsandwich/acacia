@@ -27,7 +27,7 @@ acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", features = ["authoring"] }
 naga = { version = "=29.0.4", features = ["wgsl-in", "msl-out", "spv-out"] }
 spirv = "=0.4.0"
 
-# The twelve registry crates, each with exactly the features required to
+# The registry crates, each with exactly the features required to
 # expose its shader variant registry.
 acacia-light2d = { path = "../acacia-light2d", features = ["shader-authoring"] }
 acacia-light3d = { path = "../acacia-light3d", features = ["shader-authoring"] }

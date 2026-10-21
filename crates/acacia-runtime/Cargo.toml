@@ -505,7 +505,7 @@ acacia-animation2d = [
 acacia-water = [
     "acacia-rendering3d",
     "dep:acacia-water",
-    "acacia-water/runtime",
+    "acacia-water/runtime-render",
     "acacia-script-cs?/acacia-water",
 ]
 

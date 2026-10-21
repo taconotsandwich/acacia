@@ -62,6 +62,13 @@ impl WaterSurfaces {
         self.time
     }
 
+    #[cfg(feature = "runtime-render")]
+    pub(crate) fn rendered_surfaces(&self) -> impl Iterator<Item = (Entity, &WaterSurface)> {
+        self.placed
+            .iter()
+            .map(|surface| (surface.entity, &surface.authored))
+    }
+
     /// How many surfaces the world holds.
     pub fn len(&self) -> usize {
         self.placed.len()

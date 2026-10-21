@@ -36,7 +36,14 @@ ffi = [
 # alone does not drag in the physics crates.
 physics-3d = ["runtime", "dep:acacia-physics3d"]
 
+runtime-render = ["runtime", "dep:acacia-gpu", "dep:acacia-shader", "dep:bytemuck", "dep:tracing"]
+shader-authoring = ["dep:acacia-shader", "acacia-shader/authoring"]
+
 [dependencies]
+acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["compute"], optional = true }
+acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
+bytemuck = { workspace = true, optional = true }
+tracing = { workspace = true, optional = true }
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
 acacia-app = { path = "../acacia-app", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
@@ -48,6 +55,10 @@ glam.workspace = true
 serde = { workspace = true, optional = true }
 
 [dev-dependencies]
+acacia-shader-aot = { path = "../acacia-shader-aot" }
+acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
+pollster.workspace = true
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 # The buoyancy tests float a body in a live 3D physics world.
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier" }

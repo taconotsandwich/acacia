@@ -16,6 +16,8 @@ mod fft;
 pub mod field;
 #[cfg(feature = "physics-3d")]
 pub mod float;
+#[cfg(feature = "runtime-render")]
+mod gpu;
 #[cfg(feature = "runtime")]
 pub mod node_descriptor;
 #[cfg(feature = "runtime")]
@@ -24,6 +26,8 @@ pub mod plugin;
 mod query;
 mod random;
 pub mod sample;
+#[cfg(feature = "shader-authoring")]
+pub mod shader_registry;
 pub mod spectrum;
 #[cfg(feature = "runtime")]
 pub mod surface;
@@ -48,3 +52,7 @@ pub use spectrum::{deep_water_frequency, WaveSpectrum, GRAVITY};
 pub use surface::{InvalidWaterSurface, WaterKind, WaterSurface};
 #[cfg(feature = "runtime")]
 pub use surfaces::{update_water_surfaces, WaterSurfaces, WATER_SURFACES_SET};
+
+#[cfg(all(test, feature = "runtime-render"))]
+#[path = "tests/gpu_cascades.rs"]
+mod gpu_cascades;

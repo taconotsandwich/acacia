@@ -109,6 +109,10 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
         requirements: &[&["acacia-particles2d", "acacia-particles3d"]],
         registry: ("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS),
     },
+    PlayerShaderGroup {
+        requirements: &[&["acacia-water"]],
+        registry: ("acacia-water", crate::water_registry::VARIANT_SETS),
+    },
 ];
 
 /// Select the immutable shader registries reachable from a resolved engine-package set.
