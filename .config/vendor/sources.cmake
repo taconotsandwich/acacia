@@ -21,3 +21,5 @@ acacia_native_source(rtm
     TAG v2.3.1
     REVISION 745bd25673d93b46941eda55e0993327dbc12b53
     HEADER rtm/version.h)
+
+acacia_validate_native_sources()

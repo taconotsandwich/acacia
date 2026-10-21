@@ -6,6 +6,11 @@ endif()
 include("${CMAKE_CURRENT_LIST_DIR}/native-source.cmake")
 find_program(GIT_EXECUTABLE git REQUIRED)
 
+if(DEFINED NATIVE_CASE OR DEFINED COMMIT_CHILD)
+    include("${CMAKE_CURRENT_LIST_DIR}/commit-tests.cmake")
+    return()
+endif()
+
 if(DEFINED CHILD)
     set(ACACIA_VENDOR_ROOT "${TEST_ROOT}/vendor")
     acacia_native_source(fixture
@@ -157,4 +162,5 @@ run_case("Refusing to replace unmanaged native source")
 if(NOT EXISTS "${TEST_ROOT}/vendor/fixture/user-file")
     message(FATAL_ERROR "Unmanaged files were deleted")
 endif()
+include("${CMAKE_CURRENT_LIST_DIR}/commit-tests.cmake")
 message(STATUS "Native Git source setup: all cases passed")
