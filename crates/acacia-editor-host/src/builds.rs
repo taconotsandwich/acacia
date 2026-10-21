@@ -233,6 +233,7 @@ impl BuildService {
         session: &mut EditorSession,
         build: PlayerBuild,
         run: bool,
+        imports: Option<&mut crate::import_watcher::ImportWatcher>,
     ) -> ScriptBuildStart {
         if let Some(refused) = self.refuse_platform(session) {
             self.player_builds.push((
@@ -270,12 +271,20 @@ impl BuildService {
                     "build",
                 ));
                 let cancel = BuildCancelHandle::new();
+                let imports = imports.map(crate::import_watcher::ImportWatcher::build_handoff);
+                let message = if imports.as_ref().is_some_and(|imports| !imports.is_ready()) {
+                    crate::import_watcher::WAITING_FOR_IMPORTS
+                } else {
+                    "Building player."
+                };
+                session.update_job_progress(job_id, 0, message);
                 let worker = spawn_platform_build_thread(
                     self.platform_tx.clone(),
                     job_id,
                     params,
                     cancel.clone(),
                     std::sync::Arc::clone(&self.builder),
+                    imports,
                 );
                 self.active = Some(ActiveBuild {
                     job_id,
@@ -284,7 +293,7 @@ impl BuildService {
                     worker: Some(worker),
                 });
                 self.player = Some((job_id, build, Instant::now()));
-                let mut start = started(job_id, "Build started.", "build");
+                let mut start = started(job_id, message, "build");
                 start.result.refresh_hints.push(EditorRefreshHint::Console);
                 start
             }

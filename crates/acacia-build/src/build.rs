@@ -243,6 +243,8 @@ pub fn build_project(
         )));
     }
 
+    import_lifetime::check_import_store_available(project_dir)?;
+
     let ctx = match role {
         ImportRole::Client => {
             BuildContext::new_with_host(project_dir, profile, target, options.host.as_deref())?

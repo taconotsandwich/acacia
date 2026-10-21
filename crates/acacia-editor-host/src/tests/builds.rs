@@ -280,7 +280,7 @@ fn waiting_for_one_player_build_preserves_other_completion_reports() {
             }),
         })
         .unwrap();
-    let report = work.wait_platform(&session, job_id).unwrap();
+    let report = work.wait_platform(&session, job_id, None).unwrap();
     assert_eq!(report.result, PlayerBuildResult::Succeeded);
     assert_eq!(work.player_builds.len(), 1);
     assert_eq!(work.player_builds[0].0, Some(older));
@@ -293,7 +293,7 @@ fn a_player_build_that_cannot_start_still_reports_a_failure() {
     let mut session = EditorSession::new();
     let mut work = BuildService::new();
 
-    let start = work.start_platform(&mut session, web_build(), false);
+    let start = work.start_platform(&mut session, web_build(), false, None);
 
     assert!(!start.result.is_success());
     assert!(!start.worker_started);

@@ -259,3 +259,39 @@ fn the_build_footer_status_sits_against_its_buttons_like_slint() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn the_build_panel_shows_when_a_player_build_is_waiting_for_imports() {
+    let (_temp, mut app, thread, entity) = build_fixture(&["acacia-platform-linux"]);
+    let job = thread
+        .handle()
+        .with_session(|session| {
+            let job = session.enqueue_job(
+                acacia_editor::session::EditorJobKind::Custom("PlatformBuild".into()),
+                "Build Linux (dev)",
+            );
+            session.start_job(job);
+            session.update_job_progress(job, 0, "Waiting for background imports.");
+            job
+        })
+        .unwrap();
+    app.world.resource_mut::<EditorWorkflow>().is_building = true;
+    run_until_idle(&mut app);
+    let status = |app: &App| {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        acacia_ui::presentation_text(document, document.element_handle("build-status").unwrap())
+            .unwrap()
+    };
+    assert_eq!(status(&app), "Waiting for background imports.");
+    thread
+        .handle()
+        .with_session(move |session| {
+            session.update_job_progress(job, 0, "Building player.");
+        })
+        .unwrap();
+    run_until_idle(&mut app);
+    assert_eq!(status(&app), "Building player.");
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

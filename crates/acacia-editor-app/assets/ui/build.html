@@ -56,7 +56,7 @@
       <label id="build-error" class="build-error" data-bind-text="build-error" data-bind-visible="build-error-visible"></label>
     </div>
     <div class="build-footer">
-      <label id="build-status" class="build-status" data-bind-visible="build-running">Build running in Tasks</label>
+      <label id="build-status" class="build-status" data-bind-visible="build-running" data-bind-text="build-status">Build running in Tasks</label>
       <button id="build-player-run" class="flat-button prominent" data-action="build-player-run" data-bind-enabled="build-run-enabled" focusable="false"><img src="project://assets/ui/icons/rocket-launch.png"><label>Build &amp; Run</label><ui-use component="bound-tooltip" text="build-run-tooltip"></ui-use></button>
       <button id="build-player" class="flat-button" data-action="build-player" data-bind-enabled="build-enabled" focusable="false"><img src="project://assets/ui/icons/wrench-screwdriver.png"><label>Build</label><ui-use component="tooltip" text="Build for the selected target without launching"></ui-use></button>
     </div>

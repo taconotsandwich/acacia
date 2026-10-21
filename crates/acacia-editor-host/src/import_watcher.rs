@@ -7,6 +7,7 @@
 
 use std::collections::{BTreeSet, HashSet};
 use std::path::PathBuf;
+use std::sync::{atomic::AtomicBool, Weak};
 use std::thread::JoinHandle;
 
 use acacia_editor::project;
@@ -20,6 +21,8 @@ use acacia_import::{
 
 mod build;
 pub use build::build_import_watcher;
+mod build_handoff;
+pub(crate) use build_handoff::{BuildImportHandoff, WAITING_FOR_IMPORTS};
 mod events;
 use events::*;
 mod asset_changes;
@@ -79,6 +82,8 @@ pub struct ImportWatcher {
     in_flight: Option<ImportFlight>,
     dependency_index_retry_in_flight: bool,
     worker_threads: Vec<JoinHandle<()>>,
+    build_handoff: Option<Weak<AtomicBool>>,
+    handoff_changes: ImportedAssetChanges,
 }
 
 impl ImportWatcher {
@@ -114,6 +119,8 @@ impl ImportWatcher {
             in_flight: None,
             dependency_index_retry_in_flight: false,
             worker_threads: Vec::new(),
+            build_handoff: None,
+            handoff_changes: ImportedAssetChanges::default(),
         })
     }
 
@@ -121,7 +128,14 @@ impl ImportWatcher {
     /// next batch when the slot is free.
     pub fn tick(&mut self, session: &mut EditorSession) -> ImportWatchUpdate {
         reap_finished_threads(&mut self.worker_threads);
-        let changes = self.drain_worker_messages(session);
+        let mut changes = std::mem::take(&mut self.handoff_changes);
+        changes.extend(self.drain_worker_messages(session));
+        if self.handoff_to_build() {
+            return ImportWatchUpdate {
+                changes,
+                refresh_hints: std::mem::take(&mut self.refresh_hints),
+            };
+        }
         self.refresh_package_importers();
         self.drain_fs_events(session);
         self.reconcile_filesystem(session);
