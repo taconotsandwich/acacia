@@ -353,9 +353,15 @@ impl MountedUiInstance {
         }
         for item in &projection.free {
             let root = projection.items[*item].root;
+            if self.dom.nodes[root as usize].parent.is_some() {
+                self.structural_readers.parent_changed(root);
+            }
             self.dom.nodes[root as usize].parent = None;
         }
         for &child in &children {
+            if self.dom.nodes[child as usize].parent != Some(element) {
+                self.structural_readers.parent_changed(child);
+            }
             self.dom.nodes[child as usize].parent = Some(element);
         }
         self.dom.nodes[element as usize].children = children;
@@ -427,6 +433,7 @@ impl MountedUiInstance {
         self.generated.clear();
         self.layout_tree = LayoutTree::new();
         self.placements = Default::default();
+        self.structural_readers = Default::default();
         for index in 0..self.nodes.len() {
             let style = computed_to_taffy(&self.nodes[index].computed_style);
             #[cfg(any(test, feature = "test-support"))]

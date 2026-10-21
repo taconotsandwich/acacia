@@ -201,6 +201,7 @@ pub struct MountedUiInstance {
     /// Anonymous inline-formatting contexts and their per-DOM-node fragments.
     pub inline_layout: InlineLayoutState,
     pub(crate) pending_layout_structure: std::collections::BTreeSet<u32>,
+    pub(crate) structural_readers: crate::systems::style::RelationIndex,
     pub stylesheets: Vec<Stylesheet>,
     /// Number of authored inline sheets at the front of `stylesheets`.
     /// External sheets are appended after this prefix as they load.
@@ -371,6 +372,7 @@ impl MountedUiInstance {
             measure_cache: HashMap::new(),
             inline_layout: InlineLayoutState::default(),
             pending_layout_structure: Default::default(),
+            structural_readers: Default::default(),
             inline_stylesheet_count: seed.stylesheets.len(),
             stylesheets: seed.stylesheets,
             document_key: document_key.map(str::to_owned),

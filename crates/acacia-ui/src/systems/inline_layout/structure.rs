@@ -9,6 +9,7 @@ use super::{context_box, discover_subtree, Discovery};
 impl MountedUiInstance {
     pub(crate) fn queue_layout_subtree(&mut self, root: u32) {
         self.pending_layout_structure.insert(root);
+        self.structural_readers.children_changed(root);
     }
 
     /// Commands still write the logical tree in order. Derived child lists

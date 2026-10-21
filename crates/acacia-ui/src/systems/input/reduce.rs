@@ -184,6 +184,7 @@ pub(crate) fn refresh_pseudo_states(
         if state.nodes[i].pseudo_state != new_state {
             let changed = state.nodes[i].pseudo_state ^ new_state;
             state.nodes[i].pseudo_state = new_state;
+            state.structural_readers.input_changed(idx);
             let reach =
                 acacia_ui_style::state_flip_reach(&state.view(), &state.stylesheets, idx, changed);
             let from = match reach {

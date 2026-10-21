@@ -1,5 +1,7 @@
+mod relations;
 mod restyle;
 mod structure;
+pub(crate) use relations::RelationIndex;
 pub(crate) use structure::restyle_structural_readers;
 
 use acacia_app::Time;
@@ -238,8 +240,8 @@ pub(crate) fn resolve_styles_for_canvas(
 ) {
     if !state.pending_layout_structure.is_empty() {
         state.ensure_layout_nodes();
-        restyle_structural_readers(state);
     }
+    restyle_structural_readers(state);
     state.last_style_time_secs = time_secs;
     if state.last_style_environment != Some(media) {
         let previous = state.last_style_environment.replace(media);
@@ -396,15 +398,12 @@ pub(crate) fn resolve_styles_for_canvas(
         clipping_changed |= old_style.overflow() != computed.overflow();
         state.nodes[i].computed_style = computed;
         super::inline_layout::style_changed(state, idx, &old_style);
-        #[cfg(any(test, feature = "test-support"))]
-        if state.dom().nodes[i].is_element() {
-            crate::test_support::record(crate::test_support::Work::StructuralProbe(idx));
-        }
-        state.nodes[i].structural_matches = if state.dom().nodes[i].is_element() {
-            acacia_ui_style::structural_matches(&state.view(), &state.stylesheets, idx)
+        let structural = if state.dom().nodes[i].is_element() {
+            structure::read_matches(state, idx)
         } else {
             Default::default()
         };
+        state.nodes[i].structural_matches = structural;
         state.nodes[i].dirty.remove(DirtyFlags::STYLE_DIRTY);
         state.nodes[i].mark(DirtyFlags::from(damage));
         if DirtyFlags::from(damage).contains(DirtyFlags::LAYOUT_DIRTY) {

@@ -1,7 +1,11 @@
 use super::*;
 
 fn unrelated_work(expected: fn(u32) -> Work) -> Vec<Work> {
-    let (mut world, entity) = fixture(600);
+    unrelated_work_with(MARKUP, expected)
+}
+
+fn unrelated_work_with(markup: &str, expected: fn(u32) -> Work) -> Vec<Work> {
+    let (mut world, entity) = fixture_with(markup, 600);
     let panels = [
         node_index(&world, entity, "#hierarchy"),
         node_index(&world, entity, "#inspector"),
@@ -35,6 +39,81 @@ fn warmed_chart_reads_no_unrelated_placements() {
 #[test]
 fn warmed_chart_probes_no_unrelated_structural_selectors() {
     assert_eq!(unrelated_work(Work::StructuralProbe), vec![]);
+}
+
+#[test]
+fn warmed_chart_keeps_independent_relation_readers_idle() {
+    let markup = MARKUP.replace(
+        ".bar:hover",
+        "#hierarchy:empty, #inspector > span:first-child { color:green; } .bar:hover",
+    );
+    assert_eq!(unrelated_work_with(&markup, Work::StructuralProbe), vec![]);
+}
+
+#[test]
+fn structural_queries_observe_each_write_before_physical_topology_settlement() {
+    let (mut world, entity) = fixture_with(dependencies::OUTSIDE, 0);
+    let inspector = node_index(&world, entity, "#inspector");
+    for populated in [true, false, true] {
+        crate::replace_presentation_collection(
+            state_mut(&mut world, entity),
+            collection(),
+            if populated { vec![record(1)] } else { vec![] },
+        )
+        .unwrap();
+        let state = state_mut(&mut world, entity);
+        crate::systems::style::settle_pending_styles(state);
+        let color = state.style(inspector).color;
+        assert_eq!(
+            [color.r, color.g, color.b],
+            if populated {
+                [0.0, 0.0, 1.0]
+            } else {
+                [1.0, 0.0, 0.0]
+            }
+        );
+    }
+    assert!(!take().iter().any(|work| matches!(work, Work::Structure(_))));
+    settle(&mut world);
+    assert_eq!(
+        take()
+            .iter()
+            .filter(|work| matches!(work, Work::Structure(_)))
+            .count(),
+        1
+    );
+    let color = canvas(&world, entity).style(inspector).color;
+    assert_eq!([color.r, color.g, color.b], [0.0, 0.0, 1.0]);
+}
+
+#[test]
+fn structural_selection_readers_follow_the_selected_tabs_key() {
+    let markup = INLINE
+        .replace(
+            "</style>",
+            r#"
+        #selection-reader { color:red; }
+        #panel:selected + #selection-reader { color:blue; }</style>
+    "#,
+        )
+        .replace(
+            "</body>",
+            r#"
+        <tabs><tab id="selected-tab" value="one">One</tab><tab value="two">Two</tab>
+        <div id="panel" value="one"></div>
+        <div id="selection-reader" value="two">Reader</div></tabs></body>
+    "#,
+        );
+    let (mut world, entity) = fixture_with(&markup, 0);
+    let tab = node_index(&world, entity, "#selected-tab");
+    let reader = node_index(&world, entity, "#selection-reader");
+    let color = canvas(&world, entity).style(reader).color;
+    assert_eq!([color.r, color.g, color.b], [0.0, 0.0, 1.0]);
+    state_mut(&mut world, entity).set_value_at(tab, "value", "changed");
+    settle(&mut world);
+    let color = canvas(&world, entity).style(reader).color;
+    assert_eq!([color.r, color.g, color.b], [1.0, 0.0, 0.0]);
+    assert!(take().contains(&Work::StructuralProbe(reader)));
 }
 
 #[test]

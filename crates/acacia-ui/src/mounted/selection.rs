@@ -42,6 +42,7 @@ impl MountedUiInstance {
             }
         }
         self.nodes[idx as usize].selection = selection;
+        self.structural_readers.selection_changed(idx);
         crate::systems::controls::panels::selection_changed(self, idx);
         if select {
             self.mark_dirty(idx, DirtyFlags::LAYOUT_DIRTY);
