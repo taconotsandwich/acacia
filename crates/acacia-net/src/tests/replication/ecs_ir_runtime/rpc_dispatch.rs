@@ -39,8 +39,9 @@ fn queued_calls(handle: u64) -> (App, acacia_core::Entity) {
         .insert_resource(acacia_scripting_core::ScriptDispatchScope::new(
             callback_scope,
         ));
+    super::rpc::at_fixed_step(&mut client, u64::from(u32::MAX));
     for payload in [&[8][..], &[9][..]] {
-        queue_script_rpc(&mut client.world, client_entity, 1, u32::MAX, None, payload).unwrap();
+        queue_script_rpc(&mut client.world, client_entity, 1, None, payload).unwrap();
     }
     ecs_ir_emit(&mut client.world);
     transfer(&client, &server);

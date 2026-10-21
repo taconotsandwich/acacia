@@ -71,8 +71,7 @@ fn rpc_request_layout_and_null_validation() {
     use super::FfiScriptRpcRequest;
     assert_eq!(std::mem::size_of::<FfiScriptRpcRequest>(), 48);
     assert_eq!(std::mem::offset_of!(FfiScriptRpcRequest, recipient), 32);
-    assert_eq!(std::mem::offset_of!(FfiScriptRpcRequest, input_tick), 40);
-    assert_eq!(std::mem::offset_of!(FfiScriptRpcRequest, target), 44);
+    assert_eq!(std::mem::offset_of!(FfiScriptRpcRequest, target), 40);
     // SAFETY: Null requests are explicitly rejected before reading caller memory.
     assert_eq!(
         unsafe { super::acacia_net_script_rpc_send(std::ptr::null(), std::ptr::null(), 0) },

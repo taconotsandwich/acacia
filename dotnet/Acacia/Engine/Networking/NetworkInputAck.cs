@@ -18,7 +18,10 @@ public static partial class Network
 {
     /// <summary>
     /// Acknowledge the current owner-only server RPC after its callback commits.
-    /// Its InputTick must advance once per simulated input for this script attachment.
+    /// Its InputTick, the client's fixed step number when it sent the call, must advance
+    /// for this script attachment, so a client sends at most one input per fixed step.
+    /// Throws a <see cref="NetException"/> with <see cref="NetError.Conflict"/> when the
+    /// tick does not advance.
     /// </summary>
     public static void AcknowledgeInput() =>
         NetStatus.ThrowIfError(NativeMethods.acacia_net_acknowledge_input(), "Acknowledge input");

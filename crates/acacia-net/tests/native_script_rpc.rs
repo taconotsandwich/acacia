@@ -209,6 +209,20 @@ impl Fixture {
         .clone()
     }
 
+    /// Put this peer in fixed step `step`: the calls it sends take the step's
+    /// low 32 bits as input tick. Without a fixed step schedule the count
+    /// lives in the peer's clock.
+    fn at_fixed_step(&mut self, step: u64) {
+        let world = &mut self.app.world;
+        if let Some(fixed) = world.get_resource_mut::<acacia_ecs::FixedTimestep>() {
+            fixed.tick_count = step;
+            return;
+        }
+        world
+            .resource_mut::<acacia_scripting_core::time::TimeResource>()
+            .fixed_tick_count = step;
+    }
+
     fn send(&mut self, entity: Entity, commit: bool, send: impl FnOnce(&ScriptCtx<'_>)) {
         let seams = self.registry.seams();
         let mut scope = DeferredWorldScope::enter(&mut self.app.world);
@@ -299,8 +313,9 @@ fn generated_rpc_metadata_and_postcard_arguments_match_the_managed_contract() {
 #[test]
 fn generated_native_sender_dispatches_live_instances_and_replicates_result() {
     let (mut server, mut client, entity, replica) = ready_pair();
+    client.at_fixed_step(u64::from(u32::MAX));
     client.send(replica, true, |ctx| {
-        Player::send_apply(ctx, u64::MAX, vec![8, 9], vec![-1, i32::MAX], u32::MAX).unwrap();
+        Player::send_apply(ctx, u64::MAX, vec![8, 9], vec![-1, i32::MAX]).unwrap();
     });
     pump(&mut server, &mut client);
     let received = server.read(entity);
@@ -315,7 +330,7 @@ fn generated_native_sender_dispatches_live_instances_and_replicates_result() {
     assert_eq!(client.read(replica).number, u64::MAX);
     assert_eq!(client.read(replica).calls, 0);
     server.send(entity, true, |ctx| {
-        Player::send_notice(ctx, 42, PEER, 0).unwrap()
+        Player::send_notice(ctx, 42, PEER).unwrap()
     });
     pump(&mut server, &mut client);
     assert_eq!(client.read(replica).notice, 42);
@@ -325,15 +340,15 @@ fn generated_native_sender_dispatches_live_instances_and_replicates_result() {
 fn cancelled_callback_sends_and_panicking_rpc_commands_do_not_escape() {
     let (mut server, mut client, entity, replica) = ready_pair();
     client.send(replica, false, |ctx| {
-        Player::send_apply(ctx, 99, vec![], vec![], 0).unwrap()
+        Player::send_apply(ctx, 99, vec![], vec![]).unwrap()
     });
     pump(&mut server, &mut client);
     assert_eq!(server.read(entity).calls, 0);
-    client.send(replica, true, |ctx| Player::send_fail(ctx, 0).unwrap());
+    client.send(replica, true, |ctx| Player::send_fail(ctx).unwrap());
     pump(&mut server, &mut client);
     assert!(server.app.world.is_alive(entity));
     client.send(replica, true, |ctx| {
-        Player::send_apply(ctx, 11, vec![], vec![], 0).unwrap()
+        Player::send_apply(ctx, 11, vec![], vec![]).unwrap()
     });
     pump(&mut server, &mut client);
     assert_eq!(server.read(entity).number, 11);
@@ -351,7 +366,6 @@ fn malformed_arguments_are_rejected_before_the_native_handler_runs() {
             &mut client.app.world,
             replica,
             method_id("Game.Player::Apply"),
-            0,
             None,
             &payload,
         )
@@ -388,7 +402,7 @@ fn rpc_only_script_spawns_and_dispatches_without_dummy_replicated_fields() {
         .resource::<NetworkEntityMappings>()
         .pairs(PEER)[0]
         .1;
-    client.send(replica, true, |ctx| RpcOnly::send_ping(ctx, 55, 0).unwrap());
+    client.send(replica, true, |ctx| RpcOnly::send_ping(ctx, 55).unwrap());
     pump(&mut server, &mut client);
     let component = server
         .registry
@@ -414,7 +428,7 @@ fn generated_senders_reject_invalid_role_readiness_and_interest_before_commit() 
     let (mut server, mut client, entity, replica) = ready_pair();
     server.send(entity, true, |ctx| {
         assert_eq!(
-            Player::send_apply(ctx, 1, vec![], vec![], 0),
+            Player::send_apply(ctx, 1, vec![], vec![]),
             Err(ScriptRpcError::WrongDirection)
         );
     });
@@ -424,7 +438,7 @@ fn generated_senders_reject_invalid_role_readiness_and_interest_before_commit() 
         .insert_resource(EcsIrReplicationStatus::default());
     client.send(replica, true, |ctx| {
         assert_eq!(
-            Player::send_apply(ctx, 1, vec![], vec![], 0),
+            Player::send_apply(ctx, 1, vec![], vec![]),
             Err(ScriptRpcError::PeerNotReady)
         );
     });
@@ -438,7 +452,7 @@ fn generated_senders_reject_invalid_role_readiness_and_interest_before_commit() 
             ));
         server.send(entity, true, |ctx| {
             assert_eq!(
-                Player::send_notice(ctx, 1, PEER, 0),
+                Player::send_notice(ctx, 1, PEER),
                 Err(ScriptRpcError::EntityNotVisible)
             );
         });
@@ -453,17 +467,17 @@ fn generated_senders_share_capacity_with_deferred_and_outbound_calls() {
     for commit in [false, true] {
         client.send(replica, commit, |ctx| {
             for _ in 0..1024 {
-                Player::send_apply(ctx, 1, vec![], vec![], 0).unwrap();
+                Player::send_apply(ctx, 1, vec![], vec![]).unwrap();
             }
             assert_eq!(
-                Player::send_apply(ctx, 1, vec![], vec![], 0),
+                Player::send_apply(ctx, 1, vec![], vec![]),
                 Err(ScriptRpcError::Capacity)
             );
         });
     }
     client.send(replica, true, |ctx| {
         assert_eq!(
-            Player::send_apply(ctx, 1, vec![], vec![], 0),
+            Player::send_apply(ctx, 1, vec![], vec![]),
             Err(ScriptRpcError::Capacity)
         );
     });

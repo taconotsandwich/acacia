@@ -80,7 +80,6 @@ namespace Acacia.SourceGenerator
                 {
                     bool server = method.Direction == RpcDirection.ServerRpc;
                     var parameters = method.Parameters.Select(p => p.CodeType + " @" + p.Name).ToList();
-                    parameters.Add("uint __inputTick = 0");
                     if (!server)
                         parameters.Add("global::Acacia.Engine.Networking.ClientId __recipient = default");
                     sb.AppendLine($"    public void Send{method.MethodName}({string.Join(", ", parameters)})");
@@ -90,7 +89,7 @@ namespace Acacia.SourceGenerator
                         sb.AppendLine("        " + EmitEncodeStatement("__writer", "@" + parameter.Name, parameter.Classification, ""));
                     string target = server ? "null" : method.RpcTargetExpression == null
                         ? "global::Acacia.Engine.RpcTarget.All" : "global::" + method.RpcTargetExpression;
-                    sb.AppendLine($"        global::Acacia.Engine.Networking.Network.SendScriptRpc(this, 0x{method.DispatchId:X16}UL, __inputTick, {target}, {(server ? "default" : "__recipient")}, __writer.ToArray());");
+                    sb.AppendLine($"        global::Acacia.Engine.Networking.Network.SendScriptRpc(this, 0x{method.DispatchId:X16}UL, {target}, {(server ? "default" : "__recipient")}, __writer.ToArray());");
                     sb.AppendLine("    }");
                 }
                 sb.AppendLine("}");

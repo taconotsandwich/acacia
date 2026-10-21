@@ -57,6 +57,20 @@ fn rust_client() -> (App, Arc<NativeScriptRegistry>) {
     (client, registry)
 }
 
+/// Put the app in fixed step `step`, the step its sends take as input tick.
+/// An app without a fixed step schedule keeps its step count in its clock.
+fn at_fixed_step(app: &mut App, step: u64) {
+    use acacia_scripting_core::time::TimeResource;
+    if let Some(fixed) = app.world.get_resource_mut::<acacia_ecs::FixedTimestep>() {
+        fixed.tick_count = step;
+        return;
+    }
+    if app.world.get_resource::<TimeResource>().is_none() {
+        app.world.insert_resource(TimeResource::default());
+    }
+    app.world.resource_mut::<TimeResource>().fixed_tick_count = step;
+}
+
 fn pump(server: &mut App, client: &mut App, registry: &NativeScriptRegistry) {
     for _ in 0..24 {
         server.update();
@@ -138,18 +152,13 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
         .component_type_id()
         .unwrap();
     let mut previous_snapshot = 0;
-    for input in [u32::MAX, 0] {
+    for step in [u64::from(u32::MAX), 1 << 32] {
+        let input = step as u32;
+        at_fixed_step(&mut client, step);
         let mut bytes = Vec::new();
         acacia_net::core::codec::encode_bounded_into_str(&(55_i32,), &mut bytes).unwrap();
-        acacia_net::rpc::queue_script_rpc(
-            &mut client.world,
-            replica,
-            method.id,
-            input,
-            None,
-            &bytes,
-        )
-        .unwrap();
+        acacia_net::rpc::queue_script_rpc(&mut client.world, replica, method.id, None, &bytes)
+            .unwrap();
         pump(&mut server, &mut client, &registry);
         let ack =
             acacia_net::replication::network_input_ack(&client.world, replica, method.script_type)
@@ -255,14 +264,16 @@ fn verify_compiled_client_prediction(
         .unwrap();
     let handle = attach(&mut client.world, replica, probe);
     let managed_type = managed_script_type_id(ACTOR).0;
-    for (tick, predicted, authoritative) in [(u32::MAX, 100, 60), (0, 52, 52)] {
+    for (step, predicted, authoritative) in [(u64::from(u32::MAX), 100, 60), (1 << 32, 52, 52)] {
+        let tick = step as u32;
+        at_fixed_step(client, step);
         {
             let mut scope = acacia_scripting_core::script_commands::DeferredWorldScope::enter(
                 &mut client.world,
             );
             {
                 let _binding = enter_world_ptr(scope.world()).unwrap();
-                assert_eq!((probe.send_input)(handle, predicted, tick), 0);
+                assert_eq!((probe.send_input)(handle, predicted), 0);
             }
             scope.commit();
             acacia_scripting_core::script_commands::flush_core_commands(&mut client.world);

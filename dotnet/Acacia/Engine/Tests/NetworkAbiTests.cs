@@ -43,8 +43,7 @@ public sealed class NetworkAbiTests
     {
         Assert.Equal(48, Marshal.SizeOf<FfiScriptRpcRequest>());
         Assert.Equal((IntPtr)32, Marshal.OffsetOf<FfiScriptRpcRequest>(nameof(FfiScriptRpcRequest.Recipient)));
-        Assert.Equal((IntPtr)40, Marshal.OffsetOf<FfiScriptRpcRequest>(nameof(FfiScriptRpcRequest.InputTick)));
-        Assert.Equal((IntPtr)44, Marshal.OffsetOf<FfiScriptRpcRequest>(nameof(FfiScriptRpcRequest.Target)));
+        Assert.Equal((IntPtr)40, Marshal.OffsetOf<FfiScriptRpcRequest>(nameof(FfiScriptRpcRequest.Target)));
     }
 
     [Fact]
