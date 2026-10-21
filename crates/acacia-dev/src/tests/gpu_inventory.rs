@@ -215,7 +215,7 @@ const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-render/src/tests/gpu_profiler/native.rs", &["gpu.render-timestamps"]),
     ("crates/acacia-render/tests/integration/render_graph_phase_gate.rs", &["gpu.render-phase-gate"]),
     ("crates/acacia-render/tests/integration/render_graph_phase_gate/part_2.rs", &["gpu.render-phase-gate"]),
-    ("crates/acacia-render3d/src/tests/gpu_mesh/lightmap_uv.rs", &["gpu.render3d-mesh-lightmap-uv", "gpu-software.render3d-mesh-lightmap-uv"]),
+    ("crates/acacia-render3d/src/tests/gpu_mesh/lightmap_uv.rs", &["gpu.render3d-mesh-lightmap-uv"]),
     ("crates/acacia-rhi-wgpu/src/tests/headless_tests/mod.rs", &["gpu.ordered-compute-readback", "gpu-software.ordered-compute-readback"]),
     ("crates/acacia-rhi-wgpu/src/tests/timestamps/mod.rs", &["gpu.wgpu-timestamps", "gpu-software.wgpu-timestamps"]),
     ("crates/acacia-scripting-ffi/src/tests/ffi/compute/mod.rs", &["gpu.scripting-ffi-readback"]),
@@ -447,6 +447,17 @@ fn every_discovered_gpu_source_has_one_required_step() {
     }
     // Exactly one step runs on each source's supported host.
     for (source, ids) in GPU_SOURCE_BINDINGS {
+        if !source.starts_with("crates/acacia-rhi-wgpu/")
+            && !source.starts_with("crates/acacia-gpu-test-support/")
+        {
+            assert_eq!(ids.len(), 1, "{source} needs one adapter-neutral GPU step");
+            let step = steps.iter().find(|step| step.id == ids[0]).unwrap();
+            assert_eq!(
+                step.probe.as_deref(),
+                Some("gpu-adapter-any"),
+                "{source} must accept either adapter class"
+            );
+        }
         let here = steps
             .iter()
             .filter(|step| {
