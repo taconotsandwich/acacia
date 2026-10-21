@@ -90,6 +90,7 @@ pub(crate) fn restore(state: &mut MountedUiInstance, anchors: &[ScrollAnchor]) {
     }
     for (node, offset) in moved {
         state.nodes[node as usize].scroll_offset = offset;
+        state.placements.invalidate(node);
     }
 }
 

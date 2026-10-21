@@ -83,6 +83,16 @@ pub(super) fn node_coordinates(
     let layout = inline_layout
         .node_box(idx)
         .or_else(|| node.taffy_node.map(|node| layout_tree.layout(node)))?;
+    Some(placed_coordinates(view, idx, layout, parent))
+}
+
+pub(super) fn placed_coordinates(
+    view: MountedDom<'_>,
+    idx: u32,
+    layout: LayoutResult,
+    parent: ChildSpace,
+) -> NodeCoordinates {
+    let node = &view.nodes[idx as usize];
     // A popup's box is placed by the layer rather than by the flow it was
     // written in, so this is where the projection replaces it -- once, for
     // every pass that asks where a box is. Drawing, hit-testing and the rect a
@@ -124,14 +134,14 @@ pub(super) fn node_coordinates(
             .about([border_box.x + origin[0], border_box.y + origin[1]])
             .then(parent.transform)
     };
-    Some(NodeCoordinates {
+    NodeCoordinates {
         child_origin: [
             border_box.x - node.scroll_offset[0],
             border_box.y - node.scroll_offset[1],
         ],
         border_box,
         transform,
-    })
+    }
 }
 
 /// One node's border box in canvas space, through every ancestor's scroll

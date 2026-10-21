@@ -201,6 +201,9 @@ impl MountedUiInstance {
                 projection
                     .rows
                     .sync(&records, source, layout, node.scroll_offset[1], geometry);
+            if self.nodes[element as usize].scroll_offset[1] != offset {
+                self.placements.invalidate(element);
+            }
             self.nodes[element as usize].scroll_offset[1] = offset;
             let extent = Some(projection.rows.total());
             if self.nodes[element as usize].virtual_extent != extent {
@@ -423,6 +426,7 @@ impl MountedUiInstance {
         }
         self.generated.clear();
         self.layout_tree = LayoutTree::new();
+        self.placements = Default::default();
         for index in 0..self.nodes.len() {
             let style = computed_to_taffy(&self.nodes[index].computed_style);
             #[cfg(any(test, feature = "test-support"))]

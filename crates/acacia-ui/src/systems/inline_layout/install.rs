@@ -44,6 +44,7 @@ pub(super) fn discard_context(state: &mut MountedUiInstance, root: u32) {
         return;
     };
     for node in installed.nodes {
+        state.placements.invalidate(node);
         state.inline_layout.node_boxes.remove(&node);
         state.inline_layout.fragments.remove(&node);
         state.nodes[node as usize].mark(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
@@ -74,6 +75,7 @@ pub(super) fn install_context(
     nodes.sort_unstable();
     nodes.dedup();
     for &node in &nodes {
+        state.placements.invalidate(node);
         state.nodes[node as usize].mark(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
     }
     state.inline_layout.installed.insert(

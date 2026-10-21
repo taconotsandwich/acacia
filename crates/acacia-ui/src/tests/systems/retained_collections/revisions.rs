@@ -37,6 +37,49 @@ fn warmed_chart_probes_no_unrelated_structural_selectors() {
     assert_eq!(unrelated_work(Work::StructuralProbe), vec![]);
 }
 
+#[test]
+fn chart_update_leaves_unrelated_virtual_placements_idle() {
+    let markup = MARKUP.replace(
+        "<div id=\"hierarchy\"><span>Hierarchy</span></div>",
+        "<list-view id=\"hierarchy\" data-items=\"rows\" data-item-template=\"bar\" item-height=\"20\" overscan=\"1\"></list-view>",
+    );
+    let (mut world, entity) = fixture_with(&markup, 600);
+    crate::replace_presentation_collection(
+        state_mut(&mut world, entity),
+        UiCollectionId::from_name("rows"),
+        (0..1000).map(record).collect(),
+    )
+    .unwrap();
+    settle(&mut world);
+    let hierarchy = node_index(&world, entity, "#hierarchy");
+    let mut unrelated = vec![hierarchy];
+    let mut cursor = 0;
+    while cursor < unrelated.len() {
+        unrelated.extend_from_slice(canvas(&world, entity).view().children(unrelated[cursor]));
+        cursor += 1;
+    }
+    let boxes = |world: &World| {
+        let state = canvas(world, entity);
+        unrelated
+            .iter()
+            .map(|&node| {
+                let rect = state.layout_rect(node).unwrap();
+                [rect.x, rect.y, rect.width, rect.height].map(f32::to_bits)
+            })
+            .collect::<Vec<_>>()
+    };
+    let before = boxes(&world);
+    take();
+    replace_oldest(&mut world, entity, 0, 600);
+    settle(&mut world);
+    assert_eq!(boxes(&world), before);
+    let reads: Vec<_> = take()
+        .into_iter()
+        .filter(|event| matches!(event, Work::Placement(node) if unrelated.contains(node)))
+        .collect();
+    assert_eq!(reads, vec![]);
+}
+
 const INLINE: &str = r#"<html><head><style>
 html,body { margin:0; width:100%; height:100%; }
 #line { width:100%; font-size:16px; line-height:20px; }

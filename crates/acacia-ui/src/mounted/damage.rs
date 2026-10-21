@@ -1,0 +1,52 @@
+use acacia_ui_layout::DirtyFlags;
+
+use super::MountedUiInstance;
+
+impl MountedUiInstance {
+    /// Mark what one change costs, and what it costs the nodes around it.
+    ///
+    /// A layout change resizes every ancestor's content, and a style change
+    /// reaches every descendant through inheritance, so both fan out from the
+    /// node that changed. The document is read for topology only; the flags are
+    /// this instance's.
+    pub fn mark_dirty(&mut self, index: u32, flags: DirtyFlags) {
+        if flags.intersects(DirtyFlags::LAYOUT_DIRTY) {
+            self.inline_layout.invalidate_inputs(index);
+            self.placements.invalidate(index);
+        }
+        let (dom, nodes) = self.split_mut();
+        nodes[index as usize].mark(flags);
+        if flags.intersects(DirtyFlags::LAYOUT_DIRTY) {
+            let mut current = dom.nodes[index as usize].parent;
+            while let Some(parent_idx) = current {
+                if nodes[parent_idx as usize]
+                    .dirty
+                    .contains(DirtyFlags::LAYOUT_DIRTY)
+                {
+                    break;
+                }
+                nodes[parent_idx as usize].mark(DirtyFlags::LAYOUT_DIRTY);
+                current = dom.nodes[parent_idx as usize].parent;
+            }
+        }
+        if flags.intersects(DirtyFlags::STYLE_DIRTY) {
+            let mut stack = dom.nodes[index as usize].children.clone();
+            while let Some(child_idx) = stack.pop() {
+                stack.extend_from_slice(&dom.nodes[child_idx as usize].children);
+                nodes[child_idx as usize].mark(DirtyFlags::STYLE_DIRTY);
+            }
+        }
+    }
+
+    /// Mark every node, for a viewport, stylesheet or font database change.
+    pub fn mark_all_dirty(&mut self, flags: DirtyFlags) {
+        for node in &mut self.nodes {
+            node.mark(flags);
+        }
+    }
+
+    /// Whether any node is waiting for `flags`.
+    pub fn any_dirty(&self, flags: DirtyFlags) -> bool {
+        self.nodes.iter().any(|node| node.dirty.intersects(flags))
+    }
+}

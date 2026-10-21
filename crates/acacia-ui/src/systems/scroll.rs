@@ -164,6 +164,7 @@ pub(crate) fn scroll_to(
     }
     let moved = AXES.map(|axis| wanted[axis] - area.offset[axis]);
     state.nodes[node as usize].scroll_offset = wanted;
+    state.placements.invalidate(node);
     if state.nodes[node as usize].virtual_extent.is_some() {
         state.nodes[node as usize].mark(DirtyFlags::LAYOUT_DIRTY);
     }
@@ -176,6 +177,7 @@ pub(crate) fn scroll_to(
         state.nodes[idx as usize].mark(DirtyFlags::PAINT_DIRTY);
         stack.extend_from_slice(state.view().children(idx));
     }
+    super::layout::geometry::settle(state);
     Some(moved)
 }
 
