@@ -19,6 +19,8 @@ pub fn token(icon: &str, fallback: &str) -> &'static str {
 pub struct IconImages {
     elements: CollectionElements,
     assets: BTreeMap<String, String>,
+    viewport: Option<[f32; 3]>,
+    refresh: bool,
 }
 
 pub struct IconView<'a> {
@@ -35,6 +37,28 @@ impl IconImages {
     pub fn clear(&mut self, commands: &mut UiPresentationCommands) {
         self.elements.clear(commands);
         self.assets.clear();
+        self.viewport = None;
+        self.refresh = false;
+    }
+
+    pub fn observe(
+        &mut self,
+        snapshot: &UiPresentationSnapshot,
+        view: Option<UiElementId>,
+    ) -> bool {
+        let viewport = view
+            .and_then(|view| snapshot.element(view))
+            .filter(|record| record.visible.get())
+            .and_then(|record| {
+                record
+                    .rect
+                    .get()
+                    .map(|rect| [record.scroll_y, rect.width.get(), rect.height.get()])
+            });
+        let changed = self.viewport != viewport;
+        self.viewport = viewport;
+        self.refresh |= changed;
+        changed
     }
 
     pub fn publish<'a>(
@@ -45,6 +69,7 @@ impl IconImages {
         assets: &[AssetEntry],
         refresh: bool,
     ) {
+        let refresh = std::mem::take(&mut self.refresh) || refresh;
         self.assets = icons
             .into_iter()
             .filter(|(_, icon)| !icon.is_empty())

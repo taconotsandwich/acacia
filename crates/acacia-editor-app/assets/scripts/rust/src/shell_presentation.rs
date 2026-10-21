@@ -149,6 +149,7 @@ impl EditorShell {
         };
         if self.document != Some((document, generation)) {
             self.inspector.fields.clear(&mut commands);
+            self.inspector.picker_icons.clear(&mut commands);
             self.inspector = inspector::Inspector::default();
             self.collections.clear();
             self.menus = menus::Menus::default();

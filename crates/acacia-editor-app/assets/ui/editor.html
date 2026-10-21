@@ -179,7 +179,7 @@
   </ui-template>
   <ui-template name="component-option">
     <button id="component-option" class="component-option" data-action="picker-select" data-item-key="$key" data-bind-class="$item.state" focusable="false">
-      <div class="asset-icon component-option-icon" data-bind-class="$item.icon"></div>
+      <div id="component-option-icon" class="component-option-icon"><div id="component-option-icon-default" class="asset-icon" data-bind-class="$item.icon"></div><img id="component-option-icon-image"></div>
       <label class="component-option-name" data-bind-text="$item.name"></label>
       <label class="component-option-path" data-bind-text="$item.path"></label>
       <label class="component-option-badge">Add</label>

@@ -8,6 +8,7 @@ pub struct ComponentOptionRow {
     pub path: String,
     pub kind: String,
     pub value: String,
+    pub icon: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -26,7 +27,7 @@ use std::collections::HashSet;
 
 use crate::asset_tree;
 use crate::state::{component_attaches_to, AssetEntry, EditorPanelSnapshot, Node};
-use acacia_api_desc::{ComponentCategory, ComponentDescriptor};
+use acacia_api_desc::{ComponentCategory, ComponentDescriptor, EditorIcons};
 
 use super::assets::{asset_folder_tree_rows, reference_asset_matches, search_asset_leaf_row};
 use super::hierarchy::{child_indices_sorted, root_indices_sorted};
@@ -36,6 +37,7 @@ use super::hierarchy::{child_indices_sorted, root_indices_sorted};
 struct ComponentCandidate<'a> {
     descriptor: &'a ComponentDescriptor,
     kind: &'static str,
+    fallback_icon: &'static str,
     /// What attaching it sends: a component's name, a script's full name.
     value: &'a str,
     attached: bool,
@@ -79,6 +81,7 @@ pub fn component_options(snapshot: &EditorPanelSnapshot, filter: &str) -> Vec<Co
         .map(|descriptor| ComponentCandidate {
             descriptor,
             kind: "Component",
+            fallback_icon: EditorIcons::DOCUMENT,
             value: descriptor.name.as_str(),
             attached: node.components.contains_key(&descriptor.name),
         });
@@ -88,6 +91,7 @@ pub fn component_options(snapshot: &EditorPanelSnapshot, filter: &str) -> Vec<Co
         .map(|behavior| ComponentCandidate {
             descriptor: &behavior.descriptor,
             kind: "Script",
+            fallback_icon: EditorIcons::SCRIPT,
             value: behavior.full_name.as_str(),
             attached: attached_scripts.contains(behavior.simple_name.as_str())
                 || attached_scripts.contains(behavior.full_name.as_str()),
@@ -112,6 +116,13 @@ pub fn component_options(snapshot: &EditorPanelSnapshot, filter: &str) -> Vec<Co
                 path: component_category_label(&candidate.descriptor.category),
                 kind: String::from(candidate.kind),
                 value: String::from(candidate.value),
+                icon: String::from(
+                    candidate
+                        .descriptor
+                        .icon
+                        .as_deref()
+                        .unwrap_or(candidate.fallback_icon),
+                ),
             };
             (candidate.descriptor.menu_order, row)
         })
@@ -147,6 +158,7 @@ pub fn component_options(snapshot: &EditorPanelSnapshot, filter: &str) -> Vec<Co
                 path: String::new(),
                 kind: String::from(COMPONENT_GROUP_KIND),
                 value: group.clone(),
+                icon: String::new(),
             });
             current = Some(group);
         }

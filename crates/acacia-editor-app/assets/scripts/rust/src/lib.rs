@@ -142,6 +142,7 @@ impl Update for EditorShell {
             found.extend(self.assets.poll(&snapshot));
             found.extend(self.viewport.tools.poll(&snapshot));
             found.extend(self.inspector.fields.poll(&snapshot));
+            found.extend(self.inspector.picker_icons.poll(&snapshot));
             found.extend(self.timeline.poll(&snapshot));
             found.extend(self.animation.poll(&snapshot));
             found.extend(self.graph.poll(&snapshot));

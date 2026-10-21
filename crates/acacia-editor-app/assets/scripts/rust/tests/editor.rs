@@ -5,6 +5,8 @@ mod framework;
 
 #[path = "editor/component_icons.rs"]
 mod component_icons;
+#[path = "editor/component_picker_icons.rs"]
+mod component_picker_icons;
 #[path = "editor/inspector_actions.rs"]
 mod inspector_actions;
 #[path = "editor/inspector_attributes.rs"]

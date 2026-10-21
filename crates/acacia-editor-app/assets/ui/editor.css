@@ -407,7 +407,11 @@ toggle#field-toggle::before { width: 6px; height: 6px; }
 #component-options { position: absolute; left: 9px; top: 83px; width: 320px; height: 226px; }
 .component-option { position: relative; width: 100%; height: 38px; padding: 0; background-color: transparent; border-bottom-width: 1px; border-color: #202020; text-align: left; pointer-events: box-only; }
 .component-option > * { position: absolute; pointer-events: none; }
-.component-option-icon { left: 10px; top: 13px; width: 12px; height: 12px; background-size: 12px 12px; opacity: 1; }
+.component-option-icon { position: absolute; left: 10px; top: 13px; width: 12px; height: 12px; pointer-events: none; }
+.component-option-icon > * { position: absolute; left: 0; top: 0; width: 12px; height: 12px; background-size: 12px 12px; object-fit: contain; opacity: 1; }
+#component-option-icon-image { visibility: hidden; }
+.component-option-icon.has-thumbnail #component-option-icon-image { visibility: visible; }
+.component-option-icon.has-thumbnail #component-option-icon-default { visibility: hidden; }
 .component-option-name { left: 32px; right: 8px; top: 4px; height: 16px; align-content: center; overflow: hidden; white-space: nowrap; font-weight: 700; }
 .component-option-path { left: 32px; right: 62px; top: 19px; height: 14px; align-content: center; overflow: hidden; white-space: nowrap; color: #9a9a9a; font-size: 10px; }
 .component-option-badge { right: 8px; top: 10px; height: 16px; padding: 0 5px; align-content: center; background-color: #111111; border-width: 1px; border-color: #343434; border-radius: 2px; font-size: 10px; }

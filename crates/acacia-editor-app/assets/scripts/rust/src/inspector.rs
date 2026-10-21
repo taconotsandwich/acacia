@@ -30,6 +30,7 @@ mod settings_search;
 #[derive(Clone, Default)]
 pub struct Inspector {
     pub fields: fields::Fields,
+    pub picker_icons: crate::component_icons::IconImages,
     pub menus: menus::Menus,
     panel: Option<InspectorPanel>,
     draft: Option<(UiElementId, Draft)>,
@@ -75,7 +76,13 @@ impl Inspector {
             .picker
             .as_mut()
             .is_some_and(|picker| picker.measure(snapshot));
-        self.fields.observe(snapshot, elements) || measured
+        let view = self
+            .picker
+            .as_ref()
+            .filter(|picker| picker.components_open())
+            .and_then(|_| elements.get("component-options"));
+        let icons = self.picker_icons.observe(snapshot, view);
+        self.fields.observe(snapshot, elements) || measured || icons
     }
 
     /// The row an event from inside the field list came from.
@@ -289,6 +296,8 @@ impl Inspector {
             document,
             snapshot,
             collections,
+            &mut self.picker_icons,
+            elements,
         );
         if let Some(picker) = &mut self.picker {
             let (popup, view, filter) = if picker.components_open() {
