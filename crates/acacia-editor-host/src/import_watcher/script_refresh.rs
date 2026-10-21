@@ -38,6 +38,11 @@ impl ScriptRefresh {
         if self.project != Path::new(session.project_path()) {
             *self = Self::new(session);
         }
+        let enabled = session.script_auto_refresh_enabled();
+        if !enabled {
+            self.changed_at = None;
+            self.native_changed = false;
+        }
         if self
             .scanned_at
             .is_some_and(|last| now.saturating_duration_since(last) < SCAN_INTERVAL)
@@ -48,13 +53,12 @@ impl ScriptRefresh {
         let Some(sources) = script_sources(&self.project) else {
             return;
         };
-        if sources != self.sources {
-            self.native_changed |= sources
-                .iter()
-                .chain(&self.sources)
-                .any(|(path, stamp)| stamp.native && sources.get(path) != self.sources.get(path));
+        if sources != self.sources && enabled {
+            self.native_changed |= native_sources_changed(&self.sources, &sources);
             self.sources = sources;
             self.changed_at = Some(now);
+        } else {
+            self.sources = sources;
         }
     }
 
@@ -63,21 +67,34 @@ impl ScriptRefresh {
             .is_some_and(|last| now.saturating_duration_since(last) >= SAVE_DEBOUNCE)
     }
 
-    pub(crate) fn built(&mut self, session: &EditorSession) {
+    pub(crate) fn take_build_inputs(&mut self, session: &EditorSession) -> bool {
+        if self.project != Path::new(session.project_path()) {
+            *self = Self::new(session);
+        }
+        let enabled = session.script_auto_refresh_enabled();
+        let mut native_changed = enabled && self.native_changed;
         if let Some(sources) = script_sources(Path::new(session.project_path())) {
+            native_changed |= enabled && native_sources_changed(&self.sources, &sources);
             self.sources = sources;
         }
         self.changed_at = None;
         self.native_changed = false;
-    }
-
-    pub(crate) fn native_changed(&self) -> bool {
-        self.native_changed
+        native_changed
     }
 
     pub(crate) fn native_build_failed(&mut self) {
         self.native_changed = true;
     }
+}
+
+fn native_sources_changed(
+    previous: &BTreeMap<PathBuf, SourceStamp>,
+    current: &BTreeMap<PathBuf, SourceStamp>,
+) -> bool {
+    current
+        .iter()
+        .chain(previous)
+        .any(|(path, stamp)| stamp.native && current.get(path) != previous.get(path))
 }
 
 fn script_sources(project: &Path) -> Option<BTreeMap<PathBuf, SourceStamp>> {

@@ -80,6 +80,9 @@ pub fn project_settings_categories() -> Vec<SettingsCategory> {
             schema: metadata.schema,
             type_name: metadata.type_name.map(str::to_owned),
         })
+        .chain(std::iter::once(
+            acacia_editor::editor_preferences::settings_category(),
+        ))
         .collect()
 }
 

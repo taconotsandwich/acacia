@@ -50,7 +50,17 @@ impl EditorSession {
                 ];
                 if operation.has_effect() {
                     self.workspace.record_settings_operation(operation);
-                    if self.play_session_state().is_active() {
+                    let user_preference = field_key.split_once('/').is_some_and(|(key, _)| {
+                        self.workspace
+                            .state
+                            .settings_categories()
+                            .iter()
+                            .any(|category| {
+                                category.key == key
+                                    && category.scope == acacia_app::SettingsScope::User
+                            })
+                    });
+                    if self.play_session_state().is_active() && !user_preference {
                         self.push_console_entry(crate::state::ConsoleEntry::info(
                             "Settings change applies on next play.",
                             "settings",

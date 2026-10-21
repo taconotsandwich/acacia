@@ -87,16 +87,14 @@ impl BackgroundWorkCoordinator {
             .borrow_mut()
             .as_mut()
             .map_or_else(shut_down, |state| {
-                let was_building = state.builds.is_building();
-                let start = state.builds.start_scripts(
-                    session,
-                    defer_play,
-                    state.script_refresh.native_changed(),
-                );
-                if !was_building {
-                    state.script_refresh.built(session);
-                }
-                start
+                let native_changed = if state.builds.is_building() {
+                    false
+                } else {
+                    state.script_refresh.take_build_inputs(session)
+                };
+                state
+                    .builds
+                    .start_scripts(session, defer_play, native_changed)
             })
     }
 
@@ -390,7 +388,7 @@ impl BackgroundWorkCoordinator {
         }
         let start_auto = update.auto_script_build_due && !update.is_building && owner.is_some();
         drop(owner);
-        if start_auto {
+        if start_auto && session.borrow().script_auto_refresh_enabled() {
             let defer_play = update.builds.enter_play;
             let start = self.start_script_build(&mut session.borrow_mut(), defer_play);
             extend_hints(&mut update.refresh_hints, &start.result.refresh_hints);

@@ -198,6 +198,8 @@ impl Fixture {
 mod failures;
 #[path = "script_refresh/native.rs"]
 mod native;
+#[path = "script_refresh/preferences.rs"]
+mod preferences;
 
 impl Drop for Fixture {
     fn drop(&mut self) {

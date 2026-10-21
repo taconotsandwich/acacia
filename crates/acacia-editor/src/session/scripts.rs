@@ -71,6 +71,10 @@ impl ScriptDomain {
 }
 
 impl EditorSession {
+    pub fn script_auto_refresh_enabled(&self) -> bool {
+        crate::editor_preferences::auto_refresh(&self.workspace.state)
+    }
+
     pub fn script_reload_state(&self) -> ScriptReloadState {
         self.scripts.reload_state()
     }
