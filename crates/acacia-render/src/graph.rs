@@ -61,6 +61,9 @@ pub struct RenderGraph {
     pub(crate) sample_count: u32,
     pub(crate) color_clear: Option<Color>,
     pub(crate) clear_depth: bool,
+    /// Whether the graph is a frame graph: it has no output and keeps
+    /// every pass.
+    pub(crate) frame_scoped: bool,
     /// Textures the graph keeps once it has run, by name.
     pub(crate) kept: Vec<String>,
     /// What the last run kept, until the caller takes it.
@@ -90,11 +93,28 @@ impl RenderGraph {
             sample_count: 1,
             color_clear: Some(Color::BLACK),
             clear_depth: true,
+            frame_scoped: false,
             kept: Vec::new(),
             kept_textures: Vec::new(),
             compiled_cache: None,
             recording_executor: ReadyExecutor::default(),
         }
+    }
+
+    /// A frame graph, run once each frame before its outputs: it has no
+    /// output and keeps every pass, as what its passes make leaves it in
+    /// textures and buffers they import. See
+    /// [`RenderFeature::build_frame`](crate::RenderFeature::build_frame).
+    pub fn frame_scoped(viewport_width: u32, viewport_height: u32) -> Self {
+        Self {
+            frame_scoped: true,
+            ..Self::new(viewport_width, viewport_height)
+        }
+    }
+
+    /// Whether this is a frame graph, which keeps every pass.
+    pub fn is_frame_scoped(&self) -> bool {
+        self.frame_scoped
     }
 
     /// Add a render pass. The callback configures the pass's resource declarations

@@ -458,3 +458,11 @@ gpu-host-viewport-model: import-fixture-worker editor-play-child-fixture
 gpu-host-play-cpu: import-fixture-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib render_coordinator::readback::presented_tests::shared_frames::the_editors_cpu_cost_per_play_tick -- --exact --ignored --nocapture --test-threads=1
 
+
+[group("gpu"), group("general")]
+[metadata("id=gpu.frame-passes", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-frame-passes:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- frame_passes::

@@ -66,7 +66,11 @@ impl RenderGraph {
     }
 
     fn compile_inner(&self) -> Result<CompiledGraph, RenderGraphError> {
-        let output = self.output.ok_or(RenderGraphError::NoOutput)?;
+        let output = match self.output {
+            _ if self.frame_scoped => None,
+            Some(output) => Some(output),
+            None => return Err(RenderGraphError::NoOutput),
+        };
 
         // Step 1: Build adjacency (writer -> reader edges) and in-degree counts
         let pass_count = self.passes.len();
@@ -129,7 +133,10 @@ impl RenderGraph {
         let topo_order = topological_sort(&adjacency, &in_degree, pass_count)?;
 
         // Step 3: Dead pass elimination -- BFS backward from output
-        let live_passes = dead_pass_elimination(self, output);
+        let live_passes = match output {
+            Some(output) => dead_pass_elimination(self, output),
+            None => (0..pass_count as u32).map(PassId).collect(),
+        };
 
         // Step 3.5: Validate all resources read by live passes have writers or are imported
         for &pass_id in &live_passes {
@@ -147,7 +154,9 @@ impl RenderGraph {
         // Step 3.6: A registered pass that
         // would be eliminated must have a non-output resource write that no
         // pass reads -- surface the dangling resource by name.
-        if let Some(orphan) = find_orphan_writer(self, &live_passes, output) {
+        if let Some(orphan) =
+            output.and_then(|output| find_orphan_writer(self, &live_passes, output))
+        {
             return Err(orphan);
         }
 
@@ -197,6 +206,7 @@ impl RenderGraph {
             pass.buffer_reads.hash(&mut hasher);
         }
 
+        self.frame_scoped.hash(&mut hasher);
         self.resources.len().hash(&mut hasher);
         for resource in &self.resources {
             resource.name.hash(&mut hasher);

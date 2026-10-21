@@ -1,6 +1,7 @@
 //! The crate's one integration test binary.
 
 mod emission;
+mod frame_passes;
 mod mixed_camera_jobs;
 mod mixed_camera_ui;
 mod msaa_depth;

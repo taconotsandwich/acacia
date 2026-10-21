@@ -12,6 +12,7 @@ pub mod driver;
 pub mod error;
 pub mod execute;
 pub mod feature;
+mod frame_passes;
 pub mod frame_target;
 #[cfg(feature = "profiler-gpu")]
 pub mod gpu_profiler;

@@ -10,6 +10,7 @@ use crate::camera::{
     CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace,
 };
 use crate::camera_source::CameraSourceKind;
+use crate::frame_passes::run_frame_passes;
 use crate::frame_target::FrameTarget;
 use crate::graph::RenderGraph;
 use crate::pipeline::{CameraRenderers, OncePerFrameCover, RenderPipeline};
@@ -141,6 +142,26 @@ pub struct RenderPipelineFrame<'a> {
     target_settings: &'a RenderTargetSettings,
     drawn_targets: Vec<Option<u64>>,
     once_per_frame: OncePerFrame,
+}
+
+impl<'a> RenderPipelineFrame<'a> {
+    /// Begin a frame into `frame_target`: run the frame passes of every
+    /// pipeline, which come before any of the frame's outputs.
+    pub(crate) fn begin(
+        world: &mut World,
+        graph: &'a mut RenderGraph,
+        frame_target: &'a FrameTarget,
+        target_settings: &'a RenderTargetSettings,
+    ) -> Self {
+        run_frame_passes(world, frame_target, target_settings);
+        Self {
+            graph,
+            frame_target,
+            target_settings,
+            drawn_targets: Vec::new(),
+            once_per_frame: OncePerFrame::Every,
+        }
+    }
 }
 
 impl RenderPipelineFrame<'_> {
@@ -326,7 +347,7 @@ fn with_output_pipeline<R>(
     }
 }
 
-fn configure_graph_extents(
+pub(crate) fn configure_graph_extents(
     graph: &mut RenderGraph,
     viewport: crate::camera::CameraViewportPixels,
     target_settings: &RenderTargetSettings,
@@ -370,13 +391,8 @@ pub fn drive_render_pipeline(
 
     let mut graph = world.remove_resource::<RenderGraph>().unwrap();
     {
-        let mut frame = RenderPipelineFrame {
-            graph: &mut graph,
-            frame_target: &frame_target,
-            target_settings: &target_settings,
-            drawn_targets: Vec::new(),
-            once_per_frame: OncePerFrame::Every,
-        };
+        let mut frame =
+            RenderPipelineFrame::begin(world, &mut graph, &frame_target, &target_settings);
         render(world, &mut frame);
     }
     world.insert_resource(graph);
@@ -448,7 +464,7 @@ fn resolve_output_target(
     target.map(|target| (target.color_texture, target.width, target.height))
 }
 
-fn execute_graph(graph: &mut RenderGraph, world: &mut World) {
+pub(crate) fn execute_graph(graph: &mut RenderGraph, world: &mut World) {
     if world.get_resource::<TextureStore>().is_none()
         || world.get_resource::<BufferStore>().is_none()
         || world.get_resource::<BufferPool>().is_none()
