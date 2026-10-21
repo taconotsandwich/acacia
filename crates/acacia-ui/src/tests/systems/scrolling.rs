@@ -111,6 +111,96 @@ div {{ position: absolute; left: 0; }}
     input_canvas(&doc, 200, 200)
 }
 
+#[test]
+fn pointer_motion_without_layout_reuses_scroll_extents() {
+    let content: String = (0..32)
+        .map(|row| {
+            format!(
+                "<div style='top:{}px;width:100px;height:10px'></div>",
+                row * 10
+            )
+        })
+        .collect();
+    let (mut world, entity) = scroll_canvas("", &content);
+    pointer_frame(&mut world, [20.0, 20.0], &[]);
+    ui_paint_system(&mut world);
+    super::scroll::take_extent_visits();
+
+    for x in 21..25 {
+        pointer_frame(&mut world, [x as f32, 20.0], &[]);
+        ui_paint_system(&mut world);
+    }
+    assert_eq!(
+        super::scroll::take_extent_visits(),
+        0,
+        "four pointer/paint frames with unchanged layout must visit no extent descendants"
+    );
+
+    wheel_at(&mut world, [20.0, 20.0], [0.0, -20.0]);
+    assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 20.0]);
+    assert_eq!(
+        super::scroll::take_extent_visits(),
+        0,
+        "scrolling changes the offset without changing the unscrolled extent"
+    );
+}
+
+fn viewport_scroll_area(world: &World, entity: acacia_core::Entity) -> super::scroll::ScrollArea {
+    let viewport = node_index(world, entity, "#viewport");
+    let state = canvas(world, entity);
+    super::scroll::area(state.scroll_view(), viewport).unwrap()
+}
+
+#[test]
+fn relayout_refreshes_the_scroll_extent() {
+    let (mut world, entity) = scroll_canvas(
+        "",
+        "<div id='target' style='width:100px;height:80px'></div>",
+    );
+    assert_eq!(viewport_scroll_area(&world, entity).limit(), [0.0, 30.0]);
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        let target = state.element_handle("target").unwrap();
+        crate::presentation::set_presentation_style(
+            state,
+            target,
+            acacia_ui_style::longhand_id("height").unwrap(),
+            &crate::tests::px_value(180.0),
+            &[],
+        )
+        .unwrap();
+    }
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    assert_eq!(viewport_scroll_area(&world, entity).limit(), [0.0, 130.0]);
+}
+
+#[test]
+fn changing_descendant_clipping_refreshes_the_scroll_extent() {
+    let document = r#"<html><head><style>
+html, body { margin:0; padding:0; width:100%; height:100%; }
+#viewport { width:100px; height:50px; overflow:scroll; }
+#clip { width:100px; height:20px; overflow:clip; }
+#clip.open { overflow:visible; }
+#leaf { width:100px; height:200px; }
+</style></head><body><div id="viewport"><div id="clip"><div id="leaf"></div></div></div></body></html>"#;
+    let (mut world, entity) = input_canvas(document, 200, 200);
+    assert_eq!(viewport_scroll_area(&world, entity).limit(), [0.0, 0.0]);
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        let clip = state.element_handle("clip").unwrap();
+        crate::presentation::set_presentation_class(state, clip, "open", true).unwrap();
+    }
+    ui_style_resolution_system(&mut world);
+    assert_eq!(
+        viewport_scroll_area(&world, entity).limit(),
+        [0.0, 150.0],
+        "clipping changes are visible even before the following layout pass"
+    );
+}
+
 /// The boxes this frame published a scroll for, with the pixels each took.
 fn frame_scrolls(world: &World) -> Vec<(u32, [f32; 2])> {
     world

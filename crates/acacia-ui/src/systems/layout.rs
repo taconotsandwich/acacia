@@ -74,6 +74,7 @@ pub fn ui_layout_system(world: &mut World) {
         if !state.any_dirty(DirtyFlags::LAYOUT_DIRTY) {
             continue;
         }
+        super::scroll::invalidate_extents(state);
 
         // What each box that has scrolled is showing, measured against the
         // layout about to be replaced. Taken before the passes below move
@@ -159,6 +160,7 @@ fn compute_canvas_layout(
     canvas_w: f32,
     canvas_h: f32,
 ) {
+    super::scroll::invalidate_extents(state);
     let MountedUiInstance {
         dom,
         nodes,

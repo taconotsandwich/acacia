@@ -205,7 +205,11 @@ impl MountedUiInstance {
                     .rows
                     .sync(&records, source, layout, node.scroll_offset[1], geometry);
             self.nodes[element as usize].scroll_offset[1] = offset;
-            self.nodes[element as usize].virtual_extent = Some(projection.rows.total());
+            let extent = Some(projection.rows.total());
+            if self.nodes[element as usize].virtual_extent != extent {
+                self.nodes[element as usize].virtual_extent = extent;
+                crate::systems::scroll::invalidate_extents(self);
+            }
             projection.rows.indices.clone()
         } else {
             (0..records.len()).collect()
@@ -410,6 +414,7 @@ impl MountedUiInstance {
     /// goes with it, and every node is left to be resolved, laid out and
     /// painted again.
     pub(crate) fn rebuild_layout_scaffold(&mut self) {
+        crate::systems::scroll::invalidate_extents(self);
         for index in 0..self.collection_views.len() {
             if let Some(projection) = self.collections.projection_mut(index) {
                 projection.rows.spacer = None;

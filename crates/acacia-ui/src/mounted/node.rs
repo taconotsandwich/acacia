@@ -33,6 +33,9 @@ pub struct MountedNode {
     pub taffy_node: Option<taffy::NodeId>,
     /// How far this node has scrolled its own content.
     pub scroll_offset: [f32; 2],
+    /// Unscrolled content extent, shared by input, paint and readback until
+    /// geometry or clipping changes.
+    pub(crate) scroll_extent: std::sync::OnceLock<[f32; 2]>,
     /// The bar of this box a pointer is on or is holding, which is drawn
     /// hovered, and the button of it the pointer is on or holding down.
     pub(crate) scrollbar_hover: Option<crate::systems::scroll::bar::BarHover>,
@@ -127,6 +130,7 @@ impl MountedNode {
             computed_style: ComputedStyle::default(),
             taffy_node: None,
             scroll_offset: [0.0, 0.0],
+            scroll_extent: std::sync::OnceLock::new(),
             scrollbar_hover: None,
             scrollbar_motion: None,
             virtual_extent: None,

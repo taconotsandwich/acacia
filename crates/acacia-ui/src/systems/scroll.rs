@@ -42,6 +42,16 @@ pub(crate) const LINE: f32 = 20.0;
 /// The two axes, in the order every `[f32; 2]` here is written in.
 pub(crate) const AXES: [usize; 2] = [0, 1];
 
+#[cfg(test)]
+thread_local! {
+    static EXTENT_VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(crate) fn take_extent_visits() -> usize {
+    EXTENT_VISITS.with(|visits| visits.replace(0))
+}
+
 /// Everything an answer about scrolling is read out of: the tree, where layout
 /// put it, and what the mounted nodes hold.
 ///
@@ -64,6 +74,12 @@ impl MountedUiInstance {
             layout_tree: &self.layout_tree,
             inline_layout: &self.inline_layout,
         }
+    }
+}
+
+pub(crate) fn invalidate_extents(state: &mut MountedUiInstance) {
+    for node in &mut state.nodes {
+        node.scroll_extent.take();
     }
 }
 
@@ -122,7 +138,9 @@ pub(crate) fn area(view: ScrollView<'_>, node: u32) -> Option<ScrollArea> {
     let viewport = box_of(view, node)?;
     Some(ScrollArea {
         viewport: [viewport[2], viewport[3]],
-        content: content_extent(view, node, [viewport[2], viewport[3]]),
+        content: *view.dom.nodes[node as usize]
+            .scroll_extent
+            .get_or_init(|| content_extent(view, node, [viewport[2], viewport[3]])),
         offset: view.dom.nodes[node as usize].scroll_offset,
         axes: view.dom.style(node).overflow(),
     })
@@ -318,6 +336,8 @@ fn content_extent(view: ScrollView<'_>, node: u32, viewport: [f32; 2]) -> [f32; 
     let mut extent = viewport;
     let mut stack: Vec<(u32, [f32; 2], [bool; 2])> = vec![(node, [0.0, 0.0], [true, true])];
     while let Some((parent, origin, open)) = stack.pop() {
+        #[cfg(test)]
+        EXTENT_VISITS.with(|visits| visits.set(visits.get() + 1));
         if open[1] {
             if let Some(height) = view.dom.nodes[parent as usize].virtual_extent {
                 extent[1] = extent[1].max(origin[1] + height);

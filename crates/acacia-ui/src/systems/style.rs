@@ -239,6 +239,7 @@ pub(crate) fn resolve_styles_for_canvas(
         restyle_surface_readers(state, previous, media);
     }
     let node_count = state.node_count();
+    let mut clipping_changed = false;
     // Resolving a fragment costs a cascade of its own, so a document nobody
     // wrote a `::selection` rule in is asked this once rather than paying for
     // a resolve per element that could only ever answer with nothing.
@@ -381,6 +382,7 @@ pub(crate) fn resolve_styles_for_canvas(
         // Rebuild only what the change actually costs: every longhand states
         // its own damage on its registry row.
         let damage = damage_between(&old_style, &computed);
+        clipping_changed |= old_style.overflow() != computed.overflow();
         state.nodes[i].computed_style = computed;
         state.nodes[i].dirty.remove(DirtyFlags::STYLE_DIRTY);
         state.nodes[i].mark(DirtyFlags::from(damage));
@@ -405,6 +407,9 @@ pub(crate) fn resolve_styles_for_canvas(
             state.nodes[i].selection_style = selection_style;
             state.nodes[i].mark(DirtyFlags::PAINT_DIRTY);
         }
+    }
+    if clipping_changed {
+        super::scroll::invalidate_extents(state);
     }
 }
 
