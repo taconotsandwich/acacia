@@ -9,6 +9,7 @@ fn setup_world() -> World {
     world
 }
 
+mod pbr_slots;
 mod project;
 
 #[test]
@@ -92,71 +93,6 @@ fn base_texture_round_trip_and_clear() {
 }
 
 #[test]
-fn pbr_texture_slots_round_trip_and_clear() {
-    let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
-
-    let uuid = uuid::Uuid::new_v4();
-    let lo = uuid.as_u128() as u64;
-    let hi = (uuid.as_u128() >> 64) as u64;
-
-    unsafe { acacia_material_create_pbr(lo, hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5) };
-
-    let normal = uuid::Uuid::new_v4();
-    let metallic_roughness = uuid::Uuid::new_v4();
-    let emissive = uuid::Uuid::new_v4();
-
-    assert_eq!(
-        unsafe { acacia_material_set_normal_texture(lo, hi, normal.as_bytes().as_ptr()) },
-        StatusCode::Ok
-    );
-    assert_eq!(
-        unsafe {
-            acacia_material_set_metallic_roughness_texture(
-                lo,
-                hi,
-                metallic_roughness.as_bytes().as_ptr(),
-            )
-        },
-        StatusCode::Ok
-    );
-    assert_eq!(
-        unsafe { acacia_material_set_emissive_texture(lo, hi, emissive.as_bytes().as_ptr()) },
-        StatusCode::Ok
-    );
-
-    let mut out = [0u8; 16];
-    assert_eq!(
-        unsafe { acacia_material_get_normal_texture(lo, hi, out.as_mut_ptr()) },
-        StatusCode::Ok
-    );
-    assert_eq!(out, *normal.as_bytes());
-    assert_eq!(
-        unsafe { acacia_material_get_metallic_roughness_texture(lo, hi, out.as_mut_ptr()) },
-        StatusCode::Ok
-    );
-    assert_eq!(out, *metallic_roughness.as_bytes());
-    assert_eq!(
-        unsafe { acacia_material_get_emissive_texture(lo, hi, out.as_mut_ptr()) },
-        StatusCode::Ok
-    );
-    assert_eq!(out, *emissive.as_bytes());
-
-    let empty = [0u8; 16];
-    assert_eq!(
-        unsafe { acacia_material_set_metallic_roughness_texture(lo, hi, empty.as_ptr()) },
-        StatusCode::Ok
-    );
-    assert_eq!(
-        unsafe { acacia_material_get_metallic_roughness_texture(lo, hi, out.as_mut_ptr()) },
-        StatusCode::Ok
-    );
-    assert_eq!(out, empty);
-
-    clear_world_ptr();
-}
-
-#[test]
 fn stylized_effect_mask_slots_round_trip() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
@@ -184,50 +120,6 @@ fn stylized_effect_mask_slots_round_trip() {
         );
         assert_eq!(out, *texture.as_bytes());
     }
-
-    clear_world_ptr();
-}
-
-#[test]
-fn pbr_scalar_texture_factors_round_trip() {
-    let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
-
-    let uuid = uuid::Uuid::new_v4();
-    let lo = uuid.as_u128() as u64;
-    let hi = (uuid.as_u128() >> 64) as u64;
-
-    unsafe { acacia_material_create_pbr(lo, hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5) };
-
-    assert_eq!(
-        acacia_material_set_normal_scale(lo, hi, 0.75),
-        StatusCode::Ok
-    );
-    assert_eq!(
-        acacia_material_set_occlusion_strength(lo, hi, 0.5),
-        StatusCode::Ok
-    );
-    assert_eq!(
-        acacia_material_set_emissive_strength(lo, hi, 2.0),
-        StatusCode::Ok
-    );
-
-    let mut value = 0.0f32;
-    assert_eq!(
-        unsafe { acacia_material_get_normal_scale(lo, hi, &mut value as *mut f32) },
-        StatusCode::Ok
-    );
-    assert_eq!(value, 0.75);
-    assert_eq!(
-        unsafe { acacia_material_get_occlusion_strength(lo, hi, &mut value as *mut f32) },
-        StatusCode::Ok
-    );
-    assert_eq!(value, 0.5);
-    assert_eq!(
-        unsafe { acacia_material_get_emissive_strength(lo, hi, &mut value as *mut f32) },
-        StatusCode::Ok
-    );
-    assert_eq!(value, 2.0);
 
     clear_world_ptr();
 }

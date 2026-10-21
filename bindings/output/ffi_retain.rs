@@ -949,27 +949,11 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_material_get_color();
         #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_material_get_emissive();
-        #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_material_get_emissive_strength();
-        #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_material_get_emissive_texture();
-        #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_material_get_metallic();
-        #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_material_get_metallic_roughness_texture();
-        #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_material_get_normal_scale();
-        #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_material_get_normal_texture();
-        #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_material_get_occlusion_strength();
-        #[cfg(feature = "acacia-rendering3d")]
         fn acacia_material_get_offset();
         #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_material_get_pipeline_kind();
+        fn acacia_material_get_pbr_slot();
         #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_material_get_roughness();
+        fn acacia_material_get_pipeline_kind();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_material_get_shininess();
         #[cfg(feature = "acacia-rendering3d")]
@@ -991,25 +975,9 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_material_set_color();
         #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_material_set_emissive();
-        #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_material_set_emissive_strength();
-        #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_material_set_emissive_texture();
-        #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_material_set_metallic();
-        #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_material_set_metallic_roughness_texture();
-        #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_material_set_normal_scale();
-        #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_material_set_normal_texture();
-        #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_material_set_occlusion_strength();
-        #[cfg(feature = "acacia-rendering3d")]
         fn acacia_material_set_offset();
         #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_material_set_roughness();
+        fn acacia_material_set_pbr_slot();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_material_set_shininess();
         #[cfg(feature = "acacia-rendering3d")]
@@ -2854,27 +2822,11 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_material_get_color as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_material_get_emissive as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_material_get_emissive_strength as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_material_get_emissive_texture as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_material_get_metallic as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_material_get_metallic_roughness_texture as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_material_get_normal_scale as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_material_get_normal_texture as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_material_get_occlusion_strength as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_material_get_offset as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_material_get_pipeline_kind as *const () as usize);
+    black_box(acacia_material_get_pbr_slot as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_material_get_roughness as *const () as usize);
+    black_box(acacia_material_get_pipeline_kind as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_material_get_shininess as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
@@ -2896,25 +2848,9 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_material_set_color as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_material_set_emissive as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_material_set_emissive_strength as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_material_set_emissive_texture as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_material_set_metallic as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_material_set_metallic_roughness_texture as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_material_set_normal_scale as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_material_set_normal_texture as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_material_set_occlusion_strength as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_material_set_offset as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_material_set_roughness as *const () as usize);
+    black_box(acacia_material_set_pbr_slot as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_material_set_shininess as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]

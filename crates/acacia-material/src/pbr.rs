@@ -22,6 +22,10 @@ use crate::material::{
 mod bind_group;
 mod deferred;
 mod pipeline;
+mod parameters {
+    include!("../../../bindings/output/pbr_parameters.rs");
+}
+pub use parameters::{Anisotropy, Clearcoat, ShadingPath, Sheen, Specular, Transmission};
 #[cfg(feature = "shader-authoring")]
 mod shader_sources;
 mod uniforms;
@@ -258,6 +262,14 @@ impl Material for PbrMaterial {
                 self.anisotropy_rotation,
             ],
         )
+        .with_material_flags(
+            self.lobe_flags
+                | if self.double_sided {
+                    crate::material::MATERIAL_FLAG_DOUBLE_SIDED
+                } else {
+                    0
+                },
+        )
     }
     fn create_gpu_bind_group(
         &self,
@@ -368,6 +380,11 @@ impl PbrMaterial {
 
 impl Default for PbrMaterial {
     fn default() -> Self {
+        let clearcoat = Clearcoat::default();
+        let sheen = Sheen::default();
+        let specular = Specular::default();
+        let anisotropy = Anisotropy::default();
+        let transmission = Transmission::default();
         Self {
             base_color: [1.0, 1.0, 1.0, 1.0],
             metallic: 0.0,
@@ -386,25 +403,25 @@ impl Default for PbrMaterial {
             offset: [0.0, 0.0],
             uv_rotation: 0.0,
             double_sided: false,
-            clearcoat: 0.0,
-            clearcoat_roughness: 0.0,
-            clearcoat_texture: None,
-            clearcoat_normal_texture: None,
-            sheen_color: [0.0, 0.0, 0.0],
-            sheen_roughness: 0.0,
-            sheen_color_texture: None,
-            ior: 1.5,
-            specular: 1.0,
-            specular_color: [1.0, 1.0, 1.0],
-            specular_texture: None,
-            transmission: 0.0,
-            transmission_texture: None,
-            thickness: 0.0,
-            attenuation_color: [1.0, 1.0, 1.0],
-            attenuation_distance: 0.0,
-            anisotropy_strength: 0.0,
-            anisotropy_rotation: 0.0,
-            anisotropy_texture: None,
+            clearcoat: clearcoat.factor,
+            clearcoat_roughness: clearcoat.roughness,
+            clearcoat_texture: clearcoat.texture_asset,
+            clearcoat_normal_texture: clearcoat.normal_texture_asset,
+            sheen_color: sheen.color,
+            sheen_roughness: sheen.roughness,
+            sheen_color_texture: sheen.texture_asset,
+            ior: specular.ior,
+            specular: specular.factor,
+            specular_color: specular.color,
+            specular_texture: specular.texture_asset,
+            transmission: transmission.factor,
+            transmission_texture: transmission.texture_asset,
+            thickness: transmission.thickness,
+            attenuation_color: transmission.attenuation_color,
+            attenuation_distance: transmission.attenuation_distance,
+            anisotropy_strength: anisotropy.strength,
+            anisotropy_rotation: anisotropy.rotation,
+            anisotropy_texture: anisotropy.texture_asset,
             lobe_flags: 0,
             samplers: [TextureSampler::default(); PBR_TEXTURE_SLOT_COUNT],
         }

@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Buffers.Binary;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Serialization;
 
@@ -8,7 +9,7 @@ namespace Acacia.Engine.Rendering;
 /// Physically based material using a metallic-roughness workflow.
 /// </summary>
 [AssetCatalogType("acacia.material.pbrmaterial")]
-public sealed class PbrMaterial : Material
+public sealed partial class PbrMaterial : Material
 {
     /// <summary>Wrap an existing PBR material by its lo/hi UUID halves.</summary>
     internal PbrMaterial(ulong idLo, ulong idHi) : base(idLo, idHi) { }
@@ -36,172 +37,77 @@ public sealed class PbrMaterial : Material
 
     private PbrMaterial((ulong lo, ulong hi) id) : base(id.lo, id.hi) { }
 
-    /// <summary>Metallic factor, where 0 is dielectric and 1 is metal.</summary>
-    public float Metallic
+    private unsafe uint[] ReadWords(byte slot, int count)
     {
-        get
+        uint[] words = new uint[count];
+        fixed (uint* pointer = words)
+            ThrowIfFailed(NativeMethods.acacia_material_get_pbr_slot(IdLo, IdHi, slot, (nint)pointer, (nuint)count));
+        return words;
+    }
+
+    private unsafe void WriteWords(byte slot, uint[] words)
+    {
+        fixed (uint* pointer = words)
+            ThrowIfFailed(NativeMethods.acacia_material_set_pbr_slot(IdLo, IdHi, slot, (nint)pointer, (nuint)words.Length));
+    }
+
+    private static float ReadFloat(uint[] words, int offset) => BitConverter.UInt32BitsToSingle(words[offset]);
+    private static void WriteFloat(uint[] words, int offset, float value) => words[offset] = BitConverter.SingleToUInt32Bits(value);
+    private static Vector3 ReadColor(uint[] words, int offset) => new(ReadFloat(words, offset), ReadFloat(words, offset + 1), ReadFloat(words, offset + 2));
+    private static void WriteColor(uint[] words, int offset, Vector3 value)
+    {
+        WriteFloat(words, offset, value.X);
+        WriteFloat(words, offset + 1, value.Y);
+        WriteFloat(words, offset + 2, value.Z);
+    }
+
+    private static unsafe AssetRef<TextureAsset> ReadTexture(uint[] words, int offset)
+    {
+        byte* bytes = stackalloc byte[16];
+        for (int index = 0; index < 4; index++)
+            BinaryPrimitives.WriteUInt32BigEndian(new Span<byte>(bytes + index * 4, 4), words[offset + index]);
+        return AssetRef<TextureAsset>.From(AssetId.From(UuidConvert.FromBigEndian(bytes)));
+    }
+
+    private static unsafe void WriteTexture(uint[] words, int offset, AssetRef<TextureAsset> texture)
+    {
+        byte* bytes = stackalloc byte[16];
+        UuidConvert.ToBigEndian(texture.Id.Value, bytes);
+        for (int index = 0; index < 4; index++)
+            words[offset + index] = BinaryPrimitives.ReadUInt32BigEndian(new ReadOnlySpan<byte>(bytes + index * 4, 4));
+    }
+    private static TextureSampler[] ReadSamplers(uint[] words)
+    {
+        TextureSampler[] samplers = new TextureSampler[10];
+        for (int index = 0; index < samplers.Length; index++)
         {
-            unsafe
+            int offset = index * 5;
+            samplers[index] = new TextureSampler
             {
-                float metallic;
-                ThrowIfFailed(NativeMethods.acacia_material_get_metallic(IdLo, IdHi, (nint)(&metallic)));
-                return metallic;
-            }
-        }
-        set => ThrowIfFailed(NativeMethods.acacia_material_set_metallic(IdLo, IdHi, value));
-    }
-
-    /// <summary>Surface roughness factor, where 0 is mirror-smooth and 1 is fully rough.</summary>
-    public float Roughness
-    {
-        get
-        {
-            unsafe
-            {
-                float roughness;
-                ThrowIfFailed(NativeMethods.acacia_material_get_roughness(IdLo, IdHi, (nint)(&roughness)));
-                return roughness;
-            }
-        }
-        set => ThrowIfFailed(NativeMethods.acacia_material_set_roughness(IdLo, IdHi, value));
-    }
-
-    /// <summary>Emissive RGB color. HDR values are allowed.</summary>
-    public Vector3 EmissiveColor
-    {
-        get
-        {
-            unsafe
-            {
-                float r, g, b;
-                ThrowIfFailed(NativeMethods.acacia_material_get_emissive(
-                    IdLo,
-                    IdHi,
-                    (nint)(&r),
-                    (nint)(&g),
-                    (nint)(&b)));
-                return new Vector3(r, g, b);
-            }
-        }
-        set => ThrowIfFailed(NativeMethods.acacia_material_set_emissive(IdLo, IdHi, value.X, value.Y, value.Z));
-    }
-
-    /// <summary>Normal map strength. A value of 1 uses the texture as authored.</summary>
-    public float NormalScale
-    {
-        get => ReadScalar(PbrScalarSlot.NormalScale);
-        set => WriteScalar(PbrScalarSlot.NormalScale, value);
-    }
-
-    /// <summary>Occlusion texture strength. A value of 1 applies the texture fully.</summary>
-    public float OcclusionStrength
-    {
-        get => ReadScalar(PbrScalarSlot.OcclusionStrength);
-        set => WriteScalar(PbrScalarSlot.OcclusionStrength, value);
-    }
-
-    /// <summary>Multiplier applied to emissive color and emissive texture output.</summary>
-    public float EmissiveStrength
-    {
-        get => ReadScalar(PbrScalarSlot.EmissiveStrength);
-        set => WriteScalar(PbrScalarSlot.EmissiveStrength, value);
-    }
-
-    /// <summary>Normal map texture asset.</summary>
-    public AssetRef<TextureAsset> NormalTextureAsset
-    {
-        get => ReadTextureAsset(PbrTextureSlot.Normal);
-        set => WriteTextureAsset(PbrTextureSlot.Normal, value);
-    }
-
-    /// <summary>Packed occlusion/roughness/metallic texture asset.</summary>
-    public AssetRef<TextureAsset> MetallicRoughnessTextureAsset
-    {
-        get => ReadTextureAsset(PbrTextureSlot.MetallicRoughness);
-        set => WriteTextureAsset(PbrTextureSlot.MetallicRoughness, value);
-    }
-
-    /// <summary>Emissive texture asset.</summary>
-    public AssetRef<TextureAsset> EmissiveTextureAsset
-    {
-        get => ReadTextureAsset(PbrTextureSlot.Emissive);
-        set => WriteTextureAsset(PbrTextureSlot.Emissive, value);
-    }
-
-    private enum PbrTextureSlot
-    {
-        Normal,
-        MetallicRoughness,
-        Emissive,
-    }
-
-    private enum PbrScalarSlot
-    {
-        NormalScale,
-        OcclusionStrength,
-        EmissiveStrength,
-    }
-
-    private AssetRef<TextureAsset> ReadTextureAsset(PbrTextureSlot slot)
-    {
-        unsafe
-        {
-            byte* assetId = stackalloc byte[16];
-            StatusCode status = slot switch
-            {
-                PbrTextureSlot.Normal => NativeMethods.acacia_material_get_normal_texture(IdLo, IdHi, (nint)assetId),
-                PbrTextureSlot.MetallicRoughness => NativeMethods.acacia_material_get_metallic_roughness_texture(IdLo, IdHi, (nint)assetId),
-                PbrTextureSlot.Emissive => NativeMethods.acacia_material_get_emissive_texture(IdLo, IdHi, (nint)assetId),
-                _ => StatusCode.InvalidArgument,
+                WrapU = (SamplerWrap)words[offset],
+                WrapV = (SamplerWrap)words[offset + 1],
+                Mag = (SamplerFilter)words[offset + 2],
+                Min = (SamplerFilter)words[offset + 3],
+                Mip = (SamplerFilter)words[offset + 4],
             };
-            ThrowIfFailed(status);
-            return AssetRef<TextureAsset>.From(AssetId.From(UuidConvert.FromBigEndian(assetId)));
+        }
+        return samplers;
+    }
+
+    private static void WriteSamplers(uint[] words, TextureSampler[] samplers)
+    {
+        ArgumentNullException.ThrowIfNull(samplers);
+        if (samplers.Length != 10)
+            throw new ArgumentException("PBR materials require ten sampler settings.", nameof(samplers));
+        for (int index = 0; index < samplers.Length; index++)
+        {
+            int offset = index * 5;
+            words[offset] = (uint)samplers[index].WrapU;
+            words[offset + 1] = (uint)samplers[index].WrapV;
+            words[offset + 2] = (uint)samplers[index].Mag;
+            words[offset + 3] = (uint)samplers[index].Min;
+            words[offset + 4] = (uint)samplers[index].Mip;
         }
     }
 
-    private void WriteTextureAsset(PbrTextureSlot slot, AssetRef<TextureAsset> texture)
-    {
-        unsafe
-        {
-            byte* assetId = stackalloc byte[16];
-            UuidConvert.ToBigEndian(texture.Id.Value, assetId);
-            StatusCode status = slot switch
-            {
-                PbrTextureSlot.Normal => NativeMethods.acacia_material_set_normal_texture(IdLo, IdHi, (nint)assetId),
-                PbrTextureSlot.MetallicRoughness => NativeMethods.acacia_material_set_metallic_roughness_texture(IdLo, IdHi, (nint)assetId),
-                PbrTextureSlot.Emissive => NativeMethods.acacia_material_set_emissive_texture(IdLo, IdHi, (nint)assetId),
-                _ => StatusCode.InvalidArgument,
-            };
-            ThrowIfFailed(status);
-        }
-    }
-
-    private float ReadScalar(PbrScalarSlot slot)
-    {
-        unsafe
-        {
-            float value = 0f;
-            StatusCode status = slot switch
-            {
-                PbrScalarSlot.NormalScale => NativeMethods.acacia_material_get_normal_scale(IdLo, IdHi, (nint)(&value)),
-                PbrScalarSlot.OcclusionStrength => NativeMethods.acacia_material_get_occlusion_strength(IdLo, IdHi, (nint)(&value)),
-                PbrScalarSlot.EmissiveStrength => NativeMethods.acacia_material_get_emissive_strength(IdLo, IdHi, (nint)(&value)),
-                _ => StatusCode.InvalidArgument,
-            };
-            ThrowIfFailed(status);
-            return value;
-        }
-    }
-
-    private void WriteScalar(PbrScalarSlot slot, float value)
-    {
-        StatusCode status = slot switch
-        {
-            PbrScalarSlot.NormalScale => NativeMethods.acacia_material_set_normal_scale(IdLo, IdHi, value),
-            PbrScalarSlot.OcclusionStrength => NativeMethods.acacia_material_set_occlusion_strength(IdLo, IdHi, value),
-            PbrScalarSlot.EmissiveStrength => NativeMethods.acacia_material_set_emissive_strength(IdLo, IdHi, value),
-            _ => StatusCode.InvalidArgument,
-        };
-        ThrowIfFailed(status);
-    }
 }

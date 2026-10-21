@@ -195,6 +195,7 @@ pub struct MaterialGpuSignature {
     pub alpha_mode: u32,
     pub alpha_cutoff_bits: u32,
     textures: MaterialTextureSignature,
+    material_flags: u32,
     // Change-detection payload of the material's scalar parameters. PBR fills
     // all 16 texture/color/tiling/offset scalars, `uv_rotation`, the two
     // clearcoat scalars (coat strength + coat roughness), the four sheen
@@ -255,6 +256,11 @@ impl MaterialTextureSignature {
 }
 
 impl MaterialGpuSignature {
+    pub(crate) fn with_material_flags(mut self, flags: u32) -> Self {
+        self.material_flags = flags;
+        self
+    }
+
     pub fn new(
         pipeline: MaterialPipelineKind,
         alpha_mode: AlphaMode,
@@ -278,6 +284,7 @@ impl MaterialGpuSignature {
             alpha_cutoff_bits,
             textures: MaterialTextureSignature::from_bindings(*texture_bindings),
             values: packed,
+            material_flags: 0,
         }
     }
 }

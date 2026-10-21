@@ -100,6 +100,7 @@ pub struct ApiModel {
     pub types: Vec<TypeDef>,
     pub functions: Vec<FunctionDesc>,
     pub managed_components: Vec<ManagedComponentDesc>,
+    pub material_slots: Vec<MaterialSlot>,
 }
 
 impl ApiModel {
@@ -179,6 +180,7 @@ impl ApiModel {
                 f
             }));
         self.managed_components.extend(file.managed_components);
+        self.material_slots.extend(file.material_slots);
     }
 
     /// C# puts a managed component's `Enabled` property on its first base when

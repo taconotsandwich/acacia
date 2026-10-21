@@ -677,6 +677,8 @@ files = [
   "Rendering/Material.cs",
   "Rendering/Mesh.cs",
   "Rendering/PbrMaterial.cs",
+  "Rendering/PbrMaterial.g.cs",
+  "Rendering/PbrParameters.g.cs",
   "Rendering/PrimitiveMesh.cs",
   "Rendering/ProjectMaterial.cs",
   "Rendering/StylizedMaterial.cs",
