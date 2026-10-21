@@ -27,7 +27,7 @@ mod emissive;
 mod multisampling;
 mod rendering_path;
 mod target_settings;
-mod terrain;
+pub(super) mod terrain;
 
 use super::render2d_frame::{
     loaded, shader_backend, spawn_white_tile, white_atlas, RENDER2D_REGISTRIES, SIZE,

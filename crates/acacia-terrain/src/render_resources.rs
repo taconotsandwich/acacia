@@ -19,8 +19,8 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_ecs::{Phase, Resource};
-use acacia_gpu::api::{Sampler, SamplerDescriptor, ShaderModule, TextureFormat};
-use acacia_gpu::{GpuDevice, GpuError};
+use acacia_gpu::api::{BufferUsages, Sampler, SamplerDescriptor, ShaderModule, TextureFormat};
+use acacia_gpu::{GpuDevice, GpuError, StreamedBuffers};
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
@@ -70,6 +70,18 @@ pub struct TerrainRenderResources {
     /// every frame; the contents change via `queue.write_buffer` so
     /// the bind group itself never needs to rebuild.
     pub view_bind_group: acacia_gpu::api::BindGroup,
+    /// The frame uniform of each terrain, in the order the passes draw
+    /// the terrains. Every pass of a frame draws a terrain with the same
+    /// frame, ring and layer uniforms, so the passes after the first find
+    /// them already in the copy they get.
+    pub(crate) frame_uniforms: StreamedBuffers,
+    /// The ring uniforms of each terrain, one per ring at the
+    /// dynamic-offset alignment.
+    pub(crate) ring_uniforms: StreamedBuffers,
+    /// The layer parameters of each terrain.
+    pub(crate) layer_params: StreamedBuffers,
+    /// The view-projection of each cascade the shadow pass draws.
+    pub(crate) cascade_views: StreamedBuffers,
 }
 
 impl Resource for TerrainRenderResources {}
@@ -175,6 +187,22 @@ impl TerrainRenderResources {
             grid_meshes: HashMap::new(),
             view_buffer,
             view_bind_group,
+            frame_uniforms: StreamedBuffers::new(
+                "acacia.terrain.frame_uniform",
+                BufferUsages::UNIFORM,
+            ),
+            ring_uniforms: StreamedBuffers::new(
+                "acacia.terrain.ring_uniform",
+                BufferUsages::UNIFORM,
+            ),
+            layer_params: StreamedBuffers::new(
+                "acacia.terrain.layer_params_uniform",
+                BufferUsages::UNIFORM,
+            ),
+            cascade_views: StreamedBuffers::new(
+                "acacia.terrain.shadow.cascade_view_proj",
+                BufferUsages::UNIFORM,
+            ),
         })
     }
 

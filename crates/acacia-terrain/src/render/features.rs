@@ -51,7 +51,7 @@ impl RenderFeature for TerrainShadowFeature {
 /// [`acacia_light3d::ShadowState`]. Each cascade gets its own atlas
 /// viewport + scissor, its own light-space view-projection uniform,
 /// and a fresh group-0 bind group; everything else (frame uniform,
-/// ring uniform, textures, per-terrain bindings) is rebuilt inside
+/// ring uniform, textures, per-terrain bindings) is bound inside
 /// [`draw_terrain_passes`] per terrain.
 ///
 fn draw_terrain_shadow(
@@ -66,12 +66,9 @@ fn draw_terrain_shadow(
         .map(|s| s.cascades.as_slice())
         .unwrap_or(&[]);
 
-    // Each cascade: build a per-cascade view-projection uniform +
-    // bind group, set the atlas viewport, then issue the per-terrain
-    // draws. The cascade buffer + bind group are dropped at the end
-    // of the closure; wgpu's refcounted resource model keeps them
-    // alive until the encoded commands are submitted.
-    for cascade in cascades {
+    // Each cascade: stream its view-projection uniform, make its bind
+    // group, set the atlas viewport, then issue the per-terrain draws.
+    for (index, cascade) in cascades.iter().enumerate() {
         let [vx, vy, vw, vh] = cascade.viewport;
         if vw == 0 || vh == 0 {
             continue;
@@ -81,14 +78,19 @@ fn draw_terrain_shadow(
             .set_viewport(vx as f32, vy as f32, vw as f32, vh as f32, 0.0, 1.0);
         context.pass().set_scissor_rect(vx, vy, vw, vh);
 
-        let cascade_bg =
-            match build_cascade_view_bind_group(context, gpu, resources, cascade.view_proj) {
-                Ok(bind_group) => bind_group,
-                Err(error) => {
-                    tracing::warn!(%error, "failed to create terrain cascade bind group");
-                    continue;
-                }
-            };
+        let cascade_bg = match build_cascade_view_bind_group(
+            context,
+            gpu,
+            resources,
+            index,
+            cascade.view_proj,
+        ) {
+            Ok(bind_group) => bind_group,
+            Err(error) => {
+                tracing::warn!(%error, "failed to create terrain cascade bind group");
+                continue;
+            }
+        };
         draw_terrain_passes(
             context,
             world,
@@ -101,17 +103,18 @@ fn draw_terrain_shadow(
     }
 }
 
-/// Build a per-cascade group-0 bind group that satisfies the terrain
-/// shadow pipeline's view-uniform layout. The shader only reads the
-/// 4x4 view-projection (first 64 bytes of `ViewUniform`); the
+/// Build the group-0 bind group of cascade `cascade` that satisfies the
+/// terrain shadow pipeline's view-uniform layout. The shader only reads
+/// the 4x4 view-projection (first 64 bytes of `ViewUniform`); the
 /// remaining `camera_world` slot is left zeroed since the shadow
-/// shader does not sample it. The buffer is sized to the full
-/// `ViewUniform` so it matches the bind-group layout's binding-size
-/// expectations without needing a separate layout.
+/// shader does not sample it. The buffer holds the full `ViewUniform`
+/// so it matches the bind-group layout's binding-size expectations
+/// without needing a separate layout.
 pub(super) fn build_cascade_view_bind_group(
     context: &mut acacia_render::RenderPassContext<'_>,
     gpu: &GpuDevice,
     resources: &TerrainRenderResources,
+    cascade: usize,
     view_proj: glam::Mat4,
 ) -> Result<acacia_gpu::api::BindGroup, acacia_gpu::GpuError> {
     let view_uniform = crate::pipeline::ViewUniform {
@@ -121,12 +124,13 @@ pub(super) fn build_cascade_view_bind_group(
         // stage never reads this field anyway.
         camera_world: [0.0, 0.0, 0.0, 0.0],
     };
-    let buffer = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-        label: Some("acacia.terrain.shadow.cascade_view_proj"),
-        size: std::mem::size_of::<crate::pipeline::ViewUniform>() as u64,
-        usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-    })?;
-    context.write_buffer(&buffer, 0, bytemuck::bytes_of(&view_uniform));
+    let buffer = stream_uniform(
+        context,
+        gpu,
+        &resources.cascade_views,
+        cascade,
+        bytemuck::bytes_of(&view_uniform),
+    )?;
     gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
         label: Some("acacia.terrain.shadow.cascade_view_bg"),
         layout: &resources.view_bgl,

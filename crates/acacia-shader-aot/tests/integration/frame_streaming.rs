@@ -10,6 +10,7 @@ use acacia_render::graph::RenderGraph;
 mod immediate;
 mod material;
 mod post;
+mod terrain;
 
 /// A device of the test's own, once the test adapter is known to open:
 /// counters belong to a device, and the shared test device also counts the
