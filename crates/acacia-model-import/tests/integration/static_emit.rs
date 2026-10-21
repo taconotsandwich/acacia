@@ -1,4 +1,6 @@
 use acacia_api_desc::DescriptorKey;
+#[path = "lightmap_uv.rs"]
+mod lightmap_uv;
 use acacia_core::AssetId;
 use acacia_model_import::{
     emit_model, ModelAnimation, ModelDocument, ModelImportSettings, ModelInfluence, ModelMesh,

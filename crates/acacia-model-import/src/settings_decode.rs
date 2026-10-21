@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use acacia_asset::{AssetRegistryError, ImporterSettingValue, ImporterSettings};
 
 use crate::{
-    CubicSplineMode, LodSettings, MaterialPipeline, MaterialSettingsFile, ModelImportCapabilities,
-    ModelImportSettings, TextureColorSpacePolicy,
+    CubicSplineMode, LightmapUvImportSettings, LodSettings, MaterialPipeline, MaterialSettingsFile,
+    ModelImportCapabilities, ModelImportSettings, TextureColorSpacePolicy,
 };
 
 const DEFAULT_ANIMATION_SAMPLE_RATE: f32 = 30.0;
@@ -16,9 +16,15 @@ pub fn decode_model_import_settings(
     settings: &ImporterSettings,
     capabilities: ModelImportCapabilities,
 ) -> Result<ModelImportSettings, AssetRegistryError> {
-    crate::model_import_settings_schema(capabilities).validate(settings)?;
+    let settings = crate::model_import_settings_schema(capabilities)
+        .materialize_optional_defaults(settings)?;
     let values = settings.values();
     let decoded = ModelImportSettings {
+        lightmap_uvs: LightmapUvImportSettings {
+            generate_lightmap_uvs: read_boolean(values, "generate_lightmap_uvs")?,
+            padding_texels: read_u32(values, "lightmap_uv_padding")?,
+            resolution: read_u32(values, "lightmap_uv_resolution")?,
+        },
         generate_node: read_boolean(values, "generate_node")?,
         import_materials: read_boolean(values, "import_materials")?,
         import_animations: read_boolean(values, "import_animations")?,
@@ -196,6 +202,12 @@ fn validate_model_settings(
 ) -> Result<(), AssetRegistryError> {
     validate_capabilities(settings, capabilities)?;
     validate_lod(&settings.lod)?;
+    if settings.lightmap_uvs.padding_texels >= settings.lightmap_uvs.resolution / 2 {
+        return Err(invalid_setting(
+            "$.lightmap_uv_padding",
+            "padding must be less than half the lightmap UV resolution",
+        ));
+    }
     if !settings.import_animations
         && (settings.animation_sample_rate != DEFAULT_ANIMATION_SAMPLE_RATE
             || settings.animation_loop
@@ -384,6 +396,17 @@ fn read_boolean(
         .get(key)
         .and_then(ImporterSettingValue::as_bool)
         .ok_or_else(|| invalid_setting(&format!("$.{key}"), "expected boolean"))
+}
+
+fn read_u32(
+    values: &BTreeMap<String, ImporterSettingValue>,
+    key: &str,
+) -> Result<u32, AssetRegistryError> {
+    values
+        .get(key)
+        .and_then(ImporterSettingValue::as_integer)
+        .and_then(|value| u32::try_from(value).ok())
+        .ok_or_else(|| invalid_setting(&format!("$.{key}"), "expected nonnegative integer"))
 }
 
 fn read_float(

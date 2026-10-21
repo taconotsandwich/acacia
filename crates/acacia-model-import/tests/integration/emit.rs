@@ -1,6 +1,8 @@
 //! Integration tests for the shared emitter. These exercise mesh, skin, LOD,
 //! and morph output and so run under the `mesh` feature.
 
+#[path = "lightmap_uv.rs"]
+mod lightmap_uv;
 mod mesh_fixtures;
 mod morph_binding;
 #[path = "support/mod.rs"]

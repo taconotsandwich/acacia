@@ -589,6 +589,7 @@
     <Compile Include="Lighting3D/DiscLight.cs" />
     <Compile Include="Enablement/DiscLight.g.cs" />
     <Compile Include="Rendering/AssetServerRender3DAssets.cs" />
+    <Compile Include="Rendering/LightmapUvImportSettings.cs" />
     <Compile Include="Rendering/LitMaterial.cs" />
     <Compile Include="Rendering/Material.cs" />
     <Compile Include="Rendering/Mesh.cs" />

@@ -322,6 +322,48 @@ mod mesh_feature {
     }
 
     #[test]
+    fn per_asset_lightmap_setting_generates_uvs_through_the_gltf_importer() {
+        use acacia_asset::{ImporterSettingValue, ImporterSettings};
+
+        let source = tempfile::tempdir().unwrap();
+        let path = source.path().join("triangle.glb");
+        fs::write(&path, triangle_glb()).unwrap();
+        let plain = import_path(&path).unwrap();
+        assert!(decode_mesh(mesh_outputs(&plain.result)[0])
+            .lightmap_uvs()
+            .is_none());
+        let mut values = acacia_model_import::model_import_settings_schema(
+            acacia_gltf::model_import_capabilities(true),
+        )
+        .defaults()
+        .values()
+        .clone();
+        values.insert(
+            "generate_lightmap_uvs".into(),
+            ImporterSettingValue::Boolean(true),
+        );
+        values.insert(
+            "lightmap_uv_resolution".into(),
+            ImporterSettingValue::Integer(128),
+        );
+        let settings = ImporterSettings::new(values).unwrap();
+        let first = import_path_with_settings(&path, settings.clone()).unwrap();
+        let second = import_path_with_settings(&path, settings).unwrap();
+        let output = mesh_outputs(&first.result)[0];
+        let mesh = decode_mesh(output);
+        let uv = mesh.lightmap_uvs().expect("generated lightmap UV set");
+        assert_eq!(uv.len(), mesh.vertex_count());
+        assert!(uv
+            .iter()
+            .flatten()
+            .all(|v| v.is_finite() && (0.0..=1.0).contains(v)));
+        assert_eq!(
+            fs::read(&output.output_path).unwrap(),
+            fs::read(&mesh_outputs(&second.result)[0].output_path).unwrap()
+        );
+    }
+
+    #[test]
     fn two_primitives_emit_two_mesh_assets() {
         let imported = import_bytes("quads.glb", &two_primitive_glb());
         let meshes = mesh_outputs(&imported.result);

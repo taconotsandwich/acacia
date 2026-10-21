@@ -22,6 +22,9 @@ pub fn model_import_settings_schema(
         ("animation_loop", boolean(false)),
         ("scale", float(1.0, Some(f64::EPSILON), None)),
         ("flip_uv_v", boolean(false)),
+        ("generate_lightmap_uvs", optional(boolean(false))),
+        ("lightmap_uv_padding", optional(integer(4, 0, 2047))),
+        ("lightmap_uv_resolution", optional(integer(1024, 16, 4096))),
         (
             "material_pipeline",
             choice("pbr", &["pbr", "unlit", "stylized"]),
@@ -168,6 +171,26 @@ fn boolean(default: bool) -> ImporterSettingField {
     field(
         ImporterSettingType::Boolean,
         ImporterSettingValue::Boolean(default),
+    )
+}
+
+fn optional(setting: ImporterSettingField) -> ImporterSettingField {
+    field(
+        ImporterSettingType::Optional {
+            value: Box::new(setting.setting_type().clone()),
+            default: setting.default_value().clone(),
+        },
+        setting.default_value().clone(),
+    )
+}
+
+fn integer(default: i64, minimum: i64, maximum: i64) -> ImporterSettingField {
+    field(
+        ImporterSettingType::Integer {
+            minimum: Some(minimum),
+            maximum: Some(maximum),
+        },
+        ImporterSettingValue::Integer(default),
     )
 }
 

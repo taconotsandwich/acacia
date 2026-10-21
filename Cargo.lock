@@ -1689,8 +1689,10 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-light3d",
+ "acacia-loader",
  "acacia-mesh",
  "acacia-node",
+ "acacia-xatlas",
  "glam 0.33.7",
  "image",
  "serde",
@@ -3123,18 +3125,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-zone"
+name = "acacia-xatlas"
 version = "0.1.0"
 dependencies = [
- "acacia-api-desc",
- "acacia-binary",
- "acacia-core",
- "acacia-ecs",
- "acacia-loader",
- "acacia-node",
- "glam 0.33.7",
- "serde",
- "toml",
+ "cc",
+ "libm",
+ "thiserror 2.0.20",
 ]
 
 [[package]]

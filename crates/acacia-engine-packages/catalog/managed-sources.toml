@@ -693,6 +693,7 @@ files = [
   "Lighting3D/DiscLight.cs",
   "Enablement/DiscLight.g.cs",
   "Rendering/AssetServerRender3DAssets.cs",
+  "Rendering/LightmapUvImportSettings.cs",
   "Rendering/LitMaterial.cs",
   "Rendering/Material.cs",
   "Rendering/Mesh.cs",

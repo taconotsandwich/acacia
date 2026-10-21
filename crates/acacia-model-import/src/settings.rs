@@ -66,6 +66,7 @@ impl ModelImportCapabilities {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ModelImportSettings {
+    pub lightmap_uvs: LightmapUvImportSettings,
     pub generate_node: bool,
     pub import_materials: bool,
     pub import_animations: bool,
@@ -89,6 +90,23 @@ pub struct ModelImportSettings {
     /// keeps the derived `<ModelFileStem><NodeName>Morphs` name.
     pub morph_bindings: BTreeMap<String, String>,
     pub lod: LodSettings,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LightmapUvImportSettings {
+    pub generate_lightmap_uvs: bool,
+    pub padding_texels: u32,
+    pub resolution: u32,
+}
+
+impl Default for LightmapUvImportSettings {
+    fn default() -> Self {
+        Self {
+            generate_lightmap_uvs: false,
+            padding_texels: 4,
+            resolution: 1024,
+        }
+    }
 }
 
 impl Default for ModelImportSettings {

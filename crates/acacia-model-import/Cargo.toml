@@ -10,7 +10,7 @@ default = []
 # default so a standalone dependency does not drag in acacia-mesh; format
 # frontends re-enable it in lockstep with their own `mesh` feature. Mirrors
 # the acacia-fbx crate's gate.
-mesh = ["dep:acacia-mesh"]
+mesh = ["dep:acacia-mesh", "dep:acacia-xatlas"]
 animation = ["dep:acacia-animation3d", "acacia-animation3d/authoring"]
 
 [dependencies]
@@ -21,6 +21,7 @@ acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
+acacia-xatlas = { path = "../acacia-xatlas", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 glam = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
@@ -32,6 +33,7 @@ uuid = { workspace = true }
 image.workspace = true
 
 [dev-dependencies]
+acacia-loader = { path = "../acacia-loader" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-core = { path = "../acacia-core" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
