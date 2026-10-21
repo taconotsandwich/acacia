@@ -377,15 +377,15 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererAsset3D_PipelineConfigPayloadCarriesNoSkyboxSettings()
+    public void AcaciaRendererAsset3D_PipelineConfigPayloadCarriesSkyQualityWithoutSceneContent()
     {
         // The cubemap sky is authored on the scene with SkyCubemap; the
-        // skybox feature only places its draw in the pipeline.
+        // sky feature authors capability and quality.
         DataBridge.ClearCache();
         var skyboxId = AssetId.New();
         LoadDataAsset(
             skyboxId.ToString(),
-            "type = \"AcaciaSkyboxFeature\"");
+            "type = \"AcaciaSkyFeature\"");
         var s = new AcaciaRendererAsset3D
         {
             feature_assets = new[] { skyboxId.ToString() },
@@ -393,9 +393,13 @@ public partial class ProjectSettingsTests
 
         var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());
         var settings = TestDataPayload.Table(
-            TestDataPayload.Feature(config, "acacia::skybox"),
+            TestDataPayload.Feature(config, "acacia::sky"),
             "settings");
-        Assert.Empty(settings);
+        Assert.Equal(32L, settings["aerial_slices"]);
+        Assert.Equal(0L, settings["environment_update"]);
+        Assert.Equal(0L, settings["clouds_quality"]);
+        foreach (var key in new[] { "face_px", "face_nx", "face_py", "face_ny", "face_pz", "face_nz", "intensity", "luminance", "rotation" })
+            Assert.False(settings.ContainsKey(key));
     }
 
     [Fact]

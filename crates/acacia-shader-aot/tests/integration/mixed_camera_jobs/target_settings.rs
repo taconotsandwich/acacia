@@ -237,7 +237,7 @@ fn red_sky(app: &mut App) {
     });
     app.world
         .for_each_component_mut::<Camera3D>(IncludeInactive, |_, camera| {
-            camera.clear_mode = CameraClearMode::Skybox;
+            camera.clear_mode = CameraClearMode::Sky;
         });
 }
 

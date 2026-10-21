@@ -218,7 +218,7 @@ public partial class ProjectSettingsTests
             new AcaciaDecalFeature(),
             new AcaciaSsaoFeature(),
             new AcaciaDeferredLightingFeature(),
-            new AcaciaSkyboxFeature(),
+            new AcaciaSkyFeature(),
             new AcaciaHizFeature(),
             new AcaciaSsrFeature(),
             new AcaciaBloomFeature(),
@@ -249,7 +249,7 @@ public partial class ProjectSettingsTests
                 AcaciaRenderFeatureIds.Decals,
                 AcaciaRenderFeatureIds.Ssao,
                 AcaciaRenderFeatureIds.DeferredLighting,
-                AcaciaRenderFeatureIds.Skybox,
+                AcaciaRenderFeatureIds.Sky,
                 AcaciaRenderFeatureIds.HizBuild,
                 AcaciaRenderFeatureIds.Ssr,
                 AcaciaRenderFeatureIds.Bloom,
@@ -276,7 +276,7 @@ public partial class ProjectSettingsTests
         Assert.True(new AcaciaDecalFeature().IsNativeBacked);
         Assert.True(new AcaciaSsaoFeature().IsNativeBacked);
         Assert.True(new AcaciaDeferredLightingFeature().IsNativeBacked);
-        Assert.True(new AcaciaSkyboxFeature().IsNativeBacked);
+        Assert.True(new AcaciaSkyFeature().IsNativeBacked);
         Assert.True(new AcaciaBloomFeature().IsNativeBacked);
         Assert.True(new AcaciaColorGradingFeature().IsNativeBacked);
         Assert.True(new AcaciaAntiAliasingFeature().IsNativeBacked);
@@ -323,7 +323,7 @@ public partial class ProjectSettingsTests
             AcaciaRenderFeatureIdValues.Decals,
             AcaciaRenderFeatureIdValues.Ssao,
             AcaciaRenderFeatureIdValues.DeferredLighting,
-            AcaciaRenderFeatureIdValues.Skybox,
+            AcaciaRenderFeatureIdValues.Sky,
             AcaciaRenderFeatureIdValues.Bloom,
             AcaciaRenderFeatureIdValues.ColorGrading,
             AcaciaRenderFeatureIdValues.AntiAliasing,

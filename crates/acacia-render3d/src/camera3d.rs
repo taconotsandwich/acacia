@@ -334,7 +334,7 @@ impl Default for Camera3D {
             iso: DEFAULT_ISO,
             exposure: ExposureSettings::default(),
             priority: 0,
-            clear_mode: CameraClearMode::Skybox,
+            clear_mode: CameraClearMode::Sky,
             render_type: CameraRenderType::Base,
             clear_color: [0.0, 0.0, 0.0, 1.0],
             viewport: CameraViewport::FULL,

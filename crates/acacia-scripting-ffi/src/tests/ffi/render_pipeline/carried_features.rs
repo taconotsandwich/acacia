@@ -13,7 +13,7 @@ const PLUGIN_BASELINE: [&str; 16] = [
     "acacia::unlit_gpu_cull",
     "acacia::opaque_unlit",
     "acacia::forward_opaque_pbr",
-    "acacia::skybox",
+    "acacia::sky",
     "acacia::scene_color_copy",
     "acacia::forward_transmissive",
     "acacia::transparent",
@@ -45,7 +45,7 @@ id = "acacia::opaque_unlit"
 enabled = true
 
 [[features]]
-id = "acacia::skybox"
+id = "acacia::sky"
 enabled = true
 
 [[features]]

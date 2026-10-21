@@ -159,7 +159,7 @@ impl acacia_render::render_texture_asset::RenderTextureCamera for Camera2D {
 /// `SolidColor` — the byte `Default` uses.
 pub(crate) fn clear_mode_from_raw(raw: u8) -> CameraClearMode {
     match raw {
-        0 => CameraClearMode::Skybox,
+        0 => CameraClearMode::Sky,
         1 => CameraClearMode::SolidColor,
         2 => CameraClearMode::DepthOnly,
         3 => CameraClearMode::DontClear,
@@ -173,7 +173,7 @@ pub(crate) fn clear_mode_from_raw(raw: u8) -> CameraClearMode {
 /// back.
 pub(crate) fn clear_mode_to_raw(mode: CameraClearMode) -> u8 {
     match mode {
-        CameraClearMode::Skybox => 0,
+        CameraClearMode::Sky => 0,
         CameraClearMode::SolidColor => 1,
         CameraClearMode::DepthOnly => 2,
         CameraClearMode::DontClear => 3,

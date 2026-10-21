@@ -150,7 +150,7 @@ field 16 Priority
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 17 ClearMode
   id 694a1169-a890-55e7-8f7b-667a78216b1a
-  type Enum { variants: [\"Skybox\", \"SolidColor\", \"DepthOnly\", \"DontClear\"] }
+  type Enum { variants: [\"Sky\", \"SolidColor\", \"DepthOnly\", \"DontClear\"] }
   display Clear Mode
   default None
   attributes []
@@ -258,7 +258,7 @@ table
   ClearColorB = float 0.0
   ClearColorG = float 0.0
   ClearColorR = float 0.0
-  ClearMode = string \"Skybox\"
+  ClearMode = string \"Sky\"
   CullingMask = int 4294967295
   ExposureCompensation = float 0.0
   ExposureEv100 = float 15.0

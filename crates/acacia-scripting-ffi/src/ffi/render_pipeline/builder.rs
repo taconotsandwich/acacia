@@ -30,7 +30,7 @@ pub(super) fn is_native_feature(id: &str) -> bool {
             | "acacia::decals"
             | "acacia::ssao"
             | "acacia::deferred_lighting"
-            | "acacia::skybox"
+            | "acacia::sky"
             | "acacia::bloom"
             | "acacia::color_grading"
             | "acacia::anti_aliasing"

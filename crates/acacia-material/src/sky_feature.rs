@@ -11,15 +11,95 @@ use crate::camera_uniforms::CameraUniformBuffer;
 use crate::retarget::PipelineTarget;
 
 /// Cubemap skybox rendered at the far plane as a fullscreen triangle.
-pub struct SkyboxFeature;
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[repr(u32)]
+pub enum SkyEnvironmentUpdate {
+    #[default]
+    OnChange,
+    EveryFrame,
+}
 
-impl RenderFeature for SkyboxFeature {
+impl TryFrom<u32> for SkyEnvironmentUpdate {
+    type Error = &'static str;
+
+    fn try_from(value: u32) -> Result<Self, Self::Error> {
+        match value {
+            0 => Ok(Self::OnChange),
+            1 => Ok(Self::EveryFrame),
+            _ => Err("environment_update must be OnChange or EveryFrame"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[repr(u32)]
+pub enum CloudQuality {
+    #[default]
+    Reference,
+    Low,
+    Medium,
+    High,
+}
+
+impl TryFrom<u32> for CloudQuality {
+    type Error = &'static str;
+
+    fn try_from(value: u32) -> Result<Self, Self::Error> {
+        match value {
+            0 => Ok(Self::Reference),
+            1 => Ok(Self::Low),
+            2 => Ok(Self::Medium),
+            3 => Ok(Self::High),
+            _ => Err("clouds_quality must be Reference, Low, Medium, or High"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SkyFeature {
+    pub aerial_slices: u32,
+    pub environment_update: SkyEnvironmentUpdate,
+    pub clouds_quality: CloudQuality,
+}
+
+impl Default for SkyFeature {
+    fn default() -> Self {
+        Self {
+            aerial_slices: 32,
+            environment_update: SkyEnvironmentUpdate::OnChange,
+            clouds_quality: CloudQuality::Reference,
+        }
+    }
+}
+
+impl SkyFeature {
+    pub fn from_settings(settings: &acacia_binary::Table) -> Result<Self, String> {
+        use acacia_render::config::settings::{setting_u32, setting_u32_in_range};
+
+        for key in settings.keys() {
+            if !["aerial_slices", "environment_update", "clouds_quality"].contains(&key.as_str()) {
+                return Err(format!("unknown sky setting '{key}'"));
+            }
+        }
+        Ok(Self {
+            aerial_slices: setting_u32_in_range(settings, "aerial_slices", 32, 1, 128)?,
+            environment_update: SkyEnvironmentUpdate::try_from(setting_u32(
+                settings,
+                "environment_update",
+                0,
+            )?)?,
+            clouds_quality: CloudQuality::try_from(setting_u32(settings, "clouds_quality", 0)?)?,
+        })
+    }
+}
+
+impl RenderFeature for SkyFeature {
     fn id(&self) -> &'static str {
-        "acacia::skybox"
+        "acacia::sky"
     }
 
     fn name(&self) -> &str {
-        "Skybox"
+        "Sky"
     }
 
     fn description(&self) -> &str {
@@ -44,7 +124,7 @@ impl RenderFeature for SkyboxFeature {
             .unwrap_or_default()
             .hdr_format;
 
-        graph.add_pass("skybox", |b| {
+        graph.add_pass("sky", |b| {
             // Read depth for depth testing (renders at depth=1.0, LessEqual).
             // This also creates a dependency edge to the opaque pass that
             // wrote depth, keeping it alive in dead pass elimination.
@@ -62,7 +142,7 @@ impl RenderFeature for SkyboxFeature {
                 let Some(camera_output) = world.get_resource::<CurrentRenderCameraOutput>() else {
                     return;
                 };
-                if !camera_output.draws_skybox {
+                if !camera_output.draws_sky {
                     return;
                 }
 
@@ -355,5 +435,5 @@ fn skybox_pipeline(
 const _: () = assert!(std::mem::size_of::<SkyboxParams>() == 16);
 
 #[cfg(test)]
-#[path = "tests/skybox_feature/mod.rs"]
+#[path = "tests/sky_feature/mod.rs"]
 mod tests;

@@ -159,7 +159,7 @@ public enum ProjectionType : byte
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
 public enum CameraClearMode : byte
 {
-    Skybox = 0,
+    Sky = 0,
     SolidColor = 1,
     DepthOnly = 2,
     DontClear = 3,

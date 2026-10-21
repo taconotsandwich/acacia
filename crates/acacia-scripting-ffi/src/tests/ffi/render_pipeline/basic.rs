@@ -235,7 +235,7 @@ fn apply_config_preserves_plugin_features_with_enabled_state() {
         display_name: "Terrain GBuffer",
     }));
     pipeline.add_feature(Box::new(TestFeature {
-        id: "acacia::skybox",
+        id: "acacia::sky",
         display_name: "Old Skybox",
     }));
     pipeline.add_feature_enabled(
@@ -256,7 +256,7 @@ id = "acacia::opaque_unlit"
 enabled = true
 
 [[features]]
-id = "acacia::skybox"
+id = "acacia::sky"
 enabled = true
 
 [[features]]
@@ -277,7 +277,7 @@ enabled = true
     // followed, with their enabled state.
     assert_eq!(feature_id(0), "acacia::terrain_gbuffer");
     assert_eq!(feature_id(1), "acacia::opaque_unlit");
-    assert_eq!(feature_id(2), "acacia::skybox");
+    assert_eq!(feature_id(2), "acacia::sky");
     assert_eq!(feature_id(3), "acacia::terrain_debug_lod");
     assert_eq!(feature_id(4), "acacia::tonemap");
     assert_eq!(feature_id(5), "acacia::composite");

@@ -126,7 +126,7 @@ public sealed class AcaciaRendererAsset3D : AcaciaRendererAsset
         {
             AddDefaultFeature(features, AcaciaRenderFeatureIdValues.OpaqueUnlit);
         }
-        AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Skybox);
+        AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Sky);
         AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Transparent);
         AddDefaultFeature(
             features,

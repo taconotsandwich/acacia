@@ -14,7 +14,7 @@ use acacia_shader::ShaderVariantCache;
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::draw::{image_wgpu_format, UploadColorSpace};
 use crate::ibl_build::IblBuildState;
-use crate::skybox_feature::SkyboxPipelineRes;
+use crate::sky_feature::SkyboxPipelineRes;
 
 /// Retains the selected sky's handles so reloads keep the same asset identity.
 #[derive(Default)]

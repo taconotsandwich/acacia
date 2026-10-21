@@ -106,6 +106,19 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
                 field("sharpness", FieldType::F32),
             ],
         )),
+        "AcaciaSkyFeature" => Some(feature_schema(
+            type_header,
+            "AcaciaSkyFeature",
+            vec![
+                defaulted("aerial_slices", FieldType::I32, toml::Value::Integer(32)),
+                defaulted(
+                    "environment_update",
+                    FieldType::I32,
+                    toml::Value::Integer(0),
+                ),
+                defaulted("clouds_quality", FieldType::I32, toml::Value::Integer(0)),
+            ],
+        )),
         "AcaciaTonemapFeature" => Some(feature_schema(
             type_header,
             "AcaciaTonemapFeature",
@@ -128,7 +141,6 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
         | "AcaciaDepthCopyFeature"
         | "AcaciaDeferredLightingFeature"
         | "AcaciaDecalFeature"
-        | "AcaciaSkyboxFeature"
         | "AcaciaRenderFeature2D"
         | "AcaciaUiOverlayFeature"
         | "AcaciaUiScreenCameraFeature"

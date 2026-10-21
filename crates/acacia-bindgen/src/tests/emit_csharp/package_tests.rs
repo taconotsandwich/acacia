@@ -324,7 +324,7 @@ fn ffi_types_are_package_guarded() {
             kind = "enum"
             public = true
             repr = "u8"
-            variants = ["Skybox", "SolidColor"]
+            variants = ["Sky", "SolidColor"]
 
             [[types]]
             name = "ProjectionType"

@@ -34,7 +34,7 @@ rendering_path = 0
         [
             "acacia::lit_gpu_cull",
             "acacia::opaque_unlit",
-            "acacia::skybox",
+            "acacia::sky",
             "acacia::tonemap",
             "acacia::ui_overlay",
             "acacia::composite",

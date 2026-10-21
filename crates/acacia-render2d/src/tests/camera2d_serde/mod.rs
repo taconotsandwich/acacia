@@ -120,7 +120,7 @@ field 12 Priority
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 13 ClearMode
   id afb05c83-d9a5-5a4f-9dbf-919479c76027
-  type Enum { variants: [\"Skybox\", \"SolidColor\", \"DepthOnly\", \"DontClear\"] }
+  type Enum { variants: [\"Sky\", \"SolidColor\", \"DepthOnly\", \"DontClear\"] }
   display Clear Mode
   default None
   attributes []

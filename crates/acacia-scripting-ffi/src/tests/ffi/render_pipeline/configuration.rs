@@ -272,7 +272,7 @@ fn rejected_sky_content_keeps_the_pipeline_and_scene_sky_unchanged() {
 [[features]]
 id = "acacia::opaque_unlit"
 [[features]]
-id = "acacia::skybox"
+id = "acacia::sky"
 settings = {settings}
 [[features]]
 id = "acacia::tonemap"

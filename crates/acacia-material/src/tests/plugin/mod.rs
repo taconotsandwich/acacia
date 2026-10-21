@@ -33,7 +33,7 @@ fn plugin_registers_resources_and_features() {
     let deformation = pos("acacia::skinned_mesh_deform").expect("GPU deformation registered");
     let shadows = pos("acacia::shadow_csm").expect("shadow pass registered");
     let opaque = pos("acacia::opaque_unlit").expect("opaque unlit pass registered");
-    let skybox = pos("acacia::skybox").expect("skybox pass registered");
+    let skybox = pos("acacia::sky").expect("skybox pass registered");
     let transparent = pos("acacia::transparent").expect("transparent pass registered");
     let immediate_depth = pos("acacia::immediate_depth").expect("immediate depth pass registered");
     let tonemap = pos("acacia::tonemap").expect("tonemap pass registered");

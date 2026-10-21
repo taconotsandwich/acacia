@@ -118,8 +118,8 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
         true,
     ),
     descriptor(
-        "AcaciaSkyboxFeature",
-        "acacia::skybox",
+        "AcaciaSkyFeature",
+        "acacia::sky",
         RENDERER_3D,
         PKG_RENDER3D,
         true,
@@ -302,6 +302,11 @@ pub(crate) fn normalize_feature_settings(
             insert_u32(&mut settings, source, "quality", 2, 0, u32::MAX)?;
             insert_non_negative_f32(&mut settings, source, "sharpness", 0.2)?;
         }
+        "AcaciaSkyFeature" => {
+            insert_u32(&mut settings, source, "aerial_slices", 32, 1, 128)?;
+            insert_enum(&mut settings, source, "environment_update", 0, &[0, 1])?;
+            insert_enum(&mut settings, source, "clouds_quality", 0, &[0, 1, 2, 3])?;
+        }
         "AcaciaTonemapFeature" => {
             insert_non_negative_f32(&mut settings, source, "exposure", 1.0)?;
             insert_non_negative_f32(&mut settings, source, "contrast", 1.0)?;
@@ -343,6 +348,7 @@ fn allowed_fields(authored_type: &str) -> &'static [&'static str] {
             "lut",
         ],
         "AcaciaAntiAliasingFeature" => &["mode", "quality", "sharpness"],
+        "AcaciaSkyFeature" => &["aerial_slices", "environment_update", "clouds_quality"],
         "AcaciaTonemapFeature" => &["exposure", "contrast"],
         "AcaciaIndirectDrawFeature" => &["max_draws", "compact_draws"],
         _ => &[],

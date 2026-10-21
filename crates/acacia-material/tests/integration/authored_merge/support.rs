@@ -64,7 +64,7 @@ fn baseline_deferred_pipeline(registry: &RenderFeatureConstructorRegistry) -> Re
     }));
     for id in [
         "acacia::opaque_unlit",
-        "acacia::skybox",
+        "acacia::sky",
         "acacia::tonemap",
         "acacia::ui_overlay",
         "acacia::composite",

@@ -61,7 +61,7 @@ fn sky_capability_rejects_scene_content_in_baked_settings() {
         let settings = Table::from([(key.into(), acacia_binary::Value::Float(1.0))]);
         assert!(
             registry
-                .construct("acacia::skybox", &settings, RendererContext::Renderer3D)
+                .construct("acacia::sky", &settings, RendererContext::Renderer3D)
                 .is_err(),
             "accepted {key}"
         );

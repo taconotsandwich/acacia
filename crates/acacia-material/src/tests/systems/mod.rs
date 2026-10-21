@@ -235,7 +235,7 @@ fn camera_render_jobs_render_overlay_stack_after_base() {
     assert!(!jobs[1].is_main);
     assert_eq!(jobs[1].settings.color_clear, None);
     assert!(jobs[1].settings.clear_depth);
-    assert!(!jobs[1].settings.draws_skybox);
+    assert!(!jobs[1].settings.draws_sky);
 }
 
 #[test]
@@ -287,11 +287,11 @@ fn active_camera_output_uses_solid_clear_color() {
         })
     );
     assert!(output.clear_depth);
-    assert!(!output.draws_skybox);
+    assert!(!output.draws_sky);
 }
 
 #[test]
-fn active_camera_output_draws_skybox_only_for_skybox_clear() {
+fn active_camera_output_draws_sky_only_for_skybox_clear() {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
@@ -301,7 +301,7 @@ fn active_camera_output_draws_skybox_only_for_skybox_clear() {
     world.add_component(camera, GlobalTransform3D::identity());
 
     let output = active_camera_settings(&world);
-    assert!(output.draws_skybox);
+    assert!(output.draws_sky);
 
     world.add_component(
         camera,
@@ -312,7 +312,7 @@ fn active_camera_output_draws_skybox_only_for_skybox_clear() {
     );
 
     let output = active_camera_settings(&world);
-    assert!(!output.draws_skybox);
+    assert!(!output.draws_sky);
 }
 
 #[test]
@@ -350,7 +350,7 @@ fn active_camera_output_honors_depth_only_and_dont_clear() {
     let output = active_camera_settings(&world);
     assert_eq!(output.color_clear, None);
     assert!(!output.clear_depth);
-    assert!(!output.draws_skybox);
+    assert!(!output.draws_sky);
 }
 
 #[test]
@@ -360,7 +360,7 @@ fn camera_output_viewport_uses_physical_target_size() {
         clear_mode: CameraClearMode::SolidColor,
         color_clear: Some(acacia_gpu::api::Color::BLACK),
         clear_depth: true,
-        draws_skybox: false,
+        draws_sky: false,
         exposure_multiplier: 1.0,
         target_texture: None,
         renderer: None,

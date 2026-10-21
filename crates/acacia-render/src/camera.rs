@@ -13,7 +13,7 @@ use crate::camera_source::CameraSourceKind;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum CameraClearMode {
     #[default]
-    Skybox,
+    Sky,
     SolidColor,
     DepthOnly,
     DontClear,
@@ -111,7 +111,7 @@ impl Default for CameraViewport {
 impl DescriptorField for CameraClearMode {
     fn descriptor_field_type() -> FieldType {
         acacia_api_desc::enum_field_type!(vec![
-            "Skybox".to_string(),
+            "Sky".to_string(),
             "SolidColor".to_string(),
             "DepthOnly".to_string(),
             "DontClear".to_string(),
@@ -119,13 +119,13 @@ impl DescriptorField for CameraClearMode {
     }
 
     fn descriptor_default() -> Self {
-        Self::Skybox
+        Self::Sky
     }
 
     fn encode_field(&self) -> Value {
         Value::String(
             match self {
-                Self::Skybox => "Skybox",
+                Self::Sky => "Sky",
                 Self::SolidColor => "SolidColor",
                 Self::DepthOnly => "DepthOnly",
                 Self::DontClear => "DontClear",
@@ -139,7 +139,7 @@ impl DescriptorField for CameraClearMode {
             return Err(field_error(component, field, "must be a string"));
         };
         match text {
-            "Skybox" => Ok(Self::Skybox),
+            "Sky" => Ok(Self::Sky),
             "SolidColor" => Ok(Self::SolidColor),
             "DepthOnly" => Ok(Self::DepthOnly),
             "DontClear" => Ok(Self::DontClear),
@@ -458,7 +458,7 @@ pub struct CurrentRenderCameraOutput {
     pub clear_mode: CameraClearMode,
     pub clears_color: bool,
     pub clears_depth: bool,
-    pub draws_skybox: bool,
+    pub draws_sky: bool,
     /// Multiplier applied to scene-referred luminance before tone mapping.
     /// Cameras without photometric exposure use `1.0`.
     pub exposure_multiplier: f32,

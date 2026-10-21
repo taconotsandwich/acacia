@@ -3,26 +3,26 @@ use acacia_gpu::TextureHandle;
 use acacia_render::debug::compiled_pass_names;
 
 #[test]
-fn skybox_feature_requires_hdr_and_depth() {
-    let feature = SkyboxFeature;
+fn sky_feature_requires_hdr_and_depth() {
+    let feature = SkyFeature::default();
     let requires = feature.requires();
     assert!(requires.contains(&PipelineSlot::Color("hdr".into())));
     assert!(requires.contains(&PipelineSlot::Depth("depth".into())));
 }
 
 #[test]
-fn skybox_feature_produces_hdr() {
-    let feature = SkyboxFeature;
+fn sky_feature_produces_hdr() {
+    let feature = SkyFeature::default();
     let produces = feature.produces();
     assert_eq!(produces.len(), 1);
     assert!(produces.contains(&PipelineSlot::Color("hdr".into())));
 }
 
 #[test]
-fn skybox_feature_id_and_name() {
-    let feature = SkyboxFeature;
-    assert_eq!(feature.id(), "acacia::skybox");
-    assert_eq!(feature.name(), "Skybox");
+fn sky_feature_id_and_name() {
+    let feature = SkyFeature::default();
+    assert_eq!(feature.id(), "acacia::sky");
+    assert_eq!(feature.name(), "Sky");
 }
 
 #[test]
@@ -31,7 +31,7 @@ fn pipeline_validates_with_skybox() {
     pipeline.add_feature(Box::new(crate::pbr_features::GBufferFeature));
     pipeline.add_feature(Box::new(crate::pbr_features::DeferredLightingFeature));
     pipeline.add_feature(Box::new(crate::features::OpaqueUnlitFeature));
-    pipeline.add_feature(Box::new(SkyboxFeature));
+    pipeline.add_feature(Box::new(SkyFeature::default()));
     pipeline.add_feature(Box::new(acacia_post::TonemapFeature::new()));
     pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
     assert!(pipeline.validate().is_ok());
@@ -43,7 +43,7 @@ fn frame_graph_compiles_with_skybox() {
     let world = World::new();
 
     crate::features::OpaqueUnlitFeature.build(&mut graph, &world);
-    SkyboxFeature.build(&mut graph, &world);
+    SkyFeature::default().build(&mut graph, &world);
     acacia_post::TonemapFeature::new().build(&mut graph, &world);
 
     graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
@@ -52,10 +52,7 @@ fn frame_graph_compiles_with_skybox() {
 
     let compiled = graph.compile().expect("graph should compile with skybox");
     let names = compiled_pass_names(&graph, &compiled);
-    assert_eq!(
-        names,
-        vec!["unlit_forward", "skybox", "tonemap", "composite"]
-    );
+    assert_eq!(names, vec!["unlit_forward", "sky", "tonemap", "composite"]);
 }
 
 #[test]
@@ -81,4 +78,36 @@ fn skybox_pipeline_uses_supported_sample_count() {
         ..Default::default()
     };
     assert_eq!(skybox_multisample_state(&settings).count, 4);
+}
+
+#[test]
+fn authored_sky_quality_has_matching_defaults_and_rejects_invalid_settings() {
+    use acacia_binary::{Table, Value};
+    assert_eq!(
+        SkyFeature::from_settings(&Table::new()).unwrap(),
+        SkyFeature::default()
+    );
+    let settings = Table::from([
+        ("aerial_slices".into(), Value::Integer(64)),
+        ("environment_update".into(), Value::Integer(1)),
+        ("clouds_quality".into(), Value::Integer(3)),
+    ]);
+    assert_eq!(
+        SkyFeature::from_settings(&settings).unwrap(),
+        SkyFeature {
+            aerial_slices: 64,
+            environment_update: SkyEnvironmentUpdate::EveryFrame,
+            clouds_quality: CloudQuality::High,
+        }
+    );
+    for (key, value) in [
+        ("aerial_slices", Value::Integer(0)),
+        ("aerial_slices", Value::Integer(129)),
+        ("aerial_slices", Value::Float(32.0)),
+        ("environment_update", Value::Integer(2)),
+        ("clouds_quality", Value::Integer(4)),
+        ("luminance", Value::Float(1.0)),
+    ] {
+        assert!(SkyFeature::from_settings(&Table::from([(key.into(), value)])).is_err());
+    }
 }

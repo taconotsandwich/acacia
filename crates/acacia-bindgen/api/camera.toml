@@ -12,7 +12,7 @@ kind = "enum"
 repr = "u8"
 generate_ffi = true
 public = true
-variants = ["Skybox", "SolidColor", "DepthOnly", "DontClear"]
+variants = ["Sky", "SolidColor", "DepthOnly", "DontClear"]
 
 [[types]]
 name = "CameraRenderType"

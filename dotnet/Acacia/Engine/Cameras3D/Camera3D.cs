@@ -43,7 +43,7 @@ public sealed partial class Camera3D : Component3D
         CullingMask = uint.MaxValue,
         ZoneLayers = uint.MaxValue,
         ProjectionType = ProjectionType.Perspective,
-        ClearMode = CameraClearMode.Skybox,
+        ClearMode = CameraClearMode.Sky,
         RenderType = CameraRenderType.Base,
         ExposureMode = ExposureMode.Fixed,
     };
