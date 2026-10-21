@@ -1,0 +1,391 @@
+use super::*;
+use crate::builds::PlatformBuilder;
+use acacia_editor::project::{self, BuildCancelHandle, PlatformBuildError};
+use std::sync::{mpsc, Arc, Mutex};
+
+const CHILD: &str = "background_work::tests::build_imports::pack_imported_content_child";
+const WAITING: &str = "Waiting for background imports.";
+
+struct ContentBuilder {
+    entered: mpsc::Sender<()>,
+    finished: mpsc::Sender<Result<(), String>>,
+    release: Mutex<mpsc::Receiver<()>>,
+    target: acacia_asset::ImportTarget,
+}
+
+impl PlatformBuilder for ContentBuilder {
+    fn prepare(
+        &self,
+        project: &str,
+        target: &str,
+        profile: &str,
+        run: bool,
+    ) -> Result<project::PlatformBuildParams, PlatformBuildError> {
+        Ok(project::PlatformBuildParams {
+            project_dir: project.into(),
+            acacia_bin: std::env::current_exe().unwrap(),
+            options: project::PlayerBuildOptions {
+                target: Some(target.into()),
+                profile: profile.into(),
+                ..Default::default()
+            },
+            run,
+        })
+    }
+
+    fn run(
+        &self,
+        params: &project::PlatformBuildParams,
+        _cancel: &BuildCancelHandle,
+        _output: &mut dyn FnMut(String),
+    ) -> Result<project::PlatformBuildSummary, PlatformBuildError> {
+        self.entered.send(()).unwrap();
+        let output = std::process::Command::new(&params.acacia_bin)
+            .args(["--exact", CHILD, "--nocapture"])
+            .env("ACACIA_BUILD_IMPORT_PROJECT", &params.project_dir)
+            .env(
+                "ACACIA_BUILD_IMPORT_TARGET",
+                serde_json::to_string(&self.target).unwrap(),
+            )
+            .output()
+            .unwrap();
+        let result = if output.status.success() {
+            Ok(())
+        } else {
+            Err(format!(
+                "{}{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            ))
+        };
+        self.finished.send(result.clone()).unwrap();
+        if result.is_ok() {
+            let _ = self.release.lock().unwrap().recv();
+        }
+        result.map_err(PlatformBuildError::Spawn)?;
+        Ok(project::PlatformBuildSummary {
+            label: "content group".into(),
+        })
+    }
+}
+
+#[test]
+fn pack_imported_content_child() {
+    let Some(root) = std::env::var_os("ACACIA_BUILD_IMPORT_PROJECT") else {
+        return;
+    };
+    let target = serde_json::from_str::<acacia_asset::ImportTarget>(
+        &std::env::var("ACACIA_BUILD_IMPORT_TARGET").unwrap(),
+    )
+    .unwrap();
+    let root = std::path::PathBuf::from(root);
+    let store = acacia_asset::ProjectImportStore::open(&root)
+        .unwrap_or_else(|error| panic!("failed to load import store: {error}"));
+    let asset = store.registry().lookup_by_path("assets/late.txt").unwrap();
+    let bytes = store.read_output(&target, asset.id()).unwrap().unwrap();
+    let group = acacia_asset::encode_asset_group_v1(
+        acacia_asset::AssetGroupCompressionV1::None,
+        &[(asset.id(), bytes.as_slice())],
+    )
+    .unwrap();
+    std::fs::write(root.join("built.group"), group.as_bytes()).unwrap();
+}
+
+struct Fixture {
+    temp: tempfile::TempDir,
+    session: RefCell<EditorSession>,
+    background: BackgroundWorkCoordinator,
+    render: RenderCoordinator,
+    thumbnails: ThumbnailCache<image::RgbaImage>,
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        self.background.shutdown();
+    }
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let temp = tempfile::tempdir().unwrap();
+        std::fs::create_dir(temp.path().join("assets")).unwrap();
+        std::fs::write(
+            temp.path().join("acacia.toml"),
+            "[project]\nname = \"build-imports\"\n[engine]\nversion = \"0.1.0\"\n\
+             [engine.packages]\nenabled = [\"acacia-platform-build\", \"acacia-platform-web\"]\n",
+        )
+        .unwrap();
+        let (session, _) = EditorSession::open_project(temp.path()).unwrap();
+        let session = session.with_launcher(LauncherService::with_recents_path(
+            temp.path().join("recents.toml"),
+        ));
+        let (_sender, receiver) = LogCollector::channel();
+        let background = BackgroundWorkCoordinator::new(
+            receiver,
+            ViewportRenderer::new(1, 1),
+            &session,
+            Rc::new(ProjectWindowCoordinator::from_current_process().unwrap()),
+        );
+        let render = RenderCoordinator::new(
+            VisibleRenderers {
+                viewport: ViewportRenderer::new(1, 1),
+                asset_preview: ViewportRenderer::new(1, 1),
+                game_view: ViewportRenderer::new(1, 1),
+            },
+            0,
+        );
+        Self {
+            temp,
+            session: RefCell::new(session),
+            background,
+            render,
+            thumbnails: ThumbnailCache::new(|image| image),
+        }
+    }
+
+    fn hold_import(&self) -> mpsc::Sender<()> {
+        std::fs::write(
+            self.temp.path().join("assets/late.txt"),
+            b"imported content",
+        )
+        .unwrap();
+        self.background
+            .state
+            .borrow_mut()
+            .as_mut()
+            .unwrap()
+            .import_watcher
+            .as_mut()
+            .unwrap()
+            .hold_test_import(&mut self.session.borrow_mut(), "assets/late.txt")
+    }
+
+    fn tick(&self) -> BackgroundWorkUpdate {
+        self.background.tick(
+            &mut self.session.borrow_mut(),
+            &self.render,
+            &self.thumbnails,
+            Instant::now(),
+        )
+    }
+
+    fn until(&self, mut ready: impl FnMut() -> bool) {
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while !ready() {
+            assert!(Instant::now() < deadline, "background work did not settle");
+            self.tick();
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
+    fn waiting(&self) -> bool {
+        self.session
+            .borrow()
+            .jobs()
+            .iter()
+            .any(|job| job.message == WAITING)
+    }
+}
+
+#[test]
+fn player_build_waits_for_import_and_packs_its_published_content() {
+    let fixture = Fixture::new();
+    let (entered_tx, entered_rx) = mpsc::channel();
+    let (finished_tx, finished_rx) = mpsc::channel();
+    let (release_build_tx, release_build_rx) = mpsc::channel();
+    fixture
+        .background
+        .set_platform_builder(Arc::new(ContentBuilder {
+            entered: entered_tx,
+            finished: finished_tx,
+            release: Mutex::new(release_build_rx),
+            target: fixture
+                .session
+                .borrow()
+                .project_import_service()
+                .unwrap()
+                .target()
+                .clone(),
+        }));
+    let release_import = fixture.hold_import();
+    let start =
+        fixture
+            .background
+            .start_player_build(&fixture.session, &EditorEvents::default(), false);
+    assert!(start.worker_started, "{}", start.result.message);
+    let mut entered_early = false;
+    fixture.until(|| {
+        entered_early |= entered_rx.try_recv().is_ok();
+        fixture.waiting() || entered_early
+    });
+    let early_result =
+        entered_early.then(|| finished_rx.recv_timeout(Duration::from_secs(30)).unwrap());
+    release_import.send(()).unwrap();
+    fixture.until(|| fixture.waiting() || early_result.is_some());
+    if !entered_early {
+        fixture.until(|| entered_rx.try_recv().is_ok());
+    }
+    let result =
+        early_result.unwrap_or_else(|| finished_rx.recv_timeout(Duration::from_secs(30)).unwrap());
+    std::fs::write(
+        fixture.temp.path().join("assets/during-build.txt"),
+        b"queued import",
+    )
+    .unwrap();
+    fixture
+        .background
+        .state
+        .borrow_mut()
+        .as_mut()
+        .unwrap()
+        .import_watcher
+        .as_mut()
+        .unwrap()
+        .queue_test_import("assets/during-build.txt");
+    let jobs_before = fixture.session.borrow().jobs().len();
+    fixture.tick();
+    let imports_deferred = fixture.session.borrow().jobs().len() == jobs_before;
+    let _ = release_build_tx.send(());
+    fixture.until(|| !fixture.background.is_building());
+    assert!(
+        result.is_ok(),
+        "build raced the editor importer: {result:?}"
+    );
+    assert!(
+        imports_deferred,
+        "new imports must wait until the build finishes"
+    );
+    let bytes = std::fs::read(fixture.temp.path().join("built.group")).unwrap();
+    let group = acacia_asset::AssetGroupV1::from_bytes(&bytes).unwrap();
+    let store = acacia_asset::ProjectImportStore::open(fixture.temp.path()).unwrap();
+    let asset = store.registry().lookup_by_path("assets/late.txt").unwrap();
+    assert_eq!(
+        group.encoded_asset(asset.id()).unwrap(),
+        b"imported content"
+    );
+    assert_eq!(
+        fixture
+            .session
+            .borrow()
+            .jobs()
+            .iter()
+            .find(|job| Some(job.id) == start.job_id)
+            .unwrap()
+            .status,
+        acacia_editor::session::EditorJobStatus::Succeeded,
+    );
+    fixture.until(|| {
+        fixture
+            .session
+            .borrow()
+            .assets()
+            .iter()
+            .any(|asset| asset.path == "assets/during-build.txt")
+    });
+    fixture.background.shutdown();
+}
+
+#[test]
+fn cancelling_a_build_while_waiting_releases_the_import_handoff() {
+    let fixture = Fixture::new();
+    let (entered_tx, entered_rx) = mpsc::channel();
+    let (finished_tx, _finished_rx) = mpsc::channel();
+    let (_release_build_tx, release_build_rx) = mpsc::channel();
+    fixture
+        .background
+        .set_platform_builder(Arc::new(ContentBuilder {
+            entered: entered_tx,
+            finished: finished_tx,
+            release: Mutex::new(release_build_rx),
+            target: fixture
+                .session
+                .borrow()
+                .project_import_service()
+                .unwrap()
+                .target()
+                .clone(),
+        }));
+    let release_import = fixture.hold_import();
+    let start =
+        fixture
+            .background
+            .start_player_build(&fixture.session, &EditorEvents::default(), false);
+    let job = start.job_id.unwrap();
+    fixture.until(|| fixture.waiting() || !fixture.background.is_building());
+    assert!(fixture.waiting(), "build must wait for the editor importer");
+    fixture
+        .background
+        .cancel_job(&mut fixture.session.borrow_mut(), job);
+    fixture.until(|| !fixture.background.is_building());
+    assert!(
+        entered_rx.try_recv().is_err(),
+        "cancelled wait launched the CLI"
+    );
+    assert_eq!(
+        fixture
+            .session
+            .borrow()
+            .jobs()
+            .iter()
+            .find(|entry| entry.id == job)
+            .unwrap()
+            .status,
+        acacia_editor::session::EditorJobStatus::Cancelled,
+    );
+    std::fs::write(
+        fixture.temp.path().join("assets/after-cancel.txt"),
+        b"still imports",
+    )
+    .unwrap();
+    release_import.send(()).unwrap();
+    fixture.until(|| {
+        fixture
+            .session
+            .borrow()
+            .assets()
+            .iter()
+            .any(|asset| asset.path == "assets/after-cancel.txt")
+    });
+    fixture.background.shutdown();
+}
+
+#[test]
+fn synchronous_player_build_drains_imports_and_keeps_their_asset_changes() {
+    let fixture = Fixture::new();
+    let (entered_tx, _entered_rx) = mpsc::channel();
+    let (finished_tx, finished_rx) = mpsc::channel();
+    let (release_build_tx, release_build_rx) = mpsc::channel();
+    fixture
+        .background
+        .set_platform_builder(Arc::new(ContentBuilder {
+            entered: entered_tx,
+            finished: finished_tx,
+            release: Mutex::new(release_build_rx),
+            target: fixture
+                .session
+                .borrow()
+                .project_import_service()
+                .unwrap()
+                .target()
+                .clone(),
+        }));
+    let release_import = fixture.hold_import();
+    let start =
+        fixture
+            .background
+            .start_player_build(&fixture.session, &EditorEvents::default(), false);
+    release_build_tx.send(()).unwrap();
+    release_import.send(()).unwrap();
+    let report = fixture
+        .background
+        .wait_player_build(&fixture.session, start.job_id.unwrap())
+        .unwrap();
+    let result = finished_rx.recv_timeout(Duration::from_secs(30)).unwrap();
+    assert!(result.is_ok(), "{result:?}");
+    assert_eq!(report.result, crate::builds::PlayerBuildResult::Succeeded);
+    let update = fixture.tick();
+    let store = acacia_asset::ProjectImportStore::open(fixture.temp.path()).unwrap();
+    let asset = store.registry().lookup_by_path("assets/late.txt").unwrap();
+    assert!(update.imported_assets.changed_ids().contains(&asset.id()));
+    fixture.background.shutdown();
+}

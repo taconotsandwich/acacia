@@ -1,5 +1,6 @@
 use acacia_editor::{
     presentation::build::{BuildActions, BuildPanel},
+    session::{EditorJobKind, EditorJobStatus},
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
@@ -148,6 +149,20 @@ impl Build {
         flag(commands, document, "build-enabled", actions.build);
         flag(commands, document, "build-run-enabled", actions.run);
         flag(commands, document, "build-running", workflow.is_building);
+        let status = snapshot
+            .jobs
+            .iter()
+            .rev()
+            .find(|job| {
+                matches!(&job.kind, EditorJobKind::Custom(kind) if kind == "PlatformBuild")
+                    && matches!(
+                        job.status,
+                        EditorJobStatus::Queued | EditorJobStatus::Running
+                    )
+                    && !job.message.is_empty()
+            })
+            .map_or("Build running in Tasks", |job| job.message.as_str());
+        text(commands, document, "build-status", status);
         if !actions.build {
             self.list.close();
         }

@@ -3,6 +3,9 @@ use crate::render_coordinator::VisibleRenderers;
 use acacia_console::{LogCollector, LogEntry, LogLevel, LogSource};
 use acacia_editor::recent::LauncherService;
 
+#[path = "background_work/build_imports.rs"]
+mod build_imports;
+
 /// A session whose recents live in `temp`, so a recents file on the machine
 /// running the tests cannot reach it.
 fn isolated_session(temp: &tempfile::TempDir) -> EditorSession {

@@ -37,6 +37,9 @@ pub(super) enum NativePluginBuildCompletion {
 }
 
 pub(super) enum PlatformBuildMessage {
+    Started {
+        job_id: EditorJobId,
+    },
     Line {
         job_id: EditorJobId,
         line: String,
@@ -157,14 +160,23 @@ pub(super) fn spawn_platform_build_thread(
     params: project::PlatformBuildParams,
     cancel: BuildCancelHandle,
     builder: std::sync::Arc<dyn PlatformBuilder>,
+    imports: Option<crate::import_watcher::BuildImportHandoff>,
 ) -> JoinHandle<()> {
     std::thread::spawn(move || {
         let line_tx = tx.clone();
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            if let Some(imports) = &imports {
+                imports.wait(&cancel)?;
+            }
+            if cancel.is_cancelled() {
+                return Err(project::PlatformBuildError::Cancelled);
+            }
+            let _ = tx.send(PlatformBuildMessage::Started { job_id });
             builder.run(&params, &cancel, &mut |line| {
                 let _ = line_tx.send(PlatformBuildMessage::Line { job_id, line });
             })
         }));
+        drop(imports);
         let result = result.unwrap_or(Err(project::PlatformBuildError::Failed { code: None }));
         let _ = tx.send(PlatformBuildMessage::Done { job_id, result });
     })

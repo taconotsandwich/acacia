@@ -156,9 +156,12 @@ impl BackgroundWorkCoordinator {
                         .borrow_mut()
                         .as_mut()
                         .map_or_else(shut_down, |state| {
-                            state
-                                .builds
-                                .start_platform(&mut session.borrow_mut(), build, run)
+                            state.builds.start_platform(
+                                &mut session.borrow_mut(),
+                                build,
+                                run,
+                                state.import_watcher.as_mut(),
+                            )
                         })
                 }
             },
@@ -222,12 +225,11 @@ impl BackgroundWorkCoordinator {
         session: &RefCell<EditorSession>,
         job_id: EditorJobId,
     ) -> Result<crate::builds::PlayerBuildReport, String> {
-        self.state
-            .borrow_mut()
-            .as_mut()
-            .ok_or("The build service has shut down")?
+        let mut owner = self.state.borrow_mut();
+        let state = owner.as_mut().ok_or("The build service has shut down")?;
+        state
             .builds
-            .wait_platform(session, job_id)
+            .wait_platform(session, job_id, state.import_watcher.as_mut())
     }
 
     #[cfg(test)]

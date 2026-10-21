@@ -129,6 +129,14 @@ impl BuildService {
         message: PlatformBuildMessage,
     ) {
         match message {
+            PlatformBuildMessage::Started { job_id } => {
+                if self.owns(job_id, BuildKind::Platform)
+                    && job_status(session, job_id) == Some(EditorJobStatus::Running)
+                {
+                    session.update_job_progress(job_id, 0, "Building player.");
+                    changed(update, &[EditorRefreshHint::Jobs]);
+                }
+            }
             PlatformBuildMessage::Line { job_id, line } => {
                 if self.owns(job_id, BuildKind::Platform)
                     && job_status(session, job_id) == Some(EditorJobStatus::Running)

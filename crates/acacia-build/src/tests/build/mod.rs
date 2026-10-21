@@ -30,6 +30,7 @@ mod command_control;
 mod editor_folder_documents;
 mod engine_paths_tests;
 mod host_config_tests;
+mod import_handoff;
 mod native_plugin_control;
 mod native_plugin_staging;
 

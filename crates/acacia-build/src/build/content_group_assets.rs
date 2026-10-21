@@ -144,7 +144,7 @@ pub(super) struct ImportOutputIndex {
 impl ImportOutputIndex {
     pub(super) fn load(project_root: &Path, target: &ImportTarget) -> Result<Self, CliError> {
         let store = ProjectImportStore::open(project_root)
-            .map_err(|error| CliError::Other(format!("failed to load import store: {error}")))?;
+            .map_err(super::import_lifetime::import_store_error)?;
         let manifest = store.manifest(target).ok_or_else(|| {
             CliError::Other(format!(
                 "failed to load import target '{}': missing",

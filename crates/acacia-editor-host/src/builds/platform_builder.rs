@@ -44,6 +44,7 @@ impl BuildService {
         &mut self,
         session: &RefCell<EditorSession>,
         job_id: EditorJobId,
+        mut imports: Option<&mut crate::import_watcher::ImportWatcher>,
     ) -> Result<PlayerBuildReport, String> {
         loop {
             if let Some(index) = self
@@ -56,7 +57,14 @@ impl BuildService {
             if !self.owns(job_id, BuildKind::Platform) {
                 return Err("The requested player build has no completion report".into());
             }
-            let message = self.platform_rx.recv().map_err(|error| error.to_string())?;
+            if let Some(watcher) = imports.as_mut() {
+                watcher.advance_build_handoff(&mut session.borrow_mut());
+            }
+            let message = match self.platform_rx.recv_timeout(Duration::from_millis(15)) {
+                Ok(message) => message,
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
+                Err(error) => return Err(error.to_string()),
+            };
             self.apply_platform_message(
                 &mut session.borrow_mut(),
                 &mut BuildCompletions::default(),
