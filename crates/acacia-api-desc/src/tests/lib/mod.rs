@@ -383,6 +383,7 @@ fn descriptor_rejects_a_help_url_that_is_not_absolute_http() {
     decoded.validate().unwrap();
 }
 #[test]
+#[cfg(feature = "authoring")]
 fn descriptor_accepts_a_named_editor_icon() {
     for icon in EditorIcons::ALL {
         let descriptor = transform_descriptor().with_icon(icon);
