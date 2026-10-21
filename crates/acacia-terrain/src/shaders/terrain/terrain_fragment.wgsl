@@ -323,8 +323,7 @@ fn apply_lod_overlay(albedo: vec3<f32>, lod_level: f32) -> vec3<f32> {
     return mix(albedo, tint, LOD_OVERLAY_TINT_RATIO);
 }
 
-@fragment
-fn fs_main(in: VertexOutput) -> GBufferOutput {
+fn terrain_surface(in: VertexOutput) -> GBufferOutput {
     let world_xz = in.world_position.xz;
     // Hole discard (spec §3 "Hole Mask" + §11 `TERRAIN_HOLES`). A
     // fragment lands on a hole when any of its enclosing cell's four
@@ -516,4 +515,9 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
     // negligible.
     out.albedo = vec4<f32>(apply_lod_overlay(blended_albedo, in.lod_level), 1.0);
     return out;
+}
+
+@fragment
+fn fs_main(in: VertexOutput) -> GBufferOutput {
+    return terrain_surface(in);
 }

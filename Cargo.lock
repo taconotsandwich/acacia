@@ -2649,6 +2649,7 @@ dependencies = [
  "acacia-image",
  "acacia-light3d",
  "acacia-loader",
+ "acacia-material",
  "acacia-node",
  "acacia-physics3d",
  "acacia-render",

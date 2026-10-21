@@ -54,6 +54,7 @@ pub const LIT_FORWARD: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/noise.wgsl"),
         include_pair!("shaders/common/lod_dither.wgsl"),
         include_pair!("shaders/light/types.wgsl"),
+        include_pair!("shaders/light/data.wgsl"),
     ],
     define_sets: &[
         &[],
@@ -99,8 +100,11 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/lod_dither.wgsl"),
         include_pair!("shaders/pbr/brdf.wgsl"),
         include_pair!("shaders/pbr/gbuffer_material.wgsl"),
+        include_pair!("shaders/pbr/surface.wgsl"),
+        include_pair!("shaders/pbr/forward_lighting.wgsl"),
         include_pair!("shaders/pbr/gbuffer_lighting.wgsl"),
         include_pair!("shaders/light/types.wgsl"),
+        include_pair!("shaders/light/data.wgsl"),
     ],
     define_sets: &[&[], &["LOD_CROSSFADE"], &["STORAGE_INSTANCES"]],
 };
@@ -139,6 +143,7 @@ pub const STYLIZED_FORWARD: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/noise.wgsl"),
         include_pair!("shaders/common/lod_dither.wgsl"),
         include_pair!("shaders/light/types.wgsl"),
+        include_pair!("shaders/light/data.wgsl"),
     ],
     define_sets: &[&[], &["LOD_CROSSFADE"]],
 };
@@ -151,6 +156,7 @@ pub const FORWARD_PLUS_CLUSTER: ShaderVariantSet = ShaderVariantSet {
     includes: &[
         include_pair!("shaders/common/uniforms.wgsl"),
         include_pair!("shaders/light/types.wgsl"),
+        include_pair!("shaders/light/data.wgsl"),
     ],
     define_sets: &[&[]],
 };

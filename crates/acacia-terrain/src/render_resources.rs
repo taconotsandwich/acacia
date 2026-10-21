@@ -43,6 +43,7 @@ use crate::pipeline::{
 /// [`prepare_terrain_render_resources_system`]; render features pull
 /// it out as a `Resource` and bind the pipelines / BGLs directly.
 pub struct TerrainRenderResources {
+    pub(crate) forward: crate::forward::TerrainForwardPipeline,
     pub gbuffer_shader: ShaderModule,
     pub shadow_shader: ShaderModule,
     pub debug_shader: ShaderModule,
@@ -104,6 +105,7 @@ impl TerrainRenderResources {
         shaders: &ShaderLibrary,
         settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
+        let forward = crate::forward::TerrainForwardPipeline::new(gpu, shaders)?;
         let gbuffer_shader = compile_gbuffer_shader(gpu, shaders)?;
         let shadow_shader = compile_shadow_shader(gpu, shaders)?;
         let debug_shader = compile_debug_shader(gpu, shaders)?;
@@ -143,6 +145,7 @@ impl TerrainRenderResources {
         let view = StreamedBuffer::new("acacia.terrain.view_uniform", BufferUsages::UNIFORM);
         let view_bind_group = stream_view_uniform(gpu, &view, &view_bgl, &ViewUniform::zeroed())?;
         Ok(Self {
+            forward,
             gbuffer_shader,
             shadow_shader,
             debug_shader,

@@ -48,6 +48,10 @@ pub struct TerrainRenderPlugin;
 impl Plugin for TerrainRenderPlugin {
     fn build(&self, app: &mut App) {
         if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
+            insert_feature_in_canonical_order(
+                pipeline,
+                Box::new(crate::forward::TerrainForwardFeature),
+            );
             // Among the passes that write the G-buffer, before the ones that
             // read it.
             insert_feature_in_canonical_order(pipeline, Box::new(TerrainGBufferFeature));

@@ -10,6 +10,7 @@
 
 #import "gbuffer_material.wgsl"
 #import "gbuffer_lighting.wgsl"
+#import "forward_lighting.wgsl"
 
 @fragment
 fn fs_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> GBufferOutput {
@@ -72,12 +73,7 @@ fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     }
     alpha_discard(surface);
 
-    let view_dir = normalize(camera.camera_position - in.world_position);
-    var color = vec3<f32>(0.03) * surface.base_color.rgb * surface.occlusion;
-
-    for (var i = 0u; i < light_buffer.count; i = i + 1u) {
-        color = color + pbr_light(surface, light_buffer.lights[i], view_dir, in.world_position);
-    }
+    let color = pbr_forward_lighting(surface, in.world_position, camera.camera_position);
 
     // Authored emissive is display-referred, so it undoes the camera's
     // exposure as the deferred lighting pass does.

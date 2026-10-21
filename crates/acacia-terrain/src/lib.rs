@@ -80,6 +80,8 @@ pub mod debug;
 #[cfg(feature = "ffi")]
 pub mod ffi;
 #[cfg(feature = "runtime-render")]
+mod forward;
+#[cfg(feature = "runtime-render")]
 pub mod gpu_storage;
 #[cfg(feature = "runtime-render")]
 pub mod grid_mesh;
@@ -276,6 +278,12 @@ pub const TERRAIN_DEBUG_WGSL: &str = concat!(
     )),
 );
 
+#[cfg(feature = "shader-authoring")]
+const TERRAIN_FORWARD_WGSL: &str = include_str!(concat!(
+    env!("OUT_DIR"),
+    "/shaders/terrain/terrain_forward.wgsl"
+));
+
 /// Every WGSL module this crate feeds to wgpu, as statically enumerable
 /// shader variant sets.
 ///
@@ -291,6 +299,69 @@ pub const TERRAIN_DEBUG_WGSL: &str = concat!(
 /// source.
 #[cfg(feature = "shader-authoring")]
 pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
+    acacia_shader::ShaderVariantSet {
+        name: "terrain_forward",
+        root_path: "shaders/terrain/terrain_forward.wgsl",
+        root_source: TERRAIN_FORWARD_WGSL,
+        includes: &[
+            (
+                "shaders/light/data.wgsl",
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/light/data.wgsl")),
+            ),
+            (
+                "shaders/pbr/surface.wgsl",
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/pbr/surface.wgsl")),
+            ),
+            (
+                "shaders/pbr/brdf.wgsl",
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/pbr/brdf.wgsl")),
+            ),
+            (
+                "shaders/pbr/gbuffer_lighting.wgsl",
+                include_str!(concat!(
+                    env!("OUT_DIR"),
+                    "/shaders/pbr/gbuffer_lighting.wgsl"
+                )),
+            ),
+            (
+                "shaders/pbr/forward_lighting.wgsl",
+                include_str!(concat!(
+                    env!("OUT_DIR"),
+                    "/shaders/pbr/forward_lighting.wgsl"
+                )),
+            ),
+            (
+                "shaders/common/math.wgsl",
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/common/math.wgsl")),
+            ),
+            (
+                "shaders/common/constants.wgsl",
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/common/constants.wgsl")),
+            ),
+            (
+                "shaders/terrain/terrain_common.wgsl",
+                include_str!(concat!(
+                    env!("OUT_DIR"),
+                    "/shaders/terrain/terrain_common.wgsl"
+                )),
+            ),
+            (
+                "shaders/terrain/terrain_vertex.wgsl",
+                include_str!(concat!(
+                    env!("OUT_DIR"),
+                    "/shaders/terrain/terrain_vertex.wgsl"
+                )),
+            ),
+            (
+                "shaders/terrain/terrain_fragment.wgsl",
+                include_str!(concat!(
+                    env!("OUT_DIR"),
+                    "/shaders/terrain/terrain_fragment.wgsl"
+                )),
+            ),
+        ],
+        define_sets: &[&[]],
+    },
     acacia_shader::ShaderVariantSet {
         name: "terrain_gbuffer",
         root_path: "terrain/terrain_gbuffer.wgsl",

@@ -286,7 +286,25 @@ fn add_grey_floor(app: &mut App) {
 /// `extra` draws, lit by a directional light turned by `rotation` from
 /// shining along +z.
 fn lit_below_middle(gpu: &GpuDevice, extra: Extra, rotation: Quat) -> [u8; 4] {
-    let (mut app, target, _, _) = world_space_app(gpu, 1, glowing_blue(), extra);
+    lit_below_middle_on_path(gpu, extra, rotation, 2, 1)
+}
+
+fn lit_below_middle_on_path(
+    gpu: &GpuDevice,
+    extra: Extra,
+    rotation: Quat,
+    path: i64,
+    sample_count: u32,
+) -> [u8; 4] {
+    let (mut app, target, _, _) = world_space_app(gpu, sample_count, glowing_blue(), extra);
+    let config = acacia_render::config::PipelineConfig {
+        asset_type: Some("AcaciaRendererAsset3D".into()),
+        rendering_path: Some(path),
+        isometric_angle: None,
+        features: Vec::new(),
+    };
+    acacia_render::config::apply_authored_pipeline(&mut app.world, &config)
+        .expect("the terrain's authored renderer applies");
     app.world
         .register_component::<DirectionalLight3D>("DirectionalLight3D");
     let sun = app.world.spawn();
@@ -339,5 +357,32 @@ fn the_deferred_path_lights_the_terrain_as_a_mesh_of_its_surface() {
             terrain.iter().zip(floor).all(|(t, f)| t.abs_diff(f) <= 2),
             "lit {light}, got {terrain:?}, want the floor's {floor:?}"
         );
+    }
+}
+
+#[test]
+fn a_forward_camera_lights_the_terrain_as_a_mesh_of_its_surface() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for path in [0, 1] {
+        for samples in [1, 4] {
+            for angle in [FRAC_PI_2, FRAC_PI_6] {
+                let rotation = Quat::from_rotation_x(angle);
+                let terrain = lit_below_middle_on_path(&gpu, TERRAIN, rotation, path, samples);
+                let floor = lit_below_middle_on_path(&gpu, GREY_FLOOR, rotation, path, samples);
+                assert!(
+                    floor[0].abs_diff(floor[1]) <= 1
+                        && floor[1].abs_diff(floor[2]) <= 1
+                        && floor[0] >= 64
+                        && floor[3] == 255,
+                    "path {path}, {samples} samples: want a lit grey floor, got {floor:?}"
+                );
+                assert!(
+                    terrain.iter().zip(floor).all(|(t, f)| t.abs_diff(f) <= 3),
+                    "path {path}, {samples} samples, angle {angle}: got {terrain:?}, want the forward floor's {floor:?}"
+                );
+            }
+        }
     }
 }
