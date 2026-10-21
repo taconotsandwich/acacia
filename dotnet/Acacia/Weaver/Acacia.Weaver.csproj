@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Acacia.Weaver</AssemblyName>
     <RootNamespace>Acacia.Weaver</RootNamespace>
-    <DefineConstants>$(DefineConstants);ACACIA_TOOLING</DefineConstants>
+    <DefineConstants>$(DefineConstants);ACACIA_EDITOR_ICONS_TOOLING</DefineConstants>
     <!-- The weaver never ships inside a game; it is host tooling that rewrites
          other assemblies. A deterministic build keeps the tool binary itself
          reproducible, matching the byte-identical guarantee it makes about the

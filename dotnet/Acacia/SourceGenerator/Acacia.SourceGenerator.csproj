@@ -5,7 +5,7 @@
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     <Nullable>enable</Nullable>
     <LangVersion>9.0</LangVersion>
-    <DefineConstants>$(DefineConstants);ACACIA_TOOLING</DefineConstants>
+    <DefineConstants>$(DefineConstants);ACACIA_EDITOR_ICONS_TOOLING</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Engine/EditorIcons.cs" Link="EditorIcons.cs" />
