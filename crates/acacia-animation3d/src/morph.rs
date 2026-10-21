@@ -86,6 +86,7 @@ impl AssetLoader for MorphTargetLoader {
 #[derive(Debug, Clone, Component, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.animation.MorphTargetRef",
+    icon = acacia_node::EditorIcons::ADJUSTMENTS_HORIZONTAL,
     category = Animation,
     dimension = Requires3D
 )]
@@ -107,6 +108,7 @@ pub struct MorphTrack {
 #[derive(Debug, Clone, Component, Serialize, Deserialize, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.animation.MorphWeights",
+    icon = acacia_node::EditorIcons::ADJUSTMENTS_HORIZONTAL,
     category = Animation,
     classification = hidden_serializable,
     dimension = Requires3D

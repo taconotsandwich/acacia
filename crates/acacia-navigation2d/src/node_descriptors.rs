@@ -29,6 +29,7 @@ pub fn register_nav_mesh_surface_2d_descriptor(registry: &mut NodeComponentRegis
         "NavMeshSurface2D",
         navigation2d_descriptor(
             "NavMeshSurface2D",
+            desc::EditorIcons::MAP,
             vec![
                 field(
                     "agent_type_ids",
@@ -53,6 +54,7 @@ pub fn register_nav_mesh_agent_2d_descriptor(registry: &mut NodeComponentRegistr
         "NavMeshAgent2D",
         navigation2d_descriptor(
             "NavMeshAgent2D",
+            desc::EditorIcons::MAP_PIN,
             vec![
                 field("agent_type_id", "Agent Type ID", desc::FieldType::U32),
                 field_with_range!("speed", "Speed", desc::FieldType::F32, 0.0, 20.0),
@@ -101,6 +103,7 @@ pub fn register_nav_mesh_obstacle_2d_descriptor(registry: &mut NodeComponentRegi
         "NavMeshObstacle2D",
         navigation2d_descriptor(
             "NavMeshObstacle2D",
+            desc::EditorIcons::NO_SYMBOL,
             vec![
                 field(
                     "shape",
@@ -127,6 +130,7 @@ pub fn register_nav_mesh_obstacle_2d_descriptor(registry: &mut NodeComponentRegi
 
 fn navigation2d_descriptor(
     name: &'static str,
+    icon: &'static str,
     fields: Vec<desc::FieldDescriptor>,
 ) -> desc::ComponentDescriptor {
     let mut descriptor = desc::component_descriptor!(
@@ -136,7 +140,8 @@ fn navigation2d_descriptor(
         desc::ComponentCategory::Custom("navigation".to_string()),
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Requires2D,
-    );
+    )
+    .with_icon(icon);
     descriptor.fields = fields;
     descriptor
 }

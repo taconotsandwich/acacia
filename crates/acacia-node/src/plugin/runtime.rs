@@ -70,6 +70,7 @@ macro_rules! transform_descriptor {
             desc::ComponentClassification::$classification(),
             desc::ComponentDimension::$dimension,
         )
+        .with_icon(desc::EditorIcons::ARROWS_POINTING_OUT)
     };
 }
 

@@ -24,7 +24,8 @@ pub fn register_text_renderer_descriptor(registry: &mut NodeComponentRegistry) {
         desc::ComponentCategory::Ui,
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Any,
-    );
+    )
+    .with_icon(desc::EditorIcons::DOCUMENT_TEXT);
     descriptor.fields = vec![
         desc::field_descriptor!("Text", "Text", desc::FieldType::String),
         desc::field_descriptor!(

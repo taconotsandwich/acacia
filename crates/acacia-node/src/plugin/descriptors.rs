@@ -47,7 +47,8 @@ pub fn register_render_layers_node_descriptor(registry: &mut NodeComponentRegist
         desc::ComponentCategory::Core,
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Any,
-    );
+    )
+    .with_icon(desc::EditorIcons::SQUARE_2_STACK);
     let mask_field = desc::field_descriptor!("mask", "Mask", desc::FieldType::U32);
     #[cfg(feature = "authoring")]
     let mask_field = {
@@ -105,7 +106,8 @@ pub(crate) fn register_disabled_node_descriptor(registry: &mut NodeComponentRegi
         desc::ComponentCategory::Custom("node".to_string()),
         desc::ComponentClassification::hidden_serializable(),
         desc::ComponentDimension::Any,
-    );
+    )
+    .with_icon(desc::EditorIcons::NO_SYMBOL);
     let descriptor = NodeComponentDescriptor::with_component_descriptor(
         "acacia.core.Disabled",
         component_descriptor,

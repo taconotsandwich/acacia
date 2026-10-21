@@ -59,10 +59,16 @@ impl DescriptorFieldGroup for ParallaxScrollKeys {
 }
 
 pub fn register_ysort_descriptor(registry: &mut NodeComponentRegistry) {
-    register_marker(registry, "YSort", "acacia.render2d.YSort", |w, e| {
-        w.add_component(e, YSort);
-        Ok(())
-    });
+    register_marker(
+        registry,
+        "YSort",
+        "acacia.render2d.YSort",
+        desc::EditorIcons::BARS_ARROW_DOWN,
+        |w, e| {
+            w.add_component(e, YSort);
+            Ok(())
+        },
+    );
 }
 
 pub fn register_isometric_sort_descriptor(registry: &mut NodeComponentRegistry) {
@@ -70,6 +76,7 @@ pub fn register_isometric_sort_descriptor(registry: &mut NodeComponentRegistry) 
         registry,
         "IsometricSort",
         "acacia.render2d.IsometricSort",
+        desc::EditorIcons::SQUARES_2X2,
         |w, e| {
             w.add_component(e, IsometricSort);
             Ok(())
@@ -89,6 +96,7 @@ fn register_marker(
     registry: &mut NodeComponentRegistry,
     schema_name: &'static str,
     descriptor_key: &'static str,
+    icon: &'static str,
     add_component: fn(&mut acacia_ecs::World, acacia_core::Entity) -> Result<(), NodeError>,
 ) {
     if registry.get_by_name(schema_name).is_some() {
@@ -135,7 +143,8 @@ fn register_marker(
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Requires2D,
-    );
+    )
+    .with_icon(icon);
 
     let descriptor = NodeComponentDescriptor::with_component_descriptor(
         schema_name,

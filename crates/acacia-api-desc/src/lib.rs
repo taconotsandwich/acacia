@@ -23,10 +23,12 @@ extern crate alloc;
 extern crate std;
 
 mod component;
+mod editor_icons;
 mod field;
 mod identity;
 
 pub use component::*;
+pub use editor_icons::EditorIcons;
 pub use field::*;
 pub use identity::*;
 

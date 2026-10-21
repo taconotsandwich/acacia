@@ -45,6 +45,7 @@ pub const DEFAULT_ZOOM: f32 = 1.0;
 )]
 #[node_component(
     key = "acacia.render2d.Camera2D",
+    icon = acacia_node::EditorIcons::CAMERA,
     category = Rendering,
     dimension = Requires2D
 )]

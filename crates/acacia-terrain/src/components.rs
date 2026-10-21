@@ -51,6 +51,7 @@ use crate::data::{TerrainData, TileData};
 )]
 #[node_component(
     key = "acacia.terrain.TerrainStreamingSource",
+    icon = acacia_node::EditorIcons::SIGNAL,
     category = Custom("terrain".to_string()),
     dimension = Requires3D
 )]
@@ -70,6 +71,7 @@ pub struct TerrainStreamingSource {}
 #[derive(Debug, Clone, Component, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.terrain.Terrain3D",
+    icon = acacia_node::EditorIcons::MAP,
     category = Rendering,
     dimension = Requires3D
 )]

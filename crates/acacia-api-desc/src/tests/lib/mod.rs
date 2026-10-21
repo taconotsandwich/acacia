@@ -382,3 +382,26 @@ fn descriptor_rejects_a_help_url_that_is_not_absolute_http() {
     let decoded: ComponentDescriptor = serde_json::from_value(json).unwrap();
     decoded.validate().unwrap();
 }
+#[test]
+fn descriptor_accepts_a_named_editor_icon() {
+    for icon in EditorIcons::ALL {
+        let descriptor = transform_descriptor().with_icon(icon);
+        descriptor.validate().unwrap();
+        let encoded = serde_json::to_value(&descriptor).unwrap();
+        assert_eq!(encoded["icon"], *icon);
+        let name = EditorIcons::name(icon).unwrap();
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../acacia-editor-app/assets/ui/icons")
+            .join(format!("{name}.png"));
+        let png = std::fs::read(path).unwrap();
+        assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
+        assert_eq!(&png[16..24], &[0, 0, 0, 64, 0, 0, 0, 64]);
+        assert_eq!(&png[24..26], &[8, 6], "{name} must be 8-bit RGBA");
+    }
+    let invalid = transform_descriptor().with_icon("editor:unknown");
+    assert!(invalid
+        .validate()
+        .unwrap_err()
+        .to_string()
+        .contains("unknown editor icon"));
+}

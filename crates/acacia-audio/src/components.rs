@@ -69,6 +69,7 @@ impl AudioSourceSettings {
     derive(acacia_node::NodeComponent),
     node_component(
         key = "acacia.audio.AudioSource3D",
+        icon = acacia_node::EditorIcons::MUSICAL_NOTE,
         category = Audio,
         dimension = Requires3D
     )
@@ -102,6 +103,7 @@ impl std::ops::DerefMut for AudioSource3D {
     derive(acacia_node::NodeComponent),
     node_component(
         key = "acacia.audio.AudioSource2D",
+        icon = acacia_node::EditorIcons::MUSICAL_NOTE,
         category = Audio,
         dimension = Requires2D
     )
@@ -165,6 +167,7 @@ impl AudioSourceComponent for AudioSource2D {
     derive(acacia_node::NodeComponent),
     node_component(
         key = "acacia.audio.AudioListener3D",
+        icon = acacia_node::EditorIcons::SPEAKER_WAVE,
         category = Audio,
         dimension = Requires3D
     )
@@ -194,6 +197,7 @@ impl Default for AudioListener3D {
     derive(acacia_node::NodeComponent),
     node_component(
         key = "acacia.audio.AudioListener2D",
+        icon = acacia_node::EditorIcons::SPEAKER_WAVE,
         category = Audio,
         dimension = Requires2D
     )

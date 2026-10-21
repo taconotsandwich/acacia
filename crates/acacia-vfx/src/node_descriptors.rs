@@ -71,6 +71,7 @@ pub fn register_particle_system_2d_descriptors(registry: &mut NodeComponentRegis
 /// How one particle system component appears to node files and the editor.
 struct SystemDescriptor {
     name: &'static str,
+    icon: &'static str,
     key: &'static str,
     /// The component group of the dimension's particle systems: the key a
     /// reference to the parent type (`ParticleSystem3D`) names, which either
@@ -82,6 +83,7 @@ struct SystemDescriptor {
 #[cfg(feature = "particles3d")]
 const CPU_3D: SystemDescriptor = SystemDescriptor {
     name: "CpuParticleSystem3D",
+    icon: desc::EditorIcons::SPARKLES,
     key: "acacia.particles3d.CpuParticleSystem3D",
     group: "acacia.particles3d.ParticleSystem3D",
     dimension: desc::ComponentDimension::Requires3D,
@@ -90,6 +92,7 @@ const CPU_3D: SystemDescriptor = SystemDescriptor {
 #[cfg(feature = "particles3d")]
 const GPU_3D: SystemDescriptor = SystemDescriptor {
     name: "GpuParticleSystem3D",
+    icon: desc::EditorIcons::SPARKLES,
     key: "acacia.particles3d.GpuParticleSystem3D",
     group: "acacia.particles3d.ParticleSystem3D",
     dimension: desc::ComponentDimension::Requires3D,
@@ -98,6 +101,7 @@ const GPU_3D: SystemDescriptor = SystemDescriptor {
 #[cfg(feature = "particles2d")]
 const CPU_2D: SystemDescriptor = SystemDescriptor {
     name: "CpuParticleSystem2D",
+    icon: desc::EditorIcons::SPARKLES,
     key: "acacia.particles2d.CpuParticleSystem2D",
     group: "acacia.particles2d.ParticleSystem2D",
     dimension: desc::ComponentDimension::Requires2D,
@@ -106,6 +110,7 @@ const CPU_2D: SystemDescriptor = SystemDescriptor {
 #[cfg(feature = "particles2d")]
 const GPU_2D: SystemDescriptor = SystemDescriptor {
     name: "GpuParticleSystem2D",
+    icon: desc::EditorIcons::SPARKLES,
     key: "acacia.particles2d.GpuParticleSystem2D",
     group: "acacia.particles2d.ParticleSystem2D",
     dimension: desc::ComponentDimension::Requires2D,
@@ -176,7 +181,8 @@ fn vfx_descriptor(
         desc::ComponentCategory::Custom("vfx".to_string()),
         desc::ComponentClassification::authoring(),
         system.dimension,
-    );
+    )
+    .with_icon(system.icon);
     descriptor.fields = fields;
     descriptor.in_group(desc::DescriptorKey::new(system.group).unwrap())
 }

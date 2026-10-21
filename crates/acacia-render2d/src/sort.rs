@@ -48,6 +48,7 @@ pub struct IsometricSort;
 )]
 #[node_component(
     key = "acacia.render2d.ParallaxLayer",
+    icon = acacia_node::EditorIcons::SQUARE_2_STACK,
     category = Rendering,
     dimension = Requires2D
 )]

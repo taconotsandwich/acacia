@@ -26,6 +26,7 @@ use crate::clip::AnimationClip2D;
 #[derive(Debug, Clone, acacia_node::NodeComponent, Component)]
 #[node_component(
     key = "acacia.animation.Animator2D",
+    icon = acacia_node::EditorIcons::FILM,
     category = Rendering,
     dimension = Requires2D
 )]

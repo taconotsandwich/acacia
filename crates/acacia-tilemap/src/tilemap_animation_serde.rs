@@ -79,7 +79,8 @@ pub fn register_tilemap_animator_descriptor(registry: &mut NodeComponentRegistry
             desc::ComponentCategory::Rendering,
             desc::ComponentClassification::authoring(),
             desc::ComponentDimension::Requires2D,
-        );
+        )
+        .with_icon(desc::EditorIcons::FILM);
         descriptor.fields.push(desc::field_descriptor!(
             "Clip",
             "Clip",
