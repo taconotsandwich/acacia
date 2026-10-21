@@ -2,7 +2,10 @@ use super::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, Edit
 use crate::play::LiveNodeEdit;
 use crate::presentation::asset_structure::AssetStructurePanel;
 use crate::presentation::inspector::{InspectorPanel, InspectorRow};
-use crate::state::{ComponentArrayOp, ConsoleEntry, EditorState, EditorStateError};
+use crate::state::{
+    component_descriptor_matches_name, ComponentArrayOp, ConsoleEntry, EditorState,
+    EditorStateError,
+};
 
 pub enum InspectorFieldEdit<'a> {
     Value(&'a str),
@@ -71,6 +74,28 @@ impl EditorSession {
         if self.is_running_only_node(node) {
             return self.act_on_running_node(node, action);
         }
+        let section_name = match &action {
+            InspectorNodeAction::SetSectionEnabled { section, .. }
+                if !section.starts_with("script:") =>
+            {
+                self.workspace
+                    .state
+                    .component_manifest()
+                    .and_then(|manifest| {
+                        manifest.components.iter().find(|descriptor| {
+                            component_descriptor_matches_name(descriptor, section)
+                        })
+                    })
+                    .map(|descriptor| descriptor.name.clone())
+            }
+            _ => None,
+        };
+        let action = match (action, section_name.as_deref()) {
+            (InspectorNodeAction::SetSectionEnabled { enabled, .. }, Some(section)) => {
+                InspectorNodeAction::SetSectionEnabled { section, enabled }
+            }
+            (action, _) => action,
+        };
         let named = named_live_edit(&action);
         self.acting_on_game(node, named, |session| match action {
             InspectorNodeAction::AttachComponent(component) => {
