@@ -26,6 +26,7 @@ pub struct RenderOutputDescriptor {
     pub color_clear: Option<acacia_gpu::api::Color>,
     pub clear_depth: bool,
     pub draws_sky: bool,
+    pub environment_effects: crate::camera::EnvironmentEffects,
     /// Multiplier applied to scene-referred luminance before tone mapping.
     /// Cameras without photometric exposure use `1.0`.
     pub exposure_multiplier: f32,
@@ -52,6 +53,7 @@ impl Default for RenderOutputDescriptor {
             color_clear: Some(acacia_gpu::api::Color::BLACK),
             clear_depth: true,
             draws_sky: false,
+            environment_effects: crate::camera::EnvironmentEffects::ALL,
             exposure_multiplier: 1.0,
             target_texture: None,
             view: None,
@@ -264,6 +266,11 @@ impl RenderPipelineFrame<'_> {
         } else {
             self.graph.set_color_load();
         }
+        // Local attachments belong to this camera even when its final output
+        // loads neighboring viewports. Do not load another camera's pooled HDR.
+        self.graph.owned_color_clear = output
+            .color_clear
+            .map(|color| scene_referred_clear(color, output.exposure_multiplier));
         self.graph.set_depth_clear(output.clear_depth);
         self.graph
             .import_texture(self.frame_target.output_resource(), output_texture);
@@ -273,6 +280,7 @@ impl RenderPipelineFrame<'_> {
             clears_color: color_clear.is_some(),
             clears_depth: output.clear_depth,
             draws_sky: output.draws_sky,
+            environment_effects: output.environment_effects,
             exposure_multiplier: output.exposure_multiplier,
             capture: output.capture,
         });

@@ -118,6 +118,18 @@ impl RenderFeature for SkyFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
+        if !world
+            .get_resource::<CurrentRenderCameraOutput>()
+            .is_some_and(|output| {
+                output.draws_sky
+                    && output
+                        .environment_effects
+                        .contains(acacia_render::EnvironmentEffects::SKY)
+            })
+        {
+            return;
+        }
+
         let hdr_format = world
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)

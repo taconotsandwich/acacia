@@ -409,3 +409,5 @@ impl Catalog for ProjectCatalog {
         &self.0
     }
 }
+
+mod environment_effects;

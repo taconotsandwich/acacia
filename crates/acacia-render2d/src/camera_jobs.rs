@@ -86,6 +86,7 @@ pub(crate) fn camera2d_render_output(
         }),
         clear_depth: clear_mode != CameraClearMode::DontClear,
         draws_sky: false,
+        environment_effects: acacia_render::camera::EnvironmentEffects::NONE,
         exposure_multiplier: 1.0,
         target_texture: planned.target_texture,
         view: Some(view),

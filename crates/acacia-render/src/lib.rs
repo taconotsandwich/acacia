@@ -84,8 +84,5 @@ use acacia_gpu as gpu;
 #[path = "../../acacia-gpu/src/tests/timestamp_query/support.rs"]
 mod timestamp_test_support;
 
-mod zones;
-pub use zones::{CurrentRenderZones, ZonePoint};
-
-mod capture;
-pub use capture::SCENE_COLOR_GRAPH_TEXTURE;
+pub mod environment_effects;
+pub use environment_effects::EnvironmentEffects;

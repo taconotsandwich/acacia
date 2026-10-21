@@ -34,6 +34,7 @@ fn camera_output(exposure_multiplier: f32) -> CurrentRenderCameraOutput {
         clears_color: true,
         clears_depth: true,
         draws_sky: false,
+        environment_effects: crate::camera::EnvironmentEffects::ALL,
         exposure_multiplier,
         capture: false,
     }

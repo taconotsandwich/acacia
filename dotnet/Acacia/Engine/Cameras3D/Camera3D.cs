@@ -44,6 +44,7 @@ public sealed partial class Camera3D : Component3D
         ZoneLayers = uint.MaxValue,
         ProjectionType = ProjectionType.Perspective,
         ClearMode = CameraClearMode.Sky,
+        EnvironmentEffects = (byte)global::Acacia.Engine.Cameras3D.EnvironmentEffects.All,
         RenderType = CameraRenderType.Base,
         ExposureMode = ExposureMode.Fixed,
     };
@@ -231,6 +232,17 @@ public sealed partial class Camera3D : Component3D
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
             unsafe { var data = ReadNativeCamera(); data.ProjectionType = value; WriteNativeCamera(data); }
+        }
+    }
+
+    public EnvironmentEffects EnvironmentEffects
+    {
+        get { unsafe { return (EnvironmentEffects)ReadNativeCamera().EnvironmentEffects; } }
+        set
+        {
+            if (((byte)value & ~(byte)global::Acacia.Engine.Cameras3D.EnvironmentEffects.All) != 0)
+                throw new ArgumentOutOfRangeException(nameof(value));
+            unsafe { var data = ReadNativeCamera(); data.EnvironmentEffects = (byte)value; WriteNativeCamera(data); }
         }
     }
 

@@ -19,22 +19,14 @@
             std::mem::offset_of!(FfiCamera3D, exposure_compensation),
             56
         );
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_sensor_height), 60);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_aperture), 64);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_focus_distance), 68);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_blade_rotation), 72);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, shutter_time), 76);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, iso), 80);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, priority), 84);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, target_texture), 88);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, culling_mask), 96);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_blade_count), 100);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, zone_layers), 104);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, projection_type), 108);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_mode), 109);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, render_type), 110);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, exposure_mode), 111);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, renderer_id), 112);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, priority), 60);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, target_texture), 64);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, culling_mask), 72);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, projection_type), 76);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_mode), 77);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, render_type), 78);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, environment_effects), 79);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, renderer_id), 80);
     }
 
     #[test]
@@ -74,7 +66,7 @@
             exposure_mode: FfiExposureMode::PHYSICAL,
             target_texture: 99,
             culling_mask: 0b101,
-            zone_layers: 0b1010,
+            environment_effects: acacia_render::EnvironmentEffects::ALL.bits(),
             renderer_id: [0x33; 16],
         };
 
@@ -578,3 +570,25 @@
     }
 
     // --- Picking ray + world-units depth semantics ---
+
+
+#[test]
+fn camera_environment_masks_round_trip_and_reject_unknown_bits_atomically() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+    let entity = acacia_entity_create();
+    for bits in 0..=acacia_render::EnvironmentEffects::ALL.bits() {
+        let data = FfiCamera3D { environment_effects: bits, ..FfiCamera3D::default() };
+        assert_eq!(unsafe { acacia_camera3d_set(entity, &data) }, StatusCode::Ok);
+        assert_eq!(get_cam(entity).environment_effects, bits);
+        assert_eq!(world.get_component::<acacia_render3d::Camera3D>(entity.into()).unwrap().environment_effects.bits(), bits);
+    }
+    for bits in [16, 128, 255] {
+        let data = FfiCamera3D { environment_effects: bits, priority: 123, ..FfiCamera3D::default() };
+        assert_eq!(unsafe { acacia_camera3d_set(entity, &data) }, StatusCode::InvalidArgument);
+        let unchanged = get_cam(entity);
+        assert_eq!(unchanged.environment_effects, acacia_render::EnvironmentEffects::ALL.bits());
+        assert_eq!(unchanged.priority, 0);
+    }
+    clear_world_ptr();
+}

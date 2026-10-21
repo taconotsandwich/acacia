@@ -234,6 +234,7 @@ fn current_camera_output_state_tracks_skybox_clear() {
         clears_color: true,
         clears_depth: true,
         draws_sky: true,
+        environment_effects: acacia_render::camera::EnvironmentEffects::ALL,
         exposure_multiplier: 1.0,
         capture: false,
     };

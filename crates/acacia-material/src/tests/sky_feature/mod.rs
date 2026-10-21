@@ -40,7 +40,15 @@ fn pipeline_validates_with_skybox() {
 #[test]
 fn frame_graph_compiles_with_skybox() {
     let mut graph = RenderGraph::new(1920, 1080);
-    let world = World::new();
+    let mut world = World::new();
+    world.insert_resource(CurrentRenderCameraOutput {
+        clear_mode: acacia_render::camera::CameraClearMode::Sky,
+        clears_color: true,
+        clears_depth: true,
+        draws_sky: true,
+        environment_effects: acacia_render::EnvironmentEffects::ALL,
+        exposure_multiplier: 1.0,
+    });
 
     crate::features::OpaqueUnlitFeature.build(&mut graph, &world);
     SkyFeature::default().build(&mut graph, &world);
@@ -109,5 +117,33 @@ fn authored_sky_quality_has_matching_defaults_and_rejects_invalid_settings() {
         ("luminance", Value::Float(1.0)),
     ] {
         assert!(SkyFeature::from_settings(&Table::from([(key.into(), value)])).is_err());
+    }
+}
+
+#[test]
+fn disabled_sky_is_absent_from_the_camera_graph() {
+    use acacia_render::EnvironmentEffects;
+    for mask in [
+        EnvironmentEffects::ALL,
+        EnvironmentEffects::NONE,
+        EnvironmentEffects::FOG,
+    ] {
+        let mut world = World::new();
+        world.insert_resource(CurrentRenderCameraOutput {
+            clear_mode: acacia_render::camera::CameraClearMode::Sky,
+            clears_color: true,
+            clears_depth: true,
+            draws_sky: true,
+            environment_effects: mask,
+            exposure_multiplier: 1.0,
+        });
+        let mut graph = RenderGraph::new(32, 32);
+        crate::features::OpaqueUnlitFeature.build(&mut graph, &world);
+        let before = graph.pass_count();
+        SkyFeature::default().build(&mut graph, &world);
+        assert_eq!(
+            graph.pass_count(),
+            before + usize::from(mask.contains(EnvironmentEffects::SKY))
+        );
     }
 }

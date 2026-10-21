@@ -459,6 +459,7 @@ pub struct CurrentRenderCameraOutput {
     pub clears_color: bool,
     pub clears_depth: bool,
     pub draws_sky: bool,
+    pub environment_effects: crate::camera::EnvironmentEffects,
     /// Multiplier applied to scene-referred luminance before tone mapping.
     /// Cameras without photometric exposure use `1.0`.
     pub exposure_multiplier: f32,
@@ -466,3 +467,5 @@ pub struct CurrentRenderCameraOutput {
 }
 
 impl Resource for CurrentRenderCameraOutput {}
+
+pub use crate::environment_effects::EnvironmentEffects;

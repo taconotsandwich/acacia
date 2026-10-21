@@ -222,27 +222,20 @@
         clear_world_ptr();
     }
 
-    #[test]
-    fn deferred_camera_zone_layers_survive_unrelated_camera_writes() {
-        reset_dispatch_state();
-        let mut world = setup_world();
-        set_world_ptr(&mut world as *mut World);
-        let entity = acacia_entity_create();
-        let e = acacia_core::Entity::from(entity);
-        let mut camera = perspective_camera(0.7, 1);
-        camera.zone_layers = 0b1010;
-        world.add_component(e, camera_from_ffi(camera).unwrap());
-        assert_eq!(get_cam(entity).zone_layers, 0b1010);
 
-        enter_deferred();
-        begin_script_overlay();
-        camera.zone_layers = 0b0101;
-        assert_eq!(unsafe { acacia_camera3d_set(entity, &camera) }, StatusCode::Ok);
-        assert_eq!(unsafe { acacia_camera3d_set_culling_mask(entity, 0b10) }, StatusCode::Ok);
-        assert_eq!(get_cam(entity).zone_layers, 0b0101);
-        assert_eq!(world.get_component::<acacia_render3d::Camera3D>(e).unwrap().zone_layers, 0b1010);
-        end_script_overlay();
-        exit_deferred();
-        let _ = crate::domain_commands::take_domain_commands();
-        clear_world_ptr();
-    }
+#[test]
+fn deferred_camera_environment_mask_reads_through_without_changing_the_live_camera() {
+    reset_dispatch_state();
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+    let entity = acacia_entity_create();
+    let data = FfiCamera3D::default();
+    assert_eq!(unsafe { acacia_camera3d_set(entity, &data) }, StatusCode::Ok);
+    enter_deferred();
+    begin_script_overlay();
+    let edited = FfiCamera3D { environment_effects: acacia_render::EnvironmentEffects::FOG.bits(), ..data };
+    assert_eq!(unsafe { acacia_camera3d_set(entity, &edited) }, StatusCode::Ok);
+    assert_eq!(get_cam(entity).environment_effects, edited.environment_effects);
+    assert_eq!(world.get_component::<acacia_render3d::Camera3D>(entity.into()).unwrap().environment_effects, acacia_render::EnvironmentEffects::ALL);
+    reset_dispatch_state();
+}

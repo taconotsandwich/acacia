@@ -65,7 +65,7 @@ fields = [
     { name = "projection_type", type = "ProjectionType" },
     { name = "clear_mode", type = "CameraClearMode" },
     { name = "render_type", type = "CameraRenderType" },
-    { name = "exposure_mode", type = "ExposureMode" },
+    { name = "environment_effects", type = "u8" },
     { name = "renderer_id", type = "[u8; 16]" },
 ]
 

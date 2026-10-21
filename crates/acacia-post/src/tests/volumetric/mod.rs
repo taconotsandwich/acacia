@@ -222,3 +222,41 @@ fn gpu_uniform_layouts_match_wgsl() {
     assert_eq!(VolumetricParamsGpu::SHADER_SIZE.get(), 192);
     assert_eq!(IntegrateParamsGpu::SHADER_SIZE.get(), 112);
 }
+
+#[test]
+fn cameras_without_fog_do_not_build_volumetric_passes() {
+    use acacia_render::{
+        camera::{CameraClearMode, CurrentRenderCameraOutput},
+        EnvironmentEffects,
+    };
+    for mask in [
+        EnvironmentEffects::ALL,
+        EnvironmentEffects::SKY,
+        EnvironmentEffects::NONE,
+    ] {
+        let mut world = World::new();
+        world.insert_resource(CurrentRenderCameraOutput {
+            clear_mode: CameraClearMode::Sky,
+            clears_color: true,
+            clears_depth: true,
+            draws_sky: true,
+            environment_effects: mask,
+            exposure_multiplier: 1.0,
+        });
+        let mut graph = RenderGraph::new(32, 32);
+        graph.add_compute_pass("light_cull", |b| {
+            b.write_buffer("light_buffer", acacia_gpu::BufferUsages::STORAGE, 65536);
+        });
+        let before = graph.pass_count();
+        VolumetricFeature::new().build(&mut graph, &world);
+        assert_eq!(
+            graph.pass_count(),
+            before
+                + if mask.contains(EnvironmentEffects::FOG) {
+                    2
+                } else {
+                    0
+                }
+        );
+    }
+}

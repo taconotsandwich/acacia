@@ -43,7 +43,7 @@ fn pending_camera_from_ffi(
         projection_type: ffi.projection_type.0,
         clear_mode: ffi.clear_mode.0,
         render_type: ffi.render_type.0,
-        exposure_mode: ffi.exposure_mode.0,
+        environment_effects: ffi.environment_effects,
         renderer_id: ffi.renderer_id,
     }
 }
@@ -82,7 +82,7 @@ fn ffi_from_pending_camera(
         projection_type: super::FfiProjectionType(pending.projection_type),
         clear_mode: super::FfiCameraClearMode(pending.clear_mode),
         render_type: super::FfiCameraRenderType(pending.render_type),
-        exposure_mode: super::FfiExposureMode(pending.exposure_mode),
+        environment_effects: pending.environment_effects,
         renderer_id: pending.renderer_id,
     }
 }

@@ -236,6 +236,9 @@ pub struct Camera3D {
     pub target_texture: u64,
     #[node_component(rename = "Renderer")]
     pub renderer: Renderer3DId,
+    #[serde(default)]
+    #[node_component(rename = "EnvironmentEffects", group = acacia_render::EnvironmentEffects)]
+    pub environment_effects: acacia_render::EnvironmentEffects,
 }
 
 pub fn camera3d_viewports_into(world: &World, viewports: &mut HashMap<Entity, CameraViewport>) {
@@ -335,6 +338,7 @@ impl Default for Camera3D {
             exposure: ExposureSettings::default(),
             priority: 0,
             clear_mode: CameraClearMode::Sky,
+            environment_effects: acacia_render::EnvironmentEffects::ALL,
             render_type: CameraRenderType::Base,
             clear_color: [0.0, 0.0, 0.0, 1.0],
             viewport: CameraViewport::FULL,
