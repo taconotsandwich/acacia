@@ -93,8 +93,17 @@ pub fn build(
     let output = run(&mut metadata, should_cancel)?;
     let graph: Metadata = serde_json::from_slice(&output).map_err(|error| error.to_string())?;
     reject_game_dependencies(&project, manifest, &graph)?;
+    let engine_source = super::EngineSource {
+        root: engine.clone(),
+        identity: acacia_engine_identity::capture::from_source(&engine)?,
+    };
+    let build_dir =
+        super::shared_build::directory(&engine_source, &source, None, None, should_cancel)
+            .map_err(|error| error.to_string())?;
     let mut cargo = command(&source, &engine)?;
+    acacia_engine_identity::capture::configure(&mut cargo, &engine_source.identity)?;
     cargo
+        .env("CARGO_BUILD_BUILD_DIR", build_dir)
         .arg("build")
         .arg("--target-dir")
         .arg(root.join("target"));
@@ -342,3 +351,7 @@ fn reject_game_dependencies(
 #[cfg(test)]
 #[path = "../tests/native_plugins/editor_image/toolchain.rs"]
 mod toolchain_tests;
+
+#[cfg(all(test, unix))]
+#[path = "../tests/native_plugins/editor_image/shared_build.rs"]
+mod shared_build_tests;
