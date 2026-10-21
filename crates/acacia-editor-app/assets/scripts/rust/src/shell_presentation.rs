@@ -99,9 +99,15 @@ impl EditorShell {
             }
             return;
         }
-        // The graph is read from the session thread, which a submitted
-        // command holds; the window keeps drawing the last one meanwhile.
-        if !session.submitting() {
+        // A hidden Graph has no presentation to refresh. In particular, a
+        // new canvas can paint its chrome while the session renders elsewhere.
+        let graph_visible = dock_frame.as_ref().is_some_and(|frame| {
+            frame
+                .leaves
+                .iter()
+                .any(|leaf| leaf.selected_panel == "graph")
+        });
+        if graph_visible && !session.submitting() {
             self.graph.refresh(session);
         }
         let snapshot = session.read();

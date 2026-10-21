@@ -197,7 +197,7 @@ fast-runtime-plugin-dylib-scripts:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 fast-editor-app-tests:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-app --lib --features import-worker-fixtures -- --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-app --lib --features import-worker-fixtures -- --test-threads=1 --skip surfaces::tests::texture_publication::
 
 # authored editor UI tests
 [group("fast"), group("unix-desktop")]

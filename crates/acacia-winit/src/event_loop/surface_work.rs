@@ -8,6 +8,8 @@ pub(super) struct SurfaceWork {
     pub occluded: bool,
     pub minimized: bool,
     pub suspended: bool,
+    /// Reconfiguration must be followed by an update before drawing again.
+    needs_update: bool,
     /// The current demand is the one retry a failed acquire asked for.
     retrying: bool,
     #[cfg(not(target_arch = "wasm32"))]
@@ -94,7 +96,7 @@ impl SurfaceWork {
         }
     }
     pub fn runnable(&self) -> bool {
-        self.requested && self.available() && !self.waiting
+        self.requested && self.available() && !self.waiting && !self.needs_update
     }
 
     pub fn available(&self) -> bool {
@@ -103,6 +105,7 @@ impl SurfaceWork {
 
     pub fn reconfigured(&mut self) {
         self.waiting = false;
+        self.needs_update = true;
         self.request();
     }
 }
@@ -118,6 +121,11 @@ pub(super) fn select_work(
     mut work: acacia_app::FrameWork,
     windows: &mut std::collections::BTreeMap<acacia_window::WindowId, SurfaceWork>,
 ) -> Option<acacia_app::FrameExecution> {
+    if work.update {
+        for state in windows.values_mut() {
+            state.needs_update = false;
+        }
+    }
     if work.render {
         for state in windows.values_mut() {
             state.request();

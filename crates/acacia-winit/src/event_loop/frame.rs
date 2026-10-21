@@ -218,6 +218,7 @@ impl AcaciaApp {
                     }
                     self.update_window_state(id, |state| state.vsync = vsync);
                     self.surface_work.entry(id).or_default().reconfigured();
+                    self.request_frame();
                 }
                 WindowCommand::SetCursorVisible { id, .. }
                 | WindowCommand::SetCursorGrab { id, .. }

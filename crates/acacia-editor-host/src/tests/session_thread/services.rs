@@ -6,6 +6,54 @@ use crate::{
 use std::{cell::RefCell, rc::Rc};
 
 #[test]
+fn a_service_request_without_services_disconnects_before_waking_its_caller() {
+    use std::sync::{mpsc, Arc, Mutex};
+    struct ReplyWake {
+        reply: Mutex<Option<mpsc::Receiver<()>>>,
+        checked: mpsc::Sender<bool>,
+    }
+    impl std::task::Wake for ReplyWake {
+        fn wake(self: Arc<Self>) {
+            let ready = matches!(
+                self.reply.lock().unwrap().as_ref().unwrap().try_recv(),
+                Err(mpsc::TryRecvError::Disconnected)
+            );
+            self.checked.send(ready).unwrap();
+        }
+    }
+    let temp = tempfile::tempdir().unwrap();
+    let recents = temp.path().join("recent-projects.toml");
+    let thread = SessionThread::spawn(move || isolated_session(recents)).unwrap();
+    let handle = thread.handle();
+    let (release, held) = mpsc::channel();
+    let (entered, busy) = mpsc::channel();
+    let worker = {
+        let handle = handle.clone();
+        std::thread::spawn(move || {
+            handle.with_session(move |_| {
+                entered.send(()).unwrap();
+                held.recv().unwrap();
+            })
+        })
+    };
+    busy.recv().unwrap();
+    let (checked, result) = mpsc::channel();
+    let observer = Arc::new(ReplyWake {
+        reply: Mutex::new(None),
+        checked,
+    });
+    let reply = handle
+        .request_services(|_| (), std::task::Waker::from(observer.clone()))
+        .unwrap();
+    *observer.reply.lock().unwrap() = Some(reply);
+    release.send(()).unwrap();
+    let ready = result.recv_timeout(Duration::from_secs(5)).unwrap();
+    worker.join().unwrap();
+    thread.stop().unwrap();
+    assert!(ready, "the UI woke before the request could be collected");
+}
+
+#[test]
 fn service_initialization_failure_is_returned_without_an_orphan_thread() {
     let error = SessionThread::spawn_services(|| Err("cannot open project".to_owned()))
         .err()

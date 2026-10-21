@@ -20,6 +20,11 @@ mod services;
 mod startup;
 mod surfaces;
 
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "tests/editor_driver.rs"]
+mod test_driver;
+
 /// How often the session thread advances the visible surfaces and background
 /// work on its own: the rate Play runs at in the editor, and the longest a
 /// background result waits before the editor draws it.

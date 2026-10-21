@@ -30,7 +30,7 @@ use acacia_editor_host::{
 use acacia_ui::{UICanvas, UiDocumentStore};
 use acacia_window::{WindowState, Windows, PRIMARY_WINDOW_ID};
 
-#[path = "support/editor.rs"]
+#[path = "../../../../src/tests/editor_driver.rs"]
 mod support;
 use support::*;
 

@@ -12,7 +12,7 @@ mod execute;
 mod paths;
 mod projection;
 mod protocol;
-#[path = "../../tests/support/editor.rs"]
+#[path = "../../../../../src/tests/editor_driver.rs"]
 #[allow(dead_code)]
 mod support;
 mod surface;

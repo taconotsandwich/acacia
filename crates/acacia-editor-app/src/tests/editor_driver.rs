@@ -210,8 +210,8 @@ fn unread_actions(app: &App) -> bool {
 
 pub fn load_document(markup: &str) -> acacia_ui::CompiledUiDocument {
     let markup = [
-        ("editor.css", include_str!("../../../../ui/editor.css")),
-        ("icons.css", include_str!("../../../../ui/icons.css")),
+        ("editor.css", include_str!("../../assets/ui/editor.css")),
+        ("icons.css", include_str!("../../assets/ui/icons.css")),
     ]
     .into_iter()
     .fold(markup.to_owned(), |markup, (name, css)| {
@@ -241,7 +241,7 @@ pub fn load_document(markup: &str) -> acacia_ui::CompiledUiDocument {
 /// mounted document instead of repeating it.
 pub fn edited_document() -> acacia_ui::CompiledUiDocument {
     load_document(
-        &include_str!("../../../../ui/editor.html")
+        &include_str!("../../assets/ui/editor.html")
             .replace("Drop panels here", "Drop panels there"),
     )
 }
@@ -308,7 +308,7 @@ pub fn managed_session_turn() -> std::sync::MutexGuard<'static, ()> {
 
 pub fn fixture_from(thread: SessionThread) -> (App, SessionThread, acacia_core::Entity) {
     acacia_runtime::retain_managed_pinvoke_exports();
-    let loaded = load_document(include_str!("../../../../ui/editor.html"));
+    let loaded = load_document(include_str!("../../assets/ui/editor.html"));
     let id = acacia_core::AssetId::new();
     let document = Handle::new(id);
     assert!(document.set_loading());
