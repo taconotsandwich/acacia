@@ -286,91 +286,53 @@ fn flatten_filter_still_honors_multi_selection_highlight() {
 }
 
 #[test]
-fn node_kind_icon_token_maps_known_components_to_hierarchy_glyphs() {
-    // Mirrors asset_kind_icon_maps_known_kinds_to_heroicon_tokens: per-kind
-    // hierarchy row icons (finding N7), classified from the node's attached
-    // components rather than an asset's registry type. Checked in
-    // most-specific-first order: camera wins over light/mesh/UI/script if a
-    // node somehow carries more than one (not a real scene shape, but the
-    // classifier's own precedence should stay deterministic).
-    let with_component = |name: &str| {
-        let mut n = node("n", "N", None, 0);
-        n.components.insert(
-            name.to_string(),
+fn node_kind_icon_token_follows_the_declared_node_dimension() {
+    for (dimension, expected) in [
+        (NodeDimension::General, EditorIcons::DOCUMENT),
+        (NodeDimension::D2, EditorIcons::SQUARES_2X2),
+        (NodeDimension::D3, EditorIcons::CUBE),
+    ] {
+        let mut node = Node::new_with_dimension("node", "Node", dimension);
+        assert_eq!(node_kind_icon_token(&node), expected);
+        node.components.insert(
+            "Camera3D".into(),
             acacia_binary::Value::Table(acacia_binary::Table::new()),
         );
-        n
-    };
-    assert_eq!(node_kind_icon_token(&with_component("Camera3D")), "photo");
-    assert_eq!(node_kind_icon_token(&with_component("Camera2D")), "photo");
-    assert_eq!(
-        node_kind_icon_token(&with_component("DirectionalLight3D")),
-        "light-bulb"
-    );
-    assert_eq!(
-        node_kind_icon_token(&with_component("PointLight3D")),
-        "light-bulb"
-    );
-    assert_eq!(
-        node_kind_icon_token(&with_component("SpotLight3D")),
-        "light-bulb"
-    );
-    assert_eq!(
-        node_kind_icon_token(&with_component("MeshRenderer3D")),
-        "cube"
-    );
-    assert_eq!(
-        node_kind_icon_token(&with_component("MeshFilter3D")),
-        "cube"
-    );
-    assert_eq!(
-        node_kind_icon_token(&with_component("UICanvas")),
-        "rectangle-group"
-    );
-}
-
-#[test]
-fn node_kind_icon_token_falls_back_to_script_then_plain_document() {
-    let plain = node("n", "N", None, 0);
-    assert_eq!(node_kind_icon_token(&plain), "document");
-
-    let scripted = node_with_scripts("n", "N", None, 0, &["Health"]);
-    assert_eq!(node_kind_icon_token(&scripted), "document-text");
+        node.scripts.insert(
+            "Game.Health".into(),
+            acacia_binary::Value::Table(acacia_binary::Table::new()),
+        );
+        assert_eq!(node_kind_icon_token(&node), expected);
+    }
 }
 
 #[test]
 fn flatten_hierarchy_rows_carry_the_node_kind_icon_token() {
-    let mut camera = node("cam", "Cam", None, 0);
-    camera.components.insert(
-        "Camera3D".to_string(),
-        acacia_binary::Value::Table(acacia_binary::Table::new()),
-    );
-    let plain = node("plain", "Plain", None, 1);
-
-    let rows = flatten_hierarchy(
-        &[camera, plain],
-        "",
-        &HashSet::new(),
-        &HashSet::new(),
-        "",
-        &HashMap::new(),
-    );
-    let tokens = rows
-        .iter()
-        .map(|row| {
-            (
-                row.id.as_str().to_string(),
-                row.icon_token.as_str().to_string(),
-            )
-        })
-        .collect::<Vec<_>>();
-    assert_eq!(
-        tokens,
-        vec![
-            ("cam".to_string(), "photo".to_string()),
-            ("plain".to_string(), "document".to_string()),
-        ]
-    );
+    let nodes = [
+        Node::new_with_dimension("general", "Node", NodeDimension::General).with_order(0),
+        Node::new_with_dimension("d2", "Node", NodeDimension::D2).with_order(1),
+        Node::new_with_dimension("d3", "Node", NodeDimension::D3).with_order(2),
+    ];
+    for filter in ["", "node"] {
+        let rows = flatten_hierarchy(
+            &nodes,
+            "",
+            &HashSet::new(),
+            &HashSet::new(),
+            filter,
+            &HashMap::new(),
+        );
+        let icons = rows
+            .iter()
+            .map(|row| (row.id.as_str(), row.icon_token.as_str()))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            icons,
+            [
+                ("general", EditorIcons::DOCUMENT),
+                ("d2", EditorIcons::SQUARES_2X2),
+                ("d3", EditorIcons::CUBE),
+            ]
+        );
+    }
 }
-
-// --- Profiler row builders ---

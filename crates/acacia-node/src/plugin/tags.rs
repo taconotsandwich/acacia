@@ -50,7 +50,8 @@ pub fn register_tags_descriptor(registry: &mut NodeComponentRegistry) {
         desc::ComponentCategory::Core,
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Any,
-    );
+    )
+    .with_icon(desc::EditorIcons::TAG);
     component.fields.push(desc::field_descriptor!(
         "names",
         "Tags",

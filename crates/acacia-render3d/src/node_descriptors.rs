@@ -19,6 +19,7 @@ pub fn register_billboard_renderer_descriptor(registry: &mut NodeComponentRegist
         render_descriptor(
             "BillboardRenderer",
             "Billboard Renderer",
+            desc::EditorIcons::PHOTO,
             vec![
                 asset_ref_field("material", "Material"),
                 field("size", "Size", desc::FieldType::Vec2),
@@ -40,6 +41,7 @@ pub fn register_decal_descriptor(registry: &mut NodeComponentRegistry) {
 fn render_descriptor(
     name: &'static str,
     _display_name: &'static str,
+    icon: &'static str,
     fields: Vec<desc::FieldDescriptor>,
 ) -> desc::ComponentDescriptor {
     #[cfg(feature = "authoring")]
@@ -53,7 +55,8 @@ fn render_descriptor(
         // Every 3D-render component (mesh / skinned-mesh / billboard / decal)
         // needs a world position, so it requires a 3D node.
         desc::ComponentDimension::Requires3D,
-    );
+    )
+    .with_icon(icon);
     descriptor.fields = fields;
     descriptor
 }

@@ -20,6 +20,7 @@ use glam::{Vec2, Vec3};
 )]
 #[node_component(
     key = "acacia.render2d.PointLight2D",
+    icon = acacia_node::EditorIcons::LIGHT_BULB,
     category = Rendering,
     dimension = Requires2D
 )]
@@ -60,6 +61,7 @@ impl Default for PointLight2D {
 )]
 #[node_component(
     key = "acacia.render2d.DirectionalLight2D",
+    icon = acacia_node::EditorIcons::SUN,
     category = Rendering,
     dimension = Requires2D
 )]
@@ -104,6 +106,7 @@ impl Default for DirectionalLight2D {
 )]
 #[node_component(
     key = "acacia.render2d.AmbientLight2D",
+    icon = acacia_node::EditorIcons::SUN,
     category = Rendering,
     dimension = Requires2D
 )]
@@ -143,6 +146,7 @@ impl Default for AmbientLight2D {
 )]
 #[node_component(
     key = "acacia.render2d.ShadowCaster2D",
+    icon = acacia_node::EditorIcons::MOON,
     category = Rendering,
     dimension = Requires2D
 )]

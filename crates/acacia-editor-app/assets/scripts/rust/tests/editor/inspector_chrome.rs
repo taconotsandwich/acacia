@@ -86,7 +86,7 @@ fn node(thread: &SessionThread) -> String {
         .unwrap()
 }
 
-fn open_picker(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity) {
+pub(super) fn open_picker(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity) {
     let actions = shown_row(app, thread, entity, "inspector-actions");
     let add = fields::element(app, entity, &actions, "inspector-add");
     let point = hierarchy::center(app, entity, add);
@@ -95,7 +95,7 @@ fn open_picker(app: &mut App, thread: &SessionThread, entity: acacia_core::Entit
 }
 
 /// Types `text` into the open component picker's search.
-fn search_picker(app: &mut App, entity: acacia_core::Entity, text: &str) {
+pub(super) fn search_picker(app: &mut App, entity: acacia_core::Entity, text: &str) {
     let source = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();

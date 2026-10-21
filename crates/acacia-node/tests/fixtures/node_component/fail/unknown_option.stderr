@@ -1,4 +1,4 @@
-error: Unknown field: `unknown`. Available values: `category`, `classification`, `dimension`, `display`, `key`, `name`
+error: Unknown field: `unknown`. Available values: `category`, `classification`, `dimension`, `display`, `icon`, `key`, `name`
  --> tests/fixtures/node_component/fail/unknown_option.rs:4:67
   |
 4 | #[node_component(key = "diagnostics.unknown", category = Physics, unknown = "value")]

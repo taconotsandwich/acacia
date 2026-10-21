@@ -1,5 +1,5 @@
 <html>
-<head><link rel="ui-component" href="graph.html"><link rel="ui-component" href="build.html"><link rel="ui-component" href="activity.html"><link rel="ui-component" href="profiler.html"><link rel="ui-component" href="slider.html"><link rel="ui-component" href="transport.html"><link rel="ui-component" href="game_view.html"><link rel="ui-component" href="tooltip.html"><link rel="stylesheet" href="editor.css"></head>
+<head><link rel="ui-component" href="graph.html"><link rel="ui-component" href="build.html"><link rel="ui-component" href="activity.html"><link rel="ui-component" href="profiler.html"><link rel="ui-component" href="slider.html"><link rel="ui-component" href="transport.html"><link rel="ui-component" href="game_view.html"><link rel="ui-component" href="tooltip.html"><link rel="stylesheet" href="editor.css"><link rel="stylesheet" href="icons.css"></head>
 <body>
   <ui-template name="declared-tool">
     <button id="declared-tool" data-action="viewport-declared-tool" data-item-key="$key" data-bind-class="$item.state" data-bind-enabled="$item.enabled" focusable="false"><img id="declared-tool-icon" src="project://assets/ui/icons/wrench-screwdriver.png"><ui-use component="bound-tooltip" text="$item.label"></ui-use></button>
@@ -43,6 +43,7 @@
     <div id="hierarchy-row" class="hierarchy-row" focusable="false" data-bind-class="$item.fill" data-item-key="$key" data-drop="asset">
       <div class="hierarchy-disclosure-cell" data-bind-class="$item.indent"><div id="hierarchy-disclosure" class="hierarchy-disclosure" context-menu="none" data-bind-visible="$item.has-children" data-bind-class="$item.chevron"><ui-use component="bound-tooltip" text="$item.chevron-tooltip" offset="3"></ui-use></div></div>
       <ui-use component="bound-tooltip" text="$item.tooltip" align="start" offset="3" variant="row-tip"></ui-use>
+      <div id="hierarchy-icon" class="hierarchy-icon" data-bind-class="$item.tone"><div id="hierarchy-icon-default" class="asset-icon" data-bind-class="$item.icon"></div><img id="hierarchy-icon-image"></div>
       <label id="hierarchy-label" class="hierarchy-label" data-bind-class="$item.tone" data-bind-visible="$item.label-visible" data-bind-text="$item.name"></label>
       <input id="hierarchy-rename-input" class="hierarchy-rename" data-bind-visible="$item.renaming" data-bind-value="$item.rename-text">
       <div class="hierarchy-badge flag" data-bind-visible="$item.marked"></div>
@@ -179,7 +180,7 @@
   </ui-template>
   <ui-template name="component-option">
     <button id="component-option" class="component-option" data-action="picker-select" data-item-key="$key" data-bind-class="$item.state" focusable="false">
-      <div class="asset-icon component-option-icon" data-bind-class="$item.icon"></div>
+      <div id="component-option-icon" class="component-option-icon"><div id="component-option-icon-default" class="asset-icon" data-bind-class="$item.icon"></div><img id="component-option-icon-image"></div>
       <label class="component-option-name" data-bind-text="$item.name"></label>
       <label class="component-option-path" data-bind-text="$item.path"></label>
       <label class="component-option-badge">Add</label>

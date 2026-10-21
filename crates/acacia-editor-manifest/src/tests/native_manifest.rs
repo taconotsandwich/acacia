@@ -172,7 +172,8 @@ fn native_script_help_url_and_icon_reach_the_descriptor() {
     assert_eq!(shown["helpUrl"], "https://docs.example.com/mover");
     assert_eq!(shown["icon"], "assets/icons/mover.png");
     let plain = behavior_descriptor(mover()).unwrap();
-    assert!(plain.get("helpUrl").is_none() && plain.get("icon").is_none());
+    assert!(plain.get("helpUrl").is_none());
+    assert_eq!(plain["icon"], acacia_api_desc::EditorIcons::SCRIPT);
 
     let error = behavior_descriptor(ScriptJson {
         help_url: Some("docs/mover".into()),
@@ -271,7 +272,7 @@ fn native_script_menu_path_lowers_to_category_and_name() {
 /// The Rust twin of the C# script in the engine's
 /// `GroupAndFilePath_ReachTheDescriptor` generator test. Both must give the
 /// descriptor fields the shared fixture spells.
-#[acacia_script_rs::script]
+#[acacia_script_rs::script(icon = acacia_script_rs::EditorIcons::CAMERA)]
 #[derive(Default, Clone)]
 struct Fighter {
     #[field(
@@ -301,6 +302,7 @@ fn rust_field_attributes_match_csharp_descriptor() {
         .find(|script| script.name.ends_with("::Fighter"))
         .expect("the Fighter script is linked into this test");
     let descriptor = behavior_descriptor(fighter).unwrap();
+    assert_eq!(descriptor["icon"], acacia_script_rs::EditorIcons::CAMERA);
     let fixture: serde_json::Value = serde_json::from_str(include_str!(
         "../../../../dotnet/Acacia/Engine/Tests/Fixtures/field_attribute_parity.json"
     ))

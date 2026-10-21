@@ -2,6 +2,26 @@ use super::*;
 use quote::{quote, ToTokens};
 
 #[test]
+fn script_icon_accepts_a_typed_editor_name() {
+    let script = ScriptInput::parse(
+        quote!(icon = acacia_script_rs::EditorIcons::CAMERA),
+        quote!(
+            struct CameraScript;
+        ),
+    )
+    .unwrap();
+    assert_eq!(
+        script
+            .presentation
+            .icon
+            .unwrap()
+            .to_token_stream()
+            .to_string(),
+        "acacia_script_rs :: EditorIcons :: CAMERA",
+    );
+}
+
+#[test]
 fn replication_requires_a_script_and_a_known_policy() {
     assert!(DataInput::parse(
         TokenStream::new(),
@@ -180,8 +200,13 @@ fn script_help_url_and_icon_parse() {
         Some("https://docs.example.com/health#top")
     );
     assert_eq!(
-        text(&shown.presentation.icon).as_deref(),
-        Some("assets/icons/health.png")
+        shown
+            .presentation
+            .icon
+            .as_ref()
+            .map(|icon| icon.to_token_stream().to_string())
+            .as_deref(),
+        Some("\"assets/icons/health.png\"")
     );
     let plain = script(TokenStream::new()).unwrap();
     assert!(plain.presentation.help_url.is_none() && plain.presentation.icon.is_none());
@@ -223,7 +248,7 @@ fn script_help_url_and_icon_parse() {
             "forward slashes",
         ),
         (quote!(icon = " assets/icons/health.png"), "padding"),
-        (quote!(icon = health), "`icon` takes a string"),
+        (quote!(icon = 42), "`icon` takes a string"),
         (
             quote!(icon = "assets/a.png", icon = "assets/b.png"),
             "duplicate `icon`",

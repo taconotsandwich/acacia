@@ -88,7 +88,8 @@ pub fn register_graph_view_descriptor(registry: &mut NodeComponentRegistry) {
         desc::ComponentCategory::Ui,
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Any,
-    );
+    )
+    .with_icon(desc::EditorIcons::SHARE);
     component_descriptor.fields = vec![
         desc::field_descriptor!(
             "Asset",

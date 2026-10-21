@@ -108,7 +108,7 @@ fn diagnostics_skip_components_until_manifest_is_loaded() {
 }
 
 #[test]
-fn diagnostics_match_component_descriptor_aliases_and_ignore_disabled_marker() {
+fn diagnostics_match_stable_component_identities_and_ignore_disabled_marker() {
     let mut state = EditorState::default();
     let manifest = audio_listener_manifest();
     let descriptor = manifest.components[0].clone();
@@ -117,7 +117,6 @@ fn diagnostics_match_component_descriptor_aliases_and_ignore_disabled_marker() {
     for component in [
         descriptor.name.as_str(),
         descriptor.key.as_str(),
-        descriptor.display_name.as_str(),
         descriptor_id.as_str(),
     ] {
         node.components.insert(
@@ -130,9 +129,22 @@ fn diagnostics_match_component_descriptor_aliases_and_ignore_disabled_marker() {
         acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     state.set_component_manifest(manifest);
-    state.set_nodes(vec![node]);
+    state.set_nodes(vec![node.clone()]);
 
     assert!(state.snapshot().diagnostics.is_empty());
+
+    node.components.insert(
+        descriptor.display_name.clone(),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
+    );
+    state.set_nodes(vec![node]);
+    let diagnostics = state.snapshot().diagnostics;
+    assert_eq!(diagnostics.len(), 1);
+    assert_eq!(
+        diagnostics[0].code,
+        EditorDiagnosticCode::MissingComponentDescriptor
+    );
+    assert_eq!(diagnostics[0].subject, descriptor.display_name);
 }
 
 #[test]

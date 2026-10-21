@@ -8,6 +8,7 @@ namespace Acacia.Engine.Cameras2D;
 /// Resolves enabled <see cref="VirtualCamera2D"/> instances and writes the blended
 /// output to the Camera2D on this brain's entity.
 /// </summary>
+[Icon(EditorIcons.Camera)]
 public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
 {
     /// <summary>A single 2D resolution input.</summary>

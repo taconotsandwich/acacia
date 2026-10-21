@@ -56,6 +56,10 @@ public sealed partial class ImportFacadePass
                     name = model.Type.Name,
                     displayName = model.Type.Name,
                     category = "scripting",
+                    icon = model.Type.CustomAttributes.FirstOrDefault(attribute =>
+                        attribute.AttributeType.FullName == "Acacia.Engine.IconAttribute")
+                        ?.ConstructorArguments.FirstOrDefault().Value as string
+                        ?? Acacia.Tooling.EditorIcons.Script,
                     dimension = Acacia.Tooling.ScriptDimensionContract.DescriptorDimension(model.Dimension),
                     classification = new
                     {

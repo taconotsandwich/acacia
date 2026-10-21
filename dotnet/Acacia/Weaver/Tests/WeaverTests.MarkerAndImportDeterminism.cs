@@ -364,6 +364,18 @@ public sealed partial class WeaverTests
         {
             AddDimensionScript(assembly.MainModule, "Imported.Script2D", "AcaciaScript2D");
             AddDimensionScript(assembly.MainModule, "Imported.Script3D", "AcaciaScript3D");
+            foreach ((string name, string icon) in new[] {
+                ("Imported.Script2D", Acacia.Engine.EditorIcons.Camera),
+                ("Imported.Script3D", "assets/icons/imported.png"),
+            })
+            {
+                var attribute = new CustomAttribute(assembly.MainModule.ImportReference(
+                    typeof(Acacia.Engine.IconAttribute).GetConstructor(new[] { typeof(string) })!));
+                attribute.ConstructorArguments.Add(new CustomAttributeArgument(
+                    assembly.MainModule.TypeSystem.String, icon));
+                assembly.MainModule.Types.Single(type => type.FullName == name)
+                    .CustomAttributes.Add(attribute);
+            }
             assembly.Write(dll);
         }
         File.Delete(Path.ChangeExtension(dll, ".pdb"));
@@ -382,6 +394,14 @@ public sealed partial class WeaverTests
         Assert.Equal("2d", dimensions["Imported.Script2D"]);
         Assert.Equal("3d", dimensions["Imported.Script3D"]);
         Assert.Equal("general", dimensions[PlayerFqn]);
+        using JsonDocument descriptors = JsonDocument.Parse(shipped.DescriptorManifestJson);
+        Dictionary<string, string> icons = descriptors.RootElement.GetProperty("components")
+            .EnumerateArray().ToDictionary(
+                row => row.GetProperty("key").GetString()!,
+                row => row.GetProperty("icon").GetString()!, StringComparer.Ordinal);
+        Assert.Equal(Acacia.Engine.EditorIcons.Camera, icons["script://GameAssembly/Imported.Script2D"]);
+        Assert.Equal("assets/icons/imported.png", icons["script://GameAssembly/Imported.Script3D"]);
+        Assert.Equal(Acacia.Engine.EditorIcons.Script, icons["script://GameAssembly/" + PlayerFqn]);
         Assert.Contains(
             "acacia.component.SampleRequiredComponent",
             shipped.DescriptorManifestJson,

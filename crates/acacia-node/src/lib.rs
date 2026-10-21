@@ -46,6 +46,7 @@ pub mod save;
 #[cfg(feature = "script-spawn")]
 pub mod script_spawn;
 
+pub use acacia_api_desc::EditorIcons;
 pub use acacia_derive::NodeComponent;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use canonicalize::canonicalize_node_components;

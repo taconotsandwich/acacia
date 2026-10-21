@@ -235,7 +235,9 @@ impl EditorState {
             let Some(icon) = &descriptor.icon else {
                 continue;
             };
-            if !self.project_path.is_empty() && root.join(icon).is_file() {
+            if acacia_api_desc::EditorIcons::name(icon).is_some()
+                || (!self.project_path.is_empty() && root.join(icon).is_file())
+            {
                 continue;
             }
             self.console_entries.push(ConsoleEntry::warn(

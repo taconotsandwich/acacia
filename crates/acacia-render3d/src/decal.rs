@@ -71,6 +71,7 @@ impl std::ops::BitOr for DecalChannels {
 #[derive(Debug, Clone, acacia_node::NodeComponent, Component)]
 #[node_component(
     key = "acacia.render3d.Decal",
+    icon = acacia_node::EditorIcons::SWATCH,
     category = Rendering,
     dimension = Requires3D
 )]

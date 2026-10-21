@@ -63,6 +63,8 @@
 
 extern crate alloc;
 
+pub use acacia_api_desc::EditorIcons;
+
 #[cfg(all(test, not(feature = "std")))]
 extern crate std;
 

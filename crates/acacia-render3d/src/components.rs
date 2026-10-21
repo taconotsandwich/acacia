@@ -40,6 +40,7 @@ impl DescriptorField for MaterialId {
 #[derive(Debug, Clone, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.render3d.MeshFilter3D",
+    icon = acacia_node::EditorIcons::CUBE,
     category = Rendering,
     dimension = Requires3D
 )]
@@ -75,6 +76,7 @@ impl MeshFilter3D {
 #[derive(Debug, Clone, acacia_node::NodeComponent, Component)]
 #[node_component(
     key = "acacia.render3d.MeshRenderer3D",
+    icon = acacia_node::EditorIcons::CUBE,
     category = Rendering,
     dimension = Requires3D
 )]

@@ -9,7 +9,12 @@ use acacia_ui::script::{
 use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiPointerButton};
 use acacia_ui_controls::{TreeDropTarget, TreeDropZone};
 
-use crate::presentation;
+use crate::{
+    component_icons::{self, IconImages, IconView},
+    elements::Elements,
+    presentation,
+};
+use acacia_script_rs::EditorIcons;
 
 /// The deepest row indent the stylesheet spells out.
 const DEPTHS: i32 = 16;
@@ -22,13 +27,16 @@ pub fn publish(
     snapshot: &EditorPanelSnapshot,
     press: Option<(&str, Option<TreeDropTarget>)>,
     collections: &mut UiCollectionRows,
+    icons: &mut IconImages,
+    elements: &Elements,
 ) {
     let filter = &snapshot.presentation.hierarchy.filter;
     let rename = RenameSession::world(snapshot);
     let (marked, mark) = hierarchy::reparent_mark(snapshot);
     let (held, target) = press.unwrap_or_default();
-    let records = hierarchy::world_hierarchy_rows(snapshot)
-        .into_iter()
+    let rows = hierarchy::world_hierarchy_rows(snapshot);
+    let records = rows
+        .iter()
         .map(|row| {
             let renaming = rename.is_some_and(|edit| edit.target == row.id);
             let zone = target
@@ -48,11 +56,15 @@ pub fn publish(
                 ""
             };
             UiCollectionRow::new(&row.id)
+                .text(
+                    "icon",
+                    component_icons::token(&row.icon_token, EditorIcons::DOCUMENT),
+                )
                 .text("name", &row.name)
                 .text("fill", fill)
                 .text("indent", format!("depth-{}", row.depth.clamp(0, DEPTHS)))
                 .text("tone", if row.active { "" } else { "inactive" })
-                .text("tooltip", row_tooltip(&row))
+                .text("tooltip", row_tooltip(row))
                 .text(
                     "chevron-tooltip",
                     if row.expanded { "Collapse" } else { "Expand" },
@@ -80,7 +92,19 @@ pub fn publish(
                 .flag("drop-after", zone == Some(TreeDropZone::After))
         })
         .collect();
-    collections.publish(commands, document, "nodes", records);
+    let refresh = collections.publish(commands, document, "nodes", records);
+    icons.publish(
+        commands,
+        IconView {
+            view: elements.get("hierarchy"),
+            image: "hierarchy-icon-image",
+            container: "hierarchy-icon",
+        },
+        rows.iter()
+            .map(|row| (row.id.as_str(), row.icon_token.as_str())),
+        &snapshot.assets,
+        refresh,
+    );
     presentation::flag(commands, document, "hierarchy-has-mark", !mark.is_empty());
     presentation::text(commands, document, "hierarchy-mark", &mark);
     presentation::text(commands, document, "hierarchy-filter", filter);

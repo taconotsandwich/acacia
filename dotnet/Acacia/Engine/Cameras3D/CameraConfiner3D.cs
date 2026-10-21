@@ -3,6 +3,7 @@ using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Cameras3D;
 
+[Icon(EditorIcons.Camera)]
 public sealed partial class CameraConfiner3D : AcaciaScript3D, ILateUpdate
 {
     public Vector3 BoundsCenter;

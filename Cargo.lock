@@ -2339,6 +2339,7 @@ dependencies = [
 name = "acacia-script-rs"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-binary",
  "acacia-core",
  "acacia-dylib",
@@ -2361,6 +2362,7 @@ dependencies = [
 name = "acacia-script-rs-derive"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "proc-macro2",
  "quote",
  "syn 2.0.118",

@@ -222,7 +222,12 @@ fn presentation(presentation: &Presentation) -> TokenStream {
     };
     let menu = optional(&presentation.menu);
     let help_url = optional(&presentation.help_url);
-    let icon = optional(&presentation.icon);
+    let icon = match &presentation.icon {
+        Some(icon) => quote!(::core::option::Option::Some(#icon)),
+        None => quote!(::core::option::Option::Some(
+            ::acacia_script_rs::EditorIcons::SCRIPT
+        )),
+    };
     let order = presentation.menu_order;
     let hidden = presentation.hide_in_menu;
     let selection_base = presentation.selection_base;

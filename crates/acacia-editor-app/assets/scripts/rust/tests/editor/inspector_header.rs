@@ -15,7 +15,7 @@ pub(super) const HELP: &str = "https://docs.example.com/health";
 
 /// A project holding an icon image, with a selected node whose Health
 /// component names that icon and a help page.
-fn header_session(root: &std::path::Path) -> acacia_editor::session::EditorSession {
+pub(super) fn header_session(root: &std::path::Path) -> acacia_editor::session::EditorSession {
     use acacia_api_desc::{
         ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
     };

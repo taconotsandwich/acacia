@@ -1,5 +1,30 @@
 use super::*;
 
+#[test]
+fn every_registered_authoring_component_declares_an_editor_icon() {
+    let mut authoring = authoring_components();
+    acacia_ui::register_text_renderer_descriptor(&mut authoring.registry);
+    let mut missing = Vec::new();
+    for registration in authoring.registry.descriptors() {
+        let descriptor = &registration.component_descriptor;
+        if descriptor.classification.authoring {
+            if !descriptor
+                .icon
+                .as_deref()
+                .is_some_and(|icon| acacia_api_desc::EditorIcons::name(icon).is_some())
+            {
+                missing.push(descriptor.name.clone());
+            }
+            descriptor.validate().unwrap();
+        }
+    }
+    missing.sort();
+    assert!(
+        missing.is_empty(),
+        "components without editor icons: {missing:?}"
+    );
+}
+
 /// Guards the assembly against silent re-export or feature-gate drift:
 /// every hand-authorable component name a 2D or 3D world can use must
 /// resolve to a descriptor with a stable id.

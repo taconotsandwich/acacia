@@ -123,7 +123,7 @@ pub struct ComponentDescriptor {
     #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub help_url: Option<String>,
-    /// The component's icon: a project asset path under `assets/`.
+    /// An `EditorIcons` name or a project asset path under `assets/`.
     #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
@@ -211,6 +211,18 @@ impl ComponentDescriptor {
         self
     }
 
+    pub fn with_icon(self, _icon: &str) -> Self {
+        #[cfg(feature = "authoring")]
+        {
+            Self {
+                icon: Some(_icon.into()),
+                ..self
+            }
+        }
+        #[cfg(not(feature = "authoring"))]
+        self
+    }
+
     /// Make this component a member of the group `group`.
     pub fn in_group(mut self, group: DescriptorKey) -> Self {
         self.groups.push(DescriptorRef::new(group));
@@ -255,7 +267,13 @@ impl ComponentDescriptor {
     #[cfg(feature = "authoring")]
     fn validate_presentation(&self) -> Result<(), DescriptorError> {
         if let Some(icon) = &self.icon {
-            if let Some(reason) = project_asset_path_error(icon) {
+            if let Some(reason) = if crate::EditorIcons::name(icon).is_some() {
+                None
+            } else if icon.starts_with("editor:") {
+                Some("unknown editor icon")
+            } else {
+                project_asset_path_error(icon)
+            } {
                 return Err(DescriptorError::InvalidIcon {
                     descriptor: self.key.clone(),
                     icon: icon.clone(),

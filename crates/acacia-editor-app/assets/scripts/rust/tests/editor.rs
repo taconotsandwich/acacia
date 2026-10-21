@@ -3,6 +3,12 @@ extern crate acacia_editor_ui;
 #[path = "editor/framework.rs"]
 mod framework;
 
+#[path = "editor/component_icons.rs"]
+mod component_icons;
+#[path = "editor/component_picker_icons.rs"]
+mod component_picker_icons;
+#[path = "editor/hierarchy_icons.rs"]
+mod hierarchy_icons;
 #[path = "editor/inspector_actions.rs"]
 mod inspector_actions;
 #[path = "editor/inspector_attributes.rs"]

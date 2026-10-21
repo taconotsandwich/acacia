@@ -1,4 +1,5 @@
-use crate::state::{EditorDiagnostic, Node};
+use crate::state::{EditorDiagnostic, EditorPanelSnapshot, Node, NodeDimension};
+use acacia_api_desc::{ComponentDescriptor, EditorIcons};
 use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -56,32 +57,12 @@ fn diagnostic_tooltip(diagnostic: &EditorDiagnostic) -> String {
     }
 }
 
-/// Classify a node's `Icons.kind-icon` token from its attached components,
-/// mirroring the asset browser's `asset_kind_icon` (Rust-side classification,
-/// Slint-side image resolution). Checked in a fixed, most-specific-first order
-/// against the small set of well-known engine component stable ids; a node
-/// with none of them falls back to a script glyph (if it has attached scripts)
-/// or the generic node document glyph.
+/// The node kind's icon when no visible authoring component declares one.
 pub fn node_kind_icon_token(node: &Node) -> &'static str {
-    const CAMERA: [&str; 2] = ["Camera3D", "Camera2D"];
-    const LIGHT: [&str; 3] = ["DirectionalLight3D", "PointLight3D", "SpotLight3D"];
-    const MESH: [&str; 2] = ["MeshRenderer3D", "MeshFilter3D"];
-    const UI: [&str; 1] = ["UICanvas"];
-
-    let has_any = |names: &[&str]| names.iter().any(|name| node.components.contains_key(*name));
-
-    if has_any(&CAMERA) {
-        "photo"
-    } else if has_any(&LIGHT) {
-        "light-bulb"
-    } else if has_any(&MESH) {
-        "cube"
-    } else if has_any(&UI) {
-        "rectangle-group"
-    } else if !node.scripts.is_empty() {
-        "document-text"
-    } else {
-        "document"
+    match node.dimension() {
+        NodeDimension::General => EditorIcons::DOCUMENT,
+        NodeDimension::D2 => EditorIcons::SQUARES_2X2,
+        NodeDimension::D3 => EditorIcons::CUBE,
     }
 }
 
@@ -269,19 +250,60 @@ pub fn child_indices_sorted(nodes: &[Node], parent_id: &str) -> Vec<usize> {
 #[path = "../tests/presentation/hierarchy.rs"]
 mod tests;
 
+fn visible_authoring(descriptor: &ComponentDescriptor) -> bool {
+    let classification = &descriptor.classification;
+    classification.authoring && !classification.hidden && !classification.runtime_only
+}
+
+fn has_descriptor(components: &acacia_binary::Table, descriptor: &ComponentDescriptor) -> bool {
+    components.contains_key(&descriptor.name)
+        || components.contains_key(descriptor.key.as_str())
+        || components.contains_key(&descriptor.id.to_string())
+}
+
+fn node_icon<'a>(node: &Node, snapshot: &'a EditorPanelSnapshot) -> &'a str {
+    if let Some(descriptor) = snapshot.component_descriptors.iter().find(|descriptor| {
+        visible_authoring(descriptor) && has_descriptor(&node.components, descriptor)
+    }) {
+        return descriptor
+            .icon
+            .as_deref()
+            .unwrap_or_else(|| node_kind_icon_token(node));
+    }
+    if let Some(behavior) = snapshot.script_behaviors.iter().find(|behavior| {
+        visible_authoring(&behavior.descriptor)
+            && (node.scripts.contains_key(&behavior.full_name)
+                || node.scripts.contains_key(&behavior.simple_name)
+                || has_descriptor(&node.scripts, &behavior.descriptor))
+    }) {
+        return behavior
+            .descriptor
+            .icon
+            .as_deref()
+            .unwrap_or(EditorIcons::SCRIPT);
+    }
+    node_kind_icon_token(node)
+}
+
 /// The World Hierarchy's rows: the running world while Play runs, and the
 /// authored one otherwise.
-pub fn world_hierarchy_rows(snapshot: &crate::state::EditorPanelSnapshot) -> Vec<HierarchyRow> {
+pub fn world_hierarchy_rows(snapshot: &EditorPanelSnapshot) -> Vec<HierarchyRow> {
     let view = &snapshot.presentation.hierarchy;
     let nodes = snapshot.play_nodes.as_deref().unwrap_or(&snapshot.nodes);
-    flatten_hierarchy(
+    let mut rows = flatten_hierarchy(
         nodes,
         &snapshot.selected_node_id,
         &view.collapsed,
         &snapshot.selected_node_ids.iter().cloned().collect(),
         &view.filter,
         &hierarchy_issue_summaries(&snapshot.diagnostics),
-    )
+    );
+    for row in &mut rows {
+        if let Some(node) = nodes.iter().find(|node| node.id == row.id) {
+            row.icon_token = node_icon(node, snapshot).into();
+        }
+    }
+    rows
 }
 
 pub fn reparent_mark(snapshot: &crate::state::EditorPanelSnapshot) -> (&str, String) {

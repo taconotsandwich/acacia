@@ -2,6 +2,7 @@ using System.Numerics;
 
 namespace Acacia.Engine.Cameras2D;
 
+[Icon(EditorIcons.Camera)]
 public sealed partial class CameraFollow2D : AcaciaScript2D, ILateUpdate
 {
     public Transform2D? Target;

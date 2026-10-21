@@ -9,6 +9,7 @@ pub fn register_collider_descriptor(registry: &mut NodeComponentRegistry) {
         physics_descriptor(
             "Collider3D",
             "Collider3D",
+            desc::EditorIcons::SHIELD_CHECK,
             vec![
                 field(
                     "type",
@@ -71,6 +72,7 @@ pub fn register_collider_props_descriptor(registry: &mut NodeComponentRegistry) 
         physics_descriptor(
             "ColliderProps3D",
             "Collider Properties",
+            desc::EditorIcons::ADJUSTMENTS_HORIZONTAL,
             vec![
                 field("offset", "Offset", desc::FieldType::Vec3),
                 field("is_trigger", "Is Trigger", desc::FieldType::Bool),
@@ -109,6 +111,7 @@ pub fn register_rigidbody_descriptor(registry: &mut NodeComponentRegistry) {
         physics_descriptor(
             "Rigidbody3D",
             "Rigidbody3D",
+            desc::EditorIcons::CIRCLE_STACK,
             vec![
                 field(
                     "body_type",
@@ -145,6 +148,7 @@ pub fn register_character_controller_descriptor(registry: &mut NodeComponentRegi
         physics_descriptor(
             "CharacterController3D",
             "Character Controller",
+            desc::EditorIcons::IDENTIFICATION,
             vec![
                 field(
                     "shape",
@@ -165,6 +169,7 @@ pub fn register_character_controller_descriptor(registry: &mut NodeComponentRegi
 fn physics_descriptor(
     name: &'static str,
     _display_name: &'static str,
+    icon: &'static str,
     fields: Vec<desc::FieldDescriptor>,
 ) -> desc::ComponentDescriptor {
     let mut descriptor = desc::component_descriptor!(
@@ -180,7 +185,8 @@ fn physics_descriptor(
         // The 3D physics family (colliders, rigidbody, character controller)
         // simulates in 3D world space.
         desc::ComponentDimension::Requires3D,
-    );
+    )
+    .with_icon(icon);
     descriptor.fields = fields;
     descriptor
 }

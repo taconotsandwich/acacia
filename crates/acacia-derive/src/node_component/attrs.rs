@@ -31,6 +31,7 @@ pub struct ContainerAttrs {
     pub category: Expr,
     pub classification: Ident,
     pub dimension: Ident,
+    pub icon: Option<Expr>,
 }
 
 pub struct FieldAttrs {
@@ -95,6 +96,7 @@ pub fn parse_container(input: &DeriveInput) -> Result<ContainerAttrs> {
         category: category.0,
         classification,
         dimension,
+        icon: options.icon.pop().map(|icon| icon.0),
     })
 }
 

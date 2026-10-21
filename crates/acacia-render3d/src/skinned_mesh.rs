@@ -37,6 +37,7 @@ impl Default for SkinInfluence {
 #[derive(Debug, Clone, Default, acacia_node::NodeComponent, Component)]
 #[node_component(
     key = "acacia.render3d.SkinnedMeshRenderer3D",
+    icon = acacia_node::EditorIcons::IDENTIFICATION,
     category = Rendering,
     dimension = Requires3D
 )]

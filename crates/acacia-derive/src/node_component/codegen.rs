@@ -78,6 +78,10 @@ fn emit_descriptor(container: &ContainerAttrs, fields: &[FieldAttrs]) -> TokenSt
     let category = &container.category;
     let classification = &container.classification;
     let dimension = &container.dimension;
+    let icon = container
+        .icon
+        .as_ref()
+        .map(|icon| quote!(.with_icon(#icon)));
 
     let pushes = fields.iter().filter(|field| !field.skip).map(|field| {
         let wire_name = &field.wire_name;
@@ -127,7 +131,7 @@ fn emit_descriptor(container: &ContainerAttrs, fields: &[FieldAttrs]) -> TokenSt
             ::acacia_node::node_component::__derive::desc::ComponentDimension::#dimension,
         );
         #(#pushes)*
-        descriptor
+        descriptor #icon
     }
 }
 

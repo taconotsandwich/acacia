@@ -293,8 +293,8 @@ fn tab_after_a_row_click_focuses_the_filter() {
 }
 
 /// The panel stacks Slint's scope header, filter strip and rows: 20px header,
-/// 26px strip with a 22px field, 20px rows whose 12px labels start at 26px
-/// and indent 12px per level, and bold panel titles.
+/// 26px strip with a 22px field, and 20px rows with a 12px icon before the
+/// label. Icons start at 26px and indent 12px per level; panel titles are bold.
 #[test]
 fn hierarchy_panel_lays_out_like_the_slint_panel() {
     let (mut app, thread, entity) = fixture();
@@ -317,7 +317,16 @@ fn hierarchy_panel_lays_out_like_the_slint_panel() {
     assert_fill(&app, entity, panel, 0x0a);
     let parent_label = item(&app, entity, &parent, "hierarchy-label");
     let child_label = item(&app, entity, &child, "hierarchy-label");
-    assert_eq!(rect(&app, entity, parent_label)[0] - panel_x, 26.0);
+    let icon = item(&app, entity, &parent, "hierarchy-icon");
+    let [icon_x, _, icon_width, icon_height] = rect(&app, entity, icon);
+    assert_eq!(
+        [icon_x - panel_x, icon_width, icon_height],
+        [26.0, 12.0, 12.0]
+    );
+    assert_eq!(
+        rect(&app, entity, parent_label)[0],
+        icon_x + icon_width + 4.0
+    );
     assert_eq!(
         rect(&app, entity, child_label)[0] - rect(&app, entity, parent_label)[0],
         12.0

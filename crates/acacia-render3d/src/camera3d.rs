@@ -113,6 +113,7 @@ impl DescriptorFieldGroup for ExposureSettings {
 )]
 #[node_component(
     key = "acacia.render3d.Camera3D",
+    icon = acacia_node::EditorIcons::CAMERA,
     name = "Camera3D",
     category = Rendering,
     dimension = Requires3D

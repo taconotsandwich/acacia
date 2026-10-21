@@ -50,7 +50,7 @@ pub enum DescriptorError {
         reason: String,
     },
 
-    #[error("descriptor '{descriptor}' has icon '{icon}' outside the project assets: {reason}")]
+    #[error("descriptor '{descriptor}' has invalid icon '{icon}': {reason}")]
     InvalidIcon {
         descriptor: DescriptorKey,
         icon: String,

@@ -456,7 +456,8 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
         // consumes one opportunistically in world-space mode, so it is `Any` and
         // may attach to a general node -- the spec precedent for this field.
         desc::ComponentDimension::Any,
-    );
+    )
+    .with_icon(desc::EditorIcons::RECTANGLE_GROUP);
     component_descriptor.fields = vec![
         desc::field_descriptor!(
             "Document",

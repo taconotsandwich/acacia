@@ -72,6 +72,18 @@ impl EditorShell {
                     &self.elements,
                     &project,
                 ));
+                targets.extend(self.inspector.picker_icons.thumbnails(
+                    canvas,
+                    &snapshot,
+                    self.elements.get("component-options"),
+                    &project,
+                ));
+                targets.extend(self.hierarchy.icons.thumbnails(
+                    canvas,
+                    &snapshot,
+                    self.elements.get("hierarchy"),
+                    &project,
+                ));
                 targets.extend(self.viewport.tools.thumbnails(
                     canvas,
                     &snapshot,

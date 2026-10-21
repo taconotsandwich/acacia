@@ -19,8 +19,11 @@ use acacia_ui_api::{
 
 use crate::{
     actions,
+    component_icons::{self, IconImages, IconView},
+    elements::Elements,
     presentation::{flag, text},
 };
+use acacia_script_rs::EditorIcons;
 
 #[derive(Clone)]
 #[allow(clippy::large_enum_variant)]
@@ -48,6 +51,7 @@ struct OptionRow {
     kind: String,
     path: String,
     icon: &'static str,
+    icon_path: String,
     /// "current" for the field's value, "none" or "none-current" for the
     /// leading None leaf, "checked" for a set layer bit, "folder" for a
     /// folder branch; "group" for an Add Component group header and
@@ -220,11 +224,12 @@ impl Picker {
                         OptionRow {
                             key: format!("{}\n{}", row.kind, row.value),
                             label: row.name,
-                            icon: match row.kind.as_str() {
-                                _ if group => "",
-                                "Script" => "document-text",
-                                _ => "document",
+                            icon: if group {
+                                ""
+                            } else {
+                                component_icons::token(&row.icon, EditorIcons::DOCUMENT)
                             },
+                            icon_path: row.icon,
                             kind: row.kind,
                             path: row.path,
                             state: match (group, grouped) {
@@ -265,6 +270,7 @@ impl Picker {
                         } else {
                             "info"
                         },
+                        icon_path: String::new(),
                         state: match (none, current) {
                             _ if option.is_folder => "folder",
                             (true, true) => "none-current",
@@ -306,6 +312,7 @@ impl Picker {
                             kind: String::new(),
                             path: String::new(),
                             icon: "",
+                            icon_path: String::new(),
                             state: match (checked, flags) {
                                 (false, _) => "",
                                 (true, true) => "checked",
@@ -327,8 +334,13 @@ pub(super) fn publish(
     document: UiDocumentInstanceId,
     snapshot: &EditorPanelSnapshot,
     collections: &mut UiCollectionRows,
+    icons: &mut IconImages,
+    elements: &Elements,
 ) {
-    let Some(picker) = picker else { return };
+    let Some(picker) = picker else {
+        icons.clear(commands);
+        return;
+    };
     let component = matches!(picker.target, Target::Components);
     let searchable = picker.searchable();
     text(commands, document, "picker-class", picker.class());
@@ -381,12 +393,12 @@ pub(super) fn publish(
     );
     text(commands, document, "picker-empty-message", &empty_message);
     let rows = options
-        .into_iter()
+        .iter()
         .map(|option| {
-            UiCollectionRow::new(option.key)
-                .text("name", option.label)
-                .text("kind", option.kind)
-                .text("path", option.path)
+            UiCollectionRow::new(&option.key)
+                .text("name", &option.label)
+                .text("kind", &option.kind)
+                .text("path", &option.path)
                 .text("icon", option.icon)
                 .text("state", option.state)
                 .text("depth", format!("depth-{}", option.depth.clamp(0, 16)))
@@ -395,7 +407,7 @@ pub(super) fn publish(
                 .flag("collapsed", option.folder == Some(false))
         })
         .collect();
-    collections.publish(
+    let refresh = collections.publish(
         commands,
         document,
         if component {
@@ -404,6 +416,23 @@ pub(super) fn publish(
             "field-options"
         },
         rows,
+    );
+    icons.publish(
+        commands,
+        IconView {
+            view: if component {
+                elements.get("component-options")
+            } else {
+                None
+            },
+            image: "component-option-icon-image",
+            container: "component-option-icon",
+        },
+        options
+            .iter()
+            .map(|option| (option.key.as_str(), option.icon_path.as_str())),
+        &snapshot.assets,
+        refresh,
     );
 }
 

@@ -6,10 +6,7 @@ pub(crate) fn component_descriptor_matches_name(
     descriptor: &ComponentDescriptor,
     name: &str,
 ) -> bool {
-    descriptor.name == name
-        || descriptor.key.as_str() == name
-        || descriptor.id.to_string() == name
-        || (!descriptor.display_name.is_empty() && descriptor.display_name == name)
+    descriptor.name == name || descriptor.key.as_str() == name || descriptor.id.to_string() == name
 }
 
 pub fn editor_diagnostics_for_nodes(

@@ -91,6 +91,12 @@ input.slider-input { position: absolute; left: 0; top: 0; width: 100%; height: 1
 .hierarchy-disclosure.collapsed { background-image: url(project://assets/ui/icons/chevron-right.png); }
 .hierarchy-label { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .hierarchy-label.inactive { color: #9a9a9a; }
+.hierarchy-icon { position: relative; width: 12px; height: 12px; flex-shrink: 0; pointer-events: none; }
+.hierarchy-icon .asset-icon, .hierarchy-icon img { position: absolute; left: 0; top: 0; width: 12px; height: 12px; background-size: 12px 12px; object-fit: contain; }
+.hierarchy-icon.inactive { opacity: 0.5; }
+#hierarchy-icon-image { visibility: hidden; }
+.hierarchy-icon.has-thumbnail #hierarchy-icon-image { visibility: visible; }
+.hierarchy-icon.has-thumbnail #hierarchy-icon-default { visibility: hidden; }
 .hierarchy-rename { flex-grow: 1; min-width: 0; height: 20px; padding: 0 2px; background-color: #0c0c0c; border-color: #202020; border-radius: 2px; }
 .hierarchy-rename:focus { border-color: #ffffff; }
 .hierarchy-badge { width: 12px; height: 12px; flex-shrink: 0; align-self: flex-start; background-size: 12px 12px; background-repeat: no-repeat; pointer-events: none; }
@@ -407,7 +413,11 @@ toggle#field-toggle::before { width: 6px; height: 6px; }
 #component-options { position: absolute; left: 9px; top: 83px; width: 320px; height: 226px; }
 .component-option { position: relative; width: 100%; height: 38px; padding: 0; background-color: transparent; border-bottom-width: 1px; border-color: #202020; text-align: left; pointer-events: box-only; }
 .component-option > * { position: absolute; pointer-events: none; }
-.component-option-icon { left: 10px; top: 13px; width: 12px; height: 12px; background-size: 12px 12px; opacity: 1; }
+.component-option-icon { position: absolute; left: 10px; top: 13px; width: 12px; height: 12px; pointer-events: none; }
+.component-option-icon > * { position: absolute; left: 0; top: 0; width: 12px; height: 12px; background-size: 12px 12px; object-fit: contain; opacity: 1; }
+#component-option-icon-image { visibility: hidden; }
+.component-option-icon.has-thumbnail #component-option-icon-image { visibility: visible; }
+.component-option-icon.has-thumbnail #component-option-icon-default { visibility: hidden; }
 .component-option-name { left: 32px; right: 8px; top: 4px; height: 16px; align-content: center; overflow: hidden; white-space: nowrap; font-weight: 700; }
 .component-option-path { left: 32px; right: 62px; top: 19px; height: 14px; align-content: center; overflow: hidden; white-space: nowrap; color: #9a9a9a; font-size: 10px; }
 .component-option-badge { right: 8px; top: 10px; height: 16px; padding: 0 5px; align-content: center; background-color: #111111; border-width: 1px; border-color: #343434; border-radius: 2px; font-size: 10px; }
@@ -604,20 +614,3 @@ toggle#field-toggle::before { width: 6px; height: 6px; }
 .template-size { visibility: hidden; padding: 3px 0; line-height: 1.32; white-space: nowrap; font-size: 12px; }
 .template-label { position: absolute; left: 9px; right: 9px; top: 3px; line-height: 1.32; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font-size: 12px; font-weight: 500; }
 .project-template.selected .template-label { font-weight: 700; }
-
-.asset-icon.folder { background-image: url(project://assets/ui/icons/folder.png); }
-.asset-icon.circle-stack { background-image: url(project://assets/ui/icons/circle-stack.png); }
-.asset-icon.photo { background-image: url(project://assets/ui/icons/photo.png); }
-.asset-icon.cube { background-image: url(project://assets/ui/icons/cube.png); }
-.asset-icon.musical-note { background-image: url(project://assets/ui/icons/musical-note.png); }
-.asset-icon.film { background-image: url(project://assets/ui/icons/film.png); }
-.asset-icon.video-camera { background-image: url(project://assets/ui/icons/video-camera.png); }
-.asset-icon.swatch { background-image: url(project://assets/ui/icons/swatch.png); }
-.asset-icon.globe-alt { background-image: url(project://assets/ui/icons/globe-alt.png); }
-.asset-icon.document-text { background-image: url(project://assets/ui/icons/document-text.png); }
-.asset-icon.map { background-image: url(project://assets/ui/icons/map.png); }
-.asset-icon.rectangle-group { background-image: url(project://assets/ui/icons/rectangle-group.png); }
-.asset-icon.document { background-image: url(project://assets/ui/icons/document.png); }
-.asset-icon.node { background-image: url(project://assets/ui/icons/squares-2x2.png); }
-.asset-icon.info { background-image: url(project://assets/ui/icons/information-circle.png); }
-.asset-icon.light-bulb { background-image: url(project://assets/ui/icons/light-bulb.png); }
