@@ -43,6 +43,7 @@
     <div id="hierarchy-row" class="hierarchy-row" focusable="false" data-bind-class="$item.fill" data-item-key="$key" data-drop="asset">
       <div class="hierarchy-disclosure-cell" data-bind-class="$item.indent"><div id="hierarchy-disclosure" class="hierarchy-disclosure" context-menu="none" data-bind-visible="$item.has-children" data-bind-class="$item.chevron"><ui-use component="bound-tooltip" text="$item.chevron-tooltip" offset="3"></ui-use></div></div>
       <ui-use component="bound-tooltip" text="$item.tooltip" align="start" offset="3" variant="row-tip"></ui-use>
+      <div id="hierarchy-icon" class="hierarchy-icon" data-bind-class="$item.tone"><div id="hierarchy-icon-default" class="asset-icon" data-bind-class="$item.icon"></div><img id="hierarchy-icon-image"></div>
       <label id="hierarchy-label" class="hierarchy-label" data-bind-class="$item.tone" data-bind-visible="$item.label-visible" data-bind-text="$item.name"></label>
       <input id="hierarchy-rename-input" class="hierarchy-rename" data-bind-visible="$item.renaming" data-bind-value="$item.rename-text">
       <div class="hierarchy-badge flag" data-bind-visible="$item.marked"></div>

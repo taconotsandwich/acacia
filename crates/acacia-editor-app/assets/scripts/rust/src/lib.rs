@@ -143,6 +143,7 @@ impl Update for EditorShell {
             found.extend(self.viewport.tools.poll(&snapshot));
             found.extend(self.inspector.fields.poll(&snapshot));
             found.extend(self.inspector.picker_icons.poll(&snapshot));
+            found.extend(self.hierarchy.icons.poll(&snapshot));
             found.extend(self.timeline.poll(&snapshot));
             found.extend(self.animation.poll(&snapshot));
             found.extend(self.graph.poll(&snapshot));
@@ -182,6 +183,13 @@ impl Update for EditorShell {
         changed |= cx
             .resource::<UiPresentationSnapshot>()
             .is_some_and(|snapshot| self.inspector.observe(&snapshot, &self.elements));
+        changed |= cx
+            .resource::<UiPresentationSnapshot>()
+            .is_some_and(|snapshot| {
+                self.hierarchy
+                    .icons
+                    .observe(&snapshot, self.elements.get("hierarchy"))
+            });
         let mut cancel_dock = false;
         if let (Some(snapshot), Some(frames)) = (
             cx.resource::<UiPresentationSnapshot>(),

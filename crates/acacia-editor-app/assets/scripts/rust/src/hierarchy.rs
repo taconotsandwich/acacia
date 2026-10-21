@@ -26,6 +26,7 @@ impl Target {
 
 #[derive(Clone, Default)]
 pub struct Hierarchy {
+    pub icons: crate::component_icons::IconImages,
     target: Option<Target>,
     component_picker: bool,
 }

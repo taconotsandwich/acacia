@@ -67,6 +67,36 @@ fn get_by_name_and_type_id() {
 }
 
 #[test]
+fn descriptors_follow_declaration_order_and_replacement_keeps_its_slot() {
+    const ORDER: [&str; 10] = [
+        "Zulu", "Alpha", "Kilo", "Beta", "Tango", "Delta", "Sierra", "Echo", "Romeo", "Foxtrot",
+    ];
+
+    for _ in 0..2 {
+        let mut registry = NodeComponentRegistry::new();
+        for name in ORDER {
+            registry.register_runtime::<TestHealth>(name);
+        }
+        let names = |registry: &NodeComponentRegistry| {
+            registry
+                .descriptors()
+                .map(|descriptor| descriptor.name)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names(&registry), ORDER);
+
+        registry.register_custom(NodeComponentDescriptor::new(
+            "Kilo",
+            ComponentTypeId::of::<TestHealth>(),
+            Arc::new(|_, _, _| Ok(())),
+            vec!["Required"],
+        ));
+        assert_eq!(names(&registry), ORDER);
+        assert_eq!(registry.requires("Kilo"), &["Required"]);
+    }
+}
+
+#[test]
 fn custom_descriptor() {
     let mut registry = NodeComponentRegistry::new();
     let descriptor = NodeComponentDescriptor {

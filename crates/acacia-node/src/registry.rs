@@ -139,6 +139,7 @@ impl NodeComponentDescriptor {
 
 pub struct NodeComponentRegistry {
     by_name: HashMap<&'static str, NodeComponentDescriptor>,
+    declaration_order: Vec<&'static str>,
     by_type_id: HashMap<ComponentTypeId, &'static str>,
     by_descriptor_id: HashMap<DescriptorId, &'static str>,
     by_descriptor_key: HashMap<DescriptorKey, &'static str>,
@@ -157,6 +158,7 @@ impl NodeComponentRegistry {
     pub fn new() -> Self {
         Self {
             by_name: HashMap::new(),
+            declaration_order: Vec::new(),
             by_type_id: HashMap::new(),
             by_descriptor_id: HashMap::new(),
             by_descriptor_key: HashMap::new(),
@@ -240,6 +242,8 @@ impl NodeComponentRegistry {
             for members in self.group_members.values_mut() {
                 members.retain(|member| *member != descriptor.name);
             }
+        } else {
+            self.declaration_order.push(descriptor.name);
         }
         for group in &descriptor.component_descriptor.groups {
             let members = self.group_members.entry(group.key.clone()).or_default();
@@ -370,7 +374,9 @@ impl NodeComponentRegistry {
     }
 
     pub fn descriptors(&self) -> impl Iterator<Item = &NodeComponentDescriptor> {
-        self.by_name.values()
+        self.declaration_order
+            .iter()
+            .map(|name| &self.by_name[name])
     }
 }
 

@@ -150,6 +150,7 @@ impl EditorShell {
         if self.document != Some((document, generation)) {
             self.inspector.fields.clear(&mut commands);
             self.inspector.picker_icons.clear(&mut commands);
+            self.hierarchy.icons.clear(&mut commands);
             self.inspector = inspector::Inspector::default();
             self.collections.clear();
             self.menus = menus::Menus::default();
@@ -249,6 +250,8 @@ impl EditorShell {
             &snapshot.snapshot,
             self.tree_drag.hierarchy_press(),
             &mut self.collections,
+            &mut self.hierarchy.icons,
+            &self.elements,
         );
         asset_structure::publish(
             &mut commands,
