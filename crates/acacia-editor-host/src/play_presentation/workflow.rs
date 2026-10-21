@@ -64,9 +64,7 @@ impl PlayPresentation {
             return;
         }
         if let Err(error) = self.enter(surface) {
-            self.session.borrow_mut().push_console_entry(
-                acacia_editor::state::ConsoleEntry::error(error.to_string(), "play"),
-            );
+            self.report_error(&error.to_string());
             if !update
                 .refresh_hints
                 .contains(&acacia_editor::session::EditorRefreshHint::Console)

@@ -7,7 +7,8 @@ publish = false
 [features]
 default = ["submit-validation"]
 compute = []
-editor-backend = []
+# Editor renderers and their Play children select the same backend set.
+editor-backend = ["wgpu-alternative"]
 submit-validation = [
     "acacia-rhi-metal/submit-validation",
     "acacia-rhi-ash/submit-validation",

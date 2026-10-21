@@ -186,6 +186,12 @@ impl PlayPresentation {
         self.session.borrow().play_status()
     }
 
+    pub(crate) fn report_error(&self, message: &str) {
+        self.session
+            .borrow_mut()
+            .push_console_entry(acacia_editor::state::ConsoleEntry::error(message, "play"));
+    }
+
     pub fn can_step_once(&self) -> bool {
         self.session.borrow().play_session_state().is_paused()
     }

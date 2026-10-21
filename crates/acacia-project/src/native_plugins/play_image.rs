@@ -431,6 +431,10 @@ fn write_if_changed(path: &Path, bytes: &[u8]) -> Result<(), String> {
 #[path = "../tests/native_plugins/play_image_profiles.rs"]
 mod profile_tests;
 
+#[cfg(test)]
+#[path = "../tests/native_plugins/play_image_backends.rs"]
+mod backend_tests;
+
 #[cfg(all(test, unix))]
 #[path = "../tests/native_plugins/play_image.rs"]
 mod tests;
