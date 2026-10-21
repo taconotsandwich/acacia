@@ -45,7 +45,11 @@ fn settle(world: &mut World) {
 }
 
 fn fixture(count: i64) -> (World, acacia_core::Entity) {
-    let (mut world, entity) = input_canvas(MARKUP, 800, 200);
+    fixture_with(MARKUP, count)
+}
+
+fn fixture_with(markup: &str, count: i64) -> (World, acacia_core::Entity) {
+    let (mut world, entity) = input_canvas(markup, 800, 200);
     world.insert_resource(FontSystem::new());
     world.insert_resource(GlyphAtlas::new());
     crate::replace_presentation_collection(
@@ -58,6 +62,9 @@ fn fixture(count: i64) -> (World, acacia_core::Entity) {
     take();
     (world, entity)
 }
+
+#[path = "retained_collections/dependencies.rs"]
+mod dependencies;
 
 fn replace_oldest(world: &mut World, entity: acacia_core::Entity, oldest: i64, count: i64) {
     crate::apply_presentation_collection_diff(

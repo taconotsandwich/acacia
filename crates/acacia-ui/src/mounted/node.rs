@@ -29,6 +29,7 @@ pub struct MountedNode {
     pub pseudo_state: PseudoState,
     /// The style the cascade resolved for this node.
     pub computed_style: ComputedStyle,
+    pub(crate) structural_matches: acacia_ui_style::StructuralMatches,
     /// The layout node this node owns in the canvas's layout tree.
     pub taffy_node: Option<taffy::NodeId>,
     /// How far this node has scrolled its own content.
@@ -128,6 +129,7 @@ impl MountedNode {
             layout_revision: 0,
             pseudo_state: PseudoState::empty(),
             computed_style: ComputedStyle::default(),
+            structural_matches: Default::default(),
             taffy_node: None,
             scroll_offset: [0.0, 0.0],
             scroll_extent: std::sync::OnceLock::new(),

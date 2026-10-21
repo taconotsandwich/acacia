@@ -41,6 +41,7 @@ impl MountedUiInstance {
         for root in roots {
             self.retain_layout_subtree(root);
         }
+        crate::systems::style::restyle_structural_readers(self);
     }
 
     pub(crate) fn ensure_layout_nodes(&mut self) {

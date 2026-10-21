@@ -1,6 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::LazyLock;
 
+mod structure;
+pub use structure::{structural_matches, StructuralMatches};
+
 use acacia_ui_api::UiPropertyId;
 
 use crate::computed::ComputedStyle;

@@ -244,7 +244,7 @@ impl MountedUiInstance {
         self.record_collection_focus(previous_focus);
         let wrote = self.write_items(index, template, records, &indices);
         if moved {
-            self.mark_dirty(element, DirtyFlags::STYLE_DIRTY | DirtyFlags::LAYOUT_DIRTY);
+            self.mark_dirty(element, DirtyFlags::LAYOUT_DIRTY);
             self.queue_layout_subtree(element);
         }
         (moved, wrote || geometry_changed)

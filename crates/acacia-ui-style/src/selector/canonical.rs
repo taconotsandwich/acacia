@@ -95,6 +95,20 @@ pub(super) enum NthKind {
 }
 
 impl CanonicalSelector {
+    pub(crate) fn reads_structure(&self) -> bool {
+        self.compounds.iter().any(|compound| {
+            matches!(
+                compound.relation,
+                Some(Relation::NextSibling | Relation::LaterSibling)
+            ) || compound.simple.iter().any(|simple| match simple {
+                Simple::Root | Simple::Scope | Simple::Empty | Simple::Nth { .. } => true,
+                Simple::State(PseudoClass::FirstChild | PseudoClass::LastChild) => true,
+                Simple::Not(selectors) => selectors.iter().any(Self::reads_structure),
+                _ => false,
+            })
+        })
+    }
+
     /// One necessary condition on the element itself, never on an ancestor
     /// or inside a negation. A selector without one stays in the unkeyed set.
     pub(crate) fn key(&self) -> Option<SelectorKey<'_>> {

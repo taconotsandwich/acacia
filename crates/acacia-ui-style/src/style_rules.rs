@@ -10,6 +10,12 @@ type SelectorIndex = (usize, usize);
 #[derive(Debug, Clone, PartialEq)]
 pub struct StyleRules {
     rules: Vec<StyleRule>,
+    candidates: CandidateIndex,
+    structural: CandidateIndex,
+}
+
+#[derive(Debug, Default, Clone, PartialEq)]
+struct CandidateIndex {
     ids: HashMap<String, Vec<SelectorIndex>>,
     classes: HashMap<String, Vec<SelectorIndex>>,
     tags: HashMap<String, Vec<SelectorIndex>>,
@@ -20,24 +26,16 @@ impl From<Vec<StyleRule>> for StyleRules {
     fn from(rules: Vec<StyleRule>) -> Self {
         let mut indexed = Self {
             rules,
-            ids: HashMap::new(),
-            classes: HashMap::new(),
-            tags: HashMap::new(),
-            unkeyed: Vec::new(),
+            candidates: CandidateIndex::default(),
+            structural: CandidateIndex::default(),
         };
         for (rule_index, rule) in indexed.rules.iter().enumerate() {
             for (selector_index, selector) in rule.selectors.iter().enumerate() {
                 let position = (rule_index, selector_index);
-                let (buckets, key) = match selector.key() {
-                    Some(SelectorKey::Id(key)) => (&mut indexed.ids, key),
-                    Some(SelectorKey::Class(key)) => (&mut indexed.classes, key),
-                    Some(SelectorKey::Tag(key)) => (&mut indexed.tags, key),
-                    None => {
-                        indexed.unkeyed.push(position);
-                        continue;
-                    }
-                };
-                buckets.entry(key.to_owned()).or_default().push(position);
+                indexed.candidates.insert(selector.key(), position);
+                if selector.reads_structure() {
+                    indexed.structural.insert(selector.key(), position);
+                }
             }
         }
         indexed
@@ -46,6 +44,33 @@ impl From<Vec<StyleRule>> for StyleRules {
 
 impl StyleRules {
     pub(crate) fn candidates(&self, dom: &dyn DomAccess, node: u32) -> Vec<SelectorIndex> {
+        self.candidates.get(dom, node)
+    }
+
+    pub(crate) fn structural_candidates(
+        &self,
+        dom: &dyn DomAccess,
+        node: u32,
+    ) -> Vec<SelectorIndex> {
+        self.structural.get(dom, node)
+    }
+}
+
+impl CandidateIndex {
+    fn insert(&mut self, key: Option<SelectorKey<'_>>, position: SelectorIndex) {
+        let (buckets, key) = match key {
+            Some(SelectorKey::Id(key)) => (&mut self.ids, key),
+            Some(SelectorKey::Class(key)) => (&mut self.classes, key),
+            Some(SelectorKey::Tag(key)) => (&mut self.tags, key),
+            None => {
+                self.unkeyed.push(position);
+                return;
+            }
+        };
+        buckets.entry(key.to_owned()).or_default().push(position);
+    }
+
+    fn get(&self, dom: &dyn DomAccess, node: u32) -> Vec<SelectorIndex> {
         let mut candidates = self.unkeyed.clone();
         let buckets = dom
             .id(node)

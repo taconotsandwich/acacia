@@ -1,4 +1,6 @@
 mod restyle;
+mod structure;
+pub(crate) use structure::restyle_structural_readers;
 
 use acacia_app::Time;
 use acacia_ecs::{Resource, World};
@@ -236,6 +238,7 @@ pub(crate) fn resolve_styles_for_canvas(
 ) {
     if !state.pending_layout_structure.is_empty() {
         state.ensure_layout_nodes();
+        restyle_structural_readers(state);
     }
     state.last_style_time_secs = time_secs;
     if state.last_style_environment != Some(media) {
@@ -355,7 +358,7 @@ pub(crate) fn resolve_styles_for_canvas(
             .difference(&computed.custom_properties);
         if !changed.is_empty() {
             let (dom, nodes) = state.split_mut();
-            restyle_custom_property_readers(dom, nodes, idx, &changed);
+            restyle_custom_property_readers(dom, nodes, idx, &changed, &computed.custom_properties);
         }
 
         // A box that became a query container, stopped being one, or answers
@@ -389,8 +392,14 @@ pub(crate) fn resolve_styles_for_canvas(
         // Rebuild only what the change actually costs: every longhand states
         // its own damage on its registry row.
         let damage = damage_between(&old_style, &computed);
+        structure::restyle_inherited_inputs(state, idx, &old_style, &computed);
         clipping_changed |= old_style.overflow() != computed.overflow();
         state.nodes[i].computed_style = computed;
+        state.nodes[i].structural_matches = if state.dom().nodes[i].is_element() {
+            acacia_ui_style::structural_matches(&state.view(), &state.stylesheets, idx)
+        } else {
+            Default::default()
+        };
         state.nodes[i].dirty.remove(DirtyFlags::STYLE_DIRTY);
         state.nodes[i].mark(DirtyFlags::from(damage));
 
