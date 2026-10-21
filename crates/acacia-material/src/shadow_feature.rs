@@ -3,6 +3,7 @@ use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D, Resource, World};
 use acacia_gpu::{
     BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, FrameUploadBatch, GpuDevice,
+    StreamedBuffers,
 };
 use acacia_light3d::shadow::{
     compute_cascade_splits, compute_cascade_view_proj, compute_point_cube_face_view_proj,

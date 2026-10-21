@@ -353,9 +353,9 @@ fn a_camera2d_with_no_job_of_its_own_draws_its_layer_over_the_camera3d() {
 /// What a test adds to a [`world_space_app`]: the shaders of `registries`,
 /// and `setup`, run on the app before its first frame.
 #[derive(Clone, Copy)]
-struct Extra {
-    registries: &'static [(&'static str, &'static [ShaderVariantSet])],
-    setup: fn(&mut App),
+pub(super) struct Extra {
+    pub(super) registries: &'static [(&'static str, &'static [ShaderVariantSet])],
+    pub(super) setup: fn(&mut App),
 }
 
 /// An [`Extra`] adding nothing.
@@ -370,7 +370,7 @@ const NO_EXTRA: Extra = Extra {
 /// box at z = 10, drawn in `box_material`, hides the sprite's left half. The
 /// app also has what `extra` adds. Returns the app, its game view, its
 /// Camera3D and the sprite.
-fn world_space_app(
+pub(super) fn world_space_app(
     gpu: &GpuDevice,
     sample_count: u32,
     box_material: impl Material,

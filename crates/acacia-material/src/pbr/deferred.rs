@@ -32,6 +32,8 @@ pub struct DeferredLightingPipelineRes {
     pub empty_bg: acacia_gpu::api::BindGroup,
     /// The targets the pipelines above draw into.
     pub target: PipelineTarget,
+    /// The IBL parameters the IBL variants read.
+    pub(crate) ibl_params: acacia_gpu::StreamedBuffer,
 }
 
 impl Resource for DeferredLightingPipelineRes {}
@@ -469,6 +471,10 @@ impl DeferredLightingPipelineRes {
             empty_bg_layout,
             empty_bg,
             target: PipelineTarget::of(target_settings),
+            ibl_params: acacia_gpu::StreamedBuffer::new(
+                "ibl_params",
+                acacia_gpu::api::BufferUsages::UNIFORM,
+            ),
         })
     }
 

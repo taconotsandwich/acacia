@@ -79,6 +79,9 @@ pub struct ShadowDepthPipelineRes {
     cascade_vp_snapshot: UploadSnapshot,
     point_cube_vp_snapshots: Vec<UploadSnapshot>,
     spot_vp_snapshots: Vec<UploadSnapshot>,
+    /// The view-projection of each tile the `shadow_csm` pass draws, in the
+    /// order it draws them.
+    pub(super) tile_view_projections: StreamedBuffers,
 }
 
 impl Resource for ShadowDepthPipelineRes {}
@@ -323,6 +326,10 @@ impl ShadowDepthPipelineRes {
             spot_vp_snapshots: (0..SPOT_MULTIVIEW_WINDOWS)
                 .map(|_| UploadSnapshot::default())
                 .collect(),
+            tile_view_projections: StreamedBuffers::new(
+                "shadow_cascade_vp",
+                acacia_gpu::api::BufferUsages::UNIFORM,
+            ),
         })
     }
 

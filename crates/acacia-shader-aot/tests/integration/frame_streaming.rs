@@ -7,6 +7,7 @@ use acacia_gpu::test_helpers::{gpu_test_graphics_config, validate_gpu_test_adapt
 use acacia_gpu::{GpuDevice, GraphicsConfig, TextureFormat, TextureHandle};
 use acacia_render::graph::RenderGraph;
 
+mod material;
 mod post;
 
 /// A device of the test's own, once the test adapter is known to open:

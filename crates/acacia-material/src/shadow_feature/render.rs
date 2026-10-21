@@ -420,7 +420,7 @@ impl RenderFeature for ShadowFeature {
                     .map(|cascade| (cascade.view_proj, cascade.viewport))
                     .chain(local_tiles.map(|shadow| (shadow.view_proj, shadow.viewport)));
 
-                for (vp, viewport) in shadow_views {
+                for (tile, (vp, viewport)) in shadow_views.enumerate() {
                     let [x, y, w, h] = viewport;
 
                     pass.set_viewport(x as f32, y as f32, w as f32, h as f32, 0.0, 1.0);
@@ -428,14 +428,11 @@ impl RenderFeature for ShadowFeature {
 
                     let vp_data = vp.to_cols_array_2d();
                     let vp_bytes = bytemuck::bytes_of(&vp_data);
-                    let Ok(vp_buffer) =
-                        res.gpu
-                            .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
-                                label: Some("shadow_cascade_vp"),
-                                contents: vp_bytes,
-                                usage: acacia_gpu::api::BufferUsages::UNIFORM,
-                            })
-                    else {
+                    let stream = shadow_pipeline.tile_view_projections.get(tile);
+                    let written = stream.write(res.gpu, vp_bytes, |buffer, bytes| {
+                        pass.write_buffer_before(buffer, 0, bytes);
+                    });
+                    let Ok(vp_buffer) = written else {
                         tracing::warn!("failed to create shadow view-projection buffer");
                         continue;
                     };
