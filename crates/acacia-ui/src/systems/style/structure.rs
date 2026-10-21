@@ -10,6 +10,8 @@ pub(crate) fn restyle_structural_readers(state: &mut MountedUiInstance) {
         {
             continue;
         }
+        #[cfg(any(test, feature = "test-support"))]
+        crate::test_support::record(crate::test_support::Work::StructuralProbe(index as u32));
         let matches = structural_matches(&state.view(), &state.stylesheets, index as u32);
         if state.nodes[index].structural_matches != matches {
             state.nodes[index].mark(DirtyFlags::STYLE_DIRTY);

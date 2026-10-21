@@ -1,0 +1,161 @@
+use super::*;
+
+fn unrelated_work(expected: fn(u32) -> Work) -> Vec<Work> {
+    let (mut world, entity) = fixture(600);
+    let panels = [
+        node_index(&world, entity, "#hierarchy"),
+        node_index(&world, entity, "#inspector"),
+    ];
+    let mut unrelated = Vec::new();
+    let state = canvas(&world, entity);
+    let mut stack = panels.to_vec();
+    while let Some(node) = stack.pop() {
+        unrelated.push(expected(node));
+        stack.extend_from_slice(state.view().children(node));
+    }
+    drop(state);
+    replace_oldest(&mut world, entity, 0, 600);
+    settle(&mut world);
+    take()
+        .into_iter()
+        .filter(|event| unrelated.contains(event))
+        .collect()
+}
+
+#[test]
+fn warmed_chart_builds_no_unrelated_inline_keys() {
+    assert_eq!(unrelated_work(Work::InlineKey), vec![]);
+}
+
+#[test]
+fn warmed_chart_reads_no_unrelated_placements() {
+    assert_eq!(unrelated_work(Work::Placement), vec![]);
+}
+
+#[test]
+fn warmed_chart_probes_no_unrelated_structural_selectors() {
+    assert_eq!(unrelated_work(Work::StructuralProbe), vec![]);
+}
+
+const INLINE: &str = r#"<html><head><style>
+html,body { margin:0; width:100%; height:100%; }
+#line { width:100%; font-size:16px; line-height:20px; }
+#edge.wide { padding-left:20px; border-right-width:3px; }
+#box { width:20px; height:20px; } #box.wide { width:80px; height:40px; }
+</style><ui-template name="bar"><div id="bar" data-item-key="$key"></div></ui-template>
+</head><body><div id="line">before <span id="edge">middle words</span><div id="box"></div> after</div>
+<div id="chart" data-items="frames" data-item-template="bar"></div></body></html>"#;
+
+#[test]
+fn inline_readers_reach_text_edges_and_embedded_box_sizes() {
+    let (mut world, entity) = fixture_with(INLINE, 0);
+    let line = node_index(&world, entity, "#line");
+    let edge = node_index(&world, entity, "#edge");
+    let embedded = node_index(&world, entity, "#box");
+    for (node, class) in [(edge, "wide"), (embedded, "wide")] {
+        state_mut(&mut world, entity).write_class_at(node, class, true);
+        settle(&mut world);
+        assert!(take().contains(&Work::InlineKey(line)));
+    }
+    state_mut(&mut world, entity)
+        .write_text_at(edge, "changed words that wrap to another line")
+        .unwrap();
+    settle(&mut world);
+    assert!(take().contains(&Work::InlineKey(line)));
+    assert_eq!(
+        canvas(&world, entity).layout_rect(embedded).unwrap().width,
+        80.0
+    );
+    assert_eq!(
+        canvas(&world, entity).layout_rect(embedded).unwrap().height,
+        40.0
+    );
+}
+
+#[test]
+fn viewport_and_font_arrival_reach_inline_readers() {
+    let (mut world, entity) = fixture_with(INLINE, 0);
+    let line = node_index(&world, entity, "#line");
+    world.resource_mut::<WindowState>().width = 220;
+    ui_frame_context_system(&mut world);
+    settle(&mut world);
+    assert!(take().contains(&Work::InlineKey(line)));
+    let mut server = AssetServer::new();
+    server.register_loader(acacia_ui_text::FontLoader);
+    let id = acacia_core::AssetId::new();
+    let handle = server.load_from_bytes::<acacia_ui_text::Font>(
+        id,
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../acacia-ui-text/fonts/JetBrainsMono-Regular.ttf"
+        )),
+    );
+    let mut fonts = UiFontAssets::new();
+    fonts.catalog_scanned = true;
+    fonts.handles.insert(id, handle);
+    world.insert_resource(server);
+    world.insert_resource(fonts);
+    ui_font_asset_sync_system(&mut world);
+    settle(&mut world);
+    assert!(take().contains(&Work::InlineKey(line)));
+}
+
+#[test]
+fn ancestor_placement_and_scroll_reach_retained_descendants() {
+    let markup = INLINE
+        .replace(
+            "#line { width:100%;",
+            "#line { position:absolute; left:0; top:0; height:25px; overflow:scroll; width:140px;",
+        )
+        .replace(
+            "#box {",
+            "#line.moved { left:30px; padding-top:12px; } #box {",
+        );
+    let (mut world, entity) = fixture_with(&markup, 0);
+    let line = node_index(&world, entity, "#line");
+    let edge = node_index(&world, entity, "#edge");
+    let old = canvas(&world, entity).layout_rect(edge).unwrap();
+    state_mut(&mut world, entity).write_class_at(line, "moved", true);
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    let moved = canvas(&world, entity).layout_rect(edge).unwrap();
+    assert_eq!(moved.x, old.x + 30.0);
+    assert_eq!(moved.y, old.y + 12.0);
+    assert!(take().contains(&Work::Placement(edge)));
+    crate::systems::scroll::scroll_to(state_mut(&mut world, entity), line, [0.0, 5.0]).unwrap();
+    state_mut(&mut world, entity).mark_dirty(line, DirtyFlags::LAYOUT_DIRTY);
+    ui_layout_system(&mut world);
+    assert_eq!(
+        canvas(&world, entity).layout_rect(edge).unwrap().y,
+        moved.y - 5.0
+    );
+    assert!(take().contains(&Work::Placement(edge)));
+}
+
+#[test]
+fn structural_specificity_and_generated_content_follow_sibling_changes() {
+    let markup = dependencies::OUTSIDE.replace(
+        "#reader { background-color:var(--tone); }",
+        r#"
+        #inspector, #chart:not(:empty) + #inspector { background-color:red; }
+        #inspector { background-color:green; }
+        #inspector::before { content:"empty"; height:10px; }
+        #chart:not(:empty) + #inspector::before { content:"populated"; height:25px; }
+        "#,
+    );
+    let (mut world, entity) = fixture_with(&markup, 0);
+    let inspector = node_index(&world, entity, "#inspector");
+    let before = canvas(&world, entity).layout_rect(inspector).unwrap();
+    crate::replace_presentation_collection(
+        state_mut(&mut world, entity),
+        collection(),
+        vec![record(1)],
+    )
+    .unwrap();
+    settle(&mut world);
+    let state = canvas(&world, entity);
+    let color = state.style(inspector).background_color;
+    assert_eq!([color.r, color.g, color.b], [1.0, 0.0, 0.0]);
+    assert!(state.layout_rect(inspector).unwrap().height > before.height);
+    assert!(take().contains(&Work::StructuralProbe(inspector)));
+}

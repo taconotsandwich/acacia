@@ -18,6 +18,8 @@ pub(super) fn capture(state: &MountedUiInstance) -> Vec<Option<Placement>> {
     let mut placed: Vec<_> = (0..state.node_count()).map(|_| None).collect();
     let mut stack = vec![(state.root(), ChildSpace::root())];
     while let Some((node, space)) = stack.pop() {
+        #[cfg(any(test, feature = "test-support"))]
+        crate::test_support::record(crate::test_support::Work::Placement(node));
         let Some(coordinates) = node_coordinates(
             state.view(),
             &state.layout_tree,

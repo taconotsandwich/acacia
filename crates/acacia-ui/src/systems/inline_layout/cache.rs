@@ -47,6 +47,8 @@ struct Key {
 
 impl Key {
     fn of(state: &MountedUiInstance, root: u32, width: f32, items: &[InlineItem]) -> Self {
+        #[cfg(any(test, feature = "test-support"))]
+        crate::test_support::record(crate::test_support::Work::InlineKey(root));
         let root_style = state.style(root);
         let read = |node: u32| {
             super::super::layout::text_measure_key(

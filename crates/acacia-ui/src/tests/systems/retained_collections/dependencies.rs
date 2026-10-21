@@ -56,7 +56,7 @@ fn a_reorder_restyles_only_copies_whose_structural_answers_flip() {
     );
 }
 
-const OUTSIDE: &str = r#"<html><head><style>
+pub(super) const OUTSIDE: &str = r#"<html><head><style>
 html,body { margin:0; width:100%; height:100%; }
 #chart { width:120px; display:flex; }
 .bar { width:20px; height:20px; }

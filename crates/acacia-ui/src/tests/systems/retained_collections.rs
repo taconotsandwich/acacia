@@ -69,6 +69,8 @@ mod cache;
 mod dependencies;
 #[path = "retained_collections/recycle.rs"]
 mod recycle;
+#[path = "retained_collections/revisions.rs"]
+mod revisions;
 
 fn replace_oldest(world: &mut World, entity: acacia_core::Entity, oldest: i64, count: i64) {
     crate::apply_presentation_collection_diff(

@@ -11,6 +11,9 @@ pub enum Work {
     Shape(u32),
     Structure(u32),
     Children(u32),
+    InlineKey(u32),
+    Placement(u32),
+    StructuralProbe(u32),
 }
 
 impl Work {

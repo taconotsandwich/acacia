@@ -395,6 +395,10 @@ pub(crate) fn resolve_styles_for_canvas(
         structure::restyle_inherited_inputs(state, idx, &old_style, &computed);
         clipping_changed |= old_style.overflow() != computed.overflow();
         state.nodes[i].computed_style = computed;
+        #[cfg(any(test, feature = "test-support"))]
+        if state.dom().nodes[i].is_element() {
+            crate::test_support::record(crate::test_support::Work::StructuralProbe(idx));
+        }
         state.nodes[i].structural_matches = if state.dom().nodes[i].is_element() {
             acacia_ui_style::structural_matches(&state.view(), &state.stylesheets, idx)
         } else {
