@@ -116,7 +116,10 @@ impl Plugin for LightPlugin2D {
 /// it has a post chain and into the frame otherwise.
 pub fn add_light2d_render_features(pipeline: &mut RenderPipeline) {
     let output_target = light2d_output_target(pipeline);
-    pipeline.add_feature(Box::new(LightRenderFeature2D::with_target(output_target)));
+    acacia_render::config::insert_feature_in_canonical_order(
+        pipeline,
+        Box::new(LightRenderFeature2D::with_target(output_target)),
+    );
 }
 
 fn light2d_output_target(pipeline: &RenderPipeline) -> &'static str {
