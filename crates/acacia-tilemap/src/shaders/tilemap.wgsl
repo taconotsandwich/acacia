@@ -206,8 +206,16 @@ fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
     return select(srgb_hi, srgb_lo, c <= cutoff);
 }
 
+struct FragmentOutput {
+    @location(0) color: vec4<f32>,
+#ifdef LIT_TARGET
+    // The view-space normal the 2D lighting pass lights the tile with.
+    @location(1) normal: vec4<f32>,
+#endif
+}
+
 @fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+fn fs_main(in: VertexOutput) -> FragmentOutput {
     if (in.is_empty > 0.5) {
         discard;
     }
@@ -241,5 +249,11 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // white to the destination, producing speckle along cutout/transition tile
     // edges. Premultiplication also makes partially-transparent edges composite
     // with a correct `over` operator.
-    return vec4<f32>(encoded * sampled.a, sampled.a);
+    var out: FragmentOutput;
+    out.color = vec4<f32>(encoded * sampled.a, sampled.a);
+#ifdef LIT_TARGET
+    // A tile is flat and faces the viewer, as a sprite without a normal map.
+    out.normal = vec4<f32>(0.0, 0.0, 1.0, 1.0);
+#endif
+    return out;
 }

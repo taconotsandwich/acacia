@@ -87,6 +87,28 @@ fn scene_referred_tiles_need_a_tone_mapped_target() {
 }
 
 #[test]
+fn lit_tiles_need_2d_lighting() {
+    let lit =
+        |packages: &[&str]| set_names(&player_shader_registries(packages)).contains("tilemap_lit");
+    assert!(!lit(&[
+        "acacia-rendering",
+        "acacia-rendering2d",
+        "acacia-tilemap",
+    ]));
+    assert!(!lit(&[
+        "acacia-rendering",
+        "acacia-rendering2d",
+        "acacia-lighting2d",
+    ]));
+    assert!(lit(&[
+        "acacia-rendering",
+        "acacia-rendering2d",
+        "acacia-tilemap",
+        "acacia-lighting2d",
+    ]));
+}
+
+#[test]
 fn tilemap_package_adds_only_its_shader_to_render2d() {
     let render2d = player_shader_registries(&["acacia-rendering", "acacia-rendering2d"]);
     let tilemap =

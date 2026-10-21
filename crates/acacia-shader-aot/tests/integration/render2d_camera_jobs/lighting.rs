@@ -5,14 +5,14 @@
 use acacia_app::App;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, TextureFormat, TextureHandle};
-use acacia_light2d::{AmbientLight2D, LightPlugin2D, PointLight2D};
+use acacia_light2d::{AmbientLight2D, DirectionalLight2D, LightPlugin2D, PointLight2D};
 use acacia_render::{CameraClearMode, RenderPipeline};
 use acacia_render2d::{Rect2, Sprite, SpriteRenderer};
 use acacia_shader_aot::CrateRegistry;
 use glam::{Vec2, Vec3};
 
 use super::super::render2d_frame::{
-    add_render2d_plugins, atlas, loaded, render2d_resources, RENDER2D_REGISTRIES, SIZE,
+    add_render2d_plugins, atlas, loaded, render2d_resources, spawn_tile, RENDER2D_REGISTRIES, SIZE,
 };
 use super::post_chain::{linear_to_srgb, srgb_to_linear};
 use super::{assert_pixels, camera, camera_app_from, render, spawn_camera};
@@ -206,6 +206,46 @@ fn a_lit_camera2d_lights_only_its_viewport_and_places_its_lights_there() {
         assert!(
             (39..=40).contains(&brightest),
             "camera before: {camera_before}: the light is brightest at column {brightest}"
+        );
+    }
+}
+
+#[test]
+fn a_lit_camera2d_lights_its_tiles_as_its_sprites() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for format in WINDOW_FORMATS {
+        let (mut app, output) = lit_scene(&gpu, format);
+        spawn_tile(&mut app, &gpu, [GREY, GREY, GREY, 255]);
+        spawn_full_camera(&mut app);
+        let ambient = app.world.spawn();
+        app.world.add_component(
+            ambient,
+            AmbientLight2D {
+                color: Vec3::ONE,
+                intensity: 0.5,
+            },
+        );
+        // Lights a flat surface by the cosine of its 45 degrees to it.
+        let directional = app.world.spawn();
+        app.world.add_component(
+            directional,
+            DirectionalLight2D {
+                direction: Vec2::X,
+                intensity: 0.5,
+                ..Default::default()
+            },
+        );
+        app.world
+            .add_component(directional, GlobalTransform2D::default());
+
+        let pixels = render(&mut app, &gpu, output);
+
+        assert_middle(
+            &pixels,
+            format,
+            lit_grey(0.5 + 0.5 * std::f32::consts::FRAC_1_SQRT_2),
         );
     }
 }

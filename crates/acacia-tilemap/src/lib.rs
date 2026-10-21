@@ -129,14 +129,18 @@ pub const TILEMAP_SHADER_SRC: &str =
 /// Its variants for display colours encode them for a non-sRGB target; its
 /// variants for a scene-referred target, the `hdr` a tone map resolves,
 /// register as a set of their own, which only a player with either 3D
-/// rendering or post effects selects.
+/// rendering or post effects selects, and so do its variants for a lit 2D
+/// pass, which only a player with 2D lighting selects.
 ///
 /// `tests/integration/shader_parse.rs` validates the registry through
 /// `acacia_shader::validate_variant_set`; AOT staging enumerates it to
 /// learn the crate's full shader surface without scanning source.
 #[cfg(feature = "shader-authoring")]
-pub const TILEMAP_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] =
-    &[TILEMAP_VARIANT, TILEMAP_SCENE_REFERRED_VARIANT];
+pub const TILEMAP_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
+    TILEMAP_VARIANT,
+    TILEMAP_SCENE_REFERRED_VARIANT,
+    TILEMAP_LIT_VARIANT,
+];
 
 /// The tilemap shader's variants for a target of display colours.
 #[cfg(feature = "shader-authoring")]
@@ -146,6 +150,11 @@ pub const TILEMAP_DISPLAY_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = 
 #[cfg(feature = "shader-authoring")]
 pub const TILEMAP_SCENE_REFERRED_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] =
     &[TILEMAP_SCENE_REFERRED_VARIANT];
+
+/// The tilemap shader's variants for a lit 2D pass, which also writes the
+/// normals 2D lighting reads.
+#[cfg(feature = "shader-authoring")]
+pub const TILEMAP_LIT_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[TILEMAP_LIT_VARIANT];
 
 #[cfg(feature = "shader-authoring")]
 const TILEMAP_VARIANT: acacia_shader::ShaderVariantSet = acacia_shader::ShaderVariantSet {
@@ -165,3 +174,12 @@ const TILEMAP_SCENE_REFERRED_VARIANT: acacia_shader::ShaderVariantSet =
         includes: &[],
         define_sets: &[&["SCENE_REFERRED_TARGET"]],
     };
+
+#[cfg(feature = "shader-authoring")]
+const TILEMAP_LIT_VARIANT: acacia_shader::ShaderVariantSet = acacia_shader::ShaderVariantSet {
+    name: pipeline::TILEMAP_LIT_SHADER,
+    root_path: "tilemap.wgsl",
+    root_source: TILEMAP_SHADER_SRC,
+    includes: &[],
+    define_sets: &[&["LIT_TARGET"]],
+};

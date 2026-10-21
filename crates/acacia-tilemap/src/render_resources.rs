@@ -17,7 +17,8 @@ use acacia_gpu::GpuDevice;
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::{FrameTarget, PipelineSlot, RenderPipeline, FRAME_TARGET_GRAPH_OUTPUT};
 use acacia_render2d::{
-    atlas_bind_group_layout, SpriteRenderResources, SpriteTargetSpace, RENDER2D_FEATURE_ID,
+    atlas_bind_group_layout, RenderPassTarget2D, SpriteRenderResources, SpriteTargetSpace,
+    RENDER2D_FEATURE_ID,
 };
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
@@ -25,9 +26,6 @@ use crate::pipeline::{
     compile_tilemap_shader, create_tilemap_pipeline, info_tiles_bind_group_layout,
     TilemapPipelineDescriptor,
 };
-
-/// A target's colour format, sample count and the light it holds.
-type TilemapTarget = (acacia_gpu::api::TextureFormat, u32, SpriteTargetSpace);
 
 /// GPU resources shared across all tilemap draws this frame.
 pub struct TilemapRenderResources {
@@ -43,9 +41,9 @@ pub struct TilemapRenderResources {
     pub sampler: acacia_gpu::api::Sampler,
     pub color_format: acacia_gpu::api::TextureFormat,
     /// Pipelines for the other targets cameras render into, by colour format,
-    /// sample count and the light they hold, built on first use. A failed
-    /// build is kept as `None`.
-    other_targets: Mutex<HashMap<TilemapTarget, Option<acacia_gpu::api::RenderPipeline>>>,
+    /// sample count, the light they hold and whether the pass is lit, built
+    /// on first use. A failed build is kept as `None`.
+    other_targets: Mutex<HashMap<RenderPassTarget2D, Option<acacia_gpu::api::RenderPipeline>>>,
 }
 
 impl Resource for TilemapRenderResources {}
@@ -71,8 +69,7 @@ impl TilemapRenderResources {
         color_format: acacia_gpu::api::TextureFormat,
         view_bgl: &acacia_gpu::api::BindGroupLayout,
     ) -> Result<Self, ShaderError> {
-        let shader =
-            compile_tilemap_shader(gpu, shaders, color_format, SpriteTargetSpace::Display)?;
+        let shader = compile_tilemap_shader(gpu, shaders, Self::default_target(color_format))?;
         let view_bgl = view_bgl.clone();
         let info_tiles_bgl = info_tiles_bind_group_layout(gpu)?;
         let atlas_bgl = atlas_bind_group_layout(gpu)?;
@@ -85,6 +82,7 @@ impl TilemapRenderResources {
             TilemapPipelineDescriptor {
                 color_format,
                 sample_count: 1,
+                lit: false,
             },
         )?;
         let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
@@ -107,32 +105,36 @@ impl TilemapRenderResources {
         })
     }
 
-    /// The pipeline that writes a `color_format` target of `sample_count`
-    /// samples holding `space`'s light, or `None` when one cannot be built
-    /// for that target.
+    /// The single-sampled, unlit target of display colours [`Self::pipeline`]
+    /// writes.
+    fn default_target(color_format: acacia_gpu::api::TextureFormat) -> RenderPassTarget2D {
+        RenderPassTarget2D {
+            color_format,
+            sample_count: 1,
+            space: SpriteTargetSpace::Display,
+            lit: false,
+        }
+    }
+
+    /// The pipeline that writes the pass `target`, or `None` when one cannot
+    /// be built for it.
     pub fn pipeline_for(
         &self,
         gpu: &GpuDevice,
         shaders: Option<&ShaderLibrary>,
-        color_format: acacia_gpu::api::TextureFormat,
-        sample_count: u32,
-        space: SpriteTargetSpace,
+        target: RenderPassTarget2D,
     ) -> Option<acacia_gpu::api::RenderPipeline> {
-        if color_format == self.color_format
-            && sample_count == 1
-            && space == SpriteTargetSpace::Display
-        {
+        if target == Self::default_target(self.color_format) {
             return Some(self.pipeline.clone());
         }
         let mut other_targets = self
             .other_targets
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let target = (color_format, sample_count, space);
         if let Some(pipeline) = other_targets.get(&target) {
             return pipeline.clone();
         }
-        let pipeline = compile_tilemap_shader(gpu, shaders?, color_format, space)
+        let pipeline = compile_tilemap_shader(gpu, shaders?, target)
             .and_then(|shader| {
                 create_tilemap_pipeline(
                     gpu,
@@ -141,20 +143,15 @@ impl TilemapRenderResources {
                     &self.info_tiles_bgl,
                     &self.atlas_bgl,
                     TilemapPipelineDescriptor {
-                        color_format,
-                        sample_count,
+                        color_format: target.color_format,
+                        sample_count: target.sample_count,
+                        lit: target.lit,
                     },
                 )
                 .map_err(ShaderError::from)
             })
             .inspect_err(|error| {
-                tracing::error!(
-                    %error,
-                    ?color_format,
-                    sample_count,
-                    ?space,
-                    "failed to build a tilemap pipeline"
-                );
+                tracing::error!(%error, ?target, "failed to build a tilemap pipeline");
             })
             .ok();
         other_targets.insert(target, pipeline.clone());

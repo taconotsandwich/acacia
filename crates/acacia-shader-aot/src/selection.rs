@@ -98,6 +98,14 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
             acacia_tilemap::TILEMAP_SCENE_REFERRED_SHADER_VARIANTS,
         ),
     },
+    // A lit 2D pass draws tiles among the lit sprites.
+    PlayerShaderGroup {
+        requirements: &[&["acacia-tilemap"], &["acacia-lighting2d"]],
+        registry: (
+            "acacia-tilemap/light2d",
+            acacia_tilemap::TILEMAP_LIT_SHADER_VARIANTS,
+        ),
+    },
     PlayerShaderGroup {
         requirements: &[&["acacia-lighting2d"]],
         registry: (

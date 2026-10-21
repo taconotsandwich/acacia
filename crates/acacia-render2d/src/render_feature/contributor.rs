@@ -22,7 +22,7 @@ impl RenderDraw2D {
 }
 
 /// The colour target of the pass a contributed draw is submitted into.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct RenderPassTarget2D {
     /// The format the draw's pipeline must write, which differs from the
     /// frame target's when the camera renders into a target texture.

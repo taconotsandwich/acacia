@@ -25,23 +25,24 @@ use acacia_gpu::api::{
     ShaderModuleDescriptor, ShaderStages, TextureFormat, VertexState,
 };
 use acacia_gpu::{GpuDevice, GpuError};
-use acacia_render2d::SpriteTargetSpace;
+use acacia_render2d::{RenderPassTarget2D, SpriteTargetSpace, SPRITE_NORMAL_FORMAT};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
-/// Compile the tilemap WGSL shader for a `color_format` target holding
-/// `space`'s light.
+/// Compile the tilemap WGSL shader for the pass `target`.
 pub fn compile_tilemap_shader(
     gpu: &GpuDevice,
     shaders: &ShaderLibrary,
-    color_format: TextureFormat,
-    space: SpriteTargetSpace,
+    target: RenderPassTarget2D,
 ) -> Result<ShaderModule, ShaderError> {
-    let name = match space {
-        SpriteTargetSpace::Display | SpriteTargetSpace::Linear => TILEMAP_SHADER,
-        SpriteTargetSpace::SceneReferred => TILEMAP_SCENE_REFERRED_SHADER,
+    let name = if target.lit {
+        TILEMAP_LIT_SHADER
+    } else if target.space == SpriteTargetSpace::SceneReferred {
+        TILEMAP_SCENE_REFERRED_SHADER
+    } else {
+        TILEMAP_SHADER
     };
     let package = shaders
-        .package(&VariantKey::new(name, target_defines(color_format, space)))?
+        .package(&VariantKey::new(name, target_defines(target)))?
         .clone();
     Ok(gpu.create_shader_module(&ShaderModuleDescriptor {
         label: Some("acacia.render2d.shader"),
@@ -135,6 +136,8 @@ fn premultiplied_blend() -> BlendState {
 pub struct TilemapPipelineDescriptor {
     pub color_format: TextureFormat,
     pub sample_count: u32,
+    /// The pass also writes the sprite normal target 2D lighting reads.
+    pub lit: bool,
 }
 
 /// Build the tilemap render pipeline. `view_bgl` and `atlas_bgl` come from
@@ -153,6 +156,24 @@ pub fn create_tilemap_pipeline(
         bind_group_layouts: &[Some(view_bgl), Some(info_tiles_bgl), Some(atlas_bgl)],
         immediate_size: 0,
     })?;
+    let color = ColorTargetState {
+        format: desc.color_format,
+        blend: Some(premultiplied_blend()),
+        write_mask: ColorWrites::ALL,
+    };
+    // A tile's normal replaces what lies under it, as a sprite's does.
+    let normal = ColorTargetState {
+        format: SPRITE_NORMAL_FORMAT,
+        blend: None,
+        write_mask: ColorWrites::ALL,
+    };
+    let lit_targets = [Some(color), Some(normal)];
+    let unlit_targets = [Some(color)];
+    let targets: &[Option<ColorTargetState>] = if desc.lit {
+        &lit_targets
+    } else {
+        &unlit_targets
+    };
     gpu.create_render_pipeline(&RenderPipelineDescriptor {
         label: Some("acacia.render2d.pipeline"),
         layout: Some(&layout),
@@ -165,11 +186,7 @@ pub fn create_tilemap_pipeline(
         fragment: Some(FragmentState {
             module: shader,
             entry_point: Some("fs_main"),
-            targets: &[Some(ColorTargetState {
-                format: desc.color_format,
-                blend: Some(premultiplied_blend()),
-                write_mask: ColorWrites::ALL,
-            })],
+            targets,
             compilation_options: PipelineCompilationOptions::default(),
         }),
         primitive: PrimitiveState {
@@ -189,12 +206,16 @@ pub fn create_tilemap_pipeline(
 
 pub(crate) const TILEMAP_SHADER: &str = "tilemap";
 pub(crate) const TILEMAP_SCENE_REFERRED_SHADER: &str = "tilemap_scene_referred";
+pub(crate) const TILEMAP_LIT_SHADER: &str = "tilemap_lit";
 
-fn target_defines(color_format: TextureFormat, space: SpriteTargetSpace) -> BTreeSet<String> {
-    let define = match space {
+fn target_defines(target: RenderPassTarget2D) -> BTreeSet<String> {
+    // A lit pass holds the linear light the 2D lighting pass lights, and the
+    // normals it lights them with.
+    let define = match target.space {
+        _ if target.lit => Some("LIT_TARGET"),
         SpriteTargetSpace::SceneReferred => Some("SCENE_REFERRED_TARGET"),
         SpriteTargetSpace::Linear => None,
-        SpriteTargetSpace::Display if color_format.is_srgb() => None,
+        SpriteTargetSpace::Display if target.color_format.is_srgb() => None,
         SpriteTargetSpace::Display => Some("TARGET_NEEDS_SRGB_ENCODE"),
     };
     define.into_iter().map(str::to_string).collect()
