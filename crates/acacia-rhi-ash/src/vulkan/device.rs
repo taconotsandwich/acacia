@@ -1,5 +1,5 @@
 use std::{
-    ffi::c_char,
+    ffi::{c_char, CStr},
     sync::{
         atomic::{AtomicU32, Ordering},
         Arc, Mutex, MutexGuard,
@@ -25,6 +25,7 @@ use super::{
     staging::StagingPool,
     submission::SubmissionState,
     surface_types::{NativeSurface, SurfaceFrameTable},
+    video_decode_queue::{video_decode_setup, VideoDecodeQueue},
 };
 
 pub(crate) struct VulkanDevice {
@@ -82,6 +83,8 @@ pub(super) struct DeviceOwner {
     draw_indirect_count: Option<ash::khr::draw_indirect_count::Device>,
     #[cfg(unix)]
     external_memory_fd: Option<ash::khr::external_memory_fd::Device>,
+    video_decode: Option<(VideoDecodeQueue, vk::Queue)>,
+    enabled_extensions: Arc<[&'static CStr]>,
     instance: Arc<VulkanInstance>,
 }
 
@@ -165,12 +168,29 @@ impl VulkanDevice {
                 .get_physical_device_queue_family_properties(physical_device)
         };
         let queue_family_index = select_queue_family(&queue_properties)?;
+        let video_decode = video_decode_setup(
+            instance.raw(),
+            physical_device,
+            api_version,
+            &extension_properties,
+        );
 
         let queue_priorities = [1.0_f32];
-        let queue_create_info = vk::DeviceQueueCreateInfo::default()
+        let mut queue_create_infos = vec![vk::DeviceQueueCreateInfo::default()
             .queue_family_index(queue_family_index)
-            .queue_priorities(&queue_priorities);
-        let queue_create_infos = [queue_create_info];
+            .queue_priorities(&queue_priorities)];
+        // Queue create infos must name distinct families; a decode family shared with
+        // rendering reuses the rendering queue under the same submission gate.
+        if let Some(setup) = video_decode
+            .as_ref()
+            .filter(|setup| setup.queue.family_index != queue_family_index)
+        {
+            queue_create_infos.push(
+                vk::DeviceQueueCreateInfo::default()
+                    .queue_family_index(setup.queue.family_index)
+                    .queue_priorities(&queue_priorities),
+            );
+        }
         let EnabledFeatures {
             core,
             mut dynamic_rendering,
@@ -186,12 +206,15 @@ impl VulkanDevice {
             &multiview,
             vulkan12.as_ref(),
         );
-        let extension_names = device_extensions(
+        let mut extension_names = device_extensions(
             selected_features,
             api_version,
             &extension_properties,
             instance.surface_extension_enabled(),
         );
+        if let Some(setup) = &video_decode {
+            extension_names.extend(setup.extensions.iter().copied());
+        }
         let extension_name_ptrs: Vec<*const c_char> =
             extension_names.iter().map(|name| name.as_ptr()).collect();
         let swapchain_extension_enabled = extension_names.contains(&ash::khr::swapchain::NAME);
@@ -210,6 +233,11 @@ impl VulkanDevice {
         }
         if let Some(features) = vulkan12.as_mut() {
             create_info = create_info.push_next(features);
+        }
+        let mut synchronization2 =
+            vk::PhysicalDeviceSynchronization2Features::default().synchronization2(true);
+        if video_decode.is_some() {
+            create_info = create_info.push_next(&mut synchronization2);
         }
 
         // SAFETY: physical_device belongs to the retained instance; every
@@ -252,6 +280,14 @@ impl VulkanDevice {
         let external_memory_fd = extension_names
             .contains(&ash::khr::external_memory_fd::NAME)
             .then(|| ash::khr::external_memory_fd::Device::new(instance.raw(), &device));
+        let video_decode = video_decode.map(|setup| {
+            // SAFETY: this family and index were requested during device creation, and the
+            // returned queue remains owned by the logical device.
+            let queue = unsafe {
+                device.get_device_queue(setup.queue.family_index, setup.queue.queue_index)
+            };
+            (setup.queue, queue)
+        });
 
         let owner = Arc::new(DeviceOwner {
             device,
@@ -275,6 +311,8 @@ impl VulkanDevice {
             draw_indirect_count,
             #[cfg(unix)]
             external_memory_fd,
+            video_decode,
+            enabled_extensions: Arc::from(extension_names),
             instance,
         });
 
@@ -426,6 +464,14 @@ impl DeviceOwner {
     #[cfg(unix)]
     pub(super) fn external_memory_fd(&self) -> Option<&ash::khr::external_memory_fd::Device> {
         self.external_memory_fd.as_ref()
+    }
+
+    pub(super) fn video_decode_queue(&self) -> Option<(VideoDecodeQueue, vk::Queue)> {
+        self.video_decode
+    }
+
+    pub(super) fn enabled_extensions(&self) -> &Arc<[&'static CStr]> {
+        &self.enabled_extensions
     }
 
     pub(super) fn independent_blend(&self) -> bool {

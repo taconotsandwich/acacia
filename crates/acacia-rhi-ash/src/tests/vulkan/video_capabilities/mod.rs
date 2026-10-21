@@ -35,30 +35,3 @@ fn video_queue_dependencies_require_vulkan_1_1_with_sync2_or_vulkan_1_3() {
         false
     ));
 }
-
-#[test]
-fn av1_decode_queue_requires_both_the_queue_flag_and_codec_operation() {
-    let queue = |flags| vk::QueueFamilyProperties {
-        queue_flags: flags,
-        queue_count: 1,
-        ..Default::default()
-    };
-    let video = |operations| {
-        vk::QueueFamilyVideoPropertiesKHR::default().video_codec_operations(operations)
-    };
-    let decode = vk::QueueFlags::VIDEO_DECODE_KHR;
-    let av1 = vk::VideoCodecOperationFlagsKHR::DECODE_AV1;
-
-    assert!(has_av1_video_decode_queue_properties(
-        &[queue(decode)],
-        &[video(av1)]
-    ));
-    assert!(!has_av1_video_decode_queue_properties(
-        &[queue(vk::QueueFlags::GRAPHICS)],
-        &[video(av1)]
-    ));
-    assert!(!has_av1_video_decode_queue_properties(
-        &[queue(decode)],
-        &[video(vk::VideoCodecOperationFlagsKHR::DECODE_H264)]
-    ));
-}

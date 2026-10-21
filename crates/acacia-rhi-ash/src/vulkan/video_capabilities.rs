@@ -1,7 +1,12 @@
 use acacia_rhi::{Fact, RhiResult, VideoDecodeProfile};
 use ash::vk;
 
-use super::{device::VulkanDevice, features::has_extension, instance::VulkanError};
+use super::{
+    device::VulkanDevice,
+    features::has_extension,
+    instance::VulkanError,
+    video_decode_queue::{video_queue_families, VideoQueueFamily},
+};
 
 impl VulkanDevice {
     pub(super) fn video_decode_profile_support_impl(
@@ -79,7 +84,7 @@ fn av1_video_decode_support(
     }
 }
 
-fn video_queue_dependencies_available(api_version: u32, synchronization2: bool) -> bool {
+pub(super) fn video_queue_dependencies_available(api_version: u32, synchronization2: bool) -> bool {
     api_version >= vk::API_VERSION_1_3 || (api_version >= vk::API_VERSION_1_1 && synchronization2)
 }
 
@@ -87,42 +92,9 @@ fn has_av1_video_decode_queue(
     instance: &ash::Instance,
     physical_device: vk::PhysicalDevice,
 ) -> bool {
-    // SAFETY: the physical device belongs to this live Vulkan 1.1 instance.
-    let queue_count =
-        unsafe { instance.get_physical_device_queue_family_properties2_len(physical_device) };
-    let mut video_properties = vec![vk::QueueFamilyVideoPropertiesKHR::default(); queue_count];
-    let queue_properties = {
-        let mut roots = video_properties
-            .iter_mut()
-            .map(|video| vk::QueueFamilyProperties2::default().push_next(video))
-            .collect::<Vec<_>>();
-        // SAFETY: every output root and video pNext node is initialized and
-        // lives until this synchronous query returns.
-        unsafe {
-            instance.get_physical_device_queue_family_properties2(physical_device, &mut roots)
-        };
-        roots
-            .iter()
-            .map(|root| root.queue_family_properties)
-            .collect::<Vec<_>>()
-    };
-    has_av1_video_decode_queue_properties(&queue_properties, &video_properties)
-}
-
-fn has_av1_video_decode_queue_properties(
-    queue_properties: &[vk::QueueFamilyProperties],
-    video_properties: &[vk::QueueFamilyVideoPropertiesKHR<'_>],
-) -> bool {
-    queue_properties
-        .iter()
-        .zip(video_properties)
-        .any(|(queue, video)| {
-            queue.queue_count > 0
-                && queue.queue_flags.contains(vk::QueueFlags::VIDEO_DECODE_KHR)
-                && video
-                    .video_codec_operations
-                    .contains(vk::VideoCodecOperationFlagsKHR::DECODE_AV1)
-        })
+    video_queue_families(instance, physical_device)
+        .into_iter()
+        .any(VideoQueueFamily::decodes_av1)
 }
 
 fn query_av1_video_capabilities(

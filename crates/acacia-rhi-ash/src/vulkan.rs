@@ -13,6 +13,7 @@ mod features;
 mod formats;
 mod image;
 mod instance;
+mod interop;
 mod limits;
 #[cfg(test)]
 #[path = "tests/vulkan/live_device/mod.rs"]
@@ -54,8 +55,10 @@ mod surface_types;
 mod transfer;
 mod transfer_layout;
 mod video_capabilities;
+mod video_decode_queue;
 
 pub use factory::AshBackendFactory;
+pub use interop::VulkanInterop;
 
 #[cfg(all(test, target_os = "linux"))]
 #[path = "tests/vulkan/presentation/mod.rs"]

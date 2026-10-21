@@ -34,6 +34,36 @@ pub(super) fn live_adapter() -> Option<LiveAdapter> {
     }
 }
 
+/// Every advertised adapter, for facts that differ between the hardware GPU and
+/// the software adapter on one machine.
+pub(super) fn live_adapters() -> Vec<LiveAdapter> {
+    let instance = match VulkanInstance::new() {
+        Ok(instance) => Arc::new(instance),
+        Err(error) => {
+            return skip_or_fail(&error.to_rhi_error().to_string()).unwrap_or_default();
+        }
+    };
+    let mut adapters = Vec::new();
+    for index in 0.. {
+        match instance.advertised_adapter(index) {
+            Ok(Some((physical_device, adapter))) => adapters.push(LiveAdapter {
+                adapter,
+                instance: Arc::clone(&instance),
+                physical_device,
+            }),
+            Ok(None) => break,
+            Err(error) => {
+                return skip_or_fail(&error.to_rhi_error().to_string()).unwrap_or_default()
+            }
+        }
+    }
+    if adapters.is_empty() {
+        return skip_or_fail("the Vulkan instance advertises no physical device")
+            .unwrap_or_default();
+    }
+    adapters
+}
+
 impl LiveAdapter {
     pub(super) fn open(self, selected_features: GraphicsFeatures) -> Option<VulkanDevice> {
         match VulkanDevice::new(

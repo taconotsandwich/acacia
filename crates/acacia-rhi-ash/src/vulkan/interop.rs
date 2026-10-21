@@ -1,0 +1,103 @@
+//! Narrow access to the Vulkan handles an ash RHI device owns.
+
+use std::{ffi::CStr, sync::Arc};
+
+use acacia_rhi::RhiDevice;
+use ash::vk;
+
+use super::{device::VulkanDevice, video_decode_queue::VideoDecodeQueue};
+
+/// Borrowed Vulkan handles backed by an owned reference to an ash RHI device.
+///
+/// The ash wrappers in this value do not own their Vulkan handles. The private
+/// RHI owner keeps the instance and logical device alive, and callers must
+/// never destroy the instance, logical device, physical device, or queue
+/// returned by this type. Resources a caller creates itself remain that
+/// caller's ownership and must be destroyed before the last clone drops.
+#[derive(Clone)]
+pub struct VulkanInterop {
+    owner: Arc<dyn RhiDevice>,
+    entry: ash::Entry,
+    instance: ash::Instance,
+    device: ash::Device,
+    physical_device: vk::PhysicalDevice,
+    api_version: u32,
+    video_decode: Option<(VideoDecodeQueue, vk::Queue)>,
+    enabled_extensions: Arc<[&'static CStr]>,
+}
+
+impl VulkanInterop {
+    /// Extracts the Vulkan handles when `owner` is an ash device.
+    pub fn from_rhi(owner: Arc<dyn RhiDevice>) -> Option<Self> {
+        let native = owner.as_any().downcast_ref::<VulkanDevice>()?;
+        let device_owner = &native.owner;
+        let instance = device_owner.instance();
+        let interop = Self {
+            entry: instance.entry().clone(),
+            instance: instance.raw().clone(),
+            device: device_owner.raw().clone(),
+            physical_device: device_owner.physical_device(),
+            api_version: device_owner.api_version(),
+            video_decode: device_owner.video_decode_queue(),
+            enabled_extensions: Arc::clone(device_owner.enabled_extensions()),
+            owner: Arc::clone(&owner),
+        };
+        Some(interop)
+    }
+
+    /// Vulkan loader entry of the device's instance.
+    pub fn entry(&self) -> &ash::Entry {
+        &self.entry
+    }
+
+    /// Vulkan instance owned by the device.
+    pub fn instance(&self) -> &ash::Instance {
+        &self.instance
+    }
+
+    /// Vulkan logical device owned by the RHI device.
+    pub fn device(&self) -> &ash::Device {
+        &self.device
+    }
+
+    /// Physical device the logical device was created from.
+    pub fn physical_device(&self) -> vk::PhysicalDevice {
+        self.physical_device
+    }
+
+    /// API version the instance and logical device were created for; core
+    /// commands above it are unavailable even when the physical device reports them.
+    pub fn api_version(&self) -> u32 {
+        self.api_version
+    }
+
+    /// Queue family requested for video decode during logical-device creation.
+    pub fn queue_family_index(&self) -> Option<u32> {
+        self.video_decode.map(|(queue, _)| queue.family_index)
+    }
+
+    /// Queue index requested for video decode within its family.
+    pub fn queue_index(&self) -> Option<u32> {
+        self.video_decode.map(|(queue, _)| queue.queue_index)
+    }
+
+    /// Whether the logical device enabled `extension`.
+    pub fn has_device_extension(&self, extension: &CStr) -> bool {
+        self.enabled_extensions.contains(&extension)
+    }
+
+    /// Runs one externally synchronized operation against the video decode queue.
+    ///
+    /// Vulkan requires host access to a queue to be externally synchronized.
+    /// The same gate protects the device's own submissions and presents, so
+    /// this remains sound when the decode queue is also the rendering queue.
+    pub fn with_video_queue<T>(&self, operation: impl FnOnce(vk::Queue) -> T) -> Option<T> {
+        let native = self.owner.as_any().downcast_ref::<VulkanDevice>()?;
+        let (_, queue) = self.video_decode?;
+        Some(native.serialized(|| operation(queue)))
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/vulkan/interop/mod.rs"]
+mod tests;
