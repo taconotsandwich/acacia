@@ -279,9 +279,9 @@ fn prepare_slot(
     }
     slot.mesh = spawn_mesh.map(|(mesh, _)| mesh);
     let plan = &frame.plan;
-    slot.ensure_records(gpu, plan.records.len() as u32)?;
     if !plan.records.is_empty() {
-        gpu.write_buffer(&slot.records, 0, bytemuck::cast_slice(&plan.records))?;
+        slot.records
+            .upload(gpu, bytemuck::cast_slice(&plan.records))?;
     }
     if !plan.is_empty() {
         slot.last_frame = plan.frame;

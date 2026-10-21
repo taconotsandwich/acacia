@@ -28,7 +28,7 @@ const _: () = assert!(std::mem::size_of::<GpuCollisionStep>() == 208);
 
 /// An emitter's depth collision state.
 pub(crate) struct CollisionSlot {
-    uniform: acacia_gpu::api::Buffer,
+    uniform: FrameUpload,
     /// Whether the collision pass runs for the emitter this frame (it
     /// stepped, and a camera exists).
     active: bool,
@@ -86,18 +86,20 @@ fn update_collision(
         return Ok(());
     };
     if slot.collision.is_none() {
-        let uniform = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-            label: Some("acacia.particles.gpu.collision"),
-            size: std::mem::size_of::<GpuCollisionStep>() as u64,
-            usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-        })?;
+        let uniform = FrameUpload::new(
+            gpu,
+            "acacia.particles.gpu.collision",
+            acacia_gpu::api::BufferUsages::UNIFORM,
+            bytemuck::bytes_of(&step),
+        )?;
         slot.collision = Some(CollisionSlot {
             uniform,
             active: false,
         });
     }
     let collision = slot.collision.as_mut().expect("created above");
-    gpu.write_buffer(&collision.uniform, 0, bytemuck::bytes_of(&step))?;
+    collision.active = false;
+    collision.uniform.upload(gpu, bytemuck::bytes_of(&step))?;
     collision.active = true;
     Ok(())
 }
@@ -164,7 +166,7 @@ fn register_depth_collision_pass(graph: &mut RenderGraph) {
                 };
                 let pool = &slot.main.pool;
                 let entries = [
-                    buffer_entry(0, &collision.uniform),
+                    buffer_entry(0, &collision.uniform.buffer),
                     buffer_entry(1, &pool.particles),
                     buffer_entry(2, &pool.alive),
                     buffer_entry(3, &pool.indirect),

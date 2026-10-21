@@ -4,7 +4,6 @@
 
 struct VfxInstanceUpload {
     key: EmitterKey,
-    max_particles: u32,
     instances: Vec<ParticleInstance3D>,
     /// Texture asset id authored by this emitter's effect, carried through to
     /// the cached [`EmitterInstances`] so the draw loop can bind it.
@@ -37,7 +36,6 @@ impl Default for VfxInstanceUpload {
             unreachable!("VfxInstanceUpload::default needs a particle-view feature");
         Self {
             key,
-            max_particles: 0,
             instances: Vec::new(),
             texture: None,
             draw: EmitterDraw::Billboard,
@@ -55,7 +53,6 @@ impl Default for VfxInstanceUpload {
 
 impl VfxInstanceUpload {
     fn reset(&mut self) {
-        self.max_particles = 0;
         self.texture = None;
         self.draw = EmitterDraw::Billboard;
         self.blend = BlendMode::Alpha;

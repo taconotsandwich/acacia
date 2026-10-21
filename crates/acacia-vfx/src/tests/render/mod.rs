@@ -192,7 +192,6 @@ fn instance_prep_scratch_reuses_upload_slots_and_capacity() {
             uv_rect: instance::FULL_UV_RECT,
             velocity: [0.0; 3],
         });
-        upload.max_particles = 16;
     }
     scratch.existing.insert(key);
     scratch.live.insert(key);
@@ -206,7 +205,6 @@ fn instance_prep_scratch_reuses_upload_slots_and_capacity() {
     let upload = scratch.next_upload(key);
     assert_eq!(upload.instances.len(), 0);
     assert_eq!(upload.instances.capacity(), capacity);
-    assert_eq!(upload.max_particles, 0);
 }
 
 /// A CPU 3D emitter holding one live particle.

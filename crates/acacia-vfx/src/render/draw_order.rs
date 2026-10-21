@@ -26,8 +26,8 @@ impl VfxRenderResources {
     }
 
     /// The `@group(2)` bind group every draw selects its slot of.
-    fn draw_bind_group(&self) -> &acacia_gpu::api::BindGroup {
-        &self.draw_ring.bind_group
+    fn draw_bind_group(&self) -> Option<&acacia_gpu::api::BindGroup> {
+        self.draw_ring.bind_group.as_ref()
     }
 
     /// Record this frame's draw order and upload each drawn emitter's draw

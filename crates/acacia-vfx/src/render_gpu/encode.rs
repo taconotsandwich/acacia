@@ -117,12 +117,12 @@ fn bind_slots(
             .and_then(|mesh| state.spawn_meshes.get(&mesh))
             .map_or(&state.no_mesh, |mesh| &mesh.buffer);
         let key = BindKey {
-            records: slot.records_generation,
+            records: slot.records.copy,
             mesh: slot.mesh,
             ..BindKey::default()
         };
         let role = PoolRole::Main {
-            records: &slot.records,
+            records: &slot.records.buffer,
             events: &slot.events,
             mesh,
         };
@@ -171,7 +171,7 @@ fn encode_slot(
     slot: &GpuEmitterSlot,
     script: &SlotScript,
 ) {
-    let Some(groups) = slot.main.groups.as_ref() else {
+    let Some(groups) = slot.main.groups() else {
         return;
     };
     let capacity = slot.capacity();
@@ -212,7 +212,7 @@ fn encode_slot(
         let Some(Some(pool)) = slot.children.get(child.index) else {
             continue;
         };
-        let Some(groups) = pool.slot.groups.as_ref() else {
+        let Some(groups) = pool.slot.groups() else {
             continue;
         };
         let capacity = pool.slot.capacity();
@@ -251,7 +251,7 @@ fn encode_sorts(
                 _ => continue,
             },
         };
-        let Some(group) = pool.groups.as_ref().and_then(|groups| groups.sort.as_ref()) else {
+        let Some(group) = pool.groups().and_then(|groups| groups.sort.as_ref()) else {
             continue;
         };
         let Some((&keys, passes)) = sort.offsets.split_first() else {
