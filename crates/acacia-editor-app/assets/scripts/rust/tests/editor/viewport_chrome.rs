@@ -122,7 +122,7 @@ pub(super) fn choose_profile(app: &mut App, entity: acacia_core::Entity, index: 
     assert_eq!(popup.x, field.x);
     assert_eq!(popup.y, field.y + field.height.get() + 4.0);
     assert_eq!(popup.width.get(), field.width.get().max(120.0));
-    assert_eq!(popup.height.get(), 2.0 * 24.0 + 2.0);
+    assert_eq!(popup.height.get(), 260.0);
     let option = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();

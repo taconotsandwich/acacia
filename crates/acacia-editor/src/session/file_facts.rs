@@ -106,7 +106,7 @@ impl EditorSession {
 
     /// The sizes the Game View offers, from the player settings the published
     /// snapshot shows.
-    pub fn game_view_sizes(&self) -> [GameViewSize; 2] {
+    pub fn game_view_sizes(&self) -> [GameViewSize; 12] {
         GameViewSettings::sizes(self.snapshots.read().snapshot.player_window_size)
     }
 

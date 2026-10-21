@@ -490,7 +490,8 @@ fn the_game_view_offers_the_players_window_size_and_a_free_size() {
     let mut dock = DockState::new();
     dock.select_panel(GAME_VIEW);
     let view = Some(RenderBufferMetrics::new(1000, 800, 1.0));
-    assert_eq!(session.snapshot().presentation.game_view.profile_index, 1);
+    assert_eq!(session.snapshot().presentation.game_view.profile_index, 0);
+    assert!(render.set_game_view_profile(&mut session, 1));
     tick_game_view(&render, &mut session, &dock, view);
     assert_eq!(
         render.game_view_size(),
@@ -506,7 +507,7 @@ fn the_game_view_offers_the_players_window_size_and_a_free_size() {
     );
     assert!(!render.set_game_view_profile(&mut session, -1));
     assert!(
-        !render.set_game_view_profile(&mut session, 2),
+        !render.set_game_view_profile(&mut session, 12),
         "nothing is offered past the player's size"
     );
     assert_eq!(session.snapshot().presentation.game_view.profile_index, 0);

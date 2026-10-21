@@ -125,19 +125,10 @@ fn target_render_metrics(
     size: GameViewSize,
     display_scale: f32,
 ) -> Option<RenderBufferMetrics> {
-    match size {
-        GameViewSize::Free => visible_surface
-            .map(|surface| RenderBufferMetrics::from_surface(surface, f64::from(display_scale))),
-        // The built player's window is this size in logical pixels, so the
-        // view draws it at its own display scale, once it knows that scale.
-        GameViewSize::Player { width, height } => visible_surface.and_then(|_| {
-            RenderBufferMetrics::from_logical(
-                width.max(1) as f32,
-                height.max(1) as f32,
-                display_scale,
-            )
-        }),
-    }
+    visible_surface.map(|surface| {
+        let (width, height) = size.resolve(surface.size(), display_scale);
+        RenderBufferMetrics::new(width, height, f64::from(display_scale))
+    })
 }
 
 pub fn game_view_render_metrics(
@@ -162,4 +153,79 @@ pub fn viewport_render_metrics(
     display_scale: f32,
 ) -> Option<RenderBufferMetrics> {
     target_render_metrics(visible_surface, GameViewSize::Free, display_scale)
+}
+
+#[cfg(test)]
+mod size_tests {
+    use super::*;
+    use acacia_editor::presentation::GameViewSettings;
+
+    #[test]
+    fn every_game_view_preset_resolves_against_landscape_portrait_and_small_panels() {
+        let sizes = GameViewSettings::sizes((640, 360));
+        for (panel, expected) in [
+            (
+                (800, 600),
+                [
+                    (800, 450),
+                    (800, 500),
+                    (800, 600),
+                    (750, 600),
+                    (800, 342),
+                    (337, 600),
+                ],
+            ),
+            (
+                (300, 800),
+                [
+                    (300, 168),
+                    (300, 187),
+                    (300, 225),
+                    (300, 240),
+                    (300, 128),
+                    (300, 533),
+                ],
+            ),
+            ((1, 1), [(1, 1); 6]),
+        ] {
+            let surface = Some(ViewportSurfaceMetrics {
+                device_width: panel.0,
+                device_height: panel.1,
+            });
+            assert_eq!(
+                game_view_render_metrics(surface, sizes[0], 1.0)
+                    .unwrap()
+                    .size(),
+                panel
+            );
+            assert_eq!(
+                game_view_render_metrics(surface, sizes[1], 1.0)
+                    .unwrap()
+                    .size(),
+                (640, 360)
+            );
+            for (index, size) in expected.into_iter().enumerate() {
+                assert_eq!(
+                    game_view_render_metrics(surface, sizes[index + 2], 1.0)
+                        .unwrap()
+                        .size(),
+                    size
+                );
+            }
+            for (index, size) in [(1280, 720), (1920, 1080), (2560, 1440), (3840, 2160)]
+                .into_iter()
+                .enumerate()
+            {
+                assert_eq!(
+                    game_view_render_metrics(surface, sizes[index + 8], 2.0)
+                        .unwrap()
+                        .size(),
+                    size
+                );
+            }
+        }
+        for size in sizes {
+            assert!(game_view_render_metrics(None, size, 1.0).is_none());
+        }
+    }
 }
