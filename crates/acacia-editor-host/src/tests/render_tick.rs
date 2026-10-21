@@ -6,9 +6,11 @@ use acacia_editor::panels::{ASSET_PREVIEW, GAME_VIEW, PROFILER};
 use acacia_editor::presentation::GameViewSize;
 use std::sync::atomic::Ordering;
 
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 #[path = "game_view_child.rs"]
 mod child_sizes;
 
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 #[test]
 fn game_view_sizes_resize_the_compiled_child_and_scale_keeps_its_present_target() {
     let render = render();
