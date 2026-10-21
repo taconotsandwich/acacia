@@ -11,7 +11,7 @@ use std::path::Path;
 pub struct PendingPlayBuilds {
     /// The managed (C#) script build is missing or older than its sources.
     pub scripts: bool,
-    /// At least one native plugin crate is missing or older than its sources.
+    /// At least one native plugin needs a build before Play can load it.
     pub native_plugins: bool,
 }
 
@@ -112,7 +112,10 @@ fn native_plugin_detail(state: &NativePluginBuildState) -> String {
         NativePluginBuildState::NeverBuilt { plugin } => {
             format!("native plugin '{plugin}' has not been built yet")
         }
-        // `needs_rebuild` admits only Stale and NeverBuilt.
+        NativePluginBuildState::InvalidImage { plugin, reason } => {
+            format!("native plugin '{plugin}' needs rebuilding: {reason}")
+        }
+        // The remaining states do not need rebuilding.
         _ => "the project's native plugins have not been built yet".to_string(),
     }
 }
@@ -128,3 +131,7 @@ fn source_label(newest_source: &Path) -> String {
 
 mod gate;
 pub use gate::{PlayBuildGate, PlayBuildPoll};
+
+#[cfg(test)]
+#[path = "tests/play_builds.rs"]
+mod tests;

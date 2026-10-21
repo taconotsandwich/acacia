@@ -256,6 +256,9 @@ impl EditorSession {
     }
 
     pub fn send_play_input(&mut self, keys: &[String]) -> Result<EditorCommandResult, String> {
+        for key in keys {
+            acacia_input::injection::controls::validate_key(key)?;
+        }
         self.play.send_input(PlayInput::Keys(keys.to_vec()))?;
         let message = if keys.is_empty() {
             "Released all keys.".to_string()

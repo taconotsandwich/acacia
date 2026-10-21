@@ -688,6 +688,7 @@ dependencies = [
  "acacia-graph",
  "acacia-import",
  "acacia-import-protocol",
+ "acacia-input",
  "acacia-light3d",
  "acacia-mesh",
  "acacia-node",

@@ -2,6 +2,8 @@ use super::*;
 use crate::dock::model::{DockNode, Orientation};
 use crate::dock::registry;
 
+mod roundtrip;
+
 /// A unique temp dir for one test, removed on drop.
 struct TempProject {
     root: PathBuf,
