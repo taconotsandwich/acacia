@@ -226,6 +226,7 @@ pub(crate) fn writable(
         }
         CompiledBindingTarget::Visible
         | CompiledBindingTarget::Enabled
+        | CompiledBindingTarget::KeyClaims
         | CompiledBindingTarget::Class => state.dom().nodes[element as usize].is_element(),
         CompiledBindingTarget::SelectedIndex
         | CompiledBindingTarget::SelectedKey
@@ -281,6 +282,9 @@ pub(crate) fn drive(
     previous: Option<&UiBindingValue>,
 ) -> bool {
     match (target, value) {
+        (CompiledBindingTarget::KeyClaims, UiBindingValue::Text(keys)) => {
+            state.set_value_at(element, "key-claims", keys)
+        }
         (CompiledBindingTarget::PathData, UiBindingValue::Text(data)) => {
             state.set_value_at(element, "d", data)
         }

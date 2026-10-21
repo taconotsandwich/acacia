@@ -161,6 +161,12 @@ impl GameView {
             label.map_or("", String::as_str),
         );
         let playing = snapshot.play_session_state.is_active();
+        text(
+            commands,
+            document,
+            "game-key-claims",
+            if playing { "*" } else { "" },
+        );
         let status = match (camera.is_empty(), playing) {
             (false, _) => camera,
             (true, true) => "Play preview waiting for a frame",

@@ -9,6 +9,34 @@ use acacia_window::{
     WindowId, WindowInputFrame, WindowInputFrames, WindowKeyModifiers, WindowTextEvent,
 };
 
+/// A focused element can reserve whitespace-separated device key names with
+/// `key-claims`, or `*` for every key, regardless of modifiers. The consumer
+/// reads the unchanged window input; default UI key handling must not also act.
+pub(super) fn claimed_by_focus(
+    store: &super::UiDocumentStore,
+    canvases: &[acacia_core::Entity],
+    keyboard: &KeyboardFrame,
+) -> bool {
+    let Some(state) =
+        super::navigate::answering_canvas(store, canvases).and_then(|canvas| store.get(canvas))
+    else {
+        return false;
+    };
+    let view = state.view();
+    state.focused_node.is_some_and(|focused| {
+        super::focus::is_focusable(view, focused)
+            && view.value(focused, "key-claims").is_some_and(|claims| {
+                claims.split_ascii_whitespace().any(|name| {
+                    name == "*"
+                        || keyboard
+                            .chords
+                            .iter()
+                            .any(|press| press.key.eq_ignore_ascii_case(name))
+                })
+            })
+    })
+}
+
 /// The keys a chord names as modifiers rather than as the key itself.
 const CHORD_MODIFIERS: [&str; 8] = [
     "LeftShift",
@@ -165,9 +193,8 @@ fn step(
             Some("End") => Some(StepOp::End),
             _ => None,
         },
-        // Tab is nobody else's key, so it always asks focus to move. The
-        // arrows are shared with text editing and slider stepping, so they ask
-        // here and the router decides -- at most one consumer acts on a press.
+        // Tab and arrows request navigation. The router first respects the
+        // focused element's key claims and native controls' editing keys.
         navigation: match key {
             Some("Tab") if facts.shift => Some(UiFocusDirection::Previous),
             Some("Tab") => Some(UiFocusDirection::Next),

@@ -59,7 +59,7 @@ fn is_sequential(step: UiFocusDirection) -> bool {
 /// Whether the element focus is on answers the arrow keys itself, which makes a
 /// direction an edit or a step there rather than a move.
 ///
-/// Tab is nobody else's key, so it walks whatever is focused.
+/// Tab walks native controls unless the element explicitly claims it.
 pub(super) fn answers_directions(view: MountedDom<'_>, focused: Option<u32>) -> bool {
     focused.is_some_and(|node| {
         matches!(
@@ -117,7 +117,7 @@ pub(super) fn plan(
 /// The one canvas on a window that answers for its focus navigation: the one
 /// holding focus, and where none does, the one nearest the front -- which is
 /// what lets a first Tab reach a window nobody has touched yet.
-fn answering_canvas(store: &UiDocumentStore, canvases: &[Entity]) -> Option<Entity> {
+pub(super) fn answering_canvas(store: &UiDocumentStore, canvases: &[Entity]) -> Option<Entity> {
     canvases
         .iter()
         .copied()
@@ -132,9 +132,8 @@ fn answering_canvas(store: &UiDocumentStore, canvases: &[Entity]) -> Option<Enti
 /// Move `state`'s focus one `step` and publish it, reporting whether focus
 /// moved.
 ///
-/// Tab is nobody else's key, so it always walks. The arrows are shared with
-/// text editing and slider stepping, so a focused field and a focused slider
-/// keep them and focus stays where it is.
+/// Declared key claims are checked before planning this move. Native fields
+/// and sliders additionally keep arrows for editing and stepping.
 pub(super) fn apply(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionStream>,

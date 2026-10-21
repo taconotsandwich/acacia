@@ -190,12 +190,12 @@ const ACCESSIBILITY_ATTRIBUTES: &[&str] = &[
 ];
 
 /// Attributes the focus model reads: whether an element takes focus at all,
-/// where it sits in the authored order, which element a scope starts focus on,
-/// and which subtrees are scopes of their own. A scope written `modal` keeps
-/// focus inside itself until it goes away. The four directions name where an
-/// arrow key goes from an element, replacing what the geometry would answer.
+/// which keys it handles, its tab order, a scope's initial focus, and which
+/// subtrees are scopes. A modal scope keeps focus inside itself until it
+/// goes away. The four directions replace geometric arrow navigation.
 const FOCUS_ATTRIBUTES: &[&str] = &[
     "focusable",
+    "key-claims",
     "tab-index",
     "default-focus",
     "focus-scope",

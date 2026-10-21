@@ -21,6 +21,7 @@ include!("window_views.rs");
 include!("window_routing.rs");
 mod canvas_mount;
 mod caret_blink;
+mod key_claims;
 mod key_order;
 mod key_repeat;
 mod pointer_hover;

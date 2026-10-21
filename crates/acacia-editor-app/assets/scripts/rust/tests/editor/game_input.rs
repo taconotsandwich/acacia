@@ -13,6 +13,9 @@ use std::sync::{Arc, Mutex};
 #[path = "game_input_scaled.rs"]
 mod scaled;
 
+#[path = "game_input_navigation.rs"]
+mod navigation;
+
 /// Play running in a project, with its Game View shown and focused, as
 /// entering Play leaves it.
 struct Play {

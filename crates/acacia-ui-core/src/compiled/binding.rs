@@ -43,11 +43,13 @@ pub enum CompiledBindingTarget {
     PathData,
     /// Width of a vector-path stroke, in local pixels.
     StrokeWidth,
+    /// Keys the focused element handles itself; `*` claims every key.
+    KeyClaims,
 }
 
 impl CompiledBindingTarget {
     /// Every target, in declaration order.
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::Text,
         Self::Value,
         Self::Checked,
@@ -63,6 +65,7 @@ impl CompiledBindingTarget {
         Self::DigitsOnly,
         Self::PathData,
         Self::StrokeWidth,
+        Self::KeyClaims,
     ];
 
     /// The authored attribute that declares this target.
@@ -83,6 +86,7 @@ impl CompiledBindingTarget {
             Self::DigitsOnly => "data-bind-digits-only",
             Self::PathData => "data-bind-path",
             Self::StrokeWidth => "data-bind-stroke-width",
+            Self::KeyClaims => "data-bind-key-claims",
         }
     }
 
@@ -116,7 +120,7 @@ impl CompiledBindingTarget {
             return None;
         }
         match self {
-            Self::Text | Self::Class => Some(CompiledBindingKind::Text),
+            Self::Text | Self::Class | Self::KeyClaims => Some(CompiledBindingKind::Text),
             Self::PathData => (element.tag == "vector-path").then_some(CompiledBindingKind::Text),
             Self::StrokeWidth => {
                 (element.tag == "vector-path").then_some(CompiledBindingKind::Number)

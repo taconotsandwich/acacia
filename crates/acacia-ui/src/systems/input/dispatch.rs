@@ -68,12 +68,14 @@ pub(super) fn route_step(
         // Focus navigation is the window's, not a canvas's, so exactly one
         // canvas answers for it however many are mounted, and Tab walks them
         // all to find which.
-        let navigating = navigate::plan(&store, canvases, keyboard.navigation);
+        let claimed = super::keyboard::claimed_by_focus(&store, canvases, keyboard);
+        let navigating = navigate::plan(&store, canvases, keyboard.navigation.filter(|_| !claimed));
         // A chord means one command however many canvases the window holds, so
         // exactly one of them answers for it, the same way.
         let commanding = shortcut::answering_canvas(&store, canvases, keyboard);
         let keys = keys::Keys {
             keyboard,
+            claimed,
             navigating,
             commanding,
             now,

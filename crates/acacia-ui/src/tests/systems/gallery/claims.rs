@@ -1,7 +1,16 @@
+use super::super::key_claims;
 use super::{core, Scenario};
 use acacia_ui_api::UiAuthoringEntryKind::{Attribute, Element};
 
 pub(super) const SCENARIOS: &[Scenario] = &[
+    Scenario {
+        assert: key_claims::claimed_keys_reach_the_focused_element_without_ui_navigation,
+        entries: &[(Attribute, "key-claims")],
+    },
+    Scenario {
+        assert: key_claims::bound_key_claims_toggle_navigation,
+        entries: &[(Attribute, "data-bind-key-claims")],
+    },
     Scenario {
         assert: core::widgets,
         entries: &[

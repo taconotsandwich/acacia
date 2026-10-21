@@ -15,6 +15,8 @@ use super::*;
 /// whole window before any canvas reads them.
 pub(super) struct Keys<'k> {
     pub(super) keyboard: &'k KeyboardFrame,
+    /// The focused element reserves this key for its consumer.
+    pub(super) claimed: bool,
     /// The focus step, and the one canvas that answers for it.
     pub(super) navigating: Option<navigate::Navigation>,
     /// The chord's command: the canvas that answers for it, the element it
@@ -26,7 +28,7 @@ pub(super) struct Keys<'k> {
 /// What the keys did on this canvas that the window's answer reads.
 #[derive(Default)]
 pub(super) struct Typed {
-    /// A focused field took Escape, so no popup closes on it.
+    /// A focused element took Escape, so no popup closes on it.
     pub(super) escape_consumed: bool,
     /// Focus navigation moved focus onto this canvas.
     pub(super) navigated: bool,
@@ -47,6 +49,11 @@ pub(super) fn route(
     let (entity, window, modifiers) = (routed.canvas, routed.window, routed.modifiers);
     let keyboard = keys.keyboard;
     let mut typed = Typed::default();
+    if keys.claimed {
+        command(state, stream, routed, keys);
+        typed.escape_consumed = true;
+        return typed;
+    }
 
     // Native text editing: apply committed text exactly once, keep IME
     // preedit outside the DOM value, and edit by grapheme boundaries.
@@ -122,16 +129,26 @@ pub(super) fn route(
             navigate::apply(state, stream.as_deref_mut(), window, modifiers, navigation);
     }
 
+    command(state, stream, routed, keys);
+    typed
+}
+
+fn command(
+    state: &mut MountedUiInstance,
+    stream: Option<&mut UiActionStream>,
+    routed: &RoutedFrame<'_>,
+    keys: &Keys<'_>,
+) {
+    let (entity, window) = (routed.canvas, routed.window);
     // An authored chord stands for the same command a press on the
     // element stands for, so it is invoked rather than published apart.
     if let Some((_, target, command_modifiers)) =
         keys.commanding.filter(|&(canvas, _, _)| canvas == entity)
     {
         invoke(state, stream, entity, window, command_modifiers, target);
-    } else if keys.commanding.is_none() {
-        if let Some((target, key_modifiers)) = keyboard_target(state, keyboard) {
+    } else if keys.commanding.is_none() && !keys.claimed {
+        if let Some((target, key_modifiers)) = keyboard_target(state, keys.keyboard) {
             invoke(state, stream, entity, window, key_modifiers, target);
         }
     }
-    typed
 }

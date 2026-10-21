@@ -54,7 +54,7 @@
       <div class="game-status"><label id="game-camera-status" data-bind-text="game-camera-status"></label><ui-use component="bound-tooltip" text="game-camera-status" align="end"></ui-use></div>
     </div>
     <div id="game-stage" class="game-stage">
-      <div id="game-input" class="game-frame" tab-index="0" accessibility-label="Game View">
+      <div id="game-input" class="game-frame" tab-index="0" data-bind-key-claims="game-key-claims" accessibility-label="Game View">
         <div class="game-frame-border"></div>
         <img id="game-surface">
         <label id="game-empty" data-bind-visible="game-empty-shown" data-bind-text="game-empty"></label>

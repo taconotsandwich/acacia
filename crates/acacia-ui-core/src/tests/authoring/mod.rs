@@ -99,6 +99,7 @@ fn every_focus_attribute_the_focus_model_reads_is_authorable() {
 
     for stated in [
         "focusable",
+        "key-claims",
         "tab-index",
         "default-focus",
         "focus-scope",

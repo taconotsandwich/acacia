@@ -24,6 +24,7 @@ pub(super) struct Backend {
     pub(super) cursor: Arc<Mutex<PlayCursor>>,
     /// The input the editor sent the game, in order.
     pub(super) inputs: Arc<Mutex<Vec<PlayInput>>>,
+    pub(super) pending_input: Arc<Mutex<acacia_input::injection::PendingInput>>,
 }
 
 impl PlayModeBackend for Backend {
@@ -70,6 +71,9 @@ impl PlayModeBackend for Backend {
     }
 
     fn send_input(&mut self, input: PlayInput) -> Result<(), PlayError> {
+        if let PlayInput::Keys(keys) = &input {
+            self.pending_input.lock().unwrap().queue_keyboard_held(keys);
+        }
         // A freed cursor reads free to the game, as it does in the play child.
         if input == PlayInput::FreeCursor {
             let mut cursor = self.cursor.lock().unwrap();
