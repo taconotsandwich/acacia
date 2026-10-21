@@ -81,6 +81,7 @@ fn box_pixel_authored(
         .get_component_mut::<Camera3D>(camera3d)
         .unwrap()
         .exposure = ExposureSettings {
+        mode: acacia_render3d::ExposureMode::Fixed,
         ev100: -5.0,
         compensation: 0.0,
     };
