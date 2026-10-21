@@ -57,6 +57,9 @@ struct GBufferOutput {
     @location(0) albedo: vec4<f32>,
     @location(1) normal: vec4<f32>,
     @location(2) metallic_roughness: vec2<f32>,
+    // No glow, and the fragment's depth in alpha, as the material G-buffer
+    // pass packs it for the deferred lighting to place the surface with.
+    @location(3) emissive: vec4<f32>,
 };
 
 // Height-weighted blend, in-place mirror of `crate::blend::height_blend`.
@@ -372,6 +375,7 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
     var out: GBufferOutput;
     out.normal = vec4<f32>(world_normal * 0.5 + vec3<f32>(0.5, 0.5, 0.5), 1.0);
     out.metallic_roughness = vec2<f32>(metallic, roughness);
+    out.emissive = vec4<f32>(0.0, 0.0, 0.0, in.clip_position.z);
 
     // No layers configured: render debug grey so the missing material
     // configuration is visible at a glance. Avoids reading the splatmap

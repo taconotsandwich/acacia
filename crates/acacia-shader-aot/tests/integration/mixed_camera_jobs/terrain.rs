@@ -1,8 +1,12 @@
 //! A terrain drawing into the image of a Camera3D.
 
+use std::f32::consts::FRAC_PI_2;
+
 use acacia_app::App;
 use acacia_ecs::hierarchy::Parent;
+use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::GpuDevice;
+use acacia_light3d::DirectionalLight3D;
 use acacia_render::RenderPipeline;
 use acacia_shader::ShaderVariantSet;
 use acacia_terrain::tile_loader::rebuild_derived_tile_data;
@@ -10,7 +14,7 @@ use acacia_terrain::{
     HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainDebugSettings,
     TerrainRenderPlugin, TerrainTile, TileData, TileState, MAX_BASE_RESOLUTION,
 };
-use glam::{UVec2, Vec2};
+use glam::{Quat, UVec2, Vec2, Vec3};
 
 use super::{
     check_same_under_4x, fill_green, glowing_blue, loaded, pixel, render, world_space_app, Extra,
@@ -131,16 +135,20 @@ fn the_terrain_lod_overlay_draws_over_the_image_of_the_camera() {
     );
 }
 
+/// The pixel in the middle of a row well below the middle one, where the
+/// camera of a [`world_space_app`] sees the terrain.
+fn below_middle(pixels: &[u8]) -> [u8; 4] {
+    let start = ((56 * SIZE + SIZE / 2) * 4) as usize;
+    pixels[start..start + 4].try_into().unwrap()
+}
+
 /// Checks the camera sees the finest band of the `terrain`'s LOD overlay on
 /// the terrain below it.
 fn check_lod_overlay(terrain: Extra) {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let pixels = overlay_image(&gpu, terrain);
-    // The middle of a row well below the middle one.
-    let start = ((56 * SIZE + SIZE / 2) * 4) as usize;
-    let got: [u8; 4] = pixels[start..start + 4].try_into().unwrap();
+    let got = below_middle(&overlay_image(&gpu, terrain));
     // The finest band of the overlay, in the target's sRGB.
     let want = Pixel::Is([249, 149, 149, 255]);
     assert!(want.matches(got), "got {got:?}, want {want:?}");
@@ -163,4 +171,43 @@ fn a_terrain_draws_into_the_g_buffer_the_same_under_4x_multisampling() {
     };
     let want = [Pixel::Reddish, Pixel::Bluish, Pixel::ToneMappedWhite];
     check_same_under_4x(&gpu, &glowing_blue(), &[], TERRAIN, want);
+}
+
+/// The pixel [`below_middle`] the camera of a [`world_space_app`] with
+/// `extra` draws, lit by a directional light turned by `rotation` from
+/// shining along +z.
+fn lit_below_middle(gpu: &GpuDevice, extra: Extra, rotation: Quat) -> [u8; 4] {
+    let (mut app, target, _, _) = world_space_app(gpu, 1, glowing_blue(), extra);
+    app.world
+        .register_component::<DirectionalLight3D>("DirectionalLight3D");
+    let sun = app.world.spawn();
+    app.world.add_component(sun, DirectionalLight3D::default());
+    app.world.add_component(
+        sun,
+        GlobalTransform3D {
+            position: Vec3::ZERO,
+            rotation,
+            scale: Vec3::ONE,
+        },
+    );
+    fill_green(&app, &target, gpu);
+    below_middle(&render(&mut app, &target, gpu))
+}
+
+/// A Camera3D on the deferred path draws the terrain it sees, lit with the
+/// meshes in the G-buffer.
+#[test]
+fn a_camera3d_draws_the_terrain_below_it_lit_by_the_deferred_path() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    // Shining straight down onto the terrain.
+    let got = lit_below_middle(&gpu, TERRAIN, Quat::from_rotation_x(FRAC_PI_2));
+    // The terrain's grey in the light, not the camera's red clear, nor that
+    // clear glowing through the terrain where it left the G-buffer's.
+    let [r, g, b, a] = got;
+    assert!(
+        r.abs_diff(g) <= 1 && g.abs_diff(b) <= 1 && a == 255 && r >= 64,
+        "got {got:?}, want a lit opaque grey"
+    );
 }

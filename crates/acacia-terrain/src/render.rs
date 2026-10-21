@@ -67,6 +67,9 @@ pub mod resources {
     pub const NORMAL: &str = "normal";
     /// Metallic/roughness attachment (RG8).
     pub const METALLIC_ROUGHNESS: &str = "metallic_roughness";
+    /// Emissive attachment (RGBA16F), holding the fragment's depth in its
+    /// alpha for the deferred lighting to place it with.
+    pub const EMISSIVE: &str = "emissive";
     /// Shared depth target.
     pub const DEPTH: &str = "depth";
     /// Shadow atlas depth target the `TerrainShadowFeature` writes
@@ -97,13 +100,15 @@ impl RenderFeature for TerrainGBufferFeature {
         "Terrain GBuffer"
     }
     fn description(&self) -> &str {
-        "Writes terrain albedo, normal, and metallic/roughness into the deferred GBuffer."
+        "Writes terrain albedo, normal, metallic/roughness, and emissive into the deferred \
+         GBuffer."
     }
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![
             PipelineSlot::Color(resources::ALBEDO.into()),
             PipelineSlot::Color(resources::NORMAL.into()),
             PipelineSlot::Color(resources::METALLIC_ROUGHNESS.into()),
+            PipelineSlot::Color(resources::EMISSIVE.into()),
             PipelineSlot::Depth(resources::DEPTH.into()),
         ]
     }
@@ -117,8 +122,6 @@ impl RenderFeature for TerrainGBufferFeature {
         // The color formats the GBuffer pipeline is built for.
         let targets = GBufferTargets::default();
 
-        let depth_already_present = graph.has_resource(resources::DEPTH);
-
         graph.add_pass(TERRAIN_GBUFFER_PASS, |b| {
             b.write_color(resources::ALBEDO, targets.albedo_format);
             b.write_color(resources::NORMAL, targets.normal_format);
@@ -126,16 +129,11 @@ impl RenderFeature for TerrainGBufferFeature {
                 resources::METALLIC_ROUGHNESS,
                 targets.metallic_roughness_format,
             );
-            // Compose with `acacia-material::GBufferFeature`: read
-            // the existing depth target if it has already been
-            // written, otherwise create it. Either way, terrain
-            // draws contribute depth via the pipeline's
-            // `depth_write_enabled = true`.
-            if depth_already_present {
-                b.read_depth(resources::DEPTH);
-            } else {
-                b.write_depth(resources::DEPTH, depth_format);
-            }
+            b.write_color(resources::EMISSIVE, targets.emissive_format);
+            // Over what `acacia-material::GBufferFeature` drew when it ran
+            // first, each target loading it, so the passes that read the
+            // G-buffer and its depth see both.
+            b.write_depth(resources::DEPTH, depth_format);
             b.set_execute_with_world(|ctx, world, res| {
                 let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
                     return;

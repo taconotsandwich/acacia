@@ -14,6 +14,7 @@ fn gbuffer_feature_advertises_correct_pipeline_slots() {
     assert!(produces.contains(&PipelineSlot::Color(resources::ALBEDO.into())));
     assert!(produces.contains(&PipelineSlot::Color(resources::NORMAL.into())));
     assert!(produces.contains(&PipelineSlot::Color(resources::METALLIC_ROUGHNESS.into())));
+    assert!(produces.contains(&PipelineSlot::Color(resources::EMISSIVE.into())));
     assert!(produces.contains(&PipelineSlot::Depth(resources::DEPTH.into())));
 }
 
@@ -26,6 +27,7 @@ fn gbuffer_feature_registers_pass_and_attachments() {
     assert!(graph.has_resource(resources::ALBEDO));
     assert!(graph.has_resource(resources::NORMAL));
     assert!(graph.has_resource(resources::METALLIC_ROUGHNESS));
+    assert!(graph.has_resource(resources::EMISSIVE));
     assert!(graph.has_resource(resources::DEPTH));
 }
 
