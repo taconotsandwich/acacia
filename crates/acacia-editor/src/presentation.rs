@@ -157,60 +157,7 @@ impl EditorPresentation {
 
 pub mod play;
 
-/// Which of [`GameViewSettings::sizes`] the Game View gives the game. It
-/// starts on the player's window size.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct GameViewSettings {
-    pub profile_index: i32,
-}
-
-impl Default for GameViewSettings {
-    fn default() -> Self {
-        Self { profile_index: 1 }
-    }
-}
-
-impl GameViewSettings {
-    /// The sizes the Game View offers, as Unity's Game View does: the view's
-    /// own size, and the window size `player` the project's player settings
-    /// give the built player.
-    pub fn sizes((width, height): (u32, u32)) -> [GameViewSize; 2] {
-        [GameViewSize::Free, GameViewSize::Player { width, height }]
-    }
-
-    /// The offered size `profile_index` names, if it names one.
-    pub fn size(&self, player: (u32, u32)) -> Option<GameViewSize> {
-        let index = usize::try_from(self.profile_index).ok()?;
-        Self::sizes(player).get(index).copied()
-    }
-}
-
-/// A size the Game View gives the game.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum GameViewSize {
-    /// The view's own size, at its display scale.
-    Free,
-    /// The player's window size in logical pixels, letterboxed into the view
-    /// at its display scale.
-    Player { width: u32, height: u32 },
-}
-
-impl GameViewSize {
-    pub fn label(self) -> String {
-        match self {
-            Self::Free => "Free".to_owned(),
-            Self::Player { width, height } => format!("Player ({width} x {height})"),
-        }
-    }
-
-    /// Width over height, or `None` for a free size, which takes the view's
-    /// shape.
-    pub fn aspect(self) -> Option<f32> {
-        match self {
-            Self::Free => None,
-            Self::Player { width, height } => Some(width.max(1) as f32 / height.max(1) as f32),
-        }
-    }
-}
+pub mod game_view;
+pub use game_view::{GameViewSettings, GameViewSize};
 
 pub mod commands;

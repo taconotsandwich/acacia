@@ -44,6 +44,7 @@ mod css_assets;
 mod extensions;
 #[path = "session/file_facts.rs"]
 mod file_facts;
+mod game_view;
 #[cfg(feature = "editor-package-acacia-graph")]
 #[path = "session/graphs.rs"]
 mod graphs;

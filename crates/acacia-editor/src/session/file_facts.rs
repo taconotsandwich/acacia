@@ -1,5 +1,5 @@
 use super::EditorSession;
-use crate::presentation::{GameViewSettings, GameViewSize};
+use crate::presentation::GameViewSize;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 use crate::state::AnimationPanelView;
 #[cfg(feature = "editor-package-acacia-timeline")]
@@ -106,8 +106,10 @@ impl EditorSession {
 
     /// The sizes the Game View offers, from the player settings the published
     /// snapshot shows.
-    pub fn game_view_sizes(&self) -> [GameViewSize; 2] {
-        GameViewSettings::sizes(self.snapshots.read().snapshot.player_window_size)
+    pub fn game_view_sizes(&self) -> Vec<GameViewSize> {
+        self.presentation
+            .game_view
+            .offered_sizes(self.snapshots.read().snapshot.player_window_size)
     }
 
     /// The size the Game View gives the game: the chosen one of

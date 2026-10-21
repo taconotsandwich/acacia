@@ -73,9 +73,11 @@ fn the_game_view_offers_the_players_window_size_as_its_settings_change() {
     std::fs::write(&path, "default_width = 640\ndefault_height = 360\n").unwrap();
     let (mut session, _) = EditorSession::open_project(&project_dir).unwrap();
     session.set_settings_categories(player_settings_categories());
+    assert_eq!(session.game_view_size(), GameViewSize::Free);
+    session.presentation_mut().game_view.profile_index = 1;
     session.publish_snapshot();
     assert_eq!(
-        session.game_view_sizes(),
+        session.game_view_sizes()[..2],
         [GameViewSize::Free, player(640, 360)]
     );
     assert_eq!(
@@ -109,6 +111,7 @@ fn the_game_view_rereads_the_player_settings_only_once_their_stamp_moves() {
         let file = std::fs::File::options().write(true).open(&path).unwrap();
         file.set_modified(modified).unwrap();
     };
+    session.presentation_mut().game_view.profile_index = 1;
     let read_at = SystemTime::now() - Duration::from_secs(60);
     write("default_width = 640\ndefault_height = 360\n", read_at);
     session.publish_snapshot();

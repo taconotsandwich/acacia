@@ -8,6 +8,8 @@ use acacia_ui_api::UiElementRect;
 
 #[path = "viewport_tools.rs"]
 mod declared_tools;
+#[path = "game_sizes.rs"]
+mod game_sizes;
 
 fn manifest(root: &std::path::Path, packages: &[&str]) {
     let packages = packages
@@ -122,7 +124,7 @@ pub(super) fn choose_profile(app: &mut App, entity: acacia_core::Entity, index: 
     assert_eq!(popup.x, field.x);
     assert_eq!(popup.y, field.y + field.height.get() + 4.0);
     assert_eq!(popup.width.get(), field.width.get().max(120.0));
-    assert_eq!(popup.height.get(), 2.0 * 24.0 + 2.0);
+    assert_eq!(popup.height.get(), 260.0);
     let option = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
@@ -284,7 +286,7 @@ fn game_view_toolbar_follows_slint() {
     );
     assert_eq!(
         place(&app, entity, "game-stats", panel),
-        [189.0, 2.0, 28.0, 22.0]
+        [327.0, 2.0, 28.0, 22.0]
     );
     let stage = place(&app, entity, "game-stage", panel);
     assert_eq!(stage[1], 26.0, "the stage starts under the toolbar");

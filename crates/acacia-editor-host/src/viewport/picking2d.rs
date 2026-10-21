@@ -218,6 +218,8 @@ fn resolve_pick_sprite(
     entity: Entity,
     sprite_renderer: &acacia_render2d::SpriteRenderer,
 ) -> Option<std::sync::Arc<acacia_render2d::Sprite>> {
+    #[cfg(not(feature = "editor-package-acacia-animation2d"))]
+    let _ = entity;
     #[cfg(feature = "editor-package-acacia-animation2d")]
     let handle = renderer
         .app

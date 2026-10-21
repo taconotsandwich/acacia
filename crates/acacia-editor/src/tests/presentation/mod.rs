@@ -103,6 +103,7 @@ mod reference_options;
 
 mod inspector;
 
+mod game_view;
 mod panels;
 
 mod selection;
@@ -114,15 +115,33 @@ fn the_game_view_offers_a_free_size_and_the_players_window_size() {
         height: 360,
     };
     let sizes = GameViewSettings::sizes((640, 360));
-    assert_eq!(sizes, [GameViewSize::Free, player]);
-    assert_eq!(GameViewSettings::default().size((640, 360)), Some(player));
-    let chosen = |profile_index| GameViewSettings { profile_index }.size((640, 360));
+    assert_eq!(sizes[..2], [GameViewSize::Free, player]);
+    assert_eq!(
+        GameViewSettings::default().size((640, 360)),
+        Some(GameViewSize::Free)
+    );
+    let chosen = |profile_index| {
+        let mut settings = GameViewSettings::default();
+        settings.profile_index = profile_index;
+        settings.size((640, 360))
+    };
     assert_eq!(chosen(0), Some(GameViewSize::Free));
-    assert_eq!(chosen(2), None);
+    assert_eq!(chosen(12), None);
     assert_eq!(chosen(-1), None);
     assert_eq!(
-        sizes.map(GameViewSize::label),
+        sizes[..2]
+            .iter()
+            .copied()
+            .map(GameViewSize::label)
+            .collect::<Vec<_>>(),
         ["Free", "Player (640 x 360)"]
     );
-    assert_eq!(sizes.map(GameViewSize::aspect), [None, Some(16.0 / 9.0)]);
+    assert_eq!(
+        sizes[..2]
+            .iter()
+            .copied()
+            .map(GameViewSize::aspect)
+            .collect::<Vec<_>>(),
+        [None, Some(16.0 / 9.0)]
+    );
 }

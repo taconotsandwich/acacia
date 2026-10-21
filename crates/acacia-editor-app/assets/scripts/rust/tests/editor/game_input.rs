@@ -10,6 +10,9 @@ use acacia_window::{
 };
 use std::sync::{Arc, Mutex};
 
+#[path = "game_input_scaled.rs"]
+mod scaled;
+
 /// Play running in a project, with its Game View shown and focused, as
 /// entering Play leaves it.
 struct Play {

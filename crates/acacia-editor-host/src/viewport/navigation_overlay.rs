@@ -1,4 +1,5 @@
 use super::{RenderSurface, ViewportRenderer};
+#[cfg(feature = "editor-package-acacia-navigation3d")]
 use crate::viewport_contract::ViewportViewMode;
 
 impl ViewportRenderer {

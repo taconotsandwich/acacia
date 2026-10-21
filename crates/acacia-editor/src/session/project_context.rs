@@ -289,6 +289,7 @@ impl EditorSession {
         self.scripts.reset_project();
         self.extensions
             .set_manifest_fallback(replacement.resolved_component_manifest);
+        self.load_game_view_settings();
         replacement.project
     }
 
