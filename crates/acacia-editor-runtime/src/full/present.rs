@@ -45,7 +45,7 @@ pub(super) fn graphics_config(project_root: &Path) -> Result<GraphicsConfig, Pla
 }
 
 /// Build an app on the player's plugin assembly for the project at
-/// `project_root`, drawing with a device of its own opened from `graphics`.
+/// `project_root`, opening a device from `graphics` only with rendering enabled.
 /// The composition still owes the app the project's camera renderers, which
 /// merge once the authored settings are in, as they do in the player.
 pub(super) fn build_player_app(
@@ -65,19 +65,20 @@ pub(super) fn build_player_app(
             "failed to compile the project's camera renderers: {error}"
         ))
     })?;
-    let device = app_stack::create_offscreen_gpu(graphics)
-        .map_err(|error| PlayError::backend(format!("no GPU adapter: {error}")))?;
+    let graphics = if packages.iter().any(|package| package == "acacia-rendering") {
+        PlayerGraphics::Device {
+            device: app_stack::create_offscreen_gpu(graphics)
+                .map_err(|error| PlayError::backend(format!("no GPU adapter: {error}")))?,
+            shaders: app_stack::shader_library(),
+        }
+    } else {
+        PlayerGraphics::Open
+    };
     let composition = PlayerComposition::new(packages, renderers, PlayerOutput::Offscreen(screen));
     let mut app = App::new();
     app.add_plugins(acacia_app::DefaultPlugins);
     composition
-        .add_plugins(
-            &mut app,
-            PlayerGraphics::Device {
-                device,
-                shaders: app_stack::shader_library(),
-            },
-        )
+        .add_plugins(&mut app, graphics)
         .map_err(|error| {
             PlayError::backend(format!("failed to assemble the player's plugins: {error}"))
         })?;
@@ -90,11 +91,15 @@ pub(super) fn build_player_app(
 /// Map the ring `present` names and make the game draw into a target of its
 /// size, in place of the ring and target the session presented into before.
 /// A ring that keeps its frames on the GPU takes the textures in `shared`.
+/// A session without graphics leaves the ring alone and does not present.
 pub(super) fn open(
     world: &mut World,
     present: &PresentTarget,
     shared: &mut Option<SharedFrameSlots>,
-) -> Result<(), PlayError> {
+) -> Result<bool, PlayError> {
+    let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
+        return Ok(false);
+    };
     let ring = FrameRing::open(&present.ring_path, present.descriptor).map_err(|error| {
         PlayError::backend(format!(
             "failed to open the frame ring at {}: {error}",
@@ -102,10 +107,6 @@ pub(super) fn open(
         ))
     })?;
     let ring = Arc::new(ring);
-    let gpu = world
-        .get_resource::<GpuDevice>()
-        .ok_or_else(|| PlayError::backend("the play session has no GPU device"))?
-        .clone();
     let slots = match ring.storage() {
         FrameStorage::Memory => None,
         FrameStorage::Gpu => Some(GpuSlots::import(&gpu, &ring, shared.take())?),
@@ -134,7 +135,7 @@ pub(super) fn open(
         world.insert_resource(target);
     }
     world.insert_resource(Presenter { ring, slots, drawn });
-    Ok(())
+    Ok(true)
 }
 
 /// Hand the frame the last tick drew to a free slot and publish it. With
@@ -182,14 +183,19 @@ pub(super) fn present_frame(world: &mut World) -> Result<(), PlayError> {
 
 /// Write the frame a presenting session last drew to `output`, which is the
 /// frame the Game View shows. Play draws at the Game View's size only, so a
-/// frame of another size is refused. A session that does not present
-/// answers with nothing.
+/// frame of another size is refused. A session without rendering cannot capture
+/// a frame; one entered without a present target answers with nothing.
 pub(super) fn save_presented_frame(
     world: &World,
     width: u32,
     height: u32,
     output: &Path,
 ) -> Result<Option<RenderedFrame>, PlayError> {
+    if world.get_resource::<GpuDevice>().is_none() {
+        return Err(PlayError::backend(
+            "this project does not enable acacia-rendering, so it has no frame to capture",
+        ));
+    }
     let Some(presenter) = world.get_resource::<Presenter>() else {
         return Ok(None);
     };
@@ -217,14 +223,13 @@ impl RuntimePlayBackend {
     pub(super) fn present_into(&mut self, present: PresentTarget) -> Result<(), PlayError> {
         let presenting = match self.session.as_mut() {
             Some(session) => {
-                if session.app.world.get_resource::<Presenter>().is_none() {
+                if self.present.is_none() {
                     return Err(PlayError::backend(
                         "this play session was entered without a Game View to present into; \
                          stop and play again to show it",
                     ));
                 }
-                open(&mut session.app.world, &present, &mut self.frame_slots)?;
-                true
+                open(&mut session.app.world, &present, &mut self.frame_slots)?
             }
             None => false,
         };
