@@ -12,7 +12,7 @@ use crate::RenderGraph;
 /// debug CPU readback fallback texture.
 pub const FRAME_TARGET_GRAPH_OUTPUT: &str = "swapchain";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FrameTargetKind {
     Swapchain,
     EditorViewport,

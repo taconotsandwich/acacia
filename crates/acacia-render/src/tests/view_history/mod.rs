@@ -1,0 +1,177 @@
+use glam::Vec3;
+
+use super::*;
+
+const FRAME: ViewTarget = ViewTarget::Frame(FrameTargetKind::GameView);
+
+fn camera_view(camera: u32, target: ViewTarget) -> ViewKey {
+    ViewKey {
+        camera: Some(Entity::new(camera, 1)),
+        kind: Some(CameraSourceKind::Camera3D),
+        target,
+    }
+}
+
+fn shape(width: u32, height: u32) -> ViewShape {
+    ViewShape {
+        render_size: (width, height),
+        output_size: (width, height),
+        renderer: None,
+    }
+}
+
+fn view_projection(x: f32) -> Option<Mat4> {
+    Some(Mat4::from_translation(Vec3::new(x, 0.0, 0.0)))
+}
+
+fn texture(bits: u64) -> TextureHandle {
+    // SAFETY: the store only compares and hands back handles; none of these
+    // is resolved against a texture store.
+    unsafe { TextureHandle::from_bits(bits) }
+}
+
+fn kept(name: &str, texture: TextureHandle) -> Vec<(String, TextureHandle)> {
+    vec![(name.to_owned(), texture)]
+}
+
+#[test]
+fn a_view_rendered_in_consecutive_frames_counts_them_and_keeps_its_previous_view_projection() {
+    let mut store = ViewHistoryStore::default();
+    let mut pool = TexturePool::new();
+    let view = camera_view(1, FRAME);
+
+    let first = store.begin(view, shape(64, 64), view_projection(1.0), &mut pool);
+    assert_eq!(first.key(), view);
+    assert_eq!(first.frame_index(), 0);
+    assert!(!first.is_valid());
+    assert_eq!(first.previous_view_projection(), None);
+    store.end_frame(&mut pool);
+
+    for (frame, x) in [(1, 2.0), (2, 3.0)] {
+        let history = store.begin(view, shape(64, 64), view_projection(x), &mut pool);
+        assert_eq!(history.frame_index(), frame);
+        assert!(history.is_valid());
+        assert_eq!(history.previous_view_projection(), view_projection(x - 1.0));
+        store.end_frame(&mut pool);
+    }
+}
+
+#[test]
+fn each_camera_and_render_texture_keeps_its_own_history() {
+    let mut store = ViewHistoryStore::default();
+    let mut pool = TexturePool::new();
+    let views = [
+        camera_view(1, FRAME),
+        camera_view(2, FRAME),
+        camera_view(1, ViewTarget::Texture(9)),
+        camera_view(1, ViewTarget::Frame(FrameTargetKind::EditorViewport)),
+        ViewKey {
+            camera: None,
+            kind: None,
+            target: FRAME,
+        },
+    ];
+
+    for (index, &view) in views.iter().enumerate() {
+        store.begin(
+            view,
+            shape(64, 64),
+            view_projection(index as f32),
+            &mut pool,
+        );
+        store.keep(view, kept("history", texture(index as u64 + 1)), &mut pool);
+    }
+    store.end_frame(&mut pool);
+
+    for (index, &view) in views.iter().enumerate() {
+        let history = store.begin(view, shape(64, 64), None, &mut pool);
+        assert_eq!(history.frame_index(), 1, "{view:?}");
+        assert_eq!(
+            history.previous_view_projection(),
+            view_projection(index as f32),
+            "{view:?}"
+        );
+        assert_eq!(
+            history.texture("history"),
+            Some(texture(index as u64 + 1)),
+            "{view:?}"
+        );
+    }
+}
+
+#[test]
+fn a_view_rendered_at_another_size_or_with_another_renderer_starts_over() {
+    let mut store = ViewHistoryStore::default();
+    let mut pool = TexturePool::new();
+    let view = camera_view(1, FRAME);
+    let renderer = AssetId::from_stable_name("view_history.renderer");
+    let half_scale = ViewShape {
+        render_size: (32, 32),
+        ..shape(64, 64)
+    };
+    let with_renderer = ViewShape {
+        renderer: Some(renderer),
+        ..shape(64, 64)
+    };
+
+    for next in [shape(48, 64), half_scale, with_renderer] {
+        store.begin(view, shape(64, 64), view_projection(1.0), &mut pool);
+        store.keep(view, kept("history", texture(1)), &mut pool);
+        store.end_frame(&mut pool);
+
+        let history = store.begin(view, next, view_projection(2.0), &mut pool);
+        assert_eq!(history.frame_index(), 0, "{next:?}");
+        assert_eq!(history.previous_view_projection(), None, "{next:?}");
+        assert_eq!(history.texture("history"), None, "{next:?}");
+        store.end_frame(&mut pool);
+    }
+}
+
+#[test]
+fn a_view_no_output_rendered_in_a_frame_is_forgotten_without_touching_the_others() {
+    let mut store = ViewHistoryStore::default();
+    let mut pool = TexturePool::new();
+    let (first, second) = (camera_view(1, FRAME), camera_view(2, FRAME));
+
+    for view in [first, second] {
+        store.begin(view, shape(64, 64), None, &mut pool);
+    }
+    store.end_frame(&mut pool);
+    store.begin(first, shape(64, 64), None, &mut pool);
+    store.end_frame(&mut pool);
+    assert!(store.contains(&first));
+    assert!(!store.contains(&second));
+
+    // A camera that comes back starts over; the one that kept rendering
+    // goes on.
+    let first_history = store.begin(first, shape(64, 64), None, &mut pool);
+    let second_history = store.begin(second, shape(64, 64), None, &mut pool);
+    assert_eq!(first_history.frame_index(), 2);
+    assert_eq!(second_history.frame_index(), 0);
+}
+
+#[test]
+fn a_kept_texture_reaches_only_the_next_frame_of_its_view() {
+    let mut store = ViewHistoryStore::default();
+    let mut pool = TexturePool::new();
+    let view = camera_view(1, FRAME);
+
+    store.begin(view, shape(64, 64), None, &mut pool);
+    store.keep(view, kept("history", texture(1)), &mut pool);
+    store.end_frame(&mut pool);
+
+    let history = store.begin(view, shape(64, 64), None, &mut pool);
+    assert_eq!(history.texture("history"), Some(texture(1)));
+    assert_eq!(history.texture("other"), None);
+    store.keep(view, kept("history", texture(2)), &mut pool);
+    store.end_frame(&mut pool);
+
+    let history = store.begin(view, shape(64, 64), None, &mut pool);
+    assert_eq!(history.texture("history"), Some(texture(2)));
+    store.keep(view, Vec::new(), &mut pool);
+    store.end_frame(&mut pool);
+
+    let history = store.begin(view, shape(64, 64), None, &mut pool);
+    assert_eq!(history.texture("history"), None);
+    assert_eq!(history.frame_index(), 3);
+}

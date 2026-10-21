@@ -143,6 +143,11 @@ impl RenderGraph {
             return Ok(None);
         }
 
+        // What an earlier run kept and no one took goes back to the pool.
+        for (_, texture) in self.kept_textures.drain(..) {
+            pool.release(texture);
+        }
+
         // 1. Compile the graph, reusing the structural plan when the rebuilt
         // graph matches the previous frame.
         let compiled = self.compile_cached()?;
@@ -154,7 +159,7 @@ impl RenderGraph {
         let depth_resolve = depth_resolve.as_deref();
 
         // 2. Allocate physical resources
-        let allocations = ResourceAllocations::allocate(
+        let mut allocations = ResourceAllocations::allocate(
             &compiled,
             self,
             pool,
@@ -238,7 +243,19 @@ impl RenderGraph {
         let submission = gpu.submit_ordered(packets);
         self.recording_executor = recording_executor;
 
-        // 7. Return graph-owned resources even when submission reports an error.
+        // 7. Keep what the graph keeps for its view's next frame once it is
+        // submitted, and return the other graph-owned resources even when
+        // submission reports an error.
+        if submission.is_ok() {
+            self.kept_textures = self
+                .kept
+                .iter()
+                .filter_map(|name| {
+                    let id = *self.resource_names.get(name)?;
+                    Some((name.clone(), allocations.take_texture(id, pool)?))
+                })
+                .collect();
+        }
         allocations.release_all(pool, buffer_pool);
 
         Ok(Some(submission?))

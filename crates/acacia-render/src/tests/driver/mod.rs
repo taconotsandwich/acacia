@@ -502,3 +502,5 @@ fn a_split_frame_draws_its_once_per_frame_features_in_each_part() {
         [false, true]
     );
 }
+
+mod view_history;

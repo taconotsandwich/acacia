@@ -14,6 +14,7 @@ use crate::frame_target::FrameTarget;
 use crate::graph::RenderGraph;
 use crate::pipeline::{CameraRenderers, OncePerFrameCover, RenderPipeline};
 use crate::target_settings::RenderTargetSettings;
+use crate::view_history::{begin_view_history, keep_view_history, ViewKey, ViewShape, ViewTarget};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RenderOutputDescriptor {
@@ -246,6 +247,25 @@ impl RenderPipelineFrame<'_> {
             .unwrap_or(0);
         world.insert_resource(crate::MultiviewSupport(multiview_view_count));
 
+        let view = ViewKey {
+            camera: output.camera_entity,
+            kind: output.kind,
+            target: match output.target_texture {
+                Some(texture) => ViewTarget::Texture(texture),
+                None => ViewTarget::Frame(self.frame_target.kind),
+            },
+        };
+        let (_, _, render_width, render_height) = self.graph.viewport_rect();
+        begin_view_history(
+            world,
+            view,
+            ViewShape {
+                render_size: (render_width, render_height),
+                output_size: (viewport.width, viewport.height),
+                renderer: selected_renderer(world, output.renderer, output.kind),
+            },
+        );
+
         let preparers = world
             .get_resource::<RenderOutputPreparers>()
             .map(|preparers| preparers.preparers.clone())
@@ -265,12 +285,28 @@ impl RenderPipelineFrame<'_> {
         });
         self.graph.set_output(self.frame_target.output_resource());
         execute_graph(self.graph, world);
+        let kept = self.graph.take_kept_textures();
+        keep_view_history(world, view, kept);
     }
 }
 
 /// Run `f` with the pipeline an output of `renderer` and `kind` draws with:
 /// the renderer's in [`CameraRenderers`], else the kind's there, else the live
 /// [`RenderPipeline`].
+fn selected_renderer(
+    world: &World,
+    renderer: Option<AssetId>,
+    kind: Option<CameraSourceKind>,
+) -> Option<AssetId> {
+    let renderers = world.get_resource::<CameraRenderers>()?;
+    let selected = match renderers.resolve(renderer, kind) {
+        acacia_core::AssetReferenceResolution::Assigned(id)
+        | acacia_core::AssetReferenceResolution::ProjectDefault(id) => id,
+        acacia_core::AssetReferenceResolution::BuiltIn => return None,
+    };
+    renderers.pipeline(selected).map(|_| selected)
+}
+
 fn with_output_pipeline<R>(
     world: &World,
     renderer: Option<AssetId>,
@@ -279,11 +315,7 @@ fn with_output_pipeline<R>(
 ) -> R {
     let renderers = world.get_resource::<CameraRenderers>();
     let pipeline = renderers.as_deref().and_then(|renderers| {
-        let selected = match renderers.resolve(renderer, kind) {
-            acacia_core::AssetReferenceResolution::Assigned(id)
-            | acacia_core::AssetReferenceResolution::ProjectDefault(id) => Some(id),
-            acacia_core::AssetReferenceResolution::BuiltIn => None,
-        };
+        let selected = selected_renderer(world, renderer, kind);
         selected
             .and_then(|renderer| renderers.pipeline(renderer))
             .or_else(|| kind.and_then(|kind| renderers.kind_pipeline(kind)))

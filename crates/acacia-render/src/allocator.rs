@@ -190,6 +190,29 @@ impl ResourceAllocations {
         }
     }
 
+    /// Take the graph-owned texture backing `id` out of the allocations, so
+    /// it outlives the graph run, and return its multisampled attachment,
+    /// which only lives within the run, to `pool`. `None` for a buffer or an
+    /// imported texture, which the graph does not own.
+    pub(crate) fn take_texture(
+        &mut self,
+        id: VirtualResourceId,
+        pool: &mut TexturePool,
+    ) -> Option<TextureHandle> {
+        let PhysicalResource::Texture {
+            sampled,
+            attachment,
+        } = *self.map.get(&id)?
+        else {
+            return None;
+        };
+        self.map.remove(&id);
+        if let Some(attachment) = attachment {
+            pool.release(attachment);
+        }
+        Some(sampled)
+    }
+
     /// Release graph-owned resources back to their pools after submission.
     pub fn release_all(self, pool: &mut TexturePool, buffer_pool: &mut BufferPool) {
         for (_, physical) in self.map {
