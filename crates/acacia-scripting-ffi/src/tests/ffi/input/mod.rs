@@ -187,4 +187,4 @@ include!("actions.rs");
 include!("devices.rs");
 include!("contexts_and_schemes.rs");
 
-mod availability;
+include!("events.rs");

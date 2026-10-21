@@ -22,14 +22,12 @@ fn capture_started_action() {
 }
 
 #[test]
-fn capture_no_entries_produces_waiting_and_default_value() {
+fn capture_no_entries_has_no_phase_changes() {
     let action_id = ActionId(99);
     let log = IntentLog::new(16);
 
     let fi = capture(&log, &[action_id], 1, 0.0);
-    assert_eq!(fi.actions.len(), 1);
-    assert_eq!(fi.actions[0].phase, ActionPhase::Waiting);
-    assert_eq!(fi.actions[0].value, ActionValue::default());
+    assert!(fi.actions.is_empty());
 }
 
 #[test]
@@ -143,4 +141,23 @@ fn round_trip_capture_serialize_inject_query() {
 
     assert!(log2.was_pressed_this_frame(action_id, 100, None));
     assert_eq!(log2.current_value(action_id, None), ActionValue::Axis(0.8));
+}
+
+#[test]
+fn held_button_has_no_phase_entry_after_the_press_frame() {
+    let action = ActionId(1);
+    let mut log = IntentLog::new(16);
+    for phase in [ActionPhase::Started, ActionPhase::Performed] {
+        log.push(ActionIntent {
+            action_id: action,
+            phase,
+            value: ActionValue::Bool(true),
+            timestamp: 0.1,
+            frame: 1,
+            consumed: 0,
+        });
+    }
+    let frame = capture(&log, &[action], 2, 0.2);
+    assert!(frame.actions.is_empty());
+    assert!(log.is_pressed(action, None));
 }

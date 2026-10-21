@@ -29,34 +29,16 @@ pub fn capture(
 
     for &action_id in action_ids {
         let events = intent_log.frame_intents(action_id, frame);
-        if !events.is_empty() {
-            actions.extend(events.into_iter().map(|intent| FrameActionState {
-                action_id,
-                phase: intent.phase,
-                value: intent.value.clone(),
-            }));
-            continue;
-        }
-        let value = intent_log.current_value(action_id, None);
-        let pressed = intent_log.is_pressed(action_id, None);
-        let started = intent_log.was_pressed_this_frame(action_id, frame, None);
-        let released = intent_log.was_released_this_frame(action_id, frame, None);
-
-        let phase = if started {
-            ActionPhase::Started
-        } else if pressed && !started {
-            ActionPhase::Performed
-        } else if released {
-            ActionPhase::Canceled
-        } else {
-            ActionPhase::Waiting
-        };
-
-        actions.push(FrameActionState {
-            action_id,
-            phase,
-            value,
-        });
+        actions.extend(
+            events
+                .into_iter()
+                .filter(|intent| intent.phase != ActionPhase::Waiting)
+                .map(|intent| FrameActionState {
+                    action_id,
+                    phase: intent.phase,
+                    value: intent.value.clone(),
+                }),
+        );
     }
 
     FrameInput {

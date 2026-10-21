@@ -1,5 +1,8 @@
 use super::common::{action_id_to_ffi, custom_payload_required, write_custom_payload};
-use acacia_input::InputResource;
+use acacia_input::{
+    snapshot::{FrameActionState, FrameInput},
+    ActionPhase, InputResource,
+};
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::FfiActionEvent;
 
@@ -22,12 +25,13 @@ pub unsafe extern "C" fn acacia_input_drain_events(
         let Some(snapshot) = input.last_snapshot() else {
             return 0;
         };
-        let count = snapshot.actions.len() as i32;
+        let actions = phase_changes(snapshot);
+        let count = actions.clone().count() as i32;
         if out_ptr.is_null() || out_capacity == 0 {
             return count;
         }
         let to_write = count.min(out_capacity) as usize;
-        for (i, action_state) in snapshot.actions.iter().take(to_write).enumerate() {
+        for (i, action_state) in actions.take(to_write).enumerate() {
             let value = crate::conversions::action_value_to_ffi_parts(&action_state.value);
             unsafe {
                 *out_ptr.add(i) = FfiActionEvent {
@@ -80,19 +84,20 @@ pub unsafe extern "C" fn acacia_input_drain_events_with_payloads(
             return 0;
         };
         let payload_required =
-            custom_payload_required(snapshot.actions.iter().map(|state| &state.value));
+            custom_payload_required(phase_changes(snapshot).map(|state| &state.value));
         if !out_payload_required.is_null() {
             unsafe { *out_payload_required = payload_required };
         }
 
-        let count = snapshot.actions.len() as i32;
+        let actions = phase_changes(snapshot);
+        let count = actions.clone().count() as i32;
         if out_ptr.is_null() || out_capacity == 0 {
             return count;
         }
 
         let to_write = count.min(out_capacity) as usize;
         let mut payload_cursor = 0i32;
-        for (i, action_state) in snapshot.actions.iter().take(to_write).enumerate() {
+        for (i, action_state) in actions.take(to_write).enumerate() {
             let value = crate::conversions::action_value_to_ffi_parts(&action_state.value);
             let (payload_offset, payload_len) = if value.payload_len > 0 {
                 unsafe {
@@ -131,4 +136,11 @@ pub unsafe extern "C" fn acacia_input_drain_events_with_payloads(
         count
     })
     .unwrap_or(0)
+}
+
+fn phase_changes(snapshot: &FrameInput) -> impl Iterator<Item = &FrameActionState> + Clone {
+    snapshot
+        .actions
+        .iter()
+        .filter(|state| state.phase != ActionPhase::Waiting)
 }

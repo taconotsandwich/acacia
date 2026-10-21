@@ -19,16 +19,6 @@ expression: stable
       "value": {
         "Bool": true
       }
-    },
-    {
-      "action_name": "Move",
-      "phase": "Waiting",
-      "value": {
-        "Vector2": [
-          0.0,
-          0.0
-        ]
-      }
     }
   ]
 }
