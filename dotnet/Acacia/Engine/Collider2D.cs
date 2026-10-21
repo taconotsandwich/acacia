@@ -355,72 +355,84 @@ public sealed partial class PolygonCollider2D : Collider2D
     }
 }
 
-/// <summary>Edge (line-segment) collider component for 2D physics.</summary>
+/// <summary>
+/// Edge collider component for 2D physics: an open polyline with one segment
+/// between each consecutive pair of points. Repeat the first point at the end
+/// to close the outline.
+/// </summary>
 public sealed partial class EdgeCollider2D : Collider2D
 {
+    /// <summary>Fewest points an edge polyline needs: one segment.</summary>
+    private const int MinPointCount = 2;
+
     internal EdgeCollider2D(EntityRef entity) : base(entity) { }
 
-    /// <summary>First endpoint of the line segment, in local space.</summary>
-    public Vector2 A
+    /// <summary>Number of points currently stored on the edge polyline.</summary>
+    public int PointCount
     {
         get
         {
             unsafe
             {
-                FfiEdgeCollider2D data;
+                int count = 0;
                 PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_edge_collider_2d_get(Entity.Inner, (nint)(&data)),
-                    "Failed to read EdgeCollider2D");
-                var value = new Vector2(data.A.X, data.A.Y);
-                return PhysicsGuards.RequireFinite(value, nameof(A));
-            }
-        }
-        set
-        {
-            value = PhysicsGuards.RequireFinite(value, nameof(value));
-            unsafe
-            {
-                FfiEdgeCollider2D data;
-                PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_edge_collider_2d_get(Entity.Inner, (nint)(&data)),
-                    "Failed to read EdgeCollider2D");
-                data.A = new Vec2 { X = value.X, Y = value.Y };
-                PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_edge_collider_2d_set(Entity.Inner, (nint)(&data)),
-                    "Failed to write EdgeCollider2D");
+                    NativeMethods.acacia_edge_collider_2d_get_point_count(Entity.Inner, (nint)(&count)),
+                    "Failed to read EdgeCollider2D.PointCount");
+                if (count < 0)
+                    throw new InvalidOperationException($"{nameof(PointCount)} returned invalid negative count {count}.");
+                return count;
             }
         }
     }
 
-    /// <summary>Second endpoint of the line segment, in local space.</summary>
-    public Vector2 B
+    /// <summary>Read the polyline's current points, in local space.</summary>
+    public Vector2[] GetPoints()
     {
-        get
+        int count = PointCount;
+        if (count <= 0)
+            return Array.Empty<Vector2>();
+        var floats = new float[count * 2];
+        int written;
+        unsafe
         {
-            unsafe
+            fixed (float* buf = floats)
             {
-                FfiEdgeCollider2D data;
-                PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_edge_collider_2d_get(Entity.Inner, (nint)(&data)),
-                    "Failed to read EdgeCollider2D");
-                var value = new Vector2(data.B.X, data.B.Y);
-                return PhysicsGuards.RequireFinite(value, nameof(B));
+                written = NativeMethods.acacia_edge_collider_2d_get_points(Entity.Inner, (nint)buf, count);
             }
         }
-        set
+        if (written < 0)
+            throw new InvalidOperationException(NativeErrors.Describe("Failed to read EdgeCollider2D points", StatusCode.InvalidArgument));
+        if (written == 0)
+            return Array.Empty<Vector2>();
+        if (written > count)
+            throw new InvalidOperationException($"EdgeCollider2D returned {written} points for reported count {count}.");
+        var result = new Vector2[written];
+        for (int i = 0; i < written; i++)
         {
-            value = PhysicsGuards.RequireFinite(value, nameof(value));
-            unsafe
-            {
-                FfiEdgeCollider2D data;
-                PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_edge_collider_2d_get(Entity.Inner, (nint)(&data)),
-                    "Failed to read EdgeCollider2D");
-                data.B = new Vec2 { X = value.X, Y = value.Y };
-                PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_edge_collider_2d_set(Entity.Inner, (nint)(&data)),
-                    "Failed to write EdgeCollider2D");
-            }
+            result[i] = new Vector2(floats[i * 2], floats[i * 2 + 1]);
+            PhysicsGuards.RequireFinite(result[i], $"{nameof(GetPoints)}[{i}]");
+        }
+        return result;
+    }
+
+    /// <summary>Replace the polyline's points, in local space. Needs at least two finite points.</summary>
+    public unsafe void SetPoints(ReadOnlySpan<Vector2> points)
+    {
+        if (points.Length < MinPointCount)
+            throw new ArgumentException(
+                $"An edge collider needs at least {MinPointCount} points, got {points.Length}.", nameof(points));
+        var floats = new float[points.Length * 2];
+        for (int i = 0; i < points.Length; i++)
+        {
+            RuntimeReferenceGuards.RequireFinite(points[i], $"{nameof(points)}[{i}]");
+            floats[i * 2] = points[i].X;
+            floats[i * 2 + 1] = points[i].Y;
+        }
+        fixed (float* buf = floats)
+        {
+            PhysicsGuards.ThrowIfFailed(
+                NativeMethods.acacia_edge_collider_2d_set_points(Entity.Inner, (nint)buf, points.Length),
+                "Failed to write EdgeCollider2D points");
         }
     }
 }

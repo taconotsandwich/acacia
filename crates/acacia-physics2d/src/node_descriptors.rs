@@ -178,8 +178,13 @@ pub fn register_collider_descriptor_2d(registry: &mut NodeComponentRegistry) {
                     element: Box::new(desc::FieldType::Vec2),
                 },
             ),
-            field("a", "Endpoint A", desc::FieldType::Vec2),
-            field("b", "Endpoint B", desc::FieldType::Vec2),
+            field(
+                "points",
+                "Points",
+                desc::FieldType::Array {
+                    element: Box::new(desc::FieldType::Vec2),
+                },
+            ),
         ],
     );
 

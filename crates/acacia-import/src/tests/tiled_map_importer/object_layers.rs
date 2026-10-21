@@ -243,3 +243,97 @@ fn ellipse_with_subpixel_rounding_still_becomes_circle() {
     fs::remove_dir_all(&dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
 }
+
+// -----------------------------------------------------------------------
+// A polyline object of any length becomes one edge polyline collider
+// -----------------------------------------------------------------------
+
+#[test]
+fn polyline_object_becomes_an_edge_polyline_collider() {
+    let dir = make_temp_dir();
+    let cache_dir = make_temp_dir();
+
+    let map_json = r#"{
+            "version": "1.10", "tiledversion": "1.10.0",
+            "orientation": "orthogonal",
+            "renderorder": "right-down",
+            "width": 4,
+            "height": 4,
+            "tilewidth": 16,
+            "tileheight": 16,
+            "infinite": false,
+            "tilesets": [],
+            "layers": [{
+                "type": "objectgroup",
+                "id": 1,
+                "name": "Objects",
+                "objects": [{
+                    "id": 1,
+                    "name": "ridge",
+                    "x": 0.0,
+                    "y": 0.0,
+                    "polyline": [{"x": 0, "y": 0}, {"x": 20, "y": 10}, {"x": 40, "y": 0}]
+                }]
+            }]
+        }"#;
+    let map_path = dir.join("level.tmj");
+    fs::write(&map_path, map_json).expect("write tmj");
+
+    let ctx = make_ctx(&map_path, &cache_dir);
+    let result = TiledMapImporter
+        .execute(&ctx, &mut ())
+        .expect("a three-point polyline should import");
+
+    let node_output = result
+        .outputs
+        .iter()
+        .find(|o| o.type_name == "acacia.node.nodeasset")
+        .unwrap();
+    let node_file = read_packed_node(Path::new(&node_output.output_path));
+    acacia_node::load::resolve_typed_node_dimensions(&node_file)
+        .expect("emitted node file passes strict v1 dimension validation");
+
+    let ridge_node = node_file
+        .nodes
+        .iter()
+        .find(|n| n.name == "ridge".into())
+        .expect("ridge node");
+    let collider = DescriptorKey::new("acacia.physics2d.Collider2D").unwrap();
+    let fields = ridge_node
+        .components
+        .get(&collider.descriptor_id().to_string())
+        .expect("ridge should have Collider2D")
+        .get("fields")
+        .unwrap();
+
+    let shape_field = FieldId::from_component_field(&collider, "shape").to_string();
+    assert_eq!(
+        fields.get(&shape_field).and_then(|v| v.as_str()),
+        Some("edge"),
+        "a polyline should produce an edge shape"
+    );
+    let points_field = FieldId::from_component_field(&collider, "points").to_string();
+    let points = fields
+        .get(&points_field)
+        .and_then(|v| v.as_array())
+        .expect("points field should exist");
+    assert_eq!(
+        points.len(),
+        3,
+        "the edge should keep all 3 polyline points"
+    );
+    let middle: Vec<f64> = points[1]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|v| v.as_float())
+        .collect();
+    assert_eq!(
+        middle,
+        vec![20.0, 10.0],
+        "points keep their order and values"
+    );
+
+    fs::remove_dir_all(&dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}

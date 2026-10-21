@@ -181,9 +181,6 @@ const _: () = {
     assert!(std::mem::size_of::<FfiCapsuleCollider2D>() == 8);
     assert!(std::mem::offset_of!(FfiCapsuleCollider2D, half_height) == 0);
     assert!(std::mem::offset_of!(FfiCapsuleCollider2D, radius) == 4);
-    assert!(std::mem::size_of::<FfiEdgeCollider2D>() == 16);
-    assert!(std::mem::offset_of!(FfiEdgeCollider2D, a) == 0);
-    assert!(std::mem::offset_of!(FfiEdgeCollider2D, b) == 8);
     assert!(std::mem::size_of::<FfiActionEvent>() == 88);
     assert!(std::mem::offset_of!(FfiActionEvent, action_id) == 0);
     assert!(std::mem::offset_of!(FfiActionEvent, phase) == 8);

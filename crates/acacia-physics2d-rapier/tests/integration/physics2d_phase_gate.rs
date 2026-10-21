@@ -125,5 +125,7 @@ mod colliders;
 mod forces_worlds;
 #[path = "physics2d_phase_gate_cases/joints.rs"]
 mod joints;
+#[path = "physics2d_phase_gate_cases/polyline_colliders.rs"]
+mod polyline_colliders;
 #[path = "physics2d_phase_gate_cases/snapshots.rs"]
 mod snapshots;

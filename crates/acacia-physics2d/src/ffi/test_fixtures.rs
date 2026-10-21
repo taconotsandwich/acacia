@@ -1,0 +1,26 @@
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::world_ptr::with_world_mut;
+use acacia_scripting_core::StatusCode;
+
+use crate::{
+    CharacterController2D, Collider2D, ColliderProps2D, Joint2D, PrevGlobalTransform2D, Rigidbody2D,
+};
+
+/// Register physics components in a world installed by the native test fixture.
+#[no_mangle]
+pub extern "C" fn acacia_physics_2d_test_world_register_components() -> StatusCode {
+    match with_world_mut(|world| {
+        world.register_component::<Rigidbody2D>("Rigidbody2D");
+        world.register_component::<Collider2D>("Collider2D");
+        world.register_component::<ColliderProps2D>("ColliderProps2D");
+        world.register_component::<PrevGlobalTransform2D>("PrevGlobalTransform2D");
+        world.register_component::<Joint2D>("Joint2D");
+        world.register_component::<CharacterController2D>("CharacterController2D");
+    }) {
+        Some(()) => StatusCode::Ok,
+        None => {
+            set_last_error("no test world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}

@@ -255,47 +255,20 @@ impl Importer for TiledMapImporter {
                             ("radius", acacia_binary::Value::Float(obj.width / 2.0)),
                         ])
                     }
-                    ObjectShape::Polygon { points } => {
-                        let verts = acacia_binary::Value::Array(
-                            points
-                                .iter()
-                                .map(|[px, py]| {
-                                    acacia_binary::Value::Array(vec![
-                                        acacia_binary::Value::Float(*px),
-                                        acacia_binary::Value::Float(*py),
-                                    ])
-                                })
-                                .collect(),
-                        );
-                        Some(vec![
-                            ("shape", acacia_binary::Value::String("polygon".to_string())),
-                            ("vertices", verts),
-                        ])
-                    }
+                    ObjectShape::Polygon { points } => Some(vec![
+                        ("shape", acacia_binary::Value::String("polygon".to_string())),
+                        ("vertices", point_list_value(points)),
+                    ]),
+                    // Collider2D::Edge needs at least two points (one segment).
                     ObjectShape::Polyline { points } => {
-                        if points.len() == 2 {
-                            let a = &points[0];
-                            let b = &points[1];
+                        if points.len() >= 2 {
                             Some(vec![
                                 ("shape", acacia_binary::Value::String("edge".to_string())),
-                                (
-                                    "a",
-                                    acacia_binary::Value::Array(vec![
-                                        acacia_binary::Value::Float(a[0]),
-                                        acacia_binary::Value::Float(a[1]),
-                                    ]),
-                                ),
-                                (
-                                    "b",
-                                    acacia_binary::Value::Array(vec![
-                                        acacia_binary::Value::Float(b[0]),
-                                        acacia_binary::Value::Float(b[1]),
-                                    ]),
-                                ),
+                                ("points", point_list_value(points)),
                             ])
                         } else {
                             return Err(AssetRegistryError::Import(format!(
-                                "object '{}' (id={}) in layer '{}' has a {}-point polyline; Collider2D edges require exactly 2 points",
+                                "object '{}' (id={}) in layer '{}' has a {}-point polyline; Collider2D edges require at least 2 points",
                                 obj.name,
                                 obj.id,
                                 obj_layer.name,
@@ -414,6 +387,22 @@ fn stable_node_uuid(asset_id: AssetId, fragment: &str) -> Uuid {
     Uuid::new_v5(
         &Uuid::NAMESPACE_URL,
         format!("acacia://node/{asset_id}#{fragment}").as_bytes(),
+    )
+}
+
+/// Encode Tiled object points as the `[x, y]` array list a Collider2D
+/// `vertices` or `points` field holds.
+fn point_list_value(points: &[[f64; 2]]) -> acacia_binary::Value {
+    acacia_binary::Value::Array(
+        points
+            .iter()
+            .map(|[px, py]| {
+                acacia_binary::Value::Array(vec![
+                    acacia_binary::Value::Float(*px),
+                    acacia_binary::Value::Float(*py),
+                ])
+            })
+            .collect(),
     )
 }
 

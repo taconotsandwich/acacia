@@ -321,7 +321,60 @@ public class PhysicsApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => circle.Density = 0f);
         Assert.Throws<ArgumentOutOfRangeException>(() => circle.Radius = -1f);
         Assert.Throws<ArgumentOutOfRangeException>(() => box.Size = new Vector2(2f, 0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => edge.A = new Vector2(0f, float.PositiveInfinity));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => edge.SetPoints(new[] { Vector2.Zero, new Vector2(0f, float.PositiveInfinity) }));
+        Assert.Throws<ArgumentException>(() => edge.SetPoints(new[] { Vector2.One }));
+        Assert.Throws<ArgumentException>(() => edge.SetPoints(ReadOnlySpan<Vector2>.Empty));
+    }
+
+    [Fact]
+    public void EdgeCollider2DPointsRoundTrip()
+    {
+        if (!NativeFfiFixture.IsAvailable(
+                "physics2d.edge-collider",
+                "acacia_test_world_install",
+                "acacia_test_world_uninstall",
+                "acacia_physics_2d_test_world_register_components",
+                "acacia_entity_create",
+                "acacia_collider_2d_get_type",
+                "acacia_edge_collider_2d_set_points",
+                "acacia_edge_collider_2d_get_point_count",
+                "acacia_edge_collider_2d_get_points",
+                "acacia_get_last_error",
+                "acacia_clear_error"))
+            return; // Fresh checkout without a built runtime: nothing to probe.
+
+        // Pin a transient world on this thread so the collider FFI reaches a
+        // real entity, as TiledNavMeshTests.RegisterAsAgentMesh_RoundTrip does.
+        ulong worldHandle = NativeMethods.acacia_test_world_install();
+        Assert.NotEqual(0ul, worldHandle);
+        try
+        {
+            Assert.Equal(StatusCode.Ok, NativeMethods.acacia_physics_2d_test_world_register_components());
+            var edge = new EdgeCollider2D(new EntityRef(NativeMethods.acacia_entity_create()));
+            Vector2[] points =
+            {
+                new(-4f, 3f),
+                new(0f, 0f),
+                new(4f, 0f),
+            };
+
+            edge.SetPoints(points);
+
+            Assert.Equal(ColliderShapeType2D.Edge, edge.ShapeType);
+            Assert.Equal(3, edge.PointCount);
+            Assert.Equal(points, edge.GetPoints());
+
+            edge.SetPoints(points.AsSpan(1));
+
+            Assert.Equal(2, edge.PointCount);
+            Assert.Equal(points[1..], edge.GetPoints());
+        }
+        finally
+        {
+            byte ok = NativeMethods.acacia_test_world_uninstall(worldHandle);
+            Assert.NotEqual((byte)0, ok);
+        }
     }
 
     [Fact]

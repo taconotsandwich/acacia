@@ -34,12 +34,31 @@ fn collider_2d_polygon_constructor() {
 
 #[test]
 fn collider_2d_edge_constructor() {
-    let a = Vec2::new(-1.0, 0.0);
-    let b = Vec2::new(1.0, 0.0);
-    assert!(matches!(
-        Collider2D::edge(a, b),
-        Collider2D::Edge { a: pa, b: pb } if pa == a && pb == b
-    ));
+    let points = vec![
+        Vec2::new(-1.0, 0.0),
+        Vec2::new(0.0, 1.0),
+        Vec2::new(1.0, 0.0),
+    ];
+    let c = Collider2D::edge(points.clone());
+    assert!(matches!(c, Collider2D::Edge { points: p } if p == points));
+}
+
+#[test]
+fn edge_collider_needs_two_points() {
+    assert_eq!(Collider2D::EDGE_MIN_POINTS, 2);
+    assert!(!Collider2D::is_valid_edge(&[]));
+    assert!(!Collider2D::is_valid_edge(&[Vec2::ZERO]));
+    assert!(Collider2D::is_valid_edge(&[Vec2::ZERO, Vec2::X]));
+    assert!(Collider2D::is_valid_edge(&[Vec2::ZERO, Vec2::X, Vec2::ONE]));
+    assert!(!Collider2D::is_valid_edge(&[
+        Vec2::ZERO,
+        Vec2::new(f32::NAN, 0.0)
+    ]));
+    assert!(!Collider2D::is_valid_edge(&[
+        Vec2::ZERO,
+        Vec2::X,
+        Vec2::new(0.0, f32::INFINITY)
+    ]));
 }
 
 #[test]
@@ -76,7 +95,11 @@ fn collider_2d_serde_round_trip_extended() {
             Vec2::new(1.0, 0.0),
             Vec2::new(0.0, 1.0),
         ]),
-        Collider2D::edge(Vec2::new(-1.0, 0.0), Vec2::new(1.0, 0.0)),
+        Collider2D::edge(vec![
+            Vec2::new(-1.0, 0.0),
+            Vec2::new(0.0, 1.0),
+            Vec2::new(1.0, 0.0),
+        ]),
     ];
     for c in cases {
         let v = acacia_binary::to_value(&c).expect("serialize");
@@ -120,7 +143,7 @@ fn collider_serde_uses_shape_tag() {
     ]))
     .unwrap();
     assert!(s.contains("\"shape\":\"polygon\""));
-    let s = serde_json::to_string(&Collider2D::edge(Vec2::ZERO, Vec2::ONE)).unwrap();
+    let s = serde_json::to_string(&Collider2D::edge(vec![Vec2::ZERO, Vec2::ONE])).unwrap();
     assert!(s.contains("\"shape\":\"edge\""));
 }
 

@@ -53,7 +53,9 @@ fn build_rapier_collider(
     // convention. Polygon expects a convex CCW vertex list — non-convex
     // input causes `convex_polyline` to return `None`, in which case we
     // warn and skip insertion (the rigid body still lives, just without a
-    // collider on this entity).
+    // collider on this entity). Edge lowers to an open polyline, one segment
+    // per consecutive point pair; fewer than two finite points is skipped the
+    // same way.
     let mut builder = match collider {
         Collider2D::Circle { radius } => ColliderBuilder::ball(*radius),
         Collider2D::Box { half_extents } => ColliderBuilder::cuboid(half_extents.x, half_extents.y),
@@ -73,8 +75,15 @@ fn build_rapier_collider(
                 }
             }
         }
-        Collider2D::Edge { a, b } => {
-            ColliderBuilder::segment(vec2_to_rapier(*a), vec2_to_rapier(*b))
+        Collider2D::Edge { points } => {
+            if !Collider2D::is_valid_edge(points) {
+                tracing::warn!(
+                    "Collider2D::Edge needs at least two finite points, skipping collider"
+                );
+                return None;
+            }
+            let points = points.iter().map(|v| vec2_to_rapier(*v)).collect();
+            ColliderBuilder::polyline(points, None)
         }
     };
 

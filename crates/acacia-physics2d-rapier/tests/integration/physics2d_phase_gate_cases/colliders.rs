@@ -93,7 +93,7 @@ fn edge_collider_collision_enter_fires() {
     app.world.insert(edge, make_static());
     app.world.insert(
         edge,
-        Collider2D::edge(Vec2::new(-5.0, 0.0), Vec2::new(5.0, 0.0)),
+        Collider2D::edge(vec![Vec2::new(-5.0, 0.0), Vec2::new(5.0, 0.0)]),
     );
     insert_transform_2d(&mut app.world, edge, Vec2::new(0.0, 0.0));
 

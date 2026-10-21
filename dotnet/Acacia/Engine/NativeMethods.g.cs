@@ -7451,49 +7451,73 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    /// <summary>Read edge (line-segment) collider shape data.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_edge_collider_2d_get")]
+    /// <summary>Set an edge (open polyline) collider from a contiguous (x, y) f32 point buffer, one segment between each consecutive pair. Needs at least two finite points; returns InvalidArgument otherwise.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_edge_collider_2d_set_points")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_edge_collider_2d_get_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_edge_collider_2d_set_points_native(Entity entity, IntPtr points_ptr, int point_count);
 
-    internal static StatusCode acacia_edge_collider_2d_get(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_edge_collider_2d_set_points(Entity entity, IntPtr points_ptr, int point_count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_edge_collider_2d_get_native(entity, @out);
+            return acacia_edge_collider_2d_set_points_native(entity, points_ptr, point_count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_edge_collider_2d_get_native(entity, @out);
+            return acacia_edge_collider_2d_set_points_native(entity, points_ptr, point_count);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_edge_collider_2d_get", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_edge_collider_2d_set_points", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    /// <summary>Write edge (line-segment) collider shape data.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_edge_collider_2d_set")]
+    /// <summary>Query the number of points on the entity's edge collider; writes 0 when the collider is not an edge.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_edge_collider_2d_get_point_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_edge_collider_2d_set_native(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_edge_collider_2d_get_point_count_native(Entity entity, IntPtr out_count);
 
-    internal static StatusCode acacia_edge_collider_2d_set(Entity entity, IntPtr data)
+    internal static StatusCode acacia_edge_collider_2d_get_point_count(Entity entity, IntPtr out_count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_edge_collider_2d_set_native(entity, data);
+            return acacia_edge_collider_2d_get_point_count_native(entity, out_count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_edge_collider_2d_set_native(entity, data);
+            return acacia_edge_collider_2d_get_point_count_native(entity, out_count);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_edge_collider_2d_set", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_edge_collider_2d_get_point_count", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
+    /// <summary>Copy up to max_point_count (x, y) point pairs into out_buf and return the number of points written (or 0 when the collider is not an edge).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_edge_collider_2d_get_points")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_edge_collider_2d_get_points_native(Entity entity, IntPtr out_buf, int max_point_count);
+
+    internal static int acacia_edge_collider_2d_get_points(Entity entity, IntPtr out_buf, int max_point_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_edge_collider_2d_get_points_native(entity, out_buf, max_point_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_edge_collider_2d_get_points_native(entity, out_buf, max_point_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_edge_collider_2d_get_points", __ffiStart);
         }
     }
 
@@ -19060,6 +19084,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_get_tile_state", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
+    /// <summary>Register physics components in an installed native test world. Intended only for managed integration tests.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_test_world_register_components")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_physics_2d_test_world_register_components_native();
+
+    internal static StatusCode acacia_physics_2d_test_world_register_components()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics_2d_test_world_register_components_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics_2d_test_world_register_components_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_2d_test_world_register_components", __ffiStart);
         }
     }
 

@@ -365,61 +365,6 @@ internal struct FfiCapsuleCollider2D
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiEdgeCollider2D
-{
-    public Vec2 A;
-    public Vec2 B;
-}
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiAtmosphere
-{
-    public float SeaLevel;
-    public float PlanetRadius;
-    public float Thickness;
-    public Vec3 Rayleigh;
-    public Vec3 Mie;
-    public Vec3 Ozone;
-    public float Haze;
-    public Vec3 GroundAlbedo;
-}
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiSkyCubemap
-{
-    public FfiAssetRef PositiveX;
-    public FfiAssetRef NegativeX;
-    public FfiAssetRef PositiveY;
-    public FfiAssetRef NegativeY;
-    public FfiAssetRef PositiveZ;
-    public FfiAssetRef NegativeZ;
-    public float Luminance;
-    public float Rotation;
-}
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiVolumetricClouds
-{
-    public float BottomAltitude;
-    public float Thickness;
-    public float Coverage;
-    public float CloudType;
-    public float Extinction;
-    public float ScatteringAlbedo;
-    public Vec2 Wind;
-    public FfiAssetRef WeatherMap;
-    public uint CastShadows;
-}
-
-#endif
 public enum ActionPhase : byte
 {
     Waiting = 0,

@@ -352,13 +352,6 @@ pub struct FfiCapsuleCollider2D {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiEdgeCollider2D {
-    pub a: Vec2,
-    pub b: Vec2,
-}
-
-#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiActionPhase(pub u8);
 

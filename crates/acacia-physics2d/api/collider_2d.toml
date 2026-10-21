@@ -40,16 +40,6 @@ fields = [
     { name = "radius", type = "f32" },
 ]
 
-[[types]]
-name = "EdgeCollider2D"
-kind = "struct"
-generate_ffi = true
-csharp_name = "FfiEdgeCollider2D"
-fields = [
-    { name = "a", type = "Vec2" },
-    { name = "b", type = "Vec2" },
-]
-
 [[functions]]
 name = "acacia_collider_2d_get_type"
 returns = "StatusCode"
@@ -161,19 +151,30 @@ params = [
 doc = "Copy up to max_vertex_count (x, y) vertex pairs into out_buf and return the number of vertices written (or 0 when the collider is not a polygon)."
 
 [[functions]]
-name = "acacia_edge_collider_2d_get"
+name = "acacia_edge_collider_2d_set_points"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "out", type = "*mut EdgeCollider2D" },
+    { name = "points_ptr", type = "*const f32" },
+    { name = "point_count", type = "i32" },
 ]
-doc = "Read edge (line-segment) collider shape data."
+doc = "Set an edge (open polyline) collider from a contiguous (x, y) f32 point buffer, one segment between each consecutive pair. Needs at least two finite points; returns InvalidArgument otherwise."
 
 [[functions]]
-name = "acacia_edge_collider_2d_set"
+name = "acacia_edge_collider_2d_get_point_count"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "data", type = "*const EdgeCollider2D" },
+    { name = "out_count", type = "*mut i32" },
 ]
-doc = "Write edge (line-segment) collider shape data."
+doc = "Query the number of points on the entity's edge collider; writes 0 when the collider is not an edge."
+
+[[functions]]
+name = "acacia_edge_collider_2d_get_points"
+returns = "i32"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_buf", type = "*mut f32" },
+    { name = "max_point_count", type = "i32" },
+]
+doc = "Copy up to max_point_count (x, y) point pairs into out_buf and return the number of points written (or 0 when the collider is not an edge)."
