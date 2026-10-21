@@ -172,6 +172,8 @@ pub(crate) fn dispatch_local(world: &mut World, invocation: &ScriptRpcInvocation
 }
 
 fn invoke(world: &mut World, invocation: &ScriptRpcInvocation, target: Target) -> bool {
+    #[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+    let _acknowledgment = super::input::InputAcknowledgmentScope::enter();
     let execution = super::ScriptRpcExecution::new(world, invocation);
     let previous = world.remove_resource::<ScriptRpcContext>();
     world.insert_resource(invocation.context);

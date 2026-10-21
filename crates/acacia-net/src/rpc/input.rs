@@ -8,6 +8,28 @@ use crate::replication::{network_identity, ReplicationBridgeRole, ReplicationBri
 use acacia_core::Resource;
 use acacia_ecs::World;
 
+#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+thread_local! {
+    static ACKNOWLEDGED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+pub(super) struct InputAcknowledgmentScope(bool);
+
+#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+impl InputAcknowledgmentScope {
+    pub(super) fn enter() -> Self {
+        Self(ACKNOWLEDGED.replace(false))
+    }
+}
+
+#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+impl Drop for InputAcknowledgmentScope {
+    fn drop(&mut self) {
+        ACKNOWLEDGED.set(self.0);
+    }
+}
+
 /// Host-owned context for acknowledging an input from the currently executing RPC.
 #[derive(Clone, Copy)]
 pub struct ScriptRpcExecution {
@@ -52,6 +74,9 @@ impl ScriptRpcExecution {
         self.input?;
         if !acacia_scripting_core::script_commands::is_deferred() {
             return Err(ScriptRpcError::CommandsUnavailable);
+        }
+        if ACKNOWLEDGED.replace(true) {
+            return Err(ScriptRpcError::Replay);
         }
         acacia_scripting_core::script_commands::push_world_command(move |world| {
             if let Err(error) = self.apply(world) {

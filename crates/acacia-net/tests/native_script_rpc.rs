@@ -46,6 +46,7 @@ struct Player {
     deltas: Vec<i32>,
     notice: u32,
     acknowledgment: Option<Result<(), acacia_net::rpc::ScriptRpcError>>,
+    repeated_acknowledgment: Option<Result<(), acacia_net::rpc::ScriptRpcError>>,
 }
 
 #[network_methods]
@@ -79,6 +80,7 @@ impl Player {
         use acacia_net::replication::NetworkScriptExt;
         self.number = number;
         self.acknowledgment = Some(ctx.acknowledge_network_input());
+        self.repeated_acknowledgment = Some(ctx.acknowledge_network_input());
     }
 
     #[server_rpc(name = "PredictedInput", predict)]
