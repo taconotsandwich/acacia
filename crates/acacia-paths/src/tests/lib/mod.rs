@@ -76,6 +76,10 @@ fn explicit_root_partitions_settings_state_data_cache_and_logs() {
         paths.templates_dir(),
         PathBuf::from("/tmp/acacia-user-root/data/templates")
     );
+    assert_eq!(
+        paths.native_build_cache_dir(),
+        PathBuf::from("/tmp/acacia-user-root/cache/native-builds")
+    );
 }
 
 #[test]

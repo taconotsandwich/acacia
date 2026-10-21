@@ -15,6 +15,7 @@ fn play_and_inspection_use_engine_toolchain() {
             mode: ScriptImageMode::Play,
             engine_root: root.to_path_buf(),
             engine_identity: identity,
+            build_dir: root.join("../shared-intermediates"),
             root: root.join("../generated"),
             project_root: root.join(".."),
             binary: root.join("bin"),
