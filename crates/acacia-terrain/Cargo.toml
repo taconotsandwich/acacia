@@ -50,6 +50,10 @@ runtime-render = [
     "dep:bytemuck",
 ]
 shader-authoring = ["runtime-render", "acacia-shader/authoring"]
+# The 2D shape terrain (`terrain2d` module): control points and outline
+# geometry. Independent of the 3D heightmap `runtime`, so a 2D-only build
+# carries no `dimension-3d` crate.
+terrain2d = []
 # 3D physics collider + rigidbody wiring (heightfield collider sync from
 # streamed tiles). Off by default so enabling only the `acacia-rendering3d`
 # engine package (3D rendering, which terrain requires) does not drag in
@@ -60,15 +64,16 @@ shader-authoring = ["runtime-render", "acacia-shader/authoring"]
 # `crate::components` (the CPU core), not on anything render-only.
 physics-3d = ["dep:acacia-physics3d", "runtime"]
 # The terrain domain's C ABI for the managed bridge. Off for the plain rlib
-# consumers; acacia-runtime turns it on with the acacia-terrain package so the
+# consumers; acacia-runtime turns it on with the terrain packages so the
 # exports reach the program image the managed side resolves `acacia_ffi`
-# against. The ABI needs only the CPU runtime. When rendering is present, tile
-# lifecycle entry points enqueue texture-slot cleanup through the runtime-owned
-# release queue; headless builds omit that queue and carry no render dependency.
+# against. It does not select a terrain kind: the 3D ABI compiles only
+# together with `runtime`, which is all it needs. When rendering is present,
+# tile lifecycle entry points enqueue texture-slot cleanup through the
+# runtime-owned release queue; headless builds omit that queue and carry no
+# render dependency.
 # The `acacia_terrain_editor_*` half is layered on `authoring` rather than folded
 # in here, so a shipped game build carries the sampling ABI without brush tools.
 ffi = [
-    "runtime",
     "dep:acacia-scripting-core",
     "acacia-scripting-core/managed",
 ]

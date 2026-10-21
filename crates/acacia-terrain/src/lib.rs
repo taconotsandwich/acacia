@@ -77,7 +77,7 @@ pub mod components;
 pub mod data;
 #[cfg(feature = "runtime-render")]
 pub mod debug;
-#[cfg(feature = "ffi")]
+#[cfg(all(feature = "ffi", feature = "runtime"))]
 pub mod ffi;
 #[cfg(feature = "runtime-render")]
 mod forward;
@@ -115,6 +115,8 @@ pub mod render_resources;
 pub mod stored;
 #[cfg(feature = "runtime")]
 pub mod streaming;
+#[cfg(feature = "terrain2d")]
+pub mod terrain2d;
 #[cfg(feature = "runtime")]
 pub mod tile_loader;
 #[cfg(feature = "runtime-render")]
