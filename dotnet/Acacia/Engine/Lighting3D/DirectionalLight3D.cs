@@ -61,6 +61,16 @@ public sealed partial class DirectionalLight3D : Component3D
         }
     }
 
+    public AtmosphereLight AtmosphereLight
+    {
+        get => ReadData().AtmosphereLight;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            var data = ReadData(); data.AtmosphereLight = value; WriteData(data);
+        }
+    }
+
     public float AngularDiameter
     {
         get { unsafe { return ReadData().AngularDiameter; } }

@@ -1,4 +1,12 @@
 [[types]]
+name = "AtmosphereLight"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["None", "Primary", "Secondary"]
+
+[[types]]
 name = "LightType"
 kind = "enum"
 repr = "u8"
@@ -29,6 +37,7 @@ fields = [
     { name = "size_y", type = "f32" },
     { name = "radius", type = "f32" },
     { name = "luminance", type = "f32" },
+    { name = "atmosphere_light", type = "AtmosphereLight" },
 ]
 
 [[functions]]

@@ -59,6 +59,14 @@ pub(crate) fn validate_light(data: &FfiLight) -> Result<(), StatusCode> {
         return invalid_light("light shadow resolution must be greater than zero");
     }
     if data.light_type == FfiLightType::DIRECTIONAL {
+        if !matches!(
+            data.atmosphere_light,
+            acacia_scripting_core::FfiAtmosphereLight::NONE
+                | acacia_scripting_core::FfiAtmosphereLight::PRIMARY
+                | acacia_scripting_core::FfiAtmosphereLight::SECONDARY
+        ) {
+            return invalid_light("invalid atmosphere light role");
+        }
         require_non_negative(data.angular_diameter, "light angular diameter")?;
         if data.angular_diameter > 180.0 {
             return invalid_light("light angular diameter must not exceed 180 degrees");
@@ -111,6 +119,17 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             size_y: 0.0,
             radius: 0.0,
             luminance: 0.0,
+            atmosphere_light: match dl.atmosphere_light {
+                acacia_light3d::AtmosphereLight::None => {
+                    acacia_scripting_core::FfiAtmosphereLight::NONE
+                }
+                acacia_light3d::AtmosphereLight::Primary => {
+                    acacia_scripting_core::FfiAtmosphereLight::PRIMARY
+                }
+                acacia_light3d::AtmosphereLight::Secondary => {
+                    acacia_scripting_core::FfiAtmosphereLight::SECONDARY
+                }
+            },
         });
     }
     if let Some(pl) = world.get_component::<acacia_light3d::PointLight3D>(entity) {
@@ -132,6 +151,7 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             size_y: 0.0,
             radius: 0.0,
             luminance: 0.0,
+            atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
         });
     }
     if let Some(sl) = world.get_component::<acacia_light3d::SpotLight3D>(entity) {
@@ -153,6 +173,7 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             size_y: 0.0,
             radius: 0.0,
             luminance: 0.0,
+            atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
         });
     }
     if let Some(light) = world.get_component::<acacia_light3d::RectLight>(entity) {
@@ -174,6 +195,7 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             size_y: light.size.y,
             radius: 0.0,
             luminance: light.luminance(),
+            atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
         });
     }
     if let Some(light) = world.get_component::<acacia_light3d::DiscLight>(entity) {
@@ -195,6 +217,7 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             size_y: 0.0,
             radius: light.radius,
             luminance: light.luminance(),
+            atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
         });
     }
     None
@@ -234,6 +257,15 @@ pub(crate) fn write_light(
         world.add_component(
             entity,
             acacia_light3d::DirectionalLight3D {
+                atmosphere_light: match data.atmosphere_light {
+                    acacia_scripting_core::FfiAtmosphereLight::PRIMARY => {
+                        acacia_light3d::AtmosphereLight::Primary
+                    }
+                    acacia_scripting_core::FfiAtmosphereLight::SECONDARY => {
+                        acacia_light3d::AtmosphereLight::Secondary
+                    }
+                    _ => acacia_light3d::AtmosphereLight::None,
+                },
                 color,
                 intensity: data.intensity,
                 casts_shadows: data.casts_shadows != 0,

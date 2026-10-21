@@ -22,7 +22,7 @@ pub mod units;
 
 pub use area::{DiscLight, RectLight};
 pub use bake::{bake_light_probes, BakeDirectionalLight, BakePointLight, ProbeSample};
-pub use components::{DirectionalLight3D, PointLight3D, SpotLight3D};
+pub use components::{AtmosphereLight, DirectionalLight3D, PointLight3D, SpotLight3D};
 pub use ibl_brdf_lut::{IblBrdfLut, BRDF_LUT_SIZE};
 pub use ibl_irradiance::{IblDiffuseIrradiance, IRRADIANCE_FACE_SIZE};
 pub use ibl_prefilter::{IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT};

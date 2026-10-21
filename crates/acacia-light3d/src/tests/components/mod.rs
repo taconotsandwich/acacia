@@ -122,3 +122,16 @@ fn spot_light_clone_eq() {
     let cloned = light.clone();
     assert_eq!(light, cloned);
 }
+#[test]
+fn directional_light_has_an_optional_atmosphere_role() {
+    assert_eq!(
+        DirectionalLight3D::default().atmosphere_light,
+        crate::AtmosphereLight::None
+    );
+    let light = DirectionalLight3D {
+        atmosphere_light: crate::AtmosphereLight::Secondary,
+        ..Default::default()
+    };
+    assert_eq!(light.atmosphere_light, crate::AtmosphereLight::Secondary);
+    assert_eq!(light.angular_diameter, 0.53);
+}

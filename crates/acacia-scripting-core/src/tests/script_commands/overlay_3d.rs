@@ -148,6 +148,7 @@ fn sample_light(intensity: f32) -> FfiLight {
         size_y: 0.0,
         radius: 0.0,
         luminance: 0.0,
+        atmosphere_light: crate::FfiAtmosphereLight::NONE,
     }
 }
 

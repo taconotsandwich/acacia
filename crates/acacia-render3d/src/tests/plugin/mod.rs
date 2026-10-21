@@ -130,6 +130,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     app.world.add_component(
         entity,
         DirectionalLight3D {
+            atmosphere_light: acacia_light3d::AtmosphereLight::Primary,
             color: Vec3::new(1.0, 0.95, 0.9),
             intensity: 2.0,
             casts_shadows: false,

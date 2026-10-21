@@ -500,6 +500,16 @@ pub struct FfiJoint2D {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiAtmosphereLight(pub u8);
+
+impl FfiAtmosphereLight {
+    pub const NONE: Self = Self(0);
+    pub const PRIMARY: Self = Self(1);
+    pub const SECONDARY: Self = Self(2);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiLightType(pub u8);
 
 impl FfiLightType {
@@ -530,6 +540,7 @@ pub struct FfiLight {
     pub size_y: f32,
     pub radius: f32,
     pub luminance: f32,
+    pub atmosphere_light: FfiAtmosphereLight,
 }
 
 #[repr(C)]

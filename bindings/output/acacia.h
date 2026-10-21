@@ -162,6 +162,11 @@ typedef uint8_t acacia_joint_type2_d;
 #define ACACIA_JOINT_TYPE2_D_DISTANCE 3
 #define ACACIA_JOINT_TYPE2_D_SPRING 4
 
+typedef uint8_t acacia_atmosphere_light;
+#define ACACIA_ATMOSPHERE_LIGHT_NONE 0
+#define ACACIA_ATMOSPHERE_LIGHT_PRIMARY 1
+#define ACACIA_ATMOSPHERE_LIGHT_SECONDARY 2
+
 typedef uint8_t acacia_light_type;
 #define ACACIA_LIGHT_TYPE_DIRECTIONAL 0
 #define ACACIA_LIGHT_TYPE_POINT 1
@@ -364,6 +369,7 @@ struct acacia_light {
     float size_y;
     float radius;
     float luminance;
+    acacia_atmosphere_light atmosphere_light;
 };
 
 struct acacia_nav_mesh_bake_settings_ffi {

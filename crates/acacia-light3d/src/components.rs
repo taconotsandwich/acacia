@@ -1,11 +1,20 @@
 use acacia_ecs::Component;
 use glam::Vec3;
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum AtmosphereLight {
+    #[default]
+    None,
+    Primary,
+    Secondary,
+}
+
 /// Directional light component. Represents an infinitely distant light source
 /// with parallel rays (e.g., sunlight).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 #[component(enableable)]
 pub struct DirectionalLight3D {
+    pub atmosphere_light: AtmosphereLight,
     pub color: Vec3,
     /// Illuminance in lux.
     pub intensity: f32,
@@ -20,6 +29,7 @@ pub struct DirectionalLight3D {
 impl Default for DirectionalLight3D {
     fn default() -> Self {
         Self {
+            atmosphere_light: AtmosphereLight::None,
             color: Vec3::ONE,
             intensity: 100_000.0,
             casts_shadows: true,

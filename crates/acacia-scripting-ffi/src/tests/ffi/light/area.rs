@@ -29,6 +29,7 @@ fn area_lights_round_trip_shape_and_compute_read_only_luminance() {
             size_y: 3.0,
             radius: 2.0,
             luminance: 999.0,
+            atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
         };
         assert_eq!(unsafe { acacia_light_set(entity, &data) }, StatusCode::Ok);
         let mut read = data;

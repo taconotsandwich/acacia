@@ -511,6 +511,13 @@ internal struct FfiJoint2D
 }
 
 #endif
+public enum AtmosphereLight : byte
+{
+    None = 0,
+    Primary = 1,
+    Secondary = 2,
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 public enum LightType : byte
 {
@@ -543,6 +550,7 @@ internal struct FfiLight
     public float SizeY;
     public float Radius;
     public float Luminance;
+    public AtmosphereLight AtmosphereLight;
 }
 
 #endif

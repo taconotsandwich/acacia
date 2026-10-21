@@ -58,6 +58,15 @@ pub fn register_directional_light_descriptor(registry: &mut NodeComponentRegistr
             "Directional Light",
             desc::EditorIcons::SUN,
             vec![
+                field(
+                    "atmosphere_light",
+                    "Atmosphere Light",
+                    desc::enum_field_type!(vec![
+                        "None".into(),
+                        "Primary".into(),
+                        "Secondary".into()
+                    ]),
+                ),
                 field("color", "Color", desc::FieldType::Color),
                 field("intensity", "Intensity (lx)", desc::FieldType::F32),
                 field("casts_shadows", "Casts Shadows", desc::FieldType::Bool),

@@ -2,6 +2,7 @@ use acacia_ecs::world::World;
 
 use super::*;
 mod area;
+mod atmosphere;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{FfiEntity, FfiLight, FfiLightType, StatusCode};
@@ -39,6 +40,7 @@ fn directional_light_round_trip() {
         size_y: 0.0,
         radius: 0.0,
         luminance: 0.0,
+        atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
     };
 
     let status = unsafe { acacia_light_set(entity, &light as *const FfiLight) };
@@ -62,6 +64,7 @@ fn directional_light_round_trip() {
         size_y: 0.0,
         radius: 0.0,
         luminance: 0.0,
+        atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
     };
     let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::Ok);
@@ -103,6 +106,7 @@ fn point_light_round_trip() {
         size_y: 0.0,
         radius: 0.0,
         luminance: 0.0,
+        atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
     };
 
     let status = unsafe { acacia_light_set(entity, &light as *const FfiLight) };
@@ -126,6 +130,7 @@ fn point_light_round_trip() {
         size_y: 0.0,
         radius: 0.0,
         luminance: 0.0,
+        atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
     };
     let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::Ok);
@@ -164,6 +169,7 @@ fn spot_light_round_trip() {
         size_y: 0.0,
         radius: 0.0,
         luminance: 0.0,
+        atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
     };
 
     let status = unsafe { acacia_light_set(entity, &light as *const FfiLight) };
@@ -187,6 +193,7 @@ fn spot_light_round_trip() {
         size_y: 0.0,
         radius: 0.0,
         luminance: 0.0,
+        atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
     };
     let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::Ok);
@@ -226,6 +233,7 @@ fn light_set_rejects_invalid_ffi_values() {
         size_y: 0.0,
         radius: 0.0,
         luminance: 0.0,
+        atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
     };
 
     light.light_type = FfiLightType(255);
@@ -337,6 +345,7 @@ fn light_get_no_component() {
         size_y: 0.0,
         radius: 0.0,
         luminance: 0.0,
+        atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
     };
     let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::ComponentNotFound);
@@ -382,6 +391,7 @@ fn light_get_dead_entity() {
         size_y: 0.0,
         radius: 0.0,
         luminance: 0.0,
+        atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
     };
     let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::EntityDead);
@@ -410,6 +420,7 @@ fn light_get_no_world() {
         size_y: 0.0,
         radius: 0.0,
         luminance: 0.0,
+        atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
     };
     let status = unsafe { acacia_light_get(FfiEntity(1), &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::InternalError);
@@ -459,6 +470,7 @@ fn deferred_light_read_your_writes() {
             size_y: 0.0,
             radius: 0.0,
             luminance: 0.0,
+            atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
         },
     );
 
@@ -483,6 +495,7 @@ fn deferred_light_read_your_writes() {
         size_y: 0.0,
         radius: 0.0,
         luminance: 0.0,
+        atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
     };
     let status = unsafe { acacia_light_set(entity, &written as *const FfiLight) };
     assert_eq!(status, StatusCode::Ok);
@@ -505,6 +518,7 @@ fn deferred_light_read_your_writes() {
         size_y: 0.0,
         radius: 0.0,
         luminance: 0.0,
+        atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
     };
     let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
     assert_eq!(status, StatusCode::Ok);

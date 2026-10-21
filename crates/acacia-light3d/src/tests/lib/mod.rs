@@ -3,6 +3,43 @@ use acacia_app::App;
 use acacia_node::{NodeComponentRegistry, NodePlugin};
 
 #[test]
+fn atmosphere_roles_round_trip_through_scene_serialization() {
+    let mut app = App::new();
+    app.add_plugin(NodePlugin);
+    app.add_plugin(LightPlugin3D);
+    let source = app.world.spawn();
+    let target = app.world.spawn();
+    let registry = app
+        .world
+        .remove_resource::<NodeComponentRegistry>()
+        .unwrap();
+    let descriptor = registry.get_by_name("DirectionalLight3D").unwrap();
+    for role in [
+        AtmosphereLight::None,
+        AtmosphereLight::Primary,
+        AtmosphereLight::Secondary,
+    ] {
+        app.world.add_component(
+            source,
+            DirectionalLight3D {
+                atmosphere_light: role,
+                ..Default::default()
+            },
+        );
+        let data = descriptor.serialize_fn.as_ref().unwrap()(&app.world, source)
+            .unwrap()
+            .unwrap();
+        (descriptor.deserialize_fn)(&mut app.world, target, &data).unwrap();
+        let light = app
+            .world
+            .get_component::<DirectionalLight3D>(target)
+            .unwrap();
+        assert_eq!(light.atmosphere_light, role);
+        assert_eq!(light.angular_diameter, 0.53);
+    }
+}
+
+#[test]
 fn area_light_luminance_follows_flux_and_emitting_area() {
     let rect = RectLight {
         intensity: 600.0 * std::f32::consts::PI,
