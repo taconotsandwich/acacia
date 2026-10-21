@@ -173,8 +173,8 @@ fn declarations(style: &str) -> Vec<CompiledDeclaration> {
 /// The declarations the compiler writes for a rule: the ones the style parser
 /// read out of that rule's source, the places they were written included.
 fn rule_declarations(css: &str) -> Vec<CompiledDeclaration> {
-    let mut stylesheet = parse_stylesheet(css).expect("the fixture parses");
-    stylesheet.rules.remove(0).declarations
+    let stylesheet = parse_stylesheet(css).expect("the fixture parses");
+    stylesheet.rules.into_iter().next().unwrap().declarations
 }
 
 fn document(parts: CompiledUiDocumentParts) -> CompiledUiDocument {

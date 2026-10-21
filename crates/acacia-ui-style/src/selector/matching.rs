@@ -2,6 +2,11 @@ use super::canonical::*;
 use super::{DomAccess, PseudoClass, PseudoElement};
 use crate::pseudo::PseudoState;
 
+#[cfg(test)]
+thread_local! {
+    static MATCH_ATTEMPTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 impl CanonicalSelector {
     pub fn matches(&self, dom: &dyn DomAccess, node: u32) -> bool {
         self.matches_pseudo(dom, node, None)
@@ -17,7 +22,14 @@ impl CanonicalSelector {
         node: u32,
         pseudo: Option<PseudoElement>,
     ) -> bool {
+        #[cfg(test)]
+        MATCH_ATTEMPTS.with(|attempts| attempts.set(attempts.get() + 1));
         self.pseudo == pseudo && self.matches_compound(dom, node, 0, None)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn take_match_attempts() -> usize {
+        MATCH_ATTEMPTS.with(|attempts| attempts.replace(0))
     }
 
     fn matches_compound(

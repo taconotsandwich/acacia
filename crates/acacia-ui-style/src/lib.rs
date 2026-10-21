@@ -10,6 +10,8 @@ pub mod env;
 pub mod keyframes;
 pub mod media;
 pub mod parser;
+mod style_rules;
+pub use style_rules::StyleRules;
 pub mod property;
 pub mod pseudo;
 pub mod selector;

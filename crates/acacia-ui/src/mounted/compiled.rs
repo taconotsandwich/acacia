@@ -297,7 +297,7 @@ fn compiled_stylesheet(compiled: &CompiledUiDocument) -> Stylesheet {
         })
         .collect();
     Stylesheet {
-        rules,
+        rules: rules.into(),
         keyframes: compiled_keyframes(compiled),
     }
 }
