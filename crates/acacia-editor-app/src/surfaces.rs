@@ -24,13 +24,20 @@ struct ImageFrame {
     pixels: Vec<u8>,
 }
 
+struct TextureFrame {
+    kind: SurfaceKind,
+    frames: PublishedFrames,
+    #[cfg(feature = "editor-package-acacia-rendering")]
+    sampled: Option<(u64, u64)>,
+}
+
 #[derive(Default)]
 struct SurfaceFrames {
     revision: u64,
     images: Vec<ImageFrame>,
     /// The surfaces shown as the frames a renderer publishes, which the UI
     /// samples where it draws them.
-    textures: Vec<(SurfaceKind, PublishedFrames)>,
+    textures: Vec<TextureFrame>,
     active: Vec<(SurfaceKind, UiDynamicSourceId)>,
 }
 impl Resource for SurfaceFrames {}
@@ -209,7 +216,12 @@ impl SurfaceFrames {
         self.revision += 1;
         let (width, height) = (surface.width, surface.height);
         self.replace(kind, width, height, None);
-        self.textures.push((kind, surface.frames));
+        self.textures.push(TextureFrame {
+            kind,
+            frames: surface.frames,
+            #[cfg(feature = "editor-package-acacia-rendering")]
+            sampled: None,
+        });
         if let Some(kind) = overlay {
             self.overlay(kind, width, height, surface.overlay);
         }
@@ -224,7 +236,7 @@ impl SurfaceFrames {
         let textures = self
             .textures
             .iter()
-            .map(|(kind, _)| (*kind, UiDynamicSourceFormat::Texture));
+            .map(|texture| (texture.kind, UiDynamicSourceFormat::Texture));
         images.chain(textures).collect()
     }
 
@@ -267,7 +279,7 @@ impl SurfaceFrames {
 
     fn replace(&mut self, kind: SurfaceKind, width: u32, height: u32, pixels: Option<Vec<u8>>) {
         self.images.retain(|image| image.kind != kind);
-        self.textures.retain(|(shown, _)| *shown != kind);
+        self.textures.retain(|texture| texture.kind != kind);
         if let Some(pixels) = pixels {
             self.images.push(ImageFrame {
                 kind,
@@ -298,13 +310,21 @@ fn straight_alpha(mut pixels: Vec<u8>) -> Vec<u8> {
 }
 
 fn pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
-    let frames = world.resource::<SurfaceFrames>();
-    for (kind, source) in &frames.active {
-        if let Some((_, published)) = frames.textures.iter().find(|(shown, _)| shown == kind) {
-            offer_latest(sink, *source, published);
+    let Some(mut frames) = world.resources().borrow_mut::<SurfaceFrames>() else {
+        return;
+    };
+    let SurfaceFrames {
+        revision,
+        images,
+        textures,
+        active,
+    } = &mut *frames;
+    for (kind, source) in active.iter() {
+        if let Some(published) = textures.iter_mut().find(|texture| texture.kind == *kind) {
+            offer_latest(sink, *source, published, revision);
             continue;
         }
-        let Some(image) = frames.images.iter().find(|image| image.kind == *kind) else {
+        let Some(image) = images.iter().find(|image| image.kind == *kind) else {
             continue;
         };
         submit(
@@ -326,29 +346,45 @@ fn pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
 fn offer_latest(
     sink: &mut UiDynamicFrameSink<'_>,
     source: UiDynamicSourceId,
-    frames: &PublishedFrames,
+    texture: &mut TextureFrame,
+    revision: &mut u64,
 ) {
-    let Some(frame) = frames.latest() else {
+    let Some(frame) = texture.frames.latest() else {
         return;
     };
+    // Generations belong to an exchange. A replacement exchange can restart
+    // at the generation already bound to this UI source.
+    if texture
+        .sampled
+        .is_none_or(|(generation, _)| generation != frame.generation)
+    {
+        *revision += 1;
+        texture.sampled = Some((frame.generation, *revision));
+    }
+    let (_, revision) = texture.sampled.unwrap();
     submit(
         sink,
         source,
         UiDynamicFrame {
             width: frame.width,
             height: frame.height,
-            revision: frame.generation,
+            revision,
             payload: UiDynamicFramePayload::Texture(acacia_ui_paint::UiDynamicTextureFrame {
                 frame: &frame,
-                consumer: frames,
+                consumer: &texture.frames,
             }),
         },
     );
 }
 
 #[cfg(not(feature = "editor-package-acacia-rendering"))]
-fn offer_latest(_: &mut UiDynamicFrameSink<'_>, _: UiDynamicSourceId, frames: &PublishedFrames) {
-    match *frames {}
+fn offer_latest(
+    _: &mut UiDynamicFrameSink<'_>,
+    _: UiDynamicSourceId,
+    texture: &mut TextureFrame,
+    _: &mut u64,
+) {
+    match texture.frames {}
 }
 
 fn submit(sink: &mut UiDynamicFrameSink<'_>, source: UiDynamicSourceId, frame: UiDynamicFrame<'_>) {

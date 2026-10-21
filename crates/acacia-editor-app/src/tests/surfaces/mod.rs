@@ -5,6 +5,9 @@ use acacia_editor_ui::surfaces::SurfaceKind;
 
 use super::{straight_alpha, SurfaceFrames};
 
+#[cfg(feature = "editor-package-acacia-rendering3d")]
+mod texture_publication;
+
 #[test]
 fn overlays_reach_the_image_source_with_straight_alpha() {
     let premultiplied = vec![
