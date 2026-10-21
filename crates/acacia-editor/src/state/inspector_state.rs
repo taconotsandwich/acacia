@@ -257,6 +257,22 @@ impl EditorState {
             &self.collapsed_sections,
         ));
         for section in &mut sections {
+            let descriptor = match section.kind {
+                SectionKind::Transform => match node.dimension {
+                    NodeDimension::D2 => self.find_component_descriptor("acacia.core.Transform2D"),
+                    NodeDimension::D3 => self.find_component_descriptor("acacia.core.Transform3D"),
+                    NodeDimension::General => None,
+                },
+                SectionKind::Component => self.find_component_descriptor(&section.component),
+                SectionKind::Script => self
+                    .find_script_behavior(&section.component)
+                    .map(|behavior| &behavior.descriptor),
+                SectionKind::Intrinsic => None,
+            };
+            if let Some(descriptor) = descriptor {
+                section.icon.clone_from(&descriptor.icon);
+                section.help_url.clone_from(&descriptor.help_url);
+            }
             match section.kind {
                 SectionKind::Transform => {
                     section.title = transform_section_title(node.dimension).to_string();
@@ -264,17 +280,8 @@ impl EditorState {
                 SectionKind::Script => {
                     section.enableable = true;
                     section.enabled = node.script_enabled(&section.component);
-                    if let Some(behavior) = self.find_script_behavior(&section.component) {
-                        section.icon.clone_from(&behavior.descriptor.icon);
-                        section.help_url.clone_from(&behavior.descriptor.help_url);
-                    }
                 }
                 SectionKind::Component => {
-                    let descriptor = self.find_component_descriptor(&section.component);
-                    if let Some(descriptor) = descriptor {
-                        section.icon.clone_from(&descriptor.icon);
-                        section.help_url.clone_from(&descriptor.help_url);
-                    }
                     section.enableable = descriptor.is_some_and(|descriptor| descriptor.enableable);
                     section.enabled = node
                         .components

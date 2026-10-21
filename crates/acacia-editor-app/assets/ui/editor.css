@@ -604,20 +604,3 @@ toggle#field-toggle::before { width: 6px; height: 6px; }
 .template-size { visibility: hidden; padding: 3px 0; line-height: 1.32; white-space: nowrap; font-size: 12px; }
 .template-label { position: absolute; left: 9px; right: 9px; top: 3px; line-height: 1.32; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font-size: 12px; font-weight: 500; }
 .project-template.selected .template-label { font-weight: 700; }
-
-.asset-icon.folder { background-image: url(project://assets/ui/icons/folder.png); }
-.asset-icon.circle-stack { background-image: url(project://assets/ui/icons/circle-stack.png); }
-.asset-icon.photo { background-image: url(project://assets/ui/icons/photo.png); }
-.asset-icon.cube { background-image: url(project://assets/ui/icons/cube.png); }
-.asset-icon.musical-note { background-image: url(project://assets/ui/icons/musical-note.png); }
-.asset-icon.film { background-image: url(project://assets/ui/icons/film.png); }
-.asset-icon.video-camera { background-image: url(project://assets/ui/icons/video-camera.png); }
-.asset-icon.swatch { background-image: url(project://assets/ui/icons/swatch.png); }
-.asset-icon.globe-alt { background-image: url(project://assets/ui/icons/globe-alt.png); }
-.asset-icon.document-text { background-image: url(project://assets/ui/icons/document-text.png); }
-.asset-icon.map { background-image: url(project://assets/ui/icons/map.png); }
-.asset-icon.rectangle-group { background-image: url(project://assets/ui/icons/rectangle-group.png); }
-.asset-icon.document { background-image: url(project://assets/ui/icons/document.png); }
-.asset-icon.node { background-image: url(project://assets/ui/icons/squares-2x2.png); }
-.asset-icon.info { background-image: url(project://assets/ui/icons/information-circle.png); }
-.asset-icon.light-bulb { background-image: url(project://assets/ui/icons/light-bulb.png); }

@@ -166,7 +166,7 @@ pub struct InspectorSection {
     /// The section's `Group` foldouts that are collapsed, each as the
     /// labels of the foldouts it sits in and its own, the outermost first.
     pub collapsed_foldouts: Vec<Vec<String>>,
-    /// The component's icon, a project asset path the editor found on disk;
+    /// The component's editor icon name or a project asset path found on disk;
     /// `None` shows the default icon.
     pub icon: Option<String>,
     /// The component's documentation page, an absolute http(s) URL.

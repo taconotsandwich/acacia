@@ -141,11 +141,14 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
         .text("fold-class", if icon { "has-icon" } else { "" })
         .text(
             "default-icon",
-            if row.script {
-                "document-text"
-            } else {
-                "document"
-            },
+            crate::component_icons::token(
+                &row.icon_path,
+                if row.script {
+                    acacia_script_rs::EditorIcons::SCRIPT
+                } else {
+                    acacia_script_rs::EditorIcons::DOCUMENT
+                },
+            ),
         )
         .text(
             "title-tone",

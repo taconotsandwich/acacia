@@ -209,13 +209,17 @@ fn unread_actions(app: &App) -> bool {
 }
 
 pub fn load_document(markup: &str) -> acacia_ui::CompiledUiDocument {
-    let markup = markup.replace(
-        "<link rel=\"stylesheet\" href=\"editor.css\">",
-        &format!(
-            "<style>{}</style>",
-            include_str!("../../../../ui/editor.css")
-        ),
-    );
+    let markup = [
+        ("editor.css", include_str!("../../../../ui/editor.css")),
+        ("icons.css", include_str!("../../../../ui/icons.css")),
+    ]
+    .into_iter()
+    .fold(markup.to_owned(), |markup, (name, css)| {
+        markup.replace(
+            &format!("<link rel=\"stylesheet\" href=\"{name}\">"),
+            &format!("<style>{css}</style>"),
+        )
+    });
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
     let entry = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
