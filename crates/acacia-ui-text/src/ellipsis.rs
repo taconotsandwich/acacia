@@ -218,9 +218,8 @@ fn shape_ellipsis(
     buffer.set_size(None, None);
     buffer.set_wrap(Wrap::None);
     buffer.set_text(ELLIPSIS, attrs, Shaping::Advanced, None);
-    buffer.shape_until_scroll(font_system.inner_mut(), false);
-
-    let glyph = buffer.layout_runs().next()?.glyphs.first()?;
+    let paragraphs = crate::synthesis::layout_buffer(buffer, font_system);
+    let glyph = paragraphs.first()?.lines.first()?.glyphs.first()?;
     Some(ShapedGlyph {
         glyph_id: glyph.glyph_id,
         font_id: glyph.font_id,

@@ -433,7 +433,7 @@ impl MountedUiInstance {
             } else {
                 place_popup_on_side(anchor, size, viewport, popup.placement)
             };
-            let arrow = self.arrow_nudge(popup.node, placed);
+            let arrow = self.arrow_nudge(popup.node, placed, anchor);
             if self.popups.place(popup.node, placed, arrow) {
                 mark_subtree_repaint(self, popup.node);
             }

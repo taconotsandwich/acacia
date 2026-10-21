@@ -2,7 +2,9 @@ use acacia_ecs::Resource;
 use cosmic_text::{CacheKey, CacheKeyFlags, SwashContent, SwashImage};
 use hashbrown::HashMap;
 use swash::scale::{Render, ScaleContext, Source, StrikeWith};
-use swash::zeno::{Angle, Format, Transform, Vector};
+use swash::zeno::{Angle, Format, Mask, Origin, Transform, Vector};
+
+mod embolden;
 
 use crate::error::TextError;
 use crate::font_system::FontSystem;
@@ -150,21 +152,11 @@ fn synthetic_missing_glyph(cache_key: cosmic_text::CacheKey) -> RasterizedGlyph 
     }
 }
 
-/// The lightest weight CSS calls bold. A request at or above it that lands on
-/// a lighter face is drawn emboldened, as `font-synthesis-weight: auto` lets a
-/// browser do.
-const BOLD_WEIGHT: u16 = 600;
-
-/// How much a synthesized bold widens each stem, as a fraction of the raster
-/// size: the ppem / 24 FreeType and Skia embolden by.
-const SYNTHETIC_BOLD_GROWTH: f32 = 1.0 / 24.0;
-
 /// Draws one glyph the way Cosmic Text's own swash cache does -- hinted unless
 /// asked not to be, at its subpixel bin, instanced to its weight on a variable
 /// face, slanted when the face has no slant of its own -- and emboldens it when
 /// bold was asked of a face that is neither bold nor able to be instanced to
-/// it. The advances stay the face's own, so a synthesized bold sets on the same
-/// grid as the regular it is drawn from.
+/// it. Shaping adds the same strength once to each nonzero advance.
 fn render_glyph(
     font_system: &mut cosmic_text::FontSystem,
     context: &mut ScaleContext,
@@ -193,29 +185,42 @@ fn render_glyph(
     } else {
         Vector::new(cache_key.x_bin.as_float(), cache_key.y_bin.as_float())
     };
-    let synthesize_bold =
-        axis.is_none() && cache_key.font_weight.0 >= BOLD_WEIGHT && face_weight.0 < BOLD_WEIGHT;
-    // Swash moves each edge out by the strength it is given, so a stem grows
-    // by twice that.
-    let embolden = if synthesize_bold {
-        size * SYNTHETIC_BOLD_GROWTH * 0.5
-    } else {
-        0.0
-    };
+    let strength =
+        crate::synthesis::bold_strength(face, face_weight.0, cache_key.font_weight.0, size);
     let slant = cache_key
         .flags
         .contains(CacheKeyFlags::FAKE_ITALIC)
         .then(|| Transform::skew(Angle::from_degrees(14.0), Angle::from_degrees(0.0)));
-    Render::new(&[
+    if let Some(image) = Render::new(&[
         Source::ColorOutline(0),
         Source::ColorBitmap(StrikeWith::BestFit),
-        Source::Outline,
     ])
     .format(Format::Alpha)
     .offset(offset)
-    .embolden(embolden)
     .transform(slant)
     .render(&mut scaler, cache_key.glyph_id)
+    {
+        return Some(image);
+    }
+    let mut outline = scaler.scale_outline(cache_key.glyph_id)?;
+    embolden::embolden(&mut outline, strength);
+    if let Some(slant) = slant {
+        outline.transform(&slant);
+    }
+    let mut data = Vec::new();
+    let placement = Mask::new(outline.path())
+        .format(Format::Alpha)
+        .origin(Origin::BottomLeft)
+        .offset(offset)
+        .render_offset(offset)
+        .inspect(|format, width, height| data.resize(format.buffer_size(width, height), 0))
+        .render_into(&mut data, None);
+    Some(SwashImage {
+        source: Source::Outline,
+        content: SwashContent::Mask,
+        placement,
+        data,
+    })
 }
 
 pub struct GlyphAtlas {

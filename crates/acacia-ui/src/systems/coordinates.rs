@@ -88,8 +88,7 @@ pub(super) fn node_coordinates(
     // every pass that asks where a box is. Drawing, hit-testing and the rect a
     // caller reads back therefore agree by construction: none of them knows a
     // popup from any other box, and none can be told a different answer.
-    // A popup's arrow is moved the same way, by the amount the layer shifted
-    // its popup, so that it keeps pointing at the anchor.
+    // A popup's arrow is projected along its edge to point at the anchor.
     let placed = view.popups.origin(idx);
     let nudge = view.popups.nudge(idx).unwrap_or([0.0, 0.0]);
     let parent = if placed.is_some() {

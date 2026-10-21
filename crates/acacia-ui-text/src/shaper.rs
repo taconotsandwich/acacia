@@ -178,8 +178,6 @@ impl TextShaper {
         } else {
             buffer.set_rich_text(spans, &uniform, Shaping::Advanced, None);
         }
-        buffer.shape_until_scroll(font_system.inner_mut(), false);
-
         collect_shape(
             buffer,
             font_system,
@@ -269,23 +267,17 @@ impl TextShaper {
         buffer.set_size(shaping_width(max_width), None);
         buffer.set_wrap(wrap_mode(breaks.breaks));
         buffer.set_rich_text(rich_spans, &default, Shaping::Advanced, None);
-        buffer.shape_until_scroll(font_system.inner_mut(), false);
-
         let sources = SourceSpans::concatenated(texts.iter().copied());
         collect_shape(buffer, font_system, &sources, elision.as_ref())
     }
 
-    pub fn set_metrics(&mut self, font_system: &mut FontSystem, font_size: f32, line_height: f32) {
+    pub fn set_metrics(&mut self, _font_system: &mut FontSystem, font_size: f32, line_height: f32) {
         let metrics = Metrics::new(font_size, line_height);
         self.metrics = metrics;
         let Some(buffer) = self.buffer.as_mut() else {
             return;
         };
         buffer.set_metrics(metrics);
-        // 0.12's `Buffer::set_metrics` relaid out eagerly; 0.19 only marks the
-        // buffer dirty, so reshape here to keep `layout_runs` valid without a
-        // follow-up `shape` call.
-        buffer.shape_until_scroll(font_system.inner_mut(), false);
     }
 }
 
@@ -453,7 +445,7 @@ fn empty_shape() -> ShapedText {
 }
 
 fn collect_shape(
-    buffer: &Buffer,
+    buffer: &mut Buffer,
     font_system: &mut FontSystem,
     sources: &SourceSpans<'_>,
     elision: Option<&Elision>,
@@ -463,76 +455,86 @@ fn collect_shape(
     let mut total_width: f32 = 0.0;
     let mut total_height: f32 = 0.0;
 
-    for run in buffer.layout_runs() {
-        let line_y = run.line_y;
-        let line_top = run.line_top;
-        let line_height = run.line_height;
-        let line_start = line_starts.get(run.line_i).copied().unwrap_or(0);
-        let mut glyphs = Vec::new();
+    let paragraphs = crate::synthesis::layout_buffer(buffer, font_system);
+    for (source_line, (paragraph, source)) in paragraphs.into_iter().zip(&buffer.lines).enumerate()
+    {
+        for run in paragraph.lines {
+            let line_height = run.line_height_opt.unwrap_or(buffer.metrics().line_height);
+            let line_top = total_height;
+            let glyph_height = run.max_ascent + run.max_descent;
+            let centering_offset = (line_height - glyph_height) / 2.0;
+            let line_y = line_top + centering_offset + run.max_ascent;
+            let line_start = line_starts.get(source_line).copied().unwrap_or(0);
+            let mut glyphs = Vec::new();
 
-        for glyph in run.glyphs.iter() {
-            let cluster = run.text.get(glyph.start..glyph.end).unwrap_or_default();
-            // A joiner is this crate's own line-break tailoring and a direction
-            // mark its own reading of `direction`, not authored text. They shape
-            // to zero-width glyphs, and letting those glyphs out would give
-            // selection, caret movement and the atlas clusters the author never
-            // wrote.
-            if is_inserted(cluster) {
-                continue;
+            for glyph in run.glyphs.iter() {
+                let cluster = source
+                    .text()
+                    .get(glyph.start..glyph.end)
+                    .unwrap_or_default();
+                // A joiner is this crate's own line-break tailoring and a direction
+                // mark its own reading of `direction`, not authored text. They shape
+                // to zero-width glyphs, and letting those glyphs out would give
+                // selection, caret movement and the atlas clusters the author never
+                // wrote.
+                if is_inserted(cluster) {
+                    continue;
+                }
+                let source = sources.resolve(line_start + glyph.start..line_start + glyph.end);
+                if glyph.glyph_id == 0 {
+                    font_system
+                        .report_missing_glyph(glyph.font_id, source.text().unwrap_or(cluster));
+                }
+                // Placement stays logical: the pen is snapped to the logical pixel
+                // grid here, and the atlas contributes physical bearings converted
+                // back to logical pixels once the glyph is rasterized.
+                let placement = glyph.physical((0.0, 0.0), 1.0);
+                let shaped = ShapedGlyph {
+                    glyph_id: glyph.glyph_id,
+                    font_id: glyph.font_id,
+                    font_size: glyph.font_size,
+                    font_weight: glyph.font_weight,
+                    cache_key_flags: glyph.cache_key_flags,
+                    metadata: glyph.metadata,
+                    source_start: source.range.start,
+                    source_end: source.range.end,
+                    bidi_level: glyph.level.number(),
+                    layout_x: glyph.x,
+                    advance_width: glyph.w,
+                    x: placement.x as f32,
+                    y: line_y + placement.y as f32,
+                    raster_offset: [0.0, 0.0],
+                    width: 0.0,
+                    height: 0.0,
+                    uv_min: [0.0, 0.0],
+                    uv_max: [0.0, 0.0],
+                };
+                glyphs.push(shaped);
             }
-            let source = sources.resolve(line_start + glyph.start..line_start + glyph.end);
-            if glyph.glyph_id == 0 {
-                font_system.report_missing_glyph(glyph.font_id, source.text().unwrap_or(cluster));
-            }
-            // Placement stays logical: the pen is snapped to the logical pixel
-            // grid here, and the atlas contributes physical bearings converted
-            // back to logical pixels once the glyph is rasterized.
-            let placement = glyph.physical((0.0, 0.0), 1.0);
-            let shaped = ShapedGlyph {
-                glyph_id: glyph.glyph_id,
-                font_id: glyph.font_id,
-                font_size: glyph.font_size,
-                font_weight: glyph.font_weight,
-                cache_key_flags: glyph.cache_key_flags,
-                metadata: glyph.metadata,
-                source_start: source.range.start,
-                source_end: source.range.end,
-                bidi_level: glyph.level.number(),
-                layout_x: glyph.x,
-                advance_width: glyph.w,
-                x: placement.x as f32,
-                y: line_y + placement.y as f32,
-                raster_offset: [0.0, 0.0],
-                width: 0.0,
-                height: 0.0,
-                uv_min: [0.0, 0.0],
-                uv_max: [0.0, 0.0],
+
+            total_height = total_height.max(line_top + line_height);
+
+            let mut line = ShapedLine {
+                glyphs,
+                decorations: Vec::new(),
+                source_line,
+                rtl: paragraph.rtl,
+                top: line_top,
+                y: line_y,
+                line_height,
             };
-            glyphs.push(shaped);
+            // A line is cut once it is laid out: the width it overflows is the
+            // box's, which the line breaker never saw, and the clusters it keeps
+            // are the ones the breaker already put on this line.
+            let line_width = elision
+                .and_then(|elision| elision.elide_line(&mut line, run.w))
+                .unwrap_or(run.w);
+            // The rules follow the glyphs that survived the cut, so they are placed
+            // after it rather than over text an ellipsis replaced.
+            line.decorations = decoration::line_runs(&line.glyphs, line_y, font_system);
+            total_width = total_width.max(line_width);
+            lines.push(line);
         }
-
-        total_height = total_height.max(line_top + line_height);
-
-        let mut line = ShapedLine {
-            glyphs,
-            decorations: Vec::new(),
-            source_line: run.line_i,
-            rtl: run.rtl,
-            top: line_top,
-            y: line_y,
-            line_height,
-        };
-        // A line is cut once it is laid out: the width it overflows is the
-        // box's, which the line breaker never saw, and the clusters it keeps
-        // are the ones the breaker already put on this line.
-        let line_width = elision
-            .and_then(|elision| elision.elide_line(&mut line, run.line_w))
-            .unwrap_or(run.line_w);
-        // The rules follow the glyphs that survived the cut, so they are placed
-        // after it rather than over text an ellipsis replaced.
-        line.decorations = decoration::line_runs(&line.glyphs, line_y, font_system);
-        total_width = total_width.max(line_width);
-        lines.push(line);
     }
 
     ShapedText {

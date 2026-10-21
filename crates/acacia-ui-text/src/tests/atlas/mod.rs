@@ -1,5 +1,8 @@
 use super::*;
 
+#[cfg(feature = "embedded-font")]
+mod raster;
+
 /// A key for a glyph of a face that is drawn upright and not instanced to a
 /// weight, which every test here that is not about those inputs wants.
 fn upright(
@@ -499,7 +502,7 @@ fn ink_at_weight(weight: u16) -> (u32, u16, f32) {
 }
 
 /// The only face is a static regular, so bold is synthesized from it the way a
-/// browser synthesizes it: the stems thicken and the glyph keeps its advance.
+/// toolkit synthesizes it: the stems thicken and the advance grows once.
 #[cfg(feature = "embedded-font")]
 #[test]
 fn bold_asked_of_a_regular_face_is_drawn_emboldened() {
@@ -518,8 +521,5 @@ fn bold_asked_of_a_regular_face_is_drawn_emboldened() {
         bold_width >= regular_width,
         "emboldening never narrows a glyph"
     );
-    assert_eq!(
-        bold_advance, regular_advance,
-        "the advance stays the face's own"
-    );
+    assert!((bold_advance - regular_advance - 16.0 / 24.0).abs() < 0.001);
 }

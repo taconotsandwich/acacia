@@ -9,6 +9,8 @@
 
 use super::*;
 
+mod arrow;
+
 /// The window these tooltips open in.
 const WINDOW: [u32; 2] = [400, 160];
 
@@ -85,6 +87,10 @@ context-menu {{ width: 60px; height: 30px; }}
 
 /// The page mounted alone on a window large enough to read placements in.
 fn world() -> (World, acacia_core::Entity) {
+    world_with_page(&page())
+}
+
+fn world_with_page(html: &str) -> (World, acacia_core::Entity) {
     let window = WindowState {
         id: PRIMARY_WINDOW_ID,
         width: WINDOW[0],
@@ -107,7 +113,7 @@ fn world() -> (World, acacia_core::Entity) {
     world.insert_resource(UiScreenCameraDrawList::new());
     world.insert_resource(UiWorldSpaceDrawList::new());
     world.insert_resource(acacia_app::Time::new());
-    let canvas = mount_routed_canvas(&mut world, &page(), PRIMARY_WINDOW_ID, 0);
+    let canvas = mount_routed_canvas(&mut world, html, PRIMARY_WINDOW_ID, 0);
     settle(&mut world);
     (world, canvas)
 }
@@ -252,9 +258,9 @@ fn a_caret_slides_along_the_edge_it_hangs_off() {
         "still on the top edge: {caret:?}"
     );
     assert_eq!(
-        caret[0] + caret[2],
-        bubble[0] + bubble[2],
-        "slid across as far as the bubble reaches: {caret:?}"
+        middle(caret),
+        380.0,
+        "aimed at the control along the authored edge: {caret:?}"
     );
 }
 
