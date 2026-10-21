@@ -4,6 +4,7 @@ mod binding_layouts;
 pub mod bindless;
 pub mod camera_uniforms;
 pub mod decal_feature;
+pub mod diffusion_profile;
 pub mod draw;
 pub mod features;
 pub mod forward_plus;
@@ -43,6 +44,11 @@ pub use authored_features::register_authored_feature_constructors;
 pub use bindless::{BindlessTextures, MaterialParams, BINDLESS_GROUP, DEFAULT_BINDLESS_CAPACITY};
 pub use camera_uniforms::{CameraUniformBuffer, CameraUniforms};
 pub use decal_feature::DecalFeature;
+pub use diffusion_profile::{
+    burley_radius, DiffusionProfile, DiffusionProfileLoader, DiffusionProfileTable,
+    GpuDiffusionProfile, InvalidDiffusionProfile, DIFFUSION_PROFILE_ENERGY,
+    DIFFUSION_PROFILE_SLOTS,
+};
 pub use draw::{
     create_model_bind_group, create_model_bind_group_layout, AuthoredDrawCommand, BindlessDraw,
     DefaultMaterialBindGroups, DrawCommand, DrawLists, GpuDrivenDraw, MaterialBindGroupStore,

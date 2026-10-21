@@ -25,6 +25,7 @@ fn request_names_stay_known_and_rust_type_names_never_match() {
         "acacia.render2d.textureatlas",
         "acacia.render2d.sprite",
         "acacia.animation2d.animationclip2d",
+        "acacia.material.diffusionprofile",
     ] {
         assert!(
             is_known_requested_type(name),
@@ -137,6 +138,7 @@ fn every_request_id_is_the_id_its_rust_type_declares() {
     #[cfg(feature = "acacia-rendering3d")]
     {
         assert_requestable::<acacia_mesh::Mesh>();
+        assert_requestable::<acacia_material::DiffusionProfile>();
     }
     #[cfg(feature = "acacia-rendering2d")]
     {

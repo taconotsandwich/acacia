@@ -46,6 +46,7 @@ const REQUESTED_TYPE_NAMES: &[&str] = &[
     "acacia.render2d.textureatlas",
     "acacia.render2d.sprite",
     "acacia.animation2d.animationclip2d",
+    "acacia.material.diffusionprofile",
 ];
 
 /// Whether the managed side is allowed to ask for this type name at all.
