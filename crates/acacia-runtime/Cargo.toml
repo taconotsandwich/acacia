@@ -320,6 +320,7 @@ acacia-physics3d = [
     "acacia-script-cs?/acacia-physics3d",
     "acacia-vfx?/physics-3d",
     "acacia-terrain-runtime?/physics-3d",
+    "acacia-water?/physics-3d",
 ]
 acacia-audio = [
     "acacia-core",

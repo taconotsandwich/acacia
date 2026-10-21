@@ -58,6 +58,7 @@ fn authoring_registry_resolves_authorable_component_names() {
         "CpuParticleSystem2D",
         "GpuParticleSystem2D",
         "WaterSurface",
+        "Buoyancy",
     ] {
         let descriptor = registry
             .get_by_name(name)
@@ -159,6 +160,7 @@ fn spot_check_descriptor_attributions() {
     assert_eq!(owner_of("GpuParticleSystem3D"), &["acacia-particles3d"][..]);
     assert_eq!(owner_of("GpuParticleSystem2D"), &["acacia-particles2d"][..]);
     assert_eq!(owner_of("WaterSurface"), &["acacia-water"][..]);
+    assert_eq!(owner_of("Buoyancy"), &["acacia-water"][..]);
     assert_eq!(owner_of("NavMeshAgent2D"), &["acacia-navigation2d"][..]);
     assert_eq!(owner_of("NavMeshAgent3D"), &["acacia-navigation3d"][..]);
     assert_eq!(owner_of("Atmosphere"), &["acacia-environment3d"][..]);

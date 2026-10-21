@@ -1,6 +1,5 @@
-/// Apply a mass override by zeroing collider densities and setting the exact
-/// desired mass via `set_additional_mass`. This supports both increasing and
-/// reducing mass below the auto-computed value.
+/// Override total mass while retaining the inertia of the attached geometry.
+/// The overridden mass is distributed uniformly over that geometry.
 fn apply_mass_override(
     mass_override: Option<f32>,
     body_handle: RigidBodyHandle,
@@ -17,6 +16,19 @@ fn apply_mass_override(
         .map(|b| b.colliders().iter().copied().collect())
         .unwrap_or_default();
 
+    let desired_mass = desired_mass.max(0.0);
+    let mut mass_properties = collider_handles
+        .iter()
+        .filter_map(|handle| {
+            let collider = backend.collider_set.get(*handle)?;
+            let pose = collider.position_wrt_parent()?;
+            Some(collider.shape().mass_properties(1.0).transform_by(pose))
+        })
+        .reduce(|a, b| a + b);
+    if let Some(properties) = &mut mass_properties {
+        properties.set_mass(desired_mass, true);
+    }
+
     // Zero all collider densities so auto-computed mass becomes ~0.
     for ch in &collider_handles {
         if let Some(col) = backend.collider_set.get_mut(*ch) {
@@ -24,10 +36,15 @@ fn apply_mass_override(
         }
     }
 
-    // Recompute mass properties (now ~0) and set exact desired mass.
+    // A scalar additional mass alone has no inertia after zeroing the
+    // colliders. Keep their geometric inertia and update queries immediately.
     if let Some(body) = backend.rigid_body_set.get_mut(body_handle) {
+        if let Some(properties) = mass_properties {
+            body.set_additional_mass_properties(properties, false);
+        } else {
+            body.set_additional_mass(desired_mass, false);
+        }
         body.recompute_mass_properties_from_colliders(&backend.collider_set);
-        body.set_additional_mass(desired_mass.max(0.0), false);
     }
 }
 

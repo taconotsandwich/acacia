@@ -402,6 +402,12 @@ impl PhysicsBackend3D for RapierBackend3D {
         // physics_sync. Rapier 0.32 does not expose global sleep threshold fields
         // on IntegrationParameters.
         self.step_simulation(&gravity);
+        // Buffered forces belong to this fixed step. Rapier retains user
+        // forces and torques until they are explicitly reset.
+        for (_, body) in self.rigid_body_set.iter_mut() {
+            body.reset_forces(false);
+            body.reset_torques(false);
+        }
     }
 
     fn sync_joint(

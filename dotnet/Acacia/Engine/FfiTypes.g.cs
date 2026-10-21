@@ -1468,6 +1468,18 @@ internal struct FfiWaterSample
 }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiBuoyancy
+{
+    public Vec3 Center;
+    public Vec3 Size;
+    public uint Resolution;
+    public float WaterDensity;
+    public float Drag;
+}
+
+#endif
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiWindowDescriptor
 {

@@ -15,6 +15,7 @@ use acacia_physics3d::{
 };
 
 mod enablement;
+mod forces;
 mod publish_events;
 
 fn make_app() -> App {
@@ -543,4 +544,54 @@ fn zero_membership_never_contacts() {
         app.update();
         assert!(!pair_in_contact_3d(&app, a, b));
     }
+}
+
+#[test]
+fn buffered_force_at_point_acts_for_one_step() {
+    let mut app = make_app();
+    app.add_resource(FixedTimestep {
+        fixed_delta_secs: DEFAULT_FIXED_DELTA_SECS,
+        delta_secs: DEFAULT_FIXED_DELTA_SECS,
+        max_iterations: 1,
+        ..FixedTimestep::new()
+    });
+    let entity = app.world.spawn();
+    app.world.insert(
+        entity,
+        Rigidbody3D {
+            gravity_scale: 0.0,
+            linear_damping: 0.0,
+            angular_damping: 0.0,
+            ..Rigidbody3D::default()
+        },
+    );
+    app.world
+        .insert(entity, Collider3D::cuboid(Vec3::splat(0.5)));
+    app.world.insert(entity, make_transform(Vec3::ZERO));
+    app.world.insert(entity, make_global_transform(Vec3::ZERO));
+    app.update();
+    app.world
+        .resource_mut::<ForceBuffer3D>()
+        .add_force_at_point(entity, Vec3::Y * 60.0, Vec3::X);
+    app.update();
+    let velocities = |app: &App| {
+        let physics = app.world.resource::<PhysicsWorld3D>();
+        (
+            physics.get_velocity(entity).unwrap(),
+            physics.get_angular_velocity(entity).unwrap(),
+        )
+    };
+    let first = velocities(&app);
+    assert!(first.0.length() > 0.001);
+    assert!(first.1.length() > 0.001);
+    app.update();
+    let second = velocities(&app);
+    assert!(
+        (second.0 - first.0).length() < 1.0e-4,
+        "force persisted: {first:?} -> {second:?}"
+    );
+    assert!(
+        (second.1 - first.1).length() < 1.0e-4,
+        "torque persisted: {first:?} -> {second:?}"
+    );
 }

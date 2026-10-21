@@ -1,11 +1,11 @@
-//! FFI exports for the water surfaces this crate owns.
+//! FFI exports for the water components this crate owns.
 //!
-//! A script reads and writes a [`WaterSurface`] whole, as one plain
-//! struct: its fields are tuned together and only mean something together.
-//! A write is validated before it touches the world, so a rejected call
-//! leaves the component exactly as it was. Inside a deferred script dispatch
-//! the write is queued for the end of the dispatch and recorded in the
-//! script overlay, so the script reads back what it wrote.
+//! A script reads and writes a [`WaterSurface`] or a [`Buoyancy`] whole,
+//! as one plain struct: the fields are tuned together and only mean
+//! something together. A write is validated before it touches the world, so
+//! a rejected call leaves the component exactly as it was. Inside a deferred
+//! script dispatch the write is queued for the end of the dispatch and
+//! recorded in the script overlay, so the script reads back what it wrote.
 //!
 //! Sampling reads the [`crate::WaterSurfaces`] the last fixed step left, so a
 //! surface a script edits moves the water from the next fixed step on.
@@ -16,16 +16,32 @@
 //! [`acacia_scripting_core::domain_ffi`] contract.
 
 use acacia_core::Entity;
+use acacia_ecs::Component;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, FfiVec2, FfiVec3, StatusCode};
 use glam::{Vec2, Vec3};
 
-use crate::{Water, WaterKind, WaterSample, WaterSurface};
+use crate::{Buoyancy, Water, WaterKind, WaterSample, WaterSurface};
 
-/// Script overlay key of a deferred [`WaterSurface`] write.
-const SURFACE_OVERLAY: &str = "acacia.water.WaterSurface";
+/// A component scripts read and write whole through this module.
+trait ScriptedComponent: Component + Clone {
+    /// Script overlay key of a deferred write.
+    const OVERLAY: &'static str;
+    /// The error a script gets for an entity without the component.
+    const MISSING: &'static str;
+}
+
+impl ScriptedComponent for WaterSurface {
+    const OVERLAY: &'static str = "acacia.water.WaterSurface";
+    const MISSING: &'static str = "entity does not have a WaterSurface component";
+}
+
+impl ScriptedComponent for Buoyancy {
+    const OVERLAY: &'static str = "acacia.water.Buoyancy";
+    const MISSING: &'static str = "entity does not have a Buoyancy component";
+}
 
 /// The FFI form of [`WaterSurface`], field for field; `kind` is the
 /// [`WaterKind::index`].
@@ -116,57 +132,148 @@ impl From<WaterSample> for FfiWaterSample {
     }
 }
 
+/// The FFI form of [`Buoyancy`], field for field.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiBuoyancy {
+    pub center: FfiVec3,
+    pub size: FfiVec3,
+    pub resolution: u32,
+    pub water_density: f32,
+    pub drag: f32,
+}
+
+impl From<&Buoyancy> for FfiBuoyancy {
+    fn from(buoyancy: &Buoyancy) -> Self {
+        Self {
+            center: ffi_vec3(buoyancy.center),
+            size: ffi_vec3(buoyancy.size),
+            resolution: buoyancy.resolution,
+            water_density: buoyancy.water_density,
+            drag: buoyancy.drag,
+        }
+    }
+}
+
+impl TryFrom<FfiBuoyancy> for Buoyancy {
+    type Error = String;
+
+    /// The buoyancy `data` describes, checked the way a scene load checks it.
+    fn try_from(data: FfiBuoyancy) -> Result<Self, Self::Error> {
+        let buoyancy = Self {
+            center: vec3(data.center),
+            size: vec3(data.size),
+            resolution: data.resolution,
+            water_density: data.water_density,
+            drag: data.drag,
+        };
+        buoyancy.validate().map_err(|invalid| invalid.to_string())?;
+        Ok(buoyancy)
+    }
+}
+
 fn no_world() -> StatusCode {
     set_last_error("no world pointer set");
     StatusCode::InternalError
 }
 
-fn missing_surface() -> StatusCode {
-    set_last_error("entity does not have a WaterSurface component");
+fn missing<C: ScriptedComponent>() -> StatusCode {
+    set_last_error(C::MISSING);
     StatusCode::ComponentNotFound
 }
 
-/// The surface a script sees: its own deferred write if it made one this
+/// The component a script sees: its own deferred write if it made one this
 /// dispatch, the component otherwise.
-fn read_surface(entity: Entity) -> Result<WaterSurface, StatusCode> {
+fn read_component<C: ScriptedComponent>(entity: Entity) -> Result<C, StatusCode> {
     read_world(|world| {
         if !world.is_alive(entity) {
             set_last_error("entity is not alive");
             return Err(StatusCode::EntityDead);
         }
-        if let Some(pending) =
-            script_commands::overlay_get_value::<WaterSurface>(entity, SURFACE_OVERLAY)
-        {
+        if let Some(pending) = script_commands::overlay_get_value::<C>(entity, C::OVERLAY) {
             return Ok(pending);
         }
         world
-            .get_component::<WaterSurface>(entity)
-            .map(|surface| surface.clone())
-            .ok_or_else(missing_surface)
+            .get_component::<C>(entity)
+            .map(|component| component.clone())
+            .ok_or_else(missing::<C>)
     })
     .unwrap_or_else(|| Err(no_world()))
 }
 
-fn write_surface(entity: Entity, surface: WaterSurface) -> StatusCode {
+fn write_component<C: ScriptedComponent>(entity: Entity, value: C) -> StatusCode {
     if script_commands::is_deferred() {
-        script_commands::overlay_record_value(entity, SURFACE_OVERLAY, surface.clone());
+        script_commands::overlay_record_value(entity, C::OVERLAY, value.clone());
         script_commands::push_world_command(move |world| {
-            if let Some(component) = world.get_component_mut::<WaterSurface>(entity) {
-                *component = surface;
+            if let Some(component) = world.get_component_mut::<C>(entity) {
+                *component = value;
             }
         });
         return StatusCode::Ok;
     }
-    write_world(
-        |world| match world.get_component_mut::<WaterSurface>(entity) {
-            Some(component) => {
-                *component = surface;
-                StatusCode::Ok
-            }
-            None => missing_surface(),
-        },
-    )
+    write_world(|world| match world.get_component_mut::<C>(entity) {
+        Some(component) => {
+            *component = value;
+            StatusCode::Ok
+        }
+        None => missing::<C>(),
+    })
     .unwrap_or_else(no_world)
+}
+
+/// Write the entity's `C` to `out_data` in its FFI form `F`.
+///
+/// # Safety
+///
+/// `out_data` must be null or valid for a write of one `F`.
+unsafe fn get_component<C, F>(entity: FfiEntity, out_data: *mut F) -> StatusCode
+where
+    C: ScriptedComponent,
+    F: for<'a> From<&'a C> + Copy,
+{
+    if out_data.is_null() {
+        set_last_error("out_data is null");
+        return StatusCode::InvalidArgument;
+    }
+    match read_component::<C>(Entity::from(entity)) {
+        Ok(component) => {
+            // SAFETY: the caller guarantees a non-null `out_data` is valid
+            // for one write.
+            unsafe { out_data.write(F::from(&component)) };
+            StatusCode::Ok
+        }
+        Err(status) => status,
+    }
+}
+
+/// Replace the entity's `C` with the one `data` describes, after checking
+/// it the way a scene load does.
+///
+/// # Safety
+///
+/// `data` must be null or valid for a read of one `F`.
+unsafe fn set_component<C, F>(entity: FfiEntity, data: *const F) -> StatusCode
+where
+    C: ScriptedComponent + TryFrom<F, Error = String>,
+    F: Copy,
+{
+    if data.is_null() {
+        set_last_error("data is null");
+        return StatusCode::InvalidArgument;
+    }
+    // SAFETY: the caller guarantees a non-null `data` is valid for one read.
+    let value = match C::try_from(unsafe { data.read() }) {
+        Ok(value) => value,
+        Err(invalid) => {
+            set_last_error(&invalid);
+            return StatusCode::InvalidArgument;
+        }
+    };
+    let entity = Entity::from(entity);
+    if let Err(status) = read_component::<C>(entity) {
+        return status;
+    }
+    write_component(entity, value)
 }
 
 /// Read the entity's [`WaterSurface`] into `out_data`.
@@ -180,19 +287,8 @@ pub unsafe extern "C" fn acacia_water_surface_get(
     entity: FfiEntity,
     out_data: *mut FfiWaterSurface,
 ) -> StatusCode {
-    if out_data.is_null() {
-        set_last_error("out_data is null");
-        return StatusCode::InvalidArgument;
-    }
-    match read_surface(Entity::from(entity)) {
-        Ok(surface) => {
-            // SAFETY: the caller guarantees a non-null `out_data` is valid
-            // for one write.
-            unsafe { out_data.write(FfiWaterSurface::from(&surface)) };
-            StatusCode::Ok
-        }
-        Err(status) => status,
-    }
+    // SAFETY: forwarded from this function's contract.
+    unsafe { get_component::<WaterSurface, _>(entity, out_data) }
 }
 
 /// Replace the entity's [`WaterSurface`] with `data`, after checking it
@@ -206,23 +302,37 @@ pub unsafe extern "C" fn acacia_water_surface_set(
     entity: FfiEntity,
     data: *const FfiWaterSurface,
 ) -> StatusCode {
-    if data.is_null() {
-        set_last_error("data is null");
-        return StatusCode::InvalidArgument;
-    }
-    // SAFETY: the caller guarantees a non-null `data` is valid for one read.
-    let surface = match WaterSurface::try_from(unsafe { data.read() }) {
-        Ok(surface) => surface,
-        Err(invalid) => {
-            set_last_error(&invalid);
-            return StatusCode::InvalidArgument;
-        }
-    };
-    let entity = Entity::from(entity);
-    if let Err(status) = read_surface(entity) {
-        return status;
-    }
-    write_surface(entity, surface)
+    // SAFETY: forwarded from this function's contract.
+    unsafe { set_component::<WaterSurface, _>(entity, data) }
+}
+
+/// Read the entity's [`Buoyancy`] into `out_data`.
+///
+/// # Safety
+///
+/// `out_data` must be null or valid for a write of one [`FfiBuoyancy`].
+#[no_mangle]
+pub unsafe extern "C" fn acacia_water_buoyancy_get(
+    entity: FfiEntity,
+    out_data: *mut FfiBuoyancy,
+) -> StatusCode {
+    // SAFETY: forwarded from this function's contract.
+    unsafe { get_component::<Buoyancy, _>(entity, out_data) }
+}
+
+/// Replace the entity's [`Buoyancy`] with `data`, after checking it the
+/// way a scene load does.
+///
+/// # Safety
+///
+/// `data` must be null or valid for a read of one [`FfiBuoyancy`].
+#[no_mangle]
+pub unsafe extern "C" fn acacia_water_buoyancy_set(
+    entity: FfiEntity,
+    data: *const FfiBuoyancy,
+) -> StatusCode {
+    // SAFETY: forwarded from this function's contract.
+    unsafe { set_component::<Buoyancy, _>(entity, data) }
 }
 
 /// Sample the water over each of `count` world `positions`: where water
@@ -273,6 +383,8 @@ acacia_scripting_core::domain_ffi_exports! {
     exports: [
         acacia_water_surface_get,
         acacia_water_surface_set,
+        acacia_water_buoyancy_get,
+        acacia_water_buoyancy_set,
         acacia_water_sample,
     ],
 }

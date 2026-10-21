@@ -1880,6 +1880,10 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-video")]
         fn acacia_video_surface_token();
         #[cfg(feature = "acacia-water")]
+        fn acacia_water_buoyancy_get();
+        #[cfg(feature = "acacia-water")]
+        fn acacia_water_buoyancy_set();
+        #[cfg(feature = "acacia-water")]
         fn acacia_water_sample();
         #[cfg(feature = "acacia-water")]
         fn acacia_water_surface_get();
@@ -3824,6 +3828,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_video_stop as *const () as usize);
     #[cfg(feature = "acacia-video")]
     black_box(acacia_video_surface_token as *const () as usize);
+    #[cfg(feature = "acacia-water")]
+    black_box(acacia_water_buoyancy_get as *const () as usize);
+    #[cfg(feature = "acacia-water")]
+    black_box(acacia_water_buoyancy_set as *const () as usize);
     #[cfg(feature = "acacia-water")]
     black_box(acacia_water_sample as *const () as usize);
     #[cfg(feature = "acacia-water")]

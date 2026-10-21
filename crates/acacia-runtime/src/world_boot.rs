@@ -212,6 +212,10 @@ const PRESENTATION_COMPONENTS: &[PresentationComponent] = &[
         descriptor_key: "acacia.water.WaterSurface",
     },
     PresentationComponent {
+        name: "Buoyancy",
+        descriptor_key: "acacia.water.Buoyancy",
+    },
+    PresentationComponent {
         name: "CpuParticleSystem3D",
         descriptor_key: "acacia.particles3d.CpuParticleSystem3D",
     },

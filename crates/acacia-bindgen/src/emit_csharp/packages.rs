@@ -169,7 +169,7 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         }
         "CpuParticleSystem3D" | "GpuParticleSystem3D" => Some("acacia-particles3d"),
         "CpuParticleSystem2D" | "GpuParticleSystem2D" => Some("acacia-particles2d"),
-        "WaterSurface" => Some("acacia-water"),
+        "WaterSurface" | "Buoyancy" => Some("acacia-water"),
         "Rigidbody2D"
         | "CharacterController2D"
         | "CircleCollider2D"
@@ -282,7 +282,7 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
             Some("acacia-ui")
         }
         "FfiVideoEvent" => Some("acacia-video"),
-        "FfiWaterSurface" | "FfiWaterSample" => Some("acacia-water"),
+        "FfiWaterSurface" | "FfiWaterSample" | "FfiBuoyancy" => Some("acacia-water"),
         "HandleState"
         | "Entity"
         | "Vec2"

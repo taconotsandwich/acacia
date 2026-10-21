@@ -268,7 +268,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
 
         "CpuParticleSystem3D" | "GpuParticleSystem3D" => "acacia-particles3d",
         "CpuParticleSystem2D" | "GpuParticleSystem2D" => "acacia-particles2d",
-        "WaterSurface" => "acacia-water",
+        "WaterSurface" | "Buoyancy" => "acacia-water",
 
         "UICanvas" | "TextRenderer" => "acacia-ui",
         "GraphViewer" => "acacia-graph",

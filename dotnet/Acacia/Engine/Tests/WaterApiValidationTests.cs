@@ -29,6 +29,27 @@ public class WaterApiValidationTests
     }
 
     [Fact]
+    public void Buoyancy_RejectsInvalidValuesBeforeNativeCall()
+    {
+        var buoyancy = new Buoyancy(TestEntity(1));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => buoyancy.Center = new Vector3(0f, float.NaN, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => buoyancy.Size = new Vector3(1f, 0f, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => buoyancy.Size = new Vector3(float.PositiveInfinity, 1f, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => buoyancy.Resolution = 0);
+        Assert.Throws<ArgumentOutOfRangeException>(() => buoyancy.Resolution = Buoyancy.MaxResolution + 1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => buoyancy.WaterDensity = -1f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => buoyancy.Drag = float.NaN);
+    }
+
+    [Fact]
+    public void Buoyancy_IsAnEnableableComponent()
+    {
+        Assert.True(typeof(IEnableableComponent).IsAssignableFrom(typeof(Buoyancy)));
+        Assert.True(typeof(Component3D).IsAssignableFrom(typeof(Buoyancy)));
+    }
+
+    [Fact]
     public void Water_SampleMany_RejectsShortDestinationsAndNonFinitePositionsBeforeNativeCall()
     {
         var positions = new[] { Vector3.Zero, Vector3.One };

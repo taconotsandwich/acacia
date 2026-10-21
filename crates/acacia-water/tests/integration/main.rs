@@ -14,6 +14,8 @@ use acacia_water::ffi::{
 use acacia_water::{WaterKind, WaterSurface, WaterSurfaces};
 use glam::Vec3;
 
+mod buoyancy;
+
 fn world_with_surface() -> (World, Entity) {
     let mut world = World::new();
     world.register_component::<WaterSurface>("WaterSurface");

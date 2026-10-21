@@ -34,6 +34,14 @@ pub(super) fn exists(
                 .get_component::<acacia_water::WaterSurface>(entity)
                 .is_some()
         ),
+        69 => gated_component_exists!(
+            69,
+            feature = "acacia-water",
+            acacia_water::Buoyancy,
+            world
+                .get_component::<acacia_water::Buoyancy>(entity)
+                .is_some()
+        ),
         _ => None,
     }
 }

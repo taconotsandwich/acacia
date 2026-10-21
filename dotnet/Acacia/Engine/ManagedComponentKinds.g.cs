@@ -77,6 +77,7 @@ internal enum ManagedComponentKind : uint
     GpuParticleSystem3D = 66,
     GpuParticleSystem2D = 67,
     WaterSurface = 68,
+    Buoyancy = 69,
 }
 
 internal enum NativeComponentCategory : uint
@@ -319,6 +320,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
         RegisterNativeKind<global::Acacia.Engine.WaterSurface>(ManagedComponentKind.WaterSurface);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
+        RegisterNativeKind<global::Acacia.Engine.Buoyancy>(ManagedComponentKind.Buoyancy);
 #endif
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
@@ -576,6 +580,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
             ManagedComponentKind.WaterSurface => new global::Acacia.Engine.WaterSurface(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
+            ManagedComponentKind.Buoyancy => new global::Acacia.Engine.Buoyancy(entityRef),
 #endif
             _ => null,
         };

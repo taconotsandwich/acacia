@@ -113,6 +113,7 @@ typedef struct acacia_video_snapshot acacia_video_snapshot;
 typedef struct acacia_video_event acacia_video_event;
 typedef struct acacia_ffi_water_surface acacia_ffi_water_surface;
 typedef struct acacia_ffi_water_sample acacia_ffi_water_sample;
+typedef struct acacia_ffi_buoyancy acacia_ffi_buoyancy;
 typedef struct acacia_window_descriptor acacia_window_descriptor;
 typedef struct acacia_zone2_d acacia_zone2_d;
 typedef struct acacia_zone3_d acacia_zone3_d;
@@ -1350,6 +1351,14 @@ struct acacia_ffi_water_sample {
     float error_bound;
 };
 
+struct acacia_ffi_buoyancy {
+    acacia_vec3 center;
+    acacia_vec3 size;
+    uint32_t resolution;
+    float water_density;
+    float drag;
+};
+
 struct acacia_window_descriptor {
     const uint8_t* title_ptr;
     int32_t title_len;
@@ -2418,6 +2427,8 @@ acacia_status_code acacia_video_set_source(uint64_t surface, const uint8_t* src,
 acacia_status_code acacia_video_clear_source(uint64_t surface);
 acacia_status_code acacia_water_surface_get(acacia_entity entity, acacia_ffi_water_surface* out_data);
 acacia_status_code acacia_water_surface_set(acacia_entity entity, const acacia_ffi_water_surface* data);
+acacia_status_code acacia_water_buoyancy_get(acacia_entity entity, acacia_ffi_buoyancy* out_data);
+acacia_status_code acacia_water_buoyancy_set(acacia_entity entity, const acacia_ffi_buoyancy* data);
 acacia_status_code acacia_water_sample(const acacia_vec3* positions, acacia_ffi_water_sample* out_samples, uint8_t* out_found, size_t count);
 uint64_t acacia_window_primary_id(void);
 uint8_t acacia_window_exists(uint64_t window_id);

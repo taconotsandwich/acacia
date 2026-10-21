@@ -7,11 +7,15 @@
 //! world's queryable surfaces sit behind the `runtime` feature, and their
 //! scripting API behind `ffi`.
 
+#[cfg(feature = "runtime")]
+pub mod buoyancy;
 pub mod cascade;
 #[cfg(feature = "ffi")]
 pub mod ffi;
 mod fft;
 pub mod field;
+#[cfg(feature = "physics-3d")]
+pub mod float;
 #[cfg(feature = "runtime")]
 pub mod node_descriptor;
 #[cfg(feature = "runtime")]
@@ -26,10 +30,14 @@ pub mod surface;
 #[cfg(feature = "runtime")]
 pub mod surfaces;
 
+#[cfg(feature = "runtime")]
+pub use buoyancy::{Buoyancy, FloatingBody, InvalidBuoyancy, WaterPush, MAX_BUOYANCY_RESOLUTION};
 pub use cascade::{WaveCascade, OCEAN_CASCADES, PHYSICAL_CASCADE_COUNT};
 pub use field::{WaveField, WaveFrame, CPU_RESOLUTION};
+#[cfg(feature = "physics-3d")]
+pub use float::{float_bodies, BUOYANCY_SET};
 #[cfg(feature = "runtime")]
-pub use node_descriptor::register_water_surface_descriptor;
+pub use node_descriptor::{register_buoyancy_descriptor, register_water_surface_descriptor};
 #[cfg(feature = "runtime")]
 pub use plugin::WaterPlugin;
 #[cfg(feature = "runtime")]

@@ -848,7 +848,9 @@ files = [
   "Water/Water.cs",
   "Water/WaterSample.cs",
   "Water/WaterSurface.cs",
+  "Water/Buoyancy.cs",
   "Enablement/WaterSurface.g.cs",
+  "Enablement/Buoyancy.g.cs",
 ]
 
 [[projects.groups]]

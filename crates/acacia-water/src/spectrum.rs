@@ -51,7 +51,7 @@ impl WaveSpectrum {
 
     /// Height variance per unit angular frequency at `omega` rad/s, m^2 s.
     pub fn frequency_density(&self, omega: f32) -> f32 {
-        if omega <= 0.0 {
+        if self.wind_speed <= 0.0 || omega <= 0.0 {
             return 0.0;
         }
         let (wind_speed, fetch) = self.wind_and_fetch();

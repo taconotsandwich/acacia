@@ -723,7 +723,9 @@
     <Compile Include="Water/Water.cs" />
     <Compile Include="Water/WaterSample.cs" />
     <Compile Include="Water/WaterSurface.cs" />
+    <Compile Include="Water/Buoyancy.cs" />
     <Compile Include="Enablement/WaterSurface.g.cs" />
+    <Compile Include="Enablement/Buoyancy.g.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW'))))">
     <Compile Include="Cursor.cs" />

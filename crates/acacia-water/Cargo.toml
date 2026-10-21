@@ -31,6 +31,10 @@ ffi = [
     "dep:acacia-scripting-core",
     "acacia-scripting-core/managed",
 ]
+# The water pushing 3D rigid bodies that carry a Buoyancy. Off unless the
+# acacia-physics3d engine package weakly re-enables it, so the water package
+# alone does not drag in the physics crates.
+physics-3d = ["runtime", "dep:acacia-physics3d"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
@@ -38,12 +42,15 @@ acacia-app = { path = "../acacia-app", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
+acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 glam.workspace = true
 serde = { workspace = true, optional = true }
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+# The buoyancy tests float a body in a live 3D physics world.
+acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier" }
 serde_json.workspace = true
 
 [[test]]

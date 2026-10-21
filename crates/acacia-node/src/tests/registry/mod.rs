@@ -246,6 +246,10 @@ fn default_descriptor_keys_use_package_owned_namespaces() {
         "acacia.water.WaterSurface"
     );
     assert_eq!(
+        default_descriptor_key_for_component("Buoyancy").as_str(),
+        "acacia.water.Buoyancy"
+    );
+    assert_eq!(
         default_descriptor_key_for_component("CpuParticleSystem3D").as_str(),
         "acacia.particles3d.CpuParticleSystem3D"
     );

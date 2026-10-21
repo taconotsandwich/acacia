@@ -153,6 +153,7 @@ acacia-physics3d = [
     "acacia-animation3d?/physics",
     "acacia-vfx?/physics-3d",
     "acacia-terrain-runtime?/physics-3d",
+    "acacia-water?/physics-3d",
 ]
 acacia-cloth = [
     "acacia-rendering3d",

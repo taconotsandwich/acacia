@@ -126,3 +126,10 @@ fn weighted_variance_scales_each_wave_by_its_weight() {
         "{upper} against {expected}"
     );
 }
+
+#[test]
+fn zero_wind_carries_no_wave_energy() {
+    let spectrum = WaveSpectrum::new(0.0, glam::Vec2::X, 100_000.0);
+    assert_eq!(spectrum.frequency_density(spectrum.peak_frequency()), 0.0);
+    assert_eq!(spectrum.height_variance(0.0, f32::INFINITY), 0.0);
+}

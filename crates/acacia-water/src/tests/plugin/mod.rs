@@ -32,23 +32,28 @@ fn water_at(app: &mut App, surface: WaterSurface, origin: Vec3) -> acacia_core::
 }
 
 #[test]
-fn the_plugin_registers_the_water_surface_component() {
+fn the_plugin_registers_the_water_components() {
     let mut app = App::new();
     app.add_plugin(WaterPlugin);
 
-    let type_id = ComponentTypeId::of::<WaterSurface>();
-    assert!(app.world.component_registry().get(type_id).is_some());
+    for type_id in [
+        ComponentTypeId::of::<WaterSurface>(),
+        ComponentTypeId::of::<Buoyancy>(),
+    ] {
+        assert!(app.world.component_registry().get(type_id).is_some());
+    }
     assert!(app.world.resource::<WaterSurfaces>().is_empty());
 }
 
 #[test]
-fn the_plugin_registers_the_water_surface_descriptor_when_nodes_load() {
+fn the_plugin_registers_the_water_descriptors_when_nodes_load() {
     let mut app = App::new();
     app.add_resource(NodeComponentRegistry::new());
     app.add_plugin(WaterPlugin);
 
     let registry = app.world.resource::<NodeComponentRegistry>();
     assert!(registry.get_by_name("WaterSurface").is_some());
+    assert!(registry.get_by_name("Buoyancy").is_some());
 }
 
 /// The waves stand where the fixed clock says at the start of each step,

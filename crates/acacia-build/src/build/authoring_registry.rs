@@ -213,6 +213,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
 
     register_owned(&mut registry, &mut owners, &["acacia-water"], |registry| {
         acacia_water::register_water_surface_descriptor(registry);
+        acacia_water::register_buoyancy_descriptor(registry);
     });
 
     AuthoringComponents { registry, owners }
