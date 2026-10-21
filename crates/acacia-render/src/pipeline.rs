@@ -348,6 +348,8 @@ impl Default for RenderPipeline {
     }
 }
 
+type KindPipelineInitializer = fn(&mut RenderPipeline);
+
 /// The pipeline of every baked renderer a camera may name, other than the one
 /// the live [`RenderPipeline`] was composed from, and of every camera kind
 /// that cannot draw through the live pipeline. A camera whose renderer has no
@@ -357,6 +359,7 @@ impl Default for RenderPipeline {
 pub struct CameraRenderers {
     pipelines: HashMap<AssetId, RenderPipeline>,
     kinds: HashMap<CameraSourceKind, RenderPipeline>,
+    initializers: HashMap<CameraSourceKind, Vec<KindPipelineInitializer>>,
     defaults: HashMap<CameraSourceKind, AssetId>,
 }
 
@@ -386,7 +389,29 @@ impl CameraRenderers {
         self.pipelines.get(&renderer)
     }
 
-    pub fn insert_kind(&mut self, kind: CameraSourceKind, pipeline: RenderPipeline) {
+    pub fn register_kind_initializer(
+        &mut self,
+        kind: CameraSourceKind,
+        initialize: fn(&mut RenderPipeline),
+    ) {
+        let initializers = self.initializers.entry(kind).or_default();
+        if !initializers
+            .iter()
+            .any(|&registered| std::ptr::fn_addr_eq(registered, initialize))
+        {
+            initializers.push(initialize);
+        }
+        if let Some(pipeline) = self.kinds.get_mut(&kind) {
+            initialize(pipeline);
+        }
+    }
+
+    pub fn insert_kind(&mut self, kind: CameraSourceKind, mut pipeline: RenderPipeline) {
+        if let Some(initializers) = self.initializers.get(&kind) {
+            for initialize in initializers {
+                initialize(&mut pipeline);
+            }
+        }
         self.kinds.insert(kind, pipeline);
     }
 

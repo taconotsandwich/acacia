@@ -329,3 +329,22 @@ fn move_feature_same_position_is_noop() {
     assert_eq!(info[0].id, "a");
     assert_eq!(info[1].id, "b");
 }
+
+#[test]
+fn kind_initializers_apply_to_existing_and_later_pipelines_once_per_registration() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static CALLS: AtomicUsize = AtomicUsize::new(0);
+    fn initialize(_pipeline: &mut RenderPipeline) {
+        CALLS.fetch_add(1, Ordering::SeqCst);
+    }
+    let mut renderers = CameraRenderers::default();
+    renderers.insert_kind(CameraSourceKind::Camera2D, RenderPipeline::new());
+    renderers.register_kind_initializer(CameraSourceKind::Camera2D, initialize);
+    assert_eq!(CALLS.load(Ordering::SeqCst), 1);
+    renderers.register_kind_initializer(CameraSourceKind::Camera2D, initialize);
+    assert_eq!(CALLS.load(Ordering::SeqCst), 2);
+    renderers.insert_kind(CameraSourceKind::Camera3D, RenderPipeline::new());
+    assert_eq!(CALLS.load(Ordering::SeqCst), 2);
+    renderers.insert_kind(CameraSourceKind::Camera2D, RenderPipeline::new());
+    assert_eq!(CALLS.load(Ordering::SeqCst), 3);
+}

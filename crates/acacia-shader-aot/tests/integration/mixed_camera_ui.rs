@@ -11,21 +11,23 @@ use acacia_ui_paint::{
 };
 
 use super::mixed_camera_jobs::{
-    bare_mixed_app_with, look_at_z0_from_z111, pixel, render, Pixel, FULL, TEAL, TEAL_PIXEL,
+    composed_mixed_app, look_at_z0_from_z111, pixel, render, Pixel, FULL, TEAL, TEAL_PIXEL,
 };
 
 mod formats;
 
 /// The mixed app of the camera job tests with UI, its Camera3D looking at
 /// z = 0 from z = 111, and the Camera3D.
-fn ui_app(gpu: &GpuDevice) -> (App, FrameTarget, Entity) {
-    let (mut app, target, camera3d) = bare_mixed_app_with(
+fn ui_app(gpu: &GpuDevice, camera2d_jobs: bool) -> (App, FrameTarget, Entity) {
+    let (mut app, target, camera3d) = composed_mixed_app(
         gpu,
         false,
         &[(
             "acacia-ui-paint",
             acacia_ui_paint::shader_registry::VARIANT_SETS,
         )],
+        camera2d_jobs,
+        1,
     );
     look_at_z0_from_z111(&mut app, camera3d);
     acacia_ui_paint::insert_ui_features(&mut app.world, "ldr");
@@ -115,7 +117,7 @@ fn ui_canvases_draw_in_the_jobs_of_the_cameras_that_show_them() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let (mut app, target, camera3d) = ui_app(&gpu);
+    let (mut app, target, camera3d) = ui_app(&gpu, true);
     let mut failures = Vec::new();
     let mut check = |app: &mut App, case: &str, xs: [u32; 2], want: [Pixel; 2]| {
         let pixels = render(app, &target, &gpu);
@@ -216,7 +218,7 @@ fn a_world_canvas_draws_only_for_the_cameras_that_see_its_layer() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let (mut app, target, camera3d) = ui_app(&gpu);
+    let (mut app, target, camera3d) = ui_app(&gpu, true);
     let mut failures = Vec::new();
     let mut check = |app: &mut App, case: &str, want: Pixel| {
         let pixels = render(app, &target, &gpu);
@@ -287,7 +289,7 @@ fn a_world_canvas_draws_in_the_viewport_of_a_camera2d() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let (mut app, target, camera3d) = ui_app(&gpu);
+    let (mut app, target, camera3d) = ui_app(&gpu, true);
     // A 16x16 canvas at the origin, on layer 3, which only the Camera2D sees.
     let node = app.world.spawn();
     app.world.add_component(node, GlobalTransform2D::default());
@@ -338,7 +340,7 @@ fn a_world_canvas_draws_in_each_half_of_a_split_screen() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let (mut app, target, left) = ui_app(&gpu);
+    let (mut app, target, left) = ui_app(&gpu, true);
     let half = |x| CameraViewport {
         x,
         width: 0.5,
@@ -395,7 +397,7 @@ fn the_screen_overlay_draws_under_the_immediate_overlay() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let (mut app, target, _) = ui_app(&gpu);
+    let (mut app, target, _) = ui_app(&gpu, true);
     show(&mut app, Canvas::Overlay, [64.0; 2], [0.0; 2], [64.0; 2]);
     // The Camera3D shows world x [-64, 0] at z = 0 on the left half.
     let [a, b, c, d] =
@@ -419,7 +421,7 @@ fn the_screen_overlay_covers_each_half_of_a_split_screen() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let (mut app, target, left) = ui_app(&gpu);
+    let (mut app, target, left) = ui_app(&gpu, true);
     let half = |x| CameraViewport {
         x,
         width: 0.5,
@@ -456,7 +458,7 @@ fn a_world_canvas_stays_in_a_camera2ds_viewport_when_that_camera_renders_first()
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let (mut app, target, camera3d) = ui_app(&gpu);
+    let (mut app, target, camera3d) = ui_app(&gpu, true);
     let node = app.world.spawn();
     app.world.add_component(node, GlobalTransform2D::default());
     show(
@@ -509,4 +511,49 @@ fn a_world_canvas_stays_in_a_camera2ds_viewport_when_that_camera_renders_first()
             "at x {x}, got {got:?}, want the camera background {want:?}"
         );
     }
+}
+
+#[test]
+fn a_camera2d_chain_created_after_ui_gets_its_world_canvas() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, target, camera3d) = ui_app(&gpu, false);
+    app.add_plugin(acacia_render2d::InterleavedCamera2DPlugin);
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .culling_mask = 0;
+    let camera2d = app.world.spawn();
+    app.world.add_component(
+        camera2d,
+        Camera2D {
+            priority: 1,
+            clear_mode: CameraClearMode::SolidColor as u8,
+            background_color: TEAL,
+            ..Default::default()
+        },
+    );
+    app.world
+        .add_component(camera2d, GlobalTransform2D::default());
+    let node = app.world.spawn();
+    app.world.add_component(node, GlobalTransform2D::default());
+    show(
+        &mut app,
+        Canvas::World(node),
+        [16.0; 2],
+        [0.0; 2],
+        [16.0; 2],
+    );
+    let pixels = render(&mut app, &target, &gpu);
+    let got = pixel(&pixels, 32);
+    assert!(
+        Pixel::Greenish.matches(got),
+        "got {got:?}, want the late chain's canvas green"
+    );
+    let got = pixel(&pixels, 16);
+    assert!(
+        TEAL_PIXEL.matches(got),
+        "got {got:?}, want its background outside the canvas"
+    );
 }

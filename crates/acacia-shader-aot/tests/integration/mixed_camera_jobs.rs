@@ -69,7 +69,7 @@ pub(super) fn bare_mixed_app_with(
 
 /// [`bare_mixed_app_with`], rendering each `Camera2D` as its own job only
 /// with `camera2d_jobs`, and drawing at `sample_count` samples per pixel.
-fn composed_mixed_app(
+pub(super) fn composed_mixed_app(
     gpu: &GpuDevice,
     lit: bool,
     registries: &[(&'static str, &'static [ShaderVariantSet])],

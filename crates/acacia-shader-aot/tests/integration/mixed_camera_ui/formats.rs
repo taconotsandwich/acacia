@@ -6,7 +6,7 @@ fn ui_draws_into_a_camera2ds_texture_of_another_format_than_the_window() {
         return;
     };
     for in_world in [true, false] {
-        let (mut app, _, camera3d) = ui_app(&gpu);
+        let (mut app, _, camera3d) = ui_app(&gpu, true);
         let window = acacia_render::FrameTargetDescriptor::new(
             acacia_render::FrameTargetKind::Swapchain,
             "ui_bgra_frame",
@@ -97,7 +97,7 @@ fn ui_follows_the_output_when_the_frame_target_changes_format() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let (mut app, _, _) = ui_app(&gpu);
+    let (mut app, _, _) = ui_app(&gpu, true);
     show(&mut app, Canvas::Overlay, [64.0; 2], [24.0; 2], [16.0; 2]);
     for format in [
         acacia_gpu::TextureFormat::Rgba8UnormSrgb,
