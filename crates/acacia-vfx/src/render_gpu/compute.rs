@@ -283,7 +283,10 @@ fn collect_frames(world: &mut World) -> Vec<EmitterFrame> {
     }
     #[cfg(feature = "particles2d")]
     {
-        let mask = vfx_camera_mask_2d(world);
+        let cameras = acacia_render2d::camera2d_render_jobs(world);
+        let mask = if cameras.is_empty() { u32::MAX } else {
+            cameras.iter().fold(0, |mask, camera| mask | camera.camera.culling_mask)
+        };
         collect_dimension::<GpuParticleSystem2D>(world, &mut cache, mask, &mut frames);
     }
     world.insert_resource(cache);

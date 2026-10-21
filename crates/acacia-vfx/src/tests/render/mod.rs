@@ -392,7 +392,7 @@ fn feature_ids_and_slots() {
         .produces()
         .contains(&PipelineSlot::Color(VFX_COLOR_TARGET.to_string())));
     assert!(f
-        .requires()
+        .produces()
         .contains(&PipelineSlot::Depth(VFX_DEPTH_TARGET.to_string())));
 }
 
@@ -418,9 +418,9 @@ fn feature_with_target_overrides_color_slot() {
     assert!(f
         .produces()
         .contains(&PipelineSlot::Color(VFX_HDR_COLOR_TARGET.to_string())));
-    // Depth requirement is unchanged regardless of color target.
+    // The feature ensures depth exists regardless of its color target.
     assert!(f
-        .requires()
+        .produces()
         .contains(&PipelineSlot::Depth(VFX_DEPTH_TARGET.to_string())));
 }
 

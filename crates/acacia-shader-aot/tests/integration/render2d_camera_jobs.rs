@@ -17,6 +17,7 @@ use super::render2d_frame::{texture, tilemap_app, SIZE};
 
 mod lighting;
 mod post_chain;
+mod vfx;
 
 const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 const TEAL: [f32; 4] = [0.0, 0.5, 1.0, 1.0];

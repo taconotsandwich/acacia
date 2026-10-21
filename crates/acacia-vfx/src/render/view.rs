@@ -66,9 +66,10 @@ fn create_default_white_texture(
 // View buffer (per-frame uniform + bind group)
 // ---------------------------------------------------------------------------
 
-/// GPU uniform buffers + bind groups for the active 3D and 2D cameras'
-/// view-projection and basis, streamed through idle copies.
+/// Uniform buffers for the particle passes' view-projection and basis.
+/// Rewritten for each output and recreated when their layout changes.
 pub struct VfxViewBuffer {
+    layout: acacia_gpu::api::BindGroupLayout,
     #[cfg(feature = "particles3d")]
     buffer_3d: acacia_gpu::StreamedBuffer,
     #[cfg(feature = "particles3d")]
@@ -103,6 +104,7 @@ impl VfxViewBuffer {
         #[cfg(feature = "particles2d")]
         let bind_group_2d = upload_view(gpu, &buffer_2d, layout, &VfxViewUniform::zeroed())?;
         Ok(Self {
+            layout: layout.clone(),
             #[cfg(feature = "particles3d")]
             buffer_3d,
             #[cfg(feature = "particles3d")]
@@ -175,7 +177,9 @@ pub(crate) fn vfx_camera_mask_3d(world: &World) -> u32 {
 /// there is none.
 #[cfg(feature = "particles2d")]
 pub(crate) fn vfx_camera_mask_2d(world: &World) -> u32 {
-    active_camera_2d(world).map_or(u32::MAX, |(camera, _)| camera.culling_mask)
+    active_camera_2d(world).map(|(camera, _)| camera.culling_mask)
+        .or_else(|| world.get_resource::<acacia_render::CurrentRenderCamera>().map(|_| 0))
+        .unwrap_or(u32::MAX)
 }
 
 /// The squared camera distance an emitter sorts by against other emitters, or
@@ -189,10 +193,15 @@ fn emitter_sort_depth(sorting: SortMode, emitter_pos: Vec3, camera_pos: Vec3) ->
     }
 }
 
-/// Pick the active 2D camera using the same priority and entity-index rule as
-/// the sprite renderer.
+/// The 2D view of this output, or the active camera outside output preparation.
 #[cfg(feature = "particles2d")]
 fn active_camera_2d(world: &World) -> Option<(Camera2D, Vec2)> {
+    if world.get_resource::<acacia_render::CurrentRenderCamera>().is_some() {
+        return match acacia_render2d::render2d_view(world) {
+            Some(acacia_render2d::Render2DView::Camera2D(camera)) => Some((camera.camera, camera.transform.position)),
+            _ => None,
+        };
+    }
     active_camera2d_with_transform(world).map(|(_, camera, transform)| (camera, transform.position))
 }
 
@@ -505,4 +514,12 @@ fn target_formats(
         settings.depth_format,
         settings.sample_count(),
     )
+}
+
+#[cfg(feature = "particles2d")]
+fn output_view_uniform_2d(world: &World) -> Option<VfxViewUniform> {
+    let (camera, position) = active_camera_2d(world)?;
+    let screen = acacia_render2d::camera2d_target_size(world, &camera);
+    let ppu = world.get_resource::<PixelsPerUnit>().as_deref().copied().unwrap_or_default();
+    Some(build_view_uniform_2d(&camera, position, &screen, &ppu))
 }

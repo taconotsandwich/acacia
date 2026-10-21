@@ -96,6 +96,8 @@ include!("render_gpu/readback.rs");
 include!("render_gpu/compute.rs");
 include!("render_gpu/schedule.rs");
 include!("render_gpu/encode.rs");
+#[cfg(feature = "particles2d")]
+include!("render_gpu/output_sort.rs");
 include!("render_gpu/collision.rs");
 include!("render_gpu/inspect.rs");
 

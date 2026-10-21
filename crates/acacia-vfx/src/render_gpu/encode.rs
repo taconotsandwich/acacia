@@ -75,7 +75,7 @@ fn run_frames(
     if let Err(error) = state
         .ring
         .upload(gpu)
-        .and_then(|()| bind_slots(gpu, state, &scripts))
+        .and_then(|()| bind_slots(gpu, state, scripts.iter().map(|script| script.id)))
     {
         tracing::warn!(%error, "failed to bind the GPU particle frame");
         return;
@@ -100,7 +100,7 @@ fn run_frames(
 fn bind_slots(
     gpu: &GpuDevice,
     state: &mut GpuParticleState,
-    scripts: &[SlotScript],
+    ids: impl IntoIterator<Item = GpuEmitterId>,
 ) -> Result<(), GpuError> {
     let shared = SlotBindings {
         layouts: &state.pipelines.layouts,
@@ -108,8 +108,8 @@ fn bind_slots(
         no_events: &state.no_events,
         no_mesh: &state.no_mesh,
     };
-    for script in scripts {
-        let Some(slot) = state.slots.get_mut(&script.id) else {
+    for id in ids {
+        let Some(slot) = state.slots.get_mut(&id) else {
             continue;
         };
         let mesh = slot
@@ -251,19 +251,28 @@ fn encode_sorts(
                 _ => continue,
             },
         };
-        let Some(group) = pool.groups().and_then(|groups| groups.sort.as_ref()) else {
-            continue;
-        };
-        let Some((&keys, passes)) = sort.offsets.split_first() else {
-            continue;
-        };
-        let count = pool.layout().sort_count();
-        dispatch(pass, &pipelines.sort_keys, group, keys, count);
-        for &offset in passes {
-            dispatch(pass, &pipelines.sort_step, group, offset, count);
-        }
-        dispatch(pass, &pipelines.sort_write, group, keys, count);
+        encode_pool_sort(pass, pipelines, pool, &sort.offsets);
     }
+}
+
+fn encode_pool_sort(
+    pass: &mut acacia_gpu::api::ComputePass<'_>,
+    pipelines: &VfxGpuPipelines,
+    pool: &PoolSlot,
+    offsets: &[u32],
+) {
+    let Some(group) = pool.groups.as_ref().and_then(|groups| groups.sort.as_ref()) else {
+        return;
+    };
+    let Some((&keys, passes)) = offsets.split_first() else {
+        return;
+    };
+    let count = pool.layout().sort_count();
+    dispatch(pass, &pipelines.sort_keys, group, keys, count);
+    for &offset in passes {
+        dispatch(pass, &pipelines.sort_step, group, offset, count);
+    }
+    dispatch(pass, &pipelines.sort_write, group, keys, count);
 }
 
 /// Encode and submit the frame, with an alive readback when one is due.

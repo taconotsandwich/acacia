@@ -214,8 +214,29 @@ impl Plugin for VfxRenderPlugin {
                 "VfxRenderPlugin: RenderPipeline resource missing; vfx render feature not registered"
             );
         }
+        if app
+            .world
+            .get_resource::<acacia_render::CameraRenderers>()
+            .is_none()
+        {
+            app.add_resource(acacia_render::CameraRenderers::default());
+        }
+        app.world
+            .resource_mut::<acacia_render::CameraRenderers>()
+            .register_kind_initializer(
+                acacia_render::CameraSourceKind::Camera2D,
+                insert_camera2d_vfx,
+            );
         // Includes the GPU executor (PreRender), a no-op without a GPU.
         register_vfx_render_systems(app);
+    }
+}
+
+fn insert_camera2d_vfx(pipeline: &mut RenderPipeline) {
+    use acacia_render::RenderFeature;
+    let feature = VfxBillboardFeature::new();
+    if !pipeline.has_feature(feature.id()) {
+        pipeline.add_feature(Box::new(feature));
     }
 }
 

@@ -6,10 +6,8 @@
 /// emitter's draw state, its particles, alive list and trail history, its
 /// program and its curve texture.
 ///
-/// `render_gpu` builds it once, and both each pool's draw bind group and
-/// the draw pipelines take that one layout: a bind group binds only to
-/// pipelines built from the layout it was created from, not to ones built
-/// from an equal copy.
+/// `render_gpu` builds each pool's draw bind group against a layout from
+/// this function. The renderer reuses that layout when it builds draw pipelines.
 pub(crate) fn gpu_emitter_bind_group_layout(
     gpu: &GpuDevice,
 ) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
@@ -52,6 +50,7 @@ pub(crate) fn gpu_emitter_bind_group_layout(
 /// The GPU particle draw pipelines: each draw shape once per blend mode.
 /// Built the first frame a GPU emitter draws.
 pub(crate) struct GpuDrawPipelines {
+    emitter_layout: acacia_gpu::api::BindGroupLayout,
     billboard: Vec<acacia_gpu::api::RenderPipeline>,
     #[cfg(feature = "particles3d")]
     mesh: Vec<acacia_gpu::api::RenderPipeline>,
@@ -65,7 +64,7 @@ impl GpuDrawPipelines {
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         inputs: &ParticlePipelineInputs<'_>,
-        emitter_bgl: &acacia_gpu::api::BindGroupLayout,
+        emitter_layout: &acacia_gpu::api::BindGroupLayout,
     ) -> Result<Self, ShaderError> {
         let package = shaders
             .package(&VariantKey::new("vfx_draw_gpu", BTreeSet::new()))?
@@ -80,7 +79,7 @@ impl GpuDrawPipelines {
                 Some(inputs.view_bgl),
                 Some(inputs.texture_bgl),
                 Some(inputs.draw_bgl),
-                Some(emitter_bgl),
+                Some(emitter_layout),
             ],
             immediate_size: 0,
         })?;
@@ -103,6 +102,7 @@ impl GpuDrawPipelines {
                 .collect::<Result<Vec<_>, _>>()
         };
         Ok(Self {
+            emitter_layout: emitter_layout.clone(),
             billboard: build("acacia.particles.gpu.billboard", "vs_billboard", &quad)?,
             #[cfg(feature = "particles3d")]
             mesh: build("acacia.particles.gpu.mesh", "vs_mesh", &mesh)?,
@@ -130,7 +130,7 @@ enum GpuPipelinesState {
     Unbuilt,
     Built(GpuDrawPipelines),
     /// The build failed (reported once); GPU emitters draw nothing.
-    Failed,
+    Failed(acacia_gpu::api::BindGroupLayout),
 }
 
 /// One GPU pool the pass draws this frame.
@@ -161,6 +161,7 @@ struct GpuStageView {
     key: fn(Entity) -> EmitterKey,
     sub_key: fn(Entity, u32) -> EmitterKey,
     camera: Vec3,
+    mask: u32,
 }
 
 /// Stage the GPU pools of `view`'s dimension that [`GpuDrawList`] published
@@ -171,7 +172,8 @@ fn stage_gpu_draws(world: &World, scratch: &mut VfxInstancePrepScratch, view: &G
     };
     let camera = view.camera;
     for item in &list.items {
-        if item.id.dimension != view.dimension {
+        if item.id.dimension != view.dimension
+            || !emitter_on_camera_layers(world, item.id.entity, view.mask) {
             continue;
         }
         let key = match item.sub {
@@ -197,15 +199,14 @@ fn stage_gpu_draws(world: &World, scratch: &mut VfxInstancePrepScratch, view: &G
 }
 
 impl VfxRenderResources {
-    /// Build the GPU draw pipelines the first time a GPU pool draws, against
-    /// the `@group(3)` layout `state` creates the pools' bind groups from.
-    fn ensure_gpu_pipelines(
-        &mut self,
-        gpu: &GpuDevice,
-        shaders: &ShaderLibrary,
-        state: &GpuParticleState,
-    ) {
-        if !matches!(self.gpu_pipelines, GpuPipelinesState::Unbuilt) {
+    /// Build the GPU draw pipelines the first time a GPU pool draws.
+    fn ensure_gpu_pipelines(&mut self, gpu: &GpuDevice, shaders: &ShaderLibrary, emitter_layout: &acacia_gpu::api::BindGroupLayout) {
+        let existing = match &self.gpu_pipelines {
+            GpuPipelinesState::Unbuilt => None,
+            GpuPipelinesState::Built(pipelines) => Some(&pipelines.emitter_layout),
+            GpuPipelinesState::Failed(layout) => Some(layout),
+        };
+        if existing == Some(emitter_layout) {
             return;
         }
         let inputs = ParticlePipelineInputs {
@@ -217,12 +218,11 @@ impl VfxRenderResources {
             depth_format: self.depth_format,
             sample_count: self.sample_count,
         };
-        let built = GpuDrawPipelines::new(gpu, shaders, &inputs, state.draw_layout());
-        self.gpu_pipelines = match built {
+        self.gpu_pipelines = match GpuDrawPipelines::new(gpu, shaders, &inputs, emitter_layout) {
             Ok(pipelines) => GpuPipelinesState::Built(pipelines),
             Err(error) => {
                 tracing::warn!(%error, "GPU particle draws are unavailable on this device");
-                GpuPipelinesState::Failed
+                GpuPipelinesState::Failed(emitter_layout.clone())
             }
         };
     }

@@ -124,56 +124,60 @@ pub(crate) fn emitter_lod_inputs_3d(
     )
 }
 
-/// The active 2D camera reduced to what the particle simulation needs: the
-/// world position LOD distances are measured from, and the world-space
-/// rectangle it covers.
+/// The camera views that can see a 2D emitter this frame.
 #[cfg(feature = "particles2d")]
 pub(crate) struct CameraView2D {
-    position: Vec2,
-    /// `None` when no [`ScreenSize`] is registered. The viewport is derived from
-    /// the screen resolution, and a defaulted `ScreenSize` is zero — which
-    /// [`viewport_rect`] widens to a single pixel, reporting every emitter in
-    /// the world off-screen. An unknown viewport must not cull.
-    viewport: Option<Rect2>,
+    views: Vec<(u32, Vec2, Option<Rect2>)>,
 }
 
 #[cfg(feature = "particles2d")]
 impl CameraView2D {
-    /// Resolve the camera 2D particle LOD and culling are measured against,
-    /// using the engine-wide active-2D-camera rule
-    /// ([`select_active_camera2d`]): highest priority wins, ties go to the lower
-    /// entity index.
     pub(crate) fn resolve(
         cameras: impl IntoIterator<Item = (Entity, Camera2D, GlobalTransform2D)>,
         screen: Option<&ScreenSize>,
         ppu: Option<&PixelsPerUnit>,
+        targets: Option<&acacia_gpu::RenderTextureRegistry>,
     ) -> Option<Self> {
-        let (_, camera, transform) = select_active_camera2d(cameras)?;
         let ppu = ppu.copied().unwrap_or_default();
-        Some(Self {
-            position: transform.position,
-            viewport: screen.map(|screen| viewport_rect(&camera, transform.position, screen, &ppu)),
-        })
+        let views: Vec<_> = cameras.into_iter().map(|(_, camera, transform)| {
+            let target = if camera.target_texture == 0 {
+                screen.copied()
+            } else {
+                // SAFETY: the camera names a slot; the registry checks its generation.
+                let handle: acacia_gpu::Handle<acacia_gpu::RenderTexture> = unsafe {
+                    acacia_gpu::Handle::from_bits(camera.target_texture)
+                };
+                targets.and_then(|targets| targets.get(handle))
+                    .map(|target| ScreenSize { width: target.width, height: target.height })
+            };
+            (camera.culling_mask, transform.position,
+                target.map(|size| viewport_rect(&camera, transform.position, &size, &ppu)))
+        }).collect();
+        (!views.is_empty()).then_some(Self { views })
     }
 }
 
-/// LOD distance and viewport visibility for one 2D emitter whose bounding
-/// circle is `center` (its world position) with `radius` (see
-/// [`emitter_bounding_radius`]).
 #[cfg(feature = "particles2d")]
 pub(crate) fn emitter_lod_inputs_2d(
     view: Option<&CameraView2D>,
     center: Vec2,
     radius: f32,
+    layers: u32,
 ) -> (Option<f32>, bool) {
     let Some(view) = view else {
         return NO_CAMERA;
     };
-    let visible = match view.viewport {
-        Some(viewport) => circle_overlaps_rect(&viewport, center, radius),
-        None => true,
-    };
-    (Some((center - view.position).length()), visible)
+    let mut distance: Option<f32> = None;
+    let mut visible = false;
+    for (mask, position, viewport) in &view.views {
+        if mask & layers == 0 {
+            continue;
+        }
+        let candidate = center.distance(*position);
+        distance = Some(distance.map_or(candidate, |current| current.min(candidate)));
+        visible |= viewport.as_ref().is_none_or(|rect| circle_overlaps_rect(rect, center, radius));
+    }
+    (distance, visible)
 }
 
 /// Whether the circle `(center, radius)` overlaps `rect`, by measuring the
