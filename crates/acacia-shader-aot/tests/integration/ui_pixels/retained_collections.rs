@@ -270,11 +270,15 @@ fn retained_collection_layout_preserves_streamed_pixels_without_rebuilding_the_c
         }
         let expected = fresh.pixels(&gpu);
         assert!(expected
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .any(|pixel| pixel[..3].iter().any(|&channel| channel != 0)));
         let changed = actual
-            .chunks_exact(4)
-            .zip(expected.chunks_exact(4))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(expected.as_chunks::<4>().0)
             .filter(|(actual, expected)| actual != expected)
             .count();
         assert!(
