@@ -1,13 +1,17 @@
 //! A terrain drawing into the image of a Camera3D.
 
-use std::f32::consts::FRAC_PI_2;
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_6};
 
 use acacia_app::App;
+use acacia_core::AssetId;
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::DirectionalLight3D;
+use acacia_material::{MaterialStore, PbrMaterial};
+use acacia_mesh::primitives::cube_mesh;
 use acacia_render::RenderPipeline;
+use acacia_render3d::{MaterialId, MeshFilter3D, MeshRenderer3D};
 use acacia_shader::ShaderVariantSet;
 use acacia_terrain::tile_loader::rebuild_derived_tile_data;
 use acacia_terrain::{
@@ -173,6 +177,49 @@ fn a_terrain_draws_into_the_g_buffer_the_same_under_4x_multisampling() {
     check_same_under_4x(&gpu, &glowing_blue(), &[], TERRAIN, want);
 }
 
+/// A flat PBR floor, its top where the [`TERRAIN`] lies, in the grey,
+/// roughness and metalness the terrain draws with no layers.
+const GREY_FLOOR: Extra = Extra {
+    registries: &[],
+    setup: add_grey_floor,
+};
+
+fn add_grey_floor(app: &mut App) {
+    let material = MaterialId(AssetId::new());
+    app.world.resource_mut::<MaterialStore>().insert(
+        material,
+        PbrMaterial {
+            base_color: [0.5, 0.5, 0.5, 1.0],
+            metallic: 0.0,
+            roughness: 0.5,
+            ..Default::default()
+        },
+    );
+    let floor = app.world.spawn();
+    app.world.add_component(
+        floor,
+        MeshFilter3D {
+            mesh: loaded(cube_mesh()),
+            lod_meshes: Vec::new(),
+        },
+    );
+    app.world.add_component(
+        floor,
+        MeshRenderer3D {
+            material,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(
+        floor,
+        GlobalTransform3D {
+            position: Vec3::new(0.0, -50.5, 0.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::new(TILE_SIZE, 1.0, TILE_SIZE),
+        },
+    );
+}
+
 /// The pixel [`below_middle`] the camera of a [`world_space_app`] with
 /// `extra` draws, lit by a directional light turned by `rotation` from
 /// shining along +z.
@@ -210,4 +257,25 @@ fn a_camera3d_draws_the_terrain_below_it_lit_by_the_deferred_path() {
         r.abs_diff(g) <= 1 && g.abs_diff(b) <= 1 && a == 255 && r >= 64,
         "got {got:?}, want a lit opaque grey"
     );
+}
+
+/// The deferred path lights the terrain as it lights a mesh of the same
+/// surface in the same place, from above and from low across it.
+#[test]
+fn the_deferred_path_lights_the_terrain_as_a_mesh_of_its_surface() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for (rotation, light) in [
+        (FRAC_PI_2, "straight down"),
+        (FRAC_PI_6, "30 degrees above the horizon"),
+    ] {
+        let rotation = Quat::from_rotation_x(rotation);
+        let terrain = lit_below_middle(&gpu, TERRAIN, rotation);
+        let floor = lit_below_middle(&gpu, GREY_FLOOR, rotation);
+        assert!(
+            terrain.iter().zip(floor).all(|(t, f)| t.abs_diff(f) <= 2),
+            "lit {light}, got {terrain:?}, want the floor's {floor:?}"
+        );
+    }
 }

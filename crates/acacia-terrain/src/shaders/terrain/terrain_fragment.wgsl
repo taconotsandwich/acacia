@@ -373,7 +373,10 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
     let metallic = 0.0;
 
     var out: GBufferOutput;
-    out.normal = vec4<f32>(world_normal * 0.5 + vec3<f32>(0.5, 0.5, 0.5), 1.0);
+    // The world normal itself, and no occlusion, as the material G-buffer pass
+    // writes them: the float target holds a signed normal, which the passes
+    // that read the G-buffer take as it is.
+    out.normal = vec4<f32>(world_normal, 1.0);
     out.metallic_roughness = vec2<f32>(metallic, roughness);
     out.emissive = vec4<f32>(0.0, 0.0, 0.0, in.clip_position.z);
 
