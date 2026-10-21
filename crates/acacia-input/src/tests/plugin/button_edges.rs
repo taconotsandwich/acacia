@@ -41,7 +41,7 @@ fn button_phases(input: &InputResource) -> Vec<crate::types::ActionPhase> {
 
 #[test]
 fn quick_button_click_keeps_both_edges_and_released_snapshot() {
-    use crate::types::ActionPhase::{Canceled, Started};
+    use crate::types::ActionPhase::{Canceled, Performed, Started};
     for path in ["Keyboard/Space", "Mouse/LeftButton", "Gamepad/South"] {
         let mut input = button_resource(path, "");
         poll_button_events(
@@ -52,7 +52,11 @@ fn quick_button_click_keeps_both_edges_and_released_snapshot() {
             ],
         );
         let action = ActionId(input.interner.lookup("Gameplay/Click").unwrap());
-        assert_eq!(button_phases(&input), vec![Started, Canceled], "{path}");
+        assert_eq!(
+            button_phases(&input),
+            vec![Started, Performed, Canceled],
+            "{path}"
+        );
         assert!(input
             .intent_log
             .was_pressed_this_frame(action, input.frame, None));
@@ -67,7 +71,7 @@ fn quick_button_click_keeps_both_edges_and_released_snapshot() {
                 .iter()
                 .map(|state| state.phase)
                 .collect::<Vec<_>>(),
-            vec![Started, Canceled]
+            vec![Started, Performed, Canceled]
         );
         let mut replayed = crate::intent_log::IntentLog::new(16);
         crate::snapshot::inject(frame, &mut replayed);
@@ -100,7 +104,7 @@ fn repeated_clicks_and_release_press_keep_provider_order() {
     );
     assert_eq!(
         button_phases(&input),
-        vec![Started, Canceled, Started, Canceled, Started]
+        vec![Started, Performed, Canceled, Started, Performed, Canceled, Started, Performed]
     );
     poll_button_events(
         &mut input,
@@ -109,9 +113,9 @@ fn repeated_clicks_and_release_press_keep_provider_order() {
             .map(|pressed| make_event(path, ActionValue::Bool(pressed)))
             .collect(),
     );
-    assert_eq!(button_phases(&input), vec![Canceled, Started]);
+    assert_eq!(button_phases(&input), vec![Canceled, Started, Performed]);
     poll_button_events(&mut input, vec![]);
-    assert_eq!(button_phases(&input), vec![Performed]);
+    assert!(button_phases(&input).is_empty());
 }
 
 #[test]
@@ -134,7 +138,7 @@ fn quick_tap_runs_interaction_without_inventing_hold_time() {
 #[test]
 fn quick_chords_respect_modifier_order_in_the_event_stream() {
     use crate::mapping::{BindingSource, CompositeBinding};
-    use crate::types::ActionPhase::{Canceled, Started};
+    use crate::types::ActionPhase::{Canceled, Performed, Started};
     let mut input = button_resource("Mouse/LeftButton", "");
     let action = ActionId(input.interner.lookup("Gameplay/Click").unwrap());
     input
@@ -169,7 +173,7 @@ fn quick_chords_respect_modifier_order_in_the_event_stream() {
             make_event("Keyboard/LeftCtrl", ActionValue::Bool(false)),
         ],
     );
-    assert_eq!(button_phases(&input), vec![Started, Canceled]);
+    assert_eq!(button_phases(&input), vec![Started, Performed, Canceled]);
 }
 
 #[test]

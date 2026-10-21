@@ -40,9 +40,9 @@ path = "XRController/Left/Joint"
 "#;
 
 pub(in crate::scenario) const JUMP_PHASE_SEQUENCE: &str =
-    "frame1=Waiting, frame2=Started, frame3=Performed, frame4=Canceled, frame5=Waiting";
+    "frame1=Waiting, frame2=Performed, frame3=Performed, frame4=Canceled, frame5=Waiting";
 pub(in crate::scenario) const JUMP_EVENT_SEQUENCE: &str =
-    "frames=[2,3,4] with exact reviewed Started, Performed, and Canceled values";
+    "frames=[2,2,4] with exact reviewed Started, Performed, and Canceled values";
 pub(in crate::scenario) const UNRELATED_PHASE_SEQUENCE: &str = "Waiting on frames 1,2,3,4,5";
 pub(in crate::scenario) const MALFORMED_PROJECTION_UNCHANGED: &str =
     "devices, raw controls, actions, and pending events equal the recorded pre-submit projection, and the frame advanced by one";
@@ -136,34 +136,32 @@ pub(in crate::scenario) fn drive_and_project(
         .collect();
     Ok(RoutingFrameProjection {
         frame: snapshot.frame,
-        jump: snapshot_action(snapshot, jump)?,
-        unrelated: snapshot_action(snapshot, unrelated)?,
+        jump: action_projection(input, jump),
+        unrelated: action_projection(input, unrelated),
         events,
     })
 }
 
 pub(in crate::scenario) fn reviewed_routing_projection() -> Vec<RoutingFrameProjection> {
     vec![
-        routing_frame(1, ReviewedPhase::Waiting, false, None),
+        routing_frame(1, ReviewedPhase::Waiting, false, &[]),
         routing_frame(
             2,
-            ReviewedPhase::Started,
-            true,
-            Some((ReviewedPhase::Started, true)),
-        ),
-        routing_frame(
-            3,
             ReviewedPhase::Performed,
             true,
-            Some((ReviewedPhase::Performed, true)),
+            &[
+                (ReviewedPhase::Started, true),
+                (ReviewedPhase::Performed, true),
+            ],
         ),
+        routing_frame(3, ReviewedPhase::Performed, true, &[]),
         routing_frame(
             4,
             ReviewedPhase::Canceled,
             false,
-            Some((ReviewedPhase::Canceled, false)),
+            &[(ReviewedPhase::Canceled, false)],
         ),
-        routing_frame(5, ReviewedPhase::Waiting, false, None),
+        routing_frame(5, ReviewedPhase::Waiting, false, &[]),
     ]
 }
 
@@ -228,28 +226,27 @@ pub(in crate::scenario) fn unrelated_event_count(actual: &[RoutingFrameProjectio
     u64::try_from(count).expect("reviewed input event count fits u64")
 }
 
-fn snapshot_action(snapshot: &FrameInput, action: ActionId) -> Result<ActionProjection, String> {
-    let state = snapshot
-        .actions
+fn action_projection(input: &InputResource, action: ActionId) -> ActionProjection {
+    let actuated = input.intent_log.is_pressed(action, None);
+    let phase = input
+        .pending_action_events
         .iter()
-        .find(|state| state.action_id == action)
-        .ok_or_else(|| {
-            format!(
-                "reviewed frame {} has no action state for ID {}",
-                snapshot.frame, action.0
-            )
-        })?;
-    Ok(ActionProjection {
-        phase: state.phase.into(),
-        actuated: state.value.as_bool(),
-    })
+        .rev()
+        .find(|event| event.action_id == action)
+        .map(|event| event.phase.into())
+        .unwrap_or(if actuated {
+            ReviewedPhase::Performed
+        } else {
+            ReviewedPhase::Waiting
+        });
+    ActionProjection { phase, actuated }
 }
 
 fn routing_frame(
     frame: u64,
     jump_phase: ReviewedPhase,
     jump_actuated: bool,
-    event: Option<(ReviewedPhase, bool)>,
+    events: &[(ReviewedPhase, bool)],
 ) -> RoutingFrameProjection {
     RoutingFrameProjection {
         frame,
@@ -261,16 +258,15 @@ fn routing_frame(
             phase: ReviewedPhase::Waiting,
             actuated: false,
         },
-        events: event
-            .map(|(phase, actuated)| {
-                vec![ActionEventProjection {
-                    action: ReviewedAction::Jump,
-                    phase,
-                    actuated,
-                    frame,
-                }]
+        events: events
+            .iter()
+            .map(|&(phase, actuated)| ActionEventProjection {
+                action: ReviewedAction::Jump,
+                phase,
+                actuated,
+                frame,
             })
-            .unwrap_or_default(),
+            .collect(),
     }
 }
 

@@ -110,7 +110,15 @@ fn is_consumed(intent: &ActionIntent, consumer_bit: Option<u8>) -> bool {
     }
 }
 
+struct LiveActionValue {
+    value: ActionValue,
+    actuated: bool,
+    frame: u64,
+    consumed: u64,
+}
+
 pub struct IntentLog {
+    live_values: HashMap<ActionId, LiveActionValue>,
     rings: HashMap<ActionId, IntentRing>,
     default_capacity: usize,
 }
@@ -118,12 +126,22 @@ pub struct IntentLog {
 impl IntentLog {
     pub fn new(capacity: usize) -> Self {
         Self {
+            live_values: HashMap::default(),
             rings: HashMap::default(),
             default_capacity: capacity,
         }
     }
 
     pub fn push(&mut self, intent: ActionIntent) {
+        self.live_values.insert(
+            intent.action_id,
+            LiveActionValue {
+                value: intent.value.clone(),
+                actuated: matches!(intent.phase, ActionPhase::Started | ActionPhase::Performed),
+                frame: intent.frame,
+                consumed: intent.consumed,
+            },
+        );
         let cap = self.default_capacity;
         self.rings
             .entry(intent.action_id)
@@ -174,27 +192,40 @@ impl IntentLog {
     }
 
     pub fn is_pressed(&self, action_id: ActionId, consumer_bit: Option<u8>) -> bool {
-        let Some(ring) = self.rings.get(&action_id) else {
-            return false;
-        };
-        let Some(entry) = ring.get_newest() else {
-            return false;
-        };
-        let active = entry.phase == ActionPhase::Started || entry.phase == ActionPhase::Performed;
-        active && !is_consumed(entry, consumer_bit)
+        self.live_values.get(&action_id).is_some_and(|state| {
+            state.actuated && consumer_bit.is_none_or(|bit| state.consumed & (1u64 << bit) == 0)
+        })
     }
 
     pub fn current_value(&self, action_id: ActionId, consumer_bit: Option<u8>) -> ActionValue {
-        let Some(ring) = self.rings.get(&action_id) else {
-            return ActionValue::default();
-        };
-        let Some(entry) = ring.get_newest() else {
-            return ActionValue::default();
-        };
-        if is_consumed(entry, consumer_bit) {
-            return ActionValue::default();
-        }
-        entry.value.clone()
+        self.live_values
+            .get(&action_id)
+            .filter(|state| consumer_bit.is_none_or(|bit| state.consumed & (1u64 << bit) == 0))
+            .map(|state| state.value.clone())
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn set_current_value(
+        &mut self,
+        action_id: ActionId,
+        value: ActionValue,
+        actuated: bool,
+        frame: u64,
+    ) {
+        let consumed = self
+            .live_values
+            .get(&action_id)
+            .filter(|state| state.frame == frame)
+            .map_or(0, |state| state.consumed);
+        self.live_values.insert(
+            action_id,
+            LiveActionValue {
+                actuated,
+                value,
+                frame,
+                consumed,
+            },
+        );
     }
 
     pub fn was_performed_within(
@@ -307,6 +338,13 @@ impl IntentLog {
     }
 
     pub fn consume(&mut self, action_id: ActionId, frame: u64, consumer_bit: u8) {
+        if let Some(state) = self
+            .live_values
+            .get_mut(&action_id)
+            .filter(|state| state.frame == frame)
+        {
+            state.consumed |= 1u64 << consumer_bit;
+        }
         let Some(ring) = self.rings.get_mut(&action_id) else {
             return;
         };

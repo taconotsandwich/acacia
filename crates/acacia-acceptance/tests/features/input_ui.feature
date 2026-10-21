@@ -8,7 +8,7 @@ Feature: Runtime input and semantic UI
   Scenario: Space routes only to Jump on the reviewed input frames
     Given Space is bound to Jump, Enter is bound to Unrelated, and input state is neutral
     When I drive neutral, Space press, Space held, Space release, and neutral across frames 1 through 5
-    Then Jump phases are exactly Waiting, Started, Performed, Canceled, and Waiting
+    Then Jump phases are exactly Waiting, Performed, Performed, Canceled, and Waiting
     And Jump emits events exactly on frames 2, 3, and 4 with the reviewed values
     And Unrelated remains Waiting and emits no event on every frame
 

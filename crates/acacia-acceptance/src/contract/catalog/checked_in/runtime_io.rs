@@ -257,11 +257,11 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             observations: &[
                 text(
                     "jump.phase-sequence",
-                    "frame1=Waiting, frame2=Started, frame3=Performed, frame4=Canceled, frame5=Waiting",
+                    "frame1=Waiting, frame2=Performed, frame3=Performed, frame4=Canceled, frame5=Waiting",
                 ),
                 text(
                     "jump.event-sequence",
-                    "frames=[2,3,4] with exact reviewed Started, Performed, and Canceled values",
+                    "frames=[2,2,4] with exact reviewed Started, Performed, and Canceled values",
                 ),
                 text(
                     "unrelated.phase-sequence",

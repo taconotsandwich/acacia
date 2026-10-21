@@ -20,7 +20,7 @@ fn drive_reviewed_frames(world: &mut AcceptanceWorld) {
     );
 }
 
-#[cucumber::then("Jump phases are exactly Waiting, Started, Performed, Canceled, and Waiting")]
+#[cucumber::then("Jump phases are exactly Waiting, Performed, Performed, Canceled, and Waiting")]
 fn jump_phases(world: &mut AcceptanceWorld) {
     crate::steps::require_reviewed_step(
         world.record_reviewed_input_then(ReviewedInputAssertion::JumpPhases),

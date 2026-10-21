@@ -7,6 +7,8 @@ include!("retained_changes.rs");
 include!("actions.rs");
 include!("button_edges.rs");
 include!("poll.rs");
+include!("accessibility.rs");
+include!("phases.rs");
 include!("winning_binding.rs");
 include!("history.rs");
 

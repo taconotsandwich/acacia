@@ -233,7 +233,7 @@
     }
 
     #[test]
-    fn phase_transition_nonzero_to_nonzero_is_performed() {
+    fn phase_transition_nonzero_to_nonzero_keeps_live_value_without_a_phase() {
         let mut interner = ControlPathInterner::new();
         let id = interner.intern("Keyboard/Space");
 
@@ -288,8 +288,8 @@
         );
 
         let history = log.read_history(action_id, 2.0, 1.0);
-        assert!(!history.is_empty());
-        assert_eq!(history[0].phase, ActionPhase::Performed);
+        assert!(history.is_empty());
+        assert_eq!(log.current_value(action_id, None), ActionValue::Bool(true));
     }
 
     #[test]

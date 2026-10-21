@@ -503,43 +503,19 @@ fn input_fifo_ordering() {
 
     let history = input.intent_log.read_history(jump_id, input.time, 10.0);
 
-    // read_history returns oldest-to-newest (chronological), so index 0 is the
-    // initial press, index 1 is the release, index 2 is the re-press.
     assert_eq!(
-        history.len(),
-        3,
-        "expected 3 intent entries, got {}",
-        history.len()
-    );
-
-    assert_eq!(
-        history[0].frame, frame_press,
-        "oldest entry must be the initial press frame"
-    );
-    assert_eq!(
-        history[0].phase,
-        ActionPhase::Started,
-        "initial press must have phase Started"
-    );
-
-    assert_eq!(
-        history[1].frame, frame_release,
-        "second entry must be the release frame"
-    );
-    assert_eq!(
-        history[1].phase,
-        ActionPhase::Canceled,
-        "release must have phase Canceled"
-    );
-
-    assert_eq!(
-        history[2].frame, frame_repress,
-        "newest entry must be the re-press frame"
-    );
-    assert_eq!(
-        history[2].phase,
-        ActionPhase::Started,
-        "re-press must have phase Started"
+        history
+            .iter()
+            .map(|intent| (intent.phase, intent.frame))
+            .collect::<Vec<_>>(),
+        vec![
+            (ActionPhase::Started, frame_press),
+            (ActionPhase::Performed, frame_press),
+            (ActionPhase::Canceled, frame_release),
+            (ActionPhase::Started, frame_repress),
+            (ActionPhase::Performed, frame_repress),
+        ],
+        "phase events retain their order, including performance on each press"
     );
 
     // Frames must be strictly increasing in chronological order.

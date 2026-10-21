@@ -18,7 +18,7 @@ expression: stable
         value: Bool(
             true,
         ),
-        frame: 2,
+        frame: 1,
         consumed: 0,
     },
     StableIntent {
@@ -33,6 +33,15 @@ expression: stable
     StableIntent {
         action_name: "Jump",
         phase: Started,
+        value: Bool(
+            true,
+        ),
+        frame: 4,
+        consumed: 0,
+    },
+    StableIntent {
+        action_name: "Jump",
+        phase: Performed,
         value: Bool(
             true,
         ),

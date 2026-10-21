@@ -81,32 +81,22 @@ fn action_event_emitted_on_release() {
 }
 
 #[test]
-fn action_event_performed_on_hold() {
+fn held_action_does_not_repeat_performed() {
     let mut res = setup_action_event_resource();
     let jump_id = ActionId(res.interner.lookup("Gameplay/Jump").unwrap());
-
-    // Press
     tick_resource(
         &mut res,
         vec![make_event("Keyboard/Space", ActionValue::Bool(true))],
     );
-    assert_eq!(
-        res.pending_action_events
-            .iter()
-            .find(|e| e.action_id == jump_id)
-            .unwrap()
-            .phase,
-        crate::types::ActionPhase::Started
-    );
-
-    // Hold (no new events, key stays held)
+    assert!(res
+        .intent_log
+        .was_performed_this_frame(jump_id, res.frame, None));
     tick_resource(&mut res, vec![]);
-    let evt = res
-        .pending_action_events
-        .iter()
-        .find(|e| e.action_id == jump_id)
-        .expect("Should emit Performed on hold frame");
-    assert_eq!(evt.phase, crate::types::ActionPhase::Performed);
+    assert!(res.pending_action_events.is_empty());
+    assert!(!res
+        .intent_log
+        .was_performed_this_frame(jump_id, res.frame, None));
+    assert!(res.intent_log.is_pressed(jump_id, None));
 }
 
 #[test]
@@ -135,15 +125,8 @@ fn action_events_cleared_between_frames() {
         "Should have events after press"
     );
 
-    // Next frame with no new input still has Performed (key held)
     tick_resource(&mut res, vec![]);
-    // Verify the events from this frame are only for this frame, not carryover
-    for evt in &res.pending_action_events {
-        assert_eq!(
-            evt.frame, res.frame,
-            "All events should belong to the current frame"
-        );
-    }
+    assert!(res.pending_action_events.is_empty());
 }
 
 #[test]

@@ -58,7 +58,10 @@ fn mapped_navigation(fixture: &mut Fixture) {
         modal: false,
     });
 
-    assert_eq!(poll_and_route(fixture, Some(true)), ActionPhase::Started);
+    assert_eq!(
+        poll_and_route(fixture, Some(true)),
+        Some(ActionPhase::Started)
+    );
     let first = fixture.handle("first");
     assert_eq!(
         fixture.state().focused_node,
@@ -75,7 +78,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
         1
     );
     fixture.frame(&[]);
-    assert_eq!(poll_and_route(fixture, None), ActionPhase::Performed);
+    assert_eq!(poll_and_route(fixture, None), None);
     assert_eq!(
         fixture.state().focused_node,
         Some(fixture.state().resolve(first).unwrap())
@@ -84,7 +87,10 @@ fn mapped_navigation(fixture: &mut Fixture) {
         .actions()
         .iter()
         .any(|record| record.event.kind == UiActionKind::Focus));
-    assert_eq!(poll_and_route(fixture, Some(false)), ActionPhase::Canceled);
+    assert_eq!(
+        poll_and_route(fixture, Some(false)),
+        Some(ActionPhase::Canceled)
+    );
     assert_eq!(
         fixture.state().focused_node,
         Some(fixture.state().resolve(first).unwrap())
@@ -103,7 +109,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
     fixture.assert_primary_untouched();
 }
 
-fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> ActionPhase {
+fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> Option<ActionPhase> {
     let input = fixture.app.world.resource_mut::<InputResource>();
     let mut provider = MockProvider::with_devices(vec![DeviceInfo {
         id: GAMEPAD,
@@ -124,8 +130,7 @@ fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> ActionPhase {
     let action = input
         .pending_action_events
         .iter()
-        .find(|event| event.action_id == NAVIGATE_UP)
-        .unwrap();
+        .find(|event| event.action_id == NAVIGATE_UP)?;
     let phase = action.phase;
     assert_eq!(
         action.value,
@@ -152,5 +157,5 @@ fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> ActionPhase {
         assert_eq!(moved, Some(state.element_handle("first").unwrap()));
         fixture.app.world.insert_resource(stream);
     }
-    phase
+    Some(phase)
 }
