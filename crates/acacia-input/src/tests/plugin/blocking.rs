@@ -43,8 +43,8 @@ fn bound_controls_blocking_hides_only_shared_controls() {
             blocking: crate::InputBlocking::BoundControls,
         })
         .expect("input context should fit");
-    let jump = ActionId(input.interner.lookup("Gameplay/Jump").unwrap());
-    let submit = ActionId(input.interner.lookup("Menu/Submit").unwrap());
+    let jump = input.action_maps.action_id("Gameplay/Jump").unwrap();
+    let submit = input.action_maps.action_id("Menu/Submit").unwrap();
     input.drive_keyboard_held(&["Space"]);
     input.resolve_current_raw_state(0.125);
     assert!(input.intent_log.is_pressed(submit));
@@ -66,7 +66,7 @@ fn blocking_masks_individual_composite_parts_before_processors() {
             blocking: crate::InputBlocking::BoundControls,
         })
         .expect("input context should fit");
-    let movement = ActionId(input.interner.lookup("Gameplay/Move").unwrap());
+    let movement = input.action_maps.action_id("Gameplay/Move").unwrap();
     input.drive_keyboard_held(&["W", "D"]);
     input.resolve_current_raw_state(0.125);
     assert_eq!(
@@ -87,9 +87,9 @@ fn all_blocking_hides_every_lower_action_at_equal_priority() {
             blocking: crate::InputBlocking::All,
         })
         .expect("input context should fit");
-    let jump = ActionId(input.interner.lookup("Gameplay/Jump").unwrap());
-    let movement = ActionId(input.interner.lookup("Gameplay/Move").unwrap());
-    let submit = ActionId(input.interner.lookup("Menu/Submit").unwrap());
+    let jump = input.action_maps.action_id("Gameplay/Jump").unwrap();
+    let movement = input.action_maps.action_id("Gameplay/Move").unwrap();
+    let submit = input.action_maps.action_id("Menu/Submit").unwrap();
     input.drive_keyboard_held(&["Space", "Enter", "W"]);
     input.resolve_current_raw_state(0.125);
     assert!(input.intent_log.is_pressed(submit));

@@ -1,7 +1,7 @@
 #[test]
 fn action_event_emitted_on_press() {
     let mut res = setup_action_event_resource();
-    let jump_id = ActionId(res.interner.lookup("Gameplay/Jump").unwrap());
+    let jump_id = res.action_maps.action_id("Gameplay/Jump").unwrap();
 
     tick_resource(
         &mut res,
@@ -25,7 +25,7 @@ fn action_event_emitted_on_press() {
 #[test]
 fn resolve_current_raw_state_resolves_virtual_raw_actions() {
     let mut res = setup_action_event_resource();
-    let jump_id = ActionId(res.interner.lookup("Gameplay/Jump").unwrap());
+    let jump_id = res.action_maps.action_id("Gameplay/Jump").unwrap();
 
     res.raw_state.begin_frame();
     process_raw_event(
@@ -54,7 +54,7 @@ fn resolve_current_raw_state_resolves_virtual_raw_actions() {
 #[test]
 fn action_event_emitted_on_release() {
     let mut res = setup_action_event_resource();
-    let jump_id = ActionId(res.interner.lookup("Gameplay/Jump").unwrap());
+    let jump_id = res.action_maps.action_id("Gameplay/Jump").unwrap();
 
     // Press
     tick_resource(
@@ -80,7 +80,7 @@ fn action_event_emitted_on_release() {
 #[test]
 fn held_action_does_not_repeat_performed() {
     let mut res = setup_action_event_resource();
-    let jump_id = ActionId(res.interner.lookup("Gameplay/Jump").unwrap());
+    let jump_id = res.action_maps.action_id("Gameplay/Jump").unwrap();
     tick_resource(
         &mut res,
         vec![make_event("Keyboard/Space", ActionValue::Bool(true))],

@@ -239,7 +239,7 @@ fn input_frame_owns_configured_resource_and_fixed_clock_readback() {
         .configure_from_toml(INPUT_CONFIG)
         .unwrap();
     let resource = scope.input_frame().unwrap().resource().unwrap();
-    assert!(resource.interner.lookup("Gameplay/Jump").is_some());
+    assert!(resource.action_maps.action_id("Gameplay/Jump").is_some());
     assert_eq!(
         scope.input_frame().unwrap().delta_seconds().to_bits(),
         f64::from(1.0_f32 / 60.0).to_bits()

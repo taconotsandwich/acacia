@@ -42,7 +42,7 @@ pub use acacia_input_core::{control_path, cursor, hash, pointer, provider, raw, 
 pub use context::{
     ContextStack, InputBlocking, InputContext, InputContextDescriptor, InputContextError,
 };
-pub use control_path::{ActionId, ControlId, ControlPathInterner, DeviceId};
+pub use control_path::{ActionId, ControlId, ControlPathInterner, DeviceId, MapId};
 pub use cursor::{CursorLockMode, CursorMode, CursorState};
 #[cfg(feature = "action-maps")]
 pub use intent_log::{ActionIntent, IntentLog};

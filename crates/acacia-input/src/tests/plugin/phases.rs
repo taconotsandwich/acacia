@@ -25,7 +25,7 @@ fn press_and_release_in_one_frame_start_perform_and_cancel() {
         ],
     );
     assert_eq!(button_phases(&input), vec![Started, Performed, Canceled]);
-    let action = ActionId(input.interner.lookup("Gameplay/Click").unwrap());
+    let action = input.action_maps.action_id("Gameplay/Click").unwrap();
     assert!(!input.intent_log.is_pressed(action));
 }
 
@@ -44,7 +44,7 @@ fn vector2_performs_once_when_it_leaves_zero() {
         vec![make_event(path, ActionValue::Vector2([0.8, 0.0]))],
     );
     assert!(button_phases(&input).is_empty());
-    let action = ActionId(input.interner.lookup("Gameplay/Move").unwrap());
+    let action = input.action_maps.action_id("Gameplay/Move").unwrap();
     assert_eq!(
         input.intent_log.current_value(action),
         ActionValue::Vector2([0.75, 0.0])

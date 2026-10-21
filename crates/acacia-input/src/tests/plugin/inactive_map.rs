@@ -6,7 +6,7 @@ fn pushing_a_blocking_context_cancels_a_held_gameplay_action() {
         &mut input,
         vec![make_event("Keyboard/Space", ActionValue::Bool(true))],
     );
-    let action = ActionId(input.interner.lookup("Gameplay/Click").unwrap());
+    let action = input.action_maps.action_id("Gameplay/Click").unwrap();
     input
         .action_maps
         .maps
@@ -36,7 +36,7 @@ fn pushing_a_blocking_context_cancels_a_held_gameplay_action() {
 #[test]
 fn blocking_a_passthrough_map_clears_its_live_value() {
     let mut input = button_resource("Keyboard/Space", "");
-    let action = ActionId(input.interner.lookup("Gameplay/Click").unwrap());
+    let action = input.action_maps.action_id("Gameplay/Click").unwrap();
     input
         .action_maps
         .maps
@@ -85,7 +85,7 @@ fn blocking_a_passthrough_map_clears_its_live_value() {
 #[test]
 fn popping_a_map_cancels_a_virtual_held_action() {
     let mut input = button_resource("Keyboard/Space", "");
-    let action = ActionId(input.interner.lookup("Gameplay/Click").unwrap());
+    let action = input.action_maps.action_id("Gameplay/Click").unwrap();
     input.drive_keyboard_held(&["Space"]);
     input.resolve_current_raw_state(0.25);
     assert!(input.intent_log.is_pressed(action));

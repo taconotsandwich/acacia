@@ -166,7 +166,7 @@ fn drain_events_with_payloads_copies_custom_payload() {
             .expect("valid injected custom input should poll");
     }
     set_world_ptr(&mut world as *mut World);
-    let schema_hash = acacia_input_action_value_schema_hash(action_id as u64 + 1);
+    let schema_hash = acacia_input_action_value_schema_hash(action_id);
 
     let mut payload_required = 0;
     let count = unsafe {
@@ -211,7 +211,7 @@ fn drain_events_with_payloads_copies_custom_payload() {
         )
     };
     assert_eq!(count, 1);
-    assert_eq!(event.action_id, action_id as u64 + 1);
+    assert_eq!(event.action_id, action_id);
     assert_eq!(event.value_type, 255);
     assert_eq!(event.custom_type_id, type_id);
     assert_eq!(event.custom_schema_hash, schema_hash);

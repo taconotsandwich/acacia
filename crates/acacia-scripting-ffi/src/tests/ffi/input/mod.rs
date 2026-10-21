@@ -16,7 +16,7 @@ fn setup_world_with_input() -> World {
     world
 }
 
-fn setup_world_with_typed_action(action_name: &str, action_type: &str) -> (World, u32) {
+fn setup_world_with_typed_action(action_name: &str, action_type: &str) -> (World, u64) {
     setup_world_with_typed_value_action(action_name, action_type, None)
 }
 
@@ -24,7 +24,7 @@ fn setup_world_with_typed_value_action(
     action_name: &str,
     action_type: &str,
     value_type: Option<&str>,
-) -> (World, u32) {
+) -> (World, u64) {
     let value_line = value_type
         .map(|value| format!("value = \"{value}\""))
         .unwrap_or_default();
@@ -59,7 +59,7 @@ path = "Keyboard/Space"
     let config = acacia_input::config::InputConfig::from_toml(&toml_str).unwrap();
     let res = InputResource::with_config(&config).unwrap();
     let action_path = format!("Test/{action_name}");
-    let action_id = res.interner.lookup(&action_path).unwrap();
+    let action_id = res.action_maps.action_id(&action_path).unwrap().0;
     let mut world = World::new();
     world.insert_resource(res);
     (world, action_id)
@@ -68,7 +68,7 @@ path = "Keyboard/Space"
 fn setup_world_with_zero_byte_custom_value_action(
     action_name: &str,
     value_name: &str,
-) -> (World, u32) {
+) -> (World, u64) {
     let toml_str = format!(
         r#"
 [input]
@@ -84,7 +84,7 @@ path = "Keyboard/Space"
     let config = acacia_input::config::InputConfig::from_toml(&toml_str).unwrap();
     let res = InputResource::with_config(&config).unwrap();
     let action_path = format!("Test/{action_name}");
-    let action_id = res.interner.lookup(&action_path).unwrap();
+    let action_id = res.action_maps.action_id(&action_path).unwrap().0;
     let mut world = World::new();
     world.insert_resource(res);
     (world, action_id)
@@ -156,7 +156,7 @@ fn register_zero_byte_custom_schema(input: &mut InputResource, name: &str) {
     );
 }
 
-fn setup_world_with_action(action_name: &str) -> (World, u32) {
+fn setup_world_with_action(action_name: &str) -> (World, u64) {
     setup_world_with_typed_action(action_name, "Button")
 }
 
@@ -188,3 +188,5 @@ include!("devices.rs");
 include!("contexts_and_schemes.rs");
 
 include!("events.rs");
+
+include!("identities.rs");

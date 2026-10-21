@@ -1,6 +1,6 @@
 use super::*;
 
-fn make_intent(action_id: u32, phase: ActionPhase, timestamp: f64, frame: u64) -> ActionIntent {
+fn make_intent(action_id: u64, phase: ActionPhase, timestamp: f64, frame: u64) -> ActionIntent {
     ActionIntent {
         action_id: ActionId(action_id),
         phase,
@@ -11,7 +11,7 @@ fn make_intent(action_id: u32, phase: ActionPhase, timestamp: f64, frame: u64) -
 }
 
 fn make_intent_value(
-    action_id: u32,
+    action_id: u64,
     phase: ActionPhase,
     value: ActionValue,
     timestamp: f64,

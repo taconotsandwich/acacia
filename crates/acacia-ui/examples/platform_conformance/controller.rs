@@ -32,6 +32,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
     map.actions.insert(
         "navigate_up".into(),
         ActionDef {
+            key: "navigate_up".into(),
             name: "navigate_up".into(),
             action_type: ActionType::Button,
             value_type: ActionValueType::Button,

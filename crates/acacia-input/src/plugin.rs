@@ -147,6 +147,10 @@ pub struct InputResource {
     #[cfg(feature = "action-maps")]
     pub action_maps: ActionMapSet,
     #[cfg(feature = "action-maps")]
+    configured_maps: ActionMapSet,
+    #[cfg(feature = "action-maps")]
+    asset_maps: HashMap<String, ActionMapSet>,
+    #[cfg(feature = "action-maps")]
     pub context_stack: ContextStack,
     #[cfg(feature = "action-maps")]
     pub accessibility: AccessibilityState,
@@ -226,6 +230,10 @@ impl InputResource {
             #[cfg(feature = "action-maps")]
             action_maps: ActionMapSet::new(),
             #[cfg(feature = "action-maps")]
+            configured_maps: ActionMapSet::new(),
+            #[cfg(feature = "action-maps")]
+            asset_maps: HashMap::default(),
+            #[cfg(feature = "action-maps")]
             context_stack: ContextStack::new(),
             #[cfg(feature = "action-maps")]
             accessibility: AccessibilityState::new(AccessibilityConfig::default()),
@@ -269,7 +277,9 @@ impl InputResource {
             interner,
             intent_log: IntentLog::new(log_capacity),
             raw_state: RawDeviceState::new(),
+            configured_maps: action_maps.clone(),
             action_maps,
+            asset_maps: HashMap::default(),
             context_stack: ContextStack::new(),
             accessibility: AccessibilityState::new(accessibility_config),
             rebind: RebindState::new(),
@@ -292,32 +302,6 @@ impl InputResource {
             interaction_states: HashMap::default(),
             scratch: InputScratch::default(),
         })
-    }
-
-    /// Merge additional action maps (e.g. from an InputActionMapAsset) into this
-    /// resource. The caller must have already called `config.build(&mut self.interner)`
-    /// to get the `ActionMapSet` with interned IDs compatible with this resource.
-    #[cfg(feature = "action-maps")]
-    pub fn merge_maps(&mut self, map_set: ActionMapSet) {
-        for (type_id, schema) in map_set.value_schemas {
-            self.action_maps.value_schemas.insert(type_id, schema);
-        }
-        for (name, map) in map_set.maps {
-            self.action_maps.maps.insert(name, map);
-        }
-        for scheme in map_set.schemes {
-            if !self
-                .action_maps
-                .schemes
-                .iter()
-                .any(|s| s.name == scheme.name)
-            {
-                self.action_maps.schemes.push(scheme);
-            }
-        }
-        if self.action_maps.active_scheme.is_none() {
-            self.action_maps.active_scheme = map_set.active_scheme;
-        }
     }
 
     /// Rebuild action maps, accessibility, and log capacity from an
@@ -351,6 +335,7 @@ impl InputResource {
     #[cfg(feature = "action-maps")]
     pub(crate) fn apply_prepared_config(&mut self, prepared: PreparedInputConfig) {
         self.interner = prepared.interner;
+        self.configured_maps = prepared.action_maps.clone();
         self.action_maps = prepared.action_maps;
         self.accessibility = AccessibilityState::new(prepared.accessibility_config);
         self.intent_log = IntentLog::new(prepared.log_capacity);
@@ -569,3 +554,8 @@ impl Plugin for InputPlugin {
 #[cfg(all(test, feature = "action-maps"))]
 #[path = "tests/plugin/mod.rs"]
 mod tests;
+
+#[cfg(feature = "action-maps")]
+mod assets;
+#[cfg(feature = "action-maps")]
+pub use assets::PreparedAssetMaps;

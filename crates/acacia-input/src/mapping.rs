@@ -11,6 +11,7 @@ use crate::types::{
 #[derive(Debug, Clone)]
 pub struct ActionDef {
     pub name: String,
+    pub key: String,
     pub action_type: ActionType,
     pub value_type: ActionValueType,
     pub action_id: ActionId,
@@ -69,6 +70,8 @@ pub struct Binding {
 #[derive(Debug, Clone)]
 pub struct ActionMap {
     pub name: String,
+    pub key: String,
+    pub map_id: crate::MapId,
     pub default: bool,
     pub actions: HashMap<String, ActionDef>,
     pub bindings: HashMap<ActionId, Vec<Binding>>,
@@ -76,8 +79,11 @@ pub struct ActionMap {
 
 impl ActionMap {
     pub fn new(name: impl Into<String>) -> Self {
+        let name = name.into();
         Self {
-            name: name.into(),
+            key: name.clone(),
+            map_id: crate::MapId::from_key(&name),
+            name,
             default: false,
             actions: HashMap::default(),
             bindings: HashMap::default(),
@@ -268,3 +274,5 @@ pub use control::resolve_control_value;
 #[cfg(test)]
 #[path = "tests/mapping/mod.rs"]
 mod tests;
+
+mod identity;

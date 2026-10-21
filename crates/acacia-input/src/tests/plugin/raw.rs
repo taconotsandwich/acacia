@@ -201,7 +201,7 @@ path = "Keyboard/Space"
     let config = crate::config::InputConfig::from_toml(toml_str).unwrap();
     let res = InputResource::with_config(&config).unwrap();
     assert_eq!(res.frame, 0);
-    let jump_id = res.interner.lookup("Gameplay/Jump");
+    let jump_id = res.action_maps.action_id("Gameplay/Jump");
     assert!(
         jump_id.is_some(),
         "Gameplay/Jump should be interned by config"
@@ -372,7 +372,7 @@ path = "XRController/Left/Marker"
             blocking: crate::InputBlocking::None,
         })
         .expect("input context should fit");
-    let action_id = ActionId(res.interner.lookup("XR/Marker").unwrap());
+    let action_id = res.action_maps.action_id("XR/Marker").unwrap();
     let type_id = crate::types::custom_value_type_id("Marker");
     let schema_hash = res.action_maps.custom_value_schema_hash(type_id);
     let mut provider = MockProvider::new();
@@ -447,7 +447,7 @@ value = "HandJoint"
     )
     .unwrap();
     let mut res = InputResource::with_config(&config).unwrap();
-    let action_id = ActionId(res.interner.lookup("Test/Hand").unwrap());
+    let action_id = res.action_maps.action_id("Test/Hand").unwrap();
     let type_id = crate::types::custom_value_type_id("HandJoint");
     let schema_hash = res.action_maps.custom_value_schema_hash(type_id);
     res.inject_frame_input(FrameInput {

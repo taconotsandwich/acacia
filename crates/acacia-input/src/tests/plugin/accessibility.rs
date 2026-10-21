@@ -3,7 +3,7 @@ fn toggle_keeps_its_live_value_after_the_physical_release() {
     use crate::types::{AccessibilityMode, ActionPhase};
     let path = "Keyboard/Space";
     let mut input = button_resource(path, "");
-    let action = ActionId(input.interner.lookup("Gameplay/Click").unwrap());
+    let action = input.action_maps.action_id("Gameplay/Click").unwrap();
     input
         .accessibility
         .set_mode(action, AccessibilityMode::Toggle);
@@ -29,7 +29,7 @@ fn hold_to_tap_performs_then_finishes_inactive_while_physically_held() {
     use crate::types::{AccessibilityMode, ActionPhase};
     let path = "Keyboard/Space";
     let mut input = button_resource(path, "");
-    let action = ActionId(input.interner.lookup("Gameplay/Click").unwrap());
+    let action = input.action_maps.action_id("Gameplay/Click").unwrap();
     input
         .accessibility
         .set_mode(action, AccessibilityMode::HoldToTap);
@@ -53,7 +53,7 @@ fn auto_repeat_keeps_its_timer_without_public_held_performed_events() {
     use crate::types::{AccessibilityMode, ActionPhase};
     let path = "Keyboard/Space";
     let mut input = button_resource(path, "");
-    let action = ActionId(input.interner.lookup("Gameplay/Click").unwrap());
+    let action = input.action_maps.action_id("Gameplay/Click").unwrap();
     input
         .accessibility
         .set_mode(action, AccessibilityMode::AutoRepeat);
@@ -90,7 +90,7 @@ fn vector_accessibility_preserves_the_live_value_type() {
         AccessibilityMode::HoldToTap,
     ] {
         let mut input = move_resource();
-        let action = ActionId(input.interner.lookup("Gameplay/Move").unwrap());
+        let action = input.action_maps.action_id("Gameplay/Move").unwrap();
         input.accessibility.set_mode(action, mode);
         poll_button_events(
             &mut input,

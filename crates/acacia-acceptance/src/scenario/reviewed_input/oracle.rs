@@ -70,7 +70,7 @@ impl From<ActionPhase> for ReviewedPhase {
 enum ReviewedAction {
     Jump,
     Unrelated,
-    Other(u32),
+    Other(u64),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -100,10 +100,9 @@ pub(in crate::scenario) fn action_id(
     path: &str,
 ) -> Result<ActionId, String> {
     input
-        .interner
-        .lookup(path)
-        .map(ActionId)
-        .ok_or_else(|| format!("reviewed input action `{path}` is not interned"))
+        .action_maps
+        .action_id(path)
+        .ok_or_else(|| format!("reviewed input action `{path}` does not exist"))
 }
 
 pub(in crate::scenario) fn drive_and_project(
@@ -272,7 +271,7 @@ fn routing_frame(
 
 #[derive(Clone, Debug, PartialEq)]
 struct PendingActionProjection {
-    action_id: u32,
+    action_id: u64,
     phase: ReviewedPhase,
     value: ActionValue,
     timestamp_bits: u64,

@@ -2,17 +2,15 @@ use acacia_input::{ActionId, ActionValue, ActionValueType, InputResource};
 use acacia_scripting_core::FfiControlValue;
 
 pub(super) fn lookup_action(input: &InputResource, name: &str) -> Option<ActionId> {
-    input.interner.lookup(name).map(ActionId)
+    input.action_maps.action_id(name)
 }
 
 pub(super) fn action_id_to_ffi(action_id: ActionId) -> u64 {
-    action_id.0 as u64 + 1
+    action_id.0
 }
 
 pub(super) fn action_id_from_ffi(action_id: u64) -> Option<ActionId> {
-    let raw = action_id.checked_sub(1)?;
-    let raw = u32::try_from(raw).ok()?;
-    Some(ActionId(raw))
+    (action_id != 0).then_some(ActionId(action_id))
 }
 
 pub(super) fn lookup_action_value_type(

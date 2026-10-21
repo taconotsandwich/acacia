@@ -72,6 +72,8 @@ namespace Acacia.SourceGenerator
             if (typeName != "InputActionMapAsset") return null;
 
             var actionMaps = new Dictionary<string, List<InputActionInfo>>();
+            var mapKeys = new Dictionary<string, string>();
+            bool readingMap = false;
             var valueTypes = new Dictionary<string, InputValueTypeInfo>();
             string? currentMap = null;
             string? currentAction = null;
@@ -105,6 +107,8 @@ namespace Acacia.SourceGenerator
             foreach (string line in toml.Split('\n'))
             {
                 string trimmed = line.Trim();
+                if (trimmed.StartsWith("["))
+                    readingMap = false;
 
                 if (trimmed.StartsWith("["))
                 {
@@ -127,7 +131,15 @@ namespace Acacia.SourceGenerator
 
                     string inner = trimmed.TrimStart('[').TrimEnd(']').Trim();
                     string[] parts = inner.Split('.');
-                    if (parts.Length == 4 &&
+                    if (parts.Length == 2 && parts[0] == "maps")
+                    {
+                        currentMap = parts[1];
+                        currentAction = null;
+                        readingMap = true;
+                        if (!actionMaps.ContainsKey(currentMap))
+                            actionMaps[currentMap] = new List<InputActionInfo>();
+                    }
+                    else if (parts.Length == 4 &&
                         parts[0] == "maps" &&
                         parts[2] == "actions")
                     {
@@ -164,6 +176,13 @@ namespace Acacia.SourceGenerator
                     continue;
                 }
 
+                if (readingMap && currentMap != null &&
+                    GeneratorToml.TryReadStringAssignment(trimmed, "id", out string? mapKey))
+                {
+                    mapKeys[currentMap] = mapKey!;
+                    continue;
+                }
+
                 if (currentAction != null && currentMap != null)
                 {
                     if (GeneratorToml.TryReadStringAssignment(trimmed, "type", out string? actionType))
@@ -189,12 +208,7 @@ namespace Acacia.SourceGenerator
             FlushAction();
 
             if (actionMaps.Count == 0) return null;
-            return new InputActionMapInfo(
-                path,
-                System.IO.Path.GetFileNameWithoutExtension(path),
-                assetNamespace,
-                actionMaps,
-                valueTypes.Values.ToList());
+            return new InputActionMapInfo(actionMaps, mapKeys, valueTypes.Values.ToList());
         }
 
         private static IEnumerable<InputValueFieldInfo> ParseInlineFields(string line)
@@ -288,14 +302,20 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine();
             }
 
-            List<KeyValuePair<string, List<InputActionInfo>>> maps = asset.Maps
-                .OrderBy(k => k.Key, System.StringComparer.Ordinal)
-                .ToList();
-            sb.AppendLine("        public static class Maps");
-            sb.AppendLine("        {");
-            foreach (var kvp in maps)
+            var merged = new Dictionary<string, List<InputActionInfo>>();
+            var mapKeys = new Dictionary<string, string>();
+            foreach (InputActionMapInfo map in allMaps)
             {
-                sb.AppendLine($"            public static InputActionMap {SanitizeIdentifier(kvp.Key)} {{ get; }} = new InputActionMap(\"{EscapeString(kvp.Key)}\");");
+                foreach (var kvp in map.Maps)
+                {
+                    if (!merged.TryGetValue(kvp.Key, out List<InputActionInfo>? list))
+                    {
+                        list = new List<InputActionInfo>();
+                        merged[kvp.Key] = list;
+                    }
+                    list.AddRange(kvp.Value);
+                    mapKeys[kvp.Key] = map.MapKeys.TryGetValue(kvp.Key, out string? key) ? key : kvp.Key;
+                }
             }
             sb.AppendLine("        }");
 
@@ -308,7 +328,13 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine();
                 sb.AppendLine($"        public readonly struct {mapStruct}");
                 sb.AppendLine("        {");
-                foreach (InputActionInfo action in kvp.Value.OrderBy(a => a.Name, System.StringComparer.Ordinal))
+                ulong mapId = XxHash64.Hash(Encoding.UTF8.GetBytes(mapKeys[mapName]));
+                sb.AppendLine("            [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]");
+                sb.AppendLine("            private static extern InputActionMap CreateMap(ulong id, string name);");
+                sb.AppendLine($"            public static InputActionMap Map {{ get; }} = CreateMap(0x{mapId:X16}UL, \"{EscapeString(mapName)}\");");
+                sb.AppendLine();
+
+                foreach (InputActionInfo action in kvp.Value.OrderBy(a => a.Name))
                 {
                     string managedType = ValueTypeToManagedType(action.ValueType);
                     string descriptor = ValueTypeToDescriptor(action.ValueType);
@@ -336,6 +362,7 @@ namespace Acacia.SourceGenerator
         /// <summary>The asset's sanitized `namespace` key, or null for the project namespace.</summary>
         public string? Namespace { get; }
         public Dictionary<string, List<InputActionInfo>> Maps { get; }
+        public IReadOnlyDictionary<string, string> MapKeys { get; }
         public IReadOnlyList<InputValueTypeInfo> ValueTypes { get; }
 
         public InputActionMapInfo(
@@ -343,12 +370,14 @@ namespace Acacia.SourceGenerator
             string name,
             string? ns,
             Dictionary<string, List<InputActionInfo>> maps,
+            IReadOnlyDictionary<string, string> mapKeys,
             IReadOnlyList<InputValueTypeInfo> valueTypes)
         {
             Path = path;
             Name = name;
             Namespace = ns;
             Maps = maps;
+            MapKeys = mapKeys;
             ValueTypes = valueTypes;
         }
     }

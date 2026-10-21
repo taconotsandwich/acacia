@@ -99,7 +99,7 @@ fn tick(input: &mut InputResource, events: Vec<RawInputEvent>) {
 #[test]
 fn spacebar_press_was_pressed_this_frame() {
     let mut input = setup_test_input();
-    let jump_id = ActionId(input.interner.lookup("Gameplay/Jump").unwrap());
+    let jump_id = input.action_maps.action_id("Gameplay/Jump").unwrap();
 
     tick(
         &mut input,
@@ -134,7 +134,7 @@ fn spacebar_press_was_pressed_this_frame() {
 #[test]
 fn hold_and_release() {
     let mut input = setup_test_input();
-    let jump_id = ActionId(input.interner.lookup("Gameplay/Jump").unwrap());
+    let jump_id = input.action_maps.action_id("Gameplay/Jump").unwrap();
 
     // Press
     tick(
@@ -191,7 +191,7 @@ fn hold_and_release() {
 #[test]
 fn modal_context_blocks_gameplay() {
     let mut input = setup_test_input();
-    let jump_id = ActionId(input.interner.lookup("Gameplay/Jump").unwrap());
+    let jump_id = input.action_maps.action_id("Gameplay/Jump").unwrap();
 
     // Push a high-priority modal UI context
     let ui_ctx = input
@@ -257,8 +257,8 @@ fn modal_context_blocks_gameplay() {
 #[test]
 fn frame_input_round_trip() {
     let mut input = setup_test_input();
-    let jump_id = ActionId(input.interner.lookup("Gameplay/Jump").unwrap());
-    let move_id = ActionId(input.interner.lookup("Gameplay/Move").unwrap());
+    let jump_id = input.action_maps.action_id("Gameplay/Jump").unwrap();
+    let move_id = input.action_maps.action_id("Gameplay/Move").unwrap();
 
     tick(
         &mut input,
@@ -320,7 +320,7 @@ fn intent_log_snapshot() {
         }],
     );
 
-    let jump_id = ActionId(input.interner.lookup("Gameplay/Jump").unwrap());
+    let jump_id = input.action_maps.action_id("Gameplay/Jump").unwrap();
     let history = input.intent_log.read_history(jump_id, input.time, 10.0);
 
     // Replace the raw action_id integer (non-deterministic, depends on HashMap
@@ -349,8 +349,8 @@ fn intent_log_snapshot() {
 #[test]
 fn frame_input_snapshot() {
     let mut input = setup_test_input();
-    let jump_id = ActionId(input.interner.lookup("Gameplay/Jump").unwrap());
-    let move_id = ActionId(input.interner.lookup("Gameplay/Move").unwrap());
+    let jump_id = input.action_maps.action_id("Gameplay/Jump").unwrap();
+    let move_id = input.action_maps.action_id("Gameplay/Move").unwrap();
 
     tick(
         &mut input,
@@ -472,7 +472,7 @@ fn duplicate_priority_is_lifo() {
 #[test]
 fn input_fifo_ordering() {
     let mut input = setup_test_input();
-    let jump_id = ActionId(input.interner.lookup("Gameplay/Jump").unwrap());
+    let jump_id = input.action_maps.action_id("Gameplay/Jump").unwrap();
 
     // Frame 1: press Space -> Started
     tick(
@@ -534,7 +534,7 @@ fn input_fifo_ordering() {
 #[test]
 fn independent_history_readers_each_observe_the_full_press() {
     let mut input = setup_test_input();
-    let jump = ActionId(input.interner.lookup("Gameplay/Jump").unwrap());
+    let jump = input.action_maps.action_id("Gameplay/Jump").unwrap();
     tick(
         &mut input,
         vec![RawInputEvent {

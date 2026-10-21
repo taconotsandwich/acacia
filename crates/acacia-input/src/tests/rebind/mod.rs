@@ -162,6 +162,7 @@ fn binding_overrides_apply_modifies_binding_path() {
     map.actions.insert(
         "Jump".to_string(),
         ActionDef {
+            key: "Jump".to_string(),
             name: "Jump".to_string(),
             action_type: ActionType::Button,
             value_type: ActionValueType::from_action_type(ActionType::Button),

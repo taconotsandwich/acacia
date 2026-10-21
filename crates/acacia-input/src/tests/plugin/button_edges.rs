@@ -53,7 +53,7 @@ fn quick_button_click_keeps_both_edges_and_released_snapshot() {
                 make_event(path, ActionValue::Bool(false)),
             ],
         );
-        let action = ActionId(input.interner.lookup("Gameplay/Click").unwrap());
+        let action = input.action_maps.action_id("Gameplay/Click").unwrap();
         assert_eq!(
             button_phases(&input),
             vec![Started, Performed, Canceled],
@@ -137,7 +137,7 @@ fn quick_chords_respect_modifier_order_in_the_event_stream() {
     use crate::mapping::{BindingSource, CompositeBinding};
     use crate::types::ActionPhase::{Canceled, Performed, Started};
     let mut input = button_resource("Mouse/LeftButton", "");
-    let action = ActionId(input.interner.lookup("Gameplay/Click").unwrap());
+    let action = input.action_maps.action_id("Gameplay/Click").unwrap();
     input
         .action_maps
         .maps

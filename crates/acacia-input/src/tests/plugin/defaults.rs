@@ -17,7 +17,7 @@ path = "Keyboard/Space"
 #[test]
 fn default_map_resolves_with_an_empty_context_stack() {
     let mut input = default_map_resource(true);
-    let action = ActionId(input.interner.lookup("Gameplay/Jump").unwrap());
+    let action = input.action_maps.action_id("Gameplay/Jump").unwrap();
     input.drive_keyboard_held(&["Space"]);
     input.resolve_current_raw_state(0.125);
     assert!(input.intent_log.is_pressed(action));
@@ -30,7 +30,7 @@ fn default_map_resolves_with_an_empty_context_stack() {
 #[test]
 fn maps_without_the_default_flag_stay_inactive() {
     let mut input = default_map_resource(false);
-    let action = ActionId(input.interner.lookup("Gameplay/Jump").unwrap());
+    let action = input.action_maps.action_id("Gameplay/Jump").unwrap();
     input.drive_keyboard_held(&["Space"]);
     input.resolve_current_raw_state(0.125);
     assert!(!input.intent_log.is_pressed(action));
@@ -40,7 +40,7 @@ fn maps_without_the_default_flag_stay_inactive() {
 #[test]
 fn all_blocking_context_suppresses_default_maps_until_popped() {
     let mut input = default_map_resource(true);
-    let action = ActionId(input.interner.lookup("Gameplay/Jump").unwrap());
+    let action = input.action_maps.action_id("Gameplay/Jump").unwrap();
     let menu = input
         .context_stack
         .push(crate::InputContextDescriptor {
@@ -89,9 +89,9 @@ path = "Keyboard/Space"
             blocking: crate::InputBlocking::BoundControls,
         })
         .unwrap();
-    let jump = ActionId(input.interner.lookup("Gameplay/Jump").unwrap());
-    let dash = ActionId(input.interner.lookup("Gameplay/Dash").unwrap());
-    let confirm = ActionId(input.interner.lookup("Menu/Confirm").unwrap());
+    let jump = input.action_maps.action_id("Gameplay/Jump").unwrap();
+    let dash = input.action_maps.action_id("Gameplay/Dash").unwrap();
+    let confirm = input.action_maps.action_id("Menu/Confirm").unwrap();
     poll_button_events(
         &mut input,
         vec![

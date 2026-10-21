@@ -193,6 +193,7 @@ fn phase_transition_zero_to_nonzero_is_started() {
     action_map.actions.insert(
         "jump".to_string(),
         ActionDef {
+            key: "jump".to_string(),
             name: "jump".to_string(),
             action_type: ActionType::Button,
             value_type: ActionValueType::from_action_type(ActionType::Button),
@@ -242,6 +243,7 @@ fn phase_transition_nonzero_to_nonzero_keeps_live_value_without_a_phase() {
     action_map.actions.insert(
         "jump".to_string(),
         ActionDef {
+            key: "jump".to_string(),
             name: "jump".to_string(),
             action_type: ActionType::Button,
             value_type: ActionValueType::from_action_type(ActionType::Button),
@@ -302,6 +304,7 @@ fn phase_transition_nonzero_to_zero_is_canceled() {
     action_map.actions.insert(
         "jump".to_string(),
         ActionDef {
+            key: "jump".to_string(),
             name: "jump".to_string(),
             action_type: ActionType::Button,
             value_type: ActionValueType::from_action_type(ActionType::Button),

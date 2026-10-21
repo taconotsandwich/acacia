@@ -5,7 +5,22 @@ use serde::{Deserialize, Serialize};
 pub struct ControlId(pub u32);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct ActionId(pub u32);
+pub struct ActionId(pub u64);
+
+impl ActionId {
+    pub fn from_key(key: &str) -> Self {
+        Self(xxhash_rust::xxh64::xxh64(key.as_bytes(), 0))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct MapId(pub u64);
+
+impl MapId {
+    pub fn from_key(key: &str) -> Self {
+        Self(xxhash_rust::xxh64::xxh64(key.as_bytes(), 0))
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct DeviceId(pub u32);

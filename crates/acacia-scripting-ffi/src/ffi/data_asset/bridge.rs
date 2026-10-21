@@ -1,5 +1,5 @@
 #[cfg(feature = "acacia-input")]
-use acacia_input::InputResource;
+mod input;
 
 use acacia_scripting_core::data_dispatch::DataDispatcher;
 use acacia_scripting_core::data_store::{DataAssetEntry, DataAssetStore};
@@ -57,6 +57,15 @@ pub unsafe extern "C" fn acacia_data_load(
             }
         };
 
+        #[cfg(feature = "acacia-input")]
+        let prepared_input = match input::prepare(world, &asset_id, &type_name, payload) {
+            Ok(prepared) => prepared,
+            Err(error) => {
+                set_last_error(&error);
+                return StatusCode::InternalError;
+            }
+        };
+
         let result = unsafe {
             load_fn(
                 asset_id.as_ptr(),
@@ -73,30 +82,7 @@ pub unsafe extern "C" fn acacia_data_load(
         }
 
         #[cfg(feature = "acacia-input")]
-        {
-            if type_name == INPUT_ACTION_MAP_ASSET_TYPE {
-                let config = match super::input_config_from_binary(payload) {
-                    Ok(config) => config,
-                    Err(error) => {
-                        set_last_error(&error);
-                        return StatusCode::InternalError;
-                    }
-                };
-                if world.get_resource::<InputResource>().is_none() {
-                    world.insert_resource(InputResource::new());
-                }
-                let input = world.resource_mut::<InputResource>();
-                match config.build(&mut input.interner) {
-                    Ok((map_set, _acc, _cap)) => {
-                        input.merge_maps(map_set);
-                    }
-                    Err(e) => {
-                        set_last_error(&format!("input config build failed: {e}"));
-                        return StatusCode::InternalError;
-                    }
-                }
-            }
-        }
+        input::apply(world, prepared_input);
 
         if world.get_resource::<DataAssetStore>().is_none() {
             world.insert_resource(DataAssetStore::new());
@@ -189,15 +175,26 @@ pub unsafe extern "C" fn acacia_data_evict(
     };
 
     match with_world_mut(|world| {
+        #[cfg(feature = "acacia-input")]
+        let prepared_input = match input::prepare(world, &asset_id, "", &[]) {
+            Ok(prepared) => prepared,
+            Err(error) => {
+                set_last_error(&error);
+                return StatusCode::InternalError;
+            }
+        };
         if let Some(evict_fn) = world.get_resource::<DataDispatcher>().and_then(|d| d.evict) {
-            unsafe {
-                evict_fn(asset_id.as_ptr(), asset_id.len() as i32);
+            if unsafe { evict_fn(asset_id.as_ptr(), asset_id.len() as i32) } != 0 {
+                set_last_error("managed data eviction failed");
+                return StatusCode::InternalError;
             }
         }
 
         if world.get_resource::<DataAssetStore>().is_none() {
             world.insert_resource(DataAssetStore::new());
         }
+        #[cfg(feature = "acacia-input")]
+        input::apply(world, prepared_input);
         let store = world.resource_mut::<DataAssetStore>();
         store.remove(&asset_id);
 
@@ -261,6 +258,15 @@ pub unsafe extern "C" fn acacia_data_reload(
             }
         };
 
+        #[cfg(feature = "acacia-input")]
+        let prepared_input = match input::prepare(world, &asset_id, &type_name, payload) {
+            Ok(prepared) => prepared,
+            Err(error) => {
+                set_last_error(&error);
+                return StatusCode::InternalError;
+            }
+        };
+
         let result = unsafe {
             reload_fn(
                 asset_id.as_ptr(),
@@ -276,30 +282,7 @@ pub unsafe extern "C" fn acacia_data_reload(
         }
 
         #[cfg(feature = "acacia-input")]
-        {
-            if type_name == INPUT_ACTION_MAP_ASSET_TYPE {
-                let config = match super::input_config_from_binary(payload) {
-                    Ok(config) => config,
-                    Err(error) => {
-                        set_last_error(&error);
-                        return StatusCode::InternalError;
-                    }
-                };
-                if world.get_resource::<InputResource>().is_none() {
-                    world.insert_resource(InputResource::new());
-                }
-                let input = world.resource_mut::<InputResource>();
-                match config.build(&mut input.interner) {
-                    Ok((map_set, _acc, _cap)) => {
-                        input.merge_maps(map_set);
-                    }
-                    Err(e) => {
-                        set_last_error(&format!("input config build failed: {e}"));
-                        return StatusCode::InternalError;
-                    }
-                }
-            }
-        }
+        input::apply(world, prepared_input);
 
         if let Some(store) = world.get_resource_mut::<DataAssetStore>() {
             if let Some(entry) = store.by_id.get_mut(&asset_id) {

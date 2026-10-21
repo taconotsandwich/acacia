@@ -8,6 +8,7 @@ fn processor_chain_applied_during_resolution() {
     action_map.actions.insert(
         "jump".to_string(),
         ActionDef {
+            key: "jump".to_string(),
             name: "jump".to_string(),
             action_type: ActionType::Button,
             value_type: ActionValueType::from_action_type(ActionType::Button),
@@ -65,6 +66,7 @@ fn active_action_ids_returns_all_ids_from_active_maps() {
     map_a.actions.insert(
         "action_a".to_string(),
         ActionDef {
+            key: "action_a".to_string(),
             name: "action_a".to_string(),
             action_type: ActionType::Button,
             value_type: ActionValueType::from_action_type(ActionType::Button),
@@ -74,6 +76,7 @@ fn active_action_ids_returns_all_ids_from_active_maps() {
     map_a.actions.insert(
         "action_b".to_string(),
         ActionDef {
+            key: "action_b".to_string(),
             name: "action_b".to_string(),
             action_type: ActionType::Button,
             value_type: ActionValueType::from_action_type(ActionType::Button),
@@ -85,6 +88,7 @@ fn active_action_ids_returns_all_ids_from_active_maps() {
     map_b.actions.insert(
         "action_c".to_string(),
         ActionDef {
+            key: "action_c".to_string(),
             name: "action_c".to_string(),
             action_type: ActionType::Button,
             value_type: ActionValueType::from_action_type(ActionType::Button),
@@ -239,6 +243,7 @@ fn modifier_priority_ctrl_s_fires_save_not_typing() {
     action_map.actions.insert(
         "Save".to_string(),
         ActionDef {
+            key: "Save".to_string(),
             name: "Save".to_string(),
             action_type: ActionType::Button,
             value_type: ActionValueType::from_action_type(ActionType::Button),
@@ -271,6 +276,7 @@ fn modifier_priority_ctrl_s_fires_save_not_typing() {
     action_map.actions.insert(
         "TypingS".to_string(),
         ActionDef {
+            key: "TypingS".to_string(),
             name: "TypingS".to_string(),
             action_type: ActionType::Button,
             value_type: ActionValueType::from_action_type(ActionType::Button),
@@ -335,6 +341,7 @@ fn passthrough_fires_performed_for_each_active_binding() {
     action_map.actions.insert(
         "any".to_string(),
         ActionDef {
+            key: "any".to_string(),
             name: "any".to_string(),
             action_type: ActionType::PassThrough,
             value_type: ActionValueType::from_action_type(ActionType::PassThrough),
