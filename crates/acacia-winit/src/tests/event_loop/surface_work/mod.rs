@@ -88,6 +88,8 @@ fn resize_repolls_but_suspend_still_prevents_rendering() {
     work.reconfigured();
     assert!(!work.runnable());
     work.suspended = false;
+    assert!(!work.runnable());
+    work.needs_update = false;
     assert!(work.runnable());
 }
 
@@ -105,6 +107,39 @@ const IDLE: FrameWork = FrameWork {
     update: false,
     render: false,
 };
+
+#[test]
+fn a_resized_surface_presents_only_after_the_update_that_reflows_it() {
+    let mut windows = windows(&[PRIMARY_WINDOW_ID, WindowId(1)]);
+    windows.get_mut(&PRIMARY_WINDOW_ID).unwrap().reconfigured();
+    let mut presented = 0;
+    // Native redraws can arrive before the next update is due. None may
+    // present the old absolute geometry into the newly configured surface.
+    for _ in 0..3 {
+        if select_work(IDLE, &mut windows).is_some_and(FrameExecution::renders) {
+            presented += 1;
+            windows.get_mut(&PRIMARY_WINDOW_ID).unwrap().presented();
+        }
+    }
+    assert_eq!(
+        presented, 0,
+        "presented stale layout before the resize update"
+    );
+    assert_eq!(
+        select_work(
+            FrameWork {
+                update: true,
+                render: false
+            },
+            &mut windows
+        ),
+        Some(FrameExecution::UpdateAndRender)
+    );
+    windows.get_mut(&PRIMARY_WINDOW_ID).unwrap().presented();
+    presented += 1;
+    assert_eq!(presented, 1);
+    assert_eq!(select_work(IDLE, &mut windows), None);
+}
 
 fn windows(ids: &[WindowId]) -> BTreeMap<WindowId, SurfaceWork> {
     ids.iter().map(|id| (*id, SurfaceWork::default())).collect()
