@@ -204,6 +204,7 @@ fn nested_contexts_restore_after_panics_and_are_unavailable_on_other_threads() {
 }
 mod commands;
 mod gizmos;
+mod input;
 mod processors;
 mod tools;
 mod windows;

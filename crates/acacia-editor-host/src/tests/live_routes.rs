@@ -260,3 +260,40 @@ fn game_input_routes_reject_input_outside_play_and_report_idle_state() {
     assert_eq!(value["active"], false);
     assert_eq!(value["pendingEvents"], 0);
 }
+
+#[test]
+fn game_view_send_input_rejects_unknown_keys_before_sending_to_the_game() {
+    use acacia_editor::play::PlayInput;
+    let backend = crate::test_play_backend::Backend::default();
+    let inputs = backend.inputs.clone();
+    let mut session = crate::test_play_backend::session(backend);
+    session.enter_play_mode().unwrap();
+
+    let response = game_view_send_input(&mut session, &["A".into(), "KeyA".into()]);
+    assert!(!response.is_success(), "{response:?}");
+    assert!(response
+        .error
+        .unwrap()
+        .message
+        .contains("unknown keyboard control 'KeyA'"));
+    assert!(inputs.lock().unwrap().is_empty());
+
+    assert!(game_view_send_input(&mut session, &["A".into()]).is_success());
+    assert!(game_view_send_input(&mut session, &[]).is_success());
+    assert!(game_view_send_text(&mut session, "hello").is_success());
+    session.send_play_pointer(1.0, 2.0, &[]).unwrap();
+    assert_eq!(
+        *inputs.lock().unwrap(),
+        [
+            PlayInput::Keys(vec!["A".into()]),
+            PlayInput::Keys(vec![]),
+            PlayInput::Text("hello".into()),
+            PlayInput::Pointer {
+                x: 1.0,
+                y: 2.0,
+                buttons: vec![]
+            },
+        ]
+    );
+    session.exit_play_mode().unwrap();
+}
