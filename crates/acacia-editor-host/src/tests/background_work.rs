@@ -262,3 +262,5 @@ fn preprocess_runs_before_the_player_build_and_a_throw_fails_it() {
         "a build that never started has no postprocessors to run"
     );
 }
+#[path = "background_work/script_refresh.rs"]
+mod script_refresh;

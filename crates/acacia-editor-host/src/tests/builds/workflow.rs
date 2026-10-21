@@ -220,9 +220,10 @@ fn reload_policies_and_the_reload_lock_do_not_stop_play() {
         if locked {
             session.borrow_mut().lock_script_reload();
         }
-        let result = crate::script_build::apply_script_build(&session, script_outcome(), || {
-            panic!("this policy or reload lock must keep Play running")
-        });
+        let result =
+            crate::script_build::apply_script_build(&session, script_outcome(), false, || {
+                panic!("this policy or reload lock must keep Play running")
+            });
         assert!(result.is_success(), "{result:?}");
         assert!(session.borrow().play_session_state().is_active());
         assert_eq!(session.borrow().script_reload_state(), expected);

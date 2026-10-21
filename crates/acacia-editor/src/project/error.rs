@@ -182,6 +182,9 @@ pub enum EditorProjectError {
     #[error("Rust editor build failed: {0}")]
     RustEditorBuildFailed(String),
 
+    #[error("Rust script build failed: {0}")]
+    RustScriptBuildFailed(String),
+
     #[error("Acacia.SourceGenerator build failed: {0}")]
     SourceGeneratorBuildFailed(String),
 

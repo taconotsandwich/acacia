@@ -17,6 +17,8 @@ pub(crate) struct Backend {
     pub(crate) snapshots: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     /// Every input the session sent, oldest first.
     pub(crate) inputs: std::sync::Arc<std::sync::Mutex<Vec<acacia_editor::play::PlayInput>>>,
+    pub(crate) reloads: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    pub(crate) without_managed_scripts: bool,
 }
 
 impl acacia_editor::play::PlayModeBackend for Backend {
@@ -67,7 +69,7 @@ impl acacia_editor::play::PlayModeBackend for Backend {
         self.world.is_some()
     }
     fn scripts_loaded(&self) -> bool {
-        true
+        !self.without_managed_scripts
     }
     fn send_input(&mut self, input: acacia_editor::play::PlayInput) -> Result<(), PlayError> {
         self.inputs.lock().unwrap().push(input);
@@ -77,6 +79,8 @@ impl acacia_editor::play::PlayModeBackend for Backend {
         &mut self,
         _root: &std::path::Path,
     ) -> Result<acacia_editor::play::ScriptReloadResult, PlayError> {
+        self.reloads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         Ok(acacia_editor::play::ScriptReloadResult {
             mode: acacia_editor::play::ScriptReloadMode::Patch,
             message: "Reloaded scripts".into(),

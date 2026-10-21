@@ -82,7 +82,7 @@ fn run_build(
             feature = "editor-package-acacia-rendering",
             feature = "editor-package-acacia-ui"
         ))]
-        BuildFixture::Scripts => work.start_scripts(&mut session.borrow_mut(), false),
+        BuildFixture::Scripts => work.start_scripts(&mut session.borrow_mut(), false, false),
     };
     assert!(start.worker_started, "{:?}", start.result);
     let job_id = start.job_id.unwrap();

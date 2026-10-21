@@ -11,6 +11,8 @@ use acacia_editor::state::ConsoleEntry;
 
 mod workers;
 use workers::*;
+mod script_builder;
+pub(crate) use script_builder::ScriptBuilder;
 mod completion;
 mod platform_builder;
 mod player;
@@ -44,6 +46,7 @@ enum BuildEvent {
     ScriptsBuilt {
         job_id: EditorJobId,
         outcome: BuildOutcome,
+        native_changed: bool,
     },
     NativePluginsBuilt {
         job_id: EditorJobId,
@@ -67,6 +70,7 @@ impl BuildEvent {
 struct BuildCompletions {
     pub events: Vec<BuildEvent>,
     pub refresh_hints: Vec<EditorRefreshHint>,
+    native_scripts_failed: bool,
 }
 
 /// Owns the exclusive build lease, worker channels, cancellation, and joins.
@@ -85,6 +89,8 @@ pub struct BuildService {
     /// Player builds that ended since the last poll.
     player_builds: Vec<(Option<EditorJobId>, PlayerBuildReport)>,
     builder: std::sync::Arc<dyn PlatformBuilder>,
+    script_builder: std::sync::Arc<dyn ScriptBuilder>,
+    native_script_build: bool,
 }
 
 impl Default for BuildService {
@@ -110,6 +116,8 @@ impl BuildService {
             player: None,
             player_builds: Vec::new(),
             builder: std::sync::Arc::new(platform_builder::CommandPlatformBuilder),
+            script_builder: std::sync::Arc::new(script_builder::CommandScriptBuilder),
+            native_script_build: false,
         }
     }
 
@@ -121,11 +129,14 @@ impl BuildService {
         &mut self,
         session: &mut EditorSession,
         defer_play: bool,
+        native_changed: bool,
     ) -> ScriptBuildStart {
         if self.active.is_some() {
             return busy();
         }
-        if !project::project_builds_scripts(Path::new(session.project_path())).unwrap_or(true) {
+        if !native_changed
+            && !project::project_builds_scripts(Path::new(session.project_path())).unwrap_or(true)
+        {
             return ScriptBuildStart {
                 result: EditorCommandResult::succeeded(
                     project::NO_SCRIPT_BUILD_MESSAGE,
@@ -147,6 +158,8 @@ impl BuildService {
                     job_id,
                     params,
                     cancel.clone(),
+                    self.script_builder.clone(),
+                    native_changed,
                 );
                 self.active = Some(ActiveBuild {
                     job_id,
@@ -155,6 +168,7 @@ impl BuildService {
                     worker: Some(worker),
                 });
                 self.follow_up = defer_play.then_some((job_id, BuildFollowUp::Play));
+                self.native_script_build = native_changed;
                 started(job_id, "Build Scripts started.", "scripting")
             }
             Err(error) => {
@@ -356,6 +370,18 @@ impl BuildService {
                     errors: Vec::new(),
                 },
             ));
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_script_builder(&mut self, builder: std::sync::Arc<dyn ScriptBuilder>) {
+        self.script_builder = builder;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn join_script_worker(&mut self) {
+        if let Some(worker) = self.active.as_mut().and_then(|active| active.worker.take()) {
+            worker.join().unwrap();
         }
     }
 

@@ -17,6 +17,7 @@ pub struct BuildUpdate {
     pub declarations: Option<acacia_api_manifest::DescriptorManifest>,
     pub warnings: Vec<String>,
     pub enter_play: bool,
+    pub(crate) native_scripts_failed: bool,
     pub extension_reload: Option<EditorExtensionReload>,
     /// Player builds that ended, whose build postprocessors are still to run.
     pub player_builds: Vec<PlayerBuildReport>,
@@ -28,6 +29,7 @@ struct PendingScriptBuild {
     job_id: EditorJobId,
     outcome: BuildOutcome,
     follow_up: BuildFollowUp,
+    native_changed: bool,
 }
 
 pub struct EditorExtensionReload {
@@ -39,17 +41,23 @@ impl BuildService {
         let completions = self.poll_completions(session);
         let mut update = BuildUpdate {
             refresh_hints: completions.refresh_hints,
+            native_scripts_failed: completions.native_scripts_failed,
             player_builds: self.take_player_builds(),
             ..Default::default()
         };
         for event in completions.events {
             let follow_up = self.take_follow_up(event.job_id());
             let succeeded = match event {
-                BuildEvent::ScriptsBuilt { job_id, outcome } => {
+                BuildEvent::ScriptsBuilt {
+                    job_id,
+                    outcome,
+                    native_changed,
+                } => {
                     update.pending_script = Some(PendingScriptBuild {
                         job_id,
                         outcome,
                         follow_up,
+                        native_changed,
                     });
                     false
                 }
@@ -93,7 +101,7 @@ impl BuildService {
             BuildFollowUp::Play => update.enter_play = true,
             BuildFollowUp::Scripts | BuildFollowUp::ScriptsThenPlay => {
                 let play = follow_up == BuildFollowUp::ScriptsThenPlay;
-                let start = self.start_scripts(session, play);
+                let start = self.start_scripts(session, play, false);
                 update.extend_hints(&start.result.refresh_hints);
                 if !start.worker_started {
                     if start.result.is_success() {
@@ -135,7 +143,12 @@ impl BuildUpdate {
         };
         let assembly = pending.outcome.script_assembly_path.clone();
         let warning = pending.outcome.descriptor_warning.clone();
-        let result = crate::script_build::apply_script_build(session, pending.outcome, stop_play);
+        let result = crate::script_build::apply_script_build(
+            session,
+            pending.outcome,
+            pending.native_changed,
+            stop_play,
+        );
         self.extend_hints(&result.refresh_hints);
         let mut session = session.borrow_mut();
         if result.is_success() {
@@ -144,6 +157,7 @@ impl BuildUpdate {
             self.warnings.extend(warning);
             self.ready_follow_up = Some(pending.follow_up);
         } else {
+            self.native_scripts_failed |= pending.native_changed;
             session.fail_job(
                 pending.job_id,
                 result.error_kind.unwrap_or(EditorCommandErrorKind::State),

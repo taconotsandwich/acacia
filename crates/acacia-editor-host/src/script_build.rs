@@ -11,18 +11,31 @@ use std::path::Path;
 pub fn apply_script_build(
     session: &RefCell<EditorSession>,
     outcome: BuildOutcome,
+    native_changed: bool,
     stop_play: impl FnOnce() -> Result<EditorCommandResult, String>,
 ) -> EditorCommandResult {
     let mut state = session.borrow_mut();
-    let build_result = state.apply_script_build_result(Ok(outcome));
+    let mut build_result = state.apply_script_build_result(Ok(outcome));
     if build_result.status == EditorCommandStatus::Failed {
         return build_result;
     }
+    if native_changed {
+        let project = state.project_path().to_owned();
+        build_result.extend_refresh(refresh_native_scripts(&mut state, Path::new(&project)));
+        build_result.message = "Scripts built.".into();
+    }
 
     let play_status = state.play_status();
-    if !play_status.backend_active || !play_status.scripts_loaded {
+    if !play_status.backend_active || (!play_status.scripts_loaded && !native_changed) {
         state.set_script_reload_state(ScriptReloadState::Idle);
         return build_result;
+    }
+
+    if native_changed && state.script_change_policy() == ScriptChangePolicy::ReloadAndContinue {
+        state.set_script_reload_state(ScriptReloadState::ReloadPending);
+        let message = "Rust scripts cannot reload while Play is running; rebuilt scripts will apply when Play stops.";
+        state.push_console_entry(ConsoleEntry::info(message, "script reload pending"));
+        return merge_script_reload_message(build_result, message);
     }
 
     if state.script_reload_locked() {

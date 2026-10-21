@@ -52,12 +52,18 @@ pub(super) fn spawn_build_scripts_thread(
     job_id: EditorJobId,
     params: BuildScriptsParams,
     cancel: BuildCancelHandle,
+    builder: std::sync::Arc<dyn super::ScriptBuilder>,
+    native_changed: bool,
 ) -> JoinHandle<()> {
     std::thread::spawn(move || {
-        let result = std::panic::catch_unwind({
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe({
             let cancel = cancel.clone();
-            move || project::run_build_scripts_blocking(&params, &cancel).map_err(Box::new)
-        });
+            move || {
+                builder
+                    .run(&params, &cancel, native_changed)
+                    .map_err(Box::new)
+            }
+        }));
         let completion = match result {
             Ok(Ok(outcome)) => BuildScriptsCompletion::Success { job_id, outcome },
             Ok(Err(error)) if matches!(error.as_ref(), EditorProjectError::BuildCancelled) => {

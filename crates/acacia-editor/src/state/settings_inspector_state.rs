@@ -280,6 +280,9 @@ impl EditorState {
                         .as_ref()
                         .and_then(|table| table.get(&field.key))
                         .map(format_settings_value)
+                        .or_else(|| {
+                            crate::editor_preferences::default_value(&category.key, &field.key)
+                        })
                         .unwrap_or_default();
                     fields.push(InspectorField {
                         group: category.label.clone(),
