@@ -1,6 +1,6 @@
 use acacia_app::App;
 use acacia_ecs::transform2d::GlobalTransform2D;
-use acacia_ecs::{Entity, GlobalTransform3D, Phase};
+use acacia_ecs::{Entity, GlobalTransform3D, Phase, RenderLayers};
 use acacia_gpu::GpuDevice;
 use acacia_render::{CameraClearMode, CameraViewport, FrameTarget, ImmediateDrawQueue};
 use acacia_render2d::Camera2D;
@@ -195,6 +195,77 @@ fn ui_canvases_draw_in_the_jobs_of_the_cameras_that_show_them() {
         [4, 16],
         [Pixel::Reddish, Pixel::Greenish],
     );
+    assert!(failures.is_empty(), "{}", failures.join("; "));
+}
+
+/// A world canvas draws only for the cameras that see its layer, as a mesh
+/// or a sprite does.
+#[test]
+fn a_world_canvas_draws_only_for_the_cameras_that_see_its_layer() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, target, camera3d) = ui_app(&gpu);
+    let mut failures = Vec::new();
+    let mut check = |app: &mut App, case: &str, want: Pixel| {
+        let pixels = render(app, &target, &gpu);
+        let got = pixel(&pixels, 32);
+        if !want.matches(got) {
+            failures.push(format!("{case}: got {got:?}, want {want:?}"));
+        }
+    };
+
+    // The canvas of the first test, at x [24, 40] under the Camera3D and
+    // [16, 48] under a full Camera2D, on layer 3 alone.
+    let node = app.world.spawn();
+    app.world.add_component(node, GlobalTransform2D::default());
+    show(
+        &mut app,
+        Canvas::World(node),
+        [32.0; 2],
+        [0.0; 2],
+        [32.0; 2],
+    );
+    app.world.register_component::<RenderLayers>("RenderLayers");
+    let canvas = app.world.spawn();
+    app.world.add_component(canvas, RenderLayers(1 << 3));
+    app.world.resource_mut::<UiWorldSpaceDrawList>().entries[0].entity = canvas;
+
+    check(&mut app, "a Camera3D seeing every layer", Pixel::Greenish);
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .culling_mask = RenderLayers::DEFAULT.0;
+    check(
+        &mut app,
+        "a Camera3D seeing the default layer alone",
+        Pixel::Reddish,
+    );
+
+    let camera2d = app.world.spawn();
+    app.world.add_component(
+        camera2d,
+        Camera2D {
+            priority: 1,
+            viewport: FULL,
+            clear_mode: CameraClearMode::SolidColor as u8,
+            background_color: TEAL,
+            culling_mask: RenderLayers::DEFAULT.0,
+            ..Default::default()
+        },
+    );
+    app.world
+        .add_component(camera2d, GlobalTransform2D::default());
+    check(
+        &mut app,
+        "a Camera2D seeing the default layer alone",
+        TEAL_PIXEL,
+    );
+    app.world
+        .get_component_mut::<Camera2D>(camera2d)
+        .unwrap()
+        .culling_mask = 1 << 3;
+    check(&mut app, "a Camera2D seeing layer 3", Pixel::Greenish);
     assert!(failures.is_empty(), "{}", failures.join("; "));
 }
 

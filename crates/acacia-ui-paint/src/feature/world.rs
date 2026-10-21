@@ -1,3 +1,5 @@
+use acacia_ecs::RenderLayers;
+
 use super::*;
 
 /// World UI and text share a layer after scene geometry. A pure 2D target
@@ -53,9 +55,25 @@ impl RenderFeature for UiWorldSpaceFeature {
         let ldr_format = ui_target_format(world, target);
 
         let plans = Arc::new(ui_frame_layer_plans(world));
+        // The canvases on a layer the camera sees, as for a mesh or a sprite.
+        // A canvas without `RenderLayers` sits on the default layer.
+        let culling_mask = world
+            .get_resource::<CurrentRenderCamera>()
+            .map_or(u32::MAX, |camera| camera.culling_mask);
         let entries = world
             .get_resource::<UiWorldSpaceDrawList>()
-            .map(|list| list.entries.clone())
+            .map(|list| {
+                list.entries
+                    .iter()
+                    .filter(|entry| {
+                        world
+                            .get_component::<RenderLayers>(entry.entity)
+                            .map_or(RenderLayers::DEFAULT, |layers| *layers)
+                            .intersects(culling_mask)
+                    })
+                    .cloned()
+                    .collect::<Vec<_>>()
+            })
             .unwrap_or_default();
         let Some(draw_list) = world.get_resource::<UiDrawList>() else {
             return;
