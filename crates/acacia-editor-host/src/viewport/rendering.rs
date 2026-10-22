@@ -192,6 +192,7 @@ impl ViewportRenderer {
             return SurfaceUpdate::FrozenAfterDeviceLoss;
         }
 
+        let direct = self.select_project_composition(surface);
         match surface {
             RenderSurface::Editor => {
                 self.prepare_editor_2d_view_for_render();
@@ -205,7 +206,7 @@ impl ViewportRenderer {
                 self.render_from_editor_camera_2d_alone(true);
                 self.app
                     .world
-                    .set_component_enabled::<Camera3D>(self.camera, true);
+                    .set_component_enabled::<Camera3D>(self.camera, !direct);
                 if let Some(camera) = self.app.world.get_component_mut::<Camera3D>(self.camera) {
                     camera.clear_mode = CameraClearMode::SolidColor;
                     camera.clear_color = clear_color;
@@ -263,6 +264,17 @@ impl ViewportRenderer {
             return SurfaceUpdate::Unavailable;
         }
         SurfaceUpdate::Rendered
+    }
+
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    fn select_project_composition(&mut self, surface: RenderSurface) -> bool {
+        let enabled = matches!(surface, RenderSurface::Runtime) || self.editor_2d_view_requested();
+        crate::viewport_world::select_project_composition(&mut self.app, enabled)
+    }
+
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
+    fn select_project_composition(&mut self, _surface: RenderSurface) -> bool {
+        false
     }
 
     fn detect_device_loss(&mut self) -> bool {

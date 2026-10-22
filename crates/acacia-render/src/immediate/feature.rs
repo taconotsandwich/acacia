@@ -55,6 +55,12 @@ impl RenderFeature for ImmediateDepthFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
+        if !world
+            .get_resource::<CurrentRenderView>()
+            .is_some_and(|view| view.space == RenderViewSpace::World3D)
+        {
+            return;
+        }
         let Some(view_projection) = world_view_projection(world) else {
             return;
         };
@@ -185,6 +191,5 @@ impl RenderFeature for ImmediateOverlayFeature {
 fn world_view_projection(world: &World) -> Option<[[f32; 4]; 4]> {
     world
         .get_resource::<CurrentRenderView>()
-        .filter(|view| view.space == RenderViewSpace::World3D)
         .map(|view| view.view_projection.to_cols_array_2d())
 }

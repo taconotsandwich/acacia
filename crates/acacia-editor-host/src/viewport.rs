@@ -288,7 +288,16 @@ impl ViewportRenderer {
         &mut self,
         config: &PipelineConfig,
     ) -> Result<Vec<String>, String> {
+        #[cfg(feature = "editor-package-acacia-rendering2d")]
+        let direct = crate::viewport_world::prepare_scene_renderer(&self.app.world, config)?;
         let dropped = apply_authored_pipeline(&mut self.app.world, config)?;
+        #[cfg(feature = "editor-package-acacia-rendering2d")]
+        if let Some(pipeline) = direct {
+            self.app
+                .world
+                .resource_mut::<acacia_render::CameraRenderers>()
+                .insert_kind(acacia_render::CameraSourceKind::Camera2D, pipeline);
+        }
         #[cfg(feature = "editor-package-acacia-rendering2d")]
         acacia_render2d::apply_sort_settings(&mut self.app.world, config);
         Ok(dropped)

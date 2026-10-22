@@ -1,7 +1,6 @@
 use std::path::Path;
 
 use acacia_app::App;
-use acacia_project::manifest::ProjectManifest;
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::RenderPipeline;
 use acacia_render2d::{RenderFeature2D, RENDER2D_FEATURE_ID};
@@ -42,6 +41,7 @@ pub fn place_camera2d_layer(pipeline: &mut EditorViewportPipeline<'_>, project_r
     ) else {
         return;
     };
+    let enabled = pipeline.feature_enabled(RENDER2D_FEATURE_ID).unwrap();
     pipeline.remove_feature(RENDER2D_FEATURE_ID);
     let tonemap = if layer < tonemap {
         tonemap - 1
@@ -54,6 +54,7 @@ pub fn place_camera2d_layer(pipeline: &mut EditorViewportPipeline<'_>, project_r
         (tonemap + 1, "ldr")
     };
     pipeline.insert_feature(index, Box::new(RenderFeature2D::camera2d_layer(target)));
+    pipeline.set_feature_enabled(RENDER2D_FEATURE_ID, enabled);
 }
 
 /// Whether the `Camera2D` layer draws into the `hdr` the tone map reads.
@@ -75,13 +76,6 @@ pub fn camera2d_layer_tone_mapped(app: &App) -> bool {
 /// runtime composes it with `RenderPlugin2D`. Any other player, and a project
 /// without a readable manifest, draws the layer over the tone-mapped image.
 fn player_tone_maps_2d_layer(project_root: &Path) -> bool {
-    let Ok(packages) =
-        ProjectManifest::load(project_root).and_then(|manifest| manifest.resolve_engine_packages())
-    else {
-        return false;
-    };
-    packages.contains("acacia-rendering2d")
-        && !packages.contains("acacia-rendering3d")
-        && packages.contains("acacia-post")
-        && !packages.contains("acacia-lighting2d")
+    super::composition::project_composition(project_root)
+        == super::composition::ProjectComposition::ToneMapped
 }

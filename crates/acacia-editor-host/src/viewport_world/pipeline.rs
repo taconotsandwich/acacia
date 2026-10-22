@@ -51,6 +51,20 @@ impl<'a> EditorViewportPipeline<'a> {
     pub fn feature_index(&self, feature_id: &str) -> Option<usize> {
         self.pipeline.feature_index(feature_id)
     }
+
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    pub fn feature_enabled(&self, feature_id: &str) -> Option<bool> {
+        self.pipeline
+            .feature_info()
+            .into_iter()
+            .find(|feature| feature.id == feature_id)
+            .map(|feature| feature.enabled)
+    }
+
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    pub fn set_feature_enabled(&mut self, feature_id: &str, enabled: bool) {
+        self.pipeline.set_feature_enabled(feature_id, enabled);
+    }
 }
 
 pub(super) fn route_editor_viewport_features_through_composite(app: &mut App) {
@@ -78,10 +92,10 @@ pub(super) fn route_editor_viewport_features_through_composite(app: &mut App) {
 /// `project_root` draws it.
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 pub fn place_camera2d_layer(app: &mut App, project_root: &Path) {
-    let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() else {
-        return;
-    };
-    render2d::place_camera2d_layer(&mut EditorViewportPipeline::new(pipeline), project_root);
+    if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
+        render2d::place_camera2d_layer(&mut EditorViewportPipeline::new(pipeline), project_root);
+        super::composition::configure_project_composition(app, project_root);
+    }
 }
 
 #[cfg(test)]
