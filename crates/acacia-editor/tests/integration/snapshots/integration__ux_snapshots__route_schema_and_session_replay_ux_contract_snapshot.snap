@@ -584,7 +584,7 @@ expression: value
     {
       "api": "Acacia.Editor.Build.BuildScripts",
       "arguments": [],
-      "kind": "command+value",
+      "kind": "job",
       "refresh": [
         "scripts"
       ],

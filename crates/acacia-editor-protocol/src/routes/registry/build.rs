@@ -3,7 +3,7 @@ route_group! {
     pub static ROUTES;
     BUILD_BUILD_SCRIPTS => BuildBuildScripts {
         api: "Acacia.Editor.Build.BuildScripts",
-        kind: CommandValue,
+        kind: Job,
         binding: crate::routes::RouteBinding::Override { host: crate::routes::HostRoute::Build(BuildRoute::BuildBuildScripts), live: crate::routes::LiveRoute::BuildScripts },
         description: "Start the project's C# script build on the active editor surface.",
         arguments: [

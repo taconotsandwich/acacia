@@ -148,7 +148,7 @@ fn every_host_bound_route_answers_the_same_through_the_handle() {
         );
         match spec.kind {
             RouteKind::Query => queries += 1,
-            RouteKind::Command | RouteKind::CommandValue => mutating += 1,
+            RouteKind::Command | RouteKind::CommandValue | RouteKind::Job => mutating += 1,
         }
     }
 

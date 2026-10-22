@@ -1,6 +1,6 @@
 use crate::session::EditorSession;
 use acacia_editor_protocol::{
-    routes::{build_scripts_result_value, BuildRoute},
+    routes::{job_start_value, BuildRoute},
     EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
 
@@ -17,7 +17,7 @@ pub(in crate::host) fn dispatch(
     match route {
         BuildRoute::BuildBuildScripts => {
             let result = host.build_scripts_route();
-            let value = build_scripts_result_value(None, result.message.clone());
+            let value = job_start_value(None, result.message.clone());
             command_response(result, Some(value))
         }
         BuildRoute::ScriptingScriptReloadState => host.scripting_reload_state_route(),

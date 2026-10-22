@@ -26,12 +26,14 @@ const OVERRIDE_ROUTES: usize = 2;
 /// Host-bound routes per kind.
 const HOST_QUERY: usize = 48;
 const HOST_COMMAND: usize = 65;
-const HOST_COMMAND_VALUE: usize = 48;
+const HOST_COMMAND_VALUE: usize = 47;
+const HOST_JOB: usize = 1;
 
 /// Every route per kind, live-only routes included.
 const TOTAL_QUERY: usize = 51;
 const TOTAL_COMMAND: usize = 65;
-const TOTAL_COMMAND_VALUE: usize = 55;
+const TOTAL_COMMAND_VALUE: usize = 54;
+const TOTAL_JOB: usize = 1;
 
 /// Managed route ids carry no spec; `route_ids` chains them after the specs.
 const MANAGED_ROUTE_IDS: usize = 73;
@@ -79,6 +81,7 @@ fn kind_label(kind: RouteKind) -> &'static str {
         RouteKind::Query => "query",
         RouteKind::Command => "command",
         RouteKind::CommandValue => "command+value",
+        RouteKind::Job => "job",
     }
 }
 
@@ -197,7 +200,12 @@ fn route_kind_counts_match_the_pinned_totals() {
         "host-bound command+value route count moved"
     );
     assert_eq!(
-        HOST_QUERY + HOST_COMMAND + HOST_COMMAND_VALUE,
+        count_kind(RouteKind::Job, is_host_bound),
+        HOST_JOB,
+        "host-bound job route count moved"
+    );
+    assert_eq!(
+        HOST_QUERY + HOST_COMMAND + HOST_COMMAND_VALUE + HOST_JOB,
         HOST_BOUND_ROUTES,
         "the pinned host-bound kinds no longer add up"
     );
@@ -208,8 +216,9 @@ fn route_kind_counts_match_the_pinned_totals() {
         count_kind(RouteKind::CommandValue, |_| true),
         TOTAL_COMMAND_VALUE
     );
+    assert_eq!(count_kind(RouteKind::Job, |_| true), TOTAL_JOB);
     assert_eq!(
-        TOTAL_QUERY + TOTAL_COMMAND + TOTAL_COMMAND_VALUE,
+        TOTAL_QUERY + TOTAL_COMMAND + TOTAL_COMMAND_VALUE + TOTAL_JOB,
         TOTAL_ROUTES,
         "the pinned kind totals no longer add up"
     );
