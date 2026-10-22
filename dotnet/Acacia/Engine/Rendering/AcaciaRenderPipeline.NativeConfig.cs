@@ -91,7 +91,7 @@ public abstract partial class AcaciaRendererAsset {
             AcaciaRenderFeatureIdValues.Decals => true,
             AcaciaRenderFeatureIdValues.Ssao => true,
             AcaciaRenderFeatureIdValues.DeferredLighting => true,
-            AcaciaRenderFeatureIdValues.Skybox => true,
+            AcaciaRenderFeatureIdValues.Sky => true,
             AcaciaRenderFeatureIdValues.DepthOfField => true,
             AcaciaRenderFeatureIdValues.Bloom => true,
             AcaciaRenderFeatureIdValues.ColorGrading => true,

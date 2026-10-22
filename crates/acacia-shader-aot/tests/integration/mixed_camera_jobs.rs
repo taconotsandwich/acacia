@@ -27,6 +27,7 @@ mod decals;
 mod depth_precision;
 mod emissive;
 mod jitter;
+mod lighting;
 mod multisampling;
 mod output_preparation;
 mod vfx_depth;
@@ -34,7 +35,7 @@ mod viewports;
 use multisampling::check_same_under_4x;
 mod rendering_path;
 mod target_settings;
-mod terrain;
+pub(super) mod terrain;
 mod zones;
 
 use emissive::glowing_blue;

@@ -47,21 +47,11 @@ const PROBE_FEATURE: &str = "test::water_depth_probe";
 /// of the depth.
 const PROBE: ShaderVariantSet = ShaderVariantSet {
     name: "water_depth_probe",
-    root_path: "tests/water_depth_probe.wgsl",
+    root_path: "shaders/tests/water_depth_probe.wgsl",
     root_source: "
-struct CameraUniforms {
-    view: mat4x4<f32>,
-    proj: mat4x4<f32>,
-    view_proj: mat4x4<f32>,
-    inv_view_proj: mat4x4<f32>,
-    camera_position: vec3<f32>,
-    near: f32,
-    far: f32,
-    _padding: vec3<f32>,
-    pre_exposure: f32,
-};
+#import \"../public/render/camera.wgsl\"
 
-@group(0) @binding(0) var<uniform> camera: CameraUniforms;
+@group(0) @binding(0) var<uniform> camera: AcaciaCameraUniforms;
 @group(1) @binding(0) var scene_depth: texture_depth_2d;
 
 @vertex
@@ -94,7 +84,8 @@ fn fs_main(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     return vec4<f32>(colour, 1.0);
 }
 ",
-    includes: &[],
+    // The shared camera declaration, as the engine's unlit shader includes it.
+    includes: acacia_material::shader_registry::UNLIT_FORWARD.includes,
     define_sets: &[&[]],
 };
 

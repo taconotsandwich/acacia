@@ -278,7 +278,7 @@ public partial class ProjectSettingsTests
         Assert.True(new AcaciaDecalFeature().IsNativeBacked);
         Assert.True(new AcaciaSsaoFeature().IsNativeBacked);
         Assert.True(new AcaciaDeferredLightingFeature().IsNativeBacked);
-        Assert.True(new AcaciaSkyboxFeature().IsNativeBacked);
+        Assert.True(new AcaciaSkyFeature().IsNativeBacked);
         Assert.True(new AcaciaDepthOfFieldFeature().IsNativeBacked);
         Assert.True(new AcaciaBloomFeature().IsNativeBacked);
         Assert.True(new AcaciaColorGradingFeature().IsNativeBacked);
@@ -326,7 +326,7 @@ public partial class ProjectSettingsTests
             AcaciaRenderFeatureIdValues.Decals,
             AcaciaRenderFeatureIdValues.Ssao,
             AcaciaRenderFeatureIdValues.DeferredLighting,
-            AcaciaRenderFeatureIdValues.Skybox,
+            AcaciaRenderFeatureIdValues.Sky,
             AcaciaRenderFeatureIdValues.DepthOfField,
             AcaciaRenderFeatureIdValues.Bloom,
             AcaciaRenderFeatureIdValues.ColorGrading,

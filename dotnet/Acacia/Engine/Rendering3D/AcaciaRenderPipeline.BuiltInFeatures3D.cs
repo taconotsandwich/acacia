@@ -318,7 +318,10 @@ public sealed class AcaciaDepthOfFieldFeature : AcaciaRendererFeatureAsset3D
     }
 }
 
-public sealed class AcaciaSkyboxFeature : AcaciaRendererFeatureAsset3D
+public enum SkyEnvironmentUpdate { OnChange, EveryFrame }
+public enum CloudQuality { Reference, Low, Medium, High }
+
+public sealed class AcaciaSkyFeature : AcaciaRendererFeatureAsset3D
 {
     [SerializeField]
     [Group("Atmosphere")]

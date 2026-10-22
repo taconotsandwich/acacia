@@ -2,15 +2,18 @@ use std::sync::Arc;
 
 use acacia_ecs::World;
 use acacia_gpu::test_helpers::try_init_gpu;
-use acacia_gpu::{BufferUsages, GpuDevice, TextureFormat, TextureHandle};
+use acacia_gpu::{BufferUsages, GpuDevice, TextureFormat, TextureHandle, TexturePool};
 use acacia_material::{GpuLight3D, MAX_LIGHTS_3D};
 use acacia_post::{
     AntiAliasingFeature, BloomFeature, ColorGradingFeature, HiZBuildFeature, SsaoFeature,
-    SsaoTemporalState, SsrFeature, SsrTemporalState, TonemapFeature, VolumetricFeature,
+    SsrFeature, TonemapFeature, VolumetricFeature,
 };
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
-use acacia_render::RenderTargetSettings;
+use acacia_render::{
+    CurrentViewHistory, FrameTargetKind, RenderTargetSettings, ViewHistoryStore, ViewKey,
+    ViewShape, ViewTarget,
+};
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
 
@@ -48,10 +51,30 @@ fn post_world(gpu: &GpuDevice) -> World {
     world.insert_resource(gpu.clone());
     world.insert_resource(ShaderVariantCache::new(Arc::new(shaders)));
     world.insert_resource(RenderTargetSettings::default());
-    world.insert_resource(SsaoTemporalState::new());
-    world.insert_resource(SsrTemporalState::new());
+    world.insert_resource(second_frame_of_view());
     acacia_post::install_fullscreen_pipelines(&mut world);
     world
+}
+
+/// The history of a view on the frame after its first, which SSAO and SSR
+/// keep their temporal state in: they resolve against the frame before from
+/// the first frame that left them a history.
+fn second_frame_of_view() -> CurrentViewHistory {
+    let key = ViewKey {
+        camera: None,
+        kind: None,
+        target: ViewTarget::Frame(FrameTargetKind::GameView),
+    };
+    let shape = ViewShape {
+        render_size: (SIZE, SIZE),
+        output_size: (SIZE, SIZE),
+        renderer: None,
+    };
+    let mut store = ViewHistoryStore::default();
+    let mut pool = TexturePool::new();
+    store.begin(key, shape, None, &mut pool);
+    store.end_frame(&mut pool);
+    store.begin(key, shape, None, &mut pool)
 }
 
 /// One frame: a scene pass that leaves the targets the post passes read, every

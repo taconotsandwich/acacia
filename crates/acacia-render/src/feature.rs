@@ -118,6 +118,12 @@ pub trait RenderFeature: Send + Sync + 'static {
         true
     }
 
+    /// Whether this feature participates in the current output's view.
+    /// Preparation and graph construction use the same decision.
+    fn draws_in_output(&self, _world: &World) -> bool {
+        true
+    }
+
     /// Whether this feature resolves its result over frames from a jittered
     /// projection. A camera view drawn with a pipeline that has such a
     /// feature active offsets its projection by a sub-pixel amount that

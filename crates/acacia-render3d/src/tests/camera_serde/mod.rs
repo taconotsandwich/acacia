@@ -300,28 +300,28 @@ field 38 Renderer
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 38 EnvironmentEffectsSky
+field 39 EnvironmentEffectsSky
   id af5d4c80-55e6-50e2-9b7d-3ac90834e92f
   type Bool
   display Environment Effects Sky
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 39 EnvironmentEffectsFog
+field 40 EnvironmentEffectsFog
   id a006a891-faf5-5a06-8451-4a68b23f08d9
   type Bool
   display Environment Effects Fog
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 40 EnvironmentEffectsClouds
+field 41 EnvironmentEffectsClouds
   id f5230dff-c69c-5553-a296-9a913cedfb3e
   type Bool
   display Environment Effects Clouds
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 41 EnvironmentEffectsWater
+field 42 EnvironmentEffectsWater
   id 7ad2f557-fe41-5180-9f82-60618f449ad6
   type Bool
   display Environment Effects Water
@@ -343,6 +343,10 @@ table
   ClearMode = string \"Sky\"
   CullingMask = int 4294967295
   EffectsDepthOfField = bool false
+  EnvironmentEffectsClouds = bool true
+  EnvironmentEffectsFog = bool true
+  EnvironmentEffectsSky = bool true
+  EnvironmentEffectsWater = bool true
   ExposureCompensation = float 0.0
   ExposureDarkToLightSpeed = float 3.0
   ExposureEv100 = float 15.0

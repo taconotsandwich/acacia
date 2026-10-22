@@ -205,8 +205,8 @@ fn jitter_world(pipeline: RenderPipeline) -> World {
     world.insert_resource(PreparedHistories::default());
     world.insert_resource(PreparedViews::default());
     let mut preparers = RenderOutputPreparers::default();
-    preparers.register(record_view_history);
-    preparers.register(record_view);
+    preparers.register(&[], record_view_history);
+    preparers.register(&[], record_view);
     world.insert_resource(preparers);
     world
 }

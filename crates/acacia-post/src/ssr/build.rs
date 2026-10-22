@@ -122,6 +122,7 @@ macro_rules! ssr_build {
         // Pass 2: SSR compute — HiZ traversal to find reflection hits.
         let ssr_cell = Arc::clone(&self.pipelines);
         let ssr_shaders = Arc::clone(&shader_packages);
+        let params_stream = self.params.clone();
         let trace_state = temporal_state.clone().filter(|_| !use_temporal);
         graph.add_compute_pass("ssr", move |b| {
             b.read("depth_linear");

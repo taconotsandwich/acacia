@@ -318,7 +318,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Ssr, AcaciaRenderFeatureIds.DepthOfField, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.DepthOfField, AcaciaRenderFeatureIds.Bloom, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.DepthOfField, AcaciaRenderFeatureIds.Tonemap, diagnostics);
-        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.DeferredLighting, AcaciaRenderFeatureIds.Skybox, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.DeferredLighting, AcaciaRenderFeatureIds.Sky, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.DeferredLighting, AcaciaRenderFeatureIds.Tonemap, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.OpaqueUnlit, AcaciaRenderFeatureIds.Sky, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.OpaqueUnlit, AcaciaRenderFeatureIds.Tonemap, diagnostics);

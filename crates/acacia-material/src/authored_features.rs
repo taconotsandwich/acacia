@@ -90,8 +90,8 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
             },
         )))
     });
-    registry.register("acacia::skybox", |_settings, _context| {
-        Ok(Box::new(SkyboxFeature))
+    registry.register("acacia::sky", |settings, _context| {
+        Ok(Box::new(SkyFeature::from_settings(settings)?))
     });
     registry.register("acacia::indirect_draw", |settings, _context| {
         Ok(Box::new(IndirectDrawFeature::with_config(

@@ -44,8 +44,8 @@ use crate::scene_color::{prepare_scene_color_target, SceneColorCopyFeature};
 use crate::shadow_feature::{prepare_shadow_output, prepare_shadows, ShadowFeature};
 use crate::sky_feature::SkyFeature;
 use crate::systems::{
-    collect_draw_lists, prepare_camera_uniforms, render3d_pipeline_system,
-    sync_referenced_material_assets, upload_output_camera_uniforms,
+    collect_draw_lists, prepare_camera_uniforms, prepare_static_instance_layout,
+    render3d_pipeline_system, sync_referenced_material_assets, upload_output_camera_uniforms,
 };
 
 /// Unlit rendering plugin. Registers all shared rendering infrastructure
@@ -233,7 +233,7 @@ impl Plugin for UnlitPlugin {
             .world
             .remove_resource::<RenderOutputPreparers>()
             .unwrap_or_default();
-        preparers.register(upload_output_camera_uniforms);
+        preparers.register(&[], upload_output_camera_uniforms);
         app.world.insert_resource(preparers);
 
         app.schedule.add_system_to_set(
