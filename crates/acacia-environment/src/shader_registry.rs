@@ -30,4 +30,11 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
         includes: ATMOSPHERE_INCLUDES,
         define_sets: &[&[]],
     },
+    ShaderVariantSet {
+        name: "sky_view_lut",
+        root_path: "shaders/sky/sky_view_lut.wgsl",
+        root_source: include_str!("../../../shaders/sky/sky_view_lut.wgsl"),
+        includes: ATMOSPHERE_INCLUDES,
+        define_sets: &[&[]],
+    },
 ];

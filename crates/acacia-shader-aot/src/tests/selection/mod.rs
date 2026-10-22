@@ -136,9 +136,13 @@ fn environment_selects_its_atmosphere_tables_without_other_draw_shaders() {
     let registries = player_shader_registries(&["acacia-environment3d"]);
     assert_eq!(
         set_names(&registries),
-        BTreeSet::from(["sky_multiscattering_lut", "sky_transmittance_lut"])
+        BTreeSet::from([
+            "sky_multiscattering_lut",
+            "sky_transmittance_lut",
+            "sky_view_lut"
+        ])
     );
-    assert_eq!(variant_count(&registries), 2);
+    assert_eq!(variant_count(&registries), 3);
 }
 
 #[test]

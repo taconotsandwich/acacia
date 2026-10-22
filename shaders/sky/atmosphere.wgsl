@@ -25,8 +25,11 @@ struct Atmosphere {
 
 const TRANSMITTANCE_LUT_SIZE: vec2<f32> = vec2<f32>(256.0, 64.0);
 const MULTISCATTERING_LUT_SIZE: vec2<f32> = vec2<f32>(32.0, 32.0);
+const SKY_VIEW_LUT_SIZE: vec2<f32> = vec2<f32>(192.0, 108.0);
 
 struct MediumSample {
+    rayleigh: vec3<f32>,
+    mie: vec3<f32>,
     scattering: vec3<f32>,
     extinction: vec3<f32>,
 };
@@ -43,6 +46,8 @@ fn atmosphere_sample(a: Atmosphere, altitude: f32) -> MediumSample {
     }
     let mie = a.mie_scattering * mie_density;
     var medium: MediumSample;
+    medium.rayleigh = rayleigh;
+    medium.mie = mie;
     medium.scattering = rayleigh + mie;
     medium.extinction = rayleigh + mie + a.mie_absorption * mie_density
         + a.ozone_absorption * ozone;
@@ -113,11 +118,76 @@ fn atmosphere_transmittance_uv(a: Atmosphere, r_in: f32, mu: f32) -> vec2<f32> {
     return atmosphere_lut_uv(clamp(unit, vec2<f32>(0.0), vec2<f32>(1.0)), TRANSMITTANCE_LUT_SIZE);
 }
 
+// The share of light that survives from radius `r` along zenith cosine `mu`
+// to the top of the atmosphere, read from the transmittance table: none
+// where the ray meets the ground.
+fn atmosphere_transmittance_to_top(
+    a: Atmosphere,
+    table: texture_2d<f32>,
+    table_sampler: sampler,
+    r: f32,
+    mu: f32,
+) -> vec3<f32> {
+    if atmosphere_ray_hits_ground(a, r, mu) {
+        return vec3<f32>(0.0);
+    }
+    let uv = atmosphere_transmittance_uv(a, r, mu);
+    return textureSampleLevel(table, table_sampler, uv, 0.0).rgb;
+}
+
 // The radius a multi-scattering texel row holds: its altitude spans the
 // atmosphere, kept a little off the ground so a ray does not start in it.
 fn atmosphere_multiscattering_radius(a: Atmosphere, v: f32) -> f32 {
     let thickness = a.top_radius - a.bottom_radius;
     return a.bottom_radius + max(v * thickness, min(0.01, 0.5 * thickness));
+}
+
+// Where the multi-scattering table holds radius `r` under a light at zenith
+// cosine `mu`.
+fn atmosphere_multiscattering_uv(a: Atmosphere, r: f32, mu: f32) -> vec2<f32> {
+    let unit = vec2<f32>(mu * 0.5 + 0.5, (r - a.bottom_radius) / (a.top_radius - a.bottom_radius));
+    return atmosphere_lut_uv(saturate(unit), MULTISCATTERING_LUT_SIZE);
+}
+
+// The direction a sky-view texel at `position` holds from radius `r`, in the
+// frame whose y is the view's zenith (Hillaire 2020). The longitude runs
+// along x from +x towards +z and wraps; the zenith angle runs along y from
+// the zenith in the first row to the nadir in the last, squeezed towards the
+// horizon, which lies between the two middle rows.
+fn atmosphere_sky_view_direction(a: Atmosphere, r: f32, position: vec2<f32>) -> vec3<f32> {
+    let longitude = TWO_PI * position.x / SKY_VIEW_LUT_SIZE.x;
+    let v = (position.y - 0.5) / (SKY_VIEW_LUT_SIZE.y - 1.0);
+    // The angle the planet's disc spans around the nadir.
+    let ground = acos(sqrt(max((r - a.bottom_radius) * (r + a.bottom_radius), 0.0)) / r);
+    let horizon = PI - ground;
+    var zenith: f32;
+    if v < 0.5 {
+        let coord = 1.0 - 2.0 * v;
+        zenith = horizon * (1.0 - coord * coord);
+    } else {
+        let coord = 2.0 * v - 1.0;
+        zenith = horizon + ground * coord * coord;
+    }
+    let sin_zenith = sin(zenith);
+    return vec3<f32>(sin_zenith * cos(longitude), cos(zenith), sin_zenith * sin(longitude));
+}
+
+// Rayleigh's phase function for the cosine of the scattering angle,
+// normalised over the sphere.
+fn atmosphere_rayleigh_phase(cos_theta: f32) -> f32 {
+    return 3.0 / (16.0 * PI) * (1.0 + cos_theta * cos_theta);
+}
+
+// The Cornette-Shanks phase function with asymmetry `g`, normalised over the
+// sphere; the CPU model's `mie_phase`.
+fn atmosphere_mie_phase(cos_theta: f32, g: f32) -> f32 {
+    let magnitude = abs(g);
+    let gap = 1.0 - magnitude;
+    let aligned_cosine = select(cos_theta, -cos_theta, g < 0.0);
+    let denominator = gap * gap + 2.0 * magnitude * (1.0 - aligned_cosine);
+    let numerator = gap * (1.0 + magnitude);
+    return 3.0 / (8.0 * PI) * numerator * (1.0 + cos_theta * cos_theta)
+        / ((2.0 + g * g) * denominator * sqrt(denominator));
 }
 
 // What a step of `dt` km through a homogeneous slab adds of a source term,

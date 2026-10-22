@@ -154,33 +154,83 @@ fn disabled_sky_is_absent_from_the_camera_graph() {
     }
 }
 
-#[test]
-fn sky_feature_builds_the_environment_frame_passes() {
-    use std::sync::Arc;
+/// Environment passes that only mark where the sky feature built them.
+struct ProbePasses;
 
-    use acacia_render3d::{EnvironmentPassBuilder, EnvironmentPasses};
-
-    struct ProbePasses;
-
-    impl EnvironmentPassBuilder for ProbePasses {
-        fn build_frame(&self, graph: &mut RenderGraph, _world: &World) {
-            graph.import_texture("environment_probe_target", TextureHandle::PLACEHOLDER);
-            graph.add_pass("environment_probe", |b| {
-                b.write_to("environment_probe_target");
-                b.set_execute(|_, _| {});
-            });
-        }
+impl acacia_render3d::EnvironmentPassBuilder for ProbePasses {
+    fn build_frame(&self, graph: &mut RenderGraph, _world: &World) {
+        graph.import_texture("environment_probe_target", TextureHandle::PLACEHOLDER);
+        graph.add_pass("environment_probe", |b| {
+            b.write_to("environment_probe_target");
+            b.set_execute(|_, _| {});
+        });
     }
 
+    fn build_view(&self, graph: &mut RenderGraph, _world: &World) {
+        graph.add_pass("environment_view_probe", |b| {
+            b.write_color_fixed(
+                "environment_view_probe_target",
+                acacia_gpu::api::TextureFormat::Rgba16Float,
+                4,
+                4,
+            );
+            b.set_execute(|_, _| {});
+        });
+    }
+}
+
+fn probe_passes() -> acacia_render3d::EnvironmentPasses {
+    acacia_render3d::EnvironmentPasses(std::sync::Arc::new(ProbePasses))
+}
+
+#[test]
+fn sky_feature_builds_the_environment_frame_passes() {
     let mut world = World::new();
     let mut graph = RenderGraph::frame_scoped(32, 32);
     SkyFeature::default().build_frame(&mut graph, &world);
     assert_eq!(graph.pass_count(), 0);
 
-    world.insert_resource(EnvironmentPasses(Arc::new(ProbePasses)));
+    world.insert_resource(probe_passes());
     SkyFeature::default().build_frame(&mut graph, &world);
     assert_eq!(
         acacia_render::debug::pass_names(&graph),
         vec!["environment_probe"]
     );
+}
+
+/// The environment builds its passes into the graph of each view that draws
+/// the sky, before the sky itself, and into no other.
+#[test]
+fn sky_feature_builds_the_environment_view_passes() {
+    use acacia_render::EnvironmentEffects;
+
+    for (draws_sky, environment_effects, expected) in [
+        (
+            true,
+            EnvironmentEffects::ALL,
+            vec!["unlit_forward", "environment_view_probe", "sky"],
+        ),
+        (false, EnvironmentEffects::ALL, vec!["unlit_forward"]),
+        (true, EnvironmentEffects::FOG, vec!["unlit_forward"]),
+    ] {
+        let mut world = World::new();
+        world.insert_resource(probe_passes());
+        world.insert_resource(CurrentRenderCameraOutput {
+            clear_mode: acacia_render::camera::CameraClearMode::Sky,
+            clears_color: true,
+            clears_depth: true,
+            draws_sky,
+            environment_effects,
+            pre_exposure: 1.0,
+            capture: false,
+        });
+        let mut graph = RenderGraph::new(32, 32);
+        crate::features::OpaqueUnlitFeature.build(&mut graph, &world);
+        SkyFeature::default().build(&mut graph, &world);
+        assert_eq!(
+            acacia_render::debug::pass_names(&graph),
+            expected,
+            "draws_sky {draws_sky}, effects {environment_effects:?}"
+        );
+    }
 }

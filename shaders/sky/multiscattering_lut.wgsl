@@ -17,11 +17,7 @@ const STEPS: u32 = 20u;
 const STEP_OFFSET: f32 = 0.3;
 
 fn transmittance_to_sun(r: f32, sun_mu: f32) -> vec3<f32> {
-    if atmosphere_ray_hits_ground(atmosphere, r, sun_mu) {
-        return vec3<f32>(0.0);
-    }
-    let uv = atmosphere_transmittance_uv(atmosphere, r, sun_mu);
-    return textureSampleLevel(transmittance_lut, lut_sampler, uv, 0.0).rgb;
+    return atmosphere_transmittance_to_top(atmosphere, transmittance_lut, lut_sampler, r, sun_mu);
 }
 
 @fragment

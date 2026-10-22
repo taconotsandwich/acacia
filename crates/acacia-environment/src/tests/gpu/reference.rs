@@ -5,13 +5,17 @@
 
 use std::f32::consts::{PI, TAU};
 
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
+use crate::atmosphere::{mie_phase, rayleigh_phase};
+use crate::atmosphere_luts::GpuSkyView;
 use crate::AtmosphereMedium;
 
 const DIRECTIONS_PER_AXIS: u32 = 8;
 const STEPS: u32 = 20;
+const SKY_VIEW_STEPS: u32 = 30;
 const STEP_OFFSET: f32 = 0.3;
+const HALF_MAX: f32 = 65504.0;
 
 /// The unit parameter texel `index` holds along an axis of `size` texels:
 /// the first and last texels hold the ends exactly.
@@ -104,4 +108,97 @@ pub(super) fn multiscattering(medium: &AtmosphereMedium, x: u32, y: u32, size: [
     luminance /= directions;
     transfer /= directions;
     luminance / (Vec3::ONE - transfer).max(Vec3::splat(1e-3))
+}
+
+/// The value a filtered read of `table`, `size` texels, gives at unit
+/// parameter `unit`, whose ends are the first and last texels' centres.
+fn sample_table(table: &[Vec3], size: [u32; 2], unit: Vec2) -> Vec3 {
+    let last = Vec2::new((size[0] - 1) as f32, (size[1] - 1) as f32);
+    let position = unit.clamp(Vec2::ZERO, Vec2::ONE) * last;
+    let low = position.floor().min(last - 1.0).max(Vec2::ZERO);
+    let weight = position - low;
+    let texel = |x: f32, y: f32| table[(y as u32 * size[0] + x as u32) as usize];
+    let top = texel(low.x, low.y).lerp(texel(low.x + 1.0, low.y), weight.x);
+    let bottom = texel(low.x, low.y + 1.0).lerp(texel(low.x + 1.0, low.y + 1.0), weight.x);
+    top.lerp(bottom, weight.y)
+}
+
+/// The direction sky-view texel `(x, y)` of a table `size` texels holds
+/// from radius `r`, with y the view's zenith.
+fn sky_view_direction(medium: &AtmosphereMedium, r: f32, x: u32, y: u32, size: [u32; 2]) -> Vec3 {
+    let longitude = TAU * (x as f32 + 0.5) / size[0] as f32;
+    let v = y as f32 / (size[1] - 1) as f32;
+    let bottom = medium.bottom_radius;
+    let ground = (((r - bottom) * (r + bottom)).max(0.0).sqrt() / r).acos();
+    let horizon = PI - ground;
+    let zenith = if v < 0.5 {
+        let coord = 1.0 - 2.0 * v;
+        horizon * (1.0 - coord * coord)
+    } else {
+        let coord = 2.0 * v - 1.0;
+        horizon + ground * coord * coord
+    };
+    Vec3::new(
+        zenith.sin() * longitude.cos(),
+        zenith.cos(),
+        zenith.sin() * longitude.sin(),
+    )
+}
+
+/// The sky's luminance at sky-view texel `(x, y)` for `view`, reading
+/// multiple scattering from the GPU's multi-scattering table, which the
+/// tables' own test holds to the CPU model.
+pub(super) fn sky_view(
+    medium: &AtmosphereMedium,
+    view: &GpuSkyView,
+    multiscattering: &[Vec3],
+    multiscattering_size: [u32; 2],
+    x: u32,
+    y: u32,
+    size: [u32; 2],
+) -> Vec3 {
+    let r = view.radius;
+    let direction = sky_view_direction(medium, r, x, y, size);
+    let mu = direction.y;
+    let ray_length = if medium.ray_hits_ground(r, mu) {
+        medium.distance_to_ground(r, mu)
+    } else {
+        medium.distance_to_top(r, mu)
+    };
+    let origin = Vec3::new(0.0, r, 0.0);
+    let thickness = medium.thickness();
+
+    let mut luminance = Vec3::ZERO;
+    let mut throughput = Vec3::ONE;
+    for index in 0..SKY_VIEW_STEPS {
+        let start = index as f32 / SKY_VIEW_STEPS as f32;
+        let end = (index + 1) as f32 / SKY_VIEW_STEPS as f32;
+        let dt = ray_length * (end * end - start * start);
+        let t = ray_length * start * start + STEP_OFFSET * dt;
+        let position = origin + t * direction;
+        let height = position.length();
+        let up = position / height;
+        let sample = medium.sample(medium.altitude_along(r, mu, t));
+        let scattering = sample.rayleigh_scattering + sample.mie_scattering;
+        let step_transmittance = (-sample.extinction * dt).exp();
+        let mut source = Vec3::ZERO;
+        for light in &view.lights {
+            let towards = light.direction();
+            let cos_theta = direction.dot(towards);
+            let light_mu = towards.dot(up);
+            let direct = medium.transmittance_to_top(height, light_mu);
+            let unit = Vec2::new(
+                light_mu * 0.5 + 0.5,
+                (height - medium.bottom_radius) / thickness,
+            );
+            let multiple = sample_table(multiscattering, multiscattering_size, unit);
+            let single = direct
+                * (sample.rayleigh_scattering * rayleigh_phase(cos_theta)
+                    + sample.mie_scattering * mie_phase(cos_theta, medium.mie_anisotropy));
+            source += light.illuminance() * (single + multiple * scattering);
+        }
+        luminance += throughput * integrate_step(source, sample.extinction, step_transmittance, dt);
+        throughput *= step_transmittance;
+    }
+    luminance.min(Vec3::splat(HALF_MAX))
 }

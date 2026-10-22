@@ -33,10 +33,12 @@ ffi = [
 ]
 # What the renderer takes from the scene: the cubemap sky a scene authors
 # reaches the 3D renderer through this tier, and the atmosphere's lookup
-# tables are built on the GPU in it, so a gpu-free build of the components
-# stays free of the render crates.
+# tables are built on the GPU in it, lit by the scene's atmosphere lights, so
+# a gpu-free build of the components stays free of the render crates.
 runtime-render = [
     "runtime",
+    "acacia-ecs/dimension-3d",
+    "dep:acacia-light3d",
     "dep:acacia-render",
     "dep:acacia-render3d",
     "dep:acacia-gpu",
@@ -52,6 +54,7 @@ acacia-app = { path = "../acacia-app", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-gpu = { path = "../acacia-gpu", optional = true }
+acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }

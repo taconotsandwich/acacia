@@ -2,6 +2,7 @@
 //! environment hands the sky feature, against the CPU model.
 
 mod reference;
+mod sky_view;
 
 use std::sync::Arc;
 
@@ -56,6 +57,25 @@ fn app(gpu: &GpuDevice) -> App {
     app
 }
 
+/// Run `graph`, allocating what it does not import from `pool`.
+fn execute(app: &mut App, gpu: &GpuDevice, graph: &mut RenderGraph, pool: &mut TexturePool) {
+    let mut textures = app.world.remove_resource::<TextureStore>().unwrap();
+    graph
+        .execute_with_world(
+            gpu,
+            pool,
+            &mut BufferPool::new(),
+            &mut textures,
+            &mut BufferStore::new(),
+            &PipelineCache::new(),
+            &BindGroupStore::new(),
+            &SamplerCache::new(),
+            &app.world,
+        )
+        .expect("run the atmosphere's passes");
+    app.world.insert_resource(textures);
+}
+
 /// Run a frame and the environment's share of a sky pipeline's frame
 /// graph, returning the passes it held.
 fn render(app: &mut App, gpu: &GpuDevice) -> Vec<String> {
@@ -71,21 +91,7 @@ fn render(app: &mut App, gpu: &GpuDevice) -> Vec<String> {
         .map(str::to_owned)
         .collect();
     if graph.pass_count() > 0 {
-        let mut textures = app.world.remove_resource::<TextureStore>().unwrap();
-        graph
-            .execute_with_world(
-                gpu,
-                &mut TexturePool::new(),
-                &mut BufferPool::new(),
-                &mut textures,
-                &mut BufferStore::new(),
-                &PipelineCache::new(),
-                &BindGroupStore::new(),
-                &SamplerCache::new(),
-                &app.world,
-            )
-            .expect("run the atmosphere's passes");
-        app.world.insert_resource(textures);
+        execute(app, gpu, &mut graph, &mut TexturePool::new());
     }
     names
 }
@@ -258,4 +264,25 @@ fn atmosphere_tables_match_the_cpu_model() {
         return;
     };
     check_atmosphere_tables(&gpu);
+}
+
+#[test]
+fn portable_sky_view_matches_the_cpu_model() {
+    let config = acacia_gpu::GraphicsConfig {
+        backend: acacia_gpu::GraphicsBackendPreference::Wgpu,
+        ..acacia_gpu_test_support::gpu_test_graphics_config()
+    };
+    let Some(gpu) = acacia_gpu_test_support::gpu_or_skip(GpuDevice::new_with_config(&config))
+    else {
+        return;
+    };
+    sky_view::check_sky_view(&gpu);
+}
+
+#[test]
+fn sky_view_matches_the_cpu_model() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    sky_view::check_sky_view(&gpu);
 }

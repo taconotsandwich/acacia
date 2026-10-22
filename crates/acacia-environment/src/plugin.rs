@@ -9,8 +9,9 @@ use crate::{Atmosphere, SkyCubemap, VolumetricClouds};
 /// Registers the environment components with the world and, when the app
 /// loads nodes, their authoring descriptors. With the renderer behind it,
 /// it also hands the scene's cubemap sky to the renderer before each frame
-/// renders, and builds the atmosphere's lookup tables in the frame graph of
-/// each pipeline that draws a sky.
+/// renders, builds the atmosphere's lookup tables in the frame graph of each
+/// pipeline that draws a sky, and the sky-view table in the graph of each
+/// view that draws one.
 pub struct EnvironmentPlugin;
 
 impl Plugin for EnvironmentPlugin {
@@ -28,15 +29,22 @@ impl Plugin for EnvironmentPlugin {
         {
             use std::sync::Arc;
 
+            use acacia_render::RenderOutputPreparers;
             use acacia_render3d::{AuthoredSkyCubemap, EnvironmentPasses};
 
             use crate::atmosphere_luts::{
-                prepare_atmosphere_luts, AtmosphereLuts, AtmospherePasses,
+                prepare_atmosphere_luts, prepare_sky_view, AtmosphereLuts, AtmospherePasses,
             };
 
             app.add_resource(AtmosphereLuts::default());
             app.add_resource(EnvironmentPasses(Arc::new(AtmospherePasses)));
             app.add_system(acacia_ecs::Phase::PreRender, prepare_atmosphere_luts);
+            let mut preparers = app
+                .world
+                .remove_resource::<RenderOutputPreparers>()
+                .unwrap_or_default();
+            preparers.register(&["acacia::sky"], prepare_sky_view);
+            app.world.insert_resource(preparers);
 
             app.add_resource(crate::cloud_noise_upload::CloudNoiseState::default());
             app.add_system(

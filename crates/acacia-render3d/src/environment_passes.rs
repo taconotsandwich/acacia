@@ -17,6 +17,11 @@ pub trait EnvironmentPassBuilder: Send + Sync + 'static {
     /// Add the passes the frame's outputs share to the frame graph. See
     /// [`RenderFeature::build_frame`](acacia_render::RenderFeature::build_frame).
     fn build_frame(&self, graph: &mut RenderGraph, world: &World);
+
+    /// Add the passes of the view being rendered, which draws a sky, to its
+    /// graph, before the sky feature's own. See
+    /// [`RenderFeature::build`](acacia_render::RenderFeature::build).
+    fn build_view(&self, graph: &mut RenderGraph, world: &World);
 }
 
 /// The environment's pass builder, present while an environment that draws

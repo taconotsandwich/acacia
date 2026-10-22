@@ -4,6 +4,7 @@ use acacia_gpu::api::*;
 use acacia_gpu::{GpuDevice, GpuError, TextureHandle, TextureStore};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
+use super::sky_view::GpuSkyView;
 use crate::AtmosphereMedium;
 
 /// The transmittance table: distance to the top of the atmosphere along x,
@@ -18,6 +19,14 @@ pub(crate) const TRANSMITTANCE_SIZE: Extent3d = Extent3d {
 pub(crate) const MULTISCATTERING_SIZE: Extent3d = Extent3d {
     width: 32,
     height: 32,
+    depth_or_array_layers: 1,
+};
+
+/// The sky-view table: longitude around the view along x, the angle from
+/// the zenith along y.
+pub(crate) const SKY_VIEW_SIZE: Extent3d = Extent3d {
+    width: 192,
+    height: 108,
     depth_or_array_layers: 1,
 };
 
@@ -66,15 +75,19 @@ impl From<&AtmosphereMedium> for GpuAtmosphere {
 }
 
 /// The tables' textures and the pipelines that fill them, made once for a
-/// device.
+/// device. The sky-view table belongs to each view's graph; its inputs are
+/// written for each view before the view's graph is built.
 pub(crate) struct LutGpu {
     pub(crate) transmittance: TextureHandle,
     pub(crate) multiscattering: TextureHandle,
-    pub(crate) params: Buffer,
+    params: Buffer,
+    view: Buffer,
     transmittance_pipeline: RenderPipeline,
     transmittance_group: BindGroup,
     multiscattering_pipeline: RenderPipeline,
     multiscattering_group: BindGroup,
+    sky_view_pipeline: RenderPipeline,
+    sky_view_group: BindGroup,
 }
 
 impl LutGpu {
@@ -83,11 +96,12 @@ impl LutGpu {
         library: &ShaderLibrary,
         textures: &mut TextureStore,
     ) -> Result<Self, ShaderError> {
-        let params = gpu.create_buffer(&BufferDescriptor {
-            label: Some("atmosphere"),
-            size: std::mem::size_of::<GpuAtmosphere>() as u64,
-            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
-        })?;
+        let params = uniform_buffer(gpu, "atmosphere", std::mem::size_of::<GpuAtmosphere>())?;
+        let view = uniform_buffer(
+            gpu,
+            "atmosphere sky view",
+            std::mem::size_of::<GpuSkyView>(),
+        )?;
         let transmittance = create_lut(
             gpu,
             textures,
@@ -101,40 +115,22 @@ impl LutGpu {
             MULTISCATTERING_SIZE,
         );
 
-        let uniform = BindGroupLayoutEntry {
-            binding: 0,
-            visibility: ShaderStages::FRAGMENT,
-            ty: BindingType::Buffer {
-                ty: BufferBindingType::Uniform,
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        };
         let transmittance_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: Some("atmosphere transmittance"),
-            entries: &[uniform],
+            entries: &[uniform_entry(0)],
         })?;
         let multiscattering_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: Some("atmosphere multi-scattering"),
+            entries: &[uniform_entry(0), table_entry(1), sampler_entry(2)],
+        })?;
+        let sky_view_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
+            label: Some("atmosphere sky view"),
             entries: &[
-                uniform,
-                BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: ShaderStages::FRAGMENT,
-                    ty: BindingType::Texture {
-                        sample_type: TextureSampleType::Float { filterable: true },
-                        view_dimension: TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: ShaderStages::FRAGMENT,
-                    ty: BindingType::Sampler(SamplerBindingType::Filtering),
-                    count: None,
-                },
+                uniform_entry(0),
+                uniform_entry(1),
+                table_entry(2),
+                table_entry(3),
+                sampler_entry(4),
             ],
         })?;
         let sampler = gpu.create_sampler(&SamplerDescriptor {
@@ -170,6 +166,32 @@ impl LutGpu {
                 },
             ],
         })?;
+        let sky_view_group = gpu.create_bind_group(&BindGroupDescriptor {
+            label: Some("atmosphere sky view"),
+            layout: &sky_view_layout,
+            entries: &[
+                BindGroupEntry {
+                    binding: 0,
+                    resource: params.as_entire_binding(),
+                },
+                BindGroupEntry {
+                    binding: 1,
+                    resource: view.as_entire_binding(),
+                },
+                BindGroupEntry {
+                    binding: 2,
+                    resource: BindingResource::TextureView(textures.view(transmittance)?),
+                },
+                BindGroupEntry {
+                    binding: 3,
+                    resource: BindingResource::TextureView(textures.view(multiscattering)?),
+                },
+                BindGroupEntry {
+                    binding: 4,
+                    resource: BindingResource::Sampler(&sampler),
+                },
+            ],
+        })?;
 
         Ok(Self {
             transmittance,
@@ -188,7 +210,10 @@ impl LutGpu {
                 &multiscattering_layout,
             )?,
             multiscattering_group,
+            sky_view_pipeline: lut_pipeline(gpu, library, "sky_view_lut", &sky_view_layout)?,
+            sky_view_group,
             params,
+            view,
         })
     }
 
@@ -212,6 +237,61 @@ impl LutGpu {
         pass.set_pipeline(&self.multiscattering_pipeline);
         pass.set_bind_group(0, &self.multiscattering_group, &[]);
         pass.draw(0..3, 0..1);
+    }
+
+    /// Write the inputs of the view whose graph is built next.
+    pub(crate) fn write_view(&self, gpu: &GpuDevice, view: &GpuSkyView) -> Result<(), GpuError> {
+        gpu.write_buffer(&self.view, 0, bytemuck::bytes_of(view))?;
+        Ok(())
+    }
+
+    pub(crate) fn draw_sky_view(&self, pass: &mut RenderPass<'_>) {
+        pass.set_pipeline(&self.sky_view_pipeline);
+        pass.set_bind_group(0, &self.sky_view_group, &[]);
+        pass.draw(0..3, 0..1);
+    }
+}
+
+fn uniform_buffer(gpu: &GpuDevice, label: &str, size: usize) -> Result<Buffer, GpuError> {
+    gpu.create_buffer(&BufferDescriptor {
+        label: Some(label),
+        size: size as u64,
+        usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+    })
+}
+
+fn uniform_entry(binding: u32) -> BindGroupLayoutEntry {
+    BindGroupLayoutEntry {
+        binding,
+        visibility: ShaderStages::FRAGMENT,
+        ty: BindingType::Buffer {
+            ty: BufferBindingType::Uniform,
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        },
+        count: None,
+    }
+}
+
+fn table_entry(binding: u32) -> BindGroupLayoutEntry {
+    BindGroupLayoutEntry {
+        binding,
+        visibility: ShaderStages::FRAGMENT,
+        ty: BindingType::Texture {
+            sample_type: TextureSampleType::Float { filterable: true },
+            view_dimension: TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
+    }
+}
+
+fn sampler_entry(binding: u32) -> BindGroupLayoutEntry {
+    BindGroupLayoutEntry {
+        binding,
+        visibility: ShaderStages::FRAGMENT,
+        ty: BindingType::Sampler(SamplerBindingType::Filtering),
+        count: None,
     }
 }
 

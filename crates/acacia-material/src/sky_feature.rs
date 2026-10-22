@@ -143,6 +143,12 @@ impl RenderFeature for SkyFeature {
         {
             return;
         }
+        let passes = world
+            .get_resource::<EnvironmentPasses>()
+            .map(|passes| Arc::clone(&passes.0));
+        if let Some(passes) = passes {
+            passes.build_view(graph, world);
+        }
 
         let hdr_format = world
             .get_resource::<RenderTargetSettings>()
