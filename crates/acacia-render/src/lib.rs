@@ -83,3 +83,6 @@ use acacia_gpu as gpu;
 #[allow(dead_code)]
 #[path = "../../acacia-gpu/src/tests/timestamp_query/support.rs"]
 mod timestamp_test_support;
+
+mod zones;
+pub use zones::{CurrentRenderZones, ZonePoint};

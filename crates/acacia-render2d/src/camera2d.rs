@@ -61,6 +61,8 @@ pub struct Camera2D {
     pub target_texture: u64,
     #[node_component(rename = "CullingMask", default = u32::MAX, attribute = "RenderLayers")]
     pub culling_mask: u32,
+    #[node_component(rename = "ZoneLayers", default = u32::MAX, attribute = "ZoneLayers")]
+    pub zone_layers: u32,
     #[node_component(rename = "Priority")]
     pub priority: i32,
     #[node_component(rename = "ClearMode", group = crate::camera2d_serde::ClearModeKey)]
@@ -81,9 +83,10 @@ const _: () = {
     assert!(std::mem::offset_of!(Camera2D, viewport) == 20);
     assert!(std::mem::offset_of!(Camera2D, target_texture) == 40);
     assert!(std::mem::offset_of!(Camera2D, culling_mask) == 48);
-    assert!(std::mem::offset_of!(Camera2D, priority) == 52);
-    assert!(std::mem::offset_of!(Camera2D, clear_mode) == 56);
-    assert!(std::mem::offset_of!(Camera2D, renderer) == 57);
+    assert!(std::mem::offset_of!(Camera2D, zone_layers) == 52);
+    assert!(std::mem::offset_of!(Camera2D, priority) == 56);
+    assert!(std::mem::offset_of!(Camera2D, clear_mode) == 60);
+    assert!(std::mem::offset_of!(Camera2D, renderer) == 61);
 };
 
 impl Default for Camera2D {
@@ -94,6 +97,7 @@ impl Default for Camera2D {
             viewport: [0.0, 0.0, 1.0, 1.0],
             target_texture: 0,
             culling_mask: u32::MAX,
+            zone_layers: u32::MAX,
             priority: 0,
             clear_mode: clear_mode_to_raw(CameraClearMode::SolidColor),
             renderer: Renderer2DId::default(),

@@ -482,3 +482,6 @@ fn a_split_frame_draws_its_once_per_frame_features_in_each_part() {
 }
 
 mod view_history;
+
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
+mod zones;

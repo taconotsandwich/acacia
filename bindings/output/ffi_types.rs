@@ -220,7 +220,7 @@ pub struct FfiCamera3D {
     pub priority: i32,
     pub target_texture: u64,
     pub culling_mask: u32,
-    pub lens_blade_count: u32,
+    pub zone_layers: u32,
     pub projection_type: FfiProjectionType,
     pub clear_mode: FfiCameraClearMode,
     pub render_type: FfiCameraRenderType,

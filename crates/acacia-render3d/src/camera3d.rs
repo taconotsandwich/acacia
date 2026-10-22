@@ -230,6 +230,8 @@ pub struct Camera3D {
     pub viewport: CameraViewport,
     #[node_component(rename = "CullingMask", default = u32::MAX, attribute = "RenderLayers")]
     pub culling_mask: u32,
+    #[node_component(rename = "ZoneLayers", default = u32::MAX, attribute = "ZoneLayers")]
+    pub zone_layers: u32,
     #[node_component(rename = "TargetTexture", group = acacia_render::render_texture_asset::RenderTextureAssetField)]
     pub target_texture: u64,
     #[node_component(rename = "Renderer")]
@@ -337,6 +339,7 @@ impl Default for Camera3D {
             clear_color: [0.0, 0.0, 0.0, 1.0],
             viewport: CameraViewport::FULL,
             culling_mask: u32::MAX,
+            zone_layers: u32::MAX,
             target_texture: 0,
             renderer: Renderer3DId::default(),
         }

@@ -30,7 +30,7 @@ acacia-light3d = { path = "../acacia-light3d" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-3d"] }
-acacia-render = { path = "../acacia-render" }
+acacia-render = { path = "../acacia-render", features = ["dimension-3d"] }
 acacia-shader = { path = "../acacia-shader" }
 glam.workspace = true
 bytemuck.workspace = true

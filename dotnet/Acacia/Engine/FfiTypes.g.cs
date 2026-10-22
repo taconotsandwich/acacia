@@ -210,7 +210,7 @@ internal unsafe struct FfiCamera3D
     public int Priority;
     public ulong TargetTexture;
     public uint CullingMask;
-    public uint LensBladeCount;
+    public uint ZoneLayers;
     public ProjectionType ProjectionType;
     public CameraClearMode ClearMode;
     public CameraRenderType RenderType;
@@ -1044,6 +1044,7 @@ internal unsafe struct FfiCamera2D
     public float ViewportHeight;
     public ulong TargetTexture;
     public uint CullingMask;
+    public uint ZoneLayers;
     public int Priority;
     public byte ClearMode;
     public fixed byte RendererId[16];

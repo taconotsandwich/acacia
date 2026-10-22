@@ -163,6 +163,8 @@ fn the_first_clearing_camera2d_clears_the_whole_target_and_names_its_renderer() 
             renderer: Some(renderer),
             kind: Some(CameraSourceKind::Camera2D),
             culling_mask: u32::MAX,
+            zone_point: Some(acacia_render::ZonePoint::Point2D(Vec2::ZERO)),
+            zone_layers: u32::MAX,
         }
     );
 }
@@ -385,4 +387,27 @@ fn a_camera2d_with_a_target_texture_renders_into_it() {
 
     assert_eq!(output.target_texture, Some(7));
     assert_eq!(output.view.map(|view| view.target_texture), Some(Some(7)));
+}
+
+#[test]
+fn each_camera2d_output_carries_its_zone_position_and_layers() {
+    let mut world = world();
+    let position = Vec2::new(3.0, -4.0);
+    let entity = spawn_camera(
+        &mut world,
+        Camera2D {
+            zone_layers: 0b1010,
+            ..Default::default()
+        },
+        position,
+    );
+    let jobs = camera2d_render_jobs(&world);
+    assert_eq!(jobs.len(), 1);
+    assert_eq!(jobs[0].entity, entity);
+    let output = output(&jobs[0], true, true);
+    assert_eq!(
+        output.zone_point,
+        Some(acacia_render::ZonePoint::Point2D(position))
+    );
+    assert_eq!(output.zone_layers, 0b1010);
 }

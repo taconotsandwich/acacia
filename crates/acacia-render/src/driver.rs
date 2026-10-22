@@ -40,6 +40,8 @@ pub struct RenderOutputDescriptor {
     pub kind: Option<CameraSourceKind>,
     /// The layers the camera sees, all of them for an output with no camera.
     pub culling_mask: u32,
+    pub zone_point: Option<crate::ZonePoint>,
+    pub zone_layers: u32,
 }
 
 impl Default for RenderOutputDescriptor {
@@ -58,6 +60,8 @@ impl Default for RenderOutputDescriptor {
             renderer: None,
             kind: None,
             culling_mask: u32::MAX,
+            zone_point: None,
+            zone_layers: u32::MAX,
         }
     }
 }
@@ -153,6 +157,7 @@ impl<'a> RenderPipelineFrame<'a> {
         frame_target: &'a FrameTarget,
         target_settings: &'a RenderTargetSettings,
     ) -> Self {
+        world.remove_resource::<crate::CurrentRenderZones>();
         run_frame_passes(world, frame_target, target_settings);
         Self {
             graph,
@@ -286,6 +291,8 @@ impl RenderPipelineFrame<'_> {
                 renderer: selected_renderer(world, output.renderer, output.kind),
             },
         );
+
+        crate::zones::set_output_zones(world, output.zone_point, output.zone_layers);
 
         let preparers = world
             .get_resource::<RenderOutputPreparers>()

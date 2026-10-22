@@ -92,6 +92,8 @@ pub(crate) fn camera2d_render_output(
         renderer: planned.renderer,
         kind: planned.kind,
         culling_mask: camera.camera.culling_mask,
+        zone_point: Some(acacia_render::ZonePoint::Point2D(camera.transform.position)),
+        zone_layers: camera.camera.zone_layers,
     }
 }
 

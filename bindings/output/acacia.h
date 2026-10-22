@@ -700,7 +700,7 @@ struct acacia_camera3_d {
     int32_t priority;
     uint64_t target_texture;
     uint32_t culling_mask;
-    uint32_t lens_blade_count;
+    uint32_t zone_layers;
     acacia_projection_type projection_type;
     acacia_camera_clear_mode clear_mode;
     acacia_camera_render_type render_type;
@@ -990,6 +990,7 @@ struct acacia_camera2_d {
     float viewport_height;
     uint64_t target_texture;
     uint32_t culling_mask;
+    uint32_t zone_layers;
     int32_t priority;
     uint8_t clear_mode;
     uint8_t renderer_id[16];

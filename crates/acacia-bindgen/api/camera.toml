@@ -60,7 +60,7 @@ fields = [
     { name = "priority", type = "i32" },
     { name = "target_texture", type = "u64" },
     { name = "culling_mask", type = "u32" },
-    { name = "lens_blade_count", type = "u32" },
+    { name = "zone_layers", type = "u32" },
     { name = "projection_type", type = "ProjectionType" },
     { name = "clear_mode", type = "CameraClearMode" },
     { name = "render_type", type = "CameraRenderType" },
