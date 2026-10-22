@@ -70,7 +70,7 @@ hashlink = { version = "=0.12.2", optional = true }
 lz4_flex = { workspace = true, optional = true }
 zstd = { workspace = true, optional = true }
 serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
-thiserror = { version = "=2.0.20", default-features = false }
+thiserror = { version = "=2.0.21", default-features = false }
 toml = { workspace = true, optional = true, features = ["parse", "display"] }
 uuid = { version = "=1.28.0", default-features = false, features = ["serde"] }
 

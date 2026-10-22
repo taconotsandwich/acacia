@@ -23,12 +23,12 @@ authoring = [
 acacia-binary = { path = "../acacia-binary", optional = true, default-features = false }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-file-lock = { path = "../acacia-file-lock", optional = true }
-libc = { version = "=0.2.189", optional = true }
+libc = { version = "=0.2.191", optional = true }
 sha2 = { workspace = true, optional = true }
 serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
 serde_json = { workspace = true, optional = true }
 serde_with = { workspace = true, optional = true }
-thiserror = { version = "=2.0.20", default-features = false }
+thiserror = { version = "=2.0.21", default-features = false }
 toml = { workspace = true, optional = true, features = ["parse", "display"] }
 uuid = { version = "=1.28.0", default-features = false, features = ["v5", "serde"] }
 
@@ -36,7 +36,7 @@ uuid = { version = "=1.28.0", default-features = false, features = ["v5", "serde
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-file-lock = { path = "../acacia-file-lock" }
 insta = { workspace = true }
-libc = "=0.2.189"
+libc = "=0.2.191"
 serde_json.workspace = true
 serde_with.workspace = true
 sha2.workspace = true
