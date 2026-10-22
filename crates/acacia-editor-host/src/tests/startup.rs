@@ -267,20 +267,21 @@ const FORWARD: i64 = 0;
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 const DEFERRED: i64 = 2;
 
-/// Author a Camera3D renderer on the rendering path `path` whose only
-/// feature is a tonemap at `exposure`, and select it as the project's
-/// default Camera3D renderer.
+/// Author a Camera3D renderer on the rendering path `path` whose features
+/// are a colour grading at `post_exposure` stops and a tonemap, and select
+/// it as the project's default Camera3D renderer.
 #[cfg(feature = "editor-package-acacia-rendering3d")]
-fn write_tonemap_renderer(root: &Path, path: i64, exposure: f32) {
+fn write_graded_renderer(root: &Path, path: i64, post_exposure: f32) {
     const RENDERER: &str = "6c0f4f0e-5d0a-4a43-9a51-2b1f3c7d8e01";
     const TONEMAP: &str = "8e2d6a3b-1c4f-4b7e-a0d9-5f6e7a8b9c02";
+    const GRADING: &str = "3f7b9c1d-2e4a-4c6b-8d0f-1a2b3c4d5e03";
     let entry = |id: &str, path: &str, type_name: &str| {
         format!(
             "\n[[assets]]\nid = \"{id}\"\npath = \"{path}\"\nkey = \"project://{path}\"\ntype_name = \"{type_name}\"\n\n[assets.importer]\nimporter_id = \"acaciadata\"\n\n[assets.importer.settings]\n"
         )
     };
     let registry = acacia_asset::AssetRegistry::from_toml(&format!(
-        "schema = 2\n{}{}",
+        "schema = 2\n{}{}{}",
         entry(
             RENDERER,
             "assets/rendering/renderer.acaciadata",
@@ -290,6 +291,11 @@ fn write_tonemap_renderer(root: &Path, path: i64, exposure: f32) {
             TONEMAP,
             "assets/rendering/tonemap.acaciadata",
             "AcaciaTonemapFeature"
+        ),
+        entry(
+            GRADING,
+            "assets/rendering/grading.acaciadata",
+            "AcaciaColorGradingFeature"
         ),
     ))
     .unwrap();
@@ -303,12 +309,18 @@ fn write_tonemap_renderer(root: &Path, path: i64, exposure: f32) {
     };
     write(
         "assets/rendering/tonemap.acaciadata",
-        format!("type = \"AcaciaTonemapFeature\"\norder = 10\nexposure = {exposure:?}\n"),
+        "type = \"AcaciaTonemapFeature\"\norder = 10\n".to_string(),
+    );
+    write(
+        "assets/rendering/grading.acaciadata",
+        format!(
+            "type = \"AcaciaColorGradingFeature\"\norder = 5\npost_exposure = {post_exposure:?}\n"
+        ),
     );
     write(
         "assets/rendering/renderer.acaciadata",
         format!(
-            "type = \"AcaciaRendererAsset3D\"\nrendering_path = {path}\nfeature_assets = [\"{TONEMAP}\"]\n"
+            "type = \"AcaciaRendererAsset3D\"\nrendering_path = {path}\nfeature_assets = [\"{GRADING}\", \"{TONEMAP}\"]\n"
         ),
     );
     write(
@@ -334,8 +346,8 @@ fn feature_on(renderer: &crate::viewport_contract::ViewportRenderer, id: &str) -
 /// The scene view draws with the renderer the project authors, as the Game
 /// View and players do. Both views shape their pipeline for the rendering
 /// path the renderer names, deferred or forward, and draw a frame with it,
-/// and a renderer that raises the tonemap exposure brightens the scene view
-/// on either path.
+/// and a renderer that grades the image three stops brighter brightens the
+/// scene view on either path.
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 #[test]
 fn the_scene_view_draws_with_the_authored_renderer() {
@@ -347,12 +359,12 @@ fn the_scene_view_draws_with_the_authored_renderer() {
     let state = tempfile::tempdir().unwrap();
     let paths = acacia_paths::AcaciaPaths::from_root(state.path());
     // The mean brightness of the scene view of a project that authors a
-    // renderer on a rendering path with a tonemap exposure, or none.
+    // renderer on a rendering path with a graded post exposure, or none.
     let brightness = |renderer: Option<(i64, f32)>| {
         let project = tempfile::tempdir().unwrap();
         write_render_project(project.path(), "\"acacia-rendering3d\"");
-        if let Some((path, exposure)) = renderer {
-            write_tonemap_renderer(project.path(), path, exposure);
+        if let Some((path, post_exposure)) = renderer {
+            write_graded_renderer(project.path(), path, post_exposure);
         }
         let (session, mut renderers) = open_render_project_into(
             project.path(),
@@ -411,10 +423,10 @@ fn the_scene_view_draws_with_the_authored_renderer() {
     };
     let built_in = brightness(None);
     for path in [DEFERRED, FORWARD] {
-        let authored = brightness(Some((path, 8.0)));
+        let authored = brightness(Some((path, 3.0)));
         assert!(
             authored > built_in + 40.0,
-            "the scene view applies the authored tonemap exposure on path {path}: \
+            "the scene view applies the authored post exposure on path {path}: \
              built-in mean {built_in:.1}, authored mean {authored:.1}"
         );
     }
