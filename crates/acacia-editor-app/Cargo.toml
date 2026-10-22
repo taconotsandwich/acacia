@@ -97,6 +97,7 @@ default = [
     "editor-package-acacia-collections",
     "editor-package-acacia-particles2d",
     "editor-package-acacia-particles3d",
+    "editor-package-acacia-water",
 ]
 editor-package-acacia-input = [
     "acacia-editor?/editor-package-acacia-input",
@@ -307,6 +308,12 @@ editor-package-acacia-environment3d = [
     "acacia-editor?/editor-package-acacia-environment3d",
     "acacia-editor-host/editor-package-acacia-environment3d",
     "acacia-editor-runtime/editor-package-acacia-environment3d",
+]
+editor-package-acacia-water = [
+    "editor-package-acacia-rendering3d",
+    "acacia-editor?/editor-package-acacia-water",
+    "acacia-editor-host/editor-package-acacia-water",
+    "acacia-editor-runtime/editor-package-acacia-water",
 ]
 
 [target.'cfg(target_os = "linux")'.dependencies]

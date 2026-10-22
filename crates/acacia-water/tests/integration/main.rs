@@ -1,0 +1,299 @@
+//! Behavioral FFI tests for validation, deferred writes and query buffers.
+
+use acacia_core::Entity;
+use acacia_ecs::World;
+use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::script_commands::{
+    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
+};
+use acacia_scripting_core::{FfiEntity, FfiVec2, FfiVec3, StatusCode};
+use acacia_water::ffi::{
+    acacia_water_sample, acacia_water_surface_get, acacia_water_surface_set, FfiWaterSample,
+    FfiWaterSurface,
+};
+use acacia_water::{WaterKind, WaterSurface, WaterSurfaces};
+use glam::Vec3;
+
+mod buoyancy;
+
+fn world_with_surface() -> (World, Entity) {
+    let mut world = World::new();
+    world.register_component::<WaterSurface>("WaterSurface");
+    let entity = world.spawn();
+    world.add_component(entity, WaterSurface::default());
+    (world, entity)
+}
+
+fn get(entity: Entity) -> Result<FfiWaterSurface, StatusCode> {
+    let mut data = FfiWaterSurface::from(&WaterSurface::default());
+    match unsafe { acacia_water_surface_get(FfiEntity::from(entity), &mut data) } {
+        StatusCode::Ok => Ok(data),
+        status => Err(status),
+    }
+}
+
+fn set(entity: Entity, data: FfiWaterSurface) -> StatusCode {
+    unsafe { acacia_water_surface_set(FfiEntity::from(entity), &data) }
+}
+
+fn small_lake() -> FfiWaterSurface {
+    FfiWaterSurface {
+        kind: WaterKind::Lake.index(),
+        seed: 11,
+        footprint: FfiVec2 { x: 30.0, y: 12.0 },
+        ..FfiWaterSurface::from(&WaterSurface::default())
+    }
+}
+
+fn ffi_vec3(v: Vec3) -> FfiVec3 {
+    FfiVec3 {
+        x: v.x,
+        y: v.y,
+        z: v.z,
+    }
+}
+
+#[test]
+fn surface_ffi_rejects_invalid_values_before_world_access() {
+    let entity = FfiEntity(1);
+    let calm = FfiWaterSurface::from(&WaterSurface::default());
+    for invalid in [
+        FfiWaterSurface { fetch: 0.0, ..calm },
+        FfiWaterSurface { kind: 2, ..calm },
+        FfiWaterSurface {
+            footprint: FfiVec2 { x: -1.0, y: 5.0 },
+            ..calm
+        },
+    ] {
+        assert_eq!(
+            unsafe { acacia_water_surface_set(entity, &invalid) },
+            StatusCode::InvalidArgument
+        );
+    }
+    assert_eq!(
+        unsafe { acacia_water_surface_set(entity, std::ptr::null()) },
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        unsafe { acacia_water_surface_get(entity, std::ptr::null_mut()) },
+        StatusCode::InvalidArgument
+    );
+}
+
+#[test]
+fn surface_round_trips_through_the_ffi() {
+    let (mut world, entity) = world_with_surface();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(
+        get(entity),
+        Ok(FfiWaterSurface::from(&WaterSurface::default()))
+    );
+    assert_eq!(set(entity, small_lake()), StatusCode::Ok);
+    assert_eq!(get(entity), Ok(small_lake()));
+
+    clear_world_ptr();
+    assert_eq!(
+        world
+            .get_component::<WaterSurface>(entity)
+            .map(|surface| surface.clone()),
+        Some(WaterSurface::try_from(small_lake()).unwrap())
+    );
+}
+
+#[test]
+fn a_rejected_surface_leaves_the_component_unchanged() {
+    let (mut world, entity) = world_with_surface();
+    set_world_ptr(&mut world as *mut World);
+
+    let negative_absorption = FfiWaterSurface {
+        absorption: FfiVec3 {
+            x: -1.0,
+            y: 0.0,
+            z: 0.0,
+        },
+        ..small_lake()
+    };
+    assert_eq!(
+        set(entity, negative_absorption),
+        StatusCode::InvalidArgument
+    );
+
+    clear_world_ptr();
+    assert_eq!(
+        world
+            .get_component::<WaterSurface>(entity)
+            .map(|surface| surface.clone()),
+        Some(WaterSurface::default())
+    );
+}
+
+#[test]
+fn an_entity_without_a_surface_is_reported() {
+    let mut world = World::new();
+    world.register_component::<WaterSurface>("WaterSurface");
+    let entity = world.spawn();
+    let dead = world.spawn();
+    world.despawn(dead);
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(get(entity), Err(StatusCode::ComponentNotFound));
+    assert_eq!(set(entity, small_lake()), StatusCode::ComponentNotFound);
+    assert_eq!(get(dead), Err(StatusCode::EntityDead));
+    assert_eq!(set(dead, small_lake()), StatusCode::EntityDead);
+
+    clear_world_ptr();
+    assert!(world.get_component::<WaterSurface>(entity).is_none());
+}
+
+#[test]
+fn a_deferred_surface_write_reads_through_and_flushes() {
+    let (mut world, entity) = world_with_surface();
+    set_world_ptr(&mut world as *mut World);
+
+    enter_deferred();
+    begin_script_overlay();
+
+    assert_eq!(set(entity, small_lake()), StatusCode::Ok);
+    assert_eq!(get(entity), Ok(small_lake()));
+    assert_eq!(
+        world
+            .get_component::<WaterSurface>(entity)
+            .map(|surface| surface.clone()),
+        Some(WaterSurface::default())
+    );
+
+    end_script_overlay();
+    exit_deferred();
+    flush_core_commands(&mut world);
+
+    assert_eq!(
+        world
+            .get_component::<WaterSurface>(entity)
+            .map(|surface| surface.clone()),
+        Some(WaterSurface::try_from(small_lake()).unwrap())
+    );
+    clear_world_ptr();
+}
+
+#[test]
+fn sampling_reports_the_water_over_each_position_and_where_there_is_none() {
+    let lake = WaterSurface::try_from(small_lake()).unwrap();
+    let origin = Vec3::new(10.0, 4.0, 0.0);
+    let mut surfaces = WaterSurfaces::default();
+    surfaces.place([(Entity::new(1, 0), &lake, origin)], 0.5);
+    let positions = [
+        Vec3::new(12.0, 4.0, 1.0),
+        Vec3::new(40.0, 4.0, 0.0),
+        Vec3::new(4.0, 0.0, -5.0),
+    ];
+    let expected = positions.map(|position| surfaces.sample(position));
+
+    let mut world = World::new();
+    world.insert_resource(surfaces);
+    set_world_ptr(&mut world as *mut World);
+
+    let ffi_positions = positions.map(ffi_vec3);
+    let untouched = FfiWaterSample {
+        height: -1.0,
+        normal: ffi_vec3(Vec3::ZERO),
+        error_bound: -1.0,
+    };
+    let mut samples = [untouched; 3];
+    let mut found = [0xffu8; 3];
+    let status = unsafe {
+        acacia_water_sample(
+            ffi_positions.as_ptr(),
+            samples.as_mut_ptr(),
+            found.as_mut_ptr(),
+            positions.len(),
+        )
+    };
+    clear_world_ptr();
+
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(found, [1, 0, 1]);
+    for index in [0, 2] {
+        assert_eq!(
+            Some(samples[index]),
+            expected[index].map(FfiWaterSample::from)
+        );
+    }
+    assert_eq!(samples[1], untouched);
+}
+
+#[test]
+fn sampling_a_world_without_water_finds_none() {
+    let mut world = World::new();
+    set_world_ptr(&mut world as *mut World);
+    let positions = [ffi_vec3(Vec3::ZERO)];
+    let mut samples = [FfiWaterSample {
+        height: 0.0,
+        normal: ffi_vec3(Vec3::Y),
+        error_bound: 0.0,
+    }];
+    let mut found = [0xffu8];
+    let status = unsafe {
+        acacia_water_sample(
+            positions.as_ptr(),
+            samples.as_mut_ptr(),
+            found.as_mut_ptr(),
+            1,
+        )
+    };
+    clear_world_ptr();
+
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(found, [0]);
+}
+
+#[test]
+fn sampling_rejects_missing_buffers_and_accepts_an_empty_batch() {
+    let mut found = [0u8];
+    assert_eq!(
+        unsafe {
+            acacia_water_sample(
+                std::ptr::null(),
+                std::ptr::null_mut(),
+                found.as_mut_ptr(),
+                1,
+            )
+        },
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        unsafe {
+            acacia_water_sample(
+                std::ptr::null(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                0,
+            )
+        },
+        StatusCode::Ok
+    );
+}
+
+#[test]
+fn sampling_initializes_caller_output_storage() {
+    let surface = WaterSurface {
+        wind_speed: 0.0,
+        ..WaterSurface::default()
+    };
+    let mut water = WaterSurfaces::default();
+    water.place([(Entity::new(1, 0), &surface, Vec3::Y * 4.0)], 0.0);
+    let expected =
+        FfiWaterSample::from(water.sample(Vec3::ZERO).expect("water covers the position"));
+    let mut world = World::new();
+    world.insert_resource(water);
+    set_world_ptr(&mut world as *mut World);
+    let position = ffi_vec3(Vec3::ZERO);
+    let mut sample = std::mem::MaybeUninit::<FfiWaterSample>::uninit();
+    let mut found = std::mem::MaybeUninit::<u8>::uninit();
+    let status =
+        unsafe { acacia_water_sample(&position, sample.as_mut_ptr(), found.as_mut_ptr(), 1) };
+    clear_world_ptr();
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(unsafe { found.assume_init() }, 1);
+    assert_eq!(unsafe { sample.assume_init() }, expected);
+}

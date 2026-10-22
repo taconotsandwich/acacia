@@ -68,6 +68,8 @@ pub use acacia_ui as ui;
 pub use acacia_vfx as particles;
 #[cfg(feature = "acacia-video")]
 pub use acacia_video as video;
+#[cfg(feature = "acacia-water")]
+pub use acacia_water as water;
 #[cfg(feature = "acacia-window")]
 pub use acacia_window as window;
 /// 3D physics: the backend-agnostic API from `acacia-physics3d`, plus the

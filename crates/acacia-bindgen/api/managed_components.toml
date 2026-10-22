@@ -559,3 +559,17 @@ name = "TerrainStreamingSource"
 enableable = true
 csharp_type = "global::Acacia.Engine.Terrain3D.TerrainStreamingSource"
 rust_probe = "world.get_component::<acacia_terrain::TerrainStreamingSource>(entity).is_some()"
+
+[[managed_components]]
+id = 78
+name = "WaterSurface"
+enableable = true
+csharp_type = "global::Acacia.Engine.WaterSurface"
+rust_probe = "world.get_component::<acacia_water::WaterSurface>(entity).is_some()"
+
+[[managed_components]]
+id = 79
+name = "Buoyancy"
+enableable = true
+csharp_type = "global::Acacia.Engine.Buoyancy"
+rust_probe = "world.get_component::<acacia_water::Buoyancy>(entity).is_some()"

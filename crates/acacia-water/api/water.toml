@@ -1,0 +1,89 @@
+# The water's scripting surface. `FfiWaterSurface`, `FfiWaterSample` and
+# `FfiBuoyancy` are declared by hand in `src/ffi.rs`; they are listed here
+# for the managed and C declarations only.
+
+[[types]]
+name = "FfiWaterSurface"
+kind = "struct"
+fields = [
+    { name = "kind", type = "u32" },
+    { name = "wind_speed", type = "f32" },
+    { name = "wind_direction", type = "f32" },
+    { name = "fetch", type = "f32" },
+    { name = "choppiness", type = "f32" },
+    { name = "seed", type = "u32" },
+    { name = "absorption", type = "Vec3" },
+    { name = "scattering", type = "Vec3" },
+    { name = "footprint", type = "Vec2" },
+]
+doc = "The authored fields of a WaterSurface component; kind 0 is an ocean, 1 a lake."
+
+[[types]]
+name = "FfiWaterSample"
+kind = "struct"
+fields = [
+    { name = "height", type = "f32" },
+    { name = "normal", type = "Vec3" },
+    { name = "error_bound", type = "f32" },
+]
+doc = "The water surface over one point: its world height, its unit normal and how far the drawn surface can be from that height."
+
+[[functions]]
+name = "acacia_water_surface_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_data", type = "*mut FfiWaterSurface", web_single_value = true },
+]
+doc = "Read the WaterSurface component of an entity."
+
+[[functions]]
+name = "acacia_water_surface_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const FfiWaterSurface" },
+]
+doc = "Replace the WaterSurface component of an entity, after validating every field."
+
+[[types]]
+name = "FfiBuoyancy"
+kind = "struct"
+fields = [
+    { name = "center", type = "Vec3" },
+    { name = "size", type = "Vec3" },
+    { name = "resolution", type = "u32" },
+    { name = "water_density", type = "f32" },
+    { name = "drag", type = "f32" },
+]
+doc = "The authored fields of a Buoyancy component: the box a body displaces water with, in the body's frame, the columns it is cut into, the water's density and its drag."
+
+[[functions]]
+name = "acacia_water_buoyancy_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_data", type = "*mut FfiBuoyancy", web_single_value = true },
+]
+doc = "Read the Buoyancy component of an entity."
+
+[[functions]]
+name = "acacia_water_buoyancy_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const FfiBuoyancy" },
+]
+doc = "Replace the Buoyancy component of an entity, after validating every field."
+
+[[functions]]
+name = "acacia_water_sample"
+returns = "StatusCode"
+ffi_mode = "snapshot_read"
+params = [
+    { name = "positions", type = "*const Vec3" },
+    { name = "out_samples", type = "*mut FfiWaterSample" },
+    { name = "out_found", type = "*mut u8" },
+    { name = "count", type = "usize" },
+]
+doc = "Sample the water surface over a batch of world positions, as the last fixed step left it."

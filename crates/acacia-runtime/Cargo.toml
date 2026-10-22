@@ -70,6 +70,7 @@ scripting = [
     "acacia-terrain-runtime?/ffi",
     "acacia-tilemap?/ffi",
     "acacia-tween?/ffi",
+    "acacia-water?/ffi",
 ]
 editor-host = [
     "acacia-api-desc/authoring",
@@ -319,6 +320,7 @@ acacia-physics3d = [
     "acacia-script-cs?/acacia-physics3d",
     "acacia-vfx?/physics-3d",
     "acacia-terrain-runtime?/physics-3d",
+    "acacia-water?/physics-3d",
 ]
 acacia-audio = [
     "acacia-core",
@@ -506,6 +508,12 @@ acacia-environment3d = [
     "acacia-environment/runtime-render",
     "acacia-script-cs?/acacia-environment3d",
 ]
+acacia-water = [
+    "acacia-rendering3d",
+    "dep:acacia-water",
+    "acacia-water/runtime-render",
+    "acacia-script-cs?/acacia-water",
+]
 
 [dependencies]
 acacia-console = { path = "../acacia-console", optional = true, features = ["tracing-layer"] }
@@ -573,6 +581,7 @@ acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true
 # (acacia-ui-paint/-layout, acacia-gpu, acacia-audio) are already in the runtime
 # graph.
 acacia-video = { path = "../acacia-video", optional = true }
+acacia-water = { path = "../acacia-water", default-features = false, optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
 acacia-winit = { path = "../acacia-winit", default-features = false, optional = true }
 acacia-zone = { path = "../acacia-zone", default-features = false, optional = true }

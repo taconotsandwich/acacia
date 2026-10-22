@@ -40,6 +40,7 @@ use acacia::{
     ui::UiPlugin,
     particles::VfxPlugin,
     video::VideoPlugin,
+    water::{Buoyancy, WaterSurface},
     window::WindowId,
 };
 
@@ -90,5 +91,7 @@ fn main() {
     existing_public_symbol::<UiPlugin>();
     existing_public_symbol::<VfxPlugin>();
     existing_public_symbol::<VideoPlugin>();
+    existing_public_symbol::<WaterSurface>();
+    existing_public_symbol::<Buoyancy>();
     existing_public_symbol::<WindowId>();
 }

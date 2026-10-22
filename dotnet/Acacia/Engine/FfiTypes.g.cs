@@ -1442,6 +1442,44 @@ internal struct FfiVideoEvent
 }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiWaterSurface
+{
+    public uint Kind;
+    public float WindSpeed;
+    public float WindDirection;
+    public float Fetch;
+    public float Choppiness;
+    public uint Seed;
+    public Vec3 Absorption;
+    public Vec3 Scattering;
+    public Vec2 Footprint;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiWaterSample
+{
+    public float Height;
+    public Vec3 Normal;
+    public float ErrorBound;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiBuoyancy
+{
+    public Vec3 Center;
+    public Vec3 Size;
+    public uint Resolution;
+    public float WaterDensity;
+    public float Drag;
+}
+
+#endif
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiWindowDescriptor
 {

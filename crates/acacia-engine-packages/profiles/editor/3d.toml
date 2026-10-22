@@ -22,4 +22,5 @@ packages = [
   "acacia-environment3d",
   "acacia-persistence",
   "acacia-collections",
+  "acacia-water",
 ]

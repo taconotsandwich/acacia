@@ -186,6 +186,11 @@ acacia-environment3d = [
     "dep:acacia-environment",
     "acacia-environment/runtime",
 ]
+acacia-water = [
+    "acacia-rendering3d",
+    "dep:acacia-water",
+    "acacia-water/runtime",
+]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
@@ -234,6 +239,7 @@ acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true
 # Video lifecycle events are shared with managed scripts without enabling UI or audio here.
 acacia-video = { path = "../acacia-video", default-features = false, optional = true }
 acacia-zone = { path = "../acacia-zone", default-features = false, optional = true }
+acacia-water = { path = "../acacia-water", default-features = false, optional = true }
 dashmap.workspace = true
 glam.workspace = true
 uuid.workspace = true

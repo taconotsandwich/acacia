@@ -1,0 +1,81 @@
+[package]
+name = "acacia-water"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+default = []
+authoring = [
+    "runtime",
+    "acacia-api-desc/authoring",
+    "acacia-node/authoring",
+]
+# The water surface component, its node descriptor, the resource that keeps
+# the world's surfaces moving and the plugin that registers them. The wave
+# model stays outside it, so a test or a tool can raise a sea without the ECS
+# behind it.
+runtime = [
+    "dep:acacia-api-desc",
+    "dep:acacia-core",
+    "dep:acacia-ecs",
+    "dep:acacia-app",
+    "dep:acacia-node",
+    "dep:serde",
+]
+# The water domain's C ABI for the managed bridge. acacia-runtime turns it on
+# with the acacia-water package so the exports reach the program image the
+# managed side resolves `acacia_ffi` against.
+ffi = [
+    "runtime",
+    "dep:acacia-scripting-core",
+    "acacia-scripting-core/managed",
+]
+# The water pushing 3D rigid bodies that carry a Buoyancy. Off unless the
+# acacia-physics3d engine package weakly re-enables it, so the water package
+# alone does not drag in the physics crates.
+physics-3d = ["runtime", "dep:acacia-physics3d"]
+
+# The water drawn into the 3D frame: the wave cascades on the GPU and the
+# surface pass the render pipeline runs after the sky.
+runtime-render = [
+    "runtime",
+    "dep:acacia-gpu",
+    "dep:acacia-material",
+    "dep:acacia-render",
+    "dep:acacia-shader",
+    "dep:bytemuck",
+    "dep:tracing",
+]
+shader-authoring = ["dep:acacia-shader", "acacia-shader/authoring"]
+
+[dependencies]
+acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["compute"], optional = true }
+acacia-material = { path = "../acacia-material", optional = true }
+acacia-render = { path = "../acacia-render", optional = true }
+acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
+bytemuck = { workspace = true, optional = true }
+tracing = { workspace = true, optional = true }
+acacia-api-desc = { path = "../acacia-api-desc", optional = true }
+acacia-app = { path = "../acacia-app", optional = true }
+acacia-core = { path = "../acacia-core", optional = true }
+acacia-ecs = { path = "../acacia-ecs", optional = true }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
+acacia-physics3d = { path = "../acacia-physics3d", optional = true }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
+glam.workspace = true
+serde = { workspace = true, optional = true }
+
+[dev-dependencies]
+acacia-shader-aot = { path = "../acacia-shader-aot" }
+acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
+pollster.workspace = true
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+# The buoyancy tests float a body in a live 3D physics world.
+acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier" }
+serde_json.workspace = true
+
+[[test]]
+name = "integration"
+required-features = ["ffi"]

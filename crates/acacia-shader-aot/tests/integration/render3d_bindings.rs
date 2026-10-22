@@ -41,3 +41,19 @@ fn native_device_renders_compact_geometry_bindings() {
     };
     render3d::qualify(&gpu);
 }
+
+#[test]
+fn wgpu_device_draws_water() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::water::qualify(&gpu);
+}
+
+#[test]
+fn native_device_draws_water() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::water::qualify(&gpu);
+}

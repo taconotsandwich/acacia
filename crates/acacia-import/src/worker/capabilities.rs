@@ -92,6 +92,7 @@ fn compiled_import_feature(feature: &str) -> Option<bool> {
         "acacia-collections",
         "acacia-particles2d",
         "acacia-particles3d",
+        "acacia-water",
     )
 }
 

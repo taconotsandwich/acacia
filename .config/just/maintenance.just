@@ -181,6 +181,7 @@ warnings-runtime:
         -p acacia-video-fixtures \
         -p acacia-video-videotoolbox \
         -p acacia-video-vulkan \
+        -p acacia-water \
         -p acacia-wgsl-minify \
         -p acacia-window \
         -p acacia-winit \
@@ -262,6 +263,7 @@ warnings-runtime:
         --features acacia-tween/profiler \
         --features acacia-ui-paint/shader-authoring \
         --features acacia-video-fixtures/generator \
+        --features acacia-water/ffi \
         --features acacia/acacia-audio \
         --features acacia/acacia-input \
         --features acacia/acacia-physics2d \

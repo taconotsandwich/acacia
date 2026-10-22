@@ -27,7 +27,7 @@ acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", features = ["authoring"] }
 naga = { version = "=29.0.4", features = ["wgsl-in", "msl-out", "spv-out"] }
 spirv = "=0.4.0"
 
-# The twelve registry crates, each with exactly the features required to
+# The registry crates, each with exactly the features required to
 # expose its shader variant registry.
 acacia-light2d = { path = "../acacia-light2d", features = ["shader-authoring"] }
 acacia-light3d = { path = "../acacia-light3d", features = ["shader-authoring"] }
@@ -68,5 +68,6 @@ acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-ui-paint = { path = "../acacia-ui-paint", features = ["dimension-2d", "dimension-3d"] }
 acacia-ui-text = { path = "../acacia-ui-text" }
+acacia-water = { path = "../acacia-water", features = ["runtime-render", "shader-authoring"] }
 acacia-window = { path = "../acacia-window" }
 glam.workspace = true

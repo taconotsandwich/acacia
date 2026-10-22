@@ -104,6 +104,7 @@ fn all_render_capabilities_cover_the_whole_validation_corpus_once() {
         "acacia-ui",
         "acacia-particles2d",
         "acacia-particles3d",
+        "acacia-water",
     ]);
     let selected_count: usize = registries.iter().map(|(_, sets)| sets.len()).sum();
     let corpus_count: usize = ENGINE_SHADER_REGISTRIES
@@ -112,4 +113,14 @@ fn all_render_capabilities_cover_the_whole_validation_corpus_once() {
         .sum();
     assert_eq!(set_names(&registries), set_names(ENGINE_SHADER_REGISTRIES));
     assert_eq!(selected_count, corpus_count);
+}
+
+#[test]
+fn water_selects_its_cascades_and_surface_without_other_draw_shaders() {
+    let registries = player_shader_registries(&["acacia-water"]);
+    assert_eq!(
+        set_names(&registries),
+        BTreeSet::from(["water_cascades", "water_surface"])
+    );
+    assert_eq!(variant_count(&registries), 2);
 }

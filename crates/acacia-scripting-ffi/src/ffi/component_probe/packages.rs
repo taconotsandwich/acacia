@@ -50,6 +50,22 @@ pub(super) fn exists(
                 .get_component::<acacia_environment::VolumetricClouds>(entity)
                 .is_some()
         ),
+        78 => gated_component_exists!(
+            78,
+            feature = "acacia-water",
+            acacia_water::WaterSurface,
+            world
+                .get_component::<acacia_water::WaterSurface>(entity)
+                .is_some()
+        ),
+        79 => gated_component_exists!(
+            79,
+            feature = "acacia-water",
+            acacia_water::Buoyancy,
+            world
+                .get_component::<acacia_water::Buoyancy>(entity)
+                .is_some()
+        ),
         _ => None,
     }
 }

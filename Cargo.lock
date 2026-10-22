@@ -65,6 +65,7 @@ dependencies = [
  "acacia-ui",
  "acacia-vfx",
  "acacia-video",
+ "acacia-water",
  "acacia-window",
  "acacia-winit",
  "glam 0.33.7",
@@ -444,6 +445,7 @@ dependencies = [
  "acacia-ui-compiler",
  "acacia-ui-core",
  "acacia-vfx",
+ "acacia-water",
  "acacia-zone",
  "camino",
  "cargo_metadata",
@@ -900,6 +902,7 @@ dependencies = [
  "acacia-tilemap",
  "acacia-ui",
  "acacia-vfx",
+ "acacia-water",
  "serde",
  "serde_json",
  "tempfile",
@@ -2319,6 +2322,7 @@ dependencies = [
  "acacia-ui-paint",
  "acacia-vfx",
  "acacia-video",
+ "acacia-water",
  "acacia-window",
  "acacia-winit",
  "acacia-zone",
@@ -2522,6 +2526,7 @@ dependencies = [
  "acacia-ui-paint",
  "acacia-vfx",
  "acacia-video",
+ "acacia-water",
  "acacia-window",
  "acacia-zone",
  "criterion",
@@ -2594,6 +2599,7 @@ dependencies = [
  "acacia-ui-paint",
  "acacia-ui-text",
  "acacia-vfx",
+ "acacia-water",
  "acacia-window",
  "bytemuck",
  "glam 0.33.7",
@@ -3081,6 +3087,33 @@ dependencies = [
  "acacia-video-fixtures",
  "ash",
  "thiserror 2.0.20",
+]
+
+[[package]]
+name = "acacia-water"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-gpu",
+ "acacia-gpu-test-support",
+ "acacia-material",
+ "acacia-node",
+ "acacia-physics3d",
+ "acacia-physics3d-rapier",
+ "acacia-render",
+ "acacia-scripting-core",
+ "acacia-shader",
+ "acacia-shader-aot",
+ "bytemuck",
+ "glam 0.33.7",
+ "pollster 1.0.1",
+ "serde",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]

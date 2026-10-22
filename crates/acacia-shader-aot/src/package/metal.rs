@@ -180,6 +180,11 @@ fn emit_variant(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBackendAbi),
                 minimum_size: requirement.minimum_size,
             })
             .collect();
+        let threadgroup_memory_lengths = threadgroup_allocations(&module, &variant.info, index)?;
+        let workgroup_memory_size = threadgroup_memory_lengths
+            .iter()
+            .try_fold(0u32, |total, length| total.checked_add(*length))
+            .ok_or_else(|| "Metal threadgroup allocation total overflows u32".to_string())?;
         entry_points.push(ShaderAbiEntry {
             id: logical.id,
             stage: logical.stage,
@@ -187,8 +192,8 @@ fn emit_variant(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBackendAbi),
             extension: MetalEntryPointExtension {
                 logical_entry_point: logical.name.clone(),
                 workgroup_size: metadata.workgroup_size,
-                workgroup_memory_size: metadata.workgroup_memory_size,
-                threadgroup_memory_lengths: Vec::new(),
+                workgroup_memory_size,
+                threadgroup_memory_lengths,
                 immediate_data_size: metadata
                     .uses_immediate
                     .then_some(variant.immediate_data_size),
@@ -224,6 +229,30 @@ fn emit_variant(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBackendAbi),
             },
         },
     ))
+}
+
+fn threadgroup_allocations(
+    module: &naga::Module,
+    info: &naga::valid::ModuleInfo,
+    entry_index: usize,
+) -> Result<Vec<u32>, String> {
+    let entry_info = info.get_entry_point(entry_index);
+    // Naga passes used workgroup globals as kernel arguments in module
+    // order. Metal assigns their implicit threadgroup indices in that order.
+    module
+        .global_variables
+        .iter()
+        .filter(|(handle, global)| {
+            global.space == naga::AddressSpace::WorkGroup && !entry_info[*handle].is_empty()
+        })
+        .map(|(_, global)| {
+            let size = module.types[global.ty].inner.size(module.to_ctx());
+            // Native threadgroup allocation lengths must be multiples of 16.
+            size.checked_add(15)
+                .map(|aligned| aligned & !15)
+                .ok_or_else(|| "Metal threadgroup allocation size overflows u32".to_string())
+        })
+        .collect()
 }
 
 fn namespace_generated_symbols(source: &[u8], prefix: &str) -> Vec<u8> {

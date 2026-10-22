@@ -1,6 +1,7 @@
 use super::*;
 
 mod dimension_marker_contract;
+mod enablement;
 mod package_filter;
 
 fn build_builtin_manifest() -> DescriptorManifest {
@@ -69,6 +70,8 @@ fn builtin_manifest_contains_new_subsystem_components() {
         "NavMeshObstacle3D",
         "NavMeshAreaModifier",
         "OffMeshLink",
+        "WaterSurface",
+        "Buoyancy",
     ] {
         assert!(
             names.contains(&expected),
@@ -331,6 +334,16 @@ fn suffixed_builtin_components_keep_canonical_dimensions_and_ids() {
             acacia_api_desc::ComponentDimension::Requires3D,
         ),
         (
+            "WaterSurface",
+            "acacia.water.WaterSurface",
+            acacia_api_desc::ComponentDimension::Requires3D,
+        ),
+        (
+            "Buoyancy",
+            "acacia.water.Buoyancy",
+            acacia_api_desc::ComponentDimension::Requires3D,
+        ),
+        (
             "Cloth",
             "acacia.cloth.Cloth",
             acacia_api_desc::ComponentDimension::Requires3D,
@@ -524,22 +537,5 @@ fn integer_defaults_harvest_as_integers() {
         value.0.as_i64().is_some(),
         "integer default should harvest as a JSON integer, got {:?}",
         value.0
-    );
-}
-
-/// The inspector offers the enable check only on a component whose type
-/// declares enablement, and it learns that from the manifest.
-#[test]
-fn manifest_marks_the_components_that_declare_enablement() {
-    let manifest = build_builtin_manifest();
-    for name in ["Camera3D", "MeshRenderer3D", "PointLight3D"] {
-        assert!(
-            component(&manifest, name).enableable,
-            "{name} declares enablement"
-        );
-    }
-    assert!(
-        !component(&manifest, "MeshFilter3D").enableable,
-        "MeshFilter3D has no enable state"
     );
 }

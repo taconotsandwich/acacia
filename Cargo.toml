@@ -122,6 +122,7 @@ members = [
     "crates/acacia-animation3d",
     "crates/acacia-cloth",
     "crates/acacia-environment",
+    "crates/acacia-water",
     "crates/acacia-tween",
     "crates/acacia-api-desc",
     "crates/acacia-api-manifest",

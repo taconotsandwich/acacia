@@ -47,6 +47,7 @@ pub(super) const REVIEWED_FACADE_FEATURES: &[&str] = &[
     "acacia-tweening",
     "acacia-ui",
     "acacia-video",
+    "acacia-water",
     "acacia-window",
 ];
 

@@ -41,6 +41,7 @@ default = [
     "editor-package-acacia-collections",
     "editor-package-acacia-particles2d",
     "editor-package-acacia-particles3d",
+    "editor-package-acacia-water",
 ]
 editor-package-acacia-input = [
     "dep:acacia-input",
@@ -79,6 +80,7 @@ editor-package-acacia-physics3d = [
     "acacia-physics3d/authoring",
     "acacia-vfx?/physics-3d",
     "acacia-terrain?/physics-3d",
+    "acacia-water?/physics-3d",
 ]
 editor-package-acacia-cloth = [
     "editor-package-acacia-rendering3d",
@@ -173,6 +175,11 @@ editor-package-acacia-environment3d = [
     "dep:acacia-environment",
     "acacia-environment/authoring",
 ]
+editor-package-acacia-water = [
+    "editor-package-acacia-rendering3d",
+    "dep:acacia-water",
+    "acacia-water/authoring",
+]
 
 [dependencies]
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }
@@ -203,6 +210,7 @@ acacia-terrain = { path = "../acacia-terrain", default-features = false, optiona
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
+acacia-water = { path = "../acacia-water", default-features = false, optional = true }
 acacia-script-manifest = { path = "../acacia-script-manifest" }
 serde.workspace = true
 serde_json.workspace = true

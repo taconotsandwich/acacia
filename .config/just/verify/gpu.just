@@ -615,3 +615,12 @@ gpu-render-frame-outcomes:
 [env("LP_NUM_THREADS", "0")]
 gpu-light-draw-resources:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-light2d --lib render_feature::tests::resources:: -- --test-threads=1
+
+# Water Stockham FFT cascades
+[group("gpu"), group("general")]
+[metadata("id=gpu.water-cascades", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-water-cascades:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-water --features runtime-render --lib gpu_cascades:: --
