@@ -101,3 +101,72 @@ fn a_lit_camera2d_overlay_keeps_the_camera3d_image_behind_it() {
             .len()
     );
 }
+
+#[test]
+fn a_camera3d_lights_its_world_sprites_with_the_projects_2d_lights() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for samples in [1, 4] {
+        for prior_camera2d in [false, true] {
+            for point in [false, true] {
+                let (mut app, target, camera3d) =
+                    composed_mixed_app(&gpu, true, &[], true, samples);
+                look_at_z0_from_z111(&mut app, camera3d);
+                spawn_white_sprite(&mut app, &gpu);
+                if prior_camera2d {
+                    let camera2d = app.world.spawn();
+                    app.world.add_component(
+                        camera2d,
+                        Camera2D {
+                            priority: -1,
+                            clear_mode: CameraClearMode::SolidColor as u8,
+                            ..Default::default()
+                        },
+                    );
+                    app.world.add_component(
+                        camera2d,
+                        GlobalTransform2D {
+                            position: Vec2::splat(1000.0),
+                            ..Default::default()
+                        },
+                    );
+                }
+                let light = app.world.spawn();
+                if point {
+                    app.world.add_component(
+                        light,
+                        acacia_light2d::PointLight2D {
+                            color: Vec3::Z,
+                            radius: 8.0,
+                            intensity: 8.0,
+                            ..Default::default()
+                        },
+                    );
+                    app.world.add_component(light, GlobalTransform2D::default());
+                } else {
+                    app.world.add_component(
+                        light,
+                        acacia_light2d::AmbientLight2D {
+                            color: Vec3::X,
+                            intensity: 1.0,
+                        },
+                    );
+                }
+                let pixels = render(&mut app, &target, &gpu);
+                let got = pixel(&pixels, 32);
+                let channel = if point { 2 } else { 0 };
+                assert!(got[channel] > 150 && got[(channel + 1) % 3] <= 2
+                    && got[(channel + 2) % 3] <= 2 && got[3] == 255,
+                    "{samples} samples, prior 2D {prior_camera2d}, point {point}: got {got:?}, want the project 2D light on the world sprite");
+                if point {
+                    let outside = pixel(&pixels, 24);
+                    assert!(
+                        outside[..3].iter().all(|value| *value <= 2),
+                        "got {outside:?}, want the point light to stay local on the world sprite"
+                    );
+                }
+            }
+        }
+    }
+}

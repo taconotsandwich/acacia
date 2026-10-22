@@ -28,105 +28,7 @@ use bytemuck::{Pod, Zeroable};
 use crate::instance;
 use crate::sprite_asset::AlphaMode;
 
-/// Source for [`sprite.wgsl`] — embedded into the binary at compile time.
-#[cfg(feature = "shader-authoring")]
-pub const SPRITE_SHADER_SRC: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/sprite.wgsl"));
-
-/// Source for [`sprite_lit.wgsl`] — the MRT variant emitting color + normal.
-/// Selected at pipeline build time when `LightPlugin2D` is installed.
-///
-/// This remains a separate static module rather than a preprocessor variant of
-/// the base sprite shader, so each module has an independent baked package.
-#[cfg(feature = "shader-authoring")]
-pub const SPRITE_LIT_SHADER_SRC: &str =
-    include_str!(concat!(env!("OUT_DIR"), "/shaders/sprite_lit.wgsl"));
-
-/// Every authored WGSL module this crate registers for AOT compilation, as
-/// statically enumerable shader variant sets. The lit MRT variant is a separate static module
-/// rather than a define of the base sprite shader (see
-/// [`SPRITE_LIT_SHADER_SRC`]), so both register with no includes: one variant
-/// per atlas alpha mode and target encoding. The base shader's variants for a
-/// scene-referred target, such as a 3D camera's or the `hdr` a 2D post chain
-/// tone maps, register as a set of their own, which only a player with 2D
-/// rendering and either 3D rendering or post effects selects.
-///
-/// `tests/integration/shader_parse.rs` validates every entry through
-/// `acacia_shader::validate_variant_set`; AOT staging enumerates this
-/// registry to learn the crate's full shader surface without scanning
-/// source.
-#[cfg(feature = "shader-authoring")]
-pub const SPRITE_SHADER_VARIANTS: &[ShaderVariantSet] = &[SPRITE_VARIANT];
-
-#[cfg(feature = "shader-authoring")]
-pub const SPRITE_LIT_SHADER_VARIANTS: &[ShaderVariantSet] = &[SPRITE_LIT_VARIANT];
-
-#[cfg(feature = "shader-authoring")]
-pub const SPRITE_SCENE_REFERRED_SHADER_VARIANTS: &[ShaderVariantSet] =
-    &[SPRITE_SCENE_REFERRED_VARIANT];
-
-#[cfg(feature = "shader-authoring")]
-pub const RENDER2D_SHADER_VARIANTS: &[ShaderVariantSet] = &[
-    SPRITE_VARIANT,
-    SPRITE_SCENE_REFERRED_VARIANT,
-    SPRITE_LIT_VARIANT,
-];
-
-#[cfg(feature = "shader-authoring")]
-pub const SPRITE_VARIANT: ShaderVariantSet = ShaderVariantSet {
-    name: SPRITE_SHADER,
-    root_path: "sprite.wgsl",
-    root_source: SPRITE_SHADER_SRC,
-    includes: &[],
-    define_sets: DISPLAY_DEFINE_SETS,
-};
-
-/// The base sprite shader drawing into scene-referred light.
-#[cfg(feature = "shader-authoring")]
-pub const SPRITE_SCENE_REFERRED_VARIANT: ShaderVariantSet = ShaderVariantSet {
-    name: SPRITE_SCENE_REFERRED_SHADER,
-    root_path: "sprite.wgsl",
-    root_source: SPRITE_SHADER_SRC,
-    includes: &[],
-    define_sets: SCENE_REFERRED_DEFINE_SETS,
-};
-
-const SPRITE_SHADER: &str = "sprite";
-const SPRITE_SCENE_REFERRED_SHADER: &str = "sprite_scene_referred";
-
-#[cfg(feature = "shader-authoring")]
-pub const SPRITE_LIT_VARIANT: ShaderVariantSet = ShaderVariantSet {
-    name: "sprite_lit",
-    root_path: "sprite_lit.wgsl",
-    root_source: SPRITE_LIT_SHADER_SRC,
-    includes: &[],
-    define_sets: LINEAR_DEFINE_SETS,
-};
-
-/// Every define set [`sprite_defines`] can produce for a display target.
-/// `PREMULTIPLIED_ALPHA` scales RGB by the tint alpha for premultiplied
-/// atlases, whose blend does not apply the source alpha to color;
-/// `TARGET_NEEDS_SRGB_ENCODE` encodes the output for non-sRGB targets.
-#[cfg(feature = "shader-authoring")]
-const DISPLAY_DEFINE_SETS: &[&[&str]] = &[
-    &[],
-    &["TARGET_NEEDS_SRGB_ENCODE"],
-    &["PREMULTIPLIED_ALPHA"],
-    &["PREMULTIPLIED_ALPHA", "TARGET_NEEDS_SRGB_ENCODE"],
-];
-
-/// Every define set [`sprite_defines`] can produce for a target holding
-/// linear display light, where only the atlas alpha mode varies.
-#[cfg(feature = "shader-authoring")]
-const LINEAR_DEFINE_SETS: &[&[&str]] = &[&[], &["PREMULTIPLIED_ALPHA"]];
-
-/// Every define set [`sprite_defines`] can produce for a scene-referred
-/// target, where `SCENE_REFERRED_TARGET` writes linear light scaled by the
-/// view's colour scale.
-#[cfg(feature = "shader-authoring")]
-const SCENE_REFERRED_DEFINE_SETS: &[&[&str]] = &[
-    &["SCENE_REFERRED_TARGET"],
-    &["PREMULTIPLIED_ALPHA", "SCENE_REFERRED_TARGET"],
-];
+include!("pipeline/shader_variants.rs");
 
 /// One vertex of the shared unit quad. Layout matches the shader's slot-0
 /// vertex input: `@location(0) corner: vec2<f32>, @location(1) uv: vec2<f32>`.
@@ -255,13 +157,16 @@ pub fn compile_sprite_lit_shader(
     shaders: &ShaderLibrary,
     color_format: TextureFormat,
     alpha_mode: AlphaMode,
+    space: SpriteTargetSpace,
 ) -> Result<ShaderModule, ShaderError> {
-    let package = shaders
-        .package(&VariantKey::new(
-            "sprite_lit",
-            sprite_defines(color_format, alpha_mode, SpriteTargetSpace::Linear),
-        ))?
-        .clone();
+    let mut defines = sprite_defines(color_format, alpha_mode, SpriteTargetSpace::Linear);
+    let name = if space == SpriteTargetSpace::SceneReferred {
+        defines.insert("FORWARD_LIGHTING".to_string());
+        "sprite_world_lit"
+    } else {
+        "sprite_lit"
+    };
+    let package = shaders.package(&VariantKey::new(name, defines))?.clone();
     Ok(gpu.create_shader_module(&ShaderModuleDescriptor {
         label: Some("acacia.render2d.shader_lit"),
         package: &package,
@@ -396,10 +301,9 @@ pub struct SpritePipelineDescriptor {
     pub depth_format: Option<TextureFormat>,
     /// Alpha mode → blend state choice.
     pub alpha_mode: AlphaMode,
-    /// Lit variant flag. When `true` the pipeline binds a normal-map
-    /// `BindGroupLayout` at group 2 and writes a second `Rgba16Float` color
-    /// target ([`SPRITE_NORMAL_FORMAT`]) at `@location(1)`. Selected when
-    /// `LightPlugin2D` is installed.
+    /// Lit sprites bind a normal map at group 2. Camera2D writes a second
+    /// normal attachment; world lighting also binds group 3 and writes its
+    /// lit scene colour directly. Selected when `LightPlugin2D` is installed.
     pub lit: bool,
 }
 
@@ -419,6 +323,7 @@ pub fn create_sprite_pipeline(
     view_bgl: &BindGroupLayout,
     atlas_bgl: &BindGroupLayout,
     normal_bgl: Option<&BindGroupLayout>,
+    lighting_bgl: Option<&BindGroupLayout>,
     desc: SpritePipelineDescriptor,
 ) -> Result<RenderPipeline, GpuError> {
     let label = if desc.lit {
@@ -426,20 +331,20 @@ pub fn create_sprite_pipeline(
     } else {
         "acacia.render2d.pipeline"
     };
-    let layout = if desc.lit {
-        let normal_bgl = normal_bgl.expect("create_sprite_pipeline: lit=true requires normal_bgl");
-        gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
-            label: Some("acacia.render2d.pipeline_layout_lit"),
-            bind_group_layouts: &[Some(view_bgl), Some(atlas_bgl), Some(normal_bgl)],
-            immediate_size: 0,
-        })
-    } else {
-        gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
-            label: Some("acacia.render2d.pipeline_layout"),
-            bind_group_layouts: &[Some(view_bgl), Some(atlas_bgl)],
-            immediate_size: 0,
-        })
-    }?;
+    let mut layouts = vec![Some(view_bgl), Some(atlas_bgl)];
+    if desc.lit {
+        layouts.push(Some(
+            normal_bgl.expect("lit sprites require the normal layout"),
+        ));
+    }
+    if let Some(lighting) = lighting_bgl {
+        layouts.push(Some(lighting));
+    }
+    let layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
+        label: Some("acacia.render2d.pipeline_layout"),
+        bind_group_layouts: &layouts,
+        immediate_size: 0,
+    })?;
 
     let vertex_layouts = [
         quad_vertex_buffer_layout(),
@@ -465,7 +370,7 @@ pub fn create_sprite_pipeline(
 
     let lit_targets = [Some(color_target), Some(normal_target)];
     let unlit_targets = [Some(color_target)];
-    let targets: &[Option<ColorTargetState>] = if desc.lit {
+    let targets: &[Option<ColorTargetState>] = if desc.lit && lighting_bgl.is_none() {
         &lit_targets
     } else {
         &unlit_targets

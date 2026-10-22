@@ -1,0 +1,77 @@
+fn evaluate_light_2d(surface_color: vec3<f32>, view_normal: vec3<f32>, frag_world: vec2<f32>) -> vec3<f32> {
+    if (light_buffer.count == 0u) {
+        return surface_color;
+    }
+    var lit = vec3<f32>(0.0, 0.0, 0.0);
+
+    for (var i: u32 = 0u; i < light_buffer.count; i++) {
+        let light = light_buffer.lights[i];
+        let light_type = light.direction_type.w;
+        let color = light.color_intensity.xyz;
+        let intensity = light.color_intensity.w;
+
+        if light_type == LIGHT_2D_TYPE_AMBIENT {
+            // Ambient: uniform additive tint over the sprite color.
+            lit += surface_color * color * intensity;
+        } else if light_type == LIGHT_2D_TYPE_DIRECTIONAL {
+            // Directional: dot product with per-pixel view-space normal. The
+            // light's `direction_type.xy` is the direction the light travels;
+            // surface lit normal points *toward* the source, so flip the
+            // sign. Lift to 3D with z = 1 (light comes "from above" the 2D
+            // plane, toward the viewer) so a flat sprite normal (0, 0, 1)
+            // still receives directional contribution and normal-mapped
+            // sprites get a meaningful directional gradient.
+            let light_dir_3d = normalize(vec3<f32>(-light.direction_type.x,
+                                                  -light.direction_type.y,
+                                                  1.0));
+            let n_dot_l = max(dot(view_normal, light_dir_3d), 0.0);
+            lit += surface_color * color * intensity * n_dot_l;
+        } else if light_type == LIGHT_2D_TYPE_POINT {
+            let light_pos = light.position_range.xy;
+            let radius    = light.position_range.w;
+            let falloff   = light.spot_angles.x;
+            let slot_idx_f = light.spot_angles.y;
+
+            let to_light_vec = light_pos - frag_world;
+            let dist = length(to_light_vec);
+
+            if (dist < radius) {
+                var in_shadow = false;
+                if (slot_idx_f >= 0.0) {
+                    // Fragment's angle relative to the light. `atan2` returns
+                    // [-π, π]; remap to [0, 2π) and snap to the matching
+                    // shadow-map texel.
+                    let frag_dir = frag_world - light_pos;
+                    var angle = atan2(frag_dir.y, frag_dir.x);
+                    if (angle < 0.0) {
+                        angle = angle + 6.28318530718;
+                    }
+                    let angle_idx = u32(angle / 6.28318530718 * 256.0) % 256u;
+                    let slot_idx = i32(slot_idx_f);
+                    let shadow_dist = textureLoad(
+                        shadow_map_2d,
+                        vec2<i32>(i32(angle_idx), slot_idx),
+                        0,
+                    ).r;
+                    // A small bias avoids self-shadowing at the occluder edge.
+                    if (shadow_dist > 0.0 && dist > shadow_dist + 0.001) {
+                        in_shadow = true;
+                    }
+                }
+
+                if (!in_shadow) {
+                    let t   = clamp(1.0 - dist / radius, 0.0, 1.0);
+                    let att = pow(t, max(falloff, 0.0001));  // avoid 0^0 in case of authoring mistake
+
+                    // Lift to 3D with z=1 — same convention as directional lights.
+                    let l_dir_3d = normalize(vec3<f32>(to_light_vec, 1.0));
+                    let n_dot_l  = max(dot(view_normal, l_dir_3d), 0.0);
+
+                    lit += surface_color * color * intensity * att * n_dot_l;
+                }
+            }
+        }
+    }
+
+    return lit;
+}

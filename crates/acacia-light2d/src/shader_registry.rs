@@ -2,8 +2,8 @@
 //!
 //! Declares the WGSL modules this crate feeds to `wgpu` so they are
 //! statically enumerable for AOT composition and validation via
-//! [`acacia_shader::validate_variant_set`]. Both feed sites hand a static
-//! module with no imports to the GPU:
+//! [`acacia_shader::validate_variant_set`]. The lighting composite includes
+//! the light types and evaluation shared with world sprites:
 //!
 //! * `render_feature.rs` — the 2D lighting composite (`light2d.wgsl`), with
 //!   `TARGET_NEEDS_SRGB_ENCODE` for a target whose format does not encode to
@@ -26,7 +26,16 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
         name: "light2d",
         root_path: "shaders/light2d/light2d.wgsl",
         root_source: LIGHT2D,
-        includes: &[],
+        includes: &[
+            (
+                "shaders/light2d/types.wgsl",
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/light2d/types.wgsl")),
+            ),
+            (
+                "shaders/light2d/evaluate.wgsl",
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/light2d/evaluate.wgsl")),
+            ),
+        ],
         define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
     },
     ShaderVariantSet {

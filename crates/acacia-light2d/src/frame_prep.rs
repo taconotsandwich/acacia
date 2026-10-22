@@ -13,8 +13,9 @@ use crate::shadow::ShadowPreparedFrame;
 pub const SHADOW_LIGHT_SOFT_CAP: usize = 16;
 
 /// Collect and upload the lights visible in the prepared 2D camera viewport.
-/// Called for each output after its sprite view has been selected.
-pub fn prepare_lights_2d(world: &mut World) {
+/// Called for each output after its sprite view has been selected. A world
+/// view supplies no 2D viewport, since its camera projects the sprite plane.
+pub fn prepare_lights_2d(world: &mut World, viewport: Option<LightViewport2D>) {
     let (Some(gpu), Some(buffers), Some(mut light_buf)) = (
         world.get_resource::<GpuDevice>(),
         world.get_resource::<BufferStore>(),
@@ -44,7 +45,6 @@ pub fn prepare_lights_2d(world: &mut World) {
             });
         }
     });
-    let viewport = world.get_resource::<LightViewport2D>();
     let shadow = world.get_resource::<ShadowPreparedFrame>();
     world.query_each::<(Entity, &GlobalTransform2D, &PointLight2D), Active, ()>(
         |(entity, transform, light)| {
@@ -52,7 +52,7 @@ pub fn prepare_lights_2d(world: &mut World) {
                 return;
             }
             let position = transform.position;
-            if viewport.as_deref().is_some_and(|viewport| {
+            if viewport.as_ref().is_some_and(|viewport| {
                 !point_light_intersects_viewport(position.x, position.y, light.radius, viewport)
             }) {
                 return;

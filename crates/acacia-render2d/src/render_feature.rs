@@ -56,6 +56,8 @@ use crate::sprite_asset::{Sprite, TextureAtlas};
 use acacia_ecs::Active;
 
 mod contributor;
+#[cfg(feature = "lighting-2d")]
+pub(crate) mod world_lighting;
 pub use contributor::{
     CollectRenderDraws2D, PrepareRenderDraws2D, RenderDraw2D, RenderDrawContributor2D,
     RenderDrawRegistry2D, RenderPassTarget2D, SubmitRenderDraw2D,

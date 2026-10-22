@@ -6,10 +6,6 @@
 // (Rgba16Float; the spec calls for Rgba8Snorm, but wgpu's render-attachment
 // support for Rgba8Snorm isn't reliable across backends — see SPRITE_NORMAL_FORMAT).
 //
-// NOTE: the vertex stage `vs_main` is duplicated verbatim from `sprite.wgsl`
-// because that shader does not run through `acacia-shader`'s `#ifdef`
-// preprocessor today; any change to the vertex layout must touch both files.
-//
 // Vertex slot 0 = shared unit quad (positions in [0, 1], uv in [0, 1]).
 // Vertex slot 1 = per-instance SpriteInstance (see src/instance.rs).
 //
@@ -27,6 +23,7 @@
 
 struct ViewUniform {
     view_projection: mat4x4<f32>,
+    color_scale: f32,
 };
 
 @group(0) @binding(0) var<uniform> view: ViewUniform;
@@ -34,6 +31,13 @@ struct ViewUniform {
 @group(1) @binding(1) var atlas_sampler: sampler;
 @group(2) @binding(0) var normal_texture: texture_2d<f32>;
 @group(2) @binding(1) var normal_sampler: sampler;
+
+#ifdef FORWARD_LIGHTING
+#import "shaders/light2d/types.wgsl"
+@group(3) @binding(0) var<storage, read> light_buffer: LightBuffer2D;
+@group(3) @binding(1) var shadow_map_2d: texture_2d<f32>;
+#import "shaders/light2d/evaluate.wgsl"
+#endif
 
 struct VertexInput {
     // Slot 0: unit quad.
@@ -58,6 +62,7 @@ struct VertexOutput {
     @location(4) tangent: vec3<f32>,
     @location(5) bitangent: vec3<f32>,
     @location(6) fill: vec4<f32>,
+    @location(7) world_position: vec2<f32>,
 };
 
 struct FragmentOutput {
@@ -104,7 +109,7 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     let region_min = in.region_uv.xy;
     let region_max = in.region_uv.zw;
     // Invert V to match world-space +Y-up vs atlas +Y-down (see sprite.wgsl).
-    // Kept verbatim-in-sync with sprite.wgsl's vs_main per the note above.
+    // Uses the same atlas convention as sprite.wgsl.
     let uv = vec2<f32>(
         mix(region_min.x, region_max.x, u),
         mix(region_max.y, region_min.y, v),
@@ -117,6 +122,7 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     out.region_min = region_min;
     out.region_max = region_max;
     out.fill = in.fill;
+    out.world_position = world_pos;
 
     let flip_sign_x = select(1.0, -1.0, flip_x);
     let flip_sign_y = select(1.0, -1.0, flip_y);
@@ -128,7 +134,11 @@ fn vs_main(in: VertexInput) -> VertexOutput {
 }
 
 @fragment
+#ifdef FORWARD_LIGHTING
+fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+#else
 fn fs_main(in: VertexOutput) -> FragmentOutput {
+#endif
     // Atlas sample (same as the unlit shader).
     let atlas_size = vec2<f32>(textureDimensions(atlas_texture, 0));
     let half_texel = 0.5 / max(atlas_size, vec2<f32>(1.0));
@@ -162,7 +172,6 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
         surface_normal
     );
 
-    var out: FragmentOutput;
     let color = sampled.rgb * tint_linear.rgb;
     // Fill mixes toward the fill colour and keeps the alpha mask (see
     // sprite.wgsl).
@@ -179,9 +188,15 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
 #else
     let rgb = filled;
 #endif
+#ifdef FORWARD_LIGHTING
+    let lit = evaluate_light_2d(rgb, view_normal, in.world_position) * view.color_scale;
+    return vec4<f32>(lit, sampled.a * tint_linear.a);
+#else
+    var out: FragmentOutput;
     out.color = vec4<f32>(rgb, sampled.a * tint_linear.a);
     out.normal = vec4<f32>(view_normal, 1.0);
     return out;
+#endif
 }
 
 // A triangle covering the viewport; see sprite.wgsl.

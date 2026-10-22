@@ -115,7 +115,7 @@ pub(crate) fn prepare_light2d_output(
     if let Some(viewport) = world.get_resource_mut::<LightViewport2D>() {
         *viewport = value;
     }
-    acacia_light2d::frame_prep::prepare_lights_2d(world);
+    acacia_light2d::frame_prep::prepare_lights_2d(world, Some(value));
 }
 
 /// Register the active-view preparation in `PreRender`.

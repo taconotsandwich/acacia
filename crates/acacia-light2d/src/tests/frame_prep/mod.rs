@@ -43,7 +43,7 @@ fn directional_gpu_light_fields() {
 #[test]
 fn prepare_lights_2d_no_op_without_gpu() {
     let mut world = World::new();
-    prepare_lights_2d(&mut world);
+    prepare_lights_2d(&mut world, None);
     assert!(world.get_resource::<GpuDevice>().is_none());
     assert!(world.get_resource::<LightBuffer2D>().is_none());
 }

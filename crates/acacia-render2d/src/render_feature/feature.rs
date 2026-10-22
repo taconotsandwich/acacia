@@ -224,11 +224,12 @@ impl RenderFeature for RenderFeature2D {
             return;
         }
         let format = render2d_target_format(world, graph, &settings, &self.target);
-        // 2D lighting composites onto the tone-mapped image, so it cannot
-        // light the sprites drawn among a 3D camera's meshes before that.
+        // Camera2D uses the fullscreen light pass; world sprites evaluate
+        // the same lights before their colour enters the scene tone map.
         let lit = self.layer != Render2DLayer::World3D && light2d_active(world);
+        let forward_lit = self.layer == Render2DLayer::World3D && light2d_active(world);
         #[cfg(feature = "lighting-2d")]
-        if lit {
+        if lit || forward_lit {
             acacia_light2d::ShadowRenderFeature2D.build(graph, world);
         }
         // The lighting pass lights the sprites in linear light and stores
@@ -298,6 +299,10 @@ impl RenderFeature for RenderFeature2D {
         };
 
         graph.add_pass(pass_name, move |builder| {
+            #[cfg(feature = "lighting-2d")]
+            if forward_lit {
+                builder.read(acacia_light2d::SHADOW_MAP_2D_NAME);
+            }
             if lit {
                 // The lighting pass lays these over the camera's output, so
                 // they stay transparent where nothing draws.
@@ -385,7 +390,7 @@ impl RenderFeature for RenderFeature2D {
                 let shaders = world.get_resource::<ShaderVariantCache>();
                 let shaders = shaders.as_deref().map(|cache| &**cache.library());
                 let sprites = world.get_resource::<SpriteRenderResources>();
-                let sprite_pipelines = sprites.and_then(|sprites| {
+                let sprite_pipelines = sprites.as_ref().and_then(|sprites| {
                     sprites.pipelines(
                         resources.gpu,
                         shaders,
@@ -422,7 +427,7 @@ impl RenderFeature for RenderFeature2D {
                     }
                 }
                 if let Some(prepared) = prepared {
-                    collect_sprite_batches(&prepared.sprites, lit, &mut ordered);
+                    collect_sprite_batches(&prepared.sprites, lit || forward_lit, &mut ordered);
                 }
                 if ordered.is_empty() && fill.is_none() {
                     return;
@@ -433,7 +438,17 @@ impl RenderFeature for RenderFeature2D {
                 // matching the prior unified tilemap/sprite painter contract.
                 ordered.sort_by_key(|draw| draw.sort_key);
 
+                #[cfg(feature = "lighting-2d")]
+                let lighting = if forward_lit {
+                    let Some(sprites) = sprites else { return; };
+                    let Some(group) = world_lighting::bind(world, resources, &sprites.lighting_bgl) else { return; };
+                    Some(group)
+                } else { None };
                 let pass = context.pass();
+                #[cfg(feature = "lighting-2d")]
+                if let Some(group) = &lighting {
+                    pass.set_bind_group(3, group, &[]);
+                }
                 pass.set_viewport(
                     viewport.x as f32,
                     viewport.y as f32,
@@ -478,7 +493,7 @@ impl RenderFeature for RenderFeature2D {
                                     resources.textures,
                                     start..end,
                                     pipelines,
-                                    lit,
+                                    lit || forward_lit,
                                 );
                             }
                         }
@@ -489,81 +504,7 @@ impl RenderFeature for RenderFeature2D {
     }
 }
 
-fn submit_sprite_batch(
-    world: &World,
-    pass: &mut acacia_gpu::api::RenderPass<'_>,
-    gpu: &acacia_gpu::GpuDevice,
-    textures: &acacia_gpu::TextureStore,
-    batch: std::ops::Range<usize>,
-    pipelines: &crate::render_resources::SpritePipelines,
-    lit: bool,
-) {
-    use crate::frame_prep::{SpriteInstanceBuffer, SpritePreparedFrame};
-    use crate::render_resources::SpriteRenderResources;
-    use crate::view_uniform::SpriteViewBuffer;
-
-    let Some(resources) = world.get_resource::<SpriteRenderResources>() else {
-        return;
-    };
-    let Some(view) = world.get_resource::<SpriteViewBuffer>() else {
-        return;
-    };
-    let Some(prepared) = world.get_resource::<SpritePreparedFrame>() else {
-        return;
-    };
-    let Some(instance_buffer_resource) = world.get_resource::<SpriteInstanceBuffer>() else {
-        return;
-    };
-    let Some(instance_buffer) = instance_buffer_resource.buffer() else {
-        return;
-    };
-    let Some(first) = prepared.sprites.get(batch.start) else {
-        return;
-    };
-    let Some(prepared_atlas) = prepared
-        .atlases
-        .iter()
-        .find(|atlas| atlas.asset_id == first.atlas_asset)
-    else {
-        return;
-    };
-    let Ok(atlas_view) = textures.view(prepared_atlas.texture) else {
-        return;
-    };
-    let Ok(atlas_bind_group) = resources.atlas_bind_group(gpu, prepared_atlas.texture, atlas_view)
-    else {
-        return;
-    };
-
-    pass.set_pipeline(pipelines.sprite(prepared_atlas.alpha_mode, lit));
-    pass.set_vertex_buffer(0, resources.quad_vertex_buffer.slice(..));
-    pass.set_vertex_buffer(1, instance_buffer.slice(..));
-    pass.set_index_buffer(
-        resources.quad_index_buffer.slice(..),
-        acacia_gpu::api::IndexFormat::Uint16,
-    );
-    pass.set_bind_group(0, &view.bind_group, &[]);
-    pass.set_bind_group(1, &atlas_bind_group, &[]);
-
-    #[cfg(feature = "lighting-2d")]
-    if lit {
-        let normal_handle = first
-            .normal_texture
-            .unwrap_or(resources.default_normal_texture);
-        let Ok(normal_view) = textures.view(normal_handle) else {
-            return;
-        };
-        let Ok(normal_bind_group) = resources.normal_bind_group(gpu, normal_handle, normal_view)
-        else {
-            return;
-        };
-        pass.set_bind_group(2, &normal_bind_group, &[]);
-    }
-    #[cfg(not(feature = "lighting-2d"))]
-    debug_assert!(!lit);
-
-    pass.draw_indexed(0..6, 0, (batch.start as u32)..(batch.end as u32));
-}
+include!("sprite_batch.rs");
 
 #[cfg(test)]
 #[path = "../tests/render_feature/feature/render_pass_tests/mod.rs"]

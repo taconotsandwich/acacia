@@ -141,8 +141,11 @@ pub(crate) fn prepare_render2d_output(world: &mut World) {
         return;
     };
     #[cfg(feature = "lighting-2d")]
-    if let Render2DView::Camera2D(camera) = view {
-        crate::light2d_viewport::prepare_light2d_output(world, &camera);
+    match view {
+        Render2DView::Camera2D(camera) => {
+            crate::light2d_viewport::prepare_light2d_output(world, &camera)
+        }
+        Render2DView::World3D { .. } => acacia_light2d::frame_prep::prepare_lights_2d(world, None),
     }
     let prepared = world
         .get_resource::<PreparedRender2DView>()
