@@ -78,18 +78,9 @@ copyleft:
 bench *args:
     @cargo run --quiet -p acacia-dev -- bench "$@"
 
-# Measure the editor UI's frame cost under scripted input, drawn offscreen; `--project <dir>` measures another project.
-perf *args:
-    cargo run --release --locked -p acacia-editor-ui --example editor-perf -- "$@"
-
-# Time the editor's orbit-to-Profiler session headless, window by window; `project` opens one read-only, `report` gets JSON lines.
-ui-spikes project="" report="":
-    cargo run --quiet -p acacia-dev -- fixture import-worker
-    ACACIA_IMPORT_FIXTURE_WORKER_PATH={{ quote(justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker") }} \
-    ACACIA_UI_SPIKES_PROJECT={{ if project == "" { "''" } else { quote(join(invocation_directory(), project)) } }} \
-    ACACIA_UI_SPIKES_REPORT={{ if report == "" { "''" } else { quote(join(invocation_directory(), report)) } }} \
-    env -u CARGO_BUILD_TARGET cargo test --release -p acacia-editor-ui --test integration -- \
-        --exact ui_spikes::the_orbit_to_profiler_session_times_every_window --nocapture
+# Print digests of the glyph masks the UI text atlas draws from the repo fonts; compare runs across a font crate update.
+glyph-digest:
+    @cargo run --quiet -p acacia-ui-text --example glyph_digest
 
 # Build the full development bundle; install/reinstall/uninstall manage the normal app, dev manages slots.
 bundle *args:
