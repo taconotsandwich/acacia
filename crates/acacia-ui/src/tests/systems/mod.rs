@@ -5,6 +5,7 @@ mod pointer_order;
 mod retained_collections;
 mod table;
 mod vector_path;
+mod work_counters;
 mod writable_text;
 include!("layout_and_cache.rs");
 include!("frame_scope_and_scratch.rs");

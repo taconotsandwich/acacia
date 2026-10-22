@@ -9,6 +9,8 @@ publish = false
 # the design notes (ServerPlugins exclusion list).
 default = []
 server = []
+# Counts selector match attempts for measuring tools and tests.
+test-support = []
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }

@@ -25,7 +25,7 @@ dimension-3d = [
     "acacia-ui-paint/dimension-3d",
 ]
 server = []
-test-support = []
+test-support = ["acacia-ui-style/test-support"]
 
 [dependencies]
 cssparser.workspace = true
@@ -55,6 +55,8 @@ svgtypes = "0.16"
 lyon_tessellation = "1.0"
 
 [dev-dependencies]
+# The work counters read the style resolver's match attempts.
+acacia-ui-style = { path = "../acacia-ui-style", features = ["test-support"] }
 acacia-input = { path = "../acacia-input", default-features = false, features = ["action-maps"] }
 serde.workspace = true
 acacia-loader = { path = "../acacia-loader", features = ["development"] }
