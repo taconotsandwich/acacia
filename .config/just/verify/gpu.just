@@ -36,6 +36,19 @@ gpu-project-tests-viewport-capture:
 gpu-runtime-offscreen-render: editor-play-child-fixture
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test render_frame --
 
+# Play against the CLI-built player of a whole project, frame for frame
+[group("gpu"), group("gpu-runtime"), group("unix-desktop")]
+[metadata("id=gpu.project-frames", "timeout=3600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+[env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/controlled-play-child-fixture/debug/examples/controlled-play-child")]
+[env("ACACIA_PROJECT_FRAMES_CLI", justfile_directory() / "target/acacia-dev/acceptance-cli/debug/acacia")]
+[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
+[env("ACACIA_EDITOR_DOTNET_DIR", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug")]
+gpu-project-frames: editor-controlled-play-child-fixture acceptance-fixture-acacia-cli import-fixture-worker editor-managed-declarations
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --features native-play,import-worker-fixtures --test project_frames --
+
 [group("gpu"), group("gpu-runtime"), group("unix-desktop")]
 [metadata("id=gpu.runtime-packages", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]

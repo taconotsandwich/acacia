@@ -33,6 +33,8 @@ pub(crate) const ACCEPTANCE_EDITOR_UI_DRIVER: &str =
     "target/acacia-dev/acceptance-editor-driver/debug/examples/hierarchy-driver";
 
 const PLAY_CHILD_FIXTURE: &str = "target/acacia-dev/play-child-fixture/debug/acacia-play-child";
+const CONTROLLED_PLAY_CHILD_FIXTURE: &str =
+    "target/acacia-dev/controlled-play-child-fixture/debug/examples/controlled-play-child";
 
 /// One fixture executable: the cargo build that makes it in [`FIXTURE_TARGET`],
 /// and the path its consumers read, where its step copies it.
@@ -60,6 +62,23 @@ pub(crate) const PLAY_CHILD: Fixture = Fixture {
     ],
     executable: binary("Play child fixture", &["acacia-play-child"]),
     published: PLAY_CHILD_FIXTURE,
+};
+pub(crate) const CONTROLLED_PLAY_CHILD: Fixture = Fixture {
+    name: "controlled-play-child",
+    args: &[
+        "build",
+        "-p",
+        "acacia-play-child",
+        "--example",
+        "controlled-play-child",
+    ],
+    executable: CargoArtifactSelector {
+        label: "controlled-clock Play child fixture",
+        target_names: &["controlled-play-child"],
+        target_kind: "example",
+        test_profile: false,
+    },
+    published: CONTROLLED_PLAY_CHILD_FIXTURE,
 };
 pub(crate) const ACACIA_CLI: Fixture = Fixture {
     name: "acacia-cli",
@@ -116,9 +135,10 @@ pub(crate) const TARGET_DEVICE_RUNNER: Fixture = Fixture {
     published: ACCEPTANCE_TARGET_DEVICE_RUNNER,
 };
 
-pub(crate) const FIXTURES: [&Fixture; 6] = [
+pub(crate) const FIXTURES: [&Fixture; 7] = [
     &IMPORT_WORKER,
     &PLAY_CHILD,
+    &CONTROLLED_PLAY_CHILD,
     &ACACIA_CLI,
     &EDITOR_UI_DRIVER,
     &TEST_WORKER,

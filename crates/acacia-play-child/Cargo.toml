@@ -15,6 +15,13 @@ path = "src/main.rs"
 # configuration that links a backend for it to serve.
 required-features = ["play-backend"]
 
+# The play child on a controlled 1/60-second clock, which the project frame
+# comparison (gpu.project-frames) steps Play through.
+[[example]]
+name = "controlled-play-child"
+path = "examples/controlled_play_child.rs"
+required-features = ["play-backend"]
+
 [features]
 default = ["play-backend"]
 # The play-mode service half: the `PlayModeBackend` trait, the protocol dispatch
