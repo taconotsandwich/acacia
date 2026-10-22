@@ -3,6 +3,7 @@
 // Froxel and screen UVs start at the top-left corner with y pointing down;
 // depth slice z spans view depths [froxel_slice_far(z - 1), froxel_slice_far(z)]
 // and slice 0 starts at the eye.
+#import "screen_uv.wgsl"
 
 struct FroxelParams {
     grid_size: vec3<u32>,  // x, y, z grid dimensions
@@ -15,7 +16,7 @@ struct FroxelParams {
 
 /// View-space unit direction of the ray through a screen UV.
 fn froxel_view_dir(uv: vec2<f32>, params: FroxelParams) -> vec3<f32> {
-    let ndc_xy = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
+    let ndc_xy = uv_to_ndc(uv);
     let view_pos = params.inv_proj * vec4<f32>(ndc_xy, 0.5, 1.0);
     return normalize(view_pos.xyz / view_pos.w);
 }

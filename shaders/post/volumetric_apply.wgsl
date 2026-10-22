@@ -29,7 +29,7 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     let dims = vec2<f32>(textureDimensions(scene_depth));
     let pixel = vec2<i32>(min(in.uv * dims, dims - 1.0));
     let depth = textureLoad(scene_depth, pixel, 0);
-    let ndc = vec4<f32>(in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0, depth, 1.0);
+    let ndc = vec4<f32>(uv_to_ndc(in.uv), depth, 1.0);
     let view_pos = params.inv_proj * ndc;
     let view_depth = -view_pos.z / view_pos.w;
 

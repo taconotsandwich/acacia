@@ -126,6 +126,7 @@ fn add_volumetric_apply_pass(
     hdr_format: TextureFormat,
     pipeline: Arc<PostPipelineCell<VolumetricApplyPipeline>>,
     shaders: Arc<VolumetricShaderPackages>,
+    params_stream: StreamedBuffer,
 ) {
     let viewport_size = [graph.viewport_width(), graph.viewport_height()];
     graph.add_pass("volumetric_apply", move |builder| {
@@ -173,10 +174,9 @@ fn add_volumetric_apply_pass(
             ) else {
                 return;
             };
-            let Ok(params) = gpu.create_buffer_init(&BufferInitDescriptor {
-                label: Some("volumetric_apply_params"),
-                contents: &froxel_params(world, grid_size, viewport_size).encode(),
-                usage: acacia_gpu::BufferUsages::UNIFORM,
+            let bytes = froxel_params(world, grid_size, viewport_size).encode();
+            let Ok(params) = params_stream.write(gpu, &bytes, |buffer, bytes| {
+                context.write_buffer(buffer, 0, bytes);
             }) else {
                 return;
             };

@@ -119,7 +119,8 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     // `hdr` holds cd/m² × pre_exposure: direct and probe light take the
     // camera's exposure here, while the G-buffer already holds emissive in
     // nits × pre_exposure.
-    let color = (ambient + lo) * camera.pre_exposure + emissive;
+    let direct = shade_direct(surface, world_pos, view_dir);
+    let color = (ambient + direct) * camera.pre_exposure + surface.emissive;
 
     return vec4<f32>(color, 1.0);
 }

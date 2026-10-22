@@ -15,7 +15,9 @@
 //! * **`#import`/`#ifdef` roots** — `volumetric/resources.rs` inlines
 //!   `constants.wgsl`/`froxel.wgsl` into the scatter and integrate kernels and
 //!   the apply draw, and resolves the `CLUSTERED_LIGHTS` guard; declared with
-//!   includes plus both define sets.
+//!   includes plus both define sets. Every kernel that maps between screen UV
+//!   and NDC (SSAO, SSR, both temporal resolves and, through `froxel.wgsl`,
+//!   the volumetric kernels and the apply draw) imports `screen_uv.wgsl`.
 //! * **Precision preludes (Rust-side string substitution)** — the SSAO, SSR,
 //!   and bloom HDR kernels are single-sourced over the `hf` half-type alias
 //!   and prefixed at pipeline-build time with `precision::F16_PRELUDE` or
@@ -248,7 +250,10 @@ const VOLUMETRIC_APPLY_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "volumetric_apply",
     root_path: "shaders/post/volumetric_apply.wgsl",
     root_source: VOLUMETRIC_APPLY,
-    includes: &[("shaders/common/froxel.wgsl", COMMON_FROXEL)],
+    includes: &[
+        ("shaders/common/froxel.wgsl", COMMON_FROXEL),
+        ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
+    ],
     define_sets: &[&[]],
 };
 const SSAO_F16_VARIANTS: ShaderVariantSet = ShaderVariantSet {

@@ -65,6 +65,7 @@ fn draw(
     let mut graph = RenderGraph::new(SIZE, SIZE);
     graph.add_pass("scene", |pass| {
         pass.write_color("hdr", TextureFormat::Rgba16Float);
+        pass.write_depth("depth", TextureFormat::Depth32Float);
         pass.write_color("depth_linear", TextureFormat::R32Float);
         pass.write_color("normal", TextureFormat::Rgba16Float);
         pass.write_color("metallic_roughness", TextureFormat::Rg8Unorm);
@@ -90,7 +91,6 @@ fn draw(
     graph.add_pass("present", |pass| {
         pass.read("anti_aliased_ldr");
         pass.read("ao_blurred");
-        pass.read("volumetric_result");
         pass.read_buffer("hiz_pyramid");
         pass.write_color("target", TextureFormat::Rgba8Unorm);
     });

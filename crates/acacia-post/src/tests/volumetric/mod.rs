@@ -205,20 +205,15 @@ fn cameras_without_fog_do_not_build_volumetric_passes() {
             pre_exposure: 1.0,
             capture: false,
         });
-        let mut graph = RenderGraph::new(32, 32);
-        graph.add_compute_pass("light_cull", |b| {
-            b.write_buffer("light_buffer", acacia_gpu::BufferUsages::STORAGE, 65536);
-        });
+        let mut graph = scene_graph(ALL_INPUTS);
         let before = graph.pass_count();
         VolumetricFeature::new().build(&mut graph, &world);
-        assert_eq!(
-            graph.pass_count(),
-            before
-                + if mask.contains(EnvironmentEffects::FOG) {
-                    2
-                } else {
-                    0
-                }
-        );
+        // Scatter, integrate and apply.
+        let fog_passes = if mask.contains(EnvironmentEffects::FOG) {
+            3
+        } else {
+            0
+        };
+        assert_eq!(graph.pass_count(), before + fog_passes);
     }
 }

@@ -23,9 +23,10 @@ use acacia_gpu::api::{
     TextureView, TextureViewDescriptor, TextureViewDimension, VertexState,
 };
 use acacia_gpu::{
-    BlendComponent, BlendFactor, BlendOperation, BlendState, ColorWrites, CompareFunction,
-    Extent3d, GpuDevice, GpuError, MultisampleState, PrimitiveState, PrimitiveTopology,
-    ShaderArtifactPackage, ShaderStages, TextureDimension, TextureFormat, TextureUsages,
+    BlendComponent, BlendFactor, BlendOperation, BlendState, BufferUsages, ColorWrites,
+    CompareFunction, Extent3d, GpuDevice, GpuError, MultisampleState, PrimitiveState,
+    PrimitiveTopology, ShaderArtifactPackage, ShaderStages, StreamedBuffer, TextureDimension,
+    TextureFormat, TextureUsages,
 };
 use acacia_light3d::shadow::ShadowUniformBuffer;
 use acacia_render::camera::CurrentRenderCameraOutput;
@@ -48,6 +49,10 @@ use crate::VolumetricConfig;
 /// every rendering path that lights `hdr` and writes `depth`.
 pub struct VolumetricFeature {
     config: VolumetricConfig,
+    // Each frame's parameters stream into retained copies.
+    scatter_params: StreamedBuffer,
+    integrate_params: StreamedBuffer,
+    apply_params: StreamedBuffer,
     // Each pipeline is built on the first frame that needs it.
     cluster_params: Arc<PostPipelineCell<VolumetricClusterParamsPipeline>>,
     scatter: Arc<PostPipelineCell<VolumetricScatterPipeline>>,
@@ -62,8 +67,12 @@ impl VolumetricFeature {
     }
 
     pub fn with_config(config: VolumetricConfig) -> Self {
+        let uniform = |label| StreamedBuffer::new(label, BufferUsages::UNIFORM);
         Self {
             config,
+            scatter_params: uniform("volumetric_scatter_params"),
+            integrate_params: uniform("volumetric_integrate_params"),
+            apply_params: uniform("volumetric_apply_params"),
             cluster_params: PostPipelineCell::new(),
             scatter: PostPipelineCell::new(),
             scatter_clustered: PostPipelineCell::new(),

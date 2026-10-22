@@ -11,6 +11,7 @@ use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindingResource, Buffer, BufferInitDescriptor,
 };
 use acacia_gpu::{BufferUsages, GpuDevice, TextureFormat, TextureStore};
+use acacia_material::{GpuLight3D, MAX_LIGHTS_3D};
 use acacia_post::{VolumetricConfig, VolumetricFeature};
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::{
@@ -37,9 +38,9 @@ const PRE_EXPOSURE: f32 = 0.5;
 const DENSITY: f32 = 0.1;
 const SCATTERING: f32 = 0.5;
 const ABSORPTION: f32 = 0.1;
-/// The WGSL `LightBuffer3D`: a count padded to 16 bytes, then 256 lights of
-/// four `vec4<f32>` each.
-const LIGHT_BUFFER_BYTES: usize = 16 + 256 * 64;
+/// The WGSL `LightBuffer3D`: a count padded to 16 bytes, then room for
+/// [`MAX_LIGHTS_3D`] lights.
+const LIGHT_BUFFER_BYTES: usize = 16 + MAX_LIGHTS_3D * std::mem::size_of::<GpuLight3D>();
 const PIXEL_BYTES: u64 = (SIZE * SIZE * 16) as u64;
 
 /// A white sun shining straight down, unshadowed.

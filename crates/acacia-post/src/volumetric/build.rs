@@ -1,6 +1,10 @@
 macro_rules! volumetric_build {
     () => {
     fn build(&self, graph: &mut RenderGraph, world: &World) {
+        if world.get_resource::<acacia_render::camera::CurrentRenderCameraOutput>().is_some_and(|output|
+            !output.environment_effects.contains(acacia_render::EnvironmentEffects::FOG))
+        { return; }
+
         // The fog lands in the lit scene, so it needs the lights, `hdr` and
         // the depth each pixel sees.
         if !["light_buffer", "hdr", "depth"]
@@ -110,6 +114,7 @@ macro_rules! volumetric_build {
 
         // Pass 1: Scatter – write light contributions into froxel grid.
         let scatter_shaders = Arc::clone(&shader_packages);
+        let scatter_params = self.scatter_params.clone();
         let scatter = Arc::clone(&self.scatter);
         let scatter_clustered = Arc::clone(&self.scatter_clustered);
         graph.add_compute_pass("volumetric_scatter", |b| {
@@ -344,6 +349,7 @@ macro_rules! volumetric_build {
             hdr_format,
             Arc::clone(&self.apply),
             shader_packages,
+            self.apply_params.clone(),
         );
     }
     };
