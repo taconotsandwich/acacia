@@ -56,7 +56,7 @@ formal-reachability-scripting-command-queue:
 [group("quality"), group("general")]
 [metadata("id=formal.reachability.terrain-hot-paths", "timeout=740")]
 formal-reachability-terrain-hot-paths:
-    cargo check -p acacia-terrain --bench terrain_hot_paths --no-default-features --features authoring
+    cargo check -p acacia-terrain --bench terrain_hot_paths --no-default-features --features authoring,terrain3d
 
 # compile the reviewed tilemap collision benchmark configuration
 [group("quality"), group("general")]

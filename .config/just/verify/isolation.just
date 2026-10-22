@@ -62,7 +62,7 @@ isolation-terrain-featureless-build:
 [group("feature-isolation"), group("general")]
 [metadata("id=isolation.terrain-runtime-build", "timeout=300")]
 isolation-terrain-runtime-build:
-    cargo build -p acacia-terrain --no-default-features --features runtime
+    cargo build -p acacia-terrain --no-default-features --features terrain3d
 
 # cloth runtime-only build
 [group("feature-isolation"), group("general")]

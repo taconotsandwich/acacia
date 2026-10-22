@@ -18,7 +18,7 @@ use acacia_shader::ShaderVariantSet;
 use acacia_terrain::tile_loader::rebuild_derived_tile_data;
 use acacia_terrain::{
     HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainDebugSettings,
-    TerrainRenderPlugin, TerrainTile, TileData, TileState, MAX_BASE_RESOLUTION,
+    TerrainRenderPlugin3D, TerrainTile, TileData, TileState,
 };
 use glam::{Quat, UVec2, Vec2, Vec3};
 
@@ -41,18 +41,8 @@ pub(crate) const TERRAIN: Extra = Extra {
     setup: |app| add_terrain(app, 64),
 };
 
-/// The [`TERRAIN`] with a clipmap base resolution past the largest one it
-/// renders with.
-const OVERSIZED_TERRAIN: Extra = Extra {
-    registries: TERRAIN_REGISTRIES,
-    setup: |app| add_terrain(app, 2 * MAX_BASE_RESOLUTION),
-};
-
-const TERRAIN_REGISTRIES: &[(&str, &[ShaderVariantSet])] =
-    &[("acacia-terrain3d", acacia_terrain::TERRAIN_SHADER_VARIANTS)];
-
-fn add_terrain(app: &mut App, clipmap_base_resolution: u32) {
-    app.add_plugin(TerrainRenderPlugin);
+fn add_terrain(app: &mut App) {
+    app.add_plugin(TerrainRenderPlugin3D);
     app.world.register_component::<Terrain3D>("Terrain3D");
     app.world.register_component::<TerrainTile>("TerrainTile");
     app.world.register_component::<Parent>("Parent");

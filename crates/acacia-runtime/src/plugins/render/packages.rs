@@ -15,7 +15,7 @@ pub(super) fn add_platform_render_plugins_after_gpu(app: &mut App, config: &Runt
     }
     #[cfg(all(feature = "acacia-terrain3d", not(feature = "server")))]
     if config.has_package("acacia-terrain3d") {
-        app.add_plugin(acacia_terrain_runtime::TerrainRenderPlugin);
+        app.add_plugin(acacia_terrain_runtime::TerrainRenderPlugin3D);
     }
     #[cfg(all(
         feature = "acacia-animation3d",
@@ -27,7 +27,7 @@ pub(super) fn add_platform_render_plugins_after_gpu(app: &mut App, config: &Runt
     }
     // `VfxRenderPlugin` appends the vfx billboard feature after the geometry
     // passes that produce the `"depth"` slot (the GBuffer from `UnlitPlugin` /
-    // `TerrainRenderPlugin`) and before the UI features, so particles
+    // `TerrainRenderPlugin3D`) and before the UI features, so particles
     // depth-test against the world and draw under the HUD.
     #[cfg(all(feature = "internal-particles", not(feature = "server")))]
     if config.has_particles() {

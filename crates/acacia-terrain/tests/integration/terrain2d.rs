@@ -1,0 +1,168 @@
+use acacia_core::AssetId;
+use acacia_ecs::World;
+use acacia_loader::Handle;
+use acacia_node::plugin::register_node_runtime_components;
+use acacia_node::NodeComponent as _;
+use acacia_node::{
+    create_node, load_node, save_node, to_toml_string, NodeComponentRegistry, NodeDimension,
+};
+use acacia_terrain::terrain2d::{
+    register_terrain2d_descriptor, ShapePoint, ShapeTangentMode, Terrain2D,
+};
+use glam::Vec2;
+use uuid::Uuid;
+
+fn setup_world() -> World {
+    let mut world = World::new();
+    register_node_runtime_components(&mut world);
+    world.register_component::<Terrain2D>("Terrain2D");
+    world
+}
+
+fn terrain(open_ended: bool) -> Terrain2D {
+    let mut terrain = Terrain2D::default();
+    terrain.profile = Handle::new(AssetId::new());
+    terrain.is_open_ended = open_ended;
+    terrain.spline_detail = 23;
+    terrain.corner_angle_threshold = 47.5;
+    terrain.fill_pixels_per_unit = 64.0;
+    terrain.world_space_uv = !open_ended;
+    terrain.stretch_uv = open_ended;
+    terrain.color = [0.125, 0.5, 0.75, 0.875];
+    terrain.sort_layer = 7;
+    terrain.sort_order = -12;
+    terrain.update_collider = !open_ended;
+    terrain.collider_detail = 11;
+    terrain.collider_offset = -0.25;
+    terrain
+        .set_points(&[
+            ShapePoint {
+                height: 1.5,
+                sprite_variant: -3,
+                corner: false,
+                ..ShapePoint::curved(
+                    Vec2::new(-2.0, -1.0),
+                    Vec2::new(-0.25, -0.5),
+                    Vec2::new(0.75, 1.0),
+                    ShapeTangentMode::Broken,
+                )
+            },
+            ShapePoint {
+                height: 0.75,
+                sprite_variant: 2,
+                ..ShapePoint::curved(
+                    Vec2::new(2.0, 0.0),
+                    Vec2::new(-0.5, 1.0),
+                    Vec2::new(0.5, -1.0),
+                    ShapeTangentMode::Continuous,
+                )
+            },
+            ShapePoint::linear(Vec2::new(0.0, 3.0)),
+        ])
+        .expect("valid authored points");
+    terrain
+}
+
+fn assert_terrain(actual: &Terrain2D, expected: &Terrain2D) {
+    let encoded = actual.encode_component();
+    let fields = encoded.as_table().expect("terrain component table");
+    let mut keys: Vec<_> = fields.keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(
+        keys,
+        [
+            "ColliderDetail",
+            "ColliderOffset",
+            "ColorA",
+            "ColorB",
+            "ColorG",
+            "ColorR",
+            "CornerAngleThreshold",
+            "FillPixelsPerUnit",
+            "IsOpenEnded",
+            "Points",
+            "Profile",
+            "SortLayer",
+            "SortOrder",
+            "SplineDetail",
+            "StretchUV",
+            "UpdateCollider",
+            "WorldSpaceUV",
+        ]
+    );
+    assert_eq!(actual.points(), expected.points());
+    assert_eq!(actual.profile.id(), expected.profile.id());
+    assert_eq!(actual.is_open_ended, expected.is_open_ended);
+    assert_eq!(actual.spline_detail, expected.spline_detail);
+    assert_eq!(
+        actual.corner_angle_threshold,
+        expected.corner_angle_threshold
+    );
+    assert_eq!(actual.fill_pixels_per_unit, expected.fill_pixels_per_unit);
+    assert_eq!(actual.world_space_uv, expected.world_space_uv);
+    assert_eq!(actual.stretch_uv, expected.stretch_uv);
+    assert_eq!(actual.color, expected.color);
+    assert_eq!(actual.sort_layer, expected.sort_layer);
+    assert_eq!(actual.sort_order, expected.sort_order);
+    assert_eq!(actual.update_collider, expected.update_collider);
+    assert_eq!(actual.collider_detail, expected.collider_detail);
+    assert_eq!(actual.collider_offset, expected.collider_offset);
+    actual.validate().expect("loaded terrain remains valid");
+}
+
+#[test]
+fn node_file_terrain2d_round_trips_its_points() {
+    let mut world = setup_world();
+    let mut registry = NodeComponentRegistry::new();
+    register_terrain2d_descriptor(&mut registry);
+
+    let closed = create_node(&mut world, NodeDimension::D2);
+    world.assign_id(closed);
+    world.add_component(closed, terrain(false));
+    let open = create_node(&mut world, NodeDimension::D2);
+    world.assign_id(open);
+    world.add_component(open, terrain(true));
+    world.set_parent(open, closed);
+    let entities = [closed, open];
+
+    let node_id = Uuid::new_v4();
+    let tree = save_node(&world, &registry, node_id, "Terrain shapes", &entities)
+        .expect("save terrain node file");
+    let text = to_toml_string(&tree).expect("serialize terrain node file");
+
+    let mut loaded_world = setup_world();
+    let loaded = load_node(&mut loaded_world, &registry, &text)
+        .expect("load terrain node file into a fresh world");
+    assert_eq!(loaded.all_entities.len(), entities.len());
+    assert_eq!(loaded.node_id, node_id);
+    for entity in entities {
+        let id = world.get_entity_id(entity).expect("authored node identity");
+        let loaded_entity = loaded_world.lookup_by_id(id).expect("loaded node identity");
+        assert_eq!(
+            *loaded_world
+                .get_component::<NodeDimension>(loaded_entity)
+                .expect("loaded node dimension"),
+            NodeDimension::D2
+        );
+        let expected = world
+            .get_component::<Terrain2D>(entity)
+            .expect("authored terrain");
+        let actual = loaded_world
+            .get_component::<Terrain2D>(loaded_entity)
+            .expect("loaded terrain");
+        assert_terrain(&actual, &expected);
+    }
+
+    let saved_again = save_node(
+        &loaded_world,
+        &registry,
+        node_id,
+        "Terrain shapes",
+        &loaded.all_entities,
+    )
+    .expect("save loaded terrain node file");
+    assert_eq!(
+        to_toml_string(&saved_again).expect("serialize loaded terrain node file"),
+        text
+    );
+}

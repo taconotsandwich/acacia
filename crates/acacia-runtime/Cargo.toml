@@ -279,7 +279,7 @@ internal-server-tilemap = [
 ]
 internal-server-terrain = [
     "dep:acacia-terrain-runtime",
-    "acacia-terrain-runtime/runtime",
+    "acacia-terrain-runtime/terrain3d",
     "dimension-3d",
     "acacia-script-cs?/acacia-terrain3d",
 ]
@@ -477,7 +477,7 @@ acacia-lighting2d = [
 acacia-terrain3d = [
     "acacia-rendering3d",
     "dep:acacia-terrain-runtime",
-    "acacia-terrain-runtime/runtime-render",
+    "acacia-terrain-runtime/render-3d",
     "acacia-script-cs?/acacia-terrain3d",
 ]
 acacia-tweening = [

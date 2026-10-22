@@ -124,7 +124,7 @@ fn warn_if_terrain_is_not_drawn(world: &World) {
 /// [`TerrainGpuStorage::release_slot`] directly when a tile evicts —
 /// it queues the release instead. This system is the other half of
 /// that split: scheduled every `Phase::PreRender` tick by
-/// [`crate::TerrainRenderPlugin`], ahead of
+/// [`crate::TerrainRenderPlugin3D`], ahead of
 /// [`allocate_terrain_gpu_storage_system`] so a slot freed this frame
 /// is available for reallocation in the same tick. Draining
 /// unconditionally every frame is what keeps the queue bounded while

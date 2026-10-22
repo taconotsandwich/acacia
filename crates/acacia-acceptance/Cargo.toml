@@ -42,7 +42,7 @@ acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["plugin", "std"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"] }
 acacia-storage = { path = "../acacia-storage" }
-acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["runtime"] }
+acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["terrain3d"] }
 acacia-ui = { path = "../acacia-ui", default-features = false }
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-validation = { path = "../acacia-validation" }

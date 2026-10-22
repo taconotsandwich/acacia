@@ -36,7 +36,6 @@ pub mod frame_prep;
 pub mod instance;
 #[cfg(feature = "lighting-2d")]
 pub mod light2d_viewport;
-#[cfg(feature = "render")]
 pub mod loader;
 #[cfg(feature = "render")]
 pub mod parallax;
@@ -102,7 +101,6 @@ pub use instance::{
     pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16, vertex_buffer_layout,
     SpriteInstance, INSTANCE_ATLAS_MASK, INSTANCE_ATLAS_SHIFT, INSTANCE_FLIP_X, INSTANCE_FLIP_Y,
 };
-#[cfg(feature = "render")]
 pub use loader::SpriteLoader;
 #[cfg(feature = "render")]
 pub use parallax::{parallax_offset_system, ParallaxOffset};

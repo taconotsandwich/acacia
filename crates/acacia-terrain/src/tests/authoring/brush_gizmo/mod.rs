@@ -359,7 +359,7 @@ fn gizmo_drops_invalid_inner_radius() {
     }
 }
 
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "render-3d")]
 #[test]
 fn gizmo_emits_into_immediate_draw_queue() {
     // Sanity-check that the `GizmoSink for ImmediateDrawQueue`

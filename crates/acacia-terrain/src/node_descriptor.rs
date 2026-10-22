@@ -35,7 +35,7 @@
 //! mirror the values stored on the referenced `[terrain]` asset header
 //! and must be supplied here for the streaming + clipmap math to run
 //! before the asset finishes loading — the descriptor caches them on
-//! the [`Terrain3D`] component the same way [`crate::plugin::TerrainPlugin`]
+//! the [`Terrain3D`] component the same way [`crate::plugin::TerrainPlugin3D`]
 //! tests do when spawning by hand.
 
 use std::sync::Arc;

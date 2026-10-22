@@ -37,7 +37,7 @@ acacia-post = { path = "../acacia-post", features = ["shader-authoring"] }
 acacia-render = { path = "../acacia-render", features = ["shader-authoring"] }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["shader-authoring"] }
 acacia-render3d = { path = "../acacia-render3d", features = ["shader-authoring"] }
-acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["shader-authoring"] }
+acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["render-3d", "shader-authoring"] }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["shader-authoring"] }
 acacia-ui-paint = { path = "../acacia-ui-paint", features = ["shader-authoring"] }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, features = ["shader-authoring"] }

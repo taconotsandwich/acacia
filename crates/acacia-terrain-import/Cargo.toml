@@ -12,7 +12,7 @@ path = "src/main.rs"
 [dependencies]
 # CPU-only CLI: authoring enables the tile encoder without selecting the
 # GPU upload or render pipeline.
-acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["authoring"] }
+acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["terrain3d", "authoring"] }
 acacia-import-support = { path = "../acacia-import-support", default-features = false }
 clap = { workspace = true }
 glam.workspace = true

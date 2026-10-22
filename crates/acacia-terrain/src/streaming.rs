@@ -100,7 +100,7 @@ impl TerrainGpuReleaseQueue {
     /// Remove and return every queued release. Called by
     /// `runtime-render`'s drain system; exposed publicly so a custom
     /// render integration can drain the queue itself if it does not
-    /// use `TerrainRenderPlugin`.
+    /// use `TerrainRenderPlugin3D`.
     pub fn drain(&mut self) -> Vec<(Entity, UVec2)> {
         std::mem::take(&mut self.0)
     }
@@ -394,7 +394,7 @@ pub fn terrain_streaming_system_with_sources(world: &mut World, sources: &[Vec3]
 /// on the same frame by observing the missing `Rigidbody`/`Collider3D`.
 ///
 /// Scheduled in `Phase::EarlyUpdate` ahead of
-/// [`terrain_streaming_system`] by [`crate::TerrainPlugin`].
+/// [`terrain_streaming_system`] by [`crate::TerrainPlugin3D`].
 pub fn despawn_orphaned_terrain_tiles_system(world: &mut World) {
     // Two-pass: first collect (tile_entity, parent_option) so we do
     // not mutate the world while iterating its archetypes; then
@@ -435,7 +435,7 @@ pub fn despawn_orphaned_terrain_tiles_system(world: &mut World) {
         // `runtime-render` drain system performs the actual release
         // (a no-op if the tile never received a slot — see
         // `TerrainGpuReleaseQueue`'s docs). Silently skipped if the
-        // queue resource was never installed (e.g. `TerrainPlugin`
+        // queue resource was never installed (e.g. `TerrainPlugin3D`
         // was not added, as in some low-level unit tests).
         if let Some(parent_entity) = live_parent {
             if let Some(queue) = world.get_resource_mut::<TerrainGpuReleaseQueue>() {

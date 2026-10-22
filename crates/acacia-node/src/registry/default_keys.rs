@@ -43,6 +43,7 @@ pub fn default_descriptor_key_for_component(name: &str) -> DescriptorKey {
         "IsometricSort" => "acacia.render2d.IsometricSort".to_string(),
         "ParallaxLayer" => "acacia.render2d.ParallaxLayer".to_string(),
         "Tilemap2D" => "acacia.render2d.Tilemap2D".to_string(),
+        "Terrain2D" => "acacia.terrain.Terrain2D".to_string(),
         "Cloth" => "acacia.cloth.Cloth".to_string(),
         "Atmosphere" => "acacia.environment.Atmosphere".to_string(),
         "SkyCubemap" => "acacia.environment.SkyCubemap".to_string(),

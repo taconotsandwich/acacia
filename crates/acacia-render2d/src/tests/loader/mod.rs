@@ -33,6 +33,7 @@ fn sprite_loader_resolves_handle_and_records_dependency() {
     assert_eq!(ctx.dependencies, vec![atlas_id]);
     assert_eq!(sprite.pivot, Vec2::new(0.5, 0.5));
     assert_eq!(sprite.pixels_per_unit, 100.0);
+    #[cfg(feature = "render")]
     assert!(sprite.normal_map.is_none());
 }
 
@@ -60,6 +61,7 @@ fn sprite_loader_resolves_normal_map_dependency() {
     let mut ctx = LoadContext::new(AssetId::new());
     let sprite = SpriteLoader.load(&bytes, &mut ctx).expect("load sprite");
     assert_eq!(sprite.atlas.id(), atlas_id);
+    #[cfg(feature = "render")]
     assert_eq!(sprite.normal_map.as_ref().map(Handle::id), Some(normal_id));
     assert!(ctx.dependencies.contains(&atlas_id));
     assert!(ctx.dependencies.contains(&normal_id));

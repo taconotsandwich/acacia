@@ -65,127 +65,125 @@ pub fn is_power_of_two_plus_one_resolution(resolution: u32) -> bool {
     resolution >= 2 && (resolution - 1).is_power_of_two()
 }
 
-#[cfg(feature = "authoring")]
+#[cfg(all(feature = "authoring", feature = "terrain3d"))]
 pub mod authoring;
-#[cfg(feature = "runtime")]
+#[cfg(feature = "terrain3d")]
 pub mod blend;
-#[cfg(feature = "runtime")]
+#[cfg(feature = "terrain3d")]
 pub mod clipmap;
-#[cfg(feature = "runtime")]
+#[cfg(feature = "terrain3d")]
 pub mod components;
-#[cfg(feature = "runtime")]
+#[cfg(feature = "terrain3d")]
 pub mod data;
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "render-3d")]
 pub mod debug;
-#[cfg(all(feature = "ffi", feature = "runtime"))]
+#[cfg(all(feature = "ffi", feature = "terrain3d"))]
 pub mod ffi;
-#[cfg(feature = "runtime-render")]
-mod forward;
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "render-3d")]
 pub mod gpu_storage;
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "render-3d")]
 pub mod grid_mesh;
-#[cfg(feature = "runtime")]
+#[cfg(feature = "terrain3d")]
 pub mod heightmap;
-#[cfg(feature = "runtime")]
+#[cfg(feature = "terrain3d")]
 pub mod hole_mask;
-#[cfg(feature = "runtime")]
+#[cfg(feature = "terrain3d")]
 pub mod layer;
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "render-3d")]
 pub mod layer_upload;
 #[cfg(feature = "source")]
 pub mod loader;
-#[cfg(feature = "runtime")]
+#[cfg(feature = "terrain3d")]
 pub mod node_descriptor;
-#[cfg(feature = "physics-3d")]
+#[cfg(all(feature = "physics-3d", feature = "terrain3d"))]
 pub mod physics;
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "render-3d")]
 pub mod pipeline;
-#[cfg(feature = "runtime")]
+#[cfg(feature = "terrain3d")]
 pub mod plugin;
-#[cfg(feature = "runtime")]
+#[cfg(feature = "terrain3d")]
 pub mod query;
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "render-3d")]
 pub mod render;
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "render-3d")]
 pub mod render_plugin;
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "render-3d")]
 pub mod render_resources;
 #[cfg(feature = "source")]
 pub mod stored;
-#[cfg(feature = "runtime")]
+#[cfg(feature = "terrain3d")]
 pub mod streaming;
 #[cfg(feature = "terrain2d")]
 pub mod terrain2d;
-#[cfg(feature = "runtime")]
+#[cfg(feature = "terrain3d")]
 pub mod tile_loader;
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "render-3d")]
 pub mod upload;
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "render-3d")]
 pub mod upload_system;
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "render-3d")]
 pub mod view_buffer;
 
-#[cfg(feature = "authoring")]
+#[cfg(all(feature = "authoring", feature = "terrain3d"))]
 pub use authoring::{persist_path, persist_tile_edits_system};
-#[cfg(feature = "runtime")]
+#[cfg(feature = "terrain3d")]
 pub use blend::{height_blend, BLEND_RANGE, MAX_LAYERS};
-#[cfg(feature = "runtime")]
+#[cfg(feature = "terrain3d")]
 pub use clipmap::{
     compute_clipmap_state, ring_vertex_positions, snap_to_grid, ClipmapRingInstance, ClipmapState,
 };
-#[cfg(feature = "runtime")]
+#[cfg(feature = "terrain3d")]
 pub use components::{
     StreamingConfig, Terrain3D, TerrainStreamingSource, TerrainTile, TexelRect, TileState,
 };
-#[cfg(feature = "runtime")]
+#[cfg(feature = "terrain3d")]
 pub use data::{HeightmapFormat, TerrainData, TileData};
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "render-3d")]
 pub use debug::{TerrainDebugSettings, TerrainRenderSettings};
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "render-3d")]
 pub use gpu_storage::{
     allocate_terrain_gpu_storage_system, drain_terrain_gpu_release_queue_system, SlotError,
     TerrainGpuStorage, DEFAULT_LAYER_RESOLUTION, MIN_TILE_CAPACITY,
 };
-#[cfg(feature = "runtime-render")]
-pub use grid_mesh::ClipmapGridMesh;
-#[cfg(feature = "runtime")]
+#[cfg(feature = "render-3d")]
+pub use grid_mesh::{ClipmapGridMesh, MAX_BASE_RESOLUTION, MIN_BASE_RESOLUTION};
+#[cfg(feature = "terrain3d")]
 pub use heightmap::write_heights_region;
-#[cfg(feature = "runtime")]
+#[cfg(feature = "terrain3d")]
 pub use hole_mask::{HoleMask, HoleMaskError, HoleMaskOutOfBounds, RawHoleMask};
-#[cfg(feature = "runtime")]
+#[cfg(feature = "terrain3d")]
 pub use layer::TerrainLayer;
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "render-3d")]
 pub use layer_upload::upload_terrain_layer_textures_system;
 #[cfg(feature = "source")]
 pub use loader::{
     TerrainDirectoryLoader, ACACIA_TERRAIN_DIR_SUFFIX, ACACIA_TERRAIN_HEADER_FILE,
     ACACIA_TERRAIN_TILES_DIR, ACACIA_TERRAIN_TILE_STEM,
 };
-#[cfg(feature = "runtime")]
+#[cfg(feature = "terrain3d")]
 pub use node_descriptor::register_terrain_descriptor;
-#[cfg(feature = "physics-3d")]
+#[cfg(all(feature = "physics-3d", feature = "terrain3d"))]
 pub use physics::{
     create_terrain_collider, create_terrain_physics_props, sync_terrain_colliders_system,
     tile_collider_origin, TerrainCollider,
 };
-#[cfg(feature = "runtime")]
-pub use plugin::TerrainPlugin;
-#[cfg(feature = "runtime")]
+#[cfg(feature = "terrain3d")]
+pub use plugin::TerrainPlugin3D;
+#[cfg(feature = "terrain3d")]
 pub use query::{
     is_hole_at_world_xz, raycast_terrain, sample_height_bilinear, sample_height_nearest,
     sample_normal_central_difference, try_sample_height_with_holes, try_sample_normal_world_xz,
     try_sample_splat_world_xz, try_sample_terrain_height_world_xz, TerrainRaycastHit,
     TileSampleData, TileSplatSample,
 };
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "render-3d")]
 pub use render::{
     resources as render_resource_names, TerrainDebugLodFeature, TerrainGBufferFeature,
     TerrainShadowFeature, TERRAIN_DEBUG_LOD_PASS, TERRAIN_GBUFFER_PASS, TERRAIN_SHADOW_PASS,
 };
-#[cfg(feature = "runtime-render")]
-pub use render_plugin::TerrainRenderPlugin;
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "render-3d")]
+pub use render_plugin::TerrainRenderPlugin3D;
+#[cfg(feature = "render-3d")]
 pub use render_resources::{
     prepare_terrain_render_resources_system, register_lazy_init_system, TerrainRenderResources,
 };
@@ -193,24 +191,24 @@ pub use render_resources::{
 pub use stored::{
     StoredPhysicsSection, StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer,
 };
-#[cfg(feature = "runtime")]
+#[cfg(feature = "terrain3d")]
 pub use streaming::{
     camera_tile_xz_distance, despawn_orphaned_terrain_tiles_system, estimated_tile_memory_bytes,
     evaluate_tile_transition, nearest_source_xz_distance, spawn_tiles_for_terrain,
     terrain_streaming_system, terrain_streaming_system_with_sources, TerrainGpuReleaseQueue,
     TileTransition,
 };
-#[cfg(feature = "runtime")]
+#[cfg(feature = "terrain3d")]
 pub use tile_loader::{TileBlobError, TileDataLoader};
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "render-3d")]
 pub use upload::{
     heightmap_mip_levels_for, splatmap_layer_index, upload_tile_heightmap,
     upload_tile_heightmap_mip, upload_tile_heightmap_rect, upload_tile_splatmap_chunk,
     upload_tile_splatmap_chunk_rect, SPLATMAP_CHUNKS_PER_TILE,
 };
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "render-3d")]
 pub use upload_system::upload_active_tiles_system;
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "render-3d")]
 pub use view_buffer::prepare_terrain_view_uniform_system;
 
 // ---------------------------------------------------------------------------
@@ -231,14 +229,14 @@ pub use view_buffer::prepare_terrain_view_uniform_system;
 // layout fails the test without needing a GPU.
 
 /// Shared types and helpers consumed by every other terrain shader.
-#[cfg(feature = "shader-authoring")]
+#[cfg(all(feature = "shader-authoring", feature = "render-3d"))]
 pub const TERRAIN_COMMON_WGSL: &str = include_str!(concat!(
     env!("OUT_DIR"),
     "/shaders/terrain/terrain_common.wgsl"
 ));
 
 /// Composed GBuffer pipeline source (common + vertex + fragment).
-#[cfg(feature = "shader-authoring")]
+#[cfg(all(feature = "shader-authoring", feature = "render-3d"))]
 pub const TERRAIN_GBUFFER_WGSL: &str = concat!(
     include_str!(concat!(
         env!("OUT_DIR"),
@@ -255,7 +253,7 @@ pub const TERRAIN_GBUFFER_WGSL: &str = concat!(
 );
 
 /// Composed shadow pipeline source (common + shadow).
-#[cfg(feature = "shader-authoring")]
+#[cfg(all(feature = "shader-authoring", feature = "render-3d"))]
 pub const TERRAIN_SHADOW_WGSL: &str = concat!(
     include_str!(concat!(
         env!("OUT_DIR"),
@@ -268,7 +266,7 @@ pub const TERRAIN_SHADOW_WGSL: &str = concat!(
 );
 
 /// Composed debug pipeline source (common + debug).
-#[cfg(feature = "shader-authoring")]
+#[cfg(all(feature = "shader-authoring", feature = "render-3d"))]
 pub const TERRAIN_DEBUG_WGSL: &str = concat!(
     include_str!(concat!(
         env!("OUT_DIR"),
@@ -299,7 +297,7 @@ const TERRAIN_FORWARD_WGSL: &str = include_str!(concat!(
 /// `acacia_shader::validate_variant_set`; AOT staging enumerates this
 /// registry to learn the crate's full shader surface without scanning
 /// source.
-#[cfg(feature = "shader-authoring")]
+#[cfg(all(feature = "shader-authoring", feature = "render-3d"))]
 pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
     acacia_shader::ShaderVariantSet {
         name: "terrain_forward",

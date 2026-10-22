@@ -200,7 +200,7 @@ fn runtime_render_package_plugins_are_split_from_render_pipeline() {
     );
     for marker in [
         "UnlitPlugin",
-        "TerrainRenderPlugin",
+        "TerrainRenderPlugin3D",
         "AnimationPlugin",
         "VfxRenderPlugin",
     ] {

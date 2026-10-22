@@ -160,7 +160,7 @@ editor-package-acacia-terrain3d = [
     "editor-package-acacia-rendering3d",
     "dep:acacia-terrain",
     "acacia-terrain/authoring",
-    "acacia-terrain/runtime-render",
+    "acacia-terrain/render-3d",
 ]
 editor-package-acacia-tweening = []
 editor-package-acacia-networking = []
