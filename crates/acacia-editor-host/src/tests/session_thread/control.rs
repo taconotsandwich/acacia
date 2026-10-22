@@ -77,3 +77,38 @@ fn a_cancelled_queued_request_does_not_mutate_the_session() {
     assert_eq!(fields["locked"].as_bool(), Some(false));
     thread.stop().unwrap();
 }
+
+#[test]
+fn a_query_over_the_socket_answers_while_the_session_thread_is_busy() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("editor.sock");
+    let thread = SessionThread::spawn(EditorSession::new).unwrap();
+    let handle = thread.handle();
+    let server = handle.start_control(path.clone()).unwrap();
+    let (started, running) = mpsc::channel();
+    let (release, released) = mpsc::channel::<()>();
+    let busy = std::thread::spawn({
+        let handle = handle.clone();
+        move || {
+            handle.with_session(move |_| {
+                started.send(()).unwrap();
+                released.recv().unwrap();
+            })
+        }
+    });
+    running.recv_timeout(Duration::from_secs(5)).unwrap();
+    let mut stream = UnixStream::connect(&path).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+
+    let request = EditorHostRequest::new(api::SCRIPTING_SCRIPT_RELOAD_STATE);
+    let answered = exchange(&mut stream, request.clone());
+
+    assert!(answered.is_success(), "{answered:?}");
+    assert_eq!(answered, handle.dispatch(request));
+    release.send(()).unwrap();
+    busy.join().unwrap();
+    drop(server);
+    thread.stop().unwrap();
+}
