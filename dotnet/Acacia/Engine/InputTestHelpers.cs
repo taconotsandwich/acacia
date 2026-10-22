@@ -27,4 +27,12 @@ internal static partial class NativeMethods
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial byte acacia_input_test_world_uninstall(ulong handle);
+
+    /// <summary>
+    /// Inject one frame in which the Button action <paramref name="actionId"/>
+    /// enters <paramref name="phase"/>, and poll it into the event snapshot.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_input_test_world_inject_button(ulong actionId, ActionPhase phase);
 }

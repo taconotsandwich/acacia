@@ -15,7 +15,8 @@ internal sealed class NativeInputWorld : IDisposable
         "acacia_input_test_world_install",
         "acacia_input_test_world_uninstall",
         "acacia_input_push_context",
-        "acacia_input_pop_context");
+        "acacia_input_pop_context",
+        "acacia_input_test_world_inject_button");
 
     internal static NativeInputWorld Install()
     {
@@ -33,5 +34,12 @@ internal sealed class NativeInputWorld : IDisposable
         _handle = 0;
         if (uninstalled != 1)
             throw new InvalidOperationException("The input test world was not uninstalled.");
+    }
+
+    internal void InjectButton(ulong actionId, ActionPhase phase)
+    {
+        StatusCode status = NativeMethods.acacia_input_test_world_inject_button(actionId, phase);
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Input test frame injection failed", status));
     }
 }

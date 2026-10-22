@@ -60,7 +60,10 @@ pub use contexts::{
 
 mod test_world;
 
-pub use test_world::{acacia_input_test_world_install, acacia_input_test_world_uninstall};
+pub use test_world::{
+    acacia_input_test_world_inject_button, acacia_input_test_world_install,
+    acacia_input_test_world_uninstall,
+};
 
 mod events;
 

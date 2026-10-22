@@ -1,3 +1,4 @@
+using System.Buffers;
 
 namespace Acacia.Engine;
 
@@ -45,45 +46,55 @@ internal static class InputCallbackDispatcher
             0,
             (IntPtr)(&payloadRequired));
         if (count <= 0) return;
+        int payloadLength = Math.Max(payloadRequired, 0);
 
-        ActionEvent[] buffer = new ActionEvent[count];
-        byte[] payload = payloadRequired > 0 ? new byte[payloadRequired] : Array.Empty<byte>();
-        fixed (ActionEvent* ptr = buffer)
+        // Pooled, so a steady frame allocates nothing; rented per call, so a
+        // handler that dispatches again does not overwrite the outer frame.
+        ActionEvent[] events = ArrayPool<ActionEvent>.Shared.Rent(count);
+        byte[] payload = ArrayPool<byte>.Shared.Rent(payloadLength);
+        try
         {
-            int written;
-            if (payload.Length > 0)
+            fixed (ActionEvent* eventsPtr = events)
+            fixed (byte* payloadPtr = payload)
             {
-                fixed (byte* payloadPtr = payload)
-                {
-                    written = NativeMethods.acacia_input_drain_events_with_payloads(
-                        (IntPtr)ptr,
-                        count,
-                        (IntPtr)payloadPtr,
-                        payload.Length,
-                        (IntPtr)(&payloadRequired));
-                }
-            }
-            else
-            {
-                written = NativeMethods.acacia_input_drain_events_with_payloads(
-                    (IntPtr)ptr,
+                int written = NativeMethods.acacia_input_drain_events_with_payloads(
+                    (IntPtr)eventsPtr,
                     count,
-                    IntPtr.Zero,
-                    0,
+                    payloadLength > 0 ? (IntPtr)payloadPtr : IntPtr.Zero,
+                    payloadLength,
                     (IntPtr)(&payloadRequired));
+                count = Math.Min(count, Math.Max(0, written));
             }
-            count = Math.Min(count, Math.Max(0, written));
-        }
 
-        for (int i = 0; i < count; i++)
+            var payloadMemory = new ReadOnlyMemory<byte>(payload, 0, payloadLength);
+            for (int i = 0; i < count; i++)
+                Dispatch(events[i], payloadMemory);
+        }
+        finally
         {
-            ActionEvent evt = buffer[i];
-            if (_callbacks.TryGetValue(evt.ActionId, out var list))
-            {
-                Action<ActionEvent, ReadOnlyMemory<byte>>[] callbacks = list.ToArray();
-                foreach (var cb in callbacks)
-                    cb(evt, payload);
-            }
+            ArrayPool<ActionEvent>.Shared.Return(events);
+            ArrayPool<byte>.Shared.Return(payload);
+        }
+    }
+
+    private static void Dispatch(ActionEvent evt, ReadOnlyMemory<byte> payload)
+    {
+        if (!_callbacks.TryGetValue(evt.ActionId, out var list))
+            return;
+
+        // A pooled snapshot, so handlers may subscribe and unsubscribe while it runs.
+        int count = list.Count;
+        Action<ActionEvent, ReadOnlyMemory<byte>>[] callbacks =
+            ArrayPool<Action<ActionEvent, ReadOnlyMemory<byte>>>.Shared.Rent(count);
+        try
+        {
+            list.CopyTo(callbacks);
+            for (int i = 0; i < count; i++)
+                callbacks[i](evt, payload);
+        }
+        finally
+        {
+            ArrayPool<Action<ActionEvent, ReadOnlyMemory<byte>>>.Shared.Return(callbacks, clearArray: true);
         }
     }
 }
