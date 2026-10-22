@@ -15,6 +15,10 @@ fn spot_attenuation(cos_angle: f32, cos_inner: f32, cos_outer: f32) -> f32 {
 
 fn pbr_light(surface: PbrSurface, light: GpuLight3D, view_dir: vec3<f32>, world_pos: vec3<f32>) -> vec3<f32> {
     let light_type = light.direction_type.w;
+    // Rect and disc lights are not shaded yet.
+    if (light_type > 2.5) {
+        return vec3<f32>(0.0);
+    }
     let light_color = light.color_intensity.xyz * light.color_intensity.w;
     let normal = surface.normal;
 

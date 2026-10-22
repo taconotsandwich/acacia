@@ -9,16 +9,38 @@ use crate::upload_snapshot::UploadSnapshot;
 pub const MAX_LIGHTS_3D: usize = 256;
 pub const SHADOW_SLOT_DISABLED: f32 = -1.0;
 
-/// Buffer size: 16-byte header + MAX_LIGHTS_3D * 64 bytes per light.
-const BUFFER_SIZE: u64 = 16 + (MAX_LIGHTS_3D as u64) * 64;
+/// `GpuLight3D::params[0]` bit: the light is authored to cast shadows.
+pub const LIGHT_FLAG_CASTS_SHADOWS: u32 = 1 << 0;
+/// `GpuLight3D::params[0]` bit: the light is authored to cast contact shadows.
+pub const LIGHT_FLAG_CONTACT_SHADOWS: u32 = 1 << 1;
+/// `GpuLight3D::params[1]` (contact mask bit) and `params[3]` (cookie) when
+/// the light has none.
+pub const LIGHT_PARAM_NONE: u32 = u32::MAX;
 
-/// GPU-side light data. Must match `GpuLight3D` in `light/types.wgsl`.
+/// Buffer size: 16-byte header + MAX_LIGHTS_3D lights.
+const BUFFER_SIZE: u64 = 16 + (MAX_LIGHTS_3D * std::mem::size_of::<GpuLight3D>()) as u64;
+
+/// GPU-side light data, lighting ABI revision 2. Must match `GpuLight3D` in
+/// `light/types.wgsl` and `AcaciaGpuLight` in `public/render/lighting.wgsl`.
+/// The first 64 bytes are revision 1 unchanged.
 ///
-/// Each field is a `[f32; 4]` (vec4) for GPU alignment:
-/// - `position_range`: xyz = world position, w = range (0 for directional)
-/// - `direction_type`: xyz = direction, w = type (0 = directional, 1 = point, 2 = spot)
-/// - `color_intensity`: xyz = color (linear), w = intensity
-/// - `spot_angles`: x = cos(inner), y = cos(outer), zw = unused
+/// Each field is a vec4 for GPU alignment:
+/// - `position_range`: xyz = world position (centre for area lights),
+///   w = range (0 for directional and area lights)
+/// - `direction_type`: xyz = direction the light travels (the emitting
+///   face's normal for area lights), w = type (0 = directional, 1 = point,
+///   2 = spot, 3 = rect, 4 = disc)
+/// - `color_intensity`: xyz = color (linear), w = intensity (lux for
+///   directional, candela for point and spot, nits for area lights)
+/// - `spot_angles`: x = cos(inner), y = cos(outer), z = first shadow slot
+///   (`SHADOW_SLOT_DISABLED` without one), w = shadow slot count
+/// - `shape`: w = source size (angular radius in radians for directional,
+///   radius in metres for point, spot and disc, half height in metres for
+///   rect); xyz = the light's local +X axis scaled by the half width (rect)
+///   or radius (disc), zero otherwise
+/// - `params`: x = `LIGHT_FLAG_*` bits, y = contact shadow mask bit,
+///   z = atmosphere role (0 none, 1 primary, 2 secondary), w = cookie;
+///   y and w are `LIGHT_PARAM_NONE` when the light has none
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct GpuLight3D {
@@ -26,6 +48,8 @@ pub struct GpuLight3D {
     pub direction_type: [f32; 4],
     pub color_intensity: [f32; 4],
     pub spot_angles: [f32; 4],
+    pub shape: [f32; 4],
+    pub params: [u32; 4],
 }
 
 impl GpuLight3D {
@@ -151,7 +175,7 @@ impl LightBuffer3D {
     }
 }
 
-const _: () = assert!(std::mem::size_of::<GpuLight3D>() == 64);
+const _: () = assert!(std::mem::size_of::<GpuLight3D>() == 96);
 
 #[cfg(test)]
 #[path = "tests/light_buffer/mod.rs"]

@@ -3,7 +3,17 @@ use bytemuck::Zeroable;
 
 #[test]
 fn gpu_light_size() {
-    assert_eq!(std::mem::size_of::<GpuLight3D>(), 64);
+    assert_eq!(std::mem::size_of::<GpuLight3D>(), 96);
+}
+
+#[test]
+fn gpu_light_v2_appends_shape_and_params_after_the_v1_fields() {
+    assert_eq!(std::mem::offset_of!(GpuLight3D, position_range), 0);
+    assert_eq!(std::mem::offset_of!(GpuLight3D, direction_type), 16);
+    assert_eq!(std::mem::offset_of!(GpuLight3D, color_intensity), 32);
+    assert_eq!(std::mem::offset_of!(GpuLight3D, spot_angles), 48);
+    assert_eq!(std::mem::offset_of!(GpuLight3D, shape), 64);
+    assert_eq!(std::mem::offset_of!(GpuLight3D, params), 80);
 }
 
 #[test]
@@ -18,6 +28,8 @@ fn gpu_light_zeroed_is_valid() {
     assert_eq!(light.direction_type, [0.0; 4]);
     assert_eq!(light.color_intensity, [0.0; 4]);
     assert_eq!(light.spot_angles, [0.0; 4]);
+    assert_eq!(light.shape, [0.0; 4]);
+    assert_eq!(light.params, [0; 4]);
 }
 
 #[test]
@@ -33,5 +45,5 @@ fn gpu_light_shadow_metadata_uses_spot_angle_tail() {
 
 #[test]
 fn buffer_size_fits_max_lights() {
-    assert_eq!(BUFFER_SIZE, 16 + 256 * 64);
+    assert_eq!(BUFFER_SIZE, 16 + 256 * 96);
 }

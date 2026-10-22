@@ -24,6 +24,8 @@ struct GpuLight3D {
     direction_type:  vec4<f32>,
     color_intensity: vec4<f32>,
     spot_angles:     vec4<f32>,
+    shape:           vec4<f32>,
+    params:          vec4<u32>,
 };
 
 struct LightBuffer3D {
@@ -133,6 +135,10 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     for (var i = 0u; i < light_buffer.count; i = i + 1u) {
         let light = light_buffer.lights[i];
         let light_type = light.direction_type.w;
+        // Rect and disc lights are not shaded yet.
+        if light_type > 2.5 {
+            continue;
+        }
         let light_color = light.color_intensity.xyz * light.color_intensity.w;
 
         var light_dir: vec3<f32>;

@@ -1,14 +1,19 @@
 // Stable project lighting ABI. The storage layout matches Acacia's prepared
 // forward light buffer; helpers keep its representation out of authored code.
 
-const ACACIA_LIGHTING_ABI_REVISION: u32 = 1u;
+const ACACIA_LIGHTING_ABI_REVISION: u32 = 2u;
 const ACACIA_MAX_FORWARD_LIGHTS: u32 = 256u;
 
+// Revision 2 appends `shape` (source size and area-light axis) and `params`
+// (shadow flags, contact mask bit, atmosphere role, cookie) after the
+// revision 1 fields. Types: 0 directional, 1 point, 2 spot, 3 rect, 4 disc.
 struct AcaciaGpuLight {
     position_range: vec4<f32>,
     direction_type: vec4<f32>,
     color_intensity: vec4<f32>,
     spot_angles: vec4<f32>,
+    shape: vec4<f32>,
+    params: vec4<u32>,
 };
 
 struct AcaciaLightBuffer {

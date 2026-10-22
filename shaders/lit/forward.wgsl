@@ -257,8 +257,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         } else if (light_type < 1.5) {
             // Point
             color = color + base.rgb * blinn_phong_point(light, normal, view_dir, in.world_position, p.shininess);
-        } else {
-            // Spot
+        } else if (light_type < 2.5) {
+            // Spot; rect and disc lights are not shaded yet
             color = color + base.rgb * blinn_phong_spot(light, normal, view_dir, in.world_position, p.shininess);
         }
     }
@@ -317,7 +317,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
         if (light_type >= 0.5 && light_type < 1.5) {
             color = color + base.rgb * blinn_phong_point(light, normal, view_dir, in.world_position, material.shininess);
-        } else if (light_type >= 1.5) {
+        } else if (light_type >= 1.5 && light_type < 2.5) {
             color = color + base.rgb * blinn_phong_spot(light, normal, view_dir, in.world_position, material.shininess);
         }
     }
@@ -333,8 +333,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         } else if (light_type < 1.5) {
             // Point
             color = color + base.rgb * blinn_phong_point(light, normal, view_dir, in.world_position, material.shininess);
-        } else {
-            // Spot
+        } else if (light_type < 2.5) {
+            // Spot; rect and disc lights are not shaded yet
             color = color + base.rgb * blinn_phong_spot(light, normal, view_dir, in.world_position, material.shininess);
         }
     }

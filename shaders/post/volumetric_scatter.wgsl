@@ -17,6 +17,8 @@ struct GpuLight3D {
     direction_type:  vec4<f32>,
     color_intensity: vec4<f32>,
     spot_angles:     vec4<f32>,
+    shape:           vec4<f32>,
+    params:          vec4<u32>,
 };
 
 struct LightBuffer3D {
@@ -208,6 +210,10 @@ fn sample_local_shadow_slot_v(world_pos: vec3<f32>, slot_idx: u32) -> f32 {
 // identical between them.
 fn scatter_light(light: GpuLight3D, world_pos: vec3<f32>, view_depth: f32, shadows_on: bool) -> vec3<f32> {
     let light_type = light.direction_type.w;
+    // Rect and disc lights do not scatter yet.
+    if light_type > 2.5 {
+        return vec3<f32>(0.0);
+    }
     let light_color = light.color_intensity.xyz * light.color_intensity.w;
 
     var light_dir: vec3<f32>;

@@ -1,5 +1,7 @@
 use super::*;
 
+mod light_layout;
+
 /// The keystone test: the real engine registries compose and fully
 /// naga-validate, and the report's bookkeeping is consistent.
 #[test]
