@@ -128,9 +128,12 @@ mod runtime_ui;
 mod scene_view_2d;
 mod scene_view_picking;
 mod sprite_picking;
+#[cfg(feature = "editor-package-acacia-terrain2d")]
+mod terrain2d_picking;
 mod texture_presentation;
 #[cfg(feature = "editor-package-acacia-tilemap")]
 mod tile_picking;
+mod tool_drawing;
 mod ui_selection;
 
 use canvas_picking::world_to_pixel;

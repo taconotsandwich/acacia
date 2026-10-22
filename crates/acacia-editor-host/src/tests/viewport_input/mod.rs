@@ -3,14 +3,6 @@ mod play;
 mod tools;
 
 #[test]
-fn tools_and_gizmo_drawers_share_viewport_lines() {
-    let mut renderer = crate::viewport_contract::ViewportRenderer::new(1, 1);
-    let lines = crate::render_coordinator::gizmos::GizmoFrame::default().lines;
-    renderer.set_extension_gizmos(lines.clone());
-    renderer.set_tool_lines(lines);
-}
-
-#[test]
 fn physical_controls_track_chords_and_release_without_generating_text() {
     let mut input = ViewportInput::default();
     assert_eq!(input.game_control("LeftCtrl", true), vec!["LeftCtrl"]);

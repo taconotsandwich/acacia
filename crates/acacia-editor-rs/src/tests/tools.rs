@@ -86,10 +86,12 @@ impl EditorTool for Paint {
     }
     fn on_draw(&mut self, draw: &mut ToolDrawContext) -> Result<(), String> {
         note("draw")?;
+        assert_eq!(draw.pixels_to_world([0.0, 0.0, 0.0])?, 0.5);
         draw.line(
             [self.strokes as f32, 0.0, 0.0],
             [2.0, 3.0, 4.0],
             [0.25, 0.5, 1.0, 1.0],
+            true,
         )
     }
     fn on_will_be_deactivated(&mut self) -> Result<(), String> {
@@ -178,11 +180,16 @@ fn tool_instances_run_lifecycle_pointer_key_draw_and_availability() {
             .unwrap(),
         "ignored"
     );
+    assert!(session
+        .call("drawTool", &json!(null))
+        .unwrap_err()
+        .contains("Invalid tool view"));
     assert_eq!(
-        session.call("drawTool", &json!(null)).unwrap(),
-        json!([
-            {"from": [1.0, 0.0, 0.0], "to": [2.0, 3.0, 4.0], "color": [0.25, 0.5, 1.0, 1.0]}
-        ])
+        session.call("drawTool", &view()).unwrap(),
+        json!([{
+            "kind": "line", "from": [1.0, 0.0, 0.0], "to": [2.0, 3.0, 4.0],
+            "color": [0.25, 0.5, 1.0, 1.0], "overlay": true
+        }])
     );
     available.set(false);
     assert_eq!(
@@ -237,4 +244,43 @@ fn a_tool_that_fails_enable_has_no_executable_instance() {
         .unwrap_err()
         .contains("not enabled"));
     assert!(session.shutdown().is_empty());
+}
+
+/// A view of the world square -1..1 on 4 logical pixels, so a pixel covers
+/// half a world unit.
+fn view() -> crate::Value {
+    json!({"viewProjection": glam::Mat4::IDENTITY.to_cols_array(), "size": [4.0, 4.0]})
+}
+
+#[test]
+fn tool_drawing_writes_each_shape_and_measures_pixels() {
+    let mut draw = ToolDrawContext::new(&view()).unwrap();
+    let red = [1.0, 0.0, 0.0, 1.0];
+    let mesh: crate::AssetId = "00000000-0000-0000-0000-000000000007".parse().unwrap();
+    draw.triangle([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], red, false)
+        .unwrap();
+    draw.wire_box([0.0; 3], [2.0; 3], red, true).unwrap();
+    draw.mesh(mesh, glam::Mat4::from_translation(glam::Vec3::X), red)
+        .unwrap();
+    draw.screen_square([0.0; 3], 8.0, red).unwrap();
+    draw.screen_disc([0.0; 3], 6.0, red).unwrap();
+    assert!(draw.screen_square([0.0; 3], -1.0, red).is_err());
+    assert!(draw.line([f32::NAN; 3], [0.0; 3], red, true).is_err());
+    assert!(draw
+        .mesh(crate::AssetId::NIL, glam::Mat4::IDENTITY, red)
+        .is_err());
+    assert_eq!(draw.pixels_to_world([0.25, 0.0, 0.5]).unwrap(), 0.5);
+
+    let mut world = glam::Mat4::IDENTITY.to_cols_array();
+    world[12] = 1.0;
+    assert_eq!(
+        draw.finish(),
+        json!([
+            {"kind": "triangle", "a": [0.0, 0.0, 0.0], "b": [1.0, 0.0, 0.0], "c": [0.0, 1.0, 0.0], "color": red, "overlay": false},
+            {"kind": "wireBox", "center": [0.0, 0.0, 0.0], "size": [2.0, 2.0, 2.0], "color": red, "overlay": true},
+            {"kind": "mesh", "mesh": "00000000-0000-0000-0000-000000000007", "world": world, "tint": red},
+            {"kind": "screenSquare", "at": [0.0, 0.0, 0.0], "pixels": 8.0, "color": red},
+            {"kind": "screenDisc", "at": [0.0, 0.0, 0.0], "pixels": 6.0, "color": red},
+        ])
+    );
 }

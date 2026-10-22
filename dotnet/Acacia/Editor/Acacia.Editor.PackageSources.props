@@ -68,8 +68,12 @@
     <Compile Include="NativeEditorHost.Serialization.cs" />
     <Compile Include="NativeEditorHost.cs" />
     <Compile Include="Settings.cs" />
+    <Compile Include="ToolDrawContext.cs" />
     <Compile Include="Undo.cs" />
     <Compile Include="Viewports.cs" />
     <Compile Include="Windows.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))))">
+    <Compile Include="ToolDrawContext.Mesh.cs" />
   </ItemGroup>
 </Project>

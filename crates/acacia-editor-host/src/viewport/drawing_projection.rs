@@ -97,6 +97,17 @@ pub(in super::super) fn project_world_point(
     width: f32,
     height: f32,
 ) -> Option<(i32, i32)> {
+    let point = project_world_point_exact(world, view_proj, width, height)?;
+    Some((point[0].round() as i32, point[1].round() as i32))
+}
+
+/// Where `world` lands on a `width` by `height` screen, unrounded.
+pub(in super::super) fn project_world_point_exact(
+    world: Vec3,
+    view_proj: Mat4,
+    width: f32,
+    height: f32,
+) -> Option<[f32; 2]> {
     let clip = view_proj * world.extend(1.0);
     if clip.w <= 0.0 {
         return None;
@@ -105,7 +116,5 @@ pub(in super::super) fn project_world_point(
     if !ndc.x.is_finite() || !ndc.y.is_finite() || ndc.z < -1.0 || ndc.z > 1.0 {
         return None;
     }
-    let x = ((ndc.x + 1.0) * 0.5 * width).round() as i32;
-    let y = ((1.0 - ndc.y) * 0.5 * height).round() as i32;
-    Some((x, y))
+    Some([(ndc.x + 1.0) * 0.5 * width, (1.0 - ndc.y) * 0.5 * height])
 }

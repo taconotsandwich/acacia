@@ -11,8 +11,8 @@ use acacia_node::NodeFile;
 use acacia_profiler::ProfilerSnapshot;
 
 use crate::viewport_contract::{
-    GizmoLine, ImportedAssetRefresh, TransformValues, ViewportDebugStats, ViewportRenderer,
-    ViewportViewMode,
+    ImportedAssetRefresh, ToolShape, ToolView, TransformValues, ViewportDebugStats,
+    ViewportRenderer, ViewportViewMode,
 };
 
 use crate::game_view_metrics::RenderBufferMetrics;
@@ -227,8 +227,14 @@ impl RenderCoordinator {
         self.state().viewport_requests > 0
     }
 
-    pub fn set_viewport_tool_lines(&self, lines: Vec<GizmoLine>) {
-        self.state_mut().viewport.set_tool_lines(lines);
+    /// The view the world viewport's next frame shows, for the active tool
+    /// to draw for.
+    pub fn viewport_tool_view(&self) -> ToolView {
+        self.state().viewport.tool_view()
+    }
+
+    pub fn set_viewport_tool_shapes(&self, shapes: Vec<ToolShape>) {
+        self.state_mut().viewport.set_tool_shapes(shapes);
     }
 
     pub fn pick_asset_preview_element(&self, normalized: [f32; 2]) -> Option<String> {

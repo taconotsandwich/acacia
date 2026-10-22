@@ -11,7 +11,7 @@ namespace Acacia.Editor;
 public static partial class EditorPluginBootstrap
 {
     [ThreadStatic]
-    private static float[]? toolDrawing;
+    private static byte[]? toolDrawing;
 
     /// <summary>Activate the tool <paramref name="idPtr"/> names, or none for an empty id: 1 when active, 0 when not available.</summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(ActivateStartupTool))]
@@ -49,32 +49,40 @@ public static partial class EditorPluginBootstrap
         InvokeStartupTool(namePtr, nameLen, (tools, name) => (int)tools.Key(name, pressed != 0, Modifiers(modifiers)));
 
     /// <summary>
-    /// Run the active tool's OnDraw when called with no buffer, returning the
-    /// number of floats it drew; a second call with a buffer that large
-    /// copies them.
+    /// Run the active tool's OnDraw for the view <paramref name="request"/>
+    /// holds (<c>{viewProjection, size}</c> JSON), returning the length of the
+    /// JSON shapes it drew; a second call with no request and a buffer that
+    /// large copies them.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(DrawStartupTool))]
-    public static unsafe int DrawStartupTool(float* output, int capacity)
+    public static unsafe int DrawStartupTool(byte* request, int length, byte* output, int capacity)
     {
-        if (output is null && capacity == 0)
+        if (request is not null)
         {
             toolDrawing = null;
+            if (length < 0)
+            {
+                return ToolFailed(new ArgumentException("Managed editor tool drawing received an invalid view."));
+            }
+
+            var view = new ReadOnlySpan<byte>(request, length).ToArray();
             return InvokeStartupTool(null, 0, (tools, _) =>
             {
-                toolDrawing = tools.Draw();
+                var (viewProjection, size) = ToolDrawContext.ReadView(view);
+                toolDrawing = tools.Draw(viewProjection, size);
                 return toolDrawing.Length;
             });
         }
 
-        var values = toolDrawing;
+        var drawing = toolDrawing;
         toolDrawing = null;
-        if (output is null || values is null || capacity < values.Length)
+        if (output is null || drawing is null || capacity < drawing.Length)
         {
             return ToolFailed(new ArgumentException("Managed editor tool drawing was read without being drawn."));
         }
 
-        values.CopyTo(new Span<float>(output, capacity));
-        return values.Length;
+        drawing.CopyTo(new Span<byte>(output, capacity));
+        return drawing.Length;
     }
 
     private static ToolModifiers Modifiers(int bits) =>

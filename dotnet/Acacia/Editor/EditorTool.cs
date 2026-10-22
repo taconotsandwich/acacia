@@ -140,31 +140,3 @@ public readonly record struct ToolPointerEvent(
     Ray3D Ray);
 
 public readonly record struct ToolKeyEvent(Key Key, bool Pressed, ToolModifiers Modifiers);
-
-/// <summary>What a tool draws over the world viewport for one frame, in world space.</summary>
-public sealed class ToolDrawContext
-{
-    internal const int LineFloats = 10;
-
-    private readonly List<float> values = new();
-
-    internal ToolDrawContext()
-    {
-    }
-
-    public void Line(Vector3 from, Vector3 to, Color color)
-    {
-        values.Add(from.X);
-        values.Add(from.Y);
-        values.Add(from.Z);
-        values.Add(to.X);
-        values.Add(to.Y);
-        values.Add(to.Z);
-        values.Add(color.R);
-        values.Add(color.G);
-        values.Add(color.B);
-        values.Add(color.A);
-    }
-
-    internal float[] ToArray() => values.ToArray();
-}

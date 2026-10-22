@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use super::{required_file_for_invoke, shared_managed_editor_host, ManagedEditorInvokeError};
-use crate::viewport_contract::GizmoLine;
+use crate::viewport_contract::{ToolShape, ToolView};
 
 /// What a tool did with an event. A captured pointer goes to the tool alone
 /// until it is released.
@@ -54,8 +54,11 @@ pub struct ToolPointer {
     pub ray_direction: [f32; 3],
 }
 
-/// Floats per drawn line: from, to, then the colour's four channels.
-const LINE_FLOATS: usize = 10;
+/// Called with the view and no output to draw and return the drawing's
+/// size, then with no view and a buffer to copy it.
+type DrawStartupToolFn = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32;
+
+const MAX_DRAWING_BYTES: i32 = 16 * 1024 * 1024;
 
 /// Make the tool `id` the active C# tool, or no tool for an empty id. The
 /// tool that was active is told it will be deactivated first. `Ok(false)`
@@ -114,31 +117,27 @@ pub fn tool_key(
     editor.response(code)
 }
 
-/// Run the active tool's draw callback and return the lines it drew.
-pub fn draw_tool() -> Result<Vec<GizmoLine>, ManagedEditorInvokeError> {
+/// Run the active tool's draw callback for `view` and return the shapes it
+/// drew.
+pub fn draw_tool(view: &ToolView) -> Result<Vec<ToolShape>, ManagedEditorInvokeError> {
     let editor = Editor::bind()?;
-    let draw = editor.callback::<unsafe extern "C" fn(*mut f32, i32) -> i32>("DrawStartupTool")?;
-    let count = unsafe { draw(std::ptr::null_mut(), 0) };
-    if !(0..=16 * 1024 * 1024).contains(&count) || !(count as usize).is_multiple_of(LINE_FLOATS) {
-        return Err(editor.failed(count));
+    let draw = editor.callback::<DrawStartupToolFn>("DrawStartupTool")?;
+    let request = serde_json::to_vec(view).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    let length =
+        i32::try_from(request.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    let size = unsafe { draw(request.as_ptr(), length, std::ptr::null_mut(), 0) };
+    if !(1..=MAX_DRAWING_BYTES).contains(&size) {
+        return Err(editor.failed(size));
     }
-    if count == 0 {
-        return Ok(Vec::new());
-    }
-    let mut values = vec![0.0f32; count as usize];
-    let copied = unsafe { draw(values.as_mut_ptr(), count) };
-    if copied != count {
+    let mut bytes = vec![0; size as usize];
+    let copied = unsafe { draw(std::ptr::null(), 0, bytes.as_mut_ptr(), size) };
+    if copied != size {
         return Err(editor.failed(copied));
     }
-    let (lines, _) = values.as_chunks::<LINE_FLOATS>();
-    Ok(lines
-        .iter()
-        .map(|&[fx, fy, fz, tx, ty, tz, r, g, b, a]| GizmoLine {
-            from: [fx, fy, fz],
-            to: [tx, ty, tz],
-            rgba: [r, g, b, a].map(|channel| (channel.clamp(0.0, 1.0) * 255.0).round() as u8),
-        })
-        .collect())
+    serde_json::from_slice(&bytes).map_err(|error| ManagedEditorInvokeError::BootstrapFailed {
+        code: -1,
+        detail: format!("Invalid managed tool drawing: {error}"),
+    })
 }
 
 struct Editor {

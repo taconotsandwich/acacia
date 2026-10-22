@@ -1,10 +1,9 @@
-use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::{managed_editor, EditorServices, ExtensionProvider};
 use crate::{
     managed_editor::{ToolModifiers, ToolPointer, ToolPointerPhase, ToolResponse},
-    viewport_contract::GizmoLine,
+    viewport_contract::{ToolShape, ToolView},
 };
 
 fn modifiers(value: ToolModifiers) -> Value {
@@ -86,32 +85,20 @@ impl EditorServices {
         }
     }
 
-    pub(super) fn invoke_tool_draw(&self, id: &str) -> Result<Vec<GizmoLine>, String> {
+    pub(super) fn invoke_tool_draw(
+        &self,
+        id: &str,
+        view: &ToolView,
+    ) -> Result<Vec<ToolShape>, String> {
         let provider = self.extension_invocations.borrow().tool(id)?;
         match provider {
             ExtensionProvider::CoreClr => {
-                managed_editor::draw_tool().map_err(|error| error.to_string())
+                managed_editor::draw_tool(view).map_err(|error| error.to_string())
             }
             ExtensionProvider::Rust => {
-                #[derive(Deserialize)]
-                struct Line {
-                    from: [f32; 3],
-                    to: [f32; 3],
-                    color: [f32; 4],
-                }
-                let lines: Vec<Line> =
-                    serde_json::from_value(self.call_rust_editor("drawTool", Value::Null)?)
-                        .map_err(|error| error.to_string())?;
-                Ok(lines
-                    .into_iter()
-                    .map(|line| GizmoLine {
-                        from: line.from,
-                        to: line.to,
-                        rgba: line
-                            .color
-                            .map(|channel| (channel.clamp(0.0, 1.0) * 255.0).round() as u8),
-                    })
-                    .collect())
+                let view = serde_json::to_value(view).map_err(|error| error.to_string())?;
+                serde_json::from_value(self.call_rust_editor("drawTool", view)?)
+                    .map_err(|error| format!("The Rust editor tool drew invalid shapes: {error}"))
             }
         }
     }

@@ -6,6 +6,8 @@ use glam::Vec2;
 
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::picking2d_geometry::canvas2d_world_hit;
+#[cfg(feature = "editor-package-acacia-terrain2d")]
+use super::picking2d_geometry::terrain2d_world_hit;
 #[cfg(feature = "editor-package-acacia-tilemap")]
 use super::picking2d_geometry::tilemap_world_hit;
 use super::picking2d_geometry::SpriteQuad;
@@ -15,8 +17,8 @@ use super::ViewportRenderer;
 /// so picking the maximum key returns the topmost hit.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Pick2dKey {
-    /// A sprite or tilemap, by the sort key the 2D pass draws it in. Picking
-    /// has no frame's atlas table, so it encodes atlas index 0.
+    /// A sprite, tilemap or Terrain2D, by the sort key the 2D pass draws it
+    /// in. Picking has no frame's atlas table, so it encodes atlas index 0.
     Painter(u128),
     /// A world-space canvas, which the UI draws after the 2D pass.
     #[cfg(feature = "editor-package-acacia-ui")]
@@ -85,6 +87,42 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
                 let sort_key = acacia_tilemap::encode_tilemap_sort_key(
                     tilemap.sort_layer,
                     tilemap.sort_order,
+                    0,
+                );
+                consider(Pick2dKey::Painter(sort_key), entity);
+            }
+        });
+
+    #[cfg(feature = "editor-package-acacia-terrain2d")]
+    renderer
+        .app
+        .world
+        .for_each_instance::<acacia_terrain::terrain2d::Terrain2D>(Active, |entity, terrain| {
+            if !renderer.entity_to_node.contains_key(&entity) {
+                return;
+            }
+            let Some(cache) = renderer
+                .app
+                .world
+                .get_component::<acacia_terrain::terrain2d::ShapeMeshCache>(entity)
+            else {
+                return;
+            };
+            // The render path draws a Terrain2D without a transform at the
+            // origin, so picking places it there too.
+            let transform = renderer
+                .app
+                .world
+                .get_component::<GlobalTransform2D>(entity)
+                .map(|transform| *transform)
+                .unwrap_or_default();
+            if terrain2d_world_hit(world_pt, &transform, &cache.mesh) {
+                let sort_key = acacia_render2d::sort_key::encode(
+                    terrain.sort_layer,
+                    true,
+                    terrain.sort_order,
+                    0.0,
+                    0,
                     0,
                 );
                 consider(Pick2dKey::Painter(sort_key), entity);

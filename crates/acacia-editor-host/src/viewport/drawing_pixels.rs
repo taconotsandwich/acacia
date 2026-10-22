@@ -32,6 +32,51 @@ pub(in super::super) fn draw_line(
     }
 }
 
+/// Fill the triangle `points`, in screen pixels of either winding, over
+/// `frame`. A pixel is filled when its centre is inside; a centre on an edge
+/// only for a top or left edge, so triangles sharing an edge fill each pixel
+/// along it once.
+pub(in super::super) fn fill_triangle(
+    frame: &mut [u8],
+    width: u32,
+    height: u32,
+    points: [[f32; 2]; 3],
+    color: [u8; 4],
+) {
+    let [mut a, mut b, c] = points;
+    let area = edge(a, b, c);
+    if !area.is_finite() || area == 0.0 {
+        return;
+    }
+    if area < 0.0 {
+        std::mem::swap(&mut a, &mut b);
+    }
+    let x0 = a[0].min(b[0]).min(c[0]).floor().max(0.0);
+    let y0 = a[1].min(b[1]).min(c[1]).floor().max(0.0);
+    let x1 = a[0].max(b[0]).max(c[0]).ceil().min(width as f32);
+    let y1 = a[1].max(b[1]).max(c[1]).ceil().min(height as f32);
+    for y in y0 as u32..y1.max(0.0) as u32 {
+        for x in x0 as u32..x1.max(0.0) as u32 {
+            let centre = [x as f32 + 0.5, y as f32 + 0.5];
+            if covers(b, c, centre) && covers(c, a, centre) && covers(a, b, centre) {
+                blend_pixel(frame, width, x, y, color);
+            }
+        }
+    }
+}
+
+/// Twice the signed area of `(from, to, point)`: positive when `point` is on
+/// the inner side of a positively wound triangle's edge `from`-`to`.
+fn edge(from: [f32; 2], to: [f32; 2], point: [f32; 2]) -> f32 {
+    (to[0] - from[0]) * (point[1] - from[1]) - (to[1] - from[1]) * (point[0] - from[0])
+}
+
+fn covers(from: [f32; 2], to: [f32; 2], point: [f32; 2]) -> bool {
+    let side = edge(from, to, point);
+    let (dx, dy) = (to[0] - from[0], to[1] - from[1]);
+    side > 0.0 || (side == 0.0 && (dy < 0.0 || (dy == 0.0 && dx > 0.0)))
+}
+
 pub(in super::super) fn restore_rgba_rect(
     source: &[u8],
     target: &mut [u8],

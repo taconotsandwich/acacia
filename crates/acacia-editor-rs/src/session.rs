@@ -166,7 +166,7 @@ impl EditorPluginSession {
                 .activate(arguments.as_str().ok_or("Missing tool id")?)?)),
             "toolPointer" => self.tools.pointer(arguments),
             "toolKey" => self.tools.key(arguments),
-            "drawTool" => self.tools.draw(),
+            "drawTool" => self.tools.draw(arguments),
             "buildProcessors" => self.build_processors(arguments),
             "assetPostprocessors" => Ok(self.asset_postprocessors(arguments)),
             _ => Err(format!("Unknown Rust editor operation '{operation}'")),

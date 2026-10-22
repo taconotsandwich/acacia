@@ -104,7 +104,7 @@ impl ViewportRenderer {
         self.draw_authoring_guides(&mut marks);
         self.draw_extension_gizmos(&mut marks);
         self.draw_selection_overlay(&mut marks);
-        self.draw_tool_lines(&mut marks);
+        self.draw_tool_shapes(&mut marks);
         marks
     }
 

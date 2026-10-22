@@ -221,6 +221,7 @@ impl ViewportRenderer {
                 // Push the selection gizmo onto its axis-box entities before the
                 // tick, so transform propagation leaves overlay transforms intact.
                 self.update_gizmo();
+                self.queue_tool_shapes();
             }
             RenderSurface::Runtime => {
                 self.clear_screen_camera_authoring_preview();

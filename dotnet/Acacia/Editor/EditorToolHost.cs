@@ -1,3 +1,4 @@
+using System.Numerics;
 using Acacia.Engine;
 
 namespace Acacia.Editor.Authoring;
@@ -109,17 +110,12 @@ internal sealed class EditorToolHost
         return active.Key(new ToolKeyEvent(key, pressed, modifiers));
     }
 
-    /// <summary>The active tool's lines, <see cref="ToolDrawContext.LineFloats"/> floats each.</summary>
-    public float[] Draw()
+    /// <summary>The active tool's shapes for the view, as the JSON array the native editor reads; none without an active tool.</summary>
+    public byte[] Draw(Matrix4x4 viewProjection, Vector2 viewSize)
     {
-        if (active is null)
-        {
-            return Array.Empty<float>();
-        }
-
-        var context = new ToolDrawContext();
-        active.Draw(context);
-        return context.ToArray();
+        var context = new ToolDrawContext(viewProjection, viewSize);
+        active?.Draw(context);
+        return context.ToBytes();
     }
 
     private void Deactivate()

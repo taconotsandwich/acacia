@@ -54,6 +54,7 @@ impl ViewportRenderer {
         removed: &[AssetId],
     ) -> Result<ImportedAssetRefresh, String> {
         self.refresh_import_store_snapshot()?;
+        self.forget_tool_meshes(changed, removed);
         let import_error = RefCell::new(None);
         let changed: HashSet<AssetId> = changed.iter().copied().collect();
         let removed: HashSet<AssetId> = removed.iter().copied().collect();

@@ -955,7 +955,14 @@ files = [
   "NativeEditorHost.Serialization.cs",
   "NativeEditorHost.cs",
   "Settings.cs",
+  "ToolDrawContext.cs",
   "Undo.cs",
   "Viewports.cs",
   "Windows.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-rendering3d"], ["acacia-ui"]]
+files = [
+  "ToolDrawContext.Mesh.cs",
 ]

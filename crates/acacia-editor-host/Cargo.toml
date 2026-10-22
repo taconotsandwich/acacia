@@ -138,6 +138,7 @@ editor-package-acacia-rendering3d = [
     "dep:acacia-material",
     "dep:acacia-mesh",
     "dep:acacia-render3d",
+    "acacia-render/immediate",
     "acacia-post/post3d",
     "acacia-animation3d?/runtime-render",
     "acacia-editor-manifest?/editor-package-acacia-rendering3d",
