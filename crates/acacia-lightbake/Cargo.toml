@@ -4,5 +4,40 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[features]
+default = []
+# Bake a saved scene's probe volumes: loads the scene, its node instances
+# and the project's imported meshes and materials.
+scene = [
+    "dep:acacia-app",
+    "dep:acacia-asset",
+    "dep:acacia-core",
+    "dep:acacia-ecs",
+    "dep:acacia-light3d",
+    "dep:acacia-material",
+    "dep:acacia-mesh",
+    "dep:acacia-node",
+    "dep:acacia-render3d",
+    "dep:acacia-world-hydrate",
+    "dep:toml",
+    "dep:uuid",
+]
+
 [dependencies]
+acacia-app = { path = "../acacia-app", optional = true }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"], optional = true }
+acacia-core = { path = "../acacia-core", optional = true }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-3d"], optional = true }
+acacia-light3d = { path = "../acacia-light3d", features = ["authoring"], optional = true }
+acacia-material = { path = "../acacia-material", optional = true }
+acacia-mesh = { path = "../acacia-mesh", optional = true }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-3d", "authoring"], optional = true }
+acacia-render3d = { path = "../acacia-render3d", features = ["authoring"], optional = true }
+acacia-world-hydrate = { path = "../acacia-world-hydrate", optional = true }
 glam.workspace = true
+toml = { workspace = true, features = ["parse"], optional = true }
+uuid = { workspace = true, optional = true }
+
+[dev-dependencies]
+acacia-loader = { path = "../acacia-loader" }
+tempfile.workspace = true

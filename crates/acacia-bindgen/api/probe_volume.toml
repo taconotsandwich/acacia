@@ -1,0 +1,50 @@
+[[types]]
+name = "ProbeVolumeMode"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Baked"]
+
+[[types]]
+name = "ProbeVolume"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiProbeVolume"
+fields = [
+    { name = "mode", type = "ProbeVolumeMode" },
+    { name = "size_x", type = "f32" },
+    { name = "size_y", type = "f32" },
+    { name = "size_z", type = "f32" },
+    { name = "spacing", type = "f32" },
+    { name = "blend_distance", type = "f32" },
+    { name = "priority", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_probe_volume_get"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut ProbeVolume" },
+]
+
+[[functions]]
+name = "acacia_probe_volume_set"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const ProbeVolume" },
+]
+
+[[functions]]
+name = "acacia_probe_volume_data_bytes"
+package = "acacia-rendering3d"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_len", type = "i32" },
+]

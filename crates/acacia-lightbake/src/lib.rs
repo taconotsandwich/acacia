@@ -14,6 +14,9 @@
 //! never sees an emitter the renderer already shades directly: analytic
 //! lights reach a probe only after reflecting off a surface, while emissive
 //! surfaces and the environment are seen directly.
+//!
+//! With the `scene` feature, `bake_scene_lighting` bakes the probe volumes
+//! of a saved scene into its `<scene>.lighting.acaciadata` folder.
 
 mod backend;
 mod bvh;
@@ -22,10 +25,16 @@ mod light;
 mod rng;
 mod sampling;
 mod scene;
+#[cfg(feature = "scene")]
+mod scene_bake;
 mod sh;
 
 pub use backend::{CpuBackend, Hit, Ray, TraceBackend};
 pub use integrator::{bake_probes, BakeSettings};
 pub use light::BakeLight;
 pub use scene::{BakeMaterial, BakeScene, BakeSceneError, MaterialId};
+#[cfg(feature = "scene")]
+pub use scene_bake::{
+    bake_scene_lighting, parse_lighting_bake_profile, BakedProbeVolume, SceneBake, SceneBakeError,
+};
 pub use sh::ShL1;

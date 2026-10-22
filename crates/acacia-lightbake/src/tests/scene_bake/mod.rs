@@ -1,0 +1,424 @@
+use std::collections::HashMap;
+use std::f32::consts::{FRAC_PI_2, PI};
+
+use acacia_core::AssetId;
+use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_light3d::{
+    luminous_intensity, DirectionalLight3D, DiscLight, PointLight3D, ProbeVolume, RectLight,
+    SpotLight3D,
+};
+use acacia_loader::Handle;
+use acacia_material::{MaterialStore, PbrMaterial};
+use acacia_render3d::components::{MaterialId, MeshFilter3D, MeshRenderer3D};
+use glam::{Quat, Vec2};
+
+use super::gather::{gather_lights, gather_scene, VolumeToBake};
+use super::load::bake_app;
+use super::*;
+use crate::{BakeLight, BakeMaterial};
+
+const SCENE: &str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "room"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Probes"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 1.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.ProbeVolume]
+mode = "Baked"
+size = [2.0, 1.0, 1.0]
+spacing = 1.0
+blend_distance = 0.5
+priority = 2
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000011"
+name = "Disabled"
+order = 1
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.ProbeVolume]
+mode = "Baked"
+size = [1.0, 1.0, 1.0]
+spacing = 1.0
+blend_distance = 0.0
+priority = 0
+__acacia = { enabled = false }
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000012"
+name = "Sun"
+order = 2
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.DirectionalLight3D]
+atmosphere_light = "None"
+color = [1.0, 1.0, 1.0]
+intensity = 1000.0
+casts_shadows = true
+contact_shadows = false
+angular_diameter = 0.53
+shadow_resolution = 1024
+"#;
+
+fn spawn_at(app: &mut acacia_app::App, position: Vec3, rotation: Quat, scale: f32) -> Entity {
+    let entity = app.world.spawn();
+    app.world.add_component(
+        entity,
+        GlobalTransform3D {
+            position,
+            rotation,
+            scale: Vec3::splat(scale),
+        },
+    );
+    entity
+}
+
+/// A floor of `size` metres whose material emits `nits` from both faces.
+fn emissive_floor(app: &mut acacia_app::App, size: f32, nits: f32) -> Entity {
+    let material = MaterialId(AssetId::new());
+    app.world.resource_mut::<MaterialStore>().insert(
+        material,
+        PbrMaterial {
+            base_color: [0.0, 0.0, 0.0, 1.0],
+            emissive_color: [1.0, 1.0, 1.0],
+            emissive_strength: nits,
+            double_sided: true,
+            ..Default::default()
+        },
+    );
+    let mesh = Handle::new(AssetId::new());
+    mesh.set_loading();
+    mesh.set_loaded(acacia_mesh::plane_mesh());
+    let floor = spawn_at(app, Vec3::ZERO, Quat::IDENTITY, size);
+    app.world.add_component(
+        floor,
+        MeshFilter3D {
+            mesh,
+            lod_meshes: Vec::new(),
+        },
+    );
+    app.world.add_component(
+        floor,
+        MeshRenderer3D {
+            material,
+            ..Default::default()
+        },
+    );
+    floor
+}
+
+#[test]
+fn profiles_parse_with_defaults_and_reject_bad_documents() {
+    let profile =
+        parse_lighting_bake_profile("type = \"LightingBakeProfile\"\nsamples = 64\nseed = 9\n")
+            .unwrap();
+    assert_eq!(
+        profile,
+        LightingBakeProfile {
+            samples: 64,
+            bounces: 3,
+            seed: 9,
+        }
+    );
+    for invalid in [
+        "samples = 64\n",
+        "type = \"Graph\"\n",
+        "type = \"LightingBakeProfile\"\nrays = 4\n",
+        "type = \"LightingBakeProfile\"\nsamples = 0\n",
+        "type = \"LightingBakeProfile\"\nsamples = -1\n",
+    ] {
+        assert!(parse_lighting_bake_profile(invalid).is_err(), "{invalid}");
+    }
+}
+
+#[test]
+fn probe_samples_reflect_the_sh_irradiance_off_a_white_surface() {
+    let sh = ShL1 {
+        coefficients: [
+            Vec3::new(3.0, 2.0, 1.0),
+            Vec3::new(-0.5, 0.25, 0.0),
+            Vec3::new(0.125, -1.0, 0.5),
+            Vec3::new(1.0, 0.0, -0.75),
+        ],
+    };
+    let sample = probe_sample(&sh);
+    assert_eq!(sample.validity, 1.0);
+    for normal in [
+        Vec3::X,
+        Vec3::NEG_Y,
+        Vec3::Z,
+        Vec3::new(1.0, -2.0, 0.5).normalize(),
+    ] {
+        let reflected =
+            sample.l0 + sample.l1[0] * normal.x + sample.l1[1] * normal.y + sample.l1[2] * normal.z;
+        let expected = sh.irradiance(normal) / PI;
+        assert!(
+            (reflected - expected).abs().max_element() < 1e-5,
+            "{normal}"
+        );
+    }
+}
+
+#[test]
+fn lights_gather_in_the_renderers_units() {
+    let mut app = bake_app();
+    let down = Quat::from_rotation_x(FRAC_PI_2);
+    let sun = spawn_at(&mut app, Vec3::ZERO, down, 1.0);
+    app.world.add_component(
+        sun,
+        DirectionalLight3D {
+            color: Vec3::new(1.0, 0.9, 0.8),
+            intensity: 1000.0,
+            angular_diameter: 0.5,
+            ..Default::default()
+        },
+    );
+    let lamp = spawn_at(&mut app, Vec3::new(1.0, 2.0, 3.0), Quat::IDENTITY, 2.0);
+    app.world.add_component(
+        lamp,
+        PointLight3D {
+            intensity: 4.0 * PI,
+            range: 10.0,
+            source_radius: 0.1,
+            ..Default::default()
+        },
+    );
+    let off = spawn_at(&mut app, Vec3::ZERO, Quat::IDENTITY, 1.0);
+    app.world.add_component(off, PointLight3D::default());
+    app.world.set_component_enabled::<PointLight3D>(off, false);
+    let spot = spawn_at(&mut app, Vec3::Y, down, 1.0);
+    app.world.add_component(
+        spot,
+        SpotLight3D {
+            intensity: 100.0,
+            range: 5.0,
+            inner_angle: 0.25,
+            outer_angle: 0.5,
+            ..Default::default()
+        },
+    );
+    let turn = Quat::from_rotation_y(FRAC_PI_2);
+    let panel = spawn_at(&mut app, Vec3::new(0.0, 3.0, 0.0), turn, 1.0);
+    let rect = RectLight {
+        intensity: 800.0,
+        size: Vec2::new(2.0, 4.0),
+        ..Default::default()
+    };
+    app.world.add_component(panel, rect.clone());
+    let round = spawn_at(&mut app, Vec3::NEG_X, turn, 1.0);
+    let disc = DiscLight {
+        intensity: 300.0,
+        radius: 0.5,
+        ..Default::default()
+    };
+    app.world.add_component(round, disc.clone());
+
+    let spot_light = app
+        .world
+        .get_component::<SpotLight3D>(spot)
+        .unwrap()
+        .clone();
+    let point = app
+        .world
+        .get_component::<PointLight3D>(lamp)
+        .unwrap()
+        .clone();
+    assert_eq!(
+        gather_lights(&app.world),
+        vec![
+            BakeLight::Directional {
+                direction: down * Vec3::Z,
+                color: Vec3::new(1.0, 0.9, 0.8),
+                illuminance: 1000.0,
+                angular_diameter: 0.5_f32.to_radians(),
+            },
+            BakeLight::Point {
+                position: Vec3::new(1.0, 2.0, 3.0),
+                color: point.color,
+                intensity: 1.0,
+                range: 10.0,
+                radius: 0.1,
+            },
+            BakeLight::Spot {
+                position: Vec3::Y,
+                direction: down * Vec3::Z,
+                color: spot_light.color,
+                intensity: luminous_intensity(100.0, 0.5_f32.cos()),
+                range: 5.0,
+                cos_inner: 0.25_f32.cos(),
+                cos_outer: 0.5_f32.cos(),
+                radius: spot_light.source_radius,
+            },
+            BakeLight::Rect {
+                center: Vec3::new(0.0, 3.0, 0.0),
+                half_u: turn * Vec3::X,
+                half_v: turn * Vec3::Y * 2.0,
+                color: rect.color,
+                luminance: rect.luminance(),
+            },
+            BakeLight::Disc {
+                center: Vec3::NEG_X,
+                normal: turn * Vec3::Z,
+                radius: 0.5,
+                color: disc.color,
+                luminance: disc.luminance(),
+            },
+        ]
+    );
+}
+
+#[test]
+fn probes_above_an_emissive_floor_see_it_below_them() {
+    let mut app = bake_app();
+    let floor = emissive_floor(&mut app, 200.0, 100.0);
+    let names = HashMap::from([(floor, "Floor".to_string())]);
+    let scene = gather_scene(&app.world, &names).unwrap();
+    assert_eq!(scene.triangle_count(), 2);
+    let volume = VolumeToBake {
+        node: Uuid::from_u128(7),
+        volume: ProbeVolume {
+            size: Vec3::ONE,
+            ..Default::default()
+        },
+        position: Vec3::new(0.0, 1.5, 0.0),
+        rotation: Quat::IDENTITY,
+    };
+    let profile = LightingBakeProfile {
+        samples: 1024,
+        bounces: 0,
+        seed: 3,
+    };
+    let baked = bake_volumes(&scene, std::slice::from_ref(&volume), &profile);
+    assert_eq!(baked.len(), 1);
+    let (node, data) = &baked[0];
+    assert_eq!(*node, Uuid::from_u128(7));
+    assert_eq!(data.counts(), [2, 2, 2]);
+    // A floor of uniform radiance L fills the lower hemisphere: a white
+    // surface facing down reflects L and one facing up reflects nothing,
+    // so L1 splits it into l0 = L / 2 and l1.y = -L / 2.
+    for index in 0..data.probe_count() {
+        let probe = data.sample(index).unwrap();
+        let tolerance = Vec3::splat(5.0);
+        assert!(
+            (probe.l0 - Vec3::splat(50.0)).abs().cmplt(tolerance).all(),
+            "{probe:?}"
+        );
+        assert!(
+            (probe.l1[1] + Vec3::splat(50.0))
+                .abs()
+                .cmplt(tolerance)
+                .all(),
+            "{probe:?}"
+        );
+        for side in [probe.l1[0], probe.l1[2]] {
+            assert!(side.abs().cmplt(tolerance).all(), "{probe:?}");
+        }
+    }
+    // The same profile bakes the same probes.
+    assert_eq!(bake_volumes(&scene, &[volume], &profile), baked);
+}
+
+#[test]
+fn a_renderer_whose_mesh_is_not_imported_stops_the_bake() {
+    let mut app = bake_app();
+    let floor = emissive_floor(&mut app, 1.0, 1.0);
+    app.world.add_component(
+        floor,
+        MeshFilter3D {
+            mesh: Handle::new(AssetId::new()),
+            lod_meshes: Vec::new(),
+        },
+    );
+    let names = HashMap::from([(floor, "Floor".to_string())]);
+    match gather_scene(&app.world, &names) {
+        Err(SceneBakeError::MissingMesh { node }) => assert_eq!(node, "Floor"),
+        other => panic!("expected a missing mesh, got {other:?}"),
+    }
+}
+
+#[test]
+fn materials_bake_as_their_base_colour_and_emission() {
+    let mut store = MaterialStore::new();
+    let metal = MaterialId(AssetId::new());
+    store.insert(
+        metal,
+        PbrMaterial {
+            base_color: [0.8, 0.4, 2.0, 1.0],
+            metallic: 0.75,
+            emissive_color: [1.0, 0.5, 0.0],
+            emissive_strength: 4.0,
+            ..Default::default()
+        },
+    );
+    let baked = gather::bake_material(Some(&store), metal);
+    assert_eq!(baked.albedo, Vec3::new(0.2, 0.1, 0.25));
+    assert_eq!(baked.emission, Vec3::new(4.0, 2.0, 0.0));
+    assert!(!baked.two_sided);
+    let missing = gather::bake_material(Some(&store), MaterialId(AssetId::new()));
+    assert_eq!(missing, BakeMaterial::diffuse(Vec3::ONE));
+}
+
+#[test]
+fn a_saved_scene_bakes_its_enabled_volumes_beside_it() {
+    let project = tempfile::tempdir().unwrap();
+    let scene = project.path().join("scenes/room.acacia");
+    std::fs::create_dir_all(scene.parent().unwrap()).unwrap();
+    std::fs::write(&scene, SCENE).unwrap();
+    let profile = LightingBakeProfile {
+        samples: 4,
+        ..Default::default()
+    };
+    let bake = bake_scene_lighting(project.path(), &scene, &profile).unwrap();
+    assert_eq!(bake.warnings, Vec::<String>::new());
+    assert_eq!(bake.volumes.len(), 1);
+    let volume = &bake.volumes[0];
+    let node = Uuid::from_u128(0x10);
+    assert_eq!(volume.node, node);
+    assert_eq!(volume.path, ProbeVolumeData::baked_path(&scene, node));
+    assert_eq!(volume.data.counts(), [3, 2, 2]);
+    // Nothing in the scene reflects the sun, and the environment is black.
+    for index in 0..volume.data.probe_count() {
+        let probe = volume.data.sample(index).unwrap();
+        assert_eq!(probe.l0, Vec3::ZERO);
+        assert_eq!(probe.l1, [Vec3::ZERO; 3]);
+        assert_eq!(probe.validity, 1.0);
+    }
+    bake.write().unwrap();
+    let written = std::fs::read(&volume.path).unwrap();
+    assert_eq!(ProbeVolumeData::decode(&written).unwrap(), volume.data);
+
+    let none = LightingBakeProfile {
+        samples: 0,
+        ..Default::default()
+    };
+    assert!(matches!(
+        bake_scene_lighting(project.path(), &scene, &none),
+        Err(SceneBakeError::InvalidProfile)
+    ));
+    let absent = project.path().join("scenes/absent.acacia");
+    assert!(matches!(
+        bake_scene_lighting(project.path(), &absent, &profile),
+        Err(SceneBakeError::Read { path, .. }) if path == absent
+    ));
+}

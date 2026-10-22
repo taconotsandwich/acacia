@@ -118,20 +118,12 @@ pub(super) fn exists(
                 .get_component::<acacia_light3d::ReflectionProbe>(entity)
                 .is_some()
         ),
-        76 => gated_component_exists!(
-            76,
-            feature = "acacia-terrain3d",
-            acacia_terrain::Terrain3D,
+        71 => gated_component_exists!(
+            71,
+            feature = "acacia-rendering3d",
+            acacia_light3d::ProbeVolume,
             world
-                .get_component::<acacia_terrain::Terrain3D>(entity)
-                .is_some()
-        ),
-        77 => gated_component_exists!(
-            77,
-            feature = "acacia-terrain3d",
-            acacia_terrain::TerrainStreamingSource,
-            world
-                .get_component::<acacia_terrain::TerrainStreamingSource>(entity)
+                .get_component::<acacia_light3d::ProbeVolume>(entity)
                 .is_some()
         ),
         _ => None,

@@ -20,6 +20,7 @@ acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-build = { path = "../acacia-build", optional = true }
 acacia-project = { path = "../acacia-project" }
 acacia-import-cli = { path = "../acacia-import-cli", optional = true }
+acacia-lightbake = { path = "../acacia-lightbake", features = ["scene"], optional = true }
 acacia-editor-cli = { path = "../acacia-editor-cli", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 acacia-pkg = { path = "../acacia-pkg" }
@@ -44,10 +45,11 @@ libc = "=0.2.189"
 
 [features]
 test = ["dep:acacia-test", "dep:acacia-test-runner", "dep:serde", "dep:serde_json", "dep:ctrlc", "acacia-test-runner/build"]
-default = ["build", "run", "test"]
-full = ["build", "run", "import", "editor", "test"]
+default = ["build", "run", "test", "lighting"]
+full = ["build", "run", "import", "editor", "test", "lighting"]
 build = ["dep:acacia-build"]
 run = ["build", "dep:acacia-run"]
 import = ["dep:acacia-import-cli"]
 editor = ["dep:acacia-editor-cli"]
+lighting = ["dep:acacia-lightbake"]
 dotnet-sdk-acceptance = ["acacia-build/dotnet-sdk-acceptance"]

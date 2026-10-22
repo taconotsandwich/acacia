@@ -3,8 +3,8 @@ source: crates/acacia-editor/tests/integration/ux_snapshots.rs
 expression: value
 ---
 {
-  "describedRouteCount": 171,
-  "registeredRouteCount": 171,
+  "describedRouteCount": 170,
+  "registeredRouteCount": 170,
   "replay": {
     "entryCount": 7,
     "formatVersion": 1,
@@ -474,40 +474,6 @@ expression: value
         }
       ],
       "result": "object: { polygonCount, vertexCount, boundsMin, boundsMax }",
-      "surfaces": [
-        "host"
-      ]
-    },
-    {
-      "api": "Acacia.Editor.Authoring.Lighting.BakeProbes",
-      "arguments": [
-        {
-          "name": "probes",
-          "required": true,
-          "type": "list<[f64;3]>"
-        },
-        {
-          "name": "ambient",
-          "required": false,
-          "type": "[f64;3]"
-        },
-        {
-          "name": "directionalLights",
-          "required": false,
-          "type": "list<object>"
-        },
-        {
-          "name": "pointLights",
-          "required": false,
-          "type": "list<object>"
-        }
-      ],
-      "kind": "query",
-      "refresh": [],
-      "requirements": [
-        "acacia-rendering3d"
-      ],
-      "result": "list of { position: [x,y,z], irradiance: [r,g,b] }",
       "surfaces": [
         "host"
       ]

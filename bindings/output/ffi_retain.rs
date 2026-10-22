@@ -1366,6 +1366,12 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_polygon_collider_2d_get_vertices();
         #[cfg(feature = "acacia-physics2d")]
         fn acacia_polygon_collider_2d_set();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_probe_volume_data_bytes();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_probe_volume_get();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_probe_volume_set();
         fn acacia_profiler_begin_scope();
         fn acacia_profiler_end_scope();
         #[cfg(feature = "acacia-rendering3d")]
@@ -3397,6 +3403,12 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_polygon_collider_2d_get_vertices as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_polygon_collider_2d_set as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_probe_volume_data_bytes as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_probe_volume_get as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_probe_volume_set as *const () as usize);
     black_box(acacia_profiler_begin_scope as *const () as usize);
     black_box(acacia_profiler_end_scope as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]

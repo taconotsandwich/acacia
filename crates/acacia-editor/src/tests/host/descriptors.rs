@@ -89,8 +89,8 @@ fn describe_route_accepts_only_the_canonical_api_argument() {
 #[test]
 fn registry_has_one_spec_per_route_and_expected_surface_distribution() {
     let specs = route_specs().collect::<Vec<_>>();
-    assert_eq!(route_count(), 171);
-    assert_eq!(specs.len(), 171);
+    assert_eq!(route_count(), 170);
+    assert_eq!(specs.len(), 170);
 
     let apis = specs.iter().map(|spec| spec.api).collect::<BTreeSet<_>>();
     assert_eq!(apis.len(), specs.len());
@@ -110,7 +110,7 @@ fn registry_has_one_spec_per_route_and_expected_surface_distribution() {
         .iter()
         .filter(|spec| matches!(spec.binding, RouteBinding::Override { .. }))
         .count();
-    assert_eq!((host_only, live_only, overrides), (159, 10, 2));
+    assert_eq!((host_only, live_only, overrides), (158, 10, 2));
 
     assert!(matches!(
         route_spec(api::BUILD_BUILD_SCRIPTS).unwrap().binding,
@@ -402,11 +402,8 @@ fn render_route_args_are_split_from_common_host_args() {
     let render_route_args_src = include_str!("../../host/route_args/render.rs");
     assert!(route_args_src.contains("#[path = \"route_args/render.rs\"]\nmod render;"));
     for helper in [
-        "pub(crate) fn host_vec3(",
         "pub(crate) fn host_vec4(",
         "pub(crate) fn optional_color_arg(",
-        "pub(crate) fn parse_bake_directional_lights(",
-        "pub(crate) fn parse_bake_point_lights(",
     ] {
         assert!(!route_args_src.contains(helper));
         assert!(render_route_args_src.contains(helper));
@@ -454,39 +451,4 @@ fn shader_graph_compile_route_accepts_graph_color_vector_args() {
             .with_argument("output", EditorHostValue::F64(1.0)),
     );
     assert!(response.is_success(), "{response:?}");
-}
-
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-#[test]
-fn lighting_bake_route_accepts_render3d_vector_and_light_args() {
-    fn vec3(values: [f64; 3]) -> EditorHostValue {
-        EditorHostValue::List(values.into_iter().map(EditorHostValue::F64).collect())
-    }
-    let mut host = EditorFixture::new();
-    let response = host.dispatch(
-        EditorHostRequest::new(api::AUTHORING_LIGHTING_BAKE_PROBES)
-            .with_argument("probes", EditorHostValue::List(vec![vec3([0.0, 1.0, 0.0])]))
-            .with_argument("ambient", vec3([0.1, 0.2, 0.3]))
-            .with_argument(
-                "directionalLights",
-                EditorHostValue::List(vec![object([
-                    ("color", vec3([1.0, 0.9, 0.8])),
-                    ("intensity", EditorHostValue::F64(0.5)),
-                ])]),
-            )
-            .with_argument(
-                "pointLights",
-                EditorHostValue::List(vec![object([
-                    ("position", vec3([0.0, 2.0, 0.0])),
-                    ("color", vec3([0.3, 0.4, 0.5])),
-                    ("intensity", EditorHostValue::F64(1.0)),
-                    ("range", EditorHostValue::F64(4.0)),
-                ])]),
-            ),
-    );
-    assert!(response.is_success(), "{response:?}");
-    let Some(EditorHostValue::List(samples)) = response.value else {
-        panic!("expected baked probe samples");
-    };
-    assert_eq!(samples.len(), 1);
 }

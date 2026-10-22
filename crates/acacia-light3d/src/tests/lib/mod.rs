@@ -115,6 +115,12 @@ fn light3d_plugin_registers_components_and_node_descriptors() {
     assert!(registry.get_by_name("RectLight").is_some());
     assert!(registry.get_by_name("DiscLight").is_some());
     assert!(registry.get_by_name("ReflectionProbe").is_some());
+    assert!(registry.get_by_name("ProbeVolume").is_some());
+    assert!(app
+        .world
+        .component_registry()
+        .iter()
+        .any(|info| info.name == "ProbeVolume"));
 }
 #[test]
 fn reflection_probe_data_round_trips_and_is_keyed_by_scene_and_node() {

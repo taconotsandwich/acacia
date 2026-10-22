@@ -1,3 +1,5 @@
+#[cfg(feature = "lighting")]
+pub mod bake_lighting;
 pub mod error;
 pub mod manifest;
 pub mod merge_tool;

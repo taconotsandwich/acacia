@@ -52,6 +52,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
             acacia_light3d::node_descriptors::register_directional_light_descriptor(registry);
             acacia_light3d::node_descriptors::register_point_light_descriptor(registry);
             acacia_light3d::node_descriptors::register_spot_light_descriptor(registry);
+            acacia_light3d::register_probe_volume_descriptor(registry);
         },
     );
 

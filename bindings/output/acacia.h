@@ -85,6 +85,7 @@ typedef struct acacia_physics_query_ffi acacia_physics_query_ffi;
 typedef struct acacia_raycast_hit_ffi acacia_raycast_hit_ffi;
 typedef struct acacia_physics_query2_d_ffi acacia_physics_query2_d_ffi;
 typedef struct acacia_raycast_hit2_d_ffi acacia_raycast_hit2_d_ffi;
+typedef struct acacia_probe_volume acacia_probe_volume;
 typedef struct acacia_reflection_probe acacia_reflection_probe;
 typedef struct acacia_b_vec3 acacia_b_vec3;
 typedef struct acacia_rigidbody3_d acacia_rigidbody3_d;
@@ -210,6 +211,9 @@ typedef enum acacia_texture_mode {
 struct acacia_mesh_filter {
     acacia_asset_ref_t mesh;
 };
+
+typedef uint8_t acacia_probe_volume_mode;
+#define ACACIA_PROBE_VOLUME_MODE_BAKED 0
 
 typedef uint8_t acacia_reflection_probe_mode;
 #define ACACIA_REFLECTION_PROBE_MODE_BAKED 0
@@ -862,6 +866,16 @@ struct acacia_particle_parameter_value {
     float w;
     int32_t int_value;
     uint8_t kind;
+};
+
+struct acacia_probe_volume {
+    acacia_probe_volume_mode mode;
+    float size_x;
+    float size_y;
+    float size_z;
+    float spacing;
+    float blend_distance;
+    int32_t priority;
 };
 
 struct acacia_reflection_probe {
@@ -2211,6 +2225,9 @@ int32_t acacia_physics_2d_overlap_box(uint32_t world_id, acacia_vec2 center, flo
 int32_t acacia_physics_2d_point_inside(uint32_t world_id, acacia_vec2 point, acacia_physics_query2_d_ffi query, acacia_entity* out_buf, int32_t buf_len);
 acacia_status_code acacia_physics_debug_set_enabled(uint8_t enabled);
 acacia_status_code acacia_physics_debug_set_flags(uint32_t flags);
+acacia_status_code acacia_probe_volume_get(acacia_entity entity, acacia_probe_volume* out);
+acacia_status_code acacia_probe_volume_set(acacia_entity entity, const acacia_probe_volume* data);
+int32_t acacia_probe_volume_data_bytes(uint64_t handle, uint8_t* out_ptr, int32_t out_len);
 acacia_status_code acacia_profiler_begin_scope(const uint8_t* name_ptr, uint32_t name_len);
 acacia_status_code acacia_profiler_end_scope(void);
 acacia_status_code acacia_reflection_probe_get(acacia_entity entity, acacia_reflection_probe* out);

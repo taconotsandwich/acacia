@@ -48,6 +48,45 @@ fn package_override_path_subcommand_parses() {
     ));
 }
 
+#[cfg(feature = "lighting")]
+#[test]
+fn bake_lighting_subcommand_parses_the_scene_project_and_profile() {
+    use std::path::Path;
+
+    let cli = Cli::try_parse_from(["acacia", "bake-lighting", "scenes/room.acacia"])
+        .expect("bake-lighting should parse");
+    let Commands::BakeLighting {
+        scene,
+        project,
+        profile,
+    } = cli.command
+    else {
+        panic!("expected bake-lighting");
+    };
+    assert_eq!(scene, Path::new("scenes/room.acacia"));
+    assert_eq!(project, Path::new("."));
+    assert_eq!(profile, None);
+
+    let cli = Cli::try_parse_from([
+        "acacia",
+        "bake-lighting",
+        "room.acacia",
+        "--project",
+        "game",
+        "--profile",
+        "fast.acaciadata",
+    ])
+    .expect("bake-lighting should parse its options");
+    let Commands::BakeLighting {
+        project, profile, ..
+    } = cli.command
+    else {
+        panic!("expected bake-lighting");
+    };
+    assert_eq!(project, Path::new("game"));
+    assert_eq!(profile.as_deref(), Some(Path::new("fast.acaciadata")));
+}
+
 #[cfg(feature = "import")]
 #[test]
 fn import_model_subcommand_parses() {

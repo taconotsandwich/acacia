@@ -215,6 +215,23 @@ enum Commands {
         publish_baseline: bool,
     },
 
+    /// Bake the light probes of a scene's probe volumes into
+    /// `<scene>.lighting.acaciadata`. Import the project first.
+    #[cfg(feature = "lighting")]
+    BakeLighting {
+        /// The scene's `.acacia` node file.
+        scene: PathBuf,
+
+        /// Path to the project directory.
+        #[arg(long, default_value = ".")]
+        project: PathBuf,
+
+        /// A `LightingBakeProfile` `.acaciadata` file. Defaults to 256
+        /// samples and 3 bounces.
+        #[arg(long)]
+        profile: Option<PathBuf>,
+    },
+
     /// Manage package dependencies.
     Pkg {
         #[command(subcommand)]
@@ -552,6 +569,13 @@ fn main() {
                     );
                 }
             }),
+
+        #[cfg(feature = "lighting")]
+        Commands::BakeLighting {
+            scene,
+            project,
+            profile,
+        } => acacia_cli::bake_lighting::cmd_bake_lighting(&project, &scene, profile.as_deref()),
 
         Commands::Pkg { action } => match action {
             PkgAction::Add {

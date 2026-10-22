@@ -36,6 +36,7 @@ fn authoring_registry_resolves_authorable_component_names() {
         "Tags",
         "Camera3D",
         "MeshRenderer3D",
+        "ProbeVolume",
         "Camera2D",
         "SpriteRenderer",
         "Animator2D",

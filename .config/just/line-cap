@@ -17,7 +17,8 @@ git ls-files -z --cached --others --exclude-standard | tr '\0' '\n' | sort -u |
     while IFS= read -r path; do
         case $path in
         third_party/* | bindings/output/acacia.h | bindings/output/ffi_retain.rs | \
-            bindings/output/ffi_types.rs | dotnet/Acacia/Engine/FfiTypes.g.cs | \
+            bindings/output/ffi_types.rs | bindings/output/layout_assertions.rs | \
+            dotnet/Acacia/Engine/FfiTypes.g.cs | \
             dotnet/Acacia/Engine/NativeMethods.g.cs | dotnet/Acacia/Engine/UI/UiAbi.g.cs)
             continue ;;
         justfile | */justfile | Justfile | */Justfile | pre-commit | */pre-commit) ;;
