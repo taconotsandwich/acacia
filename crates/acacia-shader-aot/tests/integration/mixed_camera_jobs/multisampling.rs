@@ -10,10 +10,7 @@ use super::{glowing_blue, world_space_pixels, Extra, Pixel};
 /// Screen space reflections, which composite over "hdr" after the deferred
 /// lighting.
 const SSR: Extra = Extra {
-    registries: &[(
-        "acacia-post/post3d",
-        acacia_post::shader_registry::POST3D_VARIANT_SETS,
-    )],
+    registries: &[],
     setup: add_ssr,
 };
 

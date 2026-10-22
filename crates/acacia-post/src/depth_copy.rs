@@ -1,5 +1,4 @@
-//! Depth copy compute pass: extracts NDC depth from the GBuffer's emissive.a
-//! into a standalone R32Float texture suitable for sampling in later passes.
+//! Copy the scene depth into a full-precision R32Float texture for sampling.
 
 use acacia_ecs::World;
 use acacia_gpu::api::{
@@ -11,12 +10,8 @@ use acacia_gpu::{ShaderStages, StorageTextureAccess, TextureFormat};
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 
-/// Extracts NDC depth from `emissive.a` into a sampable `R32Float` texture.
-///
-/// The GBuffer's emissive texture packs NDC depth in its alpha channel. This
-/// compute pass copies that depth into a dedicated `depth_linear` texture so
-/// downstream effects (HiZ, SSAO, SSR) can sample depth without binding the
-/// full emissive target.
+/// Copies NDC depth from the scene depth attachment into `depth_linear`.
+/// The graph resolves multisampled depth before the pass samples it.
 pub struct DepthCopyFeature;
 
 impl RenderFeature for DepthCopyFeature {
@@ -24,8 +19,7 @@ impl RenderFeature for DepthCopyFeature {
         "acacia::depth_copy"
     }
 
-    // It copies the depth the G-buffer packs into `emissive`, which only the
-    // deferred path writes.
+    // The deferred pipeline exposes its G-buffer depth through this pass.
     fn rendering_paths(&self) -> RenderingPaths {
         RenderingPaths::only(RenderingPath::Deferred)
     }
@@ -35,11 +29,11 @@ impl RenderFeature for DepthCopyFeature {
     }
 
     fn description(&self) -> &str {
-        "Extracts NDC depth from emissive.a into a sampable R32Float texture"
+        "Copies scene depth into a full-precision R32Float texture"
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color("emissive".into())]
+        vec![PipelineSlot::Depth("depth".into())]
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
@@ -47,34 +41,42 @@ impl RenderFeature for DepthCopyFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
+        if graph.has_resource("depth_linear") {
+            return;
+        }
         let vp_width = graph.viewport_width();
         let vp_height = graph.viewport_height();
         let shader_package = crate::shader_package::fixed(world, "depth_copy");
 
         graph.add_compute_pass("depth_copy", |b| {
-            b.read("emissive");
+            b.read("depth");
             b.write_color("depth_linear", TextureFormat::R32Float);
             b.set_compute_execute(move |ctx, res| {
-                let Some(&emissive_id) = res.resource_names.get("emissive") else {
-                    tracing::warn!("depth_copy: emissive resource not found");
+                let Some(&source_id) = res.resource_names.get("depth") else {
+                    tracing::warn!("depth_copy: source depth resource not found");
                     return;
                 };
                 let Some(&depth_id) = res.resource_names.get("depth_linear") else {
                     tracing::warn!("depth_copy: depth_linear resource not found");
                     return;
                 };
-                let Some(emissive_handle) = res.allocations.texture_handle(emissive_id) else {
-                    tracing::warn!("depth_copy: emissive texture handle missing");
+                let Some(source_handle) = res.allocations.texture_handle(source_id) else {
+                    tracing::warn!("depth_copy: source depth texture handle missing");
                     return;
                 };
                 let Some(depth_handle) = res.allocations.texture_handle(depth_id) else {
                     tracing::warn!("depth_copy: depth_linear texture handle missing");
                     return;
                 };
-                let Ok(emissive_view) = res.textures.view(emissive_handle) else {
-                    tracing::warn!("depth_copy: emissive texture view failed");
+                let Ok(source_texture) = res.textures.texture(source_handle) else {
+                    tracing::warn!("depth_copy: source depth texture missing");
                     return;
                 };
+                let source_view =
+                    source_texture.create_view(&acacia_gpu::api::TextureViewDescriptor {
+                        aspect: acacia_gpu::api::TextureAspect::DepthOnly,
+                        ..Default::default()
+                    });
                 let Ok(depth_view) = res.textures.view(depth_handle) else {
                     tracing::warn!("depth_copy: depth_linear texture view failed");
                     return;
@@ -93,7 +95,7 @@ impl RenderFeature for DepthCopyFeature {
                                     binding: 0,
                                     visibility: ShaderStages::COMPUTE,
                                     ty: BindingType::Texture {
-                                        sample_type: TextureSampleType::Float { filterable: false },
+                                        sample_type: TextureSampleType::Depth,
                                         view_dimension: TextureViewDimension::D2,
                                         multisampled: false,
                                     },
@@ -121,7 +123,7 @@ impl RenderFeature for DepthCopyFeature {
                     entries: &[
                         BindGroupEntry {
                             binding: 0,
-                            resource: BindingResource::TextureView(emissive_view),
+                            resource: BindingResource::TextureView(&source_view),
                         },
                         BindGroupEntry {
                             binding: 1,

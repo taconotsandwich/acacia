@@ -19,10 +19,7 @@ use super::{fill_green, loaded, pixel, render, world_space_app, Extra};
 
 /// Deferred decals, and the depth copy they project from.
 const DECALS: Extra = Extra {
-    registries: &[(
-        "acacia-post/post3d",
-        acacia_post::shader_registry::POST3D_VARIANT_SETS,
-    )],
+    registries: &[],
     setup: add_decals,
 };
 

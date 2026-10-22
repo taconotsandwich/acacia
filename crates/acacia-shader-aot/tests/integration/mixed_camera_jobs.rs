@@ -23,6 +23,7 @@ use acacia_tilemap::TilemapRenderPlugin;
 use glam::{Quat, Vec2, Vec3};
 
 mod decals;
+mod depth_precision;
 mod emissive;
 mod lighting;
 mod multisampling;
@@ -93,6 +94,10 @@ pub(super) fn composed_mixed_app(
         (
             "acacia-post",
             acacia_post::shader_registry::SHARED_VARIANT_SETS,
+        ),
+        (
+            "acacia-post/post3d",
+            acacia_post::shader_registry::POST3D_VARIANT_SETS,
         ),
         ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
     ]

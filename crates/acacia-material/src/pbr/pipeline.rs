@@ -269,7 +269,7 @@ impl PbrPipelineRes {
                             blend: None,
                             write_mask: acacia_gpu::api::ColorWrites::ALL,
                         }),
-                        // emissive (alpha packs NDC depth for world pos reconstruction)
+                        // Emissive color.
                         Some(acacia_gpu::api::ColorTargetState {
                             format: acacia_gpu::api::TextureFormat::Rgba16Float,
                             blend: None,

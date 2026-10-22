@@ -1,5 +1,7 @@
 use super::*;
 
+mod gbuffer;
+
 /// GPU-side uniform for IBL parameters. Mirrors the WGSL `IblParams`
 /// struct declared in `shaders/pbr/lighting.wgsl` under `HAS_IBL`.
 #[repr(C)]
@@ -55,6 +57,9 @@ impl RenderFeature for DeferredLightingFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
+        if !graph.has_resource("depth_linear") {
+            acacia_post::DepthCopyFeature.build(graph, world);
+        }
         let hdr_format = world
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)
@@ -66,6 +71,7 @@ impl RenderFeature for DeferredLightingFeature {
             b.read("normal");
             b.read("metallic_roughness");
             b.read("emissive");
+            b.read("depth_linear");
             // Shade only the pixels the gbuffer pass drew. The rest of `hdr`
             // keeps this pass's clear, the camera's clear colour: the gbuffer
             // holds that same clear there, not a surface to light.
@@ -152,45 +158,6 @@ impl RenderFeature for DeferredLightingFeature {
                     return;
                 };
 
-                let Some(&albedo_id) = res.resource_names.get("albedo") else {
-                    return;
-                };
-                let Some(&normal_id) = res.resource_names.get("normal") else {
-                    return;
-                };
-                let Some(&mr_id) = res.resource_names.get("metallic_roughness") else {
-                    return;
-                };
-                let Some(&emissive_id) = res.resource_names.get("emissive") else {
-                    return;
-                };
-
-                let Some(albedo_handle) = res.allocations.texture_handle(albedo_id) else {
-                    return;
-                };
-                let Some(normal_handle) = res.allocations.texture_handle(normal_id) else {
-                    return;
-                };
-                let Some(mr_handle) = res.allocations.texture_handle(mr_id) else {
-                    return;
-                };
-                let Some(emissive_handle) = res.allocations.texture_handle(emissive_id) else {
-                    return;
-                };
-
-                let Ok(albedo_view) = res.textures.view(albedo_handle) else {
-                    return;
-                };
-                let Ok(normal_view) = res.textures.view(normal_handle) else {
-                    return;
-                };
-                let Ok(mr_view) = res.textures.view(mr_handle) else {
-                    return;
-                };
-                let Ok(emissive_view) = res.textures.view(emissive_handle) else {
-                    return;
-                };
-
                 // Resolve shadow atlas texture view only when this graph pass
                 // declared a shadow read. The no-shadow pipeline has no shadow bindings at group 2.
                 let shadow_atlas_view = if has_shadow_atlas {
@@ -269,48 +236,8 @@ impl RenderFeature for DeferredLightingFeature {
                     None
                 };
 
-                let Ok(sampler) = res.gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
-                    label: Some("gbuffer_sampler"),
-                    mag_filter: acacia_gpu::api::FilterMode::Nearest,
-                    min_filter: acacia_gpu::api::FilterMode::Nearest,
-                    ..Default::default()
-                }) else {
-                    tracing::warn!("deferred_lighting: gbuffer sampler creation failed");
-                    return;
-                };
-
-                let Ok(gbuffer_bg) = res
-                    .gpu
-
-                    .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                        label: Some("gbuffer_textures"),
-                        layout: &pipeline_res.gbuffer_bg_layout,
-                        entries: &[
-                            acacia_gpu::api::BindGroupEntry {
-                                binding: 0,
-                                resource: acacia_gpu::api::BindingResource::TextureView(albedo_view),
-                            },
-                            acacia_gpu::api::BindGroupEntry {
-                                binding: 1,
-                                resource: acacia_gpu::api::BindingResource::TextureView(normal_view),
-                            },
-                            acacia_gpu::api::BindGroupEntry {
-                                binding: 2,
-                                resource: acacia_gpu::api::BindingResource::TextureView(mr_view),
-                            },
-                            // binding 3: emissive (alpha packs NDC depth for world pos reconstruction)
-                            acacia_gpu::api::BindGroupEntry {
-                                binding: 3,
-                                resource: acacia_gpu::api::BindingResource::TextureView(emissive_view),
-                            },
-                            acacia_gpu::api::BindGroupEntry {
-                                binding: 4,
-                                resource: acacia_gpu::api::BindingResource::Sampler(&sampler),
-                            },
-                        ],
-                    })
-                else {
-                    tracing::warn!("deferred_lighting: gbuffer bind group creation failed");
+                let Some(gbuffer_bg) = gbuffer::bind(res, &pipeline_res.gbuffer_bg_layout) else {
+                    tracing::warn!("deferred_lighting: G-buffer binding failed");
                     return;
                 };
 

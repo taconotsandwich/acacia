@@ -93,13 +93,26 @@ impl DeferredLightingPipelineRes {
                         },
                         count: None,
                     },
-                    // binding 3: emissive gbuffer texture (alpha packs NDC depth)
+                    // binding 3: emissive G-buffer texture
                     acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 3,
                         visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
                         ty: acacia_gpu::api::BindingType::Texture {
                             sample_type: acacia_gpu::api::TextureSampleType::Float {
                                 filterable: true,
+                            },
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
+                    },
+                    // Full-precision NDC depth, copied from the depth attachment.
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 9,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: false,
                             },
                             view_dimension: acacia_gpu::api::TextureViewDimension::D2,
                             multisampled: false,
