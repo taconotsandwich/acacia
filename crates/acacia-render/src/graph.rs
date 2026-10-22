@@ -60,6 +60,7 @@ pub struct RenderGraph {
     pub(crate) native_output_rect: (u32, u32, u32, u32),
     pub(crate) sample_count: u32,
     pub(crate) color_clear: Option<Color>,
+    pub(crate) owned_color_clear: Option<Color>,
     /// Imported textures load instead of clearing.
     pub(crate) loads_imported_color: bool,
     pub(crate) clear_depth: bool,
@@ -94,6 +95,7 @@ impl RenderGraph {
             native_output_rect: (0, 0, viewport_width, viewport_height),
             sample_count: 1,
             color_clear: Some(Color::BLACK),
+            owned_color_clear: None,
             loads_imported_color: false,
             clear_depth: true,
             frame_scoped: false,

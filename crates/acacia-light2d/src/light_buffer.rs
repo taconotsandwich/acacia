@@ -1,7 +1,7 @@
 use acacia_ecs::Resource;
 use acacia_gpu::api::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, ShaderStages,
+    BindGroupLayoutEntry, BindingType, Buffer, BufferBindingType, BufferUsages, ShaderStages,
 };
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer};
 use bytemuck::Zeroable;
@@ -32,15 +32,18 @@ pub const LIGHT_2D_TYPE_DIRECTIONAL: f32 = 1.0;
 pub const LIGHT_2D_TYPE_POINT: f32 = 2.0;
 
 /// ECS resource streaming the 2D light array to the GPU, with the bind group
-/// the light pass reads it through.
+/// the light pass reads it through and the buffer other passes bind it from.
 ///
 /// Bind group layout is group 1, binding 0, FRAGMENT-visible storage buffer,
 /// mirroring `LightBuffer3D` at `crates/acacia-material/src/light_buffer.rs:44-107`.
 pub struct LightBuffer2D {
     lights: StreamedBuffer,
     layout: BindGroupLayout,
-    /// The bind group of the copy this frame's lights went to.
-    bind_group: Option<BindGroup>,
+    /// The bind group made for each copy of `lights`, by copy index, with the
+    /// generation of the copy it binds.
+    bind_groups: Vec<Option<(u64, BindGroup)>>,
+    /// The copy this frame's lights went to, and its bind group.
+    current: Option<(Buffer, BindGroup)>,
     pub count: u32,
 }
 
@@ -64,7 +67,8 @@ impl LightBuffer2D {
         Ok(Self {
             lights: StreamedBuffer::new("light2d_buffer", BufferUsages::STORAGE),
             layout,
-            bind_group: None,
+            bind_groups: Vec::new(),
+            current: None,
             count: 0,
         })
     }
@@ -77,7 +81,13 @@ impl LightBuffer2D {
     /// The bind group of the lights the last upload streamed, unless it
     /// failed.
     pub fn bind_group(&self) -> Option<&BindGroup> {
-        self.bind_group.as_ref()
+        self.current.as_ref().map(|(_, bind_group)| bind_group)
+    }
+
+    /// The buffer of the lights the last upload streamed, unless it failed,
+    /// for a pass that binds them through a layout of its own.
+    pub fn buffer(&self) -> Option<&Buffer> {
+        self.current.as_ref().map(|(buffer, _)| buffer)
     }
 
     /// Streams 2D light data to the GPU, writing nothing when the copy this
@@ -100,19 +110,28 @@ impl LightBuffer2D {
             bytes.extend_from_slice(bytemuck::cast_slice(lights));
         }
 
-        let layout = &self.layout;
-        let streamed = self.lights.upload_bound(gpu, &bytes, |buffer| {
-            gpu.create_bind_group(&BindGroupDescriptor {
-                label: Some("light2d_buffer"),
-                layout,
-                entries: &[BindGroupEntry {
-                    binding: 0,
-                    resource: buffer.as_entire_binding(),
-                }],
-            })
-        });
-        self.bind_group = streamed.as_ref().ok().cloned();
-        streamed.map(|_| ())
+        self.current = None;
+        let (buffer, index, generation) = self.lights.upload_indexed(gpu, &bytes)?;
+        if self.bind_groups.len() <= index {
+            self.bind_groups.resize(index + 1, None);
+        }
+        let bind_group = match &self.bind_groups[index] {
+            Some((bound, bind_group)) if *bound == generation => bind_group.clone(),
+            _ => {
+                let bind_group = gpu.create_bind_group(&BindGroupDescriptor {
+                    label: Some("light2d_buffer"),
+                    layout: &self.layout,
+                    entries: &[BindGroupEntry {
+                        binding: 0,
+                        resource: buffer.as_entire_binding(),
+                    }],
+                })?;
+                self.bind_groups[index] = Some((generation, bind_group.clone()));
+                bind_group
+            }
+        };
+        self.current = Some((buffer, bind_group));
+        Ok(())
     }
 }
 

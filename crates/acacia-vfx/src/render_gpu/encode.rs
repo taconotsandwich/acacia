@@ -261,7 +261,7 @@ fn encode_pool_sort(
     pool: &PoolSlot,
     offsets: &[u32],
 ) {
-    let Some(group) = pool.groups.as_ref().and_then(|groups| groups.sort.as_ref()) else {
+    let Some(group) = pool.groups().and_then(|groups| groups.sort.as_ref()) else {
         return;
     };
     let Some((&keys, passes)) = offsets.split_first() else {

@@ -179,6 +179,17 @@ impl TerrainRenderResources {
         })
     }
 
+    /// Streams `uniform` as this frame's view and binds the copy it lands
+    /// in.
+    pub(crate) fn stream_view(
+        &mut self,
+        gpu: &GpuDevice,
+        uniform: &ViewUniform,
+    ) -> Result<(), GpuError> {
+        self.view_bind_group = stream_view_uniform(gpu, &self.view, &self.view_bgl, uniform)?;
+        Ok(())
+    }
+
     /// True when the cached pipelines match the depth format and sample
     /// count of `settings`. The lazy-init system uses this to detect a
     /// stale cache after a runtime `RenderTargetSettings` change (MSAA

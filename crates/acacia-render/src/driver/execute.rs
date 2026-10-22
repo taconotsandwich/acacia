@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn graph(graph: &mut RenderGraph, world: &mut World) -> Result<(), String> {
+pub(crate) fn graph(graph: &mut RenderGraph, world: &mut World) -> Result<(), String> {
     if world.get_resource::<TextureStore>().is_none()
         || world.get_resource::<BufferStore>().is_none()
         || world.get_resource::<BufferPool>().is_none()

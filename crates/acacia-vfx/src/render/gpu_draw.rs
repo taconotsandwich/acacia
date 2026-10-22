@@ -7,7 +7,9 @@
 /// program and its curve texture.
 ///
 /// `render_gpu` builds each pool's draw bind group against a layout from
-/// this function. The renderer reuses that layout when it builds draw pipelines.
+/// this function, and the draw pipelines are built from that same layout: a
+/// bind group binds only to pipelines built from the layout it was created
+/// from, not to ones built from an equal copy.
 pub(crate) fn gpu_emitter_bind_group_layout(
     gpu: &GpuDevice,
 ) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
@@ -58,8 +60,8 @@ pub(crate) struct GpuDrawPipelines {
 }
 
 impl GpuDrawPipelines {
-    /// `emitter_bgl` is the `@group(3)` layout every pool's draw bind group
-    /// was created from.
+    /// `emitter_layout` is the `@group(3)` layout every pool's draw bind
+    /// group was created from.
     fn new(
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
@@ -199,8 +201,15 @@ fn stage_gpu_draws(world: &World, scratch: &mut VfxInstancePrepScratch, view: &G
 }
 
 impl VfxRenderResources {
-    /// Build the GPU draw pipelines the first time a GPU pool draws.
-    fn ensure_gpu_pipelines(&mut self, gpu: &GpuDevice, shaders: &ShaderLibrary, emitter_layout: &acacia_gpu::api::BindGroupLayout) {
+    /// Build the GPU draw pipelines the first time a GPU pool draws, and
+    /// again when `emitter_layout`, the `@group(3)` layout the pools' bind
+    /// groups are created from, changes.
+    fn ensure_gpu_pipelines(
+        &mut self,
+        gpu: &GpuDevice,
+        shaders: &ShaderLibrary,
+        emitter_layout: &acacia_gpu::api::BindGroupLayout,
+    ) {
         let existing = match &self.gpu_pipelines {
             GpuPipelinesState::Unbuilt => None,
             GpuPipelinesState::Built(pipelines) => Some(&pipelines.emitter_layout),

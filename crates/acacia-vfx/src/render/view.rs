@@ -66,8 +66,9 @@ fn create_default_white_texture(
 // View buffer (per-frame uniform + bind group)
 // ---------------------------------------------------------------------------
 
-/// Uniform buffers for the particle passes' view-projection and basis.
-/// Rewritten for each output and recreated when their layout changes.
+/// GPU uniform buffers + bind groups for the particle passes'
+/// view-projection and basis, streamed through idle copies for each output
+/// and recreated when their layout changes.
 pub struct VfxViewBuffer {
     layout: acacia_gpu::api::BindGroupLayout,
     #[cfg(feature = "particles3d")]

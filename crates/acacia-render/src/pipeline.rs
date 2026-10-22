@@ -253,6 +253,16 @@ impl RenderPipeline {
             ));
         }
         for entry in self.active_features() {
+            if capture
+                && (!entry.feature.in_capture()
+                    || entry
+                        .feature
+                        .requires()
+                        .iter()
+                        .any(|slot| !available.contains(slot)))
+            {
+                continue;
+            }
             if entry.feature.draws_in_output(world)
                 && (once_per_frame || !entry.feature.draws_once_per_frame())
             {

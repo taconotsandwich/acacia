@@ -65,7 +65,10 @@ pub(crate) fn run_frame_passes(
         }
     }
     if graph.pass_count() > 0 {
-        execute_graph(graph, world);
+        if let Err(error) = execute_graph(graph, world) {
+            tracing::error!("render graph execution failed: {error}");
+            frame_target.record_render_failure(error);
+        }
     }
     world.insert_resource(frame_graph);
 }

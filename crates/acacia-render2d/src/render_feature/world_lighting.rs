@@ -36,7 +36,7 @@ pub(crate) fn bind(
     layout: &BindGroupLayout,
 ) -> Option<BindGroup> {
     let lights = world.get_resource::<acacia_light2d::LightBuffer2D>()?;
-    let buffer = resources.buffers.get(lights.buffer).ok()?;
+    let buffer = lights.buffer()?;
     let id = resources
         .resource_names
         .get(acacia_light2d::SHADOW_MAP_2D_NAME)?;

@@ -6,6 +6,7 @@ use acacia_gpu::{
 };
 
 mod execute;
+pub(crate) use execute::graph as execute_graph;
 
 use crate::camera::{
     scene_referred_scale, CameraViewport, CurrentRenderCamera, CurrentRenderCameraOutput,
@@ -237,12 +238,11 @@ impl RenderPipelineFrame<'_> {
         self.graph
             .set_sample_count(self.target_settings.sample_count());
         // The camera clears its own view, but a viewport that leaves part of
-        // the target to other cameras keeps the target's pixels.
-        self.graph.set_imported_color_load(!viewport_covers_target(
-            viewport,
-            output_width,
-            output_height,
-        ));
+        // the target to other cameras keeps the target's pixels. A capture
+        // renders all of its target.
+        self.graph.set_imported_color_load(
+            !output.capture && !viewport_covers_target(viewport, output_width, output_height),
+        );
         if let Some(color) = output.color_clear {
             self.graph
                 .set_clear_color(scene_referred_clear(color, output.exposure_multiplier));
@@ -274,6 +274,27 @@ impl RenderPipelineFrame<'_> {
             .map(|gpu| gpu.max_multiview_view_count())
             .unwrap_or(0);
         world.insert_resource(crate::MultiviewSupport(multiview_view_count));
+
+        let view = ViewKey {
+            camera: output.camera_entity,
+            kind: output.kind,
+            target: match output.target_texture {
+                Some(texture) => ViewTarget::Texture(texture),
+                None => ViewTarget::Frame(self.frame_target.kind),
+            },
+        };
+        let (_, _, render_width, render_height) = self.graph.viewport_rect();
+        begin_view_history(
+            world,
+            view,
+            ViewShape {
+                render_size: (render_width, render_height),
+                output_size: (viewport.width, viewport.height),
+                renderer: selected_renderer(world, output.renderer, output.kind),
+            },
+        );
+
+        crate::zones::set_output_zones(world, output.zone_point, output.zone_layers);
 
         let preparers: Vec<PrepareRenderOutput> =
             with_output_pipeline(world, output.renderer, output.kind, |pipeline| {
@@ -316,13 +337,13 @@ impl RenderPipelineFrame<'_> {
                 builder.write_color(target, format);
             });
         }
-        self.graph.set_output(self.frame_target.output_resource());
         let writes_frame = output.target_texture.is_none()
             && self
                 .graph
                 .resource_names
                 .get(self.frame_target.output_resource())
                 .is_some_and(|id| !self.graph.resources[id.0 as usize].writers.is_empty());
+        let release_scene = output.capture && crate::capture::keep_capture_source(self.graph);
         match execute::graph(self.graph, world) {
             Ok(()) if writes_frame => self.frame_target.record_rendered(),
             Ok(()) => {}
@@ -331,6 +352,13 @@ impl RenderPipelineFrame<'_> {
                 self.frame_target.record_render_failure(error);
             }
         }
+        let kept = self.graph.take_kept_textures();
+        let kept = if output.capture {
+            crate::capture::finish_capture(world, kept, output_texture, viewport, release_scene)
+        } else {
+            kept
+        };
+        keep_view_history(world, view, kept);
     }
 }
 

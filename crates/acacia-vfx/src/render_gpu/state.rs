@@ -281,10 +281,6 @@ impl GpuParticleState {
 
     /// What the render pass binds to draw `id`'s pool (`sub`: one of its
     /// sub-emitters').
-    pub(crate) fn draw_layout(&self) -> &acacia_gpu::api::BindGroupLayout {
-        &self.pipelines.layouts.draw
-    }
-
     pub(crate) fn draw_binding(
         &self,
         id: GpuEmitterId,

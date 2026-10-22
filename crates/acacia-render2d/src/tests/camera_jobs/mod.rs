@@ -359,6 +359,29 @@ fn a_camera2d_with_a_target_texture_renders_into_it() {
 }
 
 #[test]
+fn each_camera2d_output_carries_its_zone_position_and_layers() {
+    let mut world = world();
+    let position = Vec2::new(3.0, -4.0);
+    let entity = spawn_camera(
+        &mut world,
+        Camera2D {
+            zone_layers: 0b1010,
+            ..Default::default()
+        },
+        position,
+    );
+    let jobs = camera2d_render_jobs(&world);
+    assert_eq!(jobs.len(), 1);
+    assert_eq!(jobs[0].entity, entity);
+    let output = output(&jobs[0], true, true);
+    assert_eq!(
+        output.zone_point,
+        Some(acacia_render::ZonePoint::Point2D(position))
+    );
+    assert_eq!(output.zone_layers, 0b1010);
+}
+
+#[test]
 fn camera2d_viewports_are_available_without_ui_images() {
     let mut app = acacia_app::App::new();
     app.add_plugin(crate::SpritePlugin);

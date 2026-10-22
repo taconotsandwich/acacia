@@ -36,7 +36,7 @@ const RESOLUTION: u32 = 4;
 /// A flat terrain 50 units below the camera of a [`world_space_app`], one
 /// tile centred under it. The camera sees the terrain on the rows below the
 /// middle one.
-const TERRAIN: Extra = Extra {
+pub(crate) const TERRAIN: Extra = Extra {
     registries: TERRAIN_REGISTRIES,
     setup: |app| add_terrain(app, 64),
 };

@@ -4,11 +4,10 @@ use super::*;
 /// against the per-terrain GPU textures. Shared between the three
 /// render features so the per-tile loop lands in exactly one place.
 ///
-/// Read-only on the world; allocates per-terrain frame + ring
-/// uniform buffers and bind groups each frame. The allocations are
-/// dropped at the end of the closure (wgpu's reference-counted
-/// resource model keeps them alive until the encoded commands are
-/// submitted), so the per-frame churn is acceptable.
+/// Read-only on the world. The frame, ring and layer uniforms of each
+/// terrain stream through the copies [`TerrainRenderResources`] keeps for
+/// it, so a still terrain writes them once; the bind groups are made each
+/// frame.
 ///
 /// `view_bind_group_override` lets the shadow pass swap the
 /// group-0 view binding for a per-cascade light-space view-projection
@@ -67,7 +66,7 @@ pub(crate) fn draw_terrain_passes(
         .map(|settings| *settings)
         .unwrap_or_default();
 
-    for terrain_entity in terrains {
+    for (index, terrain_entity) in terrains.into_iter().enumerate() {
         let Some(terrain) = world.get_component::<Terrain3D>(terrain_entity) else {
             continue;
         };
@@ -111,18 +110,15 @@ pub(crate) fn draw_terrain_passes(
         // GBuffer fragment shader keeps the planar XZ sample path
         // unless the resource flips a flag on.
         let frame = build_frame_uniform(&terrain, &terrain_data, &storage, render_settings);
-        let frame_buffer = match gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-            label: Some("acacia.terrain.frame_uniform"),
-            size: std::mem::size_of::<TerrainFrameUniform>() as u64,
-            usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-        }) {
-            Ok(buffer) => buffer,
-            Err(error) => {
-                tracing::warn!(%error, "failed to allocate terrain frame uniform");
-                continue;
-            }
-        };
-        context.write_buffer(&frame_buffer, 0, bytemuck::bytes_of(&frame));
+        let frame_bytes = bytemuck::bytes_of(&frame);
+        let frame_buffer =
+            match stream_uniform(context, gpu, &resources.frame_uniforms, index, frame_bytes) {
+                Ok(buffer) => buffer,
+                Err(error) => {
+                    tracing::warn!(%error, "failed to allocate terrain frame uniform");
+                    continue;
+                }
+            };
 
         // Build per-ring uniforms, packed with dynamic-offset
         // alignment so a single bind group + dynamic offset can
@@ -150,18 +146,14 @@ pub(crate) fn draw_terrain_passes(
             let bytes = bytemuck::bytes_of(&ring_uniform);
             ring_bytes[offset..offset + bytes.len()].copy_from_slice(bytes);
         }
-        let ring_buffer = match gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-            label: Some("acacia.terrain.ring_uniform"),
-            size: ring_buffer_size,
-            usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-        }) {
-            Ok(buffer) => buffer,
-            Err(error) => {
-                tracing::warn!(%error, "failed to allocate terrain ring uniform");
-                continue;
-            }
-        };
-        context.write_buffer(&ring_buffer, 0, &ring_bytes);
+        let ring_buffer =
+            match stream_uniform(context, gpu, &resources.ring_uniforms, index, &ring_bytes) {
+                Ok(buffer) => buffer,
+                Err(error) => {
+                    tracing::warn!(%error, "failed to allocate terrain ring uniform");
+                    continue;
+                }
+            };
 
         // Per-terrain layer params uniform: feeds the fragment-shader
         // height-weighted blend (`height_blend` in `terrain_fragment.wgsl`).
@@ -176,22 +168,15 @@ pub(crate) fn draw_terrain_passes(
                 height_scale: layer.height_scale,
             };
         }
-        let layer_params_buffer = match gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-            label: Some("acacia.terrain.layer_params_uniform"),
-            size: std::mem::size_of::<LayerParamsUniform>() as u64,
-            usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-        }) {
-            Ok(buffer) => buffer,
-            Err(error) => {
-                tracing::warn!(%error, "failed to allocate terrain layer parameters");
-                continue;
-            }
-        };
-        context.write_buffer(
-            &layer_params_buffer,
-            0,
-            bytemuck::bytes_of(&layer_params_uniform),
-        );
+        let layer_bytes = bytemuck::bytes_of(&layer_params_uniform);
+        let layer_params_buffer =
+            match stream_uniform(context, gpu, &resources.layer_params, index, layer_bytes) {
+                Ok(buffer) => buffer,
+                Err(error) => {
+                    tracing::warn!(%error, "failed to allocate terrain layer parameters");
+                    continue;
+                }
+            };
 
         // group 1: frame uniform (binding 0, fixed) + ring uniform
         // (binding 1, dynamic offset) + layer params uniform

@@ -14,5 +14,7 @@ struct LightBuffer2D {
     _pad0: u32,
     _pad1: u32,
     _pad2: u32,
-    lights: array<GpuLight2D, 256>,
+    // As many lights as the frame streams, at least one: `count` of them are
+    // live, up to 256.
+    lights: array<GpuLight2D>,
 };

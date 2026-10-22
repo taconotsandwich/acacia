@@ -64,7 +64,7 @@ pub(super) fn build_draw_resources(
     color_view: &acacia_gpu::api::TextureView,
     normal_view: &acacia_gpu::api::TextureView,
     shadow_view: &acacia_gpu::api::TextureView,
-    camera: [f32; 4],
+    view_buffer: &acacia_gpu::api::Buffer,
     background: Option<acacia_gpu::api::Color>,
     format: acacia_gpu::api::TextureFormat,
     cache: &mut LightPipelineCache,
@@ -91,21 +91,6 @@ pub(super) fn build_draw_resources(
                 resource: acacia_gpu::api::BindingResource::TextureView(shadow_view),
             },
         ],
-    })?;
-    let view_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
-        label: Some("light2d_view_uniform_buf"),
-        contents: bytemuck::bytes_of(&[
-            camera,
-            background.map_or([0.0; 4], |color| {
-                [
-                    color.r as f32,
-                    color.g as f32,
-                    color.b as f32,
-                    color.a as f32,
-                ]
-            }),
-        ]),
-        usage: acacia_gpu::api::BufferUsages::UNIFORM,
     })?;
     let view_bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
         label: Some("light2d_view_uniform_bg"),

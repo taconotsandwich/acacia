@@ -75,8 +75,9 @@ pub fn prepare_vfx_view_uniform_system(world: &mut World) {
     #[cfg(feature = "particles2d")]
     {
         if let Some(uniform) = output_view_uniform_2d(world) {
-            if let Err(error) = gpu.write_buffer(&view.buffer_2d, 0, bytemuck::bytes_of(&uniform)) {
-                tracing::warn!(%error, "failed to update VFX 2D view buffer");
+            match upload_view(&gpu, &view.buffer_2d, &layout, &uniform) {
+                Ok(group) => view.bind_group_2d = group,
+                Err(error) => tracing::warn!(%error, "failed to update VFX 2D view buffer"),
             }
         }
     }

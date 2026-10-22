@@ -1,7 +1,7 @@
 use acacia_core::Entity;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::{Active, World};
-use acacia_gpu::{BufferStore, GpuDevice};
+use acacia_gpu::GpuDevice;
 
 use crate::components::{AmbientLight2D, DirectionalLight2D, LightViewport2D, PointLight2D};
 use crate::light_buffer::{
@@ -16,9 +16,8 @@ pub const SHADOW_LIGHT_SOFT_CAP: usize = 16;
 /// Called for each output after its sprite view has been selected. A world
 /// view supplies no 2D viewport, since its camera projects the sprite plane.
 pub fn prepare_lights_2d(world: &mut World, viewport: Option<LightViewport2D>) {
-    let (Some(gpu), Some(buffers), Some(mut light_buf)) = (
+    let (Some(gpu), Some(mut light_buf)) = (
         world.get_resource::<GpuDevice>(),
-        world.get_resource::<BufferStore>(),
         world.resources().borrow_mut::<LightBuffer2D>(),
     ) else {
         return;
@@ -72,7 +71,9 @@ pub fn prepare_lights_2d(world: &mut World, viewport: Option<LightViewport2D>) {
             });
         },
     );
-    light_buf.upload(&gpu, &buffers, &lights);
+    if let Err(error) = light_buf.upload(&gpu, &lights) {
+        tracing::warn!("light2d: light upload failed: {error}");
+    }
 }
 
 /// Returns `true` when a point light's bounding circle overlaps the viewport

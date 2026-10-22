@@ -182,6 +182,19 @@ fn frustum_for_pass(
     }
 }
 
+/// Puts `bytes` in the copy of use `index` of `streams`, written by the pass
+/// `context` records when the copy does not hold them yet.
+fn stream_uniform(
+    context: &mut acacia_render::RenderPassContext<'_>,
+    gpu: &GpuDevice,
+    streams: &StreamedBuffers,
+    index: usize,
+    bytes: &[u8],
+) -> Result<acacia_gpu::api::Buffer, acacia_gpu::GpuError> {
+    streams.get(index).write(gpu, bytes, |buffer, bytes| {
+        context.write_buffer(buffer, 0, bytes);
+    })
+}
 mod draw;
 pub(crate) use draw::draw_terrain_passes;
 

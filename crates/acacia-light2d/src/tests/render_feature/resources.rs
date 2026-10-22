@@ -61,6 +61,22 @@ impl Fixture {
         camera: [f32; 4],
     ) -> LightDrawResources2D {
         let key = acacia_shader::VariantKey::new("light2d", light2d_defines(encoded));
+        let background_uniform = background.map_or([0.0; 4], |color| {
+            [
+                color.r as f32,
+                color.g as f32,
+                color.b as f32,
+                color.a as f32,
+            ]
+        });
+        let view_buffer = self
+            .gpu
+            .create_buffer_init(&gpu::BufferInitDescriptor {
+                label: Some("light draw fixture view"),
+                contents: bytemuck::bytes_of(&[camera, background_uniform]),
+                usage: gpu::BufferUsages::UNIFORM,
+            })
+            .unwrap();
         build_draw_resources(
             &self.gpu,
             self.library.package(&key).unwrap(),
@@ -68,7 +84,7 @@ impl Fixture {
             &self.color,
             &self.normal,
             &self.shadow,
-            camera,
+            &view_buffer,
             background,
             format,
             &mut feature

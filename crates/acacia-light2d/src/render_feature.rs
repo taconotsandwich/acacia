@@ -30,14 +30,14 @@ pub struct LightRenderFeature2D {
     /// is the frame target; inside the composite pipeline this is `"ldr"`.
     pub target: std::borrow::Cow<'static, str>,
     resources: std::sync::Arc<std::sync::Mutex<resources::LightPipelineCache>>,
+    /// The camera viewport the pass reconstructs world positions from, and
+    /// the background a clearing camera lights its sprites over.
+    view: StreamedBuffer,
 }
 
 impl Default for LightRenderFeature2D {
     fn default() -> Self {
-        Self {
-            target: acacia_render::FRAME_TARGET_GRAPH_OUTPUT.into(),
-            resources: Default::default(),
-        }
+        Self::with_target(acacia_render::FRAME_TARGET_GRAPH_OUTPUT)
     }
 }
 
@@ -50,6 +50,7 @@ impl LightRenderFeature2D {
         Self {
             target: target.into(),
             resources: Default::default(),
+            view: StreamedBuffer::new("light2d_view_uniform_buf", BufferUsages::UNIFORM),
         }
     }
 }
@@ -125,6 +126,7 @@ impl RenderFeature for LightRenderFeature2D {
             .get_resource::<LightViewport2D>()
             .zip(output_extent(graph, world))
             .map(|(viewport, (width, height))| viewport.uniform_over(width, height, native));
+        let view_stream = self.view.clone();
 
         let resources = std::sync::Arc::clone(&self.resources);
         graph.add_pass("light2d", move |b| {
@@ -198,11 +200,24 @@ impl RenderFeature for LightRenderFeature2D {
                     tracing::warn!("light2d: baked shader package is not linked");
                     return;
                 };
-                let Ok(view_buffer) = view_stream.write(
-                    res.gpu,
-                    bytemuck::bytes_of(&viewport.cam_uniform),
-                    |buffer, bytes| ctx.write_buffer(buffer, 0, bytes),
-                ) else {
+                // The camera viewport, then the background a clearing camera
+                // lights its sprites over.
+                let view = [
+                    camera,
+                    background.map_or([0.0; 4], |color| {
+                        [
+                            color.r as f32,
+                            color.g as f32,
+                            color.b as f32,
+                            color.a as f32,
+                        ]
+                    }),
+                ];
+                let Ok(view_buffer) =
+                    view_stream.write(res.gpu, bytemuck::bytes_of(&view), |buffer, bytes| {
+                        ctx.write_buffer(buffer, 0, bytes)
+                    })
+                else {
                     tracing::warn!("light2d: view uniform buffer creation failed");
                     return;
                 };
@@ -213,7 +228,7 @@ impl RenderFeature for LightRenderFeature2D {
                     sprite_color_view,
                     sprite_normal_view,
                     shadow_map_view,
-                    camera,
+                    &view_buffer,
                     background,
                     format,
                     &mut resources.lock().expect("light pipeline cache poisoned"),
