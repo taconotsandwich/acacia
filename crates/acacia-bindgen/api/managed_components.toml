@@ -483,3 +483,27 @@ id = 77
 name = "TerrainStreamingSource"
 enableable = true
 csharp_type = "global::Acacia.Engine.Terrain3D.TerrainStreamingSource"
+
+[[managed_components]]
+id = 78
+name = "WaterSurface"
+enableable = true
+csharp_type = "global::Acacia.Engine.WaterSurface"
+
+[[managed_components]]
+id = 79
+name = "Buoyancy"
+enableable = true
+csharp_type = "global::Acacia.Engine.Buoyancy"
+
+[[managed_components]]
+id = 80
+name = "Terrain2D"
+enableable = true
+csharp_type = "global::Acacia.Engine.Terrain2D.Terrain2D"
+
+[[managed_components]]
+id = 81
+name = "ProbeVolume"
+enableable = true
+csharp_type = "global::Acacia.Engine.Lighting3D.ProbeVolume"

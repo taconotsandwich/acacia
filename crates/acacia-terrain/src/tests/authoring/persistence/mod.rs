@@ -507,7 +507,7 @@ fn plugin_saves_a_latched_tile_while_the_collider_sync_runs() {
     let dir = tempfile::tempdir().expect("tempdir");
     let prefix = dir.path().join("tile").to_string_lossy().into_owned();
     let mut app = acacia_app::App::new();
-    app.add_plugin(crate::TerrainPlugin);
+    app.add_plugin(crate::TerrainPlugin3D);
     app.world.register_component::<Parent>("Parent");
     app.world.register_component::<Children>("Children");
     app.world
@@ -545,7 +545,7 @@ fn an_inactive_latched_tile_is_saved_once() {
     let dir = tempfile::tempdir().expect("tempdir");
     let prefix = dir.path().join("tile").to_string_lossy().into_owned();
     let mut app = acacia_app::App::new();
-    app.add_plugin(crate::TerrainPlugin);
+    app.add_plugin(crate::TerrainPlugin3D);
     app.world.register_component::<Parent>("Parent");
     app.world.register_component::<Children>("Children");
     app.world
