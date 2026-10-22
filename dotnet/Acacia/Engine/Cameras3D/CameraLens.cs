@@ -8,8 +8,8 @@ namespace Acacia.Engine.Cameras3D;
 /// <param name="SensorHeight">Sensor height in millimetres; 24 is a full-frame sensor.</param>
 /// <param name="Aperture">Aperture as an f-number.</param>
 /// <param name="FocusDistance">Distance to the plane in focus, in metres.</param>
-/// <param name="BladeCount">Number of aperture blades, at least 3.</param>
-/// <param name="BladeRotation">Rotation of the aperture blades, in degrees.</param>
+/// <param name="BladeCount">Number of aperture blades, at least 3. Depth of field spreads out-of-focus highlights into a polygon of as many sides.</param>
+/// <param name="BladeRotation">Rotation of the aperture blades, in degrees anticlockwise. At 0 one corner of an out-of-focus highlight points straight up.</param>
 public readonly record struct CameraLens(
     float SensorHeight,
     float Aperture,

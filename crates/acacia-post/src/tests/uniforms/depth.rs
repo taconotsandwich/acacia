@@ -132,12 +132,14 @@ fn every_depth_of_field_upload_byte_matches_wgsl() {
         max_radius: 0.015,
         near: 0.1,
         far: 1000.0,
-        _padding0: 0.0,
-        _padding1: 0.0,
-        _padding2: 0.0,
+        blade_count: 7,
+        blade_angle: 0.5,
+        _padding: 0.0,
     };
     let mut expected = [0; 32];
     layout::put_floats(&mut expected, 0, &[0.25, 2.0, 0.015, 0.1, 1000.0]);
+    expected[20..24].copy_from_slice(&7u32.to_le_bytes());
+    layout::put_floats(&mut expected, 24, &[0.5]);
     assert_eq!(params.encode(), expected);
 }
 
@@ -165,9 +167,9 @@ mod shader_tests {
                     "max_radius",
                     "near",
                     "far",
-                    "_padding0",
-                    "_padding1",
-                    "_padding2",
+                    "blade_count",
+                    "blade_angle",
+                    "_padding",
                 ]
                 .into_iter()
                 .enumerate()

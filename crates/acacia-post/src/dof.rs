@@ -8,14 +8,17 @@
 //!
 //! 1. `dof_setup` halves the scene colour into `dof_half`, with each texel's
 //!    circle of confusion in alpha.
-//! 2. `dof_gather` spreads each texel of `dof_half` over its circle of
-//!    confusion into `dof_blur`.
+//! 2. `dof_gather` spreads each texel of `dof_half` over the shape of the
+//!    lens's aperture, as wide as its circle of confusion, into `dof_blur`.
+//!    A lens of three or more blades gives the shape as many straight
+//!    sides; one of fewer gives a round one.
 //! 3. `dof_composite` blends `dof_blur` over the scene colour where it is out
 //!    of focus. It draws into the scene colour in place, so what the passes
 //!    after it draw there stays sharp.
 
 mod gpu;
 
+use std::f32::consts::{FRAC_PI_2, TAU};
 use std::sync::Arc;
 
 use acacia_ecs::World;
@@ -127,10 +130,36 @@ pub(crate) fn lens_params(
         max_radius: max_blur_radius,
         near: camera.near(),
         far: camera.far(),
-        _padding0: 0.0,
-        _padding1: 0.0,
-        _padding2: 0.0,
+        blade_count: aperture_sides(lens.blade_count),
+        blade_angle: gather_corner_angle(lens.blade_rotation),
+        _padding: 0.0,
     })
+}
+
+/// The sides of the aperture `blade_count` blades shape, or 0 for a round
+/// one when there are too few blades to close a polygon.
+fn aperture_sides(blade_count: u32) -> u32 {
+    if blade_count >= 3 {
+        blade_count
+    } else {
+        0
+    }
+}
+
+/// The angle, in radians in the texture the gather reads (whose y runs
+/// down), at which it reaches a corner of its shape. A highlight spreads
+/// into the aperture's shape, so the gather that collects it takes that
+/// shape turned half a turn: a highlight's corner points straight up at a
+/// blade rotation of 0 and turns anticlockwise by `blade_rotation` degrees,
+/// and the gather's points down and turns the same way. A rotation that is
+/// not finite counts as 0.
+fn gather_corner_angle(blade_rotation: f32) -> f32 {
+    let rotation = if blade_rotation.is_finite() {
+        blade_rotation.to_radians()
+    } else {
+        0.0
+    };
+    (FRAC_PI_2 - rotation).rem_euclid(TAU)
 }
 
 /// The lens of the camera being rendered, when it is a 3D camera that draws

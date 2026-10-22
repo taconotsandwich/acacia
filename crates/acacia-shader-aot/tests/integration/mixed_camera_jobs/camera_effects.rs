@@ -1,5 +1,6 @@
 //! A Camera3D whose effects name depth of field blurs what lies off the
-//! plane its lens focuses on, and leaves what lies on it sharp.
+//! plane its lens focuses on, and leaves what lies on it sharp; it spreads
+//! what it blurs into the shape of its lens's blades.
 
 use std::f32::consts::{FRAC_PI_3, PI};
 
@@ -17,7 +18,7 @@ use acacia_render3d::{
 };
 use glam::{Quat, Vec3};
 
-use super::{composed_mixed_app, loaded, pixel, render, unlit_blue, Pixel};
+use super::{composed_mixed_app, loaded, pixel, render, unlit_blue, Pixel, SIZE};
 
 /// The columns of the middle row the test reads: far left of the plane's
 /// edge, either side of it, and far right of it.
@@ -104,6 +105,21 @@ fn set_lens(app: &mut App, camera3d: Entity, effects: CameraEffects, focus_dista
     camera.lens.focus_distance = focus_distance;
 }
 
+/// Leave out the filters that blend a pixel with its neighbours, which would
+/// blur what these tests read, and blur by at most `max_blur_radius` of the
+/// view height.
+fn add_depth_of_field(app: &mut App, max_blur_radius: f32) {
+    let pipeline = app.world.resource_mut::<RenderPipeline>();
+    pipeline.set_feature_enabled("acacia::anti_aliasing", false);
+    pipeline.set_feature_enabled("acacia::bloom", false);
+    insert_feature_in_canonical_order(
+        pipeline,
+        Box::new(DepthOfFieldFeature::with_config(DepthOfFieldConfig {
+            max_blur_radius,
+        })),
+    );
+}
+
 /// Whether `got` mixes the plane's blue and the red behind it.
 fn mixes_blue_and_red(got: [u8; 4]) -> bool {
     got[3] == 255 && got[0] >= 48 && got[2] >= 48
@@ -130,17 +146,7 @@ fn check_depth_of_field(gpu: &GpuDevice, samples: u32, scale: f32) {
     let config = format!("{samples}x at render scale {scale}");
     look_at_z0_from_z2(&mut app, camera3d, 1.0);
     spawn_blue_plane(&mut app);
-    let pipeline = app.world.resource_mut::<RenderPipeline>();
-    // Filters that blend a pixel with its neighbours would blur the edge
-    // this test reads.
-    pipeline.set_feature_enabled("acacia::anti_aliasing", false);
-    pipeline.set_feature_enabled("acacia::bloom", false);
-    insert_feature_in_canonical_order(
-        pipeline,
-        Box::new(DepthOfFieldFeature::with_config(DepthOfFieldConfig {
-            max_blur_radius: 0.1,
-        })),
-    );
+    add_depth_of_field(&mut app, 0.1);
 
     // Without the effect the edge is sharp, whatever the lens.
     set_lens(&mut app, camera3d, CameraEffects::NONE, 0.1);
@@ -263,4 +269,76 @@ fn a_camera3d_blurs_what_its_lens_leaves_out_of_focus_under_4x_multisampling() {
     for scale in [1.0, 0.75] {
         check_depth_of_field(&gpu, 4, scale);
     }
+}
+
+/// The columns 6.5 pixels left and right of the view's middle.
+const SIDE_COLUMNS: [u32; 2] = [SIZE / 2 - 7, SIZE / 2 + 6];
+
+/// How tall a blurred highlight stands in each of [`SIDE_COLUMNS`]: the
+/// rows from the highest pixel of the column that its blue leaves no longer
+/// reddish to the lowest.
+fn highlight_heights(pixels: &[u8]) -> [u32; 2] {
+    SIDE_COLUMNS.map(|x| {
+        let lit = |y: &u32| {
+            let start = ((y * SIZE + x) * 4) as usize;
+            let got: [u8; 4] = pixels[start..start + 4].try_into().unwrap();
+            !Pixel::Reddish.matches(got)
+        };
+        let top = (0..SIZE).find(lit);
+        let bottom = (0..SIZE).rev().find(lit);
+        top.zip(bottom).map_or(0, |(top, bottom)| bottom + 1 - top)
+    })
+}
+
+#[test]
+fn a_camera3d_spreads_highlights_out_of_focus_into_the_shape_of_its_lens_blades() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, target, camera3d) = composed_mixed_app(&gpu, false, &[], true, 1);
+    look_at_z0_from_z2(&mut app, camera3d, 1.0);
+    // A blue point two pixels across, a hundred times as bright as white, in
+    // the middle of the view.
+    let highlight = UnlitMaterial {
+        base_color: [0.0, 0.0, 100.0, 1.0],
+        ..Default::default()
+    };
+    spawn_box(
+        &mut app,
+        highlight,
+        Vec3::ZERO,
+        Vec3::new(0.072, 0.072, 0.01),
+    );
+    // A blur wider than a renderer's settings allow, a radius of 19 pixels,
+    // so its shape spans enough of the view to read.
+    add_depth_of_field(&mut app, 0.3);
+    set_lens(&mut app, camera3d, CameraEffects::DEPTH_OF_FIELD, 0.03);
+    let mut heights = |blade_rotation: f32| {
+        let camera = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
+        camera.lens.blade_count = 3;
+        camera.lens.blade_rotation = blade_rotation;
+        highlight_heights(&render(&mut app, &target, &gpu))
+    };
+
+    // Three blades spread the point into a triangle. With a corner straight
+    // up, it stands as tall left of its middle as right of it.
+    let [left, right] = heights(0.0);
+    assert!(
+        left.abs_diff(right) <= 3,
+        "a triangle pointing up stands {left} pixels tall left of its middle and {right} right"
+    );
+    // Turned a quarter turn anticlockwise, the corner points left and the
+    // flat side opposite it faces right: 6.5 pixels out, the triangle stands
+    // about 18 pixels tall towards its corner and 29 towards its flat side,
+    // where a disc of the same radius stands about 32 tall either way.
+    let [left, right] = heights(90.0);
+    assert!(
+        right >= left + 6,
+        "a triangle pointing left stands {left} pixels tall left of its middle and {right} right"
+    );
+    let [left, right] = heights(-90.0);
+    assert!(
+        left >= right + 6,
+        "a triangle pointing right stands {left} pixels tall left of its middle and {right} right"
+    );
 }

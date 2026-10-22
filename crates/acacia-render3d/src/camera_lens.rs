@@ -16,9 +16,12 @@ pub struct CameraLens {
     pub aperture: f32,
     /// Distance to the plane in focus, in metres.
     pub focus_distance: f32,
-    /// Number of aperture blades, which shapes out-of-focus highlights.
+    /// Number of aperture blades. Depth of field spreads out-of-focus
+    /// highlights into a polygon of as many sides, or a disc for fewer than
+    /// three.
     pub blade_count: u32,
-    /// Rotation of the aperture blades, in degrees.
+    /// Rotation of the aperture blades, in degrees anticlockwise. At 0 one
+    /// corner of an out-of-focus highlight points straight up.
     pub blade_rotation: f32,
 }
 

@@ -270,9 +270,9 @@ pub(crate) struct DepthOfFieldParamsGpu {
     pub(crate) max_radius: f32,
     pub(crate) near: f32,
     pub(crate) far: f32,
-    pub(crate) _padding0: f32,
-    pub(crate) _padding1: f32,
-    pub(crate) _padding2: f32,
+    pub(crate) blade_count: u32,
+    pub(crate) blade_angle: f32,
+    pub(crate) _padding: f32,
 }
 
 #[cfg(feature = "post3d")]

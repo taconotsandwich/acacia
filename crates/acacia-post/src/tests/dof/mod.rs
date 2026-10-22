@@ -84,6 +84,52 @@ fn a_lens_that_cannot_blur_draws_no_depth_of_field() {
     assert_eq!(lens_params(&orthographic, 0.015), None);
 }
 
+#[test]
+fn the_gather_takes_the_shape_of_the_lens_blades() {
+    let mut camera = fifty_millimetre_camera();
+    camera.lens.blade_count = 6;
+    camera.lens.blade_rotation = 30.0;
+    let params = lens_params(&camera, 0.015).unwrap();
+    assert_eq!(params.blade_count, 6);
+    // A highlight's corner turns 30 degrees anticlockwise from straight up,
+    // so the gather's turns 30 degrees anticlockwise from straight down: from
+    // 90 to 60 degrees in a texture whose y runs down.
+    assert!(
+        near(params.blade_angle, 60f32.to_radians()),
+        "{}",
+        params.blade_angle
+    );
+
+    // Half a turn more points the gather's corner the other way.
+    camera.lens.blade_rotation = 210.0;
+    let params = lens_params(&camera, 0.015).unwrap();
+    assert!(
+        near(params.blade_angle, 240f32.to_radians()),
+        "{}",
+        params.blade_angle
+    );
+
+    // A rotation that is not finite leaves the blades unturned.
+    camera.lens.blade_rotation = f32::NAN;
+    let params = lens_params(&camera, 0.015).unwrap();
+    assert!(
+        near(params.blade_angle, 90f32.to_radians()),
+        "{}",
+        params.blade_angle
+    );
+}
+
+#[test]
+fn a_lens_of_fewer_than_three_blades_blurs_round() {
+    let mut camera = fifty_millimetre_camera();
+    for blades in [0, 1, 2] {
+        camera.lens.blade_count = blades;
+        assert_eq!(lens_params(&camera, 0.015).unwrap().blade_count, 0);
+    }
+    camera.lens.blade_count = 3;
+    assert_eq!(lens_params(&camera, 0.015).unwrap().blade_count, 3);
+}
+
 fn render_camera(world: &mut World, camera: Camera3D) -> Entity {
     world.register_component::<Camera3D>("Camera3D");
     let entity = world.spawn();

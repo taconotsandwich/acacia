@@ -2,7 +2,8 @@
 //
 // fs_setup halves the scene colour and stores each half-resolution
 // texel's circle of confusion in alpha, fs_gather spreads each texel over
-// the disc of its circle of confusion, and fs_composite blends the
+// the aperture's shape as wide as its circle of confusion, and
+// fs_composite blends the
 // gathered colour over the full-resolution scene where it is out of
 // focus. A circle of confusion is a signed radius as a fraction of the
 // view height: negative in front of the plane in focus, positive behind.
@@ -31,9 +32,12 @@ struct DepthOfFieldParams {
     max_radius: f32,
     near: f32,
     far: f32,
-    _padding0: f32,
-    _padding1: f32,
-    _padding2: f32,
+    // The aperture's straight sides, or 0 for a round aperture.
+    blade_count: u32,
+    // The angle in the texture, whose y runs down, at which the gather
+    // reaches a corner of its shape.
+    blade_angle: f32,
+    _padding: f32,
 };
 
 // The colour each pass reads: the scene for fs_setup, the half-resolution
@@ -77,21 +81,29 @@ fn fs_setup(in: FullscreenOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(color * 0.25, circle_of_confusion(depth));
 }
 
-// Where tap `i` of `taps` falls, in half-resolution pixels from the texel
-// it gathers for: on a golden-angle spiral that fills the disc out to
-// `radius` evenly.
-fn tap_offset(i: u32, taps: u32, radius: f32) -> vec2<f32> {
-    let reach = radius * sqrt((f32(i) + 0.5) / f32(taps));
-    let angle = f32(i) * GOLDEN_ANGLE;
-    return vec2<f32>(cos(angle), sin(angle)) * reach;
+// How far the gather's shape reaches along `angle`, as a fraction of the
+// circle through its corners: all of it for a round aperture, and for one
+// of straight sides all of it at a corner and cos(pi / sides) midway
+// between two.
+fn aperture_reach(angle: f32) -> f32 {
+    if params.blade_count < 3u {
+        return 1.0;
+    }
+    let sector = 2.0 * PI / f32(params.blade_count);
+    let turn = angle - params.blade_angle;
+    let within = turn - sector * floor(turn / sector) - 0.5 * sector;
+    return cos(0.5 * sector) / cos(within);
 }
 
-// Gather the half-resolution texels whose discs cover this one, out to
-// the largest radius. A texel behind this one spreads over it no further
-// than twice this one's own radius, so what is sharp in front never takes
-// the blur of what is behind it; one in front spreads its whole disc.
-// Alpha is the blur this texel ends up with: its own radius, or the
-// largest of the discs in front covering it.
+// Gather the half-resolution texels whose shapes cover this one, out to
+// the largest radius. The taps fill the gather's shape on a golden-angle
+// spiral; a tap's reach is the radius of the shape whose edge it lies on,
+// which the radius of the texel it lands on must reach to cover this one.
+// A texel behind this one spreads over it no further than twice this
+// one's own radius, so what is sharp in front never takes the blur of what
+// is behind it; one in front spreads its whole shape. Alpha is the blur
+// this texel ends up with: its own radius, or the largest of the shapes in
+// front covering it.
 @fragment
 fn fs_gather(in: FullscreenOutput) -> @location(0) vec4<f32> {
     let dims = vec2<f32>(textureDimensions(color_tex));
@@ -106,8 +118,9 @@ fn fs_gather(in: FullscreenOutput) -> @location(0) vec4<f32> {
     var total = 1.0;
     var blur = center_size;
     for (var i = 0u; i < taps; i = i + 1u) {
-        let offset = tap_offset(i, taps, max_size);
-        let reach = length(offset);
+        let reach = max_size * sqrt((f32(i) + 0.5) / f32(taps));
+        let angle = f32(i) * GOLDEN_ANGLE;
+        let offset = vec2<f32>(cos(angle), sin(angle)) * reach * aperture_reach(angle);
         let tap = textureSampleLevel(color_tex, linear_sampler, in.uv + offset * texel_size, 0.0);
         let tap_coc = tap.a * dims.y;
         var tap_size = abs(tap_coc);
