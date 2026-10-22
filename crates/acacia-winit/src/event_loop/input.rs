@@ -157,6 +157,7 @@ impl WinitInputProvider {
                         ControlBindingKind::None,
                         acacia_input_core::ActionValueType::Vector2,
                     ),
+                    ControlInfo::new("Delta", ControlBindingKind::Vector2),
                     ControlInfo::new("ScrollDelta", ControlBindingKind::Vector2),
                 ],
             },

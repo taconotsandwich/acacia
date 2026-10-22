@@ -504,3 +504,26 @@ fn window_commands_apply_without_a_second_frame() {
         "the window work comes after present, so no resize lands between layout and render"
     );
 }
+
+#[test]
+fn device_motion_produces_mouse_delta_while_locked() {
+    let state = acacia_window::WindowState {
+        focused: true,
+        cursor_grab: acacia_app::CursorLockMode::Locked,
+        ..Default::default()
+    };
+    let motion = winit::event::DeviceEvent::MouseMotion { delta: (3.5, -2.0) };
+    let event = adapt_device_motion(&motion, state.focused)
+        .expect("raw motion reaches gameplay while locked");
+    assert_eq!(event.device_id, DeviceId(1));
+    assert_eq!(event.control_path, "Mouse/Delta");
+    assert_eq!(event.value, ActionValue::Vector2([3.5, -2.0]));
+    assert!(adapt_device_motion(&motion, false).is_none());
+    assert!(adapt_device_motion(
+        &winit::event::DeviceEvent::MouseWheel {
+            delta: winit::event::MouseScrollDelta::LineDelta(0.0, 1.0),
+        },
+        true
+    )
+    .is_none());
+}

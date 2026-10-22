@@ -102,7 +102,8 @@ pub fn process_raw_event(
         "Mouse" => match control_name {
             "Delta" => {
                 if let ActionValue::Vector2(value) = &event.value {
-                    raw_state.mouse.delta = *value;
+                    raw_state.mouse.delta[0] += value[0];
+                    raw_state.mouse.delta[1] += value[1];
                 }
             }
             "ScrollDelta" => {

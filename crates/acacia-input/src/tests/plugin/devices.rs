@@ -191,3 +191,19 @@ fn touch_deltas_accumulate_and_a_reused_slot_starts_at_zero() {
     );
     assert_eq!(raw.touch.fingers[0].delta, [0.0, 0.0]);
 }
+
+#[test]
+fn raw_mouse_motion_accumulates_for_one_frame() {
+    let mut raw = RawDeviceState::new();
+    let mut interner = ControlPathInterner::new();
+    for delta in [[3.0, -1.0], [2.0, 4.0]] {
+        process_raw_event(
+            &make_event("Mouse/Delta", ActionValue::Vector2(delta)),
+            &mut raw,
+            &mut interner,
+        );
+    }
+    assert_eq!(raw.mouse.delta, [5.0, 3.0]);
+    raw.begin_frame();
+    assert_eq!(raw.mouse.delta, [0.0, 0.0]);
+}

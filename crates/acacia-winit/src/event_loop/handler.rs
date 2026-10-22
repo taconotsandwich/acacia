@@ -461,6 +461,29 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
         }
     }
 
+    fn device_event(
+        &mut self,
+        _event_loop: &ActiveEventLoop,
+        _device_id: winit::event::DeviceId,
+        event: winit::event::DeviceEvent,
+    ) {
+        if !self.input_enabled {
+            return;
+        }
+        let focused = self
+            .app
+            .world
+            .get_resource::<WindowState>()
+            .is_some_and(|state| state.focused);
+        if let Some(event) = crate::window_input::adapt_device_motion(&event, focused) {
+            self.input_queue
+                .lock()
+                .expect("input queue lock poisoned")
+                .push_control(event);
+            self.request_frame();
+        }
+    }
+
     fn user_event(&mut self, _event_loop: &ActiveEventLoop, event: AcaciaEvent) {
         match event {
             // Natively a wake only has to end the loop's wait: `about_to_wait`
