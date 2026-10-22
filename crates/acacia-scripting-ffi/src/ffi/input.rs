@@ -86,9 +86,7 @@ pub use raw_gamepad::{
 
 mod cursor;
 
-pub use cursor::{
-    acacia_cursor_set_custom, acacia_cursor_set_lock_mode, acacia_cursor_set_visible,
-};
+pub use cursor::acacia_cursor_set_custom;
 
 // ---------------------------------------------------------------------------
 // Tests

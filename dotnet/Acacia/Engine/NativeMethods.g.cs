@@ -10592,50 +10592,6 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Set cursor visibility. 1 = visible, 0 = hidden.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cursor_set_visible")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_cursor_set_visible_native(byte visible);
-
-    internal static StatusCode acacia_cursor_set_visible(byte visible)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_cursor_set_visible_native(visible);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_cursor_set_visible_native(visible);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cursor_set_visible", __ffiStart);
-        }
-    }
-
-    /// <summary>Set cursor lock mode. 0 = None, 1 = Locked, 2 = Confined.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cursor_set_lock_mode")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_cursor_set_lock_mode_native(byte mode);
-
-    internal static StatusCode acacia_cursor_set_lock_mode(byte mode)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_cursor_set_lock_mode_native(mode);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_cursor_set_lock_mode_native(mode);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cursor_set_lock_mode", __ffiStart);
-        }
-    }
-
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Read the Joint3D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint_get")]

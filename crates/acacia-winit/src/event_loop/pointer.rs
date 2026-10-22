@@ -6,7 +6,7 @@ fn native_cursor_grab(mode: CursorLockMode) -> CursorGrabMode {
     }
 }
 
-fn initialize_pointer(window: &Window, descriptor: &WindowDescriptor) -> Result<(), String> {
+fn initialize_pointer(window: &Window, descriptor: &WindowDescriptor) -> Result<CursorLockMode, String> {
     let capabilities = crate::pointer::capabilities();
     if !descriptor.cursor_visible {
         crate::pointer::apply(capabilities, PointerOperation::Visibility(false), || {
@@ -19,14 +19,17 @@ fn initialize_pointer(window: &Window, descriptor: &WindowDescriptor) -> Result<
             window.set_cursor_hittest(false)
         })?;
     }
-    if descriptor.cursor_grab != CursorLockMode::None {
-        crate::pointer::apply(
-            capabilities,
-            acacia_window::pointer_grab(descriptor.cursor_grab),
-            || window.set_cursor_grab(native_cursor_grab(descriptor.cursor_grab)),
-        )?;
+    let applied = if descriptor.cursor_grab == CursorLockMode::None {
+        CursorLockMode::None
+    } else {
+        crate::pointer::apply_grab(capabilities, descriptor.cursor_grab, |mode| {
+            window.set_cursor_grab(native_cursor_grab(mode))
+        })
+    };
+    if descriptor.cursor_grab == CursorLockMode::Locked && applied == CursorLockMode::Confined {
+        window.set_cursor_visible(false);
     }
-    Ok(())
+    Ok(applied)
 }
 
 impl AcaciaApp {
@@ -37,6 +40,22 @@ impl AcaciaApp {
         let Some(operation) = command.pointer_operation() else {
             return;
         };
+        if let WindowCommand::SetCursorGrab { mode, .. } = command {
+            let applied = crate::pointer::apply_grab(crate::pointer::capabilities(), *mode, |mode| {
+                window.set_cursor_grab(native_cursor_grab(mode))
+            });
+            let hidden = *mode == CursorLockMode::Locked && applied == CursorLockMode::Confined;
+            if hidden {
+                window.set_cursor_visible(false);
+            }
+            self.update_window_state(id, |state| {
+                state.cursor_grab = applied;
+                if hidden {
+                    state.cursor_visible = false;
+                }
+            });
+            return;
+        }
         let reveal = self
             .app
             .world
@@ -51,9 +70,6 @@ impl AcaciaApp {
             match command {
                 WindowCommand::SetCursorVisible { visible, .. } => {
                     window.set_cursor_visible(*visible)
-                }
-                WindowCommand::SetCursorGrab { mode, .. } => {
-                    window.set_cursor_grab(native_cursor_grab(*mode))?
                 }
                 WindowCommand::SetCursorIcon { icon, .. } => {
                     if *icon == WindowCursorIcon::Hidden {

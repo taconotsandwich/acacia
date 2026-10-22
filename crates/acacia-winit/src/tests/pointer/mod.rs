@@ -44,3 +44,38 @@ fn supported_native_failures_are_not_treated_as_success() {
     )
     .is_ok());
 }
+
+#[test]
+fn refused_lock_reports_the_applied_mode() {
+    use acacia_app::CursorLockMode as Lock;
+    let capabilities = PointerCapabilities {
+        locked: true,
+        confined: true,
+        ..Default::default()
+    };
+    let mut attempts = Vec::new();
+    let applied = apply_grab(capabilities, Lock::Locked, |mode| {
+        attempts.push(mode);
+        if mode == Lock::Locked {
+            Err(winit::error::ExternalError::Ignored)
+        } else {
+            Ok(())
+        }
+    });
+    assert_eq!(
+        applied,
+        Lock::Confined,
+        "a refused lock falls back to confinement"
+    );
+    assert_eq!(attempts, [Lock::Locked, Lock::Confined]);
+    let applied = apply_grab(capabilities, Lock::Locked, |_| {
+        Err(winit::error::ExternalError::Ignored)
+    });
+    assert_eq!(applied, Lock::None);
+    assert_eq!(
+        apply_grab(PointerCapabilities::default(), Lock::Locked, |_| panic!(
+            "unsupported native setter called"
+        )),
+        Lock::None
+    );
+}

@@ -361,7 +361,7 @@ impl WindowState {
             always_on_top: descriptor.always_on_top,
             vsync: descriptor.vsync,
             cursor_visible: descriptor.cursor_visible,
-            cursor_grab: descriptor.cursor_grab,
+            cursor_grab: CursorLockMode::None,
             cursor_icon: WindowCursorIcon::Default,
             text_input_enabled: false,
             ime_candidate_area: None,
