@@ -277,7 +277,10 @@ fn play_presents_into_a_ring_the_size_and_scale_of_the_game_view() {
         ),
         (64, 32, 2.0)
     );
-    assert_eq!(entered.ring_path.parent(), Some(ring_directory().as_path()));
+    assert_eq!(
+        entered.ring_path.parent(),
+        Some(ring_directory().unwrap().as_path())
+    );
     assert!(
         !entered.ring_path.exists(),
         "the ring's file outlived the session mapping it"

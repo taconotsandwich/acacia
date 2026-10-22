@@ -311,22 +311,12 @@ fn an_unlinked_ring_leaves_no_file_and_both_sides_keep_their_mappings() {
     );
 }
 
-#[cfg(target_os = "linux")]
 #[test]
-fn rings_live_in_the_runtime_directory_the_session_names() {
-    use crate::frame_ring::runtime_directory;
-
+fn rings_live_in_the_private_runtime_directory() {
     assert_eq!(
-        runtime_directory(Some("/run/user/1000".into())),
-        Some(std::path::PathBuf::from("/run/user/1000"))
+        crate::frame_ring::ring_directory().unwrap(),
+        acacia_paths::runtime::runtime_dir()
     );
-    assert_eq!(
-        runtime_directory(Some("relative/run".into())),
-        None,
-        "the spec has a relative runtime directory ignored"
-    );
-    assert_eq!(runtime_directory(Some("".into())), None);
-    assert_eq!(runtime_directory(None), None);
 }
 
 fn gpu_rings(dir: &tempfile::TempDir) -> (FrameRing, FrameRing) {

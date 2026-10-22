@@ -410,7 +410,7 @@ impl Parity {
 /// The ring files this editor process has in the directory it makes rings in.
 fn ring_files() -> Vec<PathBuf> {
     let prefix = format!("play-frames-{}-", std::process::id());
-    let Ok(entries) = std::fs::read_dir(ring_directory()) else {
+    let Ok(entries) = ring_directory().and_then(std::fs::read_dir) else {
         return Vec::new();
     };
     entries
