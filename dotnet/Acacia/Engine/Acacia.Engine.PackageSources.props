@@ -570,6 +570,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D'))))">
     <Compile Include="Cameras3D/Camera3D.cs" />
+    <Compile Include="Cameras3D/CameraLens.cs" />
     <Compile Include="Cameras3D/EnvironmentEffects.cs" />
     <Compile Include="Enablement/Camera3D.g.cs" />
     <Compile Include="Lighting3D/DirectionalLight3D.cs" />

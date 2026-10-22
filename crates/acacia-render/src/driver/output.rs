@@ -9,7 +9,8 @@ pub struct RenderOutputDescriptor {
     pub clear_mode: CameraClearMode,
     pub color_clear: Option<acacia_gpu::api::Color>,
     pub clear_depth: bool,
-    pub draws_skybox: bool,
+    pub draws_sky: bool,
+    pub environment_effects: crate::camera::EnvironmentEffects,
     /// Multiplier applied to scene-referred luminance before tone mapping.
     /// Cameras without photometric exposure use `1.0`.
     pub exposure_multiplier: f32,
@@ -38,7 +39,8 @@ impl Default for RenderOutputDescriptor {
             clear_mode: CameraClearMode::SolidColor,
             color_clear: Some(acacia_gpu::api::Color::BLACK),
             clear_depth: true,
-            draws_skybox: false,
+            draws_sky: false,
+            environment_effects: crate::camera::EnvironmentEffects::ALL,
             exposure_multiplier: 1.0,
             target_texture: None,
             view: None,

@@ -282,17 +282,6 @@ struct acacia_ffi_sky_cubemap {
     float rotation;
 };
 
-struct acacia_light {
-    acacia_light_type light_type;
-    float color_r;
-    float color_g;
-    float color_b;
-    float intensity;
-    float range;
-    float inner_angle;
-    float outer_angle;
-};
-
 struct acacia_b_vec3 {
     uint8_t x;
     uint8_t y;
@@ -731,6 +720,7 @@ struct acacia_camera3_d {
     acacia_projection_type projection_type;
     acacia_camera_clear_mode clear_mode;
     acacia_camera_render_type render_type;
+    acacia_exposure_mode exposure_mode;
     uint8_t environment_effects;
     uint8_t renderer_id[16];
 };
@@ -1897,12 +1887,8 @@ acacia_status_code acacia_material_set_offset(uint64_t id_lo, uint64_t id_hi, fl
 acacia_status_code acacia_material_create_pbr(uint64_t id_lo, uint64_t id_hi, float r, float g, float b, float a, float metallic, float roughness);
 acacia_status_code acacia_material_get_shininess(uint64_t id_lo, uint64_t id_hi, float* out_shininess);
 acacia_status_code acacia_material_set_shininess(uint64_t id_lo, uint64_t id_hi, float shininess);
-acacia_status_code acacia_material_get_metallic(uint64_t id_lo, uint64_t id_hi, float* out_metallic);
-acacia_status_code acacia_material_set_metallic(uint64_t id_lo, uint64_t id_hi, float metallic);
-acacia_status_code acacia_material_get_roughness(uint64_t id_lo, uint64_t id_hi, float* out_roughness);
-acacia_status_code acacia_material_set_roughness(uint64_t id_lo, uint64_t id_hi, float roughness);
-acacia_status_code acacia_material_get_emissive(uint64_t id_lo, uint64_t id_hi, float* out_r, float* out_g, float* out_b);
-acacia_status_code acacia_material_set_emissive(uint64_t id_lo, uint64_t id_hi, float r, float g, float b);
+acacia_status_code acacia_material_get_pbr_slot(uint64_t id_lo, uint64_t id_hi, uint8_t slot, uint32_t* words, size_t word_count);
+acacia_status_code acacia_material_set_pbr_slot(uint64_t id_lo, uint64_t id_hi, uint8_t slot, const uint32_t* words, size_t word_count);
 acacia_status_code acacia_environment_medium_earth(acacia_ffi_atmosphere_medium* out);
 acacia_status_code acacia_environment_atmosphere_medium(const acacia_ffi_atmosphere* data, acacia_ffi_atmosphere_medium* out);
 float acacia_environment_rayleigh_phase(float cos_theta);

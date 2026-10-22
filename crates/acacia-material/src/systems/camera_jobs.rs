@@ -66,7 +66,10 @@ pub(super) fn clear_component(value: f32, default: f64) -> f64 {
     }
 }
 
-pub(super) fn camera_settings(camera: &Camera3D) -> ActiveCameraSettings {
+pub(super) fn camera_settings(
+    camera: &Camera3D,
+    frame_interval: Option<f32>,
+) -> ActiveCameraSettings {
     let (color_clear, clear_depth, draws_sky) = match camera.clear_mode {
         CameraClearMode::Sky => (Some(acacia_gpu::api::Color::BLACK), true, true),
         CameraClearMode::SolidColor => (
@@ -93,7 +96,7 @@ pub(super) fn camera_settings(camera: &Camera3D) -> ActiveCameraSettings {
                 .environment_effects
                 .contains(acacia_render::EnvironmentEffects::SKY),
         environment_effects: camera.environment_effects,
-        exposure_multiplier: camera.exposure.exposure_multiplier(),
+        exposure_multiplier: camera.exposure_multiplier(frame_interval),
         target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
         renderer: camera.renderer.asset(),
         culling_mask: camera.culling_mask,
@@ -112,7 +115,7 @@ pub(super) fn overlay_camera_settings(
         clear_depth,
         draws_sky: false,
         environment_effects: camera.environment_effects,
-        exposure_multiplier: camera.exposure.exposure_multiplier(),
+        exposure_multiplier: camera.exposure_multiplier(frame_interval),
         target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
         renderer: camera.renderer.asset(),
         culling_mask: camera.culling_mask,

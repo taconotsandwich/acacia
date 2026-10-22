@@ -26,16 +26,16 @@ pub(super) fn exists(
             acacia_ui::TextRenderer,
             crate::ffi::ui::text_renderer_exists(world, entity)
         ),
-        70 => gated_component_exists!(
-            70,
+        73 => gated_component_exists!(
+            73,
             feature = "acacia-environment3d",
             acacia_environment::Atmosphere,
             world
                 .get_component::<acacia_environment::Atmosphere>(entity)
                 .is_some()
         ),
-        71 => gated_component_exists!(
-            71,
+        74 => gated_component_exists!(
+            74,
             feature = "acacia-environment3d",
             acacia_environment::SkyCubemap,
             world

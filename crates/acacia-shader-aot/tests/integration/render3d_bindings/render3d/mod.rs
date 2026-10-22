@@ -9,7 +9,7 @@ mod culling;
 mod deferred;
 mod frame;
 mod geometry;
-mod scene;
+pub(super) mod scene;
 mod sky;
 
 pub fn portable_gpu() -> Option<GpuDevice> {

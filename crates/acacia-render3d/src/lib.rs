@@ -62,5 +62,10 @@ pub use skinned_mesh::{
     SkinnedMeshGpuStore, SkinnedMeshRenderer3D, SKINNED_DEFORMATION_READY,
 };
 pub use skybox::{AuthoredSkyCubemap, SkyCubemapSource, Skybox};
+pub use static_instances::{
+    upload_static_instance_batches_system, InstanceRange, StaticInstanceBatch,
+    StaticInstanceBatches, StaticInstanceDraw, StaticInstanceOwner,
+    MODEL_BIND_GROUP_LAYOUT_ENTRIES,
+};
 pub use systems::frustum_cull_system;
 pub use visibility::{bounding_sphere, VisibilityBitset3D};

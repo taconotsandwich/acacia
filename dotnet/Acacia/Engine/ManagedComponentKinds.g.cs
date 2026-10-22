@@ -76,8 +76,13 @@ internal enum ManagedComponentKind : uint
     TextRenderer = 65,
     GpuParticleSystem3D = 66,
     GpuParticleSystem2D = 67,
-    Atmosphere = 70,
-    SkyCubemap = 71,
+    RectLight = 68,
+    DiscLight = 69,
+    ReflectionProbe = 70,
+    Zone3D = 71,
+    Zone2D = 72,
+    Atmosphere = 73,
+    SkyCubemap = 74,
 }
 
 internal enum NativeComponentCategory : uint
@@ -318,6 +323,17 @@ internal static partial class ComponentRegistry
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
         RegisterNativeKind<global::Acacia.Engine.Particles2D.GpuParticleSystem2D>(ManagedComponentKind.GpuParticleSystem2D);
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+        RegisterNativeKind<global::Acacia.Engine.Lighting3D.RectLight>(ManagedComponentKind.RectLight);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+        RegisterNativeKind<global::Acacia.Engine.Lighting3D.DiscLight>(ManagedComponentKind.DiscLight);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+        RegisterNativeKind<global::Acacia.Engine.Lighting3D.ReflectionProbe>(ManagedComponentKind.ReflectionProbe);
+#endif
+        RegisterNativeKind<Zone3D>(ManagedComponentKind.Zone3D);
+        RegisterNativeKind<Zone2D>(ManagedComponentKind.Zone2D);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
         RegisterNativeKind<global::Acacia.Engine.Environments.Atmosphere>(ManagedComponentKind.Atmosphere);
 #endif
@@ -578,6 +594,17 @@ internal static partial class ComponentRegistry
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
             ManagedComponentKind.GpuParticleSystem2D => new global::Acacia.Engine.Particles2D.GpuParticleSystem2D(entityRef),
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+            ManagedComponentKind.RectLight => new global::Acacia.Engine.Lighting3D.RectLight(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+            ManagedComponentKind.DiscLight => new global::Acacia.Engine.Lighting3D.DiscLight(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+            ManagedComponentKind.ReflectionProbe => new global::Acacia.Engine.Lighting3D.ReflectionProbe(entityRef),
+#endif
+            ManagedComponentKind.Zone3D => new Zone3D(entityRef),
+            ManagedComponentKind.Zone2D => new Zone2D(entityRef),
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
             ManagedComponentKind.Atmosphere => new global::Acacia.Engine.Environments.Atmosphere(entityRef),
 #endif

@@ -37,7 +37,7 @@ use crate::project_material::{
 };
 use crate::retarget::retarget_material_pipelines;
 use crate::scene_color::{prepare_scene_color_target, SceneColorCopyFeature};
-use crate::shadow_feature::{prepare_shadows, ShadowFeature};
+use crate::shadow_feature::{prepare_shadow_output, prepare_shadows, ShadowFeature};
 use crate::sky_feature::SkyFeature;
 use crate::systems::{
     collect_draw_lists, prepare_camera_uniforms, prepare_static_instance_layout,

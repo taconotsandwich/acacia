@@ -17,52 +17,8 @@ use crate::pipeline::{CameraRenderers, OncePerFrameCover, RenderPipeline};
 use crate::target_settings::RenderTargetSettings;
 use crate::view_history::{begin_view_history, keep_view_history, ViewKey, ViewShape, ViewTarget};
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct RenderOutputDescriptor {
-    pub camera_entity: Option<Entity>,
-    pub is_main_camera: bool,
-    pub viewport: CameraViewport,
-    pub clear_mode: CameraClearMode,
-    pub color_clear: Option<acacia_gpu::api::Color>,
-    pub clear_depth: bool,
-    pub draws_sky: bool,
-    pub environment_effects: crate::camera::EnvironmentEffects,
-    /// Multiplier applied to scene-referred luminance before tone mapping.
-    /// Cameras without photometric exposure use `1.0`.
-    pub exposure_multiplier: f32,
-    pub target_texture: Option<u64>,
-    pub view: Option<CurrentRenderView>,
-    /// The renderer the camera names. `None`, or a renderer with no pipeline in
-    /// [`CameraRenderers`], draws with the pipeline of the camera's `kind`
-    /// there, else with the live [`RenderPipeline`].
-    pub renderer: Option<AssetId>,
-    /// The kind of camera the output renders, `None` for an output with no
-    /// camera.
-    pub kind: Option<CameraSourceKind>,
-    /// The layers the camera sees, all of them for an output with no camera.
-    pub culling_mask: u32,
-}
-
-impl Default for RenderOutputDescriptor {
-    fn default() -> Self {
-        Self {
-            camera_entity: None,
-            is_main_camera: true,
-            viewport: CameraViewport::FULL,
-            clear_mode: CameraClearMode::SolidColor,
-            color_clear: Some(acacia_gpu::api::Color::BLACK),
-            clear_depth: true,
-            draws_sky: false,
-            environment_effects: crate::camera::EnvironmentEffects::ALL,
-            exposure_multiplier: 1.0,
-            target_texture: None,
-            view: None,
-            renderer: None,
-            kind: None,
-            culling_mask: u32::MAX,
-        }
-    }
-}
+mod output;
+pub use output::RenderOutputDescriptor;
 
 /// Prepares what an output draws, such as the buffers holding what its camera
 /// sees, from the current [`CurrentRenderCamera`] and [`CurrentRenderView`].
