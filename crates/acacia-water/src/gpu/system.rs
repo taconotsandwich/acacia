@@ -13,7 +13,7 @@ use glam::Vec3;
 use super::draw::{place_water_feature, SurfacePipeline};
 use super::surface::{surface_layout, SurfaceBinding};
 use super::{GpuWaveField, WavePipelines};
-use crate::{WaterKind, WaterSurface, WaterSurfaces};
+use crate::{WaterSurface, WaterSurfaces};
 
 /// The world's water on the GPU: each surface's cascades, kept moving with
 /// the water's clock, and the pipeline that draws them.
@@ -128,13 +128,6 @@ impl WaterGpuFields {
         Ok(())
     }
 
-    /// The surfaces the frame draws. Lakes are not drawn yet.
-    fn drawn(&self) -> impl Iterator<Item = &PlacedField> {
-        self.fields
-            .values()
-            .filter(|placed| placed.authored.kind == WaterKind::Ocean)
-    }
-
     /// Draw the water into the view `world`'s camera uniforms describe.
     pub(crate) fn draw(
         &self,
@@ -164,7 +157,7 @@ impl WaterGpuFields {
             pass,
             camera,
             lights,
-            self.drawn().map(|placed| &placed.binding.group),
+            self.fields.values().map(|placed| &placed.binding.group),
         );
     }
 }
@@ -216,7 +209,7 @@ pub(crate) fn update_gpu_water(world: &mut World) {
                 tracing::error!("water surface pipeline failed: {error}");
             }
         }
-        fields.surface_pipeline.is_some() && fields.drawn().next().is_some()
+        fields.surface_pipeline.is_some() && !fields.fields.is_empty()
     };
     place_water_feature(world, draws_water);
 }

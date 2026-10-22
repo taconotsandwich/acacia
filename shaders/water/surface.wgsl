@@ -6,7 +6,8 @@
 // of BASE_SPACING cells around the eye; each further level doubles the
 // spacing and is a ring around the level inside it. Every level snaps to
 // the grid of the next, and near its outer edge morphs its odd vertices
-// onto that grid, so neighbouring levels meet without cracks.
+// onto that grid, so neighbouring levels meet without cracks. A lake draws
+// only the cells near its footprint and only the pixels inside it.
 #import "../common/uniforms.wgsl"
 #import "../common/math.wgsl"
 #import "../light/types.wgsl"
@@ -33,6 +34,9 @@ struct SurfaceUniforms {
     scattering: vec3<f32>,
     // How far the cascades pull the water sideways.
     choppiness: f32,
+    // Half the size of a lake along world X and Z, m, about the origin; the
+    // largest float for an ocean.
+    half_footprint: vec2<f32>,
 };
 
 @group(2) @binding(0) var<uniform> surface: SurfaceUniforms;
@@ -171,6 +175,14 @@ fn vs_main(
         let hole = vec2<i32>(GRID / 4) + vec2<i32>(floor(eye_cells)) - 2 * coarse;
         cell_coord = ring_cell(cell, hole);
     }
+    // A cell more than a cell clear of a lake's footprint draws nothing; a
+    // morph moves a vertex by at most a cell.
+    let cell_rest = vec2<f32>(origin + cell_coord) * spacing - surface.origin.xz;
+    if (any(cell_rest - spacing > surface.half_footprint)
+        || any(cell_rest + 2.0 * spacing < -surface.half_footprint)) {
+        out.clip_position = vec4<f32>(0.0, 0.0, 2.0, 1.0);
+        return out;
+    }
     let grid = origin + cell_coord
         + vec2<i32>(i32((CORNER_X >> corner) & 1u), i32((CORNER_Z >> corner) & 1u));
     let offset = abs(eye_cells - vec2<f32>(grid));
@@ -236,6 +248,10 @@ fn light_attenuation(distance: f32, range: f32) -> f32 {
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let footprint = max(length(dpdx(in.local)), length(dpdy(in.local)));
+    // A lake holds no water outside its footprint.
+    if (any(abs(in.local) > surface.half_footprint)) {
+        discard;
+    }
     var tangent_x = vec3<f32>(1.0, 0.0, 0.0);
     var tangent_z = vec3<f32>(0.0, 0.0, 1.0);
     // Slope variance of the cascades' waves the pixel cannot resolve.

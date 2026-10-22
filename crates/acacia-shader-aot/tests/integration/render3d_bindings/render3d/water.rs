@@ -1,6 +1,6 @@
 //! A water surface reaches the frame: it hides what lies under it, writes
-//! the depth of its waves for the passes after it, draws in every view and
-//! foams where its waves fold.
+//! the depth of its waves for the passes after it, draws in every view,
+//! foams where its waves fold and, as a lake, covers only its footprint.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -27,8 +27,8 @@ use acacia_render::{
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
-use acacia_water::WaterSurface;
-use glam::{Quat, Vec3};
+use acacia_water::{WaterKind, WaterSurface};
+use glam::{Quat, Vec2, Vec3};
 
 use crate::render2d_frame::{loaded, shader_backend};
 
@@ -105,6 +105,7 @@ pub fn qualify(gpu: &GpuDevice) {
             scene.writes_the_depth_of_its_waves(&case);
             scene.draws_in_every_view(&case);
             scene.foams_where_its_waves_fold(&case);
+            scene.draws_a_lake_over_its_footprint(&case);
         }
     }
 }
@@ -334,6 +335,42 @@ impl Scene {
                 assert!(clear > 0, "{case}: foam all over the water");
             } else {
                 assert_eq!(foam, 0, "{case}: {foam} pixels of foam on calm water");
+            }
+        }
+    }
+
+    /// A 60 x 30 m lake centred 22 m ahead covers the box and the rows that
+    /// look into it, and leaves the clear past its far shore.
+    fn draws_a_lake_over_its_footprint(&mut self, case: &str) {
+        self.set_wind(8.0);
+        let lake = self
+            .app
+            .world
+            .get_component_mut::<WaterSurface>(self.water)
+            .unwrap();
+        lake.kind = WaterKind::Lake;
+        lake.footprint = Vec2::new(60.0, 30.0);
+        self.app
+            .world
+            .get_component_mut::<GlobalTransform3D>(self.water)
+            .unwrap()
+            .position = Vec3::new(0.0, 0.0, 22.0);
+        let pixels = self.render();
+        let red = pixels.iter().filter(|pixel| pixel[0] > pixel[2]).count();
+        assert_eq!(red, 0, "{case}: the box shows through the lake");
+        for (y, row) in pixels.chunks(WIDTH as usize).enumerate() {
+            for (x, pixel) in row.iter().enumerate() {
+                if (11..=20).contains(&y) {
+                    assert!(
+                        pixel[..3].iter().all(|channel| *channel <= 8),
+                        "{case}: past the lake ({x}, {y}) is {pixel:?}, not the clear"
+                    );
+                } else if y >= 30 {
+                    assert!(
+                        lit_water(*pixel),
+                        "{case}: the lake at ({x}, {y}) is {pixel:?}, not lit water"
+                    );
+                }
             }
         }
     }

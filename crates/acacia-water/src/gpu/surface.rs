@@ -1,5 +1,6 @@
-//! What the water shader reads of one surface: where it rests, its wave
-//! cascades, the slopes of the waves each carries and where it foams.
+//! What the water shader reads of one surface: where it rests and what it
+//! covers, its wave cascades, the slopes of the waves each carries and
+//! where it foams.
 
 use std::f32::consts::{PI, SQRT_2, TAU};
 
@@ -14,7 +15,7 @@ use bytemuck::Zeroable;
 use glam::Vec3;
 
 use super::GpuWaveField;
-use crate::{WaterSurface, OCEAN_CASCADES};
+use crate::{WaterKind, WaterSurface, OCEAN_CASCADES};
 
 /// The shortest wave that still roughens the water, m: capillary ripples
 /// finer than this barely tilt it.
@@ -37,9 +38,11 @@ pub(crate) struct SurfaceUniforms {
     foam_threshold: f32,
     scattering: [f32; 3],
     choppiness: f32,
+    half_footprint: [f32; 2],
+    _padding: [f32; 2],
 }
 
-const _: () = assert!(std::mem::size_of::<SurfaceUniforms>() == 112);
+const _: () = assert!(std::mem::size_of::<SurfaceUniforms>() == 128);
 
 impl SurfaceUniforms {
     /// The waves of `authored` as the cascades of `field` carry them.
@@ -63,11 +66,16 @@ impl SurfaceUniforms {
         uniforms
     }
 
-    /// These waves on `authored` resting at `origin`.
+    /// These waves on `authored` resting at `origin`, over what it covers.
     fn placed(mut self, authored: &WaterSurface, origin: Vec3) -> Self {
         self.origin = origin.to_array();
         self.absorption = authored.absorption.to_array();
         self.scattering = authored.scattering.to_array();
+        // An ocean covers the whole plane.
+        self.half_footprint = match authored.kind {
+            WaterKind::Ocean => [f32::MAX; 2],
+            WaterKind::Lake => (authored.footprint * 0.5).to_array(),
+        };
         self
     }
 }
