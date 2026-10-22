@@ -446,6 +446,7 @@ dependencies = [
  "acacia-ui-core",
  "acacia-vfx",
  "acacia-water",
+ "acacia-zone",
  "camino",
  "cargo_metadata",
  "libc",

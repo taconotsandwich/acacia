@@ -59,6 +59,8 @@ fn authoring_registry_resolves_authorable_component_names() {
         "GpuParticleSystem2D",
         "WaterSurface",
         "Buoyancy",
+        "Zone2D",
+        "Zone3D",
     ] {
         let descriptor = registry
             .get_by_name(name)

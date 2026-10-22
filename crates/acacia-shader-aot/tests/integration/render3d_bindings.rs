@@ -43,7 +43,7 @@ fn native_device_renders_compact_geometry_bindings() {
 }
 
 #[test]
-fn webgpu_four_group_device_draws_water() {
+fn wgpu_device_draws_water() {
     let Some(gpu) = render3d::portable_gpu() else {
         return;
     };

@@ -26,16 +26,40 @@ pub(super) fn exists(
             acacia_ui::TextRenderer,
             crate::ffi::ui::text_renderer_exists(world, entity)
         ),
-        68 => gated_component_exists!(
-            68,
+        73 => gated_component_exists!(
+            73,
+            feature = "acacia-environment3d",
+            acacia_environment::Atmosphere,
+            world
+                .get_component::<acacia_environment::Atmosphere>(entity)
+                .is_some()
+        ),
+        74 => gated_component_exists!(
+            74,
+            feature = "acacia-environment3d",
+            acacia_environment::SkyCubemap,
+            world
+                .get_component::<acacia_environment::SkyCubemap>(entity)
+                .is_some()
+        ),
+        75 => gated_component_exists!(
+            75,
+            feature = "acacia-environment3d",
+            acacia_environment::VolumetricClouds,
+            world
+                .get_component::<acacia_environment::VolumetricClouds>(entity)
+                .is_some()
+        ),
+        78 => gated_component_exists!(
+            78,
             feature = "acacia-water",
             acacia_water::WaterSurface,
             world
                 .get_component::<acacia_water::WaterSurface>(entity)
                 .is_some()
         ),
-        69 => gated_component_exists!(
-            69,
+        79 => gated_component_exists!(
+            79,
             feature = "acacia-water",
             acacia_water::Buoyancy,
             world

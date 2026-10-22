@@ -170,6 +170,11 @@ editor-package-acacia-animation2d = [
     "dep:acacia-animation2d",
     "acacia-animation2d/authoring",
 ]
+editor-package-acacia-environment3d = [
+    "editor-package-acacia-rendering3d",
+    "dep:acacia-environment",
+    "acacia-environment/authoring",
+]
 editor-package-acacia-water = [
     "editor-package-acacia-rendering3d",
     "dep:acacia-water",

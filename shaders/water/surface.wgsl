@@ -291,6 +291,11 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let count = min(light_buffer.count, 256u);
     for (var index = 0u; index < count; index = index + 1u) {
         let light = light_buffer.lights[index];
+        // Rect and disc lights (types 3 and 4) carry luminance over an
+        // area, which this point-light loop cannot shade.
+        if (light.direction_type.w > 2.5) {
+            continue;
+        }
         var light_dir: vec3<f32>;
         var attenuation = 1.0;
         if (light.direction_type.w < 0.5) {
@@ -323,5 +328,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let water = specular + body;
         radiance = radiance + irradiance * mix(water, vec3<f32>(FOAM_ALBEDO / PI), foam);
     }
-    return vec4<f32>(min(radiance, vec3<f32>(MAX_RADIANCE)), 1.0);
+    // `hdr` holds cd/m² × pre_exposure, so the light (in nits) takes the
+    // camera's exposure before the clamp.
+    return vec4<f32>(min(radiance * camera.pre_exposure, vec3<f32>(MAX_RADIANCE)), 1.0);
 }

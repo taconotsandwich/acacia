@@ -292,6 +292,11 @@ acacia-animation2d = [
     "acacia-rendering2d",
     "dep:acacia-animation2d",
 ]
+acacia-environment3d = [
+    "acacia-rendering3d",
+    "dep:acacia-environment",
+    "acacia-environment/runtime-render",
+]
 acacia-water = [
     "acacia-rendering3d",
     "dep:acacia-water",

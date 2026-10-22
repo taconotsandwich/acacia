@@ -144,6 +144,7 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-vfx/src/tests/gpu/buffers/mod.rs",
     "crates/acacia-video-vulkan/src/tests/backend.rs",
     "crates/acacia-video-vulkan/src/tests/conformance.rs",
+    "crates/acacia-water/src/tests/gpu_cascades.rs",
     "crates/acacia-winit/src/tests/capture/mod.rs",
     "crates/acacia-shader-aot/tests/integration/vfx_particles.rs",
     "crates/acacia-shader-aot/tests/integration/vfx_particles/conformance.rs",
@@ -342,5 +343,6 @@ const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-vfx/src/tests/gpu/buffers/mod.rs", &["gpu.vfx-buffer-pool"]),
     ("crates/acacia-video-vulkan/src/tests/backend.rs", &["gpu.video-vulkan-decode"]),
     ("crates/acacia-video-vulkan/src/tests/conformance.rs", &["gpu.video-vulkan-decode"]),
+    ("crates/acacia-water/src/tests/gpu_cascades.rs", &["gpu.water-cascades"]),
     ("crates/acacia-winit/src/tests/capture/mod.rs", &["gpu.window-frame-capture"]),
 ];

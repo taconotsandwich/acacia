@@ -54,7 +54,7 @@ struct CameraUniforms {
     near: f32,
     far: f32,
     _padding: vec3<f32>,
-    inv_exposure: f32,
+    pre_exposure: f32,
 };
 
 @group(0) @binding(0) var<uniform> camera: CameraUniforms;
@@ -86,7 +86,8 @@ fn fs_main(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     } else if abs(height) <= 4.0 {
         colour = vec3<f32>(0.0, 0.0, 0.8);
     }
-    return vec4<f32>(colour * camera.inv_exposure, 1.0);
+    // Display-referred, as the engine's unlit shader writes its color.
+    return vec4<f32>(colour, 1.0);
 }
 ",
     includes: &[],
@@ -384,8 +385,10 @@ fn spawn_camera(world: &mut World, position: Vec3) -> Entity {
             clear_mode: CameraClearMode::SolidColor,
             clear_color: [0.0, 0.0, 0.0, 1.0],
             exposure: acacia_render3d::ExposureSettings {
+                mode: Some(acacia_render::camera::ExposureMode::Fixed),
                 ev100: 10.0,
                 compensation: 0.0,
+                ..acacia_render3d::ExposureSettings::default()
             },
             ..Default::default()
         },

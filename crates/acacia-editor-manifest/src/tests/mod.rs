@@ -2,6 +2,7 @@ use super::*;
 
 mod dimension_marker_contract;
 mod enablement;
+mod package_filter;
 
 fn build_builtin_manifest() -> DescriptorManifest {
     super::build_builtin_manifest().unwrap()

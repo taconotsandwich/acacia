@@ -282,6 +282,12 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
             Some("acacia-ui")
         }
         "FfiVideoEvent" => Some("acacia-video"),
+        "FfiAtmosphere"
+        | "FfiAtmosphereMedium"
+        | "FfiMediumSample"
+        | "FfiSkyCubemap"
+        | "FfiVolumetricClouds" => Some("acacia-environment3d"),
+        "FfiTerrainSettings" | "FfiTerrainPhysics" => Some("acacia-terrain3d"),
         "FfiWaterSurface" | "FfiWaterSample" | "FfiBuoyancy" => Some("acacia-water"),
         "HandleState"
         | "Entity"

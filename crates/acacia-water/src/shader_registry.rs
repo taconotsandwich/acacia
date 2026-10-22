@@ -18,6 +18,10 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
                 include_str!("../../../shaders/common/uniforms.wgsl"),
             ),
             (
+                "shaders/public/render/camera.wgsl",
+                include_str!("../../../shaders/public/render/camera.wgsl"),
+            ),
+            (
                 "shaders/common/math.wgsl",
                 include_str!("../../../shaders/common/math.wgsl"),
             ),
@@ -28,6 +32,10 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
             (
                 "shaders/light/types.wgsl",
                 include_str!("../../../shaders/light/types.wgsl"),
+            ),
+            (
+                "shaders/light/data.wgsl",
+                include_str!("../../../shaders/light/data.wgsl"),
             ),
         ],
         define_sets: &[&[]],
