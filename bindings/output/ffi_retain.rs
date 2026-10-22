@@ -1832,6 +1832,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap_cell_has_collision();
         #[cfg(feature = "acacia-tilemap")]
+        fn acacia_tilemap_compress_bounds();
+        #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap_get_cell_bounds();
         #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap_get_projection();
@@ -3900,6 +3902,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_tiled_nav_unload_tile as *const () as usize);
     #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap_cell_has_collision as *const () as usize);
+    #[cfg(feature = "acacia-tilemap")]
+    black_box(acacia_tilemap_compress_bounds as *const () as usize);
     #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap_get_cell_bounds as *const () as usize);
     #[cfg(feature = "acacia-tilemap")]

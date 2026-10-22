@@ -46,6 +46,14 @@ public class Tilemap2DApiTests
     }
 
     [Fact]
+    public void CompressBoundsTakesNoArguments()
+    {
+        MethodInfo compress = typeof(TilemapComponent).GetMethod(nameof(TilemapComponent.CompressBounds))!;
+        Assert.Empty(compress.GetParameters());
+        Assert.Equal(typeof(void), compress.ReturnType);
+    }
+
+    [Fact]
     public void CellCallsRejectInvalidArgumentsBeforeNativeCall()
     {
         TilemapComponent tilemap = Detached();

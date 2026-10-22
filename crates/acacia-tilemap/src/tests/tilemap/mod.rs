@@ -209,6 +209,34 @@ fn resize_bounds_keeps_the_overlap_and_drops_the_rest() {
 }
 
 #[test]
+fn compress_bounds_shrinks_to_the_cells_that_hold_tiles() {
+    let mut m = tilemap(rect(-2, -2, 6, 5));
+    m.set_tile(IVec2::new(-1, 0), TileCell::new(1)).unwrap();
+    m.set_tile(IVec2::new(2, 1), TileCell::new(2)).unwrap();
+    let before = m.revision();
+
+    m.compress_bounds().unwrap();
+
+    assert_eq!(m.cell_bounds(), rect(-1, 0, 4, 2));
+    assert_eq!(m.tiles().len(), 8);
+    assert_eq!(m.get_tile(IVec2::new(-1, 0)), TileCell::new(1));
+    assert_eq!(m.get_tile(IVec2::new(2, 1)), TileCell::new(2));
+    assert!(m.revision() > before);
+
+    let after = m.revision();
+    m.compress_bounds().unwrap();
+    assert_eq!(m.revision(), after, "compressed bounds stay put");
+}
+
+#[test]
+fn compress_bounds_without_tiles_is_empty_at_the_origin() {
+    let mut m = tilemap(rect(3, 3, 2, 2));
+    m.compress_bounds().unwrap();
+    assert_eq!(m.cell_bounds(), RectInt::default());
+    assert!(m.tiles().is_empty());
+}
+
+#[test]
 fn apply_tile_data_replaces_bounds_and_tiles() {
     let mut m = tilemap(rect(0, 0, 2, 2));
     let data = TileData::new(

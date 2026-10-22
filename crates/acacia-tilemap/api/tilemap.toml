@@ -27,6 +27,14 @@ params = [
 doc = "Resize the cell bounds, keeping the tiles inside both the old and the new bounds. A negative size or bounds that overflow fail with InvalidArgument. Defers during script dispatch."
 
 [[functions]]
+name = "acacia_tilemap_compress_bounds"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Shrink the cell bounds to the cells that hold a tile, or to empty bounds at the origin when none does. Defers during script dispatch."
+
+[[functions]]
 name = "acacia_tilemap_get_projection"
 returns = "StatusCode"
 params = [

@@ -19,9 +19,9 @@ mod common;
 
 mod cells;
 pub use cells::{
-    acacia_tilemap_cell_has_collision, acacia_tilemap_get_cell_bounds,
-    acacia_tilemap_get_projection, acacia_tilemap_get_tile, acacia_tilemap_resize_bounds,
-    acacia_tilemap_set_tile, acacia_tilemap_tile_has_collision,
+    acacia_tilemap_cell_has_collision, acacia_tilemap_compress_bounds,
+    acacia_tilemap_get_cell_bounds, acacia_tilemap_get_projection, acacia_tilemap_get_tile,
+    acacia_tilemap_resize_bounds, acacia_tilemap_set_tile, acacia_tilemap_tile_has_collision,
 };
 
 mod properties;
@@ -37,6 +37,7 @@ acacia_scripting_core::domain_ffi_exports! {
     domain: "tilemap",
     exports: [
         acacia_tilemap_cell_has_collision,
+        acacia_tilemap_compress_bounds,
         acacia_tilemap_get_cell_bounds,
         acacia_tilemap_get_projection,
         acacia_tilemap_get_tile,

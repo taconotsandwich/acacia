@@ -1,8 +1,8 @@
 //! The cell bounds over FFI: reading them, growing them by setting a tile
-//! outside them, and resizing them, immediately and deferred.
+//! outside them, resizing and compressing them, immediately and deferred.
 
 use acacia_scripting_core::error_buffer::peek_last_error;
-use acacia_tilemap::ffi::acacia_tilemap_resize_bounds;
+use acacia_tilemap::ffi::{acacia_tilemap_compress_bounds, acacia_tilemap_resize_bounds};
 
 use super::*;
 
@@ -155,6 +155,51 @@ fn deferred_growth_and_resize_land_at_the_flush() {
     assert_eq!(live.cell_bounds(), rect(2, 0, 2, 1));
     assert_eq!(live.get_tile(IVec2::new(3, 0)), TileCell::new(0));
     assert_eq!(live.get_tile(IVec2::new(0, 0)), TileCell::EMPTY);
+    drop(live);
+
+    clear_world_ptr();
+    reset_dispatch_state();
+}
+
+#[test]
+fn compress_bounds_shrinks_to_the_tiles_now_and_at_the_flush() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![open_def()]);
+    let entity = spawn_tilemap(tileset, UVec2::new(3, 3), vec![TileCell::EMPTY; 9]);
+    let e = acacia_core::Entity::from(entity);
+    assert_eq!(acacia_tilemap_set_tile(entity, 1, 2, 0), StatusCode::Ok);
+
+    assert_eq!(acacia_tilemap_compress_bounds(entity), StatusCode::Ok);
+    assert_eq!(cell_bounds(entity), (1, 2, 1, 1));
+    assert_eq!(tile_at(entity, 1, 2), 0);
+
+    let bare = acacia_entity_create();
+    assert_eq!(
+        acacia_tilemap_compress_bounds(bare),
+        StatusCode::ComponentNotFound
+    );
+
+    enter_deferred();
+    begin_script_overlay();
+
+    assert_eq!(acacia_tilemap_set_tile(entity, -1, 2, 0), StatusCode::Ok);
+    assert_eq!(acacia_tilemap_set_tile(entity, 1, 2, -1), StatusCode::Ok);
+    assert_eq!(acacia_tilemap_compress_bounds(entity), StatusCode::Ok);
+    assert_eq!(cell_bounds(entity), (1, 2, 1, 1));
+
+    end_script_overlay();
+    exit_deferred();
+    flush_core_commands(&mut world);
+
+    // The compress runs after the script's writes: growth to (-1, 2, 3, 1)
+    // and the clear of (1, 2) leave only (-1, 2) holding a tile.
+    let live = world
+        .get_component::<Tilemap2D>(e)
+        .expect("tilemap present");
+    assert_eq!(live.cell_bounds(), rect(-1, 2, 1, 1));
+    assert_eq!(live.get_tile(IVec2::new(-1, 2)), TileCell::new(0));
     drop(live);
 
     clear_world_ptr();

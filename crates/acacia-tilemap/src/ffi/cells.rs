@@ -61,17 +61,35 @@ pub extern "C" fn acacia_tilemap_resize_bounds(
         ));
         return StatusCode::InvalidArgument;
     };
+    edit_bounds(entity, move |tilemap| tilemap.resize_bounds(bounds))
+}
+
+/// Shrink the cell bounds to the cells that hold a tile, or to empty bounds
+/// at the origin when none does. The compress defers like
+/// `acacia_tilemap_set_tile` during script dispatch and then sees the
+/// script's earlier writes.
+#[no_mangle]
+pub extern "C" fn acacia_tilemap_compress_bounds(entity: FfiEntity) -> StatusCode {
+    edit_bounds(entity, Tilemap2D::compress_bounds)
+}
+
+/// Apply a bounds edit to the entity's `Tilemap2D` now, or queue it during
+/// deferred dispatch; a queued edit that fails at the flush is dropped.
+fn edit_bounds<F>(entity: FfiEntity, edit: F) -> StatusCode
+where
+    F: FnOnce(&mut Tilemap2D) -> Result<(), TilemapBoundsError> + Send + Sync + 'static,
+{
     let status = with_tilemap(entity, |_, _, _| StatusCode::Ok);
     if status != StatusCode::Ok {
         return status;
     }
 
+    let e = acacia_core::Entity::from(entity);
     if is_deferred() {
-        let e = acacia_core::Entity::from(entity);
         push_world_command(move |world| {
             if world.is_alive(e) {
                 if let Some(tilemap) = world.get_component_mut::<Tilemap2D>(e) {
-                    let _ = tilemap.resize_bounds(bounds);
+                    let _ = edit(tilemap);
                 }
             }
         });
@@ -79,12 +97,11 @@ pub extern "C" fn acacia_tilemap_resize_bounds(
     }
 
     match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
         let Some(tilemap) = world.get_component_mut::<Tilemap2D>(e) else {
             set_last_error("entity has no Tilemap2D");
             return StatusCode::ComponentNotFound;
         };
-        match tilemap.resize_bounds(bounds) {
+        match edit(tilemap) {
             Ok(()) => StatusCode::Ok,
             Err(err) => bounds_error_status(err),
         }

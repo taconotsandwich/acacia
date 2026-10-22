@@ -21238,6 +21238,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Shrink the cell bounds to the cells that hold a tile, or to empty bounds at the origin when none does. Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_compress_bounds")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap_compress_bounds_native(Entity entity);
+
+    internal static StatusCode acacia_tilemap_compress_bounds(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_compress_bounds_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_compress_bounds_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_compress_bounds", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Read the Tilemap2D projection: 0 = Orthogonal, 1 = Isometric.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_get_projection")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

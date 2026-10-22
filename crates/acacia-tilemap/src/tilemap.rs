@@ -378,6 +378,22 @@ impl Tilemap2D {
         Ok(())
     }
 
+    /// Shrink the bounds to the smallest rectangle that holds every tile, or
+    /// to the empty rectangle at the origin when no cell holds one. Fails,
+    /// leaving the tilemap unchanged, when the cells cannot be allocated.
+    pub fn compress_bounds(&mut self) -> Result<(), TilemapBoundsError> {
+        let used = self
+            .bounds
+            .cells()
+            .zip(&self.tiles)
+            .filter(|(_, tile)| !tile.is_empty())
+            .fold(RectInt::default(), |used, (cell, _)| {
+                used.encapsulate(cell)
+                    .expect("a rectangle inside the bounds is representable")
+            });
+        self.resize_bounds(used)
+    }
+
     /// Replace the bounds and cells with a freshly loaded [`TileData`]
     /// payload.
     pub fn apply_tile_data(&mut self, data: &TileData) {

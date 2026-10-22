@@ -63,6 +63,16 @@ public sealed partial class Tilemap2D : Component2D
         ThrowIfFailed(NativeMethods.acacia_tilemap_resize_bounds(
             Entity.Inner, bounds.Position.X, bounds.Position.Y, bounds.Size.X, bounds.Size.Y));
 
+    /// <summary>Shrink <see cref="CellBounds"/> to the smallest rectangle that
+    /// holds every tile, or to <c>default</c> (the empty rectangle at the
+    /// origin) when no cell holds one.</summary>
+    /// <remarks>
+    /// During script dispatch the compress lands with the script's other
+    /// writes, after the ones made before it.
+    /// </remarks>
+    public void CompressBounds() =>
+        ThrowIfFailed(NativeMethods.acacia_tilemap_compress_bounds(Entity.Inner));
+
     /// <summary>World-space projection mode of the grid.</summary>
     public unsafe TilemapProjection Projection
     {
