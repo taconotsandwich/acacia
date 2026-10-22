@@ -300,6 +300,15 @@ params = [
 doc = "Roughness value of a loaded MaterialAsset."
 
 [[functions]]
+name = "acacia_material_diffusion_profile_values"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_ptr", type = "*mut f32" },
+]
+doc = "Copy a loaded DiffusionProfileAsset as scatter color rgb, scatter distance, transmission tint rgb, ior, then thickness min and max."
+
+[[functions]]
 name = "acacia_animation_clip_duration"
 returns = "f32"
 params = [

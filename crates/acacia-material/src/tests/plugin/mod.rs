@@ -83,3 +83,24 @@ fn unlit_plugin_tolerates_partial_gpu_resources() {
 
     let _ = app.world.resource::<DrawLists>();
 }
+
+/// Profiles load through the plugin's asset server, and their table starts
+/// empty for the shading to fill.
+#[test]
+fn the_plugin_loads_diffusion_profiles_and_holds_their_table() {
+    let mut app = App::new();
+    app.add_plugin(UnlitPlugin);
+    assert!(app.world.resource::<DiffusionProfileTable>().is_empty());
+
+    let value = toml::from_str::<acacia_binary::Value>(
+        "type = \"acacia.material.diffusionprofile\"\nior = 1.5\n",
+    )
+    .expect("profile fixture parses");
+    let bytes = acacia_binary::binary_value::encode(&value);
+    let profile = app
+        .world
+        .resource::<AssetServer>()
+        .load_from_bytes::<crate::DiffusionProfile>(acacia_core::AssetId::new(), &bytes);
+
+    assert_eq!(profile.get().map(|profile| profile.ior), Some(1.5));
+}

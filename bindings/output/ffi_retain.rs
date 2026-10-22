@@ -939,6 +939,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_material_destroy();
         #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_material_diffusion_profile_values();
+        #[cfg(feature = "acacia-rendering3d")]
         fn acacia_material_exists();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_material_get_alpha_mode();
@@ -2811,6 +2813,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_material_create_unlit as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_material_destroy as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_material_diffusion_profile_values as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_material_exists as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]

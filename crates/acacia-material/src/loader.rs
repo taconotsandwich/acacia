@@ -194,7 +194,7 @@ fn texture_handle_from_id(id: Option<AssetId>, ctx: &mut LoadContext) -> Option<
     })
 }
 
-fn decode_material_definition<T: serde::de::DeserializeOwned>(
+pub(crate) fn decode_material_definition<T: serde::de::DeserializeOwned>(
     bytes: &[u8],
 ) -> Result<T, AssetError> {
     let value = acacia_binary::binary_value::decode(bytes)

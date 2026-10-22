@@ -5,7 +5,7 @@ use acacia_audio::{AudioClip, AudioClipLoadType};
 #[cfg(feature = "acacia-rendering")]
 use acacia_image::Texture;
 #[cfg(feature = "acacia-rendering3d")]
-use acacia_material::{LitMaterial, PbrMaterial, UnlitMaterial};
+use acacia_material::{DiffusionProfile, LitMaterial, PbrMaterial, UnlitMaterial};
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_mesh::Mesh;
 #[cfg(any(
@@ -310,6 +310,47 @@ pub extern "C" fn acacia_material_asset_roughness(handle: u64) -> f32 {
         set_last_error("handle is not a loaded MaterialAsset");
         -1.0
     }
+}
+
+/// Copy a loaded `DiffusionProfileAsset` as ten f32 values: the scatter
+/// color's red, green and blue, the scatter distance, the transmission
+/// tint's red, green and blue, the index of refraction, then the thickness
+/// range's min and max.
+///
+/// # Safety
+///
+/// `out_ptr` must point to at least ten writable f32 values.
+#[cfg(feature = "acacia-rendering3d")]
+#[no_mangle]
+pub unsafe extern "C" fn acacia_material_diffusion_profile_values(
+    handle: u64,
+    out_ptr: *mut f32,
+) -> StatusCode {
+    if out_ptr.is_null() {
+        set_last_error("null diffusion profile output");
+        return StatusCode::InvalidArgument;
+    }
+    let Some(profile) = loaded_asset::<DiffusionProfile>(handle) else {
+        set_last_error("handle is not a loaded DiffusionProfileAsset");
+        return StatusCode::InvalidArgument;
+    };
+
+    let values = [
+        profile.scatter_color.x,
+        profile.scatter_color.y,
+        profile.scatter_color.z,
+        profile.scatter_distance,
+        profile.transmission_tint.x,
+        profile.transmission_tint.y,
+        profile.transmission_tint.z,
+        profile.ior,
+        profile.thickness_range.x,
+        profile.thickness_range.y,
+    ];
+    unsafe {
+        std::ptr::copy_nonoverlapping(values.as_ptr(), out_ptr, values.len());
+    }
+    StatusCode::Ok
 }
 
 #[cfg(feature = "acacia-animation3d")]

@@ -34,6 +34,7 @@ public static partial class Assets
         RegisterAssetServerAsset<Lighting3D.ReflectionProbeData>("acacia.light3d.reflectionprobedata", static (id, handle) => new Lighting3D.ReflectionProbeData(id, handle));
         RegisterAssetServerAsset<MeshAsset>("acacia.mesh.mesh", static (id, handle) => new MeshAsset(id, handle));
         RegisterAssetServerAsset<MaterialAsset>("Material", static (id, handle) => new MaterialAsset(id, handle));
+        RegisterAssetServerAsset<DiffusionProfileAsset>("acacia.material.diffusionprofile", static (id, handle) => new DiffusionProfileAsset(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
         RegisterAssetServerAsset<AudioClipAsset>("acacia.audio.audioclip", static (id, handle) => new AudioClipAsset(id, handle));

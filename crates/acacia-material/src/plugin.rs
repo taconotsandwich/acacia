@@ -14,6 +14,7 @@ use acacia_render3d::{
 };
 use acacia_shader::ShaderVariantCache;
 
+use crate::diffusion_profile::{DiffusionProfileLoader, DiffusionProfileTable};
 use crate::draw::{
     DefaultMaterialBindGroups, DrawLists, MaterialBindGroupStore, ModelBindGroupStore,
 };
@@ -54,6 +55,7 @@ impl Plugin for UnlitPlugin {
         app.add_resource(AuthoredMaterialStore::new());
         app.add_resource(AuthoredMaterialOverrideStore::new());
         app.add_resource(AuthoredMaterialGpuStore::new());
+        app.add_resource(DiffusionProfileTable::new());
         app.add_resource(MeshGpuStore::new());
         app.add_resource(ModelBindGroupStore::new());
         app.add_resource(MaterialBindGroupStore::new());
@@ -100,6 +102,7 @@ impl Plugin for UnlitPlugin {
             server.register_loader(StylizedMaterialLoader);
             server.register_loader(MaterialShaderLoader);
             server.register_loader(MaterialInstanceLoader);
+            server.register_loader(DiffusionProfileLoader);
         }
 
         // GPU pipeline resources: create CameraUniformBuffer, pipeline

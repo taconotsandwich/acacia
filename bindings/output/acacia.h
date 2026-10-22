@@ -1331,6 +1331,7 @@ int32_t acacia_audio_clip_load_type(uint64_t handle);
 acacia_status_code acacia_material_asset_base_color(uint64_t handle, float* out_ptr);
 float acacia_material_asset_metallic(uint64_t handle);
 float acacia_material_asset_roughness(uint64_t handle);
+acacia_status_code acacia_material_diffusion_profile_values(uint64_t handle, float* out_ptr);
 float acacia_animation_clip_duration(uint64_t handle);
 float acacia_animation_clip_sample_rate(uint64_t handle);
 int32_t acacia_animation_clip_track_count(uint64_t handle);

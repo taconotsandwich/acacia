@@ -1773,6 +1773,30 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Copy a loaded DiffusionProfileAsset as scatter color rgb, scatter distance, transmission tint rgb, ior, then thickness min and max.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_diffusion_profile_values")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_material_diffusion_profile_values_native(ulong handle, IntPtr out_ptr);
+
+    internal static StatusCode acacia_material_diffusion_profile_values(ulong handle, IntPtr out_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_diffusion_profile_values_native(handle, out_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_diffusion_profile_values_native(handle, out_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_diffusion_profile_values", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
     /// <summary>Duration of a loaded AnimationClip3D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_clip_duration")]
