@@ -107,6 +107,8 @@ mod clipboard;
 mod input;
 #[cfg(any(target_os = "ios", test))]
 mod ios_scene;
+#[cfg(any(target_os = "macos", test))]
+mod key_labels;
 mod menu;
 #[cfg(target_arch = "wasm32")]
 mod web;

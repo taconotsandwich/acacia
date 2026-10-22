@@ -83,6 +83,10 @@ fn run_with_event_loop(
     event_loop: EventLoop<AcaciaEvent>,
 ) -> Result<(), WinitError> {
     let (input_queue, input_enabled) = prepare_app(&mut app);
+    #[cfg(target_os = "macos")]
+    if input_enabled {
+        key_labels::macos::watch(&input_queue);
+    }
     let event_proxy = event_loop.create_proxy();
     #[cfg(target_os = "ios")]
     ios_scene::register(event_proxy.clone());

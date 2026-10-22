@@ -16,7 +16,7 @@ use winit::event::{MouseScrollDelta, TouchPhase};
 use winit::keyboard::{KeyCode, ModifiersState};
 
 /// Every key winit reports, at the position of its name in [`KEY_NAMES`].
-const KEY_CODES: [KeyCode; KEY_NAMES.len()] = [
+pub(super) const KEY_CODES: [KeyCode; KEY_NAMES.len()] = [
     KeyCode::Backquote,
     KeyCode::Backslash,
     KeyCode::BracketLeft,
@@ -240,7 +240,7 @@ impl WinitInputQueue {
         self.text_events.push(event);
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, target_os = "macos"))]
     pub(super) fn install_key_labels(&mut self, labels: KeyLabels) {
         self.key_labels = Some(labels);
     }
