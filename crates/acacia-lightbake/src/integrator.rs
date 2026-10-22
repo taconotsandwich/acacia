@@ -303,7 +303,7 @@ fn surface_offset(point: Vec3) -> f32 {
 
 /// Direction `index` of `count` spread evenly over the sphere (spherical
 /// Fibonacci), turned about z by `phase` of a turn.
-fn fibonacci_direction(index: usize, count: usize, phase: f32) -> Vec3 {
+pub(crate) fn fibonacci_direction(index: usize, count: usize, phase: f32) -> Vec3 {
     let z = 1.0 - (2 * index + 1) as f32 / count as f32;
     let radius = (1.0 - z * z).max(0.0).sqrt();
     let turns = (index as f64 * GOLDEN_RATIO_FRACTION + f64::from(phase)).fract() as f32;

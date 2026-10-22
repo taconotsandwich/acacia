@@ -3,10 +3,13 @@
 //! The scene loads as the player loads it: node instances expand against
 //! the project, meshes and materials come from the project's import store,
 //! and only active nodes with enabled components take part. Materials bake
-//! as their base colour and emission; textures do not take part.
+//! as their base colour and emission; textures do not take part. Probes
+//! stuck in geometry move out of it where they can, and otherwise take the
+//! light of the probes around them.
 
 mod gather;
 mod load;
+mod placement;
 
 use std::fmt;
 use std::io;
@@ -141,38 +144,47 @@ pub fn bake_scene_lighting(
     })
 }
 
-/// Bake `volumes` in one pass over `scene`, so every probe shares the
-/// worker threads.
+/// Place the probes of `volumes`, then bake them in one pass over `scene`,
+/// so every probe shares the worker threads.
 pub(crate) fn bake_volumes(
     scene: &crate::BakeScene,
     volumes: &[gather::VolumeToBake],
     profile: &LightingBakeProfile,
 ) -> Vec<(Uuid, ProbeVolumeData)> {
-    let positions: Vec<Vec3> = volumes
+    let backend = CpuBackend::new(scene);
+    let placed: Vec<placement::PlacedProbe> = volumes
         .iter()
         .flat_map(|volume| {
-            volume
+            let grid: Vec<Vec3> = volume
                 .volume
                 .probe_positions()
                 .into_iter()
                 .map(|local| volume.position + volume.rotation * local)
+                .collect();
+            let cells = Vec3::from_array(volume.volume.probe_counts().map(|n| (n - 1) as f32));
+            let step = (volume.volume.size / cells).min_element();
+            placement::place_probes(scene, &backend, &grid, step)
         })
         .collect();
+    let positions: Vec<Vec3> = placed.iter().map(|probe| probe.position).collect();
     let settings = BakeSettings {
         samples: profile.samples,
         bounces: profile.bounces,
         seed: profile.seed,
         threads: 0,
     };
-    let probes = bake_probes(scene, &CpuBackend::new(scene), &positions, &settings);
-    let mut rest = probes.as_slice();
+    let probes = bake_probes(scene, &backend, &positions, &settings);
+    let mut rest = probes.iter().zip(&placed);
     volumes
         .iter()
         .map(|volume| {
             let counts = volume.volume.probe_counts();
-            let (own, next) = rest.split_at(counts.iter().product::<u32>() as usize);
-            rest = next;
-            let samples: Vec<ProbeVolumeSample> = own.iter().map(probe_sample).collect();
+            let mut samples: Vec<ProbeVolumeSample> = rest
+                .by_ref()
+                .take(counts.iter().product::<u32>() as usize)
+                .map(|(sh, probe)| probe_sample(sh, probe.validity))
+                .collect();
+            placement::dilate(counts, &mut samples);
             let data = ProbeVolumeData::from_samples(counts, &samples)
                 .expect("probe counts come from the volume");
             (volume.node, data)
@@ -182,7 +194,7 @@ pub(crate) fn bake_volumes(
 
 /// The radiance a white Lambertian surface reflects, as a probe stores it:
 /// the clamped-cosine convolution of the SH divided by pi.
-pub(crate) fn probe_sample(sh: &ShL1) -> ProbeVolumeSample {
+pub(crate) fn probe_sample(sh: &ShL1, validity: f32) -> ProbeVolumeSample {
     const Y0: f32 = 0.282_094_8;
     const Y1: f32 = 0.488_602_5;
     let [c0, c1, c2, c3] = sh.coefficients;
@@ -190,7 +202,7 @@ pub(crate) fn probe_sample(sh: &ShL1) -> ProbeVolumeSample {
     ProbeVolumeSample {
         l0: c0 * Y0,
         l1: [c3 * band1, c1 * band1, c2 * band1],
-        validity: 1.0,
+        validity,
     }
 }
 

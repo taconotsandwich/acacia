@@ -10,12 +10,12 @@ use acacia_light3d::{
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, PbrMaterial};
 use acacia_render3d::components::{MaterialId, MeshFilter3D, MeshRenderer3D};
-use glam::{Quat, Vec2};
+use glam::{Affine3A, Quat, Vec2};
 
 use super::gather::{gather_lights, gather_scene, VolumeToBake};
 use super::load::bake_app;
 use super::*;
-use crate::{BakeLight, BakeMaterial};
+use crate::{BakeLight, BakeMaterial, BakeScene};
 
 const SCENE: &str = r#"
 [node_file]
@@ -80,6 +80,57 @@ contact_shadows = false
 angular_diameter = 0.53
 shadow_resolution = 1024
 "#;
+
+/// The corners of a cube from -0.5 to 0.5, and its triangles, wound so
+/// their front faces look out.
+const CUBE_CORNERS: [Vec3; 8] = [
+    Vec3::new(-0.5, -0.5, -0.5),
+    Vec3::new(0.5, -0.5, -0.5),
+    Vec3::new(0.5, 0.5, -0.5),
+    Vec3::new(-0.5, 0.5, -0.5),
+    Vec3::new(-0.5, -0.5, 0.5),
+    Vec3::new(0.5, -0.5, 0.5),
+    Vec3::new(0.5, 0.5, 0.5),
+    Vec3::new(-0.5, 0.5, 0.5),
+];
+const CUBE_TRIANGLES: [u32; 36] = [
+    0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 0, 4, 7, 0, 7, 3, 1, 2,
+    6, 1, 6, 5,
+];
+
+/// Add a closed box of black walls around `center`, reaching `half` metres
+/// out along each axis.
+pub(super) fn closed_box(scene: &mut BakeScene, center: Vec3, half: f32, two_sided: bool) {
+    let material = scene
+        .add_material(BakeMaterial {
+            two_sided,
+            ..BakeMaterial::diffuse(Vec3::ZERO)
+        })
+        .unwrap();
+    let transform =
+        Affine3A::from_scale_rotation_translation(Vec3::splat(2.0 * half), Quat::IDENTITY, center);
+    let added = scene.add_mesh(&CUBE_CORNERS, &CUBE_TRIANGLES, transform, material);
+    assert_eq!(added.unwrap(), 12);
+}
+
+/// Add a square wall of `half` metres facing +z at height `z`, white and
+/// single-sided, or black and emitting `nits` from both faces.
+pub(super) fn wall(scene: &mut BakeScene, z: f32, half: f32, nits: f32) {
+    let material = if nits > 0.0 {
+        BakeMaterial {
+            albedo: Vec3::ZERO,
+            emission: Vec3::splat(nits),
+            two_sided: true,
+        }
+    } else {
+        BakeMaterial::diffuse(Vec3::ONE)
+    };
+    let material = scene.add_material(material).unwrap();
+    let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+        .map(|(x, y)| Vec3::new(x * half, y * half, z));
+    let added = scene.add_mesh(&corners, &[0, 1, 2, 0, 2, 3], Affine3A::IDENTITY, material);
+    assert_eq!(added.unwrap(), 2);
+}
 
 fn spawn_at(app: &mut acacia_app::App, position: Vec3, rotation: Quat, scale: f32) -> Entity {
     let entity = app.world.spawn();
@@ -162,8 +213,8 @@ fn probe_samples_reflect_the_sh_irradiance_off_a_white_surface() {
             Vec3::new(1.0, 0.0, -0.75),
         ],
     };
-    let sample = probe_sample(&sh);
-    assert_eq!(sample.validity, 1.0);
+    let sample = probe_sample(&sh, 0.5);
+    assert_eq!(sample.validity, 0.5);
     for normal in [
         Vec3::X,
         Vec3::NEG_Y,
@@ -337,6 +388,51 @@ fn probes_above_an_emissive_floor_see_it_below_them() {
     }
     // The same profile bakes the same probes.
     assert_eq!(bake_volumes(&scene, &[volume], &profile), baked);
+}
+
+#[test]
+fn probes_in_walls_move_out_or_take_the_light_around_them() {
+    // Probes a metre apart over an emissive floor. A small black box holds
+    // one probe near enough its walls to move out; a big one holds another
+    // too deep to move, which takes the light of the probes around it.
+    let mut scene = BakeScene::new();
+    wall(&mut scene, 0.0, 100.0, 100.0);
+    closed_box(&mut scene, Vec3::new(-2.0, -0.5, 1.0), 0.2, false);
+    closed_box(&mut scene, Vec3::new(1.0, -0.5, 1.0), 0.8, false);
+    let volume = VolumeToBake {
+        node: Uuid::from_u128(8),
+        volume: ProbeVolume {
+            size: Vec3::new(4.0, 1.0, 1.0),
+            ..Default::default()
+        },
+        position: Vec3::new(0.0, 0.0, 1.5),
+        rotation: Quat::IDENTITY,
+    };
+    let profile = LightingBakeProfile {
+        samples: 256,
+        bounces: 0,
+        seed: 5,
+    };
+    let (_, data) = &bake_volumes(&scene, &[volume], &profile)[0];
+    assert_eq!(data.counts(), [5, 2, 2]);
+    let probe = |x: usize, y: usize, z: usize| data.sample((z * 2 + y) * 5 + x).unwrap();
+    let moved = probe(0, 0, 0);
+    assert_eq!(moved.validity, 1.0, "{moved:?}");
+    assert!(moved.l0.min_element() > 10.0, "{moved:?}");
+    let buried = probe(3, 0, 0);
+    assert_eq!(buried.validity, 0.0, "{buried:?}");
+    let around: Vec<Vec3> = (0..2)
+        .flat_map(|z| (0..2).flat_map(move |y| (2..5).map(move |x| (x, y, z))))
+        .filter(|&cell| cell != (3, 0, 0))
+        .map(|(x, y, z)| probe(x, y, z).l0)
+        .collect();
+    let low = around.iter().copied().reduce(Vec3::min).unwrap();
+    let high = around.iter().copied().reduce(Vec3::max).unwrap();
+    assert!(low.min_element() > 0.0, "{around:?}");
+    assert!(
+        buried.l0.cmpge(low).all() && buried.l0.cmple(high).all(),
+        "{buried:?} is not within {low}..{high}"
+    );
 }
 
 #[test]
