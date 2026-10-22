@@ -62,7 +62,10 @@ impl InputResource {
             }
         });
         #[cfg(feature = "action-maps")]
-        self.prepare_users();
+        {
+            self.prepare_users();
+            self.advance_rebinds();
+        }
         let events = std::mem::take(&mut self.scratch.events);
         for event in &events {
             if event.control_path.starts_with("TextInput/") {
@@ -70,11 +73,17 @@ impl InputResource {
             } else {
                 #[cfg(feature = "action-maps")]
                 self.record_unpaired_press(event);
+                #[cfg(feature = "action-maps")]
+                self.rearm_rebind_suppression(event);
+                #[cfg(feature = "action-maps")]
+                self.process_rebind_event(event);
                 self.physical.process(event, &mut self.interner);
                 self.physical.aggregate(&mut self.raw_state, &self.interner);
             }
             #[cfg(feature = "action-maps")]
             self.resolve_users(delta, true);
+            #[cfg(feature = "action-maps")]
+            self.release_rebind_suppression(event);
         }
         self.scratch.events = events;
         #[cfg(feature = "action-maps")]
@@ -133,8 +142,14 @@ impl InputResource {
         self.physical.sync(self.providers.devices());
         self.physical.aggregate(&mut self.raw_state, &self.interner);
         #[cfg(feature = "action-maps")]
-        self.users
-            .retain_connected(&self.scratch.current_device_ids);
+        {
+            self.users
+                .retain_connected(&self.scratch.current_device_ids);
+            self.rebind_suppression
+                .consumed
+                .retain(|(id, _), _| self.physical.get(*id).is_some());
+            self.rebind_suppression.refresh_masks();
+        }
         std::mem::swap(
             &mut self.known_device_ids,
             &mut self.scratch.current_device_ids,
@@ -181,6 +196,7 @@ impl InputResource {
                         ownership: self.users.ownership_epoch(id),
                     },
                     state,
+                    suppressed: self.rebind_suppression.masks.get(&id),
                 })
                 .collect::<Vec<_>>();
             let state = self.users.get_mut(handle).expect("allocated user is valid");

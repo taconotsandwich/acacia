@@ -190,32 +190,31 @@ fn process_raw_event_routes_touch_radius() {
 
 #[test]
 fn rebind_wired_into_poll_tick() {
-    let mut res = InputResource::new();
-    let mut mock = crate::provider::MockProvider::with_keyboard_and_mouse();
-    mock.enqueue(RawInputEvent {
-        device_id: DeviceId(0),
-        control_path: "Keyboard/Space".to_string(),
-        value: ActionValue::Bool(true),
-    });
-    res.set_provider(Box::new(mock));
-    let rebind_time = res.time;
-    res.primary_mut().rebind.start(
-        crate::rebind::RebindRequest {
-            action_id: ActionId(1),
-            expected_type: crate::types::ControlBindingKind::Button,
-            cancel_path: None,
-            timeout_secs: 5.0,
-        },
-        rebind_time,
+    let mut res = u5_resource();
+    let jump = res.action_maps.maps["Gameplay"].actions["Jump"].action_id;
+    let slot = res
+        .binding_slot(
+            res.primary_user(),
+            jump,
+            "",
+            0,
+            crate::InputCompositePart::None,
+        )
+        .unwrap();
+    let handle = res
+        .start_rebind(&slot, crate::InputRebindOptions::default())
+        .unwrap();
+    poll_button_events(
+        &mut res,
+        vec![make_event("Keyboard/Enter", ActionValue::Bool(true))],
     );
-    res.poll_tick(1.0 / 60.0)
-        .expect("valid rebind input should poll");
     assert_eq!(
-        res.primary().last_rebind_status,
-        Some(crate::rebind::RebindStatus::Completed {
-            path: "Keyboard/Space".to_string(),
+        res.rebind_status(handle),
+        Some(&crate::rebind::RebindStatus::Completed {
+            path: "Keyboard/Enter".into()
         })
     );
+    assert_eq!(res.binding_path(&slot).unwrap(), "Keyboard/Enter");
 }
 
 #[test]

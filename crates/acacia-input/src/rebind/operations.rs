@@ -1,0 +1,82 @@
+use crate::hash::HashMap;
+use crate::rebind::{InputBindingSlot, RebindStatus};
+use crate::InputUser;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct InputRebind {
+    pub(crate) user: InputUser,
+    pub(crate) id: u64,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct InputRebindOptions {
+    pub cancel_with: Option<String>,
+    pub timeout: std::time::Duration,
+}
+
+#[derive(Debug, Clone)]
+pub struct InputRebindFinished {
+    pub rebind: InputRebind,
+    pub slot: InputBindingSlot,
+    pub status: RebindStatus,
+}
+
+impl acacia_ecs::Event for InputRebindFinished {}
+
+#[derive(Debug, Clone)]
+pub(crate) struct RebindOperation {
+    pub slot: InputBindingSlot,
+    pub status: RebindStatus,
+}
+
+#[derive(Default)]
+pub(crate) struct RebindOperations {
+    next_id: u64,
+    pub active: Option<u64>,
+    pub records: HashMap<u64, RebindOperation>,
+    pub finished: Vec<InputRebindFinished>,
+}
+
+impl RebindOperations {
+    pub fn begin(&mut self, slot: InputBindingSlot) -> InputRebind {
+        self.finish(RebindStatus::Canceled);
+        self.next_id = self
+            .next_id
+            .checked_add(1)
+            .expect("rebind handles exhausted");
+        let handle = InputRebind {
+            user: slot.user(),
+            id: self.next_id,
+        };
+        self.records.insert(
+            handle.id,
+            RebindOperation {
+                slot,
+                status: RebindStatus::Listening,
+            },
+        );
+        self.active = Some(handle.id);
+        handle
+    }
+
+    pub fn finish(&mut self, status: RebindStatus) {
+        if matches!(status, RebindStatus::Listening) {
+            return;
+        }
+        if let Some(id) = self.active.take() {
+            let operation = self
+                .records
+                .get_mut(&id)
+                .expect("active rebind record exists");
+            operation.status = status.clone();
+            self.finished.push(InputRebindFinished {
+                rebind: InputRebind {
+                    user: operation.slot.user(),
+                    id,
+                },
+                slot: operation.slot.clone(),
+                status,
+            });
+        }
+    }
+}

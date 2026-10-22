@@ -128,12 +128,15 @@ fn poll_vector2_match() {
     let mut state = RebindState::new();
     state.start(make_request(ControlBindingKind::Vector2, None, 5.0), 0.0);
 
-    let events = vec![make_event("Mouse/delta", ActionValue::Vector2([0.5, 0.0]))];
+    let events = vec![make_event(
+        "Gamepad/LeftStick",
+        ActionValue::Vector2([0.75, 0.0]),
+    )];
     let status = state.poll(&events, 1.0);
     assert_eq!(
         status,
         RebindStatus::Completed {
-            path: "Mouse/delta".to_string()
+            path: "Gamepad/LeftStick".to_string()
         }
     );
 }
@@ -220,3 +223,5 @@ fn binding_overrides_apply_modifies_binding_path() {
         _ => panic!("expected Simple binding source"),
     }
 }
+
+include!("filtering.rs");

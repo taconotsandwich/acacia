@@ -13,6 +13,7 @@ use crate::ActionValue;
 pub(crate) struct DeviceView<'a> {
     pub key: SourceDevice,
     pub state: &'a PhysicalDevice,
+    pub suppressed: Option<&'a HashSet<String>>,
 }
 
 pub(super) struct ControlValues<'a> {
@@ -133,11 +134,21 @@ impl ControlValues<'_> {
             })
             .cloned()
             .collect();
+        let mut blocked = self.blocked.clone();
+        for assignment in devices {
+            if let Some(paths) = self
+                .devices
+                .and_then(|views| views.iter().find(|view| view.key == assignment.device))
+                .and_then(|view| view.suppressed)
+            {
+                blocked.extend(paths.iter().cloned());
+            }
+        }
         BindingInput {
             devices: devices.to_vec(),
             values: values.clone(),
             available,
-            blocked: self.blocked.clone(),
+            blocked,
         }
     }
 
@@ -196,6 +207,13 @@ impl ControlValues<'_> {
                             layout: (*layout).to_owned(),
                             device: key,
                         });
+                        if let Some(paths) = self
+                            .devices
+                            .and_then(|views| views.iter().find(|view| view.key == key))
+                            .and_then(|view| view.suppressed)
+                        {
+                            input.blocked.extend(paths.iter().cloned());
+                        }
                     }
                 }
                 for path in &paths {

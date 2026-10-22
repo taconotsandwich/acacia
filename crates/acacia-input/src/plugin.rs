@@ -146,6 +146,10 @@ pub struct InputResource {
     pub pending_device_disconnected: Vec<DeviceDisconnectedEvent>,
     #[cfg(feature = "action-maps")]
     pub pending_unpaired_device_uses: Vec<InputUnpairedDeviceUse>,
+    #[cfg(feature = "action-maps")]
+    pending_rebind_finished: Vec<crate::InputRebindFinished>,
+    #[cfg(feature = "action-maps")]
+    rebind_suppression: crate::rebind::suppression::RebindSuppression,
     physical: PhysicalDevices,
     #[cfg(feature = "action-maps")]
     pub action_maps: ActionMapSet,
@@ -201,6 +205,10 @@ impl InputResource {
             pending_device_disconnected: Vec::new(),
             #[cfg(feature = "action-maps")]
             pending_unpaired_device_uses: Vec::new(),
+            #[cfg(feature = "action-maps")]
+            pending_rebind_finished: Vec::new(),
+            #[cfg(feature = "action-maps")]
+            rebind_suppression: crate::rebind::suppression::RebindSuppression::default(),
             physical: PhysicalDevices::default(),
             #[cfg(feature = "action-maps")]
             action_maps: ActionMapSet::new(),
@@ -321,6 +329,9 @@ pub fn input_poll(
     #[cfg(feature = "action-maps")] mut unpaired_uses: acacia_ecs::system::param::EventWriter<
         InputUnpairedDeviceUse,
     >,
+    #[cfg(feature = "action-maps")] mut rebind_finished: acacia_ecs::system::param::EventWriter<
+        crate::InputRebindFinished,
+    >,
 ) {
     if !pending.0.is_empty() {
         for provider in pending.0.drain(..) {
@@ -340,6 +351,14 @@ pub fn input_poll(
     if poll_result.is_ok() {
         for event in &input.pending_unpaired_device_uses {
             unpaired_uses.send_current(*event);
+        }
+        for event in input.pending_rebind_finished.drain(..) {
+            rebind_finished.send_current(event);
+        }
+        for state in input.users.iter_mut() {
+            for event in state.rebind_operations.finished.drain(..) {
+                rebind_finished.send_current(event);
+            }
         }
     }
 }
@@ -397,6 +416,7 @@ impl Plugin for InputPlugin {
             app.add_event::<SchemeChangedEvent>();
             app.add_event::<ActionEvent>();
             app.add_event::<InputUnpairedDeviceUse>();
+            app.add_event::<crate::InputRebindFinished>();
         }
         app.schedule
             .add_system_to_set(Phase::EarlyUpdate, "input_poll", input_poll);
@@ -427,3 +447,6 @@ mod unpaired;
 
 #[cfg(feature = "action-maps")]
 mod bindings;
+
+#[cfg(feature = "action-maps")]
+mod rebinding;

@@ -16,10 +16,6 @@ pub(super) fn prepare_user_frame(
     if state.injected_frame.is_some() {
         return;
     }
-    state.last_rebind_status = state
-        .rebind
-        .is_active()
-        .then(|| state.rebind.poll(events, time));
     let (scheme, used) = detect_scheme(
         events,
         maps,

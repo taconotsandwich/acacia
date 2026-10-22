@@ -61,6 +61,7 @@ pub struct UserState {
     pub context_stack: ContextStack,
     pub accessibility: AccessibilityState,
     pub rebind: RebindState,
+    pub(crate) rebind_operations: crate::rebind::operations::RebindOperations,
     pub binding_overrides: BindingOverrides,
     pub prev_values: HashMap<ActionId, ActionValue>,
     pub interaction_states: HashMap<ActionId, (InteractionDescriptor, Box<dyn Interaction>)>,
@@ -82,6 +83,7 @@ impl UserState {
             context_stack: ContextStack::new(),
             accessibility: AccessibilityState::new(accessibility),
             rebind: RebindState::new(),
+            rebind_operations: crate::rebind::operations::RebindOperations::default(),
             binding_overrides: BindingOverrides::default(),
             prev_values: HashMap::default(),
             interaction_states: HashMap::default(),
@@ -118,7 +120,9 @@ impl UserState {
         capacity: usize,
         accessibility: AccessibilityConfig,
     ) {
+        self.rebind_operations.finish(RebindStatus::Canceled);
         let mut fresh = Self::new(capacity, accessibility);
+        fresh.rebind_operations = std::mem::take(&mut self.rebind_operations);
         fresh.paired_devices = std::mem::take(&mut self.paired_devices);
         fresh.context_stack = std::mem::take(&mut self.context_stack);
         fresh.binding_overrides = std::mem::take(&mut self.binding_overrides);

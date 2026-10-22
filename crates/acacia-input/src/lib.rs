@@ -82,3 +82,6 @@ pub use users::{InputUser, InputUserError};
 
 #[cfg(feature = "action-maps")]
 pub use rebind::{BindingError, InputBindingSlot, InputCompositePart};
+
+#[cfg(feature = "action-maps")]
+pub use rebind::{InputRebind, InputRebindFinished, InputRebindOptions};

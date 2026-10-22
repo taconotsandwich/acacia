@@ -45,6 +45,7 @@ fn input_poll_drains_pending_providers_without_replacing_existing_ones() {
         MockProvider::with_keyboard_and_mouse(),
     )]));
     app.add_event::<InputUnpairedDeviceUse>();
+    app.add_event::<crate::InputRebindFinished>();
     app.add_system(Phase::EarlyUpdate, input_poll);
 
     app.update();
@@ -88,3 +89,7 @@ include!("users.rs");
 include!("unpaired.rs");
 
 include!("overrides.rs");
+
+include!("rebinding.rs");
+
+include!("rebinding_aliases.rs");

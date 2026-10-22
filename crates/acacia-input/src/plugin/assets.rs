@@ -67,6 +67,12 @@ impl InputResource {
     }
 
     pub fn apply_prepared_asset_maps(&mut self, prepared: PreparedAssetMaps) {
+        for state in self.users.iter_mut() {
+            state.rebind.cancel();
+            state
+                .rebind_operations
+                .finish(crate::rebind::RebindStatus::Canceled);
+        }
         if let Some(map_set) = prepared.map_set {
             self.asset_maps.insert(prepared.asset_id, map_set);
         } else {

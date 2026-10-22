@@ -42,7 +42,12 @@ impl InputResource {
     }
 
     pub fn remove_user(&mut self, user: InputUser) -> Result<(), InputUserError> {
-        let removed = self.users.remove(user)?;
+        let mut removed = self.users.remove(user)?;
+        removed
+            .rebind_operations
+            .finish(crate::rebind::RebindStatus::Canceled);
+        self.pending_rebind_finished
+            .append(&mut removed.rebind_operations.finished);
         for device in removed.paired_devices() {
             self.providers.stop_haptics(device);
         }
