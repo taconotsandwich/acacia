@@ -11,7 +11,8 @@ use crate::{Buoyancy, WaterSurface, WaterSurfaces};
 /// and keeps the world's [`WaterSurfaces`] moving on the fixed clock.
 ///
 /// With the `physics-3d` feature the water also pushes the bodies that
-/// carry a [`Buoyancy`], between the 3D physics sync and step.
+/// carry a [`Buoyancy`], between the 3D physics sync and step. With the
+/// `runtime-render` feature it draws its oceans into every 3D view.
 pub struct WaterPlugin;
 
 impl Plugin for WaterPlugin {

@@ -68,5 +68,6 @@ acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-ui-paint = { path = "../acacia-ui-paint", features = ["dimension-2d", "dimension-3d"] }
 acacia-ui-text = { path = "../acacia-ui-text" }
+acacia-water = { path = "../acacia-water", features = ["runtime-render", "shader-authoring"] }
 acacia-window = { path = "../acacia-window" }
 glam.workspace = true

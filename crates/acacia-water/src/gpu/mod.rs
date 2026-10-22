@@ -1,5 +1,7 @@
 mod cascade;
+mod draw;
 pub(crate) mod pipelines;
+mod surface;
 mod system;
 
 use acacia_gpu::api::CommandEncoder;

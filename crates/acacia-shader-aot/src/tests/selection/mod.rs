@@ -116,8 +116,11 @@ fn all_render_capabilities_cover_the_whole_validation_corpus_once() {
 }
 
 #[test]
-fn water_selects_its_compute_cascades_without_other_draw_shaders() {
+fn water_selects_its_cascades_and_surface_without_other_draw_shaders() {
     let registries = player_shader_registries(&["acacia-water"]);
-    assert_eq!(set_names(&registries), BTreeSet::from(["water_cascades"]));
-    assert_eq!(variant_count(&registries), 1);
+    assert_eq!(
+        set_names(&registries),
+        BTreeSet::from(["water_cascades", "water_surface"])
+    );
+    assert_eq!(variant_count(&registries), 2);
 }

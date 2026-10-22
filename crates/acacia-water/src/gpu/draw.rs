@@ -1,0 +1,202 @@
+//! The water surfaces drawn into each 3D view's scene colour and depth.
+
+use std::collections::BTreeSet;
+
+use acacia_ecs::World;
+use acacia_gpu::api::{
+    BindGroup, BindGroupLayout, ColorTargetState, ColorWrites, CompareFunction, DepthBiasState,
+    DepthStencilState, FragmentState, MultisampleState, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, PrimitiveState, PrimitiveTopology, RenderPass, RenderPipeline,
+    RenderPipelineDescriptor, ShaderModuleDescriptor, StencilState, VertexState,
+};
+use acacia_gpu::GpuDevice;
+use acacia_material::PipelineTarget;
+use acacia_render::config::insert_feature_in_canonical_order;
+use acacia_render::{
+    PipelineSlot, RenderFeature, RenderGraph, RenderPipeline as FramePipeline, RenderTargetSettings,
+};
+use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
+
+use super::WaterGpuFields;
+
+pub(crate) const WATER_FEATURE_ID: &str = "acacia::water";
+const COLOR_TARGET: &str = "hdr";
+const DEPTH_TARGET: &str = "depth";
+/// The features of a 3D frame that draw its opaque scene and its depth.
+const OPAQUE_FEATURE_IDS: [&str; 2] = ["acacia::opaque_unlit", "acacia::gbuffer"];
+
+/// Cells along a clipmap level's side, as `GRID` in `water/surface.wgsl`.
+const GRID: u32 = 64;
+/// Clipmap levels, each twice the spacing of the one inside it.
+const LEVELS: u32 = 16;
+/// The vertices of level 0's two triangles per cell.
+const LEVEL_ZERO_VERTICES: u32 = 6 * GRID * GRID;
+/// The vertices of a ring level: its cells less the hole the level inside
+/// it fills.
+const RING_VERTICES: u32 = 6 * (GRID * GRID - GRID * GRID / 4);
+
+/// The water pipeline, built for one set of render targets.
+pub(crate) struct SurfacePipeline {
+    target: PipelineTarget,
+    pipeline: RenderPipeline,
+}
+
+impl SurfacePipeline {
+    /// The pipeline reading the camera by `camera`, the lights by `lights`
+    /// and a surface by `surface`, drawing into the targets of `settings`.
+    pub(crate) fn new(
+        gpu: &GpuDevice,
+        library: &ShaderLibrary,
+        layouts: [&BindGroupLayout; 3],
+        settings: &RenderTargetSettings,
+    ) -> Result<Self, ShaderError> {
+        let package = library.package(&VariantKey::new("water_surface", BTreeSet::new()))?;
+        let module = gpu.create_shader_module(&ShaderModuleDescriptor {
+            label: Some("water/surface.wgsl"),
+            package,
+        })?;
+        let layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
+            label: Some("water surface"),
+            bind_group_layouts: &layouts.map(Some),
+            immediate_size: 0,
+        })?;
+        let pipeline = gpu.create_render_pipeline(&RenderPipelineDescriptor {
+            label: Some("water surface"),
+            layout: Some(&layout),
+            vertex: VertexState {
+                module: &module,
+                entry_point: Some("vs_main"),
+                buffers: &[],
+                compilation_options: PipelineCompilationOptions::default(),
+            },
+            fragment: Some(FragmentState {
+                module: &module,
+                entry_point: Some("fs_main"),
+                targets: &[Some(ColorTargetState {
+                    format: settings.hdr_format,
+                    blend: None,
+                    write_mask: ColorWrites::ALL,
+                })],
+                compilation_options: PipelineCompilationOptions::default(),
+            }),
+            // Waves can turn either face of a cell to the eye, so nothing
+            // is culled.
+            primitive: PrimitiveState {
+                topology: PrimitiveTopology::TriangleList,
+                cull_mode: None,
+                ..Default::default()
+            },
+            depth_stencil: Some(DepthStencilState {
+                format: settings.depth_format,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(CompareFunction::Less),
+                stencil: StencilState::default(),
+                bias: DepthBiasState::default(),
+            }),
+            multisample: MultisampleState {
+                count: settings.sample_count(),
+                ..Default::default()
+            },
+            multiview_mask: None,
+            cache: None,
+        })?;
+        Ok(Self {
+            target: PipelineTarget::of(settings),
+            pipeline,
+        })
+    }
+
+    /// Whether the pipeline draws into the targets of `settings`.
+    pub(crate) fn draws_into(&self, settings: &RenderTargetSettings) -> bool {
+        self.target == PipelineTarget::of(settings)
+    }
+
+    /// Draw each of `surfaces` as one clipmap around the eye of the view
+    /// `camera` holds, lit by `lights`.
+    pub(crate) fn draw<'a>(
+        &self,
+        pass: &mut RenderPass<'_>,
+        camera: &BindGroup,
+        lights: &BindGroup,
+        surfaces: impl IntoIterator<Item = &'a BindGroup>,
+    ) {
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, camera, &[]);
+        pass.set_bind_group(1, lights, &[]);
+        for surface in surfaces {
+            pass.set_bind_group(2, surface, &[]);
+            pass.draw(0..LEVEL_ZERO_VERTICES, 0..1);
+            pass.draw(
+                LEVEL_ZERO_VERTICES..LEVEL_ZERO_VERTICES + RING_VERTICES,
+                0..LEVELS - 1,
+            );
+        }
+    }
+}
+
+/// Draws the world's water surfaces into the scene colour and depth.
+pub(crate) struct WaterFeature;
+
+impl RenderFeature for WaterFeature {
+    fn id(&self) -> &'static str {
+        WATER_FEATURE_ID
+    }
+
+    fn name(&self) -> &str {
+        "Water"
+    }
+
+    fn description(&self) -> &str {
+        "Draws the water surfaces into the scene colour and depth"
+    }
+
+    fn requires(&self) -> Vec<PipelineSlot> {
+        vec![
+            PipelineSlot::Color(COLOR_TARGET.into()),
+            PipelineSlot::Depth(DEPTH_TARGET.into()),
+        ]
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![
+            PipelineSlot::Color(COLOR_TARGET.into()),
+            PipelineSlot::Depth(DEPTH_TARGET.into()),
+        ]
+    }
+
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        let hdr_format = world
+            .get_resource::<RenderTargetSettings>()
+            .map(|settings| *settings)
+            .unwrap_or_default()
+            .hdr_format;
+        graph.add_pass("water", |builder| {
+            // Depth tested and written: what draws or samples depth after
+            // the water sees it, through a resolve of its own when the frame
+            // is multisampled.
+            builder.read_depth(DEPTH_TARGET);
+            builder.write_color(COLOR_TARGET, hdr_format);
+            builder.set_execute_with_world(|context, world, resources| {
+                if let Some(fields) = world.get_resource::<WaterGpuFields>() {
+                    fields.draw(context.pass(), world, resources);
+                }
+            });
+        });
+    }
+}
+
+/// Keep the water pass in a 3D frame pipeline while there is water to draw,
+/// and out of it otherwise.
+pub(crate) fn place_water_feature(world: &mut World, draws_water: bool) {
+    let Some(pipeline) = world.get_resource_mut::<FramePipeline>() else {
+        return;
+    };
+    let wanted = draws_water && OPAQUE_FEATURE_IDS.iter().any(|id| pipeline.has_feature(id));
+    match (wanted, pipeline.has_feature(WATER_FEATURE_ID)) {
+        (true, false) => insert_feature_in_canonical_order(pipeline, Box::new(WaterFeature)),
+        (false, true) => {
+            pipeline.remove_feature(WATER_FEATURE_ID);
+        }
+        _ => {}
+    }
+}
