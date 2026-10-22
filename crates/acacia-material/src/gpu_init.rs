@@ -10,6 +10,7 @@ use crate::camera_uniforms::CameraUniformBuffer;
 use crate::draw::{create_model_bind_group_layout, DrawLists};
 use crate::instance_gpu_buffer::InstanceGpuBuffer;
 use crate::light_buffer::LightBuffer3D;
+use crate::lighting_group::LightingGroup;
 use crate::lit::{LitMaterial, LitPipelineRes};
 use crate::material::ForwardPipelineLayouts;
 use crate::pbr::{DeferredLightingPipelineRes, PbrMaterial, PbrPipelineRes};
@@ -27,6 +28,7 @@ pub struct GpuPipelineInit {
     pub lit_pipeline: LitPipelineRes,
     pub draw_lists: DrawLists,
     pub light_buffer: LightBuffer3D,
+    pub lighting_group: LightingGroup,
     pub instance_gpu_buffer: InstanceGpuBuffer,
     pub pbr_pipeline: PbrPipelineRes,
     pub stylized_pipeline: StylizedPipelineRes,
@@ -126,9 +128,10 @@ pub fn init_gpu_pipeline_resources(
 
     // PBR pipeline resources
     let light_buffer = LightBuffer3D::new(gpu, buffers, bind_groups);
+    let lighting_group = LightingGroup::new(gpu, bind_groups)?;
     let forward_layouts = ForwardPipelineLayouts {
         camera_bg_layout: camera_ub.layout,
-        light_bg_layout: light_buffer.bind_group_layout,
+        lighting: lighting_group.layouts,
         model_bg_layout,
     };
     let lit_pipeline =
@@ -145,7 +148,13 @@ pub fn init_gpu_pipeline_resources(
     );
     let pbr_pipeline =
         PbrPipelineRes::new(gpu, shaders, bind_groups, forward_layouts, config.target)?;
-    let deferred_lighting_pipeline = DeferredLightingPipelineRes::new(gpu, shaders, config.target)?;
+    let deferred_lighting_pipeline = DeferredLightingPipelineRes::new(
+        gpu,
+        shaders,
+        bind_groups,
+        forward_layouts,
+        config.target,
+    )?;
     let shadow_depth_pipeline = ShadowDepthPipelineRes::new(
         gpu,
         shaders,
@@ -191,6 +200,7 @@ pub fn init_gpu_pipeline_resources(
         lit_pipeline,
         draw_lists: DrawLists::new(),
         light_buffer,
+        lighting_group,
         instance_gpu_buffer,
         pbr_pipeline,
         stylized_pipeline,

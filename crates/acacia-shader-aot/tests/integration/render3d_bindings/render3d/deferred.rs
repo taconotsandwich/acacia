@@ -1,4 +1,6 @@
 use super::*;
+use acacia_light3d::{IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv};
+use acacia_material::{Environment, ShadowMaps};
 use geometry::Target;
 
 /// G-buffer inputs, each one texel colour over the target: albedo, normal
@@ -77,32 +79,11 @@ fn gbuffer_group(
         .unwrap()
 }
 
-/// The camera and the fixture's light buffer.
-fn scene_group(fixture: &Fixture) -> api::BindGroup {
+/// The camera group.
+fn camera_group(fixture: &Fixture) -> &api::BindGroup {
     fixture
-        .gpu
-        .create_bind_group(&api::BindGroupDescriptor {
-            label: Some("deferred_fixture_scene"),
-            layout: &fixture.init.deferred_lighting_pipeline.scene_bg_layout,
-            entries: &[
-                api::BindGroupEntry {
-                    binding: 0,
-                    resource: fixture
-                        .buffers
-                        .get(fixture.init.camera_ub.buffer)
-                        .unwrap()
-                        .as_entire_binding(),
-                },
-                api::BindGroupEntry {
-                    binding: 1,
-                    resource: fixture
-                        .buffers
-                        .get(fixture.init.light_buffer.buffer)
-                        .unwrap()
-                        .as_entire_binding(),
-                },
-            ],
-        })
+        .groups
+        .get_group(fixture.init.camera_ub.bind_group)
         .unwrap()
 }
 
@@ -139,36 +120,28 @@ fn draw(fixture: &Fixture, pipeline: &api::RenderPipeline, groups: &[&api::BindG
     target.center(gpu)
 }
 
-/// The centre pixel the deferred pass, without shadows or IBL, lights over
-/// the G-buffer `colors` at NDC `depth` with the fixture's lights.
-pub fn lit_pixel(fixture: &Fixture, colors: [[u8; 4]; 4], depth: f32) -> [u8; 4] {
+/// The centre pixel the deferred pass, without shadow maps or environment,
+/// lights over the G-buffer `colors` with the fixture's lights.
+pub fn lit_pixel(fixture: &Fixture, colors: [[u8; 4]; 4]) -> [u8; 4] {
     let inputs = gbuffer_inputs(fixture, colors);
     let depth = surface_depth(&fixture.gpu);
+    let pipeline = &fixture.init.deferred_lighting_pipeline;
     draw(
         fixture,
-        &fixture.init.deferred_lighting_pipeline.pipeline,
+        &pipeline.pipeline,
         &[
+            camera_group(fixture),
+            &fixture.lighting(pipeline.variant, &fixture.light_sources()),
             &gbuffer_group(fixture, &inputs, &depth),
-            &scene_group(fixture),
         ],
     )
 }
 
-pub fn optional_lighting_groups_render(fixture: &Fixture) {
-    let gpu = &fixture.gpu;
-    let pipeline = &fixture.init.deferred_lighting_pipeline;
-    let inputs = gbuffer_inputs(
-        fixture,
-        [[255; 4], [0, 0, 255, 255], [0, 128, 0, 255], [0, 0, 0, 0]],
-    );
-    let depth = surface_depth(gpu);
-    let gbuffer = gbuffer_group(fixture, &inputs, &depth);
-
-    let scene = scene_group(fixture);
-    let sampler = fixture.samplers.get(fixture.init.material_sampler).unwrap();
+/// A white 1x1 cube of `label`.
+fn white_cube(gpu: &GpuDevice, label: &'static str) -> (api::Texture, api::TextureView) {
     let cube = gpu
         .create_texture(&api::TextureDescriptor {
-            label: Some("deferred_fixture_environment"),
+            label: Some(label),
             size: api::Extent3d {
                 width: 1,
                 height: 1,
@@ -202,143 +175,122 @@ pub fn optional_lighting_groups_render(fixture: &Fixture) {
         },
     )
     .unwrap();
-    let cube = cube.create_view(&api::TextureViewDescriptor {
+    let view = cube.create_view(&api::TextureViewDescriptor {
         dimension: Some(api::TextureViewDimension::Cube),
         ..Default::default()
     });
-    let lut = scene::sampled_texture(gpu, [255, 0, 0, 255]).create_view(&Default::default());
-    let params = gpu
-        .create_buffer_init(&api::BufferInitDescriptor {
-            label: Some("deferred_fixture_ibl_params"),
-            contents: bytemuck::cast_slice(&[0.0f32, 1.0, 0.0, 0.0]),
-            usage: api::BufferUsages::UNIFORM,
-        })
-        .unwrap();
-    let ibl = gpu
-        .create_bind_group(&api::BindGroupDescriptor {
-            label: Some("deferred_fixture_ibl"),
-            layout: &pipeline.ibl_bg_layout,
-            entries: &[
-                api::BindGroupEntry {
-                    binding: 0,
-                    resource: api::BindingResource::TextureView(&cube),
+    (cube, view)
+}
+
+/// A 1x1 depth texture of `layers` viewed as `dimension`.
+fn shadow_map(
+    gpu: &GpuDevice,
+    dimension: api::TextureViewDimension,
+    layers: u32,
+) -> api::TextureView {
+    gpu.create_texture(&api::TextureDescriptor {
+        label: Some("deferred_fixture_shadow"),
+        size: api::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: layers,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: api::TextureDimension::D2,
+        format: api::TextureFormat::Depth32Float,
+        usage: api::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+    })
+    .unwrap()
+    .create_view(&api::TextureViewDescriptor {
+        dimension: Some(dimension),
+        ..Default::default()
+    })
+}
+
+/// The deferred pass lights the G-buffer with its shadow maps bound or left
+/// to placeholders, and with or without the scene's environment, which
+/// adds its white reflection.
+pub fn optional_lighting_groups_render(fixture: &Fixture) {
+    let gpu = &fixture.gpu;
+    let pipeline = &fixture.init.deferred_lighting_pipeline;
+    let inputs = gbuffer_inputs(
+        fixture,
+        [[255; 4], [0, 0, 255, 255], [0, 128, 0, 255], [0, 0, 0, 0]],
+    );
+    let depth = surface_depth(gpu);
+    let gbuffer = gbuffer_group(fixture, &inputs, &depth);
+
+    let sampler = || gpu.create_sampler(&Default::default()).unwrap();
+    let (texture, view) = white_cube(gpu, "deferred_fixture_prefiltered");
+    let prefiltered = IblPrefilteredEnv {
+        texture,
+        view,
+        sampler: sampler(),
+    };
+    let (texture, view) = white_cube(gpu, "deferred_fixture_irradiance");
+    let irradiance = IblDiffuseIrradiance {
+        texture,
+        view,
+        sampler: sampler(),
+    };
+    let texture = scene::sampled_texture(gpu, [255, 0, 0, 255]);
+    let brdf_lut = IblBrdfLut {
+        view: texture.create_view(&Default::default()),
+        texture,
+        sampler: sampler(),
+    };
+    let environment = Environment {
+        prefiltered: &prefiltered,
+        brdf_lut: &brdf_lut,
+        irradiance: &irradiance,
+        intensity: 1.0,
+    };
+
+    let atlas = shadow_map(gpu, api::TextureViewDimension::D2, 1);
+    let array = shadow_map(gpu, api::TextureViewDimension::D2Array, 1);
+    let cubes = shadow_map(gpu, api::TextureViewDimension::CubeArray, 6);
+    let shadows = ShadowMaps {
+        uniforms: Some(
+            fixture
+                .buffers
+                .get(fixture.init.shadow_depth_pipeline.shadow_uniform_buffer)
+                .unwrap(),
+        ),
+        atlas: Some(&atlas),
+        cascades: Some(&array),
+        point_cubes: Some(&cubes),
+        spots: Some(&array),
+    };
+
+    let shadowed = pipeline.variant == LightingVariant::Shadowed;
+    for bound_shadows in [false, true] {
+        if bound_shadows && !shadowed {
+            continue;
+        }
+        for environment in [None, Some(environment)] {
+            let lighting = fixture.lighting(
+                pipeline.variant,
+                &LightingSources {
+                    shadows: if bound_shadows {
+                        shadows
+                    } else {
+                        ShadowMaps::default()
+                    },
+                    environment,
+                    ..fixture.light_sources()
                 },
-                api::BindGroupEntry {
-                    binding: 1,
-                    resource: api::BindingResource::Sampler(sampler),
-                },
-                api::BindGroupEntry {
-                    binding: 2,
-                    resource: api::BindingResource::TextureView(&lut),
-                },
-                api::BindGroupEntry {
-                    binding: 3,
-                    resource: api::BindingResource::Sampler(sampler),
-                },
-                api::BindGroupEntry {
-                    binding: 4,
-                    resource: params.as_entire_binding(),
-                },
-                api::BindGroupEntry {
-                    binding: 5,
-                    resource: api::BindingResource::TextureView(&cube),
-                },
-                api::BindGroupEntry {
-                    binding: 6,
-                    resource: api::BindingResource::Sampler(sampler),
-                },
-            ],
-        })
-        .unwrap();
-    let shadow = pipeline.shadow_bg_layout.as_ref().map(|layout| {
-        let depth = |dimension, layers| {
-            gpu.create_texture(&api::TextureDescriptor {
-                label: Some("deferred_fixture_shadow"),
-                size: api::Extent3d {
-                    width: 1,
-                    height: 1,
-                    depth_or_array_layers: layers,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: api::TextureDimension::D2,
-                format: api::TextureFormat::Depth32Float,
-                usage: api::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-            })
-            .unwrap()
-            .create_view(&api::TextureViewDescriptor {
-                dimension: Some(dimension),
-                ..Default::default()
-            })
-        };
-        let atlas = depth(api::TextureViewDimension::D2, 1);
-        let array = depth(api::TextureViewDimension::D2Array, 1);
-        let cubes = depth(api::TextureViewDimension::CubeArray, 6);
-        let sampler = gpu
-            .create_sampler(&api::SamplerDescriptor {
-                compare: Some(api::CompareFunction::LessEqual),
-                ..Default::default()
-            })
-            .unwrap();
-        gpu.create_bind_group(&api::BindGroupDescriptor {
-            label: Some("deferred_fixture_shadows"),
-            layout,
-            entries: &[
-                api::BindGroupEntry {
-                    binding: 0,
-                    resource: api::BindingResource::TextureView(&atlas),
-                },
-                api::BindGroupEntry {
-                    binding: 1,
-                    resource: api::BindingResource::Sampler(&sampler),
-                },
-                api::BindGroupEntry {
-                    binding: 2,
-                    resource: fixture
-                        .buffers
-                        .get(fixture.init.shadow_depth_pipeline.shadow_uniform_buffer)
-                        .unwrap()
-                        .as_entire_binding(),
-                },
-                api::BindGroupEntry {
-                    binding: 3,
-                    resource: api::BindingResource::TextureView(&array),
-                },
-                api::BindGroupEntry {
-                    binding: 4,
-                    resource: api::BindingResource::TextureView(&cubes),
-                },
-                api::BindGroupEntry {
-                    binding: 5,
-                    resource: api::BindingResource::TextureView(&array),
-                },
-            ],
-        })
-        .unwrap()
-    });
-    for has_ibl in [false, true] {
-        for has_shadows in [false, true] {
-            let selected = match (has_shadows, has_ibl) {
-                (false, false) => Some(&pipeline.pipeline),
-                (false, true) => Some(&pipeline.ibl_pipeline),
-                (true, false) => pipeline.shadow_pipeline.as_ref(),
-                (true, true) => pipeline.shadow_ibl_pipeline.as_ref(),
-            };
-            let Some(selected) = selected else { continue };
-            let mut groups = vec![&gbuffer, &scene];
-            if has_shadows {
-                groups.push(shadow.as_ref().unwrap());
-            } else if has_ibl {
-                groups.push(&pipeline.empty_bg);
-            }
-            if has_ibl {
-                groups.push(&ibl);
-            }
-            let pixel = draw(fixture, selected, &groups);
+            );
+            let pixel = draw(
+                fixture,
+                &pipeline.pipeline,
+                &[camera_group(fixture), &lighting, &gbuffer],
+            );
+            let lit = environment.is_some();
             assert!(
-                pixel[0] > if has_ibl { 100 } else { 0 },
-                "deferred scene renders with shadows={has_shadows}, ibl={has_ibl}: {pixel:?}"
+                pixel[0] > if lit { 100 } else { 0 },
+                "deferred scene renders with shadows={bound_shadows}, environment={lit}: {pixel:?}"
             );
         }
     }

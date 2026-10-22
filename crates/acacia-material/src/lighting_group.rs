@@ -1,0 +1,487 @@
+//! The lighting group: group 1 of every lit pass, deferred and forward.
+//!
+//! Every binding is fragment-only:
+//! - 0: the lights (`LightBuffer3D`, the public lighting ABI)
+//! - 1-3: the light clusters (params, clusters, light indices); placeholders
+//!   while the frame has none
+//! - 4-9, [`LightingVariant::Shadowed`] only: the shadow uniforms, the atlas,
+//!   the cascade array, the point-light cube array, the spot array and the
+//!   comparison sampler
+//! - 10-16, every PBR variant: the environment parameters, then the
+//!   prefiltered cube, the BRDF LUT and the irradiance cube, each followed by
+//!   its sampler
+//!
+//! What the frame lacks is bound to placeholders the shaders never sample:
+//! zeroed shadow uniforms see every light unshadowed, and a disabled
+//! environment falls back to the flat ambient.
+
+use acacia_ecs::Resource;
+use acacia_gpu::api::{
+    BindGroup, BindGroupEntry, BindGroupLayoutEntry, BindingResource, Buffer, Sampler, Texture,
+    TextureView, TextureViewDimension,
+};
+use acacia_gpu::{BindGroupLayoutHandle, BindGroupStore, GpuDevice, GpuError};
+use acacia_light3d::shadow::ShadowBuffer;
+use acacia_light3d::{IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv, PREFILTER_MIP_COUNT};
+
+mod inputs;
+
+pub use inputs::LightingInputs;
+
+/// Textures the shadow maps take: the atlas, cascades, point cubes and spots.
+const SHADOW_TEXTURES: u32 = 4;
+/// Textures the environment takes: prefiltered, BRDF LUT and irradiance.
+const ENVIRONMENT_TEXTURES: u32 = 3;
+/// The graph buffers that hold the light clusters, in binding order.
+const CLUSTER_BUFFERS: [&str; 3] = [
+    "forward_plus_params",
+    "forward_plus_clusters",
+    "forward_plus_light_indices",
+];
+
+/// The bindings a pipeline's lighting group declares.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LightingVariant {
+    /// The lights and their clusters, for the Blinn-Phong, stylized and
+    /// authored materials.
+    Lights,
+    /// The lights, clusters and environment, for PBR where shadow maps do
+    /// not fit.
+    Unshadowed,
+    /// Everything, shadow maps included.
+    Shadowed,
+}
+
+impl LightingVariant {
+    /// The PBR variant for a pipeline that samples `other_textures` besides
+    /// its lighting: shadowed when the device samples shadow maps and the
+    /// shadow maps and environment fit in `texture_limit` with them.
+    pub fn choose(shadow_maps_supported: bool, texture_limit: u32, other_textures: u32) -> Self {
+        let shadowed = other_textures + SHADOW_TEXTURES + ENVIRONMENT_TEXTURES;
+        if shadow_maps_supported && shadowed <= texture_limit {
+            Self::Shadowed
+        } else {
+            Self::Unshadowed
+        }
+    }
+
+    fn shadowed(self) -> bool {
+        self == Self::Shadowed
+    }
+
+    fn lit_by_environment(self) -> bool {
+        self != Self::Lights
+    }
+}
+
+/// The layout of each lighting variant.
+#[derive(Clone, Copy, Debug)]
+pub struct LightingLayouts {
+    pub lights: BindGroupLayoutHandle,
+    pub unshadowed: BindGroupLayoutHandle,
+    /// `None` when the device lacks cube arrays or comparison samplers.
+    pub shadowed: Option<BindGroupLayoutHandle>,
+}
+
+impl LightingLayouts {
+    fn new(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> Self {
+        let mut create = |label: &'static str, variant| {
+            bind_groups.create_layout(
+                gpu,
+                &acacia_gpu::api::BindGroupLayoutDescriptor {
+                    label: Some(label),
+                    entries: &layout_entries(variant),
+                },
+            )
+        };
+        Self {
+            lights: create("lighting_lights", LightingVariant::Lights),
+            unshadowed: create("lighting_unshadowed", LightingVariant::Unshadowed),
+            shadowed: gpu
+                .supports_cube_array_shadows()
+                .then(|| create("lighting_shadowed", LightingVariant::Shadowed)),
+        }
+    }
+
+    pub fn layout(&self, variant: LightingVariant) -> BindGroupLayoutHandle {
+        match variant {
+            LightingVariant::Lights => self.lights,
+            LightingVariant::Unshadowed => self.unshadowed,
+            LightingVariant::Shadowed => self
+                .shadowed
+                .expect("the shadowed lighting variant needs shadow map support"),
+        }
+    }
+
+    /// The PBR variant for a pipeline on `gpu` that samples `other_textures`
+    /// besides its lighting.
+    pub fn variant(&self, gpu: &GpuDevice, other_textures: u32) -> LightingVariant {
+        LightingVariant::choose(
+            self.shadowed.is_some(),
+            gpu.limits().max_sampled_textures_per_shader_stage,
+            other_textures,
+        )
+    }
+}
+
+fn layout_entries(variant: LightingVariant) -> Vec<BindGroupLayoutEntry> {
+    use acacia_gpu::api::{BindingType, BufferBindingType, SamplerBindingType};
+    let entry = |binding, ty| BindGroupLayoutEntry {
+        binding,
+        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+        ty,
+        count: None,
+    };
+    let buffer = |ty| BindingType::Buffer {
+        ty,
+        has_dynamic_offset: false,
+        min_binding_size: None,
+    };
+    let texture = |sample_type, view_dimension| BindingType::Texture {
+        sample_type,
+        view_dimension,
+        multisampled: false,
+    };
+    let depth = |view_dimension| texture(acacia_gpu::api::TextureSampleType::Depth, view_dimension);
+    let color = |view_dimension| {
+        texture(
+            acacia_gpu::api::TextureSampleType::Float { filterable: true },
+            view_dimension,
+        )
+    };
+    let filtering = BindingType::Sampler(SamplerBindingType::Filtering);
+    let storage = buffer(BufferBindingType::Storage { read_only: true });
+
+    let mut entries: Vec<_> = (0..4).map(|binding| entry(binding, storage)).collect();
+    if variant.shadowed() {
+        entries.extend([
+            entry(4, buffer(BufferBindingType::Uniform)),
+            entry(5, depth(TextureViewDimension::D2)),
+            entry(6, depth(TextureViewDimension::D2Array)),
+            entry(7, depth(TextureViewDimension::CubeArray)),
+            entry(8, depth(TextureViewDimension::D2Array)),
+            entry(9, BindingType::Sampler(SamplerBindingType::Comparison)),
+        ]);
+    }
+    if variant.lit_by_environment() {
+        entries.extend([
+            entry(10, buffer(BufferBindingType::Uniform)),
+            entry(11, color(TextureViewDimension::Cube)),
+            entry(12, filtering),
+            entry(13, color(TextureViewDimension::D2)),
+            entry(14, filtering),
+            entry(15, color(TextureViewDimension::Cube)),
+            entry(16, filtering),
+        ]);
+    }
+    entries
+}
+
+/// The shadow maps a frame rendered; each one missing is bound to a
+/// placeholder. The uniforms are used only with the atlas.
+#[derive(Clone, Copy, Default)]
+pub struct ShadowMaps<'a> {
+    pub uniforms: Option<&'a Buffer>,
+    pub atlas: Option<&'a TextureView>,
+    /// A `D2Array` view.
+    pub cascades: Option<&'a TextureView>,
+    /// A `CubeArray` view.
+    pub point_cubes: Option<&'a TextureView>,
+    /// A `D2Array` view.
+    pub spots: Option<&'a TextureView>,
+}
+
+/// The scene's image-based lighting.
+#[derive(Clone, Copy)]
+pub struct Environment<'a> {
+    pub prefiltered: &'a IblPrefilteredEnv,
+    pub brdf_lut: &'a IblBrdfLut,
+    pub irradiance: &'a IblDiffuseIrradiance,
+    pub intensity: f32,
+}
+
+/// What a lighting group binds.
+#[derive(Clone, Copy)]
+pub struct LightingSources<'a> {
+    pub lights: &'a Buffer,
+    /// The cluster params, clusters and light indices.
+    pub clusters: Option<[&'a Buffer; 3]>,
+    pub shadows: ShadowMaps<'a>,
+    pub environment: Option<Environment<'a>>,
+}
+
+/// Mirrors `IblParams` in `shaders/pbr/shading/indirect.wgsl`.
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct IblParamsGpu {
+    mip_max: f32,
+    intensity: f32,
+    enabled: u32,
+    _pad: u32,
+}
+
+struct ShadowPlaceholders {
+    _single: Texture,
+    atlas: TextureView,
+    array: TextureView,
+    _cubes: Texture,
+    cube_array: TextureView,
+    comparison: Sampler,
+}
+
+struct EnvironmentPlaceholders {
+    _cube: Texture,
+    cube: TextureView,
+    _flat: Texture,
+    flat: TextureView,
+    sampler: Sampler,
+}
+
+/// The lighting layouts and the placeholders bound where a frame has no
+/// clusters, shadow maps or environment.
+pub struct LightingGroup {
+    pub layouts: LightingLayouts,
+    clusters: [Buffer; 3],
+    shadow_uniforms: Buffer,
+    shadows: Option<ShadowPlaceholders>,
+    environment: EnvironmentPlaceholders,
+}
+
+impl Resource for LightingGroup {}
+
+impl LightingGroup {
+    pub fn new(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> Result<Self, GpuError> {
+        let layouts = LightingLayouts::new(gpu, bind_groups);
+        let zeroed = |label: &'static str, size: usize, usage| {
+            gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+                label: Some(label),
+                contents: &vec![0; size],
+                usage,
+            })
+        };
+        let storage = acacia_gpu::api::BufferUsages::STORAGE;
+        // One cluster params record and one element of each array.
+        let clusters = [
+            zeroed("lighting_cluster_params_placeholder", 48, storage)?,
+            zeroed("lighting_clusters_placeholder", 16, storage)?,
+            zeroed("lighting_light_indices_placeholder", 16, storage)?,
+        ];
+        let shadow_uniforms = zeroed(
+            "lighting_shadow_uniforms_placeholder",
+            std::mem::size_of::<ShadowBuffer>(),
+            acacia_gpu::api::BufferUsages::UNIFORM,
+        )?;
+        let shadows = if layouts.shadowed.is_some() {
+            Some(ShadowPlaceholders::new(gpu)?)
+        } else {
+            None
+        };
+        Ok(Self {
+            layouts,
+            clusters,
+            shadow_uniforms,
+            shadows,
+            environment: EnvironmentPlaceholders::new(gpu)?,
+        })
+    }
+
+    /// A lighting group of `variant` binding `sources`.
+    pub fn create_bind_group(
+        &self,
+        gpu: &GpuDevice,
+        bind_groups: &BindGroupStore,
+        variant: LightingVariant,
+        sources: &LightingSources<'_>,
+    ) -> Result<BindGroup, GpuError> {
+        let layout = bind_groups.get_layout(self.layouts.layout(variant))?;
+        let environment = sources.environment;
+        let environment_params = if variant.lit_by_environment() {
+            Some(
+                gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+                    label: Some("lighting_environment_params"),
+                    contents: bytemuck::bytes_of(&IblParamsGpu {
+                        mip_max: (PREFILTER_MIP_COUNT - 1) as f32,
+                        intensity: environment.map_or(0.0, |environment| environment.intensity),
+                        enabled: u32::from(environment.is_some()),
+                        _pad: 0,
+                    }),
+                    usage: acacia_gpu::api::BufferUsages::UNIFORM,
+                })?,
+            )
+        } else {
+            None
+        };
+        let [params, clusters, indices] =
+            sources
+                .clusters
+                .unwrap_or([&self.clusters[0], &self.clusters[1], &self.clusters[2]]);
+        let mut entries = vec![
+            buffer_entry(0, sources.lights),
+            buffer_entry(1, params),
+            buffer_entry(2, clusters),
+            buffer_entry(3, indices),
+        ];
+
+        let shadows = sources.shadows;
+        if variant.shadowed() {
+            let placeholders = self.shadows.as_ref().ok_or_else(|| {
+                GpuError::Command("the device cannot sample shadow maps".to_string())
+            })?;
+            let (uniforms, atlas) = match (shadows.uniforms, shadows.atlas) {
+                (Some(uniforms), Some(atlas)) => (uniforms, atlas),
+                _ => (&self.shadow_uniforms, &placeholders.atlas),
+            };
+            entries.extend([
+                buffer_entry(4, uniforms),
+                view_entry(5, atlas),
+                view_entry(6, shadows.cascades.unwrap_or(&placeholders.array)),
+                view_entry(7, shadows.point_cubes.unwrap_or(&placeholders.cube_array)),
+                view_entry(8, shadows.spots.unwrap_or(&placeholders.array)),
+                sampler_entry(9, &placeholders.comparison),
+            ]);
+        }
+
+        if let Some(environment_params) = environment_params.as_ref() {
+            let placeholders = &self.environment;
+            let (prefiltered, brdf_lut, irradiance) = match environment {
+                Some(environment) => (
+                    (
+                        &environment.prefiltered.view,
+                        &environment.prefiltered.sampler,
+                    ),
+                    (&environment.brdf_lut.view, &environment.brdf_lut.sampler),
+                    (
+                        &environment.irradiance.view,
+                        &environment.irradiance.sampler,
+                    ),
+                ),
+                None => (
+                    (&placeholders.cube, &placeholders.sampler),
+                    (&placeholders.flat, &placeholders.sampler),
+                    (&placeholders.cube, &placeholders.sampler),
+                ),
+            };
+            entries.extend([
+                buffer_entry(10, environment_params),
+                view_entry(11, prefiltered.0),
+                sampler_entry(12, prefiltered.1),
+                view_entry(13, brdf_lut.0),
+                sampler_entry(14, brdf_lut.1),
+                view_entry(15, irradiance.0),
+                sampler_entry(16, irradiance.1),
+            ]);
+        }
+
+        gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+            label: Some("lighting"),
+            layout,
+            entries: &entries,
+        })
+    }
+}
+
+impl ShadowPlaceholders {
+    fn new(gpu: &GpuDevice) -> Result<Self, GpuError> {
+        let single = depth_texture(gpu, "lighting_shadow_map_placeholder", 1)?;
+        let cubes = depth_texture(gpu, "lighting_shadow_cubes_placeholder", 6)?;
+        Ok(Self {
+            atlas: view(&single, TextureViewDimension::D2),
+            array: view(&single, TextureViewDimension::D2Array),
+            cube_array: view(&cubes, TextureViewDimension::CubeArray),
+            _single: single,
+            _cubes: cubes,
+            comparison: gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
+                label: Some("shadow_comparison_sampler"),
+                compare: Some(acacia_gpu::api::CompareFunction::LessEqual),
+                mag_filter: acacia_gpu::api::FilterMode::Linear,
+                min_filter: acacia_gpu::api::FilterMode::Linear,
+                ..Default::default()
+            })?,
+        })
+    }
+}
+
+impl EnvironmentPlaceholders {
+    fn new(gpu: &GpuDevice) -> Result<Self, GpuError> {
+        let texture = |label, layers| {
+            gpu.create_texture(&acacia_gpu::api::TextureDescriptor {
+                label: Some(label),
+                size: acacia_gpu::api::Extent3d {
+                    width: 1,
+                    height: 1,
+                    depth_or_array_layers: layers,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: acacia_gpu::api::TextureDimension::D2,
+                format: acacia_gpu::api::TextureFormat::Rgba8Unorm,
+                usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            })
+        };
+        let cube = texture("lighting_environment_cube_placeholder", 6)?;
+        let flat = texture("lighting_environment_lut_placeholder", 1)?;
+        Ok(Self {
+            cube: view(&cube, TextureViewDimension::Cube),
+            flat: view(&flat, TextureViewDimension::D2),
+            _cube: cube,
+            _flat: flat,
+            sampler: gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
+                label: Some("lighting_environment_placeholder_sampler"),
+                mag_filter: acacia_gpu::api::FilterMode::Linear,
+                min_filter: acacia_gpu::api::FilterMode::Linear,
+                ..Default::default()
+            })?,
+        })
+    }
+}
+
+fn depth_texture(gpu: &GpuDevice, label: &'static str, layers: u32) -> Result<Texture, GpuError> {
+    gpu.create_texture(&acacia_gpu::api::TextureDescriptor {
+        label: Some(label),
+        size: acacia_gpu::api::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: layers,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: acacia_gpu::api::TextureDimension::D2,
+        format: acacia_gpu::api::TextureFormat::Depth32Float,
+        usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+    })
+}
+
+fn view(texture: &Texture, dimension: TextureViewDimension) -> TextureView {
+    texture.create_view(&acacia_gpu::api::TextureViewDescriptor {
+        label: Some("lighting_placeholder_view"),
+        dimension: Some(dimension),
+        ..Default::default()
+    })
+}
+
+fn buffer_entry(binding: u32, buffer: &Buffer) -> BindGroupEntry<'_> {
+    BindGroupEntry {
+        binding,
+        resource: buffer.as_entire_binding(),
+    }
+}
+
+fn view_entry(binding: u32, view: &TextureView) -> BindGroupEntry<'_> {
+    BindGroupEntry {
+        binding,
+        resource: BindingResource::TextureView(view),
+    }
+}
+
+fn sampler_entry(binding: u32, sampler: &Sampler) -> BindGroupEntry<'_> {
+    BindGroupEntry {
+        binding,
+        resource: BindingResource::Sampler(sampler),
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/lighting_group/mod.rs"]
+mod tests;

@@ -27,7 +27,7 @@ pub enum RenderingPath {
     Forward = 0,
     ForwardPlus = 1,
     /// The path a renderer that names none draws with: the one the plugins
-    /// build, and so far the only one with shadows and image-based lighting.
+    /// build.
     #[default]
     Deferred = 2,
 }

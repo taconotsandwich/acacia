@@ -281,12 +281,13 @@ impl SceneColorTarget {
         })
     }
 
-    /// Bind the current light allocation with the cached scene-color pyramid.
+    /// Bind the camera with the cached scene-color pyramid (group 0 of the
+    /// transmissive pipelines).
     pub fn fragment_bind_group(
         &self,
         gpu: &GpuDevice,
         layout: &acacia_gpu::api::BindGroupLayout,
-        lights: &acacia_gpu::api::Buffer,
+        camera: &acacia_gpu::api::Buffer,
     ) -> Result<acacia_gpu::api::BindGroup, acacia_gpu::GpuError> {
         gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("scene_color_fragment_bg"),
@@ -294,7 +295,7 @@ impl SceneColorTarget {
             entries: &[
                 acacia_gpu::api::BindGroupEntry {
                     binding: 0,
-                    resource: lights.as_entire_binding(),
+                    resource: camera.as_entire_binding(),
                 },
                 acacia_gpu::api::BindGroupEntry {
                     binding: 1,

@@ -78,8 +78,9 @@ fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
 // Scene-color snapshot bindings for the forward transmissive pass. The
 // snapshot is the mip-pyramided copy of everything opaque (deferred lighting
 // + forward opaque + skybox) taken by the scene_color_copy pass; rougher
-// transmission reads blurrier mips. Only `fs_transmissive` uses the snapshot
-// bindings in scene group 1; the other entry points use their own scene layout.
+// transmission reads blurrier mips. Only `fs_transmissive` uses the snapshot,
+// which its pipeline binds beside the camera in group 0; the other entry
+// points bind the camera alone there.
 struct SceneColorParams {
     // Highest sampleable mip index of the snapshot pyramid.
     mip_max: f32,
@@ -87,9 +88,9 @@ struct SceneColorParams {
     _pad1:   f32,
     _pad2:   f32,
 };
-@group(1) @binding(1) var scene_color_texture: texture_2d<f32>;
-@group(1) @binding(2) var scene_color_sampler: sampler;
-@group(1) @binding(3) var<uniform> scene_color: SceneColorParams;
+@group(0) @binding(1) var scene_color_texture: texture_2d<f32>;
+@group(0) @binding(2) var scene_color_sampler: sampler;
+@group(0) @binding(3) var<uniform> scene_color: SceneColorParams;
 
 // Forward transmissive fragment entry (KHR_materials_transmission +
 // KHR_materials_volume + KHR_materials_ior). Transmission is glass/liquid,

@@ -14,6 +14,7 @@ pub mod gpu_init;
 pub mod ibl_build;
 pub mod instance_gpu_buffer;
 pub mod light_buffer;
+pub mod lighting_group;
 pub mod lit;
 pub mod lit_plugin;
 pub mod loader;
@@ -72,6 +73,10 @@ pub use instance_gpu_buffer::{
     prepare_instance_buffer, InstanceGpuBuffer, DEFAULT_INSTANCE_CAPACITY, INSTANCE_DATA_SIZE,
 };
 pub use light_buffer::{GpuLight3D, LightBuffer3D, MAX_LIGHTS_3D};
+pub use lighting_group::{
+    Environment, LightingGroup, LightingInputs, LightingLayouts, LightingSources, LightingVariant,
+    ShadowMaps,
+};
 pub use lit::{LitMaterial, LitMaterialUniforms, LitPipelineRes};
 pub use lit_plugin::{prepare_lights, LitPlugin};
 pub use loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};

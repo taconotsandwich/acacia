@@ -1,4 +1,5 @@
 use super::*;
+use crate::lighting_group::{LightingLayouts, LightingVariant};
 use crate::retarget::PipelineTarget;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
@@ -42,8 +43,8 @@ pub struct PbrPipelineRes {
     /// lobe (KHR_materials_transmission / _volume / _ior). Same opaque depth
     /// semantics as the forward-opaque family (depth-test + depth-write on,
     /// no blending: transmission is glass, not alpha blending) but renders
-    /// with `fs_transmissive` after the scene-color snapshot, with the
-    /// snapshot sharing bind group 1 with the lights.
+    /// with `fs_transmissive` after the scene-color snapshot, which group 0
+    /// binds beside the camera.
     pub forward_transmissive_pipeline: acacia_gpu::api::RenderPipeline,
     /// Crossfade-enabled variant of [`Self::forward_transmissive_pipeline`].
     pub forward_transmissive_pipeline_crossfade: acacia_gpu::api::RenderPipeline,
@@ -52,14 +53,18 @@ pub struct PbrPipelineRes {
     /// Double-sided variant of [`Self::forward_transmissive_pipeline_crossfade`].
     pub forward_transmissive_pipeline_crossfade_double_sided: acacia_gpu::api::RenderPipeline,
     pub camera_bg_layout: BindGroupLayoutHandle,
-    pub light_bg_layout: BindGroupLayoutHandle,
+    pub lighting: LightingLayouts,
+    /// The lighting group the forward-opaque and transparent pipelines bind.
+    pub forward_lighting: LightingVariant,
+    /// The lighting group the transmissive pipelines bind.
+    pub transmissive_lighting: LightingVariant,
     pub model_bg_layout: BindGroupLayoutHandle,
     pub material_bg_layout: BindGroupLayoutHandle,
-    /// Layout of the scene-color snapshot and lights (group 1 of the
-    /// transmissive pipeline): the mip-pyramided opaque scene texture, its
-    /// sampler, and the `SceneColorParams` uniform. Stored raw (not in the
-    /// `BindGroupStore`) like the deferred-lighting layouts; the
-    /// `SceneColorTarget` resource creates its per-frame bind group from it.
+    /// Layout of group 0 of the transmissive pipelines: the camera, then
+    /// the mip-pyramided opaque scene texture, its sampler, and the
+    /// `SceneColorParams` uniform. Stored raw (not in the `BindGroupStore`);
+    /// the `SceneColorTarget` resource creates its per-frame bind group from
+    /// it.
     pub scene_color_bg_layout: acacia_gpu::api::BindGroupLayout,
     pub empty_bg: acacia_gpu::api::BindGroup,
     /// The targets the pipelines above draw into.
@@ -100,7 +105,7 @@ impl PbrPipelineRes {
     ) -> Result<Self, ShaderError> {
         let layouts = ForwardPipelineLayouts {
             camera_bg_layout: self.camera_bg_layout,
-            light_bg_layout: self.light_bg_layout,
+            lighting: self.lighting,
             model_bg_layout: self.model_bg_layout,
         };
         Self::build(
@@ -128,26 +133,50 @@ impl PbrPipelineRes {
             sample_count,
         } = target;
 
-        let shader_package = crate::shader_package::fixed(shaders, "pbr_gbuffer")?;
-        let shader_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-            label: Some("pbr_gbuffer_shader"),
-            package: &shader_package,
-        })?;
-
-        let mut crossfade_defines = BTreeSet::new();
-        crossfade_defines.insert("LOD_CROSSFADE".to_string());
-        let crossfade_package =
-            crate::shader_package::variant(shaders, "pbr_gbuffer", crossfade_defines)?;
-        let crossfade_shader_module =
-            gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-                label: Some("pbr_gbuffer_shader_crossfade"),
-                package: &crossfade_package,
+        // The G-buffer pass and every unshadowed forward pipeline take the
+        // plain modules; the shadowed lighting variant takes `HAS_SHADOWS`.
+        let module = |label: &'static str, defines: &[&str]| {
+            let package = if defines.is_empty() {
+                crate::shader_package::fixed(shaders, "pbr_gbuffer")?
+            } else {
+                let defines = defines.iter().map(|define| define.to_string()).collect();
+                crate::shader_package::variant(shaders, "pbr_gbuffer", defines)?
+            };
+            let module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+                label: Some(label),
+                package: &package,
             })?;
+            Ok::<_, ShaderError>(module)
+        };
+        let plain = [
+            module("pbr_gbuffer_shader", &[])?,
+            module("pbr_gbuffer_shader_crossfade", &["LOD_CROSSFADE"])?,
+        ];
 
-        let camera_layout = bind_groups.get_layout(layouts.camera_bg_layout).unwrap();
-        let light_layout = bind_groups.get_layout(layouts.light_bg_layout).unwrap();
-        let model_layout = bind_groups.get_layout(layouts.model_bg_layout).unwrap();
-        let material_layout = bind_groups.get_layout(material_bg_layout).unwrap();
+        let camera_layout = bind_groups.get_layout(layouts.camera_bg_layout)?;
+        let model_layout = bind_groups.get_layout(layouts.model_bg_layout)?;
+        let material_layout = bind_groups.get_layout(material_bg_layout)?;
+        // Sampled textures beside the lighting group: the material's ten,
+        // and the scene-color snapshot for transmission.
+        let forward_lighting = layouts.lighting.variant(gpu, 10);
+        let transmissive_lighting = layouts.lighting.variant(gpu, 11);
+        let shadowed = if LightingVariant::Shadowed == forward_lighting
+            || LightingVariant::Shadowed == transmissive_lighting
+        {
+            Some([
+                module("pbr_forward_shader_shadows", &["HAS_SHADOWS"])?,
+                module(
+                    "pbr_forward_shader_shadows_crossfade",
+                    &["HAS_SHADOWS", "LOD_CROSSFADE"],
+                )?,
+            ])
+        } else {
+            None
+        };
+        let modules = |variant| match (&shadowed, variant) {
+            (Some(shadowed), LightingVariant::Shadowed) => [&shadowed[0], &shadowed[1]],
+            _ => [&plain[0], &plain[1]],
+        };
 
         let empty_layout =
             gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
@@ -170,27 +199,29 @@ impl PbrPipelineRes {
         .create(gpu, "pbr_gbuffer_pipeline")?;
         let transparent_pipeline_layout = crate::binding_layouts::GeometryLayouts {
             camera: camera_layout,
-            scene: light_layout,
+            scene: bind_groups.get_layout(layouts.lighting.layout(forward_lighting))?,
             model: model_layout,
             material: material_layout,
         }
         .create(gpu, "pbr_transparent_pipeline")?;
 
-        // Scene-color snapshot bind group layout (group 1 of the transmissive
-        // pipeline): lights plus the mip-pyramided opaque scene texture + trilinear
-        // sampler + SceneColorParams uniform, all fragment-stage. This is the
-        // transmissive fragment stage's only addition over the forward
-        // budget: 16 sampled textures + 13 samplers total (material group is
-        // 15 + 12), landing at exactly the device's 16-sampled-textures limit.
+        // Group 0 of the transmissive pipeline: the camera, then the
+        // mip-pyramided opaque scene texture, its trilinear sampler and the
+        // SceneColorParams uniform. The snapshot is the transmissive fragment
+        // stage's only texture over the forward budget: the material's ten
+        // and the lighting group's (three, or seven when shadowed) beside
+        // it, within the device's sampled-texture limit by
+        // `LightingLayouts::variant`.
         let scene_color_bg_layout =
             gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
                 label: Some("pbr_scene_color_bgl"),
                 entries: &[
                     acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 0,
-                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        visibility: acacia_gpu::api::ShaderStages::VERTEX
+                            | acacia_gpu::api::ShaderStages::FRAGMENT,
                         ty: acacia_gpu::api::BindingType::Buffer {
-                            ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
+                            ty: acacia_gpu::api::BufferBindingType::Uniform,
                             has_dynamic_offset: false,
                             min_binding_size: None,
                         },
@@ -229,21 +260,24 @@ impl PbrPipelineRes {
                 ],
             })?;
         let transmissive_pipeline_layout = crate::binding_layouts::GeometryLayouts {
-            camera: camera_layout,
-            scene: &scene_color_bg_layout,
+            camera: &scene_color_bg_layout,
+            scene: bind_groups.get_layout(layouts.lighting.layout(transmissive_lighting))?,
             model: model_layout,
             material: material_layout,
         }
         .create(gpu, "pbr_forward_transmissive_pipeline")?;
 
         let vertex_layout = SurfaceVertex::layout();
-
-        let make_opaque = |label: &'static str,
-                           module: &acacia_gpu::api::ShaderModule,
-                           cull_mode: Option<acacia_gpu::api::Face>| {
+        let make = |label: &str,
+                    layout: &acacia_gpu::api::PipelineLayout,
+                    module: &acacia_gpu::api::ShaderModule,
+                    entry_point: &str,
+                    targets: &[Option<acacia_gpu::api::ColorTargetState>],
+                    depth_write: bool,
+                    cull_mode: Option<acacia_gpu::api::Face>| {
             gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
                 label: Some(label),
-                layout: Some(&pipeline_layout),
+                layout: Some(layout),
                 vertex: acacia_gpu::api::VertexState {
                     module,
                     entry_point: Some("vs_main"),
@@ -252,30 +286,8 @@ impl PbrPipelineRes {
                 },
                 fragment: Some(acacia_gpu::api::FragmentState {
                     module,
-                    entry_point: Some("fs_main"),
-                    targets: &[
-                        Some(acacia_gpu::api::ColorTargetState {
-                            format: acacia_gpu::api::TextureFormat::Rgba8Unorm,
-                            blend: None,
-                            write_mask: acacia_gpu::api::ColorWrites::ALL,
-                        }),
-                        Some(acacia_gpu::api::ColorTargetState {
-                            format: acacia_gpu::api::TextureFormat::Rgba16Float,
-                            blend: None,
-                            write_mask: acacia_gpu::api::ColorWrites::ALL,
-                        }),
-                        Some(acacia_gpu::api::ColorTargetState {
-                            format: acacia_gpu::api::TextureFormat::Rg8Unorm,
-                            blend: None,
-                            write_mask: acacia_gpu::api::ColorWrites::ALL,
-                        }),
-                        // emissive
-                        Some(acacia_gpu::api::ColorTargetState {
-                            format: acacia_gpu::api::TextureFormat::Rgba16Float,
-                            blend: None,
-                            write_mask: acacia_gpu::api::ColorWrites::ALL,
-                        }),
-                    ],
+                    entry_point: Some(entry_point),
+                    targets,
                     compilation_options: Default::default(),
                 }),
                 primitive: acacia_gpu::api::PrimitiveState {
@@ -286,7 +298,7 @@ impl PbrPipelineRes {
                 },
                 depth_stencil: Some(acacia_gpu::api::DepthStencilState {
                     format: depth_format,
-                    depth_write_enabled: Some(true),
+                    depth_write_enabled: Some(depth_write),
                     depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
                     stencil: acacia_gpu::api::StencilState::default(),
                     bias: acacia_gpu::api::DepthBiasState::default(),
@@ -299,215 +311,93 @@ impl PbrPipelineRes {
                 cache: None,
             })
         };
-
-        let make_transparent =
-            |label: &'static str,
-             module: &acacia_gpu::api::ShaderModule,
-             cull_mode: Option<acacia_gpu::api::Face>| {
-                gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
-                    label: Some(label),
-                    layout: Some(&transparent_pipeline_layout),
-                    vertex: acacia_gpu::api::VertexState {
-                        module,
-                        entry_point: Some("vs_main"),
-                        buffers: std::slice::from_ref(&vertex_layout),
-                        compilation_options: Default::default(),
-                    },
-                    fragment: Some(acacia_gpu::api::FragmentState {
-                        module,
-                        entry_point: Some("fs_forward_main"),
-                        targets: &[Some(acacia_gpu::api::ColorTargetState {
-                            format: hdr_format,
-                            blend: Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
-                            write_mask: acacia_gpu::api::ColorWrites::ALL,
-                        })],
-                        compilation_options: Default::default(),
-                    }),
-                    primitive: acacia_gpu::api::PrimitiveState {
-                        topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
-                        front_face: acacia_gpu::api::FrontFace::Ccw,
-                        cull_mode,
-                        ..Default::default()
-                    },
-                    depth_stencil: Some(acacia_gpu::api::DepthStencilState {
-                        format: depth_format,
-                        depth_write_enabled: Some(false),
-                        depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
-                        stencil: acacia_gpu::api::StencilState::default(),
-                        bias: acacia_gpu::api::DepthBiasState::default(),
-                    }),
-                    multisample: acacia_gpu::api::MultisampleState {
-                        count: sample_count,
-                        ..Default::default()
-                    },
-                    multiview_mask: None,
-                    cache: None,
-                })
+        // Each family in its four variants: back-face culled and
+        // double-sided, each without and with `LOD_CROSSFADE`.
+        let family = |label: &str,
+                      layout: &acacia_gpu::api::PipelineLayout,
+                      [module, crossfade]: [&acacia_gpu::api::ShaderModule; 2],
+                      entry_point: &str,
+                      targets: &[Option<acacia_gpu::api::ColorTargetState>],
+                      depth_write: bool| {
+            let back = Some(acacia_gpu::api::Face::Back);
+            let variant = |suffix: &str, module, cull_mode| {
+                let label = format!("{label}{suffix}");
+                make(
+                    &label,
+                    layout,
+                    module,
+                    entry_point,
+                    targets,
+                    depth_write,
+                    cull_mode,
+                )
             };
+            Ok::<_, acacia_gpu::GpuError>([
+                variant("", module, back)?,
+                variant("_crossfade", crossfade, back)?,
+                variant("_double_sided", module, None)?,
+                variant("_crossfade_double_sided", crossfade, None)?,
+            ])
+        };
+        let color = |format, blend, write_mask| {
+            Some(acacia_gpu::api::ColorTargetState {
+                format,
+                blend,
+                write_mask,
+            })
+        };
+        let all = acacia_gpu::api::ColorWrites::ALL;
+        // albedo, normal, metallic-roughness, emissive
+        let gbuffer_targets = [
+            color(acacia_gpu::api::TextureFormat::Rgba8Unorm, None, all),
+            color(acacia_gpu::api::TextureFormat::Rgba16Float, None, all),
+            color(acacia_gpu::api::TextureFormat::Rg8Unorm, None, all),
+            color(acacia_gpu::api::TextureFormat::Rgba16Float, None, all),
+        ];
+        let blended = [color(
+            hdr_format,
+            Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
+            all,
+        )];
+        // Forward-opaque and transmissive composite over the deferred `hdr`:
+        // no blending, depth-test + depth-write on, and alpha masked out so
+        // the deferred pass's `hdr.a` (1.0) survives. Transmissive surfaces
+        // are opaque geometry for depth (glass, not alpha blending), so they
+        // occlude later passes exactly like forward-opaque draws. Extension
+        // lobes are uniform-flag-driven, not new pipeline permutations.
+        let composite = [color(hdr_format, None, acacia_gpu::api::ColorWrites::COLOR)];
 
-        // Forward-opaque: same forward (lit) layout and `fs_forward_main` as the
-        // transparent family, but opaque compositing over the deferred `hdr`
-        // result: no blending, depth-test + depth-write on. The color target
-        // masks alpha (`ColorWrites::COLOR`) so the deferred pass's `hdr.a` (1.0)
-        // survives and the composite stays byte-consistent with pure deferred.
-        // Pipeline objects still multiply only along the existing cull x
-        // crossfade axes; extension lobes are uniform-flag-driven, not new
-        // pipeline permutations.
-        let make_forward_opaque =
-            |label: &'static str,
-             module: &acacia_gpu::api::ShaderModule,
-             cull_mode: Option<acacia_gpu::api::Face>| {
-                gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
-                    label: Some(label),
-                    layout: Some(&transparent_pipeline_layout),
-                    vertex: acacia_gpu::api::VertexState {
-                        module,
-                        entry_point: Some("vs_main"),
-                        buffers: std::slice::from_ref(&vertex_layout),
-                        compilation_options: Default::default(),
-                    },
-                    fragment: Some(acacia_gpu::api::FragmentState {
-                        module,
-                        entry_point: Some("fs_forward_main"),
-                        targets: &[Some(acacia_gpu::api::ColorTargetState {
-                            format: hdr_format,
-                            blend: None,
-                            write_mask: acacia_gpu::api::ColorWrites::COLOR,
-                        })],
-                        compilation_options: Default::default(),
-                    }),
-                    primitive: acacia_gpu::api::PrimitiveState {
-                        topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
-                        front_face: acacia_gpu::api::FrontFace::Ccw,
-                        cull_mode,
-                        ..Default::default()
-                    },
-                    depth_stencil: Some(acacia_gpu::api::DepthStencilState {
-                        format: depth_format,
-                        depth_write_enabled: Some(true),
-                        depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
-                        stencil: acacia_gpu::api::StencilState::default(),
-                        bias: acacia_gpu::api::DepthBiasState::default(),
-                    }),
-                    multisample: acacia_gpu::api::MultisampleState {
-                        count: sample_count,
-                        ..Default::default()
-                    },
-                    multiview_mask: None,
-                    cache: None,
-                })
-            };
-
-        // Forward-transmissive: the forward-opaque configuration (no blending,
-        // depth-test + depth-write on, alpha masked out of the color writes)
-        // with the `fs_transmissive` entry point and the 6-group layout that
-        // binds lights and the scene-color snapshot at group 1. Depth-write stays ON:
-        // transmissive surfaces are opaque geometry for depth purposes (glass,
-        // not alpha blending), so they must occlude later passes (transparents,
-        // depth-reading post effects) exactly like forward-opaque draws.
-        let make_forward_transmissive =
-            |label: &'static str,
-             module: &acacia_gpu::api::ShaderModule,
-             cull_mode: Option<acacia_gpu::api::Face>| {
-                gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
-                    label: Some(label),
-                    layout: Some(&transmissive_pipeline_layout),
-                    vertex: acacia_gpu::api::VertexState {
-                        module,
-                        entry_point: Some("vs_main"),
-                        buffers: std::slice::from_ref(&vertex_layout),
-                        compilation_options: Default::default(),
-                    },
-                    fragment: Some(acacia_gpu::api::FragmentState {
-                        module,
-                        entry_point: Some("fs_transmissive"),
-                        targets: &[Some(acacia_gpu::api::ColorTargetState {
-                            format: hdr_format,
-                            blend: None,
-                            write_mask: acacia_gpu::api::ColorWrites::COLOR,
-                        })],
-                        compilation_options: Default::default(),
-                    }),
-                    primitive: acacia_gpu::api::PrimitiveState {
-                        topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
-                        front_face: acacia_gpu::api::FrontFace::Ccw,
-                        cull_mode,
-                        ..Default::default()
-                    },
-                    depth_stencil: Some(acacia_gpu::api::DepthStencilState {
-                        format: depth_format,
-                        depth_write_enabled: Some(true),
-                        depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
-                        stencil: acacia_gpu::api::StencilState::default(),
-                        bias: acacia_gpu::api::DepthBiasState::default(),
-                    }),
-                    multisample: acacia_gpu::api::MultisampleState {
-                        count: sample_count,
-                        ..Default::default()
-                    },
-                    multiview_mask: None,
-                    cache: None,
-                })
-            };
-
-        let cull_back = Some(acacia_gpu::api::Face::Back);
-        let opaque_pipeline = make_opaque("pbr_gbuffer_opaque", &shader_module, cull_back)?;
-        let opaque_pipeline_crossfade = make_opaque(
-            "pbr_gbuffer_opaque_crossfade",
-            &crossfade_shader_module,
-            cull_back,
+        let [gbuffer, gbuffer_fade, gbuffer_two_sided, gbuffer_fade_two_sided] = family(
+            "pbr_gbuffer_opaque",
+            &pipeline_layout,
+            [&plain[0], &plain[1]],
+            "fs_main",
+            &gbuffer_targets,
+            true,
         )?;
-        let opaque_pipeline_double_sided =
-            make_opaque("pbr_gbuffer_opaque_double_sided", &shader_module, None)?;
-        let opaque_pipeline_crossfade_double_sided = make_opaque(
-            "pbr_gbuffer_opaque_crossfade_double_sided",
-            &crossfade_shader_module,
-            None,
+        let [blend, blend_fade, blend_two_sided, blend_fade_two_sided] = family(
+            "pbr_forward_transparent",
+            &transparent_pipeline_layout,
+            modules(forward_lighting),
+            "fs_forward_main",
+            &blended,
+            false,
         )?;
-        let transparent_pipeline =
-            make_transparent("pbr_forward_transparent", &shader_module, cull_back)?;
-        let transparent_pipeline_crossfade = make_transparent(
-            "pbr_forward_transparent_crossfade",
-            &crossfade_shader_module,
-            cull_back,
+        let [forward, forward_fade, forward_two_sided, forward_fade_two_sided] = family(
+            "pbr_forward_opaque",
+            &transparent_pipeline_layout,
+            modules(forward_lighting),
+            "fs_forward_main",
+            &composite,
+            true,
         )?;
-        let transparent_pipeline_double_sided =
-            make_transparent("pbr_forward_transparent_double_sided", &shader_module, None)?;
-        let transparent_pipeline_crossfade_double_sided = make_transparent(
-            "pbr_forward_transparent_crossfade_double_sided",
-            &crossfade_shader_module,
-            None,
-        )?;
-        let forward_opaque_pipeline =
-            make_forward_opaque("pbr_forward_opaque", &shader_module, cull_back)?;
-        let forward_opaque_pipeline_crossfade = make_forward_opaque(
-            "pbr_forward_opaque_crossfade",
-            &crossfade_shader_module,
-            cull_back,
-        )?;
-        let forward_opaque_pipeline_double_sided =
-            make_forward_opaque("pbr_forward_opaque_double_sided", &shader_module, None)?;
-        let forward_opaque_pipeline_crossfade_double_sided = make_forward_opaque(
-            "pbr_forward_opaque_crossfade_double_sided",
-            &crossfade_shader_module,
-            None,
-        )?;
-        let forward_transmissive_pipeline =
-            make_forward_transmissive("pbr_forward_transmissive", &shader_module, cull_back)?;
-        let forward_transmissive_pipeline_crossfade = make_forward_transmissive(
-            "pbr_forward_transmissive_crossfade",
-            &crossfade_shader_module,
-            cull_back,
-        )?;
-        let forward_transmissive_pipeline_double_sided = make_forward_transmissive(
-            "pbr_forward_transmissive_double_sided",
-            &shader_module,
-            None,
-        )?;
-        let forward_transmissive_pipeline_crossfade_double_sided = make_forward_transmissive(
-            "pbr_forward_transmissive_crossfade_double_sided",
-            &crossfade_shader_module,
-            None,
+        let [glass, glass_fade, glass_two_sided, glass_fade_two_sided] = family(
+            "pbr_forward_transmissive",
+            &transmissive_pipeline_layout,
+            modules(transmissive_lighting),
+            "fs_transmissive",
+            &composite,
+            true,
         )?;
 
         let storage_package = crate::shader_package::variant(
@@ -528,25 +418,26 @@ impl PbrPipelineRes {
         ];
 
         Ok(Self {
-            static_pipelines,
-            opaque_pipeline,
-            transparent_pipeline,
-            opaque_pipeline_crossfade,
-            transparent_pipeline_crossfade,
-            opaque_pipeline_double_sided,
-            opaque_pipeline_crossfade_double_sided,
-            transparent_pipeline_double_sided,
-            transparent_pipeline_crossfade_double_sided,
-            forward_opaque_pipeline,
-            forward_opaque_pipeline_crossfade,
-            forward_opaque_pipeline_double_sided,
-            forward_opaque_pipeline_crossfade_double_sided,
-            forward_transmissive_pipeline,
-            forward_transmissive_pipeline_crossfade,
-            forward_transmissive_pipeline_double_sided,
-            forward_transmissive_pipeline_crossfade_double_sided,
+            opaque_pipeline: gbuffer,
+            transparent_pipeline: blend,
+            opaque_pipeline_crossfade: gbuffer_fade,
+            transparent_pipeline_crossfade: blend_fade,
+            opaque_pipeline_double_sided: gbuffer_two_sided,
+            opaque_pipeline_crossfade_double_sided: gbuffer_fade_two_sided,
+            transparent_pipeline_double_sided: blend_two_sided,
+            transparent_pipeline_crossfade_double_sided: blend_fade_two_sided,
+            forward_opaque_pipeline: forward,
+            forward_opaque_pipeline_crossfade: forward_fade,
+            forward_opaque_pipeline_double_sided: forward_two_sided,
+            forward_opaque_pipeline_crossfade_double_sided: forward_fade_two_sided,
+            forward_transmissive_pipeline: glass,
+            forward_transmissive_pipeline_crossfade: glass_fade,
+            forward_transmissive_pipeline_double_sided: glass_two_sided,
+            forward_transmissive_pipeline_crossfade_double_sided: glass_fade_two_sided,
             camera_bg_layout: layouts.camera_bg_layout,
-            light_bg_layout: layouts.light_bg_layout,
+            lighting: layouts.lighting,
+            forward_lighting,
+            transmissive_lighting,
             model_bg_layout: layouts.model_bg_layout,
             material_bg_layout,
             scene_color_bg_layout,

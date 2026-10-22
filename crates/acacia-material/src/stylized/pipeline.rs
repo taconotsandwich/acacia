@@ -90,7 +90,7 @@ impl StylizedPipelineRes {
             })?;
 
         let camera_layout = bind_groups.get_layout(layouts.camera_bg_layout).unwrap();
-        let light_layout = bind_groups.get_layout(layouts.light_bg_layout).unwrap();
+        let light_layout = bind_groups.get_layout(layouts.lighting.lights)?;
         let model_layout = bind_groups.get_layout(layouts.model_bg_layout).unwrap();
         let material_layout = bind_groups.get_layout(material_bg_layout).unwrap();
 

@@ -32,6 +32,7 @@ rendering_path = 0
     assert_eq!(
         enabled_ids(&world),
         [
+            "acacia::shadow_csm",
             "acacia::lit_gpu_cull",
             "acacia::opaque_unlit",
             "acacia::sky",
@@ -90,7 +91,7 @@ enabled = true
     let enabled = enabled_ids(&world);
     assert!(enabled.contains(&"acacia::forward_plus_lighting"));
     assert!(!enabled.contains(&"acacia::gbuffer"));
-    assert!(!enabled.contains(&"acacia::shadow_csm"));
+    assert!(enabled.contains(&"acacia::shadow_csm"));
 }
 
 #[test]

@@ -44,14 +44,7 @@ impl OpaqueUnlitFeature {
             } else {
                 b.write_depth("depth", depth_format);
             }
-            let has_forward_plus = b.has_resource("forward_plus_params")
-                && b.has_resource("forward_plus_clusters")
-                && b.has_resource("forward_plus_light_indices");
-            if has_forward_plus {
-                b.read_buffer("forward_plus_params");
-                b.read_buffer("forward_plus_clusters");
-                b.read_buffer("forward_plus_light_indices");
-            }
+            let lighting = LightingInputs::read(b);
             // GPU-driven instanced draw is active only when an opt-in resource
             // (unlit `GpuDrivenDraw` or lit `LitGpuDrivenDraw`) is enabled AND
             // the GPU culling buffers exist in this graph. Both consume the same
@@ -81,7 +74,6 @@ impl OpaqueUnlitFeature {
                 };
                 let lit_pipeline = world.get_resource::<LitPipelineRes>();
                 let stylized_pipeline = world.get_resource::<StylizedPipelineRes>();
-                let light_buffer = world.get_resource::<LightBuffer3D>();
                 let indirect_args = if res.gpu.supports_multi_draw_indirect() {
                     world
                         .get_resource::<IndirectDrawBuffer>()
@@ -90,22 +82,11 @@ impl OpaqueUnlitFeature {
                 } else {
                     None
                 };
-                let forward_plus_bg = lit_pipeline.as_deref().and_then(|pipeline| {
-                    forward_plus_bind_group(res, pipeline, light_buffer.as_deref()?)
-                });
-
                 let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
                     tracing::warn!("unlit_forward: camera bind group lookup failed");
                     return;
                 };
-                let lit_light_bg = light_buffer.and_then(|buffer| {
-                    res.bind_groups
-                        .get_group(buffer.bind_group)
-                        .map_err(|_| {
-                            tracing::warn!("unlit_forward: light bind group lookup failed");
-                        })
-                        .ok()
-                });
+                let lit_light_bg = lighting.bind(world, res, LightingVariant::Lights);
 
                 // GPU-driven instanced draw: when enabled and the GPU culling
                 // buffers resolve, draw on the GPU-driven path. The compacted
@@ -336,7 +317,9 @@ impl OpaqueUnlitFeature {
                         }
                     }
 
-                    if let (Some(lit_pipeline), Some(light_bg)) = (lit_pipeline, lit_light_bg) {
+                    if let (Some(lit_pipeline), Some(light_bg)) =
+                        (lit_pipeline, lit_light_bg.as_ref())
+                    {
                         // GPU-driven LIT branch (slice 5). When the lit producer
                         // published `LitGpuDrivenState` this frame, the eligible
                         // lit opaque/cutoff draws were batched and removed from
@@ -435,10 +418,7 @@ impl OpaqueUnlitFeature {
                         current_pipeline = None;
                         pass.set_bind_group(0, camera_bg, &[]);
                         pass.set_bind_group(1, light_bg, &[]);
-                        if let Some(bg) = forward_plus_bg.as_ref() {
-                            pass.set_bind_group(1, bg, &[]);
-                        }
-                        let use_forward_plus = forward_plus_bg.is_some();
+                        let use_forward_plus = lighting.clusters();
                         for cmd in &draw_lists.lit {
                             if cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
                                 continue;
@@ -519,7 +499,7 @@ impl OpaqueUnlitFeature {
                     }
 
                     if let (Some(stylized_pipeline), Some(light_bg)) =
-                        (stylized_pipeline, lit_light_bg)
+                        (stylized_pipeline, lit_light_bg.as_ref())
                     {
                         current_pipeline = None;
                         pass.set_bind_group(0, camera_bg, &[]);
@@ -591,7 +571,7 @@ impl OpaqueUnlitFeature {
                         }
                     }
 
-                    if let Some(light_bg) = lit_light_bg {
+                    if let Some(light_bg) = lit_light_bg.as_ref() {
                         for command in &draw_lists.authored_opaque {
                             super::project_material::draw_authored_command(
                                 pass,

@@ -31,21 +31,18 @@ fn pbr_groups(fixture: &mut Fixture, material: &PbrMaterial) -> [BindGroupHandle
     [model, material]
 }
 
-/// The centre pixel of the fixture triangle drawn by `pipeline` with `scene`
-/// as its group 1 and the model and material `groups`.
+/// The centre pixel of the fixture triangle drawn by `pipeline` with the
+/// `scene` groups 0 and 1 and the model and material `groups`.
 fn draw_pbr(
     fixture: &Fixture,
     pipeline: &api::RenderPipeline,
-    scene: &api::BindGroup,
+    [camera, lighting]: [&api::BindGroup; 2],
     [model, material]: [BindGroupHandle; 2],
 ) -> [u8; 4] {
     let target = Target::new(&fixture.gpu);
     let groups = [
-        fixture
-            .groups
-            .get_group(fixture.init.camera_ub.bind_group)
-            .unwrap(),
-        scene,
+        camera,
+        lighting,
         fixture.groups.get_group(model).unwrap(),
         fixture.groups.get_group(material).unwrap(),
     ];
@@ -56,12 +53,18 @@ fn draw_pbr(
     target.center(&fixture.gpu)
 }
 
-/// The fixture's light buffer group, which forward PBR reads as group 1.
-fn light_group(fixture: &Fixture) -> &api::BindGroup {
-    fixture
+/// The camera group and the forward lighting group, which forward PBR
+/// reads as groups 0 and 1.
+fn forward_scene(fixture: &Fixture) -> (&api::BindGroup, api::BindGroup) {
+    let camera = fixture
         .groups
-        .get_group(fixture.init.light_buffer.bind_group)
-        .unwrap()
+        .get_group(fixture.init.camera_ub.bind_group)
+        .unwrap();
+    let lighting = fixture.lighting(
+        fixture.init.pbr_pipeline.forward_lighting,
+        &fixture.light_sources(),
+    );
+    (camera, lighting)
 }
 
 /// Glass drawn blended reflects the same ambient light as glass drawn by the
@@ -75,10 +78,11 @@ pub fn blended_glass_reflects_the_ambient_transmissive_glass_does(fixture: &mut 
         ..Default::default()
     };
     let groups = pbr_groups(fixture, &glass);
+    let (camera, lighting) = forward_scene(fixture);
     let blended = draw_pbr(
         fixture,
         fixture.init.pbr_pipeline.transparent_pipeline(false, false),
-        light_group(fixture),
+        [camera, &lighting],
         groups,
     );
 
@@ -98,19 +102,20 @@ pub fn blended_glass_reflects_the_ambient_transmissive_glass_does(fixture: &mut 
         .fragment_bind_group(
             gpu,
             &fixture.init.pbr_pipeline.scene_color_bg_layout,
-            fixture
-                .buffers
-                .get(fixture.init.light_buffer.buffer)
-                .unwrap(),
+            fixture.buffers.get(fixture.init.camera_ub.buffer).unwrap(),
         )
         .unwrap();
+    let lighting = fixture.lighting(
+        fixture.init.pbr_pipeline.transmissive_lighting,
+        &fixture.light_sources(),
+    );
     let transmissive = draw_pbr(
         fixture,
         fixture
             .init
             .pbr_pipeline
             .forward_transmissive_pipeline(false, false),
-        &scene,
+        [&scene, &lighting],
         groups,
     );
 
@@ -185,13 +190,14 @@ pub fn deferred_and_forward_pbr_light_a_surface_alike(fixture: &mut Fixture) {
         ..Default::default()
     };
     let groups = pbr_groups(fixture, &surface);
+    let (camera, lighting) = forward_scene(fixture);
     let forward = draw_pbr(
         fixture,
         fixture
             .init
             .pbr_pipeline
             .forward_opaque_pipeline(false, false),
-        light_group(fixture),
+        [camera, &lighting],
         groups,
     );
 

@@ -393,6 +393,7 @@ impl UnlitPlugin {
         world.insert_resource(init.lit_pipeline);
         world.insert_resource(init.draw_lists);
         world.insert_resource(init.light_buffer);
+        world.insert_resource(init.lighting_group);
         world.insert_resource(init.instance_gpu_buffer);
         world.insert_resource(init.pbr_pipeline);
         world.insert_resource(init.stylized_pipeline);

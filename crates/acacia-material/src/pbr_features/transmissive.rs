@@ -59,6 +59,7 @@ impl RenderFeature for ForwardTransmissiveFeature {
             // of the pre-transmissive hdr is complete before this pass
             // overwrites hdr.
             b.read_buffer(SCENE_COLOR_READY);
+            let lighting = LightingInputs::read(b);
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(pipeline_res) = world.get_resource::<PbrPipelineRes>() else {
                     tracing::warn!("forward_transmissive: PbrPipelineRes missing");
@@ -79,10 +80,6 @@ impl RenderFeature for ForwardTransmissiveFeature {
                     tracing::warn!("forward_transmissive: SceneColorTarget missing");
                     return;
                 };
-                let Some(light_buffer) = world.get_resource::<LightBuffer3D>() else {
-                    tracing::warn!("forward_transmissive: LightBuffer3D missing");
-                    return;
-                };
                 let indirect_args = if res.gpu.supports_multi_draw_indirect() {
                     world
                         .get_resource::<IndirectDrawBuffer>()
@@ -92,26 +89,27 @@ impl RenderFeature for ForwardTransmissiveFeature {
                     None
                 };
 
-                let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
-                    tracing::warn!("forward_transmissive: camera bind group lookup failed");
+                let Ok(camera) = res.buffers.get(camera_ub.buffer) else {
+                    tracing::warn!("forward_transmissive: camera buffer lookup failed");
                     return;
                 };
-                let Ok(lights) = res.buffers.get(light_buffer.buffer) else {
-                    tracing::warn!("forward_transmissive: light buffer lookup failed");
-                    return;
-                };
-                let Ok(scene_bg) = scene_color.fragment_bind_group(
+                let Ok(camera_bg) = scene_color.fragment_bind_group(
                     res.gpu,
                     &pipeline_res.scene_color_bg_layout,
-                    lights,
+                    camera,
                 ) else {
-                    tracing::warn!("forward_transmissive: scene bind group creation failed");
+                    tracing::warn!("forward_transmissive: camera bind group creation failed");
+                    return;
+                };
+                let Some(lighting_bg) =
+                    lighting.bind(world, res, pipeline_res.transmissive_lighting)
+                else {
                     return;
                 };
 
                 let pass = ctx.pass();
-                pass.set_bind_group(0, camera_bg, &[]);
-                pass.set_bind_group(1, &scene_bg, &[]);
+                pass.set_bind_group(0, &camera_bg, &[]);
+                pass.set_bind_group(1, &lighting_bg, &[]);
 
                 // Opaque depth semantics render order-independently (no
                 // back-to-front reversal). Rebind the pipeline only across a

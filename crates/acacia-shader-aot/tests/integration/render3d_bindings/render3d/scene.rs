@@ -57,10 +57,7 @@ pub fn forward_plus_and_transmission_use_the_scene_group(fixture: &mut Fixture) 
             .groups
             .get_group(fixture.init.camera_ub.bind_group)
             .unwrap(),
-        fixture
-            .groups
-            .get_group(fixture.init.light_buffer.bind_group)
-            .unwrap(),
+        &fixture.lights,
         fixture.groups.get_group(model).unwrap(),
         fixture
             .groups
@@ -103,34 +100,13 @@ pub fn forward_plus_and_transmission_use_the_scene_group(fixture: &mut Fixture) 
     );
     let clusters = storage("forward_plus_clusters", &[0, 0, 0, 0]);
     let indices = storage("forward_plus_indices", &[0]);
-    let scene = gpu
-        .create_bind_group(&api::BindGroupDescriptor {
-            label: Some("forward_plus_scene"),
-            layout: &fixture.init.lit_pipeline.forward_plus_bg_layout,
-            entries: &[
-                api::BindGroupEntry {
-                    binding: 0,
-                    resource: fixture
-                        .buffers
-                        .get(fixture.init.light_buffer.buffer)
-                        .unwrap()
-                        .as_entire_binding(),
-                },
-                api::BindGroupEntry {
-                    binding: 1,
-                    resource: params.as_entire_binding(),
-                },
-                api::BindGroupEntry {
-                    binding: 2,
-                    resource: clusters.as_entire_binding(),
-                },
-                api::BindGroupEntry {
-                    binding: 3,
-                    resource: indices.as_entire_binding(),
-                },
-            ],
-        })
-        .unwrap();
+    let scene = fixture.lighting(
+        LightingVariant::Lights,
+        &LightingSources {
+            clusters: Some([&params, &clusters, &indices]),
+            ..fixture.light_sources()
+        },
+    );
     gpu.submit(fixture.encode(
         &target,
         &fixture.init.lit_pipeline.forward_plus_opaque_pipeline,
@@ -165,12 +141,13 @@ pub fn forward_plus_and_transmission_use_the_scene_group(fixture: &mut Fixture) 
         .fragment_bind_group(
             gpu,
             &fixture.init.pbr_pipeline.scene_color_bg_layout,
-            fixture
-                .buffers
-                .get(fixture.init.light_buffer.buffer)
-                .unwrap(),
+            fixture.buffers.get(fixture.init.camera_ub.buffer).unwrap(),
         )
         .unwrap();
+    let lighting = fixture.lighting(
+        fixture.init.pbr_pipeline.transmissive_lighting,
+        &fixture.light_sources(),
+    );
     for color in [[255, 0, 0, 255], [0, 0, 255, 255]] {
         let source = sampled_texture(gpu, color);
         let source_view = source.create_view(&Default::default());
@@ -190,11 +167,8 @@ pub fn forward_plus_and_transmission_use_the_scene_group(fixture: &mut Fixture) 
                     .pbr_pipeline
                     .forward_transmissive_pipeline(false, false),
                 [
-                    fixture
-                        .groups
-                        .get_group(fixture.init.camera_ub.bind_group)
-                        .unwrap(),
                     &scene,
+                    &lighting,
                     fixture.groups.get_group(model).unwrap(),
                     fixture.groups.get_group(material).unwrap(),
                 ],
@@ -366,12 +340,13 @@ pub fn all_lobe_textures_match_scalar_reference(fixture: &mut Fixture) {
         .fragment_bind_group(
             gpu,
             &fixture.init.pbr_pipeline.scene_color_bg_layout,
-            fixture
-                .buffers
-                .get(fixture.init.light_buffer.buffer)
-                .unwrap(),
+            fixture.buffers.get(fixture.init.camera_ub.buffer).unwrap(),
         )
         .unwrap();
+    let lighting = fixture.lighting(
+        fixture.init.pbr_pipeline.transmissive_lighting,
+        &fixture.light_sources(),
+    );
     let target = Target::new(gpu);
     let render = |group| {
         gpu.submit(
@@ -382,11 +357,8 @@ pub fn all_lobe_textures_match_scalar_reference(fixture: &mut Fixture) {
                     .pbr_pipeline
                     .forward_transmissive_pipeline(false, false),
                 [
-                    fixture
-                        .groups
-                        .get_group(fixture.init.camera_ub.bind_group)
-                        .unwrap(),
                     &scene,
+                    &lighting,
                     fixture.groups.get_group(model).unwrap(),
                     fixture.groups.get_group(group).unwrap(),
                 ],

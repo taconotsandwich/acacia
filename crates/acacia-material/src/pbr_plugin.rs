@@ -30,7 +30,7 @@ impl Plugin for PbrPlugin {
 
         // Image-based lighting: build the BRDF LUT, prefiltered specular
         // cube, and diffuse irradiance cube from the active skybox so the
-        // deferred lighting pass can take its HAS_IBL path. The build is
+        // PBR passes light with the environment. The build is
         // change-detected against the skybox handle (see IblBuildState),
         // so the expensive GPU convolutions run only when the skybox first
         // appears or is reloaded, not every frame.

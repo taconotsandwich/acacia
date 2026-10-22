@@ -38,14 +38,7 @@ impl RenderFeature for TransparentFeature {
             acacia_render3d::depend_on_skinned_deformation(b);
             b.write_color("hdr", hdr_format);
             b.read_depth("depth");
-            let has_forward_plus = b.has_resource("forward_plus_params")
-                && b.has_resource("forward_plus_clusters")
-                && b.has_resource("forward_plus_light_indices");
-            if has_forward_plus {
-                b.read_buffer("forward_plus_params");
-                b.read_buffer("forward_plus_clusters");
-                b.read_buffer("forward_plus_light_indices");
-            }
+            let lighting = LightingInputs::read(b);
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(unlit_pipeline) = world.get_resource::<UnlitPipelineRes>() else {
                     tracing::warn!("transparent: UnlitPipelineRes missing");
@@ -62,7 +55,6 @@ impl RenderFeature for TransparentFeature {
                 let lit_pipeline = world.get_resource::<LitPipelineRes>();
                 let pbr_pipeline = world.get_resource::<PbrPipelineRes>();
                 let stylized_pipeline = world.get_resource::<StylizedPipelineRes>();
-                let light_buffer = world.get_resource::<LightBuffer3D>();
                 let indirect_args = if res.gpu.supports_multi_draw_indirect() {
                     world
                         .get_resource::<IndirectDrawBuffer>()
@@ -71,29 +63,19 @@ impl RenderFeature for TransparentFeature {
                 } else {
                     None
                 };
-                let forward_plus_bg = lit_pipeline.as_deref().and_then(|pipeline| {
-                    super::scene_bindings::forward_plus_bind_group(
-                        res,
-                        pipeline,
-                        light_buffer.as_deref()?,
-                    )
-                });
-
                 let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
                     tracing::warn!("transparent: camera bind group lookup failed");
                     return;
                 };
-                let lit_light_bg = light_buffer.and_then(|buffer| {
-                    res.bind_groups
-                        .get_group(buffer.bind_group)
-                        .map_err(|_| {
-                            tracing::warn!("transparent: light bind group lookup failed");
-                        })
-                        .ok()
-                });
+                // Lit, stylized and authored materials bind the lights; PBR
+                // binds its own variant, with the shadows and environment.
+                let lit_light_bg = lighting.bind(world, res, LightingVariant::Lights);
+                let pbr_light_bg = pbr_pipeline
+                    .as_deref()
+                    .and_then(|pipeline| lighting.bind(world, res, pipeline.forward_lighting));
 
                 let pass = ctx.pass();
-                let use_forward_plus = forward_plus_bg.is_some();
+                let use_forward_plus = lighting.clusters();
                 // Track both the active kind (so we know whether to rebind the
                 // per-kind bind groups) and the exact pipeline pointer (so we
                 // pick the LOD_CROSSFADE variant when a draw asks for it
@@ -116,7 +98,7 @@ impl RenderFeature for TransparentFeature {
                         authored_index -= 1;
                         current_kind = None;
                         current_pipeline_ptr = None;
-                        if let Some(light_bg) = lit_light_bg {
+                        if let Some(light_bg) = lit_light_bg.as_ref() {
                             super::project_material::draw_authored_command(
                                 pass,
                                 &draw_lists.authored_transparent[authored_index],
@@ -169,16 +151,13 @@ impl RenderFeature for TransparentFeature {
                             }
                             if current_kind != Some(MaterialPipelineKind::Lit) {
                                 pass.set_bind_group(0, camera_bg, &[]);
-                                pass.set_bind_group(1, *light_bg, &[]);
-                                if let Some(bg) = forward_plus_bg.as_ref() {
-                                    pass.set_bind_group(1, bg, &[]);
-                                }
+                                pass.set_bind_group(1, light_bg, &[]);
                                 current_kind = Some(MaterialPipelineKind::Lit);
                             }
                         }
                         MaterialPipelineKind::Pbr => {
                             let (Some(pbr_pipeline), Some(light_bg)) =
-                                (pbr_pipeline.as_deref(), lit_light_bg.as_ref())
+                                (pbr_pipeline.as_deref(), pbr_light_bg.as_ref())
                             else {
                                 continue;
                             };
@@ -191,7 +170,7 @@ impl RenderFeature for TransparentFeature {
                             }
                             if current_kind != Some(MaterialPipelineKind::Pbr) {
                                 pass.set_bind_group(0, camera_bg, &[]);
-                                pass.set_bind_group(1, *light_bg, &[]);
+                                pass.set_bind_group(1, light_bg, &[]);
                                 current_kind = Some(MaterialPipelineKind::Pbr);
                             }
                         }
@@ -210,7 +189,7 @@ impl RenderFeature for TransparentFeature {
                             }
                             if current_kind != Some(MaterialPipelineKind::Stylized) {
                                 pass.set_bind_group(0, camera_bg, &[]);
-                                pass.set_bind_group(1, *light_bg, &[]);
+                                pass.set_bind_group(1, light_bg, &[]);
                                 current_kind = Some(MaterialPipelineKind::Stylized);
                             }
                         }

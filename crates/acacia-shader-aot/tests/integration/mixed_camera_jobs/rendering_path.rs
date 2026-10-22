@@ -1,21 +1,26 @@
 //! A Camera3D drawing with the rendering path its authored renderer names.
 
-use std::f32::consts::PI;
+use std::f32::consts::{FRAC_PI_4, PI};
 
 use acacia_app::{App, FrameExecution};
+use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::GpuDevice;
-use acacia_light3d::PointLight3D;
-use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, PbrMaterial};
+use acacia_light3d::{DirectionalLight3D, PointLight3D};
+use acacia_material::{
+    AdvancedRenderingConfig, AdvancedRenderingPlugin, MaterialStore, PbrMaterial,
+};
+use acacia_mesh::primitives::cube_mesh;
 use acacia_post::{SsaoConfig, SsrConfig};
 use acacia_render::config::{apply_authored_pipeline, FeatureConfig, PipelineConfig};
 use acacia_render::RenderPipeline;
-use acacia_render3d::Camera3D;
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
 use glam::{Quat, Vec3};
 
 use super::decals::decal_pixel;
 use super::{
-    glowing_blue, pixel, render, world_space_app, world_space_pixels, Extra, Pixel, NO_EXTRA, SIZE,
+    glowing_blue, loaded, pixel, render, world_space_app, world_space_pixels, Extra, Pixel,
+    NO_EXTRA, SIZE,
 };
 
 /// Apply an authored 3D renderer naming `path` and turning on `features`.
@@ -204,15 +209,10 @@ const FACE: Vec3 = Vec3::new(-16.0, 0.0, 10.5);
 
 /// The middle pixel the Camera3D of the [`world_space_app`] with what `extra`
 /// adds draws at `sample_count` samples per pixel, looking at [`FACE`] from
-/// 120 units in front of it, with the box white and, when `lamp`, a point
-/// light 2 units in front of the face. A half-float depth that far away is
-/// 27 units out.
-fn lamp_pixel(gpu: &GpuDevice, sample_count: u32, extra: Extra, lamp: bool) -> [u8; 4] {
-    let white = PbrMaterial {
-        base_color: [1.0; 4],
-        ..Default::default()
-    };
-    let (mut app, target, camera3d, _) = world_space_app(gpu, sample_count, white, extra);
+/// 120 units in front of it, with the box white and what `lights` adds. A
+/// half-float depth that far away is 27 units out.
+fn face_pixel(gpu: &GpuDevice, sample_count: u32, extra: Extra, lights: fn(&mut App)) -> [u8; 4] {
+    let (mut app, target, camera3d, _) = world_space_app(gpu, sample_count, white(), extra);
     // An exposure a lamp of a few hundred lumens shows under.
     app.world
         .get_component_mut::<Camera3D>(camera3d)
@@ -226,27 +226,93 @@ fn lamp_pixel(gpu: &GpuDevice, sample_count: u32, extra: Extra, lamp: bool) -> [
         rotation: Quat::from_rotation_y(PI),
         scale: Vec3::ONE,
     };
-    if lamp {
-        let lamp = app.world.spawn();
-        app.world.add_component(
-            lamp,
-            PointLight3D {
-                intensity: 200.0,
-                range: 15.0,
-                casts_shadows: false,
-                ..Default::default()
-            },
-        );
-        app.world.add_component(
-            lamp,
-            GlobalTransform3D {
-                position: FACE + 2.0 * Vec3::Z,
-                ..Default::default()
-            },
-        );
-    }
+    lights(&mut app);
     let pixels = render(&mut app, &target, gpu);
     pixel(&pixels, SIZE / 2)
+}
+
+fn white() -> PbrMaterial {
+    PbrMaterial {
+        base_color: [1.0; 4],
+        ..Default::default()
+    }
+}
+
+fn no_lights(_: &mut App) {}
+
+/// A point light 2 units in front of [`FACE`].
+fn lamp(app: &mut App) {
+    let lamp = app.world.spawn();
+    app.world.add_component(
+        lamp,
+        PointLight3D {
+            intensity: 200.0,
+            range: 15.0,
+            casts_shadows: false,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(
+        lamp,
+        GlobalTransform3D {
+            position: FACE + 2.0 * Vec3::Z,
+            ..Default::default()
+        },
+    );
+}
+
+/// A shadowed sun of 2 lux travelling along +x and down onto [`FACE`] at
+/// 45 degrees.
+fn sun(app: &mut App) {
+    let sun = app.world.spawn();
+    app.world.add_component(
+        sun,
+        DirectionalLight3D {
+            intensity: 2.0,
+            casts_shadows: true,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(
+        sun,
+        GlobalTransform3D {
+            rotation: Quat::from_rotation_y(3.0 * FRAC_PI_4),
+            ..Default::default()
+        },
+    );
+}
+
+/// The [`sun`] and a white box 8 units wide 20 units up its light from
+/// [`FACE`], whose shadow covers 8 units around the middle of the face.
+fn sun_and_occluder(app: &mut App) {
+    sun(app);
+    let material = MaterialId(AssetId::new());
+    app.world
+        .resource_mut::<MaterialStore>()
+        .insert(material, white());
+    let occluder = app.world.spawn();
+    app.world.add_component(
+        occluder,
+        MeshFilter3D {
+            mesh: loaded(cube_mesh()),
+            lod_meshes: Vec::new(),
+        },
+    );
+    app.world.add_component(
+        occluder,
+        MeshRenderer3D {
+            material,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(
+        occluder,
+        GlobalTransform3D {
+            position: FACE + Vec3::new(-20.0, 0.0, 20.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::splat(8.0),
+        },
+    );
 }
 
 #[test]
@@ -255,19 +321,42 @@ fn a_deferred_renderer_lights_a_far_surface_where_a_forward_one_does() {
         return;
     };
     for sample_count in [1, 4] {
-        let unlit = lamp_pixel(&gpu, sample_count, FORWARD, false);
-        let forward = lamp_pixel(&gpu, sample_count, FORWARD, true);
+        let unlit = face_pixel(&gpu, sample_count, FORWARD, no_lights);
+        let forward = face_pixel(&gpu, sample_count, FORWARD, lamp);
         assert!(
             forward[1] >= unlit[1].saturating_add(64),
             "at {sample_count}x the lamp lights the box {forward:?} forward, unlit {unlit:?}"
         );
-        let deferred = lamp_pixel(&gpu, sample_count, NO_EXTRA, true);
+        let deferred = face_pixel(&gpu, sample_count, NO_EXTRA, lamp);
         assert!(
             deferred
                 .iter()
                 .zip(forward)
                 .all(|(d, f)| d.abs_diff(f) <= 8),
             "at {sample_count}x got {deferred:?} deferred, want {forward:?} as forward"
+        );
+    }
+}
+
+#[test]
+fn a_forward_renderer_shadows_a_surface_as_a_deferred_one_does() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for sample_count in [1, 4] {
+        let lit = face_pixel(&gpu, sample_count, NO_EXTRA, sun);
+        let deferred = face_pixel(&gpu, sample_count, NO_EXTRA, sun_and_occluder);
+        assert!(
+            lit[1] >= deferred[1].saturating_add(64),
+            "at {sample_count}x the occluder shadows the box {deferred:?} deferred, lit {lit:?}"
+        );
+        let forward = face_pixel(&gpu, sample_count, FORWARD, sun_and_occluder);
+        assert!(
+            forward
+                .iter()
+                .zip(deferred)
+                .all(|(f, d)| f.abs_diff(d) <= 8),
+            "at {sample_count}x got {forward:?} forward, want {deferred:?} as deferred"
         );
     }
 }

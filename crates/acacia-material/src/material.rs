@@ -11,6 +11,8 @@ use acacia_loader::Handle;
 use acacia_render3d::MaterialId;
 use serde::{Deserialize, Serialize};
 
+use crate::lighting_group::LightingLayouts;
+
 mod store;
 mod textures;
 
@@ -22,13 +24,14 @@ pub use textures::{
     StylizedTextureSources, TextureSampler, UnlitTextureBindings, UnlitTextureSources,
 };
 
-/// The bind-group layout handles every forward material pipeline
-/// binds: camera (group 0), lights (group 1), and model plus instances (group 2). Grouped so the pipeline constructors take one
-/// cohesive argument instead of four positional handles.
+/// The bind-group layout handles every lit pipeline binds: camera (group
+/// 0), the lighting group (group 1, in the variant the pipeline picks) and
+/// model plus instances (group 2). Grouped so the pipeline constructors take
+/// one cohesive argument instead of positional handles.
 #[derive(Clone, Copy)]
 pub struct ForwardPipelineLayouts {
     pub camera_bg_layout: BindGroupLayoutHandle,
-    pub light_bg_layout: BindGroupLayoutHandle,
+    pub lighting: LightingLayouts,
     pub model_bg_layout: BindGroupLayoutHandle,
 }
 

@@ -59,6 +59,7 @@ impl RenderFeature for ForwardOpaquePbrFeature {
             // StoreOp::Store), so the forward-opaque pipeline's depth_write draws
             // depth-test against the deferred geometry and record their own depth.
             b.read_depth("depth");
+            let lighting = LightingInputs::read(b);
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(pipeline_res) = world.get_resource::<PbrPipelineRes>() else {
                     tracing::warn!("forward_opaque_pbr: PbrPipelineRes missing");
@@ -80,10 +81,6 @@ impl RenderFeature for ForwardOpaquePbrFeature {
                 if draw_lists.forward_pbr.is_empty() && gbuffer_list.is_empty() {
                     return;
                 }
-                let Some(light_buffer) = world.get_resource::<LightBuffer3D>() else {
-                    tracing::warn!("forward_opaque_pbr: LightBuffer3D missing");
-                    return;
-                };
                 let indirect_args = if res.gpu.supports_multi_draw_indirect() {
                     world
                         .get_resource::<IndirectDrawBuffer>()
@@ -97,17 +94,17 @@ impl RenderFeature for ForwardOpaquePbrFeature {
                     tracing::warn!("forward_opaque_pbr: camera bind group lookup failed");
                     return;
                 };
-                let Ok(light_bg) = res.bind_groups.get_group(light_buffer.bind_group) else {
-                    tracing::warn!("forward_opaque_pbr: light bind group lookup failed");
+                let Some(lighting_bg) = lighting.bind(world, res, pipeline_res.forward_lighting)
+                else {
                     return;
                 };
 
                 let pass = ctx.pass();
-                // Forward (lit) layout: camera at 0, lights at 1, instances at 4
-                // are constant across the whole list; model (2) and material (3)
+                // Forward (lit) layout: camera at 0 and lighting at 1 are
+                // constant across the whole list; model (2) and material (3)
                 // vary per draw.
                 pass.set_bind_group(0, camera_bg, &[]);
-                pass.set_bind_group(1, light_bg, &[]);
+                pass.set_bind_group(1, &lighting_bg, &[]);
 
                 // Opaque draws render front-to-back order-independently, so no
                 // reversal (unlike the transparent pass). Rebind the pipeline

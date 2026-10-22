@@ -1,4 +1,4 @@
-// Shadow data - group 2
+// Shadow data - the lighting group (group 1) at bindings 4-9
 #ifdef HAS_SHADOWS
 struct ShadowUniforms {
     light_vp:           array<mat4x4<f32>, 4>,
@@ -24,24 +24,24 @@ struct ShadowUniforms {
     local_uv_rects:     array<vec4<f32>, 64>,
 };
 
-@group(2) @binding(0) var shadow_atlas: texture_depth_2d;
-@group(2) @binding(1) var shadow_sampler: sampler_comparison;
-@group(2) @binding(2) var<uniform> shadow_uniforms: ShadowUniforms;
+@group(1) @binding(4) var<uniform> shadow_uniforms: ShadowUniforms;
+@group(1) @binding(5) var shadow_atlas: texture_depth_2d;
 // Directional cascades, one cascade per array layer (multiview path). When the
 // fallback atlas path is active, this is bound to a 1-layer dummy so the single
 // lit pipeline layout is always satisfied; `use_cascade_array` gates its use.
-@group(2) @binding(3) var shadow_cascades: texture_depth_2d_array;
+@group(1) @binding(6) var shadow_cascades: texture_depth_2d_array;
 // Point-light shadows, six cube faces per light (multiview path). The hardware
 // selects the face from the light-space direction; `array_index` selects the
 // light. When the fallback atlas path is active, this is bound to a 6-layer 1x1
 // dummy so the single lit pipeline layout is always satisfied;
 // `use_point_cube_array` gates its use.
-@group(2) @binding(4) var shadow_point_cubes: texture_depth_cube_array;
+@group(1) @binding(7) var shadow_point_cubes: texture_depth_cube_array;
 // Spot-light shadows, one perspective view per spot at its array layer
 // (multiview path). The spot's layer is read from `local_uv_rects[slot].x`. When
 // the fallback atlas path is active, this is bound to a 1-layer 1x1 dummy so the
 // single lit pipeline layout is always satisfied; `use_spot_array` gates its use.
-@group(2) @binding(5) var shadow_spot_array: texture_depth_2d_array;
+@group(1) @binding(8) var shadow_spot_array: texture_depth_2d_array;
+@group(1) @binding(9) var shadow_sampler: sampler_comparison;
 
 // Shadow maps have one mip. Explicit-level comparisons also allow the
 // per-fragment projection and light branches without implicit derivatives.

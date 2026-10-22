@@ -16,7 +16,7 @@ use acacia_light3d::shadow::{
 use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
 use acacia_mesh::SurfaceVertex;
 use acacia_render::context::RenderResources;
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
+use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::MultiviewSupport;
 use acacia_render3d::{dispatch_indirect_draws, IndirectDrawBuffer, RenderPassDispatcher};

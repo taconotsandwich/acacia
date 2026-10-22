@@ -1,4 +1,5 @@
 use super::*;
+use crate::lighting_group::LightingLayouts;
 use crate::retarget::PipelineTarget;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
@@ -26,9 +27,10 @@ pub struct LitPipelineRes {
     pub forward_plus_cutoff_pipeline_crossfade: acacia_gpu::api::RenderPipeline,
     /// Crossfade-enabled variant of [`Self::forward_plus_blend_pipeline`].
     pub forward_plus_blend_pipeline_crossfade: acacia_gpu::api::RenderPipeline,
-    pub forward_plus_bg_layout: acacia_gpu::api::BindGroupLayout,
     pub camera_bg_layout: BindGroupLayoutHandle,
-    pub light_bg_layout: BindGroupLayoutHandle,
+    /// Every lit pipeline binds the lights variant of the lighting group,
+    /// whose clusters only the Forward+ variants read.
+    pub lighting: LightingLayouts,
     pub model_bg_layout: BindGroupLayoutHandle,
     pub material_bg_layout: BindGroupLayoutHandle,
     /// Raw group-2 layout (instances + visible_indices) for the GPU-driven lit
@@ -89,7 +91,7 @@ impl LitPipelineRes {
     ) -> Result<Self, ShaderError> {
         let layouts = ForwardPipelineLayouts {
             camera_bg_layout: self.camera_bg_layout,
-            light_bg_layout: self.light_bg_layout,
+            lighting: self.lighting,
             model_bg_layout: self.model_bg_layout,
         };
         Self::build(
@@ -154,20 +156,9 @@ impl LitPipelineRes {
             })?;
 
         let camera_layout = bind_groups.get_layout(layouts.camera_bg_layout).unwrap();
-        let light_layout = bind_groups.get_layout(layouts.light_bg_layout).unwrap();
+        let light_layout = bind_groups.get_layout(layouts.lighting.lights)?;
         let model_layout = bind_groups.get_layout(layouts.model_bg_layout).unwrap();
         let material_layout = bind_groups.get_layout(material_bg_layout).unwrap();
-        let forward_plus_bg_layout =
-            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-                label: Some("forward_plus_lighting"),
-                entries: &[
-                    forward_plus_storage_entry(0),
-                    forward_plus_storage_entry(1),
-                    forward_plus_storage_entry(2),
-                    forward_plus_storage_entry(3),
-                ],
-            })?;
-
         let pipeline_layout = crate::binding_layouts::GeometryLayouts {
             camera: camera_layout,
             scene: light_layout,
@@ -175,13 +166,6 @@ impl LitPipelineRes {
             material: material_layout,
         }
         .create(gpu, "lit_pipeline")?;
-        let forward_plus_pipeline_layout = crate::binding_layouts::GeometryLayouts {
-            camera: camera_layout,
-            scene: &forward_plus_bg_layout,
-            model: model_layout,
-            material: material_layout,
-        }
-        .create(gpu, "lit_forward_plus_pipeline")?;
 
         let vertex_layout = SurfaceVertex::layout();
 
@@ -247,21 +231,21 @@ impl LitPipelineRes {
         let forward_plus_opaque_pipeline = make_pipeline(
             "lit_forward_plus_opaque",
             &forward_plus_shader_module,
-            &forward_plus_pipeline_layout,
+            &pipeline_layout,
             None,
             true,
         )?;
         let forward_plus_cutoff_pipeline = make_pipeline(
             "lit_forward_plus_cutoff",
             &forward_plus_shader_module,
-            &forward_plus_pipeline_layout,
+            &pipeline_layout,
             None,
             true,
         )?;
         let forward_plus_blend_pipeline = make_pipeline(
             "lit_forward_plus_blend",
             &forward_plus_shader_module,
-            &forward_plus_pipeline_layout,
+            &pipeline_layout,
             Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
             false,
         )?;
@@ -290,21 +274,21 @@ impl LitPipelineRes {
         let forward_plus_opaque_pipeline_crossfade = make_pipeline(
             "lit_forward_plus_opaque_crossfade",
             &forward_plus_crossfade_shader_module,
-            &forward_plus_pipeline_layout,
+            &pipeline_layout,
             None,
             true,
         )?;
         let forward_plus_cutoff_pipeline_crossfade = make_pipeline(
             "lit_forward_plus_cutoff_crossfade",
             &forward_plus_crossfade_shader_module,
-            &forward_plus_pipeline_layout,
+            &pipeline_layout,
             None,
             true,
         )?;
         let forward_plus_blend_pipeline_crossfade = make_pipeline(
             "lit_forward_plus_blend_crossfade",
             &forward_plus_crossfade_shader_module,
-            &forward_plus_pipeline_layout,
+            &pipeline_layout,
             Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
             false,
         )?;
@@ -460,9 +444,8 @@ impl LitPipelineRes {
             forward_plus_opaque_pipeline_crossfade,
             forward_plus_cutoff_pipeline_crossfade,
             forward_plus_blend_pipeline_crossfade,
-            forward_plus_bg_layout,
             camera_bg_layout: layouts.camera_bg_layout,
-            light_bg_layout: layouts.light_bg_layout,
+            lighting: layouts.lighting,
             model_bg_layout: layouts.model_bg_layout,
             material_bg_layout,
             gpu_driven_instance_bgl,
@@ -520,19 +503,6 @@ impl LitPipelineRes {
             (AlphaMode::Cutoff(_), false, false) => &self.cutoff_pipeline,
             (AlphaMode::Blend, false, false) => &self.blend_pipeline,
         }
-    }
-}
-
-fn forward_plus_storage_entry(binding: u32) -> acacia_gpu::api::BindGroupLayoutEntry {
-    acacia_gpu::api::BindGroupLayoutEntry {
-        binding,
-        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-        ty: acacia_gpu::api::BindingType::Buffer {
-            ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
-            has_dynamic_offset: false,
-            min_binding_size: None,
-        },
-        count: None,
     }
 }
 

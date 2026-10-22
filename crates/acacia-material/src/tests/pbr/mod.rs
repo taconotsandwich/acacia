@@ -121,18 +121,17 @@ fn lighting_shader_preprocesses_successfully() {
     assert!(source.contains("light_buffer"));
 }
 
-/// `HAS_IBL`-enabled lighting shader must expose the IBL bindings
-/// at group 3 that `DeferredLightingPipelineRes` reserves.
+/// Every lighting variant binds image-based lighting in the lighting
+/// group, at the bindings `LightingLayouts` reserves after the shadows.
 #[test]
 #[cfg(feature = "shader-authoring")]
-fn lighting_shader_ibl_variant_contains_bindings() {
-    let mut defines = BTreeSet::new();
-    defines.insert("HAS_IBL".to_string());
-    let source = PbrMaterial::lighting_shader_source_with_defines(&defines);
+fn lighting_shader_binds_ibl_in_the_lighting_group() {
+    let source = PbrMaterial::lighting_shader_source_with_defines(&BTreeSet::new());
     assert!(source.contains("ibl_prefilter"));
     assert!(source.contains("ibl_brdf_lut"));
     assert!(source.contains("IblParams"));
-    assert!(source.contains("@group(3)"));
+    assert!(source.contains("@group(1) @binding(10)"));
+    assert!(!source.contains("@group(3)"));
     assert!(source.contains("fresnel_schlick"));
 }
 

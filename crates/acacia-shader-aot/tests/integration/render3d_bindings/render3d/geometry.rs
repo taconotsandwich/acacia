@@ -145,9 +145,7 @@ impl Fixture {
                 self.groups
                     .get_group(self.init.camera_ub.bind_group)
                     .unwrap(),
-                self.groups
-                    .get_group(self.init.light_buffer.bind_group)
-                    .unwrap(),
+                &self.lights,
                 self.groups.get_group(model).unwrap(),
                 self.groups
                     .get_group(self.init.default_lit_material_bg)
