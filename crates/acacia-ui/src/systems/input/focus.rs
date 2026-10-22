@@ -9,8 +9,9 @@
 //! implies it, and an enabled native control has it without being asked. A
 //! subtree written as a `focus-scope` groups what is inside it: `default-focus`
 //! names the element the scope starts on, and a scope written `modal` keeps
-//! focus inside itself for as long as it is there, handing focus back to
-//! wherever it took it from once it goes away.
+//! focus inside itself for as long as it is there, off every canvas mounted
+//! outside it as well, handing focus back to wherever it took it from once it
+//! goes away.
 //!
 //! How focus arrived is a fact of its own, kept apart from where focus is. A
 //! ring belongs to focus a person navigated to rather than to focus a pointer
@@ -201,7 +202,8 @@ pub(crate) fn contains(view: MountedDom<'_>, ancestor: u32, node: u32) -> bool {
 ///
 /// A scope that has appeared takes focus and remembers where it took it from; a
 /// scope that has gone away gives focus back there. Both are focus moves like
-/// any other, so both are published as the blur and focus pair they are.
+/// any other, so both are published as the blur and focus pair they are. The
+/// same goes for the canvases mounted on a host a scope is up on.
 pub(super) fn settle(world: &mut World) {
     let resources = world.resources();
     let mut stream = resources.borrow_mut::<UiActionStream>();
@@ -209,13 +211,19 @@ pub(super) fn settle(world: &mut World) {
         return;
     };
     let frames = resources.borrow::<acacia_window::WindowInputFrames>();
-    for (&entity, state) in store.iter_mut() {
-        let modifiers = frames
+    let modifiers = |window: WindowId| {
+        frames
             .as_deref()
-            .and_then(|frames| frames.get(state.target_window))
-            .map_or(UiActionModifiers::EMPTY, super::keyboard::modifiers);
+            .and_then(|frames| frames.get(window))
+            .map_or(UiActionModifiers::EMPTY, super::keyboard::modifiers)
+    };
+    for (&entity, state) in store.iter_mut() {
+        let modifiers = modifiers(state.target_window);
         settle_state(state, stream.as_deref_mut(), entity, modifiers);
     }
+    let canvases: Vec<acacia_core::Entity> = store.iter().map(|(&entity, _)| entity).collect();
+    release_covered(&mut store, stream.as_deref_mut(), &canvases, modifiers);
+    restore_uncovered(&mut store, stream.as_deref_mut(), &canvases, modifiers);
 }
 
 /// Settle one canvas's focus against the modal scopes it now has.
@@ -321,6 +329,11 @@ pub(super) fn settle_owners(
 
 /// Leave one window's focus on `holder`, or failing that on the canvas nearest
 /// the front already holding focus, blurring every other canvas on it.
+///
+/// A canvas a modal scope covers lets go of focus first, so the scope's own
+/// canvas keeps what the scope seated however near the front the covered one
+/// is drawn; and one nothing covers any more takes back what it let go of
+/// where nothing else on the window holds focus.
 pub(super) fn settle_window_owner(
     store: &mut UiDocumentStore,
     mut stream: Option<&mut UiActionStream>,
@@ -329,6 +342,7 @@ pub(super) fn settle_window_owner(
     holder: Option<acacia_core::Entity>,
     modifiers: UiActionModifiers,
 ) {
+    release_covered(store, stream.as_deref_mut(), canvases, |_| modifiers);
     let keeper = holder.or_else(|| {
         canvases.iter().copied().find(|&canvas| {
             store
@@ -353,6 +367,128 @@ pub(super) fn settle_window_owner(
             modifiers,
             previous.map(|node| UiActionSource::new(state, node)),
             None,
+        );
+    }
+    restore_uncovered(store, stream, canvases, |_| modifiers);
+}
+
+/// Whether a modal scope up on a host of `canvas`, however far out, keeps the
+/// window's keys from it: one the element it is mounted at is outside.
+///
+/// A modal scope owns the keys of its whole window, not only of its own
+/// canvas, and a canvas mounted outside it is behind it as surely as the
+/// host's own elements there are. One mounted inside it is part of it.
+pub(super) fn covered(store: &UiDocumentStore, canvas: acacia_core::Entity) -> bool {
+    let mut current = canvas;
+    // No chain of hosts is longer than there are canvases, whatever a cycle
+    // of mounts says.
+    for _ in 0..store.iter().count() {
+        let Some(mount) = store.get(current).and_then(|state| state.mount) else {
+            return false;
+        };
+        let Some(host) = store.get(mount.target.host) else {
+            return false;
+        };
+        let view = host.view();
+        let outside = |trap| {
+            !mount
+                .placement
+                .is_some_and(|placement| contains(view, trap, placement.node))
+        };
+        if active_trap(view).is_some_and(outside) {
+            return true;
+        }
+        current = mount.target.host;
+    }
+    false
+}
+
+/// Let go of the focus each of `canvases` that a modal scope covers holds,
+/// remembering the element it was on.
+///
+/// The element is remembered by its identity rather than its place, so focus
+/// never comes back onto whatever took that place while it was covered.
+fn release_covered(
+    store: &mut UiDocumentStore,
+    mut stream: Option<&mut UiActionStream>,
+    canvases: &[acacia_core::Entity],
+    modifiers: impl Fn(WindowId) -> UiActionModifiers,
+) {
+    for &canvas in canvases {
+        if !covered(store, canvas) {
+            continue;
+        }
+        let Some(state) = store.get_mut(canvas) else {
+            continue;
+        };
+        let held = state.focused_node.map(|node| state.identify(node));
+        let Some(previous) = reduce::seat_focus(state, None, UiFocusModality::Programmatic) else {
+            continue;
+        };
+        if let (Some(mount), Some(held)) = (state.mount.as_mut(), held) {
+            mount.covered_focus = Some(held);
+        }
+        let window = state.target_window;
+        push_focus_change(
+            stream.as_deref_mut(),
+            canvas,
+            window,
+            modifiers(window),
+            previous.map(|node| UiActionSource::new(state, node)),
+            None,
+        );
+    }
+}
+
+/// Give each of `canvases` that nothing covers any more the focus a modal
+/// scope took from it, where nothing on its window has taken focus since and
+/// the element is still there to take it.
+fn restore_uncovered(
+    store: &mut UiDocumentStore,
+    mut stream: Option<&mut UiActionStream>,
+    canvases: &[acacia_core::Entity],
+    modifiers: impl Fn(WindowId) -> UiActionModifiers,
+) {
+    for &canvas in canvases {
+        if covered(store, canvas) {
+            continue;
+        }
+        let Some(state) = store.get_mut(canvas) else {
+            continue;
+        };
+        let Some(held) = state
+            .mount
+            .as_mut()
+            .and_then(|mount| mount.covered_focus.take())
+        else {
+            continue;
+        };
+        let window = state.target_window;
+        let taken = store.iter().any(|(_, other)| {
+            other.target_window == window
+                && (other.focused_node.is_some() || other.logical_focus.is_some())
+        });
+        let Some(state) = store.get_mut(canvas).filter(|_| !taken) else {
+            continue;
+        };
+        let Some(node) = state
+            .resolve(held)
+            .ok()
+            .filter(|&node| is_focusable(state.view(), node) && may_take(state.view(), Some(node)))
+        else {
+            continue;
+        };
+        let Some(previous) = reduce::seat_focus(state, Some(node), UiFocusModality::Programmatic)
+        else {
+            continue;
+        };
+        push_focus_change(
+            stream.as_deref_mut(),
+            canvas,
+            window,
+            modifiers(window),
+            previous.map(|node| UiActionSource::new(state, node)),
+            Some(UiActionSource::new(state, node)),
         );
     }
 }

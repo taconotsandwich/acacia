@@ -116,17 +116,20 @@ pub(super) fn plan(
 
 /// The one canvas on a window that answers for its focus navigation: the one
 /// holding focus, and where none does, the one nearest the front -- which is
-/// what lets a first Tab reach a window nobody has touched yet.
+/// what lets a first Tab reach a window nobody has touched yet. A canvas a
+/// host's modal scope covers answers for nothing.
 pub(super) fn answering_canvas(store: &UiDocumentStore, canvases: &[Entity]) -> Option<Entity> {
-    canvases
+    let mut open = canvases
         .iter()
         .copied()
+        .filter(|&entity| !focus::covered(store, entity));
+    open.clone()
         .find(|&entity| {
             store
                 .get(entity)
                 .is_some_and(|state| state.focused_node.is_some() || state.logical_focus.is_some())
         })
-        .or_else(|| canvases.first().copied())
+        .or_else(|| open.next())
 }
 
 /// Move `state`'s focus one `step` and publish it, reporting whether focus

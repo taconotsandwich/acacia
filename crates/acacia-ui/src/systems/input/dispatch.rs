@@ -90,6 +90,9 @@ pub(super) fn route_step(
         let mut carried = super::scrolling::Carried::new();
 
         for &entity in canvases {
+            // A canvas a modal scope up on one of its hosts covers takes no
+            // focus from a press.
+            let covered = focus::covered(&store, entity);
             let Some(state) = store.get_mut(entity) else {
                 continue;
             };
@@ -232,7 +235,7 @@ pub(super) fn route_step(
             );
 
             pointer::report(state, stream.as_deref_mut(), &routed, &primary);
-            if pointer::press(state, stream.as_deref_mut(), &routed, &primary) {
+            if pointer::press(state, stream.as_deref_mut(), &routed, &primary, covered) {
                 focus_holder = Some(entity);
             }
             let extend = keyboard.edit_keys.extend;

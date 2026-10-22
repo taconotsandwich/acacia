@@ -45,10 +45,18 @@ pub fn ui_accessibility_action_system(world: &mut World) {
         let Some((entity, node)) = addressed(&store, &action) else {
             continue;
         };
+        let covered = focus::covered(&store, entity);
         let Some(state) = store.get_mut(entity) else {
             continue;
         };
-        apply(state, stream.as_deref_mut(), entity, node, action.request);
+        apply(
+            state,
+            stream.as_deref_mut(),
+            entity,
+            node,
+            action.request,
+            covered,
+        );
     }
 }
 
@@ -74,12 +82,15 @@ fn element_id(target: WindowAccessibilityNodeId, state: &MountedUiInstance) -> U
     UiElementId::new(target.0, state.generation())
 }
 
+/// Carry out one request on `state`, which takes no focus while a modal scope
+/// up on one of its hosts has it `covered`.
 fn apply(
     state: &mut MountedUiInstance,
     stream: Option<&mut UiActionStream>,
     entity: Entity,
     node: u32,
     request: WindowAccessibilityRequest,
+    covered: bool,
 ) {
     if is_within_disabled_control(state.view(), node) {
         return;
@@ -90,7 +101,7 @@ fn apply(
         WindowAccessibilityRequest::Focus => {
             let target = reduce::focus_target(state.view(), node);
             // A modal scope keeps focus wherever the ask came from.
-            if !focus::may_take(state.view(), target) {
+            if covered || !focus::may_take(state.view(), target) {
                 return;
             }
             if let Some(previous) =
