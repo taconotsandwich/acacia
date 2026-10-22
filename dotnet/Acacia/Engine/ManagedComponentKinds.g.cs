@@ -79,7 +79,17 @@ internal enum ManagedComponentKind : uint
     RectLight = 68,
     DiscLight = 69,
     ReflectionProbe = 70,
-    ProbeVolume = 71,
+    Zone3D = 71,
+    Zone2D = 72,
+    Atmosphere = 73,
+    SkyCubemap = 74,
+    VolumetricClouds = 75,
+    Terrain3D = 76,
+    TerrainStreamingSource = 77,
+    WaterSurface = 78,
+    Buoyancy = 79,
+    Terrain2D = 80,
+    ProbeVolume = 81,
 }
 
 internal enum NativeComponentCategory : uint
@@ -328,6 +338,32 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
         RegisterNativeKind<global::Acacia.Engine.Lighting3D.ReflectionProbe>(ManagedComponentKind.ReflectionProbe);
+#endif
+        RegisterNativeKind<Zone3D>(ManagedComponentKind.Zone3D);
+        RegisterNativeKind<Zone2D>(ManagedComponentKind.Zone2D);
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+        RegisterNativeKind<global::Acacia.Engine.Environments.Atmosphere>(ManagedComponentKind.Atmosphere);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+        RegisterNativeKind<global::Acacia.Engine.Environments.SkyCubemap>(ManagedComponentKind.SkyCubemap);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+        RegisterNativeKind<global::Acacia.Engine.Environments.VolumetricClouds>(ManagedComponentKind.VolumetricClouds);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
+        RegisterNativeKind<global::Acacia.Engine.Terrain3D.Terrain3D>(ManagedComponentKind.Terrain3D);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
+        RegisterNativeKind<global::Acacia.Engine.Terrain3D.TerrainStreamingSource>(ManagedComponentKind.TerrainStreamingSource);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
+        RegisterNativeKind<global::Acacia.Engine.WaterSurface>(ManagedComponentKind.WaterSurface);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
+        RegisterNativeKind<global::Acacia.Engine.Buoyancy>(ManagedComponentKind.Buoyancy);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+        RegisterNativeKind<global::Acacia.Engine.Terrain2D.Terrain2D>(ManagedComponentKind.Terrain2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
         RegisterNativeKind<global::Acacia.Engine.Lighting3D.ProbeVolume>(ManagedComponentKind.ProbeVolume);
@@ -594,6 +630,32 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
             ManagedComponentKind.ReflectionProbe => new global::Acacia.Engine.Lighting3D.ReflectionProbe(entityRef),
+#endif
+            ManagedComponentKind.Zone3D => new Zone3D(entityRef),
+            ManagedComponentKind.Zone2D => new Zone2D(entityRef),
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+            ManagedComponentKind.Atmosphere => new global::Acacia.Engine.Environments.Atmosphere(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+            ManagedComponentKind.SkyCubemap => new global::Acacia.Engine.Environments.SkyCubemap(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+            ManagedComponentKind.VolumetricClouds => new global::Acacia.Engine.Environments.VolumetricClouds(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
+            ManagedComponentKind.Terrain3D => new global::Acacia.Engine.Terrain3D.Terrain3D(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
+            ManagedComponentKind.TerrainStreamingSource => new global::Acacia.Engine.Terrain3D.TerrainStreamingSource(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
+            ManagedComponentKind.WaterSurface => new global::Acacia.Engine.WaterSurface(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
+            ManagedComponentKind.Buoyancy => new global::Acacia.Engine.Buoyancy(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+            ManagedComponentKind.Terrain2D => new global::Acacia.Engine.Terrain2D.Terrain2D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
             ManagedComponentKind.ProbeVolume => new global::Acacia.Engine.Lighting3D.ProbeVolume(entityRef),

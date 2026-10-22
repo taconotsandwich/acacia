@@ -25,14 +25,14 @@ fn probe_volume_round_trips_settings_discovery_and_deferred_writes() {
     );
     assert_eq!(decode(data), Some(authored.clone()));
     assert_eq!(
-        crate::ffi::component_probe::managed_component_exists(&world, entity, 71),
+        crate::ffi::component_probe::managed_component_exists(&world, entity, 81),
         Some(true)
     );
     let count = crate::ffi::component_probe::managed_component_count(&world, entity, 0).unwrap();
     assert!(
         (0..count).any(|index| crate::ffi::component_probe::managed_component_at(
             &world, entity, 0, index
-        ) == Some(71))
+        ) == Some(81))
     );
     for invalid in [
         FfiProbeVolume {
