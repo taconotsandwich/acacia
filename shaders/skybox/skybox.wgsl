@@ -2,6 +2,7 @@
 
 // skybox/skybox.wgsl - Cubemap skybox rendering
 
+#import "../common/constants.wgsl"
 #import "../common/uniforms.wgsl"
 
 struct SkyboxParams {
@@ -42,6 +43,9 @@ fn vs_main(@builtin(vertex_index) idx: u32) -> VertexOutput {
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let color = textureSample(skybox_texture, skybox_sampler, environment_sample_direction(in.world_dir, params.rotation_sin, params.rotation_cos));
-    // The cubemap sky is display-referred, written as authored.
-    return vec4<f32>(color.rgb * params.intensity, 1.0);
+    // A face texel of one stands for the sky's luminance in cd/m², and `hdr`
+    // holds cd/m² × pre_exposure. Capped at what a half-float target stores,
+    // so a sky too bright for the camera's exposure stays finite.
+    let luminance = color.rgb * params.intensity * camera.pre_exposure;
+    return vec4<f32>(min(luminance, vec3<f32>(HALF_MAX)), 1.0);
 }

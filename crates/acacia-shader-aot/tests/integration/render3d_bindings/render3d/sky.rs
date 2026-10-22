@@ -106,6 +106,7 @@ struct VisibleTarget {
     color: api::Texture,
     multisampled: Option<api::Texture>,
     depth: api::Texture,
+    format: api::TextureFormat,
     width: u32,
     height: u32,
 }
@@ -148,6 +149,7 @@ impl VisibleTarget {
             color,
             multisampled,
             depth,
+            format: settings.hdr_format,
             width,
             height,
         }
@@ -192,19 +194,65 @@ impl VisibleTarget {
             pass.draw(0..3, 0..1);
         }
         gpu.submit(encoder.finish()).unwrap();
-        let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
-            gpu,
-            &self.color,
-            self.width,
-            self.height,
-        ));
-        let center = ((self.height / 2 * self.width + self.width / 2) * 4) as usize;
-        assert_eq!(pixels[center + 3], 255);
-        std::array::from_fn(|channel| f32::from(pixels[center + channel]) / 255.0)
+        self.center(gpu)
+    }
+
+    /// The colour at the centre of the target, which is opaque.
+    fn center(&self, gpu: &GpuDevice) -> [f32; 3] {
+        let staging = gpu
+            .create_buffer(&api::BufferDescriptor {
+                label: Some("sky_visible_center"),
+                size: u64::from(acacia_gpu::COPY_BYTES_PER_ROW_ALIGNMENT),
+                usage: api::BufferUsages::COPY_DST | api::BufferUsages::MAP_READ,
+            })
+            .unwrap();
+        let mut encoder = gpu.create_command_encoder(&api::CommandEncoderDescriptor {
+            label: Some("sky_visible_center"),
+        });
+        encoder.copy_texture_to_buffer(
+            api::TexelCopyTextureInfo {
+                texture: &self.color,
+                mip_level: 0,
+                origin: api::Origin3d {
+                    x: self.width / 2,
+                    y: self.height / 2,
+                    z: 0,
+                },
+                aspect: api::TextureAspect::All,
+            },
+            api::TexelCopyBufferInfo {
+                buffer: &staging,
+                layout: api::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(acacia_gpu::COPY_BYTES_PER_ROW_ALIGNMENT),
+                    rows_per_image: Some(1),
+                },
+            },
+            api::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+        );
+        let submission = gpu.submit(encoder.finish()).unwrap();
+        let bytes =
+            pollster::block_on(gpu.read_buffer(&staging, 0..staging.size(), Some(submission)))
+                .unwrap();
+        let rgba: [f32; 4] = match self.format {
+            api::TextureFormat::Rgba16Float => {
+                std::array::from_fn(|channel| half_to_float(&bytes[channel * 2..channel * 2 + 2]))
+            }
+            api::TextureFormat::Rgba8Unorm => {
+                std::array::from_fn(|channel| f32::from(bytes[channel]) / 255.0)
+            }
+            format => panic!("the visible sky target does not read {format:?}"),
+        };
+        assert_eq!(rgba[3], 1.0);
+        [rgba[0], rgba[1], rgba[2]]
     }
 }
 
-fn camera_group(fixture: &Fixture) -> (api::Buffer, api::BindGroup) {
+fn camera_group(fixture: &Fixture, pre_exposure: f32) -> (api::Buffer, api::BindGroup) {
     let view = look_at_mat4(Vec3::ZERO, Vec3::NEG_Z, Vec3::Y);
     let projection = perspective(std::f32::consts::FRAC_PI_2, 4.0 / 3.0, 0.1, 100.0);
     let view_projection = projection * view;
@@ -219,11 +267,7 @@ fn camera_group(fixture: &Fixture) -> (api::Buffer, api::BindGroup) {
         frame_index: 0,
         _pad_before_vec3: [0.0; 2],
         _padding: [0.0; 3],
-        pre_exposure: 1.0,
-        unjittered_view_proj: view_projection.to_cols_array_2d(),
-        prev_view_proj: view_projection.to_cols_array_2d(),
-        jitter: [0.0; 2],
-        prev_jitter: [0.0; 2],
+        pre_exposure,
     };
     let buffer = fixture
         .gpu
@@ -321,7 +365,7 @@ pub fn visible_and_ibl_rotation_agree(fixture: &Fixture) {
         .groups
         .get_layout(fixture.init.camera_ub.layout)
         .unwrap();
-    let (_camera_buffer, camera) = camera_group(fixture);
+    let (_camera_buffer, camera) = camera_group(fixture, 1.0);
     let forward = Vec3::NEG_Z;
     let initial_face = cube_face(forward);
     let rotated_face = cube_face(inverse_yaw(forward, 90.0));
@@ -437,4 +481,58 @@ pub fn visible_and_ibl_rotation_agree(fixture: &Fixture) {
         diffuse_zero[initial_face],
         diffuse_rotated[initial_face],
     );
+}
+
+/// The cubemap sky writes its luminance in cd/m² times the camera's
+/// pre-exposure, as the light it gives does, and caps what a half-float
+/// target cannot store at the largest value it can.
+pub fn sky_is_drawn_in_pre_exposed_luminance(fixture: &Fixture) {
+    let gpu = &fixture.gpu;
+    let source = colored_cube(gpu);
+    let cube = source.create_view(&api::TextureViewDescriptor {
+        dimension: Some(api::TextureViewDimension::Cube),
+        array_layer_count: Some(6),
+        ..Default::default()
+    });
+    let camera_layout = fixture
+        .groups
+        .get_layout(fixture.init.camera_ub.layout)
+        .unwrap();
+    let (_camera_buffer, camera) = camera_group(fixture, 0.25);
+    let face = cube_face(Vec3::NEG_Z);
+    for samples in [1, 4] {
+        for scale in [1.0, 0.75] {
+            let settings = RenderTargetSettings {
+                hdr_format: api::TextureFormat::Rgba16Float,
+                sample_count: samples,
+                render_scale: scale,
+                ..Default::default()
+            };
+            let target = VisibleTarget::new(gpu, &settings);
+            let sky = SkyboxPipelineRes::new(
+                gpu,
+                &fixture.shaders,
+                camera_layout,
+                &cube,
+                3000.0,
+                0.0,
+                &settings,
+            )
+            .unwrap();
+            let context = format!("pre-exposed sky samples={samples}, scale={scale}");
+            assert_rgb(
+                target.draw(gpu, &sky, &camera),
+                face_rgb(face, 3000.0 * 0.25),
+                0.5,
+                &context,
+            );
+            sky.update_parameters(gpu, 1.0e6, 0.0).unwrap();
+            assert_rgb(
+                target.draw(gpu, &sky, &camera),
+                face_rgb(face, 1.0).map(|channel| channel * 65504.0),
+                0.0,
+                &context,
+            );
+        }
+    }
 }

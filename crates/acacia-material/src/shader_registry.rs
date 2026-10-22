@@ -227,6 +227,7 @@ pub const SKYBOX: ShaderVariantSet = ShaderVariantSet {
     root_path: "shaders/skybox/skybox.wgsl",
     root_source: embedded!("shaders/skybox/skybox.wgsl"),
     includes: &[
+        include_pair!("shaders/common/constants.wgsl"),
         include_pair!("shaders/common/uniforms.wgsl"),
         include_pair!("shaders/sky/rotation.wgsl"),
         include_pair!("shaders/public/render/camera.wgsl"),
