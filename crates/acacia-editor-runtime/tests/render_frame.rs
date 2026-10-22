@@ -49,6 +49,16 @@ mod game_view;
 #[path = "render_frame/game_view_sky.rs"]
 mod game_view_sky;
 
+// The Game View showing the water the play child draws.
+#[cfg(all(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-ui",
+    feature = "editor-package-acacia-water",
+    feature = "editor-package-acacia-window"
+))]
+#[path = "render_frame/game_view_water.rs"]
+mod game_view_water;
+
 // Frames the play child copies into GPU textures the editor shares.
 #[cfg(all(
     feature = "editor-package-acacia-rendering2d",

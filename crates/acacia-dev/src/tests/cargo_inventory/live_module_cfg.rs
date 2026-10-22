@@ -80,6 +80,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
             (
                 "acacia-editor-runtime",
                 "render_frame",
+                "game_view_water",
+                "all(+editor-package-acacia-rendering2d,+editor-package-acacia-ui,+editor-package-acacia-water,+editor-package-acacia-window)",
+            ),
+            (
+                "acacia-editor-runtime",
+                "render_frame",
                 "player_parity",
                 "all(+editor-package-acacia-rendering2d,+editor-package-acacia-ui,+editor-package-acacia-window)",
             ),

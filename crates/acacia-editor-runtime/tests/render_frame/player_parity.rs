@@ -330,6 +330,13 @@ fn publish(project: &Path, assets: &[ImportedAsset]) {
         })
         .collect::<Vec<_>>()
         .join("\n");
+    // TOML has no empty array of tables, so a project with no imports
+    // names its empty list.
+    let registry = if assets.is_empty() {
+        "assets = []\n".to_string()
+    } else {
+        registry
+    };
     *write.registry_mut() =
         acacia_asset::AssetRegistry::from_toml(&format!("schema = 2\n\n{registry}"))
             .expect("parse registry");

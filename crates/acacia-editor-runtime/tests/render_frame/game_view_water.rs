@@ -1,0 +1,112 @@
+//! Play in the editor shows the water the scene authors: the Game View's
+//! capture of a world with an ocean under its camera is the frame the built
+//! player renders of it, byte for byte, and that frame shows the ocean.
+
+use acacia_gpu::GpuDevice;
+use acacia_gpu_test_support::gpu_or_skip;
+use acacia_node::NodeFile;
+
+use super::game_view::Parity;
+use super::one_render_at_a_time;
+use super::player_parity::{assert_same_frame, stage_project_with, WIDTH};
+
+/// The packages a 3D world with water renders with, in a window as the Game
+/// View is.
+const PACKAGES: &[&str] = &[
+    "acacia-rendering",
+    "acacia-rendering3d",
+    "acacia-water",
+    "acacia-window",
+];
+
+/// A camera ten metres up looking twenty degrees down along +Z, exposed for
+/// the water, over a calm ocean under a sun behind it, as the water's own
+/// render test stages it. With no wind the sea is still, so successive
+/// frames match.
+const WATER_SCENE: &str = r#"[node_file]
+id = "00000000-0000-0000-0000-0000000000da"
+name = "WaterParity"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000d1"
+name = "Camera"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 10.0, 0.0]
+rotation = [0.1736482, 0.0, 0.0, 0.9848078]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.Camera3D]
+ClearMode = "SolidColor"
+ClearColorR = 1.0
+ClearColorG = 0.0
+ClearColorB = 0.0
+ClearColorA = 1.0
+ExposureEv100 = 10.0
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000d2"
+name = "Sun"
+order = 1
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.4472136, 0.0, 0.0, 0.8944272]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.DirectionalLight3D]
+color = [1.0, 1.0, 1.0]
+intensity = 100000.0
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000d3"
+name = "Ocean"
+order = 2
+dimension = "3d"
+
+[node.components.WaterSurface]
+kind = "ocean"
+wind_speed = 0.0
+"#;
+
+#[test]
+fn the_game_view_in_play_shows_the_water_the_built_player_draws() {
+    let _guard = one_render_at_a_time();
+    let temp = tempfile::tempdir().expect("tempdir");
+    let world: NodeFile = toml::from_str(WATER_SCENE).expect("parse world");
+    let staged = stage_project_with(temp.path(), PACKAGES, Vec::new());
+    let config = super::graphics_config();
+    let Some(gpu) = gpu_or_skip(GpuDevice::new_with_config(&config)) else {
+        return;
+    };
+    let Some(parity) = Parity::stage(temp.path(), gpu, world, staged, shows_the_water) else {
+        return;
+    };
+
+    let shown = parity.play_in_editor(|_, _, shown| shown);
+
+    assert_same_frame(
+        "the Game View's capture of the water",
+        &shown,
+        &parity.rendered,
+    );
+}
+
+/// Whether the top row is the camera's clear colour, above the horizon, and
+/// the bottom third of the frame is lit water, which is mostly blue.
+fn shows_the_water(frame: &[u8]) -> bool {
+    let pixels = frame.as_chunks::<4>().0;
+    let clear = pixels[0];
+    let top = &pixels[..WIDTH as usize];
+    let bottom = &pixels[pixels.len() * 2 / 3..];
+    top.iter().all(|pixel| *pixel == clear) && bottom.iter().all(lit_water)
+}
+
+/// Whether blue leads the pixel by a clear margin, as it does on lit water.
+fn lit_water(&[red, green, blue, _]: &[u8; 4]) -> bool {
+    blue >= 64 && u16::from(blue) >= u16::from(red.max(green)) + 32
+}
