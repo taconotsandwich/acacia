@@ -1,6 +1,7 @@
 // Roslyn incremental source generator that reads .acaciadata files with
 // type = "InputActionMapAsset" and emits one controls struct per asset, named
 // after the asset file, in the asset's `namespace` or the project namespace.
+// The project's control schemes come from its input settings (.Schemes.cs).
 
 using System.Collections.Generic;
 using System.Linq;
@@ -31,6 +32,8 @@ namespace Acacia.SourceGenerator
             IncrementalValueProvider<string> namespaceProvider =
                 context.AnalyzerConfigOptionsProvider.Select(
                     static (options, _) => GeneratorNaming.ProjectNamespace(options));
+
+            RegisterControlSchemes(context, namespaceProvider);
 
             context.RegisterSourceOutput(provider.Collect().Combine(namespaceProvider), static (spc, input) =>
             {

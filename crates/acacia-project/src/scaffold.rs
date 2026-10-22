@@ -13,7 +13,7 @@ mod templates;
 pub use dotnet_project::{
     collect_csprojs, csproj_assembly_name, ensure_csproj, ensure_sln,
     generate_directory_build_props, resolve_entry_csproj, write_dotnet_global_json,
-    EntryProjectError, PROJECT_AUDIO_MIXER_CONFIG,
+    EntryProjectError, PROJECT_AUDIO_MIXER_CONFIG, PROJECT_INPUT_SETTINGS,
 };
 pub use sample_templates::{
     bundled_template_presets, default_template_id, sample_project_path, template_project_packages,
@@ -454,6 +454,12 @@ fn create_project_package_driven(
     rust_project::apply_engine_package_features(project_dir, &resolved_packages)?;
     write_render_pipeline_settings(project_dir, &resolved_packages)?;
 
+    // Before the props: they list the input settings for the generators only
+    // when the file exists.
+    if has_input_settings {
+        std::fs::write(project_dir.join(PROJECT_INPUT_SETTINGS), DEFAULT_INPUT)?;
+    }
+
     if scaffold_csharp {
         let namespace = csharp_project_namespace(name);
         write_dotnet_global_json(project_dir)?;
@@ -513,12 +519,6 @@ fn create_project_package_driven(
         project_dir.join("settings/project/collision.acaciadata"),
         DEFAULT_COLLISION,
     )?;
-    if has_input_settings {
-        std::fs::write(
-            project_dir.join("settings/project/input.acaciadata"),
-            DEFAULT_INPUT,
-        )?;
-    }
     if has_audio_settings {
         std::fs::write(
             project_dir.join("settings/project/audio_mixer.acaciadata"),

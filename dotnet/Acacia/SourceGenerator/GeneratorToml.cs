@@ -54,6 +54,36 @@ namespace Acacia.SourceGenerator
         }
 
         /// <summary>
+        /// Reads a TOML boolean assignment (`key = true`), tolerating a trailing comment.
+        /// </summary>
+        internal static bool TryReadBoolAssignment(string line, string key, out bool value)
+        {
+            value = false;
+            int equals = line.IndexOf('=');
+            if (equals < 0 || line.Substring(0, equals).Trim() != key)
+            {
+                return false;
+            }
+
+            string raw = line.Substring(equals + 1);
+            int comment = raw.IndexOf('#');
+            if (comment >= 0)
+            {
+                raw = raw.Substring(0, comment);
+            }
+            switch (raw.Trim())
+            {
+                case "true":
+                    value = true;
+                    return true;
+                case "false":
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
         /// Recognises a TOML table header. <paramref name="name"/> receives the raw
         /// dotted key (`maps.player.actions`), and <paramref name="isArrayElement"/>
         /// distinguishes an array-of-tables element (`[[buses]]`) from a plain table.

@@ -439,3 +439,59 @@ fn managed_package_projects_are_modules_in_the_single_entry_graph() {
     assert!(content.contains("ReferenceSourceTarget)' == 'ProjectReference"));
     assert!(content.contains("Filename)' != 'Acacia.Engine'"));
 }
+
+#[test]
+fn new_project_declares_three_schemes_and_lists_input_settings_as_an_additional_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine_dll = dir.path().join("Acacia.Engine.dll");
+    let generator_dll = dir.path().join("Acacia.SourceGenerator.dll");
+    std::fs::write(&engine_dll, b"fake-dll").unwrap();
+    std::fs::write(&generator_dll, b"fake-analyzer").unwrap();
+    let paths = EnginePaths {
+        engine_dll,
+        source_generator_dll: Some(generator_dll),
+        weaver_dll: None,
+    };
+    let scaffold = |name: &str, packages: &[&str]| {
+        let project = dir.path().join(name);
+        create_project_with_packages(
+            &project,
+            name,
+            PackageScaffoldOptions {
+                engine_packages: packages.iter().map(|package| package.to_string()).collect(),
+                skip_git_init: true,
+                engine_paths: Some(&paths),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let props = std::fs::read_to_string(project.join("Directory.Build.props")).unwrap();
+        (project, props)
+    };
+
+    let (project, props) = scaffold("input-schemes", &["acacia-input", "acacia-script-cs"]);
+    let settings_path = project.join("settings/project/input.acaciadata");
+    let settings = std::fs::read_to_string(&settings_path)
+        .unwrap()
+        .parse::<toml_edit::DocumentMut>()
+        .unwrap();
+    let schemes = settings["input"]["schemes"].as_table().unwrap();
+    let declared = schemes
+        .iter()
+        .map(|(name, scheme)| (name, scheme.get("default").and_then(|item| item.as_bool())))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        declared,
+        [("KeyboardMouse", Some(true)), ("Gamepad", None), ("Touch", None)]
+    );
+    assert!(
+        props.contains(&format!(
+            "<AdditionalFiles Include=\"{}\" />",
+            settings_path.display()
+        )),
+        "the ControlSchemes generator reads the input settings through the props"
+    );
+
+    let (_, props) = scaffold("no-input-schemes", &["acacia-script-cs"]);
+    assert!(!props.contains("input.acaciadata"));
+}

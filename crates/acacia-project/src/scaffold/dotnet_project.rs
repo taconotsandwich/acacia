@@ -15,6 +15,11 @@ use super::ProjectError;
 /// file rather than a tree, so both the props and the build name it directly.
 pub const PROJECT_AUDIO_MIXER_CONFIG: &str = "settings/project/audio_mixer.toml";
 
+/// Project-relative path of the input settings. The engine reads its
+/// `[input.schemes]`, and so does the `ControlSchemes` generator, which gets
+/// it as one named file like the audio bus graph.
+pub const PROJECT_INPUT_SETTINGS: &str = "settings/project/input.acaciadata";
+
 /// Failure resolving which `.csproj` under a project is the *entry* game
 /// assembly (the one the engine loads and that emits the runtime bootstrap).
 ///
@@ -216,9 +221,10 @@ pub fn generate_directory_build_props(
         )
     };
     let output_properties = output_build_properties(project_dir)?;
-    // The three descriptor sources the Roslyn generators read. Authored assets
-    // live in `assets`; morph bindings are baked into the machine-local tree by
-    // the engine rather than authored; the audio mixer graph is a single file.
+    // The descriptor sources the Roslyn generators read. Authored assets live
+    // in `assets`; morph bindings are baked into the machine-local tree by the
+    // engine rather than authored; the audio mixer graph and the input
+    // settings are single files.
     // Each reaches the compiler as `<AdditionalFiles>`, which is what makes the
     // generated C# live in the IDE instead of waiting for a player build.
     let project_asset_glob = xml_escape(
@@ -242,6 +248,15 @@ pub fn generate_directory_build_props(
         format!(
             "\n    <AdditionalFiles Include=\"{}\" />",
             xml_escape(&audio_mixer_config.to_string_lossy())
+        )
+    } else {
+        String::new()
+    };
+    let input_settings = project_dir.join(PROJECT_INPUT_SETTINGS);
+    let input_settings_input = if packages.contains("acacia-input") && input_settings.is_file() {
+        format!(
+            "\n    <AdditionalFiles Include=\"{}\" />",
+            xml_escape(&input_settings.to_string_lossy())
         )
     } else {
         String::new()
@@ -489,7 +504,7 @@ pub fn generate_directory_build_props(
       <HintPath>{engine_path}</HintPath>
     </Reference>{analyzer_section}
     <AdditionalFiles Include="{project_asset_glob}" />
-    <AdditionalFiles Include="{morph_binding_glob}" />{audio_mixer_input}
+    <AdditionalFiles Include="{morph_binding_glob}" />{audio_mixer_input}{input_settings_input}
     <Using Include="System.Numerics" />
   </ItemGroup>{managed_project_reference_section}{weave_target}{import_target}{metadata_target}
 </Project>
