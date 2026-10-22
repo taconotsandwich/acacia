@@ -35,6 +35,7 @@ fn gbuffer_targets_default_to_the_deferred_g_buffer() {
     assert_eq!(targets.albedo_format, TextureFormat::Rgba8Unorm);
     assert_eq!(targets.normal_format, TextureFormat::Rgba16Float);
     assert_eq!(targets.metallic_roughness_format, TextureFormat::Rg8Unorm);
+    assert_eq!(targets.emissive_format, TextureFormat::Rgba16Float);
     assert_eq!(targets.depth_format, TextureFormat::Depth32Float);
     assert_eq!(targets.sample_count, 1);
 }

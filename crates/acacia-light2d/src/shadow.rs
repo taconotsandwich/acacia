@@ -186,10 +186,8 @@ fn edge_intersects_light_aabb(edge: &ShadowCasterEdge, light_pos: Vec2, radius: 
 
 /// `PreRender` system that populates [`ShadowPreparedFrame`].
 ///
-/// Ordering: must run after `"PrepareLight2DViewport"` (the sprite layer
-/// writes the viewport there) and before `"PrepareLights2D"` because the
-/// light-prep step encodes each light's shadow-map slot index into
-/// `GpuLight2D.spot_angles[1]`.
+/// The geometry and slot indices are shared by all camera outputs. Their
+/// light uploads read these indices after selecting each output's viewport.
 ///
 /// No-ops when [`ShadowPreparedFrame`] is absent (lazy GPU init has not yet
 /// inserted it). The resource is cleared on every invocation.
@@ -272,27 +270,12 @@ pub fn prepare_shadow_frame(
 }
 
 /// Register [`prepare_shadow_frame`] into `PreRender` under the label
-/// `"PrepareShadow2DFrame"`, ordered between `"PrepareLight2DViewport"` and
-/// `"PrepareLights2D"`.
+/// `"PrepareShadow2DFrame"`.
 pub(crate) fn register_shadow_prep_system(app: &mut acacia_app::App) {
     app.schedule.add_system_to_set(
         acacia_ecs::Phase::PreRender,
         "PrepareShadow2DFrame",
         prepare_shadow_frame,
-    );
-    // Order: viewport -> shadow prep -> light upload.
-    // `"PrepareLight2DViewport"` lives in acacia-render2d; the order is a soft
-    // dependency expressed as a string label so the schedule resolves it when
-    // both crates are loaded.
-    app.schedule.configure_set_order(
-        acacia_ecs::Phase::PreRender,
-        "PrepareLight2DViewport",
-        "PrepareShadow2DFrame",
-    );
-    app.schedule.configure_set_order(
-        acacia_ecs::Phase::PreRender,
-        "PrepareShadow2DFrame",
-        "PrepareLights2D",
     );
 }
 

@@ -3,6 +3,7 @@ use acacia_gpu::api::{RenderPass, TextureFormat};
 use acacia_gpu::{GpuDevice, TextureStore};
 
 use crate::camera_selection::RenderCamera2D;
+use crate::pipeline::SpriteTargetSpace;
 
 /// One draw submitted by a package that extends the shared 2D painter stream.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,13 +22,15 @@ impl RenderDraw2D {
 }
 
 /// The colour target of the pass a contributed draw is submitted into.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct RenderPassTarget2D {
     /// The format the draw's pipeline must write, which differs from the
     /// frame target's when the camera renders into a target texture.
     pub color_format: TextureFormat,
     /// The target's sample count, which the draw's pipeline must match.
     pub sample_count: u32,
+    /// The light the target holds, which the draw must write.
+    pub space: SpriteTargetSpace,
     /// The pass also writes the sprite normal target 2D lighting reads.
     pub lit: bool,
 }

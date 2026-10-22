@@ -54,7 +54,7 @@ pub(super) fn install(app: &mut App) {
         .world
         .remove_resource::<RenderOutputPreparers>()
         .unwrap_or_default();
-    preparers.register(collect);
+    preparers.register(&["acacia::render2d", "acacia::world_sprites"], collect);
     app.world.insert_resource(preparers);
 }
 

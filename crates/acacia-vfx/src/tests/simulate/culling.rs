@@ -506,7 +506,7 @@ fn simulate_2d_without_screen_size_does_not_cull() {
 #[cfg(feature = "particles2d")]
 fn no_camera_view_2d_is_full_lod_and_visible() {
     assert_eq!(
-        emitter_lod_inputs_2d(None, Vec2::new(1000.0, 0.0), 0.0),
+        emitter_lod_inputs_2d(None, Vec2::new(1000.0, 0.0), 0.0, u32::MAX),
         (None, true)
     );
 }
@@ -522,4 +522,29 @@ fn circle_overlaps_rect_includes_the_zero_radius_point_case() {
     // Particles reaching into the viewport keep the emitter alive.
     assert!(circle_overlaps_rect(&rect, Vec2::new(10.0, 0.0), 6.0));
     assert!(!circle_overlaps_rect(&rect, Vec2::new(10.0, 0.0), 5.9));
+}
+
+#[test]
+#[cfg(feature = "particles2d")]
+fn simulate_2d_keeps_emitters_seen_by_each_camera_at_the_nearest_views_lod() {
+    let effect_id = AssetId::new();
+    let mut effect = point_effect(RATE, 10.0);
+    effect.lod = Some(bands());
+    effect.culling.simulate_off_screen = false;
+    let mut world = world_2d(effect_id, &effect, Some(screen_800x600()));
+    world.register_component::<acacia_ecs::RenderLayers>("RenderLayers");
+    let first = spawn_camera_2d(&mut world, Vec2::ZERO);
+    world.get_component_mut::<Camera2D>(first).unwrap().culling_mask = 1;
+    let last = spawn_camera_2d(&mut world, Vec2::new(1000.0, 0.0));
+    world.get_component_mut::<Camera2D>(last).unwrap().priority = 1;
+    world.get_component_mut::<Camera2D>(last).unwrap().culling_mask = 2;
+    let near_first = spawn_emitter_2d(&mut world, effect_id, Vec2::new(10.0, 0.0));
+    let near_last = spawn_emitter_2d(&mut world, effect_id, Vec2::new(1005.0, 0.0));
+    world.add_component(near_last, acacia_ecs::RenderLayers(2));
+    let hidden = spawn_emitter_2d(&mut world, effect_id, Vec2::ZERO);
+    world.add_component(hidden, acacia_ecs::RenderLayers(4));
+    run_simulate_2d(&mut world);
+    assert_eq!(emitter_2d(&world, near_first).particle_count(), 25);
+    assert_eq!(emitter_2d(&world, near_last).particle_count(), 25);
+    assert_eq!(emitter_2d(&world, hidden).particle_count(), 0);
 }

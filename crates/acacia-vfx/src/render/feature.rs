@@ -47,6 +47,11 @@ impl VfxBillboardFeature {
         }
     }
 
+    fn depth_target(&self) -> &'static str {
+        if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT { VFX_OUTPUT_DEPTH_TARGET }
+        else { VFX_DEPTH_TARGET }
+    }
+
     /// The graph color target this feature writes.
     pub fn target(&self) -> &str {
         &self.target
@@ -67,18 +72,21 @@ impl RenderFeature for VfxBillboardFeature {
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
-        // Depth-test against the scene depth produced by the geometry passes.
-        vec![PipelineSlot::Depth(VFX_DEPTH_TARGET.to_string())]
+        Vec::new()
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color(self.target.to_string())]
+        vec![
+            PipelineSlot::Color(self.target.to_string()),
+            PipelineSlot::Depth(self.depth_target().into()),
+        ]
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         // Color format follows the configured target so the pass attachment
         // matches the cached pipeline the lazy-init built (keyed off the same
-        // target via `VfxBillboardTarget`). Depth always tracks settings.
+        // target via `VfxBillboardTarget`). Frame output uses matching native
+        // depth, while an intermediate target keeps its scene depth and MSAA.
         let color_format = billboard_color_format(world, &self.target);
         let depth_format = world
             .get_resource::<RenderTargetSettings>()
@@ -86,6 +94,33 @@ impl RenderFeature for VfxBillboardFeature {
             .unwrap_or_default()
             .depth_format;
         let target = self.target.clone();
+        let output_extent = graph.imported_texture(&self.target)
+            .and_then(|handle| {
+                let textures = world.get_resource::<TextureStore>()?;
+                let texture = textures.texture(handle).ok()?;
+                Some(acacia_gpu::Extent3d {
+                    width: texture.width(), height: texture.height(), depth_or_array_layers: 1,
+                })
+            });
+        let clips_output = self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
+        let depth_target = self.depth_target();
+        if clips_output {
+            if let Some(extent) = output_extent {
+                add_vfx_output_depth(graph, depth_format, extent);
+            }
+        }
+        let native = graph.native_output_rect();
+        #[cfg(feature = "particles2d")]
+        let output_rect = {
+            let camera = active_camera_2d(world).map(|(camera, _)| {
+                let (width, height) = output_extent.map(|extent| (extent.width, extent.height))
+                    .unwrap_or((graph.viewport_width(), graph.viewport_height()));
+                camera.viewport().pixel_rect(width, height)
+            }).unwrap_or(acacia_render::CameraViewportPixels {
+                x: native.0, y: native.1, width: native.2, height: native.3,
+            });
+            acacia_render::camera_pass_rect(camera, native, None)
+        };
 
         // GPU particles collide with the scene depth before they draw.
         #[cfg(any(feature = "particles2d", feature = "particles3d"))]
@@ -99,10 +134,12 @@ impl RenderFeature for VfxBillboardFeature {
             // Depth-test (read) when an earlier pass already produced depth;
             // otherwise create it so the pass has a depth attachment that
             // matches the pipeline's depth-stencil state.
-            if b.has_resource(VFX_DEPTH_TARGET) {
-                b.read_depth(VFX_DEPTH_TARGET);
+            if b.has_resource(depth_target) {
+                b.read_depth(depth_target);
+            } else if let Some(extent) = output_extent {
+                b.write_depth_region(depth_target, depth_format, extent);
             } else {
-                b.write_depth(VFX_DEPTH_TARGET, depth_format);
+                b.write_depth(depth_target, depth_format);
             }
 
             b.set_execute_with_world(move |ctx, world, res| {
@@ -128,6 +165,21 @@ impl RenderFeature for VfxBillboardFeature {
                 // the shape or blend does.
                 let mut bound: Option<(PipelineShape, BlendMode)> = None;
                 for &key in &resources.draw_order {
+                    if clips_output {
+                        let rect = match key.view {
+                            #[cfg(feature = "particles2d")]
+                            VfxEmitterView::TwoD => output_rect,
+                            #[cfg(feature = "particles3d")]
+                            VfxEmitterView::ThreeD => Some(acacia_render::CameraViewportPixels {
+                                x: native.0, y: native.1, width: native.2, height: native.3,
+                            }),
+                        };
+                        let Some(acacia_render::CameraViewportPixels { x, y, width, height }) = rect else {
+                            continue;
+                        };
+                        pass.set_viewport(x as f32, y as f32, width as f32, height as f32, 0.0, 1.0);
+                        pass.set_scissor_rect(x, y, width, height);
+                    }
                     let view_bind_group: &acacia_gpu::api::BindGroup = match key.view {
                         #[cfg(feature = "particles3d")]
                         VfxEmitterView::ThreeD => view.bind_group(),
@@ -222,25 +274,9 @@ impl RenderFeature for VfxBillboardFeature {
 // System registration helpers (called by VfxRenderPlugin)
 // ---------------------------------------------------------------------------
 
-/// Register the lazy-init + per-frame prep systems in `PreRender`. Insertion
-/// order matters: resources first, then the authored-texture uploads and the
-/// view uniform (both need the resources' layouts), then the instance uploads
-/// (need the resources + camera). Exclusive systems run in registration order
-/// within a phase, so this ordering holds.
-///
-/// `PreRender` (not `EarlyUpdate`) is essential: the particle simulation runs
-/// in `Update`, and phases execute in order `EarlyUpdate < Update < ... <
-/// PreRender < Render`. Preparing in `EarlyUpdate` uploaded the *previous*
-/// frame's particle state (a one-frame render latency — particles spawned this
-/// frame were invisible for a frame). Preparing in `PreRender` runs after the
-/// simulation and before the `Render` phase that executes the billboard pass,
-/// so the instance buffers reflect this frame's state. This mirrors the sibling
-/// GPU prep (`render_gpu::prepare_gpu_particles_system`) and the sprite
-/// renderer (`prepare_sprite_frame_system`), which both prep in `PreRender`.
-///
-/// The GPU executor runs between the view uniform and the instance prep: it
-/// replays the frame's GPU plans and publishes the GPU draws the instance prep
-/// merges into the draw order.
+/// Initialize reusable resources and upload textures in `PreRender`, after
+/// particle simulation. The GPU executor runs once there; each output then
+/// updates its view and draw lists without advancing simulation.
 pub(crate) fn register_vfx_render_systems(app: &mut App) {
     if app.world.get_resource::<VfxInstancePrepScratch>().is_none() {
         app.add_resource(VfxInstancePrepScratch::default());
@@ -250,8 +286,20 @@ pub(crate) fn register_vfx_render_systems(app: &mut App) {
     }
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_render_resources_system);
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_particle_textures_system);
-    app.add_exclusive_system(Phase::PreRender, prepare_vfx_view_uniform_system);
     #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     crate::render_gpu::register_vfx_gpu_systems(app);
-    app.add_exclusive_system(Phase::PreRender, prepare_vfx_instances_system);
+    if app.world.get_resource::<acacia_render::RenderOutputPreparers>().is_none() {
+        app.add_resource(acacia_render::RenderOutputPreparers::default());
+    }
+    app.world.resource_mut::<acacia_render::RenderOutputPreparers>().register(&["acacia::vfx_billboard"], prepare_vfx_output);
+}
+
+fn prepare_vfx_output(world: &mut World) {
+    prepare_vfx_output_depth_gpu(world);
+    prepare_vfx_render_resources_system(world);
+    prepare_vfx_particle_textures_system(world);
+    prepare_vfx_view_uniform_system(world);
+    #[cfg(feature = "particles2d")]
+    crate::render_gpu::prepare_particle_draw_order_2d(world);
+    prepare_vfx_instances_system(world);
 }

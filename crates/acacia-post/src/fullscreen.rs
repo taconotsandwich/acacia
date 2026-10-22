@@ -169,6 +169,16 @@ impl FullscreenPipelineRes {
                 package: &composite_package,
             })?;
 
+        let encoded_package = shaders.package(&acacia_shader::VariantKey::new(
+            "post_composite",
+            ["TARGET_NEEDS_SRGB_ENCODE".to_string()].into(),
+        ))?;
+        let encoded_shader =
+            gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+                label: Some("composite_encoded_shader"),
+                package: encoded_package,
+            })?;
+
         let composite_pipeline_layout =
             gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
                 label: Some("composite_pipeline"),
@@ -191,13 +201,13 @@ impl FullscreenPipelineRes {
         let composite_pipeline_rgba_unorm = Self::create_composite_pipeline(
             gpu,
             &composite_pipeline_layout,
-            &composite_shader,
+            &encoded_shader,
             acacia_gpu::api::TextureFormat::Rgba8Unorm,
         )?;
         let composite_pipeline_bgra_unorm = Self::create_composite_pipeline(
             gpu,
             &composite_pipeline_layout,
-            &composite_shader,
+            &encoded_shader,
             acacia_gpu::api::TextureFormat::Bgra8Unorm,
         )?;
         let composite_pipeline_rgba16_float = Self::create_composite_pipeline(

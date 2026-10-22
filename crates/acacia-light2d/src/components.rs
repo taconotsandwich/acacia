@@ -186,15 +186,43 @@ pub struct LightViewport2D {
     /// Used by `prepare_lights_2d` to cull point lights whose bounding circles
     /// don't intersect the expanded viewport.
     pub world_rect: [f32; 4],
-    /// Camera world position and half-extents: [cam_x, cam_y, half_w, half_h].
-    ///
-    /// Uploaded to the GPU as a uniform so the light2d fragment shader can
-    /// reconstruct each fragment's world position from its screen-space UV:
+    /// Camera world position and half-extents, [cam_x, cam_y, half_w, half_h]:
+    /// the world the camera's viewport shows.
+    pub cam_uniform: [f32; 4],
+    /// The part of its target the camera's viewport covers.
+    pub viewport: acacia_render::CameraViewport,
+}
+
+impl LightViewport2D {
+    /// The uniform the light2d fragment shader reconstructs each fragment's
+    /// world position with, for a pass whose UVs span `rect`, a pixel rect on
+    /// the camera's `target_width` x `target_height` target:
     /// ```wgsl
     /// let world_x = cam_uniform.x + (uv.x * 2.0 - 1.0) * cam_uniform.z;
     /// let world_y = cam_uniform.y + (1.0 - uv.y * 2.0) * cam_uniform.w;
     /// ```
-    pub cam_uniform: [f32; 4],
+    pub fn uniform_over(
+        &self,
+        target_width: u32,
+        target_height: u32,
+        rect: (u32, u32, u32, u32),
+    ) -> [f32; 4] {
+        let camera = self.viewport.pixel_rect(target_width, target_height);
+        let [x, y, half_width, half_height] = self.cam_uniform;
+        let (width, height) = (camera.width.max(1) as f32, camera.height.max(1) as f32);
+        let (rect_x, rect_y, rect_width, rect_height) =
+            (rect.0 as f32, rect.1 as f32, rect.2 as f32, rect.3 as f32);
+        // How far the middle of `rect` sits from the middle of the camera's
+        // viewport, in pixels, down the target.
+        let offset_x = rect_x + rect_width * 0.5 - (camera.x as f32 + width * 0.5);
+        let offset_y = rect_y + rect_height * 0.5 - (camera.y as f32 + height * 0.5);
+        [
+            x + 2.0 * half_width * offset_x / width,
+            y - 2.0 * half_height * offset_y / height,
+            half_width * rect_width / width,
+            half_height * rect_height / height,
+        ]
+    }
 }
 
 impl Resource for LightViewport2D {}

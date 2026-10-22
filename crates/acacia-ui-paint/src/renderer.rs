@@ -298,47 +298,42 @@ pub fn install_authored_feature_constructors(world: &mut World) {
 /// still mounts, lays out and paints into its draw lists.
 pub fn insert_ui_features(world: &mut World, overlay_target: &'static str) {
     if let Some(pipeline) = world.get_resource_mut::<RenderPipeline>() {
-        let depth =
-            pipeline.has_feature("acacia::opaque_unlit") || pipeline.has_feature("acacia::gbuffer");
-        let target = if pipeline.has_feature("acacia::composite") {
-            "ldr"
-        } else {
-            overlay_target
-        };
-        for feature in [
-            Box::new(UiWorldSpaceFeature::new(target, depth)) as Box<dyn RenderFeature>,
-            Box::new(UiScreenCameraTargetFeature::new(target, depth)),
-        ] {
-            if pipeline.has_feature(feature.id()) {
-                continue;
-            }
-            let index = pipeline
-                .feature_index("acacia::anti_aliasing")
-                .or_else(|| pipeline.feature_index("acacia::composite"))
-                .unwrap_or(pipeline.feature_count());
-            pipeline.insert_feature(index, feature);
-        }
-        insert_overlay_feature_into(pipeline, overlay_target);
+        insert_ui_features_into(pipeline, overlay_target);
     }
-    // A 2D camera's chain draws into the frame target with no scene depth.
-    if let Some(chain) = world
-        .get_resource_mut::<CameraRenderers>()
-        .and_then(|renderers| renderers.kind_pipeline_mut(CameraSourceKind::Camera2D))
-    {
-        for feature in [
-            Box::new(UiWorldSpaceFeature::new(FRAME_TARGET_GRAPH_OUTPUT, false))
-                as Box<dyn RenderFeature>,
-            Box::new(UiScreenCameraTargetFeature::new(
-                FRAME_TARGET_GRAPH_OUTPUT,
-                false,
-            )),
-            Box::new(UiOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT)),
-        ] {
-            if !chain.has_feature(feature.id()) {
-                chain.add_feature(feature);
-            }
-        }
+    if world.get_resource::<CameraRenderers>().is_none() {
+        world.insert_resource(CameraRenderers::default());
     }
+    world
+        .resource_mut::<CameraRenderers>()
+        .register_kind_initializer(CameraSourceKind::Camera2D, insert_camera2d_ui_features);
+}
+
+fn insert_camera2d_ui_features(pipeline: &mut RenderPipeline) {
+    insert_ui_features_into(pipeline, FRAME_TARGET_GRAPH_OUTPUT);
+}
+
+fn insert_ui_features_into(pipeline: &mut RenderPipeline, overlay_target: &'static str) {
+    let depth =
+        pipeline.has_feature("acacia::opaque_unlit") || pipeline.has_feature("acacia::gbuffer");
+    let target = if pipeline.has_feature("acacia::composite") {
+        "ldr"
+    } else {
+        overlay_target
+    };
+    for feature in [
+        Box::new(UiWorldSpaceFeature::new(target, depth)) as Box<dyn RenderFeature>,
+        Box::new(UiScreenCameraTargetFeature::new(target, depth)),
+    ] {
+        if pipeline.has_feature(feature.id()) {
+            continue;
+        }
+        let index = pipeline
+            .feature_index("acacia::anti_aliasing")
+            .or_else(|| pipeline.feature_index("acacia::composite"))
+            .unwrap_or(pipeline.feature_count());
+        pipeline.insert_feature(index, feature);
+    }
+    insert_overlay_feature_into(pipeline, overlay_target);
 }
 
 /// Where the overlay belongs relative to the pass that composites the frame.

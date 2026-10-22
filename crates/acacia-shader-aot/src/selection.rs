@@ -65,8 +65,13 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
         requirements: &[&["acacia-rendering2d"]],
         registry: ("acacia-render2d", acacia_render2d::SPRITE_SHADER_VARIANTS),
     },
+    // The 2D layer draws scene-referred light into the `hdr` a 3D camera's
+    // meshes or a 2D post chain's tone map reads.
     PlayerShaderGroup {
-        requirements: &[&["acacia-rendering2d"], &["acacia-rendering3d"]],
+        requirements: &[
+            &["acacia-rendering2d"],
+            &["acacia-rendering3d", "acacia-post"],
+        ],
         registry: (
             "acacia-render2d/scene-referred",
             acacia_render2d::SPRITE_SCENE_REFERRED_SHADER_VARIANTS,
@@ -81,7 +86,25 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
     },
     PlayerShaderGroup {
         requirements: &[&["acacia-tilemap"]],
-        registry: ("acacia-tilemap", acacia_tilemap::TILEMAP_SHADER_VARIANTS),
+        registry: (
+            "acacia-tilemap",
+            acacia_tilemap::TILEMAP_DISPLAY_SHADER_VARIANTS,
+        ),
+    },
+    PlayerShaderGroup {
+        requirements: &[&["acacia-tilemap"], &["acacia-rendering3d", "acacia-post"]],
+        registry: (
+            "acacia-tilemap/scene-referred",
+            acacia_tilemap::TILEMAP_SCENE_REFERRED_SHADER_VARIANTS,
+        ),
+    },
+    // A lit 2D pass draws tiles among the lit sprites.
+    PlayerShaderGroup {
+        requirements: &[&["acacia-tilemap"], &["acacia-lighting2d"]],
+        registry: (
+            "acacia-tilemap/light2d",
+            acacia_tilemap::TILEMAP_LIT_SHADER_VARIANTS,
+        ),
     },
     PlayerShaderGroup {
         requirements: &[&["acacia-lighting2d"]],

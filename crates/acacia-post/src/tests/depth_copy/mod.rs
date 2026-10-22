@@ -4,11 +4,11 @@ use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::PipelineSlot;
 
 #[test]
-fn depth_copy_requires_emissive() {
+fn depth_copy_requires_scene_depth() {
     let feature = DepthCopyFeature;
     let requires = feature.requires();
     assert_eq!(requires.len(), 1);
-    assert!(requires.contains(&PipelineSlot::Color("emissive".into())));
+    assert!(requires.contains(&PipelineSlot::Depth("depth".into())));
 }
 
 #[test]
@@ -32,9 +32,9 @@ fn depth_copy_builds_compute_pass() {
     let mut graph = RenderGraph::new(1920, 1080);
     let world = World::new();
 
-    // Provide the emissive input that depth_copy reads
+    // Provide the depth input that depth_copy reads
     graph.add_pass("gbuffer", |b| {
-        b.write_color("emissive", TextureFormat::Rgba16Float);
+        b.write_depth("depth", TextureFormat::Depth32Float);
     });
 
     DepthCopyFeature.build(&mut graph, &world);
@@ -47,12 +47,12 @@ fn depth_copy_appears_in_compiled_graph() {
     let mut graph = RenderGraph::new(1920, 1080);
     let world = World::new();
 
-    // gbuffer writes emissive
+    // gbuffer writes depth
     graph.add_pass("gbuffer", |b| {
-        b.write_color("emissive", TextureFormat::Rgba16Float);
+        b.write_depth("depth", TextureFormat::Depth32Float);
     });
 
-    // depth_copy reads emissive, writes depth_linear
+    // depth_copy reads depth, writes depth_linear
     DepthCopyFeature.build(&mut graph, &world);
 
     // A consumer that reads depth_linear to keep it alive

@@ -438,6 +438,7 @@ pub struct GBufferTargets {
     pub albedo_format: TextureFormat,
     pub normal_format: TextureFormat,
     pub metallic_roughness_format: TextureFormat,
+    pub emissive_format: TextureFormat,
     pub depth_format: TextureFormat,
     /// Samples per pixel of every attachment.
     pub sample_count: u32,
@@ -449,6 +450,7 @@ impl Default for GBufferTargets {
             albedo_format: TextureFormat::Rgba8Unorm,
             normal_format: TextureFormat::Rgba16Float,
             metallic_roughness_format: TextureFormat::Rg8Unorm,
+            emissive_format: TextureFormat::Rgba16Float,
             depth_format: TextureFormat::Depth32Float,
             sample_count: 1,
         }
@@ -494,6 +496,11 @@ pub fn create_gbuffer_pipeline(
                 }),
                 Some(ColorTargetState {
                     format: targets.metallic_roughness_format,
+                    blend: Some(BlendState::REPLACE),
+                    write_mask: ColorWrites::ALL,
+                }),
+                Some(ColorTargetState {
+                    format: targets.emissive_format,
                     blend: Some(BlendState::REPLACE),
                     write_mask: ColorWrites::ALL,
                 }),

@@ -4,19 +4,20 @@
 use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform2D, World};
 use acacia_render::{
-    drive_render_pipeline, CameraClearMode, CameraSourceKind, CameraViewport, CameraViewportPixels,
-    CurrentRenderView, PlannedOutput, RenderOutputDescriptor, RenderPipelineFrame,
+    drive_render_pipeline, CameraClearMode, CameraSourceKind, CameraViewport, CurrentRenderView,
+    PlannedOutput, RenderOutputDescriptor, RenderPipelineFrame,
 };
 
 use crate::camera2d::{camera2d_target_size, Camera2D, PixelsPerUnit};
 use crate::camera_selection::{
-    camera2d_job, compare_camera2d_candidates, render2d_view, ExclusiveCamera2D, Render2DView,
-    RenderCamera2D,
+    camera2d_job, compare_camera2d_candidates, output_color_scale, render2d_view,
+    ExclusiveCamera2D, Render2DView, RenderCamera2D,
 };
 use crate::frame_prep::{prepare_sprite_frame, PreparedRender2DView, SpritePreparedFrame};
 use crate::render_feature::{PrepareRenderDraws2D, RenderDrawRegistry2D};
 use crate::view_uniform::{
-    prepare_sprite_view_uniform, prepare_world_sprite_view_uniform, sprite_view_data,
+    prepare_sprite_view_uniform, prepare_world_sprite_view_uniform, rescale_sprite_view_uniform,
+    sprite_view_data,
 };
 
 /// Every active `Camera2D` with a transform that an [`ExclusiveCamera2D`]
@@ -111,41 +112,11 @@ pub(crate) fn camera2d_planned_output(camera: &RenderCamera2D) -> PlannedOutput 
     }
 }
 
-/// The pixels a camera draws in its pass target. A pass writing the output
-/// draws in the camera's viewport on it; an intermediate target holds only
-/// `native`, the output rect the job renders, at the target's size.
-pub(crate) fn camera2d_pass_rect(
-    camera: CameraViewportPixels,
-    native: (u32, u32, u32, u32),
-    target: Option<(u32, u32)>,
-) -> Option<CameraViewportPixels> {
-    let Some((target_width, target_height)) = target else {
-        return (camera.width > 0 && camera.height > 0).then_some(camera);
-    };
-    // Clip one axis of the camera to the native span, then scale it to the
-    // target.
-    let axis = |start: u32, size: u32, (origin, span): (u32, u32), target: u32| {
-        let low = start.saturating_sub(origin).min(span);
-        let high = (start + size).saturating_sub(origin).min(span);
-        let scale = target as f64 / span.max(1) as f64;
-        let low = ((low as f64 * scale).floor() as u32).min(target);
-        let high = ((high as f64 * scale).ceil() as u32).min(target);
-        (low, high.saturating_sub(low))
-    };
-    let (x, width) = axis(camera.x, camera.width, (native.0, native.2), target_width);
-    let (y, height) = axis(camera.y, camera.height, (native.1, native.3), target_height);
-    (width > 0 && height > 0).then_some(CameraViewportPixels {
-        x,
-        y,
-        width,
-        height,
-    })
-}
-
 /// Prepare the view, sprites and contributed draws for `camera`, replacing
 /// what `PreRender` prepared for the active camera.
 pub fn prepare_camera2d_job(world: &mut World, camera: &RenderCamera2D) {
-    prepare_sprite_view_uniform(world, Some(camera));
+    crate::parallax::prepare_parallax(world, camera.transform.position);
+    prepare_sprite_view_uniform(world, Some(camera), output_color_scale(world));
     prepare_sprite_frame(world, Some(&Render2DView::Camera2D(*camera)));
     let hooks: Vec<PrepareRenderDraws2D> = world
         .get_resource::<RenderDrawRegistry2D>()
@@ -162,26 +133,37 @@ pub fn prepare_camera2d_job(world: &mut World, camera: &RenderCamera2D) {
 }
 
 /// Prepare what the 2D layer draws in the output being rendered, unless it
-/// was last prepared for the same view, and count its sprites among the
-/// frame's. Registered as a [`acacia_render::PrepareRenderOutput`].
+/// was last prepared for the same view; then rescale its colours for this
+/// output and count its sprites among the frame total. Registered as a
+/// [`acacia_render::PrepareRenderOutput`].
 pub(crate) fn prepare_render2d_output(world: &mut World) {
     let Some(view) = render2d_view(world) else {
         return;
     };
+    #[cfg(feature = "lighting-2d")]
+    match view {
+        Render2DView::Camera2D(camera) => {
+            crate::light2d_viewport::prepare_light2d_output(world, &camera)
+        }
+        Render2DView::World3D { .. } => acacia_light2d::frame_prep::prepare_lights_2d(world, None),
+    }
     let prepared = world
         .get_resource::<PreparedRender2DView>()
         .is_some_and(|prepared| prepared.0 == Some(view));
-    if !prepared {
-        match view {
-            Render2DView::Camera2D(camera) => prepare_camera2d_job(world, &camera),
-            Render2DView::World3D {
-                view_projection,
-                color_scale,
-                ..
-            } => {
-                prepare_world_sprite_view_uniform(world, view_projection, color_scale);
-                prepare_sprite_frame(world, Some(&view));
-            }
+    match view {
+        Render2DView::Camera2D(camera) if prepared => {
+            rescale_sprite_view_uniform(world, &camera, output_color_scale(world));
+        }
+        _ if prepared => {}
+        Render2DView::Camera2D(camera) => prepare_camera2d_job(world, &camera),
+        Render2DView::World3D {
+            view_projection,
+            color_scale,
+            ..
+        } => {
+            crate::parallax::prepare_parallax(world, glam::Vec2::ZERO);
+            prepare_world_sprite_view_uniform(world, view_projection, color_scale);
+            prepare_sprite_frame(world, Some(&view));
         }
     }
     if let Some(frame) = world.get_resource_mut::<SpritePreparedFrame>() {

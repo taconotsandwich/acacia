@@ -129,7 +129,7 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
     world.insert_resource(pipeline);
     world.insert_resource(Observed::default());
     let mut preparers = RenderOutputPreparers::default();
-    preparers.register(prepare);
+    preparers.register(&[], prepare);
     world.insert_resource(preparers);
     let mut graph = RenderGraph::new(64, 64);
     let target = frame_target();

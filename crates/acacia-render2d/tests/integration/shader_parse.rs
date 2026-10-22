@@ -27,6 +27,7 @@ fn registry_covers_every_sprite_module() {
             ("sprite", SPRITE_SHADER_SRC),
             ("sprite_scene_referred", SPRITE_SHADER_SRC),
             ("sprite_lit", SPRITE_LIT_SHADER_SRC),
+            ("sprite_world_lit", SPRITE_LIT_SHADER_SRC),
         ]
     );
 }

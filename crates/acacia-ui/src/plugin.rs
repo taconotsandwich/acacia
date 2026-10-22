@@ -243,7 +243,14 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     }
     app.world
         .resource_mut::<acacia_render::RenderOutputPreparers>()
-        .register(ui_gpu_upload_system);
+        .register(
+            &[
+                "acacia::ui_world_space",
+                "acacia::ui_screen_camera",
+                "acacia::ui_overlay",
+            ],
+            ui_gpu_upload_system,
+        );
 
     if let Some(registry) = app
         .world

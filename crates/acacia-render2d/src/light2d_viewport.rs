@@ -7,9 +7,8 @@
 //! returns immediately, leaving the sprite render path byte-identical to its
 //! pre-Phase-4 behaviour.
 //!
-//! Registered into `PreRender` under the label `"PrepareLight2DViewport"`,
-//! ordered before `"PrepareLights2D"`, so the viewport data is visible when
-//! the light prep step runs.
+//! `PreRender` prepares the active view. Output preparation replaces that
+//! viewport with the camera being rendered before uploading its lights.
 //!
 //! This system lives in `acacia-render2d` rather than `acacia-light2d` because
 //! it reads `Camera2D`, `ScreenSize` and `PixelsPerUnit`, all owned here, and
@@ -44,9 +43,7 @@ use crate::camera_selection::{select_active_camera2d, ExclusiveCamera2D};
 ///   inserts the default, but guarded via `Option<ResMut>` for safety).
 /// - No entity has both `Camera2D` and `GlobalTransform2D`.
 ///
-/// When no camera is found the `LightViewport2D` is left unchanged from the
-/// previous frame; `prepare_lights_2d` will still use whatever value is
-/// present, which is correct (keeps the last valid frame's viewport).
+/// With no admitted camera there is no 2D lighting output to prepare.
 pub fn prepare_light2d_viewport_system(
     cameras: Query<'_, (Entity, &'static Camera2D, &'static GlobalTransform2D), Active>,
     exclusive: Option<Res<'_, ExclusiveCamera2D>>,
@@ -79,41 +76,54 @@ pub fn prepare_light2d_viewport_system(
     };
 
     let screen = target_size(&cam, screen, targets.as_deref());
-    let rect = viewport_rect_from_transform(&cam, &transform, &screen, &ppu);
+    **viewport = light_viewport(&cam, &transform, &screen, &ppu);
+}
+
+fn light_viewport(
+    camera: &Camera2D,
+    transform: &GlobalTransform2D,
+    screen: &ScreenSize,
+    ppu: &PixelsPerUnit,
+) -> LightViewport2D {
+    let rect = viewport_rect_from_transform(camera, transform, screen, ppu);
     let cam_pos = transform.position;
     let half_w = (rect.max.x - rect.min.x) * 0.5;
     let half_h = (rect.max.y - rect.min.y) * 0.5;
 
-    viewport.world_rect = [rect.min.x, rect.min.y, rect.max.x, rect.max.y];
-    // The lighting pass samples full-target UVs, while the world pass fills
-    // only the camera's pixel viewport. Express that UV mapping as an
-    // equivalent full-target camera; culling keeps the actual world bounds.
-    let pixels = cam.viewport().pixel_rect(screen.width, screen.height);
-    let full_half_w = half_w * screen.width.max(1) as f32 / pixels.width as f32;
-    let full_half_h = half_h * screen.height.max(1) as f32 / pixels.height as f32;
-    let center_x = (pixels.x as f32 + pixels.width as f32 * 0.5) / screen.width.max(1) as f32;
-    let center_y = (pixels.y as f32 + pixels.height as f32 * 0.5) / screen.height.max(1) as f32;
-    viewport.cam_uniform = [
-        cam_pos.x + (1.0 - 2.0 * center_x) * full_half_w,
-        cam_pos.y + (2.0 * center_y - 1.0) * full_half_h,
-        full_half_w,
-        full_half_h,
-    ];
+    // The lighting pass maps this onto the part of the target it lights.
+    LightViewport2D {
+        world_rect: [rect.min.x, rect.min.y, rect.max.x, rect.max.y],
+        cam_uniform: [cam_pos.x, cam_pos.y, half_w, half_h],
+        viewport: camera.viewport(),
+    }
 }
 
-/// Register the viewport-prep system into `PreRender` under the label
-/// `"PrepareLight2DViewport"`, ordered before `"PrepareLights2D"`.
-/// Called from `SpritePlugin::build`.
+pub(crate) fn prepare_light2d_output(
+    world: &mut acacia_ecs::World,
+    camera: &crate::RenderCamera2D,
+) {
+    if world.get_resource::<LightActive2D>().is_none() {
+        return;
+    }
+    let size = crate::camera2d::camera2d_target_size(world, &camera.camera);
+    let ppu = world
+        .get_resource::<PixelsPerUnit>()
+        .as_deref()
+        .copied()
+        .unwrap_or_default();
+    let value = light_viewport(&camera.camera, &camera.transform, &size, &ppu);
+    if let Some(viewport) = world.get_resource_mut::<LightViewport2D>() {
+        *viewport = value;
+    }
+    acacia_light2d::frame_prep::prepare_lights_2d(world, Some(value));
+}
+
+/// Register the active-view preparation in `PreRender`.
 pub(crate) fn register_light2d_viewport_system(app: &mut acacia_app::App) {
     app.schedule.add_system_to_set(
         acacia_ecs::Phase::PreRender,
         "PrepareLight2DViewport",
         prepare_light2d_viewport_system,
-    );
-    app.schedule.configure_set_order(
-        acacia_ecs::Phase::PreRender,
-        "PrepareLight2DViewport",
-        "PrepareLights2D",
     );
 }
 

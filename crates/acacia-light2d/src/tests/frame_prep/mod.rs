@@ -42,11 +42,8 @@ fn directional_gpu_light_fields() {
 
 #[test]
 fn prepare_lights_2d_no_op_without_gpu() {
-    let world = World::new();
-    // No GpuDevice or LightBuffer2D in the world.
-    // The system should not panic — it exits early via the Option guards.
-    // We can't drive the system through the scheduler in a unit test, so
-    // validate the guard logic through the type constraints instead.
+    let mut world = World::new();
+    prepare_lights_2d(&mut world, None);
     assert!(world.get_resource::<GpuDevice>().is_none());
     assert!(world.get_resource::<LightBuffer2D>().is_none());
 }
@@ -56,7 +53,7 @@ fn prepare_lights_2d_no_op_without_gpu() {
 fn make_viewport(min_x: f32, min_y: f32, max_x: f32, max_y: f32) -> LightViewport2D {
     LightViewport2D {
         world_rect: [min_x, min_y, max_x, max_y],
-        cam_uniform: [0.0; 4],
+        ..Default::default()
     }
 }
 

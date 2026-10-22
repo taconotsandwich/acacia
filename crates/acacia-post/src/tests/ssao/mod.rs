@@ -53,13 +53,13 @@ fn ssao_both_passes_in_compiled_graph() {
     let mut graph = RenderGraph::new(1920, 1080);
     let world = World::new();
 
-    // GBuffer writes emissive and normal
+    // GBuffer writes depth and normal
     graph.add_pass("gbuffer", |b| {
-        b.write_color("emissive", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
         b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Float);
     });
 
-    // Depth copy: emissive -> depth_linear
+    // Depth copy: depth -> depth_linear
     crate::DepthCopyFeature.build(&mut graph, &world);
 
     // SSAO: depth_linear + normal -> ao -> ao_blurred
@@ -93,7 +93,7 @@ fn full_gbuffer_depth_ssao_chain() {
     let world = World::new();
 
     graph.add_pass("gbuffer", |b| {
-        b.write_color("emissive", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
         b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Float);
     });
 

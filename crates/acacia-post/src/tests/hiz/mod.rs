@@ -83,9 +83,9 @@ fn hiz_appears_in_compiled_graph() {
     let mut graph = RenderGraph::new(1920, 1080);
     let world = World::new();
 
-    // Provide emissive -> depth_copy -> depth_linear -> hiz_build
+    // Provide depth -> depth_copy -> depth_linear -> hiz_build
     graph.add_pass("gbuffer", |b| {
-        b.write_color("emissive", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
     });
 
     super::super::DepthCopyFeature.build(&mut graph, &world);
@@ -120,7 +120,7 @@ fn full_depth_pipeline_pass_order() {
     let world = World::new();
 
     graph.add_pass("gbuffer", |b| {
-        b.write_color("emissive", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
     });
 
     super::super::DepthCopyFeature.build(&mut graph, &world);

@@ -76,7 +76,7 @@ impl Plugin for UnlitPlugin {
             .world
             .remove_resource::<acacia_render::RenderOutputPreparers>()
             .unwrap_or_default();
-        preparers.register(prepare_shadow_output);
+        preparers.register(&[], prepare_shadow_output);
         app.world.insert_resource(preparers);
 
         // Ensure RenderPipeline exists

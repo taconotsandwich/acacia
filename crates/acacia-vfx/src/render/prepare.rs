@@ -1,4 +1,4 @@
-/// `PreRender`: build (or rebuild on format change) [`VfxRenderResources`].
+/// Build [`VfxRenderResources`] lazily or when the output format changes.
 /// Silent no-op without a `GpuDevice`. Runs before the view-uniform and
 /// instance-upload prep systems (which depend on these resources) and before
 /// the `Render` phase that executes the billboard pass.
@@ -25,11 +25,13 @@ pub fn prepare_vfx_render_resources_system(world: &mut World) {
     }
 }
 
-/// `PreRender`: pick the active 3D and 2D cameras and write their view
-/// uniforms. Creates [`VfxViewBuffer`] lazily once [`VfxRenderResources`]
-/// exists.
+/// Write particle view uniforms for the output being prepared. Creates
+/// [`VfxViewBuffer`] once [`VfxRenderResources`] is ready.
 pub fn prepare_vfx_view_uniform_system(world: &mut World) {
-    if world.get_resource::<VfxViewBuffer>().is_none() {
+    let stale = world.get_resource::<VfxViewBuffer>().is_none_or(|view| {
+        world.get_resource::<VfxRenderResources>().is_some_and(|resources| view.layout != resources.view_bgl)
+    });
+    if stale {
         let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
             return;
         };
@@ -72,16 +74,7 @@ pub fn prepare_vfx_view_uniform_system(world: &mut World) {
 
     #[cfg(feature = "particles2d")]
     {
-        if let Some((camera, camera_pos)) = active_camera_2d(world) {
-            let screen = world
-                .get_resource::<ScreenSize>()
-                .map(|screen| *screen)
-                .unwrap_or_default();
-            let ppu = world
-                .get_resource::<PixelsPerUnit>()
-                .map(|ppu| *ppu)
-                .unwrap_or_default();
-            let uniform = build_view_uniform_2d(&camera, camera_pos, &screen, &ppu);
+        if let Some(uniform) = output_view_uniform_2d(world) {
             match upload_view(&gpu, &view.buffer_2d, &layout, &uniform) {
                 Ok(group) => view.bind_group_2d = group,
                 Err(error) => tracing::warn!(%error, "failed to update VFX 2D view buffer"),
@@ -301,14 +294,12 @@ macro_rules! stage_emitters {
     }};
 }
 
-/// `PreRender`: for every CPU 3D or 2D particle emitter that is playing,
+/// For every CPU 3D or 2D particle emitter that is playing,
 /// finishing or paused with live particles, build its instance list in the
 /// effect's draw order and upload it into that emitter's cached GPU buffer.
 ///
-/// Runs in `PreRender`, after the `Update`-phase simulation systems, so the
-/// uploaded instance buffers reflect *this* frame's particle state (positions,
-/// counts) rather than the previous frame's — particles spawned this frame are
-/// visible the same frame instead of one frame late.
+/// Runs for each output after this frame's simulation, so its instances use
+/// current particle state and the camera's draw order.
 ///
 /// Emitters on a render layer the particle camera's culling mask excludes
 /// draw nothing (see [`emitter_on_camera_layers`]).
@@ -344,7 +335,12 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                 facing: camera_facing(&xf),
             },
         );
-        let mask = vfx_camera_mask_3d(world);
+        let mask = if world.get_resource::<acacia_render::CurrentRenderCamera>()
+            .is_some_and(|camera| camera.kind == Some(acacia_render::CameraSourceKind::Camera2D)) {
+            0
+        } else {
+            vfx_camera_mask_3d(world)
+        };
         let position = |entity| {
             world
                 .get_component::<GlobalTransform3D>(entity)
@@ -360,6 +356,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
             key: EmitterKey::three_d,
             sub_key: EmitterKey::three_d_sub,
             camera: camera.position,
+            mask,
         };
         stage_gpu_draws(world, &mut scratch, &view);
     }
@@ -369,9 +366,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
         // The 2D view uniform pins right = +X and up = +Y, so the 2D view
         // axis is always +Z and ribbons widen inside the z = 0 sprite plane.
         let camera = PrepCamera {
-            position: active_camera_2d(world)
-                .map(|(_, pos)| camera2d_world_position(pos))
-                .unwrap_or(Vec3::ZERO),
+            position: vfx_camera_position_2d(world).unwrap_or(Vec3::ZERO),
             facing: Vec3::Z,
         };
         let mask = vfx_camera_mask_2d(world);
@@ -392,6 +387,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
             key: EmitterKey::two_d,
             sub_key: EmitterKey::two_d_sub,
             camera: camera.position,
+            mask,
         };
         stage_gpu_draws(world, &mut scratch, &view);
     }
@@ -409,11 +405,13 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
     #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     {
         if !scratch.gpu.is_empty() {
-            if let (Some(cache), Some(state)) = (
-                world.get_resource::<ShaderVariantCache>(),
-                world.get_resource::<GpuParticleState>(),
-            ) {
-                resources.ensure_gpu_pipelines(&gpu, cache.library(), &state);
+            if let Some(shaders) = world
+                .get_resource::<ShaderVariantCache>()
+                .map(|cache| Arc::clone(cache.library()))
+            {
+                if let Some(state) = world.get_resource::<GpuParticleState>() {
+                    resources.ensure_gpu_pipelines(&gpu, &shaders, state.draw_layout());
+                }
             }
         }
         resources.set_gpu_draws(&scratch.gpu);

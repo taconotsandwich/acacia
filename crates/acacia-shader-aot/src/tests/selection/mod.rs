@@ -38,7 +38,7 @@ fn minimal_2d_does_not_select_3d_or_optional_feature_shaders() {
 }
 
 #[test]
-fn scene_referred_sprites_need_both_2d_and_3d_rendering() {
+fn scene_referred_sprites_need_2d_rendering_and_a_tone_mapped_target() {
     let scene_referred = |packages: &[&str]| {
         set_names(&player_shader_registries(packages)).contains("sprite_scene_referred")
     };
@@ -53,6 +53,58 @@ fn scene_referred_sprites_need_both_2d_and_3d_rendering() {
         "acacia-rendering2d",
         "acacia-post",
         "acacia-rendering3d",
+    ]));
+    // A 2D post chain draws the 2D layer into the `hdr` its tone map reads.
+    assert!(scene_referred(&[
+        "acacia-rendering",
+        "acacia-rendering2d",
+        "acacia-post",
+    ]));
+}
+
+#[test]
+fn scene_referred_tiles_need_a_tone_mapped_target() {
+    let scene_referred = |packages: &[&str]| {
+        set_names(&player_shader_registries(packages)).contains("tilemap_scene_referred")
+    };
+    assert!(!scene_referred(&[
+        "acacia-rendering",
+        "acacia-rendering2d",
+        "acacia-tilemap",
+    ]));
+    assert!(scene_referred(&[
+        "acacia-rendering",
+        "acacia-rendering2d",
+        "acacia-tilemap",
+        "acacia-post",
+    ]));
+    assert!(scene_referred(&[
+        "acacia-rendering",
+        "acacia-rendering2d",
+        "acacia-tilemap",
+        "acacia-rendering3d",
+    ]));
+}
+
+#[test]
+fn lit_tiles_need_2d_lighting() {
+    let lit =
+        |packages: &[&str]| set_names(&player_shader_registries(packages)).contains("tilemap_lit");
+    assert!(!lit(&[
+        "acacia-rendering",
+        "acacia-rendering2d",
+        "acacia-tilemap",
+    ]));
+    assert!(!lit(&[
+        "acacia-rendering",
+        "acacia-rendering2d",
+        "acacia-lighting2d",
+    ]));
+    assert!(lit(&[
+        "acacia-rendering",
+        "acacia-rendering2d",
+        "acacia-tilemap",
+        "acacia-lighting2d",
     ]));
 }
 

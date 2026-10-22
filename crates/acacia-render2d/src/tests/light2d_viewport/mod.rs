@@ -118,7 +118,7 @@ fn cam_uniform_matches_cam_position() {
 }
 
 #[test]
-fn lighting_reconstructs_world_positions_from_offset_target_uvs() {
+fn lighting_reconstructs_world_positions_over_the_target_or_the_cameras_viewport() {
     use glam::Vec2;
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
@@ -147,19 +147,26 @@ fn lighting_reconstructs_world_positions_from_offset_target_uvs() {
     );
     run_system(&mut world);
     let vp = world.resource::<LightViewport2D>();
-    let [cx, cy, hw, hh] = vp.cam_uniform;
-    for point in [
-        Vec2::new(100.0, 160.0),
-        Vec2::new(300.0, 320.0),
-        Vec2::new(500.0, 480.0),
-    ] {
-        let lighting_world = Vec2::new(
-            cx + (point.x / 800.0 * 2.0 - 1.0) * hw,
-            cy + (1.0 - point.y / 640.0 * 2.0) * hh,
-        );
-        let projected_world =
-            crate::screen_to_world(&camera, position, point, &screen, &PixelsPerUnit(100.0));
-        assert!((lighting_world - projected_world).length() < 0.001);
+    // A pass lights all of the target, or just the camera's viewport.
+    let own = vp.viewport.pixel_rect(800, 640);
+    for rect in [(0, 0, 800, 640), (own.x, own.y, own.width, own.height)] {
+        let [cx, cy, hw, hh] = vp.uniform_over(800, 640, rect);
+        let (x, y, width, height) = (rect.0 as f32, rect.1 as f32, rect.2 as f32, rect.3 as f32);
+        for point in [
+            Vec2::new(100.0, 160.0),
+            Vec2::new(300.0, 320.0),
+            Vec2::new(500.0, 480.0),
+        ] {
+            let uv = Vec2::new((point.x - x) / width, (point.y - y) / height);
+            let lighting_world =
+                Vec2::new(cx + (uv.x * 2.0 - 1.0) * hw, cy + (1.0 - uv.y * 2.0) * hh);
+            let projected_world =
+                crate::screen_to_world(&camera, position, point, &screen, &PixelsPerUnit(100.0));
+            assert!(
+                (lighting_world - projected_world).length() < 0.001,
+                "{rect:?} at {point}: {lighting_world} rather than {projected_world}"
+            );
+        }
     }
     assert!((vp.world_rect[2] - vp.world_rect[0] - 4.0).abs() < 0.001);
     assert!((vp.world_rect[3] - vp.world_rect[1] - 3.2).abs() < 0.001);
@@ -258,4 +265,58 @@ fn follows_the_exclusive_camera() {
     let vp = world.get_resource::<LightViewport2D>().unwrap();
     let [cx, _cy, _hw, _hh] = vp.cam_uniform;
     assert!((cx - 10.0).abs() < 1e-4, "cam_x should be 10, got {cx}");
+}
+
+#[test]
+fn output_preparation_uses_the_camera_being_rendered() {
+    use glam::Vec2;
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.insert_resource(LightActive2D);
+    world.insert_resource(LightViewport2D::default());
+    world.insert_resource(ScreenSize {
+        width: 64,
+        height: 64,
+    });
+    world.insert_resource(PixelsPerUnit(1.0));
+    let mut spawn = |priority, x| {
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            Camera2D {
+                priority,
+                viewport: [0.0, 0.0, 0.5, 1.0],
+                ..Default::default()
+            },
+        );
+        world.add_component(
+            entity,
+            GlobalTransform2D {
+                position: Vec2::new(x, 0.0),
+                ..Default::default()
+            },
+        );
+        entity
+    };
+    let first = spawn(0, -64.0);
+    spawn(1, 64.0);
+    run_system(&mut world);
+    assert_eq!(world.resource::<LightViewport2D>().cam_uniform[0], 64.0);
+    world.insert_resource(acacia_render::CurrentRenderCamera {
+        entity: Some(first),
+        is_main: false,
+        target_texture: None,
+        kind: Some(acacia_render::CameraSourceKind::Camera2D),
+        culling_mask: u32::MAX,
+    });
+    crate::camera_jobs::prepare_render2d_output(&mut world);
+    assert_eq!(
+        world.resource::<LightViewport2D>().cam_uniform,
+        [-64.0, 0.0, 16.0, 32.0]
+    );
+    assert_eq!(
+        world.resource::<LightViewport2D>().world_rect,
+        [-80.0, -32.0, -48.0, 32.0]
+    );
 }

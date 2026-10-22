@@ -4,13 +4,12 @@
 #import "../fullscreen.wgsl"
 
 // GBuffer textures - group 0
-// Note: binding 3 (depth) was removed. NDC depth is now packed into
-// gbuffer_emissive.a by the GBuffer pass, avoiding Depth32Float binding issues.
 @group(0) @binding(0) var gbuffer_albedo: texture_2d<f32>;
 @group(0) @binding(1) var gbuffer_normal: texture_2d<f32>;
 @group(0) @binding(2) var gbuffer_metallic_roughness: texture_2d<f32>;
 @group(0) @binding(3) var gbuffer_emissive: texture_2d<f32>;
 @group(0) @binding(4) var gbuffer_sampler: sampler;
+@group(0) @binding(9) var scene_depth: texture_2d<f32>;
 
 // Camera uniforms - group 1 (re-declared here to use group 1 instead of
 // the shared uniforms.wgsl group 0, since gbuffer occupies group 0)
@@ -125,11 +124,10 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     let metallic = mr.r;
     let roughness = max(mr.g, 0.04);
 
-    // NDC depth is packed into emissive.a by the gbuffer pass (avoids binding
-    // the Depth32Float attachment which cannot be sampled as Float).
+    // The full-precision copy preserves depth for world-position reconstruction.
     let emissive_sample = textureSample(gbuffer_emissive, gbuffer_sampler, in.uv);
     let emissive = emissive_sample.rgb;
-    let depth = emissive_sample.a;
+    let depth = textureLoad(scene_depth, vec2<i32>(in.position.xy), 0).r;
     let world_pos = reconstruct_world_position(in.uv, depth, camera.inv_view_proj);
     let view_dir = normalize(camera.camera_position - world_pos);
     let n_dot_v = max(dot(normal, view_dir), EPSILON);
@@ -204,7 +202,7 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
         lo = lo + (diffuse + specular) * light_color * attenuation * n_dot_l;
     }
 
-    // emissive already sampled above (emissive.a holds packed NDC depth)
+    // Emissive was sampled with the other surface properties above.
     var ambient = vec3<f32>(0.03) * albedo * occlusion;
 
 #ifdef HAS_IBL

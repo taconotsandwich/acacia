@@ -228,7 +228,9 @@ namespace Acacia.SourceGenerator
             if (type.TypeKind == TypeKind.Enum)
             {
                 string enumName = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                return "(" + enumName + ")Convert.ToInt32({0})";
+                return "global::System.Enum.Parse<" + enumName +
+                    ">(global::System.Convert.ToString({0}, " +
+                    "global::System.Globalization.CultureInfo.InvariantCulture) ?? \"\")";
             }
 
             switch (type.SpecialType)

@@ -10,12 +10,6 @@ use acacia_render::RenderPipeline;
 use super::decals::decal_pixel;
 use super::{glowing_blue, world_space_app, world_space_pixels, Extra, Pixel, NO_EXTRA};
 
-/// The shaders of the screen-space and decal features.
-const POST3D: &[(&str, &[acacia_shader::ShaderVariantSet])] = &[(
-    "acacia-post/post3d",
-    acacia_post::shader_registry::POST3D_VARIANT_SETS,
-)];
-
 /// Apply an authored 3D renderer naming `path` and turning on `features`.
 fn author(app: &mut App, path: i64, features: &[&str]) {
     let config = PipelineConfig {
@@ -69,12 +63,12 @@ const FORWARD_PLUS: Extra = Extra {
 
 /// The screen-space and decal features the plugins add.
 const ADVANCED: Extra = Extra {
-    registries: POST3D,
+    registries: &[],
     setup: add_advanced,
 };
 
 const ADVANCED_FORWARD: Extra = Extra {
-    registries: POST3D,
+    registries: &[],
     setup: |app| {
         add_advanced(app);
         author(app, 0, &[]);
@@ -82,7 +76,7 @@ const ADVANCED_FORWARD: Extra = Extra {
 };
 
 const ADVANCED_DEFERRED: Extra = Extra {
-    registries: POST3D,
+    registries: &[],
     setup: |app| {
         add_advanced(app);
         author(app, 2, &[]);
@@ -105,7 +99,7 @@ fn deferred_then_forward_then_deferred(app: &mut App) {
 }
 
 const ADVANCED_SWITCHED: Extra = Extra {
-    registries: POST3D,
+    registries: &[],
     setup: |app| {
         add_advanced(app);
         deferred_then_forward_then_deferred(app);

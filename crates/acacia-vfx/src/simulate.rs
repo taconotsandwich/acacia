@@ -32,9 +32,7 @@ use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
 #[cfg(all(feature = "particles3d", feature = "physics-3d"))]
 use acacia_physics3d::PhysicsWorld3D;
 #[cfg(feature = "particles2d")]
-use acacia_render2d::{
-    select_active_camera2d, viewport_rect, Camera2D, PixelsPerUnit, Rect2, ScreenSize,
-};
+use acacia_render2d::{viewport_rect, Camera2D, PixelsPerUnit, Rect2, ScreenSize};
 #[cfg(feature = "particles3d")]
 use acacia_render3d::{Camera3D, Frustum};
 #[cfg(feature = "particles2d")]

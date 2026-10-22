@@ -127,7 +127,7 @@ const POST_COMPOSITE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     root_path: "shaders/post/composite.wgsl",
     root_source: COMPOSITE,
     includes: &[],
-    define_sets: &[&[]],
+    define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
 };
 const BLOOM_F16_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "bloom_f16",

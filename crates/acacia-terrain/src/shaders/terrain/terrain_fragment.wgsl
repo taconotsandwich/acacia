@@ -57,6 +57,9 @@ struct GBufferOutput {
     @location(0) albedo: vec4<f32>,
     @location(1) normal: vec4<f32>,
     @location(2) metallic_roughness: vec2<f32>,
+    // No glow, and the fragment's depth in alpha, as the material G-buffer
+    // pass packs it for the deferred lighting to place the surface with.
+    @location(3) emissive: vec4<f32>,
 };
 
 // Height-weighted blend, in-place mirror of `crate::blend::height_blend`.
@@ -320,8 +323,7 @@ fn apply_lod_overlay(albedo: vec3<f32>, lod_level: f32) -> vec3<f32> {
     return mix(albedo, tint, LOD_OVERLAY_TINT_RATIO);
 }
 
-@fragment
-fn fs_main(in: VertexOutput) -> GBufferOutput {
+fn terrain_surface(in: VertexOutput) -> GBufferOutput {
     let world_xz = in.world_position.xz;
     // Hole discard (spec §3 "Hole Mask" + §11 `TERRAIN_HOLES`). A
     // fragment lands on a hole when any of its enclosing cell's four
@@ -370,8 +372,12 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
     let metallic = 0.0;
 
     var out: GBufferOutput;
-    out.normal = vec4<f32>(world_normal * 0.5 + vec3<f32>(0.5, 0.5, 0.5), 1.0);
+    // The world normal itself, and no occlusion, as the material G-buffer pass
+    // writes them: the float target holds a signed normal, which the passes
+    // that read the G-buffer take as it is.
+    out.normal = vec4<f32>(world_normal, 1.0);
     out.metallic_roughness = vec2<f32>(metallic, roughness);
+    out.emissive = vec4<f32>(0.0, 0.0, 0.0, 1.0);
 
     // No layers configured: render debug grey so the missing material
     // configuration is visible at a glance. Avoids reading the splatmap
@@ -509,4 +515,9 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
     // negligible.
     out.albedo = vec4<f32>(apply_lod_overlay(blended_albedo, in.lod_level), 1.0);
     return out;
+}
+
+@fragment
+fn fs_main(in: VertexOutput) -> GBufferOutput {
+    return terrain_surface(in);
 }

@@ -1,0 +1,62 @@
+use acacia_ecs::World;
+use acacia_gpu::{api::*, GpuDevice, GpuError};
+use acacia_render::RenderResources;
+
+pub(crate) fn layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
+    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
+        label: Some("acacia.render2d.world_lighting"),
+        entries: &[
+            BindGroupLayoutEntry {
+                binding: 0,
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Buffer {
+                    ty: BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            BindGroupLayoutEntry {
+                binding: 1,
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Texture {
+                    sample_type: TextureSampleType::Float { filterable: false },
+                    view_dimension: TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+        ],
+    })
+}
+
+pub(crate) fn bind(
+    world: &World,
+    resources: &RenderResources<'_>,
+    layout: &BindGroupLayout,
+) -> Option<BindGroup> {
+    let lights = world.get_resource::<acacia_light2d::LightBuffer2D>()?;
+    let buffer = lights.buffer()?;
+    let id = resources
+        .resource_names
+        .get(acacia_light2d::SHADOW_MAP_2D_NAME)?;
+    let shadow = resources.allocations.texture_handle(*id)?;
+    let shadow = resources.textures.view(shadow).ok()?;
+    resources
+        .gpu
+        .create_bind_group(&BindGroupDescriptor {
+            label: Some("acacia.render2d.world_lighting"),
+            layout,
+            entries: &[
+                BindGroupEntry {
+                    binding: 0,
+                    resource: buffer.as_entire_binding(),
+                },
+                BindGroupEntry {
+                    binding: 1,
+                    resource: BindingResource::TextureView(shadow),
+                },
+            ],
+        })
+        .ok()
+}

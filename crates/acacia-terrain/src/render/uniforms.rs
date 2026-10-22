@@ -20,7 +20,7 @@ pub(super) fn build_frame_uniform(
     TerrainFrameUniform {
         origin: terrain.world_origin_xz.to_array(),
         tile_world_size: terrain.tile_world_size,
-        base_resolution: terrain.clipmap_base_resolution as f32,
+        base_resolution: rendered_base_resolution(terrain.clipmap_base_resolution) as f32,
         height_min: terrain_data.height_range.0,
         height_max: terrain_data.height_range.1,
         num_layers: terrain_data.layers.len().min(16) as u32,

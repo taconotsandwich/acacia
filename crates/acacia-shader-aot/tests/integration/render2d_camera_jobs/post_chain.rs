@@ -1,0 +1,248 @@
+//! A 2D-only composition with post effects draws its 2D layer into the `hdr`
+//! its tone map reads, so the layer must write linear light there.
+
+use acacia_app::App;
+use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::{Phase, World};
+use acacia_gpu::{GpuDevice, TextureFormat};
+use acacia_render::{
+    drive_render_pipeline, CameraClearMode, RenderOutputDescriptor, RenderPipeline,
+};
+use acacia_render2d::{Rect2, Sprite, SpriteRenderer};
+use acacia_shader_aot::CrateRegistry;
+use glam::Vec2;
+
+use super::super::render2d_frame::{
+    atlas, loaded, render2d_app, spawn_tile, RENDER2D_REGISTRIES, SIZE,
+};
+use super::{assert_pixels, camera, camera_app_from, render, spawn_camera, window_app};
+
+/// An sRGB grey, as an atlas texel and as an authored colour.
+const GREY: u8 = 128;
+const GREY_COLOR: [f32; 4] = [
+    GREY as f32 / 255.0,
+    GREY as f32 / 255.0,
+    GREY as f32 / 255.0,
+    1.0,
+];
+
+/// The exposure of an output that is not a `Camera2D`'s, such as an editor
+/// camera's.
+const EXPOSURE: f32 = 4.0;
+
+/// A 2D-only app with post effects and nothing to draw: the 2D layer writes
+/// `hdr`, the tone map resolves it into `ldr`, and composite writes the frame.
+fn post_chain_app(gpu: &GpuDevice) -> App {
+    let registries: Vec<CrateRegistry> = RENDER2D_REGISTRIES
+        .iter()
+        .copied()
+        .chain([(
+            "acacia-post",
+            acacia_post::shader_registry::SHARED_VARIANT_SETS,
+        )])
+        .collect();
+    // The 2D-only runtime installs the chain before the 2D plugins, which
+    // place the layer ahead of the tone map.
+    let mut pipeline = RenderPipeline::new();
+    pipeline.add_feature(Box::new(acacia_post::TonemapFeature::new()));
+    pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
+    let mut app = render2d_app(gpu, &registries, pipeline);
+    acacia_post::install_fullscreen_pipelines(&mut app.world);
+    app
+}
+
+pub(super) fn srgb_to_linear(value: f32) -> f32 {
+    if value <= 0.04045 {
+        value / 12.92
+    } else {
+        ((value + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+pub(super) fn linear_to_srgb(value: f32) -> f32 {
+    if value <= 0.0031308 {
+        value * 12.92
+    } else {
+        1.055 * value.powf(1.0 / 2.4) - 0.055
+    }
+}
+
+/// The byte an sRGB window stores for `display`, an sRGB channel the 2D layer
+/// draws, after the default tone map: ACES filmic on its linear light.
+fn tone_mapped(display: f32) -> u8 {
+    let x = srgb_to_linear(display);
+    let mapped = ((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)).clamp(0.0, 1.0);
+    (linear_to_srgb(mapped) * 255.0).round() as u8
+}
+
+fn grey(display: f32) -> [u8; 4] {
+    let value = tone_mapped(display);
+    [value, value, value, 255]
+}
+
+#[test]
+fn a_2d_post_chain_tone_maps_the_linear_light_of_its_tiles_and_background() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut app = post_chain_app(&gpu);
+    spawn_tile(&mut app, &gpu, [GREY, GREY, GREY, 255]);
+    let (mut app, output) = camera_app_from(&gpu, app, TextureFormat::Rgba8UnormSrgb);
+    // Sees world x in [0, 64]; the tile ends at x = 32, pixel 32.
+    spawn_camera(
+        &mut app,
+        camera(
+            0,
+            [0.0, 0.0, 1.0, 1.0],
+            CameraClearMode::SolidColor,
+            GREY_COLOR,
+        ),
+        Vec2::new(32.0, 0.0),
+    );
+
+    let pixels = render(&mut app, &gpu, output);
+
+    let tone_mapped_grey = grey(GREY as f32 / 255.0);
+    assert_pixels(
+        &pixels,
+        &[(16, 32, tone_mapped_grey), (48, 32, tone_mapped_grey)],
+    );
+}
+
+#[test]
+fn a_2d_post_chain_tone_maps_the_linear_light_of_its_sprites() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut app = post_chain_app(&gpu);
+    let atlas = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
+    let sprite = loaded(Sprite::from_atlas(
+        atlas,
+        Rect2::new(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+        Vec2::splat(0.5),
+        1.0,
+    ));
+    let entity = app.world.spawn();
+    app.world.add_component(entity, SpriteRenderer::new(sprite));
+    app.world
+        .add_component(entity, GlobalTransform2D::default());
+    let (mut app, output) = camera_app_from(&gpu, app, TextureFormat::Rgba8UnormSrgb);
+    spawn_camera(
+        &mut app,
+        camera(
+            0,
+            [0.0, 0.0, 1.0, 1.0],
+            CameraClearMode::SolidColor,
+            [0.0; 4],
+        ),
+        Vec2::ZERO,
+    );
+
+    let pixels = render(&mut app, &gpu, output);
+
+    assert_pixels(&pixels, &[(32, 32, grey(GREY as f32 / 255.0))]);
+}
+
+/// Renders the frame once through an output of [`EXPOSURE`] that draws the
+/// active `Camera2D`'s layer.
+fn render_at_exposure(world: &mut World) {
+    drive_render_pipeline(world, |world, frame| {
+        frame.render_output(
+            world,
+            RenderOutputDescriptor {
+                exposure_multiplier: EXPOSURE,
+                ..Default::default()
+            },
+        );
+    });
+}
+
+#[test]
+fn a_2d_layer_drawn_into_hdr_keeps_its_colours_at_the_outputs_exposure() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut app = post_chain_app(&gpu);
+    spawn_tile(&mut app, &gpu, [GREY, GREY, GREY, 255]);
+    let (mut app, output) = window_app(&gpu, app, TextureFormat::Rgba8UnormSrgb);
+    app.add_exclusive_system(Phase::Render, render_at_exposure);
+    // The tile covers the whole view.
+    spawn_camera(
+        &mut app,
+        camera(
+            0,
+            [0.0, 0.0, 1.0, 1.0],
+            CameraClearMode::DontClear,
+            [0.0; 4],
+        ),
+        Vec2::ZERO,
+    );
+
+    let pixels = render(&mut app, &gpu, output);
+
+    assert_pixels(&pixels, &[(32, 32, grey(GREY as f32 / 255.0))]);
+}
+
+pub(super) struct CompositeLdrInput(pub(super) acacia_gpu::TextureHandle);
+
+impl acacia_render::RenderFeature for CompositeLdrInput {
+    fn id(&self) -> &'static str {
+        "fixture::composite_ldr_input"
+    }
+    fn name(&self) -> &str {
+        "Composite LDR input"
+    }
+    fn requires(&self) -> Vec<acacia_render::PipelineSlot> {
+        Vec::new()
+    }
+    fn produces(&self) -> Vec<acacia_render::PipelineSlot> {
+        vec![acacia_render::PipelineSlot::Color("ldr".into())]
+    }
+    fn build(&self, graph: &mut acacia_render::RenderGraph, _world: &World) {
+        graph.import_texture("ldr", self.0);
+    }
+}
+
+#[test]
+fn composite_keeps_the_ldr_colour_in_every_frame_output_format() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let registries: Vec<CrateRegistry> = RENDER2D_REGISTRIES
+        .iter()
+        .copied()
+        .chain([(
+            "acacia-post",
+            acacia_post::shader_registry::SHARED_VARIANT_SETS,
+        )])
+        .collect();
+    for format in [
+        TextureFormat::Rgba8UnormSrgb,
+        TextureFormat::Bgra8UnormSrgb,
+        TextureFormat::Rgba8Unorm,
+        TextureFormat::Bgra8Unorm,
+    ] {
+        let mut app = super::super::render2d_frame::render2d_resources(
+            &gpu,
+            &registries,
+            RenderPipeline::new(),
+        );
+        let image = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
+        let ldr = image.get().unwrap().gpu_texture.unwrap();
+        let mut pipeline = RenderPipeline::new();
+        pipeline.add_feature(Box::new(CompositeLdrInput(ldr)));
+        pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
+        app.add_resource(pipeline);
+        acacia_post::install_fullscreen_pipelines(&mut app.world);
+        let (mut app, output) = window_app(&gpu, app, format);
+        app.add_exclusive_system(Phase::Render, acacia_render::render_pipeline_system);
+        let pixels = render(&mut app, &gpu, output);
+        let got = &pixels[((32 * SIZE + 32) * 4) as usize..][..4];
+        assert!(
+            got.iter()
+                .zip([GREY, GREY, GREY, 255])
+                .all(|(got, want)| got.abs_diff(want) <= 1),
+            "{format:?}: got {got:?}, want the LDR colour encoded once for the frame output"
+        );
+    }
+}

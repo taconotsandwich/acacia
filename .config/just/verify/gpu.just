@@ -590,3 +590,19 @@ gpu-video-vulkan-decode:
 [env("RUST_TEST_THREADS", "1")]
 gpu-editor-perf:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-editor-ui --test editor_perf
+
+[group("gpu"), group("gpu-runtime"), group("unix-desktop")]
+[metadata("id=gpu.render-frame-outcomes", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-render-frame-outcomes:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-editor-runtime --lib full::offscreen_render::tests::render_errors:: -- --test-threads=1
+
+[group("gpu"), group("general")]
+[metadata("id=gpu.light-draw-resources", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-light-draw-resources:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-light2d --lib render_feature::tests::resources:: -- --test-threads=1

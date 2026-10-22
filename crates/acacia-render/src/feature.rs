@@ -118,6 +118,12 @@ pub trait RenderFeature: Send + Sync + 'static {
         true
     }
 
+    /// Whether this feature participates in the current output's view.
+    /// Preparation and graph construction use the same decision.
+    fn draws_in_output(&self, _world: &World) -> bool {
+        true
+    }
+
     /// Whether this feature draws in only the outputs a planned frame picks
     /// for it, rather than in every output. See
     /// [`RenderPipelineFrame::plan`](crate::RenderPipelineFrame::plan).

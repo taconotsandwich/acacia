@@ -3,11 +3,13 @@
 //! render features.
 //!
 //! Spec the design notes §11 (shaders) and §5 (render passes). The
-//! pipelines are constructed once per `(target_format,
+//! G-buffer and shadow pipelines are constructed once per `(depth_format,
 //! sample_count)` combination and reused frame to frame; the
 //! `prepare_terrain_render_resources_system` checks for staleness
-//! and rebuilds whenever the swapchain format or MSAA setting
-//! changes (e.g. user toggles MSAA in the inspector).
+//! and rebuilds whenever the depth format or MSAA setting changes
+//! (e.g. user toggles MSAA in the inspector). The debug overlay's
+//! pipelines are built on first use for each output format it draws
+//! into.
 //!
 //! Mirrors `acacia-tilemap::TilemapRenderResources` — same lazy
 //! init shape, same `RenderTargetSettings` / `FrameTarget` resource
@@ -15,7 +17,7 @@
 //! registration.
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use acacia_app::App;
 use acacia_ecs::{Phase, Resource};
@@ -41,6 +43,7 @@ use crate::pipeline::{
 /// [`prepare_terrain_render_resources_system`]; render features pull
 /// it out as a `Resource` and bind the pipelines / BGLs directly.
 pub struct TerrainRenderResources {
+    pub(crate) forward: crate::forward::TerrainForwardPipeline,
     pub gbuffer_shader: ShaderModule,
     pub shadow_shader: ShaderModule,
     pub debug_shader: ShaderModule,
@@ -49,16 +52,14 @@ pub struct TerrainRenderResources {
     pub texture_bgl: acacia_gpu::api::BindGroupLayout,
     pub gbuffer_pipeline: acacia_gpu::api::RenderPipeline,
     pub shadow_pipeline: acacia_gpu::api::RenderPipeline,
-    pub debug_pipeline: acacia_gpu::api::RenderPipeline,
+    /// The debug LOD-overlay pipelines, by the format of the output they
+    /// draw into, built on first use. A failed build is kept as `None`.
+    debug_pipelines: Mutex<HashMap<TextureFormat, Option<acacia_gpu::api::RenderPipeline>>>,
     /// Linear sampler bound at every group 2 sampler slot. Per-tile
     /// custom filter modes would land alongside per-layer sampler
     /// overrides in a follow-up; this matches the spec default.
     pub linear_sampler: Sampler,
     pub gbuffer_targets: GBufferTargets,
-    /// Format the debug LOD-overlay pipeline writes into. Mirrors
-    /// the live `FrameTarget::format` so the overlay composites
-    /// directly into the swapchain.
-    pub debug_color_format: TextureFormat,
     /// Cache of shared clipmap grid index buffers, keyed by
     /// `base_resolution`. Built lazily by [`Self::grid_mesh_for`] on
     /// the first draw of any ring at a given resolution. Lives here
@@ -97,27 +98,14 @@ unsafe impl Send for TerrainRenderResources {}
 unsafe impl Sync for TerrainRenderResources {}
 
 impl TerrainRenderResources {
-    /// Build a fresh cache, inferring `debug_color_format` from the
-    /// LDR fallback in `settings`. Use [`Self::with_debug_format`]
-    /// when the swapchain format is already known (the
-    /// `FrameTarget` path in the lazy-init system does this).
+    /// Build a fresh cache for the depth format and sample count of
+    /// `settings`.
     pub fn new(
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
-        Self::with_debug_format(gpu, shaders, settings, settings.ldr_format)
-    }
-
-    /// Build a fresh cache, overriding the debug overlay's color
-    /// attachment format. Constructed directly from `device` + `queue`
-    /// so tests bypass the `GpuDevice` Resource wrapper.
-    pub fn with_debug_format(
-        gpu: &GpuDevice,
-        shaders: &ShaderLibrary,
-        settings: &RenderTargetSettings,
-        debug_color_format: TextureFormat,
-    ) -> Result<Self, ShaderError> {
+        let forward = crate::forward::TerrainForwardPipeline::new(gpu, shaders)?;
         let gbuffer_shader = compile_gbuffer_shader(gpu, shaders)?;
         let shadow_shader = compile_shadow_shader(gpu, shaders)?;
         let debug_shader = compile_debug_shader(gpu, shaders)?;
@@ -147,14 +135,6 @@ impl TerrainRenderResources {
             &texture_bgl,
             settings.depth_format,
         )?;
-        let debug_pipeline = create_debug_pipeline(
-            gpu,
-            &debug_shader,
-            &view_bgl,
-            &frame_ring_bgl,
-            &texture_bgl,
-            debug_color_format,
-        )?;
         let linear_sampler = gpu.create_sampler(&SamplerDescriptor {
             label: Some("acacia.terrain.linear_sampler"),
             mag_filter: acacia_gpu::api::FilterMode::Linear,
@@ -165,6 +145,7 @@ impl TerrainRenderResources {
         let view = StreamedBuffer::new("acacia.terrain.view_uniform", BufferUsages::UNIFORM);
         let view_bind_group = stream_view_uniform(gpu, &view, &view_bgl, &ViewUniform::zeroed())?;
         Ok(Self {
+            forward,
             gbuffer_shader,
             shadow_shader,
             debug_shader,
@@ -173,10 +154,9 @@ impl TerrainRenderResources {
             texture_bgl,
             gbuffer_pipeline,
             shadow_pipeline,
-            debug_pipeline,
+            debug_pipelines: Mutex::new(HashMap::new()),
             linear_sampler,
             gbuffer_targets,
-            debug_color_format,
             grid_meshes: HashMap::new(),
             view,
             view_bind_group,
@@ -210,19 +190,47 @@ impl TerrainRenderResources {
         Ok(())
     }
 
-    /// True when the cached pipelines match the current debug colour
-    /// format and the depth format and sample count of `settings`. The
-    /// lazy-init system uses this to detect a stale cache after a
-    /// runtime `RenderTargetSettings` change or a `FrameTarget`
-    /// swap (MSAA toggle, swapchain reconfigure).
-    pub fn matches(
-        &self,
-        debug_color_format: TextureFormat,
-        settings: &RenderTargetSettings,
-    ) -> bool {
-        self.debug_color_format == debug_color_format
-            && self.gbuffer_targets.depth_format == settings.depth_format
+    /// True when the cached pipelines match the depth format and sample
+    /// count of `settings`. The lazy-init system uses this to detect a
+    /// stale cache after a runtime `RenderTargetSettings` change (MSAA
+    /// toggle).
+    pub fn matches(&self, settings: &RenderTargetSettings) -> bool {
+        self.gbuffer_targets.depth_format == settings.depth_format
             && self.gbuffer_targets.sample_count == settings.sample_count()
+    }
+
+    /// The debug LOD-overlay pipeline that draws into an output of
+    /// `color_format`, or `None` when one cannot be built for it.
+    pub fn debug_pipeline_for(
+        &self,
+        gpu: &GpuDevice,
+        color_format: TextureFormat,
+    ) -> Option<acacia_gpu::api::RenderPipeline> {
+        let mut pipelines = self
+            .debug_pipelines
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        pipelines
+            .entry(color_format)
+            .or_insert_with(|| {
+                create_debug_pipeline(
+                    gpu,
+                    &self.debug_shader,
+                    &self.view_bgl,
+                    &self.frame_ring_bgl,
+                    &self.texture_bgl,
+                    color_format,
+                )
+                .inspect_err(|error| {
+                    tracing::error!(
+                        %error,
+                        ?color_format,
+                        "failed to build a terrain debug pipeline"
+                    );
+                })
+                .ok()
+            })
+            .clone()
     }
 
     /// Get (or lazily build) the shared clipmap grid index buffer for
@@ -237,8 +245,7 @@ impl TerrainRenderResources {
         gpu: &GpuDevice,
         base_resolution: u32,
     ) -> Result<&ClipmapGridMesh, GpuError> {
-        let resolution =
-            base_resolution.clamp(crate::MIN_BASE_RESOLUTION, crate::MAX_BASE_RESOLUTION);
+        let resolution = crate::grid_mesh::rendered_base_resolution(base_resolution);
         if let std::collections::hash_map::Entry::Vacant(entry) = self.grid_meshes.entry(resolution)
         {
             entry.insert(ClipmapGridMesh::build(gpu, resolution)?);
@@ -272,11 +279,6 @@ fn stream_view_uniform(
 
 /// `EarlyUpdate` system: if `TerrainRenderResources` is missing or
 /// stale, rebuild it. Idempotent and cheap once the cache is fresh.
-///
-/// Prefers the active `FrameTarget::format` for the debug overlay
-/// so the pipeline matches the swapchain when running standalone;
-/// falls back to `RenderTargetSettings.ldr_format` for headless
-/// contexts (tests, editor preview without a window).
 pub fn prepare_terrain_render_resources_system(world: &mut acacia_ecs::world::World) {
     let Some(settings) = world
         .get_resource::<RenderTargetSettings>()
@@ -284,13 +286,9 @@ pub fn prepare_terrain_render_resources_system(world: &mut acacia_ecs::world::Wo
     else {
         return;
     };
-    let debug_color_format = world
-        .get_resource::<acacia_render::FrameTarget>()
-        .map(|ft| ft.format)
-        .unwrap_or(settings.ldr_format);
 
     if let Some(existing) = world.get_resource::<TerrainRenderResources>() {
-        if existing.matches(debug_color_format, &settings) {
+        if existing.matches(&settings) {
             return;
         }
     }
@@ -305,7 +303,7 @@ pub fn prepare_terrain_render_resources_system(world: &mut acacia_ecs::world::Wo
         else {
             return;
         };
-        TerrainRenderResources::with_debug_format(&gpu, &shaders, &settings, debug_color_format)
+        TerrainRenderResources::new(&gpu, &shaders, &settings)
     };
     match result {
         Ok(resources) => world.insert_resource(resources),

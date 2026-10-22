@@ -200,12 +200,19 @@ pub fn render2d_view(world: &World) -> Option<Render2DView> {
     }
     let current = current.filter(|_| kind == Some(CameraSourceKind::Camera3D))?;
     let view = world.get_resource::<CurrentRenderView>()?;
-    let exposure_multiplier = world
-        .get_resource::<CurrentRenderCameraOutput>()
-        .map_or(1.0, |output| output.exposure_multiplier);
     (view.space == RenderViewSpace::World3D).then(|| Render2DView::World3D {
         culling_mask: current.culling_mask,
         view_projection: view.view_projection,
-        color_scale: scene_referred_scale(exposure_multiplier),
+        color_scale: output_color_scale(world),
     })
+}
+
+/// The scale that carries the 2D layer's display colours into the
+/// scene-referred light of the output being rendered, where its tone map's
+/// exposure returns them.
+pub(crate) fn output_color_scale(world: &World) -> f32 {
+    let exposure_multiplier = world
+        .get_resource::<CurrentRenderCameraOutput>()
+        .map_or(1.0, |output| output.exposure_multiplier);
+    scene_referred_scale(exposure_multiplier)
 }

@@ -14,7 +14,7 @@ use acacia_render2d::{
     SpriteRenderResources, TextureAtlas,
 };
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet};
-use acacia_shader_aot::{build_shader_library, ShaderBackend};
+use acacia_shader_aot::{build_shader_library, CrateRegistry, ShaderBackend};
 use acacia_tilemap::{
     TileCell, TileData, TileDef, Tilemap2D, TilemapGpuPreparedFrame, TilemapRenderPlugin,
     TilemapRenderResources, Tileset,
@@ -77,29 +77,61 @@ pub(super) const RENDER2D_REGISTRIES: &[(&str, &[ShaderVariantSet])] = &[
 /// A 64x64 2D app with one white 64x64 tile covering world [-32, 32] on both
 /// axes, one world unit to a pixel, and no camera.
 pub(super) fn tilemap_app(gpu: &GpuDevice) -> App {
-    let shaders =
-        Arc::new(build_shader_library(RENDER2D_REGISTRIES, &[shader_backend(gpu)]).unwrap());
+    let mut app = render2d_app(gpu, RENDER2D_REGISTRIES, RenderPipeline::new());
+    spawn_white_tile(&mut app, gpu);
+    app
+}
+
+/// A 64x64 2D app drawing through `pipeline` with the shaders of
+/// `registries`, one world unit to a pixel, with nothing to draw and no
+/// camera.
+pub(super) fn render2d_app(
+    gpu: &GpuDevice,
+    registries: &[CrateRegistry],
+    pipeline: RenderPipeline,
+) -> App {
+    let mut app = render2d_resources(gpu, registries, pipeline);
+    add_render2d_plugins(&mut app);
+    app
+}
+
+/// The app [`render2d_app`] builds, without its plugins.
+pub(super) fn render2d_resources(
+    gpu: &GpuDevice,
+    registries: &[CrateRegistry],
+    pipeline: RenderPipeline,
+) -> App {
+    let shaders = Arc::new(build_shader_library(registries, &[shader_backend(gpu)]).unwrap());
     let mut app = App::new();
     app.add_resource(gpu.clone());
     app.add_resource(TextureStore::new());
     app.add_resource(ShaderVariantCache::new(shaders));
     app.add_resource(RenderTargetSettings::default());
-    app.add_resource(RenderPipeline::new());
+    app.add_resource(pipeline);
     app.add_resource(ScreenSize {
         width: SIZE,
         height: SIZE,
     });
     app.add_resource(PixelsPerUnit(1.0));
+    app
+}
+
+/// The plugins [`render2d_app`] draws with.
+pub(super) fn add_render2d_plugins(app: &mut App) {
     app.add_plugin(SpritePlugin);
     app.add_plugin(RenderPlugin2D);
     app.add_plugin(TilemapRenderPlugin);
-    spawn_white_tile(&mut app, gpu);
-    app
 }
 
 /// Spawn one white 64x64 tile covering world [-32, 32] on both axes.
 pub(super) fn spawn_white_tile(app: &mut App, gpu: &GpuDevice) {
-    let atlas = white_atlas(app, gpu);
+    spawn_tile(app, gpu, [255; 4]);
+}
+
+/// Spawn one 64x64 tile of `texel`, an sRGB colour, covering world [-32, 32]
+/// on both axes.
+pub(super) fn spawn_tile(app: &mut App, gpu: &GpuDevice, texel: [u8; 4]) {
+    let atlas = atlas(app, gpu, texel);
     let tileset = loaded(Tileset {
         atlas,
         tile_size: UVec2::splat(SIZE),
@@ -130,6 +162,11 @@ pub(super) fn spawn_white_tile(app: &mut App, gpu: &GpuDevice) {
 
 /// A loaded white 64x64 atlas.
 pub(super) fn white_atlas(app: &mut App, gpu: &GpuDevice) -> Handle<TextureAtlas> {
+    atlas(app, gpu, [255; 4])
+}
+
+/// A loaded 64x64 atlas of `texel`, an sRGB colour.
+pub(super) fn atlas(app: &mut App, gpu: &GpuDevice, texel: [u8; 4]) -> Handle<TextureAtlas> {
     let textures = app.world.resource_mut::<TextureStore>();
     let atlas_texture = texture(gpu, textures, TextureFormat::Rgba8UnormSrgb);
     gpu.write_texture(
@@ -139,7 +176,7 @@ pub(super) fn white_atlas(app: &mut App, gpu: &GpuDevice) -> Handle<TextureAtlas
             origin: acacia_gpu::api::Origin3d::default(),
             aspect: acacia_gpu::api::TextureAspect::All,
         },
-        &vec![255; (SIZE * SIZE * 4) as usize],
+        &texel.repeat((SIZE * SIZE) as usize),
         acacia_gpu::api::TexelCopyBufferLayout {
             offset: 0,
             bytes_per_row: Some(SIZE * 4),

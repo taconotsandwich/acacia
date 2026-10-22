@@ -255,3 +255,176 @@ fn other_projects_draw_their_2d_layer_over_the_tone_map() {
         assert_eq!(square, [0, 255, 0, 255], "the square of {packages:?}");
     }
 }
+
+#[test]
+fn a_2d_only_project_without_post_keeps_its_background_as_its_sprite_colour() {
+    let Some((square, background)) = square_and_background(&["acacia-rendering2d"]) else {
+        return;
+    };
+    assert_eq!(
+        square,
+        [0, 255, 0, 255],
+        "the scene sprite must match the player colour"
+    );
+    assert_eq!(
+        background, square,
+        "a project without post must show the same authored colour in its background and sprite"
+    );
+}
+
+fn no_post_scene() -> Option<(std::path::PathBuf, ViewportRenderer, NodeFile)> {
+    let project = tempfile::tempdir().unwrap().keep();
+    write_manifest(&project, &["acacia-rendering2d"]);
+    let sprite = publish_green_sprite(&project);
+    let mut renderer = ViewportRenderer::new(64, 64);
+    if !gpu_ready_or_skip(renderer.gpu_ready()) {
+        return None;
+    }
+    crate::viewport_startup::configure_viewport_project_assets(&mut renderer, &project).unwrap();
+    let mut world = camera_and_sprite_world(sprite);
+    *world.nodes.iter_mut().find_map(|node| node.components.get_mut("Camera2D")).unwrap() =
+        toml::from_str("Zoom = 1.0\nBackgroundR = 0.0\nBackgroundG = 0.0\nBackgroundB = 1.0\nBackgroundA = 1.0\nPriority = 0").unwrap();
+    renderer.set_world(&world).unwrap();
+    renderer.set_view_mode(ViewportViewMode::D2);
+    Some((project, renderer, world))
+}
+
+fn capture_scene(renderer: &mut ViewportRenderer, surface: ViewportSurfaceKind) -> Vec<u8> {
+    renderer
+        .capture_frame(surface, Duration::from_secs(5))
+        .unwrap()
+}
+
+fn scene_pixel(pixels: &[u8], x: usize, y: usize) -> [u8; 4] {
+    pixels.as_chunks::<4>().0[y * 64 + x]
+}
+
+#[test]
+fn a_no_post_scene_view_switches_compositions_with_its_view_and_project() {
+    let Some((project, mut renderer, world)) = no_post_scene() else {
+        return;
+    };
+    spawn_red_cube(&mut renderer, 0.32);
+    let direct = |renderer: &mut ViewportRenderer| {
+        let pixels = capture_scene(renderer, ViewportSurfaceKind::EditorWorld);
+        assert_eq!(scene_pixel(&pixels, 48, 16), [0, 255, 0, 255]);
+        assert_eq!(scene_pixel(&pixels, 8, 56), [0, 0, 255, 255]);
+        assert_eq!(pixels_where(&pixels, 64, is_red).0, 0);
+    };
+    direct(&mut renderer);
+    renderer.set_view_mode(ViewportViewMode::D3);
+    let pixels = capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld);
+    assert!(
+        pixels_where(&pixels, 64, is_red).0 > 10,
+        "the 3D view must keep its mesh pipeline"
+    );
+    renderer.set_view_mode(ViewportViewMode::D2);
+    direct(&mut renderer);
+    renderer.reload_runtime_world(&world).unwrap();
+    let pixels = capture_scene(&mut renderer, ViewportSurfaceKind::RuntimeGameView);
+    assert_eq!(scene_pixel(&pixels, 48, 16), [0, 255, 0, 255]);
+    assert_eq!(scene_pixel(&pixels, 8, 56), [0, 0, 255, 255]);
+    write_manifest(&project, &["acacia-rendering2d", "acacia-rendering3d"]);
+    crate::viewport_startup::configure_viewport_project_assets(&mut renderer, &project).unwrap();
+    let pixels = capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld);
+    assert!(
+        pixels_where(&pixels, 64, is_red).0 > 10,
+        "a mixed project's 2D view must retain its meshes"
+    );
+    write_manifest(&project, &["acacia-rendering2d"]);
+    crate::viewport_startup::configure_viewport_project_assets(&mut renderer, &project).unwrap();
+    direct(&mut renderer);
+}
+
+#[test]
+fn a_no_post_scene_view_keeps_authored_renderer_flags_in_either_setup_order() {
+    use acacia_render::config::{FeatureConfig, PipelineConfig};
+    let project = tempfile::tempdir().unwrap().keep();
+    write_manifest(&project, &["acacia-rendering2d"]);
+    let config = PipelineConfig {
+        asset_type: Some("AcaciaRendererAsset2D".into()),
+        rendering_path: None,
+        isometric_angle: Some(30.0),
+        features: vec![FeatureConfig {
+            id: "acacia::render2d".into(),
+            enabled: false,
+            settings: acacia_binary::Table::new(),
+        }],
+    };
+    for config_first in [false, true] {
+        let mut renderer = ViewportRenderer::new_without_gpu(64, 64);
+        if config_first {
+            renderer.apply_authored_renderer(&config).unwrap();
+        }
+        renderer.set_project_root(project.clone());
+        if !config_first {
+            renderer.apply_authored_renderer(&config).unwrap();
+        }
+        let renderers = renderer
+            .app
+            .world
+            .resource::<acacia_render::CameraRenderers>();
+        let pipeline = renderers
+            .kind_pipeline(acacia_render::CameraSourceKind::Camera2D)
+            .unwrap();
+        let sprites = pipeline
+            .feature_info()
+            .into_iter()
+            .find(|entry| entry.id == "acacia::render2d")
+            .unwrap();
+        assert!(
+            !sprites.enabled,
+            "the direct kind must retain authored participation"
+        );
+    }
+}
+
+#[test]
+fn a_no_post_scene_view_draws_world_debug_overlays() {
+    let Some((_, mut renderer, _)) = no_post_scene() else {
+        return;
+    };
+    renderer
+        .app
+        .add_exclusive_system(acacia_ecs::Phase::PreRender, |world| {
+            world
+                .resource_mut::<acacia_render::ImmediateDrawQueue>()
+                .push_overlay_triangle(
+                    [-0.2, -0.2, 0.0],
+                    [-0.1, -0.2, 0.0],
+                    [-0.15, -0.1, 0.0],
+                    [1.0, 1.0, 0.0, 1.0],
+                );
+        });
+    let pixels = capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld);
+    assert_eq!(
+        scene_pixel(&pixels, 17, 47),
+        [255, 255, 0, 255],
+        "the direct scene view must retain debug overlays"
+    );
+}
+
+#[test]
+fn a_no_post_scene_view_draws_camera_ui_from_its_late_kind_pipeline() {
+    let Some((_, mut renderer, _)) = no_post_scene() else {
+        return;
+    };
+    let camera = renderer.active_runtime_camera2d().unwrap().0;
+    let canvas = renderer.app.world.spawn();
+    let bytes = crate::test_ui_documents::compiled_bytes("<html><body style=\"margin:0;width:100%;height:100%;background-color:#ff0000;\"></body></html>");
+    let document = renderer
+        .app
+        .world
+        .resource::<acacia_loader::AssetServer>()
+        .load_from_bytes::<acacia_ui::CompiledUiDocument>(AssetId::new(), &bytes);
+    let mut ui = screen_camera_canvas(document, camera);
+    ui.reference_resolution = [64.0, 64.0];
+    ui.depth_test = true;
+    renderer.app.world.add_component(canvas, ui);
+    let pixels = capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld);
+    assert_eq!(
+        scene_pixel(&pixels, 32, 32),
+        [255, 0, 0, 255],
+        "the direct scene view must retain camera UI without scene depth"
+    );
+}

@@ -15,6 +15,10 @@ use glam::Vec2;
 
 use super::render2d_frame::{texture, tilemap_app, SIZE};
 
+mod lighting;
+mod post_chain;
+mod vfx;
+
 const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 const TEAL: [f32; 4] = [0.0, 0.5, 1.0, 1.0];
 
@@ -23,10 +27,25 @@ fn camera_app(gpu: &GpuDevice) -> (App, TextureHandle) {
 }
 
 fn camera_app_with_format(gpu: &GpuDevice, format: TextureFormat) -> (App, TextureHandle) {
-    let mut app = tilemap_app(gpu);
+    camera_app_from(gpu, tilemap_app(gpu), format)
+}
+
+/// `app` rendering each `Camera2D` as its own job into a 64x64 window of
+/// `format`.
+fn camera_app_from(gpu: &GpuDevice, app: App, format: TextureFormat) -> (App, TextureHandle) {
+    let (mut app, output) = window_app(gpu, app, format);
+    app.add_exclusive_system(Phase::Render, render2d_pipeline_system);
+    (app, output)
+}
+
+/// `app` with the render graph and a 64x64 window of `format` to draw into,
+/// and no system rendering it. It keeps the buffers `app` already created.
+fn window_app(gpu: &GpuDevice, mut app: App, format: TextureFormat) -> (App, TextureHandle) {
     let output = texture(gpu, app.world.resource_mut::<TextureStore>(), format);
     app.add_resource(RenderGraph::new(SIZE, SIZE));
-    app.add_resource(BufferStore::new());
+    if app.world.get_resource::<BufferStore>().is_none() {
+        app.add_resource(BufferStore::new());
+    }
     app.add_resource(BufferPool::new());
     app.add_resource(TexturePool::new());
     app.world.insert_resource(FrameTarget::imported(
@@ -36,7 +55,6 @@ fn camera_app_with_format(gpu: &GpuDevice, format: TextureFormat) -> (App, Textu
         SIZE,
         format,
     ));
-    app.add_exclusive_system(Phase::Render, render2d_pipeline_system);
     (app, output)
 }
 
@@ -339,4 +357,159 @@ fn camera2d_jobs_draw_into_their_single_sampled_targets_under_multisampling() {
             (60, 32, [0, 128, 255, 255]),
         ],
     );
+}
+
+#[test]
+fn each_camera2d_sees_its_own_parallax_offset() {
+    use super::render2d_frame::{loaded, render2d_app, white_atlas, RENDER2D_REGISTRIES};
+    use acacia_render2d::{ParallaxLayer, Rect2, Sprite, SpriteRenderer};
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for priorities in [[0, 1], [1, 0]] {
+        let app = render2d_app(
+            &gpu,
+            RENDER2D_REGISTRIES,
+            acacia_render::RenderPipeline::new(),
+        );
+        let (mut app, output) = camera_app_from(&gpu, app, TextureFormat::Rgba8UnormSrgb);
+        for (index, position) in [Vec2::new(-32.0, 0.0), Vec2::new(32.0, 0.0)]
+            .into_iter()
+            .enumerate()
+        {
+            spawn_camera(
+                &mut app,
+                camera(
+                    priorities[index],
+                    [index as f32 * 0.5, 0.0, 0.5, 1.0],
+                    CameraClearMode::SolidColor,
+                    RED,
+                ),
+                position,
+            );
+        }
+        let atlas = white_atlas(&mut app, &gpu);
+        let sprite = loaded(Sprite::from_atlas(
+            atlas,
+            Rect2::new(Vec2::ZERO, Vec2::splat(64.0)),
+            Vec2::splat(0.5),
+            1.0,
+        ));
+        let entity = app.world.spawn();
+        app.world.add_component(entity, SpriteRenderer::new(sprite));
+        app.world
+            .add_component(entity, GlobalTransform2D::default());
+        app.world.add_component(
+            entity,
+            ParallaxLayer {
+                scroll_factor: Vec2::splat(0.5),
+            },
+        );
+        acacia_render2d::parallax_offset_system(&mut app.world);
+        let pixels = render(&mut app, &gpu, output);
+        assert_pixels(&pixels, &[(16, 32, [255; 4]), (48, 32, [255; 4])]);
+    }
+}
+
+#[test]
+fn a_camera2d_recomputes_parallax_when_it_moves_in_a_render_only_frame() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, output) = camera_app(&gpu);
+    let view = camera(0, [0.0, 0.0, 1.0, 1.0], CameraClearMode::SolidColor, RED);
+    let camera = app.world.spawn();
+    app.world.add_component(camera, view);
+    app.world
+        .add_component(camera, GlobalTransform2D::default());
+    let atlas = super::render2d_frame::white_atlas(&mut app, &gpu);
+    let sprite = super::render2d_frame::loaded(acacia_render2d::Sprite::from_atlas(
+        atlas,
+        acacia_render2d::Rect2::new(Vec2::ZERO, Vec2::splat(64.0)),
+        Vec2::splat(0.5),
+        1.0,
+    ));
+    let entity = app.world.spawn();
+    app.world
+        .add_component(entity, acacia_render2d::SpriteRenderer::new(sprite));
+    app.world
+        .add_component(entity, GlobalTransform2D::default());
+    app.world.add_component(
+        entity,
+        acacia_render2d::ParallaxLayer {
+            scroll_factor: Vec2::splat(0.5),
+        },
+    );
+    app.run_frame(FrameExecution::UpdateAndRender);
+    app.world
+        .get_component_mut::<GlobalTransform2D>(camera)
+        .unwrap()
+        .position = Vec2::new(32.0, 0.0);
+    app.run_frame(FrameExecution::RenderOnly);
+    let textures = app.world.resource::<TextureStore>();
+    let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
+        &gpu,
+        textures.texture(output).unwrap(),
+        SIZE,
+        SIZE,
+    ));
+    assert_pixels(&pixels, &[(40, 32, [255; 4]), (60, 32, [255, 0, 0, 255])]);
+}
+
+#[test]
+fn sprite_preparation_skips_outputs_that_do_not_draw_the_sprite_feature() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for mode in ["absent", "disabled", "missing renderer"] {
+        let (mut app, output) = camera_app(&gpu);
+        let atlas = super::render2d_frame::atlas(&mut app, &gpu, [255; 4]);
+        let sprite = super::render2d_frame::loaded(acacia_render2d::Sprite::from_atlas(
+            atlas,
+            acacia_render2d::Rect2::new(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+            Vec2::splat(0.5),
+            1.0,
+        ));
+        let entity = app.world.spawn();
+        app.world
+            .add_component(entity, acacia_render2d::SpriteRenderer::new(sprite));
+        app.world
+            .add_component(entity, GlobalTransform2D::default());
+        let id = acacia_core::AssetId::new();
+        let mut renderers = acacia_render::CameraRenderers::default();
+        if mode != "missing renderer" {
+            let mut pipeline = acacia_render::RenderPipeline::new();
+            if mode == "disabled" {
+                pipeline
+                    .add_feature_enabled(Box::new(acacia_render2d::RenderFeature2D::new()), false);
+            }
+            assert!(pipeline.validate().is_ok());
+            renderers.insert(id, pipeline);
+        }
+        app.add_resource(renderers);
+        for priority in [0, 1] {
+            let mut view = camera(
+                priority,
+                [0.0, 0.0, 1.0, 1.0],
+                CameraClearMode::SolidColor,
+                [0.0, 0.0, 0.0, 1.0],
+            );
+            if priority == 1 {
+                view.clear_mode = CameraClearMode::DontClear as u8;
+                view.renderer = acacia_render::camera::Renderer2DId(id);
+            }
+            spawn_camera(&mut app, view, Vec2::ZERO);
+        }
+        let pixels = render(&mut app, &gpu, output);
+        assert_pixels(&pixels, &[(32, 32, [255; 4])]);
+        let prepared = app
+            .world
+            .resource::<acacia_render2d::SpritePreparedFrame>()
+            .frame_sprites;
+        let expected = if mode == "missing renderer" { 2 } else { 1 };
+        assert_eq!(
+            prepared, expected,
+            "{mode}: only outputs that draw the sprite feature should prepare and count sprites"
+        );
+    }
 }

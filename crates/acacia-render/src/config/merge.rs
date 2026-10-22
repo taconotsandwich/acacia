@@ -15,9 +15,14 @@ use super::{PipelineConfig, RendererContext};
 /// `acacia::world_sprites` draws the sprites a 3D camera sees into `hdr` among
 /// its meshes, so it sorts before the post effects; `acacia::render2d`, a
 /// `Camera2D`'s layer, draws on `ldr` after tonemap.
-/// Plugin-defined ids that are not authorable (`acacia::*_gpu_cull`,
-/// `acacia::terrain_*`) are intentionally absent: the merge never inserts them,
-/// it only preserves the ones the plugins placed.
+/// `acacia::terrain_gbuffer` writes the terrain into the G-buffer the material
+/// pass writes, so it sorts after `acacia::gbuffer` and before every pass that
+/// reads the G-buffer. It is not authorable, so the merge never inserts it; the
+/// rank places it where the terrain plugin inserts it and where a carried-over
+/// pipeline keeps it. The other plugin-defined ids that are not authorable
+/// (`acacia::*_gpu_cull`, the other `acacia::terrain_*`) are intentionally
+/// absent: the merge never inserts them, it only preserves the ones the plugins
+/// placed.
 ///
 /// `acacia::anti_aliasing` sorts *after* every UI pass for the same reason it
 /// does in [`canonical_2d_feature_rank`]: the UI passes read and write `ldr`,
@@ -33,11 +38,13 @@ pub(crate) fn canonical_feature_rank(id: &str) -> Option<u32> {
         "acacia::shadow_csm" => 10,
         "acacia::forward_plus_lighting" => 20,
         "acacia::gbuffer" => 30,
+        "acacia::terrain_gbuffer" => 35,
         "acacia::depth_copy" => 40,
         "acacia::decals" => 50,
         "acacia::ssao" => 60,
         "acacia::deferred_lighting" => 70,
         "acacia::opaque_unlit" => 80,
+        "acacia::terrain_forward" => 85,
         "acacia::sky" => 90,
         "acacia::transparent" => 100,
         "acacia::ssr" => 110,
@@ -46,6 +53,7 @@ pub(crate) fn canonical_feature_rank(id: &str) -> Option<u32> {
         "acacia::color_grading" => 140,
         "acacia::tonemap" => 150,
         "acacia::render2d" => 165,
+        "acacia::light2d" => 166,
         "acacia::ui_world_space" => 170,
         "acacia::ui_screen_camera" => 180,
         "acacia::ui_overlay" => 190,
@@ -78,6 +86,7 @@ fn canonical_2d_feature_rank(id: &str) -> Option<u32> {
         "acacia::bloom" => 105,
         "acacia::color_grading" => 110,
         "acacia::tonemap" => 115,
+        "acacia::light2d" => 118,
         "acacia::ui_world_space" => 120,
         "acacia::ui_screen_camera" => 130,
         "acacia::anti_aliasing" => 140,

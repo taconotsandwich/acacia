@@ -223,11 +223,19 @@ type Camera3dInputs<'w> = (
 /// visibility from. Grouped into one system parameter to keep the signature
 /// readable.
 #[cfg(feature = "particles2d")]
+type Emitters2d<'w, C> = Query<
+    'w,
+    (Entity, &'static mut C, Option<&'static GlobalTransform2D>, Option<&'static acacia_ecs::RenderLayers>),
+    IncludeInactive,
+>;
+
+#[cfg(feature = "particles2d")]
 type Camera2dInputs<'w> = (
     Query<'w, (Entity, &'static Camera2D, &'static GlobalTransform2D), Active>,
     Option<Res<'w, acacia_render2d::ExclusiveCamera2D>>,
     Option<Res<'w, ScreenSize>>,
     Option<Res<'w, PixelsPerUnit>>,
+    Option<Res<'w, acacia_gpu::RenderTextureRegistry>>,
 );
 
 /// The frame clock and asset resolver both simulate systems need before they
@@ -369,17 +377,12 @@ pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vec3>>(
 /// for the emitter world position and (scalar) rotation. Spawned particle
 /// directions are rotated by that angle in the XY plane.
 ///
-/// LOD distance and visibility come from the active [`Camera2D`]: distance is
-/// measured in the XY plane, and the "frustum" is the camera's world-space
-/// viewport rectangle.
+/// LOD follows the nearest admitted camera on the emitter's layers. Any
+/// admitted camera viewport can keep its simulation visible.
 #[cfg(feature = "particles2d")]
 pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2>>(
-    mut emitters: Query<
-        '_,
-        (Entity, &'static mut C, Option<&'static GlobalTransform2D>),
-        IncludeInactive,
-    >,
-    (cameras, exclusive, screen, ppu): Camera2dInputs<'_>,
+    mut emitters: Emitters2d<'_, C>,
+    (cameras, exclusive, screen, ppu, targets): Camera2dInputs<'_>,
     (time, server): SimulateFrameInputs<'_>,
     #[cfg(feature = "physics-2d")] physics: Option<Res<'_, PhysicsWorlds2D>>,
     mut budget: Option<ResMut<'_, VfxBudget>>,
@@ -388,7 +391,7 @@ pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2>>(
 ) {
     let dt = time.map_or(0.0, |time| time.delta_secs());
     let Some(server) = server else {
-        for (_, (_, emitter, _)) in emitters.iter_mut() {
+        for (_, (_, emitter, _, _)) in emitters.iter_mut() {
             emitter.invalidate_effect();
         }
         return;
@@ -415,8 +418,9 @@ pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2>>(
             .map(|(entity, camera, transform)| (entity, *camera, *transform)),
         screen.as_deref(),
         ppu.as_deref(),
+        targets.as_deref(),
     );
-    for (activity, (entity, emitter, transform)) in emitters.iter_mut() {
+    for (activity, (entity, emitter, transform, layers)) in emitters.iter_mut() {
         let id = emitter.effect_ref().id();
         let Some(effect) = resolve_effect(&server, id) else {
             emitter.invalidate_effect();
@@ -436,7 +440,7 @@ pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2>>(
         effect_cache.report_capabilities(id, &effect, target);
         let radius = culling_radius(&*emitter, &compiled, transform.position);
         let (distance, visible) =
-            emitter_lod_inputs_2d(camera.as_ref(), transform.position, radius);
+            emitter_lod_inputs_2d(camera.as_ref(), transform.position, radius, layers.copied().unwrap_or_default().0);
         let inputs = StepInputs {
             owner: entity,
             transform: EmitterTransform::new(transform.position, transform.rotation),

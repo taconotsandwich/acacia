@@ -29,8 +29,21 @@ use acacia_terrain::{
 /// a stale copy.
 #[test]
 fn registry_covers_every_composed_module() {
+    assert_eq!(
+        TERRAIN_SHADER_VARIANTS
+            .iter()
+            .map(|set| set.name)
+            .collect::<Vec<_>>(),
+        [
+            "terrain_forward",
+            "terrain_gbuffer",
+            "terrain_shadow",
+            "terrain_debug"
+        ]
+    );
     let entries: Vec<(&str, &str)> = TERRAIN_SHADER_VARIANTS
         .iter()
+        .filter(|set| set.name != "terrain_forward")
         .map(|set| (set.name, set.root_source))
         .collect();
     assert_eq!(

@@ -26,7 +26,8 @@
 // oversized rects (tall iso walls, trees) draw past their cell while the
 // CPU keeps painter's back-to-front order by base cell.
 //
-// Group 0 binding 0 = view-projection uniform (mat4x4, shared with sprite).
+// Group 0 binding 0 = view uniform (view-projection and colour scale, shared
+//                      with sprite).
 // Group 1 binding 0 = TilemapInfo uniform.
 // Group 1 binding 1 = visible-tile storage buffer (`array<vec2<u32>>`, length
 //                      depends on projection mode).
@@ -46,6 +47,9 @@
 
 struct ViewUniform {
     view_projection: mat4x4<f32>,
+    // Carries the authored colours into the output's scene-referred light,
+    // where its tone map's exposure returns them.
+    color_scale: f32,
 };
 
 struct TilemapInfo {
@@ -202,8 +206,16 @@ fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
     return select(srgb_hi, srgb_lo, c <= cutoff);
 }
 
+struct FragmentOutput {
+    @location(0) color: vec4<f32>,
+#ifdef LIT_TARGET
+    // The view-space normal the 2D lighting pass lights the tile with.
+    @location(1) normal: vec4<f32>,
+#endif
+}
+
 @fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+fn fs_main(in: VertexOutput) -> FragmentOutput {
     if (in.is_empty > 0.5) {
         discard;
     }
@@ -223,7 +235,12 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 #ifdef TARGET_NEEDS_SRGB_ENCODE
     let encoded = linear_to_srgb(sampled.rgb);
 #else
+#ifdef SCENE_REFERRED_TARGET
+    // A scene-referred target holds linear light, which a tone map resolves.
+    let encoded = sampled.rgb * view.color_scale;
+#else
     let encoded = sampled.rgb;
+#endif
 #endif
     // The tilemap pipeline blends premultiplied (`One, OneMinusSrcAlpha`), but
     // the atlas is straight (non-premultiplied) alpha. Premultiply here so a
@@ -232,5 +249,11 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // white to the destination, producing speckle along cutout/transition tile
     // edges. Premultiplication also makes partially-transparent edges composite
     // with a correct `over` operator.
-    return vec4<f32>(encoded * sampled.a, sampled.a);
+    var out: FragmentOutput;
+    out.color = vec4<f32>(encoded * sampled.a, sampled.a);
+#ifdef LIT_TARGET
+    // A tile is flat and faces the viewer, as a sprite without a normal map.
+    out.normal = vec4<f32>(0.0, 0.0, 1.0, 1.0);
+#endif
+    return out;
 }

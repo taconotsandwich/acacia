@@ -32,6 +32,7 @@ use bytemuck::Zeroable;
 use glam::Vec3;
 
 use crate::components::Terrain3D;
+use crate::grid_mesh::rendered_base_resolution;
 use crate::pipeline::ViewUniform;
 use crate::render_resources::TerrainRenderResources;
 
@@ -101,7 +102,7 @@ pub fn prepare_terrain_grid_meshes_system(world: &mut World) {
     // would conflict on the world.
     let mut needed: Vec<u32> = Vec::new();
     world.query_each::<&Terrain3D, IncludeInactive, ()>(|(_, terrain)| {
-        let res = terrain.clipmap_base_resolution;
+        let res = rendered_base_resolution(terrain.clipmap_base_resolution);
         if !needed.contains(&res) {
             needed.push(res);
         }

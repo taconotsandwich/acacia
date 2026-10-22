@@ -138,7 +138,7 @@ fn shadow_cascades_are_fitted_and_uploaded_for_each_camera_output() {
     }
     app.world
         .resource_mut::<acacia_render::RenderOutputPreparers>()
-        .register(record_output_shadows);
+        .register(&[], record_output_shadows);
     app.run_frame(FrameExecution::UpdateAndRender);
 
     let outputs = app.world.resource::<OutputShadows>();

@@ -1,3 +1,5 @@
+use acacia_ecs::RenderLayers;
+
 use super::*;
 
 /// World UI and text share a layer after scene geometry. A pure 2D target
@@ -49,13 +51,30 @@ impl RenderFeature for UiWorldSpaceFeature {
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let target = self.target;
+        let native = graph.native_output_rect();
         let depth_attachment = self.depth_attachment;
         let ldr_format = ui_target_format(world, target);
 
         let plans = Arc::new(ui_frame_layer_plans(world));
+        // The canvases on a layer the camera sees, as for a mesh or a sprite.
+        // A canvas without `RenderLayers` sits on the default layer.
+        let culling_mask = world
+            .get_resource::<CurrentRenderCamera>()
+            .map_or(u32::MAX, |camera| camera.culling_mask);
         let entries = world
             .get_resource::<UiWorldSpaceDrawList>()
-            .map(|list| list.entries.clone())
+            .map(|list| {
+                list.entries
+                    .iter()
+                    .filter(|entry| {
+                        world
+                            .get_component::<RenderLayers>(entry.entity)
+                            .map_or(RenderLayers::DEFAULT, |layers| *layers)
+                            .intersects(culling_mask)
+                    })
+                    .cloned()
+                    .collect::<Vec<_>>()
+            })
             .unwrap_or_default();
         let Some(draw_list) = world.get_resource::<UiDrawList>() else {
             return;
@@ -114,11 +133,26 @@ impl RenderFeature for UiWorldSpaceFeature {
                     };
                     let mut viewports = HashMap::new();
                     acacia_render::collect_camera_viewports(world, &mut viewports);
-                    let viewport = current_view
+                    let (output_width, output_height) =
+                        render_target_size(res, acacia_render::FRAME_TARGET_GRAPH_OUTPUT)
+                            .unwrap_or((width, height));
+                    let camera = current_view
                         .entity
                         .and_then(|entity| viewports.get(&entity).copied())
-                        .unwrap_or_default()
-                        .pixel_rect(width, height);
+                        .map(|viewport| viewport.pixel_rect(output_width, output_height))
+                        .unwrap_or(acacia_render::CameraViewportPixels {
+                            x: native.0,
+                            y: native.1,
+                            width: native.2,
+                            height: native.3,
+                        });
+                    let intermediate = (target != acacia_render::FRAME_TARGET_GRAPH_OUTPUT)
+                        .then_some((width, height));
+                    let Some(viewport) =
+                        acacia_render::camera_pass_rect(camera, native, intermediate)
+                    else {
+                        return;
+                    };
                     let rect = [viewport.x, viewport.y, viewport.width, viewport.height];
 
                     let pass = ctx.pass();

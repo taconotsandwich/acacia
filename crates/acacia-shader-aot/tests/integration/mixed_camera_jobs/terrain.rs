@@ -1,15 +1,26 @@
 //! A terrain drawing into the image of a Camera3D.
 
-use acacia_app::App;
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_6};
+
+use acacia_app::{App, FrameExecution};
+use acacia_core::AssetId;
 use acacia_ecs::hierarchy::Parent;
-use acacia_gpu::GpuDevice;
-use acacia_render::RenderPipeline;
+use acacia_ecs::GlobalTransform3D;
+use acacia_gpu::{
+    GpuDevice, RenderTextureFormat, RenderTextureRegistry, TextureFormat, TextureStore,
+};
+use acacia_light3d::DirectionalLight3D;
+use acacia_material::{MaterialStore, PbrMaterial};
+use acacia_mesh::primitives::cube_mesh;
+use acacia_render::{FrameTargetDescriptor, FrameTargetKind, RenderPipeline};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_shader::ShaderVariantSet;
 use acacia_terrain::tile_loader::rebuild_derived_tile_data;
 use acacia_terrain::{
     HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainDebugSettings,
-    TerrainRenderPlugin, TerrainTile, TileData, TileState,
+    TerrainRenderPlugin, TerrainTile, TileData, TileState, MAX_BASE_RESOLUTION,
 };
-use glam::{UVec2, Vec2};
+use glam::{Quat, UVec2, Vec2, Vec3};
 
 use super::{
     check_same_under_4x, fill_green, glowing_blue, loaded, pixel, render, world_space_app, Extra,
@@ -26,11 +37,21 @@ const RESOLUTION: u32 = 4;
 /// tile centred under it. The camera sees the terrain on the rows below the
 /// middle one.
 pub(crate) const TERRAIN: Extra = Extra {
-    registries: &[("acacia-terrain3d", acacia_terrain::TERRAIN_SHADER_VARIANTS)],
-    setup: add_terrain,
+    registries: TERRAIN_REGISTRIES,
+    setup: |app| add_terrain(app, 64),
 };
 
-fn add_terrain(app: &mut App) {
+/// The [`TERRAIN`] with a clipmap base resolution past the largest one it
+/// renders with.
+const OVERSIZED_TERRAIN: Extra = Extra {
+    registries: TERRAIN_REGISTRIES,
+    setup: |app| add_terrain(app, 2 * MAX_BASE_RESOLUTION),
+};
+
+const TERRAIN_REGISTRIES: &[(&str, &[ShaderVariantSet])] =
+    &[("acacia-terrain3d", acacia_terrain::TERRAIN_SHADER_VARIANTS)];
+
+fn add_terrain(app: &mut App, clipmap_base_resolution: u32) {
     app.add_plugin(TerrainRenderPlugin);
     app.world.register_component::<Terrain3D>("Terrain3D");
     app.world.register_component::<TerrainTile>("TerrainTile");
@@ -71,7 +92,7 @@ fn add_terrain(app: &mut App) {
             tile_world_size: TILE_SIZE,
             world_origin_xz: Vec2::splat(-TILE_SIZE / 2.0),
             clipmap_levels: 1,
-            clipmap_base_resolution: 64,
+            clipmap_base_resolution,
             collision_resolution: 0,
             streaming_config: StreamingConfig::default(),
         },
@@ -92,17 +113,22 @@ fn add_terrain(app: &mut App) {
     app.world.add_component(tile_entity, Parent(terrain));
 }
 
-/// The image the camera of a [`world_space_app`] with the [`TERRAIN`] draws
+/// The image the camera of a [`world_space_app`] with the `terrain` draws
 /// with the terrain's LOD overlay on and its G-buffer pass off, over a
 /// target filled with green.
-fn overlay_image(gpu: &GpuDevice) -> Vec<u8> {
-    let (mut app, target, _, _) = world_space_app(gpu, 1, glowing_blue(), TERRAIN);
+fn overlay_image(gpu: &GpuDevice, terrain: Extra) -> Vec<u8> {
+    let (mut app, target, _, _) = world_space_app(gpu, 1, glowing_blue(), terrain);
+    show_lod_overlay_only(&mut app);
+    fill_green(&app, &target, gpu);
+    render(&mut app, &target, gpu)
+}
+
+/// Turns the terrain's LOD overlay on and its G-buffer pass off.
+fn show_lod_overlay_only(app: &mut App) {
     app.world.resource_mut::<TerrainDebugSettings>().lod_overlay = true;
     app.world
         .resource_mut::<RenderPipeline>()
         .set_feature_enabled("acacia::terrain_gbuffer", false);
-    fill_green(&app, &target, gpu);
-    render(&mut app, &target, gpu)
 }
 
 #[test]
@@ -110,7 +136,7 @@ fn the_terrain_lod_overlay_draws_over_the_image_of_the_camera() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let pixels = overlay_image(&gpu);
+    let pixels = overlay_image(&gpu, TERRAIN);
     // The middle row, where the camera sees no terrain.
     let got = [8, 24, 40].map(|x| pixel(&pixels, x));
     let want = [Pixel::Reddish, Pixel::Bluish, Pixel::ToneMappedWhite];
@@ -120,16 +146,86 @@ fn the_terrain_lod_overlay_draws_over_the_image_of_the_camera() {
     );
 }
 
-#[test]
-fn a_terrain_draws_its_lod_overlay() {
+/// The pixel in the middle of a row well below the middle one, where the
+/// camera of a [`world_space_app`] sees the terrain.
+fn below_middle(pixels: &[u8]) -> [u8; 4] {
+    let start = ((56 * SIZE + SIZE / 2) * 4) as usize;
+    pixels[start..start + 4].try_into().unwrap()
+}
+
+/// Checks the camera sees the finest band of the `terrain`'s LOD overlay on
+/// the terrain below it.
+fn check_lod_overlay(terrain: Extra) {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let pixels = overlay_image(&gpu);
-    // The middle of a row well below the middle one.
-    let start = ((56 * SIZE + SIZE / 2) * 4) as usize;
-    let got: [u8; 4] = pixels[start..start + 4].try_into().unwrap();
+    let got = below_middle(&overlay_image(&gpu, terrain));
     // The finest band of the overlay, in the target's sRGB.
+    let want = Pixel::Is([249, 149, 149, 255]);
+    assert!(want.matches(got), "got {got:?}, want {want:?}");
+}
+
+#[test]
+fn a_terrain_draws_its_lod_overlay() {
+    check_lod_overlay(TERRAIN);
+}
+
+#[test]
+fn a_terrain_past_the_largest_base_resolution_draws_at_the_largest() {
+    check_lod_overlay(OVERSIZED_TERRAIN);
+}
+
+#[test]
+fn the_terrain_lod_overlay_draws_into_a_render_texture_of_another_format() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, _, camera3d, _) = world_space_app(&gpu, 1, glowing_blue(), TERRAIN);
+    show_lod_overlay_only(&mut app);
+    // A window in BGRA, as a swapchain often is, and the camera drawing into
+    // an RGBA render texture instead.
+    let window = FrameTargetDescriptor::new(
+        FrameTargetKind::Swapchain,
+        "bgra_window",
+        SIZE,
+        SIZE,
+        TextureFormat::Bgra8UnormSrgb,
+    )
+    .create(&gpu, app.world.resource_mut::<TextureStore>());
+    app.add_resource(window);
+    let mut render_textures = RenderTextureRegistry::new();
+    let render_texture = render_textures
+        .create_with_gpu(
+            SIZE,
+            SIZE,
+            RenderTextureFormat::Default,
+            &gpu,
+            app.world.resource_mut::<TextureStore>(),
+        )
+        .expect("a render texture");
+    app.world.insert_resource(render_textures);
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .target_texture = render_texture.to_bits();
+
+    app.run_frame(FrameExecution::UpdateAndRender);
+
+    let texture = app
+        .world
+        .resource::<RenderTextureRegistry>()
+        .get(render_texture)
+        .and_then(|target| target.color_texture)
+        .expect("the render texture's colour target");
+    let textures = app.world.resource::<TextureStore>();
+    let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
+        &gpu,
+        textures.texture(texture).unwrap(),
+        SIZE,
+        SIZE,
+    ));
+    let got = below_middle(&pixels);
+    // The finest band of the overlay, in the texture's sRGB.
     let want = Pixel::Is([249, 149, 149, 255]);
     assert!(want.matches(got), "got {got:?}, want {want:?}");
 }
@@ -141,4 +237,152 @@ fn a_terrain_draws_into_the_g_buffer_the_same_under_4x_multisampling() {
     };
     let want = [Pixel::Reddish, Pixel::Bluish, Pixel::ToneMappedWhite];
     check_same_under_4x(&gpu, &glowing_blue(), &[], TERRAIN, want);
+}
+
+/// A flat PBR floor, its top where the [`TERRAIN`] lies, in the grey,
+/// roughness and metalness the terrain draws with no layers.
+const GREY_FLOOR: Extra = Extra {
+    registries: &[],
+    setup: add_grey_floor,
+};
+
+fn add_grey_floor(app: &mut App) {
+    let material = MaterialId(AssetId::new());
+    app.world.resource_mut::<MaterialStore>().insert(
+        material,
+        PbrMaterial {
+            base_color: [0.5, 0.5, 0.5, 1.0],
+            metallic: 0.0,
+            roughness: 0.5,
+            ..Default::default()
+        },
+    );
+    let floor = app.world.spawn();
+    app.world.add_component(
+        floor,
+        MeshFilter3D {
+            mesh: loaded(cube_mesh()),
+            lod_meshes: Vec::new(),
+        },
+    );
+    app.world.add_component(
+        floor,
+        MeshRenderer3D {
+            material,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(
+        floor,
+        GlobalTransform3D {
+            position: Vec3::new(0.0, -50.5, 0.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::new(TILE_SIZE, 1.0, TILE_SIZE),
+        },
+    );
+}
+
+/// The pixel [`below_middle`] the camera of a [`world_space_app`] with
+/// `extra` draws, lit by a directional light turned by `rotation` from
+/// shining along +z.
+fn lit_below_middle(gpu: &GpuDevice, extra: Extra, rotation: Quat) -> [u8; 4] {
+    lit_below_middle_on_path(gpu, extra, rotation, 2, 1)
+}
+
+fn lit_below_middle_on_path(
+    gpu: &GpuDevice,
+    extra: Extra,
+    rotation: Quat,
+    path: i64,
+    sample_count: u32,
+) -> [u8; 4] {
+    let (mut app, target, _, _) = world_space_app(gpu, sample_count, glowing_blue(), extra);
+    let config = acacia_render::config::PipelineConfig {
+        asset_type: Some("AcaciaRendererAsset3D".into()),
+        rendering_path: Some(path),
+        isometric_angle: None,
+        features: Vec::new(),
+    };
+    acacia_render::config::apply_authored_pipeline(&mut app.world, &config)
+        .expect("the terrain's authored renderer applies");
+    app.world
+        .register_component::<DirectionalLight3D>("DirectionalLight3D");
+    let sun = app.world.spawn();
+    app.world.add_component(sun, DirectionalLight3D::default());
+    app.world.add_component(
+        sun,
+        GlobalTransform3D {
+            position: Vec3::ZERO,
+            rotation,
+            scale: Vec3::ONE,
+        },
+    );
+    fill_green(&app, &target, gpu);
+    below_middle(&render(&mut app, &target, gpu))
+}
+
+/// A Camera3D on the deferred path draws the terrain it sees, lit with the
+/// meshes in the G-buffer.
+#[test]
+fn a_camera3d_draws_the_terrain_below_it_lit_by_the_deferred_path() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    // Shining straight down onto the terrain.
+    let got = lit_below_middle(&gpu, TERRAIN, Quat::from_rotation_x(FRAC_PI_2));
+    // The terrain's grey in the light, not the camera's red clear, nor that
+    // clear glowing through the terrain where it left the G-buffer's.
+    let [r, g, b, a] = got;
+    assert!(
+        r.abs_diff(g) <= 1 && g.abs_diff(b) <= 1 && a == 255 && r >= 64,
+        "got {got:?}, want a lit opaque grey"
+    );
+}
+
+/// The deferred path lights the terrain as it lights a mesh of the same
+/// surface in the same place, from above and from low across it.
+#[test]
+fn the_deferred_path_lights_the_terrain_as_a_mesh_of_its_surface() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for (rotation, light) in [
+        (FRAC_PI_2, "straight down"),
+        (FRAC_PI_6, "30 degrees above the horizon"),
+    ] {
+        let rotation = Quat::from_rotation_x(rotation);
+        let terrain = lit_below_middle(&gpu, TERRAIN, rotation);
+        let floor = lit_below_middle(&gpu, GREY_FLOOR, rotation);
+        assert!(
+            terrain.iter().zip(floor).all(|(t, f)| t.abs_diff(f) <= 2),
+            "lit {light}, got {terrain:?}, want the floor's {floor:?}"
+        );
+    }
+}
+
+#[test]
+fn a_forward_camera_lights_the_terrain_as_a_mesh_of_its_surface() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for path in [0, 1] {
+        for samples in [1, 4] {
+            for angle in [FRAC_PI_2, FRAC_PI_6] {
+                let rotation = Quat::from_rotation_x(angle);
+                let terrain = lit_below_middle_on_path(&gpu, TERRAIN, rotation, path, samples);
+                let floor = lit_below_middle_on_path(&gpu, GREY_FLOOR, rotation, path, samples);
+                assert!(
+                    floor[0].abs_diff(floor[1]) <= 1
+                        && floor[1].abs_diff(floor[2]) <= 1
+                        && floor[0] >= 64
+                        && floor[3] == 255,
+                    "path {path}, {samples} samples: want a lit grey floor, got {floor:?}"
+                );
+                assert!(
+                    terrain.iter().zip(floor).all(|(t, f)| t.abs_diff(f) <= 3),
+                    "path {path}, {samples} samples, angle {angle}: got {terrain:?}, want the forward floor's {floor:?}"
+                );
+            }
+        }
+    }
 }

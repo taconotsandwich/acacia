@@ -171,10 +171,15 @@ impl RenderFeature for TerrainDebugLodFeature {
         if !settings.lod_overlay || !graph.has_resource(FRAME_TARGET_GRAPH_OUTPUT) {
             return;
         }
+        // The format of the output this graph renders, which differs from
+        // the window's for a camera drawing into a render texture.
+        let Some(color_format) = acacia_render::graph_output_format(graph, world) else {
+            return;
+        };
         graph.add_pass(TERRAIN_DEBUG_LOD_PASS, |b| {
             // Over what the camera drew into its output before.
             b.write_to(FRAME_TARGET_GRAPH_OUTPUT);
-            b.set_execute_with_world(|ctx, world, res| {
+            b.set_execute_with_world(move |ctx, world, res| {
                 let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
                     return;
                 };
@@ -183,7 +188,7 @@ impl RenderFeature for TerrainDebugLodFeature {
                     world,
                     &resources,
                     res.gpu,
-                    TerrainPassKind::Debug,
+                    TerrainPassKind::Debug(color_format),
                     None,
                     None,
                 );

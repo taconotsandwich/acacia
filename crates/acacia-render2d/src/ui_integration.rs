@@ -1,46 +1,15 @@
-use std::collections::HashMap;
-
 use acacia_app::App;
-use acacia_render::CameraViewportProviders;
 use acacia_ui_paint::{ResolvedUiImage, UiImageResolveContext, UiImageResolvers};
 
-use crate::{Camera2D, Sprite, TextureAtlas};
-use acacia_ecs::Active;
+use crate::{Sprite, TextureAtlas};
 
 pub fn register_ui_integration(app: &mut App) {
-    if app
-        .world
-        .get_resource::<CameraViewportProviders>()
-        .is_none()
-    {
-        app.add_resource(CameraViewportProviders::new());
-    }
-    app.world
-        .resource_mut::<CameraViewportProviders>()
-        .register_viewport_provider(camera2d_ui_viewports_into);
-    app.world
-        .resource_mut::<CameraViewportProviders>()
-        .register_target_validator(is_camera2d_target);
-
     if app.world.get_resource::<UiImageResolvers>().is_none() {
         app.add_resource(UiImageResolvers::new());
     }
     app.world
         .resource_mut::<UiImageResolvers>()
         .register(resolve_sprite_ui_image);
-}
-
-pub fn camera2d_ui_viewports_into(
-    world: &acacia_ecs::World,
-    viewports: &mut HashMap<acacia_core::Entity, acacia_render::CameraViewport>,
-) {
-    world.query_each::<(acacia_core::Entity, &Camera2D), Active, ()>(|(entity, camera)| {
-        viewports.insert(entity, camera.viewport().sanitized());
-    });
-}
-
-pub fn is_camera2d_target(world: &acacia_ecs::World, target: acacia_core::Entity) -> bool {
-    world.get_component::<Camera2D>(target).is_some()
 }
 
 pub fn resolve_sprite_ui_image(context: &mut UiImageResolveContext<'_>) -> Option<ResolvedUiImage> {

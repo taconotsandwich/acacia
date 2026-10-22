@@ -81,6 +81,29 @@ public class DataAssetTests
         Assert.Throws<FormatException>(() => DataValueReader.ToStringArray(new List<object> { 1L }));
     }
 
+    [Theory]
+    [InlineData("Common", "Negative", "Large", HarvestedRarity.Common,
+        HarvestedSigned.Negative, HarvestedWide.Large)]
+    [InlineData("Epic", "Positive", "Small", HarvestedRarity.Epic,
+        HarvestedSigned.Positive, HarvestedWide.Small)]
+    public void Load_HarvestedEnumNames_BindsTheirDeclaredValues(
+        string rarity, string signed, string wide,
+        HarvestedRarity expectedRarity, HarvestedSigned expectedSigned,
+        HarvestedWide expectedWide)
+    {
+        DataBridge.ClearCache();
+        var id = AssetId.New();
+        var toml = "type = \"EnumDataAsset\"\n" +
+            $"rarity = \"{rarity}\"\nsigned = \"{signed}\"\nwide = \"{wide}\"\n";
+
+        Assert.Equal(0, DataBridge.CacheDataAsset(id, TestDataPayload.Encode(toml)));
+        var asset = Assert.IsType<EnumDataAsset>(DataBridge.GetCached(id));
+
+        Assert.Equal(expectedRarity, asset.rarity);
+        Assert.Equal(expectedSigned, asset.signed);
+        Assert.Equal(expectedWide, asset.wide);
+    }
+
     // ---- Nested [table] binding (finding #36) ----
 
     [Fact]
@@ -297,4 +320,15 @@ public class OreRule
 {
     public int block;
     public int veins;
+}
+
+public enum HarvestedRarity { Common = 4, Rare = 16, Epic = 64 }
+public enum HarvestedSigned : long { Negative = -9000000000, Positive = 9000000000 }
+public enum HarvestedWide : ulong { Small = 1, Large = 18000000000000000000 }
+
+public class EnumDataAsset : AcaciaData
+{
+    public HarvestedRarity rarity;
+    public HarvestedSigned signed;
+    public HarvestedWide wide;
 }

@@ -4,9 +4,9 @@
 //! [`SHADER_VARIANT_SETS`] so shader AOT tooling can compose, validate, and
 //! compile the packages without a GPU.
 //!
-//! Every module compiles exactly once, with no defines: the GPU kernels
-//! interpret each effect's encoded program at runtime instead of baking a
-//! variant per modifier set, so packed content never adds variants.
+//! Particle programs compile once without defines: the GPU kernels interpret
+//! each effect's encoded program at runtime, so packed content adds no variants.
+//! Output depth selects a copy or clear variant according to scene depth.
 //!
 //! | entry | runtime call site |
 //! |---|---|
@@ -119,6 +119,17 @@ pub const BILLBOARD: ShaderVariantSet = single(
     &[],
 );
 
+const OUTPUT_DEPTH: ShaderVariantSet = ShaderVariantSet {
+    name: "vfx_output_depth",
+    root_path: "vfx/output_depth.wgsl",
+    root_source: include_str!(concat!(env!("OUT_DIR"), "/shaders/vfx/output_depth.wgsl")),
+    includes: &[(
+        "fullscreen.wgsl",
+        include_str!(concat!(env!("OUT_DIR"), "/shaders/fullscreen.wgsl")),
+    )],
+    define_sets: &[&[], &["CLEAR_OUTPUT_DEPTH"]],
+};
+
 /// Every shader variant set this crate ships, for AOT composition/validation.
 pub const SHADER_VARIANT_SETS: &[ShaderVariantSet] = &[
     PARTICLE_SPAWN,
@@ -129,6 +140,7 @@ pub const SHADER_VARIANT_SETS: &[ShaderVariantSet] = &[
     PARTICLE_COLLISION,
     DRAW_GPU,
     BILLBOARD,
+    OUTPUT_DEPTH,
 ];
 
 #[cfg(test)]

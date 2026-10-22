@@ -60,120 +60,11 @@ struct SpritePipelineLayouts<'a> {
     atlas: &'a acacia_gpu::api::BindGroupLayout,
     #[cfg(feature = "lighting-2d")]
     normal: &'a acacia_gpu::api::BindGroupLayout,
+    #[cfg(feature = "lighting-2d")]
+    lighting: &'a acacia_gpu::api::BindGroupLayout,
 }
 
-impl SpritePipelines {
-    fn new(
-        gpu: &GpuDevice,
-        shaders: &ShaderLibrary,
-        layouts: SpritePipelineLayouts<'_>,
-        color_format: acacia_gpu::api::TextureFormat,
-        sample_count: u32,
-        depth_format: Option<acacia_gpu::api::TextureFormat>,
-        space: SpriteTargetSpace,
-    ) -> Result<Self, ShaderError> {
-        let pipeline = |shader: &acacia_gpu::api::ShaderModule,
-                        normal: Option<&acacia_gpu::api::BindGroupLayout>,
-                        alpha_mode: AlphaMode,
-                        lit: bool| {
-            create_sprite_pipeline(
-                gpu,
-                shader,
-                layouts.view,
-                layouts.atlas,
-                normal,
-                SpritePipelineDescriptor {
-                    color_format,
-                    sample_count,
-                    depth_format,
-                    alpha_mode,
-                    lit,
-                },
-            )
-        };
-        let shader_premul =
-            compile_sprite_shader(gpu, shaders, color_format, AlphaMode::Premultiplied, space)?;
-        let shader_straight =
-            compile_sprite_shader(gpu, shaders, color_format, AlphaMode::Straight, space)?;
-        #[cfg(feature = "lighting-2d")]
-        let shader_premul_lit =
-            compile_sprite_lit_shader(gpu, shaders, color_format, AlphaMode::Premultiplied)?;
-        #[cfg(feature = "lighting-2d")]
-        let shader_straight_lit =
-            compile_sprite_lit_shader(gpu, shaders, color_format, AlphaMode::Straight)?;
-        Ok(Self {
-            premul: pipeline(&shader_premul, None, AlphaMode::Premultiplied, false)?,
-            straight: pipeline(&shader_straight, None, AlphaMode::Straight, false)?,
-            #[cfg(feature = "lighting-2d")]
-            premul_lit: pipeline(
-                &shader_premul_lit,
-                Some(layouts.normal),
-                AlphaMode::Premultiplied,
-                true,
-            )?,
-            #[cfg(feature = "lighting-2d")]
-            straight_lit: pipeline(
-                &shader_straight_lit,
-                Some(layouts.normal),
-                AlphaMode::Straight,
-                true,
-            )?,
-            fill: create_sprite_fill_pipeline(
-                gpu,
-                &shader_premul,
-                color_format,
-                sample_count,
-                depth_format,
-                false,
-            )?,
-            #[cfg(feature = "lighting-2d")]
-            fill_lit: create_sprite_fill_pipeline(
-                gpu,
-                &shader_premul_lit,
-                color_format,
-                sample_count,
-                depth_format,
-                true,
-            )?,
-        })
-    }
-
-    /// Pick the (alpha-mode, lit?) render pipeline. The lit variants emit a
-    /// second `sprite_normal` color attachment and bind a normal-map at
-    /// group(2); see [`crate::pipeline::SpritePipelineDescriptor::lit`].
-    pub fn sprite(&self, alpha_mode: AlphaMode, lit: bool) -> &acacia_gpu::api::RenderPipeline {
-        #[cfg(feature = "lighting-2d")]
-        if lit {
-            return match alpha_mode {
-                AlphaMode::Premultiplied => &self.premul_lit,
-                AlphaMode::Straight => &self.straight_lit,
-            };
-        }
-        #[cfg(not(feature = "lighting-2d"))]
-        assert!(
-            !lit,
-            "lit sprite pipeline requires the acacia-light2d package"
-        );
-        match alpha_mode {
-            AlphaMode::Premultiplied => &self.premul,
-            AlphaMode::Straight => &self.straight,
-        }
-    }
-
-    /// The pipeline that fills a camera's viewport with the blend constant.
-    pub fn fill(&self, lit: bool) -> &acacia_gpu::api::RenderPipeline {
-        #[cfg(feature = "lighting-2d")]
-        if lit {
-            return &self.fill_lit;
-        }
-        #[cfg(not(feature = "lighting-2d"))]
-        assert!(
-            !lit,
-            "lit sprite pipeline requires the acacia-light2d package"
-        );
-        &self.fill
-    }
-}
+include!("render_resources/pipelines.rs");
 
 /// GPU resources shared across all sprite draws this frame. Cached once at
 /// startup (or first frame the GPU is available); reused every frame.
@@ -182,6 +73,8 @@ pub struct SpriteRenderResources {
     pub atlas_bgl: acacia_gpu::api::BindGroupLayout,
     #[cfg(feature = "lighting-2d")]
     pub normal_bgl: acacia_gpu::api::BindGroupLayout,
+    #[cfg(feature = "lighting-2d")]
+    pub(crate) lighting_bgl: acacia_gpu::api::BindGroupLayout,
     /// The pipelines for a single-sampled [`Self::color_format`] target with
     /// no depth.
     pipelines: SpritePipelines,
@@ -239,6 +132,8 @@ impl SpriteRenderResources {
         let atlas_bgl = atlas_bind_group_layout(gpu)?;
         #[cfg(feature = "lighting-2d")]
         let normal_bgl = normal_bind_group_layout(gpu)?;
+        #[cfg(feature = "lighting-2d")]
+        let lighting_bgl = crate::render_feature::world_lighting::layout(gpu)?;
         let pipelines = SpritePipelines::new(
             gpu,
             shaders,
@@ -247,6 +142,8 @@ impl SpriteRenderResources {
                 atlas: &atlas_bgl,
                 #[cfg(feature = "lighting-2d")]
                 normal: &normal_bgl,
+                #[cfg(feature = "lighting-2d")]
+                lighting: &lighting_bgl,
             },
             color_format,
             1,
@@ -282,6 +179,8 @@ impl SpriteRenderResources {
             atlas_bgl,
             #[cfg(feature = "lighting-2d")]
             normal_bgl,
+            #[cfg(feature = "lighting-2d")]
+            lighting_bgl,
             pipelines,
             other_targets: Mutex::new(HashMap::new()),
             quad_vertex_buffer,
@@ -390,6 +289,8 @@ impl SpriteRenderResources {
             atlas: &self.atlas_bgl,
             #[cfg(feature = "lighting-2d")]
             normal: &self.normal_bgl,
+            #[cfg(feature = "lighting-2d")]
+            lighting: &self.lighting_bgl,
         };
         let pipelines = SpritePipelines::new(
             gpu,

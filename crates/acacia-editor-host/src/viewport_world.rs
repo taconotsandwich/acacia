@@ -14,6 +14,9 @@ mod navigation;
 mod pipeline;
 
 #[cfg(feature = "editor-package-acacia-rendering2d")]
+#[path = "viewport_world/composition.rs"]
+mod composition;
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 #[path = "viewport_world/render2d.rs"]
 mod render2d;
 #[path = "viewport_world/render3d.rs"]
@@ -42,6 +45,8 @@ pub use app::shared_test_gpu;
 #[cfg_attr(test, allow(unused_imports))]
 pub use authored_renderer::compile_project_renderer;
 pub use canonicalize::{canonicalize_node_file, canonicalize_project_node_file};
+#[cfg(feature = "editor-package-acacia-rendering2d")]
+pub(crate) use composition::{prepare_scene_renderer, select_project_composition};
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 pub use pipeline::place_camera2d_layer;
 #[cfg(feature = "editor-package-acacia-rendering2d")]

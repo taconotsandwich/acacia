@@ -10,9 +10,10 @@ use super::camera::{perspective_projection, RenderSurface, EDITOR_CAMERA_CLEAR_C
 use super::readback::{opaque_black, poll_readback, start_texture_readback};
 use super::{ViewportGpuState, ViewportRenderer};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum SurfaceUpdate {
     Rendered,
+    Failed(String),
     Unavailable,
     FrozenAfterDeviceLoss,
 }
@@ -34,6 +35,7 @@ impl ViewportRenderer {
         self.app.world.insert_resource(self.target.clone());
         match update {
             SurfaceUpdate::Rendered => Ok(()),
+            SurfaceUpdate::Failed(error) => Err(error),
             SurfaceUpdate::Unavailable => Err("viewport frame could not render".into()),
             SurfaceUpdate::FrozenAfterDeviceLoss => Err("viewport GPU device was lost".into()),
         }
@@ -88,6 +90,7 @@ impl ViewportRenderer {
             let ready_before_render = self.capture_assets_ready()?;
             match self.update_surface(surface, self.target.clone()) {
                 SurfaceUpdate::Rendered => {}
+                SurfaceUpdate::Failed(error) => return Err(error),
                 SurfaceUpdate::Unavailable => return Err("viewport frame could not render".into()),
                 SurfaceUpdate::FrozenAfterDeviceLoss => {
                     return Err("viewport GPU device was lost during capture".into());
@@ -192,6 +195,7 @@ impl ViewportRenderer {
             return SurfaceUpdate::FrozenAfterDeviceLoss;
         }
 
+        let direct = self.select_project_composition(surface);
         match surface {
             RenderSurface::Editor => {
                 self.prepare_editor_2d_view_for_render();
@@ -205,7 +209,7 @@ impl ViewportRenderer {
                 self.render_from_editor_camera_2d_alone(true);
                 self.app
                     .world
-                    .set_component_enabled::<Camera3D>(self.camera, true);
+                    .set_component_enabled::<Camera3D>(self.camera, !direct);
                 if let Some(camera) = self.app.world.get_component_mut::<Camera3D>(self.camera) {
                     camera.clear_mode = CameraClearMode::SolidColor;
                     camera.clear_color = clear_color;
@@ -262,7 +266,27 @@ impl ViewportRenderer {
         if self.gpu_state == ViewportGpuState::Unavailable {
             return SurfaceUpdate::Unavailable;
         }
+        let result = self
+            .app
+            .world
+            .get_resource::<FrameTarget>()
+            .ok_or_else(|| "viewport frame target is missing".to_string())
+            .and_then(|target| target.render_result());
+        if let Err(error) = result {
+            return SurfaceUpdate::Failed(error);
+        }
         SurfaceUpdate::Rendered
+    }
+
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    fn select_project_composition(&mut self, surface: RenderSurface) -> bool {
+        let enabled = matches!(surface, RenderSurface::Runtime) || self.editor_2d_view_requested();
+        crate::viewport_world::select_project_composition(&mut self.app, enabled)
+    }
+
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
+    fn select_project_composition(&mut self, _surface: RenderSurface) -> bool {
+        false
     }
 
     fn detect_device_loss(&mut self) -> bool {

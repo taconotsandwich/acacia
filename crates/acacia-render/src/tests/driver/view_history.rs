@@ -69,7 +69,7 @@ fn each_output_renders_with_the_history_of_its_own_camera_view() {
     world.insert_resource(crate::view_history::ViewHistoryStore::default());
     world.insert_resource(PreparedHistories::default());
     let mut preparers = RenderOutputPreparers::default();
-    preparers.register(record_view_history);
+    preparers.register(&[], record_view_history);
     world.insert_resource(preparers);
     let moved = |x: f32| glam::Mat4::from_translation(glam::Vec3::new(x, 0.0, 0.0));
     let split = |x: f32| {
@@ -123,7 +123,7 @@ fn changing_the_project_renderer_restarts_a_views_history() {
     world.insert_resource(crate::ViewHistoryStore::default());
     world.insert_resource(PreparedHistories::default());
     let mut preparers = RenderOutputPreparers::default();
-    preparers.register(record_view_history);
+    preparers.register(&[], record_view_history);
     world.insert_resource(preparers);
     let first = AssetId::from_stable_name("history.renderer.first");
     let second = AssetId::from_stable_name("history.renderer.second");

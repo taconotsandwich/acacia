@@ -10,6 +10,7 @@
 
 #import "gbuffer_material.wgsl"
 #import "gbuffer_lighting.wgsl"
+#import "forward_lighting.wgsl"
 
 @fragment
 fn fs_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> GBufferOutput {
@@ -39,17 +40,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> GBuff
     out.normal = vec4<f32>(surface.normal, surface.occlusion);
     out.metallic_roughness = vec2<f32>(surface.metallic, surface.roughness);
 
-    // Pack NDC depth [0,1] into the emissive alpha channel so the deferred
-    // lighting pass can reconstruct world position without needing a depth
-    // texture binding (Depth32Float cannot bind as Float { filterable }).
-    //
-    // In a fragment shader `@builtin(position)` is the framebuffer position:
-    // `.z` is already the NDC depth in [0,1] and `.w` is the interpolated
-    // `1/clip.w`. Dividing `.z` by `.w` therefore yields `z_ndc * clip.w`, not
-    // the depth, which corrupts world-position reconstruction (and breaks
-    // shadow sampling). The framebuffer `.z` is exactly the value we want.
-    let ndc_depth = in.clip_position.z;
-    out.emissive = vec4<f32>(surface.emissive, ndc_depth);
+    out.emissive = vec4<f32>(surface.emissive, 1.0);
 
     return out;
 }
@@ -72,12 +63,7 @@ fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     }
     alpha_discard(surface);
 
-    let view_dir = normalize(camera.camera_position - in.world_position);
-    var color = vec3<f32>(0.03) * surface.base_color.rgb * surface.occlusion;
-
-    for (var i = 0u; i < light_buffer.count; i = i + 1u) {
-        color = color + pbr_light(surface, light_buffer.lights[i], view_dir, in.world_position);
-    }
+    let color = pbr_forward_lighting(surface, in.world_position, camera.camera_position);
 
     // Authored emissive is display-referred, so it undoes the camera's
     // exposure as the deferred lighting pass does.

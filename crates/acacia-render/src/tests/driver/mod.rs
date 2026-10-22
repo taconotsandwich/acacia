@@ -289,7 +289,7 @@ fn each_output_is_prepared_for_its_camera_before_its_graph_is_built() {
     world.insert_resource(pipeline);
     world.insert_resource(PreparedCameras::default());
     let mut preparers = RenderOutputPreparers::default();
-    preparers.register(record_prepared_camera);
+    preparers.register(&[], record_prepared_camera);
     world.insert_resource(preparers);
     let mut graph = RenderGraph::new(64, 64);
     let target = frame_target();

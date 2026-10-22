@@ -23,13 +23,14 @@ fn plugin_registers_terrain_gpu_storage_component() {
 }
 
 #[test]
-fn plugin_registers_all_three_features_when_pipeline_present() {
+fn plugin_registers_all_render_features_when_pipeline_present() {
     let mut app = App::new();
     app.add_resource(RenderPipeline::new());
     app.add_plugin(TerrainRenderPlugin);
     let pipeline = app.world.get_resource::<RenderPipeline>().unwrap();
     let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|i| i.id).collect();
     for expected in [
+        "acacia::terrain_forward",
         "acacia::terrain_gbuffer",
         "acacia::terrain_shadow",
         "acacia::terrain_debug_lod",
@@ -39,7 +40,7 @@ fn plugin_registers_all_three_features_when_pipeline_present() {
             "TerrainRenderPlugin failed to register {expected}; got {ids:?}",
         );
     }
-    assert_eq!(pipeline.feature_count(), 3);
+    assert_eq!(pipeline.feature_count(), 4);
 }
 
 #[test]

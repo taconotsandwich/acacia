@@ -197,7 +197,7 @@ fn depth_exposure_compensation_ignores_unusable_multipliers() {
 }
 
 #[test]
-fn features_ignore_non_3d_views() {
+fn a_2d_view_draws_overlay_primitives_without_the_3d_depth_pass() {
     let mut world = World::new();
     world.insert_resource(world_view(RenderViewSpace::World2D));
     world.insert_resource(RenderTargetSettings::default());
@@ -215,9 +215,9 @@ fn features_ignore_non_3d_views() {
     let pass_count = graph.pass_count();
 
     ImmediateDepthFeature.build(&mut graph, &world);
-    ImmediateOverlayFeature.build(&mut graph, &world);
-
     assert_eq!(graph.pass_count(), pass_count);
+    ImmediateOverlayFeature.build(&mut graph, &world);
+    assert_eq!(graph.pass_count(), pass_count + 1);
 }
 
 #[test]

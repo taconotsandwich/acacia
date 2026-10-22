@@ -102,9 +102,10 @@ fn register_sprite_render_prep(app: &mut App) {
     if app.world.get_resource::<RenderOutputPreparers>().is_none() {
         app.add_resource(RenderOutputPreparers::default());
     }
-    app.world
-        .resource_mut::<RenderOutputPreparers>()
-        .register(prepare_render2d_output);
+    app.world.resource_mut::<RenderOutputPreparers>().register(
+        &["acacia::render2d", "acacia::world_sprites"],
+        prepare_render2d_output,
+    );
 }
 
 #[cfg(feature = "lighting-2d")]
