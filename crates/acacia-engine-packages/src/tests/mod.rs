@@ -1,4 +1,7 @@
-use std::{collections::BTreeSet, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
 use super::*;
 
@@ -13,7 +16,6 @@ const ACACIA_RUNTIME_CARGO_TOML: &str = include_str!("../../../acacia-runtime/Ca
 const ACACIA_SCRIPTING_CARGO_TOML: &str = include_str!("../../../acacia-script-cs/Cargo.toml");
 const ACACIA_SCRIPTING_FFI_CARGO_TOML: &str =
     include_str!("../../../acacia-scripting-ffi/Cargo.toml");
-const ACACIA_TERRAIN_CARGO_TOML: &str = include_str!("../../../acacia-terrain/Cargo.toml");
 const ACACIA_TILEMAP_CARGO_TOML: &str = include_str!("../../../acacia-tilemap/Cargo.toml");
 
 fn cargo_feature_names(manifest: &str) -> BTreeSet<String> {
