@@ -68,4 +68,12 @@ internal static partial class NativeMethods
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial StatusCode acacia_input_test_world_hold_keys(IntPtr namesPtr, int namesLen);
+
+    /// <summary>
+    /// Advance the test world's fixed clock one tick, as the scheduler does
+    /// before each fixed step. Input is not polled.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_input_test_world_step_fixed();
 }

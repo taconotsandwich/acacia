@@ -192,7 +192,8 @@ wire_enum! {
         ApplicationQuit = 14,
         ApplicationFocusGained = 15,
         ApplicationFocusLost = 16,
-        InvokeMethod = 17
+        InvokeMethod = 17,
+        InputFixedStep = 18
     }
     field = "dispatch control"
 }

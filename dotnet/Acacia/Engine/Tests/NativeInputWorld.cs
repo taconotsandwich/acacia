@@ -20,7 +20,9 @@ internal sealed class NativeInputWorld : IDisposable
         "acacia_input_test_world_declare_scheme",
         "acacia_input_test_world_advance_frame",
         "acacia_input_test_world_load_actions",
-        "acacia_input_test_world_hold_keys");
+        "acacia_input_test_world_hold_keys",
+        "acacia_input_test_world_step_fixed",
+        "acacia_input_fixed_reader_create");
 
     internal static NativeInputWorld Install()
     {
@@ -80,6 +82,15 @@ internal sealed class NativeInputWorld : IDisposable
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Input test key frame failed", status));
         }
+    }
+
+    /// <summary>Runs one fixed step: the fixed clock ticks, then every <c>FixedStep</c> handler runs.</summary>
+    internal void StepFixed()
+    {
+        StatusCode status = NativeMethods.acacia_input_test_world_step_fixed();
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Input test fixed step failed", status));
+        InputFixedStep.Dispatch();
     }
 
     internal void AdvanceFrame()

@@ -138,6 +138,33 @@ fn fixed_reader_ffi_uses_world_tick_and_size_queries_do_not_consume() {
     clear_world_ptr();
 }
 
+/// The tick is the one C# reads as `Time.FixedTickCount`: zero without a fixed
+/// clock, rather than a failed sample.
+#[test]
+fn fixed_reader_ffi_samples_tick_zero_without_a_fixed_clock() {
+    let (mut world, _) = setup_world_with_action("Jump");
+    let map = world.resource::<InputResource>().action_maps.maps["Test"].map_id;
+    set_world_ptr(&mut world);
+    let reader = acacia_input_fixed_reader_create(0, map.0);
+    assert_ne!(reader, 0);
+    let mut output = std::mem::MaybeUninit::<acacia_scripting_core::FfiFixedActionSample>::uninit();
+    let mut tick = u32::MAX;
+    assert_eq!(
+        u8_ffi_sample(
+            reader,
+            output.as_mut_ptr(),
+            1,
+            std::ptr::null_mut(),
+            0,
+            &mut tick
+        ),
+        (1, 0, 0)
+    );
+    assert_eq!(tick, 0);
+    assert_eq!(acacia_input_fixed_reader_release(reader), FfiBool::TRUE);
+    clear_world_ptr();
+}
+
 #[test]
 fn fixed_reader_ffi_preserves_custom_payloads_and_does_not_consume_small_buffers() {
     let (mut world, action) =

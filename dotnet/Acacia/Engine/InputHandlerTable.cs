@@ -35,6 +35,16 @@ internal abstract class InputHandler
     internal bool Removed;
 
     internal abstract Delegate Delegate { get; }
+
+    /// <summary>Called instead of running the handler while its owner is disabled.</summary>
+    internal virtual void OnSkipped()
+    {
+    }
+
+    /// <summary>Called once when the handler leaves the table.</summary>
+    internal virtual void OnRemoved()
+    {
+    }
 }
 
 /// <summary>Runs one handler with one event's arguments. A struct, so a dispatch allocates nothing.</summary>
@@ -46,11 +56,14 @@ internal interface IInputHandlerInvoker
 /// <summary>
 /// Every input handler of one <see cref="InputSession"/>, keyed by (user,
 /// source, event). The source is the action id for action events and 0 for
-/// events that have none. Ending the session drops the table.
+/// events that have none. Fixed-step handlers form one list of their own,
+/// so every step runs them in one order. Ending the session drops the table.
 /// </summary>
 internal sealed class InputHandlerTable
 {
     private readonly Dictionary<(int User, ulong Source, InputHandlerEvent Event), List<InputHandler>> _entries = new();
+
+    private readonly List<InputHandler> _steps = new();
 
     // How many action entries of each user have handlers, so a frame drains
     // only the users someone listens to.
@@ -76,6 +89,14 @@ internal sealed class InputHandlerTable
             if (kind != InputHandlerEvent.SchemeChanged)
                 _actionEntryCounts[user] = _actionEntryCounts.GetValueOrDefault(user) + 1;
         }
+        Insert(list, handler);
+    }
+
+    /// <summary>Adds a fixed-step handler, ordered as <see cref="Add"/> orders one event's handlers.</summary>
+    internal void AddStep(InputStepHandler handler) => Insert(_steps, handler);
+
+    private static void Insert(List<InputHandler> list, InputHandler handler)
+    {
         int index = list.Count;
         while (index > 0 && list[index - 1].Order > handler.Order)
             index--;
@@ -92,12 +113,24 @@ internal sealed class InputHandlerTable
         {
             if (!list[i].Delegate.Equals(handler))
                 continue;
-            list[i].Removed = true;
-            list.RemoveAt(i);
+            RemoveAt(list, i);
             break;
         }
         if (list.Count == 0)
             RemoveEntry(key);
+    }
+
+    /// <summary>Removes the last fixed-step subscription of <paramref name="handler"/> to <paramref name="user"/>'s map.</summary>
+    internal void RemoveStep(int user, ulong map, Delegate handler)
+    {
+        for (int i = _steps.Count - 1; i >= 0; i--)
+        {
+            var step = (InputStepHandler)_steps[i];
+            if (step.User != user || step.Map != map || !step.Delegate.Equals(handler))
+                continue;
+            RemoveAt(_steps, i);
+            return;
+        }
     }
 
     /// <summary>Drops every handler; a dispatch already running skips the rest.</summary>
@@ -106,9 +139,12 @@ internal sealed class InputHandlerTable
         foreach (List<InputHandler> list in _entries.Values)
         {
             foreach (InputHandler handler in list)
-                handler.Removed = true;
+                Retire(handler);
         }
+        foreach (InputHandler handler in _steps)
+            Retire(handler);
         _entries.Clear();
+        _steps.Clear();
         _actionEntryCounts.Clear();
     }
 
@@ -121,8 +157,22 @@ internal sealed class InputHandlerTable
     internal void Dispatch<TInvoker>(int user, ulong source, InputHandlerEvent kind, ref TInvoker invoker)
         where TInvoker : struct, IInputHandlerInvoker
     {
-        if (!_entries.TryGetValue((user, source, kind), out var list))
+        if (_entries.TryGetValue((user, source, kind), out var list))
+            Run(list, ref invoker);
+    }
+
+    /// <summary>Runs every fixed-step handler once, as <see cref="Dispatch"/> runs one event's.</summary>
+    internal void DispatchSteps()
+    {
+        if (_steps.Count == 0)
             return;
+        var invoker = new StepInvoker();
+        Run(_steps, ref invoker);
+    }
+
+    private void Run<TInvoker>(List<InputHandler> list, ref TInvoker invoker)
+        where TInvoker : struct, IInputHandlerInvoker
+    {
         int count = list.Count;
         InputHandler[] handlers = ArrayPool<InputHandler>.Shared.Rent(count);
         try
@@ -142,7 +192,10 @@ internal sealed class InputHandlerTable
                         continue;
                     }
                     if (!owner.IsLifecycleActive)
+                    {
+                        handler.OnSkipped();
                         continue;
+                    }
                 }
                 AcaciaScript? previous = AcaciaScript.Current;
                 AcaciaScript.Current = owner;
@@ -167,16 +220,11 @@ internal sealed class InputHandlerTable
         List<(int, ulong, InputHandlerEvent)>? emptied = null;
         foreach (var (key, list) in _entries)
         {
-            for (int i = list.Count - 1; i >= 0; i--)
-            {
-                if (!ReferenceEquals(list[i].Owner, owner))
-                    continue;
-                list[i].Removed = true;
-                list.RemoveAt(i);
-            }
+            RemoveOwned(list, owner);
             if (list.Count == 0)
                 (emptied ??= new()).Add(key);
         }
+        RemoveOwned(_steps, owner);
         if (emptied is not null)
         {
             foreach (var key in emptied)
@@ -185,6 +233,28 @@ internal sealed class InputHandlerTable
         WarningSink(
             $"Removed the input handlers of destroyed script '{owner.GetType().FullName}'. " +
             "Unsubscribe them in OnDestroy to drop them without this warning.");
+    }
+
+    private static void RemoveOwned(List<InputHandler> list, AcaciaScript owner)
+    {
+        for (int i = list.Count - 1; i >= 0; i--)
+        {
+            if (ReferenceEquals(list[i].Owner, owner))
+                RemoveAt(list, i);
+        }
+    }
+
+    private static void RemoveAt(List<InputHandler> list, int index)
+    {
+        InputHandler handler = list[index];
+        list.RemoveAt(index);
+        Retire(handler);
+    }
+
+    private static void Retire(InputHandler handler)
+    {
+        handler.Removed = true;
+        handler.OnRemoved();
     }
 
     private void RemoveEntry((int User, ulong Source, InputHandlerEvent Event) key)
@@ -197,5 +267,10 @@ internal sealed class InputHandlerTable
             _actionEntryCounts.Remove(key.User);
         else
             _actionEntryCounts[key.User] = remaining;
+    }
+
+    private struct StepInvoker : IInputHandlerInvoker
+    {
+        public void Invoke(InputHandler handler) => ((InputStepHandler)handler).Step();
     }
 }

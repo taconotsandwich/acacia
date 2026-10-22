@@ -189,7 +189,7 @@ public sealed class InputHandlerOwnershipTests
 
     /// Scripts held by GC handles and given lifecycle calls as the native
     /// dispatch would; disposing destroys the ones still alive.
-    private sealed class LiveScripts : IDisposable
+    internal sealed class LiveScripts : IDisposable
     {
         private readonly Dictionary<ulong, ulong> _entityBits = new();
         private ulong _nextEntityBits = 0x0000_0001_0000_7001;

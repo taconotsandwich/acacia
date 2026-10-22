@@ -48,6 +48,7 @@ fn retain_input_test_exports() {
     retain!(acacia_script_cs::ffi::input::acacia_input_test_world_inject_button);
     retain!(acacia_script_cs::ffi::input::acacia_input_test_world_install);
     retain!(acacia_script_cs::ffi::input::acacia_input_test_world_load_actions);
+    retain!(acacia_script_cs::ffi::input::acacia_input_test_world_step_fixed);
     retain!(acacia_script_cs::ffi::input::acacia_input_test_world_uninstall);
 }
 

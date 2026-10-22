@@ -546,3 +546,76 @@ fn action_events_run_after_the_poll_and_before_update() {
         1
     );
 }
+
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "acacia-input",
+    feature = "acacia-audio",
+    feature = "acacia-video"
+))]
+#[test]
+fn fixed_step_runs_before_fixed_update_on_every_step() {
+    const SCRIPT_NAME: &str = "ScriptTestAssembly.InputFixedStepScript";
+
+    let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
+    crate::retain_managed_pinvoke_exports();
+    let scripts_dir = build_managed_reference_scripts();
+    let field_map = acacia_scripting_core::field_map::load_named_field_map(scripts_dir.path())
+        .expect("load input fixture metadata");
+    let layout = field_map
+        .get_by_name(SCRIPT_NAME)
+        .expect("input fixed-step metadata")
+        .clone();
+
+    let mut app = acacia_app::App::new();
+    app.add_plugins(acacia_app::MinimalPlugins);
+    app.add_plugin(acacia_script_cs::ScriptingPlugin);
+    let mut input = jump_input();
+    let queue = acacia_input::injection::InputQueue::install(&mut input);
+    app.world.insert_resource(input);
+    app.add_plugin(acacia_input::InputPlugin);
+    app.world.insert_resource(field_map);
+    // Two fixed steps in every frame.
+    let clock = acacia_app::ControlledClock {
+        frame_delta_secs: 1.0 / 32.0,
+        fixed_delta_secs: Some(1.0 / 64.0),
+    };
+    clock.install(&mut app).expect("install controlled clock");
+    let registry = acacia_node::NodeComponentRegistry::new();
+    let load = acacia_node::load::load_node_file(
+        &mut app.world,
+        &registry,
+        &single_script_node_file(SCRIPT_NAME),
+    )
+    .expect("load input fixed-step script");
+    let entity = load.root_entities[0];
+    assert!(
+        crate::setup_managed_play(&mut app, scripts_dir.path()).expect("initialize managed play")
+    );
+    let read = |app: &acacia_app::App, field: &str| script_i32(&app.world, entity, &layout, field);
+
+    clock.advance(&mut app);
+    app.update();
+    // Awake subscribed before the first frame's two steps; Start runs in
+    // that frame's Update, so only the handler saw them.
+    assert_eq!(read(&app, "StepCount"), 2);
+    assert_eq!(read(&app, "FixedUpdateCount"), 0);
+
+    let mut pending = acacia_input::injection::PendingInput::default();
+    pending.queue_key("Space", true);
+    queue.queue(&pending, [0.0, 0.0]);
+    clock.advance(&mut app);
+    app.update();
+    // The press polled this frame reaches the first of its two steps only.
+    assert_eq!(read(&app, "StepCount"), 4);
+    assert_eq!(read(&app, "FixedUpdateCount"), 2);
+    assert_eq!(read(&app, "OutOfOrder"), 0);
+    assert_eq!(read(&app, "JumpPresses"), 1);
+    let tick = app.world.resource::<acacia_ecs::FixedTimestep>().tick_count;
+    assert_eq!(read(&app, "LastTick"), i32::try_from(tick).unwrap());
+
+    assert_eq!(
+        crate::teardown_managed_play(&mut app.world).expect("shutdown managed play"),
+        1
+    );
+}

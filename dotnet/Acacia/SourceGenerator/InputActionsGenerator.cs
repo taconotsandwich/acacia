@@ -55,6 +55,7 @@ namespace Acacia.SourceGenerator
                         hintName = ns + "." + typeName + "." + i + ".g.cs";
                     }
                     spc.AddSource(hintName, SourceText.From(BuildControls(asset, ns, typeName), Encoding.UTF8));
+                    ReportFixedStepDiagnostics(spc, asset);
                 }
             });
         }
@@ -365,6 +366,7 @@ namespace Acacia.SourceGenerator
                 string mapName = SanitizeIdentifier(kvp.Key);
                 string mapStruct = mapName + "Actions";
                 string mapKey = asset.MapKeys.TryGetValue(kvp.Key, out string? key) ? key : kvp.Key;
+                bool fixedStep = FixedStepBlocker(asset, mapName, kvp.Value) == null;
                 sb.AppendLine();
                 sb.AppendLine($"        public {mapStruct} {mapName} => new {mapStruct}(_user);");
                 sb.AppendLine();
@@ -385,7 +387,16 @@ namespace Acacia.SourceGenerator
                     sb.AppendLine($"            public InputAction<{managedType}> {propertyName} =>");
                     sb.AppendLine($"                HandleAccess<{managedType}>.Create(_user, 0x{actionId:X16}UL, \"{EscapeString(path)}\", {descriptor});");
                 }
+                if (fixedStep)
+                {
+                    ulong mapId = XxHash64.Hash(Encoding.UTF8.GetBytes(mapKey));
+                    EmitFixedStepEvent(sb, mapName, kvp.Key, mapId, mapKey, kvp.Value);
+                }
                 sb.AppendLine("        }");
+                if (fixedStep)
+                {
+                    EmitFixedStepFrame(sb, mapName, kvp.Value);
+                }
             }
 
             sb.AppendLine();

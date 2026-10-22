@@ -226,7 +226,8 @@ pub(crate) fn dispatch_lifecycle_controls(view: &PacketView<'_>) -> WireResult<(
             | ScriptDispatchControl::ApplicationFocusGained
             | ScriptDispatchControl::ApplicationFocusLost
             | ScriptDispatchControl::BindAttachment
-            | ScriptDispatchControl::InvokeMethod => None,
+            | ScriptDispatchControl::InvokeMethod
+            | ScriptDispatchControl::InputFixedStep => None,
         };
         let Some(hook) = hook else {
             continue;

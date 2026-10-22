@@ -194,7 +194,8 @@ internal static partial class ScriptPacketWire
         if (record.EntryCount > MaxPhaseEntries)
             throw new InvalidDataException("Dispatch control entry count exceeds the ABI limit.");
         bool emptyKind = record.Kind is ScriptDispatchControlKind.BeginFrame or
-            ScriptDispatchControlKind.EndFrame or ScriptDispatchControlKind.PumpEvents;
+            ScriptDispatchControlKind.EndFrame or ScriptDispatchControlKind.PumpEvents or
+            ScriptDispatchControlKind.InputFixedStep;
         bool entityDestroyedKind = record.Kind == ScriptDispatchControlKind.EntityDestroyed;
         bool lifecycleKind = record.Kind is ScriptDispatchControlKind.InvokeMethod or
             ScriptDispatchControlKind.BindAttachment or

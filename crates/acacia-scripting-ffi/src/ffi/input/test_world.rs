@@ -9,9 +9,9 @@ use acacia_scripting_core::ffi::access::{write_resource, write_world as with_wor
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{FfiActionPhase, StatusCode};
 
-/// Allocates a `World` holding a default `InputResource`, sets it as the
-/// calling thread's script world, and returns it as an opaque handle. Returns
-/// zero when a world is already set on this thread.
+/// Allocates a `World` holding a default `InputResource` and a fixed clock at
+/// tick zero, sets it as the calling thread's script world, and returns it as
+/// an opaque handle. Returns zero when a world is already set on this thread.
 ///
 /// For the managed test suite, which has no engine world of its own; pair
 /// every install with [`acacia_input_test_world_uninstall`].
@@ -19,6 +19,7 @@ use acacia_scripting_core::{FfiActionPhase, StatusCode};
 pub extern "C" fn acacia_input_test_world_install() -> u64 {
     let mut world = Box::new(World::new());
     world.insert_resource(InputResource::new());
+    world.insert_resource(acacia_ecs::FixedTimestep::new());
     let ptr = Box::into_raw(world);
     if !set_world_ptr(ptr) {
         drop(unsafe { Box::from_raw(ptr) });
@@ -226,6 +227,21 @@ pub unsafe extern "C" fn acacia_input_test_world_hold_keys(
     })
     .unwrap_or_else(|status| {
         set_last_error("input resource is unavailable");
+        status
+    })
+}
+
+/// Enters the test world's next fixed step: its fixed clock's tick advances
+/// by one, as the scheduler's does before each fixed iteration. Input is not
+/// polled, so the step sees only the frames already resolved.
+#[no_mangle]
+pub extern "C" fn acacia_input_test_world_step_fixed() -> StatusCode {
+    write_resource::<acacia_ecs::FixedTimestep, _>(|fixed| {
+        fixed.tick_count += 1;
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|status| {
+        set_last_error("fixed clock is unavailable");
         status
     })
 }

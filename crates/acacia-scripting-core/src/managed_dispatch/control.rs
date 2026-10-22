@@ -358,6 +358,7 @@ fn control_layout(
                 ScriptDispatchControl::BeginFrame
                     | ScriptDispatchControl::EndFrame
                     | ScriptDispatchControl::PumpEvents
+                    | ScriptDispatchControl::InputFixedStep
             ));
             (*kind, 0, 0, 0, 0, 0)
         }
