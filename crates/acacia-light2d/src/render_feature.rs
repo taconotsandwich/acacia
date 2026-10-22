@@ -13,8 +13,11 @@ use acacia_render::graph::RenderGraph;
 use acacia_render::RenderTargetSettings;
 
 use crate::components::LightViewport2D;
+
+mod resources;
 use crate::light_buffer::LightBuffer2D;
 use crate::shadow_pass::SHADOW_MAP_2D_NAME;
+use resources::build_draw_resources;
 
 /// Fullscreen pass that composites ambient and directional 2D lighting onto
 /// the sprite color buffer.
@@ -26,13 +29,15 @@ pub struct LightRenderFeature2D {
     /// Graph resource that receives the lit 2D color. In a 2D-only runtime this
     /// is the frame target; inside the composite pipeline this is `"ldr"`.
     pub target: std::borrow::Cow<'static, str>,
-    /// The camera viewport the pass reconstructs world positions from.
-    view: StreamedBuffer,
+    resources: std::sync::Arc<std::sync::Mutex<resources::LightPipelineCache>>,
 }
 
 impl Default for LightRenderFeature2D {
     fn default() -> Self {
-        Self::with_target(acacia_render::FRAME_TARGET_GRAPH_OUTPUT)
+        Self {
+            target: acacia_render::FRAME_TARGET_GRAPH_OUTPUT.into(),
+            resources: Default::default(),
+        }
     }
 }
 
@@ -44,7 +49,7 @@ impl LightRenderFeature2D {
     pub fn with_target(target: impl Into<std::borrow::Cow<'static, str>>) -> Self {
         Self {
             target: target.into(),
-            view: StreamedBuffer::new("light2d_view_uniform_buf", BufferUsages::UNIFORM),
+            resources: Default::default(),
         }
     }
 }
@@ -121,6 +126,7 @@ impl RenderFeature for LightRenderFeature2D {
             .zip(output_extent(graph, world))
             .map(|(viewport, (width, height))| viewport.uniform_over(width, height, native));
 
+        let resources = std::sync::Arc::clone(&self.resources);
         graph.add_pass("light2d", move |b| {
             b.read("sprite_color");
             b.read("sprite_normal");
@@ -210,6 +216,7 @@ impl RenderFeature for LightRenderFeature2D {
                     camera,
                     background,
                     format,
+                    &mut resources.lock().expect("light pipeline cache poisoned"),
                 ) else {
                     tracing::warn!("light2d: failed to build draw resources");
                     return;
@@ -266,168 +273,6 @@ fn light2d_defines(encode_output: bool) -> std::collections::BTreeSet<String> {
         defines.insert("TARGET_NEEDS_SRGB_ENCODE".to_string());
     }
     defines
-}
-
-struct LightDrawResources2D {
-    sprite_bind_group: acacia_gpu::api::BindGroup,
-    view_bind_group: acacia_gpu::api::BindGroup,
-    pipeline: acacia_gpu::api::RenderPipeline,
-}
-
-#[allow(clippy::too_many_arguments)]
-fn build_draw_resources(
-    gpu: &acacia_gpu::GpuDevice,
-    shader_package: &acacia_gpu::ShaderArtifactPackage,
-    light_layout: &acacia_gpu::api::BindGroupLayout,
-    color_view: &acacia_gpu::api::TextureView,
-    normal_view: &acacia_gpu::api::TextureView,
-    shadow_view: &acacia_gpu::api::TextureView,
-    camera: [f32; 4],
-    background: Option<acacia_gpu::api::Color>,
-    format: acacia_gpu::api::TextureFormat,
-) -> Result<LightDrawResources2D, acacia_gpu::GpuError> {
-    let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
-        label: Some("light2d_sprite_sampler"),
-        mag_filter: acacia_gpu::api::FilterMode::Nearest,
-        min_filter: acacia_gpu::api::FilterMode::Nearest,
-        ..Default::default()
-    })?;
-    let sprite_layout =
-        gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-            label: Some("light2d_sprite_bgl"),
-            entries: &[
-                texture_layout_entry(0, true),
-                acacia_gpu::api::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                    ty: acacia_gpu::api::BindingType::Sampler(
-                        acacia_gpu::api::SamplerBindingType::Filtering,
-                    ),
-                    count: None,
-                },
-                texture_layout_entry(2, true),
-                texture_layout_entry(3, false),
-            ],
-        })?;
-    let sprite_bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-        label: Some("light2d_sprite_bg"),
-        layout: &sprite_layout,
-        entries: &[
-            acacia_gpu::api::BindGroupEntry {
-                binding: 0,
-                resource: acacia_gpu::api::BindingResource::TextureView(color_view),
-            },
-            acacia_gpu::api::BindGroupEntry {
-                binding: 1,
-                resource: acacia_gpu::api::BindingResource::Sampler(&sampler),
-            },
-            acacia_gpu::api::BindGroupEntry {
-                binding: 2,
-                resource: acacia_gpu::api::BindingResource::TextureView(normal_view),
-            },
-            acacia_gpu::api::BindGroupEntry {
-                binding: 3,
-                resource: acacia_gpu::api::BindingResource::TextureView(shadow_view),
-            },
-        ],
-    })?;
-    let view_layout =
-        gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-            label: Some("light2d_view_uniform_bgl"),
-            entries: &[acacia_gpu::api::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                ty: acacia_gpu::api::BindingType::Buffer {
-                    ty: acacia_gpu::api::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            }],
-        })?;
-    let view_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
-        label: Some("light2d_view_uniform_buf"),
-        contents: bytemuck::bytes_of(&[
-            camera,
-            background.map_or([0.0; 4], |color| {
-                [
-                    color.r as f32,
-                    color.g as f32,
-                    color.b as f32,
-                    color.a as f32,
-                ]
-            }),
-        ]),
-        usage: acacia_gpu::api::BufferUsages::UNIFORM,
-    })?;
-    let view_bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-        label: Some("light2d_view_uniform_bg"),
-        layout: &view_layout,
-        entries: &[acacia_gpu::api::BindGroupEntry {
-            binding: 0,
-            resource: view_buffer.as_entire_binding(),
-        }],
-    })?;
-    let layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-        label: Some("light2d_pipeline_layout"),
-        bind_group_layouts: &[Some(&sprite_layout), Some(light_layout), Some(&view_layout)],
-        immediate_size: 0,
-    })?;
-    let shader = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-        label: Some("light2d_shader"),
-        package: shader_package,
-    })?;
-    let pipeline = gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
-        label: Some("light2d_pipeline"),
-        layout: Some(&layout),
-        vertex: acacia_gpu::api::VertexState {
-            module: &shader,
-            entry_point: Some("vs_main"),
-            buffers: &[],
-            compilation_options: Default::default(),
-        },
-        primitive: acacia_gpu::api::PrimitiveState {
-            topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
-            ..Default::default()
-        },
-        depth_stencil: None,
-        multisample: acacia_gpu::api::MultisampleState::default(),
-        fragment: Some(acacia_gpu::api::FragmentState {
-            module: &shader,
-            entry_point: Some("fs_main"),
-            targets: &[Some(acacia_gpu::api::ColorTargetState {
-                format,
-                // A clearing camera replaces its view with the lit sprites
-                // over its unlit background. A loading camera composites
-                // only its sprites over the previous output.
-                blend: background
-                    .is_none()
-                    .then_some(acacia_gpu::api::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-                write_mask: acacia_gpu::api::ColorWrites::ALL,
-            })],
-            compilation_options: Default::default(),
-        }),
-        multiview_mask: None,
-        cache: None,
-    })?;
-    Ok(LightDrawResources2D {
-        sprite_bind_group,
-        view_bind_group,
-        pipeline,
-    })
-}
-
-fn texture_layout_entry(binding: u32, filterable: bool) -> acacia_gpu::api::BindGroupLayoutEntry {
-    acacia_gpu::api::BindGroupLayoutEntry {
-        binding,
-        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-        ty: acacia_gpu::api::BindingType::Texture {
-            sample_type: acacia_gpu::api::TextureSampleType::Float { filterable },
-            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
-            multisampled: false,
-        },
-        count: None,
-    }
 }
 
 #[cfg(test)]

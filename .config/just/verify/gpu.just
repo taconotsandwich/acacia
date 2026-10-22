@@ -522,3 +522,11 @@ gpu-host-play-cpu: import-fixture-worker
 [env("LP_NUM_THREADS", "0")]
 gpu-render-frame-outcomes:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-editor-runtime --lib full::offscreen_render::tests::render_errors:: -- --test-threads=1
+
+[group("gpu"), group("general")]
+[metadata("id=gpu.light-draw-resources", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-light-draw-resources:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-light2d --lib render_feature::tests::resources:: -- --test-threads=1
