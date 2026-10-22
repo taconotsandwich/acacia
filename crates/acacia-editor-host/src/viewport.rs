@@ -242,8 +242,11 @@ pub struct ViewportRenderer {
     /// world.
     extension_gizmos: Vec<crate::viewport_contract::GizmoLine>,
     extension_gizmo_points: Vec<crate::viewport_contract::GizmoPoint>,
-    /// The world lines the active editor tool drew for the next frames.
-    tool_lines: Vec<crate::viewport_contract::GizmoLine>,
+    /// The shapes the active editor tool drew for the next frames.
+    tool_shapes: Vec<crate::viewport_contract::ToolShape>,
+    /// The imported meshes tools drew, read on first use; `None` when the
+    /// import store has none under that id.
+    tool_meshes: HashMap<acacia_core::AssetId, Option<tool_overlay::ToolMesh>>,
     /// Made on the first frame presented as a texture.
     presentation: Option<texture_presentation::TexturePresentation>,
     scale_factor: f64,

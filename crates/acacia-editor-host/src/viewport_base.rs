@@ -16,8 +16,8 @@ use acacia_profiler::ProfilerSnapshot;
 use glam::Vec3;
 
 use crate::viewport_contract::{
-    GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, TransformValues, ViewportDebugStats,
-    ViewportViewMode,
+    GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ToolShape, ToolView,
+    TransformValues, ViewportDebugStats, ViewportViewMode,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
