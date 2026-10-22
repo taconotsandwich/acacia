@@ -121,26 +121,20 @@ fn run_mixed_workload(mode: TestRunMode) -> (Vec<String>, u32, Vec<String>) {
     }
     {
         let log = log.clone();
-        executor.add_exclusive_system_to_set(
-            "exclusive-a",
-            Box::new(move |world| {
-                log.lock()
-                    .unwrap()
-                    .push(format!("exclusive:{}", world.alive_count()));
-            }),
-        );
+        executor.add_exclusive_system_to_set("exclusive-a", move |world| {
+            log.lock()
+                .unwrap()
+                .push(format!("exclusive:{}", world.alive_count()));
+        });
     }
     {
         let log = log.clone();
-        executor.add_exclusive_system_to_set(
-            "exclusive-b",
-            Box::new(move |world| {
-                world.spawn();
-                log.lock()
-                    .unwrap()
-                    .push(format!("world:{}", world.alive_count()));
-            }),
-        );
+        executor.add_exclusive_system_to_set("exclusive-b", move |world| {
+            world.spawn();
+            log.lock()
+                .unwrap()
+                .push(format!("world:{}", world.alive_count()));
+        });
     }
     {
         let log = log.clone();
@@ -188,14 +182,39 @@ fn parallel_sequential_and_profiled_paths_have_identical_effects() {
     assert_eq!(parallel.1, 4);
     assert_eq!(parallel.1, sequential.1);
     assert_eq!(parallel.1, profiled.1);
+    // Native and exclusive nodes alike are timed under their closure's name.
     assert_eq!(profiled.2.len(), 5);
-    assert_eq!(
-        profiled
-            .2
-            .iter()
-            .filter(|name| name.as_str() == "WorldExclusive")
-            .count(),
-        2
+    assert!(profiled
+        .2
+        .iter()
+        .all(|name| name.ends_with("::run_mixed_workload::{{closure}}")));
+}
+
+#[cfg(feature = "std")]
+#[test]
+fn profiled_frame_names_exclusive_systems_by_their_function() {
+    use crate::{enable_profiling, take_frame_timings, Phase, Schedule};
+    fn named_exclusive_system(_world: &mut World) {}
+
+    enable_profiling(true);
+    let mut world = World::new();
+    let mut schedule = Schedule::new();
+    schedule.add_exclusive_system(Phase::Update, named_exclusive_system);
+    schedule.run_once(&mut world);
+    let names: Vec<String> = take_frame_timings()
+        .expect("a profiled frame records its timings")
+        .system_timings
+        .into_iter()
+        .filter(|timing| timing.phase == Phase::Update.as_str())
+        .map(|timing| timing.name)
+        .collect();
+    enable_profiling(false);
+
+    assert_eq!(names.len(), 1);
+    assert!(
+        names[0].ends_with("::named_exclusive_system"),
+        "exclusive system timing is named {:?}",
+        names[0]
     );
 }
 

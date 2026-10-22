@@ -47,15 +47,15 @@ fn exclusive_systems_honor_set_ordering() {
 
     {
         let log = log.clone();
-        executor.add_exclusive_system_to_set("C", Box::new(move |_| log.lock().unwrap().push("C")));
+        executor.add_exclusive_system_to_set("C", move |_| log.lock().unwrap().push("C"));
     }
     {
         let log = log.clone();
-        executor.add_exclusive_system_to_set("B", Box::new(move |_| log.lock().unwrap().push("B")));
+        executor.add_exclusive_system_to_set("B", move |_| log.lock().unwrap().push("B"));
     }
     {
         let log = log.clone();
-        executor.add_exclusive_system_to_set("A", Box::new(move |_| log.lock().unwrap().push("A")));
+        executor.add_exclusive_system_to_set("A", move |_| log.lock().unwrap().push("A"));
     }
 
     executor.configure_set_order("A", "B");
@@ -75,9 +75,9 @@ fn world_exclusive_defaults_to_phase_tail() {
     executor.add_system(Box::new(LoggingSystem::new("native-a", log.clone())));
     {
         let log = log.clone();
-        executor.add_exclusive_system(Box::new(move |_| {
+        executor.add_exclusive_system(move |_| {
             log.lock().unwrap().push("exclusive");
-        }));
+        });
     }
     executor.add_system(Box::new(LoggingSystem::new("native-b", log.clone())));
 
@@ -100,7 +100,7 @@ fn set_ordering_crosses_native_and_exclusive_nodes() {
     executor.add_system_to_set("C", Box::new(LoggingSystem::new("C", log.clone())));
     {
         let log = log.clone();
-        executor.add_exclusive_system_to_set("B", Box::new(move |_| log.lock().unwrap().push("B")));
+        executor.add_exclusive_system_to_set("B", move |_| log.lock().unwrap().push("B"));
     }
     executor.add_system_to_set("A", Box::new(LoggingSystem::new("A", log.clone())));
     executor.configure_set_order("A", "B");
@@ -125,16 +125,16 @@ fn world_exclusive_tail_flushes_all_declared_commands() {
     executor.add_system(Box::new(spawn.into_system()));
     {
         let observed = observed.clone();
-        executor.add_exclusive_system(Box::new(move |world| {
+        executor.add_exclusive_system(move |world| {
             observed.lock().unwrap().push(world.alive_count());
-        }));
+        });
     }
     executor.add_system(Box::new(spawn.into_system()));
     {
         let observed = observed.clone();
-        executor.add_exclusive_system(Box::new(move |world| {
+        executor.add_exclusive_system(move |world| {
             observed.lock().unwrap().push(world.alive_count());
-        }));
+        });
     }
 
     executor.initialize(&mut world);
@@ -153,7 +153,7 @@ fn mixed_kind_set_cycle_is_rejected_during_initialization() {
         "A",
         Box::new(LoggingSystem::new("A", Arc::new(Mutex::new(Vec::new())))),
     );
-    executor.add_exclusive_system_to_set("B", Box::new(|_| {}));
+    executor.add_exclusive_system_to_set("B", |_| {});
     executor.configure_set_order("A", "B");
     executor.configure_set_order("B", "A");
 
@@ -176,10 +176,9 @@ fn placements_and_access_modes_share_set_ordering() {
     );
     {
         let log = log.clone();
-        executor.add_exclusive_system_to_set(
-            "world-exclusive",
-            Box::new(move |_| log.lock().unwrap().push("exclusive")),
-        );
+        executor.add_exclusive_system_to_set("world-exclusive", move |_| {
+            log.lock().unwrap().push("exclusive")
+        });
     }
     executor.add_system_to_set(
         "worker-b",
@@ -210,12 +209,9 @@ fn explicitly_ordered_world_exclusive_observes_only_predecessor_commands() {
     executor.add_system_to_set("before", Box::new(spawn.into_system()));
     {
         let observed = observed.clone();
-        executor.add_exclusive_system_to_set(
-            "barrier",
-            Box::new(move |world| {
-                observed.lock().unwrap().push(world.alive_count());
-            }),
-        );
+        executor.add_exclusive_system_to_set("barrier", move |world| {
+            observed.lock().unwrap().push(world.alive_count());
+        });
     }
     executor.add_system_to_set("after", Box::new(spawn.into_system()));
     executor.configure_set_order("before", "barrier");

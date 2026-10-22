@@ -240,7 +240,7 @@ impl Schedule {
         system: impl FnMut(&mut World) + Send + 'static,
     ) -> &mut Self {
         let executor = self.phases.entry(phase).or_default();
-        executor.upsert_exclusive_system(key, set, Box::new(system));
+        executor.upsert_exclusive_system(key, set, system);
         self.initialized = false;
         self
     }
@@ -263,7 +263,7 @@ impl Schedule {
         system: impl FnMut(&mut World) + Send + 'static,
     ) -> &mut Self {
         let executor = self.phases.entry(phase).or_default();
-        executor.add_exclusive_system(Box::new(system));
+        executor.add_exclusive_system(system);
         self.initialized = false;
         self
     }
@@ -278,7 +278,7 @@ impl Schedule {
         system: impl FnMut(&mut World) + Send + 'static,
     ) -> &mut Self {
         let executor = self.phases.entry(phase).or_default();
-        executor.add_exclusive_system_to_set(set, Box::new(system));
+        executor.add_exclusive_system_to_set(set, system);
         self.initialized = false;
         self
     }
