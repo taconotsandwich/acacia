@@ -478,6 +478,7 @@ use event_processing::{apply_detected_scheme, detect_scheme};
 pub fn input_poll(
     mut input: acacia_ecs::system::param::ResMut<InputResource>,
     mut pending: acacia_ecs::system::param::ResMut<PendingInputProviders>,
+    cursor: Option<acacia_ecs::system::param::Res<crate::cursor::CursorState>>,
 ) {
     if !pending.0.is_empty() {
         for provider in pending.0.drain(..) {
@@ -486,6 +487,11 @@ pub fn input_poll(
     }
     if let Err(error) = input.poll_tick() {
         tracing::warn!(?error, "Input poll rejected malformed input");
+        return;
+    }
+    if let Some(cursor) = cursor.filter(|cursor| !cursor.dirty) {
+        input.raw_state.mouse.locked = cursor.lock_mode != crate::cursor::CursorLockMode::None;
+        input.raw_state.mouse.visible = cursor.visible;
     }
 }
 

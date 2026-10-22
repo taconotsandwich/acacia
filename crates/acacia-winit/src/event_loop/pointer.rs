@@ -96,13 +96,12 @@ impl AcaciaApp {
         if !self.windows.contains_key(&PRIMARY_WINDOW_ID) {
             return;
         }
-        let Some(commands) =
+        if let Some(commands) =
             acacia_window::take_input_cursor_request(&mut self.app.world, PRIMARY_WINDOW_ID)
-        else {
-            return;
-        };
-        for command in &commands {
-            self.apply_pointer_command(PRIMARY_WINDOW_ID, command);
+        {
+            for command in &commands {
+                self.apply_pointer_command(PRIMARY_WINDOW_ID, command);
+            }
         }
         acacia_window::report_input_cursor(&mut self.app.world);
     }

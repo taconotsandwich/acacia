@@ -482,3 +482,7 @@ impl Windows {
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]
 mod tests;
+
+#[cfg(all(test, feature = "input-injection"))]
+#[path = "tests/cursor_input.rs"]
+mod cursor_input_tests;

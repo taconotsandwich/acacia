@@ -207,3 +207,69 @@ fn raw_mouse_motion_accumulates_for_one_frame() {
     raw.begin_frame();
     assert_eq!(raw.mouse.delta, [0.0, 0.0]);
 }
+
+#[test]
+fn mouse_state_is_locked_after_the_lock_applies() {
+    let mut app = App::new();
+    app.add_resource(InputResource::new());
+    app.add_resource(PendingInputProviders::default());
+    let mut cursor = crate::cursor::CursorState::new();
+    cursor.lock_mode = crate::cursor::CursorLockMode::Locked;
+    cursor.visible = false;
+    app.add_resource(cursor);
+    app.add_system(Phase::EarlyUpdate, input_poll);
+    app.update();
+    {
+        let mouse = &app.world.resource::<InputResource>().raw_state.mouse;
+        assert!(mouse.locked);
+        assert!(!mouse.visible);
+    }
+    {
+        let cursor = app.world.resource_mut::<crate::cursor::CursorState>();
+        cursor.lock_mode = crate::cursor::CursorLockMode::None;
+        cursor.visible = true;
+    }
+    app.update();
+    {
+        let mouse = &app.world.resource::<InputResource>().raw_state.mouse;
+        assert!(!mouse.locked);
+        assert!(mouse.visible);
+    }
+    {
+        let cursor = app.world.resource_mut::<crate::cursor::CursorState>();
+        cursor.lock_mode = crate::cursor::CursorLockMode::Locked;
+        cursor.visible = false;
+        cursor.dirty = true;
+    }
+    app.update();
+    {
+        let mouse = &app.world.resource::<InputResource>().raw_state.mouse;
+        assert!(!mouse.locked);
+        assert!(mouse.visible);
+    }
+}
+
+#[test]
+fn rejected_poll_preserves_mouse_flags() {
+    let mut provider = MockProvider::new();
+    provider.enqueue(RawInputEvent {
+        device_id: DeviceId(7),
+        control_path: "Custom/Unregistered".to_string(),
+        value: ActionValue::custom(1, 1, [1, 2, 3, 4]),
+    });
+    let mut input = InputResource::new();
+    input.set_provider(Box::new(provider));
+    let mut app = App::new();
+    app.add_resource(input);
+    app.add_resource(PendingInputProviders::default());
+    let mut cursor = crate::cursor::CursorState::new();
+    cursor.lock_mode = crate::cursor::CursorLockMode::Locked;
+    cursor.visible = false;
+    app.add_resource(cursor);
+    app.add_system(Phase::EarlyUpdate, input_poll);
+    app.update();
+    let input = app.world.resource::<InputResource>();
+    assert_eq!(input.frame, 0);
+    assert!(!input.raw_state.mouse.locked);
+    assert!(input.raw_state.mouse.visible);
+}
