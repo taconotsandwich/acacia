@@ -65,9 +65,12 @@ macro_rules! physics_backend_core {
         collider: &Collider2D,
         props: Option<&ColliderProps2D>,
     ) {
-        let body_handle = match self.lookup_body(entity) {
-            Some(h) => h,
-            None => return,
+        let body_handle = self.lookup_body(entity).or_else(|| {
+            let collider = self.lookup_collider(entity)?;
+            self.collider_set.get(collider)?.parent()
+        });
+        let Some(body_handle) = body_handle else {
+            return;
         };
         self.remove_collider(entity);
         self.insert_own_collider(entity, body_handle, collider, props);

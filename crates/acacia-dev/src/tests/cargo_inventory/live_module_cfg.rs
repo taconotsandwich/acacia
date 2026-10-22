@@ -393,6 +393,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
             (
                 "acacia-terrain",
                 "integration",
+                "terrain2d_collider",
+                "+physics-2d",
+            ),
+            (
+                "acacia-terrain",
+                "integration",
                 "terrain2d_shaders",
                 "all(+shader-authoring,+terrain2d)",
             ),

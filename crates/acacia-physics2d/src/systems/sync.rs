@@ -87,7 +87,6 @@ type ChangedColliderQuery<'w> = Query<
     'w,
     (
         Entity,
-        &'static Rigidbody2D,
         &'static Collider2D,
         Option<&'static ColliderProps2D>,
     ),

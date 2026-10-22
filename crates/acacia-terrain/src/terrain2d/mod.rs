@@ -1,5 +1,7 @@
 //! Terrain2D: a spline shape with a tiled fill, edges and corners.
 
+#[cfg(feature = "physics-2d")]
+mod collider;
 mod component;
 mod corners;
 mod descriptor;
@@ -23,6 +25,8 @@ mod render_upload;
 #[cfg(feature = "shader-authoring")]
 mod shaders;
 
+#[cfg(feature = "physics-2d")]
+pub use collider::sync_terrain2d_collider_system;
 pub use component::{Terrain2D, TerrainError};
 pub use descriptor::register_terrain2d_descriptor;
 pub use mesh::{

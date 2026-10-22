@@ -13,6 +13,15 @@ pub struct TerrainPlugin2D;
 impl Plugin for TerrainPlugin2D {
     fn build(&self, app: &mut App) {
         app.world.register_component::<Terrain2D>("Terrain2D");
+        #[cfg(feature = "physics-2d")]
+        {
+            app.world
+                .register_component::<acacia_physics2d::Collider2D>("Collider2D");
+            app.world
+                .register_component::<super::collider::ShapeColliderWarning>(
+                    "ShapeColliderWarning",
+                );
+        }
         app.world
             .register_component::<ShapeMeshCache>("ShapeMeshCache");
         app.world
@@ -30,5 +39,7 @@ impl Plugin for TerrainPlugin2D {
             server.register_loader(ShapeProfileLoader);
         }
         app.add_exclusive_system(Phase::PreRender, rebuild_terrain2d_mesh_system);
+        #[cfg(feature = "physics-2d")]
+        app.add_exclusive_system(Phase::PreRender, super::sync_terrain2d_collider_system);
     }
 }
