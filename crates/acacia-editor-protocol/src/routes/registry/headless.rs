@@ -30,12 +30,12 @@ route_group! {
         api: "Acacia.Editor.Headless.DescribeRoutes",
         kind: Query,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Headless(HeadlessRoute::HeadlessDescribeRoutes)),
-        description: "Return descriptors for the complete canonical editor route registry.",
+        description: "Return descriptors for the complete canonical editor route registry, with its fingerprint.",
         arguments: [
         ],
-        result: "list<RouteSpecDescriptor>",
+        result: "object { fingerprint: string, routes: list<RouteSpecDescriptor> }",
         requirements: [],
         refresh: [],
-        notes: [],
+        notes: ["The fingerprint changes whenever any route is added, removed, renamed or changes its contract; compare it with an earlier one to notice a different registry."],
     }
 }

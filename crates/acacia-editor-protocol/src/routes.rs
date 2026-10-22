@@ -1,5 +1,6 @@
 mod live;
 mod registry;
+mod similar;
 
 use std::collections::BTreeMap;
 
@@ -11,6 +12,7 @@ pub use registry::{
     HeadlessRoute, HostRoute, InspectionRoute, JobsRoute, LauncherRoute, PackagesRoute, UndoRoute,
     WorldDocumentRoute, WorldRoute, ROUTE_GROUPS,
 };
+pub use similar::{closest_routes_hint, similar_routes};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RouteKind {
@@ -272,6 +274,25 @@ pub fn route_spec(api: &str) -> Option<&'static RouteSpec> {
 
 pub fn route_count() -> usize {
     ROUTE_GROUPS.iter().map(|group| group.len()).sum()
+}
+
+/// A digest of every route descriptor in registry order. It changes whenever a
+/// route is added, removed, renamed or changes its arguments, result or
+/// requirements, so a driver that holds route names or schemas from an earlier
+/// `DescribeRoutes` compares it to notice that the registry moved.
+pub fn registry_fingerprint() -> String {
+    // 64-bit FNV-1a over each descriptor's JSON: stable across builds and
+    // toolchains, unlike the standard library's hasher.
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for spec in route_specs() {
+        let descriptor =
+            serde_json::to_vec(&spec.descriptor()).expect("route descriptors are plain JSON");
+        for byte in descriptor.iter().chain(b"\n") {
+            hash ^= u64::from(*byte);
+            hash = hash.wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    format!("{hash:016x}")
 }
 
 pub fn build_scripts_result_value(

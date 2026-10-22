@@ -1,7 +1,9 @@
 //! The crate's one integration test binary.
 
+mod fingerprint;
 mod registry_architecture;
 mod registry_contract;
 mod route_kinds;
+mod similar_routes;
 mod wire;
 mod wire_ownership;
