@@ -361,6 +361,15 @@ impl TileData3D {
         }
     }
 
+    /// Take `data`'s bounds and cells, stamped past both revisions so every
+    /// consumer of either rebuilds.
+    pub(crate) fn replace_with(&mut self, data: &TileData3D) {
+        let revision = self.revision.max(data.revision);
+        *self = data.clone();
+        self.revision = revision;
+        self.touch_all();
+    }
+
     fn grown_bounds(&self, cell: IVec3) -> Result<BoundsInt, TilemapBoundsError3D> {
         self.bounds.encapsulate(cell).ok_or(TilemapBoundsError3D {
             bounds: self.bounds,

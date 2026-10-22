@@ -429,3 +429,5 @@ fn graph_remains_reserved_when_package_support_is_not_compiled() {
     );
     assert!(!Path::new(&context.output_path(context.asset_id())).exists());
 }
+
+mod tileset3d;

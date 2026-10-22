@@ -173,13 +173,13 @@ pub(super) fn material_instance_references(
     Ok(references)
 }
 
-fn is_nil_reference(reference: &str) -> bool {
+pub(super) fn is_nil_reference(reference: &str) -> bool {
     reference
         .parse::<AssetId>()
         .is_ok_and(|asset_id| asset_id == AssetId::NIL)
 }
 
-fn required_reference(
+pub(super) fn required_reference(
     value: &acacia_binary::Value,
     field: &str,
     kind: &str,
@@ -197,7 +197,7 @@ fn required_reference(
         })
 }
 
-fn resolve_import_reference(
+pub(super) fn resolve_import_reference(
     ctx: &ImportExecuteRequest,
     reference: &str,
     kind: &str,

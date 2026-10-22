@@ -39,6 +39,8 @@ const MATERIAL_INSTANCE_TYPE_NAME: &str = "acacia.material.materialinstance";
 const MATERIAL_INSTANCE_ACTION: &str = "resolved-shader-and-texture-references";
 const MATERIAL_SHADER_TYPE_NAME: &str = "acacia.material.materialshader";
 const MATERIAL_SHADER_ACTION: &str = "resolved-shader-reference";
+const TILESET_3D_TYPE_NAME: &str = "acacia.tilemap.tileset3d";
+const TILESET_3D_ACTION: &str = "resolved-mesh-material-and-preview-references";
 #[cfg(feature = "acacia-animation2d")]
 const ANIMATION_CLIP_2D_SCHEMA: &str = "acacia.animation_clip_2d";
 #[cfg(feature = "acacia-animation3d")]
@@ -372,6 +374,7 @@ impl Importer for AcaciaDataImporter {
             "acacia.animation3d.animationclip3d" => self.import_animation_clip_3d(ctx),
             MATERIAL_INSTANCE_TYPE_NAME => materials::import_material_instance(ctx),
             MATERIAL_SHADER_TYPE_NAME => materials::import_material_shader(ctx),
+            TILESET_3D_TYPE_NAME => tilesets3d::import_tileset3d(ctx),
             "Graph" => self.import_graph(ctx),
             type_name => bake_typed_acaciadata(ctx, type_name.to_string()),
         }
@@ -602,4 +605,5 @@ mod tests;
 
 mod analysis;
 mod materials;
+mod tilesets3d;
 mod typed;

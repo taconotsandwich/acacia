@@ -515,6 +515,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "+shader-authoring",
             ),
             (
+                "acacia-tilemap",
+                "integration",
+                "tilemap3d",
+                "all(+authoring,+tilemap3d)",
+            ),
+            (
                 "acacia-tween",
                 "integration",
                 "ffi",

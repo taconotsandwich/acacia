@@ -24,6 +24,7 @@ pub(super) fn analyze(
         MATERIAL_SHADER_TYPE_NAME => {
             format!("type:{MATERIAL_SHADER_TYPE_NAME}:{MATERIAL_SHADER_ACTION}")
         }
+        TILESET_3D_TYPE_NAME => format!("type:{TILESET_3D_TYPE_NAME}:{TILESET_3D_ACTION}"),
         other => format!("type:{other}"),
     };
     let mut analysis = ImportAnalysis::new(format!("{ACACIADATA_IMPORTER_ALGORITHM}|{selected}"))?;
@@ -53,6 +54,17 @@ pub(super) fn analyze(
                 ))
             })?;
             let references = materials::material_shader_references(&value, request.source_path())?;
+            analysis = analysis.with_resolved_asset_references(request, references)?;
+        }
+        TILESET_3D_TYPE_NAME => {
+            let text = fs::read_to_string(source)?;
+            let value = toml::from_str::<acacia_binary::Value>(&text).map_err(|error| {
+                AssetRegistryError::Import(format!(
+                    "failed to parse '{}': {error}",
+                    source.display()
+                ))
+            })?;
+            let references = tilesets3d::tileset3d_references(&value, request.source_path())?;
             analysis = analysis.with_resolved_asset_references(request, references)?;
         }
         #[cfg(feature = "acacia-animation2d")]

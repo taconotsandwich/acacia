@@ -5,18 +5,35 @@
 //! - [`TileCell3D`], [`Chunk3D`] and [`TileData3D`]: cells kept in
 //!   16x16x16 chunks, only where a cell was set, with bounds that grow
 //! - [`Tilemap3D`]: the component, with cell, local and world coordinates
+//! - [`Tileset3D`] and the [`TileData3D`] asset, their loaders, the node
+//!   descriptor and the hydration that copies the cells in
 
 mod cells;
 mod coordinates;
+mod hydration;
 mod orientation;
+mod plugin;
+mod serde;
+mod tile_data;
 mod tilemap;
+mod tileset;
+mod tileset_loader;
 
+pub use self::serde::register_tilemap3d_descriptor;
 pub use cells::{
     chunk_cell, chunk_key, local_index, Chunk3D, TileCell3D, TileData3D, TilemapBoundsError3D,
     CHUNK_SIZE,
 };
+pub use hydration::{hydrate_tilemap3d_cells_system, Tilemap3DHydrationState};
 pub use orientation::{CellAxis, CellOrientation};
+pub use plugin::{TilemapPlugin3D, HYDRATE_TILEMAP3D_SET};
+pub use tile_data::{TileData3DDecodeError, TileData3DLoader};
 pub use tilemap::{Tilemap3D, Tilemap3DSettingError};
+pub use tileset::{
+    StoredTileBox3D, StoredTileCollisionKind3D, StoredTileDef3D, StoredTilePart3D, StoredTileset3D,
+    TileBox3D, TileCollision3D, TileDef3D, TileNavigationSource, TilePart3D, Tileset3D,
+};
+pub use tileset_loader::Tileset3DLoader;
 
 #[cfg(test)]
 #[path = "../tests/tilemap3d/mod.rs"]
