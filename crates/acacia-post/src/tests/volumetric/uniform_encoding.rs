@@ -45,10 +45,15 @@ fn every_volumetric_upload_byte_matches_wgsl() {
             &[seed + 0.25, seed - 0.5, seed + 0.75, 1.0],
         );
         assert_eq!(params.encode(), expected);
+        assert_eq!(params.froxel.encode(), expected[..112]);
         let integrate = IntegrateParamsGpu {
             froxel: params.froxel,
+            pre_exposure: seed + 2.0,
         };
-        assert_eq!(integrate.encode(), expected[..112]);
+        let mut expected_integrate = [0; 128];
+        expected_integrate[..112].copy_from_slice(&expected[..112]);
+        layout::put_floats(&mut expected_integrate, 112, &[seed + 2.0]);
+        assert_eq!(integrate.encode(), expected_integrate);
         // A second upload must also clear the implicit 20..32 alignment gap.
         assert_eq!(params.encode(), expected);
     }
@@ -95,7 +100,10 @@ mod shader_tests {
             layout::Layout {
                 name: "IntegrateParams",
                 size: IntegrateParamsGpu::SHADER_SIZE.get(),
-                fields: vec![("froxel", IntegrateParamsGpu::METADATA.offset(0))],
+                fields: vec![
+                    ("froxel", IntegrateParamsGpu::METADATA.offset(0)),
+                    ("pre_exposure", IntegrateParamsGpu::METADATA.offset(1)),
+                ],
             },
         ]
     }

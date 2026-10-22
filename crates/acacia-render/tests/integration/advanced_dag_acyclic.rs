@@ -4,7 +4,8 @@
 //!
 //! - `ssao -> ssao_blur -> lighting`
 //! - `gpu_cull -> gbuffer`
-//! - `volumetric_scatter -> volumetric_integrate -> lighting`
+//! - `volumetric_scatter -> volumetric_integrate -> volumetric_apply`, with
+//!   `volumetric_apply` fogging `hdr` after `lighting`
 //! - `decals` after `gbuffer`
 //!
 //! compiles without cycle errors. Verified by building the full pass set
@@ -19,7 +20,32 @@
 //! `crates/acacia-material/tests/integration/advanced_graph.rs`.
 
 use acacia_gpu::TextureHandle;
-use acacia_render::{RenderGraph, RenderGraphError};
+use acacia_render::{RenderGraph, RenderGraphError, ResourceSizing};
+
+/// `volumetric_integrate`: froxel_grid -> the grid-sized volumetric_volume.
+fn volumetric_integrate(graph: &mut RenderGraph) {
+    graph.add_compute_pass("volumetric_integrate", |b| {
+        b.read_buffer("froxel_grid");
+        b.write_volume(
+            "volumetric_volume",
+            acacia_gpu::TextureFormat::Rgba16Float,
+            ResourceSizing::Fixed {
+                width: 160,
+                height: 90,
+            },
+            64,
+        );
+    });
+}
+
+/// `volumetric_apply`: fogs `hdr` by `depth` through volumetric_volume.
+fn volumetric_apply(graph: &mut RenderGraph) {
+    graph.add_pass("volumetric_apply", |b| {
+        b.read("depth");
+        b.read("volumetric_volume");
+        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
+    });
+}
 
 #[test]
 fn full_advanced_pass_set_compiles_without_cycle() {
@@ -104,24 +130,20 @@ fn full_advanced_pass_set_compiles_without_cycle() {
         );
     });
 
-    // volumetric_integrate -- froxel_grid -> volumetric_result.
-    graph.add_compute_pass("volumetric_integrate", |b| {
-        b.read_buffer("froxel_grid");
-        b.write_color("volumetric_result", acacia_gpu::TextureFormat::Rgba16Float);
-    });
+    volumetric_integrate(&mut graph);
 
-    // lighting -- consumes the deferred attachments, ao_blurred, and
-    // volumetric_result. This is the join point of all three dependency
-    // chains.
+    // lighting -- consumes the deferred attachments and ao_blurred.
     graph.add_pass("lighting", |b| {
         b.read("albedo");
         b.read("normal");
         b.read("metallic_roughness");
         b.read("emissive");
         b.read("ao_blurred");
-        b.read("volumetric_result");
         b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
     });
+
+    // The join point of the lit scene and the volumetric chain.
+    volumetric_apply(&mut graph);
 
     // tonemap + composite to wire `hdr` through to a swapchain output.
     graph.add_pass("tonemap", |b| {
@@ -210,19 +232,16 @@ fn full_pass_set_topological_order_respects_edges() {
             1024 * 1024,
         );
     });
-    graph.add_compute_pass("volumetric_integrate", |b| {
-        b.read_buffer("froxel_grid");
-        b.write_color("volumetric_result", acacia_gpu::TextureFormat::Rgba16Float);
-    });
+    volumetric_integrate(&mut graph);
     graph.add_pass("lighting", |b| {
         b.read("albedo");
         b.read("normal");
         b.read("metallic_roughness");
         b.read("emissive");
         b.read("ao_blurred");
-        b.read("volumetric_result");
         b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
     });
+    volumetric_apply(&mut graph);
     graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
     graph.add_pass("composite", |b| {
         b.read("hdr");
@@ -253,6 +272,7 @@ fn full_pass_set_topological_order_respects_edges() {
     assert!(pos("decals") < pos("lighting"));
     assert!(pos("light_cull") < pos("volumetric_scatter"));
     assert!(pos("volumetric_scatter") < pos("volumetric_integrate"));
-    assert!(pos("volumetric_integrate") < pos("lighting"));
-    assert!(pos("lighting") < pos("composite"));
+    assert!(pos("volumetric_integrate") < pos("volumetric_apply"));
+    assert!(pos("lighting") < pos("volumetric_apply"));
+    assert!(pos("volumetric_apply") < pos("composite"));
 }

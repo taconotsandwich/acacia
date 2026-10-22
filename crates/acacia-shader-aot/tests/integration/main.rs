@@ -23,6 +23,7 @@ mod ui_pixels;
 mod vfx_depth_collision;
 mod vfx_particles;
 mod vfx_particles_2d;
+mod volumetric_fog;
 
 mod capture_outputs;
 

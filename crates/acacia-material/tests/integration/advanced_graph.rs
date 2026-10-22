@@ -30,9 +30,10 @@ fn full_advanced_pipeline_compiles() {
     DepthCopyFeature.build(&mut graph, &world);
     SsaoFeature::new().build(&mut graph, &world);
     DecalFeature::new().build(&mut graph, &world);
-    VolumetricFeature::new().build(&mut graph, &world);
     DeferredLightingFeature.build(&mut graph, &world);
     SsrFeature::new().build(&mut graph, &world);
+    // Fog lands on the lit, reflected scene in `hdr`.
+    VolumetricFeature::new().build(&mut graph, &world);
     TonemapFeature::new().build(&mut graph, &world);
 
     graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
@@ -54,6 +55,7 @@ fn full_advanced_pipeline_compiles() {
         .iter()
         .position(|&n| n == "deferred_lighting")
         .unwrap();
+    let fog_pos = names.iter().position(|&n| n == "volumetric_apply").unwrap();
     let tonemap_pos = names.iter().position(|&n| n == "tonemap").unwrap();
     let composite_pos = names.iter().position(|&n| n == "composite").unwrap();
 
@@ -66,9 +68,10 @@ fn full_advanced_pipeline_compiles() {
     );
     assert!(decals_pos < lighting_pos, "decals before deferred_lighting");
     assert!(
-        lighting_pos < tonemap_pos,
-        "deferred_lighting before tonemap"
+        lighting_pos < fog_pos,
+        "deferred_lighting before volumetric_apply"
     );
+    assert!(fog_pos < tonemap_pos, "volumetric_apply before tonemap");
     assert!(tonemap_pos < composite_pos, "tonemap before composite");
 }
 
@@ -120,6 +123,7 @@ fn pipeline_without_volumetrics_eliminates_volumetric_passes() {
 
     assert!(!names.contains(&"volumetric_scatter"));
     assert!(!names.contains(&"volumetric_integrate"));
+    assert!(!names.contains(&"volumetric_apply"));
 }
 
 #[test]
@@ -134,9 +138,10 @@ fn render_graph_pass_order_snapshot() {
     DepthCopyFeature.build(&mut graph, &world);
     SsaoFeature::new().build(&mut graph, &world);
     DecalFeature::new().build(&mut graph, &world);
-    VolumetricFeature::new().build(&mut graph, &world);
     DeferredLightingFeature.build(&mut graph, &world);
     SsrFeature::new().build(&mut graph, &world);
+    // Fog lands on the lit, reflected scene in `hdr`.
+    VolumetricFeature::new().build(&mut graph, &world);
     TonemapFeature::new().build(&mut graph, &world);
 
     graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);

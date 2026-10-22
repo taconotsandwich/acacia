@@ -48,12 +48,6 @@ var<storage, read> light_buffer: LightBuffer3D;
 @group(0) @binding(6) var ao_sampler: sampler;
 #endif
 
-// Optional: Volumetric lighting - G-buffer inputs
-#ifdef HAS_VOLUMETRICS
-@group(0) @binding(7) var volumetric_texture: texture_2d<f32>;
-@group(0) @binding(8) var volumetric_sampler: sampler;
-#endif
-
 // Optional: Image-based lighting (IBL) - group 3
 //
 // `ibl_prefilter` is a mip-mapped specular cube; each mip is the
@@ -126,13 +120,7 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     // camera's exposure here, while the G-buffer already holds emissive in
     // nits × pre_exposure.
     let direct = shade_direct(surface, world_pos, view_dir);
-    var color = (ambient + direct) * camera.pre_exposure + surface.emissive;
-
-#ifdef HAS_VOLUMETRICS
-    let vol = textureSample(volumetric_texture, volumetric_sampler, in.uv);
-    // Inscattered light is additive, transmittance is multiplicative
-    color = color * (1.0 - vol.a) + vol.rgb * camera.pre_exposure;
-#endif
+    let color = (ambient + direct) * camera.pre_exposure + surface.emissive;
 
     return vec4<f32>(color, 1.0);
 }

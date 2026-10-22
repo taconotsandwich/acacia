@@ -1,11 +1,67 @@
 use super::*;
-use acacia_gpu::TextureHandle;
+use acacia_gpu::{BufferUsages, TextureFormat, TextureHandle};
 use acacia_render::debug::compiled_pass_names;
-use acacia_render::feature::PipelineSlot;
-use acacia_render::RenderGraphError;
+use acacia_render::feature::{PipelineSlot, RenderingPaths};
 use encase::ShaderSize;
 
 mod uniform_encoding;
+
+/// Inputs the feature reads, in the order a frame produces them.
+#[derive(Clone, Copy)]
+struct Inputs {
+    lights: bool,
+    hdr: bool,
+    depth: bool,
+}
+
+const ALL_INPUTS: Inputs = Inputs {
+    lights: true,
+    hdr: true,
+    depth: true,
+};
+
+fn scene_graph(inputs: Inputs) -> RenderGraph {
+    let mut graph = RenderGraph::new(1920, 1080);
+    if inputs.lights {
+        graph.add_compute_pass("light_cull", |b| {
+            b.write_buffer("light_buffer", BufferUsages::STORAGE, 65536);
+        });
+    }
+    if inputs.hdr || inputs.depth {
+        graph.add_pass("lighting", |b| {
+            if inputs.lights {
+                b.read_buffer("light_buffer");
+            }
+            if inputs.hdr {
+                b.write_color("hdr", TextureFormat::Rgba16Float);
+            }
+            if inputs.depth {
+                b.write_depth("depth", TextureFormat::Depth32Float);
+            }
+        });
+    }
+    graph
+}
+
+fn finish(graph: &mut RenderGraph) {
+    graph.add_pass("tonemap", |b| {
+        b.read("hdr");
+        b.write_color("final_out", TextureFormat::Rgba8Unorm);
+    });
+    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.add_pass("blit", |b| {
+        b.read("final_out");
+        b.write_to("swapchain");
+    });
+    graph.set_output("swapchain");
+}
+
+fn grid(x: u32, y: u32, z: u32) -> VolumetricFeature {
+    VolumetricFeature::with_config(VolumetricConfig {
+        grid_size: UVec3::new(x, y, z),
+        ..VolumetricConfig::default()
+    })
+}
 
 #[test]
 fn volumetric_id_and_name() {
@@ -16,112 +72,82 @@ fn volumetric_id_and_name() {
 }
 
 #[test]
-fn volumetric_requires_light_buffer() {
-    let feature = VolumetricFeature::new();
-    let requires = feature.requires();
-    assert_eq!(requires.len(), 1);
-    assert!(requires.contains(&PipelineSlot::Buffer("light_buffer".into())));
+fn volumetric_reads_the_lights_and_the_lit_scene() {
+    assert_eq!(
+        VolumetricFeature::new().requires(),
+        vec![
+            PipelineSlot::Buffer("light_buffer".into()),
+            PipelineSlot::Color("hdr".into()),
+            PipelineSlot::Depth("depth".into()),
+        ]
+    );
 }
 
 #[test]
-fn volumetric_produces_result() {
-    let feature = VolumetricFeature::new();
-    let produces = feature.produces();
-    assert_eq!(produces.len(), 1);
-    assert!(produces.contains(&PipelineSlot::Color("volumetric_result".into())));
+fn volumetric_writes_its_fog_into_hdr() {
+    assert_eq!(
+        VolumetricFeature::new().produces(),
+        vec![PipelineSlot::Color("hdr".into())]
+    );
 }
 
 #[test]
-fn volumetric_builds_two_compute_passes() {
-    let mut graph = RenderGraph::new(1920, 1080);
-    let world = World::new();
-
-    // Provide the light_buffer input.
-    graph.add_compute_pass("light_cull", |b| {
-        b.write_buffer("light_buffer", acacia_gpu::BufferUsages::STORAGE, 65536);
-    });
-
-    let before = graph.pass_count();
-    VolumetricFeature::new().build(&mut graph, &world);
-    assert_eq!(graph.pass_count(), before + 2);
+fn volumetric_runs_on_every_rendering_path() {
+    assert_eq!(
+        VolumetricFeature::new().rendering_paths(),
+        RenderingPaths::ALL
+    );
 }
 
 #[test]
-fn volumetric_both_passes_in_compiled_graph() {
-    let mut graph = RenderGraph::new(1920, 1080);
-    let world = World::new();
-
-    // Light culling produces the light buffer.
-    graph.add_compute_pass("light_cull", |b| {
-        b.write_buffer("light_buffer", acacia_gpu::BufferUsages::STORAGE, 65536);
-    });
-
-    // Volumetric feature.
-    VolumetricFeature::new().build(&mut graph, &world);
-
-    // Consumer that reads the volumetric result.
-    graph.add_pass("composite", |b| {
-        b.read("volumetric_result");
-        b.write_color("final_out", acacia_gpu::TextureFormat::Rgba8Unorm);
-    });
-
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
-    graph.add_pass("blit", |b| {
-        b.read("final_out");
-        b.write_to("swapchain");
-    });
-    graph.set_output("swapchain");
+fn volumetric_fogs_hdr_after_lighting_and_before_tonemap() {
+    let mut graph = scene_graph(ALL_INPUTS);
+    VolumetricFeature::new().build(&mut graph, &World::new());
+    finish(&mut graph);
 
     let compiled = graph.compile().expect("graph should compile");
     let names = compiled_pass_names(&graph, &compiled);
+    let at = |pass: &str| {
+        names
+            .iter()
+            .position(|&name| name == pass)
+            .unwrap_or_else(|| panic!("{pass} missing from {names:?}"))
+    };
     assert!(
-        names.contains(&"volumetric_scatter"),
-        "volumetric_scatter pass missing: {names:?}"
+        at("volumetric_scatter") < at("volumetric_integrate"),
+        "{names:?}"
     );
     assert!(
-        names.contains(&"volumetric_integrate"),
-        "volumetric_integrate pass missing: {names:?}"
+        at("volumetric_integrate") < at("volumetric_apply"),
+        "{names:?}"
     );
+    assert!(at("lighting") < at("volumetric_apply"), "{names:?}");
+    assert!(at("volumetric_apply") < at("tonemap"), "{names:?}");
 }
 
 #[test]
-fn volumetric_scatter_precedes_integrate() {
-    let mut graph = RenderGraph::new(1920, 1080);
-    let world = World::new();
+fn volumetric_builds_nothing_without_each_input() {
+    for missing in 0..3 {
+        let inputs = Inputs {
+            lights: missing != 0,
+            hdr: missing != 1,
+            depth: missing != 2,
+        };
+        let mut graph = scene_graph(inputs);
+        let before = graph.pass_count();
+        VolumetricFeature::new().build(&mut graph, &World::new());
+        assert_eq!(graph.pass_count(), before, "missing input {missing}");
+    }
+}
 
-    graph.add_compute_pass("light_cull", |b| {
-        b.write_buffer("light_buffer", acacia_gpu::BufferUsages::STORAGE, 65536);
-    });
-
-    VolumetricFeature::new().build(&mut graph, &world);
-
-    graph.add_pass("composite", |b| {
-        b.read("volumetric_result");
-        b.write_color("final_out", acacia_gpu::TextureFormat::Rgba8Unorm);
-    });
-
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
-    graph.add_pass("blit", |b| {
-        b.read("final_out");
-        b.write_to("swapchain");
-    });
-    graph.set_output("swapchain");
-
-    let compiled = graph.compile().expect("graph should compile");
-    let names = compiled_pass_names(&graph, &compiled);
-
-    let scatter_pos = names
-        .iter()
-        .position(|&n| n == "volumetric_scatter")
-        .expect("scatter pass missing");
-    let integrate_pos = names
-        .iter()
-        .position(|&n| n == "volumetric_integrate")
-        .expect("integrate pass missing");
-    assert!(
-        scatter_pos < integrate_pos,
-        "scatter ({scatter_pos}) must precede integrate ({integrate_pos})"
-    );
+#[test]
+fn volumetric_builds_nothing_for_an_empty_grid() {
+    for feature in [grid(0, 90, 64), grid(160, 0, 64), grid(160, 90, 0)] {
+        let mut graph = scene_graph(ALL_INPUTS);
+        let before = graph.pass_count();
+        feature.build(&mut graph, &World::new());
+        assert_eq!(graph.pass_count(), before);
+    }
 }
 
 #[test]
@@ -141,76 +167,10 @@ fn froxel_linear_index_computation() {
     // froxel_linear_index(vec3(x,y,z), vec3(w,h,d)) == z*w*h + y*w + x
     let w = 160u32;
     let h = 90u32;
-
-    // Origin: (0, 0, 0)
-    let origin = 0u32;
-    assert_eq!(origin, 0);
-
-    // (1, 0, 0)
-    let x1 = 1u32;
-    assert_eq!(x1, 1);
-
-    // (0, 1, 0)
-    assert_eq!(w, 160);
-
-    // (0, 0, 1)
-    assert_eq!(w * h, 14_400);
-
-    // Arbitrary: (5, 3, 2)
-    let x = 5u32;
-    let y = 3u32;
-    let z = 2u32;
+    let (x, y, z) = (5u32, 3u32, 2u32);
     let expected = z * w * h + y * w + x;
     assert_eq!(expected, 2 * 14_400 + 3 * 160 + 5);
     assert_eq!(expected, 29_285);
-}
-
-#[test]
-fn unconsumed_volumetric_result_is_rejected() {
-    let mut graph = RenderGraph::new(1920, 1080);
-    let world = World::new();
-
-    graph.add_compute_pass("light_cull", |b| {
-        b.write_buffer("light_buffer", acacia_gpu::BufferUsages::STORAGE, 65536);
-    });
-
-    VolumetricFeature::new().build(&mut graph, &world);
-
-    // No consumer of volumetric_result — build a separate output chain.
-    graph.add_pass("other_pass", |b| {
-        b.write_color("other_out", acacia_gpu::TextureFormat::Rgba8Unorm);
-    });
-
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
-    graph.add_pass("blit", |b| {
-        b.read("other_out");
-        b.write_to("swapchain");
-    });
-    graph.set_output("swapchain");
-
-    assert!(matches!(
-        graph.compile(),
-        Err(RenderGraphError::OrphanWriter { pass, resource })
-            if pass == "volumetric_integrate" && resource == "volumetric_result"
-    ));
-}
-
-#[test]
-fn zero_grid_size_still_builds() {
-    // The feature always builds with default grid constants. This test
-    // verifies the graph structure is valid even though the execute callback
-    // would log a warning at runtime for a zero-grid scenario.
-    let mut graph = RenderGraph::new(1920, 1080);
-    let world = World::new();
-
-    graph.add_compute_pass("light_cull", |b| {
-        b.write_buffer("light_buffer", acacia_gpu::BufferUsages::STORAGE, 65536);
-    });
-
-    VolumetricFeature::new().build(&mut graph, &world);
-
-    // Verify both passes were added.
-    assert!(graph.pass_count() >= 3); // light_cull + scatter + integrate
 }
 
 #[test]
@@ -220,7 +180,8 @@ fn gpu_uniform_layouts_match_wgsl() {
     assert_eq!(FroxelParamsGpu::SHADER_SIZE.get(), 112);
     // FroxelParams (112) + inv_view mat4x4 (64) + 4 trailing f32 (16) = 192
     assert_eq!(VolumetricParamsGpu::SHADER_SIZE.get(), 192);
-    assert_eq!(IntegrateParamsGpu::SHADER_SIZE.get(), 112);
+    // FroxelParams (112) + pre_exposure and 3 pad f32 (16) = 128
+    assert_eq!(IntegrateParamsGpu::SHADER_SIZE.get(), 128);
 }
 
 #[test]
@@ -244,20 +205,15 @@ fn cameras_without_fog_do_not_build_volumetric_passes() {
             pre_exposure: 1.0,
             capture: false,
         });
-        let mut graph = RenderGraph::new(32, 32);
-        graph.add_compute_pass("light_cull", |b| {
-            b.write_buffer("light_buffer", acacia_gpu::BufferUsages::STORAGE, 65536);
-        });
+        let mut graph = scene_graph(ALL_INPUTS);
         let before = graph.pass_count();
         VolumetricFeature::new().build(&mut graph, &world);
-        assert_eq!(
-            graph.pass_count(),
-            before
-                + if mask.contains(EnvironmentEffects::FOG) {
-                    2
-                } else {
-                    0
-                }
-        );
+        // Scatter, integrate and apply.
+        let fog_passes = if mask.contains(EnvironmentEffects::FOG) {
+            3
+        } else {
+            0
+        };
+        assert_eq!(graph.pass_count(), before + fog_passes);
     }
 }

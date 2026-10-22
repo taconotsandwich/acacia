@@ -40,14 +40,27 @@ pub(super) struct VolumetricParamsGpu {
 
 const _: () = assert!(VolumetricParamsGpu::SHADER_SIZE.get() == 192);
 
-/// GPU-side `IntegrateParams` matching `volumetric_integrate.wgsl`. Just a
-/// FroxelParams (112 bytes).
+/// GPU-side `IntegrateParams` matching `volumetric_integrate.wgsl`:
+/// FroxelParams (112) + `pre_exposure` f32 at 112, padded to 128 bytes.
+/// `pre_exposure` scales the integrated light into `hdr`'s pre-exposed units.
 #[derive(Clone, Copy, encase::ShaderType)]
 pub(super) struct IntegrateParamsGpu {
     pub(super) froxel: FroxelParamsGpu,
+    pub(super) pre_exposure: f32,
 }
 
-const _: () = assert!(IntegrateParamsGpu::SHADER_SIZE.get() == 112);
+const _: () = assert!(IntegrateParamsGpu::SHADER_SIZE.get() == 128);
+
+impl FroxelParamsGpu {
+    pub(super) fn encode(&self) -> [u8; Self::SHADER_SIZE.get() as usize] {
+        // Encase skips alignment gaps; clear them so uploads are deterministic.
+        let mut bytes = [0; Self::SHADER_SIZE.get() as usize];
+        encase::UniformBuffer::new(bytes.as_mut_slice())
+            .write(self)
+            .expect("fixed uniform buffer matches shader size");
+        bytes
+    }
+}
 
 impl VolumetricParamsGpu {
     pub(super) fn encode(&self) -> [u8; Self::SHADER_SIZE.get() as usize] {
