@@ -76,7 +76,8 @@ pub use settings::RenderPipelineSettings;
 pub use target_settings::RenderTargetSettings;
 pub use timestamp_frame::TimestampFrame;
 pub use view_history::{
-    end_view_history_frame, CurrentViewHistory, ViewHistoryStore, ViewKey, ViewShape, ViewTarget,
+    end_view_history_frame, CurrentViewHistory, ViewHistoryStore, ViewKey, ViewShape, ViewState,
+    ViewTarget,
 };
 
 #[cfg(test)]

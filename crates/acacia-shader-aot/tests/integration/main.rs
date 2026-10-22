@@ -1,5 +1,6 @@
 //! The crate's one integration test binary.
 
+mod auto_exposure;
 mod emission;
 mod frame_passes;
 mod frame_streaming;

@@ -134,6 +134,25 @@ impl HiZParamsGpu {
 
 #[cfg(feature = "post3d")]
 #[derive(Clone, Copy, encase::ShaderType)]
+pub(crate) struct ExposureHistogramParamsGpu {
+    pub(crate) grid: UVec2,
+    pub(crate) min_log2: f32,
+    pub(crate) log2_range: f32,
+}
+
+#[cfg(feature = "post3d")]
+impl ExposureHistogramParamsGpu {
+    pub(crate) fn encode(&self) -> [u8; Self::SHADER_SIZE.get() as usize] {
+        let mut bytes = [0; Self::SHADER_SIZE.get() as usize];
+        encase::UniformBuffer::new(bytes.as_mut_slice())
+            .write(self)
+            .expect("fixed uniform buffer matches shader size");
+        bytes
+    }
+}
+
+#[cfg(feature = "post3d")]
+#[derive(Clone, Copy, encase::ShaderType)]
 pub(crate) struct SsaoParamsGpu {
     pub(crate) inv_proj: Mat4,
     pub(crate) proj: Mat4,

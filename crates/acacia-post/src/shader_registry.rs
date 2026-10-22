@@ -8,10 +8,10 @@
 //! Four composition mechanisms exist in this crate and each is captured:
 //!
 //! * **Plain static modules** — fed verbatim (`anti_aliasing.rs`,
-//!   `color_grading.rs`, `depth_copy.rs`, `hiz.rs`, the composite blit of
-//!   `fullscreen.rs`, the temporal/blur/copy kernels of `ssao.rs`/
-//!   `ssao/resources.rs`, `ssr.rs`/`ssr/resources.rs`/`ssr/build.rs`, and the
-//!   volumetric cluster-params prepass).
+//!   `color_grading.rs`, `depth_copy.rs`, `exposure/gpu.rs`, `hiz.rs`, the
+//!   composite blit of `fullscreen.rs`, the temporal/blur/copy kernels of
+//!   `ssao.rs`/`ssao/resources.rs`, `ssr.rs`/`ssr/resources.rs`/
+//!   `ssr/build.rs`, and the volumetric cluster-params prepass).
 //! * **`#import`/`#ifdef` roots** — `volumetric/resources.rs` inlines
 //!   `constants.wgsl`/`froxel.wgsl` into the scatter and integrate kernels and
 //!   resolves the `CLUSTERED_LIGHTS` guard; declared with includes plus both
@@ -40,6 +40,10 @@ const ANTI_ALIASING: &str =
 const COLOR_GRADING: &str =
     include_str!(concat!(env!("OUT_DIR"), "/shaders/post/color_grading.wgsl"));
 const DEPTH_COPY: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/depth_copy.wgsl"));
+const EXPOSURE_HISTOGRAM: &str = include_str!(concat!(
+    env!("OUT_DIR"),
+    "/shaders/post/exposure_histogram.wgsl"
+));
 const HIZ_BUILD: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/hiz_build.wgsl"));
 const SSAO_BLUR: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssao_blur.wgsl"));
 const SSAO_TEMPORAL: &str =
@@ -147,6 +151,13 @@ const DEPTH_COPY_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "depth_copy",
     root_path: "shaders/post/depth_copy.wgsl",
     root_source: DEPTH_COPY,
+    includes: &[],
+    define_sets: &[&[]],
+};
+const EXPOSURE_HISTOGRAM_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "exposure_histogram",
+    root_path: "shaders/post/exposure_histogram.wgsl",
+    root_source: EXPOSURE_HISTOGRAM,
     includes: &[],
     define_sets: &[&[]],
 };
@@ -265,9 +276,10 @@ pub const SHARED_VARIANT_SETS: &[ShaderVariantSet] = &[
 ];
 
 /// The depth-consuming passes' shader surface, reachable only from a 3D render
-/// path: depth copy, HiZ, SSAO, SSR and volumetrics.
+/// path: depth copy, HiZ, SSAO, SSR, volumetrics and the exposure meter.
 pub const POST3D_VARIANT_SETS: &[ShaderVariantSet] = &[
     DEPTH_COPY_VARIANTS,
+    EXPOSURE_HISTOGRAM_VARIANTS,
     HIZ_BUILD_VARIANTS,
     SSAO_BLUR_VARIANTS,
     SSAO_TEMPORAL_VARIANTS,
@@ -291,6 +303,7 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
     FULLSCREEN_TONEMAP_VARIANTS,
     POST_COMPOSITE_VARIANTS,
     DEPTH_COPY_VARIANTS,
+    EXPOSURE_HISTOGRAM_VARIANTS,
     HIZ_BUILD_VARIANTS,
     SSAO_BLUR_VARIANTS,
     SSAO_TEMPORAL_VARIANTS,

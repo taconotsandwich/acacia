@@ -1,3 +1,5 @@
+use std::sync::atomic::{AtomicU32, Ordering};
+
 use glam::Vec3;
 
 use super::*;
@@ -174,4 +176,47 @@ fn a_kept_texture_reaches_only_the_next_frame_of_its_view() {
     let history = store.begin(view, shape(64, 64), None, &mut pool);
     assert_eq!(history.texture("history"), None);
     assert_eq!(history.frame_index(), 3);
+}
+
+#[test]
+fn a_views_state_outlasts_a_change_of_shape_and_goes_with_the_view() {
+    let mut store = ViewHistoryStore::default();
+    let mut pool = TexturePool::new();
+    let (view, other) = (camera_view(1, FRAME), camera_view(2, FRAME));
+    let count = |state: Option<&ViewState>| {
+        state
+            .and_then(ViewState::get::<AtomicU32>)
+            .map(|count| count.load(Ordering::Relaxed))
+    };
+
+    let history = store.begin(view, shape(64, 64), None, &mut pool);
+    history
+        .state()
+        .get_or_default::<AtomicU32>()
+        .fetch_add(1, Ordering::Relaxed);
+    history
+        .state()
+        .get_or_default::<AtomicU32>()
+        .fetch_add(1, Ordering::Relaxed);
+    let beside = store.begin(other, shape(64, 64), None, &mut pool);
+    assert_eq!(count(Some(beside.state())), None);
+    store.end_frame(&mut pool);
+
+    // A resize starts the view's history over and keeps its state; the view
+    // that did not render is forgotten with its state.
+    let resized = store.begin(view, shape(48, 64), None, &mut pool);
+    assert_eq!(resized.frame_index(), 0);
+    assert_eq!(count(Some(resized.state())), Some(2));
+    assert_eq!(count(store.state(&view)), Some(2));
+    store.end_frame(&mut pool);
+    assert_eq!(store.state(&other), None);
+    let held: Vec<_> = store
+        .states()
+        .map(|(&key, state)| (key, count(Some(state))))
+        .collect();
+    assert_eq!(held, vec![(view, Some(2))]);
+
+    store.end_frame(&mut pool);
+    let back = store.begin(view, shape(48, 64), None, &mut pool);
+    assert_eq!(count(Some(back.state())), None);
 }

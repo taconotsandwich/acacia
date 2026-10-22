@@ -1,6 +1,7 @@
 //! Post-processing effects: bloom, color grading, anti-aliasing, tone mapping
 //! and swapchain composite are dimension-neutral; depth copy, the HiZ pyramid,
-//! SSAO, SSR and volumetrics sit behind the `post3d` feature.
+//! SSAO, SSR, volumetrics and the exposure meter sit behind the `post3d`
+//! feature.
 
 pub mod anti_aliasing;
 mod authored_features;
@@ -9,6 +10,8 @@ pub mod color_grading;
 pub mod composite;
 #[cfg(feature = "post3d")]
 pub mod depth_copy;
+#[cfg(feature = "post3d")]
+pub mod exposure;
 pub mod fullscreen;
 #[cfg(feature = "post3d")]
 pub mod hiz;
@@ -41,6 +44,11 @@ pub use color_grading::{ColorGradingConfig, ColorGradingFeature, ColorGradingMod
 pub use composite::CompositeFeature;
 #[cfg(feature = "post3d")]
 pub use depth_copy::DepthCopyFeature;
+#[cfg(feature = "post3d")]
+pub use exposure::{
+    install_exposure_meter, read_back_view_luminance, view_luminance, ExposureMeterFeature,
+    ExposureMeterPipeline, LuminanceHistogram, LuminanceMeter,
+};
 pub use fullscreen::{install_fullscreen_pipelines, FullscreenPipelineRes};
 #[cfg(feature = "post3d")]
 pub use hiz::{HiZBuildFeature, HiZConfig};
