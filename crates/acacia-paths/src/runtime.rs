@@ -8,17 +8,24 @@
 //! enter it, so one planted by another local user cannot capture the socket.
 
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[cfg(unix)]
 use std::ffi::OsString;
-#[cfg(unix)]
-use std::path::Path;
 
-use crate::APPLICATION_DIRECTORY;
+use crate::{project_path_key, APPLICATION_DIRECTORY};
 
 /// File name of the editor's live-control socket inside [`runtime_dir`].
 pub const EDITOR_CONTROL_SOCKET: &str = "editor.sock";
+
+/// What every editor control socket's file name starts and ends with.
+const EDITOR_SOCKET_PREFIX: &str = "editor-";
+const EDITOR_SOCKET_SUFFIX: &str = ".sock";
+
+/// Hex digits of the project key a socket name keeps: enough to tell projects
+/// apart, few enough that the whole path fits the 104 bytes macOS allows a
+/// socket path.
+const EDITOR_SOCKET_KEY_DIGITS: usize = 16;
 
 /// Where the runtime directory is, without creating or checking it.
 pub fn runtime_dir() -> PathBuf {
@@ -47,10 +54,41 @@ pub fn ensure_runtime_dir() -> io::Result<PathBuf> {
     Ok(dir)
 }
 
+/// File name of the control socket an editor serves for `project_root`, named
+/// after the project so editors on different projects never share one.
+pub fn editor_control_socket_name(project_root: &Path) -> String {
+    let key = project_path_key(project_root);
+    format!(
+        "{EDITOR_SOCKET_PREFIX}{}{EDITOR_SOCKET_SUFFIX}",
+        &key[..EDITOR_SOCKET_KEY_DIGITS]
+    )
+}
+
 /// Where the editor serves its control socket unless told otherwise, and where
 /// a driver looks for it.
 pub fn editor_control_socket() -> PathBuf {
     runtime_dir().join(EDITOR_CONTROL_SOCKET)
+}
+
+/// The editor control sockets in `dir`, served or left behind by an editor
+/// that exited, in name order. A missing directory holds none.
+pub fn editor_control_sockets(dir: &Path) -> io::Result<Vec<PathBuf>> {
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(error),
+    };
+    let mut sockets = Vec::new();
+    for entry in entries {
+        let entry = entry?;
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with(EDITOR_SOCKET_PREFIX) && name.ends_with(EDITOR_SOCKET_SUFFIX) {
+            sockets.push(entry.path());
+        }
+    }
+    sockets.sort();
+    Ok(sockets)
 }
 
 /// The real user id of this process.
