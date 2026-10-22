@@ -1,5 +1,6 @@
 use acacia_app::App;
-use acacia_material::UnlitPlugin;
+use acacia_ecs::Phase;
+use acacia_material::{load_skybox_cubemap, SkyboxLoadState, UnlitPlugin};
 use acacia_post::{CompositeFeature, TonemapFeature};
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::ImmediateOverlayFeature;
@@ -22,6 +23,11 @@ pub fn add_plugins(app: &mut App) {
     acacia_post::install_fullscreen_pipelines(&mut app.world);
     #[cfg(feature = "editor-package-acacia-rendering3d")]
     app.add_plugin(acacia_line::LinePlugin);
+    // The cubemap sky the scene authors, built into the Skybox the sky pass
+    // draws, as the player's PBR plugin builds it.
+    app.add_resource(SkyboxLoadState::default());
+    app.schedule
+        .add_exclusive_system(Phase::PreRender, load_skybox_cubemap);
 }
 
 pub fn remove_pipeline_features(pipeline: &mut EditorViewportPipeline<'_>) {

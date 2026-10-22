@@ -76,7 +76,10 @@ editor-package-acacia-editor = [
     "dep:acacia-import",
     "dep:acacia-ui-core",
 ]
-editor-package-acacia-environment3d = ["acacia-editor-manifest?/editor-package-acacia-environment3d"]
+editor-package-acacia-environment3d = [
+    "dep:acacia-environment",
+    "acacia-editor-manifest?/editor-package-acacia-environment3d",
+]
 editor-package-acacia-graph = [
     "acacia-editor?/editor-package-acacia-graph",
     "dep:acacia-graph",
@@ -138,7 +141,7 @@ editor-package-acacia-rendering3d = [
     "dep:acacia-material",
     "dep:acacia-mesh",
     "dep:acacia-render3d",
-    "acacia-render/immediate",
+    "acacia-environment?/runtime-render",
     "acacia-post/post3d",
     "acacia-animation3d?/runtime-render",
     "acacia-editor-manifest?/editor-package-acacia-rendering3d",
@@ -201,6 +204,7 @@ acacia-editor = { path = "../acacia-editor", default-features = false, optional 
 acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false, optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
+acacia-environment = { path = "../acacia-environment", default-features = false, features = ["runtime"], optional = true }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gizmos = { path = "../acacia-gizmos", optional = true }
 acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"], optional = true }

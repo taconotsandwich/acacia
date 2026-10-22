@@ -40,6 +40,8 @@ pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
         crate::editor_shaders::editor_shader_library(),
     ));
     render3d::add_plugins(&mut app);
+    #[cfg(feature = "editor-package-acacia-environment3d")]
+    app.add_plugin(acacia_environment::EnvironmentPlugin);
     #[cfg(all(
         feature = "editor-package-acacia-animation3d",
         feature = "editor-package-acacia-rendering3d"

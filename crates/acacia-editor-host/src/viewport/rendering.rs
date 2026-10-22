@@ -4,7 +4,7 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_render::frame_target::FrameTarget;
 use acacia_render::CameraClearMode;
 use acacia_render3d::components::MeshRenderer3D;
-use acacia_render3d::{Camera3D, ExclusiveCamera3D, ExposureSettings, Projection};
+use acacia_render3d::{Camera3D, ExclusiveCamera3D, ExposureSettings, Projection, Skybox};
 
 use super::camera::{perspective_projection, RenderSurface, EDITOR_CAMERA_CLEAR_COLOR};
 use super::readback::{opaque_black, poll_readback, start_texture_readback};
@@ -202,6 +202,7 @@ impl ViewportRenderer {
                 self.prepare_editor_2d_view_for_render();
                 // Render from the editor cameras alone: the authored runtime
                 // cameras keep their enable state for the Game View.
+                let clear_mode = self.editor_clear_mode();
                 let clear_color = self.editor_clear_color();
                 let exposure = self.editor_camera_exposure();
                 self.app
@@ -212,7 +213,7 @@ impl ViewportRenderer {
                     .world
                     .set_component_enabled::<Camera3D>(self.camera, !direct);
                 if let Some(camera) = self.app.world.get_component_mut::<Camera3D>(self.camera) {
-                    camera.clear_mode = CameraClearMode::SolidColor;
+                    camera.clear_mode = clear_mode;
                     camera.clear_color = clear_color;
                     camera.exposure = exposure;
                 }
@@ -382,6 +383,23 @@ impl ViewportRenderer {
     #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     fn editor_clear_color(&self) -> [f32; 4] {
         EDITOR_CAMERA_CLEAR_COLOR
+    }
+
+    /// The 3D view draws the sky the scene authors behind it, as the
+    /// player's cameras do; the 2D view and a scene with no sky keep the
+    /// editor clear. The skybox loader builds the sky during the tick, so
+    /// this follows the sky the last tick built.
+    fn editor_clear_mode(&self) -> CameraClearMode {
+        let sky = self
+            .app
+            .world
+            .get_resource::<Skybox>()
+            .is_some_and(|skybox| skybox.enabled);
+        if sky && !self.editor_2d_view_active() {
+            CameraClearMode::Sky
+        } else {
+            CameraClearMode::SolidColor
+        }
     }
 
     /// The 2D view of a project whose player tone-maps its 2D layer renders
