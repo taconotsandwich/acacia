@@ -16,6 +16,7 @@ use acacia_render::{RenderGraph, RenderTargetSettings};
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use crate::uniforms::{BloomBlurParamsGpu, BloomCombineParamsGpu, BloomPrefilterParamsGpu};
+use crate::zone::{in_view, BloomOverride};
 use gpu::{
     combine_bind_group, linear_sampler, texture_params_bind_group, BloomPipelines,
     BloomShaderPackages,
@@ -25,7 +26,8 @@ mod gpu;
 
 const MAX_BLUR_RADIUS: u32 = 8;
 
-/// Runtime settings for [`BloomFeature`].
+/// Runtime settings for [`BloomFeature`]. The zones that reach a camera
+/// blend their [`BloomOverride`] into them for its view.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BloomConfig {
     pub enabled: bool,
@@ -97,6 +99,12 @@ impl BloomFeature {
     pub fn config(&self) -> BloomConfig {
         self.config
     }
+
+    /// The settings of the view being built: this feature's, with the bloom
+    /// of the view's zones blended in.
+    pub(crate) fn view_config(&self, world: &World) -> BloomConfig {
+        in_view(world, BloomOverride::inherit(&self.config)).applied_to(self.config)
+    }
 }
 
 impl Default for BloomFeature {
@@ -137,13 +145,17 @@ impl RenderFeature for BloomFeature {
         if !self.is_active() {
             return;
         }
+        let config = self.view_config(world);
+        if !config.enabled {
+            return;
+        }
 
         let hdr_format = world
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)
             .unwrap_or_default()
             .hdr_format;
-        let settings = BloomSettings::from_config(self.config);
+        let settings = BloomSettings::from_config(config);
         let shader_packages = Arc::new(BloomShaderPackages::from_world(world));
 
         let prefilter_cell = Arc::clone(&self.pipelines);

@@ -80,6 +80,7 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/target_settings.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/terrain.rs",
+    "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/zones.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_ui.rs",
     "crates/acacia-shader-aot/tests/integration/msaa_depth.rs",
     "crates/acacia-shader-aot/tests/integration/render2d_camera_jobs.rs",

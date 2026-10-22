@@ -111,6 +111,10 @@ const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/terrain.rs",
         &["gpu.mixed-camera-jobs"],
     ),
+    (
+        "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/zones.rs",
+        &["gpu.mixed-camera-jobs"],
+    ),
     ("crates/acacia-shader-aot/tests/integration/mixed_camera_ui.rs", &["gpu.mixed-camera-ui"]),
     ("crates/acacia-shader-aot/tests/integration/msaa_depth.rs", &["gpu.msaa-depth"]),
     ("crates/acacia-shader-aot/tests/integration/render2d_camera_jobs.rs", &["gpu.render2d-camera-jobs"]),

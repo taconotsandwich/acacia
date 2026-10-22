@@ -1,0 +1,98 @@
+//! A Camera3D inside a zone draws with the zone's look, and one outside it,
+//! or off its layers, with its renderer's.
+
+use acacia_app::App;
+use acacia_ecs::GlobalTransform3D;
+use acacia_gpu::GpuDevice;
+use acacia_post::{ColorGradingFeature, ColorGradingOverride};
+use acacia_render::config::insert_feature_in_canonical_order;
+use acacia_render::{FrameTarget, RenderPipeline};
+use acacia_render3d::Camera3D;
+use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D, ZoneValue};
+use glam::{Quat, Vec3};
+
+use super::{bare_mixed_app, loaded, pixel, render, Pixel};
+
+/// Spawn a 10 m box zone at the origin on zone layer 1 whose grading takes
+/// all colour out of the image.
+fn spawn_grey_zone(app: &mut App) {
+    let profile = ZoneProfile::new().with(ColorGradingOverride {
+        saturation: ZoneValue::set(0.0),
+        ..ColorGradingOverride::default()
+    });
+    let zone = app.world.spawn();
+    app.world.add_component(
+        zone,
+        Zone3D {
+            shape: ZoneShape3D::Box,
+            box_size: Vec3::splat(10.0),
+            layers: 1,
+            profile: loaded(profile),
+            ..Zone3D::default()
+        },
+    );
+    app.world.add_component(
+        zone,
+        GlobalTransform3D {
+            position: Vec3::ZERO,
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+}
+
+/// The pixel in the middle of the game view.
+fn middle(app: &mut App, target: &FrameTarget, gpu: &GpuDevice) -> [u8; 4] {
+    pixel(&render(app, target, gpu), 32)
+}
+
+/// An opaque pixel whose colour channels are equal, give or take rounding.
+fn is_grey(got: [u8; 4]) -> bool {
+    got[3] == 255 && got[..3].iter().all(|channel| channel.abs_diff(got[0]) <= 2)
+}
+
+#[test]
+fn a_camera3d_inside_a_zone_grades_its_view_with_the_zone_look() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    // The Camera3D at the origin clears red, which the grading greys.
+    let (mut app, target, camera3d) = bare_mixed_app(&gpu, false);
+    insert_feature_in_canonical_order(
+        app.world.resource_mut::<RenderPipeline>(),
+        Box::new(ColorGradingFeature::new()),
+    );
+    acacia_zone::install(&mut app.world);
+    acacia_post::register_zone_overrides(&mut app.world);
+    spawn_grey_zone(&mut app);
+
+    let inside = middle(&mut app, &target, &gpu);
+    assert!(
+        is_grey(inside) && !Pixel::Reddish.matches(inside),
+        "inside the zone: {inside:?}"
+    );
+
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .zone_layers = 2;
+    let off_layers = middle(&mut app, &target, &gpu);
+    assert!(
+        Pixel::Reddish.matches(off_layers),
+        "off the zone's layers: {off_layers:?}"
+    );
+
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .zone_layers = 1;
+    app.world
+        .get_component_mut::<GlobalTransform3D>(camera3d)
+        .unwrap()
+        .position = Vec3::new(20.0, 0.0, 0.0);
+    let outside = middle(&mut app, &target, &gpu);
+    assert!(
+        Pixel::Reddish.matches(outside),
+        "outside the zone: {outside:?}"
+    );
+}

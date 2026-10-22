@@ -38,6 +38,7 @@ pub mod tonemap;
 pub mod volumetric;
 #[cfg(feature = "post3d")]
 pub mod volumetric_config;
+pub mod zone;
 
 pub use anti_aliasing::{AntiAliasingConfig, AntiAliasingFeature, AntiAliasingMode};
 pub use authored_features::register_authored_feature_constructors;
@@ -75,6 +76,7 @@ pub use tonemap::{TonemapConfig, TonemapFeature};
 pub use volumetric::VolumetricFeature;
 #[cfg(feature = "post3d")]
 pub use volumetric_config::VolumetricConfig;
+pub use zone::{register_zone_overrides, BloomOverride, ColorGradingOverride, TonemapOverride};
 
 mod uniforms;
 

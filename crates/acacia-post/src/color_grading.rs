@@ -24,6 +24,7 @@ use acacia_render::{RenderGraph, RenderTargetSettings};
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use crate::uniforms::ColorGradingParamsGpu;
+use crate::zone::{in_view, ColorGradingOverride};
 
 /// Color grading operating mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,7 +33,8 @@ pub enum ColorGradingMode {
     Simple,
 }
 
-/// Runtime settings for [`ColorGradingFeature`].
+/// Runtime settings for [`ColorGradingFeature`]. The zones that reach a
+/// camera blend their [`ColorGradingOverride`] into them for its view.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ColorGradingConfig {
     pub mode: ColorGradingMode,
@@ -132,6 +134,12 @@ impl ColorGradingFeature {
     pub fn config(&self) -> ColorGradingConfig {
         self.config
     }
+
+    /// The settings of the view being built: this feature's, with the
+    /// grading of the view's zones blended in.
+    pub(crate) fn view_config(&self, world: &World) -> ColorGradingConfig {
+        in_view(world, ColorGradingOverride::inherit(&self.config)).applied_to(self.config)
+    }
 }
 
 impl Default for ColorGradingFeature {
@@ -169,13 +177,17 @@ impl RenderFeature for ColorGradingFeature {
         if !self.is_active() {
             return;
         }
+        let config = self.view_config(world);
+        if config.mode == ColorGradingMode::Off {
+            return;
+        }
 
         let hdr_format = world
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)
             .unwrap_or_default()
             .hdr_format;
-        let settings = ColorGradingSettings::from_config(self.config);
+        let settings = ColorGradingSettings::from_config(config);
         let shader_package = crate::shader_package::fixed(world, "color_grading");
 
         let cell = Arc::clone(&self.pipeline);

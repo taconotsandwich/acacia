@@ -70,4 +70,5 @@ acacia-ui-paint = { path = "../acacia-ui-paint", features = ["dimension-2d", "di
 acacia-ui-text = { path = "../acacia-ui-text" }
 acacia-water = { path = "../acacia-water", features = ["runtime-render", "shader-authoring"] }
 acacia-window = { path = "../acacia-window" }
+acacia-zone = { path = "../acacia-zone" }
 glam.workspace = true

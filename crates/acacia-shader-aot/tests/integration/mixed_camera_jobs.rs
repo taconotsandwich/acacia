@@ -34,7 +34,8 @@ mod viewports;
 use multisampling::check_same_under_4x;
 mod rendering_path;
 mod target_settings;
-pub(super) mod terrain;
+mod terrain;
+mod zones;
 
 use emissive::glowing_blue;
 

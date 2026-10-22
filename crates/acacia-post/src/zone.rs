@@ -1,0 +1,226 @@
+//! The looks of the shared post effects that zones override for the cameras
+//! they reach.
+//!
+//! A camera's renderer decides which of these effects it has and what they
+//! cost. A zone on one of the camera's zone layers that reaches it switches
+//! the ones it has on or off and tunes how they look. Each feature blends
+//! the zones of the view it builds into its own settings, the way every
+//! zone override blends, so the zones a camera is in mix by their weights.
+//! A zone cannot add an effect the camera's renderer leaves out or
+//! switches off.
+
+use acacia_ecs::World;
+use acacia_render::CurrentRenderZones;
+use acacia_zone::{register_zone_override, ZoneOverride, ZoneParameters, ZoneValue};
+
+use crate::bloom::BloomConfig;
+use crate::color_grading::{ColorGradingConfig, ColorGradingMode};
+use crate::tonemap::TonemapConfig;
+
+/// Register the zone overrides of the post effects in `world`, so zone
+/// profiles can hold them.
+pub fn register_zone_overrides(world: &mut World) {
+    register_zone_override::<BloomOverride>(world);
+    register_zone_override::<ColorGradingOverride>(world);
+    register_zone_override::<TonemapOverride>(world);
+}
+
+/// `base` with the zones of the view being built blended in. Outside a view,
+/// or in a view with no zone query, it stays `base`.
+pub(crate) fn in_view<T: ZoneOverride>(world: &World, base: T) -> T {
+    match world.get_resource::<CurrentRenderZones>() {
+        Some(zones) => zones.evaluate(world, base),
+        None => base,
+    }
+}
+
+/// The bloom a zone sets, stored as `acacia.post.Bloom` in a zone profile.
+/// `enabled` takes the zone's value once the zone's blend factor reaches
+/// 0.5; the rest blend toward the zone's values by it. The number of blur
+/// iterations is a cost, so it stays the renderer's.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BloomOverride {
+    /// Whether the view blooms.
+    pub enabled: ZoneValue<bool>,
+    /// The brightness above which light blooms.
+    pub threshold: ZoneValue<f32>,
+    /// How much of the bloom is added to the image.
+    pub intensity: ZoneValue<f32>,
+    /// A second scale on the bloom added, from 0 to 1.
+    pub scatter: ZoneValue<f32>,
+}
+
+impl BloomOverride {
+    /// The override that sets nothing and holds `config`'s values.
+    pub fn inherit(config: &BloomConfig) -> Self {
+        Self {
+            enabled: ZoneValue::inherit(config.enabled),
+            threshold: ZoneValue::inherit(config.threshold),
+            intensity: ZoneValue::inherit(config.intensity),
+            scatter: ZoneValue::inherit(config.scatter),
+        }
+    }
+
+    /// `config` with this override's values.
+    pub(crate) fn applied_to(&self, config: BloomConfig) -> BloomConfig {
+        BloomConfig {
+            enabled: self.enabled.value,
+            threshold: self.threshold.value,
+            intensity: self.intensity.value,
+            scatter: self.scatter.value,
+            ..config
+        }
+    }
+}
+
+impl Default for BloomOverride {
+    fn default() -> Self {
+        Self::inherit(&BloomConfig::default())
+    }
+}
+
+impl ZoneOverride for BloomOverride {
+    const TYPE_NAME: &'static str = "acacia.post.Bloom";
+
+    fn parameters(parameters: &mut ZoneParameters<Self>) {
+        parameters
+            .step("enabled", |zone| &zone.enabled, |zone| &mut zone.enabled)
+            .lerp(
+                "threshold",
+                |zone| &zone.threshold,
+                |zone| &mut zone.threshold,
+            )
+            .lerp(
+                "intensity",
+                |zone| &zone.intensity,
+                |zone| &mut zone.intensity,
+            )
+            .lerp("scatter", |zone| &zone.scatter, |zone| &mut zone.scatter);
+    }
+}
+
+/// The colour grading a zone sets, stored as `acacia.post.ColorGrading` in a
+/// zone profile. `enabled` takes the zone's value once the zone's blend
+/// factor reaches 0.5; the rest blend toward the zone's values by it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ColorGradingOverride {
+    /// Whether the view is graded.
+    pub enabled: ZoneValue<bool>,
+    /// Stops of exposure added before grading.
+    pub post_exposure: ZoneValue<f32>,
+    /// Contrast around middle grey; 1 leaves it as it is.
+    pub contrast: ZoneValue<f32>,
+    /// Colour saturation; 0 is grey and 1 leaves it as it is.
+    pub saturation: ZoneValue<f32>,
+    /// White balance from cool (-1) to warm (1).
+    pub temperature: ZoneValue<f32>,
+    /// White balance from magenta (-1) to green (1).
+    pub tint: ZoneValue<f32>,
+}
+
+impl ColorGradingOverride {
+    /// The override that sets nothing and holds `config`'s values.
+    pub fn inherit(config: &ColorGradingConfig) -> Self {
+        Self {
+            enabled: ZoneValue::inherit(config.mode != ColorGradingMode::Off),
+            post_exposure: ZoneValue::inherit(config.post_exposure),
+            contrast: ZoneValue::inherit(config.contrast),
+            saturation: ZoneValue::inherit(config.saturation),
+            temperature: ZoneValue::inherit(config.temperature),
+            tint: ZoneValue::inherit(config.tint),
+        }
+    }
+
+    /// `config` with this override's values. Switched off, it grades in no
+    /// mode; switched on, in `config`'s.
+    pub(crate) fn applied_to(&self, config: ColorGradingConfig) -> ColorGradingConfig {
+        ColorGradingConfig {
+            mode: if self.enabled.value {
+                config.mode
+            } else {
+                ColorGradingMode::Off
+            },
+            post_exposure: self.post_exposure.value,
+            contrast: self.contrast.value,
+            saturation: self.saturation.value,
+            temperature: self.temperature.value,
+            tint: self.tint.value,
+        }
+    }
+}
+
+impl Default for ColorGradingOverride {
+    fn default() -> Self {
+        Self::inherit(&ColorGradingConfig::default())
+    }
+}
+
+impl ZoneOverride for ColorGradingOverride {
+    const TYPE_NAME: &'static str = "acacia.post.ColorGrading";
+
+    fn parameters(parameters: &mut ZoneParameters<Self>) {
+        parameters
+            .step("enabled", |zone| &zone.enabled, |zone| &mut zone.enabled)
+            .lerp(
+                "post_exposure",
+                |zone| &zone.post_exposure,
+                |zone| &mut zone.post_exposure,
+            )
+            .lerp("contrast", |zone| &zone.contrast, |zone| &mut zone.contrast)
+            .lerp(
+                "saturation",
+                |zone| &zone.saturation,
+                |zone| &mut zone.saturation,
+            )
+            .lerp(
+                "temperature",
+                |zone| &zone.temperature,
+                |zone| &mut zone.temperature,
+            )
+            .lerp("tint", |zone| &zone.tint, |zone| &mut zone.tint);
+    }
+}
+
+/// The tone mapping a zone sets, stored as `acacia.post.Tonemap` in a zone
+/// profile. Its contrast blends toward the zone's by the zone's blend
+/// factor. Tone mapping makes the image the display shows, so a zone cannot
+/// switch it off.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TonemapOverride {
+    /// Contrast around 0.5 before the tone curve; 1 leaves it as it is.
+    pub contrast: ZoneValue<f32>,
+}
+
+impl TonemapOverride {
+    /// The override that sets nothing and holds `config`'s values.
+    pub fn inherit(config: &TonemapConfig) -> Self {
+        Self {
+            contrast: ZoneValue::inherit(config.contrast),
+        }
+    }
+
+    /// `config` with this override's values.
+    pub(crate) fn applied_to(&self, mut config: TonemapConfig) -> TonemapConfig {
+        config.contrast = self.contrast.value;
+        config
+    }
+}
+
+impl Default for TonemapOverride {
+    fn default() -> Self {
+        Self::inherit(&TonemapConfig::default())
+    }
+}
+
+impl ZoneOverride for TonemapOverride {
+    const TYPE_NAME: &'static str = "acacia.post.Tonemap";
+
+    fn parameters(parameters: &mut ZoneParameters<Self>) {
+        parameters.lerp("contrast", |zone| &zone.contrast, |zone| &mut zone.contrast);
+    }
+}
+
+// The tests evaluate zones of both dimensions.
+#[cfg(test)]
+#[path = "tests/zone/mod.rs"]
+mod tests;
