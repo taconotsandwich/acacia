@@ -94,6 +94,30 @@ pub(super) fn exists(
                 .get_component::<acacia_render3d::BillboardRenderer>(entity)
                 .is_some()
         ),
+        68 => gated_component_exists!(
+            68,
+            feature = "acacia-rendering3d",
+            acacia_light3d::RectLight,
+            world
+                .get_component::<acacia_light3d::RectLight>(entity)
+                .is_some()
+        ),
+        69 => gated_component_exists!(
+            69,
+            feature = "acacia-rendering3d",
+            acacia_light3d::DiscLight,
+            world
+                .get_component::<acacia_light3d::DiscLight>(entity)
+                .is_some()
+        ),
+        70 => gated_component_exists!(
+            70,
+            feature = "acacia-rendering3d",
+            acacia_light3d::ReflectionProbe,
+            world
+                .get_component::<acacia_light3d::ReflectionProbe>(entity)
+                .is_some()
+        ),
         _ => None,
     }
 }

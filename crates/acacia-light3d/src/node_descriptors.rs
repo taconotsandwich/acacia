@@ -9,6 +9,46 @@ use acacia_api_desc as desc;
 use acacia_node::NodeComponentRegistry;
 
 use crate::components::{DirectionalLight3D, PointLight3D, SpotLight3D};
+use crate::{DiscLight, RectLight};
+
+pub(crate) fn register_rect_light_descriptor(registry: &mut NodeComponentRegistry) {
+    registry.register_with_default_component_descriptor::<RectLight>(
+        "RectLight",
+        render_descriptor(
+            "RectLight",
+            "Rect Light",
+            desc::EditorIcons::LIGHT_BULB,
+            area_fields(field("size", "Size (m)", desc::FieldType::Vec2)),
+        ),
+    );
+}
+
+pub(crate) fn register_disc_light_descriptor(registry: &mut NodeComponentRegistry) {
+    registry.register_with_default_component_descriptor::<DiscLight>(
+        "DiscLight",
+        render_descriptor(
+            "DiscLight",
+            "Disc Light",
+            desc::EditorIcons::LIGHT_BULB,
+            area_fields(field("radius", "Radius (m)", desc::FieldType::F32)),
+        ),
+    );
+}
+
+fn area_fields(shape: desc::FieldDescriptor) -> Vec<desc::FieldDescriptor> {
+    vec![
+        field("color", "Color", desc::FieldType::Color),
+        field("intensity", "Intensity (lm)", desc::FieldType::F32),
+        shape,
+        field("casts_shadows", "Casts Shadows", desc::FieldType::Bool),
+        field("contact_shadows", "Contact Shadows", desc::FieldType::Bool),
+        field(
+            "shadow_resolution",
+            "Shadow Resolution",
+            desc::FieldType::U32,
+        ),
+    ]
+}
 
 pub fn register_directional_light_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_with_default_component_descriptor::<DirectionalLight3D>(
@@ -18,8 +58,29 @@ pub fn register_directional_light_descriptor(registry: &mut NodeComponentRegistr
             "Directional Light",
             desc::EditorIcons::SUN,
             vec![
+                field(
+                    "atmosphere_light",
+                    "Atmosphere Light",
+                    desc::enum_field_type!(vec![
+                        "None".into(),
+                        "Primary".into(),
+                        "Secondary".into()
+                    ]),
+                ),
                 field("color", "Color", desc::FieldType::Color),
                 field("intensity", "Intensity (lx)", desc::FieldType::F32),
+                field("casts_shadows", "Casts Shadows", desc::FieldType::Bool),
+                field("contact_shadows", "Contact Shadows", desc::FieldType::Bool),
+                field(
+                    "angular_diameter",
+                    "Angular Diameter (deg)",
+                    desc::FieldType::F32,
+                ),
+                field(
+                    "shadow_resolution",
+                    "Shadow Resolution",
+                    desc::FieldType::U32,
+                ),
             ],
         ),
     );
@@ -36,6 +97,14 @@ pub fn register_point_light_descriptor(registry: &mut NodeComponentRegistry) {
                 field("color", "Color", desc::FieldType::Color),
                 field("intensity", "Intensity (lm)", desc::FieldType::F32),
                 field("range", "Range", desc::FieldType::F32),
+                field("casts_shadows", "Casts Shadows", desc::FieldType::Bool),
+                field("contact_shadows", "Contact Shadows", desc::FieldType::Bool),
+                field("source_radius", "Source Radius (m)", desc::FieldType::F32),
+                field(
+                    "shadow_resolution",
+                    "Shadow Resolution",
+                    desc::FieldType::U32,
+                ),
             ],
         ),
     );
@@ -54,6 +123,14 @@ pub fn register_spot_light_descriptor(registry: &mut NodeComponentRegistry) {
                 field("range", "Range", desc::FieldType::F32),
                 field("inner_angle", "Inner Angle", desc::FieldType::F32),
                 field("outer_angle", "Outer Angle", desc::FieldType::F32),
+                field("casts_shadows", "Casts Shadows", desc::FieldType::Bool),
+                field("contact_shadows", "Contact Shadows", desc::FieldType::Bool),
+                field("source_radius", "Source Radius (m)", desc::FieldType::F32),
+                field(
+                    "shadow_resolution",
+                    "Shadow Resolution",
+                    desc::FieldType::U32,
+                ),
             ],
         ),
     );

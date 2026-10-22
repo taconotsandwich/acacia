@@ -500,12 +500,24 @@ pub struct FfiJoint2D {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiAtmosphereLight(pub u8);
+
+impl FfiAtmosphereLight {
+    pub const NONE: Self = Self(0);
+    pub const PRIMARY: Self = Self(1);
+    pub const SECONDARY: Self = Self(2);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiLightType(pub u8);
 
 impl FfiLightType {
     pub const DIRECTIONAL: Self = Self(0);
     pub const POINT: Self = Self(1);
     pub const SPOT: Self = Self(2);
+    pub const RECT: Self = Self(3);
+    pub const DISC: Self = Self(4);
 }
 
 #[repr(C)]
@@ -519,6 +531,16 @@ pub struct FfiLight {
     pub range: f32,
     pub inner_angle: f32,
     pub outer_angle: f32,
+    pub casts_shadows: u8,
+    pub contact_shadows: u8,
+    pub angular_diameter: f32,
+    pub source_radius: f32,
+    pub shadow_resolution: u32,
+    pub size_x: f32,
+    pub size_y: f32,
+    pub radius: f32,
+    pub luminance: f32,
+    pub atmosphere_light: FfiAtmosphereLight,
 }
 
 #[repr(C)]
@@ -770,6 +792,54 @@ pub struct FfiRaycastHit2DFfi {
     pub distance: f32,
     pub _padding: u32,
     pub entity: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiReflectionProbeMode(pub u8);
+
+impl FfiReflectionProbeMode {
+    pub const BAKED: Self = Self(0);
+    pub const REALTIME: Self = Self(1);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiReflectionProbeUpdate(pub u8);
+
+impl FfiReflectionProbeUpdate {
+    pub const ON_LOAD: Self = Self(0);
+    pub const EVERY_FRAME: Self = Self(1);
+    pub const ON_DEMAND: Self = Self(2);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiReflectionProbeInfluence(pub u8);
+
+impl FfiReflectionProbeInfluence {
+    pub const BOX: Self = Self(0);
+    pub const SPHERE: Self = Self(1);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiReflectionProbe {
+    pub mode: FfiReflectionProbeMode,
+    pub update: FfiReflectionProbeUpdate,
+    pub time_sliced: u8,
+    pub influence: FfiReflectionProbeInfluence,
+    pub center_x: f32,
+    pub center_y: f32,
+    pub center_z: f32,
+    pub size_x: f32,
+    pub size_y: f32,
+    pub size_z: f32,
+    pub radius: f32,
+    pub blend_distance: f32,
+    pub box_projection: u8,
+    pub importance: i32,
+    pub culling_mask: u32,
 }
 
 #[repr(C)]

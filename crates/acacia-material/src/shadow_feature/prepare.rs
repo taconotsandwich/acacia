@@ -69,7 +69,10 @@ pub fn prepare_shadows(
         .filter(|(entity, _, _)| ExclusiveCamera3D::admits(exclusive.as_deref(), *entity))
         .max_by_key(|(_, c, _)| c.priority)
         .map(|(_, camera, transform)| (camera, transform));
-    let csm_light = directional_lights.iter().next();
+    let csm_light = directional_lights
+        .iter()
+        .take(MAX_LIGHTS_3D)
+        .find(|(_, light, _)| light.casts_shadows);
     let atlas_size = config.atlas_size.max(1);
 
     let cascade_count = if active_camera.is_some() && csm_light.is_some() {
@@ -104,12 +107,18 @@ pub fn prepare_shadows(
     let use_spot_array = supports_multiview_views(&gpu, SPOT_MULTIVIEW_VIEWS);
 
     let mut planned_local_slots = 0u32;
-    for _ in point_lights.iter() {
+    for _ in point_lights
+        .iter()
+        .filter(|(_, light, _)| light.casts_shadows)
+    {
         if planned_local_slots + POINT_SHADOW_FACE_COUNT <= MAX_LOCAL_SHADOW_SLOTS as u32 {
             planned_local_slots += POINT_SHADOW_FACE_COUNT;
         }
     }
-    for _ in spot_lights.iter() {
+    for _ in spot_lights
+        .iter()
+        .filter(|(_, light, _)| light.casts_shadows)
+    {
         if planned_local_slots < MAX_LOCAL_SHADOW_SLOTS as u32 {
             planned_local_slots += 1;
         }
@@ -205,6 +214,9 @@ pub fn prepare_shadows(
 
         let light_index = light_count as u32;
         light_count += 1;
+        if !light.casts_shadows {
+            continue;
+        }
         let position = transform.position;
 
         // The cube path budgets `MAX_POINT_SHADOWS` lights (six layers each); the
@@ -283,6 +295,9 @@ pub fn prepare_shadows(
 
         let light_index = light_count as u32;
         light_count += 1;
+        if !light.casts_shadows {
+            continue;
+        }
         let position = transform.position;
         let direction = transform.rotation * Vec3::Z;
 

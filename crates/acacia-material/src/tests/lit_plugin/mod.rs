@@ -101,6 +101,7 @@ fn gpu_light_from_directional() {
     let light = DirectionalLight3D {
         color: Vec3::new(1.0, 0.9, 0.8),
         intensity: 2.0,
+        ..Default::default()
     };
     let transform = GlobalTransform3D {
         position: Vec3::ZERO,
@@ -125,6 +126,7 @@ fn gpu_light_from_point() {
         color: Vec3::ONE,
         intensity: 800.0,
         range: 20.0,
+        ..Default::default()
     };
     let transform = GlobalTransform3D {
         position: Vec3::new(5.0, 10.0, 15.0),
@@ -154,6 +156,7 @@ fn gpu_light_from_spot() {
         range: 20.0,
         inner_angle: 0.436,
         outer_angle: 0.698,
+        ..Default::default()
     };
     let gpu_light = GpuLight3D {
         position_range: [0.0, 0.0, 0.0, light.range],

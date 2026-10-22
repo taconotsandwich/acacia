@@ -1538,14 +1538,17 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
+ "acacia-loader",
  "acacia-node",
  "acacia-shader",
  "acacia-wgsl-minify",
  "bytemuck",
  "glam 0.33.7",
  "serde",
+ "uuid",
 ]
 
 [[package]]

@@ -564,6 +564,13 @@
     <Compile Include="Enablement/PointLight3D.g.cs" />
     <Compile Include="Lighting3D/SpotLight3D.cs" />
     <Compile Include="Enablement/SpotLight3D.g.cs" />
+    <Compile Include="Lighting3D/ReflectionProbe.cs" />
+    <Compile Include="Lighting3D/ReflectionProbeData.cs" />
+    <Compile Include="Enablement/ReflectionProbe.g.cs" />
+    <Compile Include="Lighting3D/RectLight.cs" />
+    <Compile Include="Enablement/RectLight.g.cs" />
+    <Compile Include="Lighting3D/DiscLight.cs" />
+    <Compile Include="Enablement/DiscLight.g.cs" />
     <Compile Include="Rendering/AssetServerRender3DAssets.cs" />
     <Compile Include="Rendering/LitMaterial.cs" />
     <Compile Include="Rendering/Material.cs" />

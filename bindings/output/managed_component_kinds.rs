@@ -6,7 +6,7 @@ pub fn managed_component_category_exists(category: u32) -> bool {
 
 pub fn managed_component_kind_in_category(kind: u32, category: u32) -> bool {
     match category {
-        0 => matches!(kind, 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 61 | 62 | 63 | 64 | 65 | 66 | 67),
+        0 => matches!(kind, 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 61 | 62 | 63 | 64 | 65 | 66 | 67 | 68 | 69 | 70),
         1 => matches!(kind, 43 | 44 | 45 | 46 | 47),
         2 => matches!(kind, 3 | 4 | 5 | 6 | 7 | 8 | 9),
         3 => matches!(kind, 48 | 49 | 50 | 51 | 52),
@@ -88,6 +88,9 @@ pub fn managed_component_exists(world: &acacia_ecs::world::World, entity: acacia
         65 => Some(world.get_component::<acacia_ui::TextRenderer>(entity).is_some()),
         66 => Some(world.get_component::<acacia_vfx::GpuParticleSystem3D>(entity).is_some()),
         67 => Some(world.get_component::<acacia_vfx::GpuParticleSystem2D>(entity).is_some()),
+        68 => Some(world.get_component::<acacia_light3d::RectLight>(entity).is_some()),
+        69 => Some(world.get_component::<acacia_light3d::DiscLight>(entity).is_some()),
+        70 => Some(world.get_component::<acacia_light3d::ReflectionProbe>(entity).is_some()),
         _ => None,
     }
 }
@@ -162,6 +165,9 @@ pub fn managed_component_first(world: &acacia_ecs::world::World, entity: acacia_
     if managed_component_kind_in_category(65, category) && (world.get_component::<acacia_ui::TextRenderer>(entity).is_some()) { return Some(65); }
     if managed_component_kind_in_category(66, category) && (world.get_component::<acacia_vfx::GpuParticleSystem3D>(entity).is_some()) { return Some(66); }
     if managed_component_kind_in_category(67, category) && (world.get_component::<acacia_vfx::GpuParticleSystem2D>(entity).is_some()) { return Some(67); }
+    if managed_component_kind_in_category(68, category) && (world.get_component::<acacia_light3d::RectLight>(entity).is_some()) { return Some(68); }
+    if managed_component_kind_in_category(69, category) && (world.get_component::<acacia_light3d::DiscLight>(entity).is_some()) { return Some(69); }
+    if managed_component_kind_in_category(70, category) && (world.get_component::<acacia_light3d::ReflectionProbe>(entity).is_some()) { return Some(70); }
     None
 }
 
@@ -236,6 +242,9 @@ pub fn managed_component_count(world: &acacia_ecs::world::World, entity: acacia_
     if managed_component_kind_in_category(65, category) && (world.get_component::<acacia_ui::TextRenderer>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(66, category) && (world.get_component::<acacia_vfx::GpuParticleSystem3D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(67, category) && (world.get_component::<acacia_vfx::GpuParticleSystem2D>(entity).is_some()) { count += 1; }
+    if managed_component_kind_in_category(68, category) && (world.get_component::<acacia_light3d::RectLight>(entity).is_some()) { count += 1; }
+    if managed_component_kind_in_category(69, category) && (world.get_component::<acacia_light3d::DiscLight>(entity).is_some()) { count += 1; }
+    if managed_component_kind_in_category(70, category) && (world.get_component::<acacia_light3d::ReflectionProbe>(entity).is_some()) { count += 1; }
     Some(count)
 }
 
@@ -310,6 +319,9 @@ pub fn managed_component_at(world: &acacia_ecs::world::World, entity: acacia_cor
     if managed_component_kind_in_category(65, category) && (world.get_component::<acacia_ui::TextRenderer>(entity).is_some()) { if current == index { return Some(65); } current += 1; }
     if managed_component_kind_in_category(66, category) && (world.get_component::<acacia_vfx::GpuParticleSystem3D>(entity).is_some()) { if current == index { return Some(66); } current += 1; }
     if managed_component_kind_in_category(67, category) && (world.get_component::<acacia_vfx::GpuParticleSystem2D>(entity).is_some()) { if current == index { return Some(67); } current += 1; }
+    if managed_component_kind_in_category(68, category) && (world.get_component::<acacia_light3d::RectLight>(entity).is_some()) { if current == index { return Some(68); } current += 1; }
+    if managed_component_kind_in_category(69, category) && (world.get_component::<acacia_light3d::DiscLight>(entity).is_some()) { if current == index { return Some(69); } current += 1; }
+    if managed_component_kind_in_category(70, category) && (world.get_component::<acacia_light3d::ReflectionProbe>(entity).is_some()) { if current == index { return Some(70); } current += 1; }
     let _ = current;
     None
 }

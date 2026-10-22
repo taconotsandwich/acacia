@@ -1372,6 +1372,12 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_readback_release();
         #[cfg(feature = "acacia-compute")]
         fn acacia_readback_request_buffer();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_reflection_probe_data_bytes();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_reflection_probe_get();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_reflection_probe_set();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_render2d_atlas_id();
         #[cfg(feature = "acacia-rendering2d")]
@@ -3275,6 +3281,12 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_readback_release as *const () as usize);
     #[cfg(feature = "acacia-compute")]
     black_box(acacia_readback_request_buffer as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_reflection_probe_data_bytes as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_reflection_probe_get as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_reflection_probe_set as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_render2d_atlas_id as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]

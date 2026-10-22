@@ -1,10 +1,18 @@
 [[types]]
+name = "AtmosphereLight"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["None", "Primary", "Secondary"]
+
+[[types]]
 name = "LightType"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
 public = true
-variants = ["Directional", "Point", "Spot"]
+variants = ["Directional", "Point", "Spot", "Rect", "Disc"]
 
 [[types]]
 name = "Light"
@@ -20,6 +28,16 @@ fields = [
     { name = "range", type = "f32" },
     { name = "inner_angle", type = "f32" },
     { name = "outer_angle", type = "f32" },
+    { name = "casts_shadows", type = "u8" },
+    { name = "contact_shadows", type = "u8" },
+    { name = "angular_diameter", type = "f32" },
+    { name = "source_radius", type = "f32" },
+    { name = "shadow_resolution", type = "u32" },
+    { name = "size_x", type = "f32" },
+    { name = "size_y", type = "f32" },
+    { name = "radius", type = "f32" },
+    { name = "luminance", type = "f32" },
+    { name = "atmosphere_light", type = "AtmosphereLight" },
 ]
 
 [[functions]]

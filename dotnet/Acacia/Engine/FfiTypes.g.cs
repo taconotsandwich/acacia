@@ -511,12 +511,21 @@ internal struct FfiJoint2D
 }
 
 #endif
+public enum AtmosphereLight : byte
+{
+    None = 0,
+    Primary = 1,
+    Secondary = 2,
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 public enum LightType : byte
 {
     Directional = 0,
     Point = 1,
     Spot = 2,
+    Rect = 3,
+    Disc = 4,
 }
 
 #endif
@@ -532,6 +541,16 @@ internal struct FfiLight
     public float Range;
     public float InnerAngle;
     public float OuterAngle;
+    public byte CastsShadows;
+    public byte ContactShadows;
+    public float AngularDiameter;
+    public float SourceRadius;
+    public uint ShadowResolution;
+    public float SizeX;
+    public float SizeY;
+    public float Radius;
+    public float Luminance;
+    public AtmosphereLight AtmosphereLight;
 }
 
 #endif
@@ -809,6 +828,45 @@ internal struct FfiRaycastHit2D
 }
 
 #endif
+public enum ReflectionProbeMode : byte
+{
+    Baked = 0,
+    Realtime = 1,
+}
+
+public enum ReflectionProbeUpdate : byte
+{
+    OnLoad = 0,
+    EveryFrame = 1,
+    OnDemand = 2,
+}
+
+public enum ReflectionProbeInfluence : byte
+{
+    Box = 0,
+    Sphere = 1,
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiReflectionProbe
+{
+    public ReflectionProbeMode Mode;
+    public ReflectionProbeUpdate Update;
+    public byte TimeSliced;
+    public ReflectionProbeInfluence Influence;
+    public float CenterX;
+    public float CenterY;
+    public float CenterZ;
+    public float SizeX;
+    public float SizeY;
+    public float SizeZ;
+    public float Radius;
+    public float BlendDistance;
+    public byte BoxProjection;
+    public int Importance;
+    public uint CullingMask;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 public enum BodyType3D : byte
 {

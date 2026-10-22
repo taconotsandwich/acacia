@@ -6,7 +6,9 @@ use std::sync::Arc;
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::{BufferStore, GpuDevice, TextureStore};
-use acacia_light3d::{luminous_intensity, DirectionalLight3D, PointLight3D, ShadowConfig};
+use acacia_light3d::{
+    luminous_intensity, DirectionalLight3D, PointLight3D, ShadowConfig, SpotLight3D,
+};
 use acacia_material::{ForwardPlusLightingFeature, GpuLight3D, LightBuffer3D};
 use acacia_render::{FrameTargetDescriptor, RenderPipeline, ScreenSize};
 use acacia_render3d::Camera3D;
@@ -24,7 +26,7 @@ const POINT_SHADOW_FACES: f32 = 6.0;
 
 /// A 3D app drawing into a 64x64 game view, with one camera, one directional
 /// light and one point light.
-fn lit_app(gpu: &GpuDevice) -> App {
+fn lit_app(gpu: &GpuDevice, casts_shadows: bool) -> App {
     let registries = [
         (
             "acacia-material",
@@ -81,6 +83,8 @@ fn lit_app(gpu: &GpuDevice) -> App {
         DirectionalLight3D {
             color: Vec3::ONE,
             intensity: 3.0,
+            casts_shadows,
+            ..Default::default()
         },
     );
     app.world.add_component(
@@ -98,6 +102,8 @@ fn lit_app(gpu: &GpuDevice) -> App {
             color: Vec3::ONE,
             intensity: POINT_POWER,
             range: 10.0,
+            casts_shadows,
+            ..Default::default()
         },
     );
     app.world.add_component(
@@ -145,7 +151,7 @@ fn scene_lights_reach_the_gpu_without_a_shadow_config() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let mut app = lit_app(&gpu);
+    let mut app = lit_app(&gpu, true);
     // A render pipeline without shadows drops the config and keeps the
     // shadow depth pipeline.
     app.world.remove_resource::<ShadowConfig>();
@@ -172,7 +178,7 @@ fn shadowed_scene_lights_keep_their_intensity_and_get_shadow_slots() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let mut app = lit_app(&gpu);
+    let mut app = lit_app(&gpu, true);
     assert!(app.world.get_resource::<ShadowConfig>().is_some());
 
     let lights = uploaded_lights(&mut app, &gpu);
@@ -206,7 +212,7 @@ fn forward_plus_builds_its_clustering_pipeline_once() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let mut app = lit_app(&gpu);
+    let mut app = lit_app(&gpu, true);
     let forward_plus = ForwardPlusLightingFeature::new();
     app.world
         .resource_mut::<RenderPipeline>()
@@ -221,4 +227,31 @@ fn forward_plus_builds_its_clustering_pipeline_once() {
         1,
         "three frames share one clustering pipeline"
     );
+}
+
+#[test]
+fn lights_can_disable_shadows_without_disabling_their_illumination() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut app = lit_app(&gpu, false);
+    let spot = app.world.spawn();
+    app.world.add_component(
+        spot,
+        SpotLight3D {
+            casts_shadows: false,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(spot, GlobalTransform3D::identity());
+
+    let lights = uploaded_lights(&mut app, &gpu);
+    assert_eq!(lights.len(), 3);
+    for light in lights {
+        assert!(light.color_intensity[3] > 0.0);
+        assert_eq!(
+            light.spot_angles[3], 0.0,
+            "disabled shadows reserve no slots"
+        );
+    }
 }

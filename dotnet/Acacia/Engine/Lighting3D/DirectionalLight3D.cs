@@ -1,5 +1,7 @@
 #nullable enable
 
+using Acacia.Engine.Mathematics;
+
 namespace Acacia.Engine.Lighting3D;
 
 /// <summary>A directional light (like the sun) that illuminates all objects equally from a direction.</summary>
@@ -19,25 +21,14 @@ public sealed partial class DirectionalLight3D : Component3D
         ThrowIfFailed(NativeMethods.acacia_light_set(Entity.Inner, (nint)(&data)));
     }
 
-    /// <summary>Light color red channel (linear RGB, 0-1).</summary>
-    public float ColorR
+    public Color Color
     {
-        get { unsafe { return ReadData().ColorR; } }
-        set { value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value)); unsafe { FfiLight data = ReadData(); data.ColorR = value; WriteData(data); } }
-    }
-
-    /// <summary>Light color green channel (linear RGB, 0-1).</summary>
-    public float ColorG
-    {
-        get { unsafe { return ReadData().ColorG; } }
-        set { value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value)); unsafe { FfiLight data = ReadData(); data.ColorG = value; WriteData(data); } }
-    }
-
-    /// <summary>Light color blue channel (linear RGB, 0-1).</summary>
-    public float ColorB
-    {
-        get { unsafe { return ReadData().ColorB; } }
-        set { value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value)); unsafe { FfiLight data = ReadData(); data.ColorB = value; WriteData(data); } }
+        get { unsafe { FfiLight data = ReadData(); return new Color(data.ColorR, data.ColorG, data.ColorB); } }
+        set
+        {
+            RuntimeReferenceGuards.RequireFiniteUnitColor(new System.Numerics.Vector4(value.R, value.G, value.B, value.A), nameof(value));
+            unsafe { FfiLight data = ReadData(); data.ColorR = value.R; data.ColorG = value.G; data.ColorB = value.B; WriteData(data); }
+        }
     }
 
     /// <summary>Light intensity in lux.</summary>
@@ -47,6 +38,49 @@ public sealed partial class DirectionalLight3D : Component3D
         set { value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value)); unsafe { FfiLight data = ReadData(); data.Intensity = value; WriteData(data); } }
     }
 
+
+    public bool CastsShadows
+    {
+        get { unsafe { return ReadData().CastsShadows != 0; } }
+        set { unsafe { FfiLight data = ReadData(); data.CastsShadows = value ? (byte)1 : (byte)0; WriteData(data); } }
+    }
+
+    public bool ContactShadows
+    {
+        get { unsafe { return ReadData().ContactShadows != 0; } }
+        set { unsafe { FfiLight data = ReadData(); data.ContactShadows = value ? (byte)1 : (byte)0; WriteData(data); } }
+    }
+
+    public uint ShadowResolution
+    {
+        get { unsafe { return ReadData().ShadowResolution; } }
+        set
+        {
+            if (value == 0) throw new ArgumentOutOfRangeException(nameof(value));
+            unsafe { FfiLight data = ReadData(); data.ShadowResolution = value; WriteData(data); }
+        }
+    }
+
+    public AtmosphereLight AtmosphereLight
+    {
+        get => ReadData().AtmosphereLight;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            var data = ReadData(); data.AtmosphereLight = value; WriteData(data);
+        }
+    }
+
+    public float AngularDiameter
+    {
+        get { unsafe { return ReadData().AngularDiameter; } }
+        set
+        {
+            value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
+            if (value > 180f) throw new ArgumentOutOfRangeException(nameof(value));
+            unsafe { FfiLight data = ReadData(); data.AngularDiameter = value; WriteData(data); }
+        }
+    }
 
     private static void ThrowIfFailed(StatusCode status)
     {

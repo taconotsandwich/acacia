@@ -81,6 +81,7 @@ typedef struct acacia_physics_query_ffi acacia_physics_query_ffi;
 typedef struct acacia_raycast_hit_ffi acacia_raycast_hit_ffi;
 typedef struct acacia_physics_query2_d_ffi acacia_physics_query2_d_ffi;
 typedef struct acacia_raycast_hit2_d_ffi acacia_raycast_hit2_d_ffi;
+typedef struct acacia_reflection_probe acacia_reflection_probe;
 typedef struct acacia_b_vec3 acacia_b_vec3;
 typedef struct acacia_rigidbody3_d acacia_rigidbody3_d;
 typedef struct acacia_b_vec2 acacia_b_vec2;
@@ -161,10 +162,17 @@ typedef uint8_t acacia_joint_type2_d;
 #define ACACIA_JOINT_TYPE2_D_DISTANCE 3
 #define ACACIA_JOINT_TYPE2_D_SPRING 4
 
+typedef uint8_t acacia_atmosphere_light;
+#define ACACIA_ATMOSPHERE_LIGHT_NONE 0
+#define ACACIA_ATMOSPHERE_LIGHT_PRIMARY 1
+#define ACACIA_ATMOSPHERE_LIGHT_SECONDARY 2
+
 typedef uint8_t acacia_light_type;
 #define ACACIA_LIGHT_TYPE_DIRECTIONAL 0
 #define ACACIA_LIGHT_TYPE_POINT 1
 #define ACACIA_LIGHT_TYPE_SPOT 2
+#define ACACIA_LIGHT_TYPE_RECT 3
+#define ACACIA_LIGHT_TYPE_DISC 4
 
 typedef enum acacia_line_alignment {
     ACACIA_LINE_ALIGNMENT_VIEW = 0,
@@ -180,6 +188,19 @@ typedef enum acacia_texture_mode {
 struct acacia_mesh_filter {
     acacia_asset_ref_t mesh;
 };
+
+typedef uint8_t acacia_reflection_probe_mode;
+#define ACACIA_REFLECTION_PROBE_MODE_BAKED 0
+#define ACACIA_REFLECTION_PROBE_MODE_REALTIME 1
+
+typedef uint8_t acacia_reflection_probe_update;
+#define ACACIA_REFLECTION_PROBE_UPDATE_ON_LOAD 0
+#define ACACIA_REFLECTION_PROBE_UPDATE_EVERY_FRAME 1
+#define ACACIA_REFLECTION_PROBE_UPDATE_ON_DEMAND 2
+
+typedef uint8_t acacia_reflection_probe_influence;
+#define ACACIA_REFLECTION_PROBE_INFLUENCE_BOX 0
+#define ACACIA_REFLECTION_PROBE_INFLUENCE_SPHERE 1
 
 typedef uint8_t acacia_body_type3_d;
 #define ACACIA_BODY_TYPE3_D_DYNAMIC 0
@@ -238,17 +259,6 @@ struct acacia_circle_collider2_d {
 struct acacia_capsule_collider2_d {
     float half_height;
     float radius;
-};
-
-struct acacia_light {
-    acacia_light_type light_type;
-    float color_r;
-    float color_g;
-    float color_b;
-    float intensity;
-    float range;
-    float inner_angle;
-    float outer_angle;
 };
 
 struct acacia_b_vec3 {
@@ -339,6 +349,27 @@ struct acacia_spatial_handle {
 struct acacia_bvh_handle {
     uint32_t index;
     uint32_t generation;
+};
+
+struct acacia_light {
+    acacia_light_type light_type;
+    float color_r;
+    float color_g;
+    float color_b;
+    float intensity;
+    float range;
+    float inner_angle;
+    float outer_angle;
+    uint8_t casts_shadows;
+    uint8_t contact_shadows;
+    float angular_diameter;
+    float source_radius;
+    uint32_t shadow_resolution;
+    float size_x;
+    float size_y;
+    float radius;
+    float luminance;
+    acacia_atmosphere_light atmosphere_light;
 };
 
 struct acacia_nav_mesh_bake_settings_ffi {
@@ -763,6 +794,24 @@ struct acacia_particle_parameter_value {
     float w;
     int32_t int_value;
     uint8_t kind;
+};
+
+struct acacia_reflection_probe {
+    acacia_reflection_probe_mode mode;
+    acacia_reflection_probe_update update;
+    uint8_t time_sliced;
+    acacia_reflection_probe_influence influence;
+    float center_x;
+    float center_y;
+    float center_z;
+    float size_x;
+    float size_y;
+    float size_z;
+    float radius;
+    float blend_distance;
+    uint8_t box_projection;
+    int32_t importance;
+    uint32_t culling_mask;
 };
 
 struct acacia_entity {
@@ -1977,6 +2026,9 @@ acacia_status_code acacia_physics_debug_set_enabled(uint8_t enabled);
 acacia_status_code acacia_physics_debug_set_flags(uint32_t flags);
 acacia_status_code acacia_profiler_begin_scope(const uint8_t* name_ptr, uint32_t name_len);
 acacia_status_code acacia_profiler_end_scope(void);
+acacia_status_code acacia_reflection_probe_get(acacia_entity entity, acacia_reflection_probe* out);
+acacia_status_code acacia_reflection_probe_set(acacia_entity entity, const acacia_reflection_probe* data);
+int32_t acacia_reflection_probe_data_bytes(uint64_t handle, uint8_t* out_ptr, int32_t out_len);
 int32_t acacia_render_pipeline_get_feature_count(void);
 int32_t acacia_render_pipeline_get_feature_id(int32_t index, uint8_t* out_buf, int32_t buf_len);
 int32_t acacia_render_pipeline_get_feature_name(int32_t index, uint8_t* out_buf, int32_t buf_len);
