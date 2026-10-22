@@ -1,14 +1,10 @@
 //! `acacia.terrain.shapeprofile` sources, which bake as generic typed data with
 //! their texture and sprite references as import dependencies.
 
-use std::path::Path;
-
-use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-};
+use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
 use acacia_binary::{Table, Value};
 
-use super::registry::{TypedDataImporter, import_analysis};
+use super::registry::{FieldReference, TypedDataImporter, field_error};
 use super::source::AcaciaDataSource;
 use super::typed;
 
@@ -25,13 +21,11 @@ impl TypedDataImporter for ShapeProfileImporter {
         format!("type:{SHAPE_PROFILE_TYPE_NAME}:references-v1")
     }
 
-    fn analyze(
+    fn references(
         &self,
-        request: &ImportAnalyzeRequest,
         source: AcaciaDataSource<'_>,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
-        let references = references(&source.deserialize()?, Path::new(request.source_path()))?;
-        Ok(import_analysis(&self.action())?.with_resolved_asset_references(request, references)?)
+    ) -> Result<Vec<FieldReference>, AssetRegistryError> {
+        shape_profile_references(&source.deserialize()?)
     }
 
     fn execute(
@@ -43,48 +37,48 @@ impl TypedDataImporter for ShapeProfileImporter {
     }
 }
 
-fn references(value: &Value, source: &Path) -> Result<Vec<String>, AssetRegistryError> {
+/// The fill's textures, each angle range's sprites and each corner's sprite.
+fn shape_profile_references(value: &Value) -> Result<Vec<FieldReference>, AssetRegistryError> {
     let mut references = Vec::new();
     if let Some(fill) = value.get("fill") {
         let fill = fill
             .as_table()
-            .ok_or_else(|| invalid(source, "fill must be a table"))?;
-        reference(fill, "texture", source, &mut references)?;
-        reference(fill, "normal_map", source, &mut references)?;
+            .ok_or_else(|| field_error("fill", "must be a table"))?;
+        reference(fill, "texture", "fill.texture", &mut references)?;
+        reference(fill, "normal_map", "fill.normal_map", &mut references)?;
     }
-    for range in tables(value, "angle_ranges", source)? {
+    for (index, range) in tables(value, "angle_ranges")?.into_iter().enumerate() {
         if let Some(sprites) = range.get("sprites") {
+            let field = format!("angle_ranges[{index}].sprites");
             let sprites = sprites
                 .as_array()
-                .ok_or_else(|| invalid(source, "sprites must be an array"))?;
-            for sprite in sprites {
-                references.push(string(sprite, source)?);
+                .ok_or_else(|| field_error(&field, "must be an array"))?;
+            for (sprite_index, sprite) in sprites.iter().enumerate() {
+                references.push(string(sprite, format!("{field}[{sprite_index}]"))?);
             }
         }
     }
-    for corner in tables(value, "corners", source)? {
-        reference(corner, "sprite", source, &mut references)?;
+    for (index, corner) in tables(value, "corners")?.into_iter().enumerate() {
+        let field = format!("corners[{index}].sprite");
+        reference(corner, "sprite", &field, &mut references)?;
     }
     Ok(references)
 }
 
-fn tables<'a>(
-    value: &'a Value,
-    key: &str,
-    source: &Path,
-) -> Result<Vec<&'a Table>, AssetRegistryError> {
+fn tables<'a>(value: &'a Value, key: &str) -> Result<Vec<&'a Table>, AssetRegistryError> {
     let Some(values) = value.get(key) else {
         return Ok(Vec::new());
     };
     let values = values
         .as_array()
-        .ok_or_else(|| invalid(source, &format!("{key} must be an array")))?;
+        .ok_or_else(|| field_error(key, "must be an array"))?;
     values
         .iter()
-        .map(|value| {
+        .enumerate()
+        .map(|(index, value)| {
             value
                 .as_table()
-                .ok_or_else(|| invalid(source, &format!("{key} must contain tables")))
+                .ok_or_else(|| field_error(format!("{key}[{index}]"), "must be a table"))
         })
         .collect()
 }
@@ -92,25 +86,18 @@ fn tables<'a>(
 fn reference(
     table: &Table,
     key: &str,
-    source: &Path,
-    references: &mut Vec<String>,
+    field: &str,
+    references: &mut Vec<FieldReference>,
 ) -> Result<(), AssetRegistryError> {
     if let Some(value) = table.get(key) {
-        references.push(string(value, source)?);
+        references.push(string(value, field.to_string())?);
     }
     Ok(())
 }
 
-fn string(value: &Value, source: &Path) -> Result<String, AssetRegistryError> {
-    value
-        .as_str()
-        .map(str::to_string)
-        .ok_or_else(|| invalid(source, "asset references must be strings"))
-}
-
-fn invalid(source: &Path, message: &str) -> AssetRegistryError {
-    AssetRegistryError::Import(format!(
-        "invalid shape profile '{}': {message}",
-        source.display()
-    ))
+fn string(value: &Value, field: String) -> Result<FieldReference, AssetRegistryError> {
+    match value.as_str() {
+        Some(reference) => Ok(FieldReference::new(field, reference)),
+        None => Err(field_error(field, "must be a string asset reference")),
+    }
 }

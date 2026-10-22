@@ -6,6 +6,7 @@ use std::sync::Arc;
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
 };
+use acacia_core::AssetId;
 
 use super::ACACIADATA_IMPORTER_ALGORITHM;
 use super::source::AcaciaDataSource;
@@ -24,14 +25,27 @@ pub(crate) trait TypedDataImporter: Send + Sync {
         format!("type:{}", self.type_name())
     }
 
-    /// The analysis of `source`: its import action, with the assets it
-    /// references or depends on. By default, [`Self::action`] and no assets.
+    /// The asset references `source` names, each with the field that names
+    /// it.
+    fn references(
+        &self,
+        _source: AcaciaDataSource<'_>,
+    ) -> Result<Vec<FieldReference>, AssetRegistryError> {
+        Ok(Vec::new())
+    }
+
+    /// The analysis of `source`: its import action, with its
+    /// [`Self::references`] resolved and recorded as dependencies.
     fn analyze(
         &self,
-        _request: &ImportAnalyzeRequest,
-        _source: AcaciaDataSource<'_>,
+        request: &ImportAnalyzeRequest,
+        source: AcaciaDataSource<'_>,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        import_analysis(&self.action())
+        resolve_references(
+            request,
+            import_analysis(&self.action())?,
+            self.references(source)?,
+        )
     }
 
     fn execute(
@@ -89,4 +103,68 @@ impl TypedDataImporter for UnavailableTypedData {
             self.type_name
         )))
     }
+}
+
+/// An asset reference a typed source names, with the path of the field that
+/// names it, such as `frames[2].sprite`.
+pub(crate) struct FieldReference {
+    pub(super) field: String,
+    pub(super) reference: String,
+}
+
+impl FieldReference {
+    pub(super) fn new(field: impl Into<String>, reference: impl Into<String>) -> Self {
+        Self {
+            field: field.into(),
+            reference: reference.into(),
+        }
+    }
+}
+
+/// An import error about the source field at `field`.
+pub(super) fn field_error(
+    field: impl Into<String>,
+    message: impl Into<String>,
+) -> AssetRegistryError {
+    AssetRegistryError::ImportField {
+        field: field.into(),
+        message: message.into(),
+    }
+}
+
+/// `analysis` with `references` resolved and recorded as dependencies. A
+/// reference that names no asset fails on its field.
+fn resolve_references(
+    request: &ImportAnalyzeRequest,
+    analysis: ImportAnalysis,
+    references: Vec<FieldReference>,
+) -> Result<ImportAnalysis, AssetRegistryError> {
+    if let Some(unresolved) = references
+        .iter()
+        .find(|field| request.resolve_asset_reference(&field.reference).is_none())
+    {
+        return Err(field_error(
+            &unresolved.field,
+            format!("'{}' names no asset in the project", unresolved.reference),
+        ));
+    }
+    Ok(analysis.with_resolved_asset_references(
+        request,
+        references.into_iter().map(|field| field.reference),
+    )?)
+}
+
+/// The asset `reference`, named by the source field `field`, as analysis
+/// resolved it.
+pub(super) fn resolved_reference(
+    request: &ImportExecuteRequest,
+    field: &str,
+    reference: &str,
+) -> Result<AssetId, AssetRegistryError> {
+    request.resolve_asset_reference(reference).ok_or_else(|| {
+        field_error(
+            field,
+            format!("'{reference}' was not resolved during analysis"),
+        )
+    })
 }

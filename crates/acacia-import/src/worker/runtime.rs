@@ -21,6 +21,7 @@ use acacia_import_protocol::{
 use super::builtins::{self, BuiltinImporterRegistry};
 use super::capabilities::validate_engine_package_capabilities;
 use crate::managed_importer::{LoadedManagedImporter, load_managed_importers};
+use crate::pipeline::failure::with_import_field;
 
 mod builtin_catalog;
 mod coordinator_input;
@@ -516,14 +517,15 @@ impl WorkerRuntime {
             })
             .and_then(|()| importer.analyze(&request))
             .map_err(|error| {
-                source_failure(
+                let failure = source_failure(
                     &self.target,
                     ImportFailurePhase::Analysis,
                     ImportFailureKind::ImporterRejected,
                     importer.metadata().id,
                     &request,
-                    error,
-                )
+                    &error,
+                );
+                with_import_field(failure, &error)
             })?;
         analysis.validate_for(&request).map_err(|error| {
             source_failure(
@@ -545,12 +547,13 @@ impl WorkerRuntime {
         progress: &mut dyn ImportProgressSink,
     ) -> Result<ImporterResponse, ImportFailure> {
         let result = importer.execute(&request, progress).map_err(|error| {
-            action_failure(
+            let failure = action_failure(
                 &self.target,
                 ImportFailureKind::ImporterRejected,
                 &request,
-                error,
-            )
+                &error,
+            );
+            with_import_field(failure, &error)
         })?;
         request.validate_result(&result).map_err(|error| {
             action_failure(

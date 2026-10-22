@@ -165,6 +165,9 @@ pub enum EditorDiagnosticScope {
     Asset {
         asset_id: String,
         asset_path: String,
+        /// The source field the diagnostic is about, by its path in the
+        /// source document, such as `frames[2].sprite`.
+        field: Option<String>,
     },
 }
 
@@ -187,6 +190,7 @@ impl EditorDiagnostic {
             scope: EditorDiagnosticScope::Asset {
                 asset_id: asset.id.clone(),
                 asset_path: asset.path.clone(),
+                field: failure.field().map(str::to_owned),
             },
             source: "assets".to_string(),
             subject: asset.path.clone(),
@@ -269,6 +273,15 @@ impl EditorDiagnostic {
     pub fn asset_path(&self) -> Option<&str> {
         match &self.scope {
             EditorDiagnosticScope::Asset { asset_path, .. } => Some(asset_path.as_str()),
+            EditorDiagnosticScope::Project | EditorDiagnosticScope::Node { .. } => None,
+        }
+    }
+
+    /// The source field of the asset the diagnostic is about, when it names
+    /// one.
+    pub fn asset_field(&self) -> Option<&str> {
+        match &self.scope {
+            EditorDiagnosticScope::Asset { field, .. } => field.as_deref(),
             EditorDiagnosticScope::Project | EditorDiagnosticScope::Node { .. } => None,
         }
     }

@@ -22,6 +22,10 @@ pub enum AssetRegistryError {
     InvalidAssetKey(String),
     #[error("import error: {0}")]
     Import(String),
+    /// An importer refused one field of its source, named by its path in the
+    /// source document, such as `frames[2].sprite`.
+    #[error("import error: {field}: {message}")]
+    ImportField { field: String, message: String },
     #[cfg(feature = "std")]
     #[error(
         "import source path `{source_path}` is not normalized within asset root `{asset_root}`"
@@ -99,6 +103,16 @@ pub enum AssetRegistryError {
         version: u32,
         expected: u32,
     },
+}
+
+impl AssetRegistryError {
+    /// The source field an importer refused, when it named one.
+    pub fn import_field(&self) -> Option<&str> {
+        match self {
+            Self::ImportField { field, .. } => Some(field),
+            _ => None,
+        }
+    }
 }
 
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]

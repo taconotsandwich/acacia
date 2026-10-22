@@ -74,3 +74,37 @@ fn an_empty_outcome_list_keeps_a_reported_error_collapsed() {
 
     assert_eq!(state.console_entries.len(), 1);
 }
+
+#[test]
+fn an_import_failure_about_a_field_keeps_it_on_the_asset_diagnostic() {
+    let mut state = EditorState::default();
+    let asset = AssetEntry::new("clip-id", "clip", "Data", "assets/clip.acaciadata");
+    let failure = acacia_import::ImportFailure::new(
+        acacia_import::ImportFailurePhase::Analysis,
+        acacia_import::ImportFailureKind::ImporterRejected,
+        acacia_asset::ImportTarget::default(),
+        acacia_import::ImportFailureContext::Source {
+            source_path: asset.path.clone(),
+            source_key: None,
+            asset_id: None,
+            importer_id: Some("acaciadata".to_string()),
+        },
+        "import error: frames[2].sprite: 'project://assets/hero.png' names no asset",
+    )
+    .unwrap();
+
+    state.set_asset_import_diagnostic(&asset, &failure);
+    assert_eq!(
+        state
+            .asset_import_diagnostics()
+            .next()
+            .unwrap()
+            .asset_field(),
+        None
+    );
+
+    state.set_asset_import_diagnostic(&asset, &failure.with_field("frames[2].sprite"));
+    let diagnostic = state.asset_import_diagnostics().next().unwrap();
+    assert_eq!(diagnostic.asset_field(), Some("frames[2].sprite"));
+    assert_eq!(diagnostic.asset_path(), Some("assets/clip.acaciadata"));
+}
