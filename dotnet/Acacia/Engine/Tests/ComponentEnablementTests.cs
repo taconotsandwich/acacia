@@ -44,6 +44,8 @@ public class ComponentEnablementTests
     [InlineData(typeof(AudioSource3D))]
     [InlineData(typeof(Zone2D))]
     [InlineData(typeof(Zone3D))]
+    [InlineData(typeof(global::Acacia.Engine.Terrain3D.Terrain3D))]
+    [InlineData(typeof(global::Acacia.Engine.Terrain3D.TerrainStreamingSource))]
     public void ToggleableComponentsExposeTheEngineCapability(Type type)
     {
         Assert.True(typeof(IEnableableComponent).IsAssignableFrom(type));

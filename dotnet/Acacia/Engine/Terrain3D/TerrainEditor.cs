@@ -167,13 +167,14 @@ public static class TerrainEditor
                 $"layerIndex {layerIndex} exceeds Terrain3D.MaxLayers "
                 + $"({Terrain3D.MaxLayers}); the splatmap backing store "
                 + "has only 16 channels (4 chunks x 4 RGBA).");
-        if (terrain.LayerCount > 0 && layerIndex >= terrain.LayerCount)
-            throw new ArgumentOutOfRangeException(
-                nameof(layerIndex),
-                $"layerIndex {layerIndex} exceeds terrain.LayerCount ({terrain.LayerCount})");
         if (!float.IsFinite(falloff) || falloff < 0.0f)
             throw new ArgumentException("falloff must be non-negative finite", nameof(falloff));
         terrain.EnsureAttached();
+        int layerCount = terrain.LayerCount;
+        if (layerCount > 0 && layerIndex >= layerCount)
+            throw new ArgumentOutOfRangeException(
+                nameof(layerIndex),
+                $"layerIndex {layerIndex} exceeds terrain.LayerCount ({layerCount})");
         EnsureEditMode();
         var status = NativeMethods.acacia_terrain_editor_paint(
             terrain.Entity.Inner, position.X, position.Z, radius, layerIndex, strength, falloff);

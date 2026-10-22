@@ -1,4 +1,7 @@
-use std::{collections::BTreeSet, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
 use super::*;
 
@@ -68,4 +71,5 @@ fn catalog_features(context: CargoFeatureContext) -> BTreeSet<&'static str> {
 include!("tests_resolution.rs");
 include!("tests_requested_roots.rs");
 include!("tests_catalog.rs");
+include!("tests_terrain.rs");
 include!("tests_tilemap.rs");

@@ -160,6 +160,7 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         "SpriteRenderer" | "Camera2D" => Some("acacia-rendering2d"),
         "Animator2D" => Some("acacia-animation2d"),
         "Tilemap2D" => Some("acacia-tilemap"),
+        "Terrain3D" | "TerrainStreamingSource" => Some("acacia-terrain3d"),
         "PointLight2D" | "DirectionalLight2D" | "AmbientLight2D" | "ShadowCaster2D" => {
             Some("acacia-lighting2d")
         }
@@ -282,6 +283,7 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
         | "FfiMediumSample"
         | "FfiSkyCubemap"
         | "FfiVolumetricClouds" => Some("acacia-environment3d"),
+        "FfiTerrainSettings" | "FfiTerrainPhysics" => Some("acacia-terrain3d"),
         "HandleState"
         | "Entity"
         | "Vec2"

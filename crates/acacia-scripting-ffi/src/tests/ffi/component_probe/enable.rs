@@ -170,3 +170,95 @@ fn zone3d_enablement_uses_the_common_component_api() {
 fn zone2d_enablement_uses_the_common_component_api() {
     zone_enablement_uses_the_common_component_api::<acacia_zone::Zone2D>("Zone2D", ZONE_2D_KIND);
 }
+
+#[cfg(feature = "acacia-terrain3d")]
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test checks the enable bit the FFI sets"
+)]
+fn terrain_enable_bit_round_trips_through_the_managed_kind() {
+    use acacia_terrain::{StreamingConfig, Terrain3D, TerrainData};
+    const TERRAIN_3D_KIND: u32 = 76;
+    let mut world = World::new();
+    world.register_component::<Terrain3D>("Terrain3D");
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        Terrain3D {
+            terrain_data: acacia_loader::Handle::<TerrainData>::new(acacia_core::AssetId::new()),
+            grid_size: glam::UVec2::ONE,
+            tile_world_size: 4.0,
+            world_origin_xz: glam::Vec2::ZERO,
+            clipmap_levels: 6,
+            clipmap_base_resolution: 64,
+            collision_resolution: 0,
+            streaming_config: StreamingConfig::default(),
+        },
+    );
+    let _context = enter_world_ptr(&mut world).unwrap();
+    assert_eq!(
+        acacia_component_exists(entity.into(), TERRAIN_3D_KIND),
+        StatusCode::Ok
+    );
+    for enabled in [false, true] {
+        assert_eq!(
+            acacia_component_set_enabled(entity.into(), TERRAIN_3D_KIND, enabled.into()),
+            StatusCode::Ok
+        );
+        let mut output = FfiBool::from(!enabled);
+        assert_eq!(
+            unsafe { acacia_component_get_enabled(entity.into(), TERRAIN_3D_KIND, &mut output) },
+            StatusCode::Ok
+        );
+        assert_eq!(bool::from(output), enabled);
+        assert_eq!(world.is_component_enabled::<Terrain3D>(entity), enabled);
+    }
+}
+
+#[cfg(feature = "acacia-terrain3d")]
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test checks the enable bit the FFI sets"
+)]
+fn terrain_streaming_source_is_a_listed_enableable_managed_kind() {
+    use acacia_terrain::TerrainStreamingSource;
+    const STREAMING_SOURCE_KIND: u32 = 77;
+    let mut world = World::new();
+    world.register_component::<TerrainStreamingSource>("TerrainStreamingSource");
+    let entity = world.spawn();
+    world.add_component(entity, TerrainStreamingSource {});
+    let _context = enter_world_ptr(&mut world).unwrap();
+    assert_eq!(
+        acacia_component_exists(entity.into(), STREAMING_SOURCE_KIND),
+        StatusCode::Ok
+    );
+    let mut first = u32::MAX;
+    assert_eq!(
+        unsafe { acacia_component_first(entity.into(), COMPONENT_CATEGORY, &mut first) },
+        StatusCode::Ok
+    );
+    assert_eq!(
+        first, STREAMING_SOURCE_KIND,
+        "GetComponents<Component>() must list the source"
+    );
+    for enabled in [false, true] {
+        assert_eq!(
+            acacia_component_set_enabled(entity.into(), STREAMING_SOURCE_KIND, enabled.into()),
+            StatusCode::Ok
+        );
+        let mut output = FfiBool::from(!enabled);
+        assert_eq!(
+            unsafe {
+                acacia_component_get_enabled(entity.into(), STREAMING_SOURCE_KIND, &mut output)
+            },
+            StatusCode::Ok
+        );
+        assert_eq!(bool::from(output), enabled);
+        assert_eq!(
+            world.is_component_enabled::<TerrainStreamingSource>(entity),
+            enabled
+        );
+    }
+}

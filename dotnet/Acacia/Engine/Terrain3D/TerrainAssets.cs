@@ -5,8 +5,7 @@ namespace Acacia.Engine.Terrain3D;
 /// The baked terrain asset a <see cref="Terrain3D"/> renders and samples.
 /// Carries no managed API: it exists so a field can be typed
 /// <c>AssetRef&lt;TerrainDataAsset&gt;</c> and the editor's asset picker can
-/// filter on the engine type. Distinct from <see cref="TerrainData"/>, which is
-/// plain authoring data rather than an asset.
+/// filter on the engine type.
 /// </summary>
 [AssetCatalogType("acacia.terrain.terraindata")]
 public sealed class TerrainDataAsset : Asset;

@@ -14,7 +14,7 @@ namespace Acacia.Engine.Tests;
 
 public class TerrainEditorTests
 {
-    private static Terrain3D.Terrain3D NewBareTerrain() => new();
+    private static Terrain3D.Terrain3D NewBareTerrain() => new(default);
 
     // -----------------------------------------------------------------
     // Validation: argument-shape failures throw before any FFI call.

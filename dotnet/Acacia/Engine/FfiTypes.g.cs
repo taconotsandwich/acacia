@@ -1031,6 +1031,32 @@ internal struct FfiRigidbody2D
 }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiTerrainPhysics
+{
+    public float Friction;
+    public float Restitution;
+    public uint CollisionGroupsMembership;
+    public uint CollisionGroupsFilter;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiTerrainSettings
+{
+    public uint ClipmapLevels;
+    public uint ClipmapBaseResolution;
+    public uint CollisionResolution;
+    public float LoadDistance;
+    public float HysteresisMargin;
+    public uint MemoryBudgetMb;
+    public uint MaxConcurrentLoads;
+    public byte MipStreaming;
+}
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiTweenCompleted

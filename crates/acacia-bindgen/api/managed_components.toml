@@ -545,3 +545,17 @@ name = "VolumetricClouds"
 enableable = true
 csharp_type = "global::Acacia.Engine.Environments.VolumetricClouds"
 rust_probe = "world.get_component::<acacia_environment::VolumetricClouds>(entity).is_some()"
+
+[[managed_components]]
+id = 76
+name = "Terrain3D"
+enableable = true
+csharp_type = "global::Acacia.Engine.Terrain3D.Terrain3D"
+rust_probe = "world.get_component::<acacia_terrain::Terrain3D>(entity).is_some()"
+
+[[managed_components]]
+id = 77
+name = "TerrainStreamingSource"
+enableable = true
+csharp_type = "global::Acacia.Engine.Terrain3D.TerrainStreamingSource"
+rust_probe = "world.get_component::<acacia_terrain::TerrainStreamingSource>(entity).is_some()"

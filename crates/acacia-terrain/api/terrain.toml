@@ -88,6 +88,16 @@ params = [
 doc = "Read the terrain grid size."
 
 [[functions]]
+name = "acacia_terrain_get_resolutions"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_heightmap", type = "*mut u32" },
+    { name = "out_splatmap", type = "*mut u32" },
+]
+doc = "Read the terrain heightmap and splatmap resolutions."
+
+[[functions]]
 name = "acacia_terrain_get_layer_count"
 returns = "i32"
 params = [
@@ -102,6 +112,66 @@ params = [
     { name = "entity", type = "Entity" },
 ]
 doc = "Read the terrain tile world size."
+
+# The collider material and collision groups of a Terrain3D's loaded
+# TerrainData asset, which the physics sync applies to every tile collider.
+[[types]]
+name = "TerrainPhysics"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiTerrainPhysics"
+fields = [
+    { name = "friction", type = "f32" },
+    { name = "restitution", type = "f32" },
+    { name = "collision_groups_membership", type = "u32" },
+    { name = "collision_groups_filter", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_terrain_get_physics"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut TerrainPhysics" },
+]
+doc = "Read the Terrain3D collider material and collision groups."
+
+# Terrain3D's script-settable render, collision and streaming settings,
+# read and written as one value. The editor-only `auto_save` streaming
+# flag is not part of it, so a write leaves it alone.
+[[types]]
+name = "TerrainSettings"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiTerrainSettings"
+fields = [
+    { name = "clipmap_levels", type = "u32" },
+    { name = "clipmap_base_resolution", type = "u32" },
+    { name = "collision_resolution", type = "u32" },
+    { name = "load_distance", type = "f32" },
+    { name = "hysteresis_margin", type = "f32" },
+    { name = "memory_budget_mb", type = "u32" },
+    { name = "max_concurrent_loads", type = "u32" },
+    { name = "mip_streaming", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_terrain_get_settings"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut TerrainSettings" },
+]
+doc = "Read the Terrain3D clipmap, collision and streaming settings."
+
+[[functions]]
+name = "acacia_terrain_set_settings"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "settings", type = "*const TerrainSettings" },
+]
+doc = "Write the Terrain3D clipmap, collision and streaming settings."
 
 [[functions]]
 name = "acacia_terrain_editor_set_height"

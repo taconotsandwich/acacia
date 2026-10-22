@@ -1,6 +1,8 @@
 fn retain_managed_pinvoke_exports() {
     #[cfg(feature = "acacia-ui")]
     ui_presentation::retain_exports();
+    #[cfg(feature = "acacia-terrain3d")]
+    terrain::retain_exports();
 
     type FfiEntity = acacia_script_cs::types::FfiEntity;
     type FfiBool = acacia_script_cs::types::FfiBool;
@@ -79,6 +81,11 @@ fn retain_managed_pinvoke_exports() {
     std::hint::black_box(
         acacia_script_cs::ffi::hierarchy::acacia_entity_get_parent
             as extern "C" fn(FfiEntity) -> FfiEntity,
+    );
+    // `Node.Enabled`'s setter, which the activity toggler calls from Update.
+    std::hint::black_box(
+        acacia_script_cs::ffi::active::acacia_entity_set_active
+            as extern "C" fn(FfiEntity, FfiBool) -> StatusCode,
     );
     // `Node.Clone` copies the subtree through this one.
     std::hint::black_box(

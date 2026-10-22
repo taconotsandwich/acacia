@@ -92,6 +92,20 @@ fn managed_component_kinds_are_package_guarded() {
             csharp_type = "NavMeshAgent3D"
             rust_probe = "false"
             csharp_bases = ["Component"]
+
+            [[managed_components]]
+            id = 82
+            name = "Terrain3D"
+            csharp_type = "global::Acacia.Engine.Terrain3D.Terrain3D"
+            rust_probe = "false"
+            csharp_bases = ["Component"]
+
+            [[managed_components]]
+            id = 83
+            name = "TerrainStreamingSource"
+            csharp_type = "global::Acacia.Engine.Terrain3D.TerrainStreamingSource"
+            rust_probe = "false"
+            csharp_bases = ["Component"]
         "#,
     )
     .unwrap();
@@ -135,6 +149,12 @@ fn managed_component_kinds_are_package_guarded() {
     ));
     assert!(content.contains(
         "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D\n        RegisterNativeKind<NavMeshAgent3D>(ManagedComponentKind.NavMeshAgent3D);\n#endif"
+    ));
+    assert!(content.contains(
+        "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D\n        RegisterNativeKind<global::Acacia.Engine.Terrain3D.Terrain3D>(ManagedComponentKind.Terrain3D);\n#endif"
+    ));
+    assert!(content.contains(
+        "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D\n        RegisterNativeKind<global::Acacia.Engine.Terrain3D.TerrainStreamingSource>(ManagedComponentKind.TerrainStreamingSource);\n#endif"
     ));
     assert!(!content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE"));
 }
@@ -378,6 +398,12 @@ fn ffi_types_are_package_guarded() {
             csharp_name = "FfiAudioSidechain"
             kind = "struct"
             fields = [{ name = "ratio", type = "f32" }]
+
+            [[types]]
+            name = "TerrainSettings"
+            csharp_name = "FfiTerrainSettings"
+            kind = "struct"
+            fields = [{ name = "mip_streaming", type = "u8" }]
         "#,
     )
     .unwrap();
@@ -412,6 +438,9 @@ fn ffi_types_are_package_guarded() {
         ));
     assert!(content.contains(
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D\npublic enum BodyType3D : byte"
+        ));
+    assert!(content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D\n[StructLayout(LayoutKind.Sequential)]\ninternal struct FfiTerrainSettings"
         ));
 }
 

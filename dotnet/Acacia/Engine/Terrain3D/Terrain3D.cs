@@ -1,18 +1,20 @@
 // C# wrapper for the Rust `acacia_terrain::Terrain3D` ECS component.
 //
 // Spec the design notes §12 "C# API". Exposes the terrain root
-// component to scripts: read-only configuration (cached from the
-// underlying `TerrainData` asset) plus the CPU-side sampling
-// queries (`SampleHeight`, `SampleNormal`, `SampleSplat`, `IsHole`,
-// `Raycast`) wired to the generated Rust FFI exports.
+// component to scripts: read-only configuration (read through the FFI
+// from the component and its loaded `TerrainData` asset), the
+// clipmap, collision and streaming settings (read and written through
+// the FFI on the component), plus the CPU-side sampling queries
+// (`SampleHeight`, `SampleNormal`, `SampleSplat`, `IsHole`, `Raycast`)
+// wired to the generated Rust FFI exports.
 //
 // ## Entity attachment
 //
-// `Entity` is set by the world loader when this component is
-// instantiated against a real entity. Scripts that construct a
-// `Terrain3D` standalone (rare; for tests or editor scratch work)
-// get an InvalidEntityException from sampling and editor APIs
-// instead of silently querying a dangling entity.
+// The wrapper is created by the native component registry for an
+// entity that carries the Rust component; scripts reach it through
+// `Node.TryGet<Terrain3D>()` or `Terrain3D.Of(entity)`. A wrapper whose
+// entity has died gets an InvalidEntityException from sampling and
+// editor APIs instead of silently querying a dangling entity.
 #nullable enable
 using System.Numerics;
 
@@ -26,7 +28,7 @@ namespace Acacia.Engine.Terrain3D;
 /// streaming system — they do not appear in the node hierarchy at
 /// authoring time.
 /// </summary>
-public sealed partial class Terrain3D
+public sealed partial class Terrain3D : Component3D
 {
     /// <summary>
     /// Maximum number of material layers a terrain can carry. Matches
@@ -39,93 +41,147 @@ public sealed partial class Terrain3D
     /// </summary>
     public const int MaxLayers = 16;
 
-    private TerrainData? _terrainData;
-    private StreamingConfig _streamingConfig = StreamingConfig.Default;
-    private int _clipmapLevels = 6;
-    private int _clipmapBaseResolution = 64;
-    private int _collisionResolution;
-    private float _friction = 1.0f;
-    private float _restitution;
-    private uint _collisionGroupMembership = 0xFFFFFFFFu;
-    private uint _collisionGroupFilter = 0xFFFFFFFFu;
-
-    /// <summary>
-    /// The ECS entity this Terrain3D component is attached to. Set by
-    /// the world loader when the component is materialised against
-    /// a real entity. A standalone-constructed Terrain3D (rare) has
-    /// the dangling default and sampling queries throw before FFI.
-    /// </summary>
-    public EntityRef Entity { get; internal set; }
-
-    /// <summary>
-    /// Reference to the terrain's <see cref="TerrainData"/> asset.
-    /// Setting this swaps the cached configuration values
-    /// (grid size, height range, etc.) and triggers a tile respawn
-    /// on the next streaming tick.
-    /// </summary>
-    public TerrainData? TerrainData
+    internal Terrain3D(EntityRef entity)
     {
-        get => _terrainData;
-        set
+        Entity = entity;
+        if (entity.Inner.Bits != 0)
+            Transform3D = Transform3D.For(entity.Inner);
+    }
+
+    /// <summary>Return the entity's native Terrain3D wrapper, throwing if absent.</summary>
+    public static Terrain3D Of(EntityRef entity) =>
+        ComponentRegistry.TryGet<Terrain3D>(entity.Inner, out var terrain)
+            ? terrain!
+            : throw new InvalidOperationException("Entity does not have a Terrain3D component.");
+
+    // The configuration below is read from the native component on every
+    // access, so it always matches what the sampling queries use. Each read
+    // throws InvalidEntityException for a dead entity and
+    // InvalidOperationException when the value is unavailable.
+
+    /// <summary>Number of tiles along the X axis.</summary>
+    public int GridWidth => ReadGridSize().Width;
+
+    /// <summary>Number of tiles along the Z axis.</summary>
+    public int GridHeight => ReadGridSize().Height;
+
+    /// <summary>World-space edge length of a single tile in metres.</summary>
+    public float TileWorldSize
+    {
+        get
         {
-            if (value is not null)
-            {
-                value.Validate();
-                if (_collisionResolution > 0 && _collisionResolution > value.HeightmapResolution)
-                    throw new ArgumentOutOfRangeException(nameof(value), "CollisionResolution must not exceed the terrain heightmap resolution.");
-            }
-            _terrainData = value;
+            EnsureAttached();
+            float size = NativeMethods.acacia_terrain_get_tile_world_size(Entity.Inner);
+            if (!float.IsFinite(size) || size <= 0.0f)
+                throw new InvalidOperationException("Terrain3D.TileWorldSize failed: the entity has no Terrain3D component.");
+            return size;
         }
     }
 
-    /// <summary>Cached from the loaded <see cref="TerrainData"/>.</summary>
-    public int GridWidth => _terrainData?.GridWidth ?? 0;
+    /// <summary>Lower bound of the loaded <see cref="TerrainDataAsset"/> height range.</summary>
+    public float MinHeight => ReadHeightRange().Min;
 
-    /// <summary>Cached from the loaded <see cref="TerrainData"/>.</summary>
-    public int GridHeight => _terrainData?.GridHeight ?? 0;
+    /// <summary>Upper bound of the loaded <see cref="TerrainDataAsset"/> height range.</summary>
+    public float MaxHeight => ReadHeightRange().Max;
 
-    /// <summary>Cached from the loaded <see cref="TerrainData"/>.</summary>
-    public float TileWorldSize => _terrainData?.TileWorldSize ?? 0.0f;
+    /// <summary>Texels per tile edge in the loaded <see cref="TerrainDataAsset"/> heightmaps.</summary>
+    public int HeightmapResolution => ReadResolutions().Heightmap;
 
-    /// <summary>Cached from the loaded <see cref="TerrainData"/>.</summary>
-    public float MinHeight => _terrainData?.MinHeight ?? 0.0f;
+    /// <summary>Texels per tile edge in the loaded <see cref="TerrainDataAsset"/> splatmaps.</summary>
+    public int SplatmapResolution => ReadResolutions().Splatmap;
 
-    /// <summary>Cached from the loaded <see cref="TerrainData"/>.</summary>
-    public float MaxHeight => _terrainData?.MaxHeight ?? 0.0f;
+    /// <summary>Number of material layers on the loaded <see cref="TerrainDataAsset"/>.</summary>
+    public int LayerCount
+    {
+        get
+        {
+            EnsureAttached();
+            int count = NativeMethods.acacia_terrain_get_layer_count(Entity.Inner);
+            if (count < 0)
+                throw new InvalidOperationException("Terrain3D.LayerCount failed: the entity has no Terrain3D component or its TerrainData is not loaded.");
+            return count;
+        }
+    }
 
-    /// <summary>Cached from the loaded <see cref="TerrainData"/>.</summary>
-    public int HeightmapResolution => _terrainData?.HeightmapResolution ?? 0;
+    private (int Width, int Height) ReadGridSize()
+    {
+        EnsureAttached();
+        uint width = 0, height = 0;
+        StatusCode status;
+        unsafe
+        {
+            status = NativeMethods.acacia_terrain_get_grid_size(
+                Entity.Inner, (nint)(&width), (nint)(&height));
+        }
+        ThrowIfContentFailed(status, "GridSize");
+        return (checked((int)width), checked((int)height));
+    }
 
-    /// <summary>Cached from the loaded <see cref="TerrainData"/>.</summary>
-    public int LayerCount => _terrainData?.Layers.Length ?? 0;
+    private (float Min, float Max) ReadHeightRange()
+    {
+        EnsureAttached();
+        float min = 0.0f, max = 0.0f;
+        StatusCode status;
+        unsafe
+        {
+            status = NativeMethods.acacia_terrain_get_height_range(
+                Entity.Inner, (nint)(&min), (nint)(&max));
+        }
+        ThrowIfContentFailed(status, "HeightRange");
+        return (min, max);
+    }
+
+    private (int Heightmap, int Splatmap) ReadResolutions()
+    {
+        EnsureAttached();
+        uint heightmap = 0, splatmap = 0;
+        StatusCode status;
+        unsafe
+        {
+            status = NativeMethods.acacia_terrain_get_resolutions(
+                Entity.Inner, (nint)(&heightmap), (nint)(&splatmap));
+        }
+        ThrowIfContentFailed(status, "Resolutions");
+        return (checked((int)heightmap), checked((int)splatmap));
+    }
+
+    // The clipmap, collision and streaming settings below read and write
+    // the native component, so they always match what the renderer, the
+    // physics sync and the streaming system use.
 
     /// <summary>
     /// Number of clipmap LOD rings. Spec default: 6. Higher values
-    /// extend the visible terrain at the cost of vertex count.
+    /// extend the visible terrain at the cost of vertex count. A write
+    /// takes effect on the next rendered frame.
     /// </summary>
     public int ClipmapLevels
     {
-        get => _clipmapLevels;
+        get => checked((int)ReadSettings().ClipmapLevels);
         set
         {
             if (value < 1 || value > 16)
                 throw new ArgumentOutOfRangeException(nameof(value), value, "ClipmapLevels must be in [1, 16].");
-            _clipmapLevels = value;
+            var settings = ReadSettings();
+            settings.ClipmapLevels = (uint)value;
+            WriteSettings(settings);
         }
     }
 
     /// <summary>
     /// Vertices per ring edge for the shared clipmap grid mesh.
-    /// Spec default: 64.
+    /// Spec default: 64. A write takes effect on the next rendered
+    /// frame.
     /// </summary>
     public int ClipmapBaseResolution
     {
-        get => _clipmapBaseResolution;
+        get => checked((int)ReadSettings().ClipmapBaseResolution);
         set
         {
-            if (value < 1)
-                throw new ArgumentOutOfRangeException(nameof(value), value, "ClipmapBaseResolution must be positive.");
-            _clipmapBaseResolution = value;
+            if (value < 2 || value > 1024)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "ClipmapBaseResolution must be in [2, 1024].");
+            var settings = ReadSettings();
+            settings.ClipmapBaseResolution = (uint)value;
+            WriteSettings(settings);
         }
     }
 
@@ -139,26 +195,34 @@ public sealed partial class Terrain3D
     /// Accepted values:
     /// <list type="bullet">
     ///   <item><description><c>0</c> (the default) -> "auto": the
-    ///     Rust physics layer resolves it to
-    ///     <see cref="HeightmapResolution"/> / 2 at collider-build
-    ///     time.</description></item>
+    ///     collider uses the terrain asset's collision resolution, or
+    ///     <see cref="HeightmapResolution"/> / 2 when the asset leaves
+    ///     it at 0.</description></item>
     ///   <item><description>A power-of-2 in
     ///     <c>[8, HeightmapResolution]</c>.</description></item>
     /// </list>
     ///
     /// Out-of-envelope values throw at the API boundary so a
     /// misconfigured script cannot silently build a different
-    /// collider resolution than requested.
+    /// collider resolution than requested. A write applies to tile
+    /// colliders built after it; colliders already in the physics
+    /// world keep their resolution.
     /// </summary>
     public int CollisionResolution
     {
-        get => _collisionResolution;
+        get => checked((int)ReadSettings().CollisionResolution);
         set
         {
             ValidateCollisionResolution(value);
-            _collisionResolution = value;
+            var settings = ReadSettings();
+            settings.CollisionResolution = (uint)value;
+            WriteSettings(settings);
         }
     }
+
+    // The collider material and collision groups below are read-only: they
+    // come from the loaded TerrainData asset, which the physics sync applies
+    // to every tile collider and which scripts cannot change.
 
     /// <summary>
     /// Friction coefficient applied to the terrain's Rapier collider.
@@ -166,82 +230,44 @@ public sealed partial class Terrain3D
     /// the generic <c>PhysicsMaterial</c> default <c>0.5</c> because
     /// terrain surfaces grip more than the typical loose object).
     /// </summary>
-    ///
-    /// <remarks>
-    /// READ-ONLY from C# scripts: the authoritative value lives on the
-    /// <see cref="TerrainData"/> asset and is wired through to the
-    /// Rust-side collider at tile-activation time. The setter is
-    /// <c>internal</c> so the world loader / engine plumbing can
-    /// populate the mirror; scripts that mutate this field at runtime
-    /// would diverge from the underlying asset.
-    ///
-    /// Values written through the internal setter must be in
-    /// <c>[0.0, 10.0]</c>; Rapier accepts arbitrary non-negative
-    /// floats but a value above ~10.0 effectively pins the collider
-    /// and almost certainly indicates an authoring mistake.
-    /// </remarks>
-    public float Friction
-    {
-        get => _friction;
-        internal set
-        {
-            if (!float.IsFinite(value) || value < 0.0f || value > 10.0f)
-                throw new ArgumentOutOfRangeException(nameof(value), value, "Friction must be finite and in [0, 10].");
-            _friction = value;
-        }
-    }
+    public float Friction => ReadPhysics().Friction;
 
     /// <summary>
     /// Restitution (bounciness) coefficient applied to the terrain's
     /// Rapier collider. Spec §7 <c>[physics]</c> block; default
     /// <c>0.0</c> (terrain absorbs all bounce energy by default).
     /// </summary>
-    ///
-    /// <remarks>
-    /// READ-ONLY from C# scripts; see <see cref="Friction"/> for the
-    /// rationale. Values must be in <c>[0.0, 1.0]</c>.
-    /// </remarks>
-    public float Restitution
-    {
-        get => _restitution;
-        internal set => _restitution = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
-    }
+    public float Restitution => ReadPhysics().Restitution;
 
     /// <summary>
     /// Collision-group membership bitmask written onto the terrain's
     /// Rapier collider. Each bit <c>i</c> flags terrain as a member
     /// of collision layer <c>i</c>; the project-wide collision matrix
     /// (configured in <c>acacia.toml</c>) determines which other
-    /// layers actually interact with terrain.
+    /// layers actually interact with terrain. Default
+    /// <c>0xFFFFFFFF</c> (member of every layer).
     /// </summary>
-    ///
-    /// <remarks>
-    /// READ-ONLY from C# scripts (see <see cref="Friction"/>).
-    /// Default <c>0xFFFFFFFF</c> (member of every layer).
-    /// </remarks>
-    public uint CollisionGroupMembership
-    {
-        get => _collisionGroupMembership;
-        internal set => _collisionGroupMembership = value;
-    }
+    public uint CollisionGroupMembership => ReadPhysics().CollisionGroupsMembership;
 
     /// <summary>
     /// Collision-group filter bitmask companion to
-    /// <see cref="CollisionGroupMembership"/>. Stored on the asset
-    /// for round-tripping <c>terrain.toml</c>'s
-    /// <c>[physics] collision_groups_filter</c> field; the actual
-    /// per-collider filtering at runtime is the responsibility of
-    /// the project-wide collision matrix.
+    /// <see cref="CollisionGroupMembership"/>, written onto the
+    /// terrain's Rapier collider together with it. Default
+    /// <c>0xFFFFFFFF</c> (collides with every layer).
     /// </summary>
-    ///
-    /// <remarks>
-    /// READ-ONLY from C# scripts (see <see cref="Friction"/>).
-    /// Default <c>0xFFFFFFFF</c> (collides with every layer).
-    /// </remarks>
-    public uint CollisionGroupFilter
+    public uint CollisionGroupFilter => ReadPhysics().CollisionGroupsFilter;
+
+    private FfiTerrainPhysics ReadPhysics()
     {
-        get => _collisionGroupFilter;
-        internal set => _collisionGroupFilter = value;
+        EnsureAttached();
+        FfiTerrainPhysics physics = default;
+        StatusCode status;
+        unsafe
+        {
+            status = NativeMethods.acacia_terrain_get_physics(Entity.Inner, (nint)(&physics));
+        }
+        ThrowIfContentFailed(status, "Physics");
+        return physics;
     }
 
     private void ValidateCollisionResolution(int requested)
@@ -263,36 +289,60 @@ public sealed partial class Terrain3D
     }
 
     /// <summary>
-    /// Per-terrain streaming configuration. Mirrors the
-    /// Rust-side <c>StreamingConfig</c> the streaming system reads
-    /// each frame.
+    /// Per-terrain streaming configuration: a snapshot of the native
+    /// <c>StreamingConfig</c> the streaming system reads each tick.
+    /// Assigning a new value writes it back and takes effect on the
+    /// next streaming tick.
     /// </summary>
     public StreamingConfig StreamingConfig
     {
-        get => _streamingConfig;
+        get
+        {
+            var settings = ReadSettings();
+            return new StreamingConfig
+            {
+                LoadDistance = settings.LoadDistance,
+                HysteresisMargin = settings.HysteresisMargin,
+                MemoryBudgetMb = settings.MemoryBudgetMb,
+                MaxConcurrentLoads = settings.MaxConcurrentLoads,
+                MipStreaming = settings.MipStreaming != 0,
+            };
+        }
         set
         {
             ArgumentNullException.ThrowIfNull(value);
             value.Validate();
-            _streamingConfig = value;
+            var settings = ReadSettings();
+            settings.LoadDistance = value.LoadDistance;
+            settings.HysteresisMargin = value.HysteresisMargin;
+            settings.MemoryBudgetMb = value.MemoryBudgetMb;
+            settings.MaxConcurrentLoads = value.MaxConcurrentLoads;
+            settings.MipStreaming = value.MipStreaming ? (byte)1 : (byte)0;
+            WriteSettings(settings);
         }
     }
 
-    /// <summary>
-    /// Returns the cached <see cref="TerrainData"/> or throws if it
-    /// has not been assigned yet. Convenience for sampling code
-    /// that requires a loaded asset.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">
-    /// Thrown when <see cref="TerrainData"/> has not been assigned.
-    /// </exception>
-    public TerrainData GetTerrainDataOrThrow()
+    private FfiTerrainSettings ReadSettings()
     {
-        TerrainData data = _terrainData
-            ?? throw new InvalidOperationException(
-                "Terrain3D.TerrainData has not been assigned");
-        data.Validate();
-        return data;
+        EnsureAttached();
+        FfiTerrainSettings settings = default;
+        StatusCode status;
+        unsafe
+        {
+            status = NativeMethods.acacia_terrain_get_settings(Entity.Inner, (nint)(&settings));
+        }
+        ThrowIfContentFailed(status, "Settings");
+        return settings;
+    }
+
+    private void WriteSettings(FfiTerrainSettings settings)
+    {
+        StatusCode status;
+        unsafe
+        {
+            status = NativeMethods.acacia_terrain_set_settings(Entity.Inner, (nint)(&settings));
+        }
+        ThrowIfContentFailed(status, "Settings");
     }
 
     // --- Queries (FFI-backed) -------------------------------------------
@@ -322,7 +372,6 @@ public sealed partial class Terrain3D
     {
         ValidateQueryPosition(worldPosition);
         EnsureAttached();
-        TerrainData data = GetTerrainDataOrThrow();
         height = 0.0f;
         float sampled = 0.0f;
         StatusCode status;
@@ -333,7 +382,7 @@ public sealed partial class Terrain3D
         }
         if (status == StatusCode.Ok)
         {
-            height = RequireTerrainHeight(sampled, data, nameof(TrySampleHeight));
+            height = RequireTerrainHeight(sampled, nameof(TrySampleHeight));
             return true;
         }
         if (status == StatusCode.InvalidArgument)

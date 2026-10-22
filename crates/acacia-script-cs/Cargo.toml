@@ -128,7 +128,7 @@ acacia-lighting2d = [
     "acacia-scripting-ffi/acacia-lighting2d",
 ]
 acacia-terrain3d = [
-    "acacia-rendering3d",
+    "dimension-3d",
     "acacia-scripting-ffi/acacia-terrain3d",
 ]
 acacia-tweening = [
@@ -176,12 +176,14 @@ acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-net = { path = "../acacia-net", default-features = false, features = ["ffi-quic", "native-script-replication"] }
 acacia-script-rs = { path = "../acacia-script-rs" }
 acacia-physics3d = { path = "../acacia-physics3d" }
+acacia-terrain = { path = "../acacia-terrain", features = ["ffi"] }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring"] }
 acacia-ui = { path = "../acacia-ui" }
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-window = { path = "../acacia-window" }
 crossbeam-channel.workspace = true
+glam.workspace = true
 xxhash-rust.workspace = true
 proptest.workspace = true
 insta.workspace = true

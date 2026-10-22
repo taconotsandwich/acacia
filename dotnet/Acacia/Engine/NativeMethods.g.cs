@@ -18633,6 +18633,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
+    /// <summary>Read the terrain heightmap and splatmap resolutions.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_resolutions")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain_get_resolutions_native(Entity entity, IntPtr out_heightmap, IntPtr out_splatmap);
+
+    internal static StatusCode acacia_terrain_get_resolutions(Entity entity, IntPtr out_heightmap, IntPtr out_splatmap)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_get_resolutions_native(entity, out_heightmap, out_splatmap);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_get_resolutions_native(entity, out_heightmap, out_splatmap);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_get_resolutions", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Read the terrain layer count.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_layer_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -18676,6 +18700,78 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_get_tile_world_size", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
+    /// <summary>Read the Terrain3D collider material and collision groups.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_physics")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain_get_physics_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_terrain_get_physics(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_get_physics_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_get_physics_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_terrain_get_physics", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
+    /// <summary>Read the Terrain3D clipmap, collision and streaming settings.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_settings")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain_get_settings_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_terrain_get_settings(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_get_settings_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_get_settings_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_get_settings", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
+    /// <summary>Write the Terrain3D clipmap, collision and streaming settings.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_set_settings")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain_set_settings_native(Entity entity, IntPtr settings);
+
+    internal static StatusCode acacia_terrain_set_settings(Entity entity, IntPtr settings)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_set_settings_native(entity, settings);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_set_settings_native(entity, settings);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_set_settings", __ffiStart);
         }
     }
 

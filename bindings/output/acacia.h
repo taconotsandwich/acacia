@@ -91,6 +91,8 @@ typedef struct acacia_b_vec3 acacia_b_vec3;
 typedef struct acacia_rigidbody3_d acacia_rigidbody3_d;
 typedef struct acacia_b_vec2 acacia_b_vec2;
 typedef struct acacia_rigidbody2_d acacia_rigidbody2_d;
+typedef struct acacia_terrain_physics acacia_terrain_physics;
+typedef struct acacia_terrain_settings acacia_terrain_settings;
 typedef struct acacia_tween_completed_ffi acacia_tween_completed_ffi;
 typedef struct acacia_tween_debug_info_ffi acacia_tween_debug_info_ffi;
 typedef struct acacia_entity acacia_entity;
@@ -434,6 +436,24 @@ struct acacia_rigidbody2_d {
     uint8_t ccd_enabled;
     uint8_t has_mass_override;
     uint8_t interpolation;
+};
+
+struct acacia_terrain_physics {
+    float friction;
+    float restitution;
+    uint32_t collision_groups_membership;
+    uint32_t collision_groups_filter;
+};
+
+struct acacia_terrain_settings {
+    uint32_t clipmap_levels;
+    uint32_t clipmap_base_resolution;
+    uint32_t collision_resolution;
+    float load_distance;
+    float hysteresis_margin;
+    uint32_t memory_budget_mb;
+    uint32_t max_concurrent_loads;
+    uint8_t mip_streaming;
 };
 
 struct acacia_montage_handle {
@@ -2214,8 +2234,12 @@ int32_t acacia_terrain_sample_splat(acacia_entity entity, float world_x, float w
 int32_t acacia_terrain_raycast(acacia_entity entity, float origin_x, float origin_y, float origin_z, float direction_x, float direction_y, float direction_z, float max_distance, float step_size, float* out_hit_x, float* out_hit_y, float* out_hit_z, float* out_normal_x, float* out_normal_y, float* out_normal_z, float* out_distance);
 acacia_status_code acacia_terrain_get_height_range(acacia_entity entity, float* out_min, float* out_max);
 acacia_status_code acacia_terrain_get_grid_size(acacia_entity entity, uint32_t* out_width, uint32_t* out_height);
+acacia_status_code acacia_terrain_get_resolutions(acacia_entity entity, uint32_t* out_heightmap, uint32_t* out_splatmap);
 int32_t acacia_terrain_get_layer_count(acacia_entity entity);
 float acacia_terrain_get_tile_world_size(acacia_entity entity);
+acacia_status_code acacia_terrain_get_physics(acacia_entity entity, acacia_terrain_physics* out);
+acacia_status_code acacia_terrain_get_settings(acacia_entity entity, acacia_terrain_settings* out);
+acacia_status_code acacia_terrain_set_settings(acacia_entity entity, const acacia_terrain_settings* settings);
 acacia_status_code acacia_terrain_editor_set_height(acacia_entity entity, float world_x, float world_z, float brush_radius, float target_height, float falloff);
 acacia_status_code acacia_terrain_editor_add_height(acacia_entity entity, float world_x, float world_z, float brush_radius, float delta_height, float falloff);
 acacia_status_code acacia_terrain_editor_smooth(acacia_entity entity, float world_x, float world_z, float brush_radius, float strength, float falloff);

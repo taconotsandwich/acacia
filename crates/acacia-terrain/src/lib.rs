@@ -39,6 +39,24 @@ pub const MAX_GRID_AXIS: u32 = 1024;
 /// `level >= 32` would overflow the shift. The spec defaults to 6.
 pub const MAX_CLIPMAP_LEVELS: u32 = 16;
 
+/// Hard lower bound on `Terrain3D::clipmap_base_resolution`.
+///
+/// A single cell (one quad) is the minimum useful ring; values below
+/// `2` produce no triangles. Grid-mesh constructors clamp inputs up to
+/// this floor so a malformed `terrain.toml` cannot turn the draw loop
+/// into a no-op silently, and the script setter rejects them.
+pub const MIN_BASE_RESOLUTION: u32 = 2;
+
+/// Hard upper bound on `Terrain3D::clipmap_base_resolution`.
+///
+/// `1024 * 1024 = ~1M` vertices per ring is already past any sane
+/// clipmap configuration (the spec defaults to 64). Capping at this
+/// limit bounds the worst-case index buffer to ~24 MiB (`u32` * 6 *
+/// 1023^2). Grid-mesh constructors clamp inputs down so a malformed or
+/// adversarial asset cannot drive an OOM-class allocation, and the
+/// script setter rejects them.
+pub const MAX_BASE_RESOLUTION: u32 = 1024;
+
 /// Returns `true` for terrain heightmap resolutions of the form
 /// `2^n + 1`, e.g. 129, 257, 513, or 1025. This is the authored
 /// asset shape required by the spec so neighboring tiles can share
@@ -126,7 +144,7 @@ pub use gpu_storage::{
     TerrainGpuStorage, DEFAULT_LAYER_RESOLUTION, MIN_TILE_CAPACITY,
 };
 #[cfg(feature = "runtime-render")]
-pub use grid_mesh::{ClipmapGridMesh, MAX_BASE_RESOLUTION, MIN_BASE_RESOLUTION};
+pub use grid_mesh::ClipmapGridMesh;
 #[cfg(feature = "runtime")]
 pub use heightmap::write_heights_region;
 #[cfg(feature = "runtime")]

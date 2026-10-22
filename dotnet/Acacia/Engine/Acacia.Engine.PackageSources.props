@@ -615,11 +615,12 @@
     <Compile Include="Terrain3D/StreamingConfig.cs" />
     <Compile Include="Terrain3D/Terrain3D.SamplingAndTiles.cs" />
     <Compile Include="Terrain3D/Terrain3D.cs" />
+    <Compile Include="Enablement/Terrain3D.g.cs" />
     <Compile Include="Terrain3D/TerrainAssets.cs" />
-    <Compile Include="Terrain3D/TerrainData.cs" />
     <Compile Include="Terrain3D/TerrainEditor.cs" />
-    <Compile Include="Terrain3D/TerrainLayer.cs" />
     <Compile Include="Terrain3D/TerrainSettings.cs" />
+    <Compile Include="Terrain3D/TerrainStreamingSource.cs" />
+    <Compile Include="Enablement/TerrainStreamingSource.g.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP'))))">
     <Compile Include="Tilemap2D/Tilemap2D.cs" />

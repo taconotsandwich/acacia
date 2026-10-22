@@ -42,3 +42,7 @@ mod ui_presentation;
 #[cfg(feature = "acacia-networking")]
 #[path = "script_lifecycle/network.rs"]
 mod network;
+
+#[cfg(feature = "acacia-terrain3d")]
+#[path = "script_lifecycle/terrain.rs"]
+mod terrain;
