@@ -1,6 +1,7 @@
-//! A water surface reaches the frame: it hides what lies under it, writes
-//! the depth of its waves for the passes after it, draws in every view,
-//! foams where its waves fold and, as a lake, covers only its footprint.
+//! A water surface reaches the frame: deep, it hides what lies under it,
+//! writes the depth of its waves for the passes after it, draws in every
+//! view, foams where its waves fold and, as a lake, covers only its
+//! footprint. What it shows of the scene under it is checked in `scene`.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -31,6 +32,8 @@ use acacia_water::{WaterKind, WaterSurface};
 use glam::{Quat, Vec2, Vec3};
 
 use crate::render2d_frame::{loaded, shader_backend};
+
+mod scene;
 
 const WIDTH: u32 = 96;
 const HEIGHT: u32 = 54;
@@ -106,6 +109,10 @@ pub fn qualify(gpu: &GpuDevice) {
             scene.writes_the_depth_of_its_waves(&case);
             scene.draws_in_every_view(&case);
             scene.foams_where_its_waves_fold(&case);
+            scene.shows_its_shallows(&case);
+            scene.absorbs_with_depth(&case);
+            scene.refracts_what_lies_under_it(&case);
+            scene.fades_at_its_shore(&case);
             scene.draws_a_lake_over_its_footprint(&case);
         }
     }
@@ -135,14 +142,15 @@ fn library(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
     Arc::new(build_shader_library(&registries, &[shader_backend(gpu)]).unwrap())
 }
 
-/// An ocean at height zero, a red box sunk under it and a camera 10 m above
-/// it looking 20 degrees down along +Z, under a sun behind the camera.
+/// An ocean at height zero, a red box sunk deep under it and a camera 10 m
+/// above it looking 20 degrees down along +Z, under a sun behind the camera.
 struct Scene {
     gpu: GpuDevice,
     app: App,
     target: FrameTarget,
     camera: Entity,
     water: Entity,
+    sunk: Entity,
     sample_count: u32,
 }
 
@@ -182,7 +190,11 @@ impl Scene {
                 ..Default::default()
             },
         );
-        spawn_sunk_box(&mut app.world);
+        let sunk = spawn_box(
+            &mut app.world,
+            Vec3::new(0.0, -40.0, 77.0),
+            Vec3::splat(20.0),
+        );
         let water = app.world.spawn();
         app.world.add_component(water, WaterSurface::default());
         app.world.add_component(water, GlobalTransform3D::default());
@@ -192,6 +204,7 @@ impl Scene {
             target,
             camera,
             water,
+            sunk,
             sample_count,
         };
         scene.render();
@@ -218,7 +231,7 @@ impl Scene {
         pixels.as_chunks::<4>().0.to_vec()
     }
 
-    /// Calm and under a wind, the water covers the box, its rows below the
+    /// Calm and under a wind, 30 m of water hide the box, its rows below the
     /// horizon show lit water or foam and the sky above it keeps the clear.
     fn hides_what_lies_under_it(&mut self, case: &str) {
         for wind_speed in [0.0, 8.0] {
@@ -404,8 +417,8 @@ fn spawn_camera(world: &mut World, position: Vec3) -> Entity {
     camera
 }
 
-/// A 6 m red box 8 m under the rest height, in the middle of the view.
-fn spawn_sunk_box(world: &mut World) {
+/// A red box of `scale` m at `position`, unlit.
+fn spawn_box(world: &mut World, position: Vec3, scale: Vec3) -> Entity {
     let material = MaterialId(AssetId::new());
     world.resource_mut::<MaterialStore>().insert(
         material,
@@ -414,29 +427,30 @@ fn spawn_sunk_box(world: &mut World) {
             ..Default::default()
         },
     );
-    let sunk = world.spawn();
+    let cube = world.spawn();
     world.add_component(
-        sunk,
+        cube,
         MeshFilter3D {
             mesh: loaded(cube_mesh()),
             lod_meshes: Vec::new(),
         },
     );
     world.add_component(
-        sunk,
+        cube,
         MeshRenderer3D {
             material,
             ..Default::default()
         },
     );
     world.add_component(
-        sunk,
+        cube,
         GlobalTransform3D {
-            position: Vec3::new(0.0, -8.0, 27.5),
+            position,
             rotation: Quat::IDENTITY,
-            scale: Vec3::splat(6.0),
+            scale,
         },
     );
+    cube
 }
 
 fn half(x: f32) -> CameraViewport {

@@ -3,25 +3,27 @@ use std::sync::Arc;
 
 use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform3D, Resource, World};
-use acacia_gpu::api::{BindGroupLayout, CommandEncoderDescriptor, RenderPass};
-use acacia_gpu::{BindGroupStore, GpuDevice, GpuDeviceId};
+use acacia_gpu::api::{BindGroupLayout, CommandEncoderDescriptor, ComputePass, RenderPass};
+use acacia_gpu::{BindGroupStore, GpuDevice, GpuDeviceId, GpuError};
 use acacia_material::{CameraUniformBuffer, LightBuffer3D};
 use acacia_render::{RenderResources, RenderTargetSettings};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 use glam::Vec3;
 
 use super::draw::{place_water_feature, SurfacePipeline};
+use super::scene::ScenePipelines;
 use super::surface::{surface_layout, SurfaceBinding};
 use super::{GpuWaveField, WavePipelines};
 use crate::{WaterSurface, WaterSurfaces};
 
 /// The world's water on the GPU: each surface's cascades, kept moving with
-/// the water's clock, and the pipeline that draws them.
+/// the water's clock, and the pipelines that copy the scene and draw them.
 #[derive(Default)]
 pub(crate) struct WaterGpuFields {
     device: Option<GpuDeviceId>,
     pipelines: Option<WavePipelines>,
     surface_layout: Option<BindGroupLayout>,
+    scene: Option<ScenePipelines>,
     surface_pipeline: Option<SurfacePipeline>,
     fields: HashMap<Entity, PlacedField>,
 }
@@ -58,6 +60,9 @@ impl WaterGpuFields {
         }
         if self.surface_layout.is_none() {
             self.surface_layout = Some(surface_layout(gpu)?);
+        }
+        if self.scene.is_none() {
+            self.scene = Some(ScenePipelines::new(gpu, library)?);
         }
         let pipelines = self.pipelines.as_ref().expect("water pipelines built");
         let layout = self.surface_layout.as_ref().expect("water layout built");
@@ -108,7 +113,7 @@ impl WaterGpuFields {
         view_layouts: &[BindGroupLayout; 2],
         settings: &RenderTargetSettings,
     ) -> Result<(), ShaderError> {
-        let Some(layout) = &self.surface_layout else {
+        let (Some(layout), Some(scene)) = (&self.surface_layout, &self.scene) else {
             return Ok(());
         };
         if self
@@ -122,10 +127,25 @@ impl WaterGpuFields {
         self.surface_pipeline = Some(SurfacePipeline::new(
             gpu,
             library,
-            [camera, lights, layout],
+            [camera, lights, layout, &scene.layout],
             settings,
         )?);
         Ok(())
+    }
+
+    /// Copy the colour named `scene` and the depth named `depth` for the
+    /// water to read.
+    pub(crate) fn copy_scene(
+        &self,
+        pass: &mut ComputePass<'_>,
+        resources: &RenderResources<'_>,
+        scene: &str,
+        depth: &str,
+    ) -> Result<(), GpuError> {
+        match &self.scene {
+            Some(pipelines) => pipelines.copy(pass, resources, scene, depth),
+            None => Ok(()),
+        }
     }
 
     /// Draw the water into the view `world`'s camera uniforms describe.
@@ -135,7 +155,7 @@ impl WaterGpuFields {
         world: &World,
         resources: &RenderResources<'_>,
     ) {
-        let Some(pipeline) = &self.surface_pipeline else {
+        let (Some(pipeline), Some(scene)) = (&self.surface_pipeline, &self.scene) else {
             return;
         };
         let camera = world
@@ -153,10 +173,16 @@ impl WaterGpuFields {
         ) else {
             return;
         };
+        let scene = match scene.bind(resources) {
+            Ok(scene) => scene,
+            Err(error) => {
+                tracing::error!("water scene binding failed: {error}");
+                return;
+            }
+        };
         pipeline.draw(
             pass,
-            camera,
-            lights,
+            [camera, lights, &scene],
             self.fields.values().map(|placed| &placed.binding.group),
         );
     }

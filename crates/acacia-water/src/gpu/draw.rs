@@ -1,11 +1,12 @@
-//! The water surfaces drawn into each 3D view's scene colour and depth.
+//! The water surfaces drawn into each 3D view's scene colour and depth,
+//! through copies of what the scene drew before them.
 
 use std::collections::BTreeSet;
 
 use acacia_ecs::World;
 use acacia_gpu::api::{
-    BindGroup, BindGroupLayout, ColorTargetState, ColorWrites, CompareFunction, DepthBiasState,
-    DepthStencilState, FragmentState, MultisampleState, PipelineCompilationOptions,
+    BindGroup, BindGroupLayout, ColorTargetState, ColorWrites, CompareFunction, ComputePass,
+    DepthBiasState, DepthStencilState, FragmentState, MultisampleState, PipelineCompilationOptions,
     PipelineLayoutDescriptor, PrimitiveState, PrimitiveTopology, RenderPass, RenderPipeline,
     RenderPipelineDescriptor, ShaderModuleDescriptor, StencilState, VertexState,
 };
@@ -13,10 +14,12 @@ use acacia_gpu::GpuDevice;
 use acacia_material::PipelineTarget;
 use acacia_render::config::insert_feature_in_canonical_order;
 use acacia_render::{
-    PipelineSlot, RenderFeature, RenderGraph, RenderPipeline as FramePipeline, RenderTargetSettings,
+    PipelineSlot, RenderFeature, RenderGraph, RenderPipeline as FramePipeline, RenderResources,
+    RenderTargetSettings,
 };
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
+use super::scene::{SCENE_COLOR, SCENE_COLOR_FORMAT, SCENE_DEPTH, SCENE_DEPTH_FORMAT};
 use super::WaterGpuFields;
 
 pub(crate) const WATER_FEATURE_ID: &str = "acacia::water";
@@ -42,12 +45,12 @@ pub(crate) struct SurfacePipeline {
 }
 
 impl SurfacePipeline {
-    /// The pipeline reading the camera by `camera`, the lights by `lights`
-    /// and a surface by `surface`, drawing into the targets of `settings`.
+    /// The pipeline reading the camera, the lights, a surface and the
+    /// scene's copies by `layouts`, drawing into the targets of `settings`.
     pub(crate) fn new(
         gpu: &GpuDevice,
         library: &ShaderLibrary,
-        layouts: [&BindGroupLayout; 3],
+        layouts: [&BindGroupLayout; 4],
         settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
         let package = library.package(&VariantKey::new("water_surface", BTreeSet::new()))?;
@@ -112,17 +115,17 @@ impl SurfacePipeline {
     }
 
     /// Draw each of `surfaces` as one clipmap around the eye of the view
-    /// `camera` holds, lit by `lights`.
+    /// `camera` holds, lit by `lights`, over the scene `scene` copies.
     pub(crate) fn draw<'a>(
         &self,
         pass: &mut RenderPass<'_>,
-        camera: &BindGroup,
-        lights: &BindGroup,
+        [camera, lights, scene]: [&BindGroup; 3],
         surfaces: impl IntoIterator<Item = &'a BindGroup>,
     ) {
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, camera, &[]);
         pass.set_bind_group(1, lights, &[]);
+        pass.set_bind_group(3, scene, &[]);
         for surface in surfaces {
             pass.set_bind_group(2, surface, &[]);
             pass.draw(0..LEVEL_ZERO_VERTICES, 0..1);
@@ -170,7 +173,23 @@ impl RenderFeature for WaterFeature {
             .map(|settings| *settings)
             .unwrap_or_default()
             .hdr_format;
+        // The water draws into the scene colour and depth, so it reads
+        // copies of them: the latest scene colour and, resolved when the
+        // frame is multisampled, the depth.
+        graph.add_compute_pass("water_scene", |builder| {
+            let scene = builder.read_scene_color();
+            builder.read(DEPTH_TARGET);
+            builder.write_color_matching(SCENE_COLOR, SCENE_COLOR_FORMAT, &scene);
+            builder.write_color_matching(SCENE_DEPTH, SCENE_DEPTH_FORMAT, &scene);
+            builder.set_compute_execute_with_world(move |context, world, resources| {
+                if let Some(fields) = world.get_resource::<WaterGpuFields>() {
+                    copy_scene(&fields, context.pass(), resources, &scene);
+                }
+            });
+        });
         graph.add_pass("water", |builder| {
+            builder.read(SCENE_COLOR);
+            builder.read(SCENE_DEPTH);
             // Depth tested and written: what draws or samples depth after
             // the water sees it, through a resolve of its own when the frame
             // is multisampled.
@@ -182,6 +201,17 @@ impl RenderFeature for WaterFeature {
                 }
             });
         });
+    }
+}
+
+fn copy_scene(
+    fields: &WaterGpuFields,
+    pass: &mut ComputePass<'_>,
+    resources: &RenderResources<'_>,
+    scene: &str,
+) {
+    if let Err(error) = fields.copy_scene(pass, resources, scene, DEPTH_TARGET) {
+        tracing::error!("water scene copy failed: {error}");
     }
 }
 

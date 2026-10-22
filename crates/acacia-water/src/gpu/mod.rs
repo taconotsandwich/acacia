@@ -1,6 +1,7 @@
 mod cascade;
 mod draw;
 pub(crate) mod pipelines;
+mod scene;
 mod surface;
 mod system;
 

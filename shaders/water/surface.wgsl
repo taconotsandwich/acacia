@@ -1,6 +1,6 @@
 // water/surface.wgsl - The water surface: a clipmap around the eye of each
-// view, raised by the wave cascades, foaming where they fold and lit by the
-// scene's lights.
+// view, raised by the wave cascades, foaming where they fold, lit by the
+// scene's lights and showing, bent and dimmed, the scene under it.
 //
 // The clipmap needs no vertex buffer. Level 0 is a GRID x GRID cell square
 // of BASE_SPACING cells around the eye; each further level doubles the
@@ -45,6 +45,11 @@ struct SurfaceUniforms {
 @group(2) @binding(2) var cascade1: texture_2d<f32>;
 @group(2) @binding(3) var cascade2: texture_2d<f32>;
 @group(2) @binding(4) var cascade3: texture_2d<f32>;
+// What the scene drew before the water (water/scene.wgsl): its colour, in
+// the units of `hdr`, and its depth.
+@group(3) @binding(0) var scene_color: texture_2d<f32>;
+@group(3) @binding(1) var scene_sampler: sampler;
+@group(3) @binding(2) var scene_depth: texture_2d<f32>;
 
 const CASCADES: u32 = 4u;
 // Cells along a level's side.
@@ -69,6 +74,11 @@ const MIN_ALPHA: f32 = 0.02;
 const FOAM_ALBEDO: f32 = 0.55;
 // Interim: keep the scene colour inside what a half-float target holds.
 const MAX_RADIANCE: f32 = 65000.0;
+// The optical depth over a pixel the scene left empty: enough to take all
+// the light.
+const BOTTOMLESS: f32 = 1e4;
+// The depth, m, over which the water fades in from where the scene meets it.
+const SHORE_DEPTH: f32 = 0.1;
 
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
@@ -245,6 +255,34 @@ fn light_attenuation(distance: f32, range: f32) -> f32 {
     return (falloff * falloff) / max(distance * distance, EPSILON);
 }
 
+// Where `world` falls in the scene copies, as texture coordinates; outside
+// [0, 1] off the view or behind the eye.
+fn scene_uv(world: vec3<f32>) -> vec2<f32> {
+    let clip = camera.view_proj * vec4<f32>(world, 1.0);
+    if (clip.w <= 0.0) {
+        return vec2<f32>(-1.0);
+    }
+    let ndc = clip.xy / clip.w;
+    return vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+}
+
+fn on_screen(uv: vec2<f32>) -> bool {
+    return all(uv >= vec2<f32>(0.0)) && all(uv <= vec2<f32>(1.0));
+}
+
+fn scene_depth_at(uv: vec2<f32>) -> f32 {
+    let size = vec2<i32>(textureDimensions(scene_depth));
+    let texel = clamp(vec2<i32>(uv * vec2<f32>(size)), vec2<i32>(0), size - vec2<i32>(1));
+    return textureLoad(scene_depth, texel, 0).x;
+}
+
+// The world point the scene drew at `uv` with depth `depth`.
+fn scene_point(uv: vec2<f32>, depth: f32) -> vec3<f32> {
+    let ndc = vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
+    let world = camera.inv_view_proj * ndc;
+    return world.xyz / world.w;
+}
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let footprint = max(length(dpdx(in.local)), length(dpdy(in.local)));
@@ -287,6 +325,26 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let view_transmission = 1.0 - fresnel(n_dot_v);
     let view_refracted = refracted_cosine(n_dot_v);
 
+    // The scene under the water: straight behind the pixel, and where the
+    // view bends to as it enters, unless what the scene drew there stands
+    // in front of the water.
+    let here = in.clip_position.xy / vec2<f32>(textureDimensions(scene_depth));
+    let behind_depth = scene_depth_at(here);
+    let behind = scene_point(here, behind_depth);
+    var bottom_uv = here;
+    var bottom_depth = behind_depth;
+    if (behind_depth < 1.0) {
+        let bent = refract(-view_dir, normal, 1.0 / WATER_IOR);
+        let bent_uv = scene_uv(in.world_position + bent * distance(in.world_position, behind));
+        let bent_depth = scene_depth_at(bent_uv);
+        if (on_screen(bent_uv) && bent_depth > in.clip_position.z) {
+            bottom_uv = bent_uv;
+            bottom_depth = bent_depth;
+        }
+    }
+    let path = distance(in.world_position, scene_point(bottom_uv, bottom_depth));
+    let optical_depth = select(extinction * path, vec3<f32>(BOTTOMLESS), bottom_depth >= 1.0);
+
     var radiance = vec3<f32>(0.0);
     let count = min(light_buffer.count, 256u);
     for (var index = 0u; index < count; index = index + 1u) {
@@ -322,13 +380,23 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let n_dot_h = max(dot(normal, half_dir), 0.0);
         let specular = ggx_distribution(n_dot_h, alpha) * smith_visibility(n_dot_v, n_dot_l, alpha)
             * fresnel(dot(half_dir, view_dir));
-        // Single scattering in a deep, uniform water body.
+        // Single scattering in a uniform water body, along the view down to
+        // the scene, each point lit through the water above it.
+        let light_refracted = refracted_cosine(n_dot_l);
+        let reach = 1.0 - exp(-optical_depth * (1.0 + view_refracted / max(light_refracted, EPSILON)));
         let body = albedo / (4.0 * PI) * (1.0 - fresnel(n_dot_l)) * view_transmission
-            / (WATER_IOR * WATER_IOR * (refracted_cosine(n_dot_l) + view_refracted));
+            / (WATER_IOR * WATER_IOR * (light_refracted + view_refracted)) * reach;
         let water = specular + body;
         radiance = radiance + irradiance * mix(water, vec3<f32>(FOAM_ALBEDO / PI), foam);
     }
-    // `hdr` holds cd/m² × pre_exposure, so the light (in nits) takes the
-    // camera's exposure before the clamp.
-    return vec4<f32>(min(radiance * camera.pre_exposure, vec3<f32>(MAX_RADIANCE)), 1.0);
+    // What lies under the water shows through it, dimmed along the path and
+    // by the surface, where no foam covers it.
+    let under = textureSampleLevel(scene_color, scene_sampler, bottom_uv, 0.0).rgb;
+    let through = under * exp(-optical_depth) * view_transmission * (1.0 - foam);
+    // `hdr` and its copy hold cd/m² times the camera's pre-exposure.
+    let lit = min(radiance * camera.pre_exposure + through, vec3<f32>(MAX_RADIANCE));
+    // Where the scene rises to meet the water, the water fades out.
+    let shore = select(saturate((in.world_position.y - behind.y) / SHORE_DEPTH), 1.0, behind_depth >= 1.0);
+    let scene = textureSampleLevel(scene_color, scene_sampler, here, 0.0).rgb;
+    return vec4<f32>(mix(scene, lit, shore), 1.0);
 }
