@@ -84,19 +84,29 @@ pub struct McpProcess {
 
 impl McpProcess {
     pub fn start(socket: &Path, options: &[&str]) -> Self {
-        let child = Command::new(env!("CARGO_BIN_EXE_acacia-editor-mcp"))
+        Self::start_with_token(socket, options, None)
+    }
+
+    /// [`Self::start`] with `ACACIA_EDITOR_MCP_HTTP_TOKEN` set to `token`.
+    pub fn start_with_token(socket: &Path, options: &[&str], token: Option<&str>) -> Self {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_acacia-editor-mcp"));
+        command
             .arg("--socket")
             .arg(socket)
             .args(options)
             .env_remove("ACACIA_EDITOR_MCP_SOCKET")
             .env_remove("ACACIA_EDITOR_MCP_HTTP")
+            .env_remove("ACACIA_EDITOR_MCP_HTTP_TOKEN")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            .kill_on_drop(true)
-            .spawn()
-            .unwrap();
-        Self { child }
+            .kill_on_drop(true);
+        if let Some(token) = token {
+            command.env("ACACIA_EDITOR_MCP_HTTP_TOKEN", token);
+        }
+        Self {
+            child: command.spawn().unwrap(),
+        }
     }
 
     pub async fn http(socket: &Path) -> (Self, String) {

@@ -282,3 +282,119 @@ async fn process_rejects_unknown_options_without_starting_a_transport() {
         .unwrap();
     assert!(stderr.contains("unknown argument '--unknown'"), "{stderr}");
 }
+
+/// Read what an HTTP process announces on stderr: the address it serves and,
+/// when it wrote one, the file holding its bearer token.
+async fn http_announcement(process: &mut McpProcess) -> (String, Option<std::path::PathBuf>) {
+    let mut stderr = BufReader::new(process.child.stderr.take().unwrap());
+    let mut token_path = None;
+    loop {
+        let mut line = String::new();
+        timeout(DEADLINE, stderr.read_line(&mut line))
+            .await
+            .expect("HTTP process did not announce itself")
+            .unwrap();
+        let line = line.trim();
+        if let Some((_, path)) = line.split_once("the token is in ") {
+            token_path = Some(std::path::PathBuf::from(path));
+        } else if let Some(uri) = line.strip_prefix("acacia-editor-mcp: serving MCP on ") {
+            return (uri.to_owned(), token_path);
+        } else {
+            panic!("unexpected HTTP startup output: {line}");
+        }
+    }
+}
+
+/// The status line of an `initialize` POST to `address`.
+async fn initialize_status_line(address: &str, authorization: Option<&str>) -> String {
+    let body = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "initialize",
+        "params": {
+            "protocolVersion": "2025-06-18", "capabilities": {},
+            "clientInfo": { "name": "token-test", "version": "0" }
+        }
+    })
+    .to_string();
+    timeout(DEADLINE, async {
+        let mut connection = TcpStream::connect(address).await.unwrap();
+        let authorization = authorization
+            .map(|value| format!("Authorization: {value}\r\n"))
+            .unwrap_or_default();
+        let request = format!(
+            "POST /mcp HTTP/1.1\r\nHost: {address}\r\n{authorization}Content-Type: application/json\r\nAccept: application/json, text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        connection.write_all(request.as_bytes()).await.unwrap();
+        let mut status = String::new();
+        BufReader::new(connection)
+            .read_line(&mut status)
+            .await
+            .unwrap();
+        status
+    })
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn http_process_off_loopback_requires_the_token_it_wrote() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let mut process = McpProcess::start(&dir.path().join("unused.sock"), &["--http=0.0.0.0:0"]);
+    let (uri, token_path) = http_announcement(&mut process).await;
+    let token_path = token_path.expect("an off-loopback listener writes a token file");
+    let mode = std::fs::metadata(&token_path).unwrap().permissions().mode() & 0o777;
+    assert_eq!(
+        mode, 0o600,
+        "the token file must be readable by its user alone"
+    );
+    let token = std::fs::read_to_string(&token_path).unwrap();
+    let port = uri
+        .strip_prefix("http://0.0.0.0:")
+        .and_then(|rest| rest.strip_suffix("/mcp"))
+        .unwrap_or_else(|| panic!("unexpected address {uri}"));
+    let address = format!("127.0.0.1:{port}");
+
+    for (authorization, status) in [
+        (None, "401"),
+        (Some("Bearer wrong-token".to_owned()), "401"),
+        (Some(token.clone()), "401"),
+        (Some(format!("Bearer {token}")), "200"),
+    ] {
+        let response = initialize_status_line(&address, authorization.as_deref()).await;
+        assert!(
+            response.starts_with(&format!("HTTP/1.1 {status}")),
+            "{authorization:?}: {response}"
+        );
+    }
+    process.stop().await;
+    std::fs::remove_file(token_path).unwrap();
+}
+
+#[tokio::test]
+async fn http_process_with_a_supplied_token_requires_it_on_loopback_too() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut process = McpProcess::start_with_token(
+        &dir.path().join("unused.sock"),
+        &["--http=127.0.0.1:0"],
+        Some("supplied-secret"),
+    );
+    let (uri, token_path) = http_announcement(&mut process).await;
+    assert_eq!(token_path, None, "a supplied token is never written out");
+    let address = uri
+        .strip_prefix("http://")
+        .and_then(|rest| rest.strip_suffix("/mcp"))
+        .unwrap()
+        .to_owned();
+
+    assert!(initialize_status_line(&address, None)
+        .await
+        .starts_with("HTTP/1.1 401"));
+    assert!(
+        initialize_status_line(&address, Some("Bearer supplied-secret"))
+            .await
+            .starts_with("HTTP/1.1 200")
+    );
+    process.stop().await;
+}
