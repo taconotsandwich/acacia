@@ -65,3 +65,5 @@ pub mod video_control;
 pub mod video_events;
 #[cfg(feature = "internal-window")]
 pub mod window;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+pub mod zone;

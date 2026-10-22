@@ -218,6 +218,12 @@
     <Compile Include="Transform3D.cs" />
     <Compile Include="TransformFrameCache.cs" />
     <Compile Include="World.cs" />
+    <Compile Include="Zone2D.cs" />
+    <Compile Include="Enablement/Zone2D.g.cs" />
+    <Compile Include="Zone3D.cs" />
+    <Compile Include="Enablement/Zone3D.g.cs" />
+    <Compile Include="ZoneLayerMask.cs" />
+    <Compile Include="ZoneProfile.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D'))))">
     <Compile Include="Animation2D/AnimationClip2D.cs" />

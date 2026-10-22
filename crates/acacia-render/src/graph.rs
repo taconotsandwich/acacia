@@ -61,6 +61,13 @@ pub struct RenderGraph {
     pub(crate) sample_count: u32,
     pub(crate) color_clear: Option<Color>,
     pub(crate) clear_depth: bool,
+    /// Whether the graph is a frame graph: it has no output and keeps
+    /// every pass.
+    pub(crate) frame_scoped: bool,
+    /// Textures the graph keeps once it has run, by name.
+    pub(crate) kept: Vec<String>,
+    /// What the last run kept, until the caller takes it.
+    pub(crate) kept_textures: Vec<(String, TextureHandle)>,
     pub(crate) compiled_cache: Option<CompiledGraphCache>,
     pub(crate) recording_executor: ReadyExecutor<PassJob, acacia_gpu::api::CommandBuffer>,
 }
@@ -86,9 +93,28 @@ impl RenderGraph {
             sample_count: 1,
             color_clear: Some(Color::BLACK),
             clear_depth: true,
+            frame_scoped: false,
+            kept: Vec::new(),
+            kept_textures: Vec::new(),
             compiled_cache: None,
             recording_executor: ReadyExecutor::default(),
         }
+    }
+
+    /// A frame graph, run once each frame before its outputs: it has no
+    /// output and keeps every pass, as what its passes make leaves it in
+    /// textures and buffers they import. See
+    /// [`RenderFeature::build_frame`](crate::RenderFeature::build_frame).
+    pub fn frame_scoped(viewport_width: u32, viewport_height: u32) -> Self {
+        Self {
+            frame_scoped: true,
+            ..Self::new(viewport_width, viewport_height)
+        }
+    }
+
+    /// Whether this is a frame graph, which keeps every pass.
+    pub fn is_frame_scoped(&self) -> bool {
+        self.frame_scoped
     }
 
     /// Add a render pass. The callback configures the pass's resource declarations
@@ -196,6 +222,24 @@ impl RenderGraph {
         self.compute_callbacks.clear();
         self.render_world_callbacks.clear();
         self.compute_world_callbacks.clear();
+        self.kept.clear();
+    }
+
+    /// Keep the texture `name` once the graph has run, as history for the
+    /// next frame of the view the graph renders, which reads it through
+    /// [`CurrentViewHistory::texture`](crate::CurrentViewHistory::texture).
+    /// Only a texture the graph allocates can be kept.
+    pub fn keep_texture(&mut self, name: &str) {
+        if !self.kept.iter().any(|kept| kept == name) {
+            self.kept.push(name.to_owned());
+        }
+    }
+
+    /// Take the textures the last run kept, by name. The caller owns them
+    /// and returns them to the texture pool; what is not taken goes back
+    /// to it when the graph next runs.
+    pub fn take_kept_textures(&mut self) -> Vec<(String, TextureHandle)> {
+        std::mem::take(&mut self.kept_textures)
     }
 
     /// Update viewport dimensions (e.g., on window resize).

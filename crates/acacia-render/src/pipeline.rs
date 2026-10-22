@@ -234,7 +234,7 @@ impl RenderPipeline {
 
     /// Iterate active features and call build() on each.
     pub fn build_graph(&self, graph: &mut RenderGraph, world: &World) {
-        self.build_output_graph(graph, world, true);
+        self.build_output_graph(graph, world, true, false);
     }
 
     /// Build the graph of one output of a frame: every active feature, and
@@ -244,10 +244,28 @@ impl RenderPipeline {
         graph: &mut RenderGraph,
         world: &World,
         once_per_frame: bool,
+        capture: bool,
     ) {
+        let mut available = vec![PipelineSlot::Buffer("light_buffer".into())];
+        if let Some(id) = graph.output {
+            available.push(PipelineSlot::Color(
+                graph.resources[id.0 as usize].name.clone(),
+            ));
+        }
         for entry in self.active_features() {
+            if capture
+                && (!entry.feature.in_capture()
+                    || entry
+                        .feature
+                        .requires()
+                        .iter()
+                        .any(|slot| !available.contains(slot)))
+            {
+                continue;
+            }
             if once_per_frame || !entry.feature.draws_once_per_frame() {
                 entry.feature.build(graph, world);
+                available.extend(entry.feature.produces());
             }
         }
     }
@@ -271,6 +289,22 @@ impl RenderPipeline {
         )
     }
 
+    /// Add the frame passes of each active feature whose id is not in
+    /// `built`, and add its id there.
+    pub(crate) fn build_frame_graph(
+        &self,
+        graph: &mut RenderGraph,
+        world: &World,
+        built: &mut Vec<&'static str>,
+    ) {
+        for entry in self.active_features() {
+            let id = entry.feature.id();
+            if !built.contains(&id) {
+                built.push(id);
+                entry.feature.build_frame(graph, world);
+            }
+        }
+    }
     fn active_features(&self) -> impl Iterator<Item = &FeatureEntry> {
         self.features
             .iter()
@@ -365,8 +399,14 @@ impl CameraRenderers {
     }
 
     /// Every renderer's and every kind's pipeline, in no particular order.
+    /// Every renderer's pipeline, by renderer id, then every kind's.
     pub fn pipelines(&self) -> impl Iterator<Item = &RenderPipeline> {
-        self.pipelines.values().chain(self.kinds.values())
+        let mut renderers: Vec<_> = self.pipelines.iter().collect();
+        renderers.sort_unstable_by_key(|(renderer, _)| renderer.uuid());
+        let mut kinds: Vec<_> = self.kinds.iter().collect();
+        kinds.sort_unstable_by_key(|(kind, _)| **kind);
+        let renderers = renderers.into_iter().map(|(_, pipeline)| pipeline);
+        renderers.chain(kinds.into_iter().map(|(_, pipeline)| pipeline))
     }
 }
 

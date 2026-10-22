@@ -104,21 +104,28 @@ field 10 CullingMask
   default None
   attributes [FieldAttribute { name: \"RenderLayers\", arguments: Null }]
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 11 Priority
+field 11 ZoneLayers
+  id 8ef2727c-b868-55a7-9c35-fba3d1bff182
+  type U32
+  display Zone Layers
+  default None
+  attributes [FieldAttribute { name: \"ZoneLayers\", arguments: Null }]
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 12 Priority
   id e2066d47-73e1-5c19-aeb9-aaf9084232a4
   type I32
   display Priority
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 12 ClearMode
+field 13 ClearMode
   id afb05c83-d9a5-5a4f-9dbf-919479c76027
   type Enum { variants: [\"Skybox\", \"SolidColor\", \"DepthOnly\", \"DontClear\"] }
   display Clear Mode
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 13 Renderer
+field 14 Renderer
   id cb1e6be3-c3fe-5022-ba0e-fe25b940caf8
   type AssetRef { asset_type: Some(DescriptorRef { id: DescriptorId(38008e5d), key: DescriptorKey(\"AcaciaRendererAsset2D\") }) }
   display Renderer
@@ -143,6 +150,7 @@ table
   ViewportWidth = float 1.0
   ViewportX = float 0.0
   ViewportY = float 0.0
+  ZoneLayers = int 4294967295
   Zoom = float 1.0
 ";
 
@@ -203,6 +211,7 @@ fn descriptor_round_trips() {
             viewport: [0.25, 0.0, 0.5, 1.0],
             target_texture: 9,
             culling_mask: 0xff,
+            zone_layers: 0b1010,
             priority: 7,
             clear_mode: 3,
             renderer: Renderer2DId(renderer_asset()),
@@ -225,6 +234,7 @@ fn descriptor_round_trips() {
         "runtime handles are not authored asset ids"
     );
     assert_eq!(camera.culling_mask, 0xff);
+    assert_eq!(camera.zone_layers, 0b1010);
     assert_eq!(camera.priority, 7);
     assert_eq!(camera.clear_mode, 3);
     assert_eq!(camera.renderer.asset(), Some(renderer_asset()));
@@ -315,3 +325,6 @@ fn camera_rejects_invalid_zoom() {
     assert!(result.is_err());
     assert!(world.get_component::<Camera2D>(entity).is_none());
 }
+
+#[cfg(feature = "authoring")]
+mod zones;

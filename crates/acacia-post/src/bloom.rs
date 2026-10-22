@@ -101,6 +101,10 @@ impl Default for BloomFeature {
 }
 
 impl RenderFeature for BloomFeature {
+    fn in_capture(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> &'static str {
         "acacia::bloom"
     }
@@ -135,15 +139,13 @@ impl RenderFeature for BloomFeature {
             .unwrap_or_default()
             .hdr_format;
         let settings = BloomSettings::from_config(self.config);
-        let half_width = graph.viewport_width().div_ceil(2).max(1);
-        let half_height = graph.viewport_height().div_ceil(2).max(1);
         let shader_packages = Arc::new(BloomShaderPackages::from_world(world));
 
         let prefilter_cell = Arc::clone(&self.pipelines);
         let prefilter_shaders = Arc::clone(&shader_packages);
         graph.add_pass("bloom_prefilter", move |b| {
             b.read("hdr");
-            b.write_color_scaled("bloom_prefilter", hdr_format, 0.5);
+            b.write_color_scaled_matching("bloom_prefilter", hdr_format, "hdr", 0.5);
             b.set_execute(move |ctx, res| {
                 let Some(&hdr_id) = res.resource_names.get("hdr") else {
                     tracing::warn!("bloom_prefilter: hdr resource not found");
@@ -199,7 +201,7 @@ impl RenderFeature for BloomFeature {
         let blur_shaders = Arc::clone(&shader_packages);
         graph.add_pass("bloom_blur", move |b| {
             b.read("bloom_prefilter");
-            b.write_color_scaled("bloom_result", hdr_format, 0.5);
+            b.write_color_matching("bloom_result", hdr_format, "bloom_prefilter");
             b.set_execute(move |ctx, res| {
                 let Some(&prefilter_id) = res.resource_names.get("bloom_prefilter") else {
                     tracing::warn!("bloom_blur: bloom_prefilter resource not found");
@@ -222,8 +224,9 @@ impl RenderFeature for BloomFeature {
                 let Ok(sampler) = linear_sampler(device, "bloom_blur_sampler") else {
                     return;
                 };
+                let input = res.textures.texture(prefilter_handle).unwrap();
                 let params = BloomBlurParamsGpu {
-                    texel_size: [1.0 / half_width as f32, 1.0 / half_height as f32].into(),
+                    texel_size: [1.0 / input.width() as f32, 1.0 / input.height() as f32].into(),
                     radius: settings.blur_radius as f32,
                     _padding: 0.0,
                 };
@@ -255,7 +258,7 @@ impl RenderFeature for BloomFeature {
         graph.add_pass("bloom_combine", move |b| {
             b.read("hdr");
             b.read("bloom_result");
-            b.write_color("bloomed_hdr", hdr_format);
+            b.write_color_matching("bloomed_hdr", hdr_format, "hdr");
             b.set_execute(move |ctx, res| {
                 let Some(&hdr_id) = res.resource_names.get("hdr") else {
                     tracing::warn!("bloom_combine: hdr resource not found");

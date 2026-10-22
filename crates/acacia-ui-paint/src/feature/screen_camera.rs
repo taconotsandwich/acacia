@@ -5,6 +5,10 @@ use super::*;
 pub struct UiScreenCameraFeature;
 
 impl RenderFeature for UiScreenCameraFeature {
+    fn in_capture(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> &'static str {
         "acacia::ui_screen_camera"
     }
@@ -53,6 +57,10 @@ impl Default for UiScreenCameraTargetFeature {
 }
 
 impl RenderFeature for UiScreenCameraTargetFeature {
+    fn in_capture(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> &'static str {
         "acacia::ui_screen_camera"
     }

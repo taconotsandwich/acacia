@@ -109,6 +109,7 @@ fields = [
     { name = "viewport_height", type = "f32" },
     { name = "target_texture", type = "u64" },
     { name = "culling_mask", type = "u32" },
+    { name = "zone_layers", type = "u32" },
     { name = "priority", type = "i32" },
     { name = "clear_mode", type = "u8" },
     { name = "renderer_id", type = "[u8; 16]" },

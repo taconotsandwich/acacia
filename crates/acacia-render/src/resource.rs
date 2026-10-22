@@ -1,14 +1,21 @@
-use acacia_gpu::{BufferUsages, TextureFormat, TextureHandle};
+use acacia_gpu::{BufferUsages, TextureDimension, TextureFormat, TextureHandle};
 
 /// Index into `RenderGraph::resources`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct VirtualResourceId(pub(crate) u32);
 
-/// How a texture resource is sized relative to the viewport.
+/// How a graph texture is sized.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ResourceSizing {
     /// Fraction of viewport dimensions. 1.0 = full viewport, 0.5 = half-res.
     ViewportRelative(f32),
+    /// Fraction of the native output viewport, independent of render scale.
+    OutputRelative(f32),
+    /// Match another texture's width and height, including imported textures.
+    Matching {
+        resource: VirtualResourceId,
+        scale: f32,
+    },
     /// Absolute pixel dimensions.
     Fixed { width: u32, height: u32 },
 }
@@ -19,10 +26,9 @@ pub enum VirtualResourceDesc {
     Texture {
         format: TextureFormat,
         sizing: ResourceSizing,
-        /// Number of array layers. `1` for an ordinary 2D texture; `> 1` for an
-        /// array target (`depth_or_array_layers` on the physical texture, whose
-        /// default view is `D2Array`). Used by multiview passes.
-        array_layers: u32,
+        dimension: TextureDimension,
+        /// Array layers for `D2`, or the depth of a `D3` texture.
+        depth_or_array_layers: u32,
     },
     Buffer {
         usage: BufferUsages,

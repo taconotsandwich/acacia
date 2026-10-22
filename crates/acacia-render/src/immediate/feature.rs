@@ -27,6 +27,10 @@ pub(super) fn depth_batch_for_camera(world: &World) -> Option<ImmediatePrimitive
 pub struct ImmediateDepthFeature;
 
 impl RenderFeature for ImmediateDepthFeature {
+    fn in_capture(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> &'static str {
         "acacia::immediate_depth"
     }
@@ -86,6 +90,10 @@ impl RenderFeature for ImmediateDepthFeature {
 pub struct ImmediateOverlayFeature;
 
 impl RenderFeature for ImmediateOverlayFeature {
+    fn in_capture(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> &'static str {
         "acacia::immediate_overlay"
     }

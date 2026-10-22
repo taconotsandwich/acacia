@@ -136,6 +136,20 @@ public sealed partial class Camera2D : Component2D
         }
     }
 
+    public ZoneLayerMask ZoneLayers
+    {
+        get { unsafe { return ReadNativeCamera().ZoneLayers; } }
+        set
+        {
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                data.ZoneLayers = value;
+                WriteNativeCamera(data);
+            }
+        }
+    }
+
     /// <summary>RenderTexture target for this camera. Null renders to the frame target.</summary>
     public RenderTexture? TargetTexture
     {

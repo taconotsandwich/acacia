@@ -1,5 +1,5 @@
 use acacia_ecs::World;
-use acacia_gpu::{BufferUsages, Color, Extent3d, TextureFormat};
+use acacia_gpu::{BufferUsages, Color, Extent3d, TextureDimension, TextureFormat};
 
 use crate::context::{ComputePassContext, RenderPassContext, RenderResources};
 use crate::error::RenderGraphError;
@@ -18,7 +18,7 @@ pub struct PassBuilder<'g> {
 impl<'g> PassBuilder<'g> {
     /// Declare a color attachment output at viewport resolution.
     pub fn write_color(&mut self, name: &str, format: TextureFormat) {
-        self.write_color_impl(name, format, ResourceSizing::ViewportRelative(1.0));
+        self.write_color_sized(name, format, ResourceSizing::ViewportRelative(1.0));
     }
 
     /// Declare a color attachment output at viewport resolution that clears to
@@ -33,7 +33,7 @@ impl<'g> PassBuilder<'g> {
 
     /// Declare a color attachment output scaled relative to the viewport.
     pub fn write_color_scaled(&mut self, name: &str, format: TextureFormat, scale: f32) {
-        self.write_color_impl(name, format, ResourceSizing::ViewportRelative(scale));
+        self.write_color_sized(name, format, ResourceSizing::ViewportRelative(scale));
     }
 
     /// Declare a color attachment output with fixed pixel dimensions.
@@ -44,13 +44,70 @@ impl<'g> PassBuilder<'g> {
         width: u32,
         height: u32,
     ) {
-        self.write_color_impl(name, format, ResourceSizing::Fixed { width, height });
+        self.write_color_sized(name, format, ResourceSizing::Fixed { width, height });
+    }
+
+    /// Declare a volume texture written by a compute pass.
+    pub fn write_volume(
+        &mut self,
+        name: &str,
+        format: TextureFormat,
+        sizing: ResourceSizing,
+        depth: u32,
+    ) {
+        assert!(
+            matches!(
+                self.graph.passes[self.pass_id.0 as usize].kind,
+                PassKind::Compute
+            ),
+            "volume textures are compute outputs"
+        );
+        assert!(depth > 0, "volume depth must be positive");
+        let resource =
+            self.get_or_create_texture(name, format, sizing, TextureDimension::D3, depth);
+        self.graph.passes[self.pass_id.0 as usize]
+            .color_outputs
+            .push(resource);
+    }
+
+    /// Declare a color output with explicit sizing.
+    pub fn write_color_sized(&mut self, name: &str, format: TextureFormat, sizing: ResourceSizing) {
+        self.write_color_impl(name, format, sizing);
+    }
+
+    /// Declare a color output with the input texture's width and height.
+    pub fn write_color_matching(&mut self, name: &str, format: TextureFormat, reference: &str) {
+        self.write_color_scaled_matching(name, format, reference, 1.0);
+    }
+
+    /// Declare a color output scaled from the input texture's dimensions.
+    pub fn write_color_scaled_matching(
+        &mut self,
+        name: &str,
+        format: TextureFormat,
+        reference: &str,
+        scale: f32,
+    ) {
+        let resource = self.lookup_resource(reference);
+        assert!(
+            matches!(
+                self.graph.resources[resource.0 as usize].desc,
+                VirtualResourceDesc::Texture { .. } | VirtualResourceDesc::ImportedTexture { .. }
+            ),
+            "matching color sizing requires a texture"
+        );
+        self.write_color_sized(name, format, ResourceSizing::Matching { resource, scale });
     }
 
     /// Declare a depth attachment output at viewport resolution.
     pub fn write_depth(&mut self, name: &str, format: TextureFormat) {
-        let res_id =
-            self.get_or_create_texture(name, format, ResourceSizing::ViewportRelative(1.0), 1);
+        let res_id = self.get_or_create_texture(
+            name,
+            format,
+            ResourceSizing::ViewportRelative(1.0),
+            TextureDimension::D2,
+            1,
+        );
         self.graph.passes[self.pass_id.0 as usize].depth_output = Some(res_id);
     }
 
@@ -75,6 +132,7 @@ impl<'g> PassBuilder<'g> {
                 width: layer_resolution,
                 height: layer_resolution,
             },
+            TextureDimension::D2,
             layer_count,
         );
         self.graph.passes[self.pass_id.0 as usize].depth_output = Some(res_id);
@@ -116,6 +174,7 @@ impl<'g> PassBuilder<'g> {
                 width: layer_resolution,
                 height: layer_resolution,
             },
+            TextureDimension::D2,
             total_layers,
         );
         self.graph.passes[self.pass_id.0 as usize].depth_output = Some(res_id);
@@ -133,6 +192,7 @@ impl<'g> PassBuilder<'g> {
                 width: region.width,
                 height: region.height,
             },
+            TextureDimension::D2,
             1,
         );
         let pass = &mut self.graph.passes[self.pass_id.0 as usize];
@@ -416,6 +476,14 @@ impl<'g> PassBuilder<'g> {
             .insert(self.pass_id, Box::new(f));
     }
 
+    /// Keep this pass though no later pass reads what it writes, as when
+    /// its result leaves the graph: a buffer it copies for the CPU to read
+    /// back, or a texture it draws into for later frames. The passes it
+    /// reads from are kept with it.
+    pub fn keep(&mut self) {
+        self.graph.passes[self.pass_id.0 as usize].kept = true;
+    }
+
     // -- internal helpers --
 
     fn write_color_impl(
@@ -424,7 +492,7 @@ impl<'g> PassBuilder<'g> {
         format: TextureFormat,
         sizing: ResourceSizing,
     ) -> VirtualResourceId {
-        let res_id = self.get_or_create_texture(name, format, sizing, 1);
+        let res_id = self.get_or_create_texture(name, format, sizing, TextureDimension::D2, 1);
         self.graph.passes[self.pass_id.0 as usize]
             .color_outputs
             .push(res_id);
@@ -438,9 +506,20 @@ impl<'g> PassBuilder<'g> {
         name: &str,
         format: TextureFormat,
         sizing: ResourceSizing,
-        array_layers: u32,
+        dimension: TextureDimension,
+        depth_or_array_layers: u32,
     ) -> VirtualResourceId {
         if let Some(&res_id) = self.graph.resource_names.get(name) {
+            if let VirtualResourceDesc::Texture {
+                dimension: existing,
+                ..
+            } = &self.graph.resources[res_id.0 as usize].desc
+            {
+                assert_eq!(
+                    *existing, dimension,
+                    "a graph texture keeps its dimensionality across writers"
+                );
+            }
             // Resource already exists; create ordering dependency on previous writer
             if self.graph.resources[res_id.0 as usize].writer.is_some() {
                 self.graph.passes[self.pass_id.0 as usize]
@@ -458,7 +537,8 @@ impl<'g> PassBuilder<'g> {
                 VirtualResourceDesc::Texture {
                     format,
                     sizing,
-                    array_layers,
+                    dimension,
+                    depth_or_array_layers,
                 },
             );
             self.graph.resources[res_id.0 as usize].writer = Some(self.pass_id);

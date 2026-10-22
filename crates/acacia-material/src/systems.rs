@@ -68,10 +68,9 @@ pub fn render3d_pipeline_system(world: &mut acacia_ecs::World) {
             .unwrap_or_default();
         let jobs = frame_jobs(jobs, others);
         let planned = jobs.iter().filter_map(|job| match (job, interleaved) {
-            (FrameJob::Camera3D(job), _) => Some(acacia_render::PlannedOutput::from(
-                &job.settings
-                    .render_output(Some(job.entity), job.is_main, None),
-            )),
+            (FrameJob::Camera3D(job), _) => {
+                Some(acacia_render::PlannedOutput::from(&job.render_output(None)))
+            }
             (FrameJob::Interleaved(entity), Some(interleaved)) => {
                 (interleaved.plan)(world, *entity)
             }
@@ -97,14 +96,7 @@ pub fn render3d_pipeline_system(world: &mut acacia_ecs::World) {
                         &job.camera,
                         &job.transform,
                     );
-                    frame.render_output(
-                        world,
-                        job.settings.render_output(
-                            Some(job.entity),
-                            job.is_main,
-                            Some(current_view),
-                        ),
-                    );
+                    frame.render_output(world, job.render_output(Some(current_view)));
                 }
                 (FrameJob::Interleaved(entity), Some(interleaved)) => {
                     (interleaved.render)(world, frame, entity);
@@ -124,3 +116,7 @@ mod camera_renderer_tests;
 #[cfg(test)]
 #[path = "tests/systems/mod.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/systems/camera_zone_tests.rs"]
+mod camera_zone_tests;

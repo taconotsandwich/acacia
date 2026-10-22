@@ -8,6 +8,9 @@ pub enum RenderGraphError {
     #[error("resource not found: \"{0}\"")]
     ResourceNotFound(String),
 
+    #[error("resource \"{0}\" is not a texture")]
+    ResourceNotTexture(String),
+
     /// Returned by `compile()` if a live pass reads a non-imported resource
     /// that has no writer. Currently unreachable through the public builder
     /// API (which always sets a writer), but guards against internal

@@ -114,6 +114,7 @@ macro_rules! layer_namespace {
 }
 layer_namespace!(RenderLayerNames);
 layer_namespace!(PhysicsLayerNames);
+layer_namespace!(ZoneLayerNames);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CollisionFilter {

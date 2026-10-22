@@ -66,7 +66,11 @@ impl RenderGraph {
     }
 
     fn compile_inner(&self) -> Result<CompiledGraph, RenderGraphError> {
-        let output = self.output.ok_or(RenderGraphError::NoOutput)?;
+        let output = match self.output {
+            _ if self.frame_scoped => None,
+            Some(output) => Some(output),
+            None => return Err(RenderGraphError::NoOutput),
+        };
 
         // Step 1: Build adjacency (writer -> reader edges) and in-degree counts
         let pass_count = self.passes.len();
@@ -129,7 +133,10 @@ impl RenderGraph {
         let topo_order = topological_sort(&adjacency, &in_degree, pass_count)?;
 
         // Step 3: Dead pass elimination -- BFS backward from output
-        let live_passes = dead_pass_elimination(self, output);
+        let live_passes = match output {
+            Some(output) => dead_pass_elimination(self, output),
+            None => (0..pass_count as u32).map(PassId).collect(),
+        };
 
         // Step 3.5: Validate all resources read by live passes have writers or are imported
         for &pass_id in &live_passes {
@@ -147,7 +154,9 @@ impl RenderGraph {
         // Step 3.6: A registered pass that
         // would be eliminated must have a non-output resource write that no
         // pass reads -- surface the dangling resource by name.
-        if let Some(orphan) = find_orphan_writer(self, &live_passes, output) {
+        if let Some(orphan) =
+            output.and_then(|output| find_orphan_writer(self, &live_passes, output))
+        {
             return Err(orphan);
         }
 
@@ -193,10 +202,13 @@ impl RenderGraph {
             pass.color_outputs.hash(&mut hasher);
             pass.depth_output.hash(&mut hasher);
             pass.reads.hash(&mut hasher);
+            pass.kept.hash(&mut hasher);
             pass.buffer_writes.hash(&mut hasher);
             pass.buffer_reads.hash(&mut hasher);
         }
 
+        self.frame_scoped.hash(&mut hasher);
+        self.kept.hash(&mut hasher);
         self.resources.len().hash(&mut hasher);
         for resource in &self.resources {
             resource.name.hash(&mut hasher);
@@ -207,7 +219,8 @@ impl RenderGraph {
                 VirtualResourceDesc::Texture {
                     format,
                     sizing,
-                    array_layers,
+                    dimension,
+                    depth_or_array_layers,
                 } => {
                     0u8.hash(&mut hasher);
                     format!("{format:?}").hash(&mut hasher);
@@ -221,8 +234,21 @@ impl RenderGraph {
                             width.hash(&mut hasher);
                             height.hash(&mut hasher);
                         }
+                        crate::resource::ResourceSizing::OutputRelative(scale) => {
+                            2u8.hash(&mut hasher);
+                            scale.to_bits().hash(&mut hasher);
+                        }
+                        crate::resource::ResourceSizing::Matching {
+                            resource: id,
+                            scale,
+                        } => {
+                            3u8.hash(&mut hasher);
+                            id.hash(&mut hasher);
+                            scale.to_bits().hash(&mut hasher);
+                        }
                     }
-                    array_layers.hash(&mut hasher);
+                    dimension.hash(&mut hasher);
+                    depth_or_array_layers.hash(&mut hasher);
                 }
                 VirtualResourceDesc::Buffer { usage, size } => {
                     1u8.hash(&mut hasher);
@@ -350,20 +376,34 @@ fn topological_sort(
 
 /// BFS backward from the output resource to find all live passes.
 fn dead_pass_elimination(graph: &RenderGraph, output: VirtualResourceId) -> HashSet<PassId> {
+    let output = &graph.resources[output.0 as usize];
+    let kept_passes = graph
+        .passes
+        .iter()
+        .enumerate()
+        .filter(|(_, pass)| pass.kept)
+        .map(|(index, _)| PassId(index as u32));
+    let kept_texture_writers = graph
+        .kept
+        .iter()
+        .filter_map(|name| graph.resource_names.get(name))
+        .flat_map(|id| graph.resources[id.0 as usize].writers.iter().copied());
+    // Seed: ALL writers of the output resource (overdraw chains need every
+    // writer), the passes that read it (for imported resources written by
+    // external code), and the passes whose result leaves the graph.
+    let seeds = output
+        .writers
+        .iter()
+        .chain(&output.readers)
+        .copied()
+        .chain(kept_passes)
+        .chain(kept_texture_writers);
+
     let mut live = HashSet::new();
     let mut queue = VecDeque::new();
-
-    // Seed: ALL writers of the output resource (overdraw chains need every writer)
-    for &writer in &graph.resources[output.0 as usize].writers {
-        if live.insert(writer) {
-            queue.push_back(writer);
-        }
-    }
-
-    // Also mark passes that read the output (for imported resources written by external code)
-    for &reader in &graph.resources[output.0 as usize].readers {
-        if live.insert(reader) {
-            queue.push_back(reader);
+    for pass in seeds {
+        if live.insert(pass) {
+            queue.push_back(pass);
         }
     }
 
@@ -510,3 +550,7 @@ fn compute_resource_lifetimes(
 #[cfg(test)]
 #[path = "tests/compile/mod.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/compile/volumes.rs"]
+mod volume_tests;

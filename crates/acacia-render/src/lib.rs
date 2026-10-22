@@ -12,6 +12,7 @@ pub mod driver;
 pub mod error;
 pub mod execute;
 pub mod feature;
+mod frame_passes;
 pub mod frame_target;
 #[cfg(feature = "profiler-gpu")]
 pub mod gpu_profiler;
@@ -29,6 +30,7 @@ pub mod settings;
 pub mod shader_registry;
 pub mod target_settings;
 pub mod timestamp_frame;
+pub mod view_history;
 
 pub use allocator::{PhysicalResource, ResourceAllocations};
 pub use builder::PassBuilder;
@@ -71,6 +73,9 @@ pub use screen::ScreenSize;
 pub use settings::RenderPipelineSettings;
 pub use target_settings::RenderTargetSettings;
 pub use timestamp_frame::TimestampFrame;
+pub use view_history::{
+    end_view_history_frame, CurrentViewHistory, ViewHistoryStore, ViewKey, ViewShape, ViewTarget,
+};
 
 #[cfg(test)]
 use acacia_gpu as gpu;
@@ -78,3 +83,9 @@ use acacia_gpu as gpu;
 #[allow(dead_code)]
 #[path = "../../acacia-gpu/src/tests/timestamp_query/support.rs"]
 mod timestamp_test_support;
+
+mod zones;
+pub use zones::{CurrentRenderZones, ZonePoint};
+
+mod capture;
+pub use capture::SCENE_COLOR_GRAPH_TEXTURE;

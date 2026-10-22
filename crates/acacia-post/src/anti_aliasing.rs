@@ -91,6 +91,10 @@ impl Default for AntiAliasingFeature {
 }
 
 impl RenderFeature for AntiAliasingFeature {
+    fn in_capture(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> &'static str {
         "acacia::anti_aliasing"
     }
@@ -122,13 +126,11 @@ impl RenderFeature for AntiAliasingFeature {
             .unwrap_or_default()
             .ldr_format;
         let settings = AntiAliasingSettings::from_config(self.config);
-        let viewport_width = graph.viewport_width().max(1);
-        let viewport_height = graph.viewport_height().max(1);
         let shader_package = crate::shader_package::fixed(world, "anti_aliasing");
 
         graph.add_pass("anti_aliasing", |b| {
             b.read("ldr");
-            b.write_color("anti_aliased_ldr", ldr_format);
+            b.write_color_matching("anti_aliased_ldr", ldr_format, "ldr");
             b.set_execute(move |ctx, res| {
                 let Some(&ldr_id) = res.resource_names.get("ldr") else {
                     tracing::warn!("anti_aliasing: ldr resource not found");
@@ -150,8 +152,9 @@ impl RenderFeature for AntiAliasingFeature {
                 let Ok(sampler) = linear_sampler(res.gpu, "anti_aliasing_sampler") else {
                     return;
                 };
+                let input = res.textures.texture(ldr_handle).unwrap();
                 let params = AntiAliasingParamsGpu {
-                    texel_size: [1.0 / viewport_width as f32, 1.0 / viewport_height as f32].into(),
+                    texel_size: [1.0 / input.width() as f32, 1.0 / input.height() as f32].into(),
                     quality: settings.quality as f32,
                     sharpness: settings.sharpness,
                 };

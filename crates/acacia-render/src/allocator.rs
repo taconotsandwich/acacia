@@ -39,6 +39,17 @@ impl ResourceAllocations {
         buffers: &mut BufferStore,
         gpu: &GpuDevice,
     ) -> Result<Self, RenderGraphError> {
+        let sizes: HashMap<_, _> = compiled
+            .resource_lifetimes
+            .keys()
+            .filter_map(|id| match &graph.resources[id.0 as usize].desc {
+                VirtualResourceDesc::Texture { sizing, .. } => Some(
+                    resolve_size(sizing, graph, textures, graph.resources.len())
+                        .map(|size| (*id, size)),
+                ),
+                _ => None,
+            })
+            .collect::<Result<_, _>>()?;
         let mut map = HashMap::new();
 
         for &res_id in compiled.resource_lifetimes.keys() {
@@ -46,10 +57,11 @@ impl ResourceAllocations {
             let physical = match &resource.desc {
                 VirtualResourceDesc::Texture {
                     format,
-                    sizing,
-                    array_layers,
+                    sizing: _,
+                    dimension,
+                    depth_or_array_layers,
                 } => {
-                    let (width, height) = resolve_size(sizing, graph);
+                    let (width, height) = sizes[&res_id];
                     let usage = accumulate_texture_usage(graph, compiled, res_id);
                     let sampled = pool.acquire(
                         textures,
@@ -59,13 +71,13 @@ impl ResourceAllocations {
                             size: Extent3d {
                                 width,
                                 height,
-                                depth_or_array_layers: *array_layers,
+                                depth_or_array_layers: *depth_or_array_layers,
                             },
                             format: *format,
                             usage,
                             mip_level_count: 1,
                             sample_count: 1,
-                            dimension: TextureDimension::D2,
+                            dimension: *dimension,
                         },
                     );
                     let attachment = if needs_msaa_attachment(graph, res_id) {
@@ -102,13 +114,13 @@ impl ResourceAllocations {
                                 size: Extent3d {
                                     width,
                                     height,
-                                    depth_or_array_layers: *array_layers,
+                                    depth_or_array_layers: *depth_or_array_layers,
                                 },
                                 format: *format,
                                 usage,
                                 mip_level_count: 1,
                                 sample_count: graph.sample_count(),
-                                dimension: TextureDimension::D2,
+                                dimension: *dimension,
                             },
                             memory,
                         ))
@@ -190,6 +202,29 @@ impl ResourceAllocations {
         }
     }
 
+    /// Take the graph-owned texture backing `id` out of the allocations, so
+    /// it outlives the graph run, and return its multisampled attachment,
+    /// which only lives within the run, to `pool`. `None` for a buffer or an
+    /// imported texture, which the graph does not own.
+    pub(crate) fn take_texture(
+        &mut self,
+        id: VirtualResourceId,
+        pool: &mut TexturePool,
+    ) -> Option<TextureHandle> {
+        let PhysicalResource::Texture {
+            sampled,
+            attachment,
+        } = *self.map.get(&id)?
+        else {
+            return None;
+        };
+        self.map.remove(&id);
+        if let Some(attachment) = attachment {
+            pool.release(attachment);
+        }
+        Some(sampled)
+    }
+
     /// Release graph-owned resources back to their pools after submission.
     pub fn release_all(self, pool: &mut TexturePool, buffer_pool: &mut BufferPool) {
         for (_, physical) in self.map {
@@ -214,14 +249,53 @@ impl ResourceAllocations {
     }
 }
 
-fn resolve_size(sizing: &ResourceSizing, graph: &RenderGraph) -> (u32, u32) {
+fn resolve_size(
+    sizing: &ResourceSizing,
+    graph: &RenderGraph,
+    textures: &TextureStore,
+    remaining: usize,
+) -> Result<(u32, u32), RenderGraphError> {
+    let relative = |width: u32, height: u32, scale: f32| {
+        (
+            (width as f32 * scale).max(1.0) as u32,
+            (height as f32 * scale).max(1.0) as u32,
+        )
+    };
     match sizing {
-        ResourceSizing::ViewportRelative(scale) => {
-            let w = (graph.viewport_width as f32 * scale).max(1.0) as u32;
-            let h = (graph.viewport_height as f32 * scale).max(1.0) as u32;
-            (w, h)
+        ResourceSizing::ViewportRelative(scale) => Ok(relative(
+            graph.viewport_width,
+            graph.viewport_height,
+            *scale,
+        )),
+        ResourceSizing::OutputRelative(scale) => {
+            let (_, _, width, height) = graph.native_output_rect();
+            Ok(relative(width, height, *scale))
         }
-        ResourceSizing::Fixed { width, height } => (*width, *height),
+        ResourceSizing::Fixed { width, height } => Ok((*width, *height)),
+        ResourceSizing::Matching {
+            resource: id,
+            scale,
+        } => {
+            if remaining == 0 {
+                return Err(RenderGraphError::CyclicDependency);
+            }
+            let resource = graph.resources.get(id.0 as usize).ok_or_else(|| {
+                RenderGraphError::ResourceNotFound(format!("sizing source {}", id.0))
+            })?;
+            match &resource.desc {
+                VirtualResourceDesc::Texture { sizing, .. } => {
+                    let (width, height) = resolve_size(sizing, graph, textures, remaining - 1)?;
+                    Ok(relative(width, height, *scale))
+                }
+                VirtualResourceDesc::ImportedTexture { handle } => {
+                    let texture = textures.texture(*handle)?;
+                    Ok(relative(texture.width(), texture.height(), *scale))
+                }
+                VirtualResourceDesc::Buffer { .. } => {
+                    Err(RenderGraphError::ResourceNotTexture(resource.name.clone()))
+                }
+            }
+        }
     }
 }
 
@@ -231,6 +305,15 @@ fn needs_msaa_attachment(graph: &RenderGraph, res_id: VirtualResourceId) -> bool
     }
 
     let resource = &graph.resources[res_id.0 as usize];
+    if matches!(
+        resource.desc,
+        VirtualResourceDesc::Texture {
+            dimension: TextureDimension::D3,
+            ..
+        }
+    ) {
+        return false;
+    }
     let Some(&depth_id) = graph.resource_names.get("depth") else {
         return false;
     };
@@ -317,3 +400,7 @@ fn accumulate_texture_usage(
 #[cfg(test)]
 #[path = "tests/allocator/mod.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/allocator/output_sizing.rs"]
+mod output_sizing_tests;

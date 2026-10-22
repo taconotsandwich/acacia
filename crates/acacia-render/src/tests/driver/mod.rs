@@ -1,5 +1,7 @@
 use super::*;
 
+mod frame_passes;
+
 #[test]
 fn driver_noops_without_gpu() {
     let mut world = World::new();
@@ -152,13 +154,7 @@ fn an_output_draws_through_its_camera_kinds_pipeline_unless_its_renderer_has_one
     let mut graph = RenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings::default();
-    let mut frame = RenderPipelineFrame {
-        graph: &mut graph,
-        frame_target: &target,
-        target_settings: &settings,
-        drawn_targets: Vec::new(),
-        once_per_frame: OncePerFrame::Every,
-    };
+    let mut frame = RenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
 
     for (kind, renderer, pass) in [
         (Some(CameraSourceKind::Camera2D), None, "camera2d"),
@@ -235,13 +231,7 @@ fn a_frame_knows_each_target_an_output_drew_into() {
     let mut graph = RenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings::default();
-    let mut frame = RenderPipelineFrame {
-        graph: &mut graph,
-        frame_target: &target,
-        target_settings: &settings,
-        drawn_targets: Vec::new(),
-        once_per_frame: OncePerFrame::Every,
-    };
+    let mut frame = RenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
     assert!(!frame.has_drawn(None));
 
     frame.render_output(&mut world, RenderOutputDescriptor::default());
@@ -304,13 +294,7 @@ fn each_output_is_prepared_for_its_camera_before_its_graph_is_built() {
     let mut graph = RenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings::default();
-    let mut frame = RenderPipelineFrame {
-        graph: &mut graph,
-        frame_target: &target,
-        target_settings: &settings,
-        drawn_targets: Vec::new(),
-        once_per_frame: OncePerFrame::Every,
-    };
+    let mut frame = RenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
     let camera = Entity::new(3, 1);
 
     for output in [
@@ -442,13 +426,7 @@ fn draws_once(world: &mut World, outputs: &[RenderOutputDescriptor], planned: bo
     let mut graph = RenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings::default();
-    let mut frame = RenderPipelineFrame {
-        graph: &mut graph,
-        frame_target: &target,
-        target_settings: &settings,
-        drawn_targets: Vec::new(),
-        once_per_frame: OncePerFrame::Every,
-    };
+    let mut frame = RenderPipelineFrame::begin(world, &mut graph, &target, &settings);
     if planned {
         frame.plan(world, outputs.iter().map(PlannedOutput::from));
     }
@@ -502,3 +480,10 @@ fn a_split_frame_draws_its_once_per_frame_features_in_each_part() {
         [false, true]
     );
 }
+
+mod view_history;
+
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
+mod zones;
+
+mod capture;

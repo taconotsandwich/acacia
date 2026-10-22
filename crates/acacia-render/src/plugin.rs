@@ -11,6 +11,7 @@ use crate::immediate::{
 };
 use crate::settings::RenderPipelineSettings;
 use crate::target_settings::RenderTargetSettings;
+use crate::view_history::{end_view_history_frame, ViewHistoryStore};
 
 /// Plugin that inserts a `RenderGraph` resource and registers render
 /// components with the World and serialization registry.
@@ -27,6 +28,8 @@ impl Plugin for RenderCorePlugin {
             app.add_resource(target_settings);
         }
         app.add_resource(RenderGraph::new(0, 0));
+        app.add_resource(ViewHistoryStore::default());
+        app.schedule.add_frame_end_system(end_view_history_frame);
         prepare_depth_resolve_gpu(&mut app.world);
         app.schedule
             .add_exclusive_system(Phase::EarlyUpdate, prepare_depth_resolve_gpu);

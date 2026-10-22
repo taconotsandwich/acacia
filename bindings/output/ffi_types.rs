@@ -221,6 +221,7 @@ pub struct FfiCamera3D {
     pub target_texture: u64,
     pub culling_mask: u32,
     pub lens_blade_count: u32,
+    pub zone_layers: u32,
     pub projection_type: FfiProjectionType,
     pub clear_mode: FfiCameraClearMode,
     pub render_type: FfiCameraRenderType,
@@ -1155,4 +1156,50 @@ pub struct FfiWindowDescriptor {
     pub vsync: u8,
     pub cursor_visible: u8,
     pub cursor_lock_mode: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiZoneShape2D(pub u8);
+
+impl FfiZoneShape2D {
+    pub const GLOBAL: Self = Self(0);
+    pub const RECT: Self = Self(1);
+    pub const CIRCLE: Self = Self(2);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiZone2D {
+    pub profile: [u8; 16],
+    pub rect_size: Vec2,
+    pub circle_radius: f32,
+    pub priority: i32,
+    pub blend_distance: f32,
+    pub weight: f32,
+    pub layers: u32,
+    pub shape: FfiZoneShape2D,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiZoneShape3D(pub u8);
+
+impl FfiZoneShape3D {
+    pub const GLOBAL: Self = Self(0);
+    pub const BOX: Self = Self(1);
+    pub const SPHERE: Self = Self(2);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiZone3D {
+    pub profile: [u8; 16],
+    pub box_size: Vec3,
+    pub sphere_radius: f32,
+    pub priority: i32,
+    pub blend_distance: f32,
+    pub weight: f32,
+    pub layers: u32,
+    pub shape: FfiZoneShape3D,
 }

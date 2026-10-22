@@ -1,0 +1,54 @@
+use super::*;
+
+#[test]
+fn camera_zone_layers_default_to_all_and_round_trip() {
+    let mut world = World::new();
+    world.register_component::<Camera3D>("Camera3D");
+    let mut registry = NodeComponentRegistry::new();
+    register_camera_descriptor(&mut registry);
+    let descriptor = registry.get_by_name("Camera3D").unwrap();
+    let omitted = world.spawn();
+    (descriptor.deserialize_fn)(
+        &mut world,
+        omitted,
+        &acacia_binary::Value::Table(acacia_binary::Table::new()),
+    )
+    .unwrap();
+    assert_eq!(
+        world
+            .get_component::<Camera3D>(omitted)
+            .unwrap()
+            .zone_layers,
+        u32::MAX
+    );
+    let original = world.spawn();
+    world.add_component(
+        original,
+        Camera3D {
+            zone_layers: 0b1010,
+            ..Default::default()
+        },
+    );
+    let value = (descriptor.serialize_fn.as_ref().unwrap())(&world, original)
+        .unwrap()
+        .unwrap();
+    let loaded = world.spawn();
+    (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
+    assert_eq!(
+        world.get_component::<Camera3D>(loaded).unwrap().zone_layers,
+        0b1010
+    );
+}
+
+#[test]
+fn authored_zone_layers_select_all_layers() {
+    let value = Camera3D::default_component_value();
+    assert_eq!(
+        value
+            .as_table()
+            .and_then(|table| table.get("ZoneLayers"))
+            .and_then(acacia_binary::Value::as_integer),
+        Some(i64::from(u32::MAX)),
+        "authored camera zone layers default to all layers"
+    );
+}

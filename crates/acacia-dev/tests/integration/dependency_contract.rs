@@ -98,6 +98,45 @@ fn physics_api_crates_exclude_rapier_backends() {
     }
 }
 
+/// Zones are consumed by render and audio, so the zone core must not reach
+/// either of them, nor physics: a zone is not a physics trigger.
+#[test]
+fn zone_core_excludes_render_audio_and_physics() {
+    let metadata = metadata();
+    let nodes = node_index(metadata);
+    let names = name_index(metadata);
+    let root = workspace_member(metadata, "acacia-zone");
+    let closure = non_dev_closure(&root, &nodes, &names);
+    let offenders: BTreeMap<String, Vec<String>> = closure
+        .into_iter()
+        .filter(|(name, _)| zone_core_forbids(name))
+        .collect();
+    assert!(
+        offenders.is_empty(),
+        "acacia-zone must stay free of render, audio and physics crates, found: {}",
+        describe(&offenders)
+    );
+}
+
+fn zone_core_forbids(name: &str) -> bool {
+    const FIRST_PARTY: [&str; 10] = [
+        "acacia-audio",
+        "acacia-gpu",
+        "acacia-light",
+        "acacia-material",
+        "acacia-physics",
+        "acacia-post",
+        "acacia-render",
+        "acacia-rhi",
+        "acacia-shader",
+        "acacia-vfx",
+    ];
+    const THIRD_PARTY: [&str; 7] = ["ash", "cpal", "metal", "naga", "parry2d", "parry3d", "wgpu"];
+    FIRST_PARTY.iter().any(|prefix| name.starts_with(prefix))
+        || THIRD_PARTY.contains(&name)
+        || is_rapier(name)
+}
+
 #[test]
 fn runtime_facing_crates_exclude_the_editor() {
     let metadata = metadata();

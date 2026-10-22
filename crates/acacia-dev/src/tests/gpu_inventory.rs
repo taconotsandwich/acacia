@@ -1,4 +1,7 @@
 const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
+    "crates/acacia-shader-aot/tests/integration/output_sizing.rs",
+    "crates/acacia-shader-aot/tests/integration/graph_volumes.rs",
+    "crates/acacia-shader-aot/tests/integration/capture_outputs.rs",
     "crates/acacia-animation3d/src/tests/systems/render_targets.rs",
     "crates/acacia-cloth/src/tests/mesh_output/mod.rs",
     "crates/acacia-editor-runtime/src/tests/full/package_parity.rs",
@@ -81,6 +84,9 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-shader-aot/tests/integration/render2d_frame.rs",
     "crates/acacia-shader-aot/tests/integration/render3d_bindings.rs",
     "crates/acacia-shader-aot/tests/integration/render3d_lights.rs",
+    "crates/acacia-shader-aot/tests/integration/temporal_views.rs",
+    "crates/acacia-shader-aot/tests/integration/kept_passes.rs",
+    "crates/acacia-shader-aot/tests/integration/frame_passes.rs",
     "crates/acacia-shader-aot/tests/integration/ui_pixels.rs",
     "crates/acacia-shader-aot/tests/integration/ui_pixels/atlas_growth.rs",
     "crates/acacia-shader-aot/tests/integration/ui_pixels/backdrop.rs",
@@ -116,6 +122,12 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
 // of the abstraction, which takes an adapter of either class, or a mac and a
 // linux step for a backend test that picks its adapter class itself.
 const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
+    ("crates/acacia-shader-aot/tests/integration/output_sizing.rs", &["gpu.output-sizing"]),
+    ("crates/acacia-shader-aot/tests/integration/graph_volumes.rs", &["gpu.graph-volumes"]),
+    ("crates/acacia-shader-aot/tests/integration/capture_outputs.rs", &["gpu.capture-outputs"]),
+    ("crates/acacia-shader-aot/tests/integration/kept_passes.rs", &["gpu.kept-passes"]),
+    ("crates/acacia-shader-aot/tests/integration/frame_passes.rs", &["gpu.frame-passes"]),
+    ("crates/acacia-shader-aot/tests/integration/temporal_views.rs", &["gpu.temporal-views"]),
     ("crates/acacia-animation3d/src/tests/systems/render_targets.rs", &["gpu.animation-morph-target"]),
     ("crates/acacia-cloth/src/tests/mesh_output/mod.rs", &["gpu.cloth-mesh-output"]),
     ("crates/acacia-editor-runtime/src/tests/full/package_parity.rs", &["gpu.runtime-packages"]),

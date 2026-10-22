@@ -126,3 +126,47 @@ fn line_and_trail_enable_use_the_common_component_api() {
     assert!(!world.is_component_enabled::<acacia_line::LineRendererData>(entity));
     assert!(!world.is_component_enabled::<acacia_line::TrailRendererData>(entity));
 }
+
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test checks the enable bit the FFI sets"
+)]
+fn zone_enablement_uses_the_common_component_api<Z>(name: &'static str, kind: u32)
+where
+    Z: acacia_ecs::EnableableComponent + Default,
+{
+    let mut world = World::new();
+    world.register_component::<Z>(name);
+    let entity = world.spawn();
+    world.add_component(entity, Z::default());
+    let _context = enter_world_ptr(&mut world).unwrap();
+
+    let mut enabled = FfiBool::FALSE;
+    assert_eq!(
+        unsafe { acacia_component_get_enabled(entity.into(), kind, &mut enabled) },
+        StatusCode::Ok
+    );
+    assert!(bool::from(enabled));
+    assert_eq!(
+        acacia_component_set_enabled(entity.into(), kind, FfiBool::FALSE),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        unsafe { acacia_component_get_enabled(entity.into(), kind, &mut enabled) },
+        StatusCode::Ok
+    );
+    assert!(!bool::from(enabled));
+    assert!(!world.is_component_enabled::<Z>(entity));
+    assert!(world.get_component::<Z>(entity).is_some());
+}
+
+#[test]
+fn zone3d_enablement_uses_the_common_component_api() {
+    zone_enablement_uses_the_common_component_api::<acacia_zone::Zone3D>("Zone3D", ZONE_3D_KIND);
+}
+
+#[cfg(feature = "dimension-2d")]
+#[test]
+fn zone2d_enablement_uses_the_common_component_api() {
+    zone_enablement_uses_the_common_component_api::<acacia_zone::Zone2D>("Zone2D", ZONE_2D_KIND);
+}

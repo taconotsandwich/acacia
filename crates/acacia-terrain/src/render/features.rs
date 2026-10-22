@@ -150,6 +150,10 @@ pub(super) fn build_cascade_view_bind_group(
 pub struct TerrainDebugLodFeature;
 
 impl RenderFeature for TerrainDebugLodFeature {
+    fn in_capture(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> &'static str {
         "acacia::terrain_debug_lod"
     }

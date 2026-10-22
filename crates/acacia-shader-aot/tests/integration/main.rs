@@ -1,6 +1,8 @@
 //! The crate's one integration test binary.
 
 mod emission;
+mod frame_passes;
+mod kept_passes;
 mod mixed_camera_jobs;
 mod mixed_camera_ui;
 mod msaa_depth;
@@ -9,8 +11,15 @@ mod render2d_frame;
 mod render3d_bindings;
 mod render3d_lights;
 mod runtime_graph;
+mod temporal_views;
 // A plain `mod ui_pixels;` finds both ui_pixels.rs and ui_pixels/mod.rs (E0761).
 #[path = "ui_pixels.rs"]
 mod ui_pixels;
 mod vfx_particles;
 mod vfx_particles_2d;
+
+mod capture_outputs;
+
+mod graph_volumes;
+
+mod output_sizing;

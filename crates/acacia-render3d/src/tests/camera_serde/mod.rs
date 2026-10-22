@@ -225,14 +225,21 @@ field 27 CullingMask
   default None
   attributes [FieldAttribute { name: \"RenderLayers\", arguments: Null }]
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 28 TargetTexture
+field 28 ZoneLayers
+  id 5fd08d78-1056-5fa8-bfb6-3198b89401ec
+  type U32
+  display Zone Layers
+  default None
+  attributes [FieldAttribute { name: \"ZoneLayers\", arguments: Null }]
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 29 TargetTexture
   id 8986dae4-f53b-51e9-8267-7a99050fe510
   type AssetRef { asset_type: Some(DescriptorRef { id: DescriptorId(20d105a3), key: DescriptorKey(\"RenderTextureAsset\") }) }
   display Target Texture
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 29 Renderer
+field 30 Renderer
   id 501419fa-5037-5a7e-8e7f-dfb428340f24
   type AssetRef { asset_type: Some(DescriptorRef { id: DescriptorId(2efb48d5), key: DescriptorKey(\"AcaciaRendererAsset3D\") }) }
   display Renderer
@@ -275,6 +282,7 @@ table
   ViewportWidth = float 1.0
   ViewportX = float 0.0
   ViewportY = float 0.0
+  ZoneLayers = int 4294967295
 ";
 
 #[test]
@@ -630,3 +638,5 @@ fn camera_exposure_mode_rejects_unknown_value() {
     assert!(result.is_err());
     assert!(world.get_component::<Camera3D>(entity).is_none());
 }
+#[cfg(feature = "authoring")]
+mod zones;

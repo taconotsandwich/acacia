@@ -90,6 +90,10 @@ impl Default for SsrFeature {
 }
 
 impl RenderFeature for SsrFeature {
+    fn in_capture(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> &'static str {
         "acacia::ssr"
     }

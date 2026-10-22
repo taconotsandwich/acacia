@@ -125,6 +125,10 @@ impl UiOverlayTargetFeature {
 }
 
 impl RenderFeature for UiOverlayFeature {
+    fn in_capture(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> &'static str {
         "acacia::ui_overlay"
     }
@@ -155,6 +159,10 @@ impl RenderFeature for UiOverlayFeature {
 }
 
 impl RenderFeature for UiOverlayTargetFeature {
+    fn in_capture(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> &'static str {
         "acacia::ui_overlay"
     }

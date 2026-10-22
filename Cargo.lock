@@ -442,6 +442,7 @@ dependencies = [
  "acacia-ui-compiler",
  "acacia-ui-core",
  "acacia-vfx",
+ "acacia-zone",
  "camino",
  "cargo_metadata",
  "libc",
@@ -2077,6 +2078,7 @@ dependencies = [
  "acacia-rhi",
  "acacia-shader",
  "acacia-wgsl-minify",
+ "acacia-zone",
  "bytemuck",
  "glam 0.33.7",
  "half",
@@ -2274,6 +2276,7 @@ dependencies = [
  "acacia-video",
  "acacia-window",
  "acacia-winit",
+ "acacia-zone",
  "android-activity",
  "crossbeam-channel",
  "ctrlc",
@@ -2471,6 +2474,7 @@ dependencies = [
  "acacia-vfx",
  "acacia-video",
  "acacia-window",
+ "acacia-zone",
  "criterion",
  "crossbeam-channel",
  "dashmap",
@@ -3085,6 +3089,21 @@ dependencies = [
  "image",
  "toml",
  "tracing",
+]
+
+[[package]]
+name = "acacia-zone"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-node",
+ "glam 0.33.7",
+ "serde",
+ "toml",
 ]
 
 [[package]]

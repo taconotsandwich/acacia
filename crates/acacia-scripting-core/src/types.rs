@@ -78,6 +78,7 @@ pub struct FfiCamera2D {
     pub viewport_height: f32,
     pub target_texture: u64,
     pub culling_mask: u32,
+    pub zone_layers: u32,
     pub priority: i32,
     pub clear_mode: u8,
     /// The renderer asset's id as big-endian UUID bytes; all zero names none.

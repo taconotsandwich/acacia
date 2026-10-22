@@ -1881,6 +1881,14 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_windows_count();
         #[cfg(feature = "acacia-window")]
         fn acacia_windows_get_ids();
+        #[cfg(feature = "dimension-2d")]
+        fn acacia_zone2d_get();
+        #[cfg(feature = "dimension-2d")]
+        fn acacia_zone2d_set();
+        #[cfg(feature = "dimension-3d")]
+        fn acacia_zone3d_get();
+        #[cfg(feature = "dimension-3d")]
+        fn acacia_zone3d_set();
     }
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animation_clip_duration as *const () as usize);
@@ -3756,4 +3764,12 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_windows_count as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_windows_get_ids as *const () as usize);
+    #[cfg(feature = "dimension-2d")]
+    black_box(acacia_zone2d_get as *const () as usize);
+    #[cfg(feature = "dimension-2d")]
+    black_box(acacia_zone2d_set as *const () as usize);
+    #[cfg(feature = "dimension-3d")]
+    black_box(acacia_zone3d_get as *const () as usize);
+    #[cfg(feature = "dimension-3d")]
+    black_box(acacia_zone3d_set as *const () as usize);
 }

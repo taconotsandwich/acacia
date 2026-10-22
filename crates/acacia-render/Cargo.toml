@@ -6,6 +6,8 @@ publish = false
 
 [features]
 default = []
+dimension-2d = ["acacia-zone/dimension-2d"]
+dimension-3d = ["acacia-zone/dimension-3d"]
 authoring = [
     "acacia-api-desc/authoring",
     "acacia-app/authoring",
@@ -43,6 +45,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
 acacia-shader = { path = "../acacia-shader" }
+acacia-zone = { path = "../acacia-zone", default-features = false }
 glam.workspace = true
 bytemuck.workspace = true
 thiserror.workspace = true

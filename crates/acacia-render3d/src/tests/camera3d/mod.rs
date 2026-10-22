@@ -235,6 +235,7 @@ fn current_camera_output_state_tracks_skybox_clear() {
         clears_depth: true,
         draws_skybox: true,
         exposure_multiplier: 1.0,
+        capture: false,
     };
     assert_eq!(output.clear_mode, CameraClearMode::Skybox);
     assert!(output.clears_color);

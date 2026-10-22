@@ -1,4 +1,5 @@
 #[cfg(any(
+    feature = "dimension-2d",
     feature = "dimension-3d",
     all(feature = "acacia-rendering2d", feature = "acacia-physics2d"),
     feature = "acacia-particles3d"
@@ -9,13 +10,14 @@ use acacia_ecs::LocalTransform2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::LocalTransform3D;
 #[cfg(any(
+    feature = "dimension-2d",
     feature = "dimension-3d",
     all(feature = "acacia-rendering2d", feature = "acacia-physics2d"),
     feature = "acacia-particles3d"
 ))]
 use acacia_ecs::World;
 
-#[cfg(feature = "dimension-3d")]
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 const COMPONENT_CATEGORY: u32 = 0;
 #[cfg(all(feature = "acacia-rendering2d", feature = "acacia-physics2d"))]
 const COLLIDER_2D_CATEGORY: u32 = 1;
@@ -38,6 +40,10 @@ const RIGIDBODY_2D_KIND: u32 = 35;
 const CIRCLE_COLLIDER_2D_KIND: u32 = 43;
 #[cfg(all(feature = "dimension-3d", feature = "dimension-2d"))]
 const TRANSFORM_2D_KIND: u32 = 53;
+#[cfg(feature = "dimension-3d")]
+const ZONE_3D_KIND: u32 = 71;
+#[cfg(feature = "dimension-2d")]
+const ZONE_2D_KIND: u32 = 72;
 /// The retired `ParticleSystemRenderer3D` facade's kind.
 #[cfg(feature = "acacia-particles3d")]
 const RETIRED_PARTICLE_RENDERER_KIND: u32 = 60;
@@ -99,6 +105,60 @@ fn generated_component_category_counts_transform() {
     assert_eq!(
         managed_component_at(&world, entity, COMPONENT_CATEGORY, 0),
         Some(TRANSFORM_3D_KIND)
+    );
+}
+
+#[cfg(feature = "dimension-2d")]
+#[test]
+fn a_2d_zone_is_a_managed_component() {
+    let mut world = World::new();
+    world.register_component::<acacia_zone::Zone2D>("Zone2D");
+
+    let zone = world.spawn();
+    world.add_component(zone, acacia_zone::Zone2D::default());
+    let bare = world.spawn();
+
+    assert_eq!(
+        managed_component_exists(&world, zone, ZONE_2D_KIND),
+        Some(true)
+    );
+    assert_eq!(
+        managed_component_exists(&world, bare, ZONE_2D_KIND),
+        Some(false)
+    );
+    assert_eq!(
+        managed_component_first(&world, zone, COMPONENT_CATEGORY),
+        Some(ZONE_2D_KIND)
+    );
+}
+
+#[cfg(feature = "dimension-3d")]
+#[test]
+fn a_zone_is_a_managed_component() {
+    let mut world = World::new();
+    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<acacia_zone::Zone3D>("Zone3D");
+
+    let zone = world.spawn();
+    world.add_component(zone, LocalTransform3D::identity());
+    world.add_component(zone, acacia_zone::Zone3D::default());
+    let bare = world.spawn();
+
+    assert_eq!(
+        managed_component_exists(&world, zone, ZONE_3D_KIND),
+        Some(true)
+    );
+    assert_eq!(
+        managed_component_exists(&world, bare, ZONE_3D_KIND),
+        Some(false)
+    );
+    assert_eq!(
+        managed_component_count(&world, zone, COMPONENT_CATEGORY),
+        Some(2)
+    );
+    assert_eq!(
+        managed_component_at(&world, zone, COMPONENT_CATEGORY, 1),
+        Some(ZONE_3D_KIND)
     );
 }
 

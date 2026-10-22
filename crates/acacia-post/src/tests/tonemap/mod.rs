@@ -26,6 +26,7 @@ fn tonemap_params_use_current_camera_output_exposure() {
         clears_depth: true,
         draws_skybox: false,
         exposure_multiplier: 0.25,
+        capture: false,
     });
 
     let params = tonemap_params(&world, 2.0, 0.75);

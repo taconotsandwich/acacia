@@ -4,7 +4,7 @@ use crate::settings::{
 };
 use crate::settings::{PreparedSettingsApply, SettingsError, SettingsProvider};
 use acacia_binary::{Table, Value};
-use acacia_ecs::layers::{PhysicsLayerNames, RenderLayerNames};
+use acacia_ecs::layers::{PhysicsLayerNames, RenderLayerNames, ZoneLayerNames};
 use acacia_ecs::{CollisionFilter, Resource, World};
 use alloc::{
     boxed::Box,
@@ -69,6 +69,37 @@ impl SettingsProvider for RenderLayerSettings {
     }
     fn prepare_apply(self, _: &World) -> Result<PreparedSettingsApply, SettingsError> {
         let names = RenderLayerNames::from_csv(&self.layer_names);
+        Ok(Box::new(move |world| {
+            world.insert_resource(names);
+            world.insert_resource(self);
+        }))
+    }
+}
+
+/// Names for the zone layers, a domain of its own: render layers filter what
+/// a camera draws and collision layers what collides, while zone layers
+/// filter which zones an evaluation sees.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ZoneLayerSettings {
+    pub layer_names: String,
+}
+impl Default for ZoneLayerSettings {
+    fn default() -> Self {
+        Self {
+            layer_names: DEFAULT_NAMES.to_string(),
+        }
+    }
+}
+impl Resource for ZoneLayerSettings {}
+impl SettingsProvider for ZoneLayerSettings {
+    const KEY: &'static str = "zone_layers";
+    fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
+        Ok(Self {
+            layer_names: layer_names(table)?,
+        })
+    }
+    fn prepare_apply(self, _: &World) -> Result<PreparedSettingsApply, SettingsError> {
+        let names = ZoneLayerNames::from_csv(&self.layer_names);
         Ok(Box::new(move |world| {
             world.insert_resource(names);
             world.insert_resource(self);
@@ -157,6 +188,21 @@ fn names_schema(title: &str) -> SettingsSchema {
 #[cfg(any(feature = "authoring", test))]
 impl AuthoringSettingsProvider for RenderLayerSettings {
     const DISPLAY_NAME: &'static str = "Render Layers";
+    fn schema() -> SettingsSchema {
+        names_schema(Self::DISPLAY_NAME)
+    }
+    fn to_value_table(&self) -> Result<Table, SettingsError> {
+        let mut table = Table::new();
+        table.insert(
+            "layer_names".to_string(),
+            Value::String(self.layer_names.clone()),
+        );
+        Ok(table)
+    }
+}
+#[cfg(any(feature = "authoring", test))]
+impl AuthoringSettingsProvider for ZoneLayerSettings {
+    const DISPLAY_NAME: &'static str = "Zone Layers";
     fn schema() -> SettingsSchema {
         names_schema(Self::DISPLAY_NAME)
     }

@@ -29,11 +29,12 @@
         assert_eq!(std::mem::offset_of!(FfiCamera3D, target_texture), 88);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, culling_mask), 96);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_blade_count), 100);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, projection_type), 104);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_mode), 105);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, render_type), 106);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, exposure_mode), 107);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, renderer_id), 108);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, zone_layers), 104);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, projection_type), 108);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_mode), 109);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, render_type), 110);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, exposure_mode), 111);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, renderer_id), 112);
     }
 
     #[test]
@@ -73,6 +74,7 @@
             exposure_mode: FfiExposureMode::PHYSICAL,
             target_texture: 99,
             culling_mask: 0b101,
+            zone_layers: 0b1010,
             renderer_id: [0x33; 16],
         };
 
@@ -111,6 +113,7 @@
         assert_eq!(out.exposure_mode, FfiExposureMode::PHYSICAL);
         assert_eq!(out.target_texture, 99);
         assert_eq!(out.culling_mask, 0b101);
+        assert_eq!(out.zone_layers, 0b1010);
         assert_eq!(out.renderer_id, [0x33; 16]);
         let camera = world
             .get_component::<acacia_render3d::Camera3D>(acacia_core::Entity::from(entity))

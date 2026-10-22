@@ -41,6 +41,7 @@ public sealed partial class Camera3D : Component3D
         Priority = 0,
         TargetTexture = 0,
         CullingMask = uint.MaxValue,
+        ZoneLayers = uint.MaxValue,
         ProjectionType = ProjectionType.Perspective,
         ClearMode = CameraClearMode.Skybox,
         RenderType = CameraRenderType.Base,
@@ -416,6 +417,20 @@ public sealed partial class Camera3D : Component3D
             ThrowIfFailed(
                 NativeMethods.acacia_camera3d_set_culling_mask(Entity.Inner, value),
                 "failed to set Camera3D culling mask");
+        }
+    }
+
+    public ZoneLayerMask ZoneLayers
+    {
+        get { unsafe { return ReadNativeCamera().ZoneLayers; } }
+        set
+        {
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                data.ZoneLayers = value;
+                WriteNativeCamera(data);
+            }
         }
     }
 

@@ -44,6 +44,9 @@ impl ActiveCameraSettings {
             renderer: self.renderer,
             kind: camera_entity.map(|_| acacia_render::CameraSourceKind::Camera3D),
             culling_mask: self.culling_mask,
+            zone_point: None,
+            zone_layers: u32::MAX,
+            capture: false,
         }
     }
 }
@@ -310,4 +313,19 @@ pub(super) fn rebuild_visibility_for_camera(world: &mut acacia_ecs::World, job: 
     });
 
     world.insert_resource(visibility);
+}
+
+impl CameraRenderJob {
+    pub(super) fn render_output(
+        &self,
+        view: Option<acacia_render::CurrentRenderView>,
+    ) -> acacia_render::RenderOutputDescriptor {
+        acacia_render::RenderOutputDescriptor {
+            zone_point: Some(acacia_render::ZonePoint::Point3D(self.transform.position)),
+            zone_layers: self.camera.zone_layers,
+            ..self
+                .settings
+                .render_output(Some(self.entity), self.is_main, view)
+        }
+    }
 }

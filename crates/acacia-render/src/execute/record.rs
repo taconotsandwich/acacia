@@ -171,7 +171,7 @@ fn resolve_depth(
         }),
         VirtualResourceDesc::Texture {
             format,
-            array_layers,
+            depth_or_array_layers,
             ..
         },
     ) = (allocations.get(depth), &resource.desc)
@@ -180,7 +180,14 @@ fn resolve_depth(
     };
     let result = textures.texture(multisampled).and_then(|source| {
         let target = textures.texture(sampled)?;
-        depth_resolve.record(gpu, encoder, source, target, *format, *array_layers)
+        depth_resolve.record(
+            gpu,
+            encoder,
+            source,
+            target,
+            *format,
+            *depth_or_array_layers,
+        )
     });
     if let Err(error) = result {
         tracing::error!(

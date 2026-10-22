@@ -141,6 +141,10 @@ impl Default for ColorGradingFeature {
 }
 
 impl RenderFeature for ColorGradingFeature {
+    fn in_capture(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> &'static str {
         "acacia::color_grading"
     }
@@ -182,7 +186,7 @@ impl RenderFeature for ColorGradingFeature {
                 "hdr"
             };
             b.read(input);
-            b.write_color("color_graded_hdr", hdr_format);
+            b.write_color_matching("color_graded_hdr", hdr_format, input);
             b.set_execute(move |ctx, res| {
                 let Some(&hdr_id) = res.resource_names.get(input) else {
                     tracing::warn!("color_grading: input resource {input} not found");

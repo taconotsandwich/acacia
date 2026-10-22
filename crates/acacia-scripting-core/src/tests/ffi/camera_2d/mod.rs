@@ -29,6 +29,7 @@ struct TestCamera2D {
     viewport: [f32; 4],
     target_texture: u64,
     culling_mask: u32,
+    zone_layers: u32,
     priority: i32,
     clear_mode: u8,
     renderer: AssetId,
@@ -53,6 +54,7 @@ fn setup() -> (World, FfiEntity) {
             viewport: [0.0, 0.0, 1.0, 1.0],
             target_texture: 0,
             culling_mask: u32::MAX,
+            zone_layers: u32::MAX,
             priority: 2,
             clear_mode: 1,
             renderer: asset(LIVE_RENDERER),
@@ -74,6 +76,7 @@ fn camera(zoom: f32, priority: i32) -> FfiCamera2D {
         viewport_height: 1.0,
         target_texture: 0,
         culling_mask: u32::MAX,
+        zone_layers: u32::MAX,
         priority,
         clear_mode: 1,
         renderer_id: SCRIPT_RENDERER,
@@ -93,6 +96,7 @@ fn get_cam(entity: FfiEntity) -> FfiCamera2D {
         viewport_height: f32::NAN,
         target_texture: 0,
         culling_mask: 0,
+        zone_layers: 0,
         priority: -1,
         clear_mode: 0,
         renderer_id: [0; 16],
@@ -281,4 +285,28 @@ fn camera_2d_renderer_crosses_the_boundary() {
     exit_deferred();
     flush_core_commands(&mut world);
     assert_eq!(live_camera(&world, entity).renderer, asset(SCRIPT_RENDERER));
+}
+
+#[test]
+fn camera_2d_zone_layers_reach_the_live_component_and_deferred_overlay() {
+    let (mut world, entity) = setup();
+    set_world_ptr(&mut world as *mut World);
+    assert_eq!(get_cam(entity).zone_layers, u32::MAX);
+
+    let mut camera = camera(1.0, 0);
+    camera.zone_layers = 0b1010;
+    assert_eq!(set_cam(entity, camera), StatusCode::Ok);
+    assert_eq!(live_camera(&world, entity).zone_layers, 0b1010);
+
+    enter_deferred();
+    begin_script_overlay();
+    camera.zone_layers = 0b0101;
+    assert_eq!(set_cam(entity, camera), StatusCode::Ok);
+    assert_eq!(get_cam(entity).zone_layers, 0b0101);
+    assert_eq!(live_camera(&world, entity).zone_layers, 0b1010);
+    end_script_overlay();
+    clear_world_ptr();
+    exit_deferred();
+    flush_core_commands(&mut world);
+    assert_eq!(live_camera(&world, entity).zone_layers, 0b0101);
 }

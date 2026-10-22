@@ -35,6 +35,7 @@ fn camera_output(exposure_multiplier: f32) -> CurrentRenderCameraOutput {
         clears_depth: true,
         draws_skybox: false,
         exposure_multiplier,
+        capture: false,
     }
 }
 

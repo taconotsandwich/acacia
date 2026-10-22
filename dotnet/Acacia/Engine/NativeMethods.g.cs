@@ -21759,4 +21759,92 @@ internal static partial class NativeMethods
     }
 
 #endif
+    /// <summary>Read a 2D zone's authored fields.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone2d_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone2d_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_zone2d_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone2d_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone2d_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Zones", FfiCallMode.SnapshotRead, "acacia_zone2d_get", __ffiStart);
+        }
+    }
+
+    /// <summary>Update a 2D zone's authored fields in place; never inserts the component.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone2d_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone2d_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_zone2d_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone2d_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone2d_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Zones", FfiCallMode.CommandWrite, "acacia_zone2d_set", __ffiStart);
+        }
+    }
+
+    /// <summary>Read a 3D zone's authored fields.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone3d_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone3d_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_zone3d_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone3d_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone3d_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Zones", FfiCallMode.SnapshotRead, "acacia_zone3d_get", __ffiStart);
+        }
+    }
+
+    /// <summary>Update a 3D zone's authored fields in place; never inserts the component.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone3d_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone3d_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_zone3d_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone3d_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone3d_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Zones", FfiCallMode.CommandWrite, "acacia_zone3d_set", __ffiStart);
+        }
+    }
+
 }

@@ -510,3 +510,17 @@ name = "ReflectionProbe"
 enableable = true
 csharp_type = "global::Acacia.Engine.Lighting3D.ReflectionProbe"
 rust_probe = "world.get_component::<acacia_light3d::ReflectionProbe>(entity).is_some()"
+
+[[managed_components]]
+id = 71
+name = "Zone3D"
+enableable = true
+csharp_type = "Zone3D"
+rust_probe = "world.get_component::<acacia_zone::Zone3D>(entity).is_some()"
+
+[[managed_components]]
+id = 72
+name = "Zone2D"
+enableable = true
+csharp_type = "Zone2D"
+rust_probe = "world.get_component::<acacia_zone::Zone2D>(entity).is_some()"

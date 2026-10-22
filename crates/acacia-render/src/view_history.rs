@@ -1,0 +1,246 @@
+//! What a camera view carries from one frame it renders to the next, for
+//! passes that build on earlier frames: how many frames in a row it has
+//! rendered, its previous view-projection, and the textures its graph kept.
+
+use std::collections::hash_map::Entry;
+use std::collections::HashMap;
+
+use acacia_core::{AssetId, Entity};
+use acacia_ecs::{Resource, World};
+use acacia_gpu::{TextureHandle, TexturePool};
+use glam::Mat4;
+
+use crate::camera::CurrentRenderView;
+use crate::camera_source::CameraSourceKind;
+use crate::frame_target::FrameTargetKind;
+
+/// The target a view renders into.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ViewTarget {
+    /// The frame target of this kind.
+    Frame(FrameTargetKind),
+    /// The render texture whose handle has these bits.
+    Texture(u64),
+}
+
+/// One view across frames: a camera and the target it renders into. An
+/// output with no camera is the view of its target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ViewKey {
+    pub camera: Option<Entity>,
+    pub kind: Option<CameraSourceKind>,
+    pub target: ViewTarget,
+}
+
+/// What a view's history holds for. A frame that renders the view with
+/// another shape starts its history over.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ViewShape {
+    /// The size the view renders at, after render scale.
+    pub render_size: (u32, u32),
+    /// The size of the view on its target.
+    pub output_size: (u32, u32),
+    /// The renderer the view's camera names.
+    pub renderer: Option<AssetId>,
+}
+
+/// The history of the view an output renders, while its graph is built and
+/// run.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CurrentViewHistory {
+    key: ViewKey,
+    frame_index: u64,
+    previous_view_projection: Option<Mat4>,
+    textures: Vec<(String, TextureHandle)>,
+}
+
+impl Resource for CurrentViewHistory {}
+
+impl CurrentViewHistory {
+    /// The view being rendered.
+    pub fn key(&self) -> ViewKey {
+        self.key
+    }
+
+    /// How many frames in a row the view rendered before this one with the
+    /// same shape: 0 on its first frame and on the frame after a reset.
+    pub fn frame_index(&self) -> u64 {
+        self.frame_index
+    }
+
+    /// Whether the view rendered the frame before with the same shape, so
+    /// what it kept then applies now.
+    pub fn is_valid(&self) -> bool {
+        self.frame_index > 0
+    }
+
+    /// The view-projection the view rendered its previous frame with.
+    pub fn previous_view_projection(&self) -> Option<Mat4> {
+        self.previous_view_projection
+    }
+
+    /// The texture the view's graph kept under `name` in its previous
+    /// frame, with [`RenderGraph::keep_texture`](crate::RenderGraph::keep_texture).
+    pub fn texture(&self, name: &str) -> Option<TextureHandle> {
+        self.textures
+            .iter()
+            .find(|(kept, _)| kept == name)
+            .map(|&(_, texture)| texture)
+    }
+}
+
+struct ViewEntry {
+    shape: ViewShape,
+    frame_index: u64,
+    view_projection: Option<Mat4>,
+    previous_view_projection: Option<Mat4>,
+    textures: Vec<(String, TextureHandle)>,
+    rendered: bool,
+}
+
+/// The history of every view rendered in the last frame. Each output a
+/// frame renders is a frame of its view; a view no output rendered in a
+/// frame is forgotten when the frame ends, as its camera was removed,
+/// turned off or skipped the frame.
+#[derive(Default)]
+pub struct ViewHistoryStore {
+    views: HashMap<ViewKey, ViewEntry>,
+}
+
+impl Resource for ViewHistoryStore {}
+
+impl ViewHistoryStore {
+    /// Start a frame of the view `key`, rendered with `shape` and
+    /// `view_projection`. The view goes on with its history when it has
+    /// the same shape as in its last frame, and starts it over otherwise.
+    pub fn begin(
+        &mut self,
+        key: ViewKey,
+        shape: ViewShape,
+        view_projection: Option<Mat4>,
+        pool: &mut TexturePool,
+    ) -> CurrentViewHistory {
+        let entry = match self.views.entry(key) {
+            Entry::Occupied(entry) => {
+                let entry = entry.into_mut();
+                if entry.shape == shape {
+                    entry.frame_index += 1;
+                    entry.previous_view_projection = entry.view_projection;
+                } else {
+                    release(&mut entry.textures, pool);
+                    entry.shape = shape;
+                    entry.frame_index = 0;
+                    entry.previous_view_projection = None;
+                }
+                entry
+            }
+            Entry::Vacant(entry) => entry.insert(ViewEntry {
+                shape,
+                frame_index: 0,
+                view_projection: None,
+                previous_view_projection: None,
+                textures: Vec::new(),
+                rendered: false,
+            }),
+        };
+        entry.view_projection = view_projection;
+        entry.rendered = true;
+        CurrentViewHistory {
+            key,
+            frame_index: entry.frame_index,
+            previous_view_projection: entry.previous_view_projection,
+            textures: entry.textures.clone(),
+        }
+    }
+
+    /// Hold `textures`, which the graph of the view `key` kept this frame,
+    /// for the view's next frame, and return what it kept before to `pool`.
+    pub fn keep(
+        &mut self,
+        key: ViewKey,
+        mut textures: Vec<(String, TextureHandle)>,
+        pool: &mut TexturePool,
+    ) {
+        match self.views.get_mut(&key) {
+            Some(entry) => {
+                release(&mut entry.textures, pool);
+                entry.textures = textures;
+            }
+            None => release(&mut textures, pool),
+        }
+    }
+
+    /// End a frame, forgetting each view no output rendered in it.
+    pub fn end_frame(&mut self, pool: &mut TexturePool) {
+        self.views.retain(|_, entry| {
+            let rendered = std::mem::take(&mut entry.rendered);
+            if !rendered {
+                release(&mut entry.textures, pool);
+            }
+            rendered
+        });
+    }
+
+    /// Whether the store holds the history of the view `key`.
+    pub fn contains(&self, key: &ViewKey) -> bool {
+        self.views.contains_key(key)
+    }
+}
+
+fn release(textures: &mut Vec<(String, TextureHandle)>, pool: &mut TexturePool) {
+    for (_, texture) in textures.drain(..) {
+        pool.release(texture);
+    }
+}
+
+/// Run `f` with the world's texture pool. A world without one holds no
+/// pooled textures to return.
+fn with_texture_pool<R>(world: &mut World, f: impl FnOnce(&mut TexturePool) -> R) -> R {
+    match world.get_resource_mut::<TexturePool>() {
+        Some(pool) => f(pool),
+        None => f(&mut TexturePool::new()),
+    }
+}
+
+/// Start the frame of the view `key` an output renders with `shape`, from
+/// the world's current view, as its [`CurrentViewHistory`]. Without a
+/// [`ViewHistoryStore`] no view keeps a history.
+pub(crate) fn begin_view_history(world: &mut World, key: ViewKey, shape: ViewShape) {
+    let Some(mut store) = world.remove_resource::<ViewHistoryStore>() else {
+        world.remove_resource::<CurrentViewHistory>();
+        return;
+    };
+    let view_projection = world
+        .get_resource::<CurrentRenderView>()
+        .map(|view| view.view_projection);
+    let history = with_texture_pool(world, |pool| store.begin(key, shape, view_projection, pool));
+    world.insert_resource(store);
+    world.insert_resource(history);
+}
+
+/// Hold the textures the graph of the view `key` kept for its next frame.
+pub(crate) fn keep_view_history(
+    world: &mut World,
+    key: ViewKey,
+    mut textures: Vec<(String, TextureHandle)>,
+) {
+    let Some(mut store) = world.remove_resource::<ViewHistoryStore>() else {
+        with_texture_pool(world, |pool| release(&mut textures, pool));
+        return;
+    };
+    with_texture_pool(world, |pool| store.keep(key, textures, pool));
+    world.insert_resource(store);
+}
+
+/// Frame-end system: forget the views no output rendered this frame.
+pub fn end_view_history_frame(world: &mut World) {
+    let Some(mut store) = world.remove_resource::<ViewHistoryStore>() else {
+        return;
+    };
+    with_texture_pool(world, |pool| store.end_frame(pool));
+    world.insert_resource(store);
+}
+
+#[cfg(test)]
+#[path = "tests/view_history/mod.rs"]
+mod tests;

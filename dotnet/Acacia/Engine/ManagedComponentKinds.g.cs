@@ -79,6 +79,8 @@ internal enum ManagedComponentKind : uint
     RectLight = 68,
     DiscLight = 69,
     ReflectionProbe = 70,
+    Zone3D = 71,
+    Zone2D = 72,
 }
 
 internal enum NativeComponentCategory : uint
@@ -328,6 +330,8 @@ internal static partial class ComponentRegistry
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
         RegisterNativeKind<global::Acacia.Engine.Lighting3D.ReflectionProbe>(ManagedComponentKind.ReflectionProbe);
 #endif
+        RegisterNativeKind<Zone3D>(ManagedComponentKind.Zone3D);
+        RegisterNativeKind<Zone2D>(ManagedComponentKind.Zone2D);
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
         RegisterNativeCategory<Collider2D>(NativeComponentCategory.Collider2D);
@@ -591,6 +595,8 @@ internal static partial class ComponentRegistry
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
             ManagedComponentKind.ReflectionProbe => new global::Acacia.Engine.Lighting3D.ReflectionProbe(entityRef),
 #endif
+            ManagedComponentKind.Zone3D => new Zone3D(entityRef),
+            ManagedComponentKind.Zone2D => new Zone2D(entityRef),
             _ => null,
         };
     }

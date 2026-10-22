@@ -63,6 +63,10 @@ impl Default for TonemapFeature {
 }
 
 impl RenderFeature for TonemapFeature {
+    fn in_capture(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> &'static str {
         "acacia::tonemap"
     }
@@ -101,7 +105,7 @@ impl RenderFeature for TonemapFeature {
                 "hdr"
             };
             b.read(input);
-            b.write_color("ldr", ldr_format);
+            b.write_color_matching("ldr", ldr_format, input);
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(fs_res) = world.get_resource::<FullscreenPipelineRes>() else {
                     tracing::warn!("tonemap: FullscreenPipelineRes missing");

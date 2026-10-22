@@ -22,6 +22,7 @@ render = [
     "dep:acacia-ecs",
     "dep:acacia-app",
     "dep:acacia-render",
+    "acacia-render/dimension-2d",
     "dep:acacia-api-desc",
     "dep:acacia-gpu",
     "dep:acacia-image",

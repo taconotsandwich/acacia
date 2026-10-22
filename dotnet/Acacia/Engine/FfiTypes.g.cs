@@ -211,6 +211,7 @@ internal unsafe struct FfiCamera3D
     public ulong TargetTexture;
     public uint CullingMask;
     public uint LensBladeCount;
+    public uint ZoneLayers;
     public ProjectionType ProjectionType;
     public CameraClearMode ClearMode;
     public CameraRenderType RenderType;
@@ -1044,6 +1045,7 @@ internal unsafe struct FfiCamera2D
     public float ViewportHeight;
     public ulong TargetTexture;
     public uint CullingMask;
+    public uint ZoneLayers;
     public int Priority;
     public byte ClearMode;
     public fixed byte RendererId[16];
@@ -1346,5 +1348,45 @@ internal struct FfiWindowDescriptor
     public byte Vsync;
     public byte CursorVisible;
     public byte CursorLockMode;
+}
+
+public enum ZoneShape2D : byte
+{
+    Global = 0,
+    Rect = 1,
+    Circle = 2,
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiZone2D
+{
+    public FfiAssetRef Profile;
+    public Vec2 RectSize;
+    public float CircleRadius;
+    public int Priority;
+    public float BlendDistance;
+    public float Weight;
+    public uint Layers;
+    public ZoneShape2D Shape;
+}
+
+public enum ZoneShape3D : byte
+{
+    Global = 0,
+    Box = 1,
+    Sphere = 2,
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiZone3D
+{
+    public FfiAssetRef Profile;
+    public Vec3 BoxSize;
+    public float SphereRadius;
+    public int Priority;
+    public float BlendDistance;
+    public float Weight;
+    public uint Layers;
+    public ZoneShape3D Shape;
 }
 
