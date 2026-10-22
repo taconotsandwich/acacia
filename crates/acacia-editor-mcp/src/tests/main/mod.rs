@@ -19,6 +19,7 @@ use tokio::io::{
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
+mod agent_tasks;
 mod options;
 mod requests;
 mod world_authoring;

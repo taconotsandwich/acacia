@@ -17,6 +17,8 @@ serde_json = { workspace = true }
 tokio = { workspace = true, features = ["io-std", "io-util", "macros", "net", "rt", "sync", "time"] }
 
 [dev-dependencies]
+acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
+acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["import-worker-fixtures"] }
 acacia-editor-test-support = { path = "../acacia-editor-test-support" }
 rmcp = { workspace = true, features = ["client", "transport-streamable-http-client-reqwest"] }
