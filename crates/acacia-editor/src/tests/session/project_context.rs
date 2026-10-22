@@ -388,3 +388,25 @@ fn the_session_rereads_the_recents_only_once_their_stamp_moves() {
         "the session's own write shows"
     );
 }
+
+/// A session nobody handed a recents file registers its project and keeps
+/// no recent projects.
+#[test]
+fn a_default_session_keeps_no_recent_projects() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("project");
+    acacia_project::scaffold::create_project(
+        &project,
+        "project",
+        acacia_project::scaffold::ScaffoldOptions::default(),
+    )
+    .unwrap();
+    let mut session = EditorSession::default();
+
+    let registered = session.register_existing_project(&project).unwrap();
+
+    assert_eq!(registered.project.unwrap().name, "project");
+    assert!(registered.recent_projects.is_empty());
+    assert!(session.recent_projects().is_empty());
+    assert!(session.publish_snapshot().recent_projects.is_empty());
+}

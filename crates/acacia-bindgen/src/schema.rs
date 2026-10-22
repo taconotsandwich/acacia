@@ -142,7 +142,6 @@ pub struct ManagedComponentDesc {
     pub id: u32,
     pub name: String,
     pub csharp_type: String,
-    pub rust_probe: String,
     #[serde(default)]
     pub csharp_bases: Vec<String>,
 }

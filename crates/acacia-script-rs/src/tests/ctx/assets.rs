@@ -172,22 +172,10 @@ mod with_the_asset_stack {
                 format_version: acacia_node::NODE_FILE_FORMAT,
                 settings: Default::default(),
             },
-            nodes: vec![acacia_node::NodeData {
-                id: uuid::Uuid::new_v4(),
-                name: "Actor".into(),
-                order: 0,
-                parent: None,
-                dimension: Some("general".into()),
-                #[cfg(feature = "dimension-2d")]
-                transform_2d: None,
-                #[cfg(feature = "dimension-3d")]
-                transform_3d: None,
-                components: Default::default(),
-                scripts: Default::default(),
-                refs: Default::default(),
-                instance: None,
-                overrides: None,
-            }],
+            nodes: vec![acacia_node::NodeData::general(
+                uuid::Uuid::new_v4(),
+                "Actor",
+            )],
         };
         let mut server = AssetServer::new();
         struct NodeFixtureLoader(acacia_node::NodeFile);

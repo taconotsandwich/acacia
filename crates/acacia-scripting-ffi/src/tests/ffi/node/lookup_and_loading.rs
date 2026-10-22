@@ -8,20 +8,47 @@ fn node_find_by_name_skips_raw_entities() {
     let node_entity = acacia_core::Entity::from(node);
     world.add_component(node_entity, Name::new("Target"));
 
-    let found = unsafe { acacia_node_find_by_name(b"Target".as_ptr(), 6) };
+    let found = unsafe { acacia_node_find_by_name(b"Target".as_ptr(), 6, 0) };
 
     assert_eq!(found, node);
     clear_world_ptr();
 }
 
 #[test]
+fn node_find_by_name_skips_inactive_nodes_unless_included() {
+    let mut world = setup_node_world();
+    let hidden = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+    let shown = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+    let parent = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+    let child = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+    world.add_component(hidden, Name::new("Target"));
+    world.add_component(shown, Name::new("Target"));
+    world.add_component(child, Name::new("Child"));
+    world.set_parent(child, parent);
+    world.set_active(hidden, false);
+    world.set_active(parent, false);
+    assert!(set_world_ptr(&mut world as *mut World));
+
+    let find = |name: &[u8], activity: u8| unsafe {
+        acacia_node_find_by_name(name.as_ptr(), name.len() as i32, activity)
+    };
+
+    assert_eq!(find(b"Target", 0), shown.into());
+    assert_eq!(find(b"Target", 1), hidden.into());
+    assert_eq!(find(b"Child", 0), FfiEntity(0));
+    assert_eq!(find(b"Child", 1), child.into());
+    assert_eq!(find(b"Target", 2), FfiEntity(0));
+    clear_world_ptr();
+}
+
+#[test]
 fn node_find_by_name_rejects_invalid_search_text() {
     assert_eq!(
-        unsafe { acacia_node_find_by_name(std::ptr::null(), 0) },
+        unsafe { acacia_node_find_by_name(std::ptr::null(), 0, 0) },
         FfiEntity(0)
     );
     assert_eq!(
-        unsafe { acacia_node_find_by_name(b" ".as_ptr(), 1) },
+        unsafe { acacia_node_find_by_name(b" ".as_ptr(), 1, 0) },
         FfiEntity(0)
     );
 }

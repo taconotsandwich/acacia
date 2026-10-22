@@ -423,6 +423,35 @@ pub struct NodeData {
     pub overrides: Option<acacia_binary::Table>,
 }
 
+impl NodeData {
+    /// A general node, one with neither a 2D nor a 3D transform, named `name`
+    /// and holding nothing else: no parent, components, scripts, references,
+    /// instance or overrides. Set the rest with struct update syntax.
+    ///
+    /// The transform fields exist only with this crate's dimension features,
+    /// so building a node here keeps a caller compiling whichever of them a
+    /// build unifies on; naming those fields under the caller's own features
+    /// breaks as soon as another crate in the build turns this crate's on.
+    pub fn general(id: Uuid, name: impl Into<Arc<str>>) -> Self {
+        Self {
+            id,
+            name: name.into(),
+            order: 0,
+            parent: None,
+            dimension: Some(crate::NodeDimension::General.as_serialized_key().into()),
+            #[cfg(feature = "dimension-3d")]
+            transform_3d: None,
+            #[cfg(feature = "dimension-2d")]
+            transform_2d: None,
+            components: Default::default(),
+            scripts: Default::default(),
+            refs: Default::default(),
+            instance: None,
+            overrides: None,
+        }
+    }
+}
+
 include!("file/transforms.rs");
 
 #[derive(Debug, Clone, PartialEq)]

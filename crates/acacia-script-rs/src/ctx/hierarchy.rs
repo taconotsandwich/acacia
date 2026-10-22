@@ -5,12 +5,14 @@
 //! `Children` components through the same name seam as any other component, so
 //! they never touch `ComponentTypeId::of`. [`find_node`](super::ScriptCtx::find_node)
 //! mirrors the engine's `acacia_node_find_by_name`: a flat, exact,
-//! case-sensitive first match over `Name`-bearing entities. The engine has no
-//! hierarchical *path* lookup, so "path-or-name" reduces to a name.
+//! case-sensitive first match over `Name`-bearing entities that skips
+//! entities inactive in the hierarchy unless the caller includes them. The
+//! engine has no hierarchical *path* lookup, so "path-or-name" reduces to a
+//! name.
 
 use alloc::vec::Vec;
 
-use acacia_ecs::{Children, Entity, Name, Parent};
+use acacia_ecs::{ActivityPolicyKind, Children, Entity, Name, Parent};
 
 use super::ScriptCtx;
 use crate::access::read_component;
@@ -63,6 +65,10 @@ impl ScriptCtx<'_> {
     /// The first live entity named `name` (exact, case-sensitive), or `None`.
     ///
     /// Matches the engine's `find_by_name` semantics; there is no path form.
+    /// [`ActivityPolicyKind::Active`] skips an entity inactive in the
+    /// hierarchy, so a disabled node and everything under it is not found;
+    /// [`ActivityPolicyKind::IncludeInactive`] searches every live entity.
+    /// Activity needs no declared access.
     ///
     /// Available to declared-access scripts that declare `read(Name)`: the scan is
     /// world-global, but it is expressible as declared access - `read(Name)` plus
@@ -75,17 +81,19 @@ impl ScriptCtx<'_> {
     /// exclusive `entities` order exactly. Each row is read through a
     /// scoped borrow of the `Name` column that is taken and dropped inside the
     /// comparison, so the scan holds no borrow across rows.
-    pub fn find_node(&self, name: &str) -> Option<Entity> {
+    pub fn find_node(&self, name: &str, activity: ActivityPolicyKind) -> Option<Entity> {
         let id = self.resolve::<Name>()?;
         if let Some(view) = self.declared_view() {
             view.require_readable(id, "Name");
         }
         self.release_component_borrow();
         let cell = self.world_access();
+        let active_only = activity == ActivityPolicyKind::Active;
         cell.archetypes()
             .tables()
             .filter(|table| table.has_component(id))
             .flat_map(|table| table.rows().map(|(_, entity)| entity))
+            .filter(|&node| !active_only || cell.is_active_in_hierarchy(node))
             .filter(|&node| {
                 read_component::<Name>(cell, node, id).is_some_and(|value| value.0 == name)
             })

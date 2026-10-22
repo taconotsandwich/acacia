@@ -338,8 +338,9 @@ pub struct TerrainTile {
     /// modified since the last GPU upload. The upload system reads
     /// this and clears it after the partial `write_texture` completes.
     pub dirty_region: Option<TexelRect>,
-    /// Stroke-end latch. Set by the upload system when it clears a
-    /// non-empty `dirty_region`; consumed by
+    /// Stroke-end latch for the collider. Set by the upload system when
+    /// it clears a non-empty `dirty_region`, together with
+    /// [`Self::pending_save`]; consumed by
     /// [`crate::physics::sync_terrain_colliders_system`] which
     /// rebuilds the heightfield collider so the Rapier collider
     /// reflects post-edit heights. Spec §7 ("Physics Integration")
@@ -355,6 +356,14 @@ pub struct TerrainTile {
     /// physics sync sees the transition driven by the PreRender
     /// upload system on the previous frame.
     pub pending_collider_rebuild: bool,
+    /// Stroke-end latch for the disk, set together with
+    /// `pending_collider_rebuild` and consumed by the authoring
+    /// persistence system (`persist_tile_edits_system`), which saves the
+    /// tile once per stroke when its terrain auto-saves. It is a latch of
+    /// its own because the collider sync visits active tiles only and
+    /// does not run at all without physics: on the collider latch, an
+    /// inactive or physics-less tile would be saved again every tick.
+    pub pending_save: bool,
     /// Mip level the streaming system wants uploaded for this tile.
     /// Set per-tick by `terrain_streaming_system` from
     /// [`StreamingConfig::target_mip_for_distance`]; the upload
@@ -385,6 +394,7 @@ impl TerrainTile {
             tile_data: None,
             dirty_region: None,
             pending_collider_rebuild: false,
+            pending_save: false,
             target_mip: 0,
             scripted: false,
         }

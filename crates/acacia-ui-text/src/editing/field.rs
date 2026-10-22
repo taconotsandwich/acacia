@@ -189,10 +189,30 @@ impl TextFieldState {
     /// Reports what the caller has to repair, which is the same report an
     /// operation makes.
     pub fn blur(&mut self) -> TextFieldChange {
+        let mut change = self.set_aside();
+        change.selection_moved = std::mem::take(&mut self.selection) != TextSelection::default();
+        change
+    }
+
+    /// Give up focus until it is handed back: the run of typing ends and any
+    /// composition is abandoned, as [`Self::blur`] does, but the selection and
+    /// caret stay for [`Self::resume`]. Slint's text input keeps both through
+    /// focus a popup takes and gives back.
+    pub fn set_aside(&mut self) -> TextFieldChange {
         self.seal();
         TextFieldChange {
-            selection_moved: std::mem::take(&mut self.selection) != TextSelection::default(),
             composition_moved: self.composition.take().is_some(),
+            ..TextFieldChange::default()
+        }
+    }
+
+    /// Take focus back after [`Self::set_aside`], with the selection and caret
+    /// where they were inside `value`, which may have been rewritten while the
+    /// field was set aside.
+    pub fn resume(&mut self, value: &str) -> TextFieldChange {
+        let kept = self.selection.clamped(value);
+        TextFieldChange {
+            selection_moved: std::mem::replace(&mut self.selection, kept) != kept,
             ..TextFieldChange::default()
         }
     }

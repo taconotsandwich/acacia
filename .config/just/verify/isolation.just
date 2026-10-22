@@ -40,6 +40,12 @@ isolation-node-featureless-tests:
 isolation-node-spawn-2d-only-tests:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-node --no-default-features --features script-spawn,dimension-2d --test script_spawn -- --test-threads=1
 
+# node-file users checked in one build with acacia-node's default features
+[group("feature-isolation"), group("general")]
+[metadata("id=isolation.node-file-users-unified-check", "timeout=900")]
+isolation-node-file-users-unified-check:
+    cargo check --all-targets -p acacia-node -p acacia-net -p acacia-script-rs
+
 # vfx no-default-features build
 [group("feature-isolation"), group("general")]
 [metadata("id=isolation.vfx-featureless-build", "timeout=300")]

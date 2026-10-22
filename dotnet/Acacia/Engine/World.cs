@@ -147,6 +147,27 @@ public static class World
         return false;
     }
 
+    /// <summary>
+    /// Find the first live node named <paramref name="name"/> (exact, case-sensitive),
+    /// or <see langword="null"/>. A node inactive in the hierarchy (disabled itself or
+    /// under a disabled ancestor) is skipped unless <paramref name="activity"/> is
+    /// <see cref="ActivityPolicy.IncludeInactive"/>.
+    /// </summary>
+    public static Node? FindByName(string name, ActivityPolicy activity = ActivityPolicy.Active)
+    {
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
+        if (!Enum.IsDefined(activity)) throw new ArgumentOutOfRangeException(nameof(activity));
+        unsafe
+        {
+            Entity entity;
+            fixed (byte* ptr = bytes)
+            {
+                entity = NativeMethods.acacia_node_find_by_name((IntPtr)ptr, bytes.Length, (byte)activity);
+            }
+            return entity.Bits == 0 ? null : Node.FromEntity(entity);
+        }
+    }
+
     /// <summary>Resolve an absolute node path.</summary>
     public static Node? GetNode(NodePath path)
     {

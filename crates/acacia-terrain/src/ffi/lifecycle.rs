@@ -57,6 +57,7 @@ pub extern "C" fn acacia_terrain_release_tile(entity: FfiEntity, x: u32, y: u32)
         next.tile_data = None;
         next.dirty_region = None;
         next.pending_collider_rebuild = false;
+        next.pending_save = false;
         next.scripted = false;
         next.target_mip = 0;
         world.add_component(child, next);

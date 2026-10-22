@@ -23,7 +23,7 @@ pub mod resources;
 pub mod systems;
 
 pub use app_ext::{AppPhysicsExt2D, AppQueriesExt2D};
-pub use backend::PhysicsBackend2D;
+pub use backend::{PhysicsBackend2D, PhysicsLiveEntities2D};
 pub use components::{
     BodyType2D, CharacterController2D, CharacterShape2D, Collider2D, ColliderProps2D,
     CollisionFlags2D, CombineMode2D, ForceMode2D, Interpolation2D, Joint2D, JointMotor2D,

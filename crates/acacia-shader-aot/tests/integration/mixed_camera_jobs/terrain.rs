@@ -106,6 +106,7 @@ fn add_terrain(app: &mut App, clipmap_base_resolution: u32) {
             tile_data: Some(loaded(tile)),
             dirty_region: None,
             pending_collider_rebuild: false,
+            pending_save: false,
             target_mip: 0,
             scripted: true,
         },

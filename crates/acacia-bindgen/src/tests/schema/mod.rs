@@ -148,7 +148,6 @@ fn parse_managed_component() {
         id = 19
         name = "Rigidbody3D"
         csharp_type = "Rigidbody3D"
-        rust_probe = "world.get_component::<acacia_physics3d::Rigidbody3D>(entity).is_some()"
     "#;
     let file: ApiFile = toml::from_str(toml_str).unwrap();
     assert_eq!(file.managed_components.len(), 1);

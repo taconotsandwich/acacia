@@ -11,7 +11,7 @@ use crate::{
 use super::{
     storage::{
         load_recent_projects_from_path, prune_unavailable_recent_projects_at_path,
-        recents_path_for_runtime, record_recent_project_at_path, remove_recent_project_at_path,
+        record_recent_project_at_path, remove_recent_project_at_path,
         validate_recent_project_at_path, write_recent_projects_to_path,
     },
     RecentProjectEntry,
@@ -67,16 +67,24 @@ impl From<EditorProjectError> for LauncherServiceError {
     }
 }
 
+/// Opens, creates and registers projects, and keeps the recent projects in
+/// the file it was given.
+///
+/// A launcher given no file keeps no recent projects: projects still open,
+/// create and register, and the list stays empty. The editor's startup is
+/// what hands over the user's file, so no other launcher reaches it.
 #[derive(Clone, Debug, Default)]
 pub struct LauncherService {
     recents_path: Option<PathBuf>,
 }
 
 impl LauncherService {
+    /// A launcher that keeps no recent projects.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// A launcher that keeps its recent projects in `path`.
     pub fn with_recents_path(path: impl Into<PathBuf>) -> Self {
         Self {
             recents_path: Some(path.into()),
@@ -85,7 +93,7 @@ impl LauncherService {
 
     pub fn recent_projects(&self) -> Vec<RecentProjectEntry> {
         match self.recents_path() {
-            Some(path) => load_recent_projects_from_path(&path),
+            Some(path) => load_recent_projects_from_path(path),
             None => Vec::new(),
         }
     }
@@ -97,7 +105,7 @@ impl LauncherService {
         stamp: &mut Option<FileStamp>,
     ) -> Option<Vec<RecentProjectEntry>> {
         let path = self.recents_path()?;
-        read_if_changed(&path, stamp, load_recent_projects_from_path)
+        read_if_changed(path, stamp, load_recent_projects_from_path)
     }
 
     pub fn validate_project_path(&self, path: impl AsRef<Path>) -> RecentProjectStatus {
@@ -182,16 +190,14 @@ impl LauncherService {
         &self,
         path: impl AsRef<Path>,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        let recents_path = self
-            .recents_path()
-            .ok_or(LauncherServiceError::InvalidPath(
-                "recents path unavailable".to_string(),
-            ))?;
-        let removed = remove_recent_project_at_path(&recents_path, path.as_ref())?;
+        let removed = match self.recents_path() {
+            Some(recents_path) => remove_recent_project_at_path(recents_path, path.as_ref())?,
+            None => false,
+        };
         Ok(LauncherProjectResult {
             action: LauncherProjectAction::Removed,
             project: None,
-            recent_projects: load_recent_projects_from_path(&recents_path),
+            recent_projects: self.recent_projects(),
             message: if removed {
                 "Removed recent project.".to_string()
             } else {
@@ -201,12 +207,9 @@ impl LauncherService {
     }
 
     pub fn clear_recent_projects(&self) -> Result<LauncherProjectResult, LauncherServiceError> {
-        let recents_path = self
-            .recents_path()
-            .ok_or(LauncherServiceError::InvalidPath(
-                "recents path unavailable".to_string(),
-            ))?;
-        write_recent_projects_to_path(&recents_path, Vec::new())?;
+        if let Some(recents_path) = self.recents_path() {
+            write_recent_projects_to_path(recents_path, Vec::new())?;
+        }
         Ok(LauncherProjectResult {
             action: LauncherProjectAction::Cleared,
             project: None,
@@ -218,12 +221,10 @@ impl LauncherService {
     pub fn prune_unavailable_recent_projects(
         &self,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        let recents_path = self
-            .recents_path()
-            .ok_or(LauncherServiceError::InvalidPath(
-                "recents path unavailable".to_string(),
-            ))?;
-        let recent_projects = prune_unavailable_recent_projects_at_path(&recents_path)?;
+        let recent_projects = match self.recents_path() {
+            Some(recents_path) => prune_unavailable_recent_projects_at_path(recents_path)?,
+            None => Vec::new(),
+        };
         Ok(LauncherProjectResult {
             action: LauncherProjectAction::Pruned,
             project: None,
@@ -239,13 +240,17 @@ impl LauncherService {
         project_dir: PathBuf,
         message: impl Into<String>,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        let recents_path = self
-            .recents_path()
-            .ok_or(LauncherServiceError::InvalidPath(
-                "recents path unavailable".to_string(),
-            ))?;
-        record_recent_project_at_path(&recents_path, &name, &project_dir)?;
-        let recent_projects = load_recent_projects_from_path(&recents_path);
+        let Some(recents_path) = self.recents_path() else {
+            let path = project_dir.canonicalize()?.display().to_string();
+            return Ok(LauncherProjectResult {
+                action,
+                project: Some(RecentProjectEntry { name, path }),
+                recent_projects: Vec::new(),
+                message: message.into(),
+            });
+        };
+        record_recent_project_at_path(recents_path, &name, &project_dir)?;
+        let recent_projects = load_recent_projects_from_path(recents_path);
         let project = recent_projects
             .iter()
             .find(|entry| Path::new(&entry.path) == project_dir)
@@ -265,8 +270,8 @@ impl LauncherService {
         })
     }
 
-    fn recents_path(&self) -> Option<PathBuf> {
-        self.recents_path.clone().or_else(recents_path_for_runtime)
+    fn recents_path(&self) -> Option<&Path> {
+        self.recents_path.as_deref()
     }
 }
 

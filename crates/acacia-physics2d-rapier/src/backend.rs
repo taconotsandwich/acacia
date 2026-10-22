@@ -16,7 +16,7 @@ use rapier2d::parry::query::ShapeCastOptions;
 use rapier2d::prelude::*;
 use smallvec::SmallVec;
 
-use acacia_physics2d::backend::PhysicsBackend2D;
+use acacia_physics2d::backend::{PhysicsBackend2D, PhysicsLiveEntities2D};
 use acacia_physics2d::components::{
     BodyType2D, Collider2D, ColliderProps2D, CombineMode2D, Joint2D, JointType2D, Rigidbody2D,
 };

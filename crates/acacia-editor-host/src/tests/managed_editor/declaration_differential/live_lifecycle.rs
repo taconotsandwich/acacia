@@ -49,7 +49,7 @@ public static class LiveLifecycleHooks {{
     write(&assembly_list, &format!("{}\n", published.display()));
     let project_path = project.path().to_path_buf();
     let thread = SessionThread::spawn_services(move || {
-        let prepared = crate::startup::prepare_editor(&project_path, true)
+        let prepared = crate::startup::prepare_editor(&project_path, true, None)
             .map_err(|error| error.to_string())?;
         // Preparation must not run editor code before the services exist.
         assert!(!project_path.join("lifecycle.txt").exists());

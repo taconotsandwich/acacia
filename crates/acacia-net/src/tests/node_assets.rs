@@ -20,21 +20,10 @@ pub fn file() -> NodeFile {
 }
 
 fn node(id: Uuid, parent: Option<Uuid>) -> NodeData {
+    let name = if parent.is_none() { "Root" } else { "Child" };
     NodeData {
-        id,
         parent,
-        name: if parent.is_none() { "Root" } else { "Child" }.into(),
-        order: 0,
-        dimension: Some("general".into()),
-        #[cfg(feature = "dimension-2d")]
-        transform_2d: None,
-        #[cfg(feature = "dimension-3d")]
-        transform_3d: None,
-        components: Default::default(),
-        scripts: Default::default(),
-        refs: Default::default(),
-        instance: None,
-        overrides: None,
+        ..NodeData::general(id, name)
     }
 }
 

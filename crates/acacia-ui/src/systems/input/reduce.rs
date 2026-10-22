@@ -80,7 +80,47 @@ pub(crate) fn press_target(view: MountedDom<'_>, from: u32) -> Option<u32> {
     None
 }
 
-/// Seat keyboard focus on `target`, or clear it with `None`.
+/// What a focus move keeps of the selections on either side of it.
+///
+/// Slint's text input keeps its selection and caret through focus a popup
+/// takes and hands back. A modal scope is that popup here: the field it takes
+/// focus from is set aside, and the field it hands focus back to finds its
+/// selection and caret where it left them. Any other move clears both, so a
+/// field focused anew starts with nothing selected.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct FocusHandoff {
+    /// The field focus leaves is set aside for a scope that hands it back.
+    pub(crate) set_aside: bool,
+    /// The field focus lands on is one a scope handed it back to.
+    pub(crate) handed_back: bool,
+}
+
+impl FocusHandoff {
+    /// Focus leaves for a scope that hands it back.
+    pub(crate) const SET_ASIDE: Self = Self {
+        set_aside: true,
+        handed_back: false,
+    };
+    /// Focus comes back from a scope that took it.
+    pub(crate) const HANDED_BACK: Self = Self {
+        set_aside: false,
+        handed_back: true,
+    };
+}
+
+/// Seat keyboard focus on `target`, or clear it with `None`, as a new focus:
+/// nothing stays selected in the field focus leaves, and the field it lands
+/// on starts with nothing selected.
+pub(crate) fn seat_focus(
+    state: &mut MountedUiInstance,
+    target: Option<u32>,
+    modality: UiFocusModality,
+) -> Option<Option<u32>> {
+    hand_focus(state, target, modality, FocusHandoff::default())
+}
+
+/// Seat keyboard focus on `target`, or clear it with `None`, keeping what
+/// `handoff` says of the selections on either side.
 ///
 /// Reports the focus it replaced when focus actually moved, so a caller
 /// publishes one blur and one focus per move rather than one per frame. An open
@@ -90,10 +130,11 @@ pub(crate) fn press_target(view: MountedDom<'_>, from: u32) -> Option<u32> {
 /// navigated to from focus a pointer put somewhere. Whether focus may move
 /// here at all is the caller's question: `focus::may_take` answers it for an
 /// interaction, while a scope settling its own focus is never refused.
-pub(crate) fn seat_focus(
+pub(crate) fn hand_focus(
     state: &mut MountedUiInstance,
     target: Option<u32>,
     modality: UiFocusModality,
+    handoff: FocusHandoff,
 ) -> Option<Option<u32>> {
     let logical = target.and_then(|node| state.collection_focus_at(node));
     let logical_changed = state.logical_focus != logical;
@@ -104,17 +145,25 @@ pub(crate) fn seat_focus(
     state.focus_modality = modality;
     if let Some(previous) = state.focused_node {
         // Whatever was being typed there is finished, and nothing stays
-        // selected in a field that is not focused; coming back to it later
-        // starts a transaction of its own.
-        text_edit::blur_field(state, previous);
+        // selected in a field that is not focused unless focus is coming back
+        // to it; coming back to it later starts a transaction of its own.
+        if handoff.set_aside {
+            text_edit::set_aside_field(state, previous);
+        } else {
+            text_edit::blur_field(state, previous);
+        }
         state.mark_dirty(previous, DirtyFlags::PAINT_DIRTY);
     }
-    // A control that gains focus starts with nothing selected and waiting for
-    // nothing; whatever seats the caret afterwards -- the press that focused
-    // it, or a caret write -- places it.
+    // A control that gains focus anew starts with nothing selected and waiting
+    // for nothing; whatever seats the caret afterwards -- the press that
+    // focused it, or a caret write -- places it.
     state.pending_paste = None;
     if let Some(next) = target {
-        text_edit::blur_field(state, next);
+        if handoff.handed_back {
+            text_edit::resume_field(state, next);
+        } else {
+            text_edit::blur_field(state, next);
+        }
         state.mark_dirty(next, DirtyFlags::PAINT_DIRTY);
     }
     let previous = state.focused_node;

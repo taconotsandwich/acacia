@@ -44,7 +44,7 @@ fn parse_query(world: &World, names: &str, mode: u8, matching: u8) -> Result<Tag
     TagQuery::from_names(&registry, names, mode, matching).map_err(invalid)
 }
 
-fn policy(value: u8) -> Result<ActivityPolicyKind, StatusCode> {
+pub(super) fn policy(value: u8) -> Result<ActivityPolicyKind, StatusCode> {
     match value {
         0 => Ok(ActivityPolicyKind::Active),
         1 => Ok(ActivityPolicyKind::IncludeInactive),

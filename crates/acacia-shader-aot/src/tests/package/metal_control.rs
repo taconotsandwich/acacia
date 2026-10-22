@@ -13,6 +13,16 @@ fn tool(directory: &Path, body: &str) -> PathBuf {
     executable
 }
 
+/// The command that runs a fixture tool. The shell only reads the script, so
+/// the spawn succeeds while a process another test forked still holds a copy
+/// of the script's write handle, where executing the script itself fails with
+/// "text file busy".
+fn fixture_command(executable: &Path) -> Command {
+    let mut command = Command::new("/bin/sh");
+    command.arg(executable);
+    command
+}
+
 fn process(error: ShaderLibraryBuildError, kind: ProcessRunErrorKind) -> ProcessRunError {
     let ShaderLibraryBuildError::Process(error) = error else {
         panic!("lost shader process error: {error}")
@@ -68,7 +78,7 @@ fn metallib_uses_the_remaining_budget_after_air_compilation() {
     let air = directory.path().join("compiled.air");
     let deadline = Instant::now() + Duration::from_secs(3);
     compile_air(
-        &mut Command::new(&executable),
+        &mut fixture_command(&executable),
         &source,
         &air,
         Some(deadline),
@@ -83,7 +93,7 @@ fn metallib_uses_the_remaining_budget_after_air_compilation() {
     );
     let started = Instant::now();
     let error = link_metallib(
-        &mut Command::new(&executable),
+        &mut fixture_command(&executable),
         &[air],
         &directory.path().join("library.metallib"),
         Some(deadline),
@@ -114,7 +124,7 @@ fn canceling_metal_compilation_terminates_its_descendants() {
         signal.store(true, Ordering::Release);
     });
     let error = compile_air(
-        &mut Command::new(&executable),
+        &mut fixture_command(&executable),
         &directory.path().join("source.metal"),
         &directory.path().join("output.air"),
         Some(Instant::now() + Duration::from_secs(5)),
@@ -134,7 +144,7 @@ fn ordinary_compiler_failure_keeps_both_diagnostic_streams() {
         "echo compiler-note\necho invalid-shader >&2\nexit 7",
     );
     let error = compile_air(
-        &mut Command::new(&executable),
+        &mut fixture_command(&executable),
         &directory.path().join("source.metal"),
         &directory.path().join("output.air"),
         None,
@@ -145,4 +155,30 @@ fn ordinary_compiler_failure_keeps_both_diagnostic_streams() {
     let message = error.to_string();
     assert!(message.contains("compiler-note"));
     assert!(message.contains("invalid-shader"));
+}
+
+/// A process another test forks can hold a copy of a fixture's write handle
+/// until it execs. Executing a file while a write handle is open fails with
+/// "text file busy", so a fixture tool must still run in that state.
+#[test]
+fn fixture_tool_runs_while_another_process_holds_its_write_handle() {
+    let directory = tempfile::tempdir().unwrap();
+    let executable = tool(
+        directory.path(),
+        "for last do :; done\nprintf compiled > \"$last\"",
+    );
+    let _inherited = std::fs::OpenOptions::new()
+        .append(true)
+        .open(&executable)
+        .unwrap();
+    let air = directory.path().join("compiled.air");
+    compile_air(
+        &mut fixture_command(&executable),
+        &directory.path().join("source.metal"),
+        &air,
+        None,
+        &|| false,
+    )
+    .unwrap();
+    assert_eq!(std::fs::read(&air).unwrap(), b"compiled");
 }

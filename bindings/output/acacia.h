@@ -2175,7 +2175,7 @@ acacia_status_code acacia_node_get_id(acacia_entity entity, uint8_t* out_node_id
 acacia_status_code acacia_node_destroy(acacia_entity entity);
 acacia_status_code acacia_node_destroy_batch(const acacia_entity* entities, acacia_status_code* statuses, size_t count);
 acacia_status_code acacia_node_destroy_deferred(acacia_entity entity, float delay_seconds);
-acacia_entity acacia_node_find_by_name(const uint8_t* name_ptr, int32_t name_len);
+acacia_entity acacia_node_find_by_name(const uint8_t* name_ptr, int32_t name_len, uint8_t activity);
 acacia_status_code acacia_node_find_by_id(const uint8_t* node_id_ptr, acacia_entity* out_entity);
 int32_t acacia_node_get_root_count(void);
 int32_t acacia_node_get_roots(acacia_entity* out_buf, int32_t buf_len);

@@ -226,6 +226,7 @@ unsafe fn write_tile_content(
                 tile.tile_data = Some(handle);
                 tile.dirty_region = Some(TexelRect::full(resolution));
                 tile.pending_collider_rebuild = false;
+                tile.pending_save = false;
                 tile.scripted = true;
                 tile.target_mip = 0;
                 world.add_component(child, tile);

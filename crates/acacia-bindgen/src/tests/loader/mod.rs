@@ -103,13 +103,11 @@ fn duplicate_managed_component_id_error() {
         id = 1
         name = "A"
         csharp_type = "A"
-        rust_probe = "true"
 
         [[managed_components]]
         id = 1
         name = "B"
         csharp_type = "B"
-        rust_probe = "true"
     "#,
     );
     assert!(matches!(
@@ -126,13 +124,11 @@ fn duplicate_managed_component_name_error() {
         id = 1
         name = "A"
         csharp_type = "A"
-        rust_probe = "true"
 
         [[managed_components]]
         id = 2
         name = "A"
         csharp_type = "B"
-        rust_probe = "true"
     "#,
     );
     assert!(matches!(
@@ -151,14 +147,12 @@ fn managed_components_sharing_a_csharp_base_agree_on_enableable() {
         enableable = true
         csharp_type = "BoxCollider"
         csharp_bases = ["Collider"]
-        rust_probe = "true"
 
         [[managed_components]]
         id = 2
         name = "MeshCollider"
         csharp_type = "MeshCollider"
         csharp_bases = ["Collider"]
-        rust_probe = "true"
     "#,
     );
     assert!(matches!(

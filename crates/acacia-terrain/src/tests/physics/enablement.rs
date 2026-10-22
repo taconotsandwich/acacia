@@ -13,6 +13,7 @@ fn spawn_active_tile(world: &mut World, terrain: Entity) -> Entity {
             tile_data: Some(handle),
             dirty_region: None,
             pending_collider_rebuild: false,
+            pending_save: false,
             target_mip: 0,
             scripted: false,
         },

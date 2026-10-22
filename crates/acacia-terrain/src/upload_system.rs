@@ -455,12 +455,13 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
         }
     }
     // Clear dirty_region on tiles that were successfully uploaded.
-    // Latch `pending_collider_rebuild` whenever a non-empty dirty
-    // region clears — the physics sync (next EarlyUpdate) reads the
-    // latch and rebuilds the heightfield collider so post-edit
-    // heights are visible to Rapier. Spec §7 "Physics Integration"
-    // (line ~717): the collider is "rebuilt from the modified
-    // heightmap on mouse-up".
+    // Latch `pending_collider_rebuild` and `pending_save` whenever a
+    // non-empty dirty region clears — the physics sync (next
+    // EarlyUpdate) rebuilds the heightfield collider so post-edit
+    // heights are visible to Rapier, and the persistence system saves
+    // the tile; each consumes its own latch. Spec §7 "Physics
+    // Integration" (line ~717): the collider is "rebuilt from the
+    // modified heightmap on mouse-up".
     for job in plan.uploads.drain(..) {
         if !successful_tile_uploads.contains(&job.tile_entity) {
             continue;
@@ -471,6 +472,7 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
         {
             if job.dirty_region.is_some() {
                 tile.pending_collider_rebuild = true;
+                tile.pending_save = true;
             }
             tile.dirty_region = None;
             world.add_component(job.tile_entity, tile);

@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::sync::Mutex;
 
 use crate::script_fatal::{self, EngineAccessFatal, EngineAccessViolation};
@@ -5,7 +6,11 @@ use crate::script_packet::{PacketHeader, PACKET_FLAG_RESPONSE};
 
 use super::*;
 
-static OBSERVED: Mutex<Vec<(ScriptDispatchControl, u64)>> = Mutex::new(Vec::new());
+thread_local! {
+    // Per thread, because tests run in parallel and more than one of them
+    // dispatches through `echo_dispatch`, which runs on the dispatching thread.
+    static OBSERVED: RefCell<Vec<(ScriptDispatchControl, u64)>> = const { RefCell::new(Vec::new()) };
+}
 static WORKER_SERIALS: Mutex<Vec<u64>> = Mutex::new(Vec::new());
 
 unsafe extern "C" fn echo_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
@@ -28,10 +33,9 @@ unsafe extern "C" fn echo_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 
         )
         .unwrap();
     assert!(!entries.is_empty());
-    OBSERVED
-        .lock()
-        .unwrap()
-        .push((records[0].control, records[0].dispatch_serial));
+    OBSERVED.with_borrow_mut(|observed| {
+        observed.push((records[0].control, records[0].dispatch_serial));
+    });
     packet.fill(0);
     PacketHeader {
         opcode: request.opcode,
@@ -127,7 +131,7 @@ fn entry(value: u64) -> DispatchLifecycleEntry {
 
 #[test]
 fn lifecycle_packet_round_trips_without_world_state() {
-    OBSERVED.lock().unwrap().clear();
+    OBSERVED.with_borrow_mut(Vec::clear);
     let mut packet = ManagedControlPacket::default();
     packet
         .dispatch(
@@ -140,7 +144,7 @@ fn lifecycle_packet_round_trips_without_world_state() {
 
     assert_eq!(packet.crossing_count(), 1);
     assert!(packet.crossing_bytes() >= MIN_PACKET_CAPACITY as u64);
-    let observed = OBSERVED.lock().unwrap();
+    let observed = OBSERVED.with_borrow(Vec::clone);
     assert_eq!(observed.len(), 1);
     assert_eq!(observed[0].0, ScriptDispatchControl::Awake);
     assert_ne!(observed[0].1, 0);

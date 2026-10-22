@@ -135,7 +135,7 @@ fn services(
         render_coordinator::VisibleRenderers,
         viewport_contract::ViewportRenderer,
     };
-    let prepared = crate::startup::prepare_editor(project, true).unwrap();
+    let prepared = crate::startup::prepare_editor(project, true, Some(paths)).unwrap();
     let (_, logs) = acacia_console::LogCollector::channel();
     #[cfg(feature = "editor-package-acacia-rendering3d")]
     let renderer = || ViewportRenderer::new_without_gpu(1, 1);

@@ -15179,21 +15179,21 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Find a user-facing Node by name. Returns a null entity if not found.</summary>
+    /// <summary>Find a user-facing Node by name: activity 0 skips nodes inactive in the hierarchy, 1 includes them. Returns a null entity if not found.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_find_by_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial Entity acacia_node_find_by_name_native(IntPtr name_ptr, int name_len);
+    private static partial Entity acacia_node_find_by_name_native(IntPtr name_ptr, int name_len, byte activity);
 
-    internal static Entity acacia_node_find_by_name(IntPtr name_ptr, int name_len)
+    internal static Entity acacia_node_find_by_name(IntPtr name_ptr, int name_len, byte activity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_node_find_by_name_native(name_ptr, name_len);
+            return acacia_node_find_by_name_native(name_ptr, name_len, activity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_node_find_by_name_native(name_ptr, name_len);
+            return acacia_node_find_by_name_native(name_ptr, name_len, activity);
         }
         finally
         {

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Globalization;
+using System.Text;
 
 namespace Acacia.Engine.Serialization;
 
@@ -92,6 +93,28 @@ public static class DataValueReader
         return result;
     }
 
+    /// <summary>
+    /// Reads an enum field from its integer value, a member name as declared, or that
+    /// name in snake_case, which is how native settings files spell it
+    /// (<c>OnDemand</c> is also <c>on_demand</c>).
+    /// </summary>
+    public static TEnum ToEnum<TEnum>(object value) where TEnum : struct, Enum
+    {
+        switch (value)
+        {
+            case long number:
+                Type underlying = Enum.GetUnderlyingType(typeof(TEnum));
+                return (TEnum)Enum.ToObject(
+                    typeof(TEnum), Convert.ChangeType(number, underlying, CultureInfo.InvariantCulture));
+            case string name when EnumNames<TEnum>.Members.TryGetValue(name, out TEnum member):
+                return member;
+            case string name:
+                throw new FormatException($"'{name}' is not a {typeof(TEnum).Name} member.");
+            default:
+                throw new FormatException($"{typeof(TEnum).Name} expects an integer or a member name.");
+        }
+    }
+
     public static Dictionary<string, object> ToTable(object value, string name)
     {
         if (value is Dictionary<string, object> table)
@@ -121,6 +144,34 @@ public static class DataValueReader
         {
             if (Array.IndexOf(known, key) < 0)
                 throw new FormatException($"Unknown field '{key}' in data table for '{typeName}'.");
+        }
+    }
+
+    private static class EnumNames<TEnum> where TEnum : struct, Enum
+    {
+        internal static readonly Dictionary<string, TEnum> Members = Build();
+
+        private static Dictionary<string, TEnum> Build()
+        {
+            string[] declared = Enum.GetNames<TEnum>();
+            var members = new Dictionary<string, TEnum>(declared.Length * 2, StringComparer.Ordinal);
+            foreach (string name in declared)
+                members[name] = Enum.Parse<TEnum>(name);
+            foreach (string name in declared)
+                members.TryAdd(SnakeCase(name), members[name]);
+            return members;
+        }
+
+        private static string SnakeCase(string name)
+        {
+            var snake = new StringBuilder(name.Length + 4);
+            for (int i = 0; i < name.Length; i++)
+            {
+                if (i > 0 && char.IsUpper(name[i]))
+                    snake.Append('_');
+                snake.Append(char.ToLowerInvariant(name[i]));
+            }
+            return snake.ToString();
         }
     }
 

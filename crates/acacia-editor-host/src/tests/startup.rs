@@ -4,7 +4,7 @@ use super::*;
 fn recovery_has_no_project_declarations_or_project_worker() {
     let temp = tempfile::tempdir().unwrap();
     let missing = temp.path().join("missing");
-    let mut prepared = prepare_editor(&missing, false).unwrap();
+    let mut prepared = prepare_editor(&missing, false, None).unwrap();
     assert!(prepared.failure.as_ref().unwrap().contains("missing"));
     assert!(prepared.session.project_path().is_empty());
     assert!(!prepared.session.has_world());
@@ -23,16 +23,40 @@ fn recovery_has_no_project_declarations_or_project_worker() {
 #[test]
 fn strict_startup_returns_failure_instead_of_recovery() {
     let temp = tempfile::tempdir().unwrap();
-    assert!(prepare_editor(&temp.path().join("missing"), true).is_err());
+    assert!(prepare_editor(&temp.path().join("missing"), true, None).is_err());
 }
 
 #[test]
 fn malformed_project_recovers_without_loading_its_extensions() {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(project.path().join("acacia.toml"), "invalid [").unwrap();
-    let prepared = prepare_editor(project.path(), false).unwrap();
+    let prepared = prepare_editor(project.path(), false, None).unwrap();
     assert!(prepared.failure.is_some());
     assert!(prepared.session.project_path().is_empty());
+}
+
+/// The startup project goes into the recents file of the user's folders
+/// the editor is handed, and without them the session keeps no recents.
+#[test]
+fn startup_registers_its_project_only_in_the_recents_it_is_given() {
+    let state = tempfile::tempdir().unwrap();
+    let paths = acacia_paths::AcaciaPaths::from_root(state.path());
+    let project = tempfile::tempdir().unwrap();
+    write_render_project(
+        project.path(),
+        "\"acacia-rendering2d\", \"acacia-rendering3d\"",
+    );
+    let root = project.path().canonicalize().unwrap();
+
+    let without = prepare_editor(project.path(), true, None).unwrap();
+    assert!(without.session.recent_projects().is_empty());
+    assert!(!paths.editor_recents_file().exists());
+
+    let with = prepare_editor(project.path(), true, Some(&paths)).unwrap();
+    let recents = with.session.recent_projects();
+    assert_eq!(recents.len(), 1, "{recents:?}");
+    assert_eq!(Path::new(&recents[0].path), root);
+    assert!(paths.editor_recents_file().is_file());
 }
 
 #[test]
@@ -61,7 +85,7 @@ fn unavailable_extensions_leave_the_project_open_for_rebuilding() {
     std::fs::create_dir_all(&images).unwrap();
     std::fs::write(images.join("current.json"), "invalid cached publication").unwrap();
 
-    let prepared = prepare_editor(project.path(), false).unwrap();
+    let prepared = prepare_editor(project.path(), false, None).unwrap();
     assert!(prepared.failure.is_none());
     assert_eq!(
         Path::new(prepared.session.project_path()),
@@ -83,7 +107,8 @@ fn unavailable_extensions_leave_the_project_open_for_rebuilding() {
                 && entry.message.contains("Rebuild")
         }));
     services.shutdown_with_host();
-    let services = services_for_session(prepare_editor(project.path(), true).unwrap().session);
+    let services =
+        services_for_session(prepare_editor(project.path(), true, None).unwrap().session);
     assert!(services.initialize_extensions(true).is_err());
 }
 
@@ -142,7 +167,7 @@ fn open_render_project_into(
     viewport: crate::viewport_contract::ViewportRenderer,
 ) -> (EditorSession, crate::render_coordinator::VisibleRenderers) {
     use crate::{render_coordinator::VisibleRenderers, viewport_contract::ViewportRenderer};
-    let prepared = prepare_editor(project, false).unwrap();
+    let prepared = prepare_editor(project, false, None).unwrap();
     assert!(prepared.failure.is_none(), "{:?}", prepared.failure);
     let mut session = prepared.session;
     let mut visible = VisibleRenderers {
