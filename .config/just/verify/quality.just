@@ -57,6 +57,12 @@ quality-warnings-editor:
 quality-cargo-machete:
     just machete
 
+# committed Cargo.lock files match their manifests
+[group("quality"), group("general")]
+[metadata("id=quality.lockfiles", "timeout=600")]
+quality-lockfiles:
+    just lockfiles
+
 # shipped player copyleft gate
 [group("quality"), group("general")]
 [metadata("id=quality.engine-copyleft", "timeout=600")]

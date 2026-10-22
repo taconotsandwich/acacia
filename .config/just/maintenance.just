@@ -10,6 +10,32 @@ deny *args:
 machete:
     @env -u CARGO_PKG_NAME cargo machete
 
+# Check that every committed Cargo.lock still matches its manifest. Cargo
+# resolves each one offline from the local index under --locked, so a lock
+# that would change is reported and fails the check, and none is rewritten.
+lockfiles:
+    #!/bin/bash
+    set -uo pipefail
+    status=0
+    checked=0
+    while IFS= read -r -d '' lock; do
+        checked=$((checked + 1))
+        manifest=${lock%Cargo.lock}Cargo.toml
+        if output=$(cargo update --workspace --locked --offline --quiet \
+            --manifest-path "$manifest" 2>&1); then
+            echo "lockfile current: $lock"
+        else
+            echo "lockfile stale: $lock" >&2
+            printf '%s\n' "$output" | sed 's/^/    /' >&2
+            status=1
+        fi
+    done < <(git ls-files -z -- '*Cargo.lock')
+    if [ "$checked" -eq 0 ]; then
+        echo "lockfiles: git listed no committed Cargo.lock" >&2
+        exit 1
+    fi
+    exit "$status"
+
 # Keep `unsafe` out of the crates that forbid it: each crate root carries
 # #![forbid(unsafe_code)], and no non-test source spells the keyword, not even
 # in a comment or a string. Test sources sit in a `tests` folder or are named
