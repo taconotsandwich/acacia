@@ -42,7 +42,7 @@ fn distance_squared(a: [f32; 3], b: [f32; 3]) -> f32 {
 const DISTANCE_ATTENUATION_EPSILON: f32 = 1e-6;
 
 fn distance_attenuation(distance: f32, range: f32) -> f32 {
-    // Keep in sync with distance_attenuation in shaders/pbr/lighting.wgsl.
+    // Keep in sync with distance_attenuation in shaders/pbr/shading/direct.wgsl.
     if range <= 0.0 {
         return 1.0;
     }

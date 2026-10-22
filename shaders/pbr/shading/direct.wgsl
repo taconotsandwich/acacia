@@ -1,3 +1,10 @@
+// pbr/shading/direct.wgsl - Light from the scene's lights on a PBR surface,
+// shared by the deferred lighting pass and forward PBR. The root declares
+// `camera`, GpuLight3D and `light_buffer` at its own bindings.
+#import "../brdf.wgsl"
+#import "surface.wgsl"
+#import "shadows.wgsl"
+
 fn distance_attenuation(distance: f32, range: f32) -> f32 {
     if (range <= 0.0) {
         return 1.0;
@@ -13,7 +20,14 @@ fn spot_attenuation(cos_angle: f32, cos_inner: f32, cos_outer: f32) -> f32 {
     return saturate((cos_angle - cos_outer) / max(cos_inner - cos_outer, EPSILON));
 }
 
-fn pbr_light(surface: PbrSurface, light: GpuLight3D, view_dir: vec3<f32>, world_pos: vec3<f32>) -> vec3<f32> {
+// Radiance `light` reflects off `surface` at `world_pos` toward `view_dir`.
+fn shade_light(
+    surface: PbrSurface,
+    light: GpuLight3D,
+    world_pos: vec3<f32>,
+    view_depth: f32,
+    view_dir: vec3<f32>,
+) -> vec3<f32> {
     let light_type = light.direction_type.w;
     // Rect and disc lights are not shaded yet.
     if (light_type > 2.5) {
@@ -42,12 +56,13 @@ fn pbr_light(surface: PbrSurface, light: GpuLight3D, view_dir: vec3<f32>, world_
             );
         }
     }
+    attenuation = attenuation * shadow_visibility(light, world_pos, view_depth, normal);
 
     let n_dot_l = max(dot(normal, light_dir), 0.0);
     // The clearcoat layer has its own normal, so it may face the light even
     // when the (normal-mapped) base layer does not. Only bail when neither
-    // layer receives light; for a coat-free surface this reduces to the old
-    // `n_dot_l <= 0` early-out (the coat normal equals the base normal).
+    // layer receives light; for a coat-free surface this reduces to
+    // `n_dot_l <= 0` (the coat normal equals the base normal).
     let coat_n_dot_l = max(dot(surface.clearcoat_normal, light_dir), 0.0);
     if (n_dot_l <= 0.0 && coat_n_dot_l <= 0.0) {
         return vec3<f32>(0.0);
@@ -57,14 +72,7 @@ fn pbr_light(surface: PbrSurface, light: GpuLight3D, view_dir: vec3<f32>, world_
     let half_vec = normalize(view_dir + light_dir);
     let n_dot_h = max(dot(normal, half_vec), 0.0);
     let h_dot_v = max(dot(half_vec, view_dir), 0.0);
-    // Dielectric reflectance comes from the surface's specular lobe fields
-    // (KHR_materials_specular / _ior). They rest at 0.04 / 1.0, so for
-    // materials without the lobe both expressions reduce exactly to the
-    // classic mix(0.04, base, metallic) with f90 = 1.
-    let f0 = mix(surface.specular_f0, surface.base_color.rgb, surface.metallic);
-    let f90 = surface.specular_f90 + (1.0 - surface.specular_f90) * surface.metallic;
-
-    let f = fresnel_schlick_color_f90(h_dot_v, f0, f90);
+    let f = fresnel_schlick_color_f90(h_dot_v, surface_f0(surface), surface_f90(surface));
 
     // Specular microfacet term. Anisotropic materials (KHR_materials_anisotropy)
     // stretch the highlight along the surface tangent frame via the Filament
@@ -148,4 +156,16 @@ fn pbr_light(surface: PbrSurface, light: GpuLight3D, view_dir: vec3<f32>, world_
     let coat = vec3<f32>(coat_specular) * light_color * attenuation * coat_n_dot_l;
 
     return base * (1.0 - fcc) + coat;
+}
+
+// Radiance every light in `light_buffer` reflects off `surface` at
+// `world_pos` toward `view_dir`.
+fn shade_direct(surface: PbrSurface, world_pos: vec3<f32>, view_dir: vec3<f32>) -> vec3<f32> {
+    // View-space depth picks the directional shadow cascade.
+    let view_depth = -(camera.view * vec4<f32>(world_pos, 1.0)).z;
+    var radiance = vec3<f32>(0.0);
+    for (var i = 0u; i < light_buffer.count; i = i + 1u) {
+        radiance = radiance + shade_light(surface, light_buffer.lights[i], world_pos, view_depth, view_dir);
+    }
+    return radiance;
 }

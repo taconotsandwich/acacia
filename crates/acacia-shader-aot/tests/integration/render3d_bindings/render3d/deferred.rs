@@ -1,48 +1,13 @@
 use super::*;
 use geometry::Target;
 
-pub fn optional_lighting_groups_render(fixture: &Fixture) {
-    let gpu = &fixture.gpu;
-    let pipeline = &fixture.init.deferred_lighting_pipeline;
-    let inputs = [[255; 4], [0, 0, 255, 255], [0, 128, 0, 255], [0, 0, 0, 255]]
-        .map(|color| scene::sampled_texture(gpu, color).create_view(&Default::default()));
-    let depth = gpu
-        .create_texture(&api::TextureDescriptor {
-            label: Some("deferred_fixture_depth"),
-            size: api::Extent3d {
-                width: geometry::SIZE,
-                height: geometry::SIZE,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: api::TextureDimension::D2,
-            format: api::TextureFormat::R32Float,
-            usage: api::TextureUsages::TEXTURE_BINDING | api::TextureUsages::COPY_DST,
-            view_formats: &[],
-        })
-        .unwrap();
-    gpu.write_texture(
-        api::TexelCopyTextureInfo {
-            texture: &depth,
-            mip_level: 0,
-            origin: Default::default(),
-            aspect: api::TextureAspect::All,
-        },
-        bytemuck::cast_slice(&vec![0.5_f32; (geometry::SIZE * geometry::SIZE) as usize]),
-        api::TexelCopyBufferLayout {
-            offset: 0,
-            bytes_per_row: Some(geometry::SIZE * 4),
-            rows_per_image: Some(geometry::SIZE),
-        },
-        api::Extent3d {
-            width: geometry::SIZE,
-            height: geometry::SIZE,
-            depth_or_array_layers: 1,
-        },
-    )
-    .unwrap();
-    let depth = depth.create_view(&Default::default());
+/// G-buffer inputs, each one texel colour over the target: albedo, normal
+/// (occlusion in alpha), metallic-roughness, emissive (NDC depth in alpha).
+fn gbuffer_inputs(fixture: &Fixture, colors: [[u8; 4]; 4]) -> [api::TextureView; 4] {
+    colors.map(|color| scene::sampled_texture(&fixture.gpu, color).create_view(&Default::default()))
+}
+
+fn gbuffer_group(fixture: &Fixture, inputs: &[api::TextureView; 4]) -> api::BindGroup {
     let sampler = fixture.samplers.get(fixture.init.material_sampler).unwrap();
     let mut entries: Vec<_> = inputs
         .iter()
@@ -56,21 +21,23 @@ pub fn optional_lighting_groups_render(fixture: &Fixture) {
         binding: 4,
         resource: api::BindingResource::Sampler(sampler),
     });
-    entries.push(api::BindGroupEntry {
-        binding: 9,
-        resource: api::BindingResource::TextureView(&depth),
-    });
-    let gbuffer = gpu
+    fixture
+        .gpu
         .create_bind_group(&api::BindGroupDescriptor {
             label: Some("deferred_fixture_gbuffer"),
-            layout: &pipeline.gbuffer_bg_layout,
+            layout: &fixture.init.deferred_lighting_pipeline.gbuffer_bg_layout,
             entries: &entries,
         })
-        .unwrap();
-    let scene = gpu
+        .unwrap()
+}
+
+/// The camera and the fixture's light buffer.
+fn scene_group(fixture: &Fixture) -> api::BindGroup {
+    fixture
+        .gpu
         .create_bind_group(&api::BindGroupDescriptor {
             label: Some("deferred_fixture_scene"),
-            layout: &pipeline.scene_bg_layout,
+            layout: &fixture.init.deferred_lighting_pipeline.scene_bg_layout,
             entries: &[
                 api::BindGroupEntry {
                     binding: 0,
@@ -90,7 +57,71 @@ pub fn optional_lighting_groups_render(fixture: &Fixture) {
                 },
             ],
         })
-        .unwrap();
+        .unwrap()
+}
+
+/// The centre pixel `pipeline` lights with `groups` bound from group 0.
+fn draw(fixture: &Fixture, pipeline: &api::RenderPipeline, groups: &[&api::BindGroup]) -> [u8; 4] {
+    let gpu = &fixture.gpu;
+    let target = Target::new(gpu);
+    let view = target.color.create_view(&Default::default());
+    let attachments = [Some(api::RenderPassColorAttachment {
+        view: &view,
+        depth_slice: None,
+        resolve_target: None,
+        ops: api::Operations {
+            load: api::LoadOp::Clear(api::Color::BLACK),
+            store: api::StoreOp::Store,
+        },
+    })];
+    let mut encoder = gpu.create_command_encoder(&api::CommandEncoderDescriptor {
+        label: Some("deferred_fixture_lighting"),
+    });
+    {
+        let mut pass = encoder.begin_render_pass(&api::RenderPassDescriptor {
+            color_attachments: &attachments,
+            // A surface in front of the far plane, where lighting runs.
+            depth_stencil_attachment: Some(api::RenderPassDepthStencilAttachment {
+                view: &target.depth,
+                depth_ops: Some(api::Operations {
+                    load: api::LoadOp::Clear(0.5),
+                    store: api::StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            ..Default::default()
+        });
+        pass.set_pipeline(pipeline);
+        for (slot, group) in groups.iter().enumerate() {
+            pass.set_bind_group(slot as u32, *group, &[]);
+        }
+        pass.draw(0..3, 0..1);
+    }
+    gpu.submit(encoder.finish()).unwrap();
+    target.center(gpu)
+}
+
+/// The centre pixel the deferred pass, without shadows or IBL, lights over
+/// the G-buffer `colors` with the fixture's lights.
+pub fn lit_pixel(fixture: &Fixture, colors: [[u8; 4]; 4]) -> [u8; 4] {
+    let inputs = gbuffer_inputs(fixture, colors);
+    draw(
+        fixture,
+        &fixture.init.deferred_lighting_pipeline.pipeline,
+        &[&gbuffer_group(fixture, &inputs), &scene_group(fixture)],
+    )
+}
+
+pub fn optional_lighting_groups_render(fixture: &Fixture) {
+    let gpu = &fixture.gpu;
+    let pipeline = &fixture.init.deferred_lighting_pipeline;
+    let inputs = gbuffer_inputs(
+        fixture,
+        [[255; 4], [0, 0, 255, 255], [0, 128, 0, 255], [0, 0, 0, 128]],
+    );
+    let gbuffer = gbuffer_group(fixture, &inputs);
+    let scene = scene_group(fixture);
+    let sampler = fixture.samplers.get(fixture.init.material_sampler).unwrap();
     let cube = gpu
         .create_texture(&api::TextureDescriptor {
             label: Some("deferred_fixture_environment"),
@@ -251,49 +282,16 @@ pub fn optional_lighting_groups_render(fixture: &Fixture) {
                 (true, true) => pipeline.shadow_ibl_pipeline.as_ref(),
             };
             let Some(selected) = selected else { continue };
-            let target = Target::new(gpu);
-            let view = target.color.create_view(&Default::default());
-            let attachments = [Some(api::RenderPassColorAttachment {
-                view: &view,
-                depth_slice: None,
-                resolve_target: None,
-                ops: api::Operations {
-                    load: api::LoadOp::Clear(api::Color::BLACK),
-                    store: api::StoreOp::Store,
-                },
-            })];
-            let mut encoder = gpu.create_command_encoder(&api::CommandEncoderDescriptor {
-                label: Some("deferred_optional_groups"),
-            });
-            {
-                let mut pass = encoder.begin_render_pass(&api::RenderPassDescriptor {
-                    color_attachments: &attachments,
-                    // A surface in front of the far plane, where lighting runs.
-                    depth_stencil_attachment: Some(api::RenderPassDepthStencilAttachment {
-                        view: &target.depth,
-                        depth_ops: Some(api::Operations {
-                            load: api::LoadOp::Clear(0.5),
-                            store: api::StoreOp::Store,
-                        }),
-                        stencil_ops: None,
-                    }),
-                    ..Default::default()
-                });
-                pass.set_pipeline(selected);
-                pass.set_bind_group(0, &gbuffer, &[]);
-                pass.set_bind_group(1, &scene, &[]);
-                if has_shadows {
-                    pass.set_bind_group(2, shadow.as_ref().unwrap(), &[]);
-                } else if has_ibl {
-                    pass.set_bind_group(2, &pipeline.empty_bg, &[]);
-                }
-                if has_ibl {
-                    pass.set_bind_group(3, &ibl, &[]);
-                }
-                pass.draw(0..3, 0..1);
+            let mut groups = vec![&gbuffer, &scene];
+            if has_shadows {
+                groups.push(shadow.as_ref().unwrap());
+            } else if has_ibl {
+                groups.push(&pipeline.empty_bg);
             }
-            gpu.submit(encoder.finish()).unwrap();
-            let pixel = target.center(gpu);
+            if has_ibl {
+                groups.push(&ibl);
+            }
+            let pixel = draw(fixture, selected, &groups);
             assert!(
                 pixel[0] > if has_ibl { 100 } else { 0 },
                 "deferred scene renders with shadows={has_shadows}, ibl={has_ibl}: {pixel:?}"

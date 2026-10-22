@@ -9,8 +9,8 @@
 #endif
 
 #import "gbuffer_material.wgsl"
-#import "gbuffer_lighting.wgsl"
-#import "forward_lighting.wgsl"
+#import "shading/direct.wgsl"
+#import "shading/indirect.wgsl"
 
 @fragment
 fn fs_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> GBufferOutput {
@@ -64,11 +64,13 @@ fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     }
     alpha_discard(surface);
 
-    let color = pbr_forward_lighting(surface, in.world_position, camera.camera_position);
+    let view_dir = normalize(camera.camera_position - in.world_position);
+    let color = shade_indirect(surface, view_dir)
+        + shade_direct(surface, in.world_position, view_dir);
 
-    // Light and emissive (in nits) take the camera's exposure, as the
-    // deferred lighting pass applies it.
-    return vec4<f32>((color + surface.emissive) * camera.pre_exposure, surface.base_color.a);
+    // Authored emissive is display-referred, so it undoes the camera's
+    // exposure as the deferred lighting pass does.
+    return vec4<f32>(color + surface.emissive * camera.inv_exposure, surface.base_color.a);
 }
 
 // Scene-color snapshot bindings for the forward transmissive pass. The
@@ -111,16 +113,13 @@ fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
 
     let view_dir = normalize(camera.camera_position - in.world_position);
 
-    // Reflected lighting reuses the shared lobe path. `pbr_light` already
-    // scales its diffuse term by (1 - transmission), so punctual lights keep
+    // Reflected lighting goes through the shared shading include, which
+    // scales the diffuse terms by (1 - transmission): punctual lights keep
     // their specular glint on the glass while their diffuse contribution
-    // shrinks by the transmitted fraction; the ambient diffuse term is scaled
-    // to match. Clearcoat/sheen/specular lobes shade as usual.
-    var color = vec3<f32>(0.03) * surface.base_color.rgb * surface.occlusion
-        * (1.0 - surface.transmission);
-    for (var i = 0u; i < light_buffer.count; i = i + 1u) {
-        color = color + pbr_light(surface, light_buffer.lights[i], view_dir, in.world_position);
-    }
+    // shrinks by the transmitted fraction. Clearcoat/sheen/specular lobes
+    // shade as usual.
+    var color = shade_indirect(surface, view_dir)
+        + shade_direct(surface, in.world_position, view_dir);
 
     // Refract the view ray at the surface (KHR_materials_volume), march it
     // through `thickness` world units of the medium, and project the exit
@@ -155,9 +154,7 @@ fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     // the dielectric (1 - metallic) part in proportion to `transmission`.
     // The reflected specular lobe accumulated above stays.
     let n_dot_v = max(dot(surface.normal, view_dir), EPSILON);
-    let f0 = mix(surface.specular_f0, surface.base_color.rgb, surface.metallic);
-    let f90 = surface.specular_f90 + (1.0 - surface.specular_f90) * surface.metallic;
-    let fresnel = fresnel_schlick_color_f90(n_dot_v, f0, f90);
+    let fresnel = fresnel_schlick_color_f90(n_dot_v, surface_f0(surface), surface_f90(surface));
     let btdf = transmitted * surface.base_color.rgb * transmittance * (vec3<f32>(1.0) - fresnel);
 
     // The snapshot holds light the camera has already exposed; the reflected

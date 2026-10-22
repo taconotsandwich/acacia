@@ -10,7 +10,7 @@ mod deferred;
 mod frame;
 mod geometry;
 pub(super) mod scene;
-mod sky;
+pub(super) mod shading;
 
 pub fn portable_gpu() -> Option<GpuDevice> {
     acacia_gpu_test_support::gpu_or_skip(GpuDevice::new_with_backend_factory(
