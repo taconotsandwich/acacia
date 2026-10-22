@@ -5,6 +5,7 @@ fn toggle_keeps_its_live_value_after_the_physical_release() {
     let mut input = button_resource(path, "");
     let action = input.action_maps.action_id("Gameplay/Click").unwrap();
     input
+        .primary_mut()
         .accessibility
         .set_mode(action, AccessibilityMode::Toggle);
     poll_button_events(&mut input, vec![make_event(path, ActionValue::Bool(true))]);
@@ -14,14 +15,14 @@ fn toggle_keeps_its_live_value_after_the_physical_release() {
     );
     poll_button_events(&mut input, vec![make_event(path, ActionValue::Bool(false))]);
     assert!(button_phases(&input).is_empty());
-    assert!(input.intent_log.is_pressed(action));
+    assert!(input.primary().intent_log.is_pressed(action));
     assert_eq!(
-        input.intent_log.current_value(action),
+        input.primary().intent_log.current_value(action),
         ActionValue::Bool(true)
     );
     poll_button_events(&mut input, vec![make_event(path, ActionValue::Bool(true))]);
     assert_eq!(button_phases(&input), vec![ActionPhase::Canceled]);
-    assert!(!input.intent_log.is_pressed(action));
+    assert!(!input.primary().intent_log.is_pressed(action));
 }
 
 #[test]
@@ -31,6 +32,7 @@ fn hold_to_tap_performs_then_finishes_inactive_while_physically_held() {
     let mut input = button_resource(path, "");
     let action = input.action_maps.action_id("Gameplay/Click").unwrap();
     input
+        .primary_mut()
         .accessibility
         .set_mode(action, AccessibilityMode::HoldToTap);
     poll_button_events(&mut input, vec![make_event(path, ActionValue::Bool(true))]);
@@ -42,10 +44,10 @@ fn hold_to_tap_performs_then_finishes_inactive_while_physically_held() {
             ActionPhase::Canceled
         ]
     );
-    assert!(!input.intent_log.is_pressed(action));
+    assert!(!input.primary().intent_log.is_pressed(action));
     poll_button_events(&mut input, vec![]);
     assert!(button_phases(&input).is_empty());
-    assert!(!input.intent_log.is_pressed(action));
+    assert!(!input.primary().intent_log.is_pressed(action));
 }
 
 #[test]
@@ -55,6 +57,7 @@ fn auto_repeat_keeps_its_timer_without_public_held_performed_events() {
     let mut input = button_resource(path, "");
     let action = input.action_maps.action_id("Gameplay/Click").unwrap();
     input
+        .primary_mut()
         .accessibility
         .set_mode(action, AccessibilityMode::AutoRepeat);
     poll_button_events(&mut input, vec![make_event(path, ActionValue::Bool(true))]);
@@ -91,7 +94,7 @@ fn vector_accessibility_preserves_the_live_value_type() {
     ] {
         let mut input = move_resource();
         let action = input.action_maps.action_id("Gameplay/Move").unwrap();
-        input.accessibility.set_mode(action, mode);
+        input.primary_mut().accessibility.set_mode(action, mode);
         poll_button_events(
             &mut input,
             vec![make_event(path, ActionValue::Vector2([0.8, 0.0]))],
@@ -102,7 +105,7 @@ fn vector_accessibility_preserves_the_live_value_type() {
             [0.75, 0.0]
         };
         assert_eq!(
-            input.intent_log.current_value(action),
+            input.primary().intent_log.current_value(action),
             ActionValue::Vector2(expected)
         );
         poll_button_events(
@@ -110,11 +113,11 @@ fn vector_accessibility_preserves_the_live_value_type() {
             vec![make_event(path, ActionValue::Vector2([0.0, 0.0]))],
         );
         assert_eq!(
-            input.intent_log.current_value(action),
+            input.primary().intent_log.current_value(action),
             ActionValue::Vector2(expected)
         );
         assert_eq!(
-            input.intent_log.is_pressed(action),
+            input.primary().intent_log.is_pressed(action),
             mode != AccessibilityMode::HoldToTap
         );
     }

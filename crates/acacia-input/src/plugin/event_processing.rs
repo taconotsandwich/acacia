@@ -4,6 +4,7 @@ use super::*;
 pub(super) fn detect_scheme(
     events: &[RawInputEvent],
     action_maps: &ActionMapSet,
+    active_scheme: Option<&str>,
     devices: &[crate::provider::DeviceInfo],
     scheme_used: bool,
 ) -> (Option<String>, bool) {
@@ -41,9 +42,7 @@ pub(super) fn detect_scheme(
         .schemes
         .iter()
         .filter(available)
-        .find(|scheme| {
-            scheme_used && action_maps.active_scheme.as_deref() == Some(scheme.name.as_str())
-        })
+        .find(|scheme| scheme_used && active_scheme == Some(scheme.name.as_str()))
         .or_else(|| {
             action_maps
                 .schemes
@@ -57,36 +56,22 @@ pub(super) fn detect_scheme(
 }
 
 #[cfg(feature = "action-maps")]
-pub(super) fn apply_detected_scheme(new_scheme: Option<String>, input: &mut InputResource) {
-    if input.active_scheme == new_scheme {
+pub(super) fn apply_detected_scheme(
+    new_scheme: Option<String>,
+    handle: crate::InputUser,
+    state: &mut crate::users::UserState,
+    frame: u64,
+) {
+    if state.active_scheme == new_scheme {
         return;
     }
-    let old_scheme = std::mem::replace(&mut input.active_scheme, new_scheme.clone());
-    input.pending_scheme_changes.push(SchemeChangedEvent {
+    let old_scheme = std::mem::replace(&mut state.active_scheme, new_scheme.clone());
+    state.pending_scheme_changes.push(SchemeChangedEvent {
+        user: handle,
         old_scheme,
-        new_scheme: new_scheme.clone().unwrap_or_default(),
-        frame: input.frame,
+        new_scheme: new_scheme.unwrap_or_default(),
+        frame,
     });
-    input.action_maps.active_scheme = new_scheme;
-}
-
-#[cfg(feature = "action-maps")]
-impl InputResource {
-    pub fn set_scheme(&mut self, name: &str) -> Result<(), crate::config::InputConfigError> {
-        if !self
-            .action_maps
-            .schemes
-            .iter()
-            .any(|scheme| scheme.name == name)
-        {
-            return Err(crate::config::InputConfigError::UndeclaredScheme(
-                name.to_string(),
-            ));
-        }
-        self.scheme_used = true;
-        apply_detected_scheme(Some(name.to_string()), self);
-        Ok(())
-    }
 }
 
 pub fn process_raw_event(

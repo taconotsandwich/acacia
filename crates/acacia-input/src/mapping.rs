@@ -99,7 +99,6 @@ pub struct ControlScheme {
 pub struct ActionMapSet {
     pub maps: HashMap<String, ActionMap>,
     pub schemes: Vec<ControlScheme>,
-    pub active_scheme: Option<String>,
     pub value_schemas: HashMap<u64, CustomValueSchema>,
 }
 
@@ -108,7 +107,6 @@ impl ActionMapSet {
         Self {
             maps: HashMap::default(),
             schemes: Vec::new(),
-            active_scheme: None,
             value_schemas: HashMap::default(),
         }
     }
@@ -275,3 +273,5 @@ pub use control::resolve_control_value;
 mod tests;
 
 mod identity;
+
+pub(crate) mod candidates;

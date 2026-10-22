@@ -1,6 +1,6 @@
-use super::blocking::control_paths;
-use super::control::{masked_control_value, resolve_composite_with, ControlValues};
-use super::{ActionMapSet, Binding, BindingSource};
+use super::candidates::{BindingInput, ControlValues};
+use super::{ActionMapSet, Binding};
+use crate::devices::SourceAssignment;
 use crate::hash::HashMap;
 use crate::processor::apply_chain;
 use crate::types::ActionValue;
@@ -9,30 +9,35 @@ use crate::types::ActionValue;
 pub(crate) struct BindingSample {
     pub index: usize,
     frame_delta: f64,
+    devices: Vec<SourceAssignment>,
     values: HashMap<String, ActionValue>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub(crate) struct BindingSourceKey {
+    pub index: usize,
+    pub devices: Vec<SourceAssignment>,
+}
+
+impl BindingSample {
+    pub fn key(&self) -> BindingSourceKey {
+        BindingSourceKey {
+            index: self.index,
+            devices: self.devices.clone(),
+        }
+    }
 }
 
 pub(super) fn capture_source(
     index: usize,
-    binding: &Binding,
-    controls: &ControlValues<'_>,
+    input: &BindingInput,
     frame_delta: f64,
 ) -> BindingSample {
-    let values = control_paths(&binding.source)
-        .into_iter()
-        .map(|path| {
-            let value = if controls.blocked.contains(path) {
-                ActionValue::None
-            } else {
-                super::resolve_control_value(path, controls.raw_state, controls.interner)
-            };
-            (path.to_owned(), value)
-        })
-        .collect();
     BindingSample {
         index,
         frame_delta,
-        values,
+        devices: input.devices.clone(),
+        values: input.captured_values(),
     }
 }
 
@@ -43,11 +48,12 @@ pub(super) struct SourceEvaluation {
 
 pub(super) fn evaluate_sources(
     maps: &ActionMapSet,
+    active_scheme: Option<&str>,
     bindings: &[Binding],
     samples: &[BindingSample],
     controls: &ControlValues<'_>,
 ) -> SourceEvaluation {
-    let scheme = maps.active_scheme.as_deref().unwrap_or("");
+    let scheme = active_scheme.unwrap_or("");
     let mut result = SourceEvaluation {
         changed: false,
         value: ActionValue::None,
@@ -60,23 +66,13 @@ pub(super) fn evaluate_sources(
             result.changed = true;
             continue;
         };
-        if controls.unavailable(&binding.source) {
+        let input = controls.retained_input(&sample.values, &sample.devices);
+        if input.unavailable(&binding.source) {
             result.changed = true;
             continue;
         }
-        result.changed |= sample
-            .values
-            .keys()
-            .any(|path| controls.blocked.contains(path));
-        let read = |path: &str| {
-            masked_control_value(path, controls.blocked, |path| {
-                sample.values.get(path).cloned().unwrap_or_default()
-            })
-        };
-        let raw = match &binding.source {
-            BindingSource::Simple { path } => read(path),
-            BindingSource::Composite(composite) => resolve_composite_with(composite, read),
-        };
+        result.changed |= input.changed_from_capture();
+        let raw = input.source(&binding.source);
         let value = maps.normalize_action_value(apply_chain(
             &binding.processors,
             maps.normalize_action_value(raw),

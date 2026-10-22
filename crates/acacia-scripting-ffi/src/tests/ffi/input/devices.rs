@@ -124,7 +124,7 @@ fn gamepad_axis_negative_index_returns_zero() {
 #[test]
 fn active_scheme_no_world_returns_zero() {
     clear_world_ptr();
-    let len = unsafe { acacia_input_active_scheme(std::ptr::null_mut(), 0) };
+    let len = unsafe { acacia_input_active_scheme(0, std::ptr::null_mut(), 0) };
     assert_eq!(len, 0);
 }
 
@@ -132,7 +132,7 @@ fn active_scheme_no_world_returns_zero() {
 fn active_scheme_with_world_no_scheme_returns_zero() {
     let mut world = setup_world_with_input();
     set_world_ptr(&mut world as *mut World);
-    let len = unsafe { acacia_input_active_scheme(std::ptr::null_mut(), 0) };
+    let len = unsafe { acacia_input_active_scheme(0, std::ptr::null_mut(), 0) };
     assert_eq!(len, 0);
     clear_world_ptr();
 }

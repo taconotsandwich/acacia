@@ -13,6 +13,7 @@ path = "{path}"
     .unwrap();
     let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Gameplay".into(),
@@ -25,7 +26,7 @@ path = "{path}"
 }
 
 fn poll_button_events(input: &mut InputResource, events: Vec<RawInputEvent>) {
-    let mut provider = MockProvider::with_keyboard_and_mouse();
+    let mut provider = MockProvider::with_devices(test_input_devices());
     for event in events {
         provider.enqueue(event);
     }
@@ -35,6 +36,7 @@ fn poll_button_events(input: &mut InputResource, events: Vec<RawInputEvent>) {
 
 fn button_phases(input: &InputResource) -> Vec<crate::types::ActionPhase> {
     input
+        .primary()
         .pending_action_events
         .iter()
         .map(|event| event.phase)
@@ -59,12 +61,16 @@ fn quick_button_click_keeps_both_edges_and_released_snapshot() {
             vec![Started, Performed, Canceled],
             "{path}"
         );
-        assert!(input.intent_log.was_pressed_this_frame(action, input.frame));
         assert!(input
+            .primary()
+            .intent_log
+            .was_pressed_this_frame(action, input.frame));
+        assert!(input
+            .primary()
             .intent_log
             .was_released_this_frame(action, input.frame));
-        assert!(!input.intent_log.is_pressed(action));
-        let frame = input.last_snapshot().unwrap();
+        assert!(!input.primary().intent_log.is_pressed(action));
+        let frame = input.primary().last_snapshot().unwrap();
         assert_eq!(
             frame
                 .actions
@@ -81,7 +87,7 @@ fn quick_button_click_keeps_both_edges_and_released_snapshot() {
         assert_eq!(replayed.current_value(action), ActionValue::Bool(false));
         poll_button_events(&mut input, vec![]);
         assert!(
-            input.pending_action_events.is_empty(),
+            input.primary().pending_action_events.is_empty(),
             "no phantom held frame"
         );
     }
@@ -159,7 +165,7 @@ fn quick_chords_respect_modifier_order_in_the_event_stream() {
         ],
     );
     assert!(
-        input.pending_action_events.is_empty(),
+        input.primary().pending_action_events.is_empty(),
         "later modifier cannot create an earlier chord"
     );
     poll_button_events(
@@ -178,6 +184,7 @@ fn all_blocking_preserves_its_own_short_click() {
     let path = "Mouse/LeftButton";
     let mut input = button_resource(path, "");
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Modal".into(),

@@ -140,6 +140,7 @@ impl AcceptanceWorld {
                 adapter.configure_from_toml(oracle::ROUTING_CONFIG)?;
                 let mut input = adapter.resource_mut()?;
                 input
+                    .primary_mut()
                     .context_stack
                     .push(InputContextDescriptor {
                         name: "Gameplay".to_owned(),
@@ -151,17 +152,17 @@ impl AcceptanceWorld {
                 let jump = oracle::action_id(&input, "Gameplay/Jump")?;
                 let unrelated = oracle::action_id(&input, "Gameplay/Unrelated")?;
                 if input.frame != 0
-                    || !input.snapshot_history.is_empty()
-                    || !input.pending_action_events.is_empty()
-                    || !input.known_devices.is_empty()
+                    || !input.primary().snapshot_history.is_empty()
+                    || !input.primary().pending_action_events.is_empty()
+                    || !input.known_device_ids.is_empty()
                 {
                     return Err(format!(
                         "reviewed routing input did not begin neutral: frame={}, snapshots={}, \
                          pending_events={}, devices={}",
                         input.frame,
-                        input.snapshot_history.len(),
-                        input.pending_action_events.len(),
-                        input.known_devices.len()
+                        input.primary().snapshot_history.len(),
+                        input.primary().pending_action_events.len(),
+                        input.known_device_ids.len()
                     ));
                 }
                 PreparedInput::Routing { jump, unrelated }
@@ -171,6 +172,7 @@ impl AcceptanceWorld {
                 adapter.configure_from_toml(oracle::CUSTOM_CONFIG)?;
                 let mut input = adapter.resource_mut()?;
                 input
+                    .primary_mut()
                     .context_stack
                     .push(InputContextDescriptor {
                         name: "Debug".to_owned(),

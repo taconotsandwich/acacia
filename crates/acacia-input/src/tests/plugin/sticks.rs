@@ -12,6 +12,7 @@ path = "Gamepad/LeftStick"
     let mut input = crate::tests::resource_from_asset(&config).unwrap();
     let movement = input.action_maps.maps["Gameplay"].actions["Move"].action_id;
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Gameplay".into(),
@@ -28,7 +29,7 @@ path = "Gamepad/LeftStick"
         ],
     );
     assert_eq!(
-        input.intent_log.current_value(movement),
+        input.primary().intent_log.current_value(movement),
         ActionValue::Vector2([0.25, -0.75])
     );
 }
@@ -49,6 +50,7 @@ path = "{upper_path}"
     .unwrap();
     let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Gameplay".into(),
@@ -62,6 +64,7 @@ path = "{upper_path}"
 
 fn push_stick_blocker(input: &mut InputResource) {
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Menu".into(),
@@ -84,7 +87,7 @@ fn right_stick_path_drives_a_vector2_action() {
         ],
     );
     assert_eq!(
-        input.intent_log.current_value(action),
+        input.primary().intent_log.current_value(action),
         ActionValue::Vector2([-0.5, 0.25])
     );
 }
@@ -102,7 +105,7 @@ fn blocking_one_stick_axis_preserves_the_other_vector_component() {
         ],
     );
     assert_eq!(
-        input.intent_log.current_value(action),
+        input.primary().intent_log.current_value(action),
         ActionValue::Vector2([0.0, -0.75])
     );
 }
@@ -115,16 +118,17 @@ fn blocking_the_stick_vector_also_blocks_its_scalar_axes() {
         &mut input,
         vec![make_event("Gamepad/LeftStickX", ActionValue::Axis(0.25))],
     );
-    assert!(input.intent_log.is_pressed(action));
+    assert!(input.primary().intent_log.is_pressed(action));
     push_stick_blocker(&mut input);
     poll_button_events(&mut input, vec![]);
-    assert!(!input.intent_log.is_pressed(action));
+    assert!(!input.primary().intent_log.is_pressed(action));
     assert_eq!(
-        input.intent_log.current_value(action),
+        input.primary().intent_log.current_value(action),
         ActionValue::Axis(0.0)
     );
     assert_eq!(
         input
+            .primary()
             .pending_action_events
             .iter()
             .filter(|event| event.action_id == action)
@@ -139,6 +143,7 @@ fn blocking_an_axis_preserves_the_other_component_of_a_stick_latch() {
     let mut input = stick_blocking_resource("Gamepad/LeftStickX", "Gamepad/LeftStick", "Vector2");
     let action = input.action_maps.maps["Gameplay"].actions["Move"].action_id;
     input
+        .primary_mut()
         .accessibility
         .set_mode(action, crate::AccessibilityMode::Toggle);
     poll_button_events(
@@ -158,8 +163,8 @@ fn blocking_an_axis_preserves_the_other_component_of_a_stick_latch() {
     push_stick_blocker(&mut input);
     poll_button_events(&mut input, vec![]);
     assert_eq!(
-        input.intent_log.current_value(action),
+        input.primary().intent_log.current_value(action),
         ActionValue::Vector2([0.0, -0.75])
     );
-    assert!(input.intent_log.is_pressed(action));
+    assert!(input.primary().intent_log.is_pressed(action));
 }

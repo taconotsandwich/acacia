@@ -114,9 +114,11 @@ pub(in crate::scenario) fn drive_and_project(
     input.drive_keyboard_held(held);
     input.resolve_current_raw_state(delta);
     let snapshot = input
+        .primary()
         .last_snapshot()
         .ok_or_else(|| "resolved reviewed input frame did not publish a snapshot".to_owned())?;
     let events = input
+        .primary()
         .pending_action_events
         .iter()
         .map(|event| ActionEventProjection {
@@ -225,8 +227,9 @@ pub(in crate::scenario) fn unrelated_event_count(actual: &[RoutingFrameProjectio
 }
 
 fn action_projection(input: &InputResource, action: ActionId) -> ActionProjection {
-    let actuated = input.intent_log.is_pressed(action);
+    let actuated = input.primary().intent_log.is_pressed(action);
     let phase = input
+        .primary()
         .pending_action_events
         .iter()
         .rev()
@@ -335,9 +338,10 @@ impl InputProjection {
             known_device_ids,
             gamepad_devices,
             generic_controls,
-            action_value: input.intent_log.current_value(action),
-            previous_action_value: input.prev_values.get(&action).cloned(),
+            action_value: input.primary().intent_log.current_value(action),
+            previous_action_value: input.primary().prev_values.get(&action).cloned(),
             pending_action_events: input
+                .primary()
                 .pending_action_events
                 .iter()
                 .map(|event| PendingActionProjection {
@@ -349,6 +353,7 @@ impl InputProjection {
                 })
                 .collect(),
             pending_scheme_changes: input
+                .primary()
                 .pending_scheme_changes
                 .iter()
                 .map(|event| PendingSchemeProjection {
@@ -358,8 +363,8 @@ impl InputProjection {
                 .collect(),
             pending_device_connected: project_device_events(&input.pending_device_connected),
             pending_device_disconnected: project_device_events(&input.pending_device_disconnected),
-            injected_frame: input.injected_frame.clone(),
-            snapshot_history: input.snapshot_history.iter().cloned().collect(),
+            injected_frame: input.primary().injected_frame.clone(),
+            snapshot_history: input.primary().snapshot_history.iter().cloned().collect(),
         }
     }
 

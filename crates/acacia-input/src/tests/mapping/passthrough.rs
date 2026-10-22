@@ -40,6 +40,7 @@ fn passthrough_emits_no_started_or_canceled() {
 
     resolve_bindings(
         &map_set,
+        None,
         &["debug"],
         &raw,
         &interner,
@@ -63,6 +64,7 @@ fn passthrough_emits_no_started_or_canceled() {
 
     resolve_bindings(
         &map_set,
+        None,
         &["debug"],
         &raw2,
         &interner,
@@ -136,6 +138,7 @@ fn passthrough_inactive_bindings_do_not_fire() {
 
     resolve_bindings(
         &map_set,
+        None,
         &["debug"],
         &raw,
         &interner,

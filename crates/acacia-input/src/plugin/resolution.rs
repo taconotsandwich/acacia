@@ -1,0 +1,114 @@
+use super::*;
+use crate::mapping::candidates::DeviceView;
+use crate::users::UserState;
+
+pub(super) fn prepare_user_frame(
+    handle: crate::InputUser,
+    state: &mut UserState,
+    maps: &ActionMapSet,
+    devices: &[crate::provider::DeviceInfo],
+    events: &[RawInputEvent],
+    time: f64,
+    frame: u64,
+) {
+    state.pending_action_events.clear();
+    if state.injected_frame.is_some() {
+        return;
+    }
+    state.last_rebind_status = state
+        .rebind
+        .is_active()
+        .then(|| state.rebind.poll(events, time));
+    let (scheme, used) = detect_scheme(
+        events,
+        maps,
+        state.active_scheme.as_deref(),
+        devices,
+        state.scheme_used,
+    );
+    state.scheme_used = used;
+    apply_detected_scheme(scheme, handle, state, frame);
+    state.scratch.active_maps =
+        context_maps(maps, &state.context_stack, state.active_scheme.as_deref());
+    state.scratch.active_maps_owned.clear();
+    state
+        .scratch
+        .active_maps_owned
+        .extend(state.scratch.active_maps.iter().map(|map| map.name.clone()));
+    cancel_inactive_bindings(
+        maps,
+        &state.scratch.active_maps_owned,
+        &mut state.intent_log,
+        &mut state.accessibility,
+        &mut state.prev_values,
+        &mut state.interaction_states,
+        &mut state.pending_action_events,
+        time,
+        frame,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn resolve_user_sample(
+    state: &mut UserState,
+    maps: &ActionMapSet,
+    raw: &RawDeviceState,
+    devices: &[DeviceView<'_>],
+    interner: &ControlPathInterner,
+    time: f64,
+    frame: u64,
+    delta: f64,
+    transitions_only: bool,
+) {
+    if state.injected_frame.is_some() {
+        return;
+    }
+    resolve_bindings_for_maps(
+        maps,
+        state.active_scheme.as_deref(),
+        devices,
+        &state.scratch.active_maps,
+        raw,
+        interner,
+        &mut state.intent_log,
+        &mut state.accessibility,
+        time,
+        frame,
+        &mut state.prev_values,
+        &mut state.pending_action_events,
+        &mut state.interaction_states,
+        delta,
+        transitions_only,
+    );
+}
+
+pub(super) fn complete_user_frame(
+    state: &mut UserState,
+    maps: &ActionMapSet,
+    time: f64,
+    frame: u64,
+) {
+    let snapshot = if let Some(mut injected) = state.injected_frame.take() {
+        super::validation::normalize_frame_input(maps, &mut injected);
+        inject(&injected, &mut state.intent_log);
+        injected
+    } else {
+        maps.active_action_ids_for_map_names_into(
+            &state.scratch.active_maps_owned,
+            &mut state.scratch.active_action_ids,
+        );
+        for event in &state.pending_action_events {
+            if !state.scratch.active_action_ids.contains(&event.action_id) {
+                state.scratch.active_action_ids.push(event.action_id);
+            }
+        }
+        capture(
+            &state.intent_log,
+            &state.scratch.active_action_ids,
+            &state.pending_action_events,
+            frame,
+            time,
+        )
+    };
+    state.push_snapshot(snapshot);
+}

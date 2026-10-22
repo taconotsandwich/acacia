@@ -2,178 +2,137 @@ use super::common::{
     action_id_from_ffi, action_value_to_ffi_control_value, custom_payload_matches_action,
     ffi_control_value_none, validated_action_value,
 };
-use acacia_input::{ActionValue, InputResource};
+use super::user_access::read_user;
+use acacia_input::ActionValue;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiBool, FfiControlValue, FfiVec2, StatusCode};
 
-// ---------------------------------------------------------------------------
-// Action state queries
-// ---------------------------------------------------------------------------
-
 #[no_mangle]
-pub extern "C" fn acacia_input_is_pressed(action_id: u64) -> FfiBool {
-    let Some(action_id) = action_id_from_ffi(action_id) else {
-        return FfiBool::FALSE;
-    };
-    with_world(|world| {
-        let input = world.resource::<InputResource>();
-        FfiBool::from(input.intent_log.is_pressed(action_id))
-    })
-    .unwrap_or(FfiBool::FALSE)
-}
-
-#[no_mangle]
-pub extern "C" fn acacia_input_was_pressed(action_id: u64) -> FfiBool {
-    let Some(action_id) = action_id_from_ffi(action_id) else {
-        return FfiBool::FALSE;
-    };
-    with_world(|world| {
-        let input = world.resource::<InputResource>();
+pub extern "C" fn acacia_input_is_pressed(user_index: i32, action_id: u64) -> FfiBool {
+    read_user(user_index, |_, user| {
         FfiBool::from(
-            input
-                .intent_log
-                .was_pressed_this_frame(action_id, input.frame),
+            action_id_from_ffi(action_id).is_some_and(|action| user.intent_log.is_pressed(action)),
         )
     })
     .unwrap_or(FfiBool::FALSE)
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_input_was_released(action_id: u64) -> FfiBool {
-    let Some(action_id) = action_id_from_ffi(action_id) else {
-        return FfiBool::FALSE;
-    };
-    with_world(|world| {
-        let input = world.resource::<InputResource>();
+pub extern "C" fn acacia_input_was_pressed(user_index: i32, action_id: u64) -> FfiBool {
+    read_user(user_index, |input, user| {
         FfiBool::from(
-            input
-                .intent_log
-                .was_released_this_frame(action_id, input.frame),
+            action_id_from_ffi(action_id)
+                .is_some_and(|action| user.intent_log.was_pressed_this_frame(action, input.frame)),
         )
     })
     .unwrap_or(FfiBool::FALSE)
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_input_was_performed(action_id: u64) -> FfiBool {
-    let Some(action_id) = action_id_from_ffi(action_id) else {
-        return FfiBool::FALSE;
-    };
-    with_world(|world| {
-        let input = world.resource::<InputResource>();
+pub extern "C" fn acacia_input_was_released(user_index: i32, action_id: u64) -> FfiBool {
+    read_user(user_index, |input, user| {
         FfiBool::from(
-            input
-                .intent_log
-                .was_performed_this_frame(action_id, input.frame),
+            action_id_from_ffi(action_id)
+                .is_some_and(|action| user.intent_log.was_released_this_frame(action, input.frame)),
         )
+    })
+    .unwrap_or(FfiBool::FALSE)
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_input_was_performed(user_index: i32, action_id: u64) -> FfiBool {
+    read_user(user_index, |input, user| {
+        FfiBool::from(action_id_from_ffi(action_id).is_some_and(|action| {
+            user.intent_log
+                .was_performed_this_frame(action, input.frame)
+        }))
     })
     .unwrap_or(FfiBool::FALSE)
 }
 
 /// # Safety
-/// `out_value` must point to a valid writable `f32`, or be null.
+/// `out_value` points to a writable float, or is null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_input_get_value(action_id: u64, out_value: *mut f32) -> StatusCode {
+pub unsafe extern "C" fn acacia_input_get_value(
+    user_index: i32,
+    action_id: u64,
+    out_value: *mut f32,
+) -> StatusCode {
     if out_value.is_null() {
         return StatusCode::InvalidArgument;
     }
-    let Some(action_id) = action_id_from_ffi(action_id) else {
-        unsafe { *out_value = 0.0 };
-        return StatusCode::Ok;
-    };
-    match with_world(|world| {
-        let input = world.resource::<InputResource>();
-        let val = input.intent_log.current_value(action_id);
-        unsafe { *out_value = val.as_f32() };
-        StatusCode::Ok
-    }) {
-        Some(s) => s,
-        None => {
-            unsafe { *out_value = 0.0 };
-            StatusCode::Ok
+    unsafe { *out_value = 0.0 };
+    read_user(user_index, |_, user| {
+        if let Some(action) = action_id_from_ffi(action_id) {
+            unsafe { *out_value = user.intent_log.current_value(action).as_f32() };
         }
-    }
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|status| status)
 }
 
-/// # Safety
-/// No pointer parameters; safe to call from any context.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_input_get_value_bool(action_id: u64) -> FfiBool {
-    let Some(action_id) = action_id_from_ffi(action_id) else {
-        return FfiBool::FALSE;
-    };
-    with_world(|world| {
-        let input = world.resource::<InputResource>();
-        let val = input.intent_log.current_value(action_id);
-        FfiBool::from(val.as_bool())
+pub extern "C" fn acacia_input_get_value_bool(user_index: i32, action_id: u64) -> FfiBool {
+    read_user(user_index, |_, user| {
+        FfiBool::from(
+            action_id_from_ffi(action_id)
+                .is_some_and(|action| user.intent_log.current_value(action).as_bool()),
+        )
     })
     .unwrap_or(FfiBool::FALSE)
 }
 
 /// # Safety
-/// `out_value` must point to a valid writable `FfiVec2`, or be null.
+/// `out_value` points to a writable vector, or is null.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_input_get_value_vec2(
+    user_index: i32,
     action_id: u64,
     out_value: *mut FfiVec2,
 ) -> StatusCode {
     if out_value.is_null() {
         return StatusCode::InvalidArgument;
     }
-    let Some(action_id) = action_id_from_ffi(action_id) else {
-        unsafe { *out_value = FfiVec2 { x: 0.0, y: 0.0 } };
-        return StatusCode::Ok;
-    };
-    match with_world(|world| {
-        let input = world.resource::<InputResource>();
-        let val = input.intent_log.current_value(action_id);
-        let v = val.as_vec2();
-        unsafe { *out_value = FfiVec2 { x: v[0], y: v[1] } };
-        StatusCode::Ok
-    }) {
-        Some(s) => s,
-        None => {
-            unsafe { *out_value = FfiVec2 { x: 0.0, y: 0.0 } };
-            StatusCode::Ok
+    unsafe { *out_value = FfiVec2 { x: 0.0, y: 0.0 } };
+    read_user(user_index, |_, user| {
+        if let Some(action) = action_id_from_ffi(action_id) {
+            let [x, y] = user.intent_log.current_value(action).as_vec2();
+            unsafe { *out_value = FfiVec2 { x, y } };
         }
-    }
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|status| status)
 }
 
 /// # Safety
-/// `out_value` must point to a valid writable `FfiControlValue`, or be null.
+/// `out_value` points to writable tagged-value storage, or is null.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_input_get_value_tagged(
+    user_index: i32,
     action_id: u64,
     out_value: *mut FfiControlValue,
 ) -> StatusCode {
     if out_value.is_null() {
         return StatusCode::InvalidArgument;
     }
-    let Some(action_id) = action_id_from_ffi(action_id) else {
-        unsafe { *out_value = ffi_control_value_none() };
-        return StatusCode::Ok;
-    };
-    match with_world(|world| {
-        let input = world.resource::<InputResource>();
-        let value = input.intent_log.current_value(action_id);
-        let value = validated_action_value(&input, action_id, value);
-        unsafe { *out_value = action_value_to_ffi_control_value(&value) };
-        StatusCode::Ok
-    }) {
-        Some(s) => s,
-        None => {
-            unsafe { *out_value = ffi_control_value_none() };
-            StatusCode::Ok
+    unsafe { *out_value = ffi_control_value_none() };
+    read_user(user_index, |input, user| {
+        if let Some(action) = action_id_from_ffi(action_id) {
+            let value =
+                validated_action_value(input, action, user.intent_log.current_value(action));
+            unsafe { *out_value = action_value_to_ffi_control_value(&value) };
         }
-    }
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|status| status)
 }
 
 /// # Safety
-/// `out_ptr` must point to a writable byte buffer of `out_capacity`, or be null.
-/// `out_required` must point to writable storage.
+/// `out_ptr` points to writable bytes of `out_capacity`, or is null.
+/// `out_required` points to writable count storage.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_input_get_value_custom(
+    user_index: i32,
     action_id: u64,
     type_id: u64,
     schema_hash: u64,
@@ -186,33 +145,24 @@ pub unsafe extern "C" fn acacia_input_get_value_custom(
         return StatusCode::InvalidArgument;
     }
     unsafe { *out_required = 0 };
-    let Some(action_id) = action_id_from_ffi(action_id) else {
-        set_last_error("invalid action id");
-        return StatusCode::InvalidArgument;
-    };
-    match with_world(|world| {
-        let input = world.resource::<InputResource>();
-        let value = input.intent_log.current_value(action_id);
+    read_user(user_index, |input, user| {
+        let Some(action) = action_id_from_ffi(action_id) else {
+            set_last_error("invalid action id");
+            return StatusCode::InvalidArgument;
+        };
         let ActionValue::Custom {
-            type_id: value_type_id,
-            schema_hash: value_schema_hash,
-            actuated: _,
-            actuation_amount: _,
+            type_id: actual_type,
+            schema_hash: actual_hash,
             bytes,
-        } = value
+            ..
+        } = user.intent_log.current_value(action)
         else {
             return StatusCode::ComponentNotFound;
         };
-        if value_type_id != type_id || value_schema_hash != schema_hash {
-            return StatusCode::ComponentNotFound;
-        }
-        if !custom_payload_matches_action(
-            &input,
-            action_id,
-            value_type_id,
-            value_schema_hash,
-            &bytes,
-        ) {
+        if actual_type != type_id
+            || actual_hash != schema_hash
+            || !custom_payload_matches_action(input, action, actual_type, actual_hash, &bytes)
+        {
             return StatusCode::ComponentNotFound;
         }
         let Ok(required) = i32::try_from(bytes.len()) else {
@@ -231,11 +181,6 @@ pub unsafe extern "C" fn acacia_input_get_value_custom(
             }
         }
         StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
+    .unwrap_or_else(|status| status)
 }

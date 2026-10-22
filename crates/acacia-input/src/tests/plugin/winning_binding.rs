@@ -14,6 +14,7 @@ parts = { up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "
     .unwrap();
     let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Gameplay".into(),
@@ -40,7 +41,7 @@ fn stick_drift_inside_deadzone_does_not_mask_keyboard() {
     );
     let action = input.action_maps.action_id("Gameplay/Move").unwrap();
     assert_eq!(
-        input.intent_log.current_value(action),
+        input.primary().intent_log.current_value(action),
         ActionValue::Vector2([0.0, 1.0])
     );
 }
@@ -60,7 +61,7 @@ fn larger_processed_magnitude_wins_over_an_earlier_binding() {
     );
     let action = input.action_maps.action_id("Gameplay/Move").unwrap();
     assert_eq!(
-        input.intent_log.current_value(action),
+        input.primary().intent_log.current_value(action),
         ActionValue::Vector2([0.0, 1.0])
     );
 }
@@ -90,7 +91,7 @@ fn equal_processed_magnitudes_keep_binding_order() {
         ],
     );
     assert_eq!(
-        input.intent_log.current_value(action),
+        input.primary().intent_log.current_value(action),
         ActionValue::Vector2([0.75, 0.0])
     );
 }

@@ -12,6 +12,7 @@ parts = { up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "
     .unwrap();
     let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Gameplay".into(),
@@ -24,14 +25,14 @@ parts = { up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "
     input.drive_keyboard_held(&["W"]);
     input.resolve_current_raw_state(0.125);
     assert_eq!(
-        input.intent_log.current_value(action),
+        input.primary().intent_log.current_value(action),
         ActionValue::Vector2([0.0, 1.0])
     );
     input.drive_keyboard_held(&["S", "A"]);
     input.resolve_current_raw_state(0.125);
     let expected = -1.0 / 2.0_f32.sqrt();
     assert_eq!(
-        input.intent_log.current_value(action),
+        input.primary().intent_log.current_value(action),
         ActionValue::Vector2([expected, expected])
     );
 }

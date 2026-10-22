@@ -8,11 +8,15 @@ pub(crate) struct MapResolution {
     pub blocked_controls: HashSet<String>,
 }
 
-pub(crate) fn context_maps(maps: &ActionMapSet, contexts: &ContextStack) -> Vec<MapResolution> {
+pub(crate) fn context_maps(
+    maps: &ActionMapSet,
+    contexts: &ContextStack,
+    active_scheme: Option<&str>,
+) -> Vec<MapResolution> {
     let mut result = Vec::new();
     let mut blocked = HashSet::default();
     let mut seen = HashSet::default();
-    let scheme = maps.active_scheme.as_deref().unwrap_or("");
+    let scheme = active_scheme.unwrap_or("");
     for context in contexts.iter() {
         let name = &context.descriptor.map;
         if seen.insert(name.clone()) {

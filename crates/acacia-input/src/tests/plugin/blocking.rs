@@ -21,6 +21,7 @@ path = "{menu}"
     .unwrap();
     let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Gameplay".into(),
@@ -36,6 +37,7 @@ path = "{menu}"
 fn bound_controls_blocking_hides_only_shared_controls() {
     let mut input = blocking_resource("Keyboard/Space");
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Menu".into(),
@@ -48,17 +50,18 @@ fn bound_controls_blocking_hides_only_shared_controls() {
     let submit = input.action_maps.action_id("Menu/Submit").unwrap();
     input.drive_keyboard_held(&["Space"]);
     input.resolve_current_raw_state(0.125);
-    assert!(input.intent_log.is_pressed(submit));
-    assert!(!input.intent_log.is_pressed(jump));
+    assert!(input.primary().intent_log.is_pressed(submit));
+    assert!(!input.primary().intent_log.is_pressed(jump));
     input.drive_keyboard_held(&["Space", "Enter"]);
     input.resolve_current_raw_state(0.125);
-    assert!(input.intent_log.is_pressed(jump));
+    assert!(input.primary().intent_log.is_pressed(jump));
 }
 
 #[test]
 fn blocking_masks_individual_composite_parts_before_processors() {
     let mut input = blocking_resource("Keyboard/W");
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Menu".into(),
@@ -71,7 +74,7 @@ fn blocking_masks_individual_composite_parts_before_processors() {
     input.drive_keyboard_held(&["W", "D"]);
     input.resolve_current_raw_state(0.125);
     assert_eq!(
-        input.intent_log.current_value(movement),
+        input.primary().intent_log.current_value(movement),
         ActionValue::Vector2([1.0, 0.0])
     );
 }
@@ -80,6 +83,7 @@ fn blocking_masks_individual_composite_parts_before_processors() {
 fn all_blocking_hides_every_lower_action_at_equal_priority() {
     let mut input = blocking_resource("Keyboard/Space");
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Menu".into(),
@@ -93,9 +97,9 @@ fn all_blocking_hides_every_lower_action_at_equal_priority() {
     let submit = input.action_maps.action_id("Menu/Submit").unwrap();
     input.drive_keyboard_held(&["Space", "Enter", "W"]);
     input.resolve_current_raw_state(0.125);
-    assert!(input.intent_log.is_pressed(submit));
-    assert!(!input.intent_log.is_pressed(jump));
-    assert!(!input.intent_log.is_pressed(movement));
+    assert!(input.primary().intent_log.is_pressed(submit));
+    assert!(!input.primary().intent_log.is_pressed(jump));
+    assert!(!input.primary().intent_log.is_pressed(movement));
 }
 
 #[test]
@@ -107,13 +111,14 @@ fn bound_blocking_cancels_only_latches_from_that_control() {
         for source in ["Space", "Enter"] {
             let mut input = blocking_resource("Keyboard/Space");
             let jump = input.action_maps.maps["Gameplay"].actions["Jump"].action_id;
-            input.accessibility.set_mode(jump, mode);
+            input.primary_mut().accessibility.set_mode(jump, mode);
             input.drive_keyboard_held(&[source]);
             input.resolve_current_raw_state(0.125);
             input.drive_keyboard_held::<&str>(&[]);
             input.resolve_current_raw_state(0.125);
-            assert!(input.intent_log.is_pressed(jump));
+            assert!(input.primary().intent_log.is_pressed(jump));
             input
+                .primary_mut()
                 .context_stack
                 .push(crate::InputContextDescriptor {
                     name: "Menu".into(),
@@ -124,11 +129,12 @@ fn bound_blocking_cancels_only_latches_from_that_control() {
                 .expect("input context should fit");
             input.resolve_current_raw_state(0.125);
             assert_eq!(
-                input.intent_log.is_pressed(jump),
+                input.primary().intent_log.is_pressed(jump),
                 source == "Enter",
                 "{mode:?} from {source}"
             );
             let phases: Vec<_> = input
+                .primary()
                 .pending_action_events
                 .iter()
                 .filter(|event| event.action_id == jump)
@@ -152,8 +158,9 @@ fn bound_blocking_clears_passthrough_with_an_idle_alternative() {
     let jump = jump.action_id;
     input.drive_keyboard_held(&["Space"]);
     input.resolve_current_raw_state(0.125);
-    assert!(input.intent_log.is_pressed(jump));
+    assert!(input.primary().intent_log.is_pressed(jump));
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Menu".into(),
@@ -163,8 +170,9 @@ fn bound_blocking_clears_passthrough_with_an_idle_alternative() {
         })
         .expect("input context should fit");
     input.resolve_current_raw_state(0.125);
-    assert!(!input.intent_log.is_pressed(jump));
+    assert!(!input.primary().intent_log.is_pressed(jump));
     let phases: Vec<_> = input
+        .primary()
         .pending_action_events
         .iter()
         .filter(|event| event.action_id == jump)
@@ -173,6 +181,7 @@ fn bound_blocking_clears_passthrough_with_an_idle_alternative() {
     assert_eq!(phases, vec![crate::ActionPhase::Canceled]);
     input.resolve_current_raw_state(0.125);
     assert!(!input
+        .primary()
         .pending_action_events
         .iter()
         .any(|event| event.action_id == jump));
@@ -189,6 +198,7 @@ fn blocking_a_tap_cancels_instead_of_performing_a_release() {
     input.drive_keyboard_held(&["Space"]);
     input.resolve_current_raw_state(0.125);
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Menu".into(),
@@ -199,6 +209,7 @@ fn blocking_a_tap_cancels_instead_of_performing_a_release() {
         .expect("input context should fit");
     input.resolve_current_raw_state(0.125);
     let phases: Vec<_> = input
+        .primary()
         .pending_action_events
         .iter()
         .filter(|event| event.action_id == jump)
@@ -236,12 +247,14 @@ fn fully_blocked_composites_do_not_reactuate_a_latch_through_processors() {
         menu.bindings.get_mut(&submit).unwrap().push(binding);
     }
     input
+        .primary_mut()
         .accessibility
         .set_mode(jump, crate::types::AccessibilityMode::Toggle);
     input.drive_keyboard_held(&["Space"]);
     input.resolve_current_raw_state(0.125);
-    assert!(input.intent_log.is_pressed(jump));
+    assert!(input.primary().intent_log.is_pressed(jump));
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Menu".into(),
@@ -251,7 +264,7 @@ fn fully_blocked_composites_do_not_reactuate_a_latch_through_processors() {
         })
         .expect("input context should fit");
     input.resolve_current_raw_state(0.125);
-    assert!(!input.intent_log.is_pressed(jump));
+    assert!(!input.primary().intent_log.is_pressed(jump));
 }
 
 #[test]
@@ -269,6 +282,7 @@ fn blocking_during_a_multitap_gap_resets_the_old_source_progress() {
         input.drive_keyboard_held::<&str>(&[]);
         input.resolve_current_raw_state(0.125);
         input
+            .primary_mut()
             .context_stack
             .push(crate::InputContextDescriptor {
                 name: "Menu".into(),
@@ -284,12 +298,18 @@ fn blocking_during_a_multitap_gap_resets_the_old_source_progress() {
         input.resolve_current_raw_state(0.125);
         input.drive_keyboard_held::<&str>(&[]);
         input.resolve_current_raw_state(0.125);
-        assert!(!input.intent_log.was_performed_within(jump, input.time, 1.0));
+        assert!(!input
+            .primary()
+            .intent_log
+            .was_performed_within(jump, input.time, 1.0));
         input.drive_keyboard_held(&["Enter"]);
         input.resolve_current_raw_state(0.125);
         input.drive_keyboard_held::<&str>(&[]);
         input.resolve_current_raw_state(0.125);
-        assert!(input.intent_log.was_performed_within(jump, input.time, 1.0));
+        assert!(input
+            .primary()
+            .intent_log
+            .was_performed_within(jump, input.time, 1.0));
     }
 }
 

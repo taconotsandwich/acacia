@@ -37,21 +37,21 @@ public readonly struct InputAction
     internal ulong CustomSchemaHash { get; }
 
     /// <summary>Whether the action is currently actuated.</summary>
-    public bool IsActuated => ReadNativeBool(NativeMethods.acacia_input_is_pressed(RequireId()), nameof(IsActuated));
+    public bool IsActuated => ReadNativeBool(NativeMethods.acacia_input_is_pressed(0, RequireId()), nameof(IsActuated));
 
     /// <summary>Whether the action entered the Started phase this frame.</summary>
     public bool StartedThisFrame => ReadNativeBool(
-        NativeMethods.acacia_input_was_pressed(RequireId()),
+        NativeMethods.acacia_input_was_pressed(0, RequireId()),
         nameof(StartedThisFrame));
 
     /// <summary>Whether the action entered the Performed phase this frame.</summary>
     public bool PerformedThisFrame => ReadNativeBool(
-        NativeMethods.acacia_input_was_performed(RequireId()),
+        NativeMethods.acacia_input_was_performed(0, RequireId()),
         nameof(PerformedThisFrame));
 
     /// <summary>Whether the action entered the Canceled phase this frame.</summary>
     public bool CanceledThisFrame => ReadNativeBool(
-        NativeMethods.acacia_input_was_released(RequireId()),
+        NativeMethods.acacia_input_was_released(0, RequireId()),
         nameof(CanceledThisFrame));
 
     /// <summary>The current phase of the action lifecycle.</summary>
@@ -59,7 +59,7 @@ public readonly struct InputAction
     {
         get
         {
-            var phase = NativeMethods.acacia_input_get_phase(RequireId());
+            var phase = NativeMethods.acacia_input_get_phase(0, RequireId());
             InputGuards.RequireActionPhase(phase, nameof(Phase));
             return phase;
         }
@@ -67,7 +67,7 @@ public readonly struct InputAction
 
     /// <summary>How long the action has been in its current phase.</summary>
     public TimeSpan PhaseDuration =>
-        TimeSpan.FromSeconds(RequireDuration(NativeMethods.acacia_input_phase_duration(RequireId()), nameof(PhaseDuration)));
+        TimeSpan.FromSeconds(RequireDuration(NativeMethods.acacia_input_phase_duration(0, RequireId()), nameof(PhaseDuration)));
 
     /// <summary>The current value of the action.</summary>
     public InputValue Value => ReadValue(ValueKind, CustomTypeId, CustomSchemaHash);
@@ -93,18 +93,18 @@ public readonly struct InputAction
     /// <summary>Returns true if the action was performed within the given time window.</summary>
     public bool WasPerformedWithin(TimeSpan window) =>
         ReadNativeBool(
-            NativeMethods.acacia_input_was_performed_within(RequireId(), InputGuards.RequireWindow(window, nameof(window))),
+            NativeMethods.acacia_input_was_performed_within(0, RequireId(), InputGuards.RequireWindow(window, nameof(window))),
             nameof(WasPerformedWithin));
 
     /// <summary>Returns true if the action was canceled within the given time window.</summary>
     public bool WasCanceledWithin(TimeSpan window) =>
         ReadNativeBool(
-            NativeMethods.acacia_input_was_released_within(RequireId(), InputGuards.RequireWindow(window, nameof(window))),
+            NativeMethods.acacia_input_was_released_within(0, RequireId(), InputGuards.RequireWindow(window, nameof(window))),
             nameof(WasCanceledWithin));
 
     /// <summary>Returns the number of presses that occurred within the given time window.</summary>
     public int PressCount(TimeSpan window) =>
-        checked((int)NativeMethods.acacia_input_press_count(RequireId(), InputGuards.RequireWindow(window, nameof(window))));
+        checked((int)NativeMethods.acacia_input_press_count(0, RequireId(), InputGuards.RequireWindow(window, nameof(window))));
 
     /// <summary>Copies recent intent entries for this action into <paramref name="destination"/>.</summary>
     public int ReadHistory(Span<InputIntent> destination, TimeSpan window)
@@ -116,7 +116,7 @@ public readonly struct InputAction
         unsafe
         {
             count = NativeMethods.acacia_input_read_history_with_payloads(
-                actionId,
+                0, actionId,
                 windowSeconds,
                 IntPtr.Zero,
                 0,
@@ -144,7 +144,7 @@ public readonly struct InputAction
                     fixed (byte* payloadPtr = payload)
                     {
                         readCount = NativeMethods.acacia_input_read_history_with_payloads(
-                            actionId,
+                            0, actionId,
                             windowSeconds,
                             (IntPtr)ptr,
                             capacity,
@@ -156,7 +156,7 @@ public readonly struct InputAction
                 else
                 {
                     readCount = NativeMethods.acacia_input_read_history_with_payloads(
-                        actionId,
+                        0, actionId,
                         windowSeconds,
                         (IntPtr)ptr,
                         capacity,
@@ -215,12 +215,12 @@ public readonly struct InputAction
                 return ReadTaggedValue(actionId);
             case InputValueKind.Button:
                 return InputValue.FromButton(
-                    ReadNativeBool(NativeMethods.acacia_input_get_value_bool(actionId), nameof(valueKind)));
+                    ReadNativeBool(NativeMethods.acacia_input_get_value_bool(0, actionId), nameof(valueKind)));
             case InputValueKind.Axis:
                 unsafe
                 {
                     float value;
-                    StatusCode status = NativeMethods.acacia_input_get_value(actionId, (IntPtr)(&value));
+                    StatusCode status = NativeMethods.acacia_input_get_value(0, actionId, (IntPtr)(&value));
                     if (status != StatusCode.Ok)
                         throw new InvalidOperationException(NativeErrors.Describe($"Input action '{Path}' axis read failed", status));
                     return InputValue.FromAxis(value);
@@ -229,7 +229,7 @@ public readonly struct InputAction
                 unsafe
                 {
                     Vec2 raw;
-                    StatusCode status = NativeMethods.acacia_input_get_value_vec2(actionId, (IntPtr)(&raw));
+                    StatusCode status = NativeMethods.acacia_input_get_value_vec2(0, actionId, (IntPtr)(&raw));
                     if (status != StatusCode.Ok)
                         throw new InvalidOperationException(NativeErrors.Describe($"Input action '{Path}' vector2 read failed", status));
                     return InputValue.FromVector2(new System.Numerics.Vector2(raw.X, raw.Y));
@@ -259,7 +259,7 @@ public readonly struct InputAction
     private static unsafe InputValue ReadTaggedValue(ulong actionId)
     {
         ControlValue value;
-        StatusCode status = NativeMethods.acacia_input_get_value_tagged(actionId, (IntPtr)(&value));
+        StatusCode status = NativeMethods.acacia_input_get_value_tagged(0, actionId, (IntPtr)(&value));
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Input action tagged value read failed", status));
 
@@ -267,10 +267,10 @@ public readonly struct InputAction
         {
             ulong typeId = value.CustomTypeId != 0UL
                 ? value.CustomTypeId
-                : NativeMethods.acacia_input_action_value_type_id(actionId);
+                : NativeMethods.acacia_input_action_value_type_id(0, actionId);
             ulong schemaHash = value.CustomSchemaHash != 0UL
                 ? value.CustomSchemaHash
-                : NativeMethods.acacia_input_action_value_schema_hash(actionId);
+                : NativeMethods.acacia_input_action_value_schema_hash(0, actionId);
             if (typeId == 0UL || schemaHash == 0UL)
                 throw new InvalidOperationException("Input custom action schema is missing.");
             InputGuards.RequireBoolByte(value.CustomActuated, nameof(value));
@@ -296,10 +296,10 @@ public readonly struct InputAction
     {
         ulong typeId = customTypeId != 0UL
             ? customTypeId
-            : NativeMethods.acacia_input_action_value_type_id(actionId);
+            : NativeMethods.acacia_input_action_value_type_id(0, actionId);
         ulong schemaHash = customSchemaHash != 0UL
             ? customSchemaHash
-            : NativeMethods.acacia_input_action_value_schema_hash(actionId);
+            : NativeMethods.acacia_input_action_value_schema_hash(0, actionId);
         if (typeId == 0UL || schemaHash == 0UL)
             throw new InvalidOperationException("Input custom action schema is missing.");
 
@@ -307,7 +307,7 @@ public readonly struct InputAction
         if (!customActuated.HasValue)
         {
             ControlValue tagged;
-            StatusCode taggedStatus = NativeMethods.acacia_input_get_value_tagged(actionId, (IntPtr)(&tagged));
+            StatusCode taggedStatus = NativeMethods.acacia_input_get_value_tagged(0, actionId, (IntPtr)(&tagged));
             if (taggedStatus != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Input action tagged value read failed", taggedStatus));
             if (tagged.ValueType == 255)
@@ -319,7 +319,7 @@ public readonly struct InputAction
 
         int required = 0;
         StatusCode status = NativeMethods.acacia_input_get_value_custom(
-            actionId,
+            0, actionId,
             typeId,
             schemaHash,
             IntPtr.Zero,
@@ -336,7 +336,7 @@ public readonly struct InputAction
         fixed (byte* payloadPtr = payload)
         {
             status = NativeMethods.acacia_input_get_value_custom(
-                actionId,
+                0, actionId,
                 typeId,
                 schemaHash,
                 (IntPtr)payloadPtr,

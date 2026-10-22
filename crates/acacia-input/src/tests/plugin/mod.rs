@@ -1,7 +1,8 @@
 use crate::provider::DeviceInfo;
 
-include!("raw.rs");
 include!("devices.rs");
+include!("raw.rs");
+include!("raw_values.rs");
 include!("schemes.rs");
 include!("retained_changes.rs");
 include!("actions.rs");
@@ -13,14 +14,19 @@ include!("winning_binding.rs");
 include!("history.rs");
 
 pub(super) fn detect_and_update_scheme(events: &[RawInputEvent], input: &mut InputResource) {
+    let state = input.primary();
     let (detected_scheme, scheme_used) = detect_scheme(
         events,
         &input.action_maps,
+        state.active_scheme.as_deref(),
         input.providers.devices(),
-        input.scheme_used,
+        state.scheme_used,
     );
-    input.scheme_used = scheme_used;
-    apply_detected_scheme(detected_scheme, input);
+    let handle = input.primary_user();
+    let frame = input.frame;
+    let state = input.primary_mut();
+    state.scheme_used = scheme_used;
+    apply_detected_scheme(detected_scheme, handle, state, frame);
 }
 
 #[test]
@@ -74,3 +80,6 @@ include!("delta_processor.rs");
 include!("actuated.rs");
 
 include!("assets_only.rs");
+
+include!("user_sources.rs");
+include!("users.rs");

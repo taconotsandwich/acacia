@@ -14,6 +14,7 @@ pub use keyboard::{KeyboardState, TextComposition, TextInputEvent};
 pub use mouse::MouseState;
 pub use touch::TouchState;
 
+#[derive(Clone)]
 pub struct RawDeviceState {
     pub keyboard: KeyboardState,
     pub mouse: MouseState,

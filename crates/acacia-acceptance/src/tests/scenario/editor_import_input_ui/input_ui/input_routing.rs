@@ -14,6 +14,7 @@ fn space_to_jump_has_exact_neutral_press_held_release_frame_projection() {
         .expect("reviewed asset must build publicly");
     input.apply_prepared_asset_maps(prepared);
     input
+        .primary_mut()
         .context_stack
         .push(InputContextDescriptor {
             name: "Gameplay".to_owned(),

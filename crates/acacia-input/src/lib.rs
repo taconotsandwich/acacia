@@ -73,3 +73,9 @@ pub use settings::InputSettings;
 #[cfg(all(test, feature = "action-maps"))]
 #[path = "tests/lib/mod.rs"]
 mod tests;
+
+mod devices;
+#[cfg(feature = "action-maps")]
+pub mod users;
+#[cfg(feature = "action-maps")]
+pub use users::{InputUser, InputUserError};

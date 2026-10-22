@@ -35,31 +35,13 @@ pub fn resolve_control_value(
             }
         },
 
-        "Gamepad" => {
-            let Some(gamepad) = raw_state.gamepads.iter().find(|g| g.connected) else {
-                return ActionValue::default();
-            };
-            match path {
-                "Gamepad/LeftStick" => {
-                    return ActionValue::Vector2(gamepad.stick(crate::GamepadStick::Left, interner))
-                }
-                "Gamepad/RightStick" => {
-                    return ActionValue::Vector2(
-                        gamepad.stick(crate::GamepadStick::Right, interner),
-                    )
-                }
-                _ => {}
-            }
-            let Some(id) = interner.lookup(path) else {
-                return ActionValue::Bool(false);
-            };
-            let axis_value = gamepad.axes.get(&ControlId(id)).copied();
-            if let Some(v) = axis_value {
-                ActionValue::Axis(v)
-            } else {
-                ActionValue::Bool(gamepad.is_held(ControlId(id)))
-            }
-        }
+        "Gamepad" => raw_state
+            .gamepads
+            .iter()
+            .find(|pad| pad.connected)
+            .map_or_else(ActionValue::default, |pad| {
+                resolve_gamepad_control_value(path, pad, interner)
+            }),
 
         "TouchScreen" => {
             let touch = &raw_state.touch;
@@ -111,57 +93,6 @@ pub(super) fn resolve_composite(
     resolve_composite_with(composite, |path| {
         resolve_control_value(path, raw_state, interner)
     })
-}
-
-pub(super) struct ControlValues<'a> {
-    pub raw_state: &'a RawDeviceState,
-    pub interner: &'a ControlPathInterner,
-    pub blocked: &'a crate::hash::HashSet<String>,
-}
-
-impl ControlValues<'_> {
-    pub fn unavailable(&self, source: &super::BindingSource) -> bool {
-        match source {
-            super::BindingSource::Simple { path } => self.path_unavailable(path),
-            super::BindingSource::Composite(CompositeBinding::OneModifier {
-                modifier,
-                binding,
-            }) => self.path_unavailable(modifier) || self.path_unavailable(binding),
-            super::BindingSource::Composite(CompositeBinding::TwoModifier {
-                modifier1,
-                modifier2,
-                binding,
-            }) => {
-                self.path_unavailable(modifier1)
-                    || self.path_unavailable(modifier2)
-                    || self.path_unavailable(binding)
-            }
-            _ => super::blocking::control_paths(source)
-                .iter()
-                .all(|path| self.path_unavailable(path)),
-        }
-    }
-
-    fn path_unavailable(&self, path: &str) -> bool {
-        self.blocked.contains(path)
-            || stick_axes(path)
-                .is_some_and(|axes| axes.iter().all(|axis| self.blocked.contains(*axis)))
-    }
-
-    fn read(&self, path: &str) -> ActionValue {
-        masked_control_value(path, self.blocked, |path| {
-            resolve_control_value(path, self.raw_state, self.interner)
-        })
-    }
-
-    pub fn source(&self, source: &super::BindingSource) -> ActionValue {
-        match source {
-            super::BindingSource::Simple { path } => self.read(path),
-            super::BindingSource::Composite(composite) => {
-                resolve_composite_with(composite, |path| self.read(path))
-            }
-        }
-    }
 }
 
 pub(super) fn resolve_composite_with(
@@ -254,4 +185,25 @@ pub(super) fn masked_control_value(
         }));
     }
     read(path)
+}
+
+pub(super) fn resolve_gamepad_control_value(
+    path: &str,
+    gamepad: &crate::raw::GamepadState,
+    interner: &ControlPathInterner,
+) -> ActionValue {
+    if let Some(axes) = stick_axes(path) {
+        return ActionValue::Vector2(axes.map(|axis| {
+            interner
+                .lookup(axis)
+                .map_or(0.0, |id| gamepad.axis(ControlId(id)))
+        }));
+    }
+    let Some(id) = interner.lookup(path).map(ControlId) else {
+        return ActionValue::Bool(false);
+    };
+    gamepad.axes.get(&id).map_or_else(
+        || ActionValue::Bool(gamepad.is_held(id)),
+        |value| ActionValue::Axis(*value),
+    )
 }

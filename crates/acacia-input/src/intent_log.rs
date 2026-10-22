@@ -1,5 +1,5 @@
 use crate::hash::HashMap;
-use crate::mapping::source::BindingSample;
+use crate::mapping::source::{BindingSample, BindingSourceKey};
 use serde::{Deserialize, Serialize};
 
 use crate::control_path::ActionId;
@@ -106,7 +106,7 @@ struct LiveActionValue {
 }
 
 pub struct IntentLog {
-    passthrough_values: HashMap<ActionId, HashMap<usize, ActionValue>>,
+    passthrough_values: HashMap<ActionId, HashMap<BindingSourceKey, ActionValue>>,
     live_sources: HashMap<ActionId, Vec<BindingSample>>,
     live_values: HashMap<ActionId, LiveActionValue>,
     rings: HashMap<ActionId, IntentRing>,
@@ -283,14 +283,14 @@ impl IntentLog {
     pub(crate) fn take_passthrough_values(
         &mut self,
         action: ActionId,
-    ) -> HashMap<usize, ActionValue> {
+    ) -> HashMap<BindingSourceKey, ActionValue> {
         self.passthrough_values.remove(&action).unwrap_or_default()
     }
 
     pub(crate) fn set_passthrough_values(
         &mut self,
         action: ActionId,
-        values: HashMap<usize, ActionValue>,
+        values: HashMap<BindingSourceKey, ActionValue>,
     ) {
         self.passthrough_values.insert(action, values);
     }

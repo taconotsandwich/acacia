@@ -1,5 +1,5 @@
 fn actuated_count(input: &InputResource) -> usize {
-    serde_json::to_value(input.last_snapshot().unwrap())
+    serde_json::to_value(input.primary().last_snapshot().unwrap())
         .unwrap()
         .get("actuated")
         .and_then(serde_json::Value::as_array)
@@ -20,10 +20,11 @@ fn actuated_reports_every_held_frame_after_the_phase_events() {
             },
         );
         assert_eq!(actuated_count(&input), 1, "held frame {frame}");
-        let phases = &input.last_snapshot().unwrap().actions;
+        let phases = &input.primary().last_snapshot().unwrap().actions;
         assert_eq!(phases.len(), if frame == 0 { 2 } else { 0 });
         assert_eq!(
             input
+                .primary()
                 .intent_log
                 .read_history(action, input.time, 10.0)
                 .len(),
@@ -48,7 +49,7 @@ fn one_frame_tap_has_no_actuated() {
         ],
     );
     assert_eq!(actuated_count(&input), 0);
-    assert_eq!(input.last_snapshot().unwrap().actions.len(), 3);
+    assert_eq!(input.primary().last_snapshot().unwrap().actions.len(), 3);
 }
 
 #[test]
@@ -58,7 +59,7 @@ fn actuated_hold_keeps_the_current_started_phase() {
         &mut input,
         vec![make_event("Keyboard/Space", ActionValue::Bool(true))],
     );
-    let snapshot = serde_json::to_value(input.last_snapshot().unwrap()).unwrap();
+    let snapshot = serde_json::to_value(input.primary().last_snapshot().unwrap()).unwrap();
     let held = snapshot
         .get("actuated")
         .and_then(serde_json::Value::as_array)
@@ -67,6 +68,7 @@ fn actuated_hold_keeps_the_current_started_phase() {
     assert_eq!(held[0]["phase"], "Started");
     let action = input.action_maps.maps["Gameplay"].actions["Click"].action_id;
     assert!(!input
+        .primary()
         .intent_log
         .was_performed_within(action, input.time, 10.0));
 }
@@ -88,6 +90,7 @@ path = "Keyboard/Enter"
     .unwrap();
     let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Gameplay".into(),
@@ -105,13 +108,15 @@ path = "Keyboard/Enter"
             make_event("Keyboard/Enter", ActionValue::Bool(false)),
         ],
     );
-    assert_eq!(input.pending_action_events.len(), 6);
+    assert_eq!(input.primary().pending_action_events.len(), 6);
     let events = input
+        .primary()
         .pending_action_events
         .iter()
         .map(|event| (event.action_id, event.phase))
         .collect::<Vec<_>>();
     let states = input
+        .primary()
         .last_snapshot()
         .unwrap()
         .actions
@@ -134,6 +139,7 @@ path = "Gamepad/LeftStickX"
     .unwrap();
     let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Gameplay".into(),
@@ -157,6 +163,7 @@ path = "Gamepad/LeftStickX"
                 .collect(),
         );
         let actual = input
+            .primary()
             .pending_action_events
             .iter()
             .map(|event| {
@@ -181,6 +188,7 @@ path = "Gamepad/LeftStickX"
     .unwrap();
     let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Gameplay".into(),
@@ -198,6 +206,7 @@ path = "Gamepad/LeftStickX"
     );
     assert_eq!(
         input
+            .primary()
             .pending_action_events
             .iter()
             .map(|event| event.value.as_f32())
@@ -225,6 +234,7 @@ path = "XRController/Marker"
     .unwrap();
     let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Gameplay".into(),
@@ -243,28 +253,29 @@ path = "XRController/Marker"
                 ActionValue::custom(type_id, schema, value.to_le_bytes()),
             )],
         );
-        assert_eq!(input.pending_action_events.len(), count);
+        assert_eq!(input.primary().pending_action_events.len(), count);
         assert_eq!(actuated_count(&input), 0);
         if count == 1 {
-            let frame = input.last_snapshot().unwrap();
+            let frame = input.primary().last_snapshot().unwrap();
             let action = input.action_maps.maps["Gameplay"].actions["Marker"].action_id;
             let mut restored = crate::intent_log::IntentLog::new(16);
             crate::snapshot::inject(frame, &mut restored);
             assert_eq!(
                 restored.current_value(action),
-                input.intent_log.current_value(action)
+                input.primary().intent_log.current_value(action)
             );
             assert!(!restored.is_pressed(action));
         }
     }
     let action = input.action_maps.maps["Gameplay"].actions["Marker"].action_id;
-    let old_value = input.intent_log.current_value(action);
-    let context = input.context_stack.iter().next().unwrap().id;
-    input.context_stack.pop(context).unwrap();
+    let old_value = input.primary().intent_log.current_value(action);
+    let context = input.primary().context_stack.iter().next().unwrap().id;
+    input.primary_mut().context_stack.pop(context).unwrap();
     poll_button_events(&mut input, vec![]);
-    assert!(input.pending_action_events.is_empty());
-    assert_ne!(input.intent_log.current_value(action), old_value);
+    assert!(input.primary().pending_action_events.is_empty());
+    assert_ne!(input.primary().intent_log.current_value(action), old_value);
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Gameplay".into(),
@@ -274,7 +285,7 @@ path = "XRController/Marker"
         })
         .unwrap();
     poll_button_events(&mut input, vec![]);
-    assert_eq!(input.pending_action_events.len(), 1);
+    assert_eq!(input.primary().pending_action_events.len(), 1);
 }
 
 #[test]
@@ -283,14 +294,16 @@ fn passthrough_hold_to_tap_does_not_bypass_accessibility() {
     let map = input.action_maps.maps.get_mut("Gameplay").unwrap();
     let action = map.actions.get_mut("Click").unwrap();
     action.action_type = crate::ActionType::PassThrough;
+    let action_id = action.action_id;
     input
+        .primary_mut()
         .accessibility
-        .set_mode(action.action_id, crate::AccessibilityMode::HoldToTap);
+        .set_mode(action_id, crate::AccessibilityMode::HoldToTap);
     poll_button_events(
         &mut input,
         vec![make_event("Keyboard/Space", ActionValue::Bool(true))],
     );
-    assert!(input.pending_action_events.is_empty());
+    assert!(input.primary().pending_action_events.is_empty());
     assert_eq!(actuated_count(&input), 0);
 }
 
@@ -307,8 +320,8 @@ fn injected_inactive_actuation_is_normalized_away() {
         "frame": 1, "timestamp": 0.125, "actions": [], "actuated": [state],
     }))
     .unwrap();
-    input.inject_frame_input(frame);
+    input.primary_mut().inject_frame_input(frame);
     input.poll_tick(0.125).unwrap();
     assert_eq!(actuated_count(&input), 0);
-    assert!(!input.intent_log.is_pressed(action));
+    assert!(!input.primary().intent_log.is_pressed(action));
 }

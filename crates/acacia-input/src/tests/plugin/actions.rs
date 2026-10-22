@@ -9,10 +9,11 @@ fn action_event_emitted_on_press() {
     );
 
     assert!(
-        !res.pending_action_events.is_empty(),
+        !res.primary().pending_action_events.is_empty(),
         "Should emit at least one ActionEvent on press"
     );
     let evt = res
+        .primary()
         .pending_action_events
         .iter()
         .find(|e| e.action_id == jump_id)
@@ -27,26 +28,26 @@ fn resolve_current_raw_state_resolves_virtual_raw_actions() {
     let mut res = setup_action_event_resource();
     let jump_id = res.action_maps.action_id("Gameplay/Jump").unwrap();
 
-    res.raw_state.begin_frame();
-    process_raw_event(
-        &make_event("Keyboard/Space", ActionValue::Bool(true)),
-        &mut res.raw_state,
-        &mut res.interner,
-    );
+    res.drive_keyboard_held(&["Space"]);
     res.resolve_current_raw_state(1.0 / 60.0);
 
-    assert!(res.intent_log.is_pressed(jump_id));
-    assert!(res.intent_log.was_pressed_this_frame(jump_id, res.frame));
-    assert!(res.pending_action_events.iter().any(
+    assert!(res.primary().intent_log.is_pressed(jump_id));
+    assert!(res
+        .primary()
+        .intent_log
+        .was_pressed_this_frame(jump_id, res.frame));
+    assert!(res.primary().pending_action_events.iter().any(
         |event| event.action_id == jump_id && event.phase == crate::types::ActionPhase::Started
     ));
 
     res.raw_state.begin_frame();
     res.resolve_current_raw_state(1.0 / 60.0);
 
-    assert!(res.intent_log.is_pressed(jump_id));
+    assert!(res.primary().intent_log.is_pressed(jump_id));
     assert!(
-        !res.intent_log.was_pressed_this_frame(jump_id, res.frame),
+        !res.primary()
+            .intent_log
+            .was_pressed_this_frame(jump_id, res.frame),
         "holding a virtual key must not repeat a Started edge"
     );
 }
@@ -69,6 +70,7 @@ fn action_event_emitted_on_release() {
     );
 
     let evt = res
+        .primary()
         .pending_action_events
         .iter()
         .find(|e| e.action_id == jump_id)
@@ -85,11 +87,17 @@ fn held_action_does_not_repeat_performed() {
         &mut res,
         vec![make_event("Keyboard/Space", ActionValue::Bool(true))],
     );
-    assert!(res.intent_log.was_performed_this_frame(jump_id, res.frame));
+    assert!(res
+        .primary()
+        .intent_log
+        .was_performed_this_frame(jump_id, res.frame));
     tick_resource(&mut res, vec![]);
-    assert!(res.pending_action_events.is_empty());
-    assert!(!res.intent_log.was_performed_this_frame(jump_id, res.frame));
-    assert!(res.intent_log.is_pressed(jump_id));
+    assert!(res.primary().pending_action_events.is_empty());
+    assert!(!res
+        .primary()
+        .intent_log
+        .was_performed_this_frame(jump_id, res.frame));
+    assert!(res.primary().intent_log.is_pressed(jump_id));
 }
 
 #[test]
@@ -99,7 +107,7 @@ fn action_events_empty_on_idle_frame() {
     tick_resource(&mut res, vec![]);
 
     assert!(
-        res.pending_action_events.is_empty(),
+        res.primary().pending_action_events.is_empty(),
         "No ActionEvents should be emitted on an idle frame with no input"
     );
 }
@@ -114,18 +122,18 @@ fn action_events_cleared_between_frames() {
         vec![make_event("Keyboard/Space", ActionValue::Bool(true))],
     );
     assert!(
-        !res.pending_action_events.is_empty(),
+        !res.primary().pending_action_events.is_empty(),
         "Should have events after press"
     );
 
     tick_resource(&mut res, vec![]);
-    assert!(res.pending_action_events.is_empty());
+    assert!(res.primary().pending_action_events.is_empty());
 }
 
 #[test]
 fn pending_action_events_initialized_empty() {
     let res = InputResource::new();
-    assert!(res.pending_action_events.is_empty());
+    assert!(res.primary().pending_action_events.is_empty());
 
     let toml_str = r#"
 
@@ -139,7 +147,7 @@ path = "Keyboard/Space"
 "#;
     let config = crate::config::InputConfig::from_asset_toml(toml_str).unwrap();
     let res2 = crate::tests::resource_from_asset(&config).unwrap();
-    assert!(res2.pending_action_events.is_empty());
+    assert!(res2.primary().pending_action_events.is_empty());
 }
 
 #[test]
@@ -190,19 +198,20 @@ fn rebind_wired_into_poll_tick() {
         value: ActionValue::Bool(true),
     });
     res.set_provider(Box::new(mock));
-    res.rebind.start(
+    let rebind_time = res.time;
+    res.primary_mut().rebind.start(
         crate::rebind::RebindRequest {
             action_id: ActionId(1),
             expected_type: crate::types::ControlBindingKind::Button,
             cancel_path: None,
             timeout_secs: 5.0,
         },
-        res.time,
+        rebind_time,
     );
     res.poll_tick(1.0 / 60.0)
         .expect("valid rebind input should poll");
     assert_eq!(
-        res.last_rebind_status,
+        res.primary().last_rebind_status,
         Some(crate::rebind::RebindStatus::Completed {
             path: "Keyboard/Space".to_string(),
         })

@@ -3,6 +3,7 @@ use crate::hash::{HashMap, HashSet};
 use crate::control_path::{ControlId, DeviceId};
 use crate::types::{GamepadModel, GamepadStick};
 
+#[derive(Clone)]
 pub struct GamepadState {
     pub device_id: DeviceId,
     pub name: String,

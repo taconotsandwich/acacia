@@ -18,12 +18,15 @@ fn project_default_is_reevaluated_until_the_first_device_press() {
         project_scheme_devices(&["Gamepad"]),
     )));
     input.poll_tick(0.125).unwrap();
-    assert_eq!(input.active_scheme.as_deref(), Some("Gamepad"));
+    assert_eq!(input.primary().active_scheme.as_deref(), Some("Gamepad"));
     input.set_provider(Box::new(crate::provider::MockProvider::with_devices(
         project_scheme_devices(&["Gamepad", "Keyboard", "Mouse"]),
     )));
     input.poll_tick(0.125).unwrap();
-    assert_eq!(input.active_scheme.as_deref(), Some("KeyboardMouse"));
+    assert_eq!(
+        input.primary().active_scheme.as_deref(),
+        Some("KeyboardMouse")
+    );
     let mut provider = crate::provider::MockProvider::with_devices(project_scheme_devices(&[
         "Gamepad", "Keyboard", "Mouse",
     ]));
@@ -34,16 +37,19 @@ fn project_default_is_reevaluated_until_the_first_device_press() {
     });
     input.set_provider(Box::new(provider));
     input.poll_tick(0.125).unwrap();
-    assert_eq!(input.active_scheme.as_deref(), Some("Gamepad"));
+    assert_eq!(input.primary().active_scheme.as_deref(), Some("Gamepad"));
     input.poll_tick(0.125).unwrap();
-    assert_eq!(input.active_scheme.as_deref(), Some("Gamepad"));
+    assert_eq!(input.primary().active_scheme.as_deref(), Some("Gamepad"));
 }
 
 #[test]
 fn touch_began_selects_the_declared_touch_scheme() {
     let mut input = scheme_resource();
     input.poll_tick(0.125).unwrap();
-    assert_eq!(input.active_scheme.as_deref(), Some("KeyboardMouse"));
+    assert_eq!(
+        input.primary().active_scheme.as_deref(),
+        Some("KeyboardMouse")
+    );
     let mut provider = crate::provider::MockProvider::with_devices(project_scheme_devices(&[
         "Keyboard",
         "Mouse",
@@ -56,13 +62,15 @@ fn touch_began_selects_the_declared_touch_scheme() {
     });
     input.set_provider(Box::new(provider));
     input.poll_tick(0.125).unwrap();
-    assert_eq!(input.active_scheme.as_deref(), Some("Touch"));
+    assert_eq!(input.primary().active_scheme.as_deref(), Some("Touch"));
 }
 
 #[test]
 fn analog_input_can_select_the_last_used_device_after_a_press() {
     let mut input = scheme_resource();
-    input.set_scheme("KeyboardMouse").unwrap();
+    input
+        .set_scheme(input.primary_user(), "KeyboardMouse")
+        .unwrap();
     let mut provider = crate::provider::MockProvider::with_devices(project_scheme_devices(&[
         "Gamepad", "Keyboard", "Mouse",
     ]));
@@ -73,5 +81,5 @@ fn analog_input_can_select_the_last_used_device_after_a_press() {
     });
     input.set_provider(Box::new(provider));
     input.poll_tick(0.125).unwrap();
-    assert_eq!(input.active_scheme.as_deref(), Some("Gamepad"));
+    assert_eq!(input.primary().active_scheme.as_deref(), Some("Gamepad"));
 }

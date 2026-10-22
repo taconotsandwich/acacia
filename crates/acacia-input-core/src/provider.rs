@@ -3,6 +3,7 @@ use crate::raw::TextInputEvent;
 use crate::types::{ActionValue, ActionValueType, ControlBindingKind, GamepadModel};
 use acacia_ecs::Resource;
 
+#[derive(Clone)]
 pub struct RawInputEvent {
     pub device_id: DeviceId,
     pub control_path: String,

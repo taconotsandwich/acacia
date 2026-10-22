@@ -235,6 +235,7 @@ fn phase_transition_zero_to_nonzero_is_started() {
 
     resolve_bindings(
         &map_set,
+        None,
         &["gameplay"],
         &raw,
         &interner,
@@ -294,6 +295,7 @@ fn phase_transition_nonzero_to_nonzero_keeps_live_value_without_a_phase() {
 
     resolve_bindings(
         &map_set,
+        None,
         &["gameplay"],
         &raw,
         &interner,
@@ -353,6 +355,7 @@ fn phase_transition_nonzero_to_zero_is_canceled() {
 
     resolve_bindings(
         &map_set,
+        None,
         &["gameplay"],
         &raw,
         &interner,

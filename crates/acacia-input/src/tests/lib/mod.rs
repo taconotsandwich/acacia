@@ -58,7 +58,7 @@ fn prepared_apply_merges_top_level_provider_fields_into_input_config() {
     settings.prepare_apply(&world).unwrap()(&mut world);
     let input = world.resource::<plugin::InputResource>();
     assert_eq!(
-        input.action_maps.active_scheme.as_deref(),
+        input.primary().active_scheme.as_deref(),
         Some("KeyboardMouse")
     );
     assert!(input.action_maps.maps.is_empty());

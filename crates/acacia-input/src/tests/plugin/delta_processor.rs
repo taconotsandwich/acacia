@@ -12,6 +12,7 @@ processors = ["ScaleByDeltaTime"]
     .unwrap();
     let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Gameplay".into(),
@@ -27,7 +28,7 @@ processors = ["ScaleByDeltaTime"]
         input.set_provider(Box::new(provider));
         input.poll_tick(delta).unwrap();
         assert_eq!(
-            input.intent_log.current_value(action),
+            input.primary().intent_log.current_value(action),
             ActionValue::Vector2(expected)
         );
     }
@@ -49,6 +50,7 @@ processors = ["ScaleByDeltaTime"]
     .unwrap();
     let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Gameplay".into(),
@@ -64,6 +66,7 @@ processors = ["ScaleByDeltaTime"]
     input.set_provider(Box::new(provider));
     input.poll_tick(0.125).unwrap();
     let performed = input
+        .primary()
         .pending_action_events
         .iter()
         .find(|event| event.phase == ActionPhase::Performed)
@@ -85,6 +88,7 @@ processors = ["ScaleByDeltaTime"]
     .unwrap();
     let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Gameplay".into(),
@@ -97,9 +101,9 @@ processors = ["ScaleByDeltaTime"]
     provider.enqueue(make_event("Mouse/Delta", ActionValue::Vector2([8.0, 4.0])));
     input.set_provider(Box::new(provider));
     input.poll_tick(0.125).unwrap();
-    assert_eq!(input.pending_action_events.len(), 1);
+    assert_eq!(input.primary().pending_action_events.len(), 1);
     assert_eq!(
-        input.pending_action_events[0].value,
+        input.primary().pending_action_events[0].value,
         ActionValue::Vector2([1.0, 0.5])
     );
 }
@@ -118,6 +122,7 @@ processors = ["ScaleByDeltaTime"]
     .unwrap();
     let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Gameplay".into(),
@@ -128,6 +133,7 @@ processors = ["ScaleByDeltaTime"]
         .unwrap();
     let action = input.action_maps.maps["Gameplay"].actions["Move"].action_id;
     input
+        .primary_mut()
         .accessibility
         .set_mode(action, crate::AccessibilityMode::Toggle);
     let mut provider = MockProvider::with_keyboard_and_mouse();
@@ -135,13 +141,13 @@ processors = ["ScaleByDeltaTime"]
     input.set_provider(Box::new(provider));
     input.poll_tick(0.125).unwrap();
     assert_eq!(
-        input.intent_log.current_value(action),
+        input.primary().intent_log.current_value(action),
         ActionValue::Vector2([1.0, 0.5])
     );
     input.poll_tick(0.5).unwrap();
     assert_eq!(
-        input.intent_log.current_value(action),
+        input.primary().intent_log.current_value(action),
         ActionValue::Vector2([1.0, 0.5])
     );
-    assert!(input.intent_log.is_pressed(action));
+    assert!(input.primary().intent_log.is_pressed(action));
 }

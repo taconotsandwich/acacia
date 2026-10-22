@@ -71,13 +71,13 @@ public static class Input
             fixed (byte* mapPtr = mapBytes)
             {
                 uint id = NativeMethods.acacia_input_push_context(
-                    (IntPtr)namePtr, nameBytes.Length,
+                    0, (IntPtr)namePtr, nameBytes.Length,
                     options.Priority,
                     (IntPtr)mapPtr, mapBytes.Length,
                     (byte)options.Blocking);
                 if (id == uint.MaxValue)
                     throw new InvalidOperationException(NativeErrors.Describe("Input context push failed"));
-                return new InputContext(id);
+                return new InputContext(0, id);
             }
         }
     }
@@ -91,7 +91,7 @@ public static class Input
         {
             fixed (byte* ptr = bytes)
             {
-                StatusCode status = NativeMethods.acacia_input_set_scheme((IntPtr)ptr, bytes.Length);
+                StatusCode status = NativeMethods.acacia_input_set_scheme(0, (IntPtr)ptr, bytes.Length);
                 if (status != StatusCode.Ok)
                     throw new InvalidOperationException(NativeErrors.Describe("Input scheme change failed", status));
             }
@@ -134,8 +134,8 @@ public static class Input
         if (id != 0)
         {
             InputValueKind actualKind = ReadActionValueKind(id);
-            ulong actualTypeId = NativeMethods.acacia_input_action_value_type_id(id);
-            ulong actualSchemaHash = NativeMethods.acacia_input_action_value_schema_hash(id);
+            ulong actualTypeId = NativeMethods.acacia_input_action_value_type_id(0, id);
+            ulong actualSchemaHash = NativeMethods.acacia_input_action_value_schema_hash(0, id);
             ValidateActionType(
                 path,
                 expectedKind,
@@ -169,13 +169,13 @@ public static class Input
         byte[] bytes = InputGuards.StrictUtf8.GetBytes(path);
         fixed (byte* ptr = bytes)
         {
-            return NativeMethods.acacia_input_find_action((IntPtr)ptr, bytes.Length);
+            return NativeMethods.acacia_input_find_action(0, (IntPtr)ptr, bytes.Length);
         }
     }
 
     private static unsafe string ReadActiveScheme()
     {
-        int len = NativeMethods.acacia_input_active_scheme(IntPtr.Zero, 0);
+        int len = NativeMethods.acacia_input_active_scheme(0, IntPtr.Zero, 0);
         if (len < 0)
             throw new InvalidOperationException("Input active scheme read failed.");
         if (len == 0)
@@ -184,7 +184,7 @@ public static class Input
         byte[] bytes = new byte[len];
         fixed (byte* ptr = bytes)
         {
-            int required = NativeMethods.acacia_input_active_scheme((IntPtr)ptr, bytes.Length);
+            int required = NativeMethods.acacia_input_active_scheme(0, (IntPtr)ptr, bytes.Length);
             if (required != bytes.Length)
                 throw new InvalidOperationException("Input active scheme read failed.");
         }
@@ -193,7 +193,7 @@ public static class Input
 
     private static InputValueKind ReadActionValueKind(ulong actionId)
     {
-        byte value = NativeMethods.acacia_input_action_value_kind(actionId);
+        byte value = NativeMethods.acacia_input_action_value_kind(0, actionId);
         return ToInputValueKindStrict(value);
     }
 

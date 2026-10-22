@@ -1,5 +1,5 @@
 use super::blocking::MapResolution;
-use super::control::ControlValues;
+use super::candidates::{BindingInput, ControlValues, DeviceView};
 use super::source::{capture_source, evaluate_sources};
 use super::*;
 use crate::accessibility::AccessibilityState;
@@ -25,6 +25,7 @@ fn record_intent(intent: ActionIntent, intent_log: &mut IntentLog, events: &mut 
 #[allow(clippy::too_many_arguments)]
 pub fn resolve_bindings(
     action_maps: &ActionMapSet,
+    active_scheme: Option<&str>,
     active_map_names: &[&str],
     raw_state: &RawDeviceState,
     interner: &ControlPathInterner,
@@ -40,7 +41,9 @@ pub fn resolve_bindings(
     let blocked = HashSet::default();
     resolve_bindings_impl(
         action_maps,
+        active_scheme,
         active_map_names.iter().map(|name| (*name, &blocked)),
+        None,
         raw_state,
         interner,
         intent_log,
@@ -58,6 +61,8 @@ pub fn resolve_bindings(
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn resolve_bindings_for_maps(
     action_maps: &ActionMapSet,
+    active_scheme: Option<&str>,
+    device_views: &[DeviceView<'_>],
     maps: &[MapResolution],
     raw_state: &RawDeviceState,
     interner: &ControlPathInterner,
@@ -73,8 +78,10 @@ pub(crate) fn resolve_bindings_for_maps(
 ) {
     resolve_bindings_impl(
         action_maps,
+        active_scheme,
         maps.iter()
             .map(|map| (map.name.as_str(), &map.blocked_controls)),
+        Some(device_views),
         raw_state,
         interner,
         intent_log,
@@ -92,7 +99,9 @@ pub(crate) fn resolve_bindings_for_maps(
 #[allow(clippy::too_many_arguments)]
 fn resolve_bindings_impl<'a>(
     action_maps: &ActionMapSet,
+    active_scheme: Option<&str>,
     active_map_names: impl IntoIterator<Item = (&'a str, &'a HashSet<String>)>,
+    device_views: Option<&[DeviceView<'_>]>,
     raw_state: &RawDeviceState,
     interner: &ControlPathInterner,
     intent_log: &mut IntentLog,
@@ -105,11 +114,12 @@ fn resolve_bindings_impl<'a>(
     dt: f64,
     transitions_only: bool,
 ) {
-    let active_scheme = action_maps.active_scheme.as_deref().unwrap_or("");
+    let scheme = active_scheme.unwrap_or("");
 
     for (map_name, blocked_controls) in active_map_names {
         let controls = ControlValues {
             raw_state,
+            devices: device_views,
             interner,
             blocked: blocked_controls,
         };
@@ -134,7 +144,7 @@ fn resolve_bindings_impl<'a>(
 
             let mut matching_bindings: Vec<&Binding> = binding_list
                 .iter()
-                .filter(|b| b.scheme.is_empty() || b.scheme == active_scheme)
+                .filter(|b| b.scheme.is_empty() || b.scheme == scheme)
                 .collect();
 
             matching_bindings
@@ -168,7 +178,13 @@ fn resolve_bindings_impl<'a>(
 
             let now_active = is_active(&processed);
             let sources = intent_log.binding_samples(action_id);
-            let source_value = evaluate_sources(action_maps, binding_list, &sources, &controls);
+            let source_value = evaluate_sources(
+                action_maps,
+                active_scheme,
+                binding_list,
+                &sources,
+                &controls,
+            );
             let mode = accessibility.get_mode(action_id);
             let stateful = interaction_states.contains_key(&action_id)
                 || matches!(
@@ -206,6 +222,7 @@ fn resolve_bindings_impl<'a>(
             if action_def.action_type == ActionType::PassThrough {
                 resolve_passthrough(
                     action_maps,
+                    active_scheme,
                     action_id,
                     &action_def.value_type,
                     &matching_bindings,
@@ -234,8 +251,9 @@ fn resolve_bindings_impl<'a>(
                 // an extra held/interaction event.
                 continue;
             }
-            let winning_interaction =
-                winning_binding.and_then(|binding| binding.interaction.as_ref());
+            let winning_interaction = winning_binding
+                .as_ref()
+                .and_then(|(binding, _)| binding.interaction.as_ref());
             let (phase, perform_on_start) = if let Some(descriptor) = winning_interaction {
                 let entry = interaction_states
                     .entry(action_id)
@@ -296,15 +314,13 @@ fn resolve_bindings_impl<'a>(
                 intent_log.clear_binding_samples(action_id);
             }
             if actuated && now_active {
-                if let Some((index, binding)) =
-                    binding_list.iter().enumerate().find(|(_, binding)| {
-                        winning_binding.is_some_and(|winner| std::ptr::eq(*binding, winner))
-                    })
-                {
-                    intent_log.set_binding_samples(
-                        action_id,
-                        vec![capture_source(index, binding, &controls, dt)],
-                    );
+                if let Some((winner, input)) = &winning_binding {
+                    let index = binding_list
+                        .iter()
+                        .position(|binding| std::ptr::eq(binding, *winner))
+                        .expect("winning binding belongs to the action");
+                    intent_log
+                        .set_binding_samples(action_id, vec![capture_source(index, input, dt)]);
                 }
             }
 
@@ -316,6 +332,7 @@ fn resolve_bindings_impl<'a>(
 #[allow(clippy::too_many_arguments)]
 fn resolve_passthrough(
     action_maps: &ActionMapSet,
+    active_scheme: Option<&str>,
     action_id: ActionId,
     value_type: &ActionValueType,
     bindings: &[&Binding],
@@ -334,49 +351,54 @@ fn resolve_passthrough(
     let mut sources = Vec::new();
     let mut live_value = ActionValue::None;
     for binding in bindings {
-        let raw_value = controls.source(&binding.source);
-        let processed = action_maps.normalize_action_value(apply_chain(
-            &binding.processors,
-            raw_value,
-            frame_delta,
-        ));
-        if !action_maps.validate_action_value(value_type, &processed) {
-            continue;
-        }
-        let now_active = is_active(&processed);
-        if (now_active && !is_active(&live_value))
-            || (now_active == is_active(&live_value)
-                && processed.as_f32().abs() > live_value.as_f32().abs())
-            || matches!(live_value, ActionValue::None)
-        {
-            live_value = processed.clone();
-        }
         let index = all_bindings
             .iter()
             .position(|candidate| std::ptr::eq(candidate, *binding))
             .expect("matching bindings belong to the action");
-        let changed = previous_values.get(&index).map_or_else(
-            || processed != neutral_value(&processed),
-            |before| *before != processed,
-        );
-        current_values.insert(index, processed.clone());
-        if changed {
-            let intent = ActionIntent {
-                action_id,
-                phase: ActionPhase::Performed,
-                value: processed,
-                timestamp: current_time,
-                frame: current_frame,
-            };
-            for transformed in accessibility.transform(intent, current_time) {
-                record_intent(transformed, intent_log, pending_action_events);
+        for input in controls.inputs(&binding.source) {
+            let processed = action_maps.normalize_action_value(apply_chain(
+                &binding.processors,
+                action_maps.normalize_action_value(input.source(&binding.source)),
+                frame_delta,
+            ));
+            if !action_maps.validate_action_value(value_type, &processed) {
+                continue;
+            }
+            let now_active = is_active(&processed);
+            if preferred_value(&processed, &live_value) || matches!(live_value, ActionValue::None) {
+                live_value = processed.clone();
+            }
+            let sample = capture_source(index, &input, frame_delta);
+            let key = sample.key();
+            let changed = previous_values.get(&key).map_or_else(
+                || processed != neutral_value(&processed),
+                |before| *before != processed,
+            );
+            current_values.insert(key, processed.clone());
+            if changed {
+                let intent = ActionIntent {
+                    action_id,
+                    phase: ActionPhase::Performed,
+                    value: processed,
+                    timestamp: current_time,
+                    frame: current_frame,
+                };
+                for transformed in accessibility.transform(intent, current_time) {
+                    record_intent(transformed, intent_log, pending_action_events);
+                }
+            }
+            if now_active {
+                sources.push(sample);
             }
         }
-        if now_active {
-            sources.push(capture_source(index, binding, controls, frame_delta));
-        }
     }
-    let retained = evaluate_sources(action_maps, all_bindings, &previous, controls);
+    let retained = evaluate_sources(
+        action_maps,
+        active_scheme,
+        all_bindings,
+        &previous,
+        controls,
+    );
     let (live_value, actuated) = live_action_value(
         action_id,
         &live_value,
@@ -390,27 +412,32 @@ fn resolve_passthrough(
     intent_log.set_passthrough_values(action_id, current_values);
 }
 
+fn preferred_value(candidate: &ActionValue, current: &ActionValue) -> bool {
+    (is_active(candidate) && !is_active(current))
+        || (is_active(candidate) == is_active(current)
+            && candidate.as_f32().abs() > current.as_f32().abs())
+}
+
 fn resolve_best_binding_with_interaction<'a>(
     action_maps: &ActionMapSet,
     bindings: &[&'a Binding],
     controls: &ControlValues<'_>,
     frame_delta: f64,
-) -> (ActionValue, Option<&'a Binding>) {
-    let mut best: Option<(ActionValue, Option<&Binding>)> = None;
+) -> (ActionValue, Option<(&'a Binding, BindingInput)>) {
+    let mut best: Option<(ActionValue, Option<(&Binding, BindingInput)>)> = None;
     for binding in bindings {
-        let raw = controls.source(&binding.source);
-        let processed = action_maps.normalize_action_value(apply_chain(
-            &binding.processors,
-            action_maps.normalize_action_value(raw),
-            frame_delta,
-        ));
-        let replace = best.as_ref().is_none_or(|(value, _)| {
-            (is_active(&processed) && !is_active(value))
-                || (is_active(&processed) == is_active(value)
-                    && processed.as_f32().abs() > value.as_f32().abs())
-        });
-        if replace {
-            best = Some((processed, Some(*binding)));
+        for input in controls.inputs(&binding.source) {
+            let processed = action_maps.normalize_action_value(apply_chain(
+                &binding.processors,
+                action_maps.normalize_action_value(input.source(&binding.source)),
+                frame_delta,
+            ));
+            if best
+                .as_ref()
+                .is_none_or(|(value, _)| preferred_value(&processed, value))
+            {
+                best = Some((processed, Some((*binding, input))));
+            }
         }
     }
     best.unwrap_or_default()

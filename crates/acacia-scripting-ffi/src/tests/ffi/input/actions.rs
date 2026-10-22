@@ -1,20 +1,20 @@
 #[test]
 fn find_action_null_ptr_returns_zero() {
-    let id = unsafe { acacia_input_find_action(std::ptr::null(), 5) };
+    let id = unsafe { acacia_input_find_action(0, std::ptr::null(), 5) };
     assert_eq!(id, 0);
 }
 
 #[test]
 fn find_action_negative_len_returns_zero() {
     let name = b"Jump";
-    let id = unsafe { acacia_input_find_action(name.as_ptr(), -1) };
+    let id = unsafe { acacia_input_find_action(0, name.as_ptr(), -1) };
     assert_eq!(id, 0);
 }
 
 #[test]
 fn find_action_invalid_utf8_returns_zero() {
     let bad = [0xFF, 0xFE];
-    let id = unsafe { acacia_input_find_action(bad.as_ptr(), bad.len() as i32) };
+    let id = unsafe { acacia_input_find_action(0, bad.as_ptr(), bad.len() as i32) };
     assert_eq!(id, 0);
 }
 
@@ -22,7 +22,7 @@ fn find_action_invalid_utf8_returns_zero() {
 fn find_action_no_world_returns_zero() {
     clear_world_ptr();
     let name = b"Test/Jump";
-    let id = unsafe { acacia_input_find_action(name.as_ptr(), name.len() as i32) };
+    let id = unsafe { acacia_input_find_action(0, name.as_ptr(), name.len() as i32) };
     assert_eq!(id, 0);
 }
 
@@ -31,7 +31,7 @@ fn find_action_with_world_finds_interned_action() {
     let (mut world, expected_id) = setup_world_with_action("Jump");
     set_world_ptr(&mut world as *mut World);
     let name = b"Test/Jump";
-    let id = unsafe { acacia_input_find_action(name.as_ptr(), name.len() as i32) };
+    let id = unsafe { acacia_input_find_action(0, name.as_ptr(), name.len() as i32) };
     assert_eq!(id, expected_id);
     clear_world_ptr();
 }
@@ -41,7 +41,7 @@ fn find_action_unknown_name_returns_zero() {
     let mut world = setup_world_with_input();
     set_world_ptr(&mut world as *mut World);
     let name = b"Unknown/Action";
-    let id = unsafe { acacia_input_find_action(name.as_ptr(), name.len() as i32) };
+    let id = unsafe { acacia_input_find_action(0, name.as_ptr(), name.len() as i32) };
     assert_eq!(id, 0);
     clear_world_ptr();
 }
@@ -49,36 +49,36 @@ fn find_action_unknown_name_returns_zero() {
 #[test]
 fn action_value_kind_no_world_returns_none() {
     clear_world_ptr();
-    assert_eq!(acacia_input_action_value_kind(1), 0);
+    assert_eq!(acacia_input_action_value_kind(0, 1), 0);
 }
 
 #[test]
 fn action_value_kind_reports_declared_type() {
     let (mut world, jump_id) = setup_world_with_typed_action("Jump", "Button");
     set_world_ptr(&mut world as *mut World);
-    assert_eq!(acacia_input_action_value_kind(jump_id), 1);
+    assert_eq!(acacia_input_action_value_kind(0, jump_id), 1);
     clear_world_ptr();
 
     let (mut world, aim_id) = setup_world_with_typed_action("Aim", "Axis");
     set_world_ptr(&mut world as *mut World);
-    assert_eq!(acacia_input_action_value_kind(aim_id), 2);
+    assert_eq!(acacia_input_action_value_kind(0, aim_id), 2);
     clear_world_ptr();
 
     let (mut world, move_id) = setup_world_with_typed_action("Move", "Vector2");
     set_world_ptr(&mut world as *mut World);
-    assert_eq!(acacia_input_action_value_kind(move_id), 3);
+    assert_eq!(acacia_input_action_value_kind(0, move_id), 3);
     clear_world_ptr();
 
     let (mut world, pose_id) =
         setup_world_with_typed_value_action("HandPose", "PassThrough", Some("Pose"));
     set_world_ptr(&mut world as *mut World);
-    assert_eq!(acacia_input_action_value_kind(pose_id), 6);
+    assert_eq!(acacia_input_action_value_kind(0, pose_id), 6);
     clear_world_ptr();
 
     let (mut world, custom_id) =
         setup_world_with_typed_value_action("HandJoint", "PassThrough", Some("HandJoint"));
     set_world_ptr(&mut world as *mut World);
-    assert_eq!(acacia_input_action_value_kind(custom_id), 255);
+    assert_eq!(acacia_input_action_value_kind(0, custom_id), 255);
     clear_world_ptr();
 }
 
@@ -89,7 +89,7 @@ fn action_value_type_id_reports_custom_hash() {
     set_world_ptr(&mut world as *mut World);
 
     assert_eq!(
-        acacia_input_action_value_type_id(custom_id),
+        acacia_input_action_value_type_id(0, custom_id),
         acacia_input::custom_value_type_id("HandJoint")
     );
 
@@ -101,14 +101,14 @@ fn action_value_type_id_reports_custom_hash() {
 #[test]
 fn is_pressed_no_world_returns_false() {
     clear_world_ptr();
-    assert_eq!(acacia_input_is_pressed(1), FfiBool::FALSE);
+    assert_eq!(acacia_input_is_pressed(0, 1), FfiBool::FALSE);
 }
 
 #[test]
 fn is_pressed_with_world_no_intents_returns_false() {
     let mut world = setup_world_with_input();
     set_world_ptr(&mut world as *mut World);
-    assert_eq!(acacia_input_is_pressed(1), FfiBool::FALSE);
+    assert_eq!(acacia_input_is_pressed(0, 1), FfiBool::FALSE);
     clear_world_ptr();
 }
 
@@ -117,36 +117,39 @@ fn is_pressed_with_intent() {
     let (mut world, action_id) = setup_world_with_action("Jump");
     {
         let input = world.resource_mut::<InputResource>();
-        input.intent_log.push(acacia_input::ActionIntent {
-            action_id: ActionId(action_id),
-            phase: ActionPhase::Started,
-            value: ActionValue::Bool(true),
-            timestamp: 0.1,
-            frame: 1,
-        });
+        input
+            .primary_mut()
+            .intent_log
+            .push(acacia_input::ActionIntent {
+                action_id: ActionId(action_id),
+                phase: ActionPhase::Started,
+                value: ActionValue::Bool(true),
+                timestamp: 0.1,
+                frame: 1,
+            });
     }
     set_world_ptr(&mut world as *mut World);
-    assert_eq!(acacia_input_is_pressed(action_id), FfiBool::TRUE);
+    assert_eq!(acacia_input_is_pressed(0, action_id), FfiBool::TRUE);
     clear_world_ptr();
 }
 
 #[test]
 fn was_pressed_no_world_returns_false() {
     clear_world_ptr();
-    assert_eq!(acacia_input_was_pressed(1), FfiBool::FALSE);
+    assert_eq!(acacia_input_was_pressed(0, 1), FfiBool::FALSE);
 }
 
 #[test]
 fn was_released_no_world_returns_false() {
     clear_world_ptr();
-    assert_eq!(acacia_input_was_released(1), FfiBool::FALSE);
+    assert_eq!(acacia_input_was_released(0, 1), FfiBool::FALSE);
 }
 
 // --- get_value ---
 
 #[test]
 fn get_value_null_returns_invalid_argument() {
-    let status = unsafe { acacia_input_get_value(1, std::ptr::null_mut()) };
+    let status = unsafe { acacia_input_get_value(0, 1, std::ptr::null_mut()) };
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
@@ -154,8 +157,8 @@ fn get_value_null_returns_invalid_argument() {
 fn get_value_no_world_writes_zero() {
     clear_world_ptr();
     let mut value: f32 = 999.0;
-    let status = unsafe { acacia_input_get_value(1, &mut value as *mut f32) };
-    assert_eq!(status, StatusCode::Ok);
+    let status = unsafe { acacia_input_get_value(0, 1, &mut value as *mut f32) };
+    assert_eq!(status, StatusCode::InternalError);
     assert_eq!(value, 0.0);
 }
 
@@ -164,17 +167,20 @@ fn get_value_with_axis_intent() {
     let (mut world, action_id) = setup_world_with_action("Aim");
     {
         let input = world.resource_mut::<InputResource>();
-        input.intent_log.push(acacia_input::ActionIntent {
-            action_id: ActionId(action_id),
-            phase: ActionPhase::Performed,
-            value: ActionValue::Axis(0.75),
-            timestamp: 0.1,
-            frame: 1,
-        });
+        input
+            .primary_mut()
+            .intent_log
+            .push(acacia_input::ActionIntent {
+                action_id: ActionId(action_id),
+                phase: ActionPhase::Performed,
+                value: ActionValue::Axis(0.75),
+                timestamp: 0.1,
+                frame: 1,
+            });
     }
     set_world_ptr(&mut world as *mut World);
     let mut value: f32 = 0.0;
-    let status = unsafe { acacia_input_get_value(action_id, &mut value as *mut f32) };
+    let status = unsafe { acacia_input_get_value(0, action_id, &mut value as *mut f32) };
     assert_eq!(status, StatusCode::Ok);
     assert!((value - 0.75).abs() < 1e-6);
     clear_world_ptr();
@@ -185,7 +191,7 @@ fn get_value_with_axis_intent() {
 #[test]
 fn get_value_bool_no_world_returns_false() {
     clear_world_ptr();
-    let result = unsafe { acacia_input_get_value_bool(1) };
+    let result = acacia_input_get_value_bool(0, 1);
     assert_eq!(result, FfiBool::FALSE);
 }
 
@@ -193,7 +199,7 @@ fn get_value_bool_no_world_returns_false() {
 
 #[test]
 fn get_value_vec2_null_returns_invalid_argument() {
-    let status = unsafe { acacia_input_get_value_vec2(1, std::ptr::null_mut()) };
+    let status = unsafe { acacia_input_get_value_vec2(0, 1, std::ptr::null_mut()) };
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
@@ -201,15 +207,15 @@ fn get_value_vec2_null_returns_invalid_argument() {
 fn get_value_vec2_no_world_writes_zero() {
     clear_world_ptr();
     let mut v = FfiVec2 { x: 99.0, y: 99.0 };
-    let status = unsafe { acacia_input_get_value_vec2(1, &mut v as *mut FfiVec2) };
-    assert_eq!(status, StatusCode::Ok);
+    let status = unsafe { acacia_input_get_value_vec2(0, 1, &mut v as *mut FfiVec2) };
+    assert_eq!(status, StatusCode::InternalError);
     assert_eq!(v.x, 0.0);
     assert_eq!(v.y, 0.0);
 }
 
 #[test]
 fn get_value_tagged_null_returns_invalid_argument() {
-    let status = unsafe { acacia_input_get_value_tagged(1, std::ptr::null_mut()) };
+    let status = unsafe { acacia_input_get_value_tagged(0, 1, std::ptr::null_mut()) };
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
@@ -230,8 +236,8 @@ fn get_value_tagged_no_world_writes_none() {
         custom_actuated: 99,
         payload_len: 99,
     };
-    let status = unsafe { acacia_input_get_value_tagged(1, &mut value) };
-    assert_eq!(status, StatusCode::Ok);
+    let status = unsafe { acacia_input_get_value_tagged(0, 1, &mut value) };
+    assert_eq!(status, StatusCode::InternalError);
     assert_eq!(value.value_type, 0);
     assert_eq!(value.payload_len, 0);
 }
@@ -242,21 +248,24 @@ fn get_value_tagged_reads_pose_value() {
         setup_world_with_typed_value_action("HandPose", "PassThrough", Some("Pose"));
     {
         let input = world.resource_mut::<InputResource>();
-        input.intent_log.push(acacia_input::ActionIntent {
-            action_id: ActionId(action_id),
-            phase: ActionPhase::Performed,
-            value: ActionValue::Pose {
-                position: [1.0, 2.0, 3.0],
-                rotation: [0.0, 0.5, 0.0, 0.8660254],
-            },
-            timestamp: 0.1,
-            frame: 1,
-        });
+        input
+            .primary_mut()
+            .intent_log
+            .push(acacia_input::ActionIntent {
+                action_id: ActionId(action_id),
+                phase: ActionPhase::Performed,
+                value: ActionValue::Pose {
+                    position: [1.0, 2.0, 3.0],
+                    rotation: [0.0, 0.5, 0.0, 0.8660254],
+                },
+                timestamp: 0.1,
+                frame: 1,
+            });
     }
     set_world_ptr(&mut world as *mut World);
 
     let mut value = ffi_control_value_none();
-    let status = unsafe { acacia_input_get_value_tagged(action_id, &mut value) };
+    let status = unsafe { acacia_input_get_value_tagged(0, action_id, &mut value) };
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(value.value_type, 6);
     assert_eq!(value.value_f0, 1.0);
@@ -278,22 +287,26 @@ fn get_value_custom_reads_matching_payload() {
     {
         let input = world.resource_mut::<InputResource>();
         let schema_hash = input.action_maps.custom_value_schema_hash(type_id);
-        input.intent_log.push(acacia_input::ActionIntent {
-            action_id: ActionId(action_id),
-            phase: ActionPhase::Performed,
-            value: ActionValue::custom(type_id, schema_hash, [1, 2, 3, 4]),
-            timestamp: 0.1,
-            frame: 1,
-        });
+        input
+            .primary_mut()
+            .intent_log
+            .push(acacia_input::ActionIntent {
+                action_id: ActionId(action_id),
+                phase: ActionPhase::Performed,
+                value: ActionValue::custom(type_id, schema_hash, [1, 2, 3, 4]),
+                timestamp: 0.1,
+                frame: 1,
+            });
     }
     set_world_ptr(&mut world as *mut World);
 
     let mut required = -1;
     let status = unsafe {
         acacia_input_get_value_custom(
+            0,
             action_id,
             type_id,
-            acacia_input_action_value_schema_hash(action_id),
+            acacia_input_action_value_schema_hash(0, action_id),
             std::ptr::null_mut(),
             0,
             &mut required,
@@ -305,9 +318,10 @@ fn get_value_custom_reads_matching_payload() {
     let mut payload = [0u8; 4];
     let status = unsafe {
         acacia_input_get_value_custom(
+            0,
             action_id,
             type_id,
-            acacia_input_action_value_schema_hash(action_id),
+            acacia_input_action_value_schema_hash(0, action_id),
             payload.as_mut_ptr(),
             payload.len() as i32,
             &mut required,
@@ -333,6 +347,7 @@ fn get_value_custom_distinguishes_empty_payload_from_missing_value() {
     let mut required = -1;
     let status = unsafe {
         acacia_input_get_value_custom(
+            0,
             action_id,
             type_id,
             schema_hash,
@@ -347,19 +362,23 @@ fn get_value_custom_distinguishes_empty_payload_from_missing_value() {
     clear_world_ptr();
     {
         let input = world.resource_mut::<InputResource>();
-        input.intent_log.push(acacia_input::ActionIntent {
-            action_id: ActionId(action_id),
-            phase: ActionPhase::Performed,
-            value: ActionValue::custom(type_id, schema_hash, []),
-            timestamp: 0.1,
-            frame: 1,
-        });
+        input
+            .primary_mut()
+            .intent_log
+            .push(acacia_input::ActionIntent {
+                action_id: ActionId(action_id),
+                phase: ActionPhase::Performed,
+                value: ActionValue::custom(type_id, schema_hash, []),
+                timestamp: 0.1,
+                frame: 1,
+            });
     }
     set_world_ptr(&mut world as *mut World);
 
     required = -1;
     let status = unsafe {
         acacia_input_get_value_custom(
+            0,
             action_id,
             type_id,
             schema_hash,
@@ -379,7 +398,7 @@ fn get_value_custom_distinguishes_empty_payload_from_missing_value() {
 #[test]
 fn get_phase_no_world_returns_waiting() {
     clear_world_ptr();
-    assert_eq!(acacia_input_get_phase(1), FfiActionPhase::WAITING);
+    assert_eq!(acacia_input_get_phase(0, 1), FfiActionPhase::WAITING);
 }
 
 // --- was_performed_within / was_released_within ---
@@ -387,13 +406,13 @@ fn get_phase_no_world_returns_waiting() {
 #[test]
 fn was_performed_within_no_world_returns_false() {
     clear_world_ptr();
-    assert_eq!(acacia_input_was_performed_within(1, 1.0), FfiBool::FALSE);
+    assert_eq!(acacia_input_was_performed_within(0, 1, 1.0), FfiBool::FALSE);
 }
 
 #[test]
 fn was_released_within_no_world_returns_false() {
     clear_world_ptr();
-    assert_eq!(acacia_input_was_released_within(1, 1.0), FfiBool::FALSE);
+    assert_eq!(acacia_input_was_released_within(0, 1, 1.0), FfiBool::FALSE);
 }
 
 // --- phase_duration ---
@@ -401,7 +420,7 @@ fn was_released_within_no_world_returns_false() {
 #[test]
 fn phase_duration_no_world_returns_zero() {
     clear_world_ptr();
-    assert_eq!(acacia_input_phase_duration(1), 0.0);
+    assert_eq!(acacia_input_phase_duration(0, 1), 0.0);
 }
 
 // --- press_count ---
@@ -409,7 +428,7 @@ fn phase_duration_no_world_returns_zero() {
 #[test]
 fn press_count_no_world_returns_zero() {
     clear_world_ptr();
-    assert_eq!(acacia_input_press_count(1, 1.0), 0);
+    assert_eq!(acacia_input_press_count(0, 1, 1.0), 0);
 }
 
 // --- read_history ---
@@ -417,13 +436,13 @@ fn press_count_no_world_returns_zero() {
 #[test]
 fn read_history_null_ptr_returns_count() {
     clear_world_ptr();
-    let count = unsafe { acacia_input_read_history(1, 1.0, std::ptr::null_mut(), 0) };
+    let count = unsafe { acacia_input_read_history(0, 1, 1.0, std::ptr::null_mut(), 0) };
     assert_eq!(count, 0);
 }
 
 #[test]
 fn read_history_negative_capacity_returns_zero() {
-    let count = unsafe { acacia_input_read_history(1, 1.0, std::ptr::null_mut(), -1) };
+    let count = unsafe { acacia_input_read_history(0, 1, 1.0, std::ptr::null_mut(), -1) };
     assert_eq!(count, 0);
 }
 
@@ -436,20 +455,24 @@ fn read_history_with_payloads_copies_custom_payload() {
         let input = world.resource_mut::<InputResource>();
         let schema_hash = input.action_maps.custom_value_schema_hash(type_id);
         input.time = 0.1;
-        input.intent_log.push(acacia_input::ActionIntent {
-            action_id: ActionId(action_id),
-            phase: ActionPhase::Performed,
-            value: ActionValue::custom(type_id, schema_hash, [9, 8, 7, 6]),
-            timestamp: 0.1,
-            frame: 1,
-        });
+        input
+            .primary_mut()
+            .intent_log
+            .push(acacia_input::ActionIntent {
+                action_id: ActionId(action_id),
+                phase: ActionPhase::Performed,
+                value: ActionValue::custom(type_id, schema_hash, [9, 8, 7, 6]),
+                timestamp: 0.1,
+                frame: 1,
+            });
     }
     set_world_ptr(&mut world as *mut World);
-    let schema_hash = acacia_input_action_value_schema_hash(action_id);
+    let schema_hash = acacia_input_action_value_schema_hash(0, action_id);
 
     let mut payload_required = 0;
     let count = unsafe {
         acacia_input_read_history_with_payloads(
+            0,
             action_id,
             1.0,
             std::ptr::null_mut(),
@@ -484,6 +507,7 @@ fn read_history_with_payloads_copies_custom_payload() {
     let mut payload = [0u8; 4];
     let count = unsafe {
         acacia_input_read_history_with_payloads(
+            0,
             action_id,
             1.0,
             &mut entry,

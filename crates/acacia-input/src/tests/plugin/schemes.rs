@@ -34,10 +34,16 @@ fn scheme_auto_switch_keyboard_sets_active_scheme() {
     let mut res = scheme_resource();
     let events = vec![make_event("Keyboard/Space", ActionValue::Bool(true))];
     detect_and_update_scheme(&events, &mut res);
-    assert_eq!(res.active_scheme.as_deref(), Some("KeyboardMouse"));
-    assert_eq!(res.pending_scheme_changes.len(), 1);
-    assert_eq!(res.pending_scheme_changes[0].new_scheme, "KeyboardMouse");
-    assert!(res.pending_scheme_changes[0].old_scheme.is_none());
+    assert_eq!(
+        res.primary().active_scheme.as_deref(),
+        Some("KeyboardMouse")
+    );
+    assert_eq!(res.primary().pending_scheme_changes.len(), 1);
+    assert_eq!(
+        res.primary().pending_scheme_changes[0].new_scheme,
+        "KeyboardMouse"
+    );
+    assert!(res.primary().pending_scheme_changes[0].old_scheme.is_none());
 }
 
 #[test]
@@ -45,13 +51,13 @@ fn scheme_auto_switch_gamepad_sets_active_scheme() {
     let mut res = scheme_resource();
     let events = vec![make_event("Gamepad/South", ActionValue::Bool(true))];
     detect_and_update_scheme(&events, &mut res);
-    assert_eq!(res.active_scheme.as_deref(), Some("Gamepad"));
+    assert_eq!(res.primary().active_scheme.as_deref(), Some("Gamepad"));
 }
 
 #[test]
 fn scheme_auto_switch_uses_configured_provider_scheme() {
     let mut res = scheme_resource();
-    res.set_scheme("KeyboardMouse").unwrap();
+    res.set_scheme(res.primary_user(), "KeyboardMouse").unwrap();
     res.action_maps.schemes.push(crate::mapping::ControlScheme {
         name: "VR".to_string(),
         requires: vec!["VRController".to_string()],
@@ -64,18 +70,16 @@ fn scheme_auto_switch_uses_configured_provider_scheme() {
     )];
     detect_and_update_scheme(&events, &mut res);
 
-    assert_eq!(res.active_scheme.as_deref(), Some("VR"));
-    assert_eq!(res.action_maps.active_scheme.as_deref(), Some("VR"));
+    assert_eq!(res.primary().active_scheme.as_deref(), Some("VR"));
 }
 
 #[test]
 fn scheme_auto_switch_no_change_emits_no_event() {
     let mut res = scheme_resource();
-    res.active_scheme = Some("KeyboardMouse".to_string());
-    res.action_maps.active_scheme = res.active_scheme.clone();
+    res.primary_mut().active_scheme = Some("KeyboardMouse".to_string());
     let events = vec![make_event("Keyboard/A", ActionValue::Bool(true))];
     detect_and_update_scheme(&events, &mut res);
-    assert!(res.pending_scheme_changes.is_empty());
+    assert!(res.primary().pending_scheme_changes.is_empty());
 }
 
 #[test]
@@ -86,7 +90,10 @@ fn scheme_auto_switch_keyboard_overrides_gamepad_same_frame() {
         make_event("Keyboard/Space", ActionValue::Bool(true)),
     ];
     detect_and_update_scheme(&events, &mut res);
-    assert_eq!(res.active_scheme.as_deref(), Some("KeyboardMouse"));
+    assert_eq!(
+        res.primary().active_scheme.as_deref(),
+        Some("KeyboardMouse")
+    );
 }
 
 #[test]
@@ -207,7 +214,7 @@ fn scheme_auto_switch_touch_sets_active_scheme() {
         ActionValue::Axis(1.0),
     )];
     detect_and_update_scheme(&events, &mut res);
-    assert_eq!(res.active_scheme.as_deref(), Some("Touch"));
+    assert_eq!(res.primary().active_scheme.as_deref(), Some("Touch"));
 }
 
 #[test]
@@ -218,7 +225,10 @@ fn scheme_auto_switch_touch_with_keyboard_prefers_keyboard_mouse() {
         make_event("Keyboard/Space", ActionValue::Bool(true)),
     ];
     detect_and_update_scheme(&events, &mut res);
-    assert_eq!(res.active_scheme.as_deref(), Some("KeyboardMouse"));
+    assert_eq!(
+        res.primary().active_scheme.as_deref(),
+        Some("KeyboardMouse")
+    );
 }
 
 // -- ActionEvent tests -------------------------------------------------
@@ -248,8 +258,9 @@ path = "Keyboard/Space"
     let prepared = res.prepare_asset_maps("fixture", &asset).unwrap();
     res.apply_prepared_asset_maps(prepared);
 
-    res.set_scheme("KeyboardMouse").unwrap();
-    res.context_stack
+    res.set_scheme(res.primary_user(), "KeyboardMouse").unwrap();
+    res.primary_mut()
+        .context_stack
         .push(crate::context::InputContextDescriptor {
             name: "Gameplay".to_string(),
             priority: 0,
@@ -261,59 +272,34 @@ path = "Keyboard/Space"
 }
 
 fn tick_resource(res: &mut InputResource, events: Vec<RawInputEvent>) {
-    res.frame += 1;
-    res.time += 1.0 / 60.0;
-    res.pending_action_events.clear();
-    res.raw_state.begin_frame();
-
-    for event in &events {
-        process_raw_event(event, &mut res.raw_state, &mut res.interner);
+    let mut provider = MockProvider::with_keyboard_and_mouse();
+    for event in events {
+        provider.enqueue(event);
     }
-
-    let active_maps_owned: Vec<String> = res
-        .context_stack
-        .active_maps()
-        .iter()
-        .map(|s| s.to_string())
-        .collect();
-    let active_map_refs: Vec<&str> = active_maps_owned.iter().map(|s| s.as_str()).collect();
-
-    crate::mapping::resolve_bindings(
-        &res.action_maps,
-        &active_map_refs,
-        &res.raw_state,
-        &res.interner,
-        &mut res.intent_log,
-        &mut res.accessibility,
-        res.time,
-        res.frame,
-        &mut res.prev_values,
-        &mut res.pending_action_events,
-        &mut res.interaction_states,
-        1.0 / 60.0,
-    );
+    res.set_provider(Box::new(provider));
+    res.poll_tick(1.0 / 60.0).unwrap();
 }
 
 #[test]
 fn resolve_current_raw_state_reuses_active_map_scratch() {
     let mut res = setup_action_event_resource();
-    res.scratch.active_maps_owned.reserve(4);
-    let active_maps_capacity = res.scratch.active_maps_owned.capacity();
+    res.primary_mut().scratch.active_maps_owned.reserve(4);
+    let active_maps_capacity = res.primary().scratch.active_maps_owned.capacity();
 
     res.resolve_current_raw_state(1.0 / 60.0);
     assert_eq!(
-        res.scratch.active_maps_owned.capacity(),
+        res.primary().scratch.active_maps_owned.capacity(),
         active_maps_capacity
     );
-    let active_action_capacity = res.scratch.active_action_ids.capacity();
+    let active_action_capacity = res.primary().scratch.active_action_ids.capacity();
 
     res.resolve_current_raw_state(1.0 / 60.0);
     assert_eq!(
-        res.scratch.active_maps_owned.capacity(),
+        res.primary().scratch.active_maps_owned.capacity(),
         active_maps_capacity
     );
     assert_eq!(
-        res.scratch.active_action_ids.capacity(),
+        res.primary().scratch.active_action_ids.capacity(),
         active_action_capacity
     );
 }

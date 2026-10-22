@@ -20,7 +20,7 @@ fn default_map_resolves_with_an_empty_context_stack() {
     let action = input.action_maps.action_id("Gameplay/Jump").unwrap();
     input.drive_keyboard_held(&["Space"]);
     input.resolve_current_raw_state(0.125);
-    assert!(input.intent_log.is_pressed(action));
+    assert!(input.primary().intent_log.is_pressed(action));
     assert_eq!(
         button_phases(&input),
         vec![crate::ActionPhase::Started, crate::ActionPhase::Performed]
@@ -33,8 +33,8 @@ fn maps_without_the_default_flag_stay_inactive() {
     let action = input.action_maps.action_id("Gameplay/Jump").unwrap();
     input.drive_keyboard_held(&["Space"]);
     input.resolve_current_raw_state(0.125);
-    assert!(!input.intent_log.is_pressed(action));
-    assert!(input.pending_action_events.is_empty());
+    assert!(!input.primary().intent_log.is_pressed(action));
+    assert!(input.primary().pending_action_events.is_empty());
 }
 
 #[test]
@@ -42,6 +42,7 @@ fn all_blocking_context_suppresses_default_maps_until_popped() {
     let mut input = default_map_resource(true);
     let action = input.action_maps.action_id("Gameplay/Jump").unwrap();
     let menu = input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Menu".into(),
@@ -52,10 +53,10 @@ fn all_blocking_context_suppresses_default_maps_until_popped() {
         .expect("input context should fit");
     input.drive_keyboard_held(&["Space"]);
     input.resolve_current_raw_state(0.125);
-    assert!(!input.intent_log.is_pressed(action));
-    input.context_stack.pop(menu.id).unwrap();
+    assert!(!input.primary().intent_log.is_pressed(action));
+    input.primary_mut().context_stack.pop(menu.id).unwrap();
     input.resolve_current_raw_state(0.125);
-    assert!(input.intent_log.is_pressed(action));
+    assert!(input.primary().intent_log.is_pressed(action));
 }
 
 #[test]
@@ -81,6 +82,7 @@ path = "Keyboard/Space"
     .unwrap();
     let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Menu".into(),
@@ -99,9 +101,9 @@ path = "Keyboard/Space"
             make_event("Keyboard/Enter", ActionValue::Bool(true)),
         ],
     );
-    assert!(!input.intent_log.is_pressed(jump));
-    assert!(input.intent_log.is_pressed(dash));
-    assert!(input.intent_log.is_pressed(confirm));
+    assert!(!input.primary().intent_log.is_pressed(jump));
+    assert!(input.primary().intent_log.is_pressed(dash));
+    assert!(input.primary().intent_log.is_pressed(confirm));
 }
 
 #[test]
@@ -117,6 +119,7 @@ fn an_explicit_context_resolves_its_default_map_only_once() {
         .unwrap()
         .action_type = crate::ActionType::PassThrough;
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Gameplay".into(),

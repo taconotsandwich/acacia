@@ -1,6 +1,7 @@
 #[test]
 fn push_context_null_name_returns_max() {
-    let id = unsafe { acacia_input_push_context(std::ptr::null(), 0, 0, std::ptr::null(), 0, 0) };
+    let id =
+        unsafe { acacia_input_push_context(0, std::ptr::null(), 0, 0, std::ptr::null(), 0, 0) };
     assert_eq!(id, u32::MAX);
 }
 
@@ -10,6 +11,7 @@ fn push_context_no_world_returns_max() {
     let name = b"test";
     let id = unsafe {
         acacia_input_push_context(
+            0,
             name.as_ptr(),
             name.len() as i32,
             0,
@@ -30,6 +32,7 @@ fn push_pop_context_round_trip() {
     let maps = b"Gameplay";
     let id = unsafe {
         acacia_input_push_context(
+            0,
             name.as_ptr(),
             name.len() as i32,
             0,
@@ -39,7 +42,7 @@ fn push_pop_context_round_trip() {
         )
     };
     assert_ne!(id, u32::MAX);
-    assert_eq!(acacia_input_pop_context(id), StatusCode::Ok);
+    assert_eq!(acacia_input_pop_context(0, id), StatusCode::Ok);
     clear_world_ptr();
 }
 
@@ -82,14 +85,17 @@ fn pop_session_contexts_no_world_returns_error() {
 #[test]
 fn pop_context_no_world_returns_error() {
     clear_world_ptr();
-    assert_eq!(acacia_input_pop_context(0), StatusCode::InternalError);
+    assert_eq!(acacia_input_pop_context(0, 0), StatusCode::InternalError);
 }
 
 #[test]
 fn pop_context_unknown_id_returns_invalid() {
     let mut world = setup_world_with_input();
     set_world_ptr(&mut world as *mut World);
-    assert_eq!(acacia_input_pop_context(999), StatusCode::InvalidArgument);
+    assert_eq!(
+        acacia_input_pop_context(0, 999),
+        StatusCode::InvalidArgument
+    );
     clear_world_ptr();
 }
 
@@ -134,13 +140,13 @@ fn frame_time_reports_the_last_delta_instead_of_accumulated_time() {
 #[test]
 fn drain_events_null_ptr_returns_count() {
     clear_world_ptr();
-    let count = unsafe { acacia_input_drain_events(std::ptr::null_mut(), 0) };
+    let count = unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), 0) };
     assert_eq!(count, 0);
 }
 
 #[test]
 fn drain_events_negative_capacity_returns_zero() {
-    let count = unsafe { acacia_input_drain_events(std::ptr::null_mut(), -1) };
+    let count = unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), -1) };
     assert_eq!(count, 0);
 }
 
@@ -152,26 +158,29 @@ fn drain_events_with_payloads_copies_custom_payload() {
     {
         let input = world.resource_mut::<InputResource>();
         let schema_hash = input.action_maps.custom_value_schema_hash(type_id);
-        input.inject_frame_input(acacia_input::FrameInput {
-            actuated: Vec::new(),
-            frame: 9,
-            timestamp: 0.25,
-            actions: vec![acacia_input::FrameActionState {
-                action_id: ActionId(action_id),
-                phase: ActionPhase::Performed,
-                value: ActionValue::custom(type_id, schema_hash, [3, 1, 4, 1]),
-            }],
-        });
+        input
+            .primary_mut()
+            .inject_frame_input(acacia_input::FrameInput {
+                actuated: Vec::new(),
+                frame: 9,
+                timestamp: 0.25,
+                actions: vec![acacia_input::FrameActionState {
+                    action_id: ActionId(action_id),
+                    phase: ActionPhase::Performed,
+                    value: ActionValue::custom(type_id, schema_hash, [3, 1, 4, 1]),
+                }],
+            });
         input
             .poll_tick(1.0 / 60.0)
             .expect("valid injected custom input should poll");
     }
     set_world_ptr(&mut world as *mut World);
-    let schema_hash = acacia_input_action_value_schema_hash(action_id);
+    let schema_hash = acacia_input_action_value_schema_hash(0, action_id);
 
     let mut payload_required = 0;
     let count = unsafe {
         acacia_input_drain_events_with_payloads(
+            0,
             std::ptr::null_mut(),
             0,
             std::ptr::null_mut(),
@@ -205,6 +214,7 @@ fn drain_events_with_payloads_copies_custom_payload() {
     let mut payload = [0u8; 4];
     let count = unsafe {
         acacia_input_drain_events_with_payloads(
+            0,
             &mut event,
             1,
             payload.as_mut_ptr(),
@@ -247,13 +257,14 @@ fn scheme_test_world() -> World {
 }
 
 fn set_test_scheme(name: &str) -> StatusCode {
-    unsafe { acacia_input_set_scheme(name.as_ptr(), name.len() as i32) }
+    unsafe { acacia_input_set_scheme(0, name.as_ptr(), name.len() as i32) }
 }
 
 fn read_scheme_batch() -> Vec<(String, String)> {
     let mut required = 0;
     let count = unsafe {
         acacia_input_drain_scheme_changes(
+            0,
             std::ptr::null_mut(),
             0,
             std::ptr::null_mut(),
@@ -276,6 +287,7 @@ fn read_scheme_batch() -> Vec<(String, String)> {
     let mut utf8 = vec![0; required as usize];
     let written = unsafe {
         acacia_input_drain_scheme_changes(
+            0,
             records.as_mut_ptr(),
             count,
             utf8.as_mut_ptr(),
@@ -304,7 +316,7 @@ fn set_scheme_changes_active_scheme() {
     set_world_ptr(&mut world);
     let status = set_test_scheme("Gamepad");
     let mut bytes = [0; 64];
-    let length = unsafe { acacia_input_active_scheme(bytes.as_mut_ptr(), bytes.len() as i32) };
+    let length = unsafe { acacia_input_active_scheme(0, bytes.as_mut_ptr(), bytes.len() as i32) };
     clear_world_ptr();
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(&bytes[..length as usize], b"Gamepad");
@@ -322,6 +334,7 @@ fn set_scheme_same_value_is_noop() {
     assert_eq!(
         world
             .resource::<InputResource>()
+            .primary()
             .pending_scheme_changes
             .len(),
         1
@@ -330,7 +343,7 @@ fn set_scheme_same_value_is_noop() {
 
 #[test]
 fn set_scheme_null_ptr_returns_invalid() {
-    let status = unsafe { acacia_input_set_scheme(std::ptr::null(), 5) };
+    let status = unsafe { acacia_input_set_scheme(0, std::ptr::null(), 5) };
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
@@ -346,6 +359,7 @@ fn undeclared_scheme_name_is_rejected_and_bindings_stay_active() {
     {
         let input = world.resource_mut::<InputResource>();
         input
+            .primary_mut()
             .context_stack
             .push(acacia_input::InputContextDescriptor {
                 name: "Test".into(),
@@ -363,9 +377,12 @@ fn undeclared_scheme_name_is_rejected_and_bindings_stay_active() {
     let input = world.resource_mut::<InputResource>();
     input.resolve_current_raw_state(0.125);
     assert_eq!(status, StatusCode::InvalidArgument);
-    assert!(input.active_scheme.is_none());
-    assert!(input.pending_scheme_changes.is_empty());
-    assert!(input.intent_log.is_pressed(acacia_input::ActionId(id)));
+    assert!(input.primary().active_scheme.is_none());
+    assert!(input.primary().pending_scheme_changes.is_empty());
+    assert!(input
+        .primary()
+        .intent_log
+        .is_pressed(acacia_input::ActionId(id)));
 }
 
 #[test]
@@ -416,6 +433,7 @@ fn scheme_batch_size_queries_and_short_buffers_do_not_consume_or_truncate_utf8()
     let mut required = 0;
     let queried = unsafe {
         acacia_input_drain_scheme_changes(
+            0,
             std::ptr::null_mut(),
             0,
             std::ptr::null_mut(),
@@ -432,6 +450,7 @@ fn scheme_batch_size_queries_and_short_buffers_do_not_consume_or_truncate_utf8()
     let mut bytes = vec![0; required as usize];
     let too_few_records = unsafe {
         acacia_input_drain_scheme_changes(
+            0,
             records.as_mut_ptr(),
             1,
             bytes.as_mut_ptr(),
@@ -441,6 +460,7 @@ fn scheme_batch_size_queries_and_short_buffers_do_not_consume_or_truncate_utf8()
     };
     let too_few_bytes = unsafe {
         acacia_input_drain_scheme_changes(
+            0,
             records.as_mut_ptr(),
             2,
             bytes.as_mut_ptr(),
@@ -470,6 +490,7 @@ fn push_context_rejects_invalid_blocking_without_mutating_the_stack() {
     let name = b"Gameplay";
     let id = unsafe {
         acacia_input_push_context(
+            0,
             name.as_ptr(),
             name.len() as i32,
             0,
@@ -479,7 +500,11 @@ fn push_context_rejects_invalid_blocking_without_mutating_the_stack() {
         )
     };
     assert_eq!(id, u32::MAX);
-    assert!(world.resource::<InputResource>().context_stack.is_empty());
+    assert!(world
+        .resource::<InputResource>()
+        .primary()
+        .context_stack
+        .is_empty());
     clear_world_ptr();
 }
 
@@ -490,6 +515,7 @@ fn context_capacity_error_does_not_abort_and_pop_restores_capacity() {
     let name = b"Gameplay";
     let push = || unsafe {
         acacia_input_push_context(
+            0,
             name.as_ptr(),
             name.len() as i32,
             0,
@@ -502,8 +528,15 @@ fn context_capacity_error_does_not_abort_and_pop_restores_capacity() {
         assert_eq!(push(), id);
     }
     assert_eq!(push(), u32::MAX);
-    assert_eq!(world.resource::<InputResource>().context_stack.len(), 64);
-    assert_eq!(acacia_input_pop_context(0), StatusCode::Ok);
+    assert_eq!(
+        world
+            .resource::<InputResource>()
+            .primary()
+            .context_stack
+            .len(),
+        64
+    );
+    assert_eq!(acacia_input_pop_context(0, 0), StatusCode::Ok);
     assert_eq!(push(), 64);
     clear_world_ptr();
 }

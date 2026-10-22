@@ -1,19 +1,21 @@
 use super::helpers::decode_str;
-use acacia_input::InputResource;
+use super::user_access::{read_user, write_user};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiSchemeChange, StatusCode};
 
 /// # Safety
 /// `out_ptr` must point to a writable buffer of `out_capacity` bytes, or be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_input_active_scheme(out_ptr: *mut u8, out_capacity: i32) -> i32 {
+pub unsafe extern "C" fn acacia_input_active_scheme(
+    user_index: i32,
+    out_ptr: *mut u8,
+    out_capacity: i32,
+) -> i32 {
     if out_capacity < 0 {
         return 0;
     }
-    with_world(|world| {
-        let input = world.resource::<InputResource>();
-        let Some(scheme) = &input.active_scheme else {
+    read_user(user_index, |_input, user| {
+        let Some(scheme) = &user.active_scheme else {
             return 0;
         };
         let Ok(required) = i32::try_from(scheme.len()) else {
@@ -31,6 +33,7 @@ pub unsafe extern "C" fn acacia_input_active_scheme(out_ptr: *mut u8, out_capaci
 /// `scheme_ptr` must point to `scheme_len` valid UTF-8 bytes, or be null.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_input_set_scheme(
+    user_index: i32,
     scheme_ptr: *const u8,
     scheme_len: i32,
 ) -> StatusCode {
@@ -38,19 +41,16 @@ pub unsafe extern "C" fn acacia_input_set_scheme(
         set_last_error("invalid scheme string");
         return StatusCode::InvalidArgument;
     };
-    with_world_mut(
-        |world| match world.resource_mut::<InputResource>().set_scheme(scheme) {
+    write_user(user_index, |input, user| {
+        match input.set_scheme(user, scheme) {
             Ok(()) => StatusCode::Ok,
             Err(error) => {
                 set_last_error(&error.to_string());
                 StatusCode::InvalidArgument
             }
-        },
-    )
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        StatusCode::InternalError
+        }
     })
+    .unwrap_or_else(|status| status)
 }
 
 /// Returns the number of eligible changes, without consuming on a size query or
@@ -60,6 +60,7 @@ pub unsafe extern "C" fn acacia_input_set_scheme(
 /// `out_utf8_required` must be null or point to a writable i32.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_input_drain_scheme_changes(
+    user_index: i32,
     out_ptr: *mut FfiSchemeChange,
     out_capacity: i32,
     utf8_ptr: *mut u8,
@@ -74,12 +75,10 @@ pub unsafe extern "C" fn acacia_input_drain_scheme_changes(
             *out_utf8_required = 0;
         }
     }
-    with_world_mut(|world| {
-        let Some(input) = world.get_resource_mut::<InputResource>() else {
-            return 0;
-        };
+    write_user(user_index, |input, handle| {
         let frame = input.frame;
-        let eligible = input
+        let user = input.user_mut(handle).expect("user was validated");
+        let eligible = user
             .pending_scheme_changes
             .iter()
             .filter(|change| change.frame < frame);
@@ -136,8 +135,7 @@ pub unsafe extern "C" fn acacia_input_drain_scheme_changes(
                 };
             }
         }
-        input
-            .pending_scheme_changes
+        user.pending_scheme_changes
             .retain(|change| change.frame >= frame);
         count
     })

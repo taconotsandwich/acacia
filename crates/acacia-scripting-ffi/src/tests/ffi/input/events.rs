@@ -4,6 +4,7 @@ fn drain_events_reports_actuated_after_phase_changes() {
     {
         let input = world.resource_mut::<InputResource>();
         input
+            .primary_mut()
             .context_stack
             .push(acacia_input::InputContextDescriptor {
                 name: "Gameplay".into(),
@@ -17,12 +18,12 @@ fn drain_events_reports_actuated_after_phase_changes() {
     }
     set_world_ptr(&mut world as *mut World);
     assert_eq!(
-        unsafe { acacia_input_drain_events(std::ptr::null_mut(), 0) },
+        unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), 0) },
         3
     );
     let mut events = vec![unsafe { std::mem::zeroed::<FfiActionEvent>() }; 3];
     assert_eq!(
-        unsafe { acacia_input_drain_events(events.as_mut_ptr(), 3) },
+        unsafe { acacia_input_drain_events(0, events.as_mut_ptr(), 3) },
         3
     );
     assert_eq!(
@@ -39,13 +40,14 @@ fn drain_events_reports_actuated_after_phase_changes() {
         .resource_mut::<InputResource>()
         .resolve_current_raw_state(1.0 / 60.0);
     assert_eq!(
-        unsafe { acacia_input_drain_events(std::ptr::null_mut(), 0) },
+        unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), 0) },
         1
     );
     let mut required = -1;
     assert_eq!(
         unsafe {
             acacia_input_drain_events_with_payloads(
+                0,
                 std::ptr::null_mut(),
                 0,
                 std::ptr::null_mut(),
@@ -66,33 +68,36 @@ fn drain_events_excludes_waiting_custom_payloads_from_counts_and_copies() {
     let input = world.resource_mut::<InputResource>();
     let type_id = acacia_input::custom_value_type_id("HandJoint");
     let schema = input.action_maps.custom_value_schema_hash(type_id);
-    input.inject_frame_input(acacia_input::FrameInput {
-        actuated: Vec::new(),
-        frame: 9,
-        timestamp: 0.25,
-        actions: vec![
-            acacia_input::FrameActionState {
-                action_id: ActionId(action_id),
-                phase: ActionPhase::Waiting,
-                value: ActionValue::custom(type_id, schema, [9, 9, 9, 9]),
-            },
-            acacia_input::FrameActionState {
-                action_id: ActionId(action_id),
-                phase: ActionPhase::Performed,
-                value: ActionValue::custom(type_id, schema, [1, 2, 3, 4]),
-            },
-        ],
-    });
+    input
+        .primary_mut()
+        .inject_frame_input(acacia_input::FrameInput {
+            actuated: Vec::new(),
+            frame: 9,
+            timestamp: 0.25,
+            actions: vec![
+                acacia_input::FrameActionState {
+                    action_id: ActionId(action_id),
+                    phase: ActionPhase::Waiting,
+                    value: ActionValue::custom(type_id, schema, [9, 9, 9, 9]),
+                },
+                acacia_input::FrameActionState {
+                    action_id: ActionId(action_id),
+                    phase: ActionPhase::Performed,
+                    value: ActionValue::custom(type_id, schema, [1, 2, 3, 4]),
+                },
+            ],
+        });
     input.poll_tick(1.0 / 60.0).unwrap();
     set_world_ptr(&mut world as *mut World);
     assert_eq!(
-        unsafe { acacia_input_drain_events(std::ptr::null_mut(), 0) },
+        unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), 0) },
         1
     );
     let mut required = -1;
     assert_eq!(
         unsafe {
             acacia_input_drain_events_with_payloads(
+                0,
                 std::ptr::null_mut(),
                 0,
                 std::ptr::null_mut(),
@@ -108,6 +113,7 @@ fn drain_events_excludes_waiting_custom_payloads_from_counts_and_copies() {
     assert_eq!(
         unsafe {
             acacia_input_drain_events_with_payloads(
+                0,
                 events.as_mut_ptr(),
                 1,
                 payload.as_mut_ptr(),
@@ -136,18 +142,21 @@ fn actuated_custom_payloads_follow_the_phase_payloads() {
         phase: ActionPhase::Performed,
         value: ActionValue::custom(type_id, schema, [1, 2, 3, 4]),
     };
-    input.inject_frame_input(acacia_input::FrameInput {
-        frame: 1,
-        timestamp: 0.125,
-        actions: vec![state.clone()],
-        actuated: vec![state],
-    });
+    input
+        .primary_mut()
+        .inject_frame_input(acacia_input::FrameInput {
+            frame: 1,
+            timestamp: 0.125,
+            actions: vec![state.clone()],
+            actuated: vec![state],
+        });
     input.poll_tick(0.125).unwrap();
     set_world_ptr(&mut world as *mut World);
     let mut required = 0;
     assert_eq!(
         unsafe {
             acacia_input_drain_events_with_payloads(
+                0,
                 std::ptr::null_mut(),
                 0,
                 std::ptr::null_mut(),
@@ -163,6 +172,7 @@ fn actuated_custom_payloads_follow_the_phase_payloads() {
     assert_eq!(
         unsafe {
             acacia_input_drain_events_with_payloads(
+                0,
                 events.as_mut_ptr(),
                 2,
                 payload.as_mut_ptr(),

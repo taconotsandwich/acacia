@@ -47,14 +47,15 @@ public readonly struct InputContextOptions
 /// </summary>
 public sealed class InputContext : IDisposable
 {
+    private readonly int _userIndex;
     private readonly uint _contextId;
     private readonly InputSession _session;
     private bool _disposed;
 
-    internal InputContext(uint contextId, InputSession session)
+    internal InputContext(int userIndex, uint contextId)
     {
+        _userIndex = userIndex;
         _contextId = contextId;
-        _session = session;
     }
 
     internal uint Id => _contextId;
@@ -64,8 +65,10 @@ public sealed class InputContext : IDisposable
 
     public void Dispose()
     {
-        if (IsValid)
-            NativeMethods.acacia_input_pop_context(_contextId);
-        _disposed = true;
+        if (!_disposed && _contextId != uint.MaxValue)
+        {
+            NativeMethods.acacia_input_pop_context(_userIndex, _contextId);
+            _disposed = true;
+        }
     }
 }

@@ -16,7 +16,7 @@ internal static class SchemeChangedDispatcher
         if (!ManagedServiceStartGate.IsActive) return;
         int required = 0;
         int count = NativeMethods.acacia_input_drain_scheme_changes(
-            IntPtr.Zero, 0, IntPtr.Zero, 0, (IntPtr)(&required));
+            0, IntPtr.Zero, 0, IntPtr.Zero, 0, (IntPtr)(&required));
         if (count <= 0) return;
         SchemeChange[] records = new SchemeChange[count];
         byte[] utf8 = new byte[required];
@@ -24,7 +24,7 @@ internal static class SchemeChangedDispatcher
         fixed (byte* utf8Ptr = utf8)
         {
             int written = NativeMethods.acacia_input_drain_scheme_changes(
-                (IntPtr)recordPtr, records.Length, (IntPtr)utf8Ptr, utf8.Length, (IntPtr)(&required));
+                0, (IntPtr)recordPtr, records.Length, (IntPtr)utf8Ptr, utf8.Length, (IntPtr)(&required));
             if (written != records.Length || required != utf8.Length)
                 throw new InvalidOperationException("Input scheme change batch changed during dispatch.");
         }

@@ -39,6 +39,7 @@ fn processor_chain_applied_during_resolution() {
 
     resolve_bindings(
         &map_set,
+        None,
         &["gameplay"],
         &raw,
         &interner,
@@ -304,6 +305,7 @@ fn modifier_priority_ctrl_s_fires_save_not_typing() {
 
     resolve_bindings(
         &map_set,
+        None,
         &["editor"],
         &raw,
         &interner,
@@ -387,6 +389,7 @@ fn passthrough_fires_performed_for_each_active_binding() {
 
     resolve_bindings(
         &map_set,
+        None,
         &["debug"],
         &raw,
         &interner,

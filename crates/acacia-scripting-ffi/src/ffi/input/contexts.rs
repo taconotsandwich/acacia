@@ -1,13 +1,14 @@
 use super::helpers::decode_str;
-use acacia_input::{InputBlocking, InputContextDescriptor, InputResource};
+use super::user_access::write_user;
+use acacia_input::{InputBlocking, InputContextDescriptor};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::StatusCode;
 
 /// # Safety
 /// `name_ptr` and `map_ptr` must point to valid UTF-8 bytes of their respective lengths.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_input_push_context(
+    user_index: i32,
     name_ptr: *const u8,
     name_len: i32,
     priority: i32,
@@ -36,15 +37,15 @@ pub unsafe extern "C" fn acacia_input_push_context(
             return u32::MAX;
         }
     };
-    with_world_mut(|world| {
-        let input = world.resource_mut::<InputResource>();
+    write_user(user_index, |input, user| {
+        let state = input.user_mut(user).expect("user was validated");
         let descriptor = InputContextDescriptor {
             name: name.to_string(),
             priority,
             map: map.to_string(),
             blocking,
         };
-        match input.context_stack.push(descriptor) {
+        match state.context_stack.push(descriptor) {
             Ok(context) => context.id,
             Err(error) => {
                 set_last_error(&error.to_string());
@@ -52,28 +53,24 @@ pub unsafe extern "C" fn acacia_input_push_context(
             }
         }
     })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        u32::MAX
-    })
+    .unwrap_or(u32::MAX)
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_input_pop_context(context_id: u32) -> StatusCode {
-    match with_world_mut(|world| {
-        let input = world.resource_mut::<InputResource>();
-        match input.context_stack.pop(context_id) {
+pub extern "C" fn acacia_input_pop_context(user_index: i32, context_id: u32) -> StatusCode {
+    write_user(user_index, |input, user| {
+        match input
+            .user_mut(user)
+            .expect("user was validated")
+            .context_stack
+            .pop(context_id)
+        {
             Some(_) => StatusCode::Ok,
             None => {
                 set_last_error("context not found");
                 StatusCode::InvalidArgument
             }
         }
-    }) {
-        Some(s) => s,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
+    .unwrap_or_else(|status| status)
 }

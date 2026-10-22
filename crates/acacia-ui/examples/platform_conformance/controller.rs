@@ -52,6 +52,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
     );
     input.action_maps.maps.insert("ui".into(), map);
     let context = input
+        .primary_mut()
         .context_stack
         .push(InputContextDescriptor {
             name: "secondary_ui".into(),
@@ -106,6 +107,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
         .app
         .world
         .resource_mut::<InputResource>()
+        .primary_mut()
         .context_stack
         .pop(context.id)
         .unwrap();
@@ -129,8 +131,9 @@ fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> Option<Action
     }
     input.set_provider(Box::new(provider));
     input.poll_tick(1.0 / 60.0).unwrap();
-    assert_eq!(input.active_scheme.as_deref(), Some("gamepad"));
+    assert_eq!(input.primary().active_scheme.as_deref(), Some("gamepad"));
     let action = input
+        .primary()
         .pending_action_events
         .iter()
         .find(|event| event.action_id == NAVIGATE_UP)?;

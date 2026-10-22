@@ -178,7 +178,14 @@ fn input_plugin_without_gamepad_keeps_keyboard_mouse_and_touch_polling() {
     let mut app = acacia_app::App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
     app.add_plugin(crate::InputPlugin);
-    let mut provider = MockProvider::new();
+    let mut devices = MockProvider::with_keyboard_and_mouse().devices().to_vec();
+    devices.push(DeviceInfo {
+        id: DeviceId(2),
+        device_type: "TouchScreen",
+        name: "Test touch".into(),
+        controls: Vec::new(),
+    });
+    let mut provider = MockProvider::with_devices(devices);
     for (path, value) in [
         ("Keyboard/Space", ActionValue::Bool(true)),
         ("Mouse/LeftButton", ActionValue::Bool(true)),
@@ -189,7 +196,12 @@ fn input_plugin_without_gamepad_keeps_keyboard_mouse_and_touch_polling() {
         ("TouchScreen/Finger0/Phase", ActionValue::Axis(1.0)),
     ] {
         provider.enqueue(RawInputEvent {
-            device_id: DeviceId(1),
+            device_id: match path.split('/').next().unwrap() {
+                "Keyboard" => DeviceId(0),
+                "Mouse" => DeviceId(1),
+                "TouchScreen" => DeviceId(2),
+                _ => unreachable!("fixture uses only the declared layouts"),
+            },
             control_path: path.to_owned(),
             value,
         });

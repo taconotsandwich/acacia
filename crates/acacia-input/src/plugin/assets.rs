@@ -38,11 +38,6 @@ impl InputResource {
             action_maps = action_maps.merged(incoming)?;
         }
         action_maps.validate_schemes()?;
-        if self.action_maps.active_scheme.is_some() {
-            action_maps
-                .active_scheme
-                .clone_from(&self.action_maps.active_scheme);
-        }
         let accessibility_config = crate::accessibility::resolve_authored_accessibility(
             &self.project_accessibility,
             &action_maps,
@@ -78,6 +73,7 @@ impl InputResource {
             self.asset_maps.remove(&prepared.asset_id);
         }
         self.action_maps = prepared.action_maps;
-        self.accessibility.config = prepared.accessibility_config;
+        self.users
+            .update_authored_accessibility(prepared.accessibility_config);
     }
 }

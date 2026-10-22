@@ -137,7 +137,7 @@ fn parse_accessibility_overrides_against_loaded_asset_actions() {
     input.apply_prepared_asset_maps(prepared);
     let action = input.action_maps.action_id("Gameplay/Jump").unwrap();
     assert_eq!(
-        input.accessibility.get_mode(action),
+        input.primary().accessibility.get_mode(action),
         AccessibilityMode::Toggle
     );
 }

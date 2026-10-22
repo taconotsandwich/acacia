@@ -194,3 +194,5 @@ include!("contexts_and_schemes.rs");
 include!("events.rs");
 
 include!("identities.rs");
+
+include!("users.rs");

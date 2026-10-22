@@ -64,10 +64,11 @@ path = "Keyboard/Space"
     let action = input.action_maps.maps["Gameplay"].actions["Jump"].action_id;
     assert_eq!(action, crate::ActionId::from_key("hero.jump"));
     assert_eq!(
-        input.accessibility.get_mode(action),
+        input.primary().accessibility.get_mode(action),
         crate::AccessibilityMode::Toggle
     );
     input
+        .primary_mut()
         .accessibility
         .set_mode(action, crate::AccessibilityMode::AutoRepeat);
     let other =
@@ -76,17 +77,17 @@ path = "Keyboard/Space"
     let prepared = input.prepare_asset_maps("menu", &other).unwrap();
     input.apply_prepared_asset_maps(prepared);
     assert_eq!(
-        input.accessibility.get_mode(action),
+        input.primary().accessibility.get_mode(action),
         crate::AccessibilityMode::AutoRepeat
     );
-    input.accessibility.reset_mode(action);
+    input.primary_mut().accessibility.reset_mode(action);
     assert_eq!(
-        input.accessibility.get_mode(action),
+        input.primary().accessibility.get_mode(action),
         crate::AccessibilityMode::Toggle
     );
     input.reload_config(&project).unwrap();
     assert_eq!(
-        input.accessibility.get_mode(action),
+        input.primary().accessibility.get_mode(action),
         crate::AccessibilityMode::Toggle
     );
     assert_eq!(input.action_maps.maps.len(), 2);

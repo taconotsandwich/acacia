@@ -42,6 +42,7 @@ interaction = "Hold(0.5)"
     .unwrap();
     let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
+        .primary_mut()
         .context_stack
         .push(crate::InputContextDescriptor {
             name: "Gameplay".into(),
@@ -69,11 +70,11 @@ fn settings_reload_discards_old_action_events_and_snapshot_history() {
     let mut input = button_resource("Keyboard/Space", "");
     input.drive_keyboard_held(&["Space"]);
     input.resolve_current_raw_state(0.1);
-    assert!(input.last_snapshot().is_some());
-    assert!(!input.pending_action_events.is_empty());
+    assert!(input.primary().last_snapshot().is_some());
+    assert!(!input.primary().pending_action_events.is_empty());
     let config = crate::config::InputConfig::from_toml("[input]\n").unwrap();
     input.reload_config(&config).unwrap();
-    assert!(input.last_snapshot().is_none());
-    assert!(input.pending_action_events.is_empty());
-    assert!(input.interaction_states.is_empty());
+    assert!(input.primary().last_snapshot().is_none());
+    assert!(input.primary().pending_action_events.is_empty());
+    assert!(input.primary().interaction_states.is_empty());
 }

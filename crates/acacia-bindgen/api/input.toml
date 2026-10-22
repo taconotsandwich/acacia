@@ -117,6 +117,7 @@ fields = [
 name = "acacia_input_find_action"
 returns = "u64"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "name_ptr", type = "*const u8" },
     { name = "name_len", type = "i32" },
 ]
@@ -126,6 +127,7 @@ doc = "Find an input action by name. Returns action ID or 0 if not found."
 name = "acacia_input_action_value_kind"
 returns = "u8"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "action_id", type = "u64" },
 ]
 doc = "Get the declared managed InputValueKind for an action. Returns 0 if unknown."
@@ -134,6 +136,7 @@ doc = "Get the declared managed InputValueKind for an action. Returns 0 if unkno
 name = "acacia_input_action_value_type_id"
 returns = "u64"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "action_id", type = "u64" },
 ]
 doc = "Get the stable custom value type id for an action. Returns 0 for built-in or unknown actions."
@@ -142,6 +145,7 @@ doc = "Get the stable custom value type id for an action. Returns 0 for built-in
 name = "acacia_input_action_value_schema_hash"
 returns = "u64"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "action_id", type = "u64" },
 ]
 doc = "Get the editor schema hash for a custom action value. Returns 0 for built-in or unknown actions."
@@ -152,6 +156,7 @@ doc = "Get the editor schema hash for a custom action value. Returns 0 for built
 name = "acacia_input_is_pressed"
 returns = "bool"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "action_id", type = "u64" },
 ]
 doc = "Check whether an input action is currently pressed."
@@ -160,6 +165,7 @@ doc = "Check whether an input action is currently pressed."
 name = "acacia_input_was_pressed"
 returns = "bool"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "action_id", type = "u64" },
 ]
 doc = "Check whether an input action was pressed this frame."
@@ -168,6 +174,7 @@ doc = "Check whether an input action was pressed this frame."
 name = "acacia_input_was_released"
 returns = "bool"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "action_id", type = "u64" },
 ]
 doc = "Check whether an input action was released this frame."
@@ -176,6 +183,7 @@ doc = "Check whether an input action was released this frame."
 name = "acacia_input_was_performed"
 returns = "bool"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "action_id", type = "u64" },
 ]
 doc = "Check whether an input action was performed this frame."
@@ -184,6 +192,7 @@ doc = "Check whether an input action was performed this frame."
 name = "acacia_input_get_value"
 returns = "StatusCode"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "action_id", type = "u64" },
     { name = "out_value", type = "*mut f32" },
 ]
@@ -193,6 +202,7 @@ doc = "Get the analog value of an input action."
 name = "acacia_input_get_value_bool"
 returns = "bool"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "action_id", type = "u64" },
 ]
 doc = "Get the boolean value of an input action."
@@ -201,6 +211,7 @@ doc = "Get the boolean value of an input action."
 name = "acacia_input_get_value_vec2"
 returns = "StatusCode"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "action_id", type = "u64" },
     { name = "out_value", type = "*mut Vec2" },
 ]
@@ -210,6 +221,7 @@ doc = "Get the Vector2 value of an input action."
 name = "acacia_input_get_value_tagged"
 returns = "StatusCode"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "action_id", type = "u64" },
     { name = "out_value", type = "*mut ControlValue" },
 ]
@@ -219,6 +231,7 @@ doc = "Get the tagged current value of an input action."
 name = "acacia_input_get_value_custom"
 returns = "StatusCode"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "action_id", type = "u64" },
     { name = "type_id", type = "u64" },
     { name = "schema_hash", type = "u64" },
@@ -232,6 +245,7 @@ doc = "Copy the custom payload for an input action and write the required byte l
 name = "acacia_input_get_phase"
 returns = "ActionPhase"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "action_id", type = "u64" },
 ]
 doc = "Get the current phase of an input action."
@@ -240,6 +254,7 @@ doc = "Get the current phase of an input action."
 name = "acacia_input_was_performed_within"
 returns = "bool"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "action_id", type = "u64" },
     { name = "window_secs", type = "f64" },
 ]
@@ -249,6 +264,7 @@ doc = "Check whether an action was performed within a time window."
 name = "acacia_input_was_released_within"
 returns = "bool"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "action_id", type = "u64" },
     { name = "window_secs", type = "f64" },
 ]
@@ -258,6 +274,7 @@ doc = "Check whether an action was released within a time window."
 name = "acacia_input_phase_duration"
 returns = "f64"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "action_id", type = "u64" },
 ]
 doc = "Get the duration the action has been in its current phase."
@@ -266,6 +283,7 @@ doc = "Get the duration the action has been in its current phase."
 name = "acacia_input_press_count"
 returns = "u32"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "action_id", type = "u64" },
     { name = "window_secs", type = "f64" },
 ]
@@ -275,6 +293,7 @@ doc = "Count how many times an action was pressed within a time window."
 name = "acacia_input_read_history"
 returns = "i32"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "action_id", type = "u64" },
     { name = "window_secs", type = "f64" },
     { name = "out_ptr", type = "*mut IntentEntry" },
@@ -286,6 +305,7 @@ doc = "Read action intent history within a time window. Returns count."
 name = "acacia_input_read_history_with_payloads"
 returns = "i32"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "action_id", type = "u64" },
     { name = "window_secs", type = "f64" },
     { name = "out_ptr", type = "*mut IntentEntry" },
@@ -590,6 +610,7 @@ doc = "Read custom payload bytes for a raw provider control and write the requir
 name = "acacia_input_active_scheme"
 returns = "i32"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "out_ptr", type = "*mut u8" },
     { name = "out_capacity", type = "i32" },
 ]
@@ -611,6 +632,7 @@ doc = "Check whether a mouse is available."
 name = "acacia_input_push_context"
 returns = "u32"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "name_ptr", type = "*const u8" },
     { name = "name_len", type = "i32" },
     { name = "priority", type = "i32" },
@@ -624,6 +646,7 @@ doc = "Push an input context owned by a script session. Returns context ID or u3
 name = "acacia_input_pop_context"
 returns = "StatusCode"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "context_id", type = "u32" },
 ]
 doc = "Pop an input context by ID."
@@ -646,6 +669,7 @@ doc = "Get the current input frame delta in seconds."
 name = "acacia_input_set_scheme"
 returns = "StatusCode"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "scheme_ptr", type = "*const u8" },
     { name = "scheme_len", type = "i32" },
 ]
@@ -655,6 +679,7 @@ doc = "Set the active input scheme. Returns Ok on success."
 name = "acacia_input_drain_events"
 returns = "i32"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "out_ptr", type = "*mut ActionEvent" },
     { name = "out_capacity", type = "i32" },
 ]
@@ -664,6 +689,7 @@ doc = "Drain action events for this frame. Returns count."
 name = "acacia_input_drain_events_with_payloads"
 returns = "i32"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "out_ptr", type = "*mut ActionEvent" },
     { name = "out_capacity", type = "i32" },
     { name = "payload_ptr", type = "*mut u8" },
@@ -676,6 +702,7 @@ doc = "Drain action events and copy custom payload bytes into a caller-owned pay
 name = "acacia_input_drain_scheme_changes"
 returns = "i32"
 params = [
+    { name = "user_index", type = "i32" },
     { name = "out_ptr", type = "*mut SchemeChange" },
     { name = "out_capacity", type = "i32" },
     { name = "utf8_ptr", type = "*mut u8" },
@@ -696,3 +723,86 @@ params = [
     { name = "mode", type = "u8" },
 ]
 doc = "Set a custom cursor texture. Pass texture_handle = 0 to restore the default OS cursor."
+
+[[functions]]
+name = "acacia_cursor_set_visible"
+returns = "StatusCode"
+params = [
+    { name = "visible", type = "u8" },
+]
+doc = "Set cursor visibility. 1 = visible, 0 = hidden."
+
+[[functions]]
+name = "acacia_cursor_set_lock_mode"
+returns = "StatusCode"
+params = [
+    { name = "mode", type = "u8" },
+]
+doc = "Set cursor lock mode. 0 = None, 1 = Locked, 2 = Confined."
+
+[[functions]]
+name = "acacia_input_user_count"
+returns = "i32"
+params = [
+]
+doc = "Count the current input users."
+
+[[functions]]
+name = "acacia_input_user_is_valid"
+returns = "bool"
+params = [
+    { name = "user_index", type = "i32" },
+]
+doc = "Check whether an input user still exists."
+
+[[functions]]
+name = "acacia_input_user_indices"
+returns = "i32"
+params = [
+    { name = "out_ptr", type = "*mut i32" },
+    { name = "out_capacity", type = "i32" },
+]
+doc = "Copy current stable user indices; returns the full count."
+
+[[functions]]
+name = "acacia_input_add_user"
+returns = "i32"
+params = [
+]
+doc = "Create a user; returns its stable index, or -1 on error."
+
+[[functions]]
+name = "acacia_input_remove_user"
+returns = "StatusCode"
+params = [
+    { name = "user_index", type = "i32" },
+]
+doc = "Remove a non-primary user and release its devices."
+
+[[functions]]
+name = "acacia_input_pair_device"
+returns = "StatusCode"
+params = [
+    { name = "user_index", type = "i32" },
+    { name = "device_id", type = "u32" },
+]
+doc = "Pair a connected device exclusively to a user."
+
+[[functions]]
+name = "acacia_input_unpair_device"
+returns = "StatusCode"
+params = [
+    { name = "user_index", type = "i32" },
+    { name = "device_id", type = "u32" },
+]
+doc = "Release a device owned by a user."
+
+[[functions]]
+name = "acacia_input_paired_devices"
+returns = "i32"
+params = [
+    { name = "user_index", type = "i32" },
+    { name = "out_ptr", type = "*mut u32" },
+    { name = "out_capacity", type = "i32" },
+]
+doc = "Copy explicitly paired device handles; returns the full count."

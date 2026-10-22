@@ -36,6 +36,7 @@ fn assert_malformed_event_is_reported_and_skipped() {
         .expect("reviewed asset must build publicly");
     input.apply_prepared_asset_maps(prepared);
     input
+        .primary_mut()
         .context_stack
         .push(InputContextDescriptor {
             name: "Debug".to_owned(),
