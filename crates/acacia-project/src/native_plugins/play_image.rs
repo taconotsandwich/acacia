@@ -118,7 +118,7 @@ pub struct ProjectImageBuild {
     mode: ScriptImageMode,
     engine_root: PathBuf,
     engine_identity: EngineBuildIdentity,
-    build_dir: PathBuf,
+    build_dir: super::shared_build::SharedBuildDir,
     root: PathBuf,
     project_root: PathBuf,
     binary: PathBuf,
@@ -225,7 +225,7 @@ impl ProjectImageBuild {
             .arg("--bin")
             .arg(self.mode.name())
             .current_dir(&self.project_root)
-            .env("CARGO_BUILD_BUILD_DIR", &self.build_dir)
+            .env("CARGO_BUILD_BUILD_DIR", self.build_dir.path())
             .env_remove("CARGO_BUILD_TARGET")
             .env_remove("ACACIA_SERVER");
         if let Some(target) = &self.target {

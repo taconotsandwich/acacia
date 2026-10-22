@@ -29,14 +29,47 @@ pub fn check_cancellation(
 
 /// Acquire a build/publication lock within the same budget as its subprocesses.
 pub fn lock_file(
+    file: File,
+    description: &str,
+    deadline: Option<Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<FileLock, ProcessRunError> {
+    wait_for_lock(
+        file,
+        FileLock::try_lock,
+        description,
+        deadline,
+        should_cancel,
+    )
+}
+
+/// Acquire a lock that other shared holders keep at the same time, within the
+/// same budget as [`lock_file`].
+pub fn lock_file_shared(
+    file: File,
+    description: &str,
+    deadline: Option<Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<FileLock, ProcessRunError> {
+    wait_for_lock(
+        file,
+        FileLock::try_lock_shared,
+        description,
+        deadline,
+        should_cancel,
+    )
+}
+
+fn wait_for_lock(
     mut file: File,
+    try_lock: fn(File) -> Result<FileLock, TryLockError>,
     description: &str,
     deadline: Option<Instant>,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<FileLock, ProcessRunError> {
     loop {
         check_cancellation(description, deadline, should_cancel)?;
-        match FileLock::try_lock(file) {
+        match try_lock(file) {
             Ok(lock) => return Ok(lock),
             Err(TryLockError::WouldBlock(waiting)) => {
                 file = waiting;

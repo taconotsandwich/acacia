@@ -33,6 +33,10 @@ fn editor_builds_share_intermediates_and_publish_owned_outputs() {
             shared.starts_with(cache),
             "editor intermediates must use the user cache"
         );
+        assert!(
+            shared.starts_with(&root),
+            "the fixture must not select a directory in the real user cache"
+        );
         assert_eq!(values[0], values[2]);
         for (index, name) in ["first", "second"].into_iter().enumerate() {
             let expected = image_root(&root.join(name).canonicalize().unwrap()).join("target");
@@ -100,6 +104,13 @@ esac
     )
     .unwrap();
     std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let rustc = root.path().join("rustc");
+    std::fs::write(
+        &rustc,
+        "#!/bin/sh\nprintf '%s\\n' 'rustc fixture-version' 'host: fixture-host'\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&rustc, std::fs::Permissions::from_mode(0o755)).unwrap();
     let thread = std::thread::current();
     let mut command = Command::new(std::env::current_exe().unwrap());
     command
@@ -117,6 +128,10 @@ esac
             acacia_dylib::dylib_filename("acacia_project_editor_image"),
         )
         .env("CARGO", fake)
+        .env("RUSTC", rustc)
+        // Selecting a directory prunes the user cache, so the fixture keeps its own.
+        .env("HOME", root.path())
+        .env("XDG_CACHE_HOME", root.path().join("cache"))
         .env_remove("CARGO_BUILD_BUILD_DIR");
     let output = acacia_process_supervisor::run_captured(
         &mut command,

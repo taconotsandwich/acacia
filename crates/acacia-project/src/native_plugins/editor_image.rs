@@ -103,7 +103,7 @@ pub fn build(
     let mut cargo = command(&source, &engine)?;
     acacia_engine_identity::capture::configure(&mut cargo, &engine_source.identity)?;
     cargo
-        .env("CARGO_BUILD_BUILD_DIR", build_dir)
+        .env("CARGO_BUILD_BUILD_DIR", build_dir.path())
         .arg("build")
         .arg("--target-dir")
         .arg(root.join("target"));
