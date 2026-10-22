@@ -275,6 +275,8 @@ struct AcaciaApp {
     /// own slot table inside the pointer-event listeners.
     #[cfg(not(target_arch = "wasm32"))]
     touch_slots: [Option<u64>; MAX_FINGERS],
+    #[cfg(any(not(target_arch = "wasm32"), test))]
+    touch_positions: [[f32; 2]; MAX_FINGERS],
     #[cfg(target_arch = "wasm32")]
     canvas: Option<web_sys::HtmlCanvasElement>,
     #[cfg(target_arch = "wasm32")]

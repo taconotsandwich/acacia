@@ -29,6 +29,7 @@ impl AcaciaApp {
                         slot,
                         TouchKind::Canceled,
                         [0.0; 2],
+                        [0.0; 2],
                         None,
                         |path, value| {
                             self.push_input(path.to_owned(), value);

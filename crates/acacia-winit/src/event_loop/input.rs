@@ -290,15 +290,38 @@ const TOUCH_PHASE_PATHS: [&str; MAX_FINGERS] = [
     "TouchScreen/Finger9/Phase",
 ];
 
+const TOUCH_DELTA_PATHS: [&str; MAX_FINGERS] = [
+    "TouchScreen/Finger0/Delta",
+    "TouchScreen/Finger1/Delta",
+    "TouchScreen/Finger2/Delta",
+    "TouchScreen/Finger3/Delta",
+    "TouchScreen/Finger4/Delta",
+    "TouchScreen/Finger5/Delta",
+    "TouchScreen/Finger6/Delta",
+    "TouchScreen/Finger7/Delta",
+    "TouchScreen/Finger8/Delta",
+    "TouchScreen/Finger9/Delta",
+];
+
 pub(super) fn emit_touch_control_events(
     slot: usize,
     kind: TouchKind,
     position: [f32; 2],
+    previous_position: [f32; 2],
     pressure: Option<f32>,
     mut emit: impl FnMut(&'static str, ActionValue),
 ) {
     if kind != TouchKind::Canceled {
         emit(TOUCH_POSITION_PATHS[slot], ActionValue::Vector2(position));
+        if matches!(kind, TouchKind::Moved | TouchKind::Ended) {
+            emit(
+                TOUCH_DELTA_PATHS[slot],
+                ActionValue::Vector2([
+                    position[0] - previous_position[0],
+                    position[1] - previous_position[1],
+                ]),
+            );
+        }
         if let Some(pressure) = pressure {
             emit(TOUCH_PRESSURE_PATHS[slot], ActionValue::Axis(pressure));
         }

@@ -435,9 +435,11 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 };
                 let position = [touch.location.x as f32, touch.location.y as f32];
                 let pressure = touch.force.map(|force| force.normalized() as f32);
-                emit_touch_control_events(slot, kind, position, pressure, |control_path, value| {
+                let previous_position = self.touch_positions[slot];
+                emit_touch_control_events(slot, kind, position, previous_position, pressure, |control_path, value| {
                     self.push_input(control_path.to_string(), value);
                 });
+                self.touch_positions[slot] = position;
                 // The same contact is a pointer on this window: UI routing
                 // reads the window's own pointer set, where a finger keeps its
                 // identity instead of arriving as the mouse.

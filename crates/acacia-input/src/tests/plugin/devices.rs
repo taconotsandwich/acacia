@@ -165,3 +165,29 @@ fn unplugged_pad_releases_held_buttons_and_reports_its_type() {
     assert!(input.raw_state.gamepads[0].connected);
     assert!(!input.raw_state.gamepads[0].is_held(south));
 }
+
+#[test]
+fn touch_deltas_accumulate_and_a_reused_slot_starts_at_zero() {
+    let mut raw = RawDeviceState::new();
+    let mut interner = ControlPathInterner::new();
+    for (path, value) in [
+        ("TouchScreen/Finger0/Phase", ActionValue::Axis(1.0)),
+        (
+            "TouchScreen/Finger0/Delta",
+            ActionValue::Vector2([2.0, -1.0]),
+        ),
+        (
+            "TouchScreen/Finger0/Delta",
+            ActionValue::Vector2([3.0, 4.0]),
+        ),
+    ] {
+        process_raw_event(&make_event(path, value), &mut raw, &mut interner);
+    }
+    assert_eq!(raw.touch.fingers[0].delta, [5.0, 3.0]);
+    process_raw_event(
+        &make_event("TouchScreen/Finger0/Phase", ActionValue::Axis(1.0)),
+        &mut raw,
+        &mut interner,
+    );
+    assert_eq!(raw.touch.fingers[0].delta, [0.0, 0.0]);
+}

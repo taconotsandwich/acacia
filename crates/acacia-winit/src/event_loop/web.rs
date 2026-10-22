@@ -314,10 +314,18 @@ fn install_pointer_listener(
                 kind == TouchKind::Began,
             ) {
                 let pressure = Some(pointer.pressure());
+                let previous_position = touch_positions.borrow()[slot];
                 touch_positions.borrow_mut()[slot] = position;
-                emit_touch_control_events(slot, kind, position, pressure, |control_path, value| {
-                    queue_input(&input_queue, control_path.to_string(), value);
-                });
+                emit_touch_control_events(
+                    slot,
+                    kind,
+                    position,
+                    previous_position,
+                    pressure,
+                    |control_path, value| {
+                        queue_input(&input_queue, control_path.to_string(), value);
+                    },
+                );
                 if kind.is_terminal() {
                     slots[slot] = None;
                 }
@@ -441,6 +449,7 @@ fn install_blur_listener(
             emit_touch_control_events(
                 slot,
                 TouchKind::Canceled,
+                position,
                 position,
                 Some(0.0),
                 |control_path, value| {
