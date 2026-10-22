@@ -3,6 +3,9 @@ use acacia_engine_identity::EngineBuildIdentity;
 use acacia_process_supervisor::ProcessRunErrorKind;
 use std::time::Duration;
 
+#[path = "shared_build/cargo_builds.rs"]
+mod cargo_builds;
+
 fn key_of(digit: char) -> String {
     digit.to_string().repeat(64)
 }
