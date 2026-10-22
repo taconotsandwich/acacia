@@ -11,9 +11,9 @@ pub(crate) struct GpuLayouts {
     pub release: acacia_gpu::api::BindGroupLayout,
     pub sort: acacia_gpu::api::BindGroupLayout,
     pub collision: acacia_gpu::api::BindGroupLayout,
-    /// Built by [`gpu_emitter_bind_group_layout`], the same function the
-    /// draw pipelines' layout comes from, so the bind groups built against
-    /// it bind to those pipelines.
+    /// Built by [`gpu_emitter_bind_group_layout`]. The draw pipelines are
+    /// built against this very layout, so the bind groups created from it
+    /// bind to them.
     pub draw: acacia_gpu::api::BindGroupLayout,
 }
 

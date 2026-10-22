@@ -132,6 +132,7 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-winit/src/tests/capture/mod.rs",
     "crates/acacia-shader-aot/tests/integration/vfx_particles.rs",
     "crates/acacia-shader-aot/tests/integration/vfx_particles/conformance.rs",
+    "crates/acacia-shader-aot/tests/integration/vfx_particles/draw.rs",
     "crates/acacia-shader-aot/tests/integration/vfx_particles_2d.rs",
     "crates/acacia-shader-aot/tests/integration/vfx_depth_collision.rs",
 ];
@@ -286,6 +287,7 @@ const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-shader-aot/tests/integration/ui_pixels/world_text.rs", &["gpu.ui-pixels"]),
     ("crates/acacia-shader-aot/tests/integration/vfx_particles.rs", &["gpu.particle-parity"]),
     ("crates/acacia-shader-aot/tests/integration/vfx_particles/conformance.rs", &["gpu.particle-parity"]),
+    ("crates/acacia-shader-aot/tests/integration/vfx_particles/draw.rs", &["gpu.particle-parity"]),
     ("crates/acacia-shader-aot/tests/integration/vfx_particles_2d.rs", &["gpu.particle-parity"]),
     ("crates/acacia-shader-aot/tests/integration/vfx_depth_collision.rs", &["gpu.vfx-depth-collision"]),
     ("crates/acacia-shader/src/tests/variant_cache/mod.rs", &["gpu.shader-variant-cache"]),

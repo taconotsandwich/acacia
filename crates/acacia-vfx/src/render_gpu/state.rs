@@ -273,6 +273,12 @@ impl GpuParticleState {
         }
     }
 
+    /// The `@group(3)` layout every pool's draw bind group is created from,
+    /// which the draw pipelines are built against.
+    pub(crate) fn draw_layout(&self) -> &acacia_gpu::api::BindGroupLayout {
+        &self.pipelines.layouts.draw
+    }
+
     /// What the render pass binds to draw `id`'s pool (`sub`: one of its
     /// sub-emitters').
     pub(crate) fn draw_binding(
