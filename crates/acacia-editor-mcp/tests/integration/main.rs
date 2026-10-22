@@ -113,7 +113,7 @@ async fn stdio_process_exits_and_closes_a_stalled_editor_connection_on_eof() {
 }
 
 #[tokio::test]
-async fn http_process_shares_one_editor_connection_between_concurrent_sessions() {
+async fn http_process_serves_concurrent_sessions_against_one_editor() {
     for (version, lifecycle) in [
         (
             ProtocolVersion::V_2025_06_18,
@@ -180,9 +180,14 @@ async fn assert_http_clients_share_the_editor(
     for (response, marker) in [(left, "first"), (right, "second")] {
         let value = tool_value(&serde_json::to_value(response.unwrap()).unwrap());
         assert_eq!(value["request"]["arguments"]["marker"], marker);
-        assert_eq!(value["connection"], 1);
     }
-    assert_eq!(editor.connection_count(), 1);
+    // Each call in flight holds a connection of its own; two calls never need
+    // more than two.
+    assert!(
+        (1..=2).contains(&editor.connection_count()),
+        "{} connections",
+        editor.connection_count()
+    );
     timeout(DEADLINE, first.cancel()).await.unwrap().unwrap();
     timeout(DEADLINE, second.cancel()).await.unwrap().unwrap();
     process.stop().await;

@@ -169,3 +169,131 @@ fn dropping_guard_cancels_a_response_to_a_non_reading_client() {
         .expect("shutdown stayed blocked on a non-reading client");
     assert!(!socket.exists());
 }
+
+fn connect(socket: &std::path::Path) -> UnixStream {
+    let stream = UnixStream::connect(socket).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    stream
+}
+
+fn read_reply(stream: &UnixStream) -> String {
+    let mut reply = String::new();
+    BufReader::new(stream.try_clone().unwrap())
+        .read_line(&mut reply)
+        .unwrap();
+    reply
+}
+
+fn exchange(stream: &mut UnixStream, request: &str) -> String {
+    stream.write_all(format!("{request}\n").as_bytes()).unwrap();
+    read_reply(stream)
+}
+
+#[test]
+fn a_slow_request_does_not_hold_up_another_connection() {
+    let dir = tempfile::tempdir().unwrap();
+    let socket = dir.path().join("concurrent.sock");
+    let (entered_tx, entered) = std::sync::mpsc::channel();
+    let (release, released) = std::sync::mpsc::channel::<()>();
+    let entered_tx = std::sync::Mutex::new(entered_tx);
+    let released = std::sync::Mutex::new(released);
+    let guard = spawn(socket.clone(), move |line, _stop| {
+        if line == "slow" {
+            entered_tx.lock().unwrap().send(()).unwrap();
+            let _ = released
+                .lock()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(5));
+        }
+        line.to_owned()
+    })
+    .unwrap();
+    let mut slow = connect(&socket);
+    slow.write_all(b"slow\n").unwrap();
+    entered.recv_timeout(Duration::from_secs(5)).unwrap();
+
+    assert_eq!(round_trip(&socket, "fast"), "fast\n");
+
+    release.send(()).unwrap();
+    assert_eq!(read_reply(&slow), "slow\n");
+    drop(guard);
+}
+
+#[test]
+fn a_connection_past_the_limit_is_refused_and_the_others_are_served() {
+    let dir = tempfile::tempdir().unwrap();
+    let socket = dir.path().join("limited.sock");
+    let limits = ControlLimits {
+        max_connections: 2,
+        ..ControlLimits::default()
+    };
+    let guard = spawn_with_limits(socket.clone(), limits, |line, _| line.to_owned()).unwrap();
+    let mut first = connect(&socket);
+    let mut second = connect(&socket);
+    assert_eq!(exchange(&mut first, "one"), "one\n");
+    assert_eq!(exchange(&mut second, "two"), "two\n");
+
+    let refused = read_reply(&connect(&socket));
+    let refused: serde_json::Value = serde_json::from_str(refused.trim()).unwrap();
+    assert!(
+        refused["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("already serving 2 connections"),
+        "{refused}"
+    );
+
+    assert_eq!(exchange(&mut first, "still served"), "still served\n");
+    drop(second);
+    drop(guard);
+}
+
+#[test]
+fn a_request_over_the_size_limit_is_refused_and_its_connection_closed() {
+    let dir = tempfile::tempdir().unwrap();
+    let socket = dir.path().join("bounded.sock");
+    let limits = ControlLimits {
+        max_request_bytes: 8,
+        ..ControlLimits::default()
+    };
+    let guard = spawn_with_limits(socket.clone(), limits, |line, _| line.to_owned()).unwrap();
+    let mut stream = connect(&socket);
+    assert_eq!(exchange(&mut stream, "12345678"), "12345678\n");
+
+    let refused = exchange(&mut stream, "123456789");
+    let refused: serde_json::Value = serde_json::from_str(refused.trim()).unwrap();
+    assert!(
+        refused["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("exceeds 8 bytes"),
+        "{refused}"
+    );
+    let mut rest = String::new();
+    assert_eq!(
+        BufReader::new(stream).read_line(&mut rest).unwrap(),
+        0,
+        "the connection must close after an over-long request"
+    );
+    drop(guard);
+}
+
+#[test]
+fn a_character_split_across_polls_arrives_whole() {
+    let dir = tempfile::tempdir().unwrap();
+    let socket = dir.path().join("split.sock");
+    let guard = spawn(socket.clone(), |line, _| line.to_owned()).unwrap();
+    let mut stream = connect(&socket);
+    let request = "caf\u{e9}".as_bytes();
+    let (head, tail) = request.split_at(request.len() - 1);
+
+    stream.write_all(head).unwrap();
+    std::thread::sleep(POLL_INTERVAL * 2);
+    stream.write_all(tail).unwrap();
+    stream.write_all(b"\n").unwrap();
+
+    assert_eq!(read_reply(&stream), "caf\u{e9}\n");
+    drop(guard);
+}

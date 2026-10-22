@@ -1,12 +1,21 @@
 use super::*;
 use crate::control::{dispatch::QueuedRequest, ControlGuard};
+use acacia_editor_protocol::routes::{route_spec, RouteBinding, RouteKind};
 use std::{path::PathBuf, time::Duration};
 
 impl SessionHandle {
     /// Serve the canonical editor protocol against this running session.
+    ///
+    /// A host query is answered from the published snapshot on the connection's
+    /// own thread, as [`Self::dispatch`] answers it, so it never waits behind a
+    /// command the session thread is busy with. Everything else, live queries
+    /// such as a rendered frame included, runs on the session thread.
     pub fn start_control(&self, path: PathBuf) -> std::io::Result<ControlGuard> {
         let handle = self.clone();
         crate::control::spawn(path, move |line, stop| {
+            if let Some(reply) = handle.answer_snapshot_query(line) {
+                return reply;
+            }
             crate::control::dispatch::dispatch_request(
                 line,
                 stop,
@@ -14,6 +23,20 @@ impl SessionHandle {
                 |request| handle.post_control(request),
             )
         })
+    }
+
+    /// The reply to `line` from the published snapshot, when it is a request
+    /// for a host-bound query.
+    fn answer_snapshot_query(&self, line: &str) -> Option<String> {
+        let request = acacia_editor_protocol::decode_request(line).ok()?;
+        let spec = route_spec(&request.api)?;
+        if spec.kind != RouteKind::Query || !matches!(spec.binding, RouteBinding::Host(_)) {
+            return None;
+        }
+        let response = self.queries.dispatch(&request)?;
+        Some(acacia_editor_protocol::encode_response_or_fallback(
+            &response,
+        ))
     }
 
     fn post_control(&self, request: QueuedRequest) -> Result<(), String> {

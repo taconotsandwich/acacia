@@ -15,7 +15,6 @@ use rmcp::model::{
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
 use serde_json::Value;
-use tokio::sync::Mutex;
 
 use crate::proxy::ShellProxy;
 use crate::tools;
@@ -24,24 +23,24 @@ pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// One MCP server over one live editor.
 ///
-/// [`ShellProxy`] holds a single connection and one request owns it for a whole
-/// round trip, so it sits behind an async mutex: concurrent calls queue there
-/// instead of interleaving on the socket, and a call waiting on the editor
-/// parks its task rather than a thread, leaving the service loop free to answer
-/// pings and notifications while a `render_frame` is in flight.
+/// Each call takes a connection of its own from [`ShellProxy`], so calls in
+/// flight run side by side: a slow `render_frame` or edit holds up nothing but
+/// itself, and the editor answers queries while its session thread works. A
+/// call waiting on the editor parks its task rather than a thread, leaving the
+/// service loop free to answer pings and notifications.
 ///
-/// Cloning shares that one proxy rather than opening a second connection. The
-/// HTTP transport asks for a handler per session, and there is still only one
-/// editor behind them all, so every session queues on the same mutex.
+/// Cloning shares that one proxy and its idle connections. The HTTP transport
+/// asks for a handler per session, and there is still only one editor behind
+/// them all.
 #[derive(Clone)]
 pub struct EditorMcpServer {
-    proxy: Arc<Mutex<ShellProxy>>,
+    proxy: Arc<ShellProxy>,
 }
 
 impl EditorMcpServer {
     pub fn new(proxy: ShellProxy) -> Self {
         Self {
-            proxy: Arc::new(Mutex::new(proxy)),
+            proxy: Arc::new(proxy),
         }
     }
 }
@@ -74,13 +73,10 @@ impl ServerHandler for EditorMcpServer {
                 return Ok(CallToolResult::error(vec![ContentBlock::text(message)]).into())
             }
         };
-        let operation = async {
-            let mut proxy = self.proxy.lock().await;
-            tools::call_tool(&mut proxy, &name, &request).await
-        };
+        let operation = tools::call_tool(&self.proxy, &name, &request);
         // Poll cancellation and the deadline before the operation. Timeout's
-        // inner-first polling could submit an expired edit when the mutex and
-        // cached connection become ready together with the deadline.
+        // inner-first polling could submit an expired edit when a connection
+        // becomes ready together with the deadline.
         let result = tokio::select! {
             biased;
             _ = context.ct.cancelled() => return Ok(interrupted("cancelled")),

@@ -26,32 +26,16 @@ impl EditorSocket {
         let listener = UnixListener::bind(path).unwrap();
         let connections = Arc::new(AtomicUsize::new(0));
         let observed = connections.clone();
+        // Like the editor's control socket, every connection is served on its
+        // own, so a connection a client keeps open never holds up another.
+        // The connections belong to the accept task: stopping it closes them
+        // all, which is what a client sees of an editor that exits.
         let task = tokio::spawn(async move {
+            let mut served = tokio::task::JoinSet::new();
             loop {
                 let (stream, _) = listener.accept().await.unwrap();
                 let connection = observed.fetch_add(1, Ordering::SeqCst) + 1;
-                let mut stream = BufReader::new(stream);
-                let mut line = String::new();
-                loop {
-                    line.clear();
-                    if stream.read_line(&mut line).await.unwrap() == 0 {
-                        break;
-                    }
-                    let request: Value = serde_json::from_str(&line).unwrap();
-                    let value = if request["api"] == api::VIEWPORT_RENDER_FRAME {
-                        json!({ "width": 1, "height": 1, "pngBase64": PNG })
-                    } else {
-                        json!({ "request": request, "connection": connection })
-                    };
-                    let reply = json!({
-                        "value": value, "error": null, "message": "", "refreshHints": []
-                    });
-                    stream
-                        .get_mut()
-                        .write_all(format!("{reply}\n").as_bytes())
-                        .await
-                        .unwrap();
-                }
+                served.spawn(serve_connection(stream, connection));
             }
         });
         Self { task, connections }
@@ -65,6 +49,32 @@ impl EditorSocket {
 impl Drop for EditorSocket {
     fn drop(&mut self) {
         self.task.abort();
+    }
+}
+
+/// Answer one connection's requests until its client hangs up.
+async fn serve_connection(stream: tokio::net::UnixStream, connection: usize) {
+    let mut stream = BufReader::new(stream);
+    let mut line = String::new();
+    loop {
+        line.clear();
+        if stream.read_line(&mut line).await.unwrap() == 0 {
+            break;
+        }
+        let request: Value = serde_json::from_str(&line).unwrap();
+        let value = if request["api"] == api::VIEWPORT_RENDER_FRAME {
+            json!({ "width": 1, "height": 1, "pngBase64": PNG })
+        } else {
+            json!({ "request": request, "connection": connection })
+        };
+        let reply = json!({
+            "value": value, "error": null, "message": "", "refreshHints": []
+        });
+        stream
+            .get_mut()
+            .write_all(format!("{reply}\n").as_bytes())
+            .await
+            .unwrap();
     }
 }
 

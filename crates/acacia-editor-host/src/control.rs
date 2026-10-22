@@ -4,13 +4,15 @@
 //! window renders rather than a separate headless host.
 //!
 //! This module owns only the transport: it binds a `UnixListener` on a background
-//! thread and answers each newline-delimited request by calling an injected
-//! `handler`. The handler is responsible for marshaling work onto its owner thread
-//! and blocking for the reply, so requests serialize naturally.
+//! thread, serves each connection on a thread of its own, and answers each
+//! newline-delimited request by calling an injected `handler`. Requests on one
+//! connection are answered in order; connections run side by side, so a slow
+//! request on one never holds up another. The handler is responsible for
+//! marshaling work onto its owner thread and blocking for the reply.
 //! The transport is deliberately UI-free so it can be unit-tested with a stub
 //! handler.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::fs::{FileTypeExt, MetadataExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
@@ -19,11 +21,36 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::Duration;
 
+use acacia_editor::protocol::session_error_json;
+
 pub mod dispatch;
 
 /// How often a connected-but-idle client is polled so the server stays responsive
 /// to a shutdown request (`ControlGuard::drop`) without losing partial input.
 const POLL_INTERVAL: Duration = Duration::from_millis(200);
+
+/// What one control server accepts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ControlLimits {
+    /// Connections served at once. A driver opens one per call it has in
+    /// flight; a connection past this is answered with an error and closed.
+    pub max_connections: usize,
+    /// Longest request line. A longer line is answered with an error and its
+    /// connection closed, without the rest of it being read.
+    pub max_request_bytes: usize,
+}
+
+impl Default for ControlLimits {
+    /// Asset bytes travel base64 encoded inside a request, so the line limit
+    /// leaves room for large files while bounding what one client can make the
+    /// editor buffer.
+    fn default() -> Self {
+        Self {
+            max_connections: 32,
+            max_request_bytes: 128 * 1024 * 1024,
+        }
+    }
+}
 
 /// Write a response without letting a client that stopped reading pin shutdown.
 /// The socket timeout turns a full peer buffer into a periodic stop check while
@@ -75,15 +102,28 @@ impl Drop for ControlGuard {
     }
 }
 
-/// Bind a control server on `socket_path` and serve NDJSON requests on a
-/// background thread, answering each request line with `handler(line)`. A stale
+/// Bind a control server on `socket_path` and serve NDJSON requests on
+/// background threads, answering each request line with `handler(line)`. A stale
 /// socket file from a prior crashed run is removed first.
 ///
-/// The handler runs on the background thread, one line at a time per connection,
-/// and is expected to marshal any UI-thread work itself and block for the reply.
+/// The handler runs on the thread serving the connection, one line at a time per
+/// connection and concurrently across connections, and is expected to marshal
+/// any UI-thread work itself and block for the reply.
 pub fn spawn<H>(socket_path: PathBuf, handler: H) -> std::io::Result<ControlGuard>
 where
-    H: Fn(&str, &AtomicBool) -> String + Send + 'static,
+    H: Fn(&str, &AtomicBool) -> String + Send + Sync + 'static,
+{
+    spawn_with_limits(socket_path, ControlLimits::default(), handler)
+}
+
+/// [`spawn`] with limits other than the defaults.
+pub fn spawn_with_limits<H>(
+    socket_path: PathBuf,
+    limits: ControlLimits,
+    handler: H,
+) -> std::io::Result<ControlGuard>
+where
+    H: Fn(&str, &AtomicBool) -> String + Send + Sync + 'static,
 {
     prepare_socket(&socket_path)?;
     let listener = UnixListener::bind(&socket_path)?;
@@ -95,7 +135,7 @@ where
         .name("acacia-editor-control".to_string())
         .spawn({
             let stop = Arc::clone(&stop);
-            move || serve(listener, stop, handler)
+            move || serve(listener, stop, limits, Arc::new(handler))
         })?;
     Ok(ControlGuard {
         stop,
@@ -129,17 +169,37 @@ fn prepare_socket(path: &std::path::Path) -> std::io::Result<()> {
     }
 }
 
-/// Accept connections until stopped, handling canonical request lines
-/// sequentially to match the synchronous editor host's single in-flight call.
-fn serve<H>(listener: UnixListener, stop: Arc<AtomicBool>, handler: H)
+/// Accept connections until stopped, serving each on a thread of its own, and
+/// join them all before returning.
+fn serve<H>(listener: UnixListener, stop: Arc<AtomicBool>, limits: ControlLimits, handler: Arc<H>)
 where
-    H: Fn(&str, &AtomicBool) -> String,
+    H: Fn(&str, &AtomicBool) -> String + Send + Sync + 'static,
 {
+    let mut connections: Vec<JoinHandle<()>> = Vec::new();
     while !stop.load(Ordering::SeqCst) {
         match listener.accept() {
             Ok((stream, _)) => {
-                if stream.set_nonblocking(false).is_ok() {
-                    handle_connection(stream, &stop, &handler);
+                connections.retain(|connection| !connection.is_finished());
+                if connections.len() >= limits.max_connections {
+                    refuse(stream, &stop, limits.max_connections);
+                    continue;
+                }
+                if stream.set_nonblocking(false).is_err() {
+                    continue;
+                }
+                let spawned = std::thread::Builder::new()
+                    .name("acacia-editor-control-connection".to_string())
+                    .spawn({
+                        let stop = Arc::clone(&stop);
+                        let handler = Arc::clone(&handler);
+                        move || {
+                            handle_connection(stream, &stop, limits.max_request_bytes, &*handler)
+                        }
+                    });
+                // A connection no thread could serve is dropped, which the
+                // client reads as the editor hanging up.
+                if let Ok(connection) = spawned {
+                    connections.push(connection);
                 }
             }
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
@@ -148,13 +208,40 @@ where
             Err(_) => break,
         }
     }
+    // Each connection sees `stop` within one poll interval, or its client's
+    // hang-up, whichever comes first.
+    for connection in connections {
+        let _ = connection.join();
+    }
+}
+
+/// Answer a connection past the limit with an error and close it. The reply is
+/// what the client reads for its first request, which never runs.
+fn refuse(mut stream: UnixStream, stop: &AtomicBool, max_connections: usize) {
+    if stream.set_nonblocking(false).is_err()
+        || stream.set_write_timeout(Some(POLL_INTERVAL)).is_err()
+    {
+        return;
+    }
+    let mut reply = session_error_json(&format!(
+        "the editor control endpoint is already serving {max_connections} connections"
+    ));
+    reply.push('\n');
+    write_response(&mut stream, reply.as_bytes(), stop);
 }
 
 /// Read NDJSON request lines from one client until EOF (or shutdown), writing one
 /// response line per request. The read is polled on [`POLL_INTERVAL`] so a long-
-/// idle client never blocks a shutdown; partial input is preserved across polls.
-fn handle_connection<H>(stream: UnixStream, stop: &Arc<AtomicBool>, handler: &H)
-where
+/// idle client never blocks a shutdown; partial input is preserved across polls,
+/// as raw bytes, so a character split across two polls arrives whole. A line
+/// longer than `max_request_bytes` is answered with an error and the
+/// connection closed, without reading the rest of it.
+fn handle_connection<H>(
+    stream: UnixStream,
+    stop: &AtomicBool,
+    max_request_bytes: usize,
+    handler: &H,
+) where
     H: Fn(&str, &AtomicBool) -> String,
 {
     let _ = stream.set_read_timeout(Some(POLL_INTERVAL));
@@ -166,29 +253,45 @@ where
         return;
     }
     let mut reader = BufReader::new(stream);
-    let mut line = String::new();
+    let mut line = Vec::new();
     loop {
         if stop.load(Ordering::SeqCst) {
             return;
         }
-        match reader.read_line(&mut line) {
+        // Room for the request, its newline and one byte more, so an
+        // over-long line is told apart from one exactly at the limit.
+        let room = (max_request_bytes + 2 - line.len()) as u64;
+        match (&mut reader).take(room).read_until(b'\n', &mut line) {
             Ok(0) => return, // EOF: client hung up.
+            Ok(_) if line.strip_suffix(b"\n").unwrap_or(&line).len() > max_request_bytes => {
+                let mut reply = session_error_json(&format!(
+                    "the control request exceeds {max_request_bytes} bytes"
+                ));
+                reply.push('\n');
+                write_response(&mut writer, reply.as_bytes(), stop);
+                return;
+            }
+            // A whole line, or the last bytes before the client hung up.
             Ok(_) => {
-                let request = line.trim();
-                if !request.is_empty() {
-                    let mut reply = handler(request, stop);
+                let reply = match std::str::from_utf8(&line) {
+                    Ok(request) if request.trim().is_empty() => None,
+                    Ok(request) => Some(handler(request.trim(), stop)),
+                    Err(_) => Some(session_error_json("the control request is not UTF-8")),
+                };
+                line.clear();
+                if let Some(mut reply) = reply {
                     reply.push('\n');
                     if !write_response(&mut writer, reply.as_bytes(), stop) {
                         return;
                     }
                 }
-                line.clear();
             }
-            // No complete line within the poll window. `read_line` left any partial
-            // bytes accumulated in `line`; keep them and re-check `stop`.
+            // No complete line within the poll window. `read_until` left any
+            // partial bytes in `line`; keep them and re-check `stop`.
             Err(err)
                 if err.kind() == std::io::ErrorKind::WouldBlock
-                    || err.kind() == std::io::ErrorKind::TimedOut =>
+                    || err.kind() == std::io::ErrorKind::TimedOut
+                    || err.kind() == std::io::ErrorKind::Interrupted =>
             {
                 continue;
             }
