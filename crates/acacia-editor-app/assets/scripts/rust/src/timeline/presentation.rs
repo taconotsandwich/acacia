@@ -258,11 +258,7 @@ impl Timeline {
                                     ""
                                 },
                             )
-                            .flag("editable", editable && !tracks[lane].locked)
-                            .flag(
-                                "trimmable",
-                                editable && !tracks[lane].locked && !view.unwrap().is_tween,
-                            ),
+                            .flag("trimmable", view.is_some_and(|view| !view.is_tween)),
                     )
                 })
                 .collect(),

@@ -181,7 +181,13 @@ fn nested_tween_insert_move_remove_use_parent_local_time() {
         .resource_mut::<acacia_app::Time>()
         .advance_seconds_before_schedule(0.2);
     run_until_idle(&mut app);
-    let point = collection_point(&app, entity, "timeline-tracks", nested, "timeline-track");
+    let point = collection_point(
+        &app,
+        entity,
+        "timeline-tracks",
+        nested,
+        "timeline-track-select",
+    );
     click_at(&mut app, point);
     assert_eq!(
         &thread.handle().read().snapshot.timeline_selection.track,

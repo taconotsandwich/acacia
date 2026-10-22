@@ -219,7 +219,19 @@ impl Timeline {
                 }
                 "timeline-track-select" => {
                     let track = event.item_text_key()?.to_owned();
-                    session.with_session(move |session| session.select_timeline_track(&track));
+                    // A tween's track is a composition parent: choosing it always
+                    // clears the clip, so the next clip goes inside that parent.
+                    let tween = snapshot
+                        .timeline_panel
+                        .as_ref()
+                        .is_some_and(|view| view.is_tween);
+                    session.with_session(move |session| {
+                        if tween {
+                            session.select_timeline_clip(&track, "")
+                        } else {
+                            session.select_timeline_track(&track)
+                        }
+                    });
                     return Some(Ok(()));
                 }
                 _ => return None,
