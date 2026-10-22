@@ -9,7 +9,7 @@ use acacia_script_manifest::editor::{
     AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration,
     ComponentEditorDeclaration, ComponentTypeDeclaration, DeclarationLevel, EDITOR_HOOK_KINDS,
     EditorHookDeclaration, EditorOverlayDeclaration, EditorSettingsPageDeclaration,
-    EditorToolDeclaration, EditorWindowDeclaration, GizmoDrawerDeclaration,
+    EditorToolDeclaration, EditorWindowDeclaration, GizmoDrawerDeclaration, GraphSchemaDeclaration,
     ManagedEditorDeclarations, ManagedTypeDeclaration, MenuItemDeclaration,
     NodeCreationDeclaration, ShortcutDeclaration,
 };
@@ -95,6 +95,11 @@ pub fn declarations_from(
             EditorDeclarationKind::SettingsPage(page) => {
                 document.settings_pages.push(settings_page_of(page));
             }
+            EditorDeclarationKind::GraphSchema(schema) => {
+                document.graph_schemas.push(GraphSchemaDeclaration {
+                    domain: schema.domain.to_string(),
+                });
+            }
         }
     }
 
@@ -136,6 +141,7 @@ fn ordering_key(entry: &EditorDeclaration) -> (u8, Cow<'static, str>, &'static s
         EditorDeclarationKind::GizmoDrawer(drawer) => (13, drawer.type_name, drawer.method),
         EditorDeclarationKind::SettingsPage(page) => (14, page.path, ""),
         EditorDeclarationKind::FieldDrawer(drawer) => (15, drawer.attribute, drawer.drawer_type),
+        EditorDeclarationKind::GraphSchema(schema) => (16, schema.domain, ""),
     };
     let primary = match entry.kind {
         EditorDeclarationKind::FieldDrawer(drawer) => {

@@ -1113,6 +1113,7 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-editor-protocol",
+ "acacia-graph",
  "acacia-script-manifest",
  "acacia-script-rs",
  "acacia-terrain",

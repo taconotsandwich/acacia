@@ -231,6 +231,7 @@ fn shared_validator_rejects_each_kind_of_duplicate_identity() {
             "settings page",
             json!({"path":"same","scope":"project","keywords":[]}),
         ),
+        ("graphSchemas", "graph schema", json!({"domain":"same"})),
     ];
     for (field, kind, declaration) in cases {
         let document = json!({field: [declaration.clone(), declaration]}).to_string();
@@ -241,6 +242,37 @@ fn shared_validator_rejects_each_kind_of_duplicate_identity() {
         assert!(message.contains(kind), "{field}: {message}");
         assert!(message.contains("same"), "{field}: {message}");
     }
+}
+
+#[test]
+fn a_package_and_a_project_cannot_both_provide_one_graph_domain() {
+    let schema = |domain: &str| ManagedEditorDeclarations {
+        graph_schemas: vec![GraphSchemaDeclaration {
+            domain: domain.to_string(),
+        }],
+        ..ManagedEditorDeclarations::default()
+    };
+    let mut package = schema("acacia.shader");
+    let before = package.clone();
+
+    let error = package
+        .append(schema("acacia.shader"), "package editors", "Rust editor")
+        .unwrap_err();
+
+    let message = error.to_string();
+    for expected in [
+        "graph schema",
+        "acacia.shader",
+        "package editors",
+        "Rust editor",
+    ] {
+        assert!(message.contains(expected), "missing {expected}: {message}");
+    }
+    assert_eq!(package, before);
+    package
+        .append(schema("game.dialogue"), "package editors", "Rust editor")
+        .unwrap();
+    assert_eq!(package.graph_schemas.len(), 2);
 }
 
 #[test]

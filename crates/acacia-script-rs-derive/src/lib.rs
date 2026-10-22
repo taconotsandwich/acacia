@@ -262,6 +262,15 @@ pub fn editor_tool(attr: TokenStream, item: TokenStream) -> TokenStream {
     editor_runtime::tool(attr.into(), item.into()).into()
 }
 
+/// Declare a graph domain's schema: `#[graph_schema("acacia.shader")]` on a
+/// Default-constructible `impl GraphSchemaProvider for Type`. The editor
+/// builds the domain's palette, nodes, edges and new assets from the schema
+/// and asks the provider about connections and validation.
+#[proc_macro_attribute]
+pub fn graph_schema(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_runtime::graph_schema(attr.into(), item.into()).into()
+}
+
 /// Declare a Default-constructible BuildProcessor implementation.
 #[proc_macro_attribute]
 pub fn build_processor(attr: TokenStream, item: TokenStream) -> TokenStream {

@@ -73,6 +73,7 @@ fn rejects_unknown_node_dimension() {
         hooks: Vec::new(),
         gizmos: Vec::new(),
         settings_pages: Vec::new(),
+        graph_schemas: Vec::new(),
         loaded_plugin_assemblies: Vec::new(),
     };
 

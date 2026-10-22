@@ -208,6 +208,8 @@ fn nested_contexts_restore_after_panics_and_are_unavailable_on_other_threads() {
 }
 mod commands;
 mod gizmos;
+#[cfg(feature = "graph")]
+mod graph_schemas;
 mod input;
 mod linked;
 mod processors;

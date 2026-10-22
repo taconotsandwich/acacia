@@ -164,6 +164,12 @@ impl EditorPluginSession {
             operation if operation.starts_with("overlay") || operation.starts_with("settings") || matches!(operation, "guiOwns" | "panelFailures") => self.panels.call(operation, arguments),
             operation if operation.starts_with("window") => self.windows.call(operation, arguments),
             "gizmos" => crate::gizmos::draw_batch(self.context.plugins(), arguments),
+            #[cfg(feature = "graph")]
+            "graphSchemas" => Ok(crate::graph_schemas::schemas(self.context.plugins())),
+            #[cfg(feature = "graph")]
+            "graphConnections" => crate::graph_schemas::connections(self.context.plugins(), arguments),
+            #[cfg(feature = "graph")]
+            "graphValidate" => crate::graph_schemas::validate(self.context.plugins(), arguments),
             "hooks" => Ok(serde_json::json!(
                 self.run_hooks(arguments.as_str().ok_or("Missing hook kind")?)
             )),

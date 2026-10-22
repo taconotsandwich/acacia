@@ -141,6 +141,11 @@ expression: document
       ]
     }
   ],
+  "graphSchemas": [
+    {
+      "domain": "acacia.editor_host_fixture.graph"
+    }
+  ],
   "loadedPluginAssemblies": [
     "acacia_editor_host_fixture"
   ]

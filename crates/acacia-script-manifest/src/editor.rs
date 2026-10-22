@@ -53,6 +53,10 @@ pub struct ManagedEditorDeclarations {
     pub gizmos: Vec<GizmoDrawerDeclaration>,
     #[serde(default)]
     pub settings_pages: Vec<EditorSettingsPageDeclaration>,
+    /// Graph domains whose schema a Rust plugin provides. The managed
+    /// editor declares none.
+    #[serde(default)]
+    pub graph_schemas: Vec<GraphSchemaDeclaration>,
     #[serde(default)]
     pub loaded_plugin_assemblies: Vec<String>,
 }
@@ -104,6 +108,7 @@ impl ManagedEditorDeclarations {
         self.hooks.extend(other.hooks);
         self.gizmos.extend(other.gizmos);
         self.settings_pages.extend(other.settings_pages);
+        self.graph_schemas.extend(other.graph_schemas);
         self.loaded_plugin_assemblies
             .extend(other.loaded_plugin_assemblies);
         self.loaded_plugin_assemblies.sort();
@@ -307,6 +312,15 @@ pub struct EditorSettingsPageDeclaration {
     pub scope: String,
     /// Words the settings search matches besides the path.
     pub keywords: Vec<String>,
+}
+
+/// A graph domain whose schema, connection rule and validation a plugin
+/// provides.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphSchemaDeclaration {
+    /// The domain's descriptor key.
+    pub domain: String,
 }
 
 /// The `ComponentEditor<T>` that edits one component type: the one a

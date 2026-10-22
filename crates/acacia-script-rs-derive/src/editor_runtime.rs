@@ -138,6 +138,51 @@ fn tool_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<Token
     })
 }
 
+pub fn graph_schema(attr: TokenStream, item: TokenStream) -> TokenStream {
+    match graph_schema_registration(attr, &item) {
+        Ok(registration) => quote!(#item #registration),
+        Err(error) => {
+            let error = error.to_compile_error();
+            quote!(#error #item)
+        }
+    }
+}
+
+fn graph_schema_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<TokenStream> {
+    let input = implementation(item, "GraphSchemaProvider")?;
+    let ty = &input.self_ty;
+    let mut args = Args::parse_terminated.parse2(attr.clone())?.into_iter();
+    let domain = match (args.next(), args.next()) {
+        (
+            Some(Expr::Lit(ExprLit {
+                lit: Lit::Str(domain),
+                ..
+            })),
+            None,
+        ) if !domain.value().trim().is_empty() && domain.value().trim() == domain.value() => domain,
+        _ => {
+            return Err(syn::Error::new_spanned(
+                attr,
+                "#[graph_schema] takes the graph domain's descriptor key, as in #[graph_schema(\"acacia.shader\")]",
+            ));
+        }
+    };
+    let data = declaration(quote! {
+        GraphSchema(::acacia_script_rs::editor::EditorGraphSchema { domain: #domain })
+    });
+    Ok(quote! {
+        #data
+        const _: () = {
+            #[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_GRAPH_SCHEMAS)]
+            #[linkme(crate = ::acacia_script_rs::editor::linkme)]
+            static FACTORY: ::acacia_editor_rs::__private::GraphSchemaFactory = ::acacia_editor_rs::__private::GraphSchemaFactory {
+                domain: #domain, plugin: ::core::env!("CARGO_CRATE_NAME"),
+                create: || ::std::boxed::Box::new(<#ty as ::core::default::Default>::default()),
+            };
+        };
+    })
+}
+
 pub fn processor(trait_name: &str, attr: TokenStream, item: TokenStream) -> TokenStream {
     let expanded = (|| {
         let input = implementation(&item, trait_name)?;

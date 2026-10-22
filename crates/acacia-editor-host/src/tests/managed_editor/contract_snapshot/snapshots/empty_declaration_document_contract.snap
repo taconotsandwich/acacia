@@ -19,5 +19,6 @@ expression: document
   "hooks": [],
   "gizmos": [],
   "settingsPages": [],
+  "graphSchemas": [],
   "loadedPluginAssemblies": []
 }

@@ -9,6 +9,8 @@ default = ["plugin"]
 terrain2d = ["dep:acacia-terrain"]
 tilemap3d = ["dep:acacia-tilemap"]
 plugin = ["dep:acacia-dylib", "acacia-dylib/std", "dep:acacia-script-rs", "acacia-script-rs/plugin"]
+# Graph domain schemas, for the editors of packages that author graphs.
+graph = ["plugin", "dep:acacia-graph"]
 host = ["dep:acacia-dylib", "acacia-dylib/library"]
 
 [dependencies]
@@ -16,6 +18,7 @@ acacia-tilemap = { path = "../acacia-tilemap", default-features = false, feature
 acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["terrain2d"], optional = true }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-binary = { path = "../acacia-binary" }
+acacia-graph = { path = "../acacia-graph", optional = true }
 glam.workspace = true
 acacia-script-manifest = { path = "../acacia-script-manifest" }
 acacia-ui-api = { path = "../acacia-ui-api" }
