@@ -1,5 +1,7 @@
 use super::*;
 
+mod shape_profile;
+
 #[test]
 fn importer_rejects_untyped_acaciadata() {
     let dir = tempfile::tempdir().unwrap();

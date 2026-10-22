@@ -2662,6 +2662,7 @@ dependencies = [
  "acacia-node",
  "acacia-physics3d",
  "acacia-render",
+ "acacia-render2d",
  "acacia-render3d",
  "acacia-scripting-core",
  "acacia-shader",

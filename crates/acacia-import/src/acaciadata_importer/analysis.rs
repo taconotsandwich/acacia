@@ -1,5 +1,7 @@
 use super::*;
 
+mod shape_profile;
+
 pub(super) fn analyze(
     importer: &AcaciaDataImporter,
     request: &ImportAnalyzeRequest,
@@ -8,6 +10,9 @@ pub(super) fn analyze(
     let source = Path::new(request.source_path());
     let type_name = read_acaciadata_type_header(source)?;
     let selected = match type_name.as_str() {
+        "acacia.terrain.shapeprofile" => {
+            "type:acacia.terrain.shapeprofile:references-v1".to_string()
+        }
         #[cfg(feature = "acacia-graph")]
         "Graph" => format!(
             "handler:Graph:{}",
@@ -23,6 +28,10 @@ pub(super) fn analyze(
     };
     let mut analysis = ImportAnalysis::new(format!("{ACACIADATA_IMPORTER_ALGORITHM}|{selected}"))?;
     match type_name.as_str() {
+        "acacia.terrain.shapeprofile" => {
+            analysis = analysis
+                .with_resolved_asset_references(request, shape_profile::references(source)?)?;
+        }
         MATERIAL_INSTANCE_TYPE_NAME => {
             let text = fs::read_to_string(source)?;
             let value = toml::from_str::<acacia_binary::Value>(&text).map_err(|error| {
