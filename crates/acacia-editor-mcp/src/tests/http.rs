@@ -67,3 +67,50 @@ async fn wildcard_binds_accept_native_clients_but_reject_foreign_origins() {
         );
     }
 }
+
+#[test]
+fn a_loopback_listener_needs_a_token_only_when_one_is_supplied() {
+    let dir = tempfile::tempdir().unwrap();
+    let loopback: SocketAddr = "127.0.0.1:8422".parse().unwrap();
+    assert_eq!(token_for(loopback, None, dir.path()).unwrap(), None);
+    assert_eq!(
+        token_for(loopback, Some("given".into()), dir.path())
+            .unwrap()
+            .unwrap()
+            .as_str(),
+        "given"
+    );
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn an_off_loopback_listener_gets_a_fresh_private_token_file() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let wildcard: SocketAddr = "0.0.0.0:9001".parse().unwrap();
+    let first = token_for(wildcard, None, dir.path()).unwrap().unwrap();
+    let path = dir.path().join("mcp-http-9001.token");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), first.as_str());
+    assert_eq!(
+        std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    assert_eq!(first.as_str().len(), 64);
+    assert!(first
+        .as_str()
+        .chars()
+        .all(|digit| digit.is_ascii_hexdigit()));
+
+    let second = token_for(wildcard, None, dir.path()).unwrap().unwrap();
+    assert_ne!(first, second, "every start gets a token of its own");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), second.as_str());
+}
+
+#[test]
+fn secrets_match_only_when_identical() {
+    assert!(same_secret("abc", "abc"));
+    assert!(!same_secret("abc", "abd"));
+    assert!(!same_secret("abc", "abcd"));
+    assert!(!same_secret("", "abc"));
+}

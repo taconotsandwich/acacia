@@ -62,7 +62,7 @@ impl HttpSurface {
             .unwrap();
         let address = listener.local_addr().unwrap();
         let server = tokio::spawn(async move {
-            crate::http::serve_on(listener, socket)
+            crate::http::serve_on(listener, socket, None)
                 .await
                 .expect("the HTTP transport serves");
         });

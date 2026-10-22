@@ -16,6 +16,9 @@
 //! environment equivalents `ACACIA_EDITOR_MCP_SOCKET=<path>` and
 //! `ACACIA_EDITOR_MCP_HTTP=<addr>`. Without either, the socket is the one a
 //! bare `--serve` opens in the user's private runtime directory.
+//! `ACACIA_EDITOR_MCP_HTTP_TOKEN=<token>` sets the bearer token HTTP requests
+//! must carry; it is taken from the environment only, so it never shows in a
+//! process listing.
 
 mod http;
 mod proxy;
@@ -34,6 +37,7 @@ use server::EditorMcpServer;
 
 const SOCKET_ENV: &str = "ACACIA_EDITOR_MCP_SOCKET";
 const HTTP_ENV: &str = "ACACIA_EDITOR_MCP_HTTP";
+const TOKEN_ENV: &str = "ACACIA_EDITOR_MCP_HTTP_TOKEN";
 
 /// Where a bare `--http` binds: loopback, port 8422. This transport hands
 /// whoever reaches it full control of a live editor, so it stays on the
@@ -59,7 +63,7 @@ async fn main() -> ExitCode {
         }
     };
     let served = match options.http {
-        Some(address) => http::serve(address, options.socket).await,
+        Some(address) => serve_http(address, options.socket).await,
         None => serve_stdio(options.socket).await,
     };
     match served {
@@ -84,6 +88,23 @@ async fn serve_stdio(socket: PathBuf) -> Result<(), String> {
         .await
         .map(|_| ())
         .map_err(|err| format!("MCP service task failed: {err}"))
+}
+
+/// Bind the HTTP transport, settle the bearer token its bound address needs,
+/// and serve until the listener fails. Binding first means a port of 0 names
+/// the token file after the port it actually got.
+async fn serve_http(address: SocketAddr, socket: PathBuf) -> Result<(), String> {
+    let listener = http::bind(address).await?;
+    let bound = listener
+        .local_addr()
+        .map_err(|err| format!("the HTTP transport listener has no address: {err}"))?;
+    let supplied = std::env::var(TOKEN_ENV)
+        .ok()
+        .filter(|token| !token.is_empty());
+    let dir = acacia_paths::runtime::ensure_runtime_dir()
+        .map_err(|err| format!("cannot prepare the runtime directory: {err}"))?;
+    let token = http::token_for(bound, supplied, &dir)?;
+    http::serve_on(listener, socket, token).await
 }
 
 /// What the command line and the environment asked this process to serve.
