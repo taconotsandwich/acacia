@@ -15,7 +15,7 @@ pub fn portable_gpu() -> Option<GpuDevice> {
     acacia_gpu_test_support::gpu_or_skip(GpuDevice::new_with_backend_factory(
         None,
         &acacia_gpu_test_support::gpu_test_graphics_config(),
-        "four-group-wgpu",
+        "portable-wgpu",
         Arc::new(acacia_rhi_wgpu::WgpuBackendFactory::new()),
     ))
 }

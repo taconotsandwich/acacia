@@ -196,13 +196,84 @@ impl TextureFormat {
                 | Self::EacR11Unorm
                 | Self::EacR11Snorm => Some(8),
                 _ if self.is_compressed() => Some(16),
-                _ => self.color_attachment_bytes_per_sample(),
+                _ => self.texel_bytes(),
             },
         }
     }
 
+    /// What a colour attachment of this format adds to a pipeline's bytes
+    /// per sample: WebGPU's render-target pixel byte cost. It is not always
+    /// the texel size: the four-channel 8-bit normalized formats and the
+    /// packed 32-bit formats cost 8 bytes though their texels hold 4.
     #[must_use]
     pub const fn color_attachment_bytes_per_sample(self) -> Option<u32> {
+        match self {
+            Self::Rgba8Unorm
+            | Self::Rgba8UnormSrgb
+            | Self::Rgba8Snorm
+            | Self::Bgra8Unorm
+            | Self::Bgra8UnormSrgb
+            | Self::Rgb10a2Uint
+            | Self::Rgb10a2Unorm
+            | Self::Rg11b10Ufloat => Some(8),
+            _ => self.texel_bytes(),
+        }
+    }
+
+    /// The alignment a pipeline's running bytes per sample is padded to
+    /// before this format's attachment cost is added: WebGPU's render-target
+    /// component alignment.
+    #[must_use]
+    pub const fn color_attachment_alignment(self) -> Option<u32> {
+        match self {
+            Self::R8Unorm
+            | Self::R8Snorm
+            | Self::R8Uint
+            | Self::R8Sint
+            | Self::Rg8Unorm
+            | Self::Rg8Snorm
+            | Self::Rg8Uint
+            | Self::Rg8Sint
+            | Self::Rgba8Unorm
+            | Self::Rgba8UnormSrgb
+            | Self::Rgba8Snorm
+            | Self::Rgba8Uint
+            | Self::Rgba8Sint
+            | Self::Bgra8Unorm
+            | Self::Bgra8UnormSrgb => Some(1),
+            Self::R16Uint
+            | Self::R16Sint
+            | Self::R16Unorm
+            | Self::R16Snorm
+            | Self::R16Float
+            | Self::Rg16Uint
+            | Self::Rg16Sint
+            | Self::Rg16Unorm
+            | Self::Rg16Snorm
+            | Self::Rg16Float
+            | Self::Rgba16Uint
+            | Self::Rgba16Sint
+            | Self::Rgba16Unorm
+            | Self::Rgba16Snorm
+            | Self::Rgba16Float => Some(2),
+            Self::R32Uint
+            | Self::R32Sint
+            | Self::R32Float
+            | Self::Rg32Uint
+            | Self::Rg32Sint
+            | Self::Rg32Float
+            | Self::Rgba32Uint
+            | Self::Rgba32Sint
+            | Self::Rgba32Float
+            | Self::Rgb10a2Uint
+            | Self::Rgb10a2Unorm
+            | Self::Rg11b10Ufloat => Some(4),
+            _ => None,
+        }
+    }
+
+    /// The size of one texel of an uncompressed colour format.
+    const fn texel_bytes(self) -> Option<u32> {
         match self {
             Self::R8Unorm | Self::R8Snorm | Self::R8Uint | Self::R8Sint => Some(1),
             Self::R16Uint

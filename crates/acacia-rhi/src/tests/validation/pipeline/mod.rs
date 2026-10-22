@@ -10,10 +10,11 @@ use crate::{
 };
 
 use super::{
-    add_attribute_count, add_color_attachment_bytes, validate_compute_workgroup,
-    validate_dual_source_blending, validate_multiview, validate_pipeline_layouts,
-    validate_render_pipeline,
+    add_attribute_count, validate_compute_workgroup, validate_dual_source_blending,
+    validate_multiview, validate_pipeline_layouts, validate_render_pipeline,
 };
+
+mod color_bytes;
 
 fn capabilities() -> GraphicsCapabilities {
     GraphicsCapabilities {
@@ -514,23 +515,6 @@ fn color_target_count_limit_is_typed() {
     });
     let error = validate_render_pipeline(&descriptor, &capabilities).unwrap_err();
     assert_limit(error, "max_color_attachments", 1, 0);
-}
-
-#[test]
-fn color_attachment_byte_limit_is_typed() {
-    let mut capabilities = capabilities();
-    capabilities.limits.max_color_attachment_bytes_per_sample = 15;
-    advertise_color(&mut capabilities, TextureFormat::Rgba32Float);
-    let mut descriptor = render_descriptor();
-    descriptor.fragment = Some(color_target(TextureFormat::Rgba32Float));
-    let error = validate_render_pipeline(&descriptor, &capabilities).unwrap_err();
-    assert_limit(error, "max_color_attachment_bytes_per_sample", 16, 15);
-}
-
-#[test]
-fn color_attachment_byte_cost_overflow_is_rejected() {
-    let error = add_color_attachment_bytes(u32::MAX, TextureFormat::R8Unorm).unwrap_err();
-    assert_invalid(error, "color attachment byte cost overflows");
 }
 
 #[test]

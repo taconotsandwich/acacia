@@ -300,9 +300,19 @@ pub(crate) fn add_attribute_count(total: usize, additional: usize) -> RhiResult<
         .ok_or_else(|| invalid_descriptor("render pipeline", "vertex attribute count overflows"))
 }
 
+/// Adds one colour target to a pipeline's bytes per sample the way WebGPU
+/// counts it: the running total is padded to the format's alignment before
+/// the format's cost is added, so target order changes the total.
 pub(crate) fn add_color_attachment_bytes(total: u32, format: TextureFormat) -> RhiResult<u32> {
+    let (Some(cost), Some(alignment)) = (
+        format.color_attachment_bytes_per_sample(),
+        format.color_attachment_alignment(),
+    ) else {
+        return Ok(total);
+    };
     total
-        .checked_add(format.color_attachment_bytes_per_sample().unwrap_or(0))
+        .checked_next_multiple_of(alignment)
+        .and_then(|aligned| aligned.checked_add(cost))
         .ok_or_else(|| {
             invalid_descriptor("render pipeline", "color attachment byte cost overflows")
         })
