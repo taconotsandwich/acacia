@@ -50,8 +50,8 @@ pub(crate) enum ColorStart {
     /// Every attachment clears to the color.
     Clear(Color),
     /// The imported attachments keep what they hold, as an output other
-    /// views share; the textures the graph allocates, which hold nothing to
-    /// keep, clear to the color.
+    /// views share, even where a pass sets a clear of its own; the textures
+    /// the graph allocates, which hold nothing to keep, clear to the color.
     ClearAllocated(Color),
     /// Every attachment keeps what it holds.
     Load,
@@ -327,9 +327,13 @@ impl RenderGraph {
         self.viewport_height
     }
 
-    /// Update the clear color used for render pass color attachments.
+    /// Update the clear color used for render pass color attachments. A
+    /// graph keeping its imported attachments still keeps them.
     pub fn set_clear_color(&mut self, color: Color) {
-        self.color_start = ColorStart::Clear(color);
+        self.color_start = match self.color_start {
+            ColorStart::ClearAllocated(_) => ColorStart::ClearAllocated(color),
+            ColorStart::Clear(_) | ColorStart::Load => ColorStart::Clear(color),
+        };
     }
 
     /// Preserve existing color attachment contents instead of clearing.
@@ -338,33 +342,32 @@ impl RenderGraph {
     }
 
     /// Preserve what the imported color attachments hold and clear the
-    /// textures the graph allocates to `color`.
+    /// textures the graph allocates to `color`. A pass clears the whole of
+    /// its attachment, so an output whose native rect covers only part of
+    /// its texture keeps it, and with it the pixels other outputs drew
+    /// around it.
     pub fn set_allocated_color_clear(&mut self, color: Color) {
         self.color_start = ColorStart::ClearAllocated(color);
     }
 
-    /// The color every color attachment clears to. `None` means the
-    /// imported ones load.
+    /// The color the graph's own color attachments clear to, and the
+    /// imported ones too unless the graph keeps them. `None` means every
+    /// attachment loads.
     pub fn color_clear(&self) -> Option<Color> {
         match self.color_start {
-            ColorStart::Clear(color) => Some(color),
-            ColorStart::ClearAllocated(_) | ColorStart::Load => None,
+            ColorStart::Clear(color) | ColorStart::ClearAllocated(color) => Some(color),
+            ColorStart::Load => None,
         }
-    }
-
-    /// Keep what imported textures hold instead of clearing them, while the
-    /// graph's own targets still clear. A pass clears the whole of its
-    /// attachment, so an output whose native rect covers only part of its
-    /// texture loads it, keeping the pixels other outputs drew around it.
-    pub fn set_imported_color_load(&mut self, load: bool) {
-        self.loads_imported_color = load;
     }
 
     /// Whether a pass drawing into the color output `name` without reading
     /// it clears it.
     pub fn clears_color(&self, name: &str) -> bool {
-        self.color_clear.is_some()
-            && !(self.loads_imported_color && self.imported_texture(name).is_some())
+        match self.color_start {
+            ColorStart::Clear(_) => true,
+            ColorStart::ClearAllocated(_) => self.imported_texture(name).is_none(),
+            ColorStart::Load => false,
+        }
     }
 
     /// How `pass` starts its color output `resource`: it loads what an
@@ -372,23 +375,18 @@ impl RenderGraph {
     /// an imported texture the graph keeps, else applies its clear.
     pub(crate) fn color_load(&self, pass: PassId, resource: VirtualResourceId) -> LoadOp<Color> {
         let desc = &self.passes[pass.0 as usize];
-        let kept = self.loads_imported_color
-            && matches!(
-                self.resources[resource.0 as usize].desc,
-                VirtualResourceDesc::ImportedTexture { .. }
-            );
-        if kept || desc.reads.contains(&resource) {
-            return LoadOp::Load;
-        }
+        let imported = matches!(
+            self.resources[resource.0 as usize].desc,
+            VirtualResourceDesc::ImportedTexture { .. }
+        );
         let graph_clear = match self.color_start {
-            ColorStart::Clear(color) => Some(color),
-            ColorStart::ClearAllocated(color) => (!matches!(
-                self.resources[resource.0 as usize].desc,
-                VirtualResourceDesc::ImportedTexture { .. }
-            ))
-            .then_some(color),
+            ColorStart::ClearAllocated(_) if imported => return LoadOp::Load,
+            ColorStart::Clear(color) | ColorStart::ClearAllocated(color) => Some(color),
             ColorStart::Load => None,
         };
+        if desc.reads.contains(&resource) {
+            return LoadOp::Load;
+        }
         desc.color_clear(resource)
             .or(graph_clear)
             .map_or(LoadOp::Load, LoadOp::Clear)

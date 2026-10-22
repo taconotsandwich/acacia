@@ -507,10 +507,9 @@ fn a_partial_viewport_keeps_the_target_but_clears_the_textures_its_graph_allocat
             target_load,
             "the frame target, viewport {viewport:?}"
         );
-        assert_eq!(
+        assert!(
             world.resource::<CurrentRenderCameraOutput>().clears_color,
-            clears_target,
-            "viewport {viewport:?}"
+            "the camera clears its own view, viewport {viewport:?}"
         );
     }
 }

@@ -15,7 +15,7 @@ use crate::camera::{
 use crate::camera_source::CameraSourceKind;
 use crate::frame_passes::run_frame_passes;
 use crate::frame_target::FrameTarget;
-use crate::graph::RenderGraph;
+use crate::graph::{ColorStart, RenderGraph};
 use crate::pipeline::{CameraRenderers, OncePerFrameCover, RenderPipeline};
 use crate::target_settings::RenderTargetSettings;
 use crate::view_history::{begin_view_history, keep_view_history, ViewKey, ViewShape, ViewTarget};
@@ -237,27 +237,25 @@ impl RenderPipelineFrame<'_> {
         configure_graph_extents(self.graph, viewport, &settings);
         self.graph
             .set_sample_count(self.target_settings.sample_count());
+        // The camera clears its own view, but a viewport that leaves part of
+        // the target to other cameras keeps the target's pixels, while the
+        // textures the graph allocates for it still clear. A capture renders
+        // all of its target. The solid clear colour is display-referred:
+        // `hdr` takes it as authored, whatever the camera's exposure.
         let covers =
             output.capture || viewport_covers_target(viewport, output_width, output_height);
-        // The solid clear colour is display-referred: `hdr` takes it as
-        // authored, whatever the camera's exposure. A viewport that leaves
-        // part of the target to other views keeps what the target holds,
-        // but still clears the textures the graph allocates for it.
-        match output.color_clear {
-            Some(color) if covers => self.graph.set_clear_color(color),
-            Some(color) => self.graph.set_allocated_color_clear(color),
-            None => self.graph.set_color_load(),
-        }
-        // Local attachments belong to this camera even when its final output
-        // loads neighboring viewports. Do not load another camera's pooled HDR.
-        self.graph.owned_color_clear = output.color_clear;
+        self.graph.color_start = match output.color_clear {
+            Some(color) if covers => ColorStart::Clear(color),
+            Some(color) => ColorStart::ClearAllocated(color),
+            None => ColorStart::Load,
+        };
         self.graph.set_depth_clear(output.clear_depth);
         self.graph
             .import_texture(self.frame_target.output_resource(), output_texture);
         self.graph.set_output(self.frame_target.output_resource());
         world.insert_resource(CurrentRenderCameraOutput {
             clear_mode: output.clear_mode,
-            clears_color: self.graph.color_clear().is_some(),
+            clears_color: output.color_clear.is_some(),
             clears_depth: output.clear_depth,
             draws_sky: output.draws_sky,
             environment_effects: output.environment_effects,

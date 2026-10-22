@@ -138,6 +138,10 @@ fn library(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
             "acacia-post",
             acacia_post::shader_registry::SHARED_VARIANT_SETS,
         ),
+        (
+            "acacia-post/post3d",
+            acacia_post::shader_registry::POST3D_VARIANT_SETS,
+        ),
         ("acacia-water", acacia_water::shader_registry::VARIANT_SETS),
         ("water-depth-probe", PROBES),
     ];
