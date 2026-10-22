@@ -12,7 +12,7 @@ use crate::data::TerrainData;
 fn make_app() -> App {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_plugin(TerrainPlugin);
+    app.add_plugin(TerrainPlugin3D);
     // `Parent`/`Children` are normally registered by `NodePlugin`,
     // but we don't depend on it here.
     app.world.register_component::<Children>("Children");
@@ -65,7 +65,7 @@ fn spawn_source(app: &mut App, position: Vec3, enabled: bool) {
 fn plugin_registers_terrain_components() {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_plugin(TerrainPlugin);
+    app.add_plugin(TerrainPlugin3D);
     // If components are not registered, spawning + add_component
     // panics. Probe with TerrainTile (the simplest one).
     let e = app.world.spawn();
@@ -80,12 +80,12 @@ fn plugin_registers_terrain_components() {
         .is_some());
 }
 
-#[cfg(not(feature = "runtime-render"))]
+#[cfg(not(feature = "render-3d"))]
 #[test]
 fn runtime_only_plugin_omits_the_gpu_release_queue() {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_plugin(TerrainPlugin);
+    app.add_plugin(TerrainPlugin3D);
 
     assert!(app
         .world
@@ -99,7 +99,7 @@ fn plugin_registers_tile_loader() {
     // registered, the handle finishes with `NoLoaderRegistered`.
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_plugin(TerrainPlugin);
+    app.add_plugin(TerrainPlugin3D);
 
     let server = app.world.resource::<AssetServer>();
 
@@ -177,7 +177,7 @@ fn plugin_streams_around_multiple_explicit_sources() {
     );
 }
 
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "render-3d")]
 #[test]
 fn plugin_drives_2x2_grid_into_loading_state() {
     // Smoke-tests the plugin's schedule end to end: spawn a 2x2
@@ -188,7 +188,7 @@ fn plugin_drives_2x2_grid_into_loading_state() {
     // requires the upload system slice to consume the loaded
     // asset. The synthetic handle here never resolves, so tiles
     // sit at `Loading`; the corresponding `Active`-state test
-    // arrives with the upload-system slice (see TerrainPlugin
+    // arrives with the upload-system slice (see TerrainPlugin3D
     // module docs for the deferred dependency).
     let mut app = make_app();
     let tile_size = 256.0;
@@ -220,13 +220,13 @@ fn plugin_drives_2x2_grid_into_loading_state() {
 
 #[test]
 fn plugin_skips_loader_registration_without_asset_server() {
-    // Embedder forgot AssetLoaderPlugin; TerrainPlugin should log
+    // Embedder forgot AssetLoaderPlugin; TerrainPlugin3D should log
     // and continue (no panic). Component registration still
     // works, and the schedule must survive at least one tick
     // (streaming/collider sync are no-ops with no terrains and no
     // camera).
     let mut app = App::new();
-    app.add_plugin(TerrainPlugin);
+    app.add_plugin(TerrainPlugin3D);
     // Registering hierarchy components so the schedule's exclusive
     // systems can borrow them if needed.
     app.world.register_component::<Children>("Children");

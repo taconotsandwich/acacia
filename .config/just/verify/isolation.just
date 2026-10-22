@@ -62,7 +62,7 @@ isolation-terrain-featureless-build:
 [group("feature-isolation"), group("general")]
 [metadata("id=isolation.terrain-runtime-build", "timeout=300")]
 isolation-terrain-runtime-build:
-    cargo build -p acacia-terrain --no-default-features --features runtime
+    cargo build -p acacia-terrain --no-default-features --features terrain3d
 
 # cloth runtime-only build
 [group("feature-isolation"), group("general")]
@@ -285,7 +285,7 @@ isolation-runtime-render3d-build:
 [group("feature-isolation"), group("general")]
 [metadata("id=isolation.runtime-server-product-check", "timeout=600")]
 isolation-runtime-server-product-check:
-    cargo check -p acacia-runtime --no-default-features --features acacia-core,internal-server-tilemap,internal-server-terrain,acacia-physics3d,internal-server-cloth,acacia-networking,internal-server-http,server
+    cargo check -p acacia-runtime --no-default-features --features acacia-core,internal-server-tilemap,internal-server-terrain3d,acacia-physics3d,internal-server-cloth,acacia-networking,internal-server-http,server
 
 # video no-default-features lint
 [group("feature-isolation"), group("general")]

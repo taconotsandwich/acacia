@@ -305,6 +305,15 @@ gpu-render2d-camera-jobs:
 gpu-render2d-frame:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- render2d_frame::
 
+# Terrain2D painter order and mapped normals
+[group("gpu"), group("general")]
+[metadata("id=gpu.terrain2d", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-terrain2d:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- terrain2d::
+
 # 3D geometry and lighting pixel contracts on wgpu and the native backend
 [group("gpu"), group("general")]
 [metadata("id=gpu.render3d-bindings", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
@@ -512,7 +521,7 @@ gpu-shell-viewport-model:
 [env("RUST_TEST_THREADS", "1")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 gpu-host-viewport-model: import-fixture-worker editor-play-child-fixture
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib -- --skip managed_editor:: --skip model_thumbnails::tests::gpu_tests:: --skip viewport::tests::capture
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib -- --skip managed_editor:: --skip model_thumbnails::tests::gpu_tests:: --skip viewport::tests::capture --skip viewport::tests::terrain2d::
 
 [group("gpu"), group("linux")]
 [metadata("id=gpu.host-play-cpu", "timeout=600", "host=linux-x86_64", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
@@ -624,3 +633,12 @@ gpu-light-draw-resources:
 [env("LP_NUM_THREADS", "0")]
 gpu-water-cascades:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-water --features runtime-render --lib gpu_cascades:: --
+
+# Terrain2D imported profile in the editor viewport
+[group("gpu"), group("unix-desktop")]
+[metadata("id=gpu.terrain2d-viewport", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-terrain2d-viewport:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --lib -- viewport::tests::terrain2d::

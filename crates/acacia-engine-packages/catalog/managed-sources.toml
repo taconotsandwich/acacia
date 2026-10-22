@@ -718,6 +718,16 @@ files = [
 ]
 
 [[projects.groups]]
+requirements = [["acacia-terrain2d"]]
+files = [
+  "Terrain2D/Terrain2D.cs",
+  "Terrain2D/ShapePoint.cs",
+  "Terrain2D/ShapeOutline.cs",
+  "Terrain2D/Terrain2DAssets.cs",
+  "Enablement/Terrain2D.g.cs",
+]
+
+[[projects.groups]]
 requirements = [["acacia-terrain3d"]]
 files = [
   "Terrain3D/StreamingConfig.cs",

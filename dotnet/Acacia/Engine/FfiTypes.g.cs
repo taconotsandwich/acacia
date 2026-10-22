@@ -1066,6 +1066,25 @@ internal struct FfiTerrainSettings
 }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiShapePoint
+{
+    public float PositionX;
+    public float PositionY;
+    public float LeftTangentX;
+    public float LeftTangentY;
+    public float RightTangentX;
+    public float RightTangentY;
+    public float Height;
+    public int SpriteVariant;
+    public byte Mode;
+    public byte Corner;
+    public byte Reserved0;
+    public byte Reserved1;
+}
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiTweenCompleted

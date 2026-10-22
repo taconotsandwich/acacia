@@ -11,7 +11,7 @@
 //! ## Camera selection
 //!
 //! Mirrors `acacia_material::systems::active_camera_settings` and
-//! [`crate::plugin::TerrainPlugin`]'s streaming-camera adapter: pick
+//! [`crate::plugin::TerrainPlugin3D`]'s streaming-camera adapter: pick
 //! the highest-priority enabled `Base` camera carrying both
 //! [`acacia_render::camera::Camera3D`] and `GlobalTransform3D`. When no
 //! such camera exists the system writes a zeroed `ViewUniform` so
@@ -23,7 +23,7 @@
 //! Runs at [`acacia_ecs::Phase::PreRender`] — after FixedUpdate
 //! physics has settled the camera's transform but before any render
 //! pass executes. Registered by
-//! [`crate::render_plugin::TerrainRenderPlugin`].
+//! [`crate::render_plugin::TerrainRenderPlugin3D`].
 
 use acacia_ecs::{IncludeInactive, World};
 use acacia_gpu::GpuDevice;
@@ -76,7 +76,7 @@ pub fn active_camera_frustum(world: &World) -> Option<Frustum> {
 /// translation. Returns `Vec3::ZERO` if no such camera exists — the
 /// downstream render closure interprets a zero camera as "render
 /// from the world origin", which matches the streaming-system's
-/// fallback in [`crate::plugin::TerrainPlugin`].
+/// fallback in [`crate::plugin::TerrainPlugin3D`].
 pub fn active_camera_world_position(world: &World) -> Vec3 {
     main_camera3d(world).map_or(Vec3::ZERO, |(_, _, transform)| transform.position)
 }

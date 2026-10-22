@@ -2,7 +2,7 @@
 //!
 //! Spec the design notes §4 ("ECS Integration") and §6 ("Streaming").
 //!
-//! [`TerrainPlugin`] is the data + simulation half of the engine
+//! [`TerrainPlugin3D`] is the data + simulation half of the engine
 //! integration. It is responsible for:
 //!
 //! - registering the [`Terrain3D`], [`TerrainStreamingSource`], [`TerrainTile`],
@@ -20,7 +20,7 @@
 //!   `TerrainClipmapSystem` land in `PreRender` with the render slice.
 //!
 //! The GPU half (render passes, debug LOD overlay) lives in
-//! `TerrainRenderPlugin`, which lands in the render slice.
+//! `TerrainRenderPlugin3D`, which lands in the render slice.
 //!
 //! ## System ordering
 //!
@@ -52,7 +52,7 @@ use crate::components::{Terrain3D, TerrainStreamingSource, TerrainTile};
 use crate::node_descriptor::register_terrain_descriptor;
 #[cfg(feature = "physics-3d")]
 use crate::physics::{sync_terrain_colliders_system, TerrainCollider};
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "render-3d")]
 use crate::streaming::TerrainGpuReleaseQueue;
 use crate::streaming::{
     despawn_orphaned_terrain_tiles_system, terrain_streaming_system_with_sources,
@@ -70,9 +70,9 @@ use crate::tile_loader::TileDataLoader;
 ///
 /// [`Collider3D`]: acacia_physics3d::Collider3D
 /// [`TerrainData`]: crate::data::TerrainData
-pub struct TerrainPlugin;
+pub struct TerrainPlugin3D;
 
-impl Plugin for TerrainPlugin {
+impl Plugin for TerrainPlugin3D {
     fn build(&self, app: &mut App) {
         // Register components so scene loaders / Bevy-style spawn
         // bundles can attach them. The streaming-system tests do this
@@ -89,7 +89,7 @@ impl Plugin for TerrainPlugin {
             .register_component::<TerrainStreamingSource>("TerrainStreamingSource");
         app.world.register_component::<TerrainTile>("TerrainTile");
         // Normally owned by NodePlugin. Registration is idempotent and keeps
-        // standalone TerrainPlugin embeddings able to query source transforms.
+        // standalone TerrainPlugin3D embeddings able to query source transforms.
         app.world
             .register_component::<GlobalTransform3D>("GlobalTransform3D");
         // Collider3D component registration + the collider-sync system
@@ -124,10 +124,10 @@ impl Plugin for TerrainPlugin {
         // mid-build (mirrors `TilemapRenderPlugin`'s pattern).
         if app.world.get_resource::<AssetServer>().is_none() {
             tracing::warn!(
-                "TerrainPlugin: AssetServer resource missing; \
+                "TerrainPlugin3D: AssetServer resource missing; \
                  TileDataLoader will not be \
                  registered. Add `AssetLoaderPlugin` before \
-                 `TerrainPlugin`."
+                 `TerrainPlugin3D`."
             );
         } else {
             let server = app.world.resource_mut::<AssetServer>();
@@ -138,7 +138,7 @@ impl Plugin for TerrainPlugin {
         // runtime-only dedicated server skips the resource entirely, so tile
         // eviction remains allocation-free instead of accumulating inert
         // release records for the life of the process.
-        #[cfg(feature = "runtime-render")]
+        #[cfg(feature = "render-3d")]
         if app.world.get_resource::<TerrainGpuReleaseQueue>().is_none() {
             app.add_resource(TerrainGpuReleaseQueue::default());
         }

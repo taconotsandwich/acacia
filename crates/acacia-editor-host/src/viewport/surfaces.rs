@@ -23,7 +23,27 @@ impl ViewportRenderer {
         self.has_authored_camera2d()
             || has_sprite
             || self.has_tilemap_surface()
+            || self.has_terrain2d_surface()
             || self.has_world_space_canvas2d()
+    }
+
+    #[cfg(feature = "editor-package-acacia-terrain2d")]
+    fn has_terrain2d_surface(&self) -> bool {
+        let mut found = false;
+        self.app
+            .world
+            .for_each_instance::<acacia_terrain::terrain2d::Terrain2D>(IncludeInactive, |_, _| {
+                found = true
+            });
+        found
+    }
+
+    #[cfg(all(
+        feature = "editor-package-acacia-rendering2d",
+        not(feature = "editor-package-acacia-terrain2d")
+    ))]
+    fn has_terrain2d_surface(&self) -> bool {
+        false
     }
 
     #[cfg(feature = "editor-package-acacia-tilemap")]

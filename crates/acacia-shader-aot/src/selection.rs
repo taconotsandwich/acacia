@@ -99,6 +99,13 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
         registry: ("acacia-terrain3d", acacia_terrain::TERRAIN_SHADER_VARIANTS),
     },
     PlayerShaderGroup {
+        requirements: &[&["acacia-terrain2d"]],
+        registry: (
+            "acacia-terrain2d",
+            acacia_terrain::terrain2d::SHAPE_SHADER_VARIANTS,
+        ),
+    },
+    PlayerShaderGroup {
         requirements: &[&["acacia-ui"]],
         registry: (
             "acacia-ui-paint",

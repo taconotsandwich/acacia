@@ -45,7 +45,7 @@ fn builtin_manifest_contains_core_authoring_components() {
 
 /// The subsystems that landed after the editor branched (vfx particles,
 /// terrain, cloth, navigation) must also surface in the manifest. This guards
-/// the `VfxPlugin` / `TerrainPlugin` / `ClothPlugin` / dimension navigation plugin additions
+/// the `VfxPlugin` / `TerrainPlugin3D` / `ClothPlugin` / dimension navigation plugin additions
 /// to the harvest: drop one and its components disappear from the inspector.
 #[test]
 fn builtin_manifest_contains_new_subsystem_components() {

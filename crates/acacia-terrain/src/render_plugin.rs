@@ -1,9 +1,9 @@
-//! `TerrainRenderPlugin` — registers the three terrain render
+//! `TerrainRenderPlugin3D` — registers the three terrain render
 //! features into the active `RenderPipeline` and installs the lazy
 //! `TerrainRenderResources` init system.
 //!
 //! Mirrors `acacia-tilemap::TilemapRenderPlugin`: lives in the same
-//! crate as [`TerrainPlugin`](crate::TerrainPlugin) but is a
+//! crate as [`TerrainPlugin3D`](crate::TerrainPlugin3D) but is a
 //! distinct plugin so headless / server builds that do not
 //! initialise the GPU pipeline can opt out by bundling only the data
 //! plugin.
@@ -41,11 +41,11 @@ use crate::upload_system::upload_active_tiles_system;
 use crate::view_buffer::{prepare_terrain_grid_meshes_system, prepare_terrain_view_uniform_system};
 
 /// Plugin that installs terrain rendering into the engine. Split
-/// from `TerrainPlugin` so headless builds (servers, CI without GPU)
+/// from `TerrainPlugin3D` so headless builds (servers, CI without GPU)
 /// can omit the GPU half.
-pub struct TerrainRenderPlugin;
+pub struct TerrainRenderPlugin3D;
 
-impl Plugin for TerrainRenderPlugin {
+impl Plugin for TerrainRenderPlugin3D {
     fn build(&self, app: &mut App) {
         if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
             insert_feature_in_canonical_order(
@@ -59,8 +59,8 @@ impl Plugin for TerrainRenderPlugin {
             pipeline.add_feature(Box::new(TerrainDebugLodFeature));
         } else {
             tracing::warn!(
-                "TerrainRenderPlugin: RenderPipeline resource missing; terrain render features \
-                 not registered. Add `UnlitPlugin` before `TerrainRenderPlugin`."
+                "TerrainRenderPlugin3D: RenderPipeline resource missing; terrain render features \
+                 not registered. Add `UnlitPlugin` before `TerrainRenderPlugin3D`."
             );
         }
         if app.world.get_resource::<TerrainDebugSettings>().is_none() {
@@ -76,7 +76,7 @@ impl Plugin for TerrainRenderPlugin {
         }
         // `allocate_terrain_gpu_storage_system` attaches this to every
         // terrain entity; registration must happen here because the
-        // data-only `TerrainPlugin` never references the GPU half.
+        // data-only `TerrainPlugin3D` never references the GPU half.
         app.world
             .register_component::<TerrainGpuStorage>("TerrainGpuStorage");
         // Lazy GPU pipeline init (EarlyUpdate). Safe no-ops without

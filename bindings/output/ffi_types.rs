@@ -962,6 +962,23 @@ pub struct FfiTerrainSettings {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiFfiShapePoint {
+    pub position_x: f32,
+    pub position_y: f32,
+    pub left_tangent_x: f32,
+    pub left_tangent_y: f32,
+    pub right_tangent_x: f32,
+    pub right_tangent_y: f32,
+    pub height: f32,
+    pub sprite_variant: i32,
+    pub mode: u8,
+    pub corner: u8,
+    pub reserved0: u8,
+    pub reserved1: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiTweenCompletedFfi {
     pub tween_id_index: u32,
     pub tween_id_generation: u32,

@@ -228,7 +228,7 @@ fn apply_config_preserves_plugin_features_with_enabled_state() {
     let mut world = World::new();
     let mut pipeline = RenderPipeline::new();
     // Plugin-registered features the config vocabulary cannot express
-    // (registered the way TerrainRenderPlugin does), interleaved with a
+    // (registered the way TerrainRenderPlugin3D does), interleaved with a
     // config-expressible feature that the apply must replace, not double.
     pipeline.add_feature(Box::new(TestFeature {
         id: "acacia::terrain_gbuffer",

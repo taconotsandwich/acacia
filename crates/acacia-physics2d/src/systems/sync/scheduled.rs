@@ -42,10 +42,11 @@ pub fn physics_sync_2d(
     }
 
     // Rebuild backend colliders whose ECS `Collider2D` changed shape.
-    for (entity, rb, collider, props) in changed_colliders.iter() {
-        let w = worlds.get_or_default(rb.world);
-        if w.has_collider(entity) {
-            w.rebuild_collider(entity, collider, props);
+    for (entity, collider, props) in changed_colliders.iter() {
+        for (_, w) in worlds.iter_mut() {
+            if w.has_collider(entity) {
+                w.rebuild_collider(entity, collider, props);
+            }
         }
     }
 

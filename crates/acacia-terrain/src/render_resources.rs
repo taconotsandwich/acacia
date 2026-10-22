@@ -312,7 +312,7 @@ pub fn prepare_terrain_render_resources_system(world: &mut acacia_ecs::world::Wo
 }
 
 /// Add the lazy-init system to the app schedule. Called by
-/// `TerrainRenderPlugin`.
+/// `TerrainRenderPlugin3D`.
 pub fn register_lazy_init_system(app: &mut App) {
     app.add_exclusive_system(Phase::EarlyUpdate, prepare_terrain_render_resources_system);
 }

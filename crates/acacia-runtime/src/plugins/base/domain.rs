@@ -41,9 +41,9 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
     if config.has_physics() {
         app.add_plugin(acacia_physics3d_rapier::PhysicsPlugin3D);
     }
-    #[cfg(any(feature = "acacia-terrain3d", feature = "internal-server-terrain"))]
+    #[cfg(any(feature = "acacia-terrain3d", feature = "internal-server-terrain3d"))]
     if config.has_package("acacia-terrain3d") {
-        app.add_plugin(acacia_terrain_runtime::TerrainPlugin);
+        app.add_plugin(acacia_terrain_runtime::TerrainPlugin3D);
     }
     #[cfg(all(feature = "acacia-animation3d", not(feature = "acacia-rendering3d")))]
     if config.has_package("acacia-animation3d") {

@@ -66,6 +66,14 @@ pub(super) fn exists(
                 .get_component::<acacia_water::Buoyancy>(entity)
                 .is_some()
         ),
+        80 => gated_component_exists!(
+            80,
+            feature = "acacia-terrain2d",
+            acacia_terrain::terrain2d::Terrain2D,
+            world
+                .get_component::<acacia_terrain::terrain2d::Terrain2D>(entity)
+                .is_some()
+        ),
         _ => None,
     }
 }

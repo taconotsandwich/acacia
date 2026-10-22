@@ -229,6 +229,7 @@ pub(crate) const ALLOWED_SHARED_CRATES: &[&str] = &[
     "acacia-ui-compiler",
     "acacia-ui-style",
     "acacia-vfx",
+    "acacia-terrain",
 ];
 
 fn validate_raw_catalog(packages: &[RawEnginePackageSpec]) {

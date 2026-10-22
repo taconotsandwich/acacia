@@ -6,12 +6,11 @@ publish = false
 
 [features]
 default = []
-# CPU core: data model, tile streaming logic, and node-file descriptor
+# 3D CPU core: data model, tile streaming logic, and node-file descriptor
 # registration. No authoring or source-format parser is included. No GPU or
 # render crate in the dependency tree, so a headless/server build can
-# select this alone. Mirrors the `acacia-cloth` / `acacia-animation3d`
-# `runtime` / `runtime-render` split.
-runtime = [
+# select this alone.
+terrain3d = [
     "dep:acacia-api-desc",
     "dep:acacia-app",
     "dep:acacia-core",
@@ -23,24 +22,23 @@ runtime = [
     "acacia-node/dimension-3d",
 ]
 authoring = [
-    "runtime",
-    "acacia-api-desc/authoring",
+    "acacia-api-desc?/authoring",
     "acacia-binary/authoring",
-    "acacia-node/authoring",
+    "acacia-node?/authoring",
     # `authoring/brush_gizmo.rs` implements `GizmoSink` for
     # `acacia_render::ImmediateDrawQueue` under `#[cfg(feature =
-    # "runtime-render")]`, and that type is behind acacia-render's own
+    # "render-3d")]`, and that type is behind acacia-render's own
     # `immediate` gate. The weak forward states the requirement where it is
     # made instead of leaving it to feature unification: until now the only
     # build with both features also pulled acacia-material, which selects
     # `acacia-render/immediate` for its own reasons.
     "acacia-render?/immediate",
 ]
-source = ["runtime", "dep:toml"]
+source = ["terrain3d", "dep:toml"]
 # GPU tile storage, clipmap meshing, and the render-feature/pipeline
-# modules, layered on top of `runtime`.
-runtime-render = [
-    "runtime",
+# modules, layered on top of `terrain3d`.
+render-3d = [
+    "terrain3d",
     "dep:acacia-gpu",
     "dep:acacia-material",
     "dep:acacia-light3d",
@@ -49,26 +47,52 @@ runtime-render = [
     "dep:acacia-shader",
     "dep:bytemuck",
 ]
-shader-authoring = ["runtime-render", "acacia-shader/authoring"]
+shader-authoring = ["dep:acacia-shader", "acacia-shader/authoring"]
+# The 2D shape terrain (`terrain2d` module): control points, outline
+# geometry, the ShapeProfile asset and the fill, edge and corner mesh.
+# Independent of the 3D heightmap `terrain3d`, so a 2D-only build carries no
+# `dimension-3d` crate.
+terrain2d = [
+    "acacia-scripting-core?/dimension-2d",
+    "dep:acacia-api-desc",
+    "dep:acacia-app",
+    "dep:acacia-core",
+    "dep:acacia-ecs",
+    "acacia-ecs/dimension-2d",
+    "dep:acacia-loader",
+    "dep:acacia-node",
+    "acacia-node/dimension-2d",
+    "dep:acacia-render2d",
+    "dep:earcutr",
+]
+render-2d = [
+    "terrain2d",
+    "dep:acacia-gpu",
+    "dep:acacia-image",
+    "dep:acacia-shader",
+    "dep:bytemuck",
+    "acacia-render2d/render",
+]
 # 3D physics collider + rigidbody wiring (heightfield collider sync from
 # streamed tiles). Off by default so enabling only the `acacia-rendering3d`
 # engine package (3D rendering, which terrain requires) does not drag in
 # `acacia-physics3d`; the `acacia-physics3d` engine package weakly re-enables
 # this feature when both 3D rendering and 3D physics are selected. Mirrors
 # the `acacia-tilemap` crate's own `physics-2d = ["dep:acacia-physics2d"]`
-# gate. Implies `runtime`: `physics.rs` sits on `crate::data` /
-# `crate::components` (the CPU core), not on anything render-only.
-physics-3d = ["dep:acacia-physics3d", "runtime"]
+# gate.
+physics-2d = ["terrain2d", "dep:acacia-physics2d"]
+physics-3d = ["terrain3d", "dep:acacia-physics3d"]
 # The terrain domain's C ABI for the managed bridge. Off for the plain rlib
-# consumers; acacia-runtime turns it on with the acacia-terrain package so the
+# consumers; acacia-runtime turns it on with the terrain packages so the
 # exports reach the program image the managed side resolves `acacia_ffi`
-# against. The ABI needs only the CPU runtime. When rendering is present, tile
-# lifecycle entry points enqueue texture-slot cleanup through the runtime-owned
-# release queue; headless builds omit that queue and carry no render dependency.
+# against. It does not select a terrain kind: the 3D ABI compiles only
+# together with `terrain3d`, which is all it needs. When rendering is present,
+# tile lifecycle entry points enqueue texture-slot cleanup through the
+# runtime-owned release queue; headless builds omit that queue and carry no
+# render dependency.
 # The `acacia_terrain_editor_*` half is layered on `authoring` rather than folded
 # in here, so a shipped game build carries the sampling ABI without brush tools.
 ffi = [
-    "runtime",
     "dep:acacia-scripting-core",
     "acacia-scripting-core/managed",
 ]
@@ -85,12 +109,15 @@ acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-material = { path = "../acacia-material", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
+acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
+acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"], optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 bytemuck = { workspace = true, optional = true }
+earcutr = { version = "=0.5.0", optional = true }
 glam.workspace = true
 serde.workspace = true
 thiserror.workspace = true
@@ -102,9 +129,10 @@ uuid.workspace = true
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier" }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
-acacia-loader = { path = "../acacia-loader", features = ["development"] }
+acacia-loader = { path = "../acacia-loader", features = ["authoring", "development"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 criterion.workspace = true
 half.workspace = true
@@ -118,4 +146,4 @@ toml = { workspace = true, features = ["parse"] }
 [[bench]]
 name = "terrain_hot_paths"
 harness = false
-required-features = ["authoring"]
+required-features = ["terrain3d", "authoring"]

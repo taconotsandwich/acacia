@@ -19112,6 +19112,949 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_get_is_open_ended")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_get_is_open_ended_native(Entity entity, IntPtr out_value);
+
+    internal static StatusCode acacia_terrain2d_get_is_open_ended(Entity entity, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_get_is_open_ended_native(entity, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_get_is_open_ended_native(entity, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_get_is_open_ended", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_set_is_open_ended")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_set_is_open_ended_native(Entity entity, byte value);
+
+    internal static StatusCode acacia_terrain2d_set_is_open_ended(Entity entity, byte value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_set_is_open_ended_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_set_is_open_ended_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_set_is_open_ended", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_get_spline_detail")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_get_spline_detail_native(Entity entity, IntPtr out_value);
+
+    internal static StatusCode acacia_terrain2d_get_spline_detail(Entity entity, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_get_spline_detail_native(entity, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_get_spline_detail_native(entity, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_get_spline_detail", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_set_spline_detail")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_set_spline_detail_native(Entity entity, int value);
+
+    internal static StatusCode acacia_terrain2d_set_spline_detail(Entity entity, int value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_set_spline_detail_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_set_spline_detail_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_set_spline_detail", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_get_corner_angle_threshold")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_get_corner_angle_threshold_native(Entity entity, IntPtr out_value);
+
+    internal static StatusCode acacia_terrain2d_get_corner_angle_threshold(Entity entity, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_get_corner_angle_threshold_native(entity, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_get_corner_angle_threshold_native(entity, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_get_corner_angle_threshold", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_set_corner_angle_threshold")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_set_corner_angle_threshold_native(Entity entity, float value);
+
+    internal static StatusCode acacia_terrain2d_set_corner_angle_threshold(Entity entity, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_set_corner_angle_threshold_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_set_corner_angle_threshold_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_set_corner_angle_threshold", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_get_fill_pixels_per_unit")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_get_fill_pixels_per_unit_native(Entity entity, IntPtr out_value);
+
+    internal static StatusCode acacia_terrain2d_get_fill_pixels_per_unit(Entity entity, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_get_fill_pixels_per_unit_native(entity, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_get_fill_pixels_per_unit_native(entity, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_get_fill_pixels_per_unit", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_set_fill_pixels_per_unit")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_set_fill_pixels_per_unit_native(Entity entity, float value);
+
+    internal static StatusCode acacia_terrain2d_set_fill_pixels_per_unit(Entity entity, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_set_fill_pixels_per_unit_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_set_fill_pixels_per_unit_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_set_fill_pixels_per_unit", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_get_world_space_uv")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_get_world_space_uv_native(Entity entity, IntPtr out_value);
+
+    internal static StatusCode acacia_terrain2d_get_world_space_uv(Entity entity, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_get_world_space_uv_native(entity, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_get_world_space_uv_native(entity, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_get_world_space_uv", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_set_world_space_uv")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_set_world_space_uv_native(Entity entity, byte value);
+
+    internal static StatusCode acacia_terrain2d_set_world_space_uv(Entity entity, byte value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_set_world_space_uv_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_set_world_space_uv_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_set_world_space_uv", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_get_stretch_uv")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_get_stretch_uv_native(Entity entity, IntPtr out_value);
+
+    internal static StatusCode acacia_terrain2d_get_stretch_uv(Entity entity, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_get_stretch_uv_native(entity, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_get_stretch_uv_native(entity, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_get_stretch_uv", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_set_stretch_uv")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_set_stretch_uv_native(Entity entity, byte value);
+
+    internal static StatusCode acacia_terrain2d_set_stretch_uv(Entity entity, byte value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_set_stretch_uv_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_set_stretch_uv_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_set_stretch_uv", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_get_sort_layer")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_get_sort_layer_native(Entity entity, IntPtr out_value);
+
+    internal static StatusCode acacia_terrain2d_get_sort_layer(Entity entity, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_get_sort_layer_native(entity, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_get_sort_layer_native(entity, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_get_sort_layer", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_set_sort_layer")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_set_sort_layer_native(Entity entity, byte value);
+
+    internal static StatusCode acacia_terrain2d_set_sort_layer(Entity entity, byte value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_set_sort_layer_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_set_sort_layer_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_set_sort_layer", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_get_sort_order")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_get_sort_order_native(Entity entity, IntPtr out_value);
+
+    internal static StatusCode acacia_terrain2d_get_sort_order(Entity entity, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_get_sort_order_native(entity, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_get_sort_order_native(entity, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_get_sort_order", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_set_sort_order")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_set_sort_order_native(Entity entity, int value);
+
+    internal static StatusCode acacia_terrain2d_set_sort_order(Entity entity, int value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_set_sort_order_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_set_sort_order_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_set_sort_order", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_get_update_collider")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_get_update_collider_native(Entity entity, IntPtr out_value);
+
+    internal static StatusCode acacia_terrain2d_get_update_collider(Entity entity, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_get_update_collider_native(entity, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_get_update_collider_native(entity, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_get_update_collider", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_set_update_collider")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_set_update_collider_native(Entity entity, byte value);
+
+    internal static StatusCode acacia_terrain2d_set_update_collider(Entity entity, byte value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_set_update_collider_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_set_update_collider_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_set_update_collider", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_get_collider_detail")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_get_collider_detail_native(Entity entity, IntPtr out_value);
+
+    internal static StatusCode acacia_terrain2d_get_collider_detail(Entity entity, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_get_collider_detail_native(entity, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_get_collider_detail_native(entity, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_get_collider_detail", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_set_collider_detail")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_set_collider_detail_native(Entity entity, int value);
+
+    internal static StatusCode acacia_terrain2d_set_collider_detail(Entity entity, int value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_set_collider_detail_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_set_collider_detail_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_set_collider_detail", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_get_collider_offset")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_get_collider_offset_native(Entity entity, IntPtr out_value);
+
+    internal static StatusCode acacia_terrain2d_get_collider_offset(Entity entity, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_get_collider_offset_native(entity, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_get_collider_offset_native(entity, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_get_collider_offset", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_set_collider_offset")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_set_collider_offset_native(Entity entity, float value);
+
+    internal static StatusCode acacia_terrain2d_set_collider_offset(Entity entity, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_set_collider_offset_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_set_collider_offset_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_set_collider_offset", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_get_profile")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_get_profile_native(Entity entity, IntPtr out_value);
+
+    internal static StatusCode acacia_terrain2d_get_profile(Entity entity, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_get_profile_native(entity, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_get_profile_native(entity, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_get_profile", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_set_profile")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_set_profile_native(Entity entity, IntPtr value);
+
+    internal static StatusCode acacia_terrain2d_set_profile(Entity entity, IntPtr value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_set_profile_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_set_profile_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_set_profile", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_get_color")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_get_color_native(Entity entity, IntPtr out_value);
+
+    internal static StatusCode acacia_terrain2d_get_color(Entity entity, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_get_color_native(entity, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_get_color_native(entity, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_get_color", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_set_color")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_set_color_native(Entity entity, IntPtr value);
+
+    internal static StatusCode acacia_terrain2d_set_color(Entity entity, IntPtr value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_set_color_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_set_color_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_set_color", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_get_point_count")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_terrain2d_get_point_count_native(Entity entity);
+
+    internal static int acacia_terrain2d_get_point_count(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_get_point_count_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_get_point_count_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_get_point_count", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_get_point")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_get_point_native(Entity entity, int index, IntPtr out_point);
+
+    internal static StatusCode acacia_terrain2d_get_point(Entity entity, int index, IntPtr out_point)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_get_point_native(entity, index, out_point);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_get_point_native(entity, index, out_point);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_get_point", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_set_point")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_set_point_native(Entity entity, int index, IntPtr point);
+
+    internal static StatusCode acacia_terrain2d_set_point(Entity entity, int index, IntPtr point)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_set_point_native(entity, index, point);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_set_point_native(entity, index, point);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_set_point", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_insert_point")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_insert_point_native(Entity entity, int index, IntPtr point);
+
+    internal static StatusCode acacia_terrain2d_insert_point(Entity entity, int index, IntPtr point)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_insert_point_native(entity, index, point);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_insert_point_native(entity, index, point);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_insert_point", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_remove_point")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_remove_point_native(Entity entity, int index);
+
+    internal static StatusCode acacia_terrain2d_remove_point(Entity entity, int index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_remove_point_native(entity, index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_remove_point_native(entity, index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_remove_point", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_get_points")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_terrain2d_get_points_native(Entity entity, IntPtr out_points, int capacity);
+
+    internal static int acacia_terrain2d_get_points(Entity entity, IntPtr out_points, int capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_get_points_native(entity, out_points, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_get_points_native(entity, out_points, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_get_points", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_set_points")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_set_points_native(Entity entity, IntPtr points, int count);
+
+    internal static StatusCode acacia_terrain2d_set_points(Entity entity, IntPtr points, int count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_set_points_native(entity, points, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_set_points_native(entity, points, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_set_points", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_get_outline")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_terrain2d_get_outline_native(Entity entity, IntPtr out_xy, int capacity);
+
+    internal static int acacia_terrain2d_get_outline(Entity entity, IntPtr out_xy, int capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_get_outline_native(entity, out_xy, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_get_outline_native(entity, out_xy, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_get_outline", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_get_local_bounds")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_get_local_bounds_native(Entity entity, IntPtr out_bounds);
+
+    internal static StatusCode acacia_terrain2d_get_local_bounds(Entity entity, IntPtr out_bounds)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_get_local_bounds_native(entity, out_bounds);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_get_local_bounds_native(entity, out_bounds);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_get_local_bounds", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shape_outline_compute")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_shape_outline_compute_native(IntPtr points, int count, byte open_ended, int detail, IntPtr out_xy, int capacity);
+
+    internal static int acacia_shape_outline_compute(IntPtr points, int count, byte open_ended, int detail, IntPtr out_xy, int capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_shape_outline_compute_native(points, count, open_ended, detail, out_xy, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_shape_outline_compute_native(points, count, open_ended, detail, out_xy, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_shape_outline_compute", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shape_outline_evaluate")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_shape_outline_evaluate_native(IntPtr points, int count, byte open_ended, int segment, float t, IntPtr out_xy);
+
+    internal static StatusCode acacia_shape_outline_evaluate(IntPtr points, int count, byte open_ended, int segment, float t, IntPtr out_xy)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_shape_outline_evaluate_native(points, count, open_ended, segment, t, out_xy);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_shape_outline_evaluate_native(points, count, open_ended, segment, t, out_xy);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_shape_outline_evaluate", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shape_outline_find_nearest")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_shape_outline_find_nearest_native(IntPtr points, int count, byte open_ended, int detail, float x, float y, IntPtr out_found, IntPtr out_segment, IntPtr out_t, IntPtr out_distance);
+
+    internal static StatusCode acacia_shape_outline_find_nearest(IntPtr points, int count, byte open_ended, int detail, float x, float y, IntPtr out_found, IntPtr out_segment, IntPtr out_t, IntPtr out_distance)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_shape_outline_find_nearest_native(points, count, open_ended, detail, x, y, out_found, out_segment, out_t, out_distance);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_shape_outline_find_nearest_native(points, count, open_ended, detail, x, y, out_found, out_segment, out_t, out_distance);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_shape_outline_find_nearest", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shape_outline_split")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_shape_outline_split_native(IntPtr start, IntPtr end, float t, IntPtr out_start, IntPtr out_inserted, IntPtr out_end);
+
+    internal static StatusCode acacia_shape_outline_split(IntPtr start, IntPtr end, float t, IntPtr out_start, IntPtr out_inserted, IntPtr out_end)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_shape_outline_split_native(start, end, t, out_start, out_inserted, out_end);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_shape_outline_split_native(start, end, t, out_start, out_inserted, out_end);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_shape_outline_split", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shape_outline_is_clockwise")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_shape_outline_is_clockwise_native(IntPtr xy, int count);
+
+    internal static byte acacia_shape_outline_is_clockwise(IntPtr xy, int count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_shape_outline_is_clockwise_native(xy, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_shape_outline_is_clockwise_native(xy, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_shape_outline_is_clockwise", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_test_world_attach")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain2d_test_world_attach_native(Entity entity);
+
+    internal static StatusCode acacia_terrain2d_test_world_attach(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_test_world_attach_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_test_world_attach_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_test_world_attach", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Register physics components in an installed native test world. Intended only for managed integration tests.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_test_world_register_components")]

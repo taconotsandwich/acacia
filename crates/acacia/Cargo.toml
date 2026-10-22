@@ -69,6 +69,11 @@ acacia-window = { path = "../acacia-window", optional = true }
 acacia-winit = { path = "../acacia-winit", optional = true }
 
 [features]
+acacia-terrain2d = [
+    "acacia-rendering2d",
+    "dep:acacia-terrain-runtime",
+    "acacia-terrain-runtime/render-2d",
+]
 profiler-tracy = ["std", "acacia-app/profiler-tracy", "acacia-render?/profiler-tracy"]
 profiler-tracy-gpu = ["profiler-tracy", "acacia-app/profiler-tracy-gpu", "acacia-render?/profiler-tracy-gpu"]
 # `default` and `std` are hand-managed (like acacia-runtime's): `default` is the
@@ -137,6 +142,7 @@ acacia-physics2d = [
     "acacia-tween?/dimension-2d",
     "acacia-ui?/dimension-2d",
     "acacia-tilemap?/physics-2d",
+    "acacia-terrain-runtime?/physics-2d",
     "acacia-vfx?/physics-2d",
 ]
 acacia-physics3d = [
@@ -274,7 +280,7 @@ acacia-lighting2d = [
 acacia-terrain3d = [
     "acacia-rendering3d",
     "dep:acacia-terrain-runtime",
-    "acacia-terrain-runtime/runtime-render",
+    "acacia-terrain-runtime/render-3d",
 ]
 acacia-tweening = [
     "acacia-core",

@@ -54,7 +54,7 @@ use acacia_render2d::SpritePlugin;
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 use acacia_render3d::RenderPlugin3D;
 #[cfg(feature = "editor-package-acacia-terrain3d")]
-use acacia_terrain::TerrainPlugin;
+use acacia_terrain::TerrainPlugin3D;
 #[cfg(feature = "editor-package-acacia-tilemap")]
 use acacia_tilemap::TilemapPlugin;
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -105,7 +105,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     app.add_plugin(VfxPlugin);
     // Heightmap terrain (Terrain).
     #[cfg(feature = "editor-package-acacia-terrain3d")]
-    app.add_plugin(TerrainPlugin);
+    app.add_plugin(TerrainPlugin3D);
     #[cfg(feature = "editor-package-acacia-navigation2d")]
     app.add_plugin(NavigationPlugin2D);
     #[cfg(feature = "editor-package-acacia-navigation3d")]
@@ -138,6 +138,8 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // Tilemap (Tilemap).
     #[cfg(feature = "editor-package-acacia-tilemap")]
     app.add_plugin(TilemapPlugin);
+    #[cfg(feature = "editor-package-acacia-terrain2d")]
+    app.add_plugin(acacia_terrain::terrain2d::TerrainPlugin2D);
     // 2D lighting (PointLight2D / DirectionalLight2D / AmbientLight2D /
     // ShadowCaster2D).
     #[cfg(feature = "editor-package-acacia-lighting2d")]
@@ -258,6 +260,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "OffMeshLink" => "acacia-navigation3d",
         "NavMeshSurface2D" | "NavMeshAgent2D" | "NavMeshObstacle2D" => "acacia-navigation2d",
 
+        "Terrain2D" | "ShapeMeshCache" => "acacia-terrain2d",
         "Terrain3D"
         | "TerrainTile"
         | "TerrainCollider"
@@ -300,6 +303,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
 const TYPED_2D_ASSET_REFS: &[(&str, &str, &str)] = &[
     ("Animator2D", "Clip", "acacia.animation2d.animationclip2d"),
     ("SpriteRenderer", "Sprite", "acacia.render2d.sprite"),
+    ("Terrain2D", "Profile", "acacia.terrain.shapeprofile"),
     ("Tilemap2D", "Tileset", "acacia.tilemap.tileset"),
     ("Tilemap2D", "TileData", "acacia.tilemap.tiledata"),
     ("TilemapAnimator", "Clip", "acacia.tilemap.animationclip"),

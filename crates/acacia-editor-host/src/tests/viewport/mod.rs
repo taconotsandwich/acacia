@@ -143,3 +143,9 @@ use runtime_ui::{
     screen_space_canvas, spawn_sprite_node, unloaded_sprite_2d, world_space_canvas,
     PREVIEW_PICK_FIXTURE,
 };
+
+#[cfg(all(
+    feature = "editor-package-acacia-terrain2d",
+    feature = "editor-package-acacia-ui"
+))]
+mod terrain2d;

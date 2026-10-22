@@ -65,7 +65,7 @@ impl TerrainDebugSettings {
 ///   `terrain_debug.wgsl` replacement pipeline gated by
 ///   [`TerrainDebugSettings::lod_overlay`].
 ///
-/// `TerrainRenderPlugin` installs this resource defaulted to
+/// `TerrainRenderPlugin3D` installs this resource defaulted to
 /// "production-safe" values (everything off, spec-default thresholds).
 /// Toggle features at runtime by writing the resource:
 ///

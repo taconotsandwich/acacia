@@ -565,7 +565,7 @@ fn mip_streaming_disabled_keeps_every_tile_at_mip_zero() {
 
 /// This low-level test installs the optional queue explicitly and proves
 /// that eviction records releases until the render-side drain consumes
-/// them. Runtime-only `TerrainPlugin` installations intentionally omit the
+/// them. Runtime-only `TerrainPlugin3D` installations intentionally omit the
 /// queue. (The GPU-backed counterpart —
 /// assigning a real slot and proving `drain_terrain_gpu_release_queue_system`
 /// actually frees and reuses it — lives in

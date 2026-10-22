@@ -573,3 +573,10 @@ name = "Buoyancy"
 enableable = true
 csharp_type = "global::Acacia.Engine.Buoyancy"
 rust_probe = "world.get_component::<acacia_water::Buoyancy>(entity).is_some()"
+
+[[managed_components]]
+id = 80
+name = "Terrain2D"
+enableable = true
+csharp_type = "global::Acacia.Engine.Terrain2D.Terrain2D"
+rust_probe = "world.get_component::<acacia_terrain::terrain2d::Terrain2D>(entity).is_some()"

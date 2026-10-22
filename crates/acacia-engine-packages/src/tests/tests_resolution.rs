@@ -28,7 +28,7 @@ fn dedicated_server_runtime_features_are_explicit_and_headless() {
     );
     assert_eq!(
         server_runtime_cargo_features_for_package("acacia-terrain3d"),
-        &["internal-server-terrain"]
+        &["internal-server-terrain3d"]
     );
     assert_eq!(
         server_runtime_cargo_features_for_package("acacia-cloth"),

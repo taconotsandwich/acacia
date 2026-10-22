@@ -86,6 +86,10 @@ pub const ENGINE_SHADER_REGISTRIES: &[CrateRegistry] = &[
         acacia_render3d::shader_registry::VARIANT_SETS,
     ),
     ("acacia-terrain3d", acacia_terrain::TERRAIN_SHADER_VARIANTS),
+    (
+        "acacia-terrain2d",
+        acacia_terrain::terrain2d::SHAPE_SHADER_VARIANTS,
+    ),
     ("acacia-tilemap", acacia_tilemap::TILEMAP_SHADER_VARIANTS),
     (
         "acacia-ui-paint",

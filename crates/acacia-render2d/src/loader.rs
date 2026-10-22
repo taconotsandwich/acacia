@@ -10,6 +10,7 @@
 //! in `acacia-animation2d`.
 
 use acacia_core::AssetId;
+#[cfg(feature = "render")]
 use acacia_image::Texture;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
@@ -24,11 +25,13 @@ fn parse_atlas_handle(id: AssetId, ctx: &mut LoadContext) -> Handle<TextureAtlas
     Handle::<TextureAtlas>::new(id)
 }
 
+#[cfg(feature = "render")]
 fn parse_image_handle(id: AssetId, ctx: &mut LoadContext) -> Handle<Texture> {
     ctx.add_dependency(id);
     Handle::<Texture>::new(id)
 }
 
+#[cfg(feature = "render")]
 fn parse_optional_image_handle(
     id: Option<AssetId>,
     ctx: &mut LoadContext,
@@ -46,7 +49,12 @@ impl AssetLoader for SpriteLoader {
         let stored: StoredSprite = decode_stored(bytes)?;
 
         let atlas = parse_atlas_handle(stored.atlas, ctx);
+        #[cfg(feature = "render")]
         let normal_map = parse_optional_image_handle(stored.normal_map, ctx);
+        #[cfg(not(feature = "render"))]
+        if let Some(normal_map) = stored.normal_map {
+            ctx.add_dependency(normal_map);
+        }
         let mesh = stored.mesh.map(|m| SpriteMesh {
             vertices: m
                 .vertices
@@ -78,6 +86,7 @@ impl AssetLoader for SpriteLoader {
             border,
             mesh,
             physics_shape,
+            #[cfg(feature = "render")]
             normal_map,
             color_space: stored.color_space,
             premultiplied: stored.premultiplied,

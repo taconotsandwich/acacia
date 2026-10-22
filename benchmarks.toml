@@ -282,7 +282,7 @@ owner = "terrain"
 runner = "cargo-criterion"
 package = "acacia-terrain"
 bench = "terrain_hot_paths"
-features = ["authoring"]
+features = ["terrain3d", "authoring"]
 samples = ["sample-3d-minimal"]
 cases = [
   "terrain.sample-height-bilinear.1025",

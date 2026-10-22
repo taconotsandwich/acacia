@@ -12,6 +12,13 @@ name = "acacia-runtime"
 path = "src/main.rs"
 
 [features]
+acacia-terrain2d = [
+    "acacia-rendering2d",
+    "dep:acacia-terrain-runtime",
+    "acacia-terrain-runtime/terrain2d",
+    "acacia-terrain-runtime/render-2d",
+    "acacia-script-cs?/acacia-terrain2d",
+]
 profiler-tracy = ["acacia-app/profiler-tracy", "acacia-render?/profiler-tracy"]
 profiler-tracy-gpu = ["profiler-tracy", "acacia-app/profiler-tracy-gpu", "acacia-render?/profiler-tracy-gpu"]
 project-tests = []
@@ -277,9 +284,15 @@ internal-server-tilemap = [
     "dimension-2d",
     "acacia-script-cs?/acacia-tilemap",
 ]
-internal-server-terrain = [
+internal-server-terrain2d = [
     "dep:acacia-terrain-runtime",
-    "acacia-terrain-runtime/runtime",
+    "acacia-terrain-runtime/terrain2d",
+    "dimension-2d",
+    "acacia-script-cs?/acacia-terrain2d",
+]
+internal-server-terrain3d = [
+    "dep:acacia-terrain-runtime",
+    "acacia-terrain-runtime/terrain3d",
     "dimension-3d",
     "acacia-script-cs?/acacia-terrain3d",
 ]
@@ -308,6 +321,7 @@ acacia-physics2d = [
     "dimension-2d",
     "acacia-script-cs?/acacia-physics2d",
     "acacia-tilemap?/physics-2d",
+    "acacia-terrain-runtime?/physics-2d",
     "acacia-vfx?/physics-2d",
 ]
 acacia-physics3d = [
@@ -477,7 +491,7 @@ acacia-lighting2d = [
 acacia-terrain3d = [
     "acacia-rendering3d",
     "dep:acacia-terrain-runtime",
-    "acacia-terrain-runtime/runtime-render",
+    "acacia-terrain-runtime/render-3d",
     "acacia-script-cs?/acacia-terrain3d",
 ]
 acacia-tweening = [

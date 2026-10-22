@@ -250,9 +250,11 @@ warnings-runtime:
         --features acacia-terrain/authoring \
         --features acacia-terrain/ffi \
         --features acacia-terrain/physics-3d \
-        --features acacia-terrain/runtime-render \
+        --features acacia-terrain/render-3d \
         --features acacia-terrain/shader-authoring \
         --features acacia-terrain/source \
+        --features acacia-terrain/terrain2d \
+        --features acacia-terrain/terrain3d \
         --features acacia-test-runner/build \
         --features acacia-tilemap/ffi \
         --features acacia-tilemap/physics-2d \

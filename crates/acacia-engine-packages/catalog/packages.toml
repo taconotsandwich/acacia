@@ -342,27 +342,50 @@ import_feature_entries = ["dep:acacia-obj", "dep:acacia-model-import", "acacia-o
 editor_app_feature_entries = ["acacia-editor-host/editor-package-acacia-import-obj"]
 
 [[packages]]
+id = "acacia-terrain2d"
+display_name = "2D Terrain"
+description = "Spline terrain shapes with tiled fills, angle-ranged edge sprites, corners, and optional collider generation."
+kind = "optional"
+domain = "feature"
+server_runtime_features = ["internal-server-terrain2d"]
+requires = ["acacia-rendering2d"]
+managed_feature_inherits_requires = false
+crates = ["acacia-terrain"]
+runtime_features = ["acacia-terrain2d"]
+editor_features = ["editor-package-acacia-terrain2d"]
+runtime_feature_entries = ["dep:acacia-terrain-runtime", "acacia-terrain-runtime/terrain2d", "acacia-terrain-runtime/render-2d", "acacia-script-cs?/acacia-terrain2d"]
+import_feature_entries = []
+scripting_feature_entries = ["dimension-2d", "acacia-scripting-ffi/acacia-terrain2d"]
+scripting_ffi_feature_entries = ["dimension-2d", "dep:acacia-terrain", "acacia-terrain/terrain2d", "acacia-terrain/ffi"]
+editor_feature_entries = ["acacia-import/acacia-terrain2d"]
+editor_manifest_feature_entries = ["dep:acacia-terrain", "acacia-terrain/terrain2d", "acacia-terrain/authoring"]
+editor_runtime_feature_entries = ["acacia-runtime/acacia-terrain2d", "acacia-editor?/editor-package-acacia-terrain2d", "acacia-editor-manifest?/editor-package-acacia-terrain2d", "acacia-editor-host?/editor-package-acacia-terrain2d"]
+editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-terrain2d", "acacia-editor-host/editor-package-acacia-terrain2d", "acacia-editor-runtime/editor-package-acacia-terrain2d"]
+facade_features = ["acacia-terrain2d"]
+facade_feature_entries = ["dep:acacia-terrain-runtime", "acacia-terrain-runtime/render-2d"]
+
+[[packages]]
 id = "acacia-terrain3d"
 display_name = "Terrain"
 description = "3D terrain components, terrain data, terrain tile streaming, CPU sampling, and terrain render features."
 kind = "optional"
 domain = "feature"
-server_runtime_features = ["internal-server-terrain"]
+server_runtime_features = ["internal-server-terrain3d"]
 requires = ["acacia-rendering3d"]
 managed_feature_inherits_requires = false
 crates = ["acacia-terrain", "acacia-terrain-import"]
 runtime_features = ["acacia-terrain3d"]
 editor_features = ["editor-package-acacia-terrain3d"]
-runtime_feature_entries = ["dep:acacia-terrain-runtime", "acacia-terrain-runtime/runtime-render", "acacia-script-cs?/acacia-terrain3d"]
+runtime_feature_entries = ["dep:acacia-terrain-runtime", "acacia-terrain-runtime/render-3d", "acacia-script-cs?/acacia-terrain3d"]
 import_feature_entries = ["dep:acacia-terrain-import", "dep:acacia-terrain", "acacia-terrain/source"]
 scripting_feature_entries = ["dimension-3d", "acacia-scripting-ffi/acacia-terrain3d"]
-scripting_ffi_feature_entries = ["dimension-3d", "dep:acacia-terrain"]
+scripting_ffi_feature_entries = ["dimension-3d", "dep:acacia-terrain", "acacia-terrain/terrain3d"]
 editor_feature_entries = ["acacia-import/acacia-terrain3d"]
-editor_manifest_feature_entries = ["dep:acacia-terrain", "acacia-terrain/authoring", "acacia-terrain/runtime-render"]
+editor_manifest_feature_entries = ["dep:acacia-terrain", "acacia-terrain/authoring", "acacia-terrain/render-3d"]
 editor_runtime_feature_entries = ["acacia-runtime/acacia-terrain3d", "acacia-runtime/internal-terrain-authoring", "acacia-editor?/editor-package-acacia-terrain3d", "acacia-editor-manifest?/editor-package-acacia-terrain3d", "acacia-editor-host?/editor-package-acacia-terrain3d"]
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-terrain3d", "acacia-editor-host/editor-package-acacia-terrain3d", "acacia-editor-runtime/editor-package-acacia-terrain3d"]
 facade_features = ["acacia-terrain3d"]
-facade_feature_entries = ["dep:acacia-terrain-runtime", "acacia-terrain-runtime/runtime-render"]
+facade_feature_entries = ["dep:acacia-terrain-runtime", "acacia-terrain-runtime/render-3d"]
 
 [[packages]]
 id = "acacia-ui"
@@ -463,15 +486,15 @@ crates = ["acacia-physics2d", "acacia-physics2d-rapier"]
 runtime_features = ["acacia-physics2d"]
 server_runtime_features = ["acacia-physics2d"]
 editor_features = ["editor-package-acacia-physics2d"]
-runtime_feature_entries = ["dep:acacia-physics2d", "dep:acacia-physics2d-rapier", "internal-physics", "dimension-2d", "acacia-script-cs?/acacia-physics2d", "acacia-tilemap?/physics-2d", "acacia-vfx?/physics-2d"]
+runtime_feature_entries = ["dep:acacia-physics2d", "dep:acacia-physics2d-rapier", "internal-physics", "dimension-2d", "acacia-script-cs?/acacia-physics2d", "acacia-tilemap?/physics-2d", "acacia-terrain-runtime?/physics-2d", "acacia-vfx?/physics-2d"]
 scripting_feature_entries = ["acacia-scripting-ffi/acacia-physics2d"]
-scripting_ffi_feature_entries = ["dep:acacia-physics2d", "internal-physics", "dimension-2d", "acacia-tilemap?/physics-2d", "acacia-vfx?/physics-2d"]
+scripting_ffi_feature_entries = ["dep:acacia-physics2d", "internal-physics", "dimension-2d", "acacia-tilemap?/physics-2d", "acacia-terrain?/physics-2d", "acacia-vfx?/physics-2d"]
 editor_feature_entries = ["acacia-import/acacia-physics2d"]
-editor_manifest_feature_entries = ["dep:acacia-physics2d", "dep:acacia-physics2d-rapier", "acacia-physics2d/authoring", "acacia-tilemap?/physics-2d", "acacia-vfx?/physics-2d"]
+editor_manifest_feature_entries = ["dep:acacia-physics2d", "dep:acacia-physics2d-rapier", "acacia-physics2d/authoring", "acacia-tilemap?/physics-2d", "acacia-terrain?/physics-2d", "acacia-vfx?/physics-2d"]
 editor_runtime_feature_entries = ["dep:acacia-physics2d", "dep:acacia-physics2d-rapier", "acacia-runtime/acacia-physics2d", "acacia-tilemap?/physics-2d", "acacia-editor?/editor-package-acacia-physics2d", "acacia-editor-manifest?/editor-package-acacia-physics2d", "acacia-editor-host?/editor-package-acacia-physics2d"]
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-physics2d", "acacia-editor-host/editor-package-acacia-physics2d", "acacia-editor-runtime/editor-package-acacia-physics2d"]
 facade_features = ["acacia-physics2d"]
-facade_feature_entries = ["dep:acacia-physics2d", "dep:acacia-physics2d-rapier", "acacia-app/dimension-2d", "acacia-ecs/dimension-2d", "acacia-node/dimension-2d", "acacia-audio?/dimension-2d", "acacia-tween?/dimension-2d", "acacia-ui?/dimension-2d", "acacia-tilemap?/physics-2d", "acacia-vfx?/physics-2d"]
+facade_feature_entries = ["dep:acacia-physics2d", "dep:acacia-physics2d-rapier", "acacia-app/dimension-2d", "acacia-ecs/dimension-2d", "acacia-node/dimension-2d", "acacia-audio?/dimension-2d", "acacia-tween?/dimension-2d", "acacia-ui?/dimension-2d", "acacia-tilemap?/physics-2d", "acacia-terrain-runtime?/physics-2d", "acacia-vfx?/physics-2d"]
 
 [[packages]]
 id = "acacia-physics3d"

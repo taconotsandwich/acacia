@@ -612,6 +612,13 @@
     <Compile Include="Rendering3D/SkinnedMeshRenderer3D.cs" />
     <Compile Include="Rendering3D/TrailRenderer3D.cs" />
   </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D'))))">
+    <Compile Include="Terrain2D/Terrain2D.cs" />
+    <Compile Include="Terrain2D/ShapePoint.cs" />
+    <Compile Include="Terrain2D/ShapeOutline.cs" />
+    <Compile Include="Terrain2D/Terrain2DAssets.cs" />
+    <Compile Include="Enablement/Terrain2D.g.cs" />
+  </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D'))))">
     <Compile Include="Terrain3D/StreamingConfig.cs" />
     <Compile Include="Terrain3D/Terrain3D.SamplingAndTiles.cs" />

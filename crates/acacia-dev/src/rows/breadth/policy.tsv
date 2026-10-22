@@ -33,12 +33,12 @@ explicit	breadth.acacia-script-cs.ui-presentation	acacia-script-cs.ui-presentati
 explicit	breadth.acacia-shader-aot.metal	acacia-shader-aot.metal breadth tests	acacia-shader-aot	test|-p|acacia-shader-aot|--lib|package::tests::engine_metal_library_covers_the_validated_corpus|--|--ignored|--exact|--test-threads=1	lib	1800	none	metal-toolchain
 explicit	breadth.acacia-shader.graph	acacia-shader.graph breadth tests	acacia-shader	test|-p|acacia-shader|--no-default-features|--features|graph-authoring|--test|integration|--|graph_authoring::	test:integration	600	none	none
 explicit	breadth.acacia-shader.phase	acacia-shader.phase breadth tests	acacia-shader	test|-p|acacia-shader|--no-default-features|--features|authoring,compute|--test|integration|--|shader_phase_gate::	test:integration	600	none	none
-explicit	breadth.acacia-terrain.authoring	acacia-terrain.authoring breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|authoring|--test|integration|--|end_to_end::|end_to_end_asset_io::|streaming_asset_io::|node_descriptor::	test:integration	600	none	none
-explicit	breadth.acacia-terrain.ffi	acacia-terrain ffi breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|ffi,authoring|--test|integration|--|ffi::	test:integration	600	none	none
-explicit	breadth.acacia-terrain.ffi-render	acacia-terrain.ffi-render breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|ffi,authoring,runtime-render|--test|integration|--|ffi::release_tile_enqueues_render_cleanup_when_queue_is_installed	test:integration	600	none	none
-explicit	breadth.acacia-terrain.physics	acacia-terrain.physics breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|physics-3d|--test|integration|--|streaming_collider_integration::	test:integration	600	none	none
-explicit	breadth.acacia-terrain.physics-render	acacia-terrain.physics-render breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|physics-3d,runtime-render|--test|integration|--|multi_terrain::|terrain_despawn_cleanup::	test:integration	600	none	none
-explicit	breadth.acacia-terrain.shader	acacia-terrain.shader breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|shader-authoring|--test|integration|--|shader_parse::	test:integration	600	none	none
+explicit	breadth.acacia-terrain.authoring	acacia-terrain.authoring breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|authoring,terrain3d|--test|integration|--|end_to_end::|end_to_end_asset_io::|streaming_asset_io::|node_descriptor::	test:integration	600	none	none
+explicit	breadth.acacia-terrain.ffi	acacia-terrain ffi breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|ffi,authoring,terrain3d|--test|integration|--|ffi::	test:integration	600	none	none
+explicit	breadth.acacia-terrain.ffi-render	acacia-terrain.ffi-render breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|ffi,authoring,render-3d|--test|integration|--|ffi::release_tile_enqueues_render_cleanup_when_queue_is_installed	test:integration	600	none	none
+explicit	breadth.acacia-terrain.physics	acacia-terrain.physics breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|physics-3d,terrain3d|--test|integration|--|streaming_collider_integration::	test:integration	600	none	none
+explicit	breadth.acacia-terrain.physics-render	acacia-terrain.physics-render breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|physics-3d,render-3d|--test|integration|--|multi_terrain::|terrain_despawn_cleanup::	test:integration	600	none	none
+explicit	breadth.acacia-terrain.shader	acacia-terrain.shader breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|shader-authoring,render-3d|--test|integration|--|shader_parse::	test:integration	600	none	none
 explicit	breadth.acacia-terrain.source	acacia-terrain.source breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|source|--test|integration|--|directory_loader::	test:integration	600	none	none
 explicit	breadth.acacia-tilemap.ffi	acacia-tilemap ffi breadth tests	acacia-tilemap	test|-p|acacia-tilemap|--no-default-features|--features|ffi|--test|integration|--|ffi::	test:integration	600	none	none
 explicit	breadth.acacia-tween.dimension-3d	acacia-tween dimension-3d breadth tests	acacia-tween	test|-p|acacia-tween|--no-default-features|--features|dimension-3d|--test|integration|--|property_tests::|snapshot_tests::|system_tests::	test:integration	600	none	none
@@ -54,7 +54,7 @@ variant	breadth.acacia-gltf.base	-	acacia-gltf	test|-p|acacia-gltf|--no-default-
 variant	breadth.acacia-gltf.full	-	acacia-gltf	test|-p|acacia-gltf|--no-default-features|--features|mesh,animation	-	600	none	none
 variant	breadth.acacia-import-support.base	-	acacia-import-support	test|-p|acacia-import-support|--no-default-features	-	600	none	none
 variant	breadth.acacia-import-support.sprite-texture	-	acacia-import-support	test|-p|acacia-import-support|--no-default-features|--features|sprite,texture	-	600	none	none
-variant	breadth.acacia-terrain.runtime	-	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|runtime	-	600	none	none
+variant	breadth.acacia-terrain.runtime	-	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|terrain3d,terrain2d	-	600	none	none
 default	-	-	acacia	test|-p|acacia|--features|acacia-audio,acacia-physics2d,acacia-physics3d	-	600	none	none
 default	-	-	acacia-acceptance	-	-	600	acceptance-executables	none
 default	-	-	acacia-api-desc	-	-	300	none	none
@@ -95,3 +95,5 @@ default	-	-	acacia-tilemap	test|-p|acacia-tilemap|--no-default-features|--featur
 default	-	-	acacia-ui-paint	test|-p|acacia-ui-paint|--features|shader-authoring	-	600	none	none
 default	-	-	acacia-vfx	-	-	1200	none	gpu-adapter
 default	-	-	acacia-water	test|-p|acacia-water|--features|ffi,authoring,physics-3d	-	600	none	none
+variant	breadth.acacia-terrain.terrain2d	-	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|physics-2d,authoring,ffi	-	600	none	none
+variant	breadth.acacia-terrain.render-2d	-	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|render-2d,authoring,shader-authoring	-	600	none	none

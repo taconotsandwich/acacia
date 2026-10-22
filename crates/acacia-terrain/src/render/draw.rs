@@ -63,7 +63,7 @@ pub(crate) fn draw_terrain_passes(
 
     // Resolve the runtime render toggles once per pass. Missing
     // resource → spec-default values (everything off, threshold 0.5,
-    // sharpness 4.0); the `TerrainRenderPlugin` installs the default
+    // sharpness 4.0); the `TerrainRenderPlugin3D` installs the default
     // resource at startup so the `Option` only resolves to `None` in
     // headless tests that skip the render plugin.
     let render_settings = world
