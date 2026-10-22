@@ -23,8 +23,8 @@ use acacia_gpu_test_support::gpu_or_skip;
 use acacia_node::NodeFile;
 
 use super::player_parity::{
-    assert_same_frame, parity_world, render_in_built_player, settle, stage_project, ImportedAsset,
-    HEIGHT, WIDTH,
+    assert_same_frame, parity_world, render_in_built_player, settle, shows_the_fixture,
+    stage_project, ImportedAsset, HEIGHT, WIDTH,
 };
 use super::{one_render_at_a_time, shares_textures};
 
@@ -87,6 +87,7 @@ fn assert_inspector_edit_reaches_frame(request: EditorHostRequest) {
         &parity.assets,
         &temp.path().join("edited-data"),
         (WIDTH, HEIGHT),
+        shows_the_fixture,
     ) else {
         return;
     };
@@ -267,55 +268,82 @@ fn frame_now(session: &mut EditorSession) -> u64 {
     session.play_status().frame
 }
 
-/// The parity project staged for Play, the frame the built player renders
-/// of it, and a device for the editor's renderers.
-struct Parity {
+/// A project staged for Play, the frame the built player renders of its
+/// world, what that frame shows, and a device for the editor's renderers.
+pub(super) struct Parity {
     world: NodeFile,
     project: PathBuf,
     assets: Vec<ImportedAsset>,
-    rendered: Vec<u8>,
+    pub(super) rendered: Vec<u8>,
+    shows: fn(&[u8]) -> bool,
     gpu: GpuDevice,
 }
 
 /// The parity project staged for Play, or None on a machine with no
 /// adapter.
 fn stage_parity(temp: &Path) -> Option<Parity> {
-    let world = parity_world();
-    let (project, assets) = stage_project(temp);
-    let rendered = render_in_built_player(
-        &world,
-        &project,
-        &assets,
-        &temp.join("data"),
-        (WIDTH, HEIGHT),
-    )?;
     let config = super::graphics_config();
     let gpu = gpu_or_skip(GpuDevice::new_with_config(&config))?;
-    assert!(
-        std::env::var_os(CHILD_PATH_VAR).is_some(),
-        "{CHILD_PATH_VAR} is unset. Build the play child and name it:\n\
-         cargo run -p acacia-dev -- fixture play-child\n\
-         export {CHILD_PATH_VAR}=$PWD/target/acacia-dev/play-child-fixture/debug/acacia-play-child"
-    );
-    Some(Parity {
-        world,
-        project,
-        assets,
-        rendered,
+    Parity::stage(
+        temp,
         gpu,
-    })
+        parity_world(),
+        stage_project(temp),
+        shows_the_fixture,
+    )
 }
 
 impl Parity {
-    /// The frame the built player renders of the parity world at `size`,
+    /// `world` in the `staged` project under `temp`, ready for Play on the
+    /// editor's `gpu` once the built player has rendered a frame that
+    /// `shows` it, or None on a machine with no adapter.
+    pub(super) fn stage(
+        temp: &Path,
+        gpu: GpuDevice,
+        world: NodeFile,
+        (project, assets): (PathBuf, Vec<ImportedAsset>),
+        shows: fn(&[u8]) -> bool,
+    ) -> Option<Self> {
+        let rendered = render_in_built_player(
+            &world,
+            &project,
+            &assets,
+            &temp.join("data"),
+            (WIDTH, HEIGHT),
+            shows,
+        )?;
+        assert!(
+            std::env::var_os(CHILD_PATH_VAR).is_some(),
+            "{CHILD_PATH_VAR} is unset. Build the play child and name it:\n\
+             cargo run -p acacia-dev -- fixture play-child\n\
+             export {CHILD_PATH_VAR}=$PWD/target/acacia-dev/play-child-fixture/debug/acacia-play-child"
+        );
+        Some(Self {
+            world,
+            project,
+            assets,
+            rendered,
+            shows,
+            gpu,
+        })
+    }
+
+    /// The frame the built player renders of the staged world at `size`,
     /// booted from runtime data in `data`.
     fn render_in_built_player(&self, data: &Path, size: (u32, u32)) -> Option<Vec<u8>> {
-        render_in_built_player(&self.world, &self.project, &self.assets, data, size)
+        render_in_built_player(
+            &self.world,
+            &self.project,
+            &self.assets,
+            data,
+            size,
+            self.shows,
+        )
     }
 
     /// [`Self::play_in_editor_through`] the textures the Game View shares,
     /// as the editor plays.
-    fn play_in_editor<T>(
+    pub(super) fn play_in_editor<T>(
         &self,
         then: impl FnOnce(&mut EditorSession, &RenderCoordinator, Vec<u8>) -> T,
     ) -> T {
@@ -388,7 +416,7 @@ impl Parity {
             "Play presents through {expected:?}"
         );
 
-        let shown = settle("the Game View", || {
+        let shown = settle("the Game View", self.shows, || {
             session.step_play_mode(1).expect("step play");
             assert!(
                 session.play_frames().is_some(),

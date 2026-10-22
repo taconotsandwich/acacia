@@ -83,6 +83,7 @@ fn play_child_presents_the_frame_the_built_player_renders() {
         &assets,
         &temp.path().join("data"),
         (WIDTH, HEIGHT),
+        shows_the_fixture,
     ) else {
         return;
     };
@@ -106,6 +107,7 @@ fn render_frame_shows_the_frame_the_built_player_renders() {
         &assets,
         &temp.path().join("data"),
         (WIDTH, HEIGHT),
+        shows_the_fixture,
     ) else {
         return;
     };
@@ -125,22 +127,31 @@ fn render_frame_shows_the_frame_the_built_player_renders() {
 /// The parity project under `root`: its manifest, and the imports of
 /// everything the world names.
 pub(super) fn stage_project(root: &Path) -> (PathBuf, Vec<ImportedAsset>) {
+    stage_project_with(
+        root,
+        &[
+            "acacia-rendering",
+            "acacia-rendering2d",
+            "acacia-ui",
+            "acacia-window",
+        ],
+        fixture_assets(),
+    )
+}
+
+/// A project under `root` enabling `packages`, with `assets` as its imports.
+pub(super) fn stage_project_with(
+    root: &Path,
+    packages: &[&str],
+    assets: Vec<ImportedAsset>,
+) -> (PathBuf, Vec<ImportedAsset>) {
     let project = root.join("project");
     std::fs::create_dir_all(&project).expect("create project");
     std::fs::write(
         project.join("acacia.toml"),
-        project_manifest(
-            "player-parity",
-            &[
-                "acacia-rendering",
-                "acacia-rendering2d",
-                "acacia-ui",
-                "acacia-window",
-            ],
-        ),
+        project_manifest("player-parity", packages),
     )
     .expect("write manifest");
-    let assets = fixture_assets();
     publish(&project, &assets);
     (project, assets)
 }
@@ -233,9 +244,9 @@ FaceCamera = false
 
 /// One output an import wrote into the project's import store.
 pub(super) struct ImportedAsset {
-    id: AssetId,
-    type_name: &'static str,
-    bytes: Vec<u8>,
+    pub(super) id: AssetId,
+    pub(super) type_name: &'static str,
+    pub(super) bytes: Vec<u8>,
 }
 
 /// The texture, atlas, sprite and HUD document the world names, as their
@@ -445,7 +456,7 @@ fn present_in_play_child(world: &NodeFile, project: &Path, temp: &Path) -> Vec<u
     backend
         .enter(world, project)
         .unwrap_or_else(|error| panic!("enter play: {error}"));
-    let pixels = settle("the play child", || {
+    let pixels = settle("the play child", shows_the_fixture, || {
         backend.step(1).expect("step");
         let frame = ring.begin_read(0).expect("the session presented a frame");
         tight_rows(frame.bytes(), ring.row_stride())
@@ -456,14 +467,16 @@ fn present_in_play_child(world: &NodeFile, project: &Path, temp: &Path) -> Vec<u
 
 /// Boot the player the way a packed build does, from runtime data naming the
 /// project's packages and baked renderers, in a window of `size`, as the Game
-/// View is, and tick until the frame it renders offscreen settles. A machine
-/// with no adapter skips the test here, before either side draws.
+/// View is, and tick until the frame it renders offscreen settles on one that
+/// `shows` the world. A machine with no adapter skips the test here, before
+/// either side draws.
 pub(super) fn render_in_built_player(
     world: &NodeFile,
     project: &Path,
     assets: &[ImportedAsset],
     data: &Path,
     (width, height): (u32, u32),
+    shows: fn(&[u8]) -> bool,
 ) -> Option<Vec<u8>> {
     let manifest =
         acacia_project::manifest::ProjectManifest::load(project).expect("load project manifest");
@@ -549,7 +562,7 @@ pub(super) fn render_in_built_player(
     )
     .unwrap_or_else(|error| panic!("boot the player: {error}"));
 
-    let pixels = settle("the built player", || {
+    let pixels = settle("the built player", shows, || {
         app.update();
         let gpu = app.world.resource::<GpuDevice>().clone();
         let target = app.world.resource::<FrameTarget>();
@@ -562,19 +575,23 @@ pub(super) fn render_in_built_player(
     Some(pixels)
 }
 
-/// Tick until a frame shows the sprite and the HUD and the next frame is the
-/// same, which it is once everything the world names has loaded.
-pub(super) fn settle(side: &str, mut next_frame: impl FnMut() -> Vec<u8>) -> Vec<u8> {
+/// Tick until a frame `shows` the world and the next frame is the same,
+/// which it is once everything the world names has loaded.
+pub(super) fn settle(
+    side: &str,
+    shows: fn(&[u8]) -> bool,
+    mut next_frame: impl FnMut() -> Vec<u8>,
+) -> Vec<u8> {
     let deadline = Instant::now() + SETTLE_TIMEOUT;
     let mut previous = next_frame();
     loop {
         let frame = next_frame();
-        if frame == previous && shows_the_fixture(&frame) {
+        if frame == previous && shows(&frame) {
             return frame;
         }
         assert!(
             Instant::now() < deadline,
-            "{side} never settled on a frame showing the sprite and the HUD; \
+            "{side} never settled on a frame showing the world; \
              the last frame's colours were {:?}",
             colour_counts(&frame)
         );
@@ -596,7 +613,7 @@ fn colour_counts(frame: &[u8]) -> Vec<([u8; 4], usize)> {
 
 /// Whether the frame carries the sprite's red and blue texels and the HUD's
 /// yellow panel over the camera's clear colour.
-fn shows_the_fixture(frame: &[u8]) -> bool {
+pub(super) fn shows_the_fixture(frame: &[u8]) -> bool {
     let pixels = frame.as_chunks::<4>().0;
     let shows = |matches: fn(&[u8; 4]) -> bool| pixels.iter().any(matches);
     shows(|pixel| pixel[0] > 200 && pixel[1] < 60 && pixel[2] < 60)

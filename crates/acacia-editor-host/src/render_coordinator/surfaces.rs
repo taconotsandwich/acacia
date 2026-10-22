@@ -319,10 +319,10 @@ fn drive_world_viewport_surface(
     let mut gizmo_errors = Vec::new();
     if let Some(gizmos) = gizmos.as_mut() {
         if playing {
-            renderer.set_extension_gizmos(Vec::new());
+            renderer.set_extension_gizmos(Vec::new(), Vec::new());
         } else {
             let drawn = gizmos.draw(published);
-            renderer.set_extension_gizmos(drawn.lines);
+            renderer.set_extension_gizmos(drawn.lines, drawn.points);
             gizmo_errors = drawn.errors;
         }
     }

@@ -85,6 +85,14 @@ pub struct GizmoLine {
     pub rgba: [u8; 4],
 }
 
+/// A world-space point a gizmo drawer marks over the viewport at a fixed
+/// screen size.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GizmoPoint {
+    pub position: [f32; 3],
+    pub rgba: [u8; 4],
+}
+
 /// The view the active editor tool draws for: the world view-projection,
 /// column-major, and the panel's size in logical pixels.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]

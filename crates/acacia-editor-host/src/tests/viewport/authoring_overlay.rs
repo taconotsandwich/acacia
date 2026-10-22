@@ -108,11 +108,14 @@ fn an_overlay_drawn_again_after_drawing_nothing_has_a_new_revision() {
 fn gizmo_drawer_lines_paint_the_overlay() {
     let mut r = ViewportRenderer::new(64, 64);
     let green = [0, 255, 0, 255];
-    r.set_extension_gizmos(vec![crate::viewport_contract::GizmoLine {
-        from: [-1.0, 0.0, 0.0],
-        to: [1.0, 0.0, 0.0],
-        rgba: green,
-    }]);
+    r.set_extension_gizmos(
+        vec![crate::viewport_contract::GizmoLine {
+            from: [-1.0, 0.0, 0.0],
+            to: [1.0, 0.0, 0.0],
+            rgba: green,
+        }],
+        Vec::new(),
+    );
 
     let overlay = r
         .authoring_overlay()
@@ -129,6 +132,35 @@ fn gizmo_drawer_lines_paint_the_overlay() {
         drawn >= 16,
         "the line should cross the view, painted {drawn} pixels"
     );
+}
+
+/// A gizmo point is a square of fixed screen size, wherever the camera is.
+#[test]
+fn gizmo_drawer_points_paint_a_fixed_size_square() {
+    let mut r = ViewportRenderer::new(64, 64);
+    let blue = [0, 0, 255, 255];
+    let point = |position| crate::viewport_contract::GizmoPoint {
+        position,
+        rgba: blue,
+    };
+    let blue_pixels = |r: &mut ViewportRenderer| {
+        r.authoring_overlay()
+            .expect("a gizmo drawer's point should paint an authoring overlay")
+            .pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|pixel| **pixel == blue)
+            .count()
+    };
+
+    let target = r.camera().target();
+    r.set_extension_gizmos(Vec::new(), vec![point(target.to_array())]);
+    assert_eq!(blue_pixels(&mut r), 49, "a 7 by 7 pixel square");
+
+    let nearer = target.lerp(r.camera().eye(), 0.5);
+    r.set_extension_gizmos(Vec::new(), vec![point(nearer.to_array())]);
+    assert_eq!(blue_pixels(&mut r), 49, "the same square nearer the camera");
 }
 
 #[test]

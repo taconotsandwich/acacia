@@ -238,8 +238,10 @@ pub struct ViewportRenderer {
     pending_readback: Option<PendingViewportReadback>,
     completed_readbacks: u64,
     painted_overlay: presentation::PaintedOverlay,
-    /// The segments edit-mode gizmo drawers drew for the current world.
+    /// The segments and points edit-mode gizmo drawers drew for the current
+    /// world.
     extension_gizmos: Vec<crate::viewport_contract::GizmoLine>,
+    extension_gizmo_points: Vec<crate::viewport_contract::GizmoPoint>,
     /// The shapes the active editor tool drew for the next frames.
     tool_shapes: Vec<crate::viewport_contract::ToolShape>,
     /// The imported meshes tools drew, read on first use; `None` when the

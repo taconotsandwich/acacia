@@ -122,6 +122,11 @@ mod navigation_and_guides;
 mod runtime_transforms;
 mod runtime_ui;
 #[cfg(all(
+    feature = "editor-package-acacia-environment3d",
+    feature = "editor-package-acacia-rendering2d"
+))]
+mod scene_sky;
+#[cfg(all(
     feature = "editor-package-acacia-rendering2d",
     feature = "editor-package-acacia-ui"
 ))]

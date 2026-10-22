@@ -181,7 +181,10 @@ internal sealed record GizmoRun(string TypeName, string Method, IReadOnlyList<in
 
 internal sealed record GizmoBatchResult(IReadOnlyList<GizmoShape> Shapes, IReadOnlyList<string> Errors);
 
-/// <summary>A shape in world space, tagged by <see cref="Kind"/>; <see cref="Color"/> is straight RGBA.</summary>
+/// <summary>
+/// A shape in world space, tagged by <see cref="Kind"/>; <see cref="Color"/> is straight RGBA and
+/// <see cref="Rotation"/> a quaternion as x, y, z, w.
+/// </summary>
 internal sealed record GizmoShape(
     string Kind,
     float[] Color,
@@ -189,9 +192,16 @@ internal sealed record GizmoShape(
     float[]? To = null,
     float[]? Center = null,
     float[]? Size = null,
-    float? Radius = null)
+    float? Radius = null,
+    float[]? Normal = null,
+    float[]? Rotation = null,
+    float[]? Position = null)
 {
+    internal static float[] Of(Vector2 value) => new[] { value.X, value.Y };
+
     internal static float[] Of(Vector3 value) => new[] { value.X, value.Y, value.Z };
+
+    internal static float[] Of(Quaternion value) => new[] { value.X, value.Y, value.Z, value.W };
 
     internal static float[] Of(Color color) => new[] { color.R, color.G, color.B, color.A };
 }

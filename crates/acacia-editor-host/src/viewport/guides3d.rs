@@ -1,11 +1,12 @@
 use acacia_ecs::{Active, GlobalTransform3D};
-use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
+use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight3D};
 use acacia_render3d::Camera3D;
 use glam::{Mat4, Vec3};
 
 use super::camera::view_projection;
 use super::drawing::{project_world_point, OverlayMarks};
 use super::ViewportRenderer;
+use crate::gizmo_geometry;
 
 const EDITOR_GUIDE_LIGHT_POINT: [u8; 4] = [255, 214, 89, 190];
 const EDITOR_GUIDE_LIGHT_POINT_SELECTED: [u8; 4] = [255, 235, 140, 255];
@@ -13,6 +14,8 @@ const EDITOR_GUIDE_LIGHT_SPOT: [u8; 4] = [255, 160, 64, 190];
 const EDITOR_GUIDE_LIGHT_SPOT_SELECTED: [u8; 4] = [255, 190, 110, 255];
 const EDITOR_GUIDE_LIGHT_DIRECTIONAL: [u8; 4] = [235, 235, 255, 190];
 const EDITOR_GUIDE_LIGHT_DIRECTIONAL_SELECTED: [u8; 4] = [255, 255, 255, 255];
+const EDITOR_GUIDE_LIGHT_AREA: [u8; 4] = [255, 196, 120, 190];
+const EDITOR_GUIDE_LIGHT_AREA_SELECTED: [u8; 4] = [255, 222, 170, 255];
 
 /// World-space radius of the light icon octahedron and the length of the
 /// directional/spot direction indicator. Fixed rather than distance-scaled
@@ -165,6 +168,64 @@ impl ViewportRenderer {
                 self.draw_light_icon(marks, transform.position, view_proj, width, height, color);
                 self.draw_light_direction(marks, &transform, view_proj, width, height, color);
             });
+
+        // An area light emits from its outline's front face, its +Z; the
+        // light takes its size from the component, not the node's scale.
+        let area_color = |entity| {
+            if Some(entity) == selected {
+                EDITOR_GUIDE_LIGHT_AREA_SELECTED
+            } else {
+                EDITOR_GUIDE_LIGHT_AREA
+            }
+        };
+        self.app
+            .world
+            .for_each_instance::<RectLight>(Active, |entity, light| {
+                let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity)
+                else {
+                    return;
+                };
+                let color = area_color(entity);
+                gizmo_geometry::wire_rect(
+                    transform.position,
+                    transform.rotation,
+                    light.size,
+                    &mut |from, to| self.draw_world_segment(marks, from, to, view_proj, color),
+                );
+                self.draw_light_direction(marks, &transform, view_proj, width, height, color);
+            });
+        self.app
+            .world
+            .for_each_instance::<DiscLight>(Active, |entity, light| {
+                let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity)
+                else {
+                    return;
+                };
+                let color = area_color(entity);
+                gizmo_geometry::wire_disc(
+                    transform.position,
+                    transform.rotation * Vec3::Z,
+                    light.radius,
+                    &mut |from, to| self.draw_world_segment(marks, from, to, view_proj, color),
+                );
+                self.draw_light_direction(marks, &transform, view_proj, width, height, color);
+            });
+    }
+
+    fn draw_world_segment(
+        &self,
+        marks: &mut OverlayMarks,
+        from: Vec3,
+        to: Vec3,
+        view_proj: Mat4,
+        color: [u8; 4],
+    ) {
+        if let (Some(a), Some(b)) = (
+            self.project_to_screen(from, view_proj),
+            self.project_to_screen(to, view_proj),
+        ) {
+            marks.line(a, b, color);
+        }
     }
 
     /// Small wireframe octahedron ("light bulb" marker) centered on
