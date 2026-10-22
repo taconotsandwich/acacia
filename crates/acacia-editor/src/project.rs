@@ -238,7 +238,7 @@ use scripts::{
     report_descriptor_manifest_status, script_manifest_console_level,
 };
 pub use scripts::{NO_SCRIPT_BUILD_MESSAGE, create_project_script_asset, project_builds_scripts};
-pub use settings::set_project_setting_journaled;
+pub use settings::{edit_project_setting_list_journaled, set_project_setting_journaled};
 pub(crate) use settings::{player_settings_file, player_window_size};
 #[cfg(test)]
 use std::process::Command;
