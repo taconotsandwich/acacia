@@ -208,6 +208,28 @@ fn enter_round_trips_render3d_components_in_headless_play() {
     );
 }
 
+/// A project made from the default template plays: its world carries every
+/// field its components require.
+#[cfg(feature = "editor-package-acacia-rendering3d")]
+#[test]
+fn a_new_default_template_project_enters_headless_play() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("default-template");
+    acacia_project::scaffold::create_project(
+        &project,
+        "default-template",
+        acacia_project::scaffold::ScaffoldOptions {
+            skip_git_init: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let source = std::fs::read_to_string(project.join("assets/worlds/main.acacia")).unwrap();
+    let world = acacia_node::parse_node_file(&source).unwrap();
+
+    RuntimePlayBackend::new().enter(&world, &project).unwrap();
+}
+
 #[test]
 fn enter_loads_multi_root_world() {
     let world = two_root_world();
