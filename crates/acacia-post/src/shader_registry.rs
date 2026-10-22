@@ -8,10 +8,10 @@
 //! Four composition mechanisms exist in this crate and each is captured:
 //!
 //! * **Plain static modules** — fed verbatim (`anti_aliasing.rs`,
-//!   `color_grading.rs`, `depth_copy.rs`, `hiz.rs`, the composite blit of
-//!   `fullscreen.rs`, the blur/copy kernels of `ssao.rs`/
-//!   `ssao/resources.rs`, `ssr.rs`/`ssr/resources.rs`/`ssr/build.rs`, and the
-//!   volumetric cluster-params prepass).
+//!   `color_grading.rs`, `depth_copy.rs`, `exposure/gpu.rs`, `hiz.rs`, the
+//!   composite blit of `fullscreen.rs`, the blur/copy kernels of
+//!   `ssao.rs`/`ssao/resources.rs`, `ssr.rs`/`ssr/resources.rs`/
+//!   `ssr/build.rs`, and the volumetric cluster-params prepass).
 //! * **`#import`/`#ifdef` roots** — `volumetric/resources.rs` inlines
 //!   `constants.wgsl`/`froxel.wgsl` into the scatter and integrate kernels and
 //!   resolves the `CLUSTERED_LIGHTS` guard; declared with includes plus both

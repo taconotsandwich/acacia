@@ -2,6 +2,7 @@
 // surface from the G-buffer and shades it through pbr/shading, as forward
 // PBR does.
 #import "../common/math.wgsl"
+#import "../public/render/camera.wgsl"
 #import "../common/screen_uv.wgsl"
 #import "brdf.wgsl"
 #import "../fullscreen.wgsl"
