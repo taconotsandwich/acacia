@@ -80,6 +80,8 @@ pub mod debug;
 #[cfg(all(feature = "ffi", feature = "terrain3d"))]
 pub mod ffi;
 #[cfg(feature = "render-3d")]
+mod forward;
+#[cfg(feature = "render-3d")]
 pub mod gpu_storage;
 #[cfg(feature = "render-3d")]
 pub mod grid_mesh;
@@ -146,7 +148,7 @@ pub use gpu_storage::{
     TerrainGpuStorage, DEFAULT_LAYER_RESOLUTION, MIN_TILE_CAPACITY,
 };
 #[cfg(feature = "render-3d")]
-pub use grid_mesh::{ClipmapGridMesh, MAX_BASE_RESOLUTION, MIN_BASE_RESOLUTION};
+pub use grid_mesh::ClipmapGridMesh;
 #[cfg(feature = "terrain3d")]
 pub use heightmap::write_heights_region;
 #[cfg(feature = "terrain3d")]
@@ -278,7 +280,7 @@ pub const TERRAIN_DEBUG_WGSL: &str = concat!(
     )),
 );
 
-#[cfg(feature = "shader-authoring")]
+#[cfg(all(feature = "shader-authoring", feature = "render-3d"))]
 const TERRAIN_FORWARD_WGSL: &str = include_str!(concat!(
     env!("OUT_DIR"),
     "/shaders/terrain/terrain_forward.wgsl"

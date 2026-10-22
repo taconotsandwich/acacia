@@ -90,6 +90,8 @@ typedef struct acacia_b_vec3 acacia_b_vec3;
 typedef struct acacia_rigidbody3_d acacia_rigidbody3_d;
 typedef struct acacia_b_vec2 acacia_b_vec2;
 typedef struct acacia_rigidbody2_d acacia_rigidbody2_d;
+typedef struct acacia_terrain_physics acacia_terrain_physics;
+typedef struct acacia_terrain_settings acacia_terrain_settings;
 typedef struct acacia_ffi_shape_point acacia_ffi_shape_point;
 typedef struct acacia_tween_completed_ffi acacia_tween_completed_ffi;
 typedef struct acacia_tween_debug_info_ffi acacia_tween_debug_info_ffi;
@@ -860,6 +862,24 @@ struct acacia_particle_parameter_value {
     float w;
     int32_t int_value;
     uint8_t kind;
+};
+
+struct acacia_reflection_probe {
+    acacia_reflection_probe_mode mode;
+    acacia_reflection_probe_update update;
+    uint8_t time_sliced;
+    acacia_reflection_probe_influence influence;
+    float center_x;
+    float center_y;
+    float center_z;
+    float size_x;
+    float size_y;
+    float size_z;
+    float radius;
+    float blend_distance;
+    uint8_t box_projection;
+    int32_t importance;
+    uint32_t culling_mask;
 };
 
 struct acacia_ffi_shape_point {

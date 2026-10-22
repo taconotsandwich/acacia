@@ -2,7 +2,7 @@ use acacia_app::FrameExecution;
 use acacia_gpu::test_helpers::try_init_gpu;
 use acacia_gpu::GpuDevice;
 use acacia_material::PbrMaterial;
-use acacia_terrain::TerrainRenderPlugin;
+use acacia_terrain::TerrainRenderPlugin3D;
 
 use super::{counting_device, frame_writes, BufferWrites};
 use crate::mixed_camera_jobs::terrain::TERRAIN;
@@ -24,7 +24,7 @@ const NO_TERRAIN: Extra = Extra {
 const TERRAIN_RENDERER: Extra = Extra {
     registries: TERRAIN.registries,
     setup: |app| {
-        app.add_plugin(TerrainRenderPlugin);
+        app.add_plugin(TerrainRenderPlugin3D);
     },
 };
 
