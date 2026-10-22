@@ -285,7 +285,10 @@ impl RenderPipelineFrame<'_> {
                             .iter()
                             .filter(|entry| {
                                 entry.features.is_empty()
-                                    || entry.features.iter().any(|id| pipeline.draws_feature(id))
+                                    || entry
+                                        .features
+                                        .iter()
+                                        .any(|id| pipeline.draws_feature(id, world))
                             })
                             .map(|entry| entry.prepare)
                             .collect()

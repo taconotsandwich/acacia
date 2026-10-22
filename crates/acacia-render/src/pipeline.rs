@@ -253,17 +253,9 @@ impl RenderPipeline {
             ));
         }
         for entry in self.active_features() {
-            if capture
-                && (!entry.feature.in_capture()
-                    || entry
-                        .feature
-                        .requires()
-                        .iter()
-                        .any(|slot| !available.contains(slot)))
+            if entry.feature.draws_in_output(world)
+                && (once_per_frame || !entry.feature.draws_once_per_frame())
             {
-                continue;
-            }
-            if once_per_frame || !entry.feature.draws_once_per_frame() {
                 entry.feature.build(graph, world);
                 available.extend(entry.feature.produces());
             }
@@ -326,8 +318,9 @@ impl RenderPipeline {
             .collect()
     }
 
-    pub(crate) fn draws_feature(&self, id: &str) -> bool {
-        self.active_features().any(|entry| entry.id() == id)
+    pub(crate) fn draws_feature(&self, id: &str, world: &World) -> bool {
+        self.active_features()
+            .any(|entry| entry.id() == id && entry.feature.draws_in_output(world))
     }
 
     pub fn has_feature(&self, id: &str) -> bool {

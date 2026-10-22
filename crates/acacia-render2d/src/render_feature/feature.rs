@@ -214,6 +214,11 @@ impl RenderFeature for RenderFeature2D {
         }
     }
 
+    fn draws_in_output(&self, world: &World) -> bool {
+        self.layer == Render2DLayer::All
+            || render2d_view(world).is_some_and(|view| self.layer.draws(&view))
+    }
+
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let settings = world
             .get_resource::<RenderTargetSettings>()

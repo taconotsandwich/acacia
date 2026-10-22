@@ -495,6 +495,7 @@ fn sprite_preparation_skips_outputs_that_do_not_draw_the_sprite_feature() {
                 [0.0, 0.0, 0.0, 1.0],
             );
             if priority == 1 {
+                view.clear_mode = CameraClearMode::DontClear as u8;
                 view.renderer = acacia_render::camera::Renderer2DId(id);
             }
             spawn_camera(&mut app, view, Vec2::ZERO);
