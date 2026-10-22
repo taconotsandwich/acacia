@@ -7,7 +7,7 @@ namespace Acacia.Weaver.Tests;
 public sealed partial class WeaverTests
 {
     private const string IlVerifyRequirementVariable = "ACACIA_REQUIRE_ILVERIFY";
-    private const string IlVerifyPackageVersion = "10.0.12";
+    private const string IlVerifyPackageVersion = "10.0.13";
     private const string IlVerifyPolicyInvalid = "ACACIA_ILVERIFY_POLICY_INVALID";
     private const string IlVerifyRequiredUnavailable =
         "ACACIA_ILVERIFY_REQUIRED_UNAVAILABLE";
