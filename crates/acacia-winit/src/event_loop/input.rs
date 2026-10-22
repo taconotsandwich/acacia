@@ -1,6 +1,8 @@
+use std::borrow::Cow;
 use std::sync::{Arc, Mutex};
 
 use acacia_input_core::control_path::{ControlPathInterner, DeviceId};
+use acacia_input_core::key_labels::KeyLabels;
 use acacia_input_core::provider::{
     ControlInfo, DeviceInfo, InputProvider, QueuedInputEvent, RawInputEvent,
 };
@@ -215,12 +217,16 @@ const KEY_CODES: [KeyCode; KEY_NAMES.len()] = [
 pub struct WinitInputProvider {
     queue: SharedInputQueue,
     devices: Vec<DeviceInfo>,
+    key_labels: KeyLabels,
 }
 
 #[derive(Default)]
 pub(super) struct WinitInputQueue {
     control_events: Vec<QueuedInputEvent>,
     text_events: Vec<TextInputEvent>,
+    /// Labels the platform backend read from a new keyboard layout, for
+    /// the provider's next poll.
+    key_labels: Option<KeyLabels>,
 }
 
 pub(super) type SharedInputQueue = Arc<Mutex<WinitInputQueue>>;
@@ -232,6 +238,11 @@ impl WinitInputQueue {
 
     pub(super) fn push_text(&mut self, event: TextInputEvent) {
         self.text_events.push(event);
+    }
+
+    #[cfg(test)]
+    pub(super) fn install_key_labels(&mut self, labels: KeyLabels) {
+        self.key_labels = Some(labels);
     }
 
     #[cfg(test)]
@@ -285,7 +296,11 @@ impl WinitInputProvider {
                 ],
             },
         ];
-        Self { queue, devices }
+        Self {
+            queue,
+            devices,
+            key_labels: KeyLabels::default(),
+        }
     }
 }
 
@@ -304,11 +319,20 @@ impl InputProvider for WinitInputProvider {
         controls: &mut ControlPathInterner,
     ) {
         let mut queue = self.queue.lock().expect("input queue lock poisoned");
+        if let Some(labels) = queue.key_labels.take() {
+            self.key_labels = labels;
+        }
         queue.drain_into(events, text_events, controls);
     }
 
     fn devices(&self) -> &[DeviceInfo] {
         &self.devices
+    }
+
+    /// A key's label under the keyboard layout in use.
+    fn display_name(&self, _device_id: DeviceId, control: &str) -> Option<Cow<'_, str>> {
+        let key = control.strip_prefix("Keyboard/")?;
+        self.key_labels.label(key).map(Cow::Borrowed)
     }
 
     fn set_haptics(&mut self, _device_id: DeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
@@ -603,3 +627,7 @@ mod key_names;
 #[cfg(test)]
 #[path = "../tests/event_loop/input/builtin_layouts.rs"]
 mod builtin_layouts;
+
+#[cfg(test)]
+#[path = "../tests/event_loop/input/key_labels.rs"]
+mod key_labels;
