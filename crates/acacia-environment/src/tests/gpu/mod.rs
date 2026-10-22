@@ -1,0 +1,261 @@
+//! The atmosphere's lookup tables, built on the GPU by the passes the
+//! environment hands the sky feature, against the CPU model.
+
+mod reference;
+
+use std::sync::Arc;
+
+use acacia_app::App;
+use acacia_core::Entity;
+use acacia_gpu::api::*;
+use acacia_gpu::{
+    BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureHandle,
+    TexturePool, TextureStore,
+};
+use acacia_render::RenderGraph;
+use acacia_render3d::EnvironmentPasses;
+use acacia_shader::ShaderVariantCache;
+use acacia_shader_aot::{build_shader_library, player_shader_registries, ShaderBackend};
+use glam::Vec3;
+
+use crate::atmosphere_luts::{AtmosphereLuts, MULTISCATTERING_SIZE, TRANSMITTANCE_SIZE};
+use crate::{Atmosphere, AtmosphereMedium, EnvironmentPlugin};
+
+const BUILD: [&str; 2] = ["atmosphere_transmittance", "atmosphere_multiscattering"];
+
+/// Errors are relative to the CPU value, and below this share of the
+/// table's brightest value relative to that instead, so the dark texels of
+/// rays through the whole atmosphere are not held to digits half floats
+/// cannot store.
+const ERROR_FLOOR: f32 = 0.01;
+/// The transmittance shader's 64 midpoint steps against the CPU model's
+/// 500 trapezoid steps, stored in half floats: twice the worst error
+/// measured (0.0086, at the ground in the hazy atmosphere), rounded up.
+const TRANSMITTANCE_TOLERANCE: f32 = 0.02;
+/// The multi-scattering shader reads the sun's transmittance from the
+/// table, filtered, where the CPU twin integrates it: twice the worst error
+/// measured (0.0019), rounded up.
+const MULTISCATTERING_TOLERANCE: f32 = 0.004;
+/// The multi-scattering columns and rows compared: both ends and the middle
+/// of the sun angles, from the ground to the top of the atmosphere.
+const MULTISCATTERING_COLUMNS: [u32; 6] = [0, 8, 15, 16, 24, 31];
+const MULTISCATTERING_ROWS: [u32; 4] = [0, 10, 21, 31];
+
+fn app(gpu: &GpuDevice) -> App {
+    let backends = ShaderBackend::tool_backends_for_target_os(std::env::consts::OS);
+    let library = build_shader_library(
+        &player_shader_registries(&["acacia-environment3d"]),
+        &backends,
+    )
+    .expect("bake the environment shaders for the local backends");
+    let mut app = App::new();
+    app.add_resource(gpu.clone());
+    app.add_resource(TextureStore::new());
+    app.add_resource(ShaderVariantCache::new(Arc::new(library)));
+    app.add_plugin(EnvironmentPlugin);
+    app
+}
+
+/// Run a frame and the environment's share of a sky pipeline's frame
+/// graph, returning the passes it held.
+fn render(app: &mut App, gpu: &GpuDevice) -> Vec<String> {
+    app.update();
+    let mut graph = RenderGraph::frame_scoped(64, 64);
+    graph.set_sample_count(1);
+    graph.set_color_load();
+    graph.set_depth_clear(true);
+    let passes = Arc::clone(&app.world.resource::<EnvironmentPasses>().0);
+    passes.build_frame(&mut graph, &app.world);
+    let names = acacia_render::debug::pass_names(&graph)
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    if graph.pass_count() > 0 {
+        let mut textures = app.world.remove_resource::<TextureStore>().unwrap();
+        graph
+            .execute_with_world(
+                gpu,
+                &mut TexturePool::new(),
+                &mut BufferPool::new(),
+                &mut textures,
+                &mut BufferStore::new(),
+                &PipelineCache::new(),
+                &BindGroupStore::new(),
+                &SamplerCache::new(),
+                &app.world,
+            )
+            .expect("run the atmosphere's passes");
+        app.world.insert_resource(textures);
+    }
+    names
+}
+
+/// The RGB of each texel of a half-float table, row by row.
+fn read_table(app: &App, gpu: &GpuDevice, handle: TextureHandle, size: Extent3d) -> Vec<Vec3> {
+    let textures = app.world.resource::<TextureStore>();
+    let texture = textures.texture(handle).expect("table texture");
+    let texel_bytes = 8;
+    let row_bytes = (size.width * texel_bytes).div_ceil(256) * 256;
+    let staging = gpu
+        .create_buffer(&BufferDescriptor {
+            label: Some("atmosphere table readback"),
+            size: u64::from(row_bytes * size.height),
+            usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+        })
+        .expect("readback buffer");
+    let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor::default());
+    encoder.copy_texture_to_buffer(
+        TexelCopyTextureInfo {
+            texture,
+            mip_level: 0,
+            origin: Origin3d::default(),
+            aspect: TextureAspect::All,
+        },
+        TexelCopyBufferInfo {
+            buffer: &staging,
+            layout: TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(row_bytes),
+                rows_per_image: Some(size.height),
+            },
+        },
+        size,
+    );
+    let submission = gpu.submit(encoder.finish()).expect("copy the table");
+    let bytes = pollster::block_on(gpu.read_buffer(&staging, 0..staging.size(), Some(submission)))
+        .expect("read the table back");
+    bytes
+        .chunks_exact(row_bytes as usize)
+        .flat_map(|row| {
+            row[..(size.width * texel_bytes) as usize]
+                .as_chunks::<8>()
+                .0
+        })
+        .map(|texel| {
+            let [r, g, b, _] = bytemuck::cast::<[u8; 8], [u16; 4]>(*texel)
+                .map(|bits| half::f16::from_bits(bits).to_f32());
+            Vec3::new(r, g, b)
+        })
+        .collect()
+}
+
+/// The worst error over `texels` of the table against `expected`, and
+/// where it is.
+fn worst_error(
+    table: &[Vec3],
+    width: u32,
+    texels: &[[u32; 2]],
+    expected: impl Fn(u32, u32) -> Vec3,
+) -> (f32, String) {
+    let reference: Vec<Vec3> = texels.iter().map(|&[x, y]| expected(x, y)).collect();
+    let peak = reference
+        .iter()
+        .map(|value| value.max_element())
+        .fold(0.0, f32::max);
+    let floor = Vec3::splat(ERROR_FLOOR * peak);
+    let mut worst = (0.0, String::new());
+    for (&[x, y], expected) in texels.iter().zip(reference) {
+        let actual = table[(y * width + x) as usize];
+        let error = if actual.is_finite() {
+            ((actual - expected).abs() / expected.max(floor)).max_element()
+        } else {
+            f32::INFINITY
+        };
+        if error >= worst.0 {
+            worst = (
+                error,
+                format!("texel ({x}, {y}): GPU {actual:?}, CPU {expected:?}"),
+            );
+        }
+    }
+    worst
+}
+
+fn check_tables(app: &App, gpu: &GpuDevice, medium: &AtmosphereMedium) {
+    let [transmittance, multiscattering] = app
+        .world
+        .resource::<AtmosphereLuts>()
+        .textures()
+        .expect("the tables are made");
+    let size = [TRANSMITTANCE_SIZE.width, TRANSMITTANCE_SIZE.height];
+    let table = read_table(app, gpu, transmittance, TRANSMITTANCE_SIZE);
+    let texels: Vec<[u32; 2]> = (0..size[1])
+        .flat_map(|y| (0..size[0]).map(move |x| [x, y]))
+        .collect();
+    let (error, at) = worst_error(&table, size[0], &texels, |x, y| {
+        reference::transmittance(medium, x, y, size)
+    });
+    eprintln!("transmittance: worst error {error} at {at}");
+    assert!(
+        error <= TRANSMITTANCE_TOLERANCE,
+        "transmittance error {error} exceeds {TRANSMITTANCE_TOLERANCE} at {at}"
+    );
+
+    let size = [MULTISCATTERING_SIZE.width, MULTISCATTERING_SIZE.height];
+    let table = read_table(app, gpu, multiscattering, MULTISCATTERING_SIZE);
+    let texels: Vec<[u32; 2]> = MULTISCATTERING_ROWS
+        .iter()
+        .flat_map(|&y| MULTISCATTERING_COLUMNS.map(|x| [x, y]))
+        .collect();
+    let (error, at) = worst_error(&table, size[0], &texels, |x, y| {
+        reference::multiscattering(medium, x, y, size)
+    });
+    eprintln!("multi-scattering: worst error {error} at {at}");
+    assert!(
+        error <= MULTISCATTERING_TOLERANCE,
+        "multi-scattering error {error} exceeds {MULTISCATTERING_TOLERANCE} at {at}"
+    );
+}
+
+fn atmosphere(app: &mut App, entity: Entity) -> &mut Atmosphere {
+    app.world.get_component_mut::<Atmosphere>(entity).unwrap()
+}
+
+/// The tables match the CPU model, are built only in the frames the
+/// scene's medium changes, and not at all without a valid atmosphere.
+fn check_atmosphere_tables(gpu: &GpuDevice) {
+    let mut app = app(gpu);
+    assert!(render(&mut app, gpu).is_empty());
+
+    let entity = app.world.spawn();
+    app.world.insert(entity, Atmosphere::default());
+    assert_eq!(render(&mut app, gpu), BUILD);
+    check_tables(&app, gpu, &Atmosphere::default().medium());
+    assert!(render(&mut app, gpu).is_empty());
+
+    atmosphere(&mut app, entity).haze = 4.0;
+    let hazy = atmosphere(&mut app, entity).medium();
+    assert_eq!(render(&mut app, gpu), BUILD);
+    check_tables(&app, gpu, &hazy);
+
+    app.world.set_component_enabled::<Atmosphere>(entity, false);
+    assert!(render(&mut app, gpu).is_empty());
+    app.world.set_component_enabled::<Atmosphere>(entity, true);
+    assert!(render(&mut app, gpu).is_empty());
+
+    atmosphere(&mut app, entity).haze = f32::NAN;
+    assert!(render(&mut app, gpu).is_empty());
+    atmosphere(&mut app, entity).haze = 1.0;
+    assert_eq!(render(&mut app, gpu), BUILD);
+}
+
+#[test]
+fn portable_atmosphere_tables_match_the_cpu_model() {
+    let config = acacia_gpu::GraphicsConfig {
+        backend: acacia_gpu::GraphicsBackendPreference::Wgpu,
+        ..acacia_gpu_test_support::gpu_test_graphics_config()
+    };
+    let Some(gpu) = acacia_gpu_test_support::gpu_or_skip(GpuDevice::new_with_config(&config))
+    else {
+        return;
+    };
+    check_atmosphere_tables(&gpu);
+}
+
+#[test]
+fn atmosphere_tables_match_the_cpu_model() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    check_atmosphere_tables(&gpu);
+}

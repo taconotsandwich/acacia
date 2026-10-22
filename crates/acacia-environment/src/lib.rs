@@ -10,6 +10,8 @@ pub mod atmosphere;
 #[cfg(feature = "runtime")]
 pub mod atmosphere_component;
 #[cfg(feature = "runtime-render")]
+mod atmosphere_luts;
+#[cfg(feature = "runtime-render")]
 mod cloud_noise;
 #[cfg(all(test, feature = "runtime-render"))]
 #[path = "tests/cloud_noise/mod.rs"]
@@ -26,6 +28,8 @@ pub mod ffi_medium;
 pub mod node_descriptor;
 #[cfg(feature = "runtime")]
 pub mod plugin;
+#[cfg(feature = "shader-authoring")]
+pub mod shader_registry;
 #[cfg(feature = "runtime")]
 pub mod sky_cubemap;
 #[cfg(feature = "runtime-render")]
@@ -46,3 +50,7 @@ pub use plugin::EnvironmentPlugin;
 pub use sky_cubemap::{InvalidSkyCubemap, SkyCubemap};
 #[cfg(feature = "runtime-render")]
 pub use sky_cubemap_render::author_sky_cubemap;
+
+#[cfg(all(test, feature = "runtime-render"))]
+#[path = "tests/gpu/mod.rs"]
+mod gpu_tests;

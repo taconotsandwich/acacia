@@ -32,14 +32,19 @@ ffi = [
     "dep:uuid",
 ]
 # What the renderer takes from the scene: the cubemap sky a scene authors
-# reaches the 3D renderer through this tier, so a gpu-free build of the
-# components stays free of the render crates.
+# reaches the 3D renderer through this tier, and the atmosphere's lookup
+# tables are built on the GPU in it, so a gpu-free build of the components
+# stays free of the render crates.
 runtime-render = [
     "runtime",
+    "dep:acacia-render",
     "dep:acacia-render3d",
     "dep:acacia-gpu",
+    "dep:acacia-shader",
+    "dep:bytemuck",
     "dep:tracing",
 ]
+shader-authoring = ["dep:acacia-shader", "acacia-shader/authoring"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
@@ -48,8 +53,11 @@ acacia-core = { path = "../acacia-core", optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-gpu = { path = "../acacia-gpu", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
+acacia-render = { path = "../acacia-render", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
+acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
+bytemuck = { workspace = true, optional = true }
 glam.workspace = true
 tracing = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
@@ -58,6 +66,8 @@ uuid = { workspace = true, optional = true }
 [dev-dependencies]
 acacia-gpu = { path = "../acacia-gpu", features = ["wgpu-alternative"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
+acacia-shader-aot = { path = "../acacia-shader-aot" }
+half.workspace = true
 pollster.workspace = true
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 serde_json.workspace = true

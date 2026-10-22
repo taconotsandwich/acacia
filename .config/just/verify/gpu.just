@@ -475,6 +475,15 @@ gpu-material-sky-cubemap:
 gpu-environment-cloud-noise:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-environment --features runtime-render --lib cloud_noise_upload::tests::
 
+# atmosphere transmittance and multi-scattering tables against the CPU model
+[group("gpu"), group("unix-desktop")]
+[metadata("id=gpu.environment-luts", "timeout=900", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-environment-luts:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-environment --features runtime-render --lib gpu_tests::
+
 # photometric light upload contract
 [group("gpu"), group("general")]
 [metadata("id=gpu.material-light-upload", "timeout=300", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]

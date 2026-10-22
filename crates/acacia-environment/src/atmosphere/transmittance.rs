@@ -71,7 +71,7 @@ impl AtmosphereMedium {
     /// Altitude `t` km along the ray from radius `r` with zenith cosine `mu`.
     /// Written as a difference of squares over a sum so the subtraction of
     /// the planet's radius keeps its precision near the ground in `f32`.
-    fn altitude_along(&self, r: f32, mu: f32, t: f32) -> f32 {
+    pub(crate) fn altitude_along(&self, r: f32, mu: f32, t: f32) -> f32 {
         let bottom = self.bottom_radius;
         let radius = (t * t + 2.0 * r * mu * t + r * r).max(0.0).sqrt();
         ((r - bottom) * (r + bottom) + t * (t + 2.0 * r * mu)) / (radius + bottom)

@@ -1,0 +1,33 @@
+use acacia_shader::ShaderVariantSet;
+
+const ATMOSPHERE_INCLUDES: &[(&str, &str)] = &[
+    (
+        "shaders/sky/atmosphere.wgsl",
+        include_str!("../../../shaders/sky/atmosphere.wgsl"),
+    ),
+    (
+        "shaders/common/constants.wgsl",
+        include_str!("../../../shaders/common/constants.wgsl"),
+    ),
+    (
+        "shaders/fullscreen.wgsl",
+        include_str!("../../../shaders/fullscreen.wgsl"),
+    ),
+];
+
+pub const VARIANT_SETS: &[ShaderVariantSet] = &[
+    ShaderVariantSet {
+        name: "sky_transmittance_lut",
+        root_path: "shaders/sky/transmittance_lut.wgsl",
+        root_source: include_str!("../../../shaders/sky/transmittance_lut.wgsl"),
+        includes: ATMOSPHERE_INCLUDES,
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "sky_multiscattering_lut",
+        root_path: "shaders/sky/multiscattering_lut.wgsl",
+        root_source: include_str!("../../../shaders/sky/multiscattering_lut.wgsl"),
+        includes: ATMOSPHERE_INCLUDES,
+        define_sets: &[&[]],
+    },
+];

@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use acacia_ecs::{Resource, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::camera::CurrentRenderCameraOutput;
@@ -5,6 +7,7 @@ use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::RenderTargetSettings;
 use acacia_render3d::skybox::Skybox;
+use acacia_render3d::EnvironmentPasses;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
 use crate::camera_uniforms::CameraUniformBuffer;
@@ -115,6 +118,17 @@ impl RenderFeature for SkyFeature {
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into())]
+    }
+
+    /// The environment's shared work (the atmosphere's lookup tables) runs
+    /// in the frame graph of every pipeline that draws a sky.
+    fn build_frame(&self, graph: &mut RenderGraph, world: &World) {
+        let passes = world
+            .get_resource::<EnvironmentPasses>()
+            .map(|passes| Arc::clone(&passes.0));
+        if let Some(passes) = passes {
+            passes.build_frame(graph, world);
+        }
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
