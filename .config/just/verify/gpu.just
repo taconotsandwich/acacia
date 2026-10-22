@@ -540,3 +540,22 @@ gpu-output-sizing:
 [env("LP_NUM_THREADS", "0")]
 gpu-static-instances:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- static_instances::
+
+# Native Vulkan RHI tests enumerate both adapter classes themselves.
+[group("gpu"), group("linux")]
+[metadata("id=gpu.rhi-ash-library", "timeout=900", "host=linux-x86_64", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-rhi-ash-library:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-rhi-ash --lib --tests
+
+# Vulkan Video decode or explicit decline on the native Vulkan device.
+[group("gpu"), group("linux")]
+[metadata("id=gpu.video-vulkan-decode", "timeout=900", "host=linux-x86_64", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-video-vulkan-decode:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-video-vulkan --lib --tests -- --nocapture
+

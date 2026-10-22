@@ -72,6 +72,7 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-render/src/tests/gpu_profiler/native.rs",
     "crates/acacia-render/tests/integration/render_graph_phase_gate.rs",
     "crates/acacia-render/tests/integration/render_graph_phase_gate/part_2.rs",
+    "crates/acacia-rhi-ash/src/tests/vulkan/interop/mod.rs",
     "crates/acacia-rhi-wgpu/src/tests/headless_tests/mod.rs",
     "crates/acacia-rhi-wgpu/src/tests/timestamps/mod.rs",
     "crates/acacia-scripting-ffi/src/tests/ffi/compute/mod.rs",
@@ -125,6 +126,8 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-ui-paint/src/tests/gpu_buffers/mod.rs",
     "crates/acacia-ui-paint/tests/integration/layer_graph.rs",
     "crates/acacia-vfx/src/tests/gpu/buffers/mod.rs",
+    "crates/acacia-video-vulkan/src/tests/backend.rs",
+    "crates/acacia-video-vulkan/src/tests/conformance.rs",
     "crates/acacia-winit/src/tests/capture/mod.rs",
     "crates/acacia-shader-aot/tests/integration/vfx_particles.rs",
     "crates/acacia-shader-aot/tests/integration/vfx_particles/conformance.rs",
@@ -212,6 +215,7 @@ const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-render/src/tests/gpu_profiler/native.rs", &["gpu.render-timestamps"]),
     ("crates/acacia-render/tests/integration/render_graph_phase_gate.rs", &["gpu.render-phase-gate"]),
     ("crates/acacia-render/tests/integration/render_graph_phase_gate/part_2.rs", &["gpu.render-phase-gate"]),
+    ("crates/acacia-rhi-ash/src/tests/vulkan/interop/mod.rs", &["gpu.rhi-ash-library"]),
     ("crates/acacia-rhi-wgpu/src/tests/headless_tests/mod.rs", &["gpu.ordered-compute-readback", "gpu-software.ordered-compute-readback"]),
     ("crates/acacia-rhi-wgpu/src/tests/timestamps/mod.rs", &["gpu.wgpu-timestamps", "gpu-software.wgpu-timestamps"]),
     ("crates/acacia-scripting-ffi/src/tests/ffi/compute/mod.rs", &["gpu.scripting-ffi-readback"]),
@@ -287,8 +291,13 @@ const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-ui-paint/src/tests/gpu_buffers/mod.rs", &["gpu.ui-view-slots"]),
     ("crates/acacia-ui-paint/tests/integration/layer_graph.rs", &["gpu.ui-layer-graph"]),
     ("crates/acacia-vfx/src/tests/gpu/buffers/mod.rs", &["gpu.vfx-buffer-pool"]),
+    ("crates/acacia-video-vulkan/src/tests/backend.rs", &["gpu.video-vulkan-decode"]),
+    ("crates/acacia-video-vulkan/src/tests/conformance.rs", &["gpu.video-vulkan-decode"]),
     ("crates/acacia-winit/src/tests/capture/mod.rs", &["gpu.window-frame-capture"]),
 ];
+
+#[path = "gpu_inventory/hosts.rs"]
+mod gpu_hosts;
 
 #[test]
 fn gpu_probe_test_source_inventory_is_derived_and_exact() {
@@ -436,13 +445,20 @@ fn every_discovered_gpu_source_has_one_required_step() {
             );
         }
     }
-    // Exactly one of a source's steps runs on this host.
+    // Exactly one step runs on each source's supported host.
     for (source, ids) in GPU_SOURCE_BINDINGS {
         let here = steps
             .iter()
-            .filter(|step| ids.contains(&step.id.as_str()) && gpu_host_gate_holds(step))
+            .filter(|step| {
+                ids.contains(&step.id.as_str())
+                    && gpu_hosts::gate_holds(step.host.as_deref())
+            })
             .count();
-        assert_eq!(here, 1, "{source} needs one of {ids:?} gated to this host");
+        let expected_here = usize::from(gpu_hosts::source_runs_here(source));
+        assert_eq!(
+            here, expected_here,
+            "{source} needs one of {ids:?} gated to its supported host"
+        );
     }
 }
 
@@ -467,17 +483,6 @@ fn integration_test_part(source: &str) -> Option<BinaryPart<'_>> {
     Some(BinaryPart::Module(
         module.strip_suffix(".rs").unwrap_or(module),
     ))
-}
-
-/// Whether a step's host gate admits the current host.
-fn gpu_host_gate_holds(step: &crate::step_catalog::CatalogStep) -> bool {
-    match step.host.as_deref() {
-        None => true,
-        Some("unix-desktop") => cfg!(any(target_os = "macos", target_os = "linux")),
-        Some("macos-aarch64") => cfg!(all(target_os = "macos", target_arch = "aarch64")),
-        Some("linux-x86_64") => cfg!(all(target_os = "linux", target_arch = "x86_64")),
-        Some(host) => panic!("{} names unknown host `{host}`", step.id),
-    }
 }
 
 fn gpu_workspace_root() -> std::path::PathBuf {

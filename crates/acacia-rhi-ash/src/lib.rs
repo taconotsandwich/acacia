@@ -18,4 +18,4 @@ pub use vulkan::shader_reflection::{
     ShaderBinding, ShaderBindingArray, ShaderBindingKey, ShaderBindingType, ShaderSamplingPair,
     ShaderTextureClass, VulkanEntryReflection,
 };
-pub use vulkan::{video_decode_profile_support, AshBackendFactory};
+pub use vulkan::{video_decode_profile_support, AshBackendFactory, VulkanInterop};

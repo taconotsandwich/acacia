@@ -115,21 +115,14 @@ impl GpuDevice {
         self.checked(self.raw.buffer_idle(buffer.raw()))
     }
 
-    /// Returns the Vulkan device wgpu already owns when that is the selected
-    /// native backend.
+    /// Returns the Vulkan device this device renders on when it is the native
+    /// Vulkan backend, and `None` for any other backend.
     ///
     /// The returned value retains this RHI device. It exposes only borrowed
     /// native handles and never transfers ownership of renderer resources.
-    #[cfg(any(
-        target_os = "android",
-        target_os = "ios",
-        all(
-            any(target_os = "macos", target_os = "windows", target_os = "linux"),
-            feature = "wgpu-alternative"
-        )
-    ))]
-    pub fn vulkan_interop(&self) -> Option<acacia_rhi_wgpu::VulkanInterop> {
-        acacia_rhi_wgpu::VulkanInterop::from_rhi(Arc::clone(&self.raw))
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    pub fn vulkan_interop(&self) -> Option<acacia_rhi_ash::VulkanInterop> {
+        acacia_rhi_ash::VulkanInterop::from_rhi(Arc::clone(&self.raw))
     }
 
     #[must_use]

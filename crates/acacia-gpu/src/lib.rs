@@ -42,15 +42,8 @@ pub use acacia_rhi::{
     VideoDecodeProfile,
 };
 
-#[cfg(any(
-    target_os = "android",
-    target_os = "ios",
-    all(
-        any(target_os = "macos", target_os = "windows", target_os = "linux"),
-        feature = "wgpu-alternative"
-    )
-))]
-pub use acacia_rhi_wgpu::VulkanInterop;
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+pub use acacia_rhi_ash::VulkanInterop;
 pub use api::{
     AddressMode, AstcBlock, AstcChannel, BlendComponent, BlendFactor, BlendOperation, BlendState,
     BufferUsages, Color, ColorTargetState, ColorWrites, CompareFunction, DepthBiasState,
