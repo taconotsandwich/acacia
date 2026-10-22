@@ -269,7 +269,7 @@ impl PbrPipelineRes {
                             blend: None,
                             write_mask: acacia_gpu::api::ColorWrites::ALL,
                         }),
-                        // Emissive color.
+                        // emissive
                         Some(acacia_gpu::api::ColorTargetState {
                             format: acacia_gpu::api::TextureFormat::Rgba16Float,
                             blend: None,

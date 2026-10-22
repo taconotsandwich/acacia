@@ -7,13 +7,14 @@
 #import "brdf.wgsl"
 #import "../fullscreen.wgsl"
 
-// GBuffer textures - group 0
+// GBuffer textures - group 0. The depth is the single-sampled depth
+// buffer: under multisampling, its resolve (each pixel's nearest sample).
 @group(0) @binding(0) var gbuffer_albedo: texture_2d<f32>;
 @group(0) @binding(1) var gbuffer_normal: texture_2d<f32>;
 @group(0) @binding(2) var gbuffer_metallic_roughness: texture_2d<f32>;
 @group(0) @binding(3) var gbuffer_emissive: texture_2d<f32>;
 @group(0) @binding(4) var gbuffer_sampler: sampler;
-@group(0) @binding(9) var scene_depth: texture_2d<f32>;
+@group(0) @binding(5) var gbuffer_depth: texture_depth_2d;
 
 // Camera uniforms - group 1, because the G-buffer occupies group 0. The
 // block is the shared declaration; only the binding differs from
@@ -44,8 +45,14 @@ var<storage, read> light_buffer: LightBuffer3D;
 
 // Optional: SSAO ambient occlusion - G-buffer inputs
 #ifdef HAS_SSAO
-@group(0) @binding(5) var ao_texture: texture_2d<f32>;
-@group(0) @binding(6) var ao_sampler: sampler;
+@group(0) @binding(6) var ao_texture: texture_2d<f32>;
+@group(0) @binding(7) var ao_sampler: sampler;
+#endif
+
+// Optional: Volumetric lighting - G-buffer inputs
+#ifdef HAS_VOLUMETRICS
+@group(0) @binding(8) var volumetric_texture: texture_2d<f32>;
+@group(0) @binding(9) var volumetric_sampler: sampler;
 #endif
 
 // Optional: Image-based lighting (IBL) - group 3
@@ -91,10 +98,18 @@ fn reconstruct_world_position(uv: vec2<f32>, depth: f32, inv_vp: mat4x4<f32>) ->
 
 @fragment
 fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
+    let depth = textureLoad(gbuffer_depth, vec2<i32>(in.position.xy), 0);
     let albedo = textureSample(gbuffer_albedo, gbuffer_sampler, in.uv).rgb;
     let normal_sample = textureSample(gbuffer_normal, gbuffer_sampler, in.uv);
     let mr = textureSample(gbuffer_metallic_roughness, gbuffer_sampler, in.uv).rg;
     let emissive_sample = textureSample(gbuffer_emissive, gbuffer_sampler, in.uv);
+    // The far plane holds no surface, and `hdr` keeps the clear there. A
+    // multisampled pass also depth tests the triangle against each sample,
+    // so its edges keep the clear where their samples saw none. Nothing
+    // after this needs derivatives, which a discard makes non-uniform.
+    if depth >= 1.0 {
+        discard;
+    }
     // The G-buffer stores no extension lobes, so they rest.
     let surface = pbr_surface_base(
         vec4<f32>(albedo, 1.0),
@@ -105,14 +120,12 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
         emissive_sample.rgb,
     );
 
-    // The full-precision copy preserves depth for world-position reconstruction.
-    let depth = textureLoad(scene_depth, vec2<i32>(in.position.xy), 0).r;
     let world_pos = reconstruct_world_position(in.uv, depth, camera.inv_view_proj);
     let view_dir = normalize(camera.camera_position - world_pos);
 
     var ambient = shade_indirect(surface, view_dir);
 #ifdef HAS_SSAO
-    let ao = textureSample(ao_texture, ao_sampler, in.uv).r;
+    let ao = textureSampleLevel(ao_texture, ao_sampler, in.uv, 0.0).r;
     ambient = ambient * ao;
 #endif
 
@@ -120,7 +133,14 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     // camera's exposure here, while the G-buffer already holds emissive in
     // nits × pre_exposure.
     let direct = shade_direct(surface, world_pos, view_dir);
-    let color = (ambient + direct) * camera.pre_exposure + surface.emissive;
+    var color = ambient + direct + surface.emissive * camera.inv_exposure;
+
+#ifdef HAS_VOLUMETRICS
+    let vol = textureSampleLevel(volumetric_texture, volumetric_sampler, in.uv, 0.0);
+
+    // Inscattered light is additive, transmittance is multiplicative
+    color = color * (1.0 - vol.a) + vol.rgb;
+#endif
 
     return vec4<f32>(color, 1.0);
 }

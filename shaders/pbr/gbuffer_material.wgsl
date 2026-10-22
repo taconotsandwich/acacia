@@ -22,10 +22,9 @@ struct GBufferOutput {
     @location(0) albedo: vec4<f32>,
     @location(1) normal: vec4<f32>,
     @location(2) metallic_roughness: vec2<f32>,
-    // alpha channel stores NDC depth [0,1] so deferred lighting can
-    // reconstruct world position without needing a depth texture binding
-    // (Depth32Float textures cannot be bound as Float { filterable: true }).
+    // alpha is unused: the deferred pass reads the depth buffer.
     @location(3) emissive: vec4<f32>,
+
 };
 
 struct PbrMaterialUniforms {

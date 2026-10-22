@@ -40,8 +40,10 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> GBuff
     out.normal = vec4<f32>(surface.normal, surface.occlusion);
     out.metallic_roughness = vec2<f32>(surface.metallic, surface.roughness);
 
-    // Emissive is in nits; it is stored exposed, as `hdr` will hold it.
-    out.emissive = vec4<f32>(surface.emissive * camera.pre_exposure, 1.0);
+    // The deferred pass positions each pixel from the depth buffer; the
+    // emissive alpha is unused.
+    out.emissive = vec4<f32>(surface.emissive, 0.0);
+
 
     return out;
 }

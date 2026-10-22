@@ -66,6 +66,10 @@ pub struct PassDescriptor {
     pub(crate) stencil_config: Option<StencilPassConfig>,
     pub(crate) multiview: Option<MultiviewConfig>,
     pub(crate) reads: Vec<VirtualResourceId>,
+    /// The textures this pass binds to sample, from its `read` calls: not
+    /// the depth it attaches, nor the reads that only order it after a
+    /// previous writer.
+    pub(crate) sampled: Vec<VirtualResourceId>,
     pub(crate) buffer_writes: Vec<VirtualResourceId>,
     pub(crate) buffer_reads: Vec<VirtualResourceId>,
 }
@@ -84,6 +88,7 @@ impl PassDescriptor {
             stencil_config: None,
             multiview: None,
             reads: Vec::new(),
+            sampled: Vec::new(),
             buffer_writes: Vec::new(),
             buffer_reads: Vec::new(),
         }

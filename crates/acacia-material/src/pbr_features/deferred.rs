@@ -65,16 +65,20 @@ impl RenderFeature for DeferredLightingFeature {
             .unwrap_or_default()
             .hdr_format;
 
+        let multisampled = graph.sample_count() > 1;
         graph.add_pass("deferred_lighting", |b| {
             b.read("albedo");
             b.read("normal");
             b.read("metallic_roughness");
             b.read("emissive");
-            b.read("depth_linear");
-            // Shade only the pixels the gbuffer pass drew. The rest of `hdr`
-            // keeps this pass's clear, the camera's clear colour: the gbuffer
-            // holds that same clear there, not a surface to light.
-            b.read_depth("depth");
+            // Positions come from the depth (its resolve when multisampled).
+            // Only the pixels the gbuffer pass drew are shaded; the rest keep
+            // the camera's clear. Single-sampled the shader discards the far
+            // plane; multisampled the pass depth tests each sample as well.
+            b.read("depth");
+            if multisampled {
+                b.read_depth("depth");
+            }
 
             // Optional: SSAO ambient occlusion
             let has_ssao = b.has_resource("ao_blurred");
@@ -150,6 +154,61 @@ impl RenderFeature for DeferredLightingFeature {
                     tracing::warn!("deferred_lighting: scene bind group creation failed");
                     return;
                 };
+
+                let Some(&albedo_id) = res.resource_names.get("albedo") else {
+                    return;
+                };
+                let Some(&normal_id) = res.resource_names.get("normal") else {
+                    return;
+                };
+                let Some(&mr_id) = res.resource_names.get("metallic_roughness") else {
+                    return;
+                };
+                let Some(&emissive_id) = res.resource_names.get("emissive") else {
+                    return;
+                };
+                let Some(&depth_id) = res.resource_names.get("depth") else {
+                    return;
+                };
+
+                let Some(albedo_handle) = res.allocations.texture_handle(albedo_id) else {
+                    return;
+                };
+                let Some(normal_handle) = res.allocations.texture_handle(normal_id) else {
+                    return;
+                };
+                let Some(mr_handle) = res.allocations.texture_handle(mr_id) else {
+                    return;
+                };
+                let Some(emissive_handle) = res.allocations.texture_handle(emissive_id) else {
+                    return;
+                };
+                let Some(depth_handle) = res.allocations.texture_handle(depth_id) else {
+                    return;
+                };
+
+                let Ok(albedo_view) = res.textures.view(albedo_handle) else {
+                    return;
+                };
+                let Ok(normal_view) = res.textures.view(normal_handle) else {
+                    return;
+                };
+                let Ok(mr_view) = res.textures.view(mr_handle) else {
+                    return;
+                };
+                let Ok(emissive_view) = res.textures.view(emissive_handle) else {
+                    return;
+                };
+                let Ok(depth_texture) = res.textures.texture(depth_handle) else {
+                    return;
+                };
+                let depth_view =
+                    depth_texture.create_view(&acacia_gpu::api::TextureViewDescriptor {
+                        label: Some("gbuffer_depth_view"),
+                        aspect: acacia_gpu::api::TextureAspect::DepthOnly,
+                        ..Default::default()
+                    });
+
 
                 // Resolve shadow atlas texture view only when this graph pass
                 // declared a shadow read. The no-shadow pipeline has no shadow bindings at group 2.
@@ -229,8 +288,52 @@ impl RenderFeature for DeferredLightingFeature {
                     None
                 };
 
-                let Some(gbuffer_bg) = gbuffer::bind(res, &pipeline_res.gbuffer_bg_layout) else {
-                    tracing::warn!("deferred_lighting: G-buffer binding failed");
+                let Ok(sampler) = res.gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
+                    label: Some("gbuffer_sampler"),
+                    mag_filter: acacia_gpu::api::FilterMode::Nearest,
+                    min_filter: acacia_gpu::api::FilterMode::Nearest,
+                    ..Default::default()
+                }) else {
+                    tracing::warn!("deferred_lighting: gbuffer sampler creation failed");
+                    return;
+                };
+
+                let Ok(gbuffer_bg) = res
+                    .gpu
+
+                    .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                        label: Some("gbuffer_textures"),
+                        layout: &pipeline_res.gbuffer_bg_layout,
+                        entries: &[
+                            acacia_gpu::api::BindGroupEntry {
+                                binding: 0,
+                                resource: acacia_gpu::api::BindingResource::TextureView(albedo_view),
+                            },
+                            acacia_gpu::api::BindGroupEntry {
+                                binding: 1,
+                                resource: acacia_gpu::api::BindingResource::TextureView(normal_view),
+                            },
+                            acacia_gpu::api::BindGroupEntry {
+                                binding: 2,
+                                resource: acacia_gpu::api::BindingResource::TextureView(mr_view),
+                            },
+                            acacia_gpu::api::BindGroupEntry {
+                                binding: 3,
+                                resource: acacia_gpu::api::BindingResource::TextureView(emissive_view),
+                            },
+                            acacia_gpu::api::BindGroupEntry {
+                                binding: 4,
+                                resource: acacia_gpu::api::BindingResource::Sampler(&sampler),
+                            },
+                            acacia_gpu::api::BindGroupEntry {
+                                binding: 5,
+                                resource: acacia_gpu::api::BindingResource::TextureView(&depth_view),
+                            },
+
+                        ],
+                    })
+                else {
+                    tracing::warn!("deferred_lighting: gbuffer bind group creation failed");
                     return;
                 };
 

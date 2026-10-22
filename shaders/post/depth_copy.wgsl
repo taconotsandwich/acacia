@@ -1,4 +1,4 @@
-// post/depth_copy.wgsl - Copy full-precision NDC depth into R32Float
+// post/depth_copy.wgsl - Copy the depth buffer's NDC depth into R32Float
 
 @group(0) @binding(0) var depth_tex: texture_depth_2d;
 @group(0) @binding(1) var output_tex: texture_storage_2d<r32float, write>;

@@ -127,12 +127,12 @@ pub fn blended_glass_reflects_the_ambient_transmissive_glass_does(fixture: &mut 
 
 /// The G-buffer of a surface facing the camera: albedo (0.8, 0.6, 0.4),
 /// normal +Z, full occlusion, metallic 64/255, roughness 128/255 and no
-/// emission.
+/// emission. The depth buffer under it holds NDC depth 0.5.
 const GBUFFER: [[u8; 4]; 4] = [
     [204, 153, 102, 255],
     [0, 0, 255, 255],
     [64, 128, 0, 255],
-    [0, 0, 0, 255],
+    [0, 0, 0, 0],
 ];
 
 /// The NDC depth of the [`GBUFFER`] surface.

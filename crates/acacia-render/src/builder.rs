@@ -243,27 +243,26 @@ impl<'g> PassBuilder<'g> {
         self.graph.resource_names.contains_key(name)
     }
 
-    /// Read a previously written texture resource.
+    /// Read a previously written texture resource, which the pass samples.
     pub fn read(&mut self, name: &str) {
         let res_id = self.lookup_resource(name);
-        self.graph.resources[res_id.0 as usize]
-            .readers
-            .push(self.pass_id);
-        self.graph.passes[self.pass_id.0 as usize]
-            .reads
-            .push(res_id);
+        self.sample(res_id);
     }
 
     /// Fallible variant of `read`.
     pub fn try_read(&mut self, name: &str) -> Result<(), RenderGraphError> {
         let res_id = self.try_lookup_resource(name)?;
+        self.sample(res_id);
+        Ok(())
+    }
+
+    fn sample(&mut self, res_id: VirtualResourceId) {
         self.graph.resources[res_id.0 as usize]
             .readers
             .push(self.pass_id);
-        self.graph.passes[self.pass_id.0 as usize]
-            .reads
-            .push(res_id);
-        Ok(())
+        let pass = &mut self.graph.passes[self.pass_id.0 as usize];
+        pass.reads.push(res_id);
+        pass.sampled.push(res_id);
     }
 
     /// Read a previously written buffer resource.

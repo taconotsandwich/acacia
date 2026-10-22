@@ -2,16 +2,15 @@ use super::*;
 use geometry::Target;
 
 /// G-buffer inputs, each one texel colour over the target: albedo, normal
-/// (occlusion in alpha), metallic-roughness and emissive.
+/// (occlusion in alpha), metallic-roughness, emissive.
 fn gbuffer_inputs(fixture: &Fixture, colors: [[u8; 4]; 4]) -> [api::TextureView; 4] {
     colors.map(|color| scene::sampled_texture(&fixture.gpu, color).create_view(&Default::default()))
 }
 
-/// The full-precision scene depth the pass rebuilds positions from: NDC
-/// `depth` over the target.
-fn scene_depth(fixture: &Fixture, depth: f32) -> api::TextureView {
-    let gpu = &fixture.gpu;
-    let texture = gpu
+/// A depth buffer over the target holding a surface at NDC depth 0.5, in
+/// front of the far plane, where lighting runs.
+fn surface_depth(gpu: &GpuDevice) -> api::TextureView {
+    let depth = gpu
         .create_texture(&api::TextureDescriptor {
             label: Some("deferred_fixture_depth"),
             size: api::Extent3d {
@@ -22,32 +21,28 @@ fn scene_depth(fixture: &Fixture, depth: f32) -> api::TextureView {
             mip_level_count: 1,
             sample_count: 1,
             dimension: api::TextureDimension::D2,
-            format: api::TextureFormat::R32Float,
-            usage: api::TextureUsages::TEXTURE_BINDING | api::TextureUsages::COPY_DST,
+            format: api::TextureFormat::Depth32Float,
+            usage: api::TextureUsages::RENDER_ATTACHMENT | api::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
         })
-        .unwrap();
-    gpu.write_texture(
-        api::TexelCopyTextureInfo {
-            texture: &texture,
-            mip_level: 0,
-            origin: Default::default(),
-            aspect: api::TextureAspect::All,
-        },
-        bytemuck::cast_slice(&vec![depth; (geometry::SIZE * geometry::SIZE) as usize]),
-        api::TexelCopyBufferLayout {
-            offset: 0,
-            bytes_per_row: Some(geometry::SIZE * 4),
-            rows_per_image: Some(geometry::SIZE),
-        },
-        api::Extent3d {
-            width: geometry::SIZE,
-            height: geometry::SIZE,
-            depth_or_array_layers: 1,
-        },
-    )
-    .unwrap();
-    texture.create_view(&Default::default())
+        .unwrap()
+        .create_view(&Default::default());
+    let mut encoder = gpu.create_command_encoder(&api::CommandEncoderDescriptor {
+        label: Some("deferred_fixture_depth_clear"),
+    });
+    encoder.begin_render_pass(&api::RenderPassDescriptor {
+        depth_stencil_attachment: Some(api::RenderPassDepthStencilAttachment {
+            view: &depth,
+            depth_ops: Some(api::Operations {
+                load: api::LoadOp::Clear(0.5),
+                store: api::StoreOp::Store,
+            }),
+            stencil_ops: None,
+        }),
+        ..Default::default()
+    });
+    gpu.submit(encoder.finish()).unwrap();
+    depth
 }
 
 fn gbuffer_group(
@@ -69,7 +64,7 @@ fn gbuffer_group(
         resource: api::BindingResource::Sampler(sampler),
     });
     entries.push(api::BindGroupEntry {
-        binding: 9,
+        binding: 5,
         resource: api::BindingResource::TextureView(depth),
     });
     fixture
@@ -129,17 +124,9 @@ fn draw(fixture: &Fixture, pipeline: &api::RenderPipeline, groups: &[&api::BindG
         label: Some("deferred_fixture_lighting"),
     });
     {
+        // Single-sampled, the pass attaches no depth: it samples it.
         let mut pass = encoder.begin_render_pass(&api::RenderPassDescriptor {
             color_attachments: &attachments,
-            // A surface in front of the far plane, where lighting runs.
-            depth_stencil_attachment: Some(api::RenderPassDepthStencilAttachment {
-                view: &target.depth,
-                depth_ops: Some(api::Operations {
-                    load: api::LoadOp::Clear(0.5),
-                    store: api::StoreOp::Store,
-                }),
-                stencil_ops: None,
-            }),
             ..Default::default()
         });
         pass.set_pipeline(pipeline);
@@ -156,7 +143,7 @@ fn draw(fixture: &Fixture, pipeline: &api::RenderPipeline, groups: &[&api::BindG
 /// the G-buffer `colors` at NDC `depth` with the fixture's lights.
 pub fn lit_pixel(fixture: &Fixture, colors: [[u8; 4]; 4], depth: f32) -> [u8; 4] {
     let inputs = gbuffer_inputs(fixture, colors);
-    let depth = scene_depth(fixture, depth);
+    let depth = surface_depth(&fixture.gpu);
     draw(
         fixture,
         &fixture.init.deferred_lighting_pipeline.pipeline,
@@ -172,10 +159,11 @@ pub fn optional_lighting_groups_render(fixture: &Fixture) {
     let pipeline = &fixture.init.deferred_lighting_pipeline;
     let inputs = gbuffer_inputs(
         fixture,
-        [[255; 4], [0, 0, 255, 255], [0, 128, 0, 255], [0, 0, 0, 255]],
+        [[255; 4], [0, 0, 255, 255], [0, 128, 0, 255], [0, 0, 0, 0]],
     );
-    let depth = scene_depth(fixture, 0.5);
+    let depth = surface_depth(gpu);
     let gbuffer = gbuffer_group(fixture, &inputs, &depth);
+
     let scene = scene_group(fixture);
     let sampler = fixture.samplers.get(fixture.init.material_sampler).unwrap();
     let cube = gpu

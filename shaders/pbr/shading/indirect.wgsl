@@ -41,11 +41,13 @@ fn shade_indirect(surface: PbrSurface, view_dir: vec3<f32>) -> vec3<f32> {
     // Diffuse IBL: sample the cosine-convolved irradiance cube in the
     // surface normal direction. The cube already stores E/PI, so the
     // Lambertian outgoing radiance is just irradiance * albedo with the
-    // energy-conserving (1 - F) factor.
-    let diffuse_irradiance = textureSample(
+    // energy-conserving (1 - F) factor. The cube has one mip; its level is
+    // explicit so the deferred pass can shade after a discard.
+    let diffuse_irradiance = textureSampleLevel(
         ibl_irradiance,
         ibl_irradiance_sampler,
         normal,
+        0.0,
     ).rgb;
     let f_ibl = fresnel_schlick_color_f90(n_dot_v, f0, f90);
     let kd_ibl = (vec3<f32>(1.0) - f_ibl) * (1.0 - surface.metallic);

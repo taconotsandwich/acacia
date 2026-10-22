@@ -1,14 +1,22 @@
 //! A Camera3D drawing with the rendering path its authored renderer names.
 
+use std::f32::consts::PI;
+
 use acacia_app::{App, FrameExecution};
+use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::GpuDevice;
-use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin};
+use acacia_light3d::PointLight3D;
+use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, PbrMaterial};
 use acacia_post::{SsaoConfig, SsrConfig};
 use acacia_render::config::{apply_authored_pipeline, FeatureConfig, PipelineConfig};
 use acacia_render::RenderPipeline;
+use acacia_render3d::Camera3D;
+use glam::{Quat, Vec3};
 
 use super::decals::decal_pixel;
-use super::{glowing_blue, world_space_app, world_space_pixels, Extra, Pixel, NO_EXTRA};
+use super::{
+    glowing_blue, pixel, render, world_space_app, world_space_pixels, Extra, Pixel, NO_EXTRA, SIZE,
+};
 
 /// Apply an authored 3D renderer naming `path` and turning on `features`.
 fn author(app: &mut App, path: i64, features: &[&str]) {
@@ -188,4 +196,78 @@ fn a_renderer_switched_to_forward_and_back_draws_as_one_authored_deferred() {
         "got {want:?} authored deferred"
     );
     assert_eq!(decal_pixel(&gpu, deferred_then_forward_then_deferred), want);
+}
+
+/// The middle of the face of the box of a [`world_space_app`] that its
+/// Camera3D sees.
+const FACE: Vec3 = Vec3::new(-16.0, 0.0, 10.5);
+
+/// The middle pixel the Camera3D of the [`world_space_app`] with what `extra`
+/// adds draws at `sample_count` samples per pixel, looking at [`FACE`] from
+/// 120 units in front of it, with the box white and, when `lamp`, a point
+/// light 2 units in front of the face. A half-float depth that far away is
+/// 27 units out.
+fn lamp_pixel(gpu: &GpuDevice, sample_count: u32, extra: Extra, lamp: bool) -> [u8; 4] {
+    let white = PbrMaterial {
+        base_color: [1.0; 4],
+        ..Default::default()
+    };
+    let (mut app, target, camera3d, _) = world_space_app(gpu, sample_count, white, extra);
+    // An exposure a lamp of a few hundred lumens shows under.
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .exposure
+        .ev100 = 0.0;
+    *app.world
+        .get_component_mut::<GlobalTransform3D>(camera3d)
+        .unwrap() = GlobalTransform3D {
+        position: FACE + 120.0 * Vec3::Z,
+        rotation: Quat::from_rotation_y(PI),
+        scale: Vec3::ONE,
+    };
+    if lamp {
+        let lamp = app.world.spawn();
+        app.world.add_component(
+            lamp,
+            PointLight3D {
+                intensity: 200.0,
+                range: 15.0,
+                casts_shadows: false,
+                ..Default::default()
+            },
+        );
+        app.world.add_component(
+            lamp,
+            GlobalTransform3D {
+                position: FACE + 2.0 * Vec3::Z,
+                ..Default::default()
+            },
+        );
+    }
+    let pixels = render(&mut app, &target, gpu);
+    pixel(&pixels, SIZE / 2)
+}
+
+#[test]
+fn a_deferred_renderer_lights_a_far_surface_where_a_forward_one_does() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for sample_count in [1, 4] {
+        let unlit = lamp_pixel(&gpu, sample_count, FORWARD, false);
+        let forward = lamp_pixel(&gpu, sample_count, FORWARD, true);
+        assert!(
+            forward[1] >= unlit[1].saturating_add(64),
+            "at {sample_count}x the lamp lights the box {forward:?} forward, unlit {unlit:?}"
+        );
+        let deferred = lamp_pixel(&gpu, sample_count, NO_EXTRA, true);
+        assert!(
+            deferred
+                .iter()
+                .zip(forward)
+                .all(|(d, f)| d.abs_diff(f) <= 8),
+            "at {sample_count}x got {deferred:?} deferred, want {forward:?} as forward"
+        );
+    }
 }

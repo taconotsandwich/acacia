@@ -196,7 +196,9 @@ pub fn prepare_depth_resolve_gpu(world: &mut World) {
 
 /// Where the graph resolves its multisampled depth: `(index in
 /// pass_order, resource)` for each pass that samples a multisampled depth
-/// some pass drew into since it was last resolved, in pass order.
+/// some pass drew into since it was last resolved, in pass order. A pass
+/// that samples the depth it also draws over samples the resolve of what
+/// the passes before it drew.
 pub(crate) fn plan_depth_resolves(
     graph: &RenderGraph,
     pass_order: &[PassId],
@@ -210,11 +212,12 @@ pub(crate) fn plan_depth_resolves(
         let mut drawn = false;
         for (position, pass) in pass_order.iter().enumerate() {
             let pass = &graph.passes[pass.0 as usize];
-            if pass.depth_output == Some(resource) {
-                drawn = true;
-            } else if drawn && pass.reads.contains(&resource) {
+            if drawn && pass.sampled.contains(&resource) {
                 resolves.push((position, resource));
                 drawn = false;
+            }
+            if pass.depth_output == Some(resource) {
+                drawn = true;
             }
         }
     }

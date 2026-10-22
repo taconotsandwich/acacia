@@ -93,7 +93,7 @@ impl DeferredLightingPipelineRes {
                         },
                         count: None,
                     },
-                    // binding 3: emissive G-buffer texture
+                    // binding 3: emissive gbuffer texture
                     acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 3,
                         visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
@@ -126,6 +126,18 @@ impl DeferredLightingPipelineRes {
                         ty: acacia_gpu::api::BindingType::Sampler(
                             acacia_gpu::api::SamplerBindingType::Filtering,
                         ),
+                        count: None,
+                    },
+                    // binding 5: the single-sampled depth, which positions
+                    // each pixel
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 5,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Depth,
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
                         count: None,
                     },
                 ],
@@ -523,7 +535,9 @@ impl DeferredLightingPipelineRes {
                 topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
                 ..Default::default()
             },
-            depth_stencil: Some(lighting_depth_stencil(depth_format)),
+            // Single-sampled, the pass samples the depth it would test
+            // against, so it attaches none and discards the far plane.
+            depth_stencil: (sample_count > 1).then(|| lighting_depth_stencil(depth_format)),
             // The pass draws into `hdr` at the sample count of the depth the
             // gbuffer pass writes. Each pixel is shaded once, from the
             // resolved gbuffer, into the samples its geometry covers.
@@ -537,9 +551,10 @@ impl DeferredLightingPipelineRes {
     }
 }
 
-/// Depth state for the lighting pipelines. The fullscreen triangle lies on the
-/// far plane, so Greater passes only where the gbuffer pass wrote a closer
-/// depth; elsewhere the gbuffer holds the camera's clear, which is no surface.
+/// Depth state for the multisampled lighting pipelines. The fullscreen
+/// triangle lies on the far plane, so Greater passes only for the samples the
+/// gbuffer pass wrote a closer depth to; elsewhere the gbuffer holds the
+/// camera's clear, which is no surface.
 pub(super) fn lighting_depth_stencil(
     depth_format: acacia_gpu::api::TextureFormat,
 ) -> acacia_gpu::api::DepthStencilState {

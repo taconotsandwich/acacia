@@ -1,17 +1,22 @@
-//! Copy the scene depth into a full-precision R32Float texture for sampling.
+//! Depth copy compute pass: copies the depth buffer's NDC depth into a
+//! standalone R32Float texture suitable for sampling in later passes.
 
 use acacia_ecs::World;
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
     BindingResource, BindingType, ComputePipelineDescriptor, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, ShaderModuleDescriptor, TextureSampleType, TextureViewDimension,
+    PipelineLayoutDescriptor, ShaderModuleDescriptor, TextureAspect, TextureSampleType,
+    TextureViewDescriptor, TextureViewDimension,
 };
 use acacia_gpu::{ShaderStages, StorageTextureAccess, TextureFormat};
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 
-/// Copies NDC depth from the scene depth attachment into `depth_linear`.
-/// The graph resolves multisampled depth before the pass samples it.
+/// Copies the depth buffer's NDC depth into a sampleable `R32Float` texture.
+///
+/// The compute pass reads the single-sampled depth (its resolve under
+/// multisampling) and writes a dedicated `depth_linear` texture, so
+/// downstream effects (HiZ, SSAO, SSR) sample a float texture.
 pub struct DepthCopyFeature;
 
 impl RenderFeature for DepthCopyFeature {
@@ -19,7 +24,8 @@ impl RenderFeature for DepthCopyFeature {
         "acacia::depth_copy"
     }
 
-    // The deferred pipeline exposes its G-buffer depth through this pass.
+    // Its consumers also read the G-buffer normal, which only the deferred
+    // path writes.
     fn rendering_paths(&self) -> RenderingPaths {
         RenderingPaths::only(RenderingPath::Deferred)
     }
@@ -29,7 +35,7 @@ impl RenderFeature for DepthCopyFeature {
     }
 
     fn description(&self) -> &str {
-        "Copies scene depth into a full-precision R32Float texture"
+        "Copies the depth buffer into a sampleable R32Float texture"
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
@@ -53,7 +59,7 @@ impl RenderFeature for DepthCopyFeature {
             b.write_color("depth_linear", TextureFormat::R32Float);
             b.set_compute_execute(move |ctx, res| {
                 let Some(&source_id) = res.resource_names.get("depth") else {
-                    tracing::warn!("depth_copy: source depth resource not found");
+                    tracing::warn!("depth_copy: depth resource not found");
                     return;
                 };
                 let Some(&depth_id) = res.resource_names.get("depth_linear") else {
@@ -61,22 +67,22 @@ impl RenderFeature for DepthCopyFeature {
                     return;
                 };
                 let Some(source_handle) = res.allocations.texture_handle(source_id) else {
-                    tracing::warn!("depth_copy: source depth texture handle missing");
+                    tracing::warn!("depth_copy: depth texture handle missing");
                     return;
                 };
                 let Some(depth_handle) = res.allocations.texture_handle(depth_id) else {
                     tracing::warn!("depth_copy: depth_linear texture handle missing");
                     return;
                 };
-                let Ok(source_texture) = res.textures.texture(source_handle) else {
-                    tracing::warn!("depth_copy: source depth texture missing");
+                let Ok(source) = res.textures.texture(source_handle) else {
+                    tracing::warn!("depth_copy: depth texture missing");
                     return;
                 };
-                let source_view =
-                    source_texture.create_view(&acacia_gpu::api::TextureViewDescriptor {
-                        aspect: acacia_gpu::api::TextureAspect::DepthOnly,
-                        ..Default::default()
-                    });
+                let source_view = source.create_view(&TextureViewDescriptor {
+                    label: Some("depth_copy_source_view"),
+                    aspect: TextureAspect::DepthOnly,
+                    ..Default::default()
+                });
                 let Ok(depth_view) = res.textures.view(depth_handle) else {
                     tracing::warn!("depth_copy: depth_linear texture view failed");
                     return;
