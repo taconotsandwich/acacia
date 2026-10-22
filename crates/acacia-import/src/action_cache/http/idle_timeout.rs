@@ -47,6 +47,7 @@ impl IdleTimeoutTransport {
             NextTimeout {
                 after: self.idle,
                 reason: phase,
+                ..timeout
             }
         }
     }

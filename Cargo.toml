@@ -216,9 +216,9 @@ image = { version = "=0.25.10", default-features = false, features = ["png", "jp
 base64 = "=0.23.1"
 lz4_flex = "=0.14.0"
 zstd = { version = "=0.13.3", default-features = false }
-tokio = { version = "=1.53.1", default-features = false }
+tokio = { version = "=1.54.1", default-features = false }
 tokio-tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
-tokio-rustls = { version = "=0.26.4", default-features = false, features = ["ring"] }
+tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring"] }
 flume = "=0.12.0"
 wgpu = { version = "=29.0.4", default-features = false, features = ["wgsl"] }
 pollster = "=1.0.1"
@@ -289,20 +289,20 @@ unicode-segmentation = "=1.13.3"
 unicode-linebreak = "=0.1.5"
 criterion = { version = "=0.8.2", features = ["html_reports"] }
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls"] }
-webpki-root-certs = "=1.0.9"
-ureq = "=3.4.1"
+webpki-root-certs = "=1.0.10"
+ureq = "=3.5.0"
 wiremock = "=0.6.5"
 half = "=2.7.1"
 meshopt = "=0.6.2"
-quinn = { version = "=0.11.11", default-features = false, features = ["runtime-tokio", "rustls-ring", "bloom"] }
+quinn = { version = "=0.11.12", default-features = false, features = ["runtime-tokio", "rustls-ring", "bloom"] }
 rcgen = "=0.14.10"
-rustls = { version = "=0.23.45", default-features = false, features = ["ring", "std"] }
+rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std"] }
 bytes = "=1.12.1"
 http = "=1.5.0"
 http-body-util = "=0.1.5"
-hyper = "=1.11.1"
-hyper-util = "=0.1.20"
-rmcp = { version = "=3.3.0", default-features = false, features = ["server", "transport-io"] }
+hyper = "=1.12.0"
+hyper-util = "=0.1.21"
+rmcp = { version = "=3.6.0", default-features = false, features = ["server", "transport-io"] }
 wasm-bindgen = "=0.2.128"
 wasm-bindgen-futures = "=0.4.78"
 js-sys = "=0.3.105"
