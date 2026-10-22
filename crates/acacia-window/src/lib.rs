@@ -93,6 +93,8 @@ pub enum WindowMouseButton {
     Right,
     Middle,
     Other,
+    Back,
+    Forward,
 }
 
 /// Low-level event emitted by the window backend with its originating window.

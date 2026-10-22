@@ -377,12 +377,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     WindowEventKind::PointerButton {
                         pointer: WindowPointerId::MOUSE,
                         kind: WindowPointerKind::Mouse,
-                        button: match button {
-                            WinitMouseButton::Left => WindowMouseButton::Left,
-                            WinitMouseButton::Right => WindowMouseButton::Right,
-                            WinitMouseButton::Middle => WindowMouseButton::Middle,
-                            _ => WindowMouseButton::Other,
-                        },
+                        button: crate::window_input::mouse_button(button),
                         pressed: state == ElementState::Pressed,
                     },
                 );

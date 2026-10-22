@@ -527,3 +527,26 @@ fn device_motion_produces_mouse_delta_while_locked() {
     )
     .is_none());
 }
+
+#[test]
+fn back_button_produces_mouse_button4() {
+    for (native, path) in [
+        (winit::event::MouseButton::Back, "Mouse/Button4"),
+        (winit::event::MouseButton::Forward, "Mouse/Button5"),
+    ] {
+        let button_kind = mouse_button(native);
+        assert_eq!(
+            adapt(
+                PRIMARY_WINDOW_ID,
+                &[
+                    button(PRIMARY_WINDOW_ID, button_kind, true),
+                    button(PRIMARY_WINDOW_ID, button_kind, false),
+                ]
+            ),
+            vec![
+                (path.to_string(), ActionValue::Bool(true)),
+                (path.to_string(), ActionValue::Bool(false))
+            ]
+        );
+    }
+}

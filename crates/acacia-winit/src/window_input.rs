@@ -18,6 +18,18 @@ use acacia_input_core::raw::TextInputEvent;
 use acacia_input_core::types::ActionValue;
 use acacia_window::{WindowCandidateArea, WindowInputFrame, WindowPointerId, WindowTextEvent};
 
+pub(crate) fn mouse_button(button: winit::event::MouseButton) -> acacia_window::WindowMouseButton {
+    use acacia_window::WindowMouseButton;
+    match button {
+        winit::event::MouseButton::Left => WindowMouseButton::Left,
+        winit::event::MouseButton::Right => WindowMouseButton::Right,
+        winit::event::MouseButton::Middle => WindowMouseButton::Middle,
+        winit::event::MouseButton::Back => WindowMouseButton::Back,
+        winit::event::MouseButton::Forward => WindowMouseButton::Forward,
+        _ => WindowMouseButton::Other,
+    }
+}
+
 pub(crate) fn adapt_device_motion(
     event: &winit::event::DeviceEvent,
     focused: bool,

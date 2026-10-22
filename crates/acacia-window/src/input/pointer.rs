@@ -68,11 +68,13 @@ impl WindowMouseButtons {
 
     /// Held buttons in declaration order.
     pub fn iter(self) -> impl Iterator<Item = WindowMouseButton> {
-        const ALL: [WindowMouseButton; 4] = [
+        const ALL: [WindowMouseButton; 6] = [
             WindowMouseButton::Left,
             WindowMouseButton::Right,
             WindowMouseButton::Middle,
             WindowMouseButton::Other,
+            WindowMouseButton::Back,
+            WindowMouseButton::Forward,
         ];
         ALL.into_iter().filter(move |button| self.contains(*button))
     }
@@ -85,6 +87,8 @@ impl WindowMouseButton {
             Self::Right => 0b0010,
             Self::Middle => 0b0100,
             Self::Other => 0b1000,
+            Self::Back => 0b1_0000,
+            Self::Forward => 0b10_0000,
         }
     }
 
@@ -96,6 +100,8 @@ impl WindowMouseButton {
             Self::Right => Some("RightButton"),
             Self::Middle => Some("MiddleButton"),
             Self::Other => None,
+            Self::Back => Some("Button4"),
+            Self::Forward => Some("Button5"),
         }
     }
 
@@ -106,6 +112,8 @@ impl WindowMouseButton {
             "LeftButton" => Some(Self::Left),
             "RightButton" => Some(Self::Right),
             "MiddleButton" => Some(Self::Middle),
+            "Button4" => Some(Self::Back),
+            "Button5" => Some(Self::Forward),
             _ => None,
         }
     }

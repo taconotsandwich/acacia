@@ -152,6 +152,8 @@ impl WinitInputProvider {
                     ControlInfo::new("LeftButton", ControlBindingKind::Button),
                     ControlInfo::new("RightButton", ControlBindingKind::Button),
                     ControlInfo::new("MiddleButton", ControlBindingKind::Button),
+                    ControlInfo::new("Button4", ControlBindingKind::Button),
+                    ControlInfo::new("Button5", ControlBindingKind::Button),
                     ControlInfo::typed(
                         "Position",
                         ControlBindingKind::None,
@@ -193,6 +195,8 @@ pub(super) fn pointer_button_name(button: i16) -> Option<&'static str> {
         0 => Some("LeftButton"),
         1 => Some("MiddleButton"),
         2 => Some("RightButton"),
+        3 => Some("Button4"),
+        4 => Some("Button5"),
         _ => None,
     }
 }

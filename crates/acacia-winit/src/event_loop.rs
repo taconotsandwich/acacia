@@ -33,8 +33,8 @@ use acacia_window::{
     CurrentRenderWindow, WindowAccessibility, WindowCandidateArea, WindowClipboardOutcome,
     WindowClipboardResult, WindowCommand, WindowCommands, WindowCursorIcon, WindowDescriptor,
     WindowEvent as AcaciaWindowEvent, WindowEventKind, WindowEvents, WindowId as AcaciaWindowId,
-    WindowInputFrames, WindowMouseButton, WindowPointerId, WindowPointerKind, WindowPreparation,
-    WindowState, WindowTextEvent, Windows, PRIMARY_WINDOW_ID,
+    WindowInputFrames, WindowPointerId, WindowPointerKind, WindowState, WindowTextEvent, Windows,
+    PRIMARY_WINDOW_ID,
 };
 #[cfg(feature = "accessibility")]
 use accesskit_winit::{Event as AccessKitEvent, WindowEvent as AccessKitWindowEvent};
@@ -44,7 +44,7 @@ use winit::dpi::{PhysicalPosition, PhysicalSize};
 // Mobile lets the OS size the window to the device screen.
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
 use winit::dpi::LogicalSize;
-use winit::event::{ElementState, Ime, MouseButton as WinitMouseButton, WindowEvent};
+use winit::event::{ElementState, Ime, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy};
 use winit::keyboard::PhysicalKey;
 #[cfg(target_os = "android")]

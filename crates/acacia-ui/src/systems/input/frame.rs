@@ -398,7 +398,9 @@ fn semantic_button(button: WindowMouseButton) -> UiPointerButton {
         WindowMouseButton::Left => UiPointerButton::Primary,
         WindowMouseButton::Right => UiPointerButton::Secondary,
         WindowMouseButton::Middle => UiPointerButton::Auxiliary,
-        WindowMouseButton::Other => UiPointerButton::None,
+        WindowMouseButton::Back | WindowMouseButton::Forward | WindowMouseButton::Other => {
+            UiPointerButton::None
+        }
     }
 }
 
