@@ -11,6 +11,7 @@ fn provider_conformance_feature_is_publicly_usable() {
         id: DeviceId(42),
         device_type: "XRController",
         name: "XR Left".to_string(),
+        platform_user: None,
         controls: vec![ControlInfo::new("Trigger", ControlBindingKind::Axis)],
     }];
     let mut provider = MockProvider::with_devices(devices.clone());

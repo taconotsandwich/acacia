@@ -528,6 +528,14 @@ params = [
 doc = "Get a provider device display name. Returns byte count."
 
 [[functions]]
+name = "acacia_input_device_platform_user"
+returns = "u64"
+params = [
+    { name = "device_id", type = "u32" },
+]
+doc = "Get the platform user a provider reports for a device. Returns 0 when none."
+
+[[functions]]
 name = "acacia_input_device_control_count"
 returns = "i32"
 params = [

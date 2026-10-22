@@ -26,6 +26,7 @@ impl ScriptedProvider {
                 id: DeviceId(1),
                 device_type: "Keyboard",
                 name: "Scripted".to_string(),
+                platform_user: None,
                 controls: Vec::new(),
             }],
         }
@@ -183,6 +184,7 @@ fn input_plugin_without_gamepad_keeps_keyboard_mouse_and_touch_polling() {
         id: DeviceId(2),
         device_type: "TouchScreen",
         name: "Test touch".into(),
+        platform_user: None,
         controls: Vec::new(),
     });
     let mut provider = MockProvider::with_devices(devices);

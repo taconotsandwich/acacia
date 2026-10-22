@@ -6,6 +6,7 @@ fn project_scheme_devices(layouts: &[&'static str]) -> Vec<crate::provider::Devi
             id: DeviceId(index as u32),
             device_type: layout,
             name: layout.to_string(),
+            platform_user: None,
             controls: vec![],
         })
         .collect()

@@ -142,12 +142,14 @@ impl WinitInputProvider {
                 id: DeviceId(0),
                 device_type: "Keyboard",
                 name: "Keyboard".to_string(),
+                platform_user: None,
                 controls: keyboard_controls(),
             },
             DeviceInfo {
                 id: DeviceId(1),
                 device_type: "Mouse",
                 name: "Mouse".to_string(),
+                platform_user: None,
                 controls: vec![
                     ControlInfo::new("LeftButton", ControlBindingKind::Button),
                     ControlInfo::new("RightButton", ControlBindingKind::Button),

@@ -1,0 +1,197 @@
+fn platform_user(value: u64) -> Option<crate::provider::PlatformUserId> {
+    crate::provider::PlatformUserId::new(value)
+}
+
+fn platform_pads(
+    pad10: Option<crate::provider::PlatformUserId>,
+    pad11: Option<crate::provider::PlatformUserId>,
+) -> Vec<DeviceInfo> {
+    [(10, pad10), (11, pad11)]
+        .into_iter()
+        .map(|(id, platform_user)| DeviceInfo {
+            id: DeviceId(id),
+            device_type: "Gamepad",
+            name: "Test pad".into(),
+            platform_user,
+            controls: Vec::new(),
+        })
+        .collect()
+}
+
+fn platform_poll(input: &mut InputResource, devices: Vec<DeviceInfo>, pressed: &[u32]) {
+    let mut provider = MockProvider::with_devices(devices);
+    for device in pressed {
+        provider.enqueue(RawInputEvent {
+            device_id: DeviceId(*device),
+            control_path: "Gamepad/South".into(),
+            value: ActionValue::Bool(true),
+        });
+    }
+    input.set_provider(Box::new(provider));
+    input.poll_tick(0.125).unwrap();
+}
+
+fn platform_fixture(devices: &[DeviceInfo]) -> InputResource {
+    let mut input = users_fixture();
+    input.set_provider(Box::new(MockProvider::with_devices(devices.to_vec())));
+    input
+}
+
+fn paired(input: &InputResource, user: crate::InputUser) -> Vec<DeviceId> {
+    input.user(user).unwrap().paired_devices().collect()
+}
+
+fn unpaired_uses(input: &InputResource) -> Vec<DeviceId> {
+    input
+        .pending_unpaired_device_uses
+        .iter()
+        .map(|used| used.device)
+        .collect()
+}
+
+fn fire_pressed(input: &InputResource, user: crate::InputUser) -> bool {
+    let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
+    input.user(user).unwrap().intent_log.is_pressed(fire)
+}
+
+#[test]
+fn device_with_a_known_platform_user_joins_that_user() {
+    let devices = platform_pads(platform_user(7), platform_user(7));
+    let mut input = platform_fixture(&devices);
+    let user = input.add_user().unwrap();
+    input.pair(user, DeviceId(10)).unwrap();
+
+    platform_poll(&mut input, devices, &[11]);
+
+    assert_eq!(paired(&input, user), vec![DeviceId(10), DeviceId(11)]);
+    assert!(unpaired_uses(&input).is_empty());
+    assert!(fire_pressed(&input, user));
+    assert!(!fire_pressed(&input, input.primary_user()));
+}
+
+#[test]
+fn device_without_a_platform_user_still_reports_unpaired_use() {
+    let devices = platform_pads(None, None);
+    let mut input = platform_fixture(&devices);
+    let user = input.add_user().unwrap();
+    input.pair(user, DeviceId(10)).unwrap();
+
+    platform_poll(&mut input, devices, &[11]);
+
+    assert_eq!(paired(&input, user), vec![DeviceId(10)]);
+    let south = ControlId(input.interner.lookup("Gamepad/South").unwrap());
+    assert_eq!(
+        input.pending_unpaired_device_uses,
+        vec![crate::InputUnpairedDeviceUse {
+            device: DeviceId(11),
+            control: south,
+        }]
+    );
+    assert!(!fire_pressed(&input, user));
+    assert!(fire_pressed(&input, input.primary_user()));
+}
+
+#[test]
+fn platform_grouping_never_takes_a_device_another_user_paired() {
+    let devices = platform_pads(platform_user(7), platform_user(7));
+    let mut input = platform_fixture(&devices);
+    let first = input.add_user().unwrap();
+    let second = input.add_user().unwrap();
+    input.pair(first, DeviceId(10)).unwrap();
+    input.pair(second, DeviceId(11)).unwrap();
+
+    platform_poll(&mut input, devices, &[11]);
+
+    assert_eq!(paired(&input, first), vec![DeviceId(10)]);
+    assert_eq!(paired(&input, second), vec![DeviceId(11)]);
+    assert!(!fire_pressed(&input, first));
+    assert!(fire_pressed(&input, second));
+    assert!(unpaired_uses(&input).is_empty());
+}
+
+#[test]
+fn unpaired_device_skips_platform_grouping_until_it_reconnects() {
+    let devices = platform_pads(platform_user(7), platform_user(7));
+    let mut input = platform_fixture(&devices);
+    let user = input.add_user().unwrap();
+    input.pair(user, DeviceId(10)).unwrap();
+    platform_poll(&mut input, devices.clone(), &[]);
+    assert_eq!(paired(&input, user), vec![DeviceId(10), DeviceId(11)]);
+
+    input.unpair(user, DeviceId(11)).unwrap();
+    platform_poll(&mut input, devices.clone(), &[11]);
+    assert_eq!(paired(&input, user), vec![DeviceId(10)]);
+    assert_eq!(unpaired_uses(&input), vec![DeviceId(11)]);
+
+    platform_poll(&mut input, devices[..1].to_vec(), &[]);
+    platform_poll(&mut input, devices, &[11]);
+    assert_eq!(paired(&input, user), vec![DeviceId(10), DeviceId(11)]);
+    assert!(unpaired_uses(&input).is_empty());
+}
+
+#[test]
+fn removed_users_devices_do_not_join_another_user_of_their_platform_user() {
+    let devices = platform_pads(platform_user(7), platform_user(7));
+    let mut input = platform_fixture(&devices);
+    let removed = input.add_user().unwrap();
+    let survivor = input.add_user().unwrap();
+    input.pair(removed, DeviceId(10)).unwrap();
+    input.pair(survivor, DeviceId(11)).unwrap();
+    input.remove_user(removed).unwrap();
+
+    platform_poll(&mut input, devices, &[10]);
+
+    assert_eq!(paired(&input, survivor), vec![DeviceId(11)]);
+    assert!(input.primary().paired_devices().next().is_none());
+    assert_eq!(unpaired_uses(&input), vec![DeviceId(10)]);
+    assert!(!fire_pressed(&input, survivor));
+}
+
+struct PlatformUserUpdateProvider {
+    devices: Vec<DeviceInfo>,
+    update: Option<Option<crate::provider::PlatformUserId>>,
+    events: Vec<RawInputEvent>,
+}
+
+impl crate::provider::InputProvider for PlatformUserUpdateProvider {
+    fn poll(
+        &mut self,
+        events: &mut Vec<RawInputEvent>,
+        _text_events: &mut Vec<crate::raw::TextInputEvent>,
+    ) {
+        if let Some(platform_user) = self.update.take() {
+            self.devices[1].platform_user = platform_user;
+        }
+        events.append(&mut self.events);
+    }
+
+    fn devices(&self) -> &[DeviceInfo] {
+        &self.devices
+    }
+
+    fn set_haptics(&mut self, _device_id: DeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
+
+    fn stop_haptics(&mut self, _device_id: DeviceId) {}
+}
+
+#[test]
+fn device_joins_when_its_provider_reports_the_platform_user_later() {
+    let mut input = users_fixture();
+    input.set_provider(Box::new(PlatformUserUpdateProvider {
+        devices: platform_pads(platform_user(7), None),
+        update: Some(platform_user(7)),
+        events: vec![RawInputEvent {
+            device_id: DeviceId(11),
+            control_path: "Gamepad/South".into(),
+            value: ActionValue::Bool(true),
+        }],
+    }));
+    let user = input.add_user().unwrap();
+    input.pair(user, DeviceId(10)).unwrap();
+
+    input.poll_tick(0.125).unwrap();
+
+    assert_eq!(paired(&input, user), vec![DeviceId(10), DeviceId(11)]);
+    assert!(unpaired_uses(&input).is_empty());
+    assert!(fire_pressed(&input, user));
+}

@@ -204,6 +204,7 @@ fn device_descriptors_report_custom_value_type_id() {
             id: DeviceId(7),
             device_type: "XRController",
             name: "XR Left".to_string(),
+            platform_user: None,
             controls: vec![acacia_input::provider::ControlInfo::typed(
                 "Joint",
                 acacia_input::ControlBindingKind::None,

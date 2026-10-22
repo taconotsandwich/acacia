@@ -38,6 +38,7 @@ fn input_poll_drains_pending_providers_without_replacing_existing_ones() {
         id: DeviceId(50),
         device_type: "Gamepad",
         name: "Pad".to_string(),
+        platform_user: None,
         controls: Vec::new(),
     }])));
     app.add_resource(input);
@@ -104,3 +105,5 @@ include!("fixed.rs");
 include!("action_events.rs");
 
 include!("action_event_sources.rs");
+
+include!("platform_users.rs");

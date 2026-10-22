@@ -64,7 +64,9 @@ impl InputResource {
         {
             return Err(InputUserError::DisconnectedDevice);
         }
-        self.users.pair(user, device)
+        self.users.pair(user, device)?;
+        self.pair_platform_user_devices();
+        Ok(())
     }
 
     pub fn unpair(&mut self, user: InputUser, device: DeviceId) -> Result<(), InputUserError> {

@@ -30,6 +30,7 @@ fn user_test_devices() -> Vec<DeviceInfo> {
             id: DeviceId(id),
             device_type: "Gamepad",
             name: "Test pad".into(),
+            platform_user: None,
             controls: Vec::new(),
         })
         .collect()
@@ -285,6 +286,7 @@ path = "Mouse/Delta"
         id: DeviceId(30),
         device_type: "Mouse",
         name: "Test pointer".into(),
+        platform_user: None,
         controls: Vec::new(),
     }]);
     provider.enqueue(RawInputEvent {

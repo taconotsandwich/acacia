@@ -139,6 +139,9 @@ pub(crate) struct UserRegistry {
     users: Vec<Option<UserState>>,
     primary_explicit: bool,
     ownership_epochs: HashMap<DeviceId, u64>,
+    /// Devices a user let go of (unpair or user removal). Platform grouping
+    /// skips them until they are paired again or reconnect.
+    released: HashSet<DeviceId>,
     log_capacity: usize,
     accessibility_config: AccessibilityConfig,
 }
@@ -149,6 +152,7 @@ impl UserRegistry {
             users: vec![Some(UserState::new(capacity, accessibility.clone()))],
             primary_explicit: false,
             ownership_epochs: HashMap::default(),
+            released: HashSet::default(),
             log_capacity: capacity,
             accessibility_config: accessibility,
         }
@@ -220,6 +224,7 @@ impl UserRegistry {
             .ok_or(InputUserError::InvalidUser)?;
         for device in &removed.paired_devices {
             self.bump_ownership(*device);
+            self.released.insert(*device);
         }
         Ok(removed)
     }
@@ -249,6 +254,7 @@ impl UserRegistry {
         for state in self.users.iter_mut().flatten() {
             state.paired_devices.remove(&device);
         }
+        self.released.remove(&device);
         self.get_mut(user)
             .expect("user was validated")
             .paired_devices
@@ -267,6 +273,7 @@ impl UserRegistry {
             .remove(&device)
         {
             self.bump_ownership(device);
+            self.released.insert(device);
         }
         Ok(())
     }
@@ -278,7 +285,12 @@ impl UserRegistry {
             .unwrap_or_default()
     }
 
+    pub fn is_released(&self, device: DeviceId) -> bool {
+        self.released.contains(&device)
+    }
+
     pub fn retain_connected(&mut self, connected: &HashSet<DeviceId>) {
+        self.released.retain(|device| connected.contains(device));
         let mut removed = HashSet::default();
         for state in self.users.iter_mut().flatten() {
             state.paired_devices.retain(|device| {

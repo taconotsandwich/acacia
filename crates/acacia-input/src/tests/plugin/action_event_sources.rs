@@ -3,6 +3,7 @@ fn u9_mixed_provider(with_pad: bool, events: &[(u32, &str, bool)]) -> MockProvid
         id: DeviceId(0),
         device_type: "Keyboard",
         name: "Test keyboard".into(),
+        platform_user: None,
         controls: Vec::new(),
     }];
     if with_pad {
@@ -10,6 +11,7 @@ fn u9_mixed_provider(with_pad: bool, events: &[(u32, &str, bool)]) -> MockProvid
             id: DeviceId(10),
             device_type: "Gamepad",
             name: "Test pad".into(),
+            platform_user: None,
             controls: Vec::new(),
         });
     }

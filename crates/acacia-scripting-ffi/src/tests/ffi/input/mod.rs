@@ -198,3 +198,5 @@ include!("identities.rs");
 include!("users.rs");
 
 include!("fixed.rs");
+
+include!("platform_users.rs");

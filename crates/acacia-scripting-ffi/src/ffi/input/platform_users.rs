@@ -1,0 +1,17 @@
+use acacia_input::{DeviceId, InputProvider, InputResource};
+use acacia_scripting_core::ffi::access::read_world as with_world;
+
+#[no_mangle]
+pub extern "C" fn acacia_input_device_platform_user(device_id: u32) -> u64 {
+    with_world(|world| {
+        world
+            .resource::<InputResource>()
+            .providers
+            .devices()
+            .iter()
+            .find(|device| device.id == DeviceId(device_id))
+            .and_then(|device| device.platform_user)
+            .map_or(0, |platform_user| platform_user.value())
+    })
+    .unwrap_or(0)
+}

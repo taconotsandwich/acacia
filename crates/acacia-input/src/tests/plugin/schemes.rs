@@ -20,6 +20,7 @@ requires = ["TouchScreen"]
             id: DeviceId(index),
             device_type: layout,
             name: layout.into(),
+            platform_user: None,
             controls: vec![],
         });
     }

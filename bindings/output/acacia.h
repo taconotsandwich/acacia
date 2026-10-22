@@ -1899,6 +1899,7 @@ int32_t acacia_input_device_count(void);
 uint32_t acacia_input_device_id(int32_t index);
 int32_t acacia_input_device_type(uint32_t device_id, uint8_t* out_ptr, int32_t out_capacity);
 int32_t acacia_input_device_name(uint32_t device_id, uint8_t* out_ptr, int32_t out_capacity);
+uint64_t acacia_input_device_platform_user(uint32_t device_id);
 int32_t acacia_input_device_control_count(uint32_t device_id);
 int32_t acacia_input_device_control_name(uint32_t device_id, int32_t control_index, uint8_t* out_ptr, int32_t out_capacity);
 uint8_t acacia_input_device_control_value_kind(uint32_t device_id, int32_t control_index);

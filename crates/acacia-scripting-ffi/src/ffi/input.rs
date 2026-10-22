@@ -38,6 +38,10 @@ pub use device_inventory::{
     acacia_input_device_type,
 };
 
+mod platform_users;
+
+pub use platform_users::acacia_input_device_platform_user;
+
 mod schemes;
 
 pub use schemes::{

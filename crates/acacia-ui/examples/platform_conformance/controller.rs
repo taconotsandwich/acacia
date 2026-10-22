@@ -121,6 +121,7 @@ fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> Option<Action
         id: GAMEPAD,
         device_type: "Gamepad",
         name: "Synthetic UI controller".into(),
+        platform_user: None,
         controls: vec![ControlInfo::new("DpadUp", ControlBindingKind::Button)],
     }]);
     if let Some(pressed) = pressed {

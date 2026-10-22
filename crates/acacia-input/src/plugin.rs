@@ -313,6 +313,8 @@ impl Default for InputResource {
 mod drive;
 mod event_processing;
 #[cfg(feature = "action-maps")]
+mod platform_users;
+#[cfg(feature = "action-maps")]
 mod resolution;
 mod resource;
 #[cfg(feature = "action-maps")]

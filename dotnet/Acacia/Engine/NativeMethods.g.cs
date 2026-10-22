@@ -10108,6 +10108,28 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Get the platform user a provider reports for a device. Returns 0 when none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_device_platform_user")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial ulong acacia_input_device_platform_user_native(uint device_id);
+
+    internal static ulong acacia_input_device_platform_user(uint device_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_device_platform_user_native(device_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_device_platform_user_native(device_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_device_platform_user", __ffiStart);
+        }
+    }
+
     /// <summary>Get the number of controls reported for a provider device.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_device_control_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

@@ -45,7 +45,8 @@ public static class Input
 
                 string type = ReadDeviceString(id, NativeMethods.acacia_input_device_type);
                 string name = ReadDeviceString(id, NativeMethods.acacia_input_device_name);
-                devices.Add(new InputDevice(id, type, name));
+                var platformUser = new PlatformUserId(NativeMethods.acacia_input_device_platform_user(id));
+                devices.Add(new InputDevice(id, type, name, platformUser));
             }
             return new ReadOnlyCollection<InputDevice>(devices);
         }

@@ -815,6 +815,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-input")]
         fn acacia_input_device_name();
         #[cfg(feature = "acacia-input")]
+        fn acacia_input_device_platform_user();
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_device_type();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_drain_events();
@@ -2867,6 +2869,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_input_device_id as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_device_name as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_device_platform_user as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_device_type as *const () as usize);
     #[cfg(feature = "acacia-input")]

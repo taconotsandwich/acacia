@@ -19,12 +19,14 @@ processors = ["StickDeadzone(0.1, 1.0)"]
             id: DeviceId(10),
             device_type: "Gamepad",
             name: "First pad".into(),
+            platform_user: None,
             controls: Vec::new(),
         },
         DeviceInfo {
             id: DeviceId(11),
             device_type: "Gamepad",
             name: "Second pad".into(),
+            platform_user: None,
             controls: Vec::new(),
         },
     ]);
@@ -54,6 +56,7 @@ fn releasing_one_keyboard_does_not_release_another_keyboard() {
                 id: DeviceId(id),
                 device_type: "Keyboard",
                 name: "Test keyboard".into(),
+                platform_user: None,
                 controls: Vec::new(),
             })
             .collect(),
@@ -80,6 +83,7 @@ fn disconnected_device_releases_its_global_raw_contribution() {
         id: DeviceId(30),
         device_type: "Keyboard",
         name: "Test keyboard".into(),
+        platform_user: None,
         controls: Vec::new(),
     }]);
     provider.enqueue(RawInputEvent {

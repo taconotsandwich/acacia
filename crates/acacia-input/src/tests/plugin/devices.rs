@@ -32,6 +32,7 @@ fn test_input_devices() -> Vec<DeviceInfo> {
             id: DeviceId(id),
             device_type: layout,
             name: layout.into(),
+            platform_user: None,
             controls: Vec::new(),
         });
     }
@@ -43,6 +44,7 @@ fn custom_fixture_provider() -> MockProvider {
         id: DeviceId(7),
         device_type: "XRController",
         name: "Test custom input".into(),
+        platform_user: None,
         controls: Vec::new(),
     }])
 }

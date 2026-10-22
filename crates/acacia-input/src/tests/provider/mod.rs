@@ -109,6 +109,7 @@ impl ChangingDeviceProvider {
                 id: DeviceId(10),
                 device_type: "Keyboard",
                 name: "Keyboard".to_string(),
+                platform_user: None,
                 controls: vec![ControlInfo::new("Space", ControlBindingKind::Button)],
             }],
             changed: false,
@@ -130,6 +131,7 @@ impl InputProvider for ChangingDeviceProvider {
             id: DeviceId(11),
             device_type: "Mouse",
             name: "Mouse".to_string(),
+            platform_user: None,
             controls: vec![ControlInfo::new("LeftButton", ControlBindingKind::Button)],
         });
     }
@@ -244,6 +246,7 @@ actuation = { field = "Tracked", equals = true }
         id: DeviceId(7),
         device_type: "XRController",
         name: "XR Left".to_string(),
+        platform_user: None,
         controls: vec![ControlInfo::typed(
             "Left/Joint",
             ControlBindingKind::None,
@@ -359,6 +362,7 @@ fn descriptor_conformance_reports_duplicate_controls_deterministically() {
         id: DeviceId(3),
         device_type: "Keyboard",
         name: "Keyboard".to_string(),
+        platform_user: None,
         controls: vec![
             ControlInfo::new("Space", ControlBindingKind::Button),
             ControlInfo::new("Space", ControlBindingKind::Button),
@@ -378,6 +382,7 @@ fn descriptor_conformance_reports_invalid_paths_and_missing_scheme_devices() {
         id: DeviceId(4),
         device_type: "",
         name: "Broken".to_string(),
+        platform_user: None,
         controls: vec![ControlInfo::new("Left//Trigger", ControlBindingKind::Axis)],
     }];
 
@@ -407,6 +412,7 @@ fn event_conformance_reports_undeclared_controls_and_wrong_value_kinds() {
         id: DeviceId(1),
         device_type: "Mouse",
         name: "Mouse".to_string(),
+        platform_user: None,
         controls: vec![ControlInfo::new("Delta", ControlBindingKind::Vector2)],
     }];
     let events = vec![

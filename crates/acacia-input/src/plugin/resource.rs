@@ -145,6 +145,7 @@ impl InputResource {
         {
             self.users
                 .retain_connected(&self.scratch.current_device_ids);
+            self.pair_platform_user_devices();
             self.rebind_suppression
                 .consumed
                 .retain(|(id, _), _| self.physical.get(*id).is_some());

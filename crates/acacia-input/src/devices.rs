@@ -172,6 +172,7 @@ impl PhysicalDevices {
                         id,
                         device_type: layout,
                         name: layout.to_owned(),
+                        platform_user: None,
                         controls: Vec::new(),
                     })
             })

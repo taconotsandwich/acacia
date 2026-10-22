@@ -168,6 +168,7 @@ fn device(id: u32, kind: &'static str) -> DeviceInfo {
         id: DeviceId(id),
         device_type: kind,
         name: format!("Play {kind} {id}"),
+        platform_user: None,
         controls,
     }
 }
