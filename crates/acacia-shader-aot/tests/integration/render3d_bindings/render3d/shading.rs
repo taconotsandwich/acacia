@@ -126,14 +126,17 @@ pub fn blended_glass_reflects_the_ambient_transmissive_glass_does(fixture: &mut 
 }
 
 /// The G-buffer of a surface facing the camera: albedo (0.8, 0.6, 0.4),
-/// normal +Z, full occlusion, metallic 64/255, roughness 128/255, no
-/// emission and NDC depth 128/255.
+/// normal +Z, full occlusion, metallic 64/255, roughness 128/255 and no
+/// emission.
 const GBUFFER: [[u8; 4]; 4] = [
     [204, 153, 102, 255],
     [0, 0, 255, 255],
     [64, 128, 0, 255],
-    [0, 0, 0, 128],
+    [0, 0, 0, 255],
 ];
+
+/// The NDC depth of the [`GBUFFER`] surface.
+const DEPTH: f32 = 128.0 / 255.0;
 
 /// A directional, a point and a spot light, none shadowed. The deferred pass
 /// rebuilds the sampled pixel's position mirrored in y from where forward
@@ -174,7 +177,7 @@ pub fn deferred_and_forward_pbr_light_a_surface_alike(fixture: &mut Fixture) {
         .upload_lights(&mut uploads, &fixture.buffers, &three_lights());
     uploads.submit(&fixture.gpu).unwrap();
 
-    let deferred = deferred::lit_pixel(fixture, GBUFFER);
+    let deferred = deferred::lit_pixel(fixture, GBUFFER, DEPTH);
     let surface = PbrMaterial {
         base_color: [0.8, 0.6, 0.4, 1.0],
         metallic: 64.0 / 255.0,

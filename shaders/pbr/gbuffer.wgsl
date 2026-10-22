@@ -68,9 +68,9 @@ fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     let color = shade_indirect(surface, view_dir)
         + shade_direct(surface, in.world_position, view_dir);
 
-    // Authored emissive is display-referred, so it undoes the camera's
-    // exposure as the deferred lighting pass does.
-    return vec4<f32>(color + surface.emissive * camera.inv_exposure, surface.base_color.a);
+    // Light and emissive (in nits) take the camera's exposure, as the
+    // deferred lighting pass applies it.
+    return vec4<f32>((color + surface.emissive) * camera.pre_exposure, surface.base_color.a);
 }
 
 // Scene-color snapshot bindings for the forward transmissive pass. The

@@ -2,12 +2,59 @@ use super::*;
 use geometry::Target;
 
 /// G-buffer inputs, each one texel colour over the target: albedo, normal
-/// (occlusion in alpha), metallic-roughness, emissive (NDC depth in alpha).
+/// (occlusion in alpha), metallic-roughness and emissive.
 fn gbuffer_inputs(fixture: &Fixture, colors: [[u8; 4]; 4]) -> [api::TextureView; 4] {
     colors.map(|color| scene::sampled_texture(&fixture.gpu, color).create_view(&Default::default()))
 }
 
-fn gbuffer_group(fixture: &Fixture, inputs: &[api::TextureView; 4]) -> api::BindGroup {
+/// The full-precision scene depth the pass rebuilds positions from: NDC
+/// `depth` over the target.
+fn scene_depth(fixture: &Fixture, depth: f32) -> api::TextureView {
+    let gpu = &fixture.gpu;
+    let texture = gpu
+        .create_texture(&api::TextureDescriptor {
+            label: Some("deferred_fixture_depth"),
+            size: api::Extent3d {
+                width: geometry::SIZE,
+                height: geometry::SIZE,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: api::TextureDimension::D2,
+            format: api::TextureFormat::R32Float,
+            usage: api::TextureUsages::TEXTURE_BINDING | api::TextureUsages::COPY_DST,
+            view_formats: &[],
+        })
+        .unwrap();
+    gpu.write_texture(
+        api::TexelCopyTextureInfo {
+            texture: &texture,
+            mip_level: 0,
+            origin: Default::default(),
+            aspect: api::TextureAspect::All,
+        },
+        bytemuck::cast_slice(&vec![depth; (geometry::SIZE * geometry::SIZE) as usize]),
+        api::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(geometry::SIZE * 4),
+            rows_per_image: Some(geometry::SIZE),
+        },
+        api::Extent3d {
+            width: geometry::SIZE,
+            height: geometry::SIZE,
+            depth_or_array_layers: 1,
+        },
+    )
+    .unwrap();
+    texture.create_view(&Default::default())
+}
+
+fn gbuffer_group(
+    fixture: &Fixture,
+    inputs: &[api::TextureView; 4],
+    depth: &api::TextureView,
+) -> api::BindGroup {
     let sampler = fixture.samplers.get(fixture.init.material_sampler).unwrap();
     let mut entries: Vec<_> = inputs
         .iter()
@@ -20,6 +67,10 @@ fn gbuffer_group(fixture: &Fixture, inputs: &[api::TextureView; 4]) -> api::Bind
     entries.push(api::BindGroupEntry {
         binding: 4,
         resource: api::BindingResource::Sampler(sampler),
+    });
+    entries.push(api::BindGroupEntry {
+        binding: 9,
+        resource: api::BindingResource::TextureView(depth),
     });
     fixture
         .gpu
@@ -102,13 +153,17 @@ fn draw(fixture: &Fixture, pipeline: &api::RenderPipeline, groups: &[&api::BindG
 }
 
 /// The centre pixel the deferred pass, without shadows or IBL, lights over
-/// the G-buffer `colors` with the fixture's lights.
-pub fn lit_pixel(fixture: &Fixture, colors: [[u8; 4]; 4]) -> [u8; 4] {
+/// the G-buffer `colors` at NDC `depth` with the fixture's lights.
+pub fn lit_pixel(fixture: &Fixture, colors: [[u8; 4]; 4], depth: f32) -> [u8; 4] {
     let inputs = gbuffer_inputs(fixture, colors);
+    let depth = scene_depth(fixture, depth);
     draw(
         fixture,
         &fixture.init.deferred_lighting_pipeline.pipeline,
-        &[&gbuffer_group(fixture, &inputs), &scene_group(fixture)],
+        &[
+            &gbuffer_group(fixture, &inputs, &depth),
+            &scene_group(fixture),
+        ],
     )
 }
 
@@ -117,9 +172,10 @@ pub fn optional_lighting_groups_render(fixture: &Fixture) {
     let pipeline = &fixture.init.deferred_lighting_pipeline;
     let inputs = gbuffer_inputs(
         fixture,
-        [[255; 4], [0, 0, 255, 255], [0, 128, 0, 255], [0, 0, 0, 128]],
+        [[255; 4], [0, 0, 255, 255], [0, 128, 0, 255], [0, 0, 0, 255]],
     );
-    let gbuffer = gbuffer_group(fixture, &inputs);
+    let depth = scene_depth(fixture, 0.5);
+    let gbuffer = gbuffer_group(fixture, &inputs, &depth);
     let scene = scene_group(fixture);
     let sampler = fixture.samplers.get(fixture.init.material_sampler).unwrap();
     let cube = gpu

@@ -27,7 +27,7 @@ fn deferred_and_forward_pbr_light_a_surface_alike() {
 }
 
 #[test]
-fn webgpu_four_group_device_renders_geometry() {
+fn wgpu_device_renders_geometry() {
     let Some(gpu) = render3d::portable_gpu() else {
         return;
     };

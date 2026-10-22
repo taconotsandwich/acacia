@@ -1,6 +1,5 @@
 #import "shading/surface.wgsl"
 
-
 const PBR_TEXTURE_BASE_COLOR: u32 = 1u;
 const PBR_TEXTURE_NORMAL: u32 = 2u;
 const PBR_TEXTURE_METALLIC_ROUGHNESS: u32 = 4u;

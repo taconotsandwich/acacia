@@ -99,8 +99,6 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     let albedo = textureSample(gbuffer_albedo, gbuffer_sampler, in.uv).rgb;
     let normal_sample = textureSample(gbuffer_normal, gbuffer_sampler, in.uv);
     let mr = textureSample(gbuffer_metallic_roughness, gbuffer_sampler, in.uv).rg;
-    // NDC depth is packed into emissive.a by the gbuffer pass (avoids binding
-    // the Depth32Float attachment which cannot be sampled as Float).
     let emissive_sample = textureSample(gbuffer_emissive, gbuffer_sampler, in.uv);
     // The G-buffer stores no extension lobes, so they rest.
     let surface = pbr_surface_base(
@@ -112,7 +110,9 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
         emissive_sample.rgb,
     );
 
-    let world_pos = reconstruct_world_position(in.uv, emissive_sample.a, camera.inv_view_proj);
+    // The full-precision copy preserves depth for world-position reconstruction.
+    let depth = textureLoad(scene_depth, vec2<i32>(in.position.xy), 0).r;
+    let world_pos = reconstruct_world_position(in.uv, depth, camera.inv_view_proj);
     let view_dir = normalize(camera.camera_position - world_pos);
 
     var ambient = shade_indirect(surface, view_dir);
@@ -121,10 +121,11 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     ambient = ambient * ao;
 #endif
 
-    // Direct light is luminance, while probe irradiance must remain exposure-sensitive
-    // until environments declare a unit; only authored emissive is display-referred.
+    // `hdr` holds cd/m² × pre_exposure: direct and probe light take the
+    // camera's exposure here, while the G-buffer already holds emissive in
+    // nits × pre_exposure.
     let direct = shade_direct(surface, world_pos, view_dir);
-    var color = ambient + direct + surface.emissive * camera.inv_exposure;
+    var color = (ambient + direct) * camera.pre_exposure + surface.emissive;
 
 #ifdef HAS_VOLUMETRICS
     let vol = textureSample(volumetric_texture, volumetric_sampler, in.uv);

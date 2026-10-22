@@ -1,6 +1,7 @@
 // pbr/shading/direct.wgsl - Light from the scene's lights on a PBR surface,
-// shared by the deferred lighting pass and forward PBR. The root declares
-// `camera`, GpuLight3D and `light_buffer` at its own bindings.
+// shared by the deferred lighting pass, forward PBR and forward terrain. The
+// root declares GpuLight3D and `light_buffer` at its own bindings, and a
+// HAS_SHADOWS variant also `camera`.
 #import "../brdf.wgsl"
 #import "surface.wgsl"
 #import "shadows.wgsl"
@@ -161,8 +162,13 @@ fn shade_light(
 // Radiance every light in `light_buffer` reflects off `surface` at
 // `world_pos` toward `view_dir`.
 fn shade_direct(surface: PbrSurface, world_pos: vec3<f32>, view_dir: vec3<f32>) -> vec3<f32> {
-    // View-space depth picks the directional shadow cascade.
+    // View-space depth picks the directional shadow cascade; variants
+    // without shadow maps have no cascade to pick.
+#ifdef HAS_SHADOWS
     let view_depth = -(camera.view * vec4<f32>(world_pos, 1.0)).z;
+#else
+    let view_depth = 0.0;
+#endif
     var radiance = vec3<f32>(0.0);
     for (var i = 0u; i < light_buffer.count; i = i + 1u) {
         radiance = radiance + shade_light(surface, light_buffer.lights[i], world_pos, view_depth, view_dir);
