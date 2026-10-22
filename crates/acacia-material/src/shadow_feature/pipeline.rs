@@ -1,6 +1,7 @@
 use super::*;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
+#[derive(Clone, Copy)]
 pub struct ShadowSamplingPaths {
     pub cascade_array: bool,
     pub point_cube_array: bool,
@@ -10,6 +11,7 @@ pub struct ShadowSamplingPaths {
 /// GPU resources for the shadow depth pass and the shadow uniform consumed by
 /// the deferred lighting pass.
 pub struct ShadowDepthPipelineRes {
+    pub(super) prepared_frame: Option<super::output::ShadowFrameSetup>,
     /// Single view-projection depth pipeline. Renders one shadow tile per draw
     /// into the 2D `shadow_atlas` (used for the fallback path's cascades and for
     /// every local point/spot tile).
@@ -422,6 +424,7 @@ impl ShadowDepthPipelineRes {
         };
 
         Ok(Self {
+            prepared_frame: None,
             pipeline,
             light_vp_bg_layout,
             model_bg_layout,

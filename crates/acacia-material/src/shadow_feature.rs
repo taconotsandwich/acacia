@@ -27,16 +27,18 @@ use crate::light_buffer::MAX_LIGHTS_3D;
 use crate::material::MaterialPassMask;
 use crate::upload_snapshot::UploadSnapshot;
 
+mod output;
 mod pipeline;
 mod prepare;
 mod render;
 
+pub(crate) use output::prepare_shadow_output;
 pub use pipeline::{ShadowDepthPipelineRes, ShadowSamplingPaths};
 pub use prepare::prepare_shadows;
 pub use render::ShadowFeature;
 
 #[cfg(test)]
-use prepare::{frustum_corners_world, linear_depth_to_ndc};
+use output::{frustum_corners_world, view_depth_to_ndc};
 
 #[cfg(test)]
 #[path = "tests/shadow_feature/mod.rs"]
