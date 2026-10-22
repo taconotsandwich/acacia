@@ -502,17 +502,6 @@ fn integration_test_part(source: &str) -> Option<BinaryPart<'_>> {
     ))
 }
 
-/// Whether a step's host gate admits the current host.
-fn gpu_host_gate_holds(step: &crate::step_catalog::CatalogStep) -> bool {
-    match step.host.as_deref() {
-        None => true,
-        Some("unix-desktop") => cfg!(any(target_os = "macos", target_os = "linux")),
-        Some("macos-aarch64") => cfg!(all(target_os = "macos", target_arch = "aarch64")),
-        Some("linux-x86_64") => cfg!(all(target_os = "linux", target_arch = "x86_64")),
-        Some(host) => panic!("{} names unknown host `{host}`", step.id),
-    }
-}
-
 /// The package whose manifest is the nearest above `source`, which a
 /// source nested in another package's folder belongs to.
 fn owning_package(root: &std::path::Path, source: &str) -> String {
