@@ -32,8 +32,8 @@ max_texture_size = 4096
 
 [records.action.importer]
 importer_id = "copy"
-algorithm_version = "verbatim-typed-fonts"
-action_variant = "verbatim-typed-fonts"
+algorithm_version = "verbatim-typed-fonts-and-stylesheets"
+action_variant = "verbatim-typed-fonts-and-stylesheets"
 package_identity = "acacia-core"
 engine_identity = "acacia-test-engine"
 
@@ -65,8 +65,8 @@ max_texture_size = 4096
 
 [records.action.importer]
 importer_id = "copy"
-algorithm_version = "verbatim-typed-fonts"
-action_variant = "verbatim-typed-fonts"
+algorithm_version = "verbatim-typed-fonts-and-stylesheets"
+action_variant = "verbatim-typed-fonts-and-stylesheets"
 package_identity = "acacia-core"
 engine_identity = "acacia-test-engine"
 
