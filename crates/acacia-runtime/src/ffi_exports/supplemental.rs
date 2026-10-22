@@ -13,6 +13,8 @@ pub(super) fn retain_supplemental_ffi_exports() {
     retain_script_quarantine_exports();
     #[cfg(feature = "internal-navigation")]
     retain_navigation_test_exports();
+    #[cfg(feature = "acacia-input")]
+    retain_input_test_exports();
     #[cfg(feature = "internal-server-http")]
     retain_http_exports();
     #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
@@ -35,6 +37,13 @@ fn retain_navigation_test_exports() {
     retain!(acacia_navigation_core::ffi::acacia_tiled_nav_free_test_bytes);
     retain!(acacia_navigation_core::ffi::acacia_test_world_install);
     retain!(acacia_navigation_core::ffi::acacia_test_world_uninstall);
+}
+
+#[cfg(feature = "acacia-input")]
+fn retain_input_test_exports() {
+    retain!(acacia_script_cs::ffi::input::acacia_input_test_world_inject_button);
+    retain!(acacia_script_cs::ffi::input::acacia_input_test_world_install);
+    retain!(acacia_script_cs::ffi::input::acacia_input_test_world_uninstall);
 }
 
 #[cfg(feature = "internal-server-http")]

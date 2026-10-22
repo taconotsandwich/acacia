@@ -223,3 +223,252 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
         .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
     MANAGED_REFERENCE_COLLECTION_MODE.store(0, Ordering::SeqCst);
 }
+
+// Input callbacks are pumped by `InvokeSwapEvents`, whose audio and video drains
+// run before actions and need their exports: the test Engine is not package-filtered.
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "acacia-input",
+    feature = "acacia-audio",
+    feature = "acacia-video"
+))]
+#[test]
+fn reloaded_script_subscribes_again_from_awake() {
+    const SCRIPT_NAME: &str = "ScriptTestAssembly.InputSubscriberScript";
+
+    let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
+    crate::retain_managed_pinvoke_exports();
+    let scripts_dir = build_managed_reference_scripts();
+    let field_map = acacia_scripting_core::field_map::load_named_field_map(scripts_dir.path())
+        .expect("load Weaver-authored ScriptTestAssembly metadata");
+    let layout = field_map
+        .get_by_name(SCRIPT_NAME)
+        .expect("InputSubscriberScript metadata")
+        .clone();
+
+    let mut app = acacia_app::App::new();
+    app.add_plugin(acacia_script_cs::ScriptingPlugin);
+    app.world.insert_resource(field_map);
+    app.world.insert_resource(jump_input());
+    let registry = acacia_node::NodeComponentRegistry::new();
+    let load = acacia_node::load::load_node_file(
+        &mut app.world,
+        &registry,
+        &single_script_node_file(SCRIPT_NAME),
+    )
+    .expect("load input subscriber node");
+    let entity = load.root_entities[0];
+    assert!(crate::setup_managed_play(&mut app, scripts_dir.path())
+        .expect("initialize managed play runtime"));
+    assert_eq!(script_i32(&app.world, entity, &layout, "AwakeCount"), 1);
+
+    tap_jump(&mut app.world);
+    assert_eq!(script_i32(&app.world, entity, &layout, "JumpStarts"), 1);
+
+    let reload = crate::reload_managed_play(&mut app).expect("full managed play reload");
+    assert_eq!(reload.mode, crate::ManagedPlayScriptReloadMode::Full);
+    assert_eq!(reload.reattached_scripts, 1);
+    assert_eq!(script_i32(&app.world, entity, &layout, "AwakeCount"), 2);
+
+    tap_jump(&mut app.world);
+    assert_eq!(script_i32(&app.world, entity, &layout, "JumpStarts"), 2);
+
+    assert_eq!(
+        crate::teardown_managed_play(&mut app.world).expect("shutdown managed play runtime"),
+        1
+    );
+}
+
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "acacia-input",
+    feature = "acacia-audio",
+    feature = "acacia-video"
+))]
+fn jump_input() -> acacia_input::InputResource {
+    use acacia_input::config::{InputConfig, TomlAction, TomlActionMap, TomlBinding};
+
+    // Built directly: the runtime reaches acacia-input without its authoring
+    // feature, so the TOML parser is not available here.
+    let jump = TomlAction {
+        action_type: "Button".to_string(),
+        value: None,
+        bindings: vec![TomlBinding {
+            scheme: None,
+            path: Some("Keyboard/Space".to_string()),
+            composite: None,
+            parts: None,
+            processors: Vec::new(),
+            interaction: None,
+        }],
+    };
+    let config = InputConfig {
+        log_capacity: None,
+        default_scheme: None,
+        simulate_touch: None,
+        schemes: Default::default(),
+        maps: [(
+            "Gameplay".to_string(),
+            TomlActionMap {
+                actions: [("Jump".to_string(), jump)].into_iter().collect(),
+            },
+        )]
+        .into_iter()
+        .collect(),
+        accessibility: None,
+        value_types: Default::default(),
+    };
+    let mut input = acacia_input::InputResource::with_config(&config).expect("build jump input");
+    input
+        .context_stack
+        .push(acacia_input::InputContextDescriptor {
+            name: "Gameplay".to_string(),
+            priority: 0,
+            maps: vec!["Gameplay".to_string()],
+            consume_all: false,
+            modal: false,
+        });
+    input
+}
+
+/// Presses and releases Space over two frames, pumping managed events after each.
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "acacia-input",
+    feature = "acacia-audio",
+    feature = "acacia-video"
+))]
+fn tap_jump(world: &mut acacia_ecs::World) {
+    for held in [&["Space"][..], &[][..]] {
+        let input = world.resource_mut::<acacia_input::InputResource>();
+        input.drive_keyboard_held(held);
+        input.resolve_current_raw_state();
+        acacia_script_cs::systems::script_swap_events(world);
+    }
+}
+
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "acacia-input",
+    feature = "acacia-audio",
+    feature = "acacia-video"
+))]
+fn single_script_node_file(script_name: &str) -> acacia_node::file::NodeFile {
+    let mut scripts = acacia_binary::Table::new();
+    scripts.insert(
+        script_name.to_string(),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
+    );
+    acacia_node::file::NodeFile {
+        header: acacia_node::file::NodeHeader {
+            id: uuid::Uuid::new_v4(),
+            name: "input-subscriber".to_string(),
+            format_version: 1,
+            settings: acacia_node::file::NodeSettings::default(),
+        },
+        nodes: vec![acacia_node::file::NodeData {
+            id: uuid::Uuid::new_v4(),
+            name: "InputSubscriber".into(),
+            order: 0,
+            parent: None,
+            dimension: Some("general".into()),
+            transform_3d: None,
+            transform_2d: None,
+            components: acacia_binary::Table::new(),
+            scripts,
+            refs: acacia_node::file::SerializedReferenceTable::new(),
+            instance: None,
+            overrides: None,
+        }],
+    }
+}
+
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "acacia-input",
+    feature = "acacia-audio",
+    feature = "acacia-video"
+))]
+fn script_i32(
+    world: &acacia_ecs::World,
+    entity: acacia_core::Entity,
+    layout: &acacia_scripting_core::field_map::FieldBlobEntry,
+    field: &str,
+) -> i32 {
+    let store = world.resource::<acacia_scripting_core::ManagedScriptStore>();
+    let entry = store
+        .get(entity, acacia_scripting_core::ScriptTypeId(layout.type_id))
+        .expect("managed script storage");
+    let offset = usize::from(
+        layout
+            .fields
+            .iter()
+            .find(|candidate| candidate.name == field)
+            .unwrap_or_else(|| panic!("missing {field} field metadata"))
+            .ecs_offset,
+    );
+    i32::from_le_bytes(entry.fixed_fields()[offset..offset + 4].try_into().unwrap())
+}
+
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "acacia-input",
+    feature = "acacia-audio",
+    feature = "acacia-video"
+))]
+#[test]
+fn scheme_changes_dispatch_next_frame_in_order_before_action_callbacks() {
+    const SCRIPT_NAME: &str = "ScriptTestAssembly.SchemeSubscriberScript";
+
+    let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
+    crate::retain_managed_pinvoke_exports();
+    let scripts_dir = build_managed_reference_scripts();
+    let field_map = acacia_scripting_core::field_map::load_named_field_map(scripts_dir.path())
+        .expect("load input fixture metadata");
+    let layout = field_map
+        .get_by_name(SCRIPT_NAME)
+        .expect("scheme subscriber metadata")
+        .clone();
+
+    let mut app = acacia_app::App::new();
+    app.add_plugins(acacia_app::MinimalPlugins);
+    app.add_plugin(acacia_script_cs::ScriptingPlugin);
+    let mut input = jump_input();
+    let queue = acacia_input::injection::InputQueue::install(&mut input);
+    app.world.insert_resource(input);
+    app.add_plugin(acacia_input::InputPlugin);
+    app.world.insert_resource(field_map);
+    let registry = acacia_node::NodeComponentRegistry::new();
+    let load = acacia_node::load::load_node_file(
+        &mut app.world,
+        &registry,
+        &single_script_node_file(SCRIPT_NAME),
+    )
+    .expect("load scheme subscriber");
+    let entity = load.root_entities[0];
+    assert!(
+        crate::setup_managed_play(&mut app, scripts_dir.path()).expect("initialize managed play")
+    );
+
+    app.update();
+    assert_eq!(script_i32(&app.world, entity, &layout, "UpdateCount"), 1);
+    assert_eq!(script_i32(&app.world, entity, &layout, "Trace"), 0);
+
+    let mut pending = acacia_input::injection::PendingInput::default();
+    pending.queue_key("Space", true);
+    queue.queue(&pending, [0.0, 0.0]);
+    app.update();
+    // Frame 1's Update changes arrive; frame 2's event callback and poll wait.
+    assert_eq!(script_i32(&app.world, entity, &layout, "Trace"), 12);
+
+    app.update();
+    // The event handler's scheme, then the poll's scheme, precede the action.
+    assert_eq!(script_i32(&app.world, entity, &layout, "Trace"), 12134);
+    app.update();
+    assert_eq!(script_i32(&app.world, entity, &layout, "Trace"), 12134);
+
+    assert_eq!(
+        crate::teardown_managed_play(&mut app.world).expect("shutdown managed play"),
+        1
+    );
+}

@@ -16,6 +16,7 @@ pub unsafe extern "C" fn acacia_input_push_context(
     maps_len: i32,
     consume_all: u8,
     modal: u8,
+    session: u64,
 ) -> u32 {
     let Some(name) = (unsafe { decode_str(name_ptr, name_len) }) else {
         return u32::MAX;
@@ -36,7 +37,7 @@ pub unsafe extern "C" fn acacia_input_push_context(
             consume_all: consume_all != 0,
             modal: modal != 0,
         };
-        let ctx = input.context_stack.push(desc);
+        let ctx = input.context_stack.push_for_session(desc, session);
         ctx.id
     })
     .unwrap_or(u32::MAX)
@@ -53,6 +54,25 @@ pub extern "C" fn acacia_input_pop_context(context_id: u32) -> StatusCode {
                 StatusCode::InvalidArgument
             }
         }
+    }) {
+        Some(s) => s,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Pops every context the script session `session` pushed.
+#[no_mangle]
+pub extern "C" fn acacia_input_pop_session_contexts(session: u64) -> StatusCode {
+    match with_world_mut(|world| {
+        let Some(input) = world.get_resource_mut::<InputResource>() else {
+            set_last_error("no input resource");
+            return StatusCode::InternalError;
+        };
+        input.context_stack.pop_session(session);
+        StatusCode::Ok
     }) {
         Some(s) => s,
         None => {

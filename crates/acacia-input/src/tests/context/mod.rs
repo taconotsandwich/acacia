@@ -145,3 +145,20 @@ fn bit_recycling_reuses_freed_bit() {
     let second = stack.push(descriptor("second", 0, &[], false));
     assert_eq!(second.consumer_bit, first_bit);
 }
+
+#[test]
+fn pop_session_removes_only_that_sessions_contexts() {
+    let mut stack = ContextStack::new();
+    let native = stack.push(descriptor("native", 0, &["native"], false));
+    let first = stack.push_for_session(descriptor("first", 5, &["first"], false), 1);
+    let second = stack.push_for_session(descriptor("second", 0, &["second"], false), 1);
+    let next = stack.push_for_session(descriptor("next", 0, &["next"], false), 2);
+
+    assert_eq!(stack.pop_session(1), 2);
+
+    let ids: Vec<u32> = stack.iter().map(|c| c.id).collect();
+    assert_eq!(ids, vec![next.id, native.id]);
+    let recycled = stack.push_for_session(descriptor("recycled", 0, &[], false), 2);
+    assert!([first.consumer_bit, second.consumer_bit].contains(&recycled.consumer_bit));
+    assert_eq!(stack.pop_session(1), 0);
+}

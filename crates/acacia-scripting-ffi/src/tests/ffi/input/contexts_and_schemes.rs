@@ -1,7 +1,7 @@
 #[test]
 fn push_context_null_name_returns_max() {
     let id =
-        unsafe { acacia_input_push_context(std::ptr::null(), 0, 0, std::ptr::null(), 0, 0, 0) };
+        unsafe { acacia_input_push_context(std::ptr::null(), 0, 0, std::ptr::null(), 0, 0, 0, 1) };
     assert_eq!(id, u32::MAX);
 }
 
@@ -18,6 +18,7 @@ fn push_context_no_world_returns_max() {
             0,
             0,
             0,
+            1,
         )
     };
     assert_eq!(id, u32::MAX);
@@ -38,11 +39,48 @@ fn push_pop_context_round_trip() {
             maps.len() as i32,
             0,
             0,
+            1,
         )
     };
     assert_ne!(id, u32::MAX);
     assert_eq!(acacia_input_pop_context(id), StatusCode::Ok);
     clear_world_ptr();
+}
+
+fn push_session_context(name: &[u8], session: u64) -> u32 {
+    let maps = b"Gameplay";
+    unsafe {
+        acacia_input_push_context(
+            name.as_ptr(),
+            name.len() as i32,
+            0,
+            maps.as_ptr(),
+            maps.len() as i32,
+            0,
+            0,
+            session,
+        )
+    }
+}
+
+#[test]
+fn pop_session_contexts_pops_only_that_session() {
+    let mut world = setup_world_with_input();
+    set_world_ptr(&mut world as *mut World);
+    let first = push_session_context(b"menu", 1);
+    let second = push_session_context(b"hud", 1);
+    let next = push_session_context(b"pause", 2);
+    assert_eq!(acacia_input_pop_session_contexts(1), StatusCode::Ok);
+    assert_eq!(acacia_input_pop_context(first), StatusCode::InvalidArgument);
+    assert_eq!(acacia_input_pop_context(second), StatusCode::InvalidArgument);
+    assert_eq!(acacia_input_pop_context(next), StatusCode::Ok);
+    clear_world_ptr();
+}
+
+#[test]
+fn pop_session_contexts_no_world_returns_error() {
+    clear_world_ptr();
+    assert_eq!(acacia_input_pop_session_contexts(1), StatusCode::InternalError);
 }
 
 #[test]
@@ -240,8 +278,28 @@ fn drain_scheme_changes_returns_len_and_copies_name() {
     unsafe { acacia_input_set_scheme(scheme.as_ptr(), scheme.len() as i32) };
     let mut buf = [0u8; 64];
     let len = unsafe { acacia_input_drain_scheme_changes(buf.as_mut_ptr(), 64) };
-    assert_eq!(len, 14);
-    assert_eq!(&buf[..14], b"keyboard_mouse");
+    assert_eq!(len, 18);
+    assert_eq!(&buf[..4], &14u32.to_le_bytes());
+    assert_eq!(&buf[4..18], b"keyboard_mouse");
+    let again = unsafe { acacia_input_drain_scheme_changes(buf.as_mut_ptr(), 64) };
+    assert_eq!(again, 0, "a full drain clears the pending changes");
+    clear_world_ptr();
+}
+
+#[test]
+fn drain_scheme_changes_returns_every_change_in_order() {
+    let mut world = setup_world_with_input();
+    set_world_ptr(&mut world as *mut World);
+    for scheme in [&b"gamepad"[..], &b"touch"[..]] {
+        unsafe { acacia_input_set_scheme(scheme.as_ptr(), scheme.len() as i32) };
+    }
+    let mut buf = [0u8; 64];
+    let len = unsafe { acacia_input_drain_scheme_changes(buf.as_mut_ptr(), 64) };
+    assert_eq!(len, 20);
+    assert_eq!(&buf[..4], &7u32.to_le_bytes());
+    assert_eq!(&buf[4..11], b"gamepad");
+    assert_eq!(&buf[11..15], &5u32.to_le_bytes());
+    assert_eq!(&buf[15..20], b"touch");
     clear_world_ptr();
 }
 
@@ -252,6 +310,22 @@ fn drain_scheme_changes_null_buffer_returns_len() {
     let scheme = b"touch";
     unsafe { acacia_input_set_scheme(scheme.as_ptr(), scheme.len() as i32) };
     let len = unsafe { acacia_input_drain_scheme_changes(std::ptr::null_mut(), 0) };
-    assert_eq!(len, 5);
+    assert_eq!(len, 9);
+    let mut small = [0u8; 4];
+    let len = unsafe { acacia_input_drain_scheme_changes(small.as_mut_ptr(), 4) };
+    assert_eq!(len, 9, "a buffer too small leaves the changes pending");
+    let mut buf = [0u8; 9];
+    let len = unsafe { acacia_input_drain_scheme_changes(buf.as_mut_ptr(), 9) };
+    assert_eq!(len, 9);
+    assert_eq!(&buf[4..], b"touch");
+    clear_world_ptr();
+}
+
+#[test]
+fn drain_scheme_changes_without_input_resource_is_empty() {
+    let mut world = World::new();
+    set_world_ptr(&mut world as *mut World);
+    let count = unsafe { acacia_input_drain_scheme_changes(std::ptr::null_mut(), 0) };
+    assert_eq!(count, 0);
     clear_world_ptr();
 }

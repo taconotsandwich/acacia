@@ -62,26 +62,7 @@ public static class Input
     public static InputContext PushContext(InputContextOptions options)
     {
         ValidateContextOptions(options);
-        byte[] nameBytes = InputGuards.StrictUtf8.GetBytes(options.Name);
-        string mapsJoined = string.Join(",", options.Maps.Select(map => map.Name));
-        byte[] mapsBytes = InputGuards.StrictUtf8.GetBytes(mapsJoined);
-
-        unsafe
-        {
-            fixed (byte* namePtr = nameBytes)
-            fixed (byte* mapsPtr = mapsBytes)
-            {
-                uint id = NativeMethods.acacia_input_push_context(
-                    (IntPtr)namePtr, nameBytes.Length,
-                    options.Priority,
-                    (IntPtr)mapsPtr, mapsBytes.Length,
-                    options.ConsumeAll ? (byte)1 : (byte)0,
-                    options.Modal ? (byte)1 : (byte)0);
-                if (id == uint.MaxValue)
-                    throw new InvalidOperationException(NativeErrors.Describe("Input context push failed"));
-                return new InputContext(id);
-            }
-        }
+        return InputSession.Current.PushContext(options);
     }
 
     /// <summary>Programmatically sets the active control scheme.</summary>

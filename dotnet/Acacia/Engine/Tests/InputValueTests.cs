@@ -280,7 +280,7 @@ public class InputValueTests
             Phase = ActionPhase.Performed,
             ValueType = 0,
             PayloadOffset = 1,
-            PayloadLen = 0,
+            PayloadLen = 1,
             Timestamp = 0.5,
             Frame = 9,
         };

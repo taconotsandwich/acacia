@@ -48,6 +48,11 @@ internal static partial class GameplayAssemblyLoader
         // silently lost. Ensure all persistent state is serialized via
         // ReloadBridge.SerializeAll before calling Unload(), and restored
         // afterwards via ReloadBridge.DeserializeAll.
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
+        // The reloaded scripts start a new input session: contexts the old
+        // scripts pushed must not outlive them.
+        InputSession.End();
+#endif
         ReleaseGameplayAssembly();
         LoadGameplayAssembly(_assemblyPath);
     }

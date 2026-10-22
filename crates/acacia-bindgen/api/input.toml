@@ -602,8 +602,9 @@ params = [
     { name = "maps_len", type = "i32" },
     { name = "consume_all", type = "u8" },
     { name = "modal", type = "u8" },
+    { name = "session", type = "u64" },
 ]
-doc = "Push an input context. Returns context ID or u32::MAX on error."
+doc = "Push an input context owned by a script session. Returns context ID or u32::MAX on error."
 
 [[functions]]
 name = "acacia_input_pop_context"
@@ -612,6 +613,14 @@ params = [
     { name = "context_id", type = "u32" },
 ]
 doc = "Pop an input context by ID."
+
+[[functions]]
+name = "acacia_input_pop_session_contexts"
+returns = "StatusCode"
+params = [
+    { name = "session", type = "u64" },
+]
+doc = "Pop every input context pushed by a script session."
 
 [[functions]]
 name = "acacia_input_context_consumer_bit"
@@ -669,10 +678,10 @@ doc = "Drain action events and copy custom payload bytes into a caller-owned pay
 name = "acacia_input_drain_scheme_changes"
 returns = "i32"
 params = [
-    { name = "out_new_ptr", type = "*mut u8" },
-    { name = "out_new_capacity", type = "i32" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_capacity", type = "i32" },
 ]
-doc = "Returns byte length of the latest new scheme name if a scheme change occurred, or 0."
+doc = "Drain every pending scheme change as a u32 little-endian byte length followed by UTF-8 name bytes. Returns required byte length. Clears only after a full copy; size queries and short buffers preserve all changes."
 
 # --- Cursor ---
 

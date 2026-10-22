@@ -24,10 +24,19 @@ namespace Acacia.SourceGenerator
                 return FallbackNamespace;
             }
 
+            return SanitizeNamespace(rootNamespace) ?? FallbackNamespace;
+        }
+
+        /// <summary>
+        /// <paramref name="value"/> sanitized segment by segment into a namespace,
+        /// or null when nothing of it is left.
+        /// </summary>
+        internal static string? SanitizeNamespace(string value)
+        {
             string sanitized = string.Join(
                 ".",
-                rootNamespace.Split('.').Select(SanitizeSegment).Where(segment => segment.Length > 0));
-            return sanitized.Length == 0 ? FallbackNamespace : sanitized;
+                value.Split('.').Select(SanitizeSegment).Where(segment => segment.Length > 0));
+            return sanitized.Length == 0 ? null : sanitized;
         }
 
         internal static bool TrySplitManagedType(

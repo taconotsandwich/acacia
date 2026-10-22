@@ -17,7 +17,6 @@ impl InputResource {
             if let Some(mut frame_input) = self.injected_frame.take() {
                 self.frame += 1;
                 self.time += self.tick_rate;
-                self.pending_scheme_changes.clear();
                 self.pending_action_events.clear();
                 normalize_frame_input(&self.action_maps, &mut frame_input);
                 inject(&frame_input, &mut self.intent_log);
@@ -43,7 +42,6 @@ impl InputResource {
         self.time += self.tick_rate;
         #[cfg(feature = "action-maps")]
         {
-            self.pending_scheme_changes.clear();
             self.pending_action_events.clear();
         }
         self.raw_state.begin_frame();
@@ -281,7 +279,6 @@ impl InputResource {
         self.frame += 1;
         self.time += self.tick_rate;
 
-        self.pending_scheme_changes.clear();
         self.pending_action_events.clear();
 
         if let Some(mut frame_input) = self.injected_frame.take() {
