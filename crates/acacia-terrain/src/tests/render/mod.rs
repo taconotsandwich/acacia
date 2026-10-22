@@ -71,6 +71,33 @@ fn shadow_feature_attaches_when_atlas_is_declared() {
     assert!(graph.pass_count() >= 2);
 }
 
+#[test]
+fn shadow_feature_stays_live_before_the_atlas_is_sampled() {
+    let mut graph = RenderGraph::new(64, 64);
+    graph.add_pass("mesh_shadows", |b| {
+        b.write_depth_region(
+            resources::SHADOW_ATLAS,
+            TextureFormat::Depth32Float,
+            acacia_gpu::api::Extent3d {
+                width: 128,
+                height: 128,
+                depth_or_array_layers: 1,
+            },
+        );
+    });
+    TerrainShadowFeature.build(&mut graph, &World::new());
+    graph.add_pass("lighting", |b| {
+        b.read(resources::SHADOW_ATLAS);
+        b.write_color("color", TextureFormat::Rgba8Unorm);
+    });
+    graph.set_output("color");
+    let compiled = graph.compile().unwrap();
+    assert_eq!(
+        acacia_render::debug::compiled_pass_names(&graph, &compiled),
+        ["mesh_shadows", TERRAIN_SHADOW_PASS, "lighting"]
+    );
+}
+
 /// The passes of a graph whose one pass draws the frame target's output,
 /// after the debug LOD feature built into it in `world`.
 fn debug_lod_passes(world: &World) -> usize {

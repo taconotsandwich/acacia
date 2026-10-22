@@ -1,0 +1,21 @@
+use super::*;
+use acacia_render::feature::RenderFeature;
+
+#[test]
+fn depth_collision_keeps_depth_copy_in_compiled_graph() {
+    let mut graph = RenderGraph::new(64, 64);
+    graph.add_pass("geometry", |b| {
+        b.write_color("emissive", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("color", acacia_gpu::TextureFormat::Rgba8Unorm);
+    });
+    acacia_post::DepthCopyFeature.build(&mut graph, &World::new());
+    // Use the executor's actual declaration without allocating a device slot.
+    register_depth_collision_pass(&mut graph);
+    graph.set_output("color");
+
+    let compiled = graph.compile().unwrap();
+    assert_eq!(
+        acacia_render::debug::compiled_pass_names(&graph, &compiled),
+        ["geometry", "depth_copy", "vfx_particle_collision"]
+    );
+}

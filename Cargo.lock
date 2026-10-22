@@ -2967,6 +2967,7 @@ dependencies = [
  "acacia-node",
  "acacia-physics2d",
  "acacia-physics3d",
+ "acacia-post",
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",

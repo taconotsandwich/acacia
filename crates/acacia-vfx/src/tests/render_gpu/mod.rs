@@ -4,6 +4,7 @@ use crate::effect::{ParticleEffect, SubEmitterDesc};
 use crate::gpu::{GpuChildStep, GpuStepPlan};
 use acacia_core::AssetRef;
 
+mod collision;
 mod lifecycle;
 
 fn compiled(effect: &ParticleEffect) -> Arc<CompiledEffect> {

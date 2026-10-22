@@ -1,4 +1,5 @@
 use super::*;
+use acacia_loader::AssetServer;
 
 #[cfg(feature = "particles3d")]
 type Emitter = GpuParticleSystem3D;
