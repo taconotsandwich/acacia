@@ -1,0 +1,10 @@
+--- a/includes/acl/compression/impl/quantize.scalar.h
++++ b/includes/acl/compression/impl/quantize.scalar.h
+@@ -88,6 +88,6 @@
+ 			const track& ref_track = (*context.reference_list)[track_index];
+ 			track_vector4f& mut_track = track_cast<track_vector4f>(context.track_list[track_index]);
+ 
+-			const vector4f precision = vector_load1(&mut_track.get_description().precision);
++			const vector4f precision = vector_set(mut_track.get_description().precision);
+ 			const uint32_t ref_element_size = ref_track.get_sample_size();
+ 			const uint32_t num_samples = mut_track.get_num_samples();

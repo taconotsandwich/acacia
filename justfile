@@ -1,5 +1,9 @@
 set positional-arguments
 
+# Fetch commit-verified stable C++ Git tags into the ignored root vendor/.
+vendor *args:
+    @cmake "$@" -P {{ quote(justfile_directory() / ".config/vendor/sources.cmake") }}
+
 import ".config/just/maintenance.just"
 import ".config/just/coverage.just"
 
