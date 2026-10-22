@@ -475,7 +475,7 @@ gpu-material-sky-cubemap:
 gpu-environment-cloud-noise:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-environment --features runtime-render --lib cloud_noise_upload::tests::
 
-# atmosphere transmittance, multi-scattering and sky-view tables against the CPU model
+# atmosphere tables and the physical sky against the CPU model
 [group("gpu"), group("unix-desktop")]
 [metadata("id=gpu.environment-luts", "timeout=900", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]

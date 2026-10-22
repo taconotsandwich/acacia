@@ -2,6 +2,7 @@
 //! environment hands the sky feature, against the CPU model.
 
 mod reference;
+mod sky;
 mod sky_view;
 
 use std::sync::Arc;
@@ -52,28 +53,35 @@ fn app(gpu: &GpuDevice) -> App {
     let mut app = App::new();
     app.add_resource(gpu.clone());
     app.add_resource(TextureStore::new());
+    app.add_resource(BufferStore::new());
+    app.add_resource(BindGroupStore::new());
     app.add_resource(ShaderVariantCache::new(Arc::new(library)));
     app.add_plugin(EnvironmentPlugin);
     app
 }
 
-/// Run `graph`, allocating what it does not import from `pool`.
+/// Run `graph` with the world's stores, allocating what it does not import
+/// from `pool`.
 fn execute(app: &mut App, gpu: &GpuDevice, graph: &mut RenderGraph, pool: &mut TexturePool) {
     let mut textures = app.world.remove_resource::<TextureStore>().unwrap();
+    let mut buffers = app.world.remove_resource::<BufferStore>().unwrap();
+    let groups = app.world.remove_resource::<BindGroupStore>().unwrap();
     graph
         .execute_with_world(
             gpu,
             pool,
             &mut BufferPool::new(),
             &mut textures,
-            &mut BufferStore::new(),
+            &mut buffers,
             &PipelineCache::new(),
-            &BindGroupStore::new(),
+            &groups,
             &SamplerCache::new(),
             &app.world,
         )
         .expect("run the atmosphere's passes");
     app.world.insert_resource(textures);
+    app.world.insert_resource(buffers);
+    app.world.insert_resource(groups);
 }
 
 /// Run a frame and the environment's share of a sky pipeline's frame
@@ -285,4 +293,25 @@ fn sky_view_matches_the_cpu_model() {
         return;
     };
     sky_view::check_sky_view(&gpu);
+}
+
+#[test]
+fn portable_physical_sky_matches_the_cpu_model() {
+    let config = acacia_gpu::GraphicsConfig {
+        backend: acacia_gpu::GraphicsBackendPreference::Wgpu,
+        ..acacia_gpu_test_support::gpu_test_graphics_config()
+    };
+    let Some(gpu) = acacia_gpu_test_support::gpu_or_skip(GpuDevice::new_with_config(&config))
+    else {
+        return;
+    };
+    sky::check_physical_sky(&gpu);
+}
+
+#[test]
+fn physical_sky_matches_the_cpu_model() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    sky::check_physical_sky(&gpu);
 }

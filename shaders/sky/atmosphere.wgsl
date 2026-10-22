@@ -23,6 +23,29 @@ struct Atmosphere {
     _pad: vec2<f32>,
 };
 
+// A light the sky is lit by, and its disc in the sky. Matches `GpuSkyLight`
+// in acacia-environment's atmosphere_luts/sky_view.rs.
+struct SkyLight {
+    // Towards the light.
+    direction: vec3<f32>,
+    // The cosine of the disc's angular radius.
+    disc_cosine: f32,
+    // Above the atmosphere, times the view's pre-exposure; zero for no light.
+    illuminance: vec3<f32>,
+    // The solid angle the disc covers; zero for no disc.
+    disc_solid_angle: f32,
+};
+
+// One view's sky inputs. Matches `GpuSkyView` in the same file.
+struct SkyView {
+    lights: array<SkyLight, 2>,
+    // The view's distance from the planet's centre, in the atmosphere.
+    radius: f32,
+    _pad0: f32,
+    _pad1: f32,
+    _pad2: f32,
+};
+
 const TRANSMITTANCE_LUT_SIZE: vec2<f32> = vec2<f32>(256.0, 64.0);
 const MULTISCATTERING_LUT_SIZE: vec2<f32> = vec2<f32>(32.0, 32.0);
 const SKY_VIEW_LUT_SIZE: vec2<f32> = vec2<f32>(192.0, 108.0);
@@ -170,6 +193,26 @@ fn atmosphere_sky_view_direction(a: Atmosphere, r: f32, position: vec2<f32>) -> 
     }
     let sin_zenith = sin(zenith);
     return vec3<f32>(sin_zenith * cos(longitude), cos(zenith), sin_zenith * sin(longitude));
+}
+
+// Where the sky-view table holds the unit `direction` from radius `r`: the
+// inverse of `atmosphere_sky_view_direction`. The longitude is left
+// unwrapped for a sampler that repeats it.
+fn atmosphere_sky_view_uv(a: Atmosphere, r: f32, direction: vec3<f32>) -> vec2<f32> {
+    let u = atan2(direction.z, direction.x) / TWO_PI;
+    let ground = max(
+        acos(sqrt(max((r - a.bottom_radius) * (r + a.bottom_radius), 0.0)) / r),
+        EPSILON,
+    );
+    let horizon = PI - ground;
+    let zenith = acos(clamp(direction.y, -1.0, 1.0));
+    var v: f32;
+    if zenith < horizon {
+        v = 0.5 * (1.0 - sqrt(1.0 - zenith / horizon));
+    } else {
+        v = 0.5 * (1.0 + sqrt(min((zenith - horizon) / ground, 1.0)));
+    }
+    return vec2<f32>(u, atmosphere_lut_uv(vec2<f32>(0.0, v), SKY_VIEW_LUT_SIZE).y);
 }
 
 // Rayleigh's phase function for the cosine of the scattering angle,

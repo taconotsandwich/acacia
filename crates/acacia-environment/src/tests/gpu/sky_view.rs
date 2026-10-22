@@ -39,7 +39,7 @@ const GRAZING_TOLERANCE: f32 = 0.08;
 
 /// The direction towards a light `elevation` degrees above the horizon and
 /// `azimuth` degrees from +x towards +z.
-fn towards(elevation: f32, azimuth: f32) -> Vec3 {
+pub(super) fn towards(elevation: f32, azimuth: f32) -> Vec3 {
     let (elevation, azimuth) = (elevation.to_radians(), azimuth.to_radians());
     Vec3::new(
         elevation.cos() * azimuth.cos(),
@@ -49,7 +49,7 @@ fn towards(elevation: f32, azimuth: f32) -> Vec3 {
 }
 
 /// A directional light shining from `towards`.
-fn spawn_light(app: &mut App, light: DirectionalLight3D, towards: Vec3) -> Entity {
+pub(super) fn spawn_light(app: &mut App, light: DirectionalLight3D, towards: Vec3) -> Entity {
     let entity = app.world.spawn();
     app.world.insert(entity, light);
     app.world.insert(
@@ -62,7 +62,11 @@ fn spawn_light(app: &mut App, light: DirectionalLight3D, towards: Vec3) -> Entit
     entity
 }
 
-fn sun(atmosphere_light: AtmosphereLight, color: Vec3, intensity: f32) -> DirectionalLight3D {
+pub(super) fn sun(
+    atmosphere_light: AtmosphereLight,
+    color: Vec3,
+    intensity: f32,
+) -> DirectionalLight3D {
     DirectionalLight3D {
         atmosphere_light,
         color,
@@ -73,7 +77,7 @@ fn sun(atmosphere_light: AtmosphereLight, color: Vec3, intensity: f32) -> Direct
 
 /// Render `camera`'s output at `pre_exposure`, as the renderer does for a
 /// view that draws a sky.
-fn set_output(app: &mut App, camera: Option<Entity>, pre_exposure: f32) {
+pub(super) fn set_output(app: &mut App, camera: Option<Entity>, pre_exposure: f32) {
     app.world.insert_resource(CurrentRenderCamera {
         entity: camera,
         is_main: true,
@@ -185,6 +189,7 @@ fn check_table(app: &App, gpu: &GpuDevice, table: &[Vec3], view: &GpuSkyView, sc
 /// without an atmosphere or a camera in the world.
 pub(super) fn check_sky_view(gpu: &GpuDevice) {
     let mut app = super::app(gpu);
+    super::sky::add_view(&mut app, gpu);
     let camera = app.world.spawn();
     app.world.insert(
         camera,

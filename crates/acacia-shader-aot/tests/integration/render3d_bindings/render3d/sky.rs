@@ -8,6 +8,8 @@ use glam::camera::rh::proj::directx::perspective;
 use glam::camera::rh::view::look_at_mat4;
 use glam::{Mat4, Vec3};
 
+pub mod physical;
+
 const SOURCE_SIZE: u32 = 32;
 const FACE_COLORS: [[u8; 4]; 6] = [
     [255, 0, 0, 255],

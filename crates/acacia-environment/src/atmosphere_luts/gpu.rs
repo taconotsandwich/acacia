@@ -80,8 +80,8 @@ impl From<&AtmosphereMedium> for GpuAtmosphere {
 pub(crate) struct LutGpu {
     pub(crate) transmittance: TextureHandle,
     pub(crate) multiscattering: TextureHandle,
-    params: Buffer,
-    view: Buffer,
+    pub(super) params: Buffer,
+    pub(super) view: Buffer,
     transmittance_pipeline: RenderPipeline,
     transmittance_group: BindGroup,
     multiscattering_pipeline: RenderPipeline,
@@ -260,7 +260,7 @@ fn uniform_buffer(gpu: &GpuDevice, label: &str, size: usize) -> Result<Buffer, G
     })
 }
 
-fn uniform_entry(binding: u32) -> BindGroupLayoutEntry {
+pub(super) fn uniform_entry(binding: u32) -> BindGroupLayoutEntry {
     BindGroupLayoutEntry {
         binding,
         visibility: ShaderStages::FRAGMENT,
@@ -273,7 +273,7 @@ fn uniform_entry(binding: u32) -> BindGroupLayoutEntry {
     }
 }
 
-fn table_entry(binding: u32) -> BindGroupLayoutEntry {
+pub(super) fn table_entry(binding: u32) -> BindGroupLayoutEntry {
     BindGroupLayoutEntry {
         binding,
         visibility: ShaderStages::FRAGMENT,
@@ -286,7 +286,7 @@ fn table_entry(binding: u32) -> BindGroupLayoutEntry {
     }
 }
 
-fn sampler_entry(binding: u32) -> BindGroupLayoutEntry {
+pub(super) fn sampler_entry(binding: u32) -> BindGroupLayoutEntry {
     BindGroupLayoutEntry {
         binding,
         visibility: ShaderStages::FRAGMENT,

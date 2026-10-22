@@ -106,7 +106,7 @@ impl RenderFeature for SkyFeature {
     }
 
     fn description(&self) -> &str {
-        "Cubemap skybox rendered at the far plane"
+        "The scene's sky behind its geometry: its atmosphere or a cubemap"
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
@@ -148,6 +148,9 @@ impl RenderFeature for SkyFeature {
             .map(|passes| Arc::clone(&passes.0));
         if let Some(passes) = passes {
             passes.build_view(graph, world);
+            if passes.build_sky(graph, world) {
+                return;
+            }
         }
 
         let hdr_format = world

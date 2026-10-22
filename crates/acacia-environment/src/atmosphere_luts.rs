@@ -2,9 +2,10 @@
 //! whenever its medium changes: the transmittance from each point to the top
 //! of the atmosphere, and the luminance light scattered more than once adds.
 //! From them each view that draws a sky builds the sky's luminance in every
-//! direction, in its own graph.
+//! direction, in its own graph, and draws its physical sky behind its scene.
 
 mod gpu;
+mod sky;
 mod sky_view;
 
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -12,9 +13,11 @@ use std::sync::Arc;
 
 use acacia_core::Entity;
 use acacia_ecs::{Active, Query, Res, ResMut, Resource, World};
-use acacia_gpu::{GpuDevice, GpuDeviceId, TextureHandle, TextureStore};
-use acacia_render::RenderGraph;
-use acacia_render3d::EnvironmentPassBuilder;
+use acacia_gpu::api::BindGroupLayout;
+use acacia_gpu::{BindGroupStore, GpuDevice, GpuDeviceId, TextureHandle, TextureStore};
+use acacia_material::CameraUniformBuffer;
+use acacia_render::{RenderGraph, RenderTargetSettings};
+use acacia_render3d::{AuthoredSkyCubemap, EnvironmentPassBuilder};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
 use crate::{Atmosphere, AtmosphereMedium};
@@ -22,6 +25,7 @@ pub(crate) use gpu::SKY_VIEW_SIZE;
 use gpu::{LutGpu, LUT_FORMAT};
 #[cfg(test)]
 pub(crate) use gpu::{MULTISCATTERING_SIZE, TRANSMITTANCE_SIZE};
+use sky::SkyGpu;
 #[cfg(test)]
 pub(crate) use sky_view::GpuSkyLight;
 pub(crate) use sky_view::GpuSkyView;
@@ -43,6 +47,8 @@ pub(crate) struct AtmosphereLuts {
     scene: Option<Atmosphere>,
     /// The sky-view inputs of the view being rendered, if it draws one.
     view: Option<GpuSkyView>,
+    /// The physical sky's pipeline, for the targets it was last built for.
+    sky: Option<Arc<SkyGpu>>,
     /// Counts the media the tables were asked to hold.
     generation: u64,
     /// The generation the tables hold, stored by the frame graph pass that
@@ -94,6 +100,28 @@ impl AtmosphereLuts {
         Ok(())
     }
 
+    /// Build the physical sky's pipeline for the targets of `settings`,
+    /// reading the camera by `camera`, unless it is built for them. Nothing
+    /// is built before the scene has an atmosphere to draw.
+    fn prepare_sky(
+        &mut self,
+        gpu: &GpuDevice,
+        library: &ShaderLibrary,
+        camera: &BindGroupLayout,
+        settings: &RenderTargetSettings,
+    ) -> Result<(), ShaderError> {
+        if self.scene.is_none()
+            || self
+                .sky
+                .as_ref()
+                .is_some_and(|sky| sky.draws_into(settings))
+        {
+            return Ok(());
+        }
+        self.sky = Some(Arc::new(SkyGpu::new(gpu, library, camera, settings)?));
+        Ok(())
+    }
+
     /// The build the tables wait for, if the scene has an atmosphere they
     /// do not hold yet.
     fn pending(&self) -> Option<LutBuild> {
@@ -112,6 +140,15 @@ impl AtmosphereLuts {
             return None;
         }
         self.gpu.clone()
+    }
+
+    /// The tables and the pipeline the view being rendered draws its
+    /// physical sky with, if it builds a sky-view table and the pipeline
+    /// draws into the targets of `settings`.
+    fn sky(&self, settings: &RenderTargetSettings) -> Option<(Arc<LutGpu>, Arc<SkyGpu>)> {
+        let lut = self.sky_view()?;
+        let sky = self.sky.clone().filter(|sky| sky.draws_into(settings))?;
+        Some((lut, sky))
     }
 
     /// The transmittance and multi-scattering textures, once made.
@@ -154,8 +191,8 @@ impl LutBuild {
 }
 
 /// Builds the tables in the frame graph of each pipeline that draws a sky,
-/// in the frames the scene's atmosphere changes, and the sky-view table in
-/// the graph of each view that draws one.
+/// in the frames the scene's atmosphere changes, and the sky-view table and
+/// the physical sky in the graph of each view that draws one.
 pub(crate) struct AtmospherePasses;
 
 impl EnvironmentPassBuilder for AtmospherePasses {
@@ -168,11 +205,11 @@ impl EnvironmentPassBuilder for AtmospherePasses {
         }
     }
 
+    /// The sky-view table, for a view whose sky is the atmosphere's: the
+    /// sky is the table's one reader, and the graph refuses a pass whose
+    /// result nothing reads.
     fn build_view(&self, graph: &mut RenderGraph, world: &World) {
-        let Some(gpu) = world
-            .get_resource::<AtmosphereLuts>()
-            .and_then(|luts| luts.sky_view())
-        else {
+        let Some((gpu, _, _)) = atmosphere_sky(world) else {
             return;
         };
         graph.add_pass("atmosphere_sky_view", |b| {
@@ -185,15 +222,62 @@ impl EnvironmentPassBuilder for AtmospherePasses {
             b.set_execute(move |context, _| gpu.draw_sky_view(context.pass()));
         });
     }
+
+    fn build_sky(&self, graph: &mut RenderGraph, world: &World) -> bool {
+        let Some((lut, sky, settings)) = atmosphere_sky(world) else {
+            return false;
+        };
+        graph.add_pass("sky", |b| {
+            b.read(SKY_VIEW_LUT);
+            // Depth tested against the scene, which it lies behind.
+            b.read_depth("depth");
+            b.write_color("hdr", settings.hdr_format);
+            b.set_execute_with_world(move |context, world, resources| {
+                if let Err(error) = sky.draw(context.pass(), world, &lut, resources) {
+                    tracing::error!("Physical sky failed: {error}");
+                }
+            });
+        });
+        true
+    }
 }
 
+/// The tables and the pipeline the view being rendered draws the scene's
+/// atmosphere as its sky with, and the targets it draws into. The
+/// atmosphere is the sky unless the scene authors a cubemap sky, which is
+/// then the sky drawn while the atmosphere goes on lighting the scene.
+fn atmosphere_sky(world: &World) -> Option<(Arc<LutGpu>, Arc<SkyGpu>, RenderTargetSettings)> {
+    if world
+        .get_resource::<AuthoredSkyCubemap>()
+        .is_some_and(|authored| authored.0.is_some())
+    {
+        return None;
+    }
+    let settings = world
+        .get_resource::<RenderTargetSettings>()
+        .map(|settings| *settings)
+        .unwrap_or_default();
+    let (lut, sky) = world.get_resource::<AtmosphereLuts>()?.sky(&settings)?;
+    Some((lut, sky, settings))
+}
+
+/// The camera uniforms the views are drawn with and the targets they draw
+/// into.
+type ViewTargets<'w> = (
+    Option<Res<'w, CameraUniformBuffer>>,
+    Option<Res<'w, BindGroupStore>>,
+    Option<Res<'w, RenderTargetSettings>>,
+);
+
 /// Point the tables at the scene's atmosphere before the frame renders: the
-/// enabled, valid [`Atmosphere`] on the lowest entity.
+/// enabled, valid [`Atmosphere`] on the lowest entity. The physical sky's
+/// pipeline follows the views' targets.
 pub(crate) fn prepare_atmosphere_luts(
     atmospheres: Query<'_, (Entity, &Atmosphere), Active>,
     gpu: Option<Res<'_, GpuDevice>>,
     shaders: Option<Res<'_, ShaderVariantCache>>,
     textures: Option<ResMut<'_, TextureStore>>,
+    (camera, bind_groups, settings): ViewTargets<'_>,
     mut luts: ResMut<'_, AtmosphereLuts>,
 ) {
     let (Some(gpu), Some(shaders), Some(mut textures)) = (gpu, shaders, textures) else {
@@ -206,6 +290,15 @@ pub(crate) fn prepare_atmosphere_luts(
         .map(|(_, atmosphere)| atmosphere.clone());
     if let Err(error) = luts.prepare(&gpu, shaders.library(), &mut textures, scene) {
         tracing::warn!("Atmosphere lookup tables failed: {error}");
+    }
+    let camera = camera
+        .zip(bind_groups)
+        .and_then(|(camera, groups)| groups.get_layout(camera.layout).ok().cloned());
+    if let Some(camera) = camera {
+        let settings = settings.map(|settings| *settings).unwrap_or_default();
+        if let Err(error) = luts.prepare_sky(&gpu, shaders.library(), &camera, &settings) {
+            tracing::warn!("Physical sky pipeline failed: {error}");
+        }
     }
 }
 

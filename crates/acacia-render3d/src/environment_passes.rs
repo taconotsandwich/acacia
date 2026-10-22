@@ -22,6 +22,12 @@ pub trait EnvironmentPassBuilder: Send + Sync + 'static {
     /// graph, before the sky feature's own. See
     /// [`RenderFeature::build`](acacia_render::RenderFeature::build).
     fn build_view(&self, graph: &mut RenderGraph, world: &World);
+
+    /// Add the pass named `sky` that draws the sky of the view being
+    /// rendered behind its scene, after [`Self::build_view`], when the
+    /// environment draws that sky, and say whether it did. When it does not,
+    /// the sky feature draws its cubemap sky.
+    fn build_sky(&self, graph: &mut RenderGraph, world: &World) -> bool;
 }
 
 /// The environment's pass builder, present while an environment that draws

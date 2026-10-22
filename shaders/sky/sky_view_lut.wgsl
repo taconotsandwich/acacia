@@ -7,23 +7,6 @@
 #import "atmosphere.wgsl"
 #import "../fullscreen.wgsl"
 
-struct SkyLight {
-    // Towards the light.
-    direction: vec3<f32>,
-    // Above the atmosphere, times the view's pre-exposure; zero for no light.
-    illuminance: vec3<f32>,
-};
-
-// Matches `GpuSkyView` in acacia-environment's atmosphere_luts/sky_view.rs.
-struct SkyView {
-    lights: array<SkyLight, 2>,
-    // The view's distance from the planet's centre, in the atmosphere.
-    radius: f32,
-    _pad0: f32,
-    _pad1: f32,
-    _pad2: f32,
-};
-
 @group(0) @binding(0) var<uniform> atmosphere: Atmosphere;
 @group(0) @binding(1) var<uniform> view: SkyView;
 @group(0) @binding(2) var transmittance_lut: texture_2d<f32>;

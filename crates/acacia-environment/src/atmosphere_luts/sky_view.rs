@@ -11,26 +11,46 @@ use glam::Vec3;
 
 use crate::Atmosphere;
 
-/// A light the sky-view table is lit by. Matches `SkyLight` in
-/// `shaders/sky/sky_view_lut.wgsl`.
+/// A light the sky is lit by, and its disc in the sky. Matches `SkyLight`
+/// in `shaders/sky/atmosphere.wgsl`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub(crate) struct GpuSkyLight {
     /// The unit direction towards the light.
     direction: [f32; 3],
-    _pad0: f32,
+    /// The cosine of the disc's angular radius.
+    disc_cosine: f32,
     /// The light's illuminance above the atmosphere, in lux times the
     /// view's pre-exposure; zero where there is no light.
     illuminance: [f32; 3],
-    _pad1: f32,
+    /// The solid angle the disc covers, in steradians; zero for no disc.
+    disc_solid_angle: f32,
 }
 
 impl GpuSkyLight {
+    /// A light without a disc.
     pub(crate) fn new(direction: Vec3, illuminance: Vec3) -> Self {
         Self {
             direction: direction.to_array(),
+            disc_cosine: 1.0,
             illuminance: illuminance.to_array(),
-            ..Self::default()
+            disc_solid_angle: 0.0,
+        }
+    }
+
+    /// This light with a disc `angular_diameter` degrees across, or none
+    /// when that is not an angle between 0 and 360 degrees.
+    pub(crate) fn with_disc(self, angular_diameter: f32) -> Self {
+        if !(angular_diameter > 0.0 && angular_diameter < 360.0) {
+            return self;
+        }
+        let radius = 0.5 * angular_diameter.to_radians();
+        let half_sine = (0.5 * radius).sin();
+        Self {
+            disc_cosine: radius.cos(),
+            // 2 pi (1 - cos r), which keeps its digits for small discs.
+            disc_solid_angle: 4.0 * std::f32::consts::PI * half_sine * half_sine,
+            ..self
         }
     }
 
@@ -43,10 +63,17 @@ impl GpuSkyLight {
     pub(crate) fn illuminance(&self) -> Vec3 {
         Vec3::from_array(self.illuminance)
     }
+
+    /// The cosine of the disc's angular radius and the solid angle it
+    /// covers.
+    #[cfg(test)]
+    pub(crate) fn disc(&self) -> (f32, f32) {
+        (self.disc_cosine, self.disc_solid_angle)
+    }
 }
 
-/// One view's sky-view inputs. Matches `SkyView` in
-/// `shaders/sky/sky_view_lut.wgsl`.
+/// One view's sky inputs. Matches `SkyView` in
+/// `shaders/sky/atmosphere.wgsl`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub(crate) struct GpuSkyView {
@@ -93,8 +120,8 @@ pub(crate) fn sky_view(world: &World, atmosphere: &Atmosphere) -> Option<GpuSkyV
 }
 
 /// The atmosphere's lights: of the enabled directional lights with finite
-/// values, the lowest entity of each atmosphere role, the primary first. A
-/// role no light takes stays dark.
+/// values, the lowest entity of each atmosphere role, the primary first,
+/// each with its disc. A role no light takes stays dark.
 fn atmosphere_lights(world: &World, pre_exposure: f32) -> [GpuSkyLight; 2] {
     let mut slots: [Option<(Entity, GpuSkyLight)>; 2] = [None, None];
     world.query_each::<(Entity, &DirectionalLight3D, &GlobalTransform3D), Active, ()>(
@@ -111,7 +138,9 @@ fn atmosphere_lights(world: &World, pre_exposure: f32) -> [GpuSkyLight; 2] {
                 return;
             }
             if slot.is_none_or(|(lowest, _)| entity < lowest) {
-                *slot = Some((entity, GpuSkyLight::new(direction, illuminance)));
+                let light =
+                    GpuSkyLight::new(direction, illuminance).with_disc(light.angular_diameter);
+                *slot = Some((entity, light));
             }
         },
     );
