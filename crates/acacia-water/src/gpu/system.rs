@@ -180,11 +180,12 @@ impl WaterGpuFields {
                 return;
             }
         };
-        pipeline.draw(
-            pass,
-            [camera, lights, &scene],
-            self.fields.values().map(|placed| &placed.binding.group),
-        );
+        let surfaces: Vec<_> = self
+            .fields
+            .values()
+            .map(|placed| &placed.binding.group)
+            .collect();
+        pipeline.draw(pass, [camera, lights, &scene], &surfaces);
     }
 }
 

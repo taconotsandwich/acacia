@@ -101,13 +101,13 @@ impl Scene {
 
     /// Spawn a red box of `scale` m at `position` and move the sunk box out
     /// of the view.
-    fn swap_box(&mut self, position: Vec3, scale: Vec3) -> Entity {
+    pub(super) fn swap_box(&mut self, position: Vec3, scale: Vec3) -> Entity {
         self.move_by(self.sunk, AWAY);
         spawn_box(&mut self.app.world, position, scale)
     }
 
     /// Despawn `cube` and bring the sunk box back.
-    fn restore_box(&mut self, cube: Entity) {
+    pub(super) fn restore_box(&mut self, cube: Entity) {
         assert!(self.app.world.despawn(cube));
         self.move_by(self.sunk, -AWAY);
     }
@@ -129,7 +129,7 @@ impl Scene {
             .y = height;
     }
 
-    fn set_optics(&mut self, absorption: Vec3, scattering: Vec3) {
+    pub(super) fn set_optics(&mut self, absorption: Vec3, scattering: Vec3) {
         let water = self
             .app
             .world
@@ -139,13 +139,13 @@ impl Scene {
         water.scattering = scattering;
     }
 
-    fn set_optics_default(&mut self) {
+    pub(super) fn set_optics_default(&mut self) {
         let default = WaterSurface::default();
         self.set_optics(default.absorption, default.scattering);
     }
 }
 
-fn count(pixels: &[[u8; 4]], matches: fn([u8; 4]) -> bool) -> usize {
+pub(super) fn count(pixels: &[[u8; 4]], matches: fn([u8; 4]) -> bool) -> usize {
     pixels.iter().filter(|pixel| matches(**pixel)).count()
 }
 

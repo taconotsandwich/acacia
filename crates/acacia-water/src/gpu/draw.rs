@@ -38,9 +38,11 @@ const LEVEL_ZERO_VERTICES: u32 = 6 * GRID * GRID;
 /// it fills.
 const RING_VERTICES: u32 = 6 * (GRID * GRID - GRID * GRID / 4);
 
-/// The water pipeline, built for one set of render targets.
+/// The water pipelines, built for one set of render targets: the fog over
+/// the view from under a surface, and the surfaces.
 pub(crate) struct SurfacePipeline {
     target: PipelineTarget,
+    fog: RenderPipeline,
     pipeline: RenderPipeline,
 }
 
@@ -63,49 +65,64 @@ impl SurfacePipeline {
             bind_group_layouts: &layouts.map(Some),
             immediate_size: 0,
         })?;
-        let pipeline = gpu.create_render_pipeline(&RenderPipelineDescriptor {
-            label: Some("water surface"),
-            layout: Some(&layout),
-            vertex: VertexState {
-                module: &module,
-                entry_point: Some("vs_main"),
-                buffers: &[],
-                compilation_options: PipelineCompilationOptions::default(),
-            },
-            fragment: Some(FragmentState {
-                module: &module,
-                entry_point: Some("fs_main"),
-                targets: &[Some(ColorTargetState {
-                    format: settings.hdr_format,
-                    blend: None,
-                    write_mask: ColorWrites::ALL,
-                })],
-                compilation_options: PipelineCompilationOptions::default(),
-            }),
-            // Waves can turn either face of a cell to the eye, so nothing
-            // is culled.
-            primitive: PrimitiveState {
-                topology: PrimitiveTopology::TriangleList,
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(DepthStencilState {
-                format: settings.depth_format,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(CompareFunction::Less),
-                stencil: StencilState::default(),
-                bias: DepthBiasState::default(),
-            }),
-            multisample: MultisampleState {
-                count: settings.sample_count(),
-                ..Default::default()
-            },
-            multiview_mask: None,
-            cache: None,
-        })?;
+        let targets = [Some(ColorTargetState {
+            format: settings.hdr_format,
+            blend: None,
+            write_mask: ColorWrites::ALL,
+        })];
+        let make = |label, [vertex, fragment]: [&str; 2], depth_write, depth_compare| {
+            gpu.create_render_pipeline(&RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&layout),
+                vertex: VertexState {
+                    module: &module,
+                    entry_point: Some(vertex),
+                    buffers: &[],
+                    compilation_options: PipelineCompilationOptions::default(),
+                },
+                fragment: Some(FragmentState {
+                    module: &module,
+                    entry_point: Some(fragment),
+                    targets: &targets,
+                    compilation_options: PipelineCompilationOptions::default(),
+                }),
+                // Waves can turn either face of a cell to the eye, so
+                // nothing is culled.
+                primitive: PrimitiveState {
+                    topology: PrimitiveTopology::TriangleList,
+                    cull_mode: None,
+                    ..Default::default()
+                },
+                depth_stencil: Some(DepthStencilState {
+                    format: settings.depth_format,
+                    depth_write_enabled: Some(depth_write),
+                    depth_compare: Some(depth_compare),
+                    stencil: StencilState::default(),
+                    bias: DepthBiasState::default(),
+                }),
+                multisample: MultisampleState {
+                    count: settings.sample_count(),
+                    ..Default::default()
+                },
+                multiview_mask: None,
+                cache: None,
+            })
+        };
         Ok(Self {
             target: PipelineTarget::of(settings),
-            pipeline,
+            // Over every pixel, leaving the depth to the scene.
+            fog: make(
+                "water fog",
+                ["vs_fog", "fs_fog"],
+                false,
+                CompareFunction::Always,
+            )?,
+            pipeline: make(
+                "water surface",
+                ["vs_main", "fs_main"],
+                true,
+                CompareFunction::Less,
+            )?,
         })
     }
 
@@ -115,19 +132,25 @@ impl SurfacePipeline {
     }
 
     /// Draw each of `surfaces` as one clipmap around the eye of the view
-    /// `camera` holds, lit by `lights`, over the scene `scene` copies.
-    pub(crate) fn draw<'a>(
+    /// `camera` holds, lit by `lights`, over the scene `scene` copies, and
+    /// first the fog of the surface the eye is under.
+    pub(crate) fn draw(
         &self,
         pass: &mut RenderPass<'_>,
         [camera, lights, scene]: [&BindGroup; 3],
-        surfaces: impl IntoIterator<Item = &'a BindGroup>,
+        surfaces: &[&BindGroup],
     ) {
-        pass.set_pipeline(&self.pipeline);
+        pass.set_pipeline(&self.fog);
         pass.set_bind_group(0, camera, &[]);
         pass.set_bind_group(1, lights, &[]);
         pass.set_bind_group(3, scene, &[]);
         for surface in surfaces {
-            pass.set_bind_group(2, surface, &[]);
+            pass.set_bind_group(2, *surface, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        pass.set_pipeline(&self.pipeline);
+        for surface in surfaces {
+            pass.set_bind_group(2, *surface, &[]);
             pass.draw(0..LEVEL_ZERO_VERTICES, 0..1);
             pass.draw(
                 LEVEL_ZERO_VERTICES..LEVEL_ZERO_VERTICES + RING_VERTICES,

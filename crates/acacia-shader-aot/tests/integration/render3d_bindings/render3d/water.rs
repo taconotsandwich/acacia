@@ -1,7 +1,7 @@
 //! A water surface reaches the frame: deep, it hides what lies under it,
 //! writes the depth of its waves for the passes after it, draws in every
 //! view, foams where its waves fold and, as a lake, covers only its
-//! footprint. What it shows of the scene under it is checked in `scene`.
+//! footprint. `scene` checks the scene under it, `under` the view from below.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -34,6 +34,7 @@ use glam::{Quat, Vec2, Vec3};
 use crate::render2d_frame::{loaded, shader_backend};
 
 mod scene;
+mod under;
 
 const WIDTH: u32 = 96;
 const HEIGHT: u32 = 54;
@@ -113,6 +114,7 @@ pub fn qualify(gpu: &GpuDevice) {
             scene.absorbs_with_depth(&case);
             scene.refracts_what_lies_under_it(&case);
             scene.fades_at_its_shore(&case);
+            scene.looks_from_under_water(&case);
             scene.draws_a_lake_over_its_footprint(&case);
         }
     }
