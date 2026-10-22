@@ -5,6 +5,7 @@ fn add_volumetric_integrate_pass(
     graph: &mut RenderGraph,
     grid_size: [u32; 3],
     viewport_size: [u32; 2],
+    pipeline: Arc<PostPipelineCell<VolumetricIntegratePipeline>>,
     shaders: Arc<VolumetricShaderPackages>,
     params_stream: StreamedBuffer,
 ) {
@@ -57,48 +58,19 @@ fn add_volumetric_integrate_pass(
             }) else {
                 return;
             };
-            let Ok(bind_group_layout) =
-                gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-                    label: Some("volumetric_integrate_bgl"),
-                    entries: &[
-                        BindGroupLayoutEntry {
-                            binding: 0,
-                            visibility: ShaderStages::COMPUTE,
-                            ty: BindingType::Buffer {
-                                ty: BufferBindingType::Uniform,
-                                has_dynamic_offset: false,
-                                min_binding_size: None,
-                            },
-                            count: None,
-                        },
-                        BindGroupLayoutEntry {
-                            binding: 1,
-                            visibility: ShaderStages::COMPUTE,
-                            ty: BindingType::Buffer {
-                                ty: BufferBindingType::Storage { read_only: true },
-                                has_dynamic_offset: false,
-                                min_binding_size: None,
-                            },
-                            count: None,
-                        },
-                        BindGroupLayoutEntry {
-                            binding: 2,
-                            visibility: ShaderStages::COMPUTE,
-                            ty: BindingType::StorageTexture {
-                                access: StorageTextureAccess::WriteOnly,
-                                format: acacia_gpu::TextureFormat::Rgba16Float,
-                                view_dimension: TextureViewDimension::D3,
-                            },
-                            count: None,
-                        },
-                    ],
+            let Some(package) = shaders.integrate.as_ref() else {
+                return;
+            };
+            let Ok(pipeline) = pipeline
+                .get_or_try_build(PostPipelineKey::variant_only(gpu.supports_f16()), || {
+                    VolumetricIntegratePipeline::build(gpu, package)
                 })
             else {
                 return;
             };
             let Ok(bind_group) = gpu.create_bind_group(&BindGroupDescriptor {
                 label: Some("volumetric_integrate_bg"),
-                layout: &bind_group_layout,
+                layout: &pipeline.layout,
                 entries: &[
                     BindGroupEntry {
                         binding: 0,
@@ -116,36 +88,10 @@ fn add_volumetric_integrate_pass(
             }) else {
                 return;
             };
-            let Ok(pipeline_layout) = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
-                label: Some("volumetric_integrate_layout"),
-                bind_group_layouts: &[Some(&bind_group_layout)],
-                immediate_size: 0,
-            }) else {
-                return;
-            };
-            let Some(integrate_package) = shaders.integrate.as_ref() else {
-                return;
-            };
-            let Ok(shader_module) = gpu.create_shader_module(&ShaderModuleDescriptor {
-                label: Some("volumetric_integrate_shader"),
-                package: integrate_package,
-            }) else {
-                return;
-            };
-            let Ok(pipeline) = gpu.create_compute_pipeline(&ComputePipelineDescriptor {
-                label: Some("volumetric_integrate_pipeline"),
-                layout: Some(&pipeline_layout),
-                module: &shader_module,
-                entry_point: Some("cs_main"),
-                compilation_options: PipelineCompilationOptions::default(),
-                cache: None,
-            }) else {
-                return;
-            };
 
             let workgroups = [grid_size[0].div_ceil(8), grid_size[1].div_ceil(8)];
             let pass = context.pass();
-            pass.set_pipeline(&pipeline);
+            pass.set_pipeline(&pipeline.pipeline);
             pass.set_bind_group(0, &bind_group, &[]);
             pass.dispatch_workgroups(workgroups[0], workgroups[1], 1);
             tracing::trace!(

@@ -16,10 +16,11 @@ use acacia_ecs::World;
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
     BindGroupLayoutEntry, BindingResource, BindingType, Buffer, BufferBindingType,
-    BufferInitDescriptor, ColorTargetState, ComputePipelineDescriptor, FilterMode, FragmentState,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor,
-    Sampler, SamplerBindingType, SamplerDescriptor, ShaderModuleDescriptor, StorageTextureAccess,
-    TextureDescriptor, TextureSampleType, TextureViewDescriptor, TextureViewDimension, VertexState,
+    BufferInitDescriptor, ColorTargetState, ComputePipeline, ComputePipelineDescriptor, FilterMode,
+    FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline,
+    RenderPipelineDescriptor, Sampler, SamplerBindingType, SamplerDescriptor,
+    ShaderModuleDescriptor, StorageTextureAccess, TextureDescriptor, TextureSampleType,
+    TextureView, TextureViewDescriptor, TextureViewDimension, VertexState,
 };
 use acacia_gpu::{
     BlendComponent, BlendFactor, BlendOperation, BlendState, ColorWrites, CompareFunction,
@@ -47,6 +48,11 @@ use crate::VolumetricConfig;
 /// every rendering path that lights `hdr` and writes `depth`.
 pub struct VolumetricFeature {
     config: VolumetricConfig,
+    // Each pipeline is built on the first frame that needs it.
+    cluster_params: Arc<PostPipelineCell<VolumetricClusterParamsPipeline>>,
+    scatter: Arc<PostPipelineCell<VolumetricScatterPipeline>>,
+    scatter_clustered: Arc<PostPipelineCell<VolumetricScatterPipeline>>,
+    integrate: Arc<PostPipelineCell<VolumetricIntegratePipeline>>,
     apply: Arc<PostPipelineCell<VolumetricApplyPipeline>>,
 }
 
@@ -58,6 +64,10 @@ impl VolumetricFeature {
     pub fn with_config(config: VolumetricConfig) -> Self {
         Self {
             config,
+            cluster_params: PostPipelineCell::new(),
+            scatter: PostPipelineCell::new(),
+            scatter_clustered: PostPipelineCell::new(),
+            integrate: PostPipelineCell::new(),
             apply: PostPipelineCell::new(),
         }
     }
@@ -70,6 +80,7 @@ impl Default for VolumetricFeature {
 }
 
 include!("volumetric/resources.rs");
+include!("volumetric/pipelines.rs");
 include!("volumetric/integrate.rs");
 include!("volumetric/apply.rs");
 include!("volumetric/build.rs");

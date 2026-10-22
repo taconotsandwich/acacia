@@ -44,6 +44,7 @@ macro_rules! volumetric_build {
         // buffer.
         if clustered {
             let cluster_shaders = Arc::clone(&shader_packages);
+            let cluster_params = Arc::clone(&self.cluster_params);
             graph.add_compute_pass("volumetric_cluster_params", |b| {
                 b.read_buffer("forward_plus_params");
                 b.write_buffer(
@@ -74,38 +75,18 @@ macro_rules! volumetric_build {
                     };
 
                     let device = res.gpu;
-                    let Ok(layout) =
-                        device.create_bind_group_layout(&BindGroupLayoutDescriptor {
-                            label: Some("volumetric_cluster_params_bgl"),
-                            entries: &[
-                                BindGroupLayoutEntry {
-                                    binding: 0,
-                                    visibility: ShaderStages::COMPUTE,
-                                    ty: BindingType::Buffer {
-                                        ty: BufferBindingType::Storage { read_only: true },
-                                        has_dynamic_offset: false,
-                                        min_binding_size: None,
-                                    },
-                                    count: None,
-                                },
-                                BindGroupLayoutEntry {
-                                    binding: 1,
-                                    visibility: ShaderStages::COMPUTE,
-                                    ty: BindingType::Buffer {
-                                        ty: BufferBindingType::Storage { read_only: false },
-                                        has_dynamic_offset: false,
-                                        min_binding_size: None,
-                                    },
-                                    count: None,
-                                },
-                            ],
-                        })
-                    else {
+                    let Some(package) = cluster_shaders.cluster_params.as_ref() else {
+                        return;
+                    };
+                    let Ok(pipeline) = cluster_params.get_or_try_build(
+                        PostPipelineKey::variant_only(device.supports_f16()),
+                        || VolumetricClusterParamsPipeline::build(device, package),
+                    ) else {
                         return;
                     };
                     let Ok(bind_group) = device.create_bind_group(&BindGroupDescriptor {
                         label: Some("volumetric_cluster_params_bg"),
-                        layout: &layout,
+                        layout: &pipeline.layout,
                         entries: &[
                             BindGroupEntry {
                                 binding: 0,
@@ -119,38 +100,8 @@ macro_rules! volumetric_build {
                     }) else {
                         return;
                     };
-                    let Ok(pipeline_layout) =
-                        device.create_pipeline_layout(&PipelineLayoutDescriptor {
-                            label: Some("volumetric_cluster_params_layout"),
-                            bind_group_layouts: &[Some(&layout)],
-                            immediate_size: 0,
-                        })
-                    else {
-                        return;
-                    };
-                    let Some(cluster_package) = cluster_shaders.cluster_params.as_ref() else {
-                        return;
-                    };
-                    let Ok(shader) = device.create_shader_module(&ShaderModuleDescriptor {
-                        label: Some("volumetric_cluster_params_shader"),
-                        package: cluster_package,
-                    }) else {
-                        return;
-                    };
-                    let Ok(pipeline) =
-                        device.create_compute_pipeline(&ComputePipelineDescriptor {
-                            label: Some("volumetric_cluster_params_pipeline"),
-                            layout: Some(&pipeline_layout),
-                            module: &shader,
-                            entry_point: Some("cs_main"),
-                            compilation_options: PipelineCompilationOptions::default(),
-                            cache: None,
-                        })
-                    else {
-                        return;
-                    };
                     let pass = ctx.pass();
-                    pass.set_pipeline(&pipeline);
+                    pass.set_pipeline(&pipeline.pipeline);
                     pass.set_bind_group(0, &bind_group, &[]);
                     pass.dispatch_workgroups(1, 1, 1);
                 });
@@ -159,8 +110,8 @@ macro_rules! volumetric_build {
 
         // Pass 1: Scatter – write light contributions into froxel grid.
         let scatter_shaders = Arc::clone(&shader_packages);
-        let scatter_params = self.scatter_params.clone();
-        let no_shadow_uniforms = self.no_shadow_uniforms.clone();
+        let scatter = Arc::clone(&self.scatter);
+        let scatter_clustered = Arc::clone(&self.scatter_clustered);
         graph.add_compute_pass("volumetric_scatter", |b| {
             b.read_buffer("light_buffer");
             // Optional: a shadow atlas produced by the shadow-CSM pass. When
@@ -290,149 +241,26 @@ macro_rules! volumetric_build {
                     return;
                 };
 
-                // 1×1 depth fallback texture and zeroed shadow uniforms so the
-                // bind group layout is invariant across the lit/unlit cases.
-                let Ok(dummy_depth_texture) = device.create_texture(&TextureDescriptor {
-                    label: Some("volumetric_scatter_dummy_shadow"),
-                    size: Extent3d {
-                        width: 1,
-                        height: 1,
-                        depth_or_array_layers: 1,
-                    },
-                    mip_level_count: 1,
-                    sample_count: 1,
-                    dimension: TextureDimension::D2,
-                    format: acacia_gpu::TextureFormat::Depth32Float,
-                    usage: TextureUsages::TEXTURE_BINDING,
-                    view_formats: &[],
-                }) else {
+                let Some(scatter_package) = scatter_shaders.scatter(clustered_active) else {
                     return;
                 };
-                let dummy_depth_view =
-                    dummy_depth_texture.create_view(&TextureViewDescriptor::default());
-                let no_shadow = [0u8; SHADOW_UNIFORMS_BYTES];
-                let written = no_shadow_uniforms.write(device, &no_shadow, |buffer, bytes| {
-                    ctx.write_buffer(buffer, 0, bytes);
-                });
-                let Ok(dummy_shadow_uniforms) = written else {
-                    return;
+                let scatter_cell = if clustered_active {
+                    &scatter_clustered
+                } else {
+                    &scatter
                 };
-                let Ok(shadow_sampler) = device.create_sampler(&SamplerDescriptor {
-                    label: Some("volumetric_scatter_shadow_sampler"),
-                    compare: Some(CompareFunction::LessEqual),
-                    mag_filter: FilterMode::Linear,
-                    min_filter: FilterMode::Linear,
-                    ..Default::default()
-                }) else {
+                let Ok(pipeline) = scatter_cell.get_or_try_build(
+                    PostPipelineKey::variant_only(device.supports_f16()),
+                    || VolumetricScatterPipeline::build(device, scatter_package, clustered_active),
+                ) else {
                     return;
                 };
 
-                let atlas_view_ref = shadow_atlas_view.unwrap_or(&dummy_depth_view);
+                let atlas_view_ref = shadow_atlas_view.unwrap_or(&pipeline.no_shadow_atlas);
                 let shadow_uniform_binding = match shadow_uniform_buffer {
                     Some(buf) => buf.as_entire_binding(),
-                    None => dummy_shadow_uniforms.as_entire_binding(),
+                    None => pipeline.no_shadow_uniforms.as_entire_binding(),
                 };
-
-                // Base bindings 0..5 (params, lights, froxel grid, shadow atlas,
-                // shadow sampler, shadow uniforms). Bindings 6..8 (Forward+
-                // cluster buffers) are appended only for the clustered variant so
-                // the layout matches the compiled shader exactly.
-                let storage_read = BindingType::Buffer {
-                    ty: BufferBindingType::Storage { read_only: true },
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                };
-                let mut layout_entries = vec![
-                    // binding 0: VolumetricParams uniform
-                    BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: ShaderStages::COMPUTE,
-                        ty: BindingType::Buffer {
-                            ty: BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                    // binding 1: LightBuffer3D storage (read)
-                    BindGroupLayoutEntry {
-                        binding: 1,
-                        visibility: ShaderStages::COMPUTE,
-                        ty: storage_read,
-                        count: None,
-                    },
-                    // binding 2: froxel_grid storage (read_write)
-                    BindGroupLayoutEntry {
-                        binding: 2,
-                        visibility: ShaderStages::COMPUTE,
-                        ty: BindingType::Buffer {
-                            ty: BufferBindingType::Storage { read_only: false },
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                    // binding 3: shadow_atlas depth texture
-                    BindGroupLayoutEntry {
-                        binding: 3,
-                        visibility: ShaderStages::COMPUTE,
-                        ty: BindingType::Texture {
-                            sample_type: TextureSampleType::Depth,
-                            view_dimension: TextureViewDimension::D2,
-                            multisampled: false,
-                        },
-                        count: None,
-                    },
-                    // binding 4: shadow_sampler (comparison)
-                    BindGroupLayoutEntry {
-                        binding: 4,
-                        visibility: ShaderStages::COMPUTE,
-                        ty: BindingType::Sampler(SamplerBindingType::Comparison),
-                        count: None,
-                    },
-                    // binding 5: shadow_uniforms (matches `ShadowBuffer`)
-                    BindGroupLayoutEntry {
-                        binding: 5,
-                        visibility: ShaderStages::COMPUTE,
-                        ty: BindingType::Buffer {
-                            ty: BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                ];
-                if clustered_active {
-                    // binding 6: forward_plus_params (uniform copy from prepass)
-                    layout_entries.push(BindGroupLayoutEntry {
-                        binding: 6,
-                        visibility: ShaderStages::COMPUTE,
-                        ty: BindingType::Buffer {
-                            ty: BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    });
-                    // bindings 7/8: forward_plus_clusters / light_indices (storage)
-                    for binding in 7u32..=8 {
-                        layout_entries.push(BindGroupLayoutEntry {
-                            binding,
-                            visibility: ShaderStages::COMPUTE,
-                            ty: storage_read,
-                            count: None,
-                        });
-                    }
-                }
-                let Ok(bind_group_layout) =
-                    device.create_bind_group_layout(&BindGroupLayoutDescriptor {
-                        label: Some("volumetric_scatter_bgl"),
-                        entries: &layout_entries,
-                    })
-                else {
-                    return;
-                };
-
                 let mut bind_group_entries = vec![
                     BindGroupEntry {
                         binding: 0,
@@ -452,7 +280,7 @@ macro_rules! volumetric_build {
                     },
                     BindGroupEntry {
                         binding: 4,
-                        resource: BindingResource::Sampler(&shadow_sampler),
+                        resource: BindingResource::Sampler(&pipeline.shadow_sampler),
                     },
                     BindGroupEntry {
                         binding: 5,
@@ -475,39 +303,8 @@ macro_rules! volumetric_build {
                 }
                 let Ok(bind_group) = device.create_bind_group(&BindGroupDescriptor {
                     label: Some("volumetric_scatter_bg"),
-                    layout: &bind_group_layout,
+                    layout: &pipeline.layout,
                     entries: &bind_group_entries,
-                }) else {
-                    return;
-                };
-
-                let Ok(pipeline_layout) =
-                    device.create_pipeline_layout(&PipelineLayoutDescriptor {
-                        label: Some("volumetric_scatter_layout"),
-                        bind_group_layouts: &[Some(&bind_group_layout)],
-                        immediate_size: 0,
-                    })
-                else {
-                    return;
-                };
-
-                let Some(scatter_package) = scatter_shaders.scatter(clustered_active) else {
-                    return;
-                };
-                let Ok(shader_module) = device.create_shader_module(&ShaderModuleDescriptor {
-                    label: Some("volumetric_scatter_shader"),
-                    package: scatter_package,
-                }) else {
-                    return;
-                };
-
-                let Ok(pipeline) = device.create_compute_pipeline(&ComputePipelineDescriptor {
-                    label: Some("volumetric_scatter_pipeline"),
-                    layout: Some(&pipeline_layout),
-                    module: &shader_module,
-                    entry_point: Some("cs_main"),
-                    compilation_options: PipelineCompilationOptions::default(),
-                    cache: None,
                 }) else {
                     return;
                 };
@@ -517,7 +314,7 @@ macro_rules! volumetric_build {
                 let wg_z = grid_z.div_ceil(4);
 
                 let pass = ctx.pass();
-                pass.set_pipeline(&pipeline);
+                pass.set_pipeline(&pipeline.pipeline);
                 pass.set_bind_group(0, &bind_group, &[]);
                 pass.dispatch_workgroups(wg_x, wg_y, wg_z);
 
@@ -532,6 +329,7 @@ macro_rules! volumetric_build {
             graph,
             [grid_x, grid_y, grid_z],
             [vw, vh],
+            Arc::clone(&self.integrate),
             Arc::clone(&shader_packages),
             self.integrate_params.clone(),
         );

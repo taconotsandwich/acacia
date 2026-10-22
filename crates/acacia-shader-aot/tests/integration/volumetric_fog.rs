@@ -7,7 +7,9 @@ use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution};
 use acacia_ecs::{GlobalTransform3D, Phase, Resource, World};
-use acacia_gpu::api::{BindGroupDescriptor, BindGroupEntry, BindingResource, BufferInitDescriptor};
+use acacia_gpu::api::{
+    BindGroupDescriptor, BindGroupEntry, BindingResource, Buffer, BufferInitDescriptor,
+};
 use acacia_gpu::{BufferUsages, GpuDevice, TextureFormat, TextureStore};
 use acacia_post::{VolumetricConfig, VolumetricFeature};
 use acacia_render::camera::CurrentRenderCameraOutput;
@@ -23,6 +25,7 @@ use glam::{UVec3, Vec3, Vec4};
 
 use super::render2d_frame::shader_backend;
 
+mod builds;
 mod pipelines;
 use pipelines::{fog_pipelines, FogPipelines, TEST_SHADERS};
 
@@ -301,14 +304,14 @@ fn light_buffer(light: [[f32; 4]; 4]) -> Vec<u8> {
     bytes
 }
 
-/// Renders one frame of `scene` at `sample_count` samples per pixel and
-/// returns the resolved `hdr` pixels, row by row from the top.
-fn render(
+/// An app that renders `scene` at `sample_count` samples per pixel, and the
+/// buffer its probe copies the resolved `hdr` pixels into.
+fn fog_app(
     gpu: &GpuDevice,
     shaders: &Arc<ShaderLibrary>,
     sample_count: u32,
     scene: FogScene,
-) -> Vec<[f32; 4]> {
+) -> (App, Arc<Buffer>) {
     let mut app = App::new();
     app.add_resource(ShaderVariantCache::new(shaders.clone()));
     acacia_gpu::GpuPlugin::insert_device(&mut app, gpu.clone());
@@ -351,10 +354,15 @@ fn render(
         ..RenderOutputDescriptor::default()
     }));
     app.add_exclusive_system(Phase::Render, render_fog_view);
+    (app, pixels)
+}
 
+/// Runs one frame of `app` and returns the resolved `hdr` pixels its probe
+/// read, row by row from the top.
+fn run_frame(gpu: &GpuDevice, app: &mut App, pixels: &Buffer) -> Vec<[f32; 4]> {
     app.run_frame(FrameExecution::RenderOnly);
     gpu.poll_wait().unwrap();
-    let bytes = pollster::block_on(gpu.read_buffer(&pixels, 0..PIXEL_BYTES, None)).unwrap();
+    let bytes = pollster::block_on(gpu.read_buffer(pixels, 0..PIXEL_BYTES, None)).unwrap();
     bytes
         .as_chunks::<16>()
         .0
@@ -366,6 +374,18 @@ fn render(
             })
         })
         .collect()
+}
+
+/// Renders one frame of `scene` at `sample_count` samples per pixel and
+/// returns the resolved `hdr` pixels, row by row from the top.
+fn render(
+    gpu: &GpuDevice,
+    shaders: &Arc<ShaderLibrary>,
+    sample_count: u32,
+    scene: FogScene,
+) -> Vec<[f32; 4]> {
+    let (mut app, pixels) = fog_app(gpu, shaders, sample_count, scene);
+    run_frame(gpu, &mut app, &pixels)
 }
 
 /// What a pixel shows of a surface of `color` at `view_depth` through
@@ -399,36 +419,46 @@ fn shader_library(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
     Arc::new(build_shader_library(&registries, &[shader_backend(gpu)]).unwrap())
 }
 
+/// A surface at 4 m on the left half of the view and at 30 m on the right,
+/// in fog the sun lights evenly.
+const SUNLIT_SCENE: FogScene = FogScene {
+    color: Vec3::new(1.0, 0.25, 0.0),
+    left_depth: 4.0,
+    right_depth: 30.0,
+    light: SUN,
+};
+
+/// Asserts that every pixel shows its half of [`SUNLIT_SCENE`] through the
+/// fog, naming the frame by `frame`.
+fn assert_sunlit(pixels: &[[f32; 4]], frame: &str) {
+    let scene = SUNLIT_SCENE;
+    for (index, pixel) in pixels.iter().enumerate() {
+        let (x, y) = (index as u32 % SIZE, index as u32 / SIZE);
+        let depth = if x < SIZE / 2 {
+            scene.left_depth
+        } else {
+            scene.right_depth
+        };
+        for (channel, &shown) in pixel.iter().enumerate().take(3) {
+            let expected = sunlit_fog(scene.color[channel], depth, x, y);
+            assert!(
+                (shown - expected).abs() <= 0.03 * expected + 0.005,
+                "{frame}, channel {channel} of pixel ({x}, {y}) at {depth} m shows \
+                 {shown}, not {expected}"
+            );
+        }
+    }
+}
+
 #[test]
 fn fog_dims_and_lights_each_pixel_by_the_depth_it_sees() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
     let shaders = shader_library(&gpu);
-    let scene = FogScene {
-        color: Vec3::new(1.0, 0.25, 0.0),
-        left_depth: 4.0,
-        right_depth: 30.0,
-        light: SUN,
-    };
     for sample_count in [1, 4] {
-        let pixels = render(&gpu, &shaders, sample_count, scene);
-        for (index, pixel) in pixels.iter().enumerate() {
-            let (x, y) = (index as u32 % SIZE, index as u32 / SIZE);
-            let depth = if x < SIZE / 2 {
-                scene.left_depth
-            } else {
-                scene.right_depth
-            };
-            for (channel, &shown) in pixel.iter().enumerate().take(3) {
-                let expected = sunlit_fog(scene.color[channel], depth, x, y);
-                assert!(
-                    (shown - expected).abs() <= 0.03 * expected + 0.005,
-                    "at {sample_count}x, channel {channel} of pixel ({x}, {y}) at {depth} m \
-                     shows {shown}, not {expected}"
-                );
-            }
-        }
+        let pixels = render(&gpu, &shaders, sample_count, SUNLIT_SCENE);
+        assert_sunlit(&pixels, &format!("at {sample_count}x"));
     }
 }
 
