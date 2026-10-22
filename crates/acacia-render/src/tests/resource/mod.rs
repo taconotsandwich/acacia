@@ -48,7 +48,8 @@ fn virtual_resource_desc_texture() {
     let desc = VirtualResourceDesc::Texture {
         format: TextureFormat::Rgba8Unorm,
         sizing: ResourceSizing::ViewportRelative(1.0),
-        array_layers: 1,
+        dimension: acacia_gpu::TextureDimension::D2,
+        depth_or_array_layers: 1,
     };
     match &desc {
         VirtualResourceDesc::Texture { format, .. } => {

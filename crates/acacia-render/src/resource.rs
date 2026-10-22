@@ -1,4 +1,4 @@
-use acacia_gpu::{BufferUsages, TextureFormat, TextureHandle};
+use acacia_gpu::{BufferUsages, TextureDimension, TextureFormat, TextureHandle};
 
 /// Index into `RenderGraph::resources`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -19,10 +19,9 @@ pub enum VirtualResourceDesc {
     Texture {
         format: TextureFormat,
         sizing: ResourceSizing,
-        /// Number of array layers. `1` for an ordinary 2D texture; `> 1` for an
-        /// array target (`depth_or_array_layers` on the physical texture, whose
-        /// default view is `D2Array`). Used by multiview passes.
-        array_layers: u32,
+        dimension: TextureDimension,
+        /// Array layers for `D2`, or the depth of a `D3` texture.
+        depth_or_array_layers: u32,
     },
     Buffer {
         usage: BufferUsages,

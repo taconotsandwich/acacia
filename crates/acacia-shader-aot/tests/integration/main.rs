@@ -19,3 +19,5 @@ mod vfx_particles;
 mod vfx_particles_2d;
 
 mod capture_outputs;
+
+mod graph_volumes;

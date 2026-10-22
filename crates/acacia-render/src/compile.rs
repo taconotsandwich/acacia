@@ -219,7 +219,8 @@ impl RenderGraph {
                 VirtualResourceDesc::Texture {
                     format,
                     sizing,
-                    array_layers,
+                    dimension,
+                    depth_or_array_layers,
                 } => {
                     0u8.hash(&mut hasher);
                     format!("{format:?}").hash(&mut hasher);
@@ -234,7 +235,8 @@ impl RenderGraph {
                             height.hash(&mut hasher);
                         }
                     }
-                    array_layers.hash(&mut hasher);
+                    dimension.hash(&mut hasher);
+                    depth_or_array_layers.hash(&mut hasher);
                 }
                 VirtualResourceDesc::Buffer { usage, size } => {
                     1u8.hash(&mut hasher);
@@ -536,3 +538,7 @@ fn compute_resource_lifetimes(
 #[cfg(test)]
 #[path = "tests/compile/mod.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/compile/volumes.rs"]
+mod volume_tests;

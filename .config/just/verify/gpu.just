@@ -482,3 +482,11 @@ gpu-kept-passes:
 [env("LP_NUM_THREADS", "0")]
 gpu-capture-outputs:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- capture_outputs::
+
+[group("gpu"), group("general")]
+[metadata("id=gpu.graph-volumes", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-graph-volumes:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- graph_volumes::

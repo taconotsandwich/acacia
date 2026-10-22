@@ -1,5 +1,5 @@
 use acacia_ecs::World;
-use acacia_gpu::{BufferUsages, Color, Extent3d, TextureFormat};
+use acacia_gpu::{BufferUsages, Color, Extent3d, TextureDimension, TextureFormat};
 
 use crate::context::{ComputePassContext, RenderPassContext, RenderResources};
 use crate::error::RenderGraphError;
@@ -47,10 +47,38 @@ impl<'g> PassBuilder<'g> {
         self.write_color_impl(name, format, ResourceSizing::Fixed { width, height });
     }
 
+    /// Declare a volume texture written by a compute pass.
+    pub fn write_volume(
+        &mut self,
+        name: &str,
+        format: TextureFormat,
+        sizing: ResourceSizing,
+        depth: u32,
+    ) {
+        assert!(
+            matches!(
+                self.graph.passes[self.pass_id.0 as usize].kind,
+                PassKind::Compute
+            ),
+            "volume textures are compute outputs"
+        );
+        assert!(depth > 0, "volume depth must be positive");
+        let resource =
+            self.get_or_create_texture(name, format, sizing, TextureDimension::D3, depth);
+        self.graph.passes[self.pass_id.0 as usize]
+            .color_outputs
+            .push(resource);
+    }
+
     /// Declare a depth attachment output at viewport resolution.
     pub fn write_depth(&mut self, name: &str, format: TextureFormat) {
-        let res_id =
-            self.get_or_create_texture(name, format, ResourceSizing::ViewportRelative(1.0), 1);
+        let res_id = self.get_or_create_texture(
+            name,
+            format,
+            ResourceSizing::ViewportRelative(1.0),
+            TextureDimension::D2,
+            1,
+        );
         self.graph.passes[self.pass_id.0 as usize].depth_output = Some(res_id);
     }
 
@@ -75,6 +103,7 @@ impl<'g> PassBuilder<'g> {
                 width: layer_resolution,
                 height: layer_resolution,
             },
+            TextureDimension::D2,
             layer_count,
         );
         self.graph.passes[self.pass_id.0 as usize].depth_output = Some(res_id);
@@ -116,6 +145,7 @@ impl<'g> PassBuilder<'g> {
                 width: layer_resolution,
                 height: layer_resolution,
             },
+            TextureDimension::D2,
             total_layers,
         );
         self.graph.passes[self.pass_id.0 as usize].depth_output = Some(res_id);
@@ -133,6 +163,7 @@ impl<'g> PassBuilder<'g> {
                 width: region.width,
                 height: region.height,
             },
+            TextureDimension::D2,
             1,
         );
         let pass = &mut self.graph.passes[self.pass_id.0 as usize];
@@ -432,7 +463,7 @@ impl<'g> PassBuilder<'g> {
         format: TextureFormat,
         sizing: ResourceSizing,
     ) -> VirtualResourceId {
-        let res_id = self.get_or_create_texture(name, format, sizing, 1);
+        let res_id = self.get_or_create_texture(name, format, sizing, TextureDimension::D2, 1);
         self.graph.passes[self.pass_id.0 as usize]
             .color_outputs
             .push(res_id);
@@ -446,9 +477,20 @@ impl<'g> PassBuilder<'g> {
         name: &str,
         format: TextureFormat,
         sizing: ResourceSizing,
-        array_layers: u32,
+        dimension: TextureDimension,
+        depth_or_array_layers: u32,
     ) -> VirtualResourceId {
         if let Some(&res_id) = self.graph.resource_names.get(name) {
+            if let VirtualResourceDesc::Texture {
+                dimension: existing,
+                ..
+            } = &self.graph.resources[res_id.0 as usize].desc
+            {
+                assert_eq!(
+                    *existing, dimension,
+                    "a graph texture keeps its dimensionality across writers"
+                );
+            }
             // Resource already exists; create ordering dependency on previous writer
             if self.graph.resources[res_id.0 as usize].writer.is_some() {
                 self.graph.passes[self.pass_id.0 as usize]
@@ -466,7 +508,8 @@ impl<'g> PassBuilder<'g> {
                 VirtualResourceDesc::Texture {
                     format,
                     sizing,
-                    array_layers,
+                    dimension,
+                    depth_or_array_layers,
                 },
             );
             self.graph.resources[res_id.0 as usize].writer = Some(self.pass_id);

@@ -47,7 +47,8 @@ impl ResourceAllocations {
                 VirtualResourceDesc::Texture {
                     format,
                     sizing,
-                    array_layers,
+                    dimension,
+                    depth_or_array_layers,
                 } => {
                     let (width, height) = resolve_size(sizing, graph);
                     let usage = accumulate_texture_usage(graph, compiled, res_id);
@@ -59,13 +60,13 @@ impl ResourceAllocations {
                             size: Extent3d {
                                 width,
                                 height,
-                                depth_or_array_layers: *array_layers,
+                                depth_or_array_layers: *depth_or_array_layers,
                             },
                             format: *format,
                             usage,
                             mip_level_count: 1,
                             sample_count: 1,
-                            dimension: TextureDimension::D2,
+                            dimension: *dimension,
                         },
                     );
                     let attachment = if needs_msaa_attachment(graph, res_id) {
@@ -102,13 +103,13 @@ impl ResourceAllocations {
                                 size: Extent3d {
                                     width,
                                     height,
-                                    depth_or_array_layers: *array_layers,
+                                    depth_or_array_layers: *depth_or_array_layers,
                                 },
                                 format: *format,
                                 usage,
                                 mip_level_count: 1,
                                 sample_count: graph.sample_count(),
-                                dimension: TextureDimension::D2,
+                                dimension: *dimension,
                             },
                             memory,
                         ))
@@ -254,6 +255,15 @@ fn needs_msaa_attachment(graph: &RenderGraph, res_id: VirtualResourceId) -> bool
     }
 
     let resource = &graph.resources[res_id.0 as usize];
+    if matches!(
+        resource.desc,
+        VirtualResourceDesc::Texture {
+            dimension: TextureDimension::D3,
+            ..
+        }
+    ) {
+        return false;
+    }
     let Some(&depth_id) = graph.resource_names.get("depth") else {
         return false;
     };
