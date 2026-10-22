@@ -43,7 +43,6 @@ typedef struct acacia_collider_props2_d acacia_collider_props2_d;
 typedef struct acacia_circle_collider2_d acacia_circle_collider2_d;
 typedef struct acacia_box_collider2_d acacia_box_collider2_d;
 typedef struct acacia_capsule_collider2_d acacia_capsule_collider2_d;
-typedef struct acacia_edge_collider2_d acacia_edge_collider2_d;
 typedef struct acacia_ffi_atmosphere acacia_ffi_atmosphere;
 typedef struct acacia_ffi_sky_cubemap acacia_ffi_sky_cubemap;
 typedef struct acacia_ffi_volumetric_clouds acacia_ffi_volumetric_clouds;
@@ -893,11 +892,6 @@ struct acacia_box_collider2_d {
     acacia_vec2 half_extents;
 };
 
-struct acacia_edge_collider2_d {
-    acacia_vec2 a;
-    acacia_vec2 b;
-};
-
 struct acacia_ffi_volumetric_clouds {
     float bottom_altitude;
     float thickness;
@@ -1689,8 +1683,9 @@ acacia_status_code acacia_capsule_collider_2d_set(acacia_entity entity, const ac
 acacia_status_code acacia_polygon_collider_2d_set(acacia_entity entity, const float* vertices_ptr, int32_t vertex_count);
 acacia_status_code acacia_polygon_collider_2d_get_vertex_count(acacia_entity entity, int32_t* out_count);
 int32_t acacia_polygon_collider_2d_get_vertices(acacia_entity entity, float* out_buf, int32_t max_vertex_count);
-acacia_status_code acacia_edge_collider_2d_get(acacia_entity entity, acacia_edge_collider2_d* out);
-acacia_status_code acacia_edge_collider_2d_set(acacia_entity entity, const acacia_edge_collider2_d* data);
+acacia_status_code acacia_edge_collider_2d_set_points(acacia_entity entity, const float* points_ptr, int32_t point_count);
+acacia_status_code acacia_edge_collider_2d_get_point_count(acacia_entity entity, int32_t* out_count);
+int32_t acacia_edge_collider_2d_get_points(acacia_entity entity, float* out_buf, int32_t max_point_count);
 acacia_status_code acacia_component_exists(acacia_entity entity, uint32_t kind);
 acacia_status_code acacia_component_first(acacia_entity entity, uint32_t category, uint32_t* out_kind);
 acacia_status_code acacia_component_count(acacia_entity entity, uint32_t category, uint32_t* out_count);
@@ -2252,6 +2247,7 @@ acacia_status_code acacia_terrain_write_heights(acacia_entity entity, uint32_t x
 acacia_status_code acacia_terrain_read_heights(acacia_entity entity, uint32_t x, uint32_t y, uint32_t region_x, uint32_t region_y, uint32_t region_w, uint32_t region_h, float* out_heights_ptr, uint32_t out_heights_len);
 acacia_status_code acacia_terrain_release_tile(acacia_entity entity, uint32_t x, uint32_t y);
 acacia_status_code acacia_terrain_get_tile_state(acacia_entity entity, uint32_t x, uint32_t y, uint32_t* out_state);
+acacia_status_code acacia_physics_2d_test_world_register_components(void);
 acacia_status_code acacia_texture2d_create(uint32_t width, uint32_t height, uint8_t format, uint64_t* out_handle);
 acacia_status_code acacia_texture2d_destroy(uint64_t handle);
 acacia_status_code acacia_texture2d_set_pixel(uint64_t handle, int32_t x, int32_t y, float r, float g, float b, float a);

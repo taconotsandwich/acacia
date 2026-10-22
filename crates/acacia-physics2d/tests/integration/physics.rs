@@ -32,6 +32,8 @@ use acacia_scripting_core::script_commands::{
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiVec2, StatusCode};
 use glam::Vec2;
 
+mod edge;
+
 fn setup_world() -> World {
     let mut world = World::new();
     world.register_component::<Rigidbody2D>("Rigidbody2D");

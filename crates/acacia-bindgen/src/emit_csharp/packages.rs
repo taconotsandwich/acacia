@@ -244,7 +244,6 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
         | "FfiCircleCollider2D"
         | "FfiBoxCollider2D"
         | "FfiCapsuleCollider2D"
-        | "FfiEdgeCollider2D"
         | "JointType2D"
         | "FfiJoint2D"
         | "FfiPhysicsQuery2D"

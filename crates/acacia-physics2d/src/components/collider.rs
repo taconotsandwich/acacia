@@ -14,12 +14,16 @@ use super::material::PhysicsMaterial2D;
 /// * `Capsule { half_height, radius }` — capsule whose axis is the local
 ///   **Y** axis (`SharedShape::capsule_y` semantics in rapier2d 0.32). The
 ///   total length is `2 * half_height + 2 * radius`.
-/// * `Polygon { vertices }` — **convex** polygon. Vertices must be supplied
-///   in counter-clockwise order and form a convex polyline; non-convex input
-///   is rejected by rapier (the shape build returns `None` and the collider
-///   is skipped with a `tracing::warn!`). Concave decomposition is out of
-///   scope for slice B.
-/// * `Edge { a, b }` — infinitely thin line segment between two points.
+/// * `Polygon { vertices }` — simple convex or concave polygon in either
+///   winding. Concave outlines are decomposed into convex parts. Outlines
+///   with fewer than three vertices, non-finite coordinates, self-intersections
+///   or no area are skipped by rapier with a `tracing::warn!`.
+/// * `Edge { points }` — infinitely thin open polyline through `points`, one
+///   segment between each consecutive pair. It needs at least
+///   [`Collider2D::EDGE_MIN_POINTS`] finite points (see
+///   [`Collider2D::is_valid_edge`]); anything else is refused by the FFI and
+///   skipped by the rapier layer with a `tracing::warn!`. Repeat the first
+///   point at the end to close the outline.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Component)]
 #[serde(tag = "shape", rename_all = "snake_case")]
 #[component(enableable)]
@@ -28,10 +32,13 @@ pub enum Collider2D {
     Box { half_extents: Vec2 },
     Capsule { half_height: f32, radius: f32 },
     Polygon { vertices: Vec<Vec2> },
-    Edge { a: Vec2, b: Vec2 },
+    Edge { points: Vec<Vec2> },
 }
 
 impl Collider2D {
+    /// Fewest points an `Edge` polyline needs: one segment.
+    pub const EDGE_MIN_POINTS: usize = 2;
+
     pub fn circle(radius: f32) -> Self {
         Self::Circle { radius }
     }
@@ -47,15 +54,22 @@ impl Collider2D {
             radius,
         }
     }
-    /// Construct a convex polygon collider. Caller must supply vertices in
-    /// counter-clockwise order and ensure the shape is convex; non-convex
-    /// input is rejected at the rapier layer and the collider is skipped.
+    /// Construct a simple convex or concave polygon collider in either winding.
+    /// Invalid outlines are skipped at the rapier layer with a warning.
     pub fn polygon(vertices: Vec<Vec2>) -> Self {
         Self::Polygon { vertices }
     }
-    /// Construct an edge (line segment) collider between two endpoints.
-    pub fn edge(a: Vec2, b: Vec2) -> Self {
-        Self::Edge { a, b }
+    /// Construct an edge collider: an open polyline through `points`. See
+    /// [`Collider2D::is_valid_edge`] for what the backend accepts.
+    pub fn edge(points: Vec<Vec2>) -> Self {
+        Self::Edge { points }
+    }
+
+    /// Whether `points` form a usable edge polyline: at least
+    /// [`Collider2D::EDGE_MIN_POINTS`] points, every coordinate finite. The
+    /// FFI setter and the rapier backend both apply this rule.
+    pub fn is_valid_edge(points: &[Vec2]) -> bool {
+        points.len() >= Self::EDGE_MIN_POINTS && points.iter().all(|point| point.is_finite())
     }
 }
 

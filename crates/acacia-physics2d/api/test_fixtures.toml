@@ -1,0 +1,5 @@
+[[functions]]
+name = "acacia_physics_2d_test_world_register_components"
+returns = "StatusCode"
+params = []
+doc = "Register physics components in an installed native test world. Intended only for managed integration tests."

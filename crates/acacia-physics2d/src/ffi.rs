@@ -21,6 +21,7 @@ pub mod gravity;
 pub mod joints;
 pub mod queries;
 pub mod rigidbody;
+pub mod test_fixtures;
 pub mod types;
 
 use character::{
@@ -35,8 +36,9 @@ use colliders::{
     acacia_collider_props_2d_set,
 };
 use extended_colliders::{
-    acacia_capsule_collider_2d_get, acacia_capsule_collider_2d_set, acacia_edge_collider_2d_get,
-    acacia_edge_collider_2d_set, acacia_polygon_collider_2d_get_vertex_count,
+    acacia_capsule_collider_2d_get, acacia_capsule_collider_2d_set,
+    acacia_edge_collider_2d_get_point_count, acacia_edge_collider_2d_get_points,
+    acacia_edge_collider_2d_set_points, acacia_polygon_collider_2d_get_vertex_count,
     acacia_polygon_collider_2d_get_vertices, acacia_polygon_collider_2d_set,
 };
 use gravity::{acacia_physics_2d_get_gravity, acacia_physics_2d_set_gravity};
@@ -55,6 +57,7 @@ use rigidbody::{
     acacia_rigidbody2d_set_angular_velocity, acacia_rigidbody2d_set_linear_velocity,
     acacia_rigidbody2d_wake_up,
 };
+use test_fixtures::acacia_physics_2d_test_world_register_components;
 
 acacia_scripting_core::domain_ffi_exports! {
     domain: "physics2d",
@@ -75,8 +78,9 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_collider_2d_get_type,
         acacia_collider_props_2d_get,
         acacia_collider_props_2d_set,
-        acacia_edge_collider_2d_get,
-        acacia_edge_collider_2d_set,
+        acacia_edge_collider_2d_get_point_count,
+        acacia_edge_collider_2d_get_points,
+        acacia_edge_collider_2d_set_points,
         acacia_joint_2d_get,
         acacia_joint_2d_remove,
         acacia_joint_2d_set,
@@ -89,6 +93,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_physics_2d_set_gravity,
         acacia_physics_2d_shapecast_box,
         acacia_physics_2d_shapecast_circle,
+        acacia_physics_2d_test_world_register_components,
         acacia_polygon_collider_2d_get_vertex_count,
         acacia_polygon_collider_2d_get_vertices,
         acacia_polygon_collider_2d_set,

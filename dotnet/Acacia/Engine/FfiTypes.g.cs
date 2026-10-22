@@ -365,15 +365,6 @@ internal struct FfiCapsuleCollider2D
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiEdgeCollider2D
-{
-    public Vec2 A;
-    public Vec2 B;
-}
-
-#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiAtmosphere

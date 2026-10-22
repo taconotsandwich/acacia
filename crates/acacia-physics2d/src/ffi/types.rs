@@ -108,13 +108,6 @@ pub struct FfiCapsuleCollider2D {
     pub radius: f32,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiEdgeCollider2D {
-    pub a: FfiVec2,
-    pub b: FfiVec2,
-}
-
 /// 2D physics query descriptor. Layout matches generated `FfiPhysicsQuery2DFfi`
 /// (size 16, alignment 8) — `hit_backfaces` is omitted because rapier2d does
 /// not expose it. V1 names both padding bytes `reserved0` and `reserved1`.

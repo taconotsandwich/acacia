@@ -7,3 +7,4 @@ use std::sync::Arc;
 include!("tests.rs");
 
 mod classification;
+mod polygons;

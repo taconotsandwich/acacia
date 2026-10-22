@@ -622,9 +622,11 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_decal_set();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_edge_collider_2d_get();
+        fn acacia_edge_collider_2d_get_point_count();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_edge_collider_2d_set();
+        fn acacia_edge_collider_2d_get_points();
+        #[cfg(feature = "acacia-physics2d")]
+        fn acacia_edge_collider_2d_set_points();
         fn acacia_entity_add_component();
         fn acacia_entity_add_instance();
         fn acacia_entity_create();
@@ -1328,6 +1330,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_physics_2d_shapecast_box();
         #[cfg(feature = "acacia-physics2d")]
         fn acacia_physics_2d_shapecast_circle();
+        #[cfg(feature = "acacia-physics2d")]
+        fn acacia_physics_2d_test_world_register_components();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_physics_boxcast();
         #[cfg(feature = "acacia-physics3d")]
@@ -2555,9 +2559,11 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_decal_set as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_edge_collider_2d_get as *const () as usize);
+    black_box(acacia_edge_collider_2d_get_point_count as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_edge_collider_2d_set as *const () as usize);
+    black_box(acacia_edge_collider_2d_get_points as *const () as usize);
+    #[cfg(feature = "acacia-physics2d")]
+    black_box(acacia_edge_collider_2d_set_points as *const () as usize);
     black_box(acacia_entity_add_component as *const () as usize);
     black_box(acacia_entity_add_instance as *const () as usize);
     black_box(acacia_entity_create as *const () as usize);
@@ -3261,6 +3267,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_physics_2d_shapecast_box as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_physics_2d_shapecast_circle as *const () as usize);
+    #[cfg(feature = "acacia-physics2d")]
+    black_box(acacia_physics_2d_test_world_register_components as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_physics_boxcast as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
