@@ -147,6 +147,10 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
         ) {
             continue;
         }
+        if set.name.starts_with("shadow_depth") {
+            assert_eq!(define_sets_of(set), as_sets(&[&[], &["STORAGE_INSTANCES"]]));
+            continue;
+        }
         assert_eq!(
             define_sets_of(set),
             as_sets(&[&[]]),

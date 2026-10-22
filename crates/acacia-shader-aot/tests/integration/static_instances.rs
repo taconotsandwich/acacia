@@ -377,3 +377,206 @@ fn transmissive_static_batches_are_skipped() {
     );
     assert_eq!(pixel(&pixels, 48), [0, 0, 0, 255]);
 }
+
+#[test]
+fn static_batch_casts_a_shadow() {
+    use acacia_render3d::{MeshFilter3D, MeshRenderer3D};
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut scene = Scene::new(&gpu);
+    scene.path(2);
+    scene
+        .app
+        .world
+        .get_component_mut::<Camera3D>(scene.camera)
+        .unwrap()
+        .projection = Projection::Perspective {
+        fov_y: 2.0 * 0.5_f32.atan(),
+        aspect: 1.0,
+        near: 0.1,
+        far: 20.0,
+    };
+    *scene
+        .app
+        .world
+        .get_component_mut::<GlobalTransform3D>(scene.camera)
+        .unwrap() = GlobalTransform3D {
+        position: Vec3::new(0.0, 6.0, 0.0),
+        rotation: Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)
+            * Quat::from_rotation_z(std::f32::consts::PI),
+        scale: Vec3::ONE,
+    };
+    let floor_material = MaterialId(AssetId::new());
+    scene
+        .app
+        .world
+        .resource_mut::<MaterialStore>()
+        .insert(floor_material, acacia_material::PbrMaterial::default());
+    scene
+        .app
+        .world
+        .register_component::<MeshFilter3D>("MeshFilter3D");
+    scene
+        .app
+        .world
+        .register_component::<MeshRenderer3D>("MeshRenderer3D");
+    let floor = scene.app.world.spawn();
+    scene.app.world.add_component(
+        floor,
+        MeshFilter3D {
+            mesh: scene.mesh.clone(),
+            lod_meshes: Vec::new(),
+        },
+    );
+    scene.app.world.add_component(
+        floor,
+        MeshRenderer3D {
+            material: floor_material,
+            casts_shadows: false,
+            ..Default::default()
+        },
+    );
+    scene.app.world.add_component(
+        floor,
+        GlobalTransform3D {
+            position: Vec3::new(0.0, -1.0, 0.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::new(6.0, 0.1, 6.0),
+        },
+    );
+    scene
+        .app
+        .world
+        .register_component::<acacia_light3d::DirectionalLight3D>("DirectionalLight3D");
+    let light = scene.app.world.spawn();
+    scene
+        .app
+        .world
+        .add_component(light, acacia_light3d::DirectionalLight3D::default());
+    scene.app.world.add_component(
+        light,
+        GlobalTransform3D {
+            position: Vec3::ZERO,
+            rotation: Quat::from_rotation_arc(Vec3::Z, Vec3::new(1.0, -1.0, 0.4).normalize()),
+            scale: Vec3::ONE,
+        },
+    );
+    let instances = [100.0, -2.0].map(|x| InstanceData {
+        model_matrix: Mat4::from_translation(Vec3::new(x, 0.0, 0.0)).to_cols_array_2d(),
+        entity_index: scene.owner.entity.index(),
+        ..InstanceData::zeroed()
+    });
+    let [unshadowed, shadowed] = [false, true].map(|casts_shadows| {
+        scene
+            .app
+            .world
+            .resource_mut::<StaticInstanceBatches>()
+            .insert(
+                scene.owner,
+                instances.to_vec(),
+                vec![StaticInstanceBatch {
+                    mesh: scene.mesh.clone(),
+                    material: scene.material,
+                    range: InstanceRange { first: 1, count: 1 },
+                    bounds: BoundingBox {
+                        min: [-2.5, -0.5, -0.5],
+                        max: [-1.5, 0.5, 0.5],
+                    },
+                    casts_shadows,
+                }],
+            );
+        scene.render(&gpu)
+    });
+    assert_colored_pixels(&unshadowed, &[16], 0);
+    assert_colored_pixels(&shadowed, &[16], 0);
+    let floor_pixel = pixel(&unshadowed, 80);
+    assert!(
+        floor_pixel[..3].iter().all(|channel| *channel > 64),
+        "the floor must be lit before comparing shadows: {floor_pixel:?}"
+    );
+    let static_casters = scene
+        .app
+        .world
+        .resource::<DrawLists>()
+        .unlit
+        .iter()
+        .filter(|cmd| {
+            cmd.casts_shadows
+                && cmd
+                    .material_passes
+                    .contains(acacia_material::MaterialPassMask::SHADOW)
+        })
+        .count();
+    assert_eq!(static_casters, 1);
+    scene
+        .app
+        .world
+        .resource_mut::<StaticInstanceBatches>()
+        .remove(scene.owner);
+    scene
+        .app
+        .world
+        .resource_mut::<acacia_material::GpuDrivenUnlitConfig>()
+        .enabled = false;
+    let ordinary = scene.app.world.spawn();
+    scene.app.world.add_component(
+        ordinary,
+        MeshFilter3D {
+            mesh: scene.mesh.clone(),
+            lod_meshes: Vec::new(),
+        },
+    );
+    scene.app.world.add_component(
+        ordinary,
+        MeshRenderer3D {
+            material: scene.material,
+            casts_shadows: true,
+            ..Default::default()
+        },
+    );
+    scene.app.world.add_component(
+        ordinary,
+        GlobalTransform3D {
+            position: Vec3::new(-2.0, 0.0, 0.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    let ordinary_shadowed = scene.render(&gpu);
+    let darker_floor_pixels = |image: &[u8]| {
+        unshadowed
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(image.as_chunks::<4>().0)
+            .filter(|(before, after)| {
+                before[..3].iter().all(|channel| *channel > 64)
+                    && u16::from(before[0]) > u16::from(after[0]) + 24
+            })
+            .count()
+    };
+    let ordinary_dark = darker_floor_pixels(&ordinary_shadowed);
+    assert!(
+        ordinary_dark > 8,
+        "ordinary casters must darken the lit floor: {ordinary_dark}"
+    );
+    let static_dark = darker_floor_pixels(&shadowed);
+    assert!(
+        static_dark > 8,
+        "static casters must darken floor pixels: {static_dark}"
+    );
+    let overlap = unshadowed
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(shadowed.as_chunks::<4>().0)
+        .zip(ordinary_shadowed.as_chunks::<4>().0)
+        .filter(|((before, batch), ordinary)| {
+            before[..3].iter().all(|channel| *channel > 64)
+                && u16::from(before[0]) > u16::from(batch[0]) + 24
+                && u16::from(before[0]) > u16::from(ordinary[0]) + 24
+        })
+        .count();
+    assert!(overlap * 10 >= static_dark * 9 && overlap * 10 >= ordinary_dark * 9, "static and ordinary casters at the same world transform must have the same shadow footprint");
+}

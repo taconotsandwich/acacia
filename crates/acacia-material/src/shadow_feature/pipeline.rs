@@ -1,7 +1,10 @@
 use super::*;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
-#[derive(Clone, Copy)]
+#[path = "depth_pipelines.rs"]
+mod depth_pipelines;
+use depth_pipelines::depth_pipelines;
+
 pub struct ShadowSamplingPaths {
     pub cascade_array: bool,
     pub point_cube_array: bool,
@@ -16,6 +19,10 @@ pub struct ShadowDepthPipelineRes {
     /// into the 2D `shadow_atlas` (used for the fallback path's cascades and for
     /// every local point/spot tile).
     pub pipeline: acacia_gpu::api::RenderPipeline,
+    pub(super) static_pipeline: acacia_gpu::api::RenderPipeline,
+    pub(super) static_cascade_pipeline: Option<acacia_gpu::api::RenderPipeline>,
+    pub(super) static_point_cube_pipeline: Option<acacia_gpu::api::RenderPipeline>,
+    pub(super) static_spot_pipeline: Option<acacia_gpu::api::RenderPipeline>,
     pub light_vp_bg_layout: acacia_gpu::api::BindGroupLayout,
     pub model_bg_layout: BindGroupLayoutHandle,
     pub shadow_uniform_buffer: BufferHandle,
@@ -108,45 +115,8 @@ impl ShadowDepthPipelineRes {
                 immediate_size: 0,
             })?;
 
-        let shader_package = crate::shader_package::fixed(shaders, "shadow_depth")?;
-        let shader_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-            label: Some("shadow_depth_shader"),
-            package: &shader_package,
-        })?;
-
-        let vertex_layout = SurfaceVertex::position_only_layout();
-
-        let pipeline = gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
-            label: Some("shadow_depth"),
-            layout: Some(&pipeline_layout),
-            vertex: acacia_gpu::api::VertexState {
-                module: &shader_module,
-                entry_point: Some("vs_main"),
-                buffers: std::slice::from_ref(&vertex_layout),
-                compilation_options: Default::default(),
-            },
-            fragment: None,
-            primitive: acacia_gpu::api::PrimitiveState {
-                topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
-                front_face: acacia_gpu::api::FrontFace::Ccw,
-                cull_mode: Some(acacia_gpu::api::Face::Front),
-                ..Default::default()
-            },
-            depth_stencil: Some(acacia_gpu::api::DepthStencilState {
-                format: acacia_gpu::api::TextureFormat::Depth32Float,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
-                stencil: acacia_gpu::api::StencilState::default(),
-                bias: acacia_gpu::api::DepthBiasState {
-                    constant: (config.depth_bias * 1000.0).round() as i32,
-                    slope_scale: config.slope_bias,
-                    clamp: 0.0,
-                },
-            }),
-            multisample: acacia_gpu::api::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        })?;
+        let [pipeline, static_pipeline] =
+            depth_pipelines(gpu, shaders, "shadow_depth", &pipeline_layout, config, None)?;
 
         let shadow_uniform_buffer = buffers.create(
             gpu,
@@ -195,62 +165,27 @@ impl ShadowDepthPipelineRes {
         // these `None`; the draw path falls back to the 2D-atlas tiling route
         // (`use_cascade_array`/`use_point_cube_array`/`use_spot_array` are all
         // driven by the same required view-count check).
-        let cascade_pipeline = if supports_multiview_views(gpu, cascade_count) {
-            let cascade_pipeline_layout =
-                gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                    label: Some("shadow_cascade_multiview_pipeline"),
-                    bind_group_layouts: &[Some(&cascade_vp_bg_layout), Some(model_layout)],
-                    immediate_size: 0,
-                })?;
-
-            let cascade_package = crate::shader_package::fixed(shaders, "shadow_depth_multiview")?;
-            let cascade_shader_module =
-                gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-                    label: Some("shadow_depth_multiview_shader"),
-                    package: &cascade_package,
-                })?;
-
-            // Plain MULTIVIEW (no SELECTIVE_MULTIVIEW) requires the full
-            // contiguous mask `(1 << cascade_count) - 1`; the pass enabling
-            // multiview must request the identical mask.
-            let multiview_mask = std::num::NonZeroU32::new((1u32 << cascade_count) - 1);
-
-            Some(
-                gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
-                    label: Some("shadow_depth_multiview"),
-                    layout: Some(&cascade_pipeline_layout),
-                    vertex: acacia_gpu::api::VertexState {
-                        module: &cascade_shader_module,
-                        entry_point: Some("vs_main"),
-                        buffers: std::slice::from_ref(&vertex_layout),
-                        compilation_options: Default::default(),
-                    },
-                    fragment: None,
-                    primitive: acacia_gpu::api::PrimitiveState {
-                        topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
-                        front_face: acacia_gpu::api::FrontFace::Ccw,
-                        cull_mode: Some(acacia_gpu::api::Face::Front),
-                        ..Default::default()
-                    },
-                    depth_stencil: Some(acacia_gpu::api::DepthStencilState {
-                        format: acacia_gpu::api::TextureFormat::Depth32Float,
-                        depth_write_enabled: Some(true),
-                        depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
-                        stencil: acacia_gpu::api::StencilState::default(),
-                        bias: acacia_gpu::api::DepthBiasState {
-                            constant: (config.depth_bias * 1000.0).round() as i32,
-                            slope_scale: config.slope_bias,
-                            clamp: 0.0,
-                        },
-                    }),
-                    multisample: acacia_gpu::api::MultisampleState::default(),
-                    multiview_mask,
-                    cache: None,
-                })?,
-            )
-        } else {
-            None
-        };
+        let (cascade_pipeline, static_cascade_pipeline) =
+            if supports_multiview_views(gpu, cascade_count) {
+                let layout =
+                    gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+                        label: Some("shadow_depth_multiview_pipeline"),
+                        bind_group_layouts: &[Some(&cascade_vp_bg_layout), Some(model_layout)],
+                        immediate_size: 0,
+                    })?;
+                let mask = std::num::NonZeroU32::new((1u32 << cascade_count) - 1);
+                let [normal, storage] = depth_pipelines(
+                    gpu,
+                    shaders,
+                    "shadow_depth_multiview",
+                    &layout,
+                    config,
+                    mask,
+                )?;
+                (Some(normal), Some(storage))
+            } else {
+                (None, None)
+            };
 
         // --- Multiview point-cube pipeline (one draw broadcast across the six
         // cube faces of a point light, indexed by `@builtin(view_index)`). ---
@@ -281,61 +216,27 @@ impl ShadowDepthPipelineRes {
         );
         let point_cube_resolution = point_cube_resolution(config);
 
-        let point_cube_pipeline = if supports_multiview_views(gpu, POINT_SHADOW_FACE_COUNT) {
-            let point_cube_pipeline_layout =
-                gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                    label: Some("shadow_point_cube_multiview_pipeline"),
-                    bind_group_layouts: &[Some(&point_cube_vp_bg_layout), Some(model_layout)],
-                    immediate_size: 0,
-                })?;
-
-            let cube_package =
-                crate::shader_package::fixed(shaders, "shadow_depth_cube_multiview")?;
-            let cube_shader_module =
-                gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-                    label: Some("shadow_depth_cube_multiview_shader"),
-                    package: &cube_package,
-                })?;
-
-            // Six views (cube faces); plain MULTIVIEW requires the full mask.
-            let multiview_mask = std::num::NonZeroU32::new((1u32 << POINT_SHADOW_FACE_COUNT) - 1);
-
-            Some(
-                gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
-                    label: Some("shadow_depth_cube_multiview"),
-                    layout: Some(&point_cube_pipeline_layout),
-                    vertex: acacia_gpu::api::VertexState {
-                        module: &cube_shader_module,
-                        entry_point: Some("vs_main"),
-                        buffers: std::slice::from_ref(&vertex_layout),
-                        compilation_options: Default::default(),
-                    },
-                    fragment: None,
-                    primitive: acacia_gpu::api::PrimitiveState {
-                        topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
-                        front_face: acacia_gpu::api::FrontFace::Ccw,
-                        cull_mode: Some(acacia_gpu::api::Face::Front),
-                        ..Default::default()
-                    },
-                    depth_stencil: Some(acacia_gpu::api::DepthStencilState {
-                        format: acacia_gpu::api::TextureFormat::Depth32Float,
-                        depth_write_enabled: Some(true),
-                        depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
-                        stencil: acacia_gpu::api::StencilState::default(),
-                        bias: acacia_gpu::api::DepthBiasState {
-                            constant: (config.depth_bias * 1000.0).round() as i32,
-                            slope_scale: config.slope_bias,
-                            clamp: 0.0,
-                        },
-                    }),
-                    multisample: acacia_gpu::api::MultisampleState::default(),
-                    multiview_mask,
-                    cache: None,
-                })?,
-            )
-        } else {
-            None
-        };
+        let (point_cube_pipeline, static_point_cube_pipeline) =
+            if supports_multiview_views(gpu, POINT_SHADOW_FACE_COUNT) {
+                let layout =
+                    gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+                        label: Some("shadow_depth_cube_multiview_pipeline"),
+                        bind_group_layouts: &[Some(&point_cube_vp_bg_layout), Some(model_layout)],
+                        immediate_size: 0,
+                    })?;
+                let mask = std::num::NonZeroU32::new((1u32 << POINT_SHADOW_FACE_COUNT) - 1);
+                let [normal, storage] = depth_pipelines(
+                    gpu,
+                    shaders,
+                    "shadow_depth_cube_multiview",
+                    &layout,
+                    config,
+                    mask,
+                )?;
+                (Some(normal), Some(storage))
+            } else {
+                (None, None)
+            };
 
         // --- Multiview spot pipeline (one draw broadcast across a window of spot
         // layers, indexed by `@builtin(view_index)`). ---
@@ -366,65 +267,33 @@ impl ShadowDepthPipelineRes {
         );
         let spot_array_resolution = spot_array_resolution(config);
 
-        let spot_pipeline = if supports_multiview_views(gpu, SPOT_MULTIVIEW_VIEWS) {
-            let spot_pipeline_layout =
-                gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                    label: Some("shadow_spot_multiview_pipeline"),
-                    bind_group_layouts: &[Some(&spot_vp_bg_layout), Some(model_layout)],
-                    immediate_size: 0,
-                })?;
-
-            let spot_package =
-                crate::shader_package::fixed(shaders, "shadow_depth_spot_multiview")?;
-            let spot_shader_module =
-                gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-                    label: Some("shadow_depth_spot_multiview_shader"),
-                    package: &spot_package,
-                })?;
-
-            // `SPOT_MULTIVIEW_VIEWS` views per window; plain MULTIVIEW requires the
-            // full contiguous mask.
-            let multiview_mask = std::num::NonZeroU32::new((1u32 << SPOT_MULTIVIEW_VIEWS) - 1);
-
-            Some(
-                gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
-                    label: Some("shadow_depth_spot_multiview"),
-                    layout: Some(&spot_pipeline_layout),
-                    vertex: acacia_gpu::api::VertexState {
-                        module: &spot_shader_module,
-                        entry_point: Some("vs_main"),
-                        buffers: std::slice::from_ref(&vertex_layout),
-                        compilation_options: Default::default(),
-                    },
-                    fragment: None,
-                    primitive: acacia_gpu::api::PrimitiveState {
-                        topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
-                        front_face: acacia_gpu::api::FrontFace::Ccw,
-                        cull_mode: Some(acacia_gpu::api::Face::Front),
-                        ..Default::default()
-                    },
-                    depth_stencil: Some(acacia_gpu::api::DepthStencilState {
-                        format: acacia_gpu::api::TextureFormat::Depth32Float,
-                        depth_write_enabled: Some(true),
-                        depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
-                        stencil: acacia_gpu::api::StencilState::default(),
-                        bias: acacia_gpu::api::DepthBiasState {
-                            constant: (config.depth_bias * 1000.0).round() as i32,
-                            slope_scale: config.slope_bias,
-                            clamp: 0.0,
-                        },
-                    }),
-                    multisample: acacia_gpu::api::MultisampleState::default(),
-                    multiview_mask,
-                    cache: None,
-                })?,
-            )
-        } else {
-            None
-        };
+        let (spot_pipeline, static_spot_pipeline) =
+            if supports_multiview_views(gpu, SPOT_MULTIVIEW_VIEWS) {
+                let layout =
+                    gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+                        label: Some("shadow_depth_spot_multiview_pipeline"),
+                        bind_group_layouts: &[Some(&spot_vp_bg_layout), Some(model_layout)],
+                        immediate_size: 0,
+                    })?;
+                let mask = std::num::NonZeroU32::new((1u32 << SPOT_MULTIVIEW_VIEWS) - 1);
+                let [normal, storage] = depth_pipelines(
+                    gpu,
+                    shaders,
+                    "shadow_depth_spot_multiview",
+                    &layout,
+                    config,
+                    mask,
+                )?;
+                (Some(normal), Some(storage))
+            } else {
+                (None, None)
+            };
 
         Ok(Self {
-            prepared_frame: None,
+            static_pipeline,
+            static_cascade_pipeline,
+            static_point_cube_pipeline,
+            static_spot_pipeline,
             pipeline,
             light_vp_bg_layout,
             model_bg_layout,
