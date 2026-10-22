@@ -4,8 +4,6 @@ use acacia_gpu::{GpuDevice, GpuPlugin};
 use acacia_node::NodePlugin;
 #[cfg(test)]
 use acacia_render::RenderPipeline;
-#[cfg(feature = "editor-package-acacia-rendering")]
-use std::sync::Arc;
 
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use super::render2d;
@@ -38,12 +36,9 @@ pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_plugin(acacia_image::ImagePlugin);
     #[cfg(feature = "editor-package-acacia-rendering")]
-    app.add_plugin(acacia_shader::ShaderPlugin::new(Arc::new(
-        acacia_shader::ShaderLibrary::decode(include_bytes!(env!(
-            "ACACIA_EDITOR_SHADER_LIBRARY_PATH"
-        )))
-        .expect("editor shader library must be a valid baked artifact"),
-    )));
+    app.add_plugin(acacia_shader::ShaderPlugin::new(
+        crate::editor_shaders::editor_shader_library(),
+    ));
     render3d::add_plugins(&mut app);
     #[cfg(all(
         feature = "editor-package-acacia-animation3d",

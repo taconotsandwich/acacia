@@ -1,0 +1,32 @@
+{
+  "frames": 40,
+  "scenarios": {
+    "hierarchy": {
+      "style.match_attempts": 2478773,
+      "ui.children": 38,
+      "ui.layout": 39,
+      "ui.shape": 817,
+      "ui.structure": 38,
+      "ui.style": 8606
+    },
+    "idle": {},
+    "inspector": {
+      "style.match_attempts": 1483249,
+      "ui.children": 18,
+      "ui.layout": 81,
+      "ui.shape": 1868,
+      "ui.structure": 18,
+      "ui.style": 8217
+    },
+    "orbit": {},
+    "profiler": {
+      "style.match_attempts": 2121242,
+      "ui.children": 248,
+      "ui.layout": 2393,
+      "ui.layout_node": 372,
+      "ui.shape": 1992,
+      "ui.structure": 44,
+      "ui.style": 531
+    }
+  }
+}

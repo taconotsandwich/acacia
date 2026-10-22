@@ -2,25 +2,41 @@ use alloc::{boxed::Box, string::ToString};
 
 use crate::query::access::Access;
 use crate::system::function_system::System;
+use crate::world::World;
 
 use super::super::set::SystemSet;
 use super::{
-    AccessMode, ExclusiveSystem, ExecutionNode, ExecutionPlacement, Mutex, NodeRunner,
-    PhaseExecutor, ScheduleNodeKey, SystemEntry,
+    AccessMode, ExecutionNode, ExecutionPlacement, Mutex, NodeRunner, PhaseExecutor,
+    ScheduleNodeKey, SystemEntry,
 };
 
+/// Box an exclusive system under its type name, which its frame timing
+/// is recorded by.
+fn world_runner<F>(system: F) -> NodeRunner
+where
+    F: FnMut(&mut World) + Send + 'static,
+{
+    NodeRunner::World(core::any::type_name::<F>(), Box::new(system))
+}
+
 impl PhaseExecutor {
-    pub fn add_exclusive_system(&mut self, system: ExclusiveSystem) {
+    pub fn add_exclusive_system<F>(&mut self, system: F)
+    where
+        F: FnMut(&mut World) + Send + 'static,
+    {
         self.add_exclusive_system_to_set("", system);
     }
 
-    pub fn add_exclusive_system_to_set(&mut self, set_label: &str, system: ExclusiveSystem) {
+    pub fn add_exclusive_system_to_set<F>(&mut self, set_label: &str, system: F)
+    where
+        F: FnMut(&mut World) + Send + 'static,
+    {
         self.push_node(
             None,
             set_label,
             ExecutionPlacement::ScheduleThread,
             AccessMode::WorldExclusive,
-            NodeRunner::World(system),
+            world_runner(system),
         );
     }
 
@@ -51,18 +67,21 @@ impl PhaseExecutor {
         self.upsert_node(key, node)
     }
 
-    pub fn upsert_exclusive_system(
+    pub fn upsert_exclusive_system<F>(
         &mut self,
         key: ScheduleNodeKey,
         set_label: &str,
-        system: ExclusiveSystem,
-    ) -> bool {
+        system: F,
+    ) -> bool
+    where
+        F: FnMut(&mut World) + Send + 'static,
+    {
         let node = self.make_node(
             Some(key),
             set_label,
             ExecutionPlacement::ScheduleThread,
             AccessMode::WorldExclusive,
-            NodeRunner::World(system),
+            world_runner(system),
         );
         self.upsert_node(key, node)
     }

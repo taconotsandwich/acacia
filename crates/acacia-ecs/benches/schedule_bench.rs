@@ -62,9 +62,9 @@ fn add_serialized_declared_systems(executor: &mut PhaseExecutor, declared_system
 }
 
 fn add_world_barrier(executor: &mut PhaseExecutor) {
-    executor.add_exclusive_system(Box::new(|world: &mut World| {
+    executor.add_exclusive_system(|world: &mut World| {
         exercise_workload(&world.resource::<ScheduleWorkload>());
-    }));
+    });
 }
 
 fn initialized_executor(

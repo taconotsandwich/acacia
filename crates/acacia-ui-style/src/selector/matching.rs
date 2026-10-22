@@ -2,7 +2,7 @@ use super::canonical::*;
 use super::{DomAccess, PseudoClass, PseudoElement};
 use crate::pseudo::PseudoState;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 thread_local! {
     static MATCH_ATTEMPTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
@@ -22,13 +22,14 @@ impl CanonicalSelector {
         node: u32,
         pseudo: Option<PseudoElement>,
     ) -> bool {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-support"))]
         MATCH_ATTEMPTS.with(|attempts| attempts.set(attempts.get() + 1));
         self.pseudo == pseudo && self.matches_compound(dom, node, 0, None)
     }
 
-    #[cfg(test)]
-    pub(crate) fn take_match_attempts() -> usize {
+    /// Selector match attempts on this thread since the previous call.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn take_match_attempts() -> usize {
         MATCH_ATTEMPTS.with(|attempts| attempts.replace(0))
     }
 

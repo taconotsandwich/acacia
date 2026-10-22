@@ -31,6 +31,7 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-editor-host/src/tests/presented_game_view/shared_frames.rs",
     "crates/acacia-editor-host/src/tests/viewport/world_loading/canonical_fragment_tests/mod.rs",
     "crates/acacia-editor-host/src/tests/viewport_world/app/mod.rs",
+    "crates/acacia-editor-app/assets/scripts/rust/examples/editor_perf/tests.rs",
     "crates/acacia-editor-app/src/tests/surfaces/texture_publication.rs",
     "crates/acacia-editor-app/tests/integration/main.rs",
     "crates/acacia-editor-app/tests/integration/photometric_exposure.rs",
@@ -177,6 +178,7 @@ const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-editor-host/src/tests/presented_game_view/shared_frames.rs", &["gpu.host-viewport-model"]),
     ("crates/acacia-editor-host/src/tests/viewport/world_loading/canonical_fragment_tests/mod.rs", &["gpu.host-viewport-model"]),
     ("crates/acacia-editor-host/src/tests/viewport_world/app/mod.rs", &["gpu.host-viewport-model"]),
+    ("crates/acacia-editor-app/assets/scripts/rust/examples/editor_perf/tests.rs", &["gpu.editor-perf"]),
     ("crates/acacia-editor-app/src/tests/surfaces/texture_publication.rs", &["gpu.shell-viewport-model"]),
     ("crates/acacia-editor-app/tests/integration/main.rs", &["gpu.shell-viewport-model"]),
     ("crates/acacia-editor-app/tests/integration/photometric_exposure.rs", &["gpu.shell-viewport-model"]),
@@ -377,10 +379,8 @@ fn every_discovered_gpu_source_has_one_required_step() {
             .iter()
             .find(|step| step.id == *id)
             .unwrap_or_else(|| panic!("{source} maps to missing GPU step {id}"));
-        let package = source
-            .split('/')
-            .nth(1)
-            .expect("GPU source paths begin with crates/<package>");
+        let package = owning_package(&gpu_workspace_root(), source);
+        let package = package.as_str();
         let test = tests
             .get(id)
             .filter(|test| test.package == package)
@@ -500,6 +500,20 @@ fn integration_test_part(source: &str) -> Option<BinaryPart<'_>> {
     Some(BinaryPart::Module(
         module.strip_suffix(".rs").unwrap_or(module),
     ))
+}
+
+/// The package whose manifest is the nearest above `source`, which a
+/// source nested in another package's folder belongs to.
+fn owning_package(root: &std::path::Path, source: &str) -> String {
+    root.join(source)
+        .ancestors()
+        .skip(1)
+        .find_map(|dir| {
+            let manifest = std::fs::read_to_string(dir.join("Cargo.toml")).ok()?;
+            let manifest = manifest.parse::<toml::Table>().ok()?;
+            Some(manifest.get("package")?.get("name")?.as_str()?.to_owned())
+        })
+        .unwrap_or_else(|| panic!("{source} lies in no Cargo package"))
 }
 
 fn gpu_workspace_root() -> std::path::PathBuf {

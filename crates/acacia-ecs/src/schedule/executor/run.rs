@@ -91,13 +91,13 @@ pub(super) fn run_world_node<const PROFILED: bool>(
 ) {
     debug_assert_eq!(node.access_mode, AccessMode::WorldExclusive);
     let mut runner = lock_runner(node);
-    let NodeRunner::World(system) = &mut *runner else {
+    let NodeRunner::World(name, system) = &mut *runner else {
         unreachable!("world execution kind must contain a world callback");
     };
     let start = PROFILED.then(Stopwatch::start);
     system(world);
     if let Some(start) = start {
-        timings.push(("WorldExclusive".to_string(), start.elapsed_us()));
+        timings.push((name.to_string(), start.elapsed_us()));
     }
 }
 

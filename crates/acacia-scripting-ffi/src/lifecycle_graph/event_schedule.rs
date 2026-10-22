@@ -76,14 +76,14 @@ pub(super) fn run_serial_lifecycle_control_graph(
 ) -> bool {
     let mut controls = Some(controls);
     let mut executor = PhaseExecutor::new();
-    executor.add_exclusive_system(Box::new(move |world| {
+    executor.add_exclusive_system(move |world| {
         let controls = controls
             .take()
             .expect("managed teardown graph node ran more than once");
         with_dispatch_scope(world, |world| {
             dispatch_controls_unflushed(world, &controls);
         });
-    }));
+    });
     let result = catch_unwind(AssertUnwindSafe(|| {
         executor.initialize(world);
         executor.run(world);
@@ -173,10 +173,9 @@ fn build_executor(desired: Vec<DesiredEventNode>) -> PhaseExecutor {
             ),
             ManagedLifecycleAccessMode::WorldExclusive => {
                 let id = node.id;
-                executor.add_exclusive_system_to_set(
-                    &label,
-                    Box::new(move |world| run_fallback_event(world, id)),
-                );
+                executor.add_exclusive_system_to_set(&label, move |world| {
+                    run_fallback_event(world, id)
+                });
             }
         }
     }

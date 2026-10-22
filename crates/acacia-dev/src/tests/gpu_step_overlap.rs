@@ -7,7 +7,7 @@ fn no_gpu_source_test_runs_in_two_steps() {
         .expect("workspace Cargo target inventory");
     let packages = GPU_PROBE_TEST_SOURCE_INVENTORY
         .iter()
-        .filter_map(|source| source.split('/').nth(1))
+        .map(|source| owning_package(&root, source))
         .collect::<std::collections::BTreeSet<_>>();
     // The cargo test steps of those packages that this host runs.
     let steps = crate::step_catalog::live_catalog_steps()
@@ -19,7 +19,7 @@ fn no_gpu_source_test_runs_in_two_steps() {
                         .cargo
                         .packages
                         .iter()
-                        .any(|package| packages.contains(package))
+                        .any(|package| packages.contains(*package))
                 })
                 && gpu_hosts::gate_holds(step.host.as_deref())
         })

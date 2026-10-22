@@ -273,12 +273,21 @@ pub fn service_fixture_in(
     session: acacia_editor::session::EditorSession,
     dock: acacia_editor::dock::controller::DockState,
 ) -> (App, SessionThread, acacia_core::Entity) {
+    fixture_from(service_thread(session, dock))
+}
+
+/// A session thread over live services for `session` whose dock is `dock`,
+/// as the shell starts it.
+pub fn service_thread(
+    session: acacia_editor::session::EditorSession,
+    dock: acacia_editor::dock::controller::DockState,
+) -> SessionThread {
     use acacia_editor_host::{
         editor_services::{EditorServiceInputs, EditorServices},
         render_coordinator::VisibleRenderers,
         viewport_contract::ViewportRenderer,
     };
-    let thread = SessionThread::spawn_services(move || {
+    SessionThread::spawn_services(move || {
         let (_, logs) = acacia_console::LogCollector::channel();
         EditorServices::new(EditorServiceInputs {
             session: std::rc::Rc::new(std::cell::RefCell::new(session)),
@@ -293,8 +302,7 @@ pub fn service_fixture_in(
             logs,
         })
     })
-    .unwrap();
-    fixture_from(thread)
+    .unwrap()
 }
 
 /// Take this test's turn at the managed editor session. The process holds one
@@ -307,6 +315,17 @@ pub fn managed_session_turn() -> std::sync::MutexGuard<'static, ()> {
 }
 
 pub fn fixture_from(thread: SessionThread) -> (App, SessionThread, acacia_core::Entity) {
+    fixture_with(thread, |app| {
+        app.add_plugin(UiPlugin);
+    })
+}
+
+/// [`fixture_from`] with the UI plugins `install_ui` adds in place of the
+/// headless [`UiPlugin`], such as a renderer drawing the shell offscreen.
+pub fn fixture_with(
+    thread: SessionThread,
+    install_ui: impl FnOnce(&mut App),
+) -> (App, SessionThread, acacia_core::Entity) {
     acacia_runtime::retain_managed_pinvoke_exports();
     let loaded = load_document(include_str!("../../assets/ui/editor.html"));
     let id = acacia_core::AssetId::new();
@@ -324,7 +343,7 @@ pub fn fixture_from(thread: SessionThread) -> (App, SessionThread, acacia_core::
     // The app's clock, which only the frames move: one refresh each.
     app.add_resource(Time::new());
     app.world.register_event::<acacia_loader::AssetEvent>();
-    app.add_plugin(UiPlugin);
+    install_ui(&mut app);
     app.add_exclusive_system(acacia_ecs::Phase::EarlyUpdate, receive_session_presentation);
     acacia_editor_ui::managed_windows::install(&mut app);
     let primary = WindowState {

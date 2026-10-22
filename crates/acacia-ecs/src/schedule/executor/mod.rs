@@ -88,7 +88,9 @@ enum AccessMode {
 
 enum NodeRunner {
     Native(SystemEntry),
-    World(ExclusiveSystem),
+    /// A world-exclusive callback and the type name its frame timing is
+    /// recorded under, as a function system's is.
+    World(&'static str, ExclusiveSystem),
 }
 
 /// Take a node's runner for the duration of one run, flush or initialize.

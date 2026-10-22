@@ -581,3 +581,12 @@ gpu-rhi-ash-library:
 gpu-video-vulkan-decode:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-video-vulkan --lib --tests -- --nocapture
 
+# editor UI frame cost harness on an offscreen target
+[group("gpu"), group("unix-desktop")]
+[metadata("id=gpu.editor-perf", "timeout=1200", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+[env("RUST_TEST_THREADS", "1")]
+gpu-editor-perf:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-editor-ui --test editor_perf
