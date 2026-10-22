@@ -164,7 +164,7 @@ internal static class EditorRoutes
     internal const string DIAGNOSTICS_EDITOR_CONSOLE_SET_CLEAR_ON_PLAY = "Acacia.Editor.Diagnostics.EditorConsole.SetClearOnPlay";
     internal const string DIAGNOSTICS_EDITOR_CONSOLE_EXECUTE = "Acacia.Editor.Diagnostics.EditorConsole.Execute";
     internal const string DIAGNOSTICS_EDITOR_CONSOLE_GET_COMMANDS = "Acacia.Editor.Diagnostics.EditorConsole.GetCommands";
-    internal const string AUTHORING_GRAPH_CREATE_SHADER_GRAPH = "Acacia.Editor.Authoring.Graph.CreateShaderGraph";
+    internal const string AUTHORING_GRAPH_CREATE_FROM_TEMPLATE = "Acacia.Editor.Authoring.Graph.CreateFromTemplate";
     internal const string AUTHORING_GRAPH_OPEN = "Acacia.Editor.Authoring.Graph.Open";
     internal const string AUTHORING_GRAPH_RELOAD = "Acacia.Editor.Authoring.Graph.Reload";
     internal const string AUTHORING_GRAPH_CLOSE = "Acacia.Editor.Authoring.Graph.Close";

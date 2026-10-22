@@ -3,18 +3,19 @@ const TRANSACTION_NOTE: &str = "Authored changes are validated and committed thr
 route_group! {
     pub enum GraphRoute;
     pub static ROUTES;
-    AUTHORING_GRAPH_CREATE_SHADER_GRAPH => CreateShaderGraph {
-        api: "Acacia.Editor.Authoring.Graph.CreateShaderGraph",
+    AUTHORING_GRAPH_CREATE_FROM_TEMPLATE => CreateFromTemplate {
+        api: "Acacia.Editor.Authoring.Graph.CreateFromTemplate",
         kind: CommandValue,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Graph(GraphRoute::CreateShaderGraph)),
-        description: "Create, import, select, and open an authored Shader Graph asset.",
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Graph(GraphRoute::CreateFromTemplate)),
+        description: "Create, import, select, and open an authored Graph asset from a template a graph domain's editor declares.",
         arguments: [
+            ("template", "string", true, "Descriptor key of the template, such as acacia.shader.template.unlit."),
             ("name", "string", true, "Asset name created under assets/graphs."),
         ],
         result: "object: { assetId, snapshot }",
-        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-graph"), crate::routes::RouteRequirement::EnginePackage("acacia-rendering")],
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-graph")],
         refresh: [crate::routes::RefreshTarget::Assets, crate::routes::RefreshTarget::Graph, crate::routes::RefreshTarget::Inspector, crate::routes::RefreshTarget::History],
-        notes: ["The created file is authored Graph source, never a runtime asset."],
+        notes: ["The created file is authored Graph source, never a runtime asset.", "Templates come from the editors of the project's enabled packages and its own editor code."],
     }
     AUTHORING_GRAPH_OPEN => Open {
         api: "Acacia.Editor.Authoring.Graph.Open",
@@ -83,7 +84,7 @@ route_group! {
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Graph(GraphRoute::CreateNode)),
         description: "Create one node using a kind supplied by the open Graph domain.",
         arguments: [
-            ("kind", "string", true, "Domain node kind key or supported palette alias."),
+            ("kind", "string", true, "Node kind key: one the graph domain's schema declares, or for a domain no editor declares, any descriptor key."),
             ("position", "[f64;2]", true, "Graph-space position."),
         ],
         result: "Graph edit outcome object",

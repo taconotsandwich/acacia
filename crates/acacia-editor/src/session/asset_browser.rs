@@ -11,7 +11,8 @@ pub enum AssetCreation<'a> {
     Material,
     PrimitiveMesh(&'a str),
     SelectedNode,
-    ShaderGraph,
+    /// A Graph from the template with this descriptor key.
+    Graph(&'a str),
     UiDocument,
     AnimationClip,
     Timeline,
@@ -33,6 +34,23 @@ impl EditorSession {
     pub fn create_and_select_asset(&mut self, request: AssetCreation<'_>) -> EditorCommandResult {
         let snapshot = self.snapshot();
         let node_name = node_asset_stem(&snapshot.selected_node_name);
+        #[cfg(feature = "editor-package-acacia-graph")]
+        let graph_base = match request {
+            AssetCreation::Graph(template) => match self.graph_template(template) {
+                Some(template) => template.display_name.replace(' ', ""),
+                None => {
+                    return EditorCommandResult::failed(
+                        format!("No loaded graph editor declares the template '{template}'."),
+                        "assets",
+                        super::EditorCommandErrorKind::Validation,
+                        Vec::new(),
+                    );
+                }
+            },
+            _ => String::new(),
+        };
+        #[cfg(not(feature = "editor-package-acacia-graph"))]
+        let graph_base = String::new();
         let (folder, base) = match request {
             AssetCreation::Data(type_name) => ("data", type_name),
             AssetCreation::Script => ("scripts", "NewScript"),
@@ -48,7 +66,7 @@ impl EditorSession {
                 }
                 ("node-assets", node_name.as_str())
             }
-            AssetCreation::ShaderGraph => ("graphs", "ShaderGraph"),
+            AssetCreation::Graph(_) => ("graphs", graph_base.as_str()),
             AssetCreation::UiDocument => ("ui", "UIDocument"),
             AssetCreation::AnimationClip => ("animations", "AnimationClip"),
             AssetCreation::Timeline => ("timelines", "Timeline"),
@@ -61,7 +79,7 @@ impl EditorSession {
         let name = unique_asset_stem(&snapshot.assets, name_folder, base);
         let (result, asset_id) = match request {
             #[cfg(not(feature = "editor-package-acacia-graph"))]
-            AssetCreation::ShaderGraph => {
+            AssetCreation::Graph(_) => {
                 return EditorCommandResult::failed(
                     "This editor build does not include acacia-graph.",
                     "assets",
@@ -110,7 +128,7 @@ impl EditorSession {
                 (result, path.and_then(|path| self.asset_id_for_path(&path)))
             }
             #[cfg(feature = "editor-package-acacia-graph")]
-            AssetCreation::ShaderGraph => self.create_shader_graph(&name),
+            AssetCreation::Graph(template) => self.create_graph_from_template(template, &name),
             #[cfg(feature = "editor-package-acacia-ui")]
             AssetCreation::UiDocument => {
                 let (result, path) = self.create_ui_document(&name);

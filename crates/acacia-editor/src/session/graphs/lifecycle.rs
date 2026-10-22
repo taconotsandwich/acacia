@@ -11,16 +11,26 @@ impl EditorSession {
             .map(GraphEditorSession::snapshot)
     }
 
-    /// Domain-owned node palette for the open Graph. Unknown domains expose
-    /// kinds already present in the document until their package installs a
-    /// richer schema provider; the shell never hard-codes domain descriptors.
+    /// The node palette for the open Graph: the node kinds its domain's
+    /// schema declares. A domain no editor declares offers the kinds the
+    /// document already holds.
     pub fn graph_node_create_options(&self) -> Vec<GraphNodeCreateOption> {
         let Some(session) = self.graph.session.as_ref() else {
             return Vec::new();
         };
         let graph = session.source().graph();
-        if graph.domain.key.as_str() == "acacia.shader" {
-            return shader_graph_create_options();
+        if let Some(schema) = self.graph.schemas.get(&graph.domain.key) {
+            return schema
+                .nodes
+                .iter()
+                .map(|kind| {
+                    GraphNodeCreateOption::new(
+                        kind.reference.key.to_string(),
+                        kind.title.clone(),
+                        kind.category.clone(),
+                    )
+                })
+                .collect();
         }
         let mut options = BTreeMap::<String, GraphNodeCreateOption>::new();
         for node in &graph.nodes {
@@ -38,16 +48,13 @@ impl EditorSession {
 
     /// The selectable options for an enum-valued node property in the open Graph.
     ///
-    /// Pure read-only query: it collects the distinct `GraphValue::Enum` values
-    /// authored for `property` across every node in the open document (always
-    /// including the target node's current value, which is flagged `selected`),
-    /// sorted by descriptor key for a stable popover order. Like
-    /// `graph_node_create_options` this degrades to what the document already
-    /// carries when no domain schema provider is installed -- the shell never
-    /// hard-codes domain descriptors. Returns an empty vec when no graph is open,
-    /// the node or property id is invalid or unknown, or the property is not an
-    /// enum, so a bad id simply never opens the popover. Never commits,
-    /// transacts, or reprojects.
+    /// Pure read-only query: the choices the domain's schema declares for the
+    /// property, else the distinct `GraphValue::Enum` values authored for it
+    /// across the document. The target node's current value is always
+    /// included and flagged `selected`. Returns an empty vec when no graph is
+    /// open, the node or property id is invalid or unknown, or the property
+    /// is not an enum, so a bad id simply never opens the popover. Never
+    /// commits, transacts, or reprojects.
     pub fn graph_node_property_options(&self, node: &str, property: &str) -> Vec<GraphEnumOption> {
         let Ok(node_id) = node.parse::<NodeId>() else {
             return Vec::new();
@@ -59,12 +66,42 @@ impl EditorSession {
             return Vec::new();
         };
         let graph = session.source().graph();
-        let Some(GraphValue::Enum(current)) = graph
-            .node(node_id)
-            .and_then(|node| node.properties.get(&property_key))
-        else {
+        let Some(target) = graph.node(node_id) else {
             return Vec::new();
         };
+        let Some(GraphValue::Enum(current)) = target.properties.get(&property_key) else {
+            return Vec::new();
+        };
+        let declared = self
+            .graph
+            .schemas
+            .get(&graph.domain.key)
+            .and_then(|schema| schema.node_kind(&target.kind.key))
+            .and_then(|kind| {
+                kind.properties
+                    .iter()
+                    .find(|declared| declared.reference.key == property_key)
+            })
+            .filter(|declared| !declared.choices.is_empty());
+        if let Some(declared) = declared {
+            let mut options: Vec<_> = declared
+                .choices
+                .iter()
+                .map(|choice| GraphEnumOption {
+                    selected: &choice.value.key == current,
+                    label: choice.display_name.clone(),
+                    value: choice.value.key.to_string(),
+                })
+                .collect();
+            if !options.iter().any(|option| option.selected) {
+                options.push(GraphEnumOption {
+                    selected: true,
+                    label: descriptor_display_label(current.as_str()),
+                    value: current.to_string(),
+                });
+            }
+            return options;
+        }
         let mut values = BTreeSet::<DescriptorKey>::new();
         values.insert(current.clone());
         for node in &graph.nodes {
@@ -156,40 +193,53 @@ impl EditorSession {
         }
     }
 
-    #[cfg(feature = "editor-package-acacia-rendering")]
-    pub fn create_shader_graph(&mut self, name: &str) -> (EditorCommandResult, Option<String>) {
+    /// Create a Graph asset named `name` from the template `template` that a
+    /// domain's schema declares, then select and open it.
+    pub fn create_graph_from_template(
+        &mut self,
+        template: &str,
+        name: &str,
+    ) -> (EditorCommandResult, Option<String>) {
+        let Some(document) = self
+            .graph_template(template)
+            .map(|template| template.instantiate())
+        else {
+            return (
+                self.report_graph_error(
+                    "Graph create failed",
+                    GraphAuthoringError::InvalidEdit(format!(
+                        "no loaded graph editor declares the template '{template}'"
+                    )),
+                ),
+                None,
+            );
+        };
         let service = match self.project_import_service() {
             Ok(service) => service,
             Err(error) => {
                 return (
-                    self.report_project_error("Shader Graph create failed", "graph", error),
+                    self.report_project_error("Graph create failed", "graph", error),
                     None,
                 );
             }
         };
-        match project::create_shader_graph_asset(&service, &mut self.workspace.state, name) {
+        match project::create_graph_asset(&service, &mut self.workspace.state, name, document) {
             Ok((path, asset_id)) => {
                 let asset_id = asset_id.to_string();
                 self.workspace.state.select_asset(&asset_id);
                 match self.open_graph_session(&asset_id, false) {
                     Ok(()) => (
                         EditorCommandResult::succeeded(
-                            format!("Created Shader Graph asset {path}."),
+                            format!("Created Graph asset {path}."),
                             "graph",
                             GRAPH_REFRESH_HINTS.to_vec(),
                         ),
                         Some(asset_id),
                     ),
-                    Err(error) => (
-                        self.report_graph_error("Open Shader Graph failed", error),
-                        None,
-                    ),
+                    Err(error) => (self.report_graph_error("Open Graph failed", error), None),
                 }
             }
-            Err(error) => (
-                self.report_graph_error("Shader Graph create failed", error),
-                None,
-            ),
+            Err(error) => (self.report_graph_error("Graph create failed", error), None),
         }
     }
 
@@ -299,6 +349,7 @@ impl EditorSession {
             }
             _ => GraphEditorSession::new(id, source_path, source, import_state),
         });
+        self.refresh_graph_diagnostics();
         Ok(())
     }
 
@@ -324,33 +375,6 @@ impl EditorSession {
         self.workspace.state.report_error(&message, "graph");
         EditorCommandResult::failed(message, "graph", kind, GRAPH_REFRESH_HINTS.to_vec())
     }
-}
-
-#[cfg(feature = "editor-package-acacia-rendering")]
-fn shader_graph_create_options() -> Vec<GraphNodeCreateOption> {
-    [
-        ("constant-float", "Float", "Constants"),
-        ("constant-vec2", "Vector 2", "Constants"),
-        ("constant-vec3", "Vector 3", "Constants"),
-        ("constant-vec4", "Vector 4", "Constants"),
-        ("constant-color", "Color", "Constants"),
-        ("add", "Add", "Math"),
-        ("subtract", "Subtract", "Math"),
-        ("multiply", "Multiply", "Math"),
-        ("divide", "Divide", "Math"),
-        ("vertex-uv", "Vertex UV", "Input"),
-        ("sample-texture-2d", "Sample Texture 2D", "Texture"),
-        ("output-unlit", "Unlit Output", "Output"),
-        ("output-pbr", "PBR Output", "Output"),
-    ]
-    .into_iter()
-    .map(|(kind, label, category)| GraphNodeCreateOption::new(kind, label, category))
-    .collect()
-}
-
-#[cfg(not(feature = "editor-package-acacia-rendering"))]
-fn shader_graph_create_options() -> Vec<GraphNodeCreateOption> {
-    Vec::new()
 }
 
 fn descriptor_display_label(key: &str) -> String {

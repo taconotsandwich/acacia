@@ -107,6 +107,7 @@ impl EditorSession {
                 import_state.clone(),
             );
         }
+        self.refresh_graph_diagnostics();
         let outcome = GraphEditOutcome::from_command_outcomes(
             transaction_id,
             commit.revision_after,

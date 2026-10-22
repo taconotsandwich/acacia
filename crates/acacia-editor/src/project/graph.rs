@@ -18,7 +18,6 @@ use super::{
     ProjectImportOptions, asset_entries_from_store, begin_journaled_asset_write,
     committed_generation, import_project_file,
 };
-#[cfg(feature = "editor-package-acacia-rendering")]
 use super::{import_project_asset, normalize_asset_stem};
 
 pub(crate) struct GraphEditCommit {
@@ -162,11 +161,13 @@ fn rollback_graph_source(
     Ok(())
 }
 
-#[cfg(feature = "editor-package-acacia-rendering")]
-pub fn create_shader_graph_asset(
+/// Write `document` as the new Graph source `assets/graphs/<name>.acaciadata`
+/// and import it.
+pub fn create_graph_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
     name: &str,
+    document: GraphDocument,
 ) -> Result<(String, AssetId), GraphAuthoringError> {
     let project_dir = open_project_dir_from_state(state)?;
     let stem = normalize_asset_stem(name)?;
@@ -178,7 +179,7 @@ pub fn create_shader_graph_asset(
     if let Some(parent) = source_file.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let source = default_unlit_shader_graph()?;
+    let source = GraphSourceDocument::from_graph(document)?;
     write_project_file_atomically(&source_file, source.source_bytes())?;
     let asset_id = match import_project_asset(service, state, &relative_path, false) {
         Ok(asset_id) => asset_id,
@@ -187,88 +188,6 @@ pub fn create_shader_graph_asset(
             return Err(error.into());
         }
     };
-    state.report_info(format!("Created Shader Graph {stem}."), "graph");
+    state.report_info(format!("Created Graph {stem}."), "graph");
     Ok((relative_path, asset_id))
-}
-
-#[cfg(feature = "editor-package-acacia-rendering")]
-fn default_unlit_shader_graph() -> Result<GraphSourceDocument, acacia_graph::GraphSourceError> {
-    use acacia_graph::{
-        EdgeId, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphPort, GraphValue, NodeId,
-        PortCapacity, PortDirection, PortId, descriptor,
-    };
-    use acacia_shader::{
-        SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys, shader_graph_domain,
-    };
-
-    let descriptor = |key: &str| descriptor(key).expect("static Shader Graph key is valid");
-    let color_port = GraphPort {
-        id: PortId::new(),
-        definition: descriptor(Keys::PORT_CONSTANT_COLOR_VALUE),
-        direction: PortDirection::Output,
-        data_type: descriptor(Keys::TYPE_COLOR),
-        capacity: PortCapacity::Multi,
-        default_value: None,
-        order: 0,
-        extensions: Default::default(),
-    };
-    let mut color = GraphNode {
-        id: NodeId::new(),
-        kind: descriptor(Keys::NODE_CONSTANT_COLOR),
-        kind_version: 1,
-        position: [64.0, 96.0],
-        authored_size: None,
-        parent: None,
-        properties: Default::default(),
-        ports: vec![color_port.clone()],
-        extensions: Default::default(),
-    };
-    color.properties.insert(
-        descriptor(Keys::PROPERTY_VALUE).key,
-        GraphValue::Color([0.18, 0.48, 0.92, 1.0]),
-    );
-    let output_port = GraphPort {
-        id: PortId::new(),
-        definition: descriptor(Keys::PORT_UNLIT_COLOR),
-        direction: PortDirection::Input,
-        data_type: descriptor(Keys::TYPE_COLOR),
-        capacity: PortCapacity::Single,
-        default_value: None,
-        order: 0,
-        extensions: Default::default(),
-    };
-    let output = GraphNode {
-        id: NodeId::new(),
-        kind: descriptor(Keys::NODE_OUTPUT_UNLIT),
-        kind_version: 1,
-        position: [408.0, 96.0],
-        authored_size: None,
-        parent: None,
-        properties: Default::default(),
-        ports: vec![output_port.clone()],
-        extensions: Default::default(),
-    };
-    let edge = GraphEdge {
-        id: EdgeId::new(),
-        kind: descriptor(Keys::EDGE_VALUE),
-        from: GraphEndpoint {
-            node: color.id,
-            port: Some(color_port.id),
-        },
-        to: GraphEndpoint {
-            node: output.id,
-            port: Some(output_port.id),
-        },
-        order: None,
-        properties: Default::default(),
-        extensions: Default::default(),
-    };
-    let mut graph = GraphDocument::new(
-        GraphId::new(),
-        shader_graph_domain(),
-        SHADER_GRAPH_DOMAIN_VERSION,
-    );
-    graph.nodes = vec![color, output];
-    graph.edges = vec![edge];
-    GraphSourceDocument::from_graph(graph)
 }

@@ -188,11 +188,8 @@ use data_inspector::{DATA_HINT_GROUP, data_inspector_fields, data_kind_label};
 use data_types::{ANIMATION_CLIP_2D_DATA_TYPE, ANIMATION_CLIP_3D_DATA_TYPE, TIMELINE_DATA_TYPE};
 use data_types::{is_animation_clip_data_type, is_timeline_type};
 pub use error::EditorProjectError;
-#[cfg(all(
-    feature = "editor-package-acacia-graph",
-    feature = "editor-package-acacia-rendering"
-))]
-pub use graph::create_shader_graph_asset;
+#[cfg(feature = "editor-package-acacia-graph")]
+pub use graph::create_graph_asset;
 #[cfg(feature = "editor-package-acacia-graph")]
 pub(crate) use graph::{commit_graph_edit_journaled, open_graph_asset_source};
 pub use input_assets::{InputRenameTarget, rename_input_journaled};

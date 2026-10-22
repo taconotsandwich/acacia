@@ -278,6 +278,7 @@ acacia-play-child = { path = "../acacia-play-child", default-features = false }
 acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, features = ["host", "plugin"] }
 # A package editor crate the tests link, as the editor app links its packages'.
 acacia-package-editor-fixture = { path = "../acacia-package-editor-fixture" }
+acacia-graph-editor = { path = "../acacia-graph-editor" }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["authoring"] }
 # Tests author UI documents the way a project does: markup compiled to the
 # bytes an import writes.

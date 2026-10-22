@@ -15,3 +15,5 @@ mod clipboard;
 mod connections;
 #[path = "properties.rs"]
 mod properties;
+#[path = "schemas.rs"]
+mod schemas;

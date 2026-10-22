@@ -43,6 +43,7 @@ pub struct ExtensionInvocations {
     overlays: BTreeMap<String, Result<ExtensionProvider, String>>,
     settings_pages: BTreeMap<String, Result<ExtensionProvider, String>>,
     field_drawers: BTreeMap<String, Result<ExtensionProvider, String>>,
+    graph_schemas: BTreeMap<String, Result<ExtensionProvider, String>>,
 }
 
 /// Producer ownership belongs to the loaded session, not the declaration artifact.
@@ -95,6 +96,9 @@ impl LoadedEditorDeclarations {
                 Ok(provider),
             );
         }
+        for schema in &document.graph_schemas {
+            insert(&mut invocations.graph_schemas, &schema.domain, Ok(provider));
+        }
         Self {
             document,
             invocations,
@@ -143,6 +147,9 @@ impl LoadedEditorDeclarations {
         }
         for (id, provider) in other.invocations.tools {
             insert(&mut self.invocations.tools, &id, provider);
+        }
+        for (domain, provider) in other.invocations.graph_schemas {
+            insert(&mut self.invocations.graph_schemas, &domain, provider);
         }
         // The composed document keeps one entry per target; it came from
         // `other` exactly when `self` did not have it.
@@ -263,6 +270,17 @@ impl ExtensionInvocations {
             .iter()
             .filter(move |(_, provider)| runs(provider, executable))
             .map(|(component_type, _)| component_type.as_str())
+    }
+
+    /// The graph domains whose provider can run, with that provider.
+    pub fn graph_schemas<'a>(
+        &'a self,
+        executable: &'a [ExtensionProvider],
+    ) -> impl Iterator<Item = (&'a str, ExtensionProvider)> {
+        self.graph_schemas
+            .iter()
+            .filter(move |(_, provider)| runs(provider, executable))
+            .filter_map(|(domain, provider)| Some((domain.as_str(), *provider.as_ref().ok()?)))
     }
 
     pub fn field_drawers<'a>(

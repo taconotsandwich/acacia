@@ -961,6 +961,7 @@ dependencies = [
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-graph",
+ "acacia-graph-editor",
  "acacia-image",
  "acacia-import",
  "acacia-input",

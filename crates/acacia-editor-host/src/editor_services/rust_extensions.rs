@@ -226,6 +226,11 @@ impl EditorServices {
         }
         self.rust_editor.borrow_mut().take();
         self.linked_plugins.borrow_mut().clear();
+        // The schemas' hooks reach editors that no longer run.
+        #[cfg(feature = "editor-package-acacia-graph")]
+        if let Ok(mut session) = self.session.try_borrow_mut() {
+            session.replace_graph_schemas(Vec::new(), None);
+        }
     }
 
     pub(super) fn retire_rust_editor_for_reload(

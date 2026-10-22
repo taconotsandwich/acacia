@@ -1,0 +1,110 @@
+//! The graph domains the running Rust editors declare, installed into the
+//! session: each schema as data, and hooks that ask the declaring editor
+//! about connections and validation.
+
+use std::collections::BTreeMap;
+
+use acacia_editor::session::{EditorSession, GraphConnectionProposal, GraphSchemaHooks};
+use acacia_graph::{ConnectionDecision, GraphDiagnostic, GraphDocument, GraphSchema};
+use serde_json::{Value, json};
+
+use super::rust_editor::BoundRustEditor;
+use super::{ExtensionInvocations, ExtensionProvider, RustEditor};
+
+/// Read the schema of every domain the running `rust` editors declare and
+/// install them with hooks into those editors. Returns why any schema could
+/// not be read.
+pub(crate) fn install_graph_schemas(
+    session: &mut EditorSession,
+    invocations: &ExtensionInvocations,
+    rust: &[RustEditor],
+) -> Vec<String> {
+    let executable: Vec<_> = rust.iter().map(RustEditor::provider).collect();
+    let providers: BTreeMap<String, ExtensionProvider> = invocations
+        .graph_schemas(&executable)
+        .map(|(domain, provider)| (domain.to_owned(), provider))
+        .collect();
+    let mut schemas = Vec::new();
+    let mut failures = Vec::new();
+    let mut bound = BTreeMap::new();
+    for editor in rust {
+        let provider = editor.provider();
+        if !providers.values().any(|owner| *owner == provider) {
+            continue;
+        }
+        match read_schemas(editor) {
+            Ok((read, reported)) => {
+                schemas.extend(
+                    read.into_iter().filter(|schema| {
+                        providers.get(schema.domain.key.as_str()) == Some(&provider)
+                    }),
+                );
+                failures.extend(reported);
+                bound.insert(provider, BoundRustEditor::bind(editor));
+            }
+            Err(error) => failures.push(format!("The graph schemas are unavailable: {error}")),
+        }
+    }
+    let hooks = (!schemas.is_empty()).then(|| {
+        Box::new(ExtensionGraphSchemas {
+            providers,
+            rust: bound,
+        }) as Box<dyn GraphSchemaHooks + Send>
+    });
+    session.replace_graph_schemas(schemas, hooks);
+    failures
+}
+
+fn read_schemas(editor: &RustEditor) -> Result<(Vec<GraphSchema>, Vec<String>), String> {
+    let reply = editor.call("graphSchemas", Value::Null)?;
+    let schemas =
+        serde_json::from_value(reply["schemas"].clone()).map_err(|error| error.to_string())?;
+    let failures =
+        serde_json::from_value(reply["failures"].clone()).map_err(|error| error.to_string())?;
+    Ok((schemas, failures))
+}
+
+#[derive(Debug)]
+struct ExtensionGraphSchemas {
+    providers: BTreeMap<String, ExtensionProvider>,
+    rust: BTreeMap<ExtensionProvider, BoundRustEditor>,
+}
+
+impl ExtensionGraphSchemas {
+    fn editor(&self, domain: &str) -> Result<&BoundRustEditor, String> {
+        self.providers
+            .get(domain)
+            .and_then(|provider| self.rust.get(provider))
+            .ok_or_else(|| format!("No running editor declares the graph domain '{domain}'"))
+    }
+}
+
+impl GraphSchemaHooks for ExtensionGraphSchemas {
+    fn connections(
+        &self,
+        graph: &GraphDocument,
+        proposals: &[GraphConnectionProposal<'_>],
+    ) -> Result<Vec<ConnectionDecision>, String> {
+        let domain = graph.domain.key.as_str();
+        let proposals: Vec<_> = proposals
+            .iter()
+            .map(|proposal| json!({"output": proposal.output.port.id, "input": proposal.input.port.id}))
+            .collect();
+        let reply = self.editor(domain)?.call(
+            "graphConnections",
+            json!({"domain": domain, "graph": graph, "proposals": proposals}),
+        )?;
+        serde_json::from_value(reply).map_err(|error| error.to_string())
+    }
+
+    fn validate(
+        &self,
+        domain: &str,
+        graph: &GraphDocument,
+    ) -> Result<Vec<GraphDiagnostic>, String> {
+        let reply = self
+            .editor(domain)?
+            .call("graphValidate", json!({"domain": domain, "graph": graph}))?;
+        serde_json::from_value(reply).map_err(|error| error.to_string())
+    }
+}

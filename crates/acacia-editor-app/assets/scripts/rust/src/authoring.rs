@@ -97,12 +97,12 @@ pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), Strin
             "refresh" => return session.refresh_assets(),
             "reimport-stale" => return session.reimport_stale_assets(),
             "material" => AssetCreation::Material,
-            "shader-graph" => AssetCreation::ShaderGraph,
             "animation" => AssetCreation::AnimationClip,
             "timeline" => AssetCreation::Timeline,
             "ui-document" => AssetCreation::UiDocument,
             "script" => AssetCreation::Script,
             key if key.starts_with("data:") => AssetCreation::Data(&key[5..]),
+            key if key.starts_with("graph:") => AssetCreation::Graph(&key[6..]),
             key if key.starts_with("primitive:") => AssetCreation::PrimitiveMesh(&key[10..]),
             _ => {
                 return acacia_editor::session::EditorCommandResult::failed(

@@ -1,66 +1,88 @@
 use super::*;
+use acacia_graph::{ConnectionDecision, ConnectionEnd, DescriptorRef, GraphDocument};
+
+/// A connection the open Graph's domain allowed.
+struct GraphConnection {
+    output: GraphEndpoint,
+    input: GraphEndpoint,
+    /// The output's data type, which picks the edge kind.
+    data_type: DescriptorRef,
+    /// The input takes one edge, so this one replaces any it has.
+    replace: bool,
+}
 
 impl EditorSession {
     /// Drag targets reuse connection validation and exclude the source node.
     pub fn graph_ports_can_connect(&self, from: &str, to: &str) -> bool {
-        self.graph_connection_endpoints(from, to)
-            .is_ok_and(|(from, to, _)| from.node != to.node)
+        !self
+            .graph_connectable_ports(from, &[to.to_string()])
+            .is_empty()
     }
 
-    fn graph_connection_endpoints(
+    /// The `candidates` a wire from `from` may end on, asking the domain
+    /// about all of them at once.
+    pub fn graph_connectable_ports(&self, from: &str, candidates: &[String]) -> Vec<String> {
+        let Some(session) = self.graph.session.as_ref() else {
+            return Vec::new();
+        };
+        let graph = session.source().graph();
+        let ends: Vec<_> = candidates
+            .iter()
+            .filter_map(|to| {
+                let ends = oriented_ends(graph, from, to).ok()?;
+                (ends.0.node.id != ends.1.node.id).then_some((to, ends))
+            })
+            .collect();
+        let proposals: Vec<_> = ends
+            .iter()
+            .map(|(_, (output, input))| GraphConnectionProposal {
+                output: *output,
+                input: *input,
+            })
+            .collect();
+        self.graph
+            .schemas
+            .decide(graph, &proposals)
+            .into_iter()
+            .zip(&ends)
+            .filter(|(decision, _)| *decision == ConnectionDecision::Allowed)
+            .map(|(_, (to, _))| to.to_string())
+            .collect()
+    }
+
+    fn graph_connection(
         &self,
         from: &str,
         to: &str,
-    ) -> Result<(GraphEndpoint, GraphEndpoint, bool), GraphAuthoringError> {
-        let from = from
-            .parse::<PortId>()
-            .map_err(|_| GraphAuthoringError::InvalidElementId(from.into()))?;
-        let to = to
-            .parse::<PortId>()
-            .map_err(|_| GraphAuthoringError::InvalidElementId(to.into()))?;
+    ) -> Result<GraphConnection, GraphAuthoringError> {
         let session = self
             .graph
             .session
             .as_ref()
             .ok_or(GraphAuthoringError::NoOpenGraph)?;
         let graph = session.source().graph();
-        let (from_node, from_port) = graph
-            .port(from)
-            .ok_or_else(|| GraphAuthoringError::InvalidElementId(from.to_string()))?;
-        let (to_node, to_port) = graph
-            .port(to)
-            .ok_or_else(|| GraphAuthoringError::InvalidElementId(to.to_string()))?;
-        let (output_node, output_port, input_node, input_port) =
-            match (from_port.direction, to_port.direction) {
-                (PortDirection::Output, PortDirection::Input) => {
-                    (from_node, from_port, to_node, to_port)
-                }
-                (PortDirection::Input, PortDirection::Output) => {
-                    (to_node, to_port, from_node, from_port)
-                }
-                _ => {
-                    return Err(GraphAuthoringError::InvalidEdit(
-                        "a connection requires one input and one output port".into(),
-                    ));
-                }
-            };
-        if output_port.data_type != input_port.data_type {
-            return Err(GraphAuthoringError::InvalidEdit(format!(
-                "port types '{}' and '{}' are not compatible",
-                output_port.data_type.key, input_port.data_type.key
-            )));
+        let (output, input) = oriented_ends(graph, from, to)?;
+        let proposal = GraphConnectionProposal { output, input };
+        match self.graph.schemas.decide(graph, &[proposal]).pop() {
+            Some(ConnectionDecision::Allowed) => Ok(GraphConnection {
+                output: GraphEndpoint {
+                    node: output.node.id,
+                    port: Some(output.port.id),
+                },
+                input: GraphEndpoint {
+                    node: input.node.id,
+                    port: Some(input.port.id),
+                },
+                data_type: output.port.data_type.clone(),
+                replace: input.port.capacity == PortCapacity::Single,
+            }),
+            Some(ConnectionDecision::Rejected { message, .. }) => {
+                Err(GraphAuthoringError::InvalidEdit(message))
+            }
+            None => Err(GraphAuthoringError::InvalidEdit(
+                "the connection was not decided".into(),
+            )),
         }
-        Ok((
-            GraphEndpoint {
-                node: output_node.id,
-                port: Some(output_port.id),
-            },
-            GraphEndpoint {
-                node: input_node.id,
-                port: Some(input_port.id),
-            },
-            input_port.capacity == PortCapacity::Single,
-        ))
     }
 
     pub fn connect_graph_ports(
@@ -68,7 +90,7 @@ impl EditorSession {
         from: &str,
         to: &str,
     ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
-        let (from, to, replace) = match self.graph_connection_endpoints(from, to) {
+        let connection = match self.graph_connection(from, to) {
             Ok(connection) => connection,
             Err(error) => {
                 return (
@@ -77,40 +99,62 @@ impl EditorSession {
                 );
             }
         };
-        let graph = self
-            .graph
-            .session
-            .as_ref()
-            .expect("validated open graph")
-            .source()
-            .graph();
-        let edge_kind = graph
-            .edges
-            .first()
-            .map(|edge| edge.kind.clone())
-            .unwrap_or_else(|| {
-                let key = if graph.domain.key.as_str() == "acacia.shader" {
-                    "acacia.shader.edge.value".to_string()
-                } else {
-                    format!("{}.edge.value", graph.domain.key)
-                };
-                descriptor(&key).expect("derived Graph edge descriptor is valid")
-            });
+        let edge_kind = match self.graph_edge_kind(&connection.data_type) {
+            Ok(edge_kind) => edge_kind,
+            Err(error) => {
+                return (
+                    self.report_graph_error("Graph connection failed", error),
+                    None,
+                );
+            }
+        };
         let edge = GraphEdge {
             id: EdgeId::new(),
             kind: edge_kind,
-            from,
-            to,
+            from: connection.output,
+            to: connection.input,
             order: None,
             properties: Default::default(),
             extensions: Default::default(),
         };
-        let command = if replace {
+        let command = if connection.replace {
             GraphCommand::ReplaceConnection { edge }
         } else {
             GraphCommand::Connect { edge }
         };
         self.apply_graph_commands("Connect Graph ports", vec![command])
+    }
+
+    /// The edge kind the domain's schema names for ports of `data_type`. A
+    /// domain no editor declares reuses the kind its edges have, else
+    /// `<domain>.edge.value`.
+    fn graph_edge_kind(
+        &self,
+        data_type: &DescriptorRef,
+    ) -> Result<DescriptorRef, GraphAuthoringError> {
+        let graph = self
+            .graph
+            .session
+            .as_ref()
+            .ok_or(GraphAuthoringError::NoOpenGraph)?
+            .source()
+            .graph();
+        if let Some(schema) = self.graph.schemas.get(&graph.domain.key) {
+            return schema
+                .edge_kind_for(data_type)
+                .map(|edge| edge.reference.clone())
+                .ok_or_else(|| {
+                    GraphAuthoringError::InvalidEdit(format!(
+                        "the '{}' graph domain has no edge kind for '{}'",
+                        graph.domain.key, data_type.key
+                    ))
+                });
+        }
+        Ok(match graph.edges.first() {
+            Some(edge) => edge.kind.clone(),
+            None => descriptor(&format!("{}.edge.value", graph.domain.key))
+                .expect("derived Graph edge descriptor is valid"),
+        })
     }
 
     pub fn disconnect_graph_edge(
@@ -248,5 +292,31 @@ impl EditorSession {
             );
         }
         self.apply_graph_commands("Disconnect Graph port edges", commands)
+    }
+}
+
+/// The ports `from` and `to` name, as an output and an input: the shape every
+/// connection has before its domain decides on it.
+fn oriented_ends<'a>(
+    graph: &'a GraphDocument,
+    from: &str,
+    to: &str,
+) -> Result<(ConnectionEnd<'a>, ConnectionEnd<'a>), GraphAuthoringError> {
+    let end = |id: &str| {
+        let port = id
+            .parse::<PortId>()
+            .map_err(|_| GraphAuthoringError::InvalidElementId(id.into()))?;
+        graph
+            .port(port)
+            .map(|(node, port)| ConnectionEnd { node, port })
+            .ok_or_else(|| GraphAuthoringError::InvalidElementId(port.to_string()))
+    };
+    let (from, to) = (end(from)?, end(to)?);
+    match (from.port.direction, to.port.direction) {
+        (PortDirection::Output, PortDirection::Input) => Ok((from, to)),
+        (PortDirection::Input, PortDirection::Output) => Ok((to, from)),
+        _ => Err(GraphAuthoringError::InvalidEdit(
+            "a connection requires one input and one output port".into(),
+        )),
     }
 }

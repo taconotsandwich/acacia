@@ -1,8 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_api_desc::DescriptorKey;
-#[cfg(feature = "editor-package-acacia-rendering")]
-use acacia_graph::GraphPort;
 use acacia_graph::{
     CoalesceKey, EdgeId, GraphCommand, GraphEdge, GraphElementId, GraphEndpoint, GraphNode,
     GraphTransaction, GraphTransactionError, GraphValue, NodeId, PortCapacity, PortDirection,
@@ -27,6 +25,8 @@ mod editing;
 mod lifecycle;
 #[path = "graphs/nodes.rs"]
 mod nodes;
+#[path = "graphs/schemas.rs"]
+mod schemas;
 #[path = "graphs/view.rs"]
 mod view;
 
@@ -37,10 +37,13 @@ const GRAPH_REFRESH_HINTS: &[EditorRefreshHint] = &[
     EditorRefreshHint::History,
 ];
 
+pub use schemas::{GraphConnectionProposal, GraphSchemaHooks};
+
 #[derive(Debug, Default)]
 pub(super) struct GraphDomain {
     session: Option<GraphEditorSession>,
     clipboard: Option<acacia_graph::GraphFragment>,
+    schemas: schemas::GraphSchemas,
 }
 
 #[cfg(test)]

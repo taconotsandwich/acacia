@@ -3631,8 +3631,13 @@ expression: value
       ]
     },
     {
-      "api": "Acacia.Editor.Authoring.Graph.CreateShaderGraph",
+      "api": "Acacia.Editor.Authoring.Graph.CreateFromTemplate",
       "arguments": [
+        {
+          "name": "template",
+          "required": true,
+          "type": "string"
+        },
         {
           "name": "name",
           "required": true,
@@ -3647,8 +3652,7 @@ expression: value
         "history"
       ],
       "requirements": [
-        "acacia-graph",
-        "acacia-rendering"
+        "acacia-graph"
       ],
       "result": "object: { assetId, snapshot }",
       "surfaces": [

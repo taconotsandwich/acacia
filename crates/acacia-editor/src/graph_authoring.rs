@@ -166,6 +166,14 @@ impl GraphNodeCreateOption {
     }
 }
 
+/// A document a new Graph asset can start as, from a domain's schema.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct GraphTemplateOption {
+    /// The template's descriptor key.
+    pub key: String,
+    pub label: String,
+}
+
 /// One selectable option for an enum-valued node property, returned by the pure
 /// `graph_node_property_options` query. `value` is the option's full descriptor
 /// key (the exact text the by-text property setter commits); `label` is its short
@@ -251,6 +259,9 @@ pub(crate) struct GraphEditorSession {
     revision: u64,
     view: GraphViewState,
     diagnostics: Vec<GraphDiagnostic>,
+    /// What the domain's editor reported for the current source, beyond the
+    /// core rules.
+    domain_diagnostics: Vec<GraphDiagnostic>,
     import_state: GraphImportState,
 }
 
@@ -271,6 +282,7 @@ impl GraphEditorSession {
             revision: 0,
             view: GraphViewState::default(),
             diagnostics,
+            domain_diagnostics: Vec::new(),
             import_state,
         }
     }
@@ -318,10 +330,20 @@ impl GraphEditorSession {
         self.diagnostics = acacia_graph::validate_core(source.graph())
             .into_iter()
             .collect();
+        self.domain_diagnostics.clear();
         self.source_path = source_path;
         self.source = source;
         self.revision = revision;
         self.import_state = import_state;
+    }
+
+    /// Replace what the domain's editor reports for the current source. One
+    /// it reports that the core rules already do is shown once.
+    pub(crate) fn set_domain_diagnostics(&mut self, diagnostics: Vec<GraphDiagnostic>) {
+        self.domain_diagnostics = diagnostics
+            .into_iter()
+            .filter(|diagnostic| !self.diagnostics.contains(diagnostic))
+            .collect();
     }
 
     pub(crate) fn snapshot(&self) -> GraphEditorSnapshot {
@@ -332,7 +354,12 @@ impl GraphEditorSession {
             revision: self.revision,
             document: self.source.graph().clone(),
             view: self.view.clone(),
-            diagnostics: self.diagnostics.clone(),
+            diagnostics: self
+                .diagnostics
+                .iter()
+                .chain(&self.domain_diagnostics)
+                .cloned()
+                .collect(),
             import_state: self.import_state.clone(),
         }
     }

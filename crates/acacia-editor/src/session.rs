@@ -93,6 +93,8 @@ pub use world_actions::WorldAssetTarget;
 use extensions::ExtensionDomain;
 #[cfg(feature = "editor-package-acacia-graph")]
 use graphs::GraphDomain;
+#[cfg(feature = "editor-package-acacia-graph")]
+pub use graphs::{GraphConnectionProposal, GraphSchemaHooks};
 use jobs::JobDomain;
 pub use jobs::{
     EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobSnapshot,

@@ -29,6 +29,7 @@ impl EditorSession {
         {
             snapshot.graph_editor = self.graph_snapshot();
             snapshot.graph_node_create_options = self.graph_node_create_options();
+            snapshot.graph_templates = self.graph_templates();
         }
     }
 
