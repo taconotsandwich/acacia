@@ -1,4 +1,18 @@
+#[cfg(feature = "acacia-animation2d")]
+use super::animation_clips::AnimationClip2DDocument;
+#[cfg(feature = "acacia-animation3d")]
+use super::animation_clips::quat_from_array;
+use super::materials::{
+    MATERIAL_INSTANCE_ACTION, MATERIAL_INSTANCE_TYPE_NAME, MATERIAL_SHADER_ACTION,
+    MATERIAL_SHADER_TYPE_NAME,
+};
+#[cfg(feature = "acacia-tilemap3d")]
+use super::tiledata3d::TILE_DATA_3D_TYPE_NAME;
+use super::tilesets3d::{TILESET_3D_ACTION, TILESET_3D_TYPE_NAME};
 use super::*;
+use acacia_core::AssetId;
+use std::fs;
+use std::path::Path;
 
 mod authored_values;
 mod shape_profile;

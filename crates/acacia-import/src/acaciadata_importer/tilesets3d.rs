@@ -2,13 +2,50 @@
 //! tile's collision mesh and its preview are import dependencies, and the
 //! baked asset names each of them by id.
 
-use super::materials::{is_nil_reference, required_reference, resolve_import_reference};
-use super::*;
+use acacia_asset::{
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
+};
 
+use super::materials::{is_nil_reference, required_reference, resolve_import_reference};
+use super::registry::{TypedDataImporter, import_analysis};
+use super::source::AcaciaDataSource;
+use super::typed;
+
+pub(super) const TILESET_3D_TYPE_NAME: &str = "acacia.tilemap.tileset3d";
+pub(super) const TILESET_3D_ACTION: &str = "resolved-mesh-material-and-preview-references";
 const TILE_REFERENCE_FIELDS: [&str; 2] = ["preview", "collision_mesh"];
 const PART_REFERENCE_FIELDS: [&str; 2] = ["mesh", "material"];
 
-pub(super) fn tileset3d_references(
+pub(super) struct Tileset3DImporter;
+
+impl TypedDataImporter for Tileset3DImporter {
+    fn type_name(&self) -> &'static str {
+        TILESET_3D_TYPE_NAME
+    }
+
+    fn action(&self) -> String {
+        format!("type:{TILESET_3D_TYPE_NAME}:{TILESET_3D_ACTION}")
+    }
+
+    fn analyze(
+        &self,
+        request: &ImportAnalyzeRequest,
+        source: AcaciaDataSource<'_>,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let references = tileset3d_references(&source.deserialize()?, request.source_path())?;
+        Ok(import_analysis(&self.action())?.with_resolved_asset_references(request, references)?)
+    }
+
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        source: AcaciaDataSource<'_>,
+    ) -> Result<ImportResult, AssetRegistryError> {
+        import_tileset3d(request, source)
+    }
+}
+
+fn tileset3d_references(
     value: &acacia_binary::Value,
     source_path: &str,
 ) -> Result<Vec<String>, AssetRegistryError> {
@@ -57,7 +94,7 @@ pub(super) fn tileset3d_references(
     Ok(references)
 }
 
-pub(super) fn import_tileset3d(
+fn import_tileset3d(
     ctx: &ImportExecuteRequest,
     source: AcaciaDataSource<'_>,
 ) -> Result<ImportResult, AssetRegistryError> {

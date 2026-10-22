@@ -16,8 +16,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult,
-    ImportTarget,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput,
+    ImportResult, ImportTarget,
 };
 use acacia_core::AssetId;
 use acacia_graph::{
@@ -29,15 +29,60 @@ use acacia_graph_view_build::GRAPH_VIEW_ENCODER_VERSION;
 
 use view::append_graph_view_output;
 
-pub(crate) const GRAPH_SOURCE_TYPE_NAME: &str = "Graph";
+use crate::acaciadata_importer::{AcaciaDataSource, TypedDataImporter, import_analysis};
+
+const GRAPH_SOURCE_TYPE_NAME: &str = "Graph";
 const GRAPH_HANDLER_VERSION: &str = "1";
 const GRAPH_VIEW_OUTPUT_NAME: &str = "view.acaciadata";
+
+/// Bakes authored `type = "Graph"` sources with the compiler of each source's
+/// domain.
+pub(crate) struct GraphImporter {
+    compilers: GraphCompilerRegistry,
+}
+
+impl GraphImporter {
+    pub(crate) fn new(compilers: GraphCompilerRegistry) -> Self {
+        Self { compilers }
+    }
+}
+
+impl TypedDataImporter for GraphImporter {
+    fn type_name(&self) -> &'static str {
+        GRAPH_SOURCE_TYPE_NAME
+    }
+
+    /// One parse of the graph feeds both the action variant and the
+    /// dependency analysis.
+    fn analyze(
+        &self,
+        request: &ImportAnalyzeRequest,
+        source: AcaciaDataSource<'_>,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let graph = parse_graph_source(request.source_path(), source.text())?;
+        let variant = graph_action_variant(&self.compilers, request.source_path(), &graph)?;
+        let analysis = import_analysis(&format!("handler:{GRAPH_SOURCE_TYPE_NAME}:{variant}"))?;
+        Ok(analysis.with_asset_dependencies(analyze_graph_dependencies(
+            request,
+            &self.compilers,
+            &graph,
+        )?)?)
+    }
+
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        source: AcaciaDataSource<'_>,
+    ) -> Result<ImportResult, AssetRegistryError> {
+        import_graph(request, &self.compilers, source.text())
+    }
+}
 
 /// Source-sensitive action variant for a `Graph` source: the handler version,
 /// the authored domain, the selected domain compiler's version, and the baked
 /// view encoder version. Missing compilers surface the same explicit error as
 /// import so action evaluation never silently accepts an un-compilable graph.
-pub(crate) fn graph_action_variant(
+fn graph_action_variant(
     compilers: &GraphCompilerRegistry,
     source_path: &str,
     graph_source: &GraphSourceDocument,
@@ -55,7 +100,7 @@ pub(crate) fn graph_action_variant(
 }
 
 /// Parse an authored `Graph` source from the text the importer already read.
-pub(crate) fn parse_graph_source(
+fn parse_graph_source(
     source_path: &str,
     text: &str,
 ) -> Result<GraphSourceDocument, AssetRegistryError> {
@@ -99,7 +144,7 @@ impl GraphAssetResolver for ImportGraphAssetResolver<'_> {
     }
 }
 
-pub(crate) fn analyze_graph_dependencies(
+fn analyze_graph_dependencies(
     request: &ImportAnalyzeRequest,
     compilers: &GraphCompilerRegistry,
     source: &GraphSourceDocument,
@@ -163,7 +208,7 @@ fn graph_target(target: &ImportTarget) -> GraphTargetProfile {
     graph_target
 }
 
-pub(crate) fn import_graph(
+fn import_graph(
     ctx: &ImportExecuteRequest,
     compilers: &GraphCompilerRegistry,
     text: &str,

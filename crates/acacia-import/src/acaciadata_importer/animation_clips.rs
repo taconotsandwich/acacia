@@ -1,4 +1,7 @@
-//! Animation clip documents (2D and 3D) and their import.
+//! The 2D and 3D animation clip types of `.acaciadata`, which bake to the
+//! narrower stored clip formats of their engine packages.
+
+use std::sync::Arc;
 
 #[cfg(feature = "acacia-animation2d")]
 use acacia_animation2d::{
@@ -8,18 +11,128 @@ use acacia_animation2d::{
 use acacia_animation3d::clip::{LoopMode as LoopMode3D, RootMotionTrack};
 #[cfg(feature = "acacia-animation3d")]
 use acacia_animation3d::{AnimationCurve, BoneTrack, InterpolationMode, Keyframe, MorphTrack};
+#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
+use acacia_asset::{
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
+};
+#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
+use acacia_core::AssetId;
 #[cfg(feature = "acacia-animation2d")]
 use acacia_import_support::sprite_emit::encode_stored;
 #[cfg(feature = "acacia-animation3d")]
 use glam::{Quat, Vec3};
+#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
 use serde::Deserialize;
 
-use super::*;
+#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
+use super::authored_enum;
+#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
+use super::registry::import_analysis;
+use super::registry::{TypedDataImporter, UnavailableTypedData};
+#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
+use super::source::AcaciaDataSource;
+#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
+use super::typed::write_single_output;
 
+const ANIMATION_CLIP_2D_TYPE_NAME: &str = "acacia.animation2d.animationclip2d";
+const ANIMATION_CLIP_3D_TYPE_NAME: &str = "acacia.animation3d.animationclip3d";
 #[cfg(feature = "acacia-animation2d")]
 const ANIMATION_CLIP_2D_SCHEMA: &str = "acacia.animation_clip_2d";
 #[cfg(feature = "acacia-animation3d")]
 const ANIMATION_CLIP_3D_SCHEMA_V1: &str = "acacia.animation_clip_3d.v1";
+
+/// The importer of 2D animation clips, when the project enables their
+/// package.
+pub(super) fn animation_clip_2d(enabled: bool) -> Arc<dyn TypedDataImporter> {
+    #[cfg(feature = "acacia-animation2d")]
+    if enabled {
+        return Arc::new(AnimationClip2DImporter);
+    }
+    #[cfg(not(feature = "acacia-animation2d"))]
+    let _ = enabled;
+    Arc::new(UnavailableTypedData {
+        type_name: ANIMATION_CLIP_2D_TYPE_NAME,
+        package: "acacia-animation2d",
+    })
+}
+
+/// The importer of 3D animation clips, when the project enables their
+/// package.
+pub(super) fn animation_clip_3d(enabled: bool) -> Arc<dyn TypedDataImporter> {
+    #[cfg(feature = "acacia-animation3d")]
+    if enabled {
+        return Arc::new(AnimationClip3DImporter);
+    }
+    #[cfg(not(feature = "acacia-animation3d"))]
+    let _ = enabled;
+    Arc::new(UnavailableTypedData {
+        type_name: ANIMATION_CLIP_3D_TYPE_NAME,
+        package: "acacia-animation3d",
+    })
+}
+
+#[cfg(feature = "acacia-animation2d")]
+struct AnimationClip2DImporter;
+
+#[cfg(feature = "acacia-animation2d")]
+impl TypedDataImporter for AnimationClip2DImporter {
+    fn type_name(&self) -> &'static str {
+        ANIMATION_CLIP_2D_TYPE_NAME
+    }
+
+    fn analyze(
+        &self,
+        request: &ImportAnalyzeRequest,
+        source: AcaciaDataSource<'_>,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let document: AnimationClip2DDocument = source.deserialize()?;
+        Ok(import_analysis(&self.action())?.with_resolved_asset_references(
+            request,
+            document.frames.into_iter().map(|frame| frame.sprite),
+        )?)
+    }
+
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        source: AcaciaDataSource<'_>,
+    ) -> Result<ImportResult, AssetRegistryError> {
+        import_animation_clip_2d(request, source)
+    }
+}
+
+#[cfg(feature = "acacia-animation3d")]
+struct AnimationClip3DImporter;
+
+#[cfg(feature = "acacia-animation3d")]
+impl TypedDataImporter for AnimationClip3DImporter {
+    fn type_name(&self) -> &'static str {
+        ANIMATION_CLIP_3D_TYPE_NAME
+    }
+
+    fn analyze(
+        &self,
+        request: &ImportAnalyzeRequest,
+        source: AcaciaDataSource<'_>,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let document: AnimationClip3DDocument = source.deserialize()?;
+        let analysis = import_analysis(&self.action())?;
+        match document.skeleton.filter(|id| *id != AssetId::NIL) {
+            Some(skeleton) => {
+                Ok(analysis.with_resolved_asset_references(request, [skeleton.to_string()])?)
+            }
+            None => Ok(analysis),
+        }
+    }
+
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        source: AcaciaDataSource<'_>,
+    ) -> Result<ImportResult, AssetRegistryError> {
+        import_animation_clip_3d(request, source)
+    }
+}
 
 #[cfg(feature = "acacia-animation2d")]
 #[derive(Debug, Deserialize)]
@@ -33,21 +146,21 @@ pub(super) struct AnimationClip2DDocument {
     repeat_count: u32,
     #[serde(deserialize_with = "authored_enum::playback_direction")]
     direction: PlaybackDirection,
-    pub(super) frames: Vec<AnimationClip2DFrame>,
+    frames: Vec<AnimationClip2DFrame>,
 }
 
 #[cfg(feature = "acacia-animation2d")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct AnimationClip2DFrame {
-    pub(super) sprite: String,
+struct AnimationClip2DFrame {
+    sprite: String,
     duration: f32,
 }
 
 #[cfg(feature = "acacia-animation3d")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct AnimationClip3DDocument {
+struct AnimationClip3DDocument {
     #[serde(rename = "type")]
     type_name: String,
     schema: String,
@@ -61,7 +174,7 @@ pub(super) struct AnimationClip3DDocument {
     )]
     loop_mode: LoopMode3D,
     #[serde(default)]
-    pub(super) skeleton: Option<AssetId>,
+    skeleton: Option<AssetId>,
     #[serde(default)]
     tracks: Vec<AnimationClip3DBoneTrackDocument>,
     #[serde(default)]
@@ -225,7 +338,7 @@ fn animation_curve_f32_from_document(
 }
 
 #[cfg(feature = "acacia-animation2d")]
-pub(super) fn import_animation_clip_2d(
+fn import_animation_clip_2d(
     ctx: &ImportExecuteRequest,
     source: AcaciaDataSource<'_>,
 ) -> Result<ImportResult, AssetRegistryError> {
@@ -310,7 +423,7 @@ pub(super) fn import_animation_clip_2d(
 }
 
 #[cfg(feature = "acacia-animation3d")]
-pub(super) fn import_animation_clip_3d(
+fn import_animation_clip_3d(
     ctx: &ImportExecuteRequest,
     source: AcaciaDataSource<'_>,
 ) -> Result<ImportResult, AssetRegistryError> {

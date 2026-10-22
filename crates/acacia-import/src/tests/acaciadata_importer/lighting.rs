@@ -1,6 +1,9 @@
+use super::super::AcaciaDataImporter;
 use super::*;
+use acacia_asset::Importer;
 use acacia_core::AssetId;
 use acacia_light3d::ProbeVolumeSample;
+use std::fs;
 
 #[test]
 fn lighting_sources_publish_validated_typed_payloads() {

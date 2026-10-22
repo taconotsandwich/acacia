@@ -1,9 +1,49 @@
+//! `acacia.terrain.shapeprofile` sources, which bake as generic typed data with
+//! their texture and sprite references as import dependencies.
+
 use std::path::Path;
 
-use acacia_asset::AssetRegistryError;
+use acacia_asset::{
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
+};
 use acacia_binary::{Table, Value};
 
-pub(super) fn references(value: &Value, source: &Path) -> Result<Vec<String>, AssetRegistryError> {
+use super::registry::{TypedDataImporter, import_analysis};
+use super::source::AcaciaDataSource;
+use super::typed;
+
+const SHAPE_PROFILE_TYPE_NAME: &str = "acacia.terrain.shapeprofile";
+
+pub(super) struct ShapeProfileImporter;
+
+impl TypedDataImporter for ShapeProfileImporter {
+    fn type_name(&self) -> &'static str {
+        SHAPE_PROFILE_TYPE_NAME
+    }
+
+    fn action(&self) -> String {
+        format!("type:{SHAPE_PROFILE_TYPE_NAME}:references-v1")
+    }
+
+    fn analyze(
+        &self,
+        request: &ImportAnalyzeRequest,
+        source: AcaciaDataSource<'_>,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let references = references(&source.deserialize()?, Path::new(request.source_path()))?;
+        Ok(import_analysis(&self.action())?.with_resolved_asset_references(request, references)?)
+    }
+
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        source: AcaciaDataSource<'_>,
+    ) -> Result<ImportResult, AssetRegistryError> {
+        typed::bake_typed_acaciadata(request, SHAPE_PROFILE_TYPE_NAME.to_string(), source)
+    }
+}
+
+fn references(value: &Value, source: &Path) -> Result<Vec<String>, AssetRegistryError> {
     let mut references = Vec::new();
     if let Some(fill) = value.get("fill") {
         let fill = fill

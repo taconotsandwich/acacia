@@ -1,6 +1,81 @@
-use super::*;
+//! Material shaders and material instances, whose asset references bake to
+//! the asset ids they resolve to.
 
-pub(super) fn import_material_shader(
+use acacia_asset::{
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
+};
+use acacia_core::AssetId;
+
+use super::registry::{TypedDataImporter, import_analysis};
+use super::source::AcaciaDataSource;
+use super::typed;
+
+pub(super) const MATERIAL_INSTANCE_TYPE_NAME: &str = "acacia.material.materialinstance";
+pub(super) const MATERIAL_INSTANCE_ACTION: &str = "resolved-shader-and-texture-references";
+pub(super) const MATERIAL_SHADER_TYPE_NAME: &str = "acacia.material.materialshader";
+pub(super) const MATERIAL_SHADER_ACTION: &str = "resolved-shader-reference";
+
+pub(super) struct MaterialShaderImporter;
+
+impl TypedDataImporter for MaterialShaderImporter {
+    fn type_name(&self) -> &'static str {
+        MATERIAL_SHADER_TYPE_NAME
+    }
+
+    fn action(&self) -> String {
+        format!("type:{MATERIAL_SHADER_TYPE_NAME}:{MATERIAL_SHADER_ACTION}")
+    }
+
+    fn analyze(
+        &self,
+        request: &ImportAnalyzeRequest,
+        source: AcaciaDataSource<'_>,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let references =
+            material_shader_references(&source.deserialize()?, request.source_path())?;
+        Ok(import_analysis(&self.action())?.with_resolved_asset_references(request, references)?)
+    }
+
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        source: AcaciaDataSource<'_>,
+    ) -> Result<ImportResult, AssetRegistryError> {
+        import_material_shader(request, source)
+    }
+}
+
+pub(super) struct MaterialInstanceImporter;
+
+impl TypedDataImporter for MaterialInstanceImporter {
+    fn type_name(&self) -> &'static str {
+        MATERIAL_INSTANCE_TYPE_NAME
+    }
+
+    fn action(&self) -> String {
+        format!("type:{MATERIAL_INSTANCE_TYPE_NAME}:{MATERIAL_INSTANCE_ACTION}")
+    }
+
+    fn analyze(
+        &self,
+        request: &ImportAnalyzeRequest,
+        source: AcaciaDataSource<'_>,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let references =
+            material_instance_references(&source.deserialize()?, request.source_path())?;
+        Ok(import_analysis(&self.action())?.with_resolved_asset_references(request, references)?)
+    }
+
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        source: AcaciaDataSource<'_>,
+    ) -> Result<ImportResult, AssetRegistryError> {
+        import_material_instance(request, source)
+    }
+}
+
+fn import_material_shader(
     ctx: &ImportExecuteRequest,
     source: AcaciaDataSource<'_>,
 ) -> Result<ImportResult, AssetRegistryError> {
@@ -52,7 +127,7 @@ pub(super) fn import_material_shader(
     typed::write_typed_acaciadata(ctx, MATERIAL_SHADER_TYPE_NAME.to_string(), value)
 }
 
-pub(super) fn import_material_instance(
+fn import_material_instance(
     ctx: &ImportExecuteRequest,
     source: AcaciaDataSource<'_>,
 ) -> Result<ImportResult, AssetRegistryError> {
@@ -90,7 +165,7 @@ pub(super) fn import_material_instance(
     typed::write_typed_acaciadata(ctx, MATERIAL_INSTANCE_TYPE_NAME.to_string(), value)
 }
 
-pub(super) fn material_shader_references(
+fn material_shader_references(
     value: &acacia_binary::Value,
     source_path: &str,
 ) -> Result<Vec<String>, AssetRegistryError> {
@@ -135,7 +210,7 @@ pub(super) fn material_shader_references(
     Ok(references)
 }
 
-pub(super) fn material_instance_references(
+fn material_instance_references(
     value: &acacia_binary::Value,
     source_path: &str,
 ) -> Result<Vec<String>, AssetRegistryError> {

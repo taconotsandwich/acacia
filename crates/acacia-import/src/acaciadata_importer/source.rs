@@ -5,7 +5,7 @@ use serde::de::DeserializeOwned;
 use toml::Spanned;
 use toml::de::{DeTable, Deserializer};
 
-pub(super) struct AcaciaDataSource<'a> {
+pub(crate) struct AcaciaDataSource<'a> {
     path: &'a str,
     text: &'a str,
     document: Spanned<DeTable<'a>>,
@@ -18,6 +18,11 @@ impl<'a> AcaciaDataSource<'a> {
             text,
             document: DeTable::parse(text)?,
         })
+    }
+
+    /// The source text, for the types whose domain parsers read text.
+    pub(crate) fn text(&self) -> &'a str {
+        self.text
     }
 
     /// The envelope's top-level `type`.
