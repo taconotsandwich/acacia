@@ -59,8 +59,13 @@ rotation = [0.4472136, 0.0, 0.0, 0.8944272]
 scale = [1.0, 1.0, 1.0]
 
 [node.components.DirectionalLight3D]
+atmosphere_light = "None"
 color = [1.0, 1.0, 1.0]
 intensity = 100000.0
+casts_shadows = true
+contact_shadows = false
+angular_diameter = 0.53
+shadow_resolution = 1024
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000d3"
