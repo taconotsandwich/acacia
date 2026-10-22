@@ -6,6 +6,7 @@ use std::path::Path;
 use acacia_app::App;
 use acacia_core::Entity;
 use acacia_editor::dock::controller::DockState;
+use acacia_editor::recent::LauncherService;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::{NewNodeParent, NodeDimension};
 use acacia_editor_host::session_thread::SessionThread;
@@ -34,16 +35,27 @@ pub struct Rig {
     pub app: App,
     pub thread: SessionThread,
     pub canvas: Entity,
+    /// The folder of the editor's own recent projects file, which stays
+    /// empty.
+    _recents: tempfile::TempDir,
 }
 
 impl Rig {
     /// The editor over `project`, or over the fixture world when there is
     /// none, drawing with `gpu`.
+    ///
+    /// The editor reads its recent projects, which the File menu lists,
+    /// from the user state on the machine. The rig gives it a file of its
+    /// own instead, so what the shell does is the same on every machine.
     pub fn open(project: Option<&Path>, gpu: &GpuDevice) -> Self {
+        let recents = tempfile::tempdir().expect("a folder for the editor's recent projects");
+        let launcher =
+            LauncherService::with_recents_path(recents.path().join("recent-projects.toml"));
         let session = match project {
             Some(root) => project_session(root),
             None => fixture_session(),
-        };
+        }
+        .with_launcher(launcher);
         let thread = support::service_thread(session, DockState::new());
         let gpu = gpu.clone();
         let (app, thread, canvas) =
@@ -52,6 +64,7 @@ impl Rig {
             app,
             thread,
             canvas,
+            _recents: recents,
         }
     }
 

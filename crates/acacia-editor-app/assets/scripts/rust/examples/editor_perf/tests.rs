@@ -1,8 +1,8 @@
 //! The editor-perf harness's own tests: every scenario runs and is
-//! measured, the shell really draws into the offscreen target, a compare
-//! flags what moved, and the UI's work counters match the checked-in
-//! baseline. They share the harness's modules with its binary, whose
-//! options and output half is dead here.
+//! measured, the shell really draws into the offscreen target and leaves
+//! the machine's user state out, a compare flags what moved, and the UI's
+//! work counters match the checked-in baseline. They share the harness's
+//! modules with its binary, whose options and output half is dead here.
 
 mod compare;
 mod gate;
@@ -102,6 +102,24 @@ fn the_shell_draws_into_the_offscreen_target() {
         "the shell's panels and text fill the target, not one clear color: {} colors",
         colors.len()
     );
+}
+
+/// The File menu lists the recent projects of the user state on the
+/// machine, which differ from one machine to the next; the measured shell
+/// lists none of them, so its counters are the same everywhere.
+#[test]
+fn the_shell_lists_none_of_the_users_recent_projects() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut rig = Rig::open(None, &gpu);
+    support::host_frame(&mut rig.app);
+    let recents = rig
+        .thread
+        .handle()
+        .with_session(|session| session.recent_projects().len());
+    rig.close();
+    assert_eq!(recents, Some(0), "the shell's recent projects");
 }
 
 #[test]
