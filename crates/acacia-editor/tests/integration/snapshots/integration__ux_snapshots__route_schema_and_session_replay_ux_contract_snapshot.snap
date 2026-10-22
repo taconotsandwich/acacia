@@ -146,7 +146,7 @@ expression: value
       "kind": "query",
       "refresh": [],
       "requirements": [],
-      "result": "list<RouteSpecDescriptor>",
+      "result": "object { fingerprint: string, routes: list<RouteSpecDescriptor> }",
       "surfaces": [
         "host"
       ]

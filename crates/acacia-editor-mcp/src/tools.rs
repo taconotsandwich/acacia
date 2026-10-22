@@ -38,7 +38,7 @@ pub fn tool_list() -> Vec<Tool> {
         ),
         Tool::new(
             "editor.describe",
-            "Describe one editor route (its arguments and return shape), or list every route when no api is given. Self-documentation for editor.dispatch.",
+            "Describe one editor route (its arguments and return shape), or list every route with the registry fingerprint when no api is given; a changed fingerprint means route names or schemas learned earlier may be stale. Self-documentation for editor.dispatch.",
             JsonObject::from_iter([
                 ("type".into(), json!("object")),
                 ("properties".into(), json!({

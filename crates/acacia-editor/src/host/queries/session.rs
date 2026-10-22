@@ -5,8 +5,8 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 
 use acacia_editor_protocol::routes::{
-    closest_routes_hint, route_spec, route_specs, ApplicationRoute, BuildRoute, DiagnosticsRoute,
-    HeadlessRoute, JobsRoute, LauncherRoute, RouteSpec, UndoRoute,
+    closest_routes_hint, registry_fingerprint, route_spec, route_specs, ApplicationRoute,
+    BuildRoute, DiagnosticsRoute, HeadlessRoute, JobsRoute, LauncherRoute, RouteSpec, UndoRoute,
 };
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
@@ -130,7 +130,10 @@ pub(in crate::host) fn describe_routes() -> EditorHostResponse {
         .copied()
         .map(RouteSpec::descriptor)
         .collect::<Vec<_>>();
-    EditorHostResponse::success(Some(EditorHostValue::List(descriptors)))
+    EditorHostResponse::success(Some(object([
+        ("fingerprint", registry_fingerprint().into()),
+        ("routes", EditorHostValue::List(descriptors)),
+    ])))
 }
 
 pub(in crate::host) fn session_summary(snapshot: &EditorPanelSnapshot) -> EditorHostResponse {

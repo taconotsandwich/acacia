@@ -201,7 +201,7 @@ fn refresh_scan_only_request() -> EditorHostRequest {
 }
 
 fn route_schema_inventory(response: &Value) -> Vec<Value> {
-    response["value"]
+    response["value"]["routes"]
         .as_array()
         .expect("DescribeRoutes must return a route list")
         .iter()

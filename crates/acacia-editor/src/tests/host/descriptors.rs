@@ -303,8 +303,17 @@ fn generated_descriptors_are_in_exact_registry_parity() {
         .collect::<Vec<_>>();
     let mut host = EditorFixture::new();
     let response = host.dispatch(EditorHostRequest::new(api::HEADLESS_DESCRIBE_ROUTES));
-    let Some(EditorHostValue::List(actual)) = response.value else {
-        panic!("DescribeRoutes must return a list");
+    let Some(EditorHostValue::Object(described)) = response.value else {
+        panic!("DescribeRoutes must return an object");
+    };
+    assert_eq!(
+        described
+            .get("fingerprint")
+            .and_then(EditorHostValue::as_str),
+        Some(acacia_editor_protocol::routes::registry_fingerprint().as_str())
+    );
+    let Some(EditorHostValue::List(actual)) = described.get("routes").cloned() else {
+        panic!("DescribeRoutes must list the routes");
     };
     assert_eq!(actual, expected);
 
