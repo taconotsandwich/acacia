@@ -67,6 +67,8 @@ pub struct FfiCamera3D {
     /// project's default.
     pub has_exposure_mode: u8,
     pub exposure_metering: FfiExposureMetering,
+    /// The effects the camera draws, as `CameraEffects` bits.
+    pub effects: u8,
     /// The renderer asset's id as big-endian UUID bytes; all zero names none.
     pub renderer_id: [u8; 16],
 }
@@ -309,6 +311,7 @@ fn ffi_camera_from_parts(
         environment_effects: cam.environment_effects.bits(),
         has_exposure_mode: u8::from(cam.exposure.mode.is_some()),
         exposure_metering: exposure_metering_to_ffi(cam.exposure.metering),
+        effects: cam.effects.bits(),
         renderer_id: *cam.renderer.0.uuid().as_bytes(),
     }
 }
@@ -395,6 +398,9 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
         };
     let exposure = exposure_from_ffi(&ffi)?;
     let lens = lens_from_ffi(&ffi)?;
+    let Some(effects) = acacia_render3d::CameraEffects::from_bits(ffi.effects) else {
+        return invalid_camera("camera effects must name only known effects");
+    };
     let shutter_time = require_positive(ffi.shutter_time, "camera shutter time")?;
     let iso = require_positive(ffi.iso, "camera ISO")?;
 
@@ -453,6 +459,7 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
         shutter_time,
         iso,
         exposure,
+        effects,
         priority: ffi.priority,
         clear_mode,
         environment_effects,

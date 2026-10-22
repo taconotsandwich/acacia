@@ -132,6 +132,13 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
         true,
     ),
     descriptor(
+        "AcaciaDepthOfFieldFeature",
+        "acacia::depth_of_field",
+        RENDERER_3D,
+        PKG_RENDER3D,
+        true,
+    ),
+    descriptor(
         "AcaciaBloomFeature",
         "acacia::bloom",
         SHARED,
@@ -276,6 +283,9 @@ pub(crate) fn normalize_feature_settings(
             insert_non_negative_f32(&mut settings, source, "bias", 0.025)?;
             insert_u32(&mut settings, source, "sample_count", 32, 0, u32::MAX)?;
         }
+        "AcaciaDepthOfFieldFeature" => {
+            insert_f32_range(&mut settings, source, "max_blur_radius", 0.015, 0.0, 0.1)?;
+        }
         "AcaciaBloomFeature" => {
             insert_non_negative_f32(&mut settings, source, "threshold", 1.0)?;
             insert_non_negative_f32(&mut settings, source, "intensity", 0.8)?;
@@ -336,6 +346,7 @@ fn allowed_fields(authored_type: &str) -> &'static [&'static str] {
             &["tile_size", "cluster_count_z", "max_lights_per_cluster"]
         }
         "AcaciaSsaoFeature" => &["radius", "bias", "sample_count"],
+        "AcaciaDepthOfFieldFeature" => &["max_blur_radius"],
         "AcaciaBloomFeature" => &["threshold", "intensity", "scatter", "max_iterations"],
         "AcaciaColorGradingFeature" => &[
             "mode",

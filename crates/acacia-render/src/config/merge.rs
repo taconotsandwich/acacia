@@ -12,6 +12,8 @@ use super::{PipelineConfig, RendererContext};
 /// encodes (shadow/lighting before opaque; opaque before skybox/transparent;
 /// the hdr post-process passes before tonemap; tonemap before the UI passes;
 /// the UI passes before anti_aliasing; anti_aliasing before composite).
+/// `acacia::depth_of_field` blurs `hdr` by the depth its meshes drew, so it
+/// sorts after them and before the sprites, which have no depth to blur by.
 /// `acacia::world_sprites` draws the sprites a 3D camera sees into `hdr` among
 /// its meshes, so it sorts before the post effects; `acacia::exposure` meters
 /// that `hdr` once every scene pass drew it, before bloom spreads light over
@@ -53,6 +55,7 @@ pub(crate) fn canonical_feature_rank(id: &str) -> Option<u32> {
         "acacia::water" => 95,
         "acacia::transparent" => 100,
         "acacia::ssr" => 110,
+        "acacia::depth_of_field" => 115,
         "acacia::world_sprites" => 120,
         "acacia::exposure" => 125,
         "acacia::bloom" => 130,

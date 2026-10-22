@@ -191,6 +191,7 @@ const CANONICAL_3D_IDS: [&str; 23] = [
     "acacia::water",
     "acacia::transparent",
     "acacia::ssr",
+    "acacia::depth_of_field",
     "acacia::world_sprites",
     "acacia::exposure",
     "acacia::bloom",

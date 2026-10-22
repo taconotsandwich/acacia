@@ -221,6 +221,7 @@ public partial class ProjectSettingsTests
             new AcaciaSkyFeature(),
             new AcaciaHizFeature(),
             new AcaciaSsrFeature(),
+            new AcaciaDepthOfFieldFeature(),
             new AcaciaBloomFeature(),
             new AcaciaColorGradingFeature(),
             new AcaciaAntiAliasingFeature(),
@@ -252,6 +253,7 @@ public partial class ProjectSettingsTests
                 AcaciaRenderFeatureIds.Sky,
                 AcaciaRenderFeatureIds.HizBuild,
                 AcaciaRenderFeatureIds.Ssr,
+                AcaciaRenderFeatureIds.DepthOfField,
                 AcaciaRenderFeatureIds.Bloom,
                 AcaciaRenderFeatureIds.ColorGrading,
                 AcaciaRenderFeatureIds.AntiAliasing,
@@ -276,7 +278,8 @@ public partial class ProjectSettingsTests
         Assert.True(new AcaciaDecalFeature().IsNativeBacked);
         Assert.True(new AcaciaSsaoFeature().IsNativeBacked);
         Assert.True(new AcaciaDeferredLightingFeature().IsNativeBacked);
-        Assert.True(new AcaciaSkyFeature().IsNativeBacked);
+        Assert.True(new AcaciaSkyboxFeature().IsNativeBacked);
+        Assert.True(new AcaciaDepthOfFieldFeature().IsNativeBacked);
         Assert.True(new AcaciaBloomFeature().IsNativeBacked);
         Assert.True(new AcaciaColorGradingFeature().IsNativeBacked);
         Assert.True(new AcaciaAntiAliasingFeature().IsNativeBacked);
@@ -323,7 +326,8 @@ public partial class ProjectSettingsTests
             AcaciaRenderFeatureIdValues.Decals,
             AcaciaRenderFeatureIdValues.Ssao,
             AcaciaRenderFeatureIdValues.DeferredLighting,
-            AcaciaRenderFeatureIdValues.Sky,
+            AcaciaRenderFeatureIdValues.Skybox,
+            AcaciaRenderFeatureIdValues.DepthOfField,
             AcaciaRenderFeatureIdValues.Bloom,
             AcaciaRenderFeatureIdValues.ColorGrading,
             AcaciaRenderFeatureIdValues.AntiAliasing,
@@ -337,6 +341,57 @@ public partial class ProjectSettingsTests
         }.OrderBy(value => value, StringComparer.Ordinal).ToArray();
 
         Assert.Equal(expected, nativeBackedIds);
+    }
+
+    [Fact]
+    public void AcaciaDepthOfFieldFeature_ValidatesItsBlurAndItsPlaceAfterTheScene()
+    {
+        DataBridge.ClearCache();
+        var opaqueId = AssetId.New();
+        var transparentId = AssetId.New();
+        var depthOfFieldId = AssetId.New();
+        var tonemapId = AssetId.New();
+        var compositeId = AssetId.New();
+        LoadDataAsset(opaqueId.ToString(), "type = \"AcaciaOpaqueFeature\"");
+        LoadDataAsset(transparentId.ToString(), "type = \"AcaciaTransparentFeature\"");
+        LoadDataAsset(depthOfFieldId.ToString(), "type = \"AcaciaDepthOfFieldFeature\"\nmax_blur_radius = 0.05");
+        LoadDataAsset(tonemapId.ToString(), "type = \"AcaciaTonemapFeature\"");
+        LoadDataAsset(compositeId.ToString(), "type = \"AcaciaCompositeFeature\"");
+
+        var valid = new AcaciaRendererAsset3D
+        {
+            rendering_path = AcaciaRendererPath.Forward,
+            feature_assets = new[]
+            {
+                opaqueId.ToString(), transparentId.ToString(), depthOfFieldId.ToString(),
+                tonemapId.ToString(), compositeId.ToString(),
+            },
+        };
+        Assert.Empty(valid.Validate());
+        var config = TestDataPayload.DecodeTable(valid.ToPipelineConfigPayload());
+        var settings = TestDataPayload.Table(
+            TestDataPayload.Feature(config, "acacia::depth_of_field"),
+            "settings");
+        Assert.Equal(0.05, Assert.IsType<double>(settings["max_blur_radius"]), 5);
+
+        var blurredAfterTonemap = new AcaciaRendererAsset3D
+        {
+            rendering_path = AcaciaRendererPath.Forward,
+            feature_assets = new[]
+            {
+                opaqueId.ToString(), transparentId.ToString(), tonemapId.ToString(),
+                depthOfFieldId.ToString(), compositeId.ToString(),
+            },
+        };
+        Assert.Contains(blurredAfterTonemap.Validate(), diagnostic =>
+            diagnostic.Code == "ACRP109"
+            && diagnostic.Message.Contains("'acacia::depth_of_field' must be ordered before 'acacia::tonemap'", StringComparison.Ordinal));
+
+        var tooWide = new AcaciaDepthOfFieldFeature { MaxBlurRadius = 0.2f };
+        var diagnostics = new List<AcaciaRenderPipelineDiagnostic>();
+        tooWide.ValidateSettings(depthOfFieldId.ToString(), diagnostics);
+        Assert.Contains(diagnostics, d => d.Code == "ACRP120" && d.Message.Contains("max_blur_radius", StringComparison.Ordinal));
+        Assert.Equal(0.015f, new AcaciaDepthOfFieldFeature().MaxBlurRadius);
     }
 
     [Fact]

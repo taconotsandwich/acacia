@@ -22,6 +22,7 @@ use acacia_shader_aot::build_shader_library;
 use acacia_tilemap::TilemapRenderPlugin;
 use glam::{Quat, Vec2, Vec3};
 
+mod camera_effects;
 mod decals;
 mod depth_precision;
 mod emissive;

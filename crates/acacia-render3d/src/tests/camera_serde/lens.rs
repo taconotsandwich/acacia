@@ -1,7 +1,7 @@
 use acacia_render::camera::ExposureMode;
 
 use super::*;
-use crate::{CameraLens, ExposureSettings};
+use crate::{CameraEffects, CameraLens, ExposureSettings};
 
 #[test]
 fn camera_lens_shutter_and_exposure_mode_round_trip() {
@@ -107,4 +107,49 @@ fn camera_exposure_mode_rejects_unknown_value() {
 
     assert!(result.is_err());
     assert!(world.get_component::<Camera3D>(entity).is_none());
+}
+
+/// A camera's effects author as one switch each, and a camera saved before
+/// it had effects loads with none.
+#[test]
+fn camera_effects_round_trip_and_default_to_none() {
+    let mut world = World::new();
+    world.register_component::<Camera3D>("Camera3D");
+    let mut registry = NodeComponentRegistry::new();
+    register_camera_descriptor(&mut registry);
+    let descriptor = registry.get_by_name("Camera3D").unwrap();
+
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        Camera3D {
+            effects: CameraEffects::DEPTH_OF_FIELD,
+            ..Camera3D::default()
+        },
+    );
+    let value = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
+        .unwrap()
+        .expect("Camera3D is present");
+    assert_eq!(
+        value
+            .as_table()
+            .unwrap()
+            .get("EffectsDepthOfField")
+            .and_then(acacia_binary::Value::as_bool),
+        Some(true)
+    );
+    let loaded = world.spawn();
+    (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
+    assert_eq!(
+        world.get_component::<Camera3D>(loaded).unwrap().effects,
+        CameraEffects::DEPTH_OF_FIELD
+    );
+
+    let older = world.spawn();
+    let table = acacia_binary::Value::Table(acacia_binary::Table::new());
+    (descriptor.deserialize_fn)(&mut world, older, &table).unwrap();
+    assert_eq!(
+        world.get_component::<Camera3D>(older).unwrap().effects,
+        CameraEffects::NONE
+    );
 }
