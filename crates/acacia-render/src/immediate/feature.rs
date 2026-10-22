@@ -81,7 +81,14 @@ impl RenderFeature for ImmediateDepthFeature {
                 let Some(gpu_draw) = world.get_resource::<ImmediateDrawGpu>() else {
                     return;
                 };
-                gpu_draw.draw(context.pass(), resources.gpu, key, view_projection, &batch);
+                gpu_draw.draw(
+                    context.pass(),
+                    resources.gpu,
+                    key,
+                    view_projection,
+                    ImmediateDrawLayer::DepthTested,
+                    &batch,
+                );
             });
         });
     }
@@ -162,7 +169,14 @@ impl RenderFeature for ImmediateOverlayFeature {
                     1.0,
                 );
                 pass.set_scissor_rect(viewport.0, viewport.1, viewport.2, viewport.3);
-                gpu_draw.draw(pass, resources.gpu, key, view_projection, &batch);
+                gpu_draw.draw(
+                    pass,
+                    resources.gpu,
+                    key,
+                    view_projection,
+                    ImmediateDrawLayer::Overlay,
+                    &batch,
+                );
             });
         });
     }

@@ -5,7 +5,7 @@ use acacia_render::debug::compiled_pass_names;
 
 #[test]
 fn decal_feature_id_and_name() {
-    let feature = DecalFeature;
+    let feature = DecalFeature::new();
     assert_eq!(feature.id(), "acacia::decals");
     assert_eq!(feature.name(), "Deferred Decals");
     assert!(!feature.description().is_empty());
@@ -13,7 +13,7 @@ fn decal_feature_id_and_name() {
 
 #[test]
 fn decal_feature_requires_depth_and_gbuffer() {
-    let feature = DecalFeature;
+    let feature = DecalFeature::new();
     let requires = feature.requires();
     assert_eq!(requires.len(), 4);
     assert!(requires.contains(&PipelineSlot::Color("depth_linear".into())));
@@ -24,7 +24,7 @@ fn decal_feature_requires_depth_and_gbuffer() {
 
 #[test]
 fn decal_feature_produces_gbuffer_channels() {
-    let feature = DecalFeature;
+    let feature = DecalFeature::new();
     let produces = feature.produces();
     assert_eq!(produces.len(), 3);
     assert!(produces.contains(&PipelineSlot::Color("albedo".into())));
@@ -199,7 +199,7 @@ fn decals_pass_appears_after_gbuffer_and_depth_copy() {
 
     crate::pbr_features::GBufferFeature.build(&mut graph, &world);
     acacia_post::DepthCopyFeature.build(&mut graph, &world);
-    DecalFeature.build(&mut graph, &world);
+    DecalFeature::new().build(&mut graph, &world);
     crate::pbr_features::DeferredLightingFeature.build(&mut graph, &world);
     acacia_post::TonemapFeature::new().build(&mut graph, &world);
     graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
@@ -242,7 +242,7 @@ fn graph_compiles_with_decals_pass() {
         b.write_color("depth_linear", acacia_gpu::api::TextureFormat::R32Float);
     });
 
-    DecalFeature.build(&mut graph, &world);
+    DecalFeature::new().build(&mut graph, &world);
 
     graph.add_pass("lighting", |b| {
         b.read("albedo");
@@ -268,7 +268,7 @@ fn pipeline_validates_with_decals() {
     let mut pipeline = acacia_render::RenderPipeline::new();
     pipeline.add_feature(Box::new(crate::pbr_features::GBufferFeature));
     pipeline.add_feature(Box::new(acacia_post::DepthCopyFeature));
-    pipeline.add_feature(Box::new(DecalFeature));
+    pipeline.add_feature(Box::new(DecalFeature::new()));
     pipeline.add_feature(Box::new(crate::pbr_features::DeferredLightingFeature));
     pipeline.add_feature(Box::new(acacia_post::TonemapFeature::new()));
     pipeline.add_feature(Box::new(acacia_post::CompositeFeature));

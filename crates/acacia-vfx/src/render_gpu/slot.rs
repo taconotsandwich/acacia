@@ -12,32 +12,24 @@ const MAX_EVENTS_PER_KIND: u32 = 1 << 16;
 /// This frame's step and sort uniforms, one dynamic-offset slot each, shared
 /// by every GPU emitter: one upload per frame however many steps run.
 ///
-/// The buffer only grows; each growth bumps `generation`, so the bind groups
-/// built over the old buffer are rebuilt before use.
+/// Each idle copy keeps its identity so pools retain bindings per copy.
 pub(crate) struct UniformRing {
-    buffer: acacia_gpu::api::Buffer,
+    upload: FrameUpload,
     stride: u32,
-    capacity: u32,
-    generation: u32,
     staging: Vec<u8>,
 }
 
 impl UniformRing {
-    const INITIAL_SLOTS: u32 = 256;
-
-    fn new(gpu: &GpuDevice, capacity: u32, generation: u32) -> Result<Self, GpuError> {
+    fn new(gpu: &GpuDevice) -> Result<Self, GpuError> {
         let stride = draw_slot_stride(256, gpu.min_uniform_buffer_offset_alignment());
-        let capacity = capacity.max(1);
-        let buffer = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-            label: Some("acacia.particles.gpu.step_ring"),
-            size: u64::from(capacity) * u64::from(stride),
-            usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-        })?;
         Ok(Self {
-            buffer,
+            upload: FrameUpload::new(
+                gpu,
+                "acacia.particles.gpu.step_ring",
+                acacia_gpu::api::BufferUsages::UNIFORM,
+                &vec![0; stride as usize],
+            )?,
             stride,
-            capacity,
-            generation,
             staging: Vec::new(),
         })
     }
@@ -57,26 +49,16 @@ impl UniformRing {
         offset
     }
 
-    /// Upload this frame's entries, growing the buffer first when they do
-    /// not fit.
     fn upload(&mut self, gpu: &GpuDevice) -> Result<(), GpuError> {
-        let slots = (self.staging.len() / self.stride as usize) as u32;
-        if slots > self.capacity {
-            let grown = Self::new(gpu, slots.next_power_of_two(), self.generation + 1)?;
-            *self = Self {
-                staging: std::mem::take(&mut self.staging),
-                ..grown
-            };
-        }
         if self.staging.is_empty() {
             return Ok(());
         }
-        gpu.write_buffer(&self.buffer, 0, &self.staging).map(|_| ())
+        self.upload.upload(gpu, &self.staging)
     }
 
     fn binding(&self, size: u64) -> acacia_gpu::api::BindingResource<'_> {
         acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
-            buffer: &self.buffer,
+            buffer: &self.upload.buffer,
             offset: 0,
             size: acacia_gpu::api::BufferSize::new(size),
         })
@@ -198,9 +180,9 @@ impl ProgramBinding {
 /// What a pool's bind groups were built over; any change rebuilds them.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct BindKey {
-    ring: u32,
+    ring: (usize, u64),
     luts: u32,
-    records: u32,
+    records: (usize, u64),
     mesh: Option<AssetId>,
 }
 
@@ -228,8 +210,8 @@ pub(crate) struct PoolSlot {
     /// The pool's contents are stale (fresh, recycled or cleared) and must
     /// be emptied before its next step.
     needs_clear: bool,
-    groups: Option<PoolBindGroups>,
-    bound: BindKey,
+    groups: Vec<(BindKey, PoolBindGroups)>,
+    group_copy: usize,
     /// The effect the pool last ran.
     effect: Arc<CompiledEffect>,
 }
@@ -252,10 +234,14 @@ impl PoolSlot {
             draw,
             draw_uploaded: None,
             needs_clear: true,
-            groups: None,
-            bound: BindKey::default(),
+            groups: Vec::new(),
+            group_copy: 0,
             effect,
         })
+    }
+
+    fn groups(&self) -> Option<&PoolBindGroups> {
+        self.groups.get(self.group_copy).map(|(_, groups)| groups)
     }
 
     fn layout(&self) -> PoolLayout {
@@ -341,11 +327,26 @@ impl PoolSlot {
         key: BindKey,
     ) -> Result<(), GpuError> {
         let key = BindKey {
-            ring: shared.ring.generation,
+            ring: shared.ring.upload.copy,
             luts: self.program.lut_generation,
             ..key
         };
-        if self.groups.is_some() && self.bound == key {
+        self.groups.retain(|(bound, _)| {
+            bound.luts == key.luts
+                && bound.mesh == key.mesh
+                && (bound.ring.0 != key.ring.0 || bound.ring.1 == key.ring.1)
+                && (bound.records.0 != key.records.0 || bound.records.1 == key.records.1)
+        });
+        self.group_copy = self
+            .groups
+            .iter()
+            .position(|(bound, _)| bound.ring.0 == key.ring.0 && bound.records.0 == key.records.0)
+            .unwrap_or(self.groups.len());
+        if self
+            .groups
+            .get(self.group_copy)
+            .is_some_and(|(bound, _)| *bound == key)
+        {
             return Ok(());
         }
         let layouts = shared.layouts;
@@ -454,15 +455,22 @@ impl PoolSlot {
                 view_entry(5, &program.luts_view),
             ],
         )?;
-        self.groups = Some(PoolBindGroups {
-            spawn,
-            sim,
-            compact,
-            release,
-            sort,
-            draw,
-        });
-        self.bound = key;
+        let groups = (
+            key,
+            PoolBindGroups {
+                spawn,
+                sim,
+                compact,
+                release,
+                sort,
+                draw,
+            },
+        );
+        if self.group_copy == self.groups.len() {
+            self.groups.push(groups);
+        } else {
+            self.groups[self.group_copy] = groups;
+        }
         Ok(())
     }
 }
@@ -479,9 +487,7 @@ pub(crate) struct GpuEmitterSlot {
     /// memory budget, or more once the cap was lowered (it drains instead).
     requested: u32,
     main: PoolSlot,
-    records: acacia_gpu::api::Buffer,
-    records_capacity: u32,
-    records_generation: u32,
+    records: FrameUpload,
     /// Trigger events for the sub-emitters: `[birth, death, collision,
     /// capacity]`, then `capacity` events per kind.
     events: acacia_gpu::api::Buffer,
@@ -570,9 +576,12 @@ impl GpuEmitterSlot {
         Ok(Self {
             requested,
             main,
-            records: records_buffer(gpu, 1)?,
-            records_capacity: 1,
-            records_generation: 0,
+            records: FrameUpload::new(
+                gpu,
+                "acacia.particles.gpu.spawn_records",
+                acacia_gpu::api::BufferUsages::STORAGE,
+                bytemuck::bytes_of(&SpawnRecord::zeroed()),
+            )?,
             events,
             events_capacity,
             children: Vec::new(),
@@ -599,24 +608,4 @@ impl GpuEmitterSlot {
             child.slot.pool.release(pool);
         }
     }
-
-    /// Grow the records buffer to hold `count` records.
-    fn ensure_records(&mut self, gpu: &GpuDevice, count: u32) -> Result<(), GpuError> {
-        if count <= self.records_capacity {
-            return Ok(());
-        }
-        let capacity = count.next_power_of_two();
-        self.records = records_buffer(gpu, capacity)?;
-        self.records_capacity = capacity;
-        self.records_generation = self.records_generation.wrapping_add(1);
-        Ok(())
-    }
-}
-
-fn records_buffer(gpu: &GpuDevice, count: u32) -> Result<acacia_gpu::api::Buffer, GpuError> {
-    gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-        label: Some("acacia.particles.gpu.spawn_records"),
-        size: u64::from(count.max(1)) * std::mem::size_of::<SpawnRecord>() as u64,
-        usage: acacia_gpu::api::BufferUsages::STORAGE | acacia_gpu::api::BufferUsages::COPY_DST,
-    })
 }

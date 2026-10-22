@@ -47,7 +47,7 @@ impl Plugin for LitPlugin {
         // `unlit_forward` draw pass (which reads their output buffers), so adding
         // this feature after `OpaqueUnlitFeature` in registration order is fine.
         if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
-            pipeline.add_feature(Box::new(LitGpuCullFeature));
+            pipeline.add_feature(Box::new(LitGpuCullFeature::default()));
         }
 
         // Build the GPU-driven lit batch resources (or clear them). Exclusive so

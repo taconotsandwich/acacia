@@ -148,6 +148,12 @@ impl RenderFeature for VfxBillboardFeature {
                     if entry.count == 0 {
                         continue;
                     }
+                    let Some(buffer) = entry.buffer.as_ref() else {
+                        continue;
+                    };
+                    let Some(draw_bind_group) = resources.draw_bind_group() else {
+                        continue;
+                    };
                     let shape = match entry.draw {
                         EmitterDraw::Billboard => PipelineShape::Billboard,
                         EmitterDraw::Trail | EmitterDraw::Mesh(_) => PipelineShape::Geometry,
@@ -170,7 +176,7 @@ impl RenderFeature for VfxBillboardFeature {
                     // 1x1 white, which the shader multiplies by the instance
                     // color for a plain colored particle.
                     pass.set_bind_group(1, resources.texture_bind_group(entry.texture), &[]);
-                    pass.set_bind_group(2, resources.draw_bind_group(), &[entry.draw_offset]);
+                    pass.set_bind_group(2, draw_bind_group, &[entry.draw_offset]);
                     match geometry {
                         None => {
                             pass.set_vertex_buffer(0, resources.quad_vertex_buffer.slice(..));
@@ -178,13 +184,16 @@ impl RenderFeature for VfxBillboardFeature {
                                 resources.quad_index_buffer.slice(..),
                                 acacia_gpu::api::IndexFormat::Uint16,
                             );
-                            pass.set_vertex_buffer(1, entry.buffer.slice(..));
+                            pass.set_vertex_buffer(1, buffer.slice(..));
                             pass.draw_indexed(0..6, 0, 0..entry.count);
                         }
                         // A ribbon's vertices are already world-space, so it
                         // draws one identity instance over the emitter's whole
                         // strip set; a mesh draws one instance per particle.
                         Some(geometry) => {
+                            let Some((vertices, indices)) = geometry.buffers.as_ref() else {
+                                continue;
+                            };
                             let instances = if entry.draw == EmitterDraw::Trail {
                                 pass.set_vertex_buffer(
                                     1,
@@ -192,12 +201,12 @@ impl RenderFeature for VfxBillboardFeature {
                                 );
                                 0..1
                             } else {
-                                pass.set_vertex_buffer(1, entry.buffer.slice(..));
+                                pass.set_vertex_buffer(1, buffer.slice(..));
                                 0..entry.count
                             };
-                            pass.set_vertex_buffer(0, geometry.vertex_buffer.slice(..));
+                            pass.set_vertex_buffer(0, vertices.slice(..));
                             pass.set_index_buffer(
-                                geometry.index_buffer.slice(..),
+                                indices.slice(..),
                                 acacia_gpu::api::IndexFormat::Uint32,
                             );
                             pass.draw_indexed(0..geometry.index_count, 0, instances);

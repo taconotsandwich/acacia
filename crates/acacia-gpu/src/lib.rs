@@ -23,6 +23,7 @@ mod selection;
 pub mod shader_module_store;
 mod shared_texture;
 pub(crate) mod slot_map;
+pub mod streamed_buffer;
 pub mod surface;
 #[doc(hidden)]
 pub mod test_helpers;
@@ -107,6 +108,7 @@ pub use selection::{
     SelectionAttempt, SelectionDiagnostics, SelectionFailure, SelectionOutcome,
 };
 pub use shader_module_store::ShaderModuleStore;
+pub use streamed_buffer::{StreamedBuffer, StreamedBuffers};
 pub use surface::{Surface, SurfaceAlpha, SurfaceFrame};
 pub use texture_exchange::{
     texture_exchange, texture_exchange_over, ExchangeFrame, ExchangeSlot, TextureConsumer,

@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use acacia_core::Entity;
 use acacia_ecs::{GlobalTransform3D, Resource, World};
-use acacia_gpu::{GpuDevice, GpuError};
+use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer};
 use acacia_render::{
     scene_referred_scale, FrameTarget, RenderTargetSettings, FRAME_TARGET_GRAPH_OUTPUT,
 };
@@ -15,9 +15,6 @@ use bytemuck::{Pod, Zeroable};
 
 use crate::draw::LineDrawLists;
 use crate::mesh_gen::RibbonVertex;
-
-const INITIAL_VERTEX_CAPACITY: usize = 4;
-const INITIAL_INDEX_CAPACITY: usize = 6;
 
 #[cfg(feature = "shader-authoring")]
 pub(crate) const LINE_SHADER: &str = r#"
@@ -106,15 +103,24 @@ struct LineGpuUpload {
     draws: Vec<LineGpuDraw>,
 }
 
+/// What the last upload left for the pass to draw: the copies of the streamed
+/// buffers this frame reads, and the draws in them.
+struct LineGpuFrame {
+    view_bind_group: acacia_gpu::api::BindGroup,
+    vertex_buffer: acacia_gpu::api::Buffer,
+    index_buffer: acacia_gpu::api::Buffer,
+    draws: Vec<LineGpuDraw>,
+}
+
 pub struct LineGpuResources {
     pub(crate) pipeline: acacia_gpu::api::RenderPipeline,
-    pub(crate) view_bind_group: acacia_gpu::api::BindGroup,
-    pub(crate) vertex_buffer: acacia_gpu::api::Buffer,
-    pub(crate) index_buffer: acacia_gpu::api::Buffer,
-    pub(crate) draws: Vec<LineGpuDraw>,
-    view_buffer: acacia_gpu::api::Buffer,
-    vertex_capacity: usize,
-    index_capacity: usize,
+    view_layout: acacia_gpu::api::BindGroupLayout,
+    /// The view, vertices and indices each frame hands the GPU, streamed so
+    /// that a frame drawing what the one before drew writes nothing.
+    view: StreamedBuffer,
+    vertices: StreamedBuffer,
+    indices: StreamedBuffer,
+    frame: Option<LineGpuFrame>,
     color_format: acacia_gpu::api::TextureFormat,
     depth_format: acacia_gpu::api::TextureFormat,
     sample_count: u32,
@@ -201,32 +207,23 @@ impl LineGpuResources {
             multiview_mask: None,
             cache: None,
         })?;
-        let view_buffer = create_buffer(
-            gpu,
-            "acacia.line.view_buffer",
-            size_of::<LineViewUniform>(),
-            acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-        )?;
-        let view_bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-            label: Some("acacia.line.view_bind_group"),
-            layout: &view_layout,
-            entries: &[acacia_gpu::api::BindGroupEntry {
-                binding: 0,
-                resource: view_buffer.as_entire_binding(),
-            }],
-        })?;
-        let vertex_buffer = create_vertex_buffer(gpu, INITIAL_VERTEX_CAPACITY)?;
-        let index_buffer = create_index_buffer(gpu, INITIAL_INDEX_CAPACITY)?;
 
         Ok(Self {
             pipeline,
-            view_bind_group,
-            vertex_buffer,
-            index_buffer,
-            draws: Vec::new(),
-            view_buffer,
-            vertex_capacity: INITIAL_VERTEX_CAPACITY,
-            index_capacity: INITIAL_INDEX_CAPACITY,
+            view_layout,
+            view: StreamedBuffer::new(
+                "acacia.line.view_buffer",
+                acacia_gpu::api::BufferUsages::UNIFORM,
+            ),
+            vertices: StreamedBuffer::new(
+                "acacia.line.vertex_buffer",
+                acacia_gpu::api::BufferUsages::VERTEX,
+            ),
+            indices: StreamedBuffer::new(
+                "acacia.line.index_buffer",
+                acacia_gpu::api::BufferUsages::INDEX,
+            ),
+            frame: None,
             color_format,
             depth_format,
             sample_count,
@@ -234,7 +231,7 @@ impl LineGpuResources {
     }
 
     pub fn draw_count(&self) -> usize {
-        self.draws.len()
+        self.frame.as_ref().map_or(0, |frame| frame.draws.len())
     }
 
     pub fn upload_draw_lists(
@@ -253,17 +250,17 @@ impl LineGpuResources {
     }
 
     pub fn render(&self, pass: &mut acacia_gpu::api::RenderPass<'_>) {
-        if self.draws.is_empty() {
+        let Some(frame) = self.frame.as_ref() else {
             return;
-        }
+        };
         pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(0, &self.view_bind_group, &[]);
-        pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
+        pass.set_bind_group(0, &frame.view_bind_group, &[]);
+        pass.set_vertex_buffer(0, frame.vertex_buffer.slice(..));
         pass.set_index_buffer(
-            self.index_buffer.slice(..),
+            frame.index_buffer.slice(..),
             acacia_gpu::api::IndexFormat::Uint32,
         );
-        for draw in &self.draws {
+        for draw in &frame.draws {
             let index_end = draw.index_start + draw.index_count;
             pass.draw_indexed(draw.index_start..index_end, 0, 0..1);
         }
@@ -280,47 +277,46 @@ impl LineGpuResources {
             && self.sample_count == sample_count
     }
 
+    /// Streams this frame's view and draws. A frame with nothing to draw
+    /// streams nothing.
     fn upload(
         &mut self,
         gpu: &GpuDevice,
         upload: LineGpuUpload,
         view: LineViewUniform,
     ) -> Result<(), GpuError> {
-        self.ensure_capacity(gpu, upload.vertices.len(), upload.indices.len())?;
-        gpu.write_buffer(&self.view_buffer, 0, bytemuck::bytes_of(&view))?;
-        if !upload.vertices.is_empty() {
-            gpu.write_buffer(
-                &self.vertex_buffer,
-                0,
-                bytemuck::cast_slice(&upload.vertices),
-            )?;
+        self.frame = None;
+        if upload.draws.is_empty() {
+            return Ok(());
         }
-        if !upload.indices.is_empty() {
-            gpu.write_buffer(&self.index_buffer, 0, bytemuck::cast_slice(&upload.indices))?;
-        }
-        self.draws = upload.draws;
+        let view_layout = &self.view_layout;
+        let view_bind_group = self
+            .view
+            .upload_bound(gpu, bytemuck::bytes_of(&view), |buffer| {
+                gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                    label: Some("acacia.line.view_bind_group"),
+                    layout: view_layout,
+                    entries: &[acacia_gpu::api::BindGroupEntry {
+                        binding: 0,
+                        resource: buffer.as_entire_binding(),
+                    }],
+                })
+            })?;
+        self.frame = Some(LineGpuFrame {
+            view_bind_group,
+            vertex_buffer: self
+                .vertices
+                .upload(gpu, bytemuck::cast_slice(&upload.vertices))?,
+            index_buffer: self
+                .indices
+                .upload(gpu, bytemuck::cast_slice(&upload.indices))?,
+            draws: upload.draws,
+        });
         Ok(())
     }
 
     fn clear_draws(&mut self) {
-        self.draws.clear();
-    }
-
-    fn ensure_capacity(
-        &mut self,
-        gpu: &GpuDevice,
-        vertices: usize,
-        indices: usize,
-    ) -> Result<(), GpuError> {
-        if vertices > self.vertex_capacity {
-            self.vertex_capacity = vertices.next_power_of_two();
-            self.vertex_buffer = create_vertex_buffer(gpu, self.vertex_capacity)?;
-        }
-        if indices > self.index_capacity {
-            self.index_capacity = indices.next_power_of_two();
-            self.index_buffer = create_index_buffer(gpu, self.index_capacity)?;
-        }
-        Ok(())
+        self.frame = None;
     }
 }
 
@@ -504,43 +500,6 @@ fn ribbon_vertex_layout() -> acacia_gpu::api::VertexBufferLayout<'static> {
         step_mode: acacia_gpu::api::VertexStepMode::Vertex,
         attributes: &ATTRIBUTES,
     }
-}
-
-fn create_vertex_buffer(
-    gpu: &GpuDevice,
-    capacity: usize,
-) -> Result<acacia_gpu::api::Buffer, GpuError> {
-    create_buffer(
-        gpu,
-        "acacia.line.vertex_buffer",
-        capacity * size_of::<RibbonVertex>(),
-        acacia_gpu::api::BufferUsages::VERTEX | acacia_gpu::api::BufferUsages::COPY_DST,
-    )
-}
-
-fn create_index_buffer(
-    gpu: &GpuDevice,
-    capacity: usize,
-) -> Result<acacia_gpu::api::Buffer, GpuError> {
-    create_buffer(
-        gpu,
-        "acacia.line.index_buffer",
-        capacity * size_of::<u32>(),
-        acacia_gpu::api::BufferUsages::INDEX | acacia_gpu::api::BufferUsages::COPY_DST,
-    )
-}
-
-fn create_buffer(
-    gpu: &GpuDevice,
-    label: &'static str,
-    size: usize,
-    usage: acacia_gpu::api::BufferUsages,
-) -> Result<acacia_gpu::api::Buffer, GpuError> {
-    gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-        label: Some(label),
-        size: size.max(4) as u64,
-        usage,
-    })
 }
 
 #[cfg(test)]

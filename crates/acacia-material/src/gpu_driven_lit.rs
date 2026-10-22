@@ -48,7 +48,7 @@
 //! `MaterialParams`).
 
 use acacia_ecs::{Active, Entity, GlobalTransform3D, Resource, World};
-use acacia_gpu::{BufferStore, GpuDevice, TextureStore};
+use acacia_gpu::{BufferStore, GpuDevice, StreamedBuffer, TextureStore};
 use acacia_mesh::VertexFormat;
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
@@ -216,7 +216,19 @@ pub fn build_lit_batches(
 /// `LitGpuDrivenState` and `UnlitGpuDrivenState` are never both present in one
 /// frame, this and `UnlitGpuCullFeature` never both build the (identically
 /// named) cull buffers, so there is no render-graph resource collision.
-pub struct LitGpuCullFeature;
+pub struct LitGpuCullFeature {
+    /// The copies the cull parameters stream through, kept across the frames
+    /// that each configure a cull of their own.
+    params: StreamedBuffer,
+}
+
+impl Default for LitGpuCullFeature {
+    fn default() -> Self {
+        Self {
+            params: GpuCullFeature::default().params,
+        }
+    }
+}
 
 impl RenderFeature for LitGpuCullFeature {
     fn id(&self) -> &'static str {
@@ -241,6 +253,7 @@ impl RenderFeature for LitGpuCullFeature {
             hiz_enabled: false,
             multi_batch: Some(state.cull),
             two_phase: None,
+            params: self.params.clone(),
         }
         .build(graph, world);
     }

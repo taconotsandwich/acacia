@@ -521,12 +521,10 @@ impl RenderFeature for DeferredLightingFeature {
                         _pad0: 0.0,
                         _pad1: 0.0,
                     };
-                    let params_buf = res
-                        .gpu
-                        .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
-                            label: Some("ibl_params"),
-                            contents: bytemuck::bytes_of(&params),
-                            usage: acacia_gpu::api::BufferUsages::UNIFORM,
+                    let params_buf = pipeline_res
+                        .ibl_params
+                        .write(res.gpu, bytemuck::bytes_of(&params), |buffer, bytes| {
+                            ctx.write_buffer(buffer, 0, bytes);
                         })
                         .ok()?;
 

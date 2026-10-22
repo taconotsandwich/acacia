@@ -51,15 +51,22 @@ pub fn prepare_vfx_view_uniform_system(world: &mut World) {
     let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
         return;
     };
-    let Some(view) = world.get_resource::<VfxViewBuffer>() else {
+    let Some(layout) = world
+        .get_resource::<VfxRenderResources>()
+        .map(|resources| resources.view_bgl.clone())
+    else {
+        return;
+    };
+    let Some(mut view) = world.remove_resource::<VfxViewBuffer>() else {
         return;
     };
 
     #[cfg(feature = "particles3d")]
     if let Some((_, camera, transform)) = main_camera3d(world) {
         let uniform = build_view_uniform(&camera, &transform);
-        if let Err(error) = gpu.write_buffer(&view.buffer_3d, 0, bytemuck::bytes_of(&uniform)) {
-            tracing::warn!(%error, "failed to update VFX 3D view buffer");
+        match upload_view(&gpu, &view.buffer_3d, &layout, &uniform) {
+            Ok(group) => view.bind_group_3d = group,
+            Err(error) => tracing::warn!(%error, "failed to update VFX 3D view buffer"),
         }
     }
 
@@ -75,11 +82,13 @@ pub fn prepare_vfx_view_uniform_system(world: &mut World) {
                 .map(|ppu| *ppu)
                 .unwrap_or_default();
             let uniform = build_view_uniform_2d(&camera, camera_pos, &screen, &ppu);
-            if let Err(error) = gpu.write_buffer(&view.buffer_2d, 0, bytemuck::bytes_of(&uniform)) {
-                tracing::warn!(%error, "failed to update VFX 2D view buffer");
+            match upload_view(&gpu, &view.buffer_2d, &layout, &uniform) {
+                Ok(group) => view.bind_group_2d = group,
+                Err(error) => tracing::warn!(%error, "failed to update VFX 2D view buffer"),
             }
         }
     }
+    world.insert_resource(view);
 }
 
 /// The camera an emitter's dimension renders through, as the prep needs it.
@@ -107,8 +116,6 @@ struct EmitterStage<'a, V: SimVec> {
     parameters: &'a [glam::Vec4],
     emitter_pos: Vec3,
     sorting_order: i32,
-    /// The instance count the emitter's buffer is allocated for.
-    capacity: u32,
 }
 
 /// Move the instances of an emitter whose particles live in its own frame
@@ -176,9 +183,6 @@ fn stage_emitter<V: SimVec>(
     // The authored texture the draw loop binds for this emitter (uploaded
     // separately by the texture prep system).
     upload.texture = effect_texture(stage.effect);
-    // Buffer capacity tracks the emitter's effective cap, so a single
-    // allocation serves the emitter's lifetime.
-    upload.max_particles = stage.capacity.max(upload.instances.len() as u32);
     if draw == EmitterDraw::Trail {
         let seeds = stage.particles.seeds();
         let width = |p: usize, t: f32| match stage.compiled {
@@ -264,10 +268,6 @@ macro_rules! stage_emitters {
                         parameters: &emitter.core().parameters,
                         emitter_pos,
                         sorting_order: emitter.sorting_order,
-                        capacity: emitter
-                            .particles()
-                            .capacity()
-                            .max(emitter.capacity_for(effect.lifecycle.max_particles)),
                     };
                     stage_emitter(&mut $scratch, &stage, $camera);
                 }
@@ -293,7 +293,6 @@ macro_rules! stage_emitters {
                             .map_or(&[][..], |compiled| &compiled.default_parameters[..]),
                         emitter_pos,
                         sorting_order: emitter.sorting_order,
-                        capacity: sub.particles().capacity(),
                     };
                     stage_emitter(&mut $scratch, &stage, $camera);
                 }
@@ -436,18 +435,21 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
     #[cfg(feature = "particles3d")]
     let mut mesh_indices: Vec<u32> = Vec::new();
     for up in scratch.active_uploads() {
-        match resources.ensure_emitter_buffer(&gpu, up.key, up.max_particles) {
-            Ok(entry) => {
-                entry.texture = up.texture;
-                entry.draw = up.draw;
-                entry.blend = up.blend;
-                match gpu.write_buffer(&entry.buffer, 0, bytemuck::cast_slice(&up.instances)) {
-                    Ok(_) => entry.count = up.instances.len() as u32,
-                    Err(error) => tracing::warn!(%error, "failed to upload VFX instances"),
-                }
+        let entry = resources.ensure_emitter_buffer(up.key);
+        entry.count = 0;
+        entry.texture = up.texture;
+        entry.draw = up.draw;
+        entry.blend = up.blend;
+        match entry
+            .streamed
+            .upload(&gpu, bytemuck::cast_slice(&up.instances))
+        {
+            Ok(buffer) => {
+                entry.buffer = Some(buffer);
+                entry.count = up.instances.len() as u32;
             }
             Err(error) => {
-                tracing::warn!(%error, "failed to allocate VFX instance buffer");
+                tracing::warn!(%error, "failed to upload VFX instances");
                 continue;
             }
         }

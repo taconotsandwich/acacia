@@ -154,6 +154,8 @@ macro_rules! volumetric_build {
 
         // Pass 1: Scatter – write light contributions into froxel grid.
         let scatter_shaders = Arc::clone(&shader_packages);
+        let scatter_params = self.scatter_params.clone();
+        let no_shadow_uniforms = self.no_shadow_uniforms.clone();
         graph.add_compute_pass("volumetric_scatter", |b| {
             b.read_buffer("light_buffer");
             // Optional: a shadow atlas produced by the shadow-CSM pass. When
@@ -282,10 +284,8 @@ macro_rules! volumetric_build {
                     absorption,
                     shadow_enabled: if shadow_enabled { 1.0 } else { 0.0 },
                 };
-                let Ok(params_buffer) = device.create_buffer_init(&BufferInitDescriptor {
-                    label: Some("volumetric_scatter_params"),
-                    contents: &params.encode(),
-                    usage: acacia_gpu::BufferUsages::UNIFORM | acacia_gpu::BufferUsages::COPY_DST,
+                let Ok(params_buffer) = scatter_params.write(device, &params.encode(), |buffer, bytes| {
+                    ctx.write_buffer(buffer, 0, bytes);
                 }) else {
                     return;
                 };
@@ -310,13 +310,11 @@ macro_rules! volumetric_build {
                 };
                 let dummy_depth_view =
                     dummy_depth_texture.create_view(&TextureViewDescriptor::default());
-                let Ok(dummy_shadow_uniforms) =
-                    device.create_buffer_init(&BufferInitDescriptor {
-                        label: Some("volumetric_scatter_dummy_shadow_uniforms"),
-                        contents: &[0u8; SHADOW_UNIFORMS_BYTES],
-                        usage: acacia_gpu::BufferUsages::UNIFORM,
-                    })
-                else {
+                let no_shadow = [0u8; SHADOW_UNIFORMS_BYTES];
+                let written = no_shadow_uniforms.write(device, &no_shadow, |buffer, bytes| {
+                    ctx.write_buffer(buffer, 0, bytes);
+                });
+                let Ok(dummy_shadow_uniforms) = written else {
                     return;
                 };
                 let Ok(shadow_sampler) = device.create_sampler(&SamplerDescriptor {
@@ -535,6 +533,7 @@ macro_rules! volumetric_build {
             [grid_x, grid_y, grid_z],
             [vw, vh],
             Arc::clone(&shader_packages),
+            self.integrate_params.clone(),
         );
     }
     };

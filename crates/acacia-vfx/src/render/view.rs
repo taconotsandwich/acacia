@@ -67,14 +67,14 @@ fn create_default_white_texture(
 // ---------------------------------------------------------------------------
 
 /// GPU uniform buffers + bind groups for the active 3D and 2D cameras'
-/// view-projection and basis. Created once; contents rewritten each frame.
+/// view-projection and basis, streamed through idle copies.
 pub struct VfxViewBuffer {
     #[cfg(feature = "particles3d")]
-    buffer_3d: acacia_gpu::api::Buffer,
+    buffer_3d: acacia_gpu::StreamedBuffer,
     #[cfg(feature = "particles3d")]
     bind_group_3d: acacia_gpu::api::BindGroup,
     #[cfg(feature = "particles2d")]
-    buffer_2d: acacia_gpu::api::Buffer,
+    buffer_2d: acacia_gpu::StreamedBuffer,
     #[cfg(feature = "particles2d")]
     bind_group_2d: acacia_gpu::api::BindGroup,
 }
@@ -89,35 +89,19 @@ impl Resource for VfxViewBuffer {}
 impl VfxViewBuffer {
     fn new(gpu: &GpuDevice, layout: &acacia_gpu::api::BindGroupLayout) -> Result<Self, GpuError> {
         #[cfg(feature = "particles3d")]
-        let buffer_3d = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-            label: Some("acacia.particles.view_uniform"),
-            size: std::mem::size_of::<VfxViewUniform>() as u64,
-            usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-        })?;
+        let buffer_3d = acacia_gpu::StreamedBuffer::new(
+            "acacia.particles.view_uniform",
+            acacia_gpu::api::BufferUsages::UNIFORM,
+        );
         #[cfg(feature = "particles3d")]
-        let bind_group_3d = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-            label: Some("acacia.particles.view_bg"),
-            layout,
-            entries: &[acacia_gpu::api::BindGroupEntry {
-                binding: 0,
-                resource: buffer_3d.as_entire_binding(),
-            }],
-        })?;
+        let bind_group_3d = upload_view(gpu, &buffer_3d, layout, &VfxViewUniform::zeroed())?;
         #[cfg(feature = "particles2d")]
-        let buffer_2d = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-            label: Some("acacia.particles.view_uniform_2d"),
-            size: std::mem::size_of::<VfxViewUniform>() as u64,
-            usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-        })?;
+        let buffer_2d = acacia_gpu::StreamedBuffer::new(
+            "acacia.particles.view_uniform_2d",
+            acacia_gpu::api::BufferUsages::UNIFORM,
+        );
         #[cfg(feature = "particles2d")]
-        let bind_group_2d = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-            label: Some("acacia.particles.view_bg_2d"),
-            layout,
-            entries: &[acacia_gpu::api::BindGroupEntry {
-                binding: 0,
-                resource: buffer_2d.as_entire_binding(),
-            }],
-        })?;
+        let bind_group_2d = upload_view(gpu, &buffer_2d, layout, &VfxViewUniform::zeroed())?;
         Ok(Self {
             #[cfg(feature = "particles3d")]
             buffer_3d,
@@ -145,6 +129,24 @@ impl VfxViewBuffer {
     pub(crate) fn bind_group_2d(&self) -> &acacia_gpu::api::BindGroup {
         &self.bind_group_2d
     }
+}
+
+fn upload_view(
+    gpu: &GpuDevice,
+    buffer: &acacia_gpu::StreamedBuffer,
+    layout: &acacia_gpu::api::BindGroupLayout,
+    uniform: &VfxViewUniform,
+) -> Result<acacia_gpu::api::BindGroup, GpuError> {
+    buffer.upload_bound(gpu, bytemuck::bytes_of(uniform), |buffer| {
+        gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+            label: Some("acacia.particles.view_bg"),
+            layout,
+            entries: &[acacia_gpu::api::BindGroupEntry {
+                binding: 0,
+                resource: buffer.as_entire_binding(),
+            }],
+        })
+    })
 }
 
 // ---------------------------------------------------------------------------

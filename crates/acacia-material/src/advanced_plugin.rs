@@ -120,7 +120,7 @@ impl Plugin for AdvancedRenderingPlugin {
             insert_before_or_append(
                 pipeline,
                 "acacia::deferred_lighting",
-                Box::new(DecalFeature),
+                Box::new(DecalFeature::new()),
             );
         }
 

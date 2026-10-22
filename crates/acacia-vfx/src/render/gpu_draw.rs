@@ -256,10 +256,13 @@ fn draw_gpu_pool(
     let Some(binding) = state.draw_binding(entry.id, key.sub) else {
         return;
     };
+    let Some(draw_bind_group) = resources.draw_bind_group() else {
+        return;
+    };
     pass.set_pipeline(pipelines.get(entry.shape, entry.blend));
     pass.set_bind_group(0, view, &[]);
     pass.set_bind_group(1, resources.texture_bind_group(entry.texture), &[]);
-    pass.set_bind_group(2, resources.draw_bind_group(), &[entry.draw_offset]);
+    pass.set_bind_group(2, draw_bind_group, &[entry.draw_offset]);
     pass.set_bind_group(3, binding.bind_group, &[]);
     match entry.shape {
         GpuDrawShape::Billboard => {

@@ -174,7 +174,7 @@ fn grow_slot(
     };
     let pool = ParticlePool::acquire(gpu, &mut state.pool, layout)?;
     let old = std::mem::replace(&mut slot.main.pool, pool);
-    slot.main.groups = None;
+    slot.main.groups.clear();
     let wanted = events_capacity(granted, &frame.effect);
     let events = if wanted == slot.events_capacity {
         None
@@ -182,7 +182,7 @@ fn grow_slot(
         let buffer = events_buffer(gpu, wanted)?;
         // The sub-emitter pools release from the events buffer.
         for child in slot.children.iter_mut().flatten() {
-            child.slot.groups = None;
+            child.slot.groups.clear();
         }
         Some((
             std::mem::replace(&mut slot.events, buffer),

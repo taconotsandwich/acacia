@@ -51,7 +51,7 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
         Ok(Box::new(DepthCopyFeature))
     });
     registry.register("acacia::decals", |_settings, _context| {
-        Ok(Box::new(DecalFeature))
+        Ok(Box::new(DecalFeature::new()))
     });
     registry.register("acacia::ssao", |settings, _context| {
         Ok(Box::new(SsaoFeature::with_config(SsaoConfig {

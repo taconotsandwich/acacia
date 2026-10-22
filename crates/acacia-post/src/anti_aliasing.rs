@@ -9,14 +9,14 @@ use acacia_gpu::api::FilterMode;
 use acacia_gpu::api::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
     BindGroupLayoutEntry, BindingResource, BindingType, Buffer, BufferBindingType,
-    BufferInitDescriptor, ColorTargetState, FragmentState, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, Sampler,
-    SamplerBindingType, SamplerDescriptor, ShaderModuleDescriptor, TextureSampleType, TextureView,
-    TextureViewDimension, VertexState,
+    ColorTargetState, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor,
+    RenderPipeline, RenderPipelineDescriptor, Sampler, SamplerBindingType, SamplerDescriptor,
+    ShaderModuleDescriptor, TextureSampleType, TextureView, TextureViewDimension, VertexState,
 };
 use acacia_gpu::{
     BufferUsages, ColorWrites, GpuDevice, GpuError, MipmapFilterMode, MultisampleState,
-    PrimitiveState, PrimitiveTopology, ShaderArtifactPackage, ShaderStages, TextureFormat,
+    PrimitiveState, PrimitiveTopology, ShaderArtifactPackage, ShaderStages, StreamedBuffer,
+    TextureFormat,
 };
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings};
@@ -66,17 +66,19 @@ impl AntiAliasingSettings {
 /// Fullscreen anti-aliasing render feature that produces `anti_aliased_ldr`.
 pub struct AntiAliasingFeature {
     config: AntiAliasingConfig,
+    params: StreamedBuffer,
 }
 
 impl AntiAliasingFeature {
     pub fn new() -> Self {
-        Self {
-            config: AntiAliasingConfig::default(),
-        }
+        Self::with_config(AntiAliasingConfig::default())
     }
 
     pub fn with_config(config: AntiAliasingConfig) -> Self {
-        Self { config }
+        Self {
+            config,
+            params: StreamedBuffer::new("anti_aliasing_params", BufferUsages::UNIFORM),
+        }
     }
 
     pub fn config(&self) -> AntiAliasingConfig {
@@ -127,6 +129,7 @@ impl RenderFeature for AntiAliasingFeature {
             .ldr_format;
         let settings = AntiAliasingSettings::from_config(self.config);
         let shader_package = crate::shader_package::fixed(world, "anti_aliasing");
+        let params_stream = self.params.clone();
 
         graph.add_pass("anti_aliasing", |b| {
             b.read("ldr");
@@ -159,7 +162,9 @@ impl RenderFeature for AntiAliasingFeature {
                     sharpness: settings.sharpness,
                 };
                 let Ok(params_buffer) =
-                    uniform_buffer(res.gpu, "anti_aliasing_params", &params.encode())
+                    params_stream.write(res.gpu, &params.encode(), |buffer, bytes| {
+                        ctx.write_buffer(buffer, 0, bytes);
+                    })
                 else {
                     return;
                 };
@@ -208,18 +213,6 @@ fn linear_sampler(gpu: &GpuDevice, label: &'static str) -> Result<Sampler, GpuEr
         min_filter: FilterMode::Linear,
         mipmap_filter: MipmapFilterMode::Linear,
         ..Default::default()
-    })
-}
-
-fn uniform_buffer(
-    gpu: &GpuDevice,
-    label: &'static str,
-    contents: &[u8],
-) -> Result<Buffer, GpuError> {
-    gpu.create_buffer_init(&BufferInitDescriptor {
-        label: Some(label),
-        contents,
-        usage: BufferUsages::UNIFORM,
     })
 }
 

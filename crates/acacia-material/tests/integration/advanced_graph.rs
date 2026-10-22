@@ -29,7 +29,7 @@ fn full_advanced_pipeline_compiles() {
     GBufferFeature.build(&mut graph, &world);
     DepthCopyFeature.build(&mut graph, &world);
     SsaoFeature::new().build(&mut graph, &world);
-    DecalFeature.build(&mut graph, &world);
+    DecalFeature::new().build(&mut graph, &world);
     VolumetricFeature::new().build(&mut graph, &world);
     DeferredLightingFeature.build(&mut graph, &world);
     SsrFeature::new().build(&mut graph, &world);
@@ -133,7 +133,7 @@ fn render_graph_pass_order_snapshot() {
     GBufferFeature.build(&mut graph, &world);
     DepthCopyFeature.build(&mut graph, &world);
     SsaoFeature::new().build(&mut graph, &world);
-    DecalFeature.build(&mut graph, &world);
+    DecalFeature::new().build(&mut graph, &world);
     VolumetricFeature::new().build(&mut graph, &world);
     DeferredLightingFeature.build(&mut graph, &world);
     SsrFeature::new().build(&mut graph, &world);

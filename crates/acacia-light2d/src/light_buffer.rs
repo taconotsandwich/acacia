@@ -1,13 +1,15 @@
 use acacia_ecs::Resource;
-use acacia_gpu::{
-    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle,
-    BufferStore, GpuDevice, SamplerCache, TextureStore,
+use acacia_gpu::api::{
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
+    BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, ShaderStages,
 };
+use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer};
+use bytemuck::Zeroable;
 
 pub const MAX_LIGHTS_2D: usize = 256;
 
-/// Buffer size: 16-byte header + MAX_LIGHTS_2D * 64 bytes per light.
-const BUFFER_SIZE: u64 = 16 + (MAX_LIGHTS_2D as u64) * 64;
+/// Bytes ahead of the lights: the light count, padded to a vec4.
+const HEADER_SIZE: usize = 16;
 
 /// GPU-side 2D light data. Must match `GpuLight2D` in `shaders/light2d/light2d.wgsl`.
 ///
@@ -29,97 +31,88 @@ pub const LIGHT_2D_TYPE_AMBIENT: f32 = 0.0;
 pub const LIGHT_2D_TYPE_DIRECTIONAL: f32 = 1.0;
 pub const LIGHT_2D_TYPE_POINT: f32 = 2.0;
 
-/// ECS resource holding the GPU storage buffer and bind group for the 2D light array.
+/// ECS resource streaming the 2D light array to the GPU, with the bind group
+/// the light pass reads it through.
 ///
 /// Bind group layout is group 1, binding 0, FRAGMENT-visible storage buffer,
 /// mirroring `LightBuffer3D` at `crates/acacia-material/src/light_buffer.rs:44-107`.
-#[derive(Debug)]
 pub struct LightBuffer2D {
-    pub buffer: BufferHandle,
-    pub bind_group: BindGroupHandle,
-    pub bind_group_layout: BindGroupLayoutHandle,
+    lights: StreamedBuffer,
+    layout: BindGroupLayout,
+    /// The bind group of the copy this frame's lights went to.
+    bind_group: Option<BindGroup>,
     pub count: u32,
 }
 
 impl Resource for LightBuffer2D {}
 
 impl LightBuffer2D {
-    pub fn new(
-        gpu: &GpuDevice,
-        buffers: &mut BufferStore,
-        bind_groups: &mut BindGroupStore,
-    ) -> Self {
-        let buffer = buffers.create(
-            gpu,
-            &acacia_gpu::BufferDescriptor {
-                label: "light2d_buffer",
-                size: BUFFER_SIZE,
-                usage: acacia_gpu::api::BufferUsages::STORAGE
-                    | acacia_gpu::api::BufferUsages::COPY_DST,
-            },
-        );
-
-        let bind_group_layout = bind_groups.create_layout(
-            gpu,
-            &acacia_gpu::api::BindGroupLayoutDescriptor {
-                label: Some("light2d_buffer"),
-                entries: &[acacia_gpu::api::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                    ty: acacia_gpu::api::BindingType::Buffer {
-                        ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                }],
-            },
-        );
-
-        let textures = TextureStore::new();
-        let samplers = SamplerCache::new();
-        let bind_group = bind_groups
-            .create_group(
-                gpu,
-                bind_group_layout,
-                &[BindGroupEntry::Buffer {
-                    binding: 0,
-                    handle: buffer,
-                }],
-                buffers,
-                &textures,
-                &samplers,
-            )
-            .expect("failed to create light2d buffer bind group");
-
-        Self {
-            buffer,
-            bind_group,
-            bind_group_layout,
+    pub fn new(gpu: &GpuDevice) -> Result<Self, GpuError> {
+        let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
+            label: Some("light2d_buffer"),
+            entries: &[BindGroupLayoutEntry {
+                binding: 0,
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Buffer {
+                    ty: BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        })?;
+        Ok(Self {
+            lights: StreamedBuffer::new("light2d_buffer", BufferUsages::STORAGE),
+            layout,
+            bind_group: None,
             count: 0,
-        }
+        })
     }
 
-    /// Uploads 2D light data to the GPU buffer.
+    /// The layout of [`LightBuffer2D::bind_group`].
+    pub fn layout(&self) -> &BindGroupLayout {
+        &self.layout
+    }
+
+    /// The bind group of the lights the last upload streamed, unless it
+    /// failed.
+    pub fn bind_group(&self) -> Option<&BindGroup> {
+        self.bind_group.as_ref()
+    }
+
+    /// Streams 2D light data to the GPU, writing nothing when the copy this
+    /// frame uses already holds it.
     ///
-    /// The buffer layout is a 16-byte header (`[count, 0, 0, 0]` as `u32`s for
-    /// vec4 alignment) followed by up to `MAX_LIGHTS_2D` tightly packed `GpuLight2D`
-    /// structs.
-    pub fn upload(&mut self, gpu: &GpuDevice, buffers: &BufferStore, lights: &[GpuLight2D]) {
-        let count = lights.len().min(MAX_LIGHTS_2D) as u32;
-        self.count = count;
+    /// The data is a 16-byte header (`[count, 0, 0, 0]` as `u32`s for vec4
+    /// alignment) followed by up to `MAX_LIGHTS_2D` tightly packed
+    /// `GpuLight2D` structs, and a zeroed one when there are none, since the
+    /// binding holds at least one light.
+    pub fn upload(&mut self, gpu: &GpuDevice, lights: &[GpuLight2D]) -> Result<(), GpuError> {
+        let lights = &lights[..lights.len().min(MAX_LIGHTS_2D)];
+        self.count = lights.len() as u32;
 
-        let header: [u32; 4] = [count, 0, 0, 0];
-        let header_bytes = bytemuck::bytes_of(&header);
-
-        if buffers.write(gpu, self.buffer, 0, header_bytes).is_err() {
-            return;
+        let light_size = std::mem::size_of::<GpuLight2D>();
+        let mut bytes = Vec::with_capacity(HEADER_SIZE + lights.len().max(1) * light_size);
+        bytes.extend_from_slice(bytemuck::bytes_of(&[self.count, 0, 0, 0]));
+        if lights.is_empty() {
+            bytes.extend_from_slice(bytemuck::bytes_of(&GpuLight2D::zeroed()));
+        } else {
+            bytes.extend_from_slice(bytemuck::cast_slice(lights));
         }
 
-        if count > 0 {
-            let light_bytes = bytemuck::cast_slice(&lights[..count as usize]);
-            let _ = buffers.write(gpu, self.buffer, 16, light_bytes);
-        }
+        let layout = &self.layout;
+        let streamed = self.lights.upload_bound(gpu, &bytes, |buffer| {
+            gpu.create_bind_group(&BindGroupDescriptor {
+                label: Some("light2d_buffer"),
+                layout,
+                entries: &[BindGroupEntry {
+                    binding: 0,
+                    resource: buffer.as_entire_binding(),
+                }],
+            })
+        });
+        self.bind_group = streamed.as_ref().ok().cloned();
+        streamed.map(|_| ())
     }
 }
 

@@ -88,13 +88,11 @@ enum EmitterDraw {
     Mesh(AssetId),
 }
 
-/// Per-emitter GPU instance buffer, sized to the emitter's max particles and
-/// reused across frames via `queue.write_buffer`.
+/// Per-emitter instances streamed through idle vertex buffers.
 struct EmitterInstances {
     /// GPU vertex buffer holding `ParticleInstance3D`s at slot 1.
-    buffer: acacia_gpu::api::Buffer,
-    /// Capacity in instances (= the emitter's `max_particles` at creation).
-    capacity: u32,
+    buffer: Option<acacia_gpu::api::Buffer>,
+    streamed: acacia_gpu::StreamedBuffer,
     /// Live instance count uploaded this frame (the draw range).
     count: u32,
     /// Asset id of the texture this emitter's effect authored, recorded during
@@ -120,13 +118,10 @@ struct EmitterInstances {
 /// a *static* mesh from being re-uploaded once per frame alongside it.
 struct EmitterGeometry {
     /// Vertex buffer holding [`VfxGeometryVertex`]s at slot 0.
-    vertex_buffer: acacia_gpu::api::Buffer,
-    /// Capacity in vertices.
-    vertex_capacity: u32,
+    vertex_buffer: acacia_gpu::StreamedBuffer,
     /// `Uint32` index buffer.
-    index_buffer: acacia_gpu::api::Buffer,
-    /// Capacity in indices.
-    index_capacity: u32,
+    index_buffer: acacia_gpu::StreamedBuffer,
+    buffers: Option<(acacia_gpu::api::Buffer, acacia_gpu::api::Buffer)>,
     /// Indices uploaded this frame (the draw range). `0` skips the draw.
     index_count: u32,
     /// Mesh asset the uploaded vertices came from, so an unchanged mesh is
@@ -136,27 +131,20 @@ struct EmitterGeometry {
 }
 
 impl EmitterGeometry {
-    fn new(gpu: &GpuDevice, vertices: u32, indices: u32) -> Result<Self, GpuError> {
-        let vertex_capacity = vertices.max(1);
-        let index_capacity = indices.max(1);
-        let vertex_buffer = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-            label: Some("acacia.particles.geometry_vb"),
-            size: vertex_capacity as u64 * std::mem::size_of::<VfxGeometryVertex>() as u64,
-            usage: acacia_gpu::api::BufferUsages::VERTEX | acacia_gpu::api::BufferUsages::COPY_DST,
-        })?;
-        let index_buffer = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-            label: Some("acacia.particles.geometry_ib"),
-            size: index_capacity as u64 * std::mem::size_of::<u32>() as u64,
-            usage: acacia_gpu::api::BufferUsages::INDEX | acacia_gpu::api::BufferUsages::COPY_DST,
-        })?;
-        Ok(Self {
-            vertex_buffer,
-            vertex_capacity,
-            index_buffer,
-            index_capacity,
+    fn new() -> Self {
+        Self {
+            vertex_buffer: acacia_gpu::StreamedBuffer::new(
+                "acacia.particles.geometry_vb",
+                acacia_gpu::api::BufferUsages::VERTEX,
+            ),
+            index_buffer: acacia_gpu::StreamedBuffer::new(
+                "acacia.particles.geometry_ib",
+                acacia_gpu::api::BufferUsages::INDEX,
+            ),
+            buffers: None,
             index_count: 0,
             source: None,
-        })
+        }
     }
 }
 
@@ -250,7 +238,7 @@ impl VfxRenderResources {
             sample_count,
         };
         let pipelines = ParticlePipelines::new(gpu, &inputs)?;
-        let draw_ring = DrawUniformRing::new(gpu, &draw_bgl, DrawUniformRing::INITIAL_CAPACITY)?;
+        let draw_ring = DrawUniformRing::new(gpu);
 
         let identity_instance_buffer =
             gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
@@ -382,45 +370,22 @@ impl VfxRenderResources {
         }
     }
 
-    /// Ensure a per-emitter instance buffer of at least `capacity` exists for
-    /// `key`, (re)allocating if absent or too small. Returns a mutable
-    /// reference to the entry.
-    fn ensure_emitter_buffer(
-        &mut self,
-        gpu: &GpuDevice,
-        key: EmitterKey,
-        capacity: u32,
-    ) -> Result<&mut EmitterInstances, GpuError> {
-        let cap = capacity.max(1);
-        let needs_new = match self.emitter_instances.get(&key) {
-            Some(existing) => existing.capacity < cap,
-            None => true,
-        };
-        if needs_new {
-            let buffer = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-                label: Some("acacia.particles.instance_buffer"),
-                size: cap as u64 * std::mem::size_of::<ParticleInstance3D>() as u64,
-                usage: acacia_gpu::api::BufferUsages::VERTEX
-                    | acacia_gpu::api::BufferUsages::COPY_DST,
-            })?;
-            self.emitter_instances.insert(
-                key,
-                EmitterInstances {
-                    buffer,
-                    capacity: cap,
-                    count: 0,
-                    texture: None,
-                    draw: EmitterDraw::Billboard,
-                    blend: BlendMode::Alpha,
-                    draw_offset: 0,
-                    geometry: None,
-                },
-            );
-        }
-        Ok(self
-            .emitter_instances
-            .get_mut(&key)
-            .expect("entry just inserted/confirmed"))
+    fn ensure_emitter_buffer(&mut self, key: EmitterKey) -> &mut EmitterInstances {
+        self.emitter_instances
+            .entry(key)
+            .or_insert_with(|| EmitterInstances {
+                buffer: None,
+                streamed: acacia_gpu::StreamedBuffer::new(
+                    "acacia.particles.instance_buffer",
+                    acacia_gpu::api::BufferUsages::VERTEX,
+                ),
+                count: 0,
+                texture: None,
+                draw: EmitterDraw::Billboard,
+                blend: BlendMode::Alpha,
+                draw_offset: 0,
+                geometry: None,
+            })
     }
 
     /// The mesh whose vertices are currently uploaded for `key`, if any. The
@@ -463,40 +428,30 @@ impl VfxRenderResources {
             entry.geometry = None;
             return;
         }
-        let needs_new = match entry.geometry.as_ref() {
-            Some(geometry) => {
-                geometry.vertex_capacity < vertices.len() as u32
-                    || geometry.index_capacity < indices.len() as u32
-            }
-            None => true,
-        };
-        if needs_new {
-            match EmitterGeometry::new(gpu, vertices.len() as u32, indices.len() as u32) {
-                Ok(geometry) => entry.geometry = Some(geometry),
-                Err(error) => {
-                    tracing::warn!(%error, "failed to allocate VFX geometry buffers");
-                    entry.geometry = None;
-                    return;
-                }
-            }
-        }
-        let geometry = entry
-            .geometry
-            .as_mut()
-            .expect("geometry just allocated/confirmed");
+        let geometry = entry.geometry.get_or_insert_with(EmitterGeometry::new);
         geometry.index_count = 0;
-        if let Err(error) =
-            gpu.write_buffer(&geometry.vertex_buffer, 0, bytemuck::cast_slice(vertices))
+        geometry.buffers = None;
+        let vertex = match geometry
+            .vertex_buffer
+            .upload(gpu, bytemuck::cast_slice(vertices))
         {
-            tracing::warn!(%error, "failed to upload VFX geometry vertices");
-            return;
-        }
-        if let Err(error) =
-            gpu.write_buffer(&geometry.index_buffer, 0, bytemuck::cast_slice(indices))
+            Ok(buffer) => buffer,
+            Err(error) => {
+                tracing::warn!(%error, "failed to upload VFX geometry vertices");
+                return;
+            }
+        };
+        let index = match geometry
+            .index_buffer
+            .upload(gpu, bytemuck::cast_slice(indices))
         {
-            tracing::warn!(%error, "failed to upload VFX geometry indices");
-            return;
-        }
+            Ok(buffer) => buffer,
+            Err(error) => {
+                tracing::warn!(%error, "failed to upload VFX geometry indices");
+                return;
+            }
+        };
+        geometry.buffers = Some((vertex, index));
         geometry.index_count = indices.len() as u32;
         geometry.source = source;
     }

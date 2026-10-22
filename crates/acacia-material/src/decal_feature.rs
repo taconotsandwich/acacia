@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_ecs::{Active, Entity, GlobalTransform3D, RenderLayers, World};
+use acacia_gpu::StreamedBuffers;
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{CurrentRenderCamera, RenderTargetSettings};
@@ -20,7 +21,24 @@ const MIN_DECAL_SCALE: f32 = 1.0e-5;
 /// Decals read the copied depth texture, reconstruct the shaded surface's world
 /// position, clip that position against the decal entity's oriented box, and
 /// write the selected GBuffer channels.
-pub struct DecalFeature;
+pub struct DecalFeature {
+    /// The uniforms of each decal, in the order the decals draw.
+    uniforms: StreamedBuffers,
+}
+
+impl DecalFeature {
+    pub fn new() -> Self {
+        Self {
+            uniforms: StreamedBuffers::new("decal_uniform", acacia_gpu::api::BufferUsages::UNIFORM),
+        }
+    }
+}
+
+impl Default for DecalFeature {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
@@ -109,6 +127,7 @@ impl RenderFeature for DecalFeature {
         let shader_package = world
             .get_resource::<acacia_shader::ShaderVariantCache>()
             .and_then(|cache| crate::shader_package::fixed(cache.library(), "decal").ok());
+        let uniforms = self.uniforms.clone();
 
         graph.add_pass("decals", |b| {
             b.read("depth_linear");
@@ -211,14 +230,12 @@ impl RenderFeature for DecalFeature {
                 }
 
                 let mut prepared = Vec::with_capacity(decals.len());
-                for item in &decals {
-                    let Ok(uniform_buffer) =
-                        device.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
-                            label: Some("decal_uniform"),
-                            contents: bytemuck::bytes_of(&item.uniforms),
-                            usage: acacia_gpu::api::BufferUsages::UNIFORM,
-                        })
-                    else {
+                for (index, item) in decals.iter().enumerate() {
+                    let bytes = bytemuck::bytes_of(&item.uniforms);
+                    let written = uniforms.get(index).write(device, bytes, |buffer, bytes| {
+                        ctx.write_buffer(buffer, 0, bytes);
+                    });
+                    let Ok(uniform_buffer) = written else {
                         tracing::warn!("decals: uniform buffer creation failed");
                         return;
                     };

@@ -40,7 +40,7 @@ fn config_defaults_on() {
 fn lit_cull_feature_adds_nothing_without_state() {
     let world = World::new();
     let mut graph = RenderGraph::new(64, 64);
-    LitGpuCullFeature.build(&mut graph, &world);
+    LitGpuCullFeature::default().build(&mut graph, &world);
     assert_eq!(graph.pass_count(), 0);
 }
 

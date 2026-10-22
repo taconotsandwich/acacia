@@ -4,19 +4,19 @@ use std::sync::Mutex;
 use acacia_ecs::Resource;
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingType, BufferBindingType, BufferInitDescriptor, ColorTargetState,
-    DepthStencilState, FragmentState, PipelineCompilationOptions, PipelineLayout,
-    PipelineLayoutDescriptor, RenderPass, RenderPipeline, RenderPipelineDescriptor, ShaderModule,
-    ShaderModuleDescriptor, VertexBufferLayout, VertexState,
+    BindGroupLayoutEntry, BindingType, BufferBindingType, ColorTargetState, DepthStencilState,
+    FragmentState, PipelineCompilationOptions, PipelineLayout, PipelineLayoutDescriptor,
+    RenderPass, RenderPipeline, RenderPipelineDescriptor, ShaderModule, ShaderModuleDescriptor,
+    VertexBufferLayout, VertexState,
 };
 use acacia_gpu::{
     BlendState, BufferUsages, ColorWrites, CompareFunction, GpuDevice, GpuError, MultisampleState,
     PrimitiveState, PrimitiveTopology, ShaderArtifactPackage, ShaderStages, StencilState,
-    TextureFormat, TextureFormatFeatures, TextureUsages, VertexAttribute, VertexFormat,
-    VertexStepMode,
+    StreamedBuffer, TextureFormat, TextureFormatFeatures, TextureUsages, VertexAttribute,
+    VertexFormat, VertexStepMode,
 };
 
-use super::{ImmediatePrimitiveBatch, ImmediateVertex};
+use super::{ImmediateDrawLayer, ImmediatePrimitiveBatch, ImmediateVertex};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct ImmediatePipelineKey {
@@ -36,11 +36,33 @@ struct ImmediateViewUniform {
     view_projection: [[f32; 4]; 4],
 }
 
+/// The buffers a layer streams its view and its primitives through.
+struct ImmediateStreams {
+    view: StreamedBuffer,
+    lines: StreamedBuffer,
+    triangles: StreamedBuffer,
+}
+
+impl ImmediateStreams {
+    fn new() -> Self {
+        Self {
+            view: StreamedBuffer::new("acacia.immediate.view_uniform", BufferUsages::UNIFORM),
+            lines: StreamedBuffer::new("acacia.immediate.line_vertices", BufferUsages::VERTEX),
+            triangles: StreamedBuffer::new(
+                "acacia.immediate.triangle_vertices",
+                BufferUsages::VERTEX,
+            ),
+        }
+    }
+}
+
 pub struct ImmediateDrawGpu {
     bind_group_layout: BindGroupLayout,
     pipeline_layout: PipelineLayout,
     shader: ShaderModule,
     pipelines: Mutex<HashMap<ImmediatePipelineKey, ImmediatePipelineSet>>,
+    depth_tested: ImmediateStreams,
+    overlay: ImmediateStreams,
 }
 
 impl Resource for ImmediateDrawGpu {}
@@ -75,15 +97,19 @@ impl ImmediateDrawGpu {
             pipeline_layout,
             shader,
             pipelines: Mutex::new(HashMap::new()),
+            depth_tested: ImmediateStreams::new(),
+            overlay: ImmediateStreams::new(),
         })
     }
 
+    /// Draws `batch`, the primitives of `layer`, into `pass`.
     pub(crate) fn draw(
         &self,
         pass: &mut RenderPass<'_>,
         gpu: &GpuDevice,
         key: ImmediatePipelineKey,
         view_projection: [[f32; 4]; 4],
+        layer: ImmediateDrawLayer,
         batch: &ImmediatePrimitiveBatch,
     ) {
         if batch.is_empty() {
@@ -100,12 +126,17 @@ impl ImmediateDrawGpu {
             return;
         }
 
+        let streams = match layer {
+            ImmediateDrawLayer::DepthTested => &self.depth_tested,
+            ImmediateDrawLayer::Overlay => &self.overlay,
+        };
+        let mut stream = |stream: &StreamedBuffer, bytes: &[u8]| {
+            stream.write(gpu, bytes, |buffer, bytes| {
+                pass.write_buffer_before(buffer, 0, bytes);
+            })
+        };
         let uniform = ImmediateViewUniform { view_projection };
-        let Ok(uniform_buffer) = gpu.create_buffer_init(&BufferInitDescriptor {
-            label: Some("acacia.immediate.view_uniform"),
-            contents: bytemuck::bytes_of(&uniform),
-            usage: BufferUsages::UNIFORM,
-        }) else {
+        let Ok(uniform_buffer) = stream(&streams.view, bytemuck::bytes_of(&uniform)) else {
             return;
         };
         let Ok(bind_group) = gpu.create_bind_group(&BindGroupDescriptor {
@@ -122,22 +153,12 @@ impl ImmediateDrawGpu {
         let line_buffer = if batch.lines.is_empty() {
             None
         } else {
-            gpu.create_buffer_init(&BufferInitDescriptor {
-                label: Some("acacia.immediate.line_vertices"),
-                contents: bytemuck::cast_slice(&batch.lines),
-                usage: BufferUsages::VERTEX,
-            })
-            .ok()
+            stream(&streams.lines, bytemuck::cast_slice(&batch.lines)).ok()
         };
         let triangle_buffer = if batch.triangles.is_empty() {
             None
         } else {
-            gpu.create_buffer_init(&BufferInitDescriptor {
-                label: Some("acacia.immediate.triangle_vertices"),
-                contents: bytemuck::cast_slice(&batch.triangles),
-                usage: BufferUsages::VERTEX,
-            })
-            .ok()
+            stream(&streams.triangles, bytemuck::cast_slice(&batch.triangles)).ok()
         };
 
         let mut cache = self.pipelines.lock().unwrap();

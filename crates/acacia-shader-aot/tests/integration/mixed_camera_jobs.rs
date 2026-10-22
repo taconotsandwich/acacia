@@ -27,7 +27,7 @@ mod emissive;
 mod multisampling;
 mod rendering_path;
 mod target_settings;
-mod terrain;
+pub(super) mod terrain;
 
 use super::render2d_frame::{
     loaded, shader_backend, spawn_white_tile, white_atlas, RENDER2D_REGISTRIES, SIZE,
@@ -41,7 +41,7 @@ pub(super) const TEAL_PIXEL: Pixel = Pixel::Is([0, 128, 255, 255]);
 /// A mixed 2D and 3D app drawing into a 64x64 game view, with a Camera3D
 /// clearing red and no Camera2D. A lit app has 2D lighting and a white sprite;
 /// an unlit one has the white tile of the 2D fixtures.
-fn mixed_app(gpu: &GpuDevice, lit: bool) -> (App, FrameTarget) {
+pub(super) fn mixed_app(gpu: &GpuDevice, lit: bool) -> (App, FrameTarget) {
     let (mut app, target, _) = bare_mixed_app(gpu, lit);
     if lit {
         spawn_white_sprite(&mut app, gpu);
@@ -353,9 +353,9 @@ fn a_camera2d_with_no_job_of_its_own_draws_its_layer_over_the_camera3d() {
 /// What a test adds to a [`world_space_app`]: the shaders of `registries`,
 /// and `setup`, run on the app before its first frame.
 #[derive(Clone, Copy)]
-struct Extra {
-    registries: &'static [(&'static str, &'static [ShaderVariantSet])],
-    setup: fn(&mut App),
+pub(super) struct Extra {
+    pub(super) registries: &'static [(&'static str, &'static [ShaderVariantSet])],
+    pub(super) setup: fn(&mut App),
 }
 
 /// An [`Extra`] adding nothing.
@@ -370,7 +370,7 @@ const NO_EXTRA: Extra = Extra {
 /// box at z = 10, drawn in `box_material`, hides the sprite's left half. The
 /// app also has what `extra` adds. Returns the app, its game view, its
 /// Camera3D and the sprite.
-fn world_space_app(
+pub(super) fn world_space_app(
     gpu: &GpuDevice,
     sample_count: u32,
     box_material: impl Material,

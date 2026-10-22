@@ -3,9 +3,10 @@
 //! Spec the design notes §5 ("Render Passes"). The terrain pipelines'
 //! group-0 bind group is a single `ViewUniform { view_projection,
 //! camera_world }` buffer that the WGSL vertex stage uses to project
-//! displaced grid vertices into clip space. The buffer + bind group
-//! themselves are owned by [`crate::render_resources::TerrainRenderResources`]
-//! — this module just writes per-frame data into them.
+//! displaced grid vertices into clip space. The streamed buffer and the
+//! bind group of the copy each frame reads are owned by
+//! [`crate::render_resources::TerrainRenderResources`] — this module just
+//! streams per-frame data through them.
 //!
 //! ## Camera selection
 //!
@@ -35,8 +36,9 @@ use crate::pipeline::ViewUniform;
 use crate::render_resources::TerrainRenderResources;
 
 /// `PreRender` system: snapshot the active camera's view-projection
-/// matrix + world position and upload them into
-/// `TerrainRenderResources.view_buffer`.
+/// matrix + world position and stream them as
+/// `TerrainRenderResources`' view, binding the copy they land in. A
+/// camera that has not moved writes nothing.
 ///
 /// No-op when:
 /// - [`TerrainRenderResources`] has not been built yet (the lazy-init
@@ -51,12 +53,11 @@ pub fn prepare_terrain_view_uniform_system(world: &mut World) {
     let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
         return;
     };
-    let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
+    let uniform = active_camera_view_uniform(world).unwrap_or_else(ViewUniform::zeroed);
+    let Some(resources) = world.get_resource_mut::<TerrainRenderResources>() else {
         return;
     };
-
-    let uniform = active_camera_view_uniform(world).unwrap_or_else(ViewUniform::zeroed);
-    if let Err(error) = gpu.write_buffer(&resources.view_buffer, 0, bytemuck::bytes_of(&uniform)) {
+    if let Err(error) = resources.stream_view(&gpu, &uniform) {
         tracing::warn!(%error, "failed to update terrain view buffer");
     }
 }

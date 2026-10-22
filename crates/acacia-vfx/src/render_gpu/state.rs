@@ -149,7 +149,7 @@ impl GpuParticleState {
             pipelines,
             slots: HashMap::new(),
             pool: BufferPool::default(),
-            ring: UniformRing::new(gpu, UniformRing::INITIAL_SLOTS, 0)?,
+            ring: UniformRing::new(gpu)?,
             no_events,
             no_mesh,
             spawn_meshes: HashMap::new(),
@@ -286,7 +286,7 @@ impl GpuParticleState {
             Some(index) => &slot.children.get(index as usize)?.as_ref()?.slot,
         };
         Some(GpuDrawBinding {
-            bind_group: &pool.groups.as_ref()?.draw,
+            bind_group: &pool.groups()?.draw,
             indirect: &pool.pool.indirect,
         })
     }

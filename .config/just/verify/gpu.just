@@ -220,6 +220,15 @@ gpu-tilemap-frame-upload:
 gpu-downlevel-storage-buffer-contract:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu-test-support --test integration four_storage_buffer_limit_accepts_every_shaped_pipeline_and_rejects_five -- --exact --nocapture
 
+# Engine passes drawing still frames write no per-frame data
+[group("gpu"), group("unix-desktop")]
+[metadata("id=gpu.frame-streaming", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-frame-streaming:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- frame_streaming::
+
 # Camera2D and Camera3D jobs sharing one frame
 [group("gpu"), group("unix-desktop")]
 [metadata("id=gpu.mixed-camera-jobs", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]

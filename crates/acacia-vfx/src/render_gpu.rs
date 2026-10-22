@@ -88,6 +88,7 @@ use crate::space::SimVec;
 type MeshSampleDataCache = ();
 
 include!("render_gpu/pipelines.rs");
+include!("render_gpu/upload.rs");
 include!("render_gpu/slot.rs");
 include!("render_gpu/resize.rs");
 include!("render_gpu/state.rs");

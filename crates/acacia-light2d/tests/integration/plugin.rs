@@ -334,14 +334,13 @@ fn gpu_light2d_ambient_field_encoding() {
     assert_eq!(gpu.color_intensity, [0.1, 0.2, 0.3, 0.5]);
 }
 
-/// Phase 7 contract: when a live `GpuDevice` + `BufferStore` + `BindGroupStore`
-/// exist in the world, `LightPlugin2D::build` must bootstrap both
-/// `LightBuffer2D` (per-frame light storage) and `ShadowMap2D` (shadow upload
-/// buffers) so the render features are actually drivable. Without this hook
-/// the `light2d` and `shadow2d` passes warn-and-skip every frame.
+/// Phase 7 contract: when a live `GpuDevice` exists in the world,
+/// `LightPlugin2D::build` must bootstrap both `LightBuffer2D` (per-frame light
+/// storage) and `ShadowMap2D` (shadow upload streams) so the render features
+/// are actually drivable. Without this hook the `light2d` and `shadow2d`
+/// passes warn-and-skip every frame.
 #[test]
 fn light2d_plugin_bootstraps_gpu_resources_when_device_present() {
-    use acacia_gpu::{BindGroupStore, BufferStore};
     use acacia_light2d::{LightBuffer2D, ShadowMap2D};
 
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
@@ -351,8 +350,6 @@ fn light2d_plugin_bootstraps_gpu_resources_when_device_present() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
     app.add_resource(gpu);
-    app.add_resource(BufferStore::new());
-    app.add_resource(BindGroupStore::new());
     app.add_plugin(LightPlugin2D);
 
     assert!(

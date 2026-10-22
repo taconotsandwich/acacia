@@ -30,6 +30,7 @@ macro_rules! ssr_build {
         // Pass 1: SSR HiZ build — min-depth pyramid from depth_linear. Owned by
         // SSR so HiZ traversal works without the occlusion-culling feature.
         let hiz_shaders = Arc::clone(&shader_packages);
+        let hiz_params = self.hiz_params.clone();
         graph.add_compute_pass("ssr_hiz", |b| {
             b.read("depth_linear");
             b.write_buffer("ssr_hiz_pyramid", acacia_gpu::BufferUsages::STORAGE, hiz_buf_size);
@@ -82,13 +83,10 @@ macro_rules! ssr_build {
                         src_dims: [src_w, src_h].into(),
                         dst_dims: [dst_w, dst_h].into(),
                     };
-                    let Ok(params_buffer) =
-                        device.create_buffer_init(&BufferInitDescriptor {
-                            label: Some("ssr_hiz_params"),
-                            contents: &params.encode(),
-                            usage: acacia_gpu::BufferUsages::UNIFORM,
-                        })
-                    else {
+                    let stream = hiz_params.get(level as usize);
+                    let Ok(params_buffer) = stream.write(device, &params.encode(), |buffer, bytes| {
+                        ctx.write_buffer(buffer, 0, bytes);
+                    }) else {
                         return;
                     };
                     let Ok(bind_group) = device.create_bind_group(&BindGroupDescriptor {
@@ -129,6 +127,7 @@ macro_rules! ssr_build {
         // Pass 2: SSR compute — HiZ traversal to find reflection hits.
         let ssr_cell = Arc::clone(&self.pipelines);
         let ssr_shaders = Arc::clone(&shader_packages);
+        let params_stream = self.params.clone();
         graph.add_compute_pass("ssr", move |b| {
             b.read("depth_linear");
             b.read("normal");
@@ -298,10 +297,8 @@ macro_rules! ssr_build {
                     env_mip_max,
                     hiz_mip_count,
                 };
-                let Ok(params_buffer) = device.create_buffer_init(&BufferInitDescriptor {
-                    label: Some("ssr_params_buffer"),
-                    contents: &params.encode(),
-                    usage: acacia_gpu::BufferUsages::UNIFORM | acacia_gpu::BufferUsages::COPY_DST,
+                let Ok(params_buffer) = params_stream.write(device, &params.encode(), |buffer, bytes| {
+                    ctx.write_buffer(buffer, 0, bytes);
                 }) else {
                     return;
                 };
@@ -411,6 +408,7 @@ macro_rules! ssr_build {
         // composite reads `ssr_result` directly.
         if use_temporal {
             let temporal_shaders = Arc::clone(&shader_packages);
+            let temporal_stream = self.temporal_params.clone();
             graph.add_compute_pass("ssr_temporal", |b| {
                 b.read("ssr_result");
                 b.read("depth_linear");
@@ -480,13 +478,10 @@ macro_rules! ssr_build {
                         history_weight,
                         depth_reject: DISOCCLUSION_TOLERANCE,
                     };
-                    let Ok(uniform_buffer) =
-                        device.create_buffer_init(&BufferInitDescriptor {
-                            label: Some("ssr_temporal_params_buf"),
-                            contents: &params.encode(),
-                            usage: acacia_gpu::BufferUsages::UNIFORM | acacia_gpu::BufferUsages::COPY_DST,
-                        })
-                    else {
+                    let written = temporal_stream.write(device, &params.encode(), |buffer, bytes| {
+                        ctx.write_buffer(buffer, 0, bytes);
+                    });
+                    let Ok(uniform_buffer) = written else {
                         return;
                     };
                     let Ok(bind_group_layout) =

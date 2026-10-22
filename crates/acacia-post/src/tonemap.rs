@@ -1,6 +1,7 @@
 //! Fullscreen tone mapping feature.
 
 use acacia_ecs::World;
+use acacia_gpu::{BufferUsages, StreamedBuffer};
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings};
@@ -42,17 +43,19 @@ fn tonemap_params(world: &World, exposure: f32, contrast: f32) -> TonemapParamsG
 /// Fullscreen ACES filmic tone mapping with linear-to-sRGB conversion.
 pub struct TonemapFeature {
     config: TonemapConfig,
+    params: StreamedBuffer,
 }
 
 impl TonemapFeature {
     pub fn new() -> Self {
-        Self {
-            config: TonemapConfig::default(),
-        }
+        Self::with_config(TonemapConfig::default())
     }
 
     pub fn with_config(config: TonemapConfig) -> Self {
-        Self { config }
+        Self {
+            config,
+            params: StreamedBuffer::new("tonemap_params", BufferUsages::UNIFORM),
+        }
     }
 }
 
@@ -95,6 +98,7 @@ impl RenderFeature for TonemapFeature {
             .map(|settings| *settings)
             .unwrap_or_default()
             .ldr_format;
+        let params_stream = self.params.clone();
 
         graph.add_pass("tonemap", |b| {
             let input = if b.has_resource("color_graded_hdr") {
@@ -125,15 +129,10 @@ impl RenderFeature for TonemapFeature {
                     return;
                 };
 
-                let params = tonemap_params(world, exposure, contrast);
-                let Ok(params_buffer) =
-                    res.gpu
-                        .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
-                            label: Some("tonemap_params"),
-                            contents: &params.encode(),
-                            usage: acacia_gpu::api::BufferUsages::UNIFORM,
-                        })
-                else {
+                let params = tonemap_params(world, exposure, contrast).encode();
+                let Ok(params_buffer) = params_stream.write(res.gpu, &params, |buffer, bytes| {
+                    ctx.write_buffer(buffer, 0, bytes);
+                }) else {
                     tracing::warn!("tonemap: parameter buffer creation failed");
                     return;
                 };

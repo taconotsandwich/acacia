@@ -50,7 +50,19 @@ impl Resource for BindlessInstanceSlots {}
 /// to the graph, leaving the legacy pipeline byte-identical. Kept as a separate
 /// feature (rather than a field on `GpuCullFeature`) so every existing
 /// `GpuCullFeature` call site and its golden tests stay untouched.
-pub struct UnlitGpuCullFeature;
+pub struct UnlitGpuCullFeature {
+    /// The copies the cull parameters stream through, kept across the frames
+    /// that each configure a cull of their own.
+    params: acacia_gpu::StreamedBuffer,
+}
+
+impl Default for UnlitGpuCullFeature {
+    fn default() -> Self {
+        Self {
+            params: GpuCullFeature::default().params,
+        }
+    }
+}
 
 impl RenderFeature for UnlitGpuCullFeature {
     fn id(&self) -> &'static str {
@@ -76,6 +88,7 @@ impl RenderFeature for UnlitGpuCullFeature {
             hiz_enabled: false,
             multi_batch: Some(state.cull),
             two_phase: None,
+            params: self.params.clone(),
         }
         .build(graph, world);
     }
