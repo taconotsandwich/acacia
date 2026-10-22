@@ -85,7 +85,12 @@ fn job_routes_answer_with_one_shape_on_every_surface() {
         assert_eq!(value.get("jobId"), Some(&expected));
         assert_eq!(value.get("message"), Some(&"started".into()));
     }
-    let spec = route_spec(api::BUILD_BUILD_SCRIPTS).unwrap();
-    assert_eq!(spec.kind, RouteKind::Job);
-    assert_eq!(spec.result, "object { jobId: u64 | null, message: string }");
+    for api in [api::BUILD_BUILD_SCRIPTS, api::BUILD_BUILD_PLAYER] {
+        let spec = route_spec(api).unwrap();
+        assert_eq!(spec.kind, RouteKind::Job, "{api}");
+        assert_eq!(
+            spec.result, "object { jobId: u64 | null, message: string }",
+            "{api}"
+        );
+    }
 }

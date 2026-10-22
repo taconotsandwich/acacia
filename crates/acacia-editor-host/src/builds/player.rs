@@ -5,7 +5,18 @@ use std::time::Duration;
 
 use acacia_engine_packages::PlatformBuildTargetSpec;
 
-/// One player build: a target the project enables and a cargo profile.
+/// Who asked for a player build, which decides what the project must enable.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlayerBuildOrigin {
+    /// The Build window or `BuildPipeline`: the project must enable
+    /// `acacia-platform-build` and the build's target.
+    Pipeline,
+    /// `Build.BuildPlayer`, an agent's direct `acacia build`: any target the
+    /// CLI knows, with no platform-build package needed.
+    Direct,
+}
+
+/// One player build: a target and a cargo profile.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlayerBuild {
     pub target: &'static PlatformBuildTargetSpec,
@@ -14,6 +25,9 @@ pub struct PlayerBuild {
     pub output_path: Option<std::path::PathBuf>,
     pub startup_node_asset: Option<String>,
     pub aot: Option<bool>,
+    /// Build the headless server player (`acacia build --server`).
+    pub headless: bool,
+    pub origin: PlayerBuildOrigin,
 }
 
 impl PlayerBuild {
@@ -24,6 +38,8 @@ impl PlayerBuild {
             output_path: None,
             startup_node_asset: None,
             aot: None,
+            headless: false,
+            origin: PlayerBuildOrigin::Pipeline,
         }
     }
 

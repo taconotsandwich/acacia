@@ -294,15 +294,85 @@ fn live_dispatch_validates_and_returns_refresh_and_dock_effects_without_a_fronte
     services.shutdown();
 }
 
-#[test]
-fn build_player_route_runs_processors_before_launch_and_after_failure() {
-    use crate::editor_events::tests::Recorder;
-    use acacia_editor_protocol::{routes::api, EditorHostRequest};
+/// A platform builder that records what it was asked to build and fails it,
+/// as the CLI does for a project without a manifest.
+struct FailingPlayerBuilder {
+    built: std::sync::Arc<std::sync::Mutex<Vec<acacia_editor::project::PlatformBuildParams>>>,
+}
 
+impl crate::builds::PlatformBuilder for FailingPlayerBuilder {
+    fn prepare(
+        &self,
+        project: &str,
+        target: &str,
+        profile: &str,
+        run: bool,
+    ) -> Result<
+        acacia_editor::project::PlatformBuildParams,
+        acacia_editor::project::PlatformBuildError,
+    > {
+        Ok(acacia_editor::project::PlatformBuildParams {
+            project_dir: project.into(),
+            acacia_bin: "unused-fixture-cli".into(),
+            options: acacia_editor::project::PlayerBuildOptions {
+                target: Some(target.into()),
+                profile: profile.into(),
+                ..Default::default()
+            },
+            run,
+        })
+    }
+
+    fn run(
+        &self,
+        params: &acacia_editor::project::PlatformBuildParams,
+        _: &acacia_editor::project::BuildCancelHandle,
+        _: &mut dyn FnMut(String),
+    ) -> Result<
+        acacia_editor::project::PlatformBuildSummary,
+        acacia_editor::project::PlatformBuildError,
+    > {
+        self.built.lock().unwrap().push(params.clone());
+        Err(acacia_editor::project::PlatformBuildError::Failed { code: Some(1) })
+    }
+}
+
+#[test]
+fn build_player_route_starts_a_job_with_processors_around_it() {
+    use crate::editor_events::tests::Recorder;
+    use acacia_editor::session::{EditorJobId, EditorJobStatus};
+    use acacia_editor_protocol::{routes::api, EditorHostRequest, EditorHostValue};
+
+    let heard = |code: &Recorder| -> Vec<serde_json::Value> {
+        code.take()
+            .iter()
+            .map(|json| serde_json::from_str(json).unwrap())
+            .collect()
+    };
+    let names = |heard: &[serde_json::Value]| -> Vec<String> {
+        heard
+            .iter()
+            .map(|json| {
+                json.get("kind")
+                    .unwrap_or(&json["stage"])
+                    .as_str()
+                    .unwrap()
+                    .to_owned()
+            })
+            .collect()
+    };
+    // The project enables no platform-build package: the agent's direct build
+    // needs none.
     let project = tempfile::tempdir().unwrap();
     let mut state = acacia_editor::state::EditorState::default();
     state.set_project("Build", project.path().display().to_string(), "Loaded");
     let services = crate::startup::tests::services_for_session(EditorSession::from_state(state));
+    let built = std::sync::Arc::default();
+    services
+        .background
+        .set_platform_builder(std::sync::Arc::new(FailingPlayerBuilder {
+            built: std::sync::Arc::clone(&built),
+        }));
     let code = Recorder::new(services.session());
     services
         .editor_events
@@ -323,45 +393,78 @@ fn build_player_route_runs_processors_before_launch_and_after_failure() {
 
     assert!(!refused.is_success());
     assert_eq!(refused.error.as_ref().unwrap().message, refusal);
-    let heard: Vec<serde_json::Value> = code
-        .take()
-        .iter()
-        .map(|json| serde_json::from_str(json).unwrap())
-        .collect();
-    assert_eq!(heard.len(), 1, "a refused build has only preprocessing");
-    assert_eq!(heard[0]["stage"], "preprocess");
-    assert_eq!(heard[0]["jobs"], 0, "callbacks can borrow the session");
+    let refused = heard(&code);
+    assert_eq!(
+        names(&refused),
+        ["preprocess"],
+        "a refused build has only preprocessing"
+    );
+    assert_eq!(refused[0]["jobs"], 0, "callbacks can borrow the session");
+    assert!(built.lock().unwrap().is_empty());
 
     code.fail_builds(&[]);
     let request = request
         .with_argument("outputPath", "artifacts/player".into())
         .with_argument("startupNodeAsset", "assets/start.acacia".into())
-        .with_argument("aot", true.into());
-    // The project has no manifest, so even an available CLI fails before a build.
-    let failed = services.dispatch(&host, metrics, &request);
+        .with_argument("aot", true.into())
+        .with_argument("headless", true.into());
+    let started = services.dispatch(&host, metrics, &request);
     services.deliver_editor_events();
 
-    assert!(!failed.is_success());
-    let heard: Vec<serde_json::Value> = code
-        .take()
-        .iter()
-        .map(|json| serde_json::from_str(json).unwrap())
-        .collect();
-    let names: Vec<_> = heard
-        .iter()
-        .map(|json| json.get("kind").unwrap_or(&json["stage"]).as_str().unwrap())
-        .collect();
+    assert!(started.is_success(), "{started:?}");
+    let Some(EditorHostValue::Object(value)) = &started.value else {
+        panic!("a started build answers with its job: {started:?}");
+    };
+    let job = EditorJobId::from_u64(value["jobId"].as_u64().expect("a job id"));
+    let before = heard(&code);
+    assert_eq!(names(&before), ["preprocess", "buildStarted"]);
+    assert_eq!(before[0]["build"]["outputPath"], "artifacts/player");
     assert_eq!(
-        names,
-        ["preprocess", "postprocess", "buildStarted", "buildFinished"]
+        before[0]["build"]["startupNodeAsset"],
+        "assets/start.acacia"
     );
-    assert_eq!(heard[1]["result"], "failed");
-    assert_eq!(heard[1]["jobs"], 0, "postprocessors can borrow the session");
-    assert_eq!(heard[1]["build"], heard[0]["build"]);
-    assert_eq!(heard[1]["build"], heard[3]["build"]);
-    assert_eq!(heard[0]["build"]["outputPath"], "artifacts/player");
-    assert_eq!(heard[0]["build"]["startupNodeAsset"], "assets/start.acacia");
-    assert_eq!(heard[0]["build"]["aot"], true);
-    assert!(!heard[1]["errors"].as_array().unwrap().is_empty());
+    assert_eq!(before[0]["build"]["aot"], true);
+
+    // What the frame loop does once the job ends.
+    let report = services
+        .background
+        .wait_player_build(services.session(), job)
+        .unwrap();
+    services.postprocess_player_build(report);
+    services.deliver_editor_events();
+
+    let after = heard(&code);
+    assert_eq!(names(&after), ["postprocess", "buildFinished"]);
+    assert_eq!(after[0]["result"], "failed");
+    assert_eq!(
+        after[0]["jobs"], 1,
+        "postprocessors can borrow the session, which holds the build's job"
+    );
+    assert_eq!(after[0]["build"], before[0]["build"]);
+    assert!(!after[0]["errors"].as_array().unwrap().is_empty());
+    let built = built.lock().unwrap();
+    assert_eq!(built.len(), 1);
+    let options = &built[0].options;
+    assert_eq!(
+        options.output_path.as_deref(),
+        Some(std::path::Path::new("artifacts/player"))
+    );
+    assert_eq!(
+        options.startup_node_asset.as_deref(),
+        Some("assets/start.acacia")
+    );
+    assert_eq!(options.aot, Some(true));
+    assert!(
+        options.headless,
+        "a headless request builds the server player"
+    );
+    let status = services
+        .session()
+        .borrow()
+        .jobs()
+        .into_iter()
+        .find(|snapshot| snapshot.id == job)
+        .map(|snapshot| snapshot.status);
+    assert_eq!(status, Some(EditorJobStatus::Failed));
     services.shutdown_with_host();
 }

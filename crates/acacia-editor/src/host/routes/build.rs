@@ -47,8 +47,11 @@ impl EditorSession {
                 _ => None,
             },
         };
+        // The headless host builds before it answers, so the job is already
+        // over: no id to follow, and the build's summary line as the message.
         let (result, output) = self.build_player(options);
-        command_response(result, output.map(EditorHostValue::String))
+        let value = job_start_value(None, output.unwrap_or_else(|| result.message.clone()));
+        command_response(result, Some(value))
     }
 
     fn build_create_script_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {

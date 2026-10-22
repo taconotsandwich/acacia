@@ -20,7 +20,9 @@ pub(crate) use platform_builder::PlatformBuilder;
 mod play_wait;
 pub(crate) use play_wait::report_play_build_cancelled;
 mod workflow;
-pub use player::{BuildStage, PlayerBuild, PlayerBuildReport, PlayerBuildResult};
+pub use player::{
+    BuildStage, PlayerBuild, PlayerBuildOrigin, PlayerBuildReport, PlayerBuildResult,
+};
 pub use workflow::{BuildFollowUp, BuildUpdate, EditorExtensionReload};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -223,10 +225,17 @@ impl BuildService {
     }
 
     /// Why a player build cannot start now, if it cannot: another build
-    /// runs, or the project does not enable platform builds.
-    pub fn refuse_platform(&self, session: &EditorSession) -> Option<ScriptBuildStart> {
+    /// runs, or a pipeline build's project does not enable platform builds.
+    pub fn refuse_platform(
+        &self,
+        session: &EditorSession,
+        origin: PlayerBuildOrigin,
+    ) -> Option<ScriptBuildStart> {
         if self.active.is_some() {
             return Some(busy());
+        }
+        if origin == PlayerBuildOrigin::Direct {
+            return None;
         }
         let capabilities =
             acacia_editor::project_capabilities::editor_package_capabilities_for_project(
@@ -253,7 +262,7 @@ impl BuildService {
         run: bool,
         imports: Option<&mut crate::import_watcher::ImportWatcher>,
     ) -> ScriptBuildStart {
-        if let Some(refused) = self.refuse_platform(session) {
+        if let Some(refused) = self.refuse_platform(session, build.origin) {
             self.player_builds.push((
                 None,
                 PlayerBuildReport {
@@ -284,6 +293,7 @@ impl BuildService {
                 params.options.output_path = build.output_path.clone();
                 params.options.startup_node_asset = build.startup_node_asset.clone();
                 params.options.aot = build.aot;
+                params.options.headless = build.headless;
                 session.push_console_entry(ConsoleEntry::info(
                     format!("Using acacia CLI: {}", params.acacia_bin.display()),
                     "build",
