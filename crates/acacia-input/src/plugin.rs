@@ -1,6 +1,8 @@
 use std::fmt;
 
 use crate::hash::HashMap;
+#[cfg(feature = "action-maps")]
+use crate::hash::HashSet;
 
 #[cfg(feature = "action-maps")]
 use crate::accessibility::AccessibilityConfig;
@@ -134,6 +136,11 @@ pub enum InputPollError {
     },
 }
 
+pub struct KnownDevice {
+    pub device_type: &'static str,
+    pub name: String,
+}
+
 pub struct InputResource {
     pub interner: ControlPathInterner,
     pub raw_state: RawDeviceState,
@@ -141,7 +148,7 @@ pub struct InputResource {
     pub frame: u64,
     pub time: f64,
     pub frame_delta: f64,
-    pub known_device_ids: HashSet<DeviceId>,
+    pub known_devices: HashMap<DeviceId, KnownDevice>,
     pub rejected_events: Vec<InputPollError>,
     pub pending_device_connected: Vec<DeviceConnectedEvent>,
     pub pending_device_disconnected: Vec<DeviceDisconnectedEvent>,
@@ -188,6 +195,7 @@ struct InputScratch {
     text_events: Vec<crate::raw::TextInputEvent>,
     #[cfg(feature = "action-maps")]
     synthetic_events: Vec<RawInputEvent>,
+    #[cfg(feature = "action-maps")]
     current_device_ids: HashSet<DeviceId>,
     drive_desired_control_ids: Vec<ControlId>,
     drive_release_control_ids: Vec<ControlId>,
@@ -202,7 +210,7 @@ impl InputResource {
             frame: 0,
             time: 0.0,
             frame_delta: 0.0,
-            known_device_ids: HashSet::default(),
+            known_devices: HashMap::default(),
             rejected_events: Vec::new(),
             pending_device_connected: Vec::new(),
             pending_device_disconnected: Vec::new(),
@@ -333,6 +341,7 @@ pub fn input_poll(
     mut input: acacia_ecs::system::param::ResMut<InputResource>,
     mut pending: acacia_ecs::system::param::ResMut<PendingInputProviders>,
     time: acacia_ecs::system::param::Res<acacia_app::Time>,
+    cursor: Option<acacia_ecs::system::param::Res<crate::cursor::CursorState>>,
     #[cfg(feature = "action-maps")] mut unpaired_uses: acacia_ecs::system::param::EventWriter<
         InputUnpairedDeviceUse,
     >,
@@ -348,8 +357,7 @@ pub fn input_poll(
             input.add_provider(provider);
         }
     }
-    let poll_result = input.poll_tick(f64::from(time.delta_secs()));
-    if let Err(error) = &poll_result {
+    if let Err(error) = input.poll_tick(f64::from(time.delta_secs())) {
         tracing::warn!(?error, "Input poll rejected malformed input");
         return;
     }
@@ -358,7 +366,7 @@ pub fn input_poll(
         input.raw_state.mouse.visible = cursor.visible;
     }
     #[cfg(feature = "action-maps")]
-    if poll_result.is_ok() {
+    {
         action_events::publish_action_events(&input, &mut action_events);
         for event in &input.pending_unpaired_device_uses {
             unpaired_uses.send_current(*event);

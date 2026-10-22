@@ -1,7 +1,7 @@
 #[test]
 fn push_context_null_name_returns_max() {
     let id =
-        unsafe { acacia_input_push_context(0, std::ptr::null(), 0, 0, std::ptr::null(), 0, 0) };
+        unsafe { acacia_input_push_context(0, std::ptr::null(), 0, 0, std::ptr::null(), 0, 0, 1) };
     assert_eq!(id, u32::MAX);
 }
 
@@ -39,6 +39,7 @@ fn push_pop_context_round_trip() {
             maps.as_ptr(),
             maps.len() as i32,
             0,
+            1,
         )
     };
     assert_ne!(id, u32::MAX);
@@ -46,16 +47,16 @@ fn push_pop_context_round_trip() {
     clear_world_ptr();
 }
 
-fn push_session_context(name: &[u8], session: u64) -> u32 {
-    let maps = b"Gameplay";
+fn push_session_context(user_index: i32, name: &[u8], session: u64) -> u32 {
+    let map = b"Gameplay";
     unsafe {
         acacia_input_push_context(
+            user_index,
             name.as_ptr(),
             name.len() as i32,
             0,
-            maps.as_ptr(),
-            maps.len() as i32,
-            0,
+            map.as_ptr(),
+            map.len() as i32,
             0,
             session,
         )
@@ -66,20 +67,46 @@ fn push_session_context(name: &[u8], session: u64) -> u32 {
 fn pop_session_contexts_pops_only_that_session() {
     let mut world = setup_world_with_input();
     set_world_ptr(&mut world as *mut World);
-    let first = push_session_context(b"menu", 1);
-    let second = push_session_context(b"hud", 1);
-    let next = push_session_context(b"pause", 2);
+    let first = push_session_context(0, b"menu", 1);
+    let second = push_session_context(0, b"hud", 1);
+    let next = push_session_context(0, b"pause", 2);
     assert_eq!(acacia_input_pop_session_contexts(1), StatusCode::Ok);
-    assert_eq!(acacia_input_pop_context(first), StatusCode::InvalidArgument);
-    assert_eq!(acacia_input_pop_context(second), StatusCode::InvalidArgument);
-    assert_eq!(acacia_input_pop_context(next), StatusCode::Ok);
+    assert_eq!(acacia_input_pop_context(0, first), StatusCode::InvalidArgument);
+    assert_eq!(acacia_input_pop_context(0, second), StatusCode::InvalidArgument);
+    assert_eq!(acacia_input_pop_context(0, next), StatusCode::Ok);
+    clear_world_ptr();
+}
+
+#[test]
+fn pop_session_contexts_pops_that_session_for_every_user() {
+    let mut world = setup_world_with_input();
+    let other = world
+        .resource_mut::<InputResource>()
+        .add_user()
+        .unwrap()
+        .index()
+        .unwrap() as i32;
+    set_world_ptr(&mut world as *mut World);
+    let primary = push_session_context(0, b"menu", 1);
+    let secondary = push_session_context(other, b"menu", 1);
+    let kept = push_session_context(other, b"hud", 2);
+    assert_eq!(acacia_input_pop_session_contexts(1), StatusCode::Ok);
+    assert_eq!(acacia_input_pop_context(0, primary), StatusCode::InvalidArgument);
+    assert_eq!(
+        acacia_input_pop_context(other, secondary),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(acacia_input_pop_context(other, kept), StatusCode::Ok);
     clear_world_ptr();
 }
 
 #[test]
 fn pop_session_contexts_no_world_returns_error() {
     clear_world_ptr();
-    assert_eq!(acacia_input_pop_session_contexts(1), StatusCode::InternalError);
+    assert_eq!(
+        acacia_input_pop_session_contexts(1),
+        StatusCode::InternalError
+    );
 }
 
 #[test]
@@ -498,6 +525,7 @@ fn push_context_rejects_invalid_blocking_without_mutating_the_stack() {
             name.as_ptr(),
             name.len() as i32,
             255,
+            1,
         )
     };
     assert_eq!(id, u32::MAX);
@@ -523,6 +551,7 @@ fn context_capacity_error_does_not_abort_and_pop_restores_capacity() {
             name.as_ptr(),
             name.len() as i32,
             1,
+            1,
         )
     };
     for id in 0..64 {
@@ -539,5 +568,23 @@ fn context_capacity_error_does_not_abort_and_pop_restores_capacity() {
     );
     assert_eq!(acacia_input_pop_context(0, 0), StatusCode::Ok);
     assert_eq!(push(), 64);
+    clear_world_ptr();
+}
+
+#[test]
+fn drain_scheme_changes_without_input_resource_is_empty() {
+    let mut world = World::new();
+    set_world_ptr(&mut world as *mut World);
+    let count = unsafe {
+        acacia_input_drain_scheme_changes(
+            0,
+            std::ptr::null_mut(),
+            0,
+            std::ptr::null_mut(),
+            0,
+            std::ptr::null_mut(),
+        )
+    };
+    assert_eq!(count, 0);
     clear_world_ptr();
 }

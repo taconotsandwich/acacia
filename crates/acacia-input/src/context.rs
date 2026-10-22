@@ -19,6 +19,8 @@ pub struct InputContextDescriptor {
 pub struct InputContext {
     pub id: u32,
     pub descriptor: InputContextDescriptor,
+    /// The script session that pushed this context, or `None` for a native push.
+    pub session: Option<u64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -48,6 +50,24 @@ impl ContextStack {
         &mut self,
         descriptor: InputContextDescriptor,
     ) -> Result<InputContext, InputContextError> {
+        self.insert(descriptor, None)
+    }
+
+    /// Pushes a context owned by the script session `session`, which
+    /// [`pop_session`](Self::pop_session) removes when that session ends.
+    pub fn push_for_session(
+        &mut self,
+        descriptor: InputContextDescriptor,
+        session: u64,
+    ) -> Result<InputContext, InputContextError> {
+        self.insert(descriptor, Some(session))
+    }
+
+    fn insert(
+        &mut self,
+        descriptor: InputContextDescriptor,
+        session: Option<u64>,
+    ) -> Result<InputContext, InputContextError> {
         if descriptor.map.is_empty() {
             return Err(InputContextError::InvalidMap);
         }
@@ -59,7 +79,11 @@ impl ContextStack {
             .next_id
             .checked_add(1)
             .ok_or(InputContextError::IdExhausted)?;
-        let context = InputContext { id, descriptor };
+        let context = InputContext {
+            id,
+            descriptor,
+            session,
+        };
         let priority = context.descriptor.priority;
         let pos = self.contexts.partition_point(|c| {
             c.descriptor.priority > priority || (c.descriptor.priority == priority && c.id > id)
@@ -76,14 +100,8 @@ impl ContextStack {
     /// Pops every context pushed for `session` and returns how many were popped.
     pub fn pop_session(&mut self, session: u64) -> usize {
         let before = self.contexts.len();
-        let free_bits = &mut self.free_bits;
-        self.contexts.retain(|context| {
-            let owned = context.session == Some(session);
-            if owned {
-                free_bits.push(context.consumer_bit);
-            }
-            !owned
-        });
+        self.contexts
+            .retain(|context| context.session != Some(session));
         before - self.contexts.len()
     }
 

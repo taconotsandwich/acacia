@@ -102,33 +102,34 @@ impl InputResource {
     fn refresh_devices(&mut self) {
         self.pending_device_connected.clear();
         self.pending_device_disconnected.clear();
-        self.scratch.current_device_ids.clear();
-        for device in self.providers.devices() {
-            self.scratch.current_device_ids.insert(device.id);
-            if !self.known_device_ids.contains(&device.id) {
-                self.pending_device_connected.push(DeviceConnectedEvent {
-                    device_type: device.device_type.to_owned(),
-                    device_name: device.name.clone(),
+        let devices = self.providers.devices();
+        self.known_devices.retain(|device_id, known| {
+            if devices.iter().any(|device| device.id == *device_id) {
+                return true;
+            }
+            self.pending_device_disconnected
+                .push(DeviceDisconnectedEvent {
+                    device_id: *device_id,
+                    device_type: known.device_type.to_owned(),
+                    device_name: known.name.clone(),
                 });
-            self.raw_state.disconnect_gamepad(*device_id);
             false
         });
-        for device in self.providers.devices() {
+        self.physical.sync(devices);
+        for device in devices {
             if self.known_devices.contains_key(&device.id) {
                 continue;
             }
-        }
-        for old in &self.known_device_ids {
-            if !self.scratch.current_device_ids.contains(old) {
-                self.pending_device_disconnected
-                    .push(DeviceDisconnectedEvent {
-                        device_type: "Unknown".into(),
-                        device_name: String::new(),
-                    });
+            if device.device_type == "Gamepad" {
+                self.physical.connect_gamepad(
+                    device.id,
+                    device.name.clone(),
+                    self.providers.gamepad_model(device.id),
+                );
             }
             self.pending_device_connected.push(DeviceConnectedEvent {
                 device_id: device.id,
-                device_type: device.device_type.to_string(),
+                device_type: device.device_type.to_owned(),
                 device_name: device.name.clone(),
             });
             self.known_devices.insert(
@@ -139,10 +140,13 @@ impl InputResource {
                 },
             );
         }
-        self.physical.sync(self.providers.devices());
         self.physical.aggregate(&mut self.raw_state, &self.interner);
         #[cfg(feature = "action-maps")]
         {
+            self.scratch.current_device_ids.clear();
+            self.scratch
+                .current_device_ids
+                .extend(devices.iter().map(|device| device.id));
             self.users
                 .retain_connected(&self.scratch.current_device_ids);
             self.pair_platform_user_devices();
@@ -151,10 +155,6 @@ impl InputResource {
                 .retain(|(id, _), _| self.physical.get(*id).is_some());
             self.rebind_suppression.refresh_masks();
         }
-        std::mem::swap(
-            &mut self.known_device_ids,
-            &mut self.scratch.current_device_ids,
-        );
     }
 
     #[cfg(feature = "action-maps")]

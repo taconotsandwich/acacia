@@ -10375,18 +10375,18 @@ internal static partial class NativeMethods
     /// <summary>Push an input context owned by a script session. Returns context ID or u32::MAX on error.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_push_context")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial uint acacia_input_push_context_native(int user_index, IntPtr name_ptr, int name_len, int priority, IntPtr map_ptr, int map_len, byte blocking);
+    private static partial uint acacia_input_push_context_native(int user_index, IntPtr name_ptr, int name_len, int priority, IntPtr map_ptr, int map_len, byte blocking, ulong session);
 
-    internal static uint acacia_input_push_context(int user_index, IntPtr name_ptr, int name_len, int priority, IntPtr map_ptr, int map_len, byte blocking)
+    internal static uint acacia_input_push_context(int user_index, IntPtr name_ptr, int name_len, int priority, IntPtr map_ptr, int map_len, byte blocking, ulong session)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_input_push_context_native(user_index, name_ptr, name_len, priority, map_ptr, map_len, blocking);
+            return acacia_input_push_context_native(user_index, name_ptr, name_len, priority, map_ptr, map_len, blocking, session);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_input_push_context_native(user_index, name_ptr, name_len, priority, map_ptr, map_len, blocking);
+            return acacia_input_push_context_native(user_index, name_ptr, name_len, priority, map_ptr, map_len, blocking, session);
         }
         finally
         {
@@ -10413,6 +10413,28 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_pop_context", __ffiStart);
+        }
+    }
+
+    /// <summary>Pop every input context pushed by a script session.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_pop_session_contexts")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_pop_session_contexts_native(ulong session);
+
+    internal static StatusCode acacia_input_pop_session_contexts(ulong session)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_pop_session_contexts_native(session);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_pop_session_contexts_native(session);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_pop_session_contexts", __ffiStart);
         }
     }
 
@@ -10567,50 +10589,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cursor_set_custom", __ffiStart);
-        }
-    }
-
-    /// <summary>Set cursor visibility. 1 = visible, 0 = hidden.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cursor_set_visible")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_cursor_set_visible_native(byte visible);
-
-    internal static StatusCode acacia_cursor_set_visible(byte visible)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_cursor_set_visible_native(visible);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_cursor_set_visible_native(visible);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cursor_set_visible", __ffiStart);
-        }
-    }
-
-    /// <summary>Set cursor lock mode. 0 = None, 1 = Locked, 2 = Confined.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cursor_set_lock_mode")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_cursor_set_lock_mode_native(byte mode);
-
-    internal static StatusCode acacia_cursor_set_lock_mode(byte mode)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_cursor_set_lock_mode_native(mode);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_cursor_set_lock_mode_native(mode);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cursor_set_lock_mode", __ffiStart);
         }
     }
 

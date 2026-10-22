@@ -1,11 +1,7 @@
-using System.Buffers.Binary;
-
 namespace Acacia.Engine;
 
 internal static class SchemeChangedDispatcher
 {
-    private const int StackCapacity = 256;
-
     private static readonly List<Action<ControlSchemeChanged>> _callbacks = new();
     internal static void Register(Action<ControlSchemeChanged> callback) => _callbacks.Add(callback);
     internal static void Unregister(Action<ControlSchemeChanged> callback) => _callbacks.Remove(callback);
@@ -32,8 +28,8 @@ internal static class SchemeChangedDispatcher
         for (int index = 0; index < records.Length; index++)
         {
             SchemeChange record = records[index];
-            string previous = Encoding.UTF8.GetString(utf8, record.PreviousOffset, record.PreviousLen);
-            string current = Encoding.UTF8.GetString(utf8, record.CurrentOffset, record.CurrentLen);
+            string previous = InputGuards.StrictUtf8.GetString(utf8, record.PreviousOffset, record.PreviousLen);
+            string current = InputGuards.StrictUtf8.GetString(utf8, record.CurrentOffset, record.CurrentLen);
             changes[index] = new ControlSchemeChanged(new ControlScheme(previous), new ControlScheme(current));
         }
         DispatchBatch(changes);

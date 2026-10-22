@@ -154,7 +154,7 @@ impl AcceptanceWorld {
                 if input.frame != 0
                     || !input.primary().snapshot_history.is_empty()
                     || !input.primary().pending_action_events.is_empty()
-                    || !input.known_device_ids.is_empty()
+                    || !input.known_devices.is_empty()
                 {
                     return Err(format!(
                         "reviewed routing input did not begin neutral: frame={}, snapshots={}, \
@@ -162,7 +162,7 @@ impl AcceptanceWorld {
                         input.frame,
                         input.primary().snapshot_history.len(),
                         input.primary().pending_action_events.len(),
-                        input.known_device_ids.len()
+                        input.known_devices.len()
                     ));
                 }
                 PreparedInput::Routing { jump, unrelated }

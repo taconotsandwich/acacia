@@ -153,16 +153,45 @@ fn an_empty_map_is_a_recoverable_error() {
 #[test]
 fn pop_session_removes_only_that_sessions_contexts() {
     let mut stack = ContextStack::new();
-    let native = stack.push(descriptor("native", 0, &["native"], false));
-    let first = stack.push_for_session(descriptor("first", 5, &["first"], false), 1);
-    let second = stack.push_for_session(descriptor("second", 0, &["second"], false), 1);
-    let next = stack.push_for_session(descriptor("next", 0, &["next"], false), 2);
+    let native = stack
+        .push(descriptor("native", 0, "Native", InputBlocking::None))
+        .unwrap();
+    stack
+        .push_for_session(descriptor("first", 5, "First", InputBlocking::None), 1)
+        .unwrap();
+    stack
+        .push_for_session(descriptor("second", 0, "Second", InputBlocking::None), 1)
+        .unwrap();
+    let next = stack
+        .push_for_session(descriptor("next", 0, "Next", InputBlocking::None), 2)
+        .unwrap();
 
     assert_eq!(stack.pop_session(1), 2);
 
     let ids: Vec<u32> = stack.iter().map(|c| c.id).collect();
     assert_eq!(ids, vec![next.id, native.id]);
-    let recycled = stack.push_for_session(descriptor("recycled", 0, &[], false), 2);
-    assert!([first.consumer_bit, second.consumer_bit].contains(&recycled.consumer_bit));
     assert_eq!(stack.pop_session(1), 0);
+}
+
+#[test]
+fn pop_session_frees_the_capacity_its_contexts_held() {
+    let mut stack = ContextStack::new();
+    for _ in 0..64 {
+        stack
+            .push_for_session(descriptor("leaked", 0, "Gameplay", InputBlocking::None), 1)
+            .unwrap();
+    }
+    assert_eq!(
+        stack
+            .push_for_session(descriptor("full", 0, "Gameplay", InputBlocking::None), 2)
+            .unwrap_err(),
+        InputContextError::Capacity
+    );
+
+    assert_eq!(stack.pop_session(1), 64);
+
+    stack
+        .push_for_session(descriptor("next", 0, "Gameplay", InputBlocking::None), 2)
+        .unwrap();
+    assert_eq!(stack.len(), 1);
 }

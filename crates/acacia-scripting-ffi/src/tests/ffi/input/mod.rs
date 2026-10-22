@@ -200,3 +200,5 @@ include!("users.rs");
 include!("fixed.rs");
 
 include!("platform_users.rs");
+
+mod availability;

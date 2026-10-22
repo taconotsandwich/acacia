@@ -2,7 +2,8 @@ use crate::control_path::{ControlId, ControlPathInterner, DeviceId};
 use crate::hash::{HashMap, HashSet};
 use crate::plugin::process_raw_event;
 use crate::provider::{DeviceInfo, RawInputEvent};
-use crate::raw::RawDeviceState;
+use crate::raw::{GamepadState, RawDeviceState};
+use crate::types::GamepadModel;
 
 #[cfg(feature = "action-maps")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -71,6 +72,9 @@ impl PhysicalDevice {
 pub(crate) struct PhysicalDevices {
     devices: HashMap<DeviceId, PhysicalDevice>,
     virtual_devices: HashSet<DeviceId>,
+    /// Pads whose device went away. Each stays in the aggregate, disconnected
+    /// and with its held buttons released, until the device returns.
+    unplugged_gamepads: Vec<GamepadState>,
     #[cfg(feature = "action-maps")]
     next_connection: u64,
     sequence: u64,
@@ -106,6 +110,9 @@ impl PhysicalDevices {
         for device in self.devices.values_mut() {
             device.raw.begin_frame();
         }
+        for gamepad in &mut self.unplugged_gamepads {
+            gamepad.begin_frame();
+        }
     }
 
     pub fn register_virtual(&mut self, id: DeviceId, layout: &str) {
@@ -114,12 +121,29 @@ impl PhysicalDevices {
     }
 
     pub fn sync(&mut self, current: &[DeviceInfo]) {
-        self.devices.retain(|id, _| {
-            self.virtual_devices.contains(id) || current.iter().any(|device| device.id == *id)
+        let unplugged = &mut self.unplugged_gamepads;
+        self.devices.retain(|id, device| {
+            if self.virtual_devices.contains(id) || current.iter().any(|info| info.id == *id) {
+                return true;
+            }
+            for mut gamepad in device.raw.gamepads.drain(..) {
+                gamepad.disconnect();
+                unplugged.push(gamepad);
+            }
+            false
         });
+        self.unplugged_gamepads
+            .retain(|gamepad| !current.iter().any(|info| info.id == gamepad.device_id));
         for info in current {
             let device = self.ensure(info.id);
             device.layouts.insert(info.device_type.to_owned());
+        }
+    }
+
+    /// Gives a newly connected pad its name and model before its first input.
+    pub fn connect_gamepad(&mut self, id: DeviceId, name: String, model: GamepadModel) {
+        if let Some(device) = self.devices.get_mut(&id) {
+            device.raw.connect_gamepad(id, name, model);
         }
     }
 
@@ -225,6 +249,10 @@ impl PhysicalDevices {
                 }
             }
         }
+        output
+            .gamepads
+            .extend(self.unplugged_gamepads.iter().cloned());
+        output.gamepads.sort_by_key(|gamepad| gamepad.device_id.0);
         output
             .keyboard
             .down_this_frame

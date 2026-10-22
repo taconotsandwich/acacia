@@ -64,6 +64,7 @@ fn user_ffi_contexts_and_pairing_are_scoped_to_the_requested_user() {
             name.as_ptr(),
             name.len() as i32,
             0,
+            1,
         )
     };
     assert_eq!(context, 0);

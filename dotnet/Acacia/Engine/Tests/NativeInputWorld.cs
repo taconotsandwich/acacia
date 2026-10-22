@@ -16,7 +16,9 @@ internal sealed class NativeInputWorld : IDisposable
         "acacia_input_test_world_uninstall",
         "acacia_input_push_context",
         "acacia_input_pop_context",
-        "acacia_input_test_world_inject_button");
+        "acacia_input_test_world_inject_button",
+        "acacia_input_test_world_declare_scheme",
+        "acacia_input_test_world_advance_frame");
 
     internal static NativeInputWorld Install()
     {
@@ -41,5 +43,23 @@ internal sealed class NativeInputWorld : IDisposable
         StatusCode status = NativeMethods.acacia_input_test_world_inject_button(actionId, phase);
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Input test frame injection failed", status));
+    }
+
+    internal unsafe void DeclareScheme(string name)
+    {
+        byte[] bytes = InputGuards.StrictUtf8.GetBytes(name);
+        fixed (byte* ptr = bytes)
+        {
+            StatusCode status = NativeMethods.acacia_input_test_world_declare_scheme((IntPtr)ptr, bytes.Length);
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(NativeErrors.Describe("Input test scheme declaration failed", status));
+        }
+    }
+
+    internal void AdvanceFrame()
+    {
+        StatusCode status = NativeMethods.acacia_input_test_world_advance_frame();
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Input test frame advance failed", status));
     }
 }

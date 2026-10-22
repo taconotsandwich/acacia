@@ -1,39 +1,50 @@
 fn resource_with_pending_change() -> InputResource {
     let mut input = InputResource::new();
-    input.pending_scheme_changes.push(SchemeChangedEvent {
-        old_scheme: None,
-        new_scheme: "gamepad".to_string(),
-    });
+    let user = input.primary_user();
+    input
+        .primary_mut()
+        .pending_scheme_changes
+        .push(SchemeChangedEvent {
+            user,
+            old_scheme: None,
+            new_scheme: "gamepad".to_string(),
+            frame: 0,
+        });
     input
 }
 
 fn assert_change_is_pending(input: &InputResource) {
-    assert_eq!(input.pending_scheme_changes.len(), 1);
-    assert_eq!(input.pending_scheme_changes[0].new_scheme, "gamepad");
+    let changes = &input.primary().pending_scheme_changes;
+    assert_eq!(changes.len(), 1);
+    assert_eq!(changes[0].new_scheme, "gamepad");
 }
 
 #[test]
 fn poll_preserves_undrained_scheme_changes() {
     let mut input = resource_with_pending_change();
-    input.poll_tick().expect("poll without provider events");
+    input
+        .poll_tick(1.0 / 60.0)
+        .expect("poll without provider events");
     assert_change_is_pending(&input);
 }
 
 #[test]
 fn injected_poll_preserves_undrained_scheme_changes() {
     let mut input = resource_with_pending_change();
-    input.inject_frame_input(FrameInput {
+    input.primary_mut().inject_frame_input(FrameInput {
+        delta_actions: Vec::new(),
         frame: 1,
         timestamp: 0.0,
         actions: Vec::new(),
+        actuated: Vec::new(),
     });
-    input.poll_tick().expect("poll injected frame");
+    input.poll_tick(1.0 / 60.0).expect("poll injected frame");
     assert_change_is_pending(&input);
 }
 
 #[test]
 fn raw_resolution_preserves_undrained_scheme_changes() {
     let mut input = resource_with_pending_change();
-    input.resolve_current_raw_state();
+    input.resolve_current_raw_state(1.0 / 60.0);
     assert_change_is_pending(&input);
 }

@@ -52,10 +52,11 @@ public sealed class InputContext : IDisposable
     private readonly InputSession _session;
     private bool _disposed;
 
-    internal InputContext(int userIndex, uint contextId)
+    internal InputContext(int userIndex, uint contextId, InputSession session)
     {
         _userIndex = userIndex;
         _contextId = contextId;
+        _session = session;
     }
 
     internal uint Id => _contextId;
@@ -65,10 +66,8 @@ public sealed class InputContext : IDisposable
 
     public void Dispose()
     {
-        if (!_disposed && _contextId != uint.MaxValue)
-        {
+        if (IsValid)
             NativeMethods.acacia_input_pop_context(_userIndex, _contextId);
-            _disposed = true;
-        }
+        _disposed = true;
     }
 }

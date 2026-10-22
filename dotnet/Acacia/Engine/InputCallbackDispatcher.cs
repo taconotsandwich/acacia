@@ -57,20 +57,8 @@ internal static class InputCallbackDispatcher
             fixed (ActionEvent* eventsPtr = events)
             fixed (byte* payloadPtr = payload)
             {
-                fixed (byte* payloadPtr = payload)
-                {
-                    written = NativeMethods.acacia_input_drain_events_with_payloads(
-                        0, (IntPtr)ptr,
-                        count,
-                        (IntPtr)payloadPtr,
-                        payload.Length,
-                        (IntPtr)(&payloadRequired));
-                }
-            }
-            else
-            {
-                written = NativeMethods.acacia_input_drain_events_with_payloads(
-                    0, (IntPtr)ptr,
+                int written = NativeMethods.acacia_input_drain_events_with_payloads(
+                    0, (IntPtr)eventsPtr,
                     count,
                     payloadLength > 0 ? (IntPtr)payloadPtr : IntPtr.Zero,
                     payloadLength,

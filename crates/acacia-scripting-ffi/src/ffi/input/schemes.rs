@@ -141,6 +141,3 @@ pub unsafe extern "C" fn acacia_input_drain_scheme_changes(
     })
     .unwrap_or(0)
 }
-
-/// Bytes of the length prefix before each drained scheme name.
-const SCHEME_LENGTH_BYTES: usize = std::mem::size_of::<u32>();

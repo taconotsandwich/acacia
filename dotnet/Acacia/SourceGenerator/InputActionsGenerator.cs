@@ -208,7 +208,13 @@ namespace Acacia.SourceGenerator
             FlushAction();
 
             if (actionMaps.Count == 0) return null;
-            return new InputActionMapInfo(actionMaps, mapKeys, valueTypes.Values.ToList());
+            return new InputActionMapInfo(
+                path,
+                System.IO.Path.GetFileNameWithoutExtension(path),
+                assetNamespace,
+                actionMaps,
+                mapKeys,
+                valueTypes.Values.ToList());
         }
 
         private static IEnumerable<InputValueFieldInfo> ParseInlineFields(string line)
@@ -302,20 +308,18 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine();
             }
 
-            var merged = new Dictionary<string, List<InputActionInfo>>();
-            var mapKeys = new Dictionary<string, string>();
-            foreach (InputActionMapInfo map in allMaps)
+            List<KeyValuePair<string, List<InputActionInfo>>> maps = asset.Maps
+                .OrderBy(k => k.Key, System.StringComparer.Ordinal)
+                .ToList();
+            sb.AppendLine("        public static class Maps");
+            sb.AppendLine("        {");
+            sb.AppendLine("            [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]");
+            sb.AppendLine("            private static extern InputActionMap CreateMap(ulong id, string name);");
+            foreach (var kvp in maps)
             {
-                foreach (var kvp in map.Maps)
-                {
-                    if (!merged.TryGetValue(kvp.Key, out List<InputActionInfo>? list))
-                    {
-                        list = new List<InputActionInfo>();
-                        merged[kvp.Key] = list;
-                    }
-                    list.AddRange(kvp.Value);
-                    mapKeys[kvp.Key] = map.MapKeys.TryGetValue(kvp.Key, out string? key) ? key : kvp.Key;
-                }
+                string mapKey = asset.MapKeys.TryGetValue(kvp.Key, out string? key) ? key : kvp.Key;
+                ulong mapId = XxHash64.Hash(Encoding.UTF8.GetBytes(mapKey));
+                sb.AppendLine($"            public static InputActionMap {SanitizeIdentifier(kvp.Key)} {{ get; }} = CreateMap(0x{mapId:X16}UL, \"{EscapeString(kvp.Key)}\");");
             }
             sb.AppendLine("        }");
 
@@ -328,13 +332,7 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine();
                 sb.AppendLine($"        public readonly struct {mapStruct}");
                 sb.AppendLine("        {");
-                ulong mapId = XxHash64.Hash(Encoding.UTF8.GetBytes(mapKeys[mapName]));
-                sb.AppendLine("            [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]");
-                sb.AppendLine("            private static extern InputActionMap CreateMap(ulong id, string name);");
-                sb.AppendLine($"            public static InputActionMap Map {{ get; }} = CreateMap(0x{mapId:X16}UL, \"{EscapeString(mapName)}\");");
-                sb.AppendLine();
-
-                foreach (InputActionInfo action in kvp.Value.OrderBy(a => a.Name))
+                foreach (InputActionInfo action in kvp.Value.OrderBy(a => a.Name, System.StringComparer.Ordinal))
                 {
                     string managedType = ValueTypeToManagedType(action.ValueType);
                     string descriptor = ValueTypeToDescriptor(action.ValueType);

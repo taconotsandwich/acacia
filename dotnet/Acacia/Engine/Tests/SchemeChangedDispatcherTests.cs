@@ -2,31 +2,53 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-public class SchemeChangedDispatcherTests
+/// <summary>
+/// Scheme changes drain from the frame after they happen, and only while managed
+/// services run, so each test opens the service gate and advances the frame.
+/// </summary>
+public sealed class SchemeChangedDispatcherTests : IDisposable
 {
+    public SchemeChangedDispatcherTests()
+    {
+        ManagedServiceStartGate.BeginGeneration(static () => true, static () => { });
+    }
+
+    public void Dispose()
+    {
+        SchemeChangedDispatcher.ResetForPlayExit();
+        ManagedServiceStartGate.ResetForTests();
+    }
+
+    private static NativeInputWorld InstallWorld(params string[] schemes)
+    {
+        NativeInputWorld world = NativeInputWorld.Install();
+        foreach (string scheme in schemes)
+            world.DeclareScheme(scheme);
+        return world;
+    }
+
+    private static void DrainNextFrame(NativeInputWorld world)
+    {
+        world.AdvanceFrame();
+        SchemeChangedDispatcher.DrainAndDispatch();
+    }
+
     [Fact]
     public void TwoSchemeChangesInOneFrameAreBothDelivered()
     {
         if (!NativeInputWorld.IsAvailable)
             return;
-        using NativeInputWorld world = NativeInputWorld.Install();
+        using NativeInputWorld world = InstallWorld("gamepad", "touch");
         var delivered = new List<string>();
-        Action<ControlSchemeChanged> handler = change => delivered.Add(change.Scheme.Name);
-        SchemeChangedDispatcher.Register(handler);
-        try
-        {
-            Input.SetScheme(new ControlScheme("gamepad"));
-            Input.SetScheme(new ControlScheme("touch"));
+        SchemeChangedDispatcher.Register(change => delivered.Add(change.Current.Name));
 
-            SchemeChangedDispatcher.DrainAndDispatch();
-            SchemeChangedDispatcher.DrainAndDispatch();
+        Input.SetScheme(new ControlScheme("gamepad"));
+        Input.SetScheme(new ControlScheme("touch"));
 
-            Assert.Equal(new[] { "gamepad", "touch" }, delivered);
-        }
-        finally
-        {
-            SchemeChangedDispatcher.ResetForPlayExit();
-        }
+        DrainNextFrame(world);
+        DrainNextFrame(world);
+
+        Assert.Equal(new[] { "gamepad", "touch" }, delivered);
     }
 
     [Fact]
@@ -34,22 +56,16 @@ public class SchemeChangedDispatcherTests
     {
         if (!NativeInputWorld.IsAvailable)
             return;
-        using NativeInputWorld world = NativeInputWorld.Install();
         string longName = "scheme_" + new string('界', 200);
+        using NativeInputWorld world = InstallWorld(longName);
         string? delivered = null;
-        SchemeChangedDispatcher.Register(change => delivered = change.Scheme.Name);
-        try
-        {
-            Input.SetScheme(new ControlScheme(longName));
+        SchemeChangedDispatcher.Register(change => delivered = change.Current.Name);
 
-            SchemeChangedDispatcher.DrainAndDispatch();
+        Input.SetScheme(new ControlScheme(longName));
 
-            Assert.Equal(longName, delivered);
-        }
-        finally
-        {
-            SchemeChangedDispatcher.ResetForPlayExit();
-        }
+        DrainNextFrame(world);
+
+        Assert.Equal(longName, delivered);
     }
 
     [Fact]
@@ -57,7 +73,7 @@ public class SchemeChangedDispatcherTests
     {
         if (!NativeInputWorld.IsAvailable)
             return;
-        using NativeInputWorld world = NativeInputWorld.Install();
+        using NativeInputWorld world = InstallWorld("gamepad", "touch");
         int selfRemovingCalls = 0;
         int otherCalls = 0;
         Action<ControlSchemeChanged>? selfRemoving = null;
@@ -68,20 +84,14 @@ public class SchemeChangedDispatcherTests
         };
         SchemeChangedDispatcher.Register(selfRemoving);
         SchemeChangedDispatcher.Register(_ => otherCalls++);
-        try
-        {
-            Input.SetScheme(new ControlScheme("gamepad"));
-            SchemeChangedDispatcher.DrainAndDispatch();
-            Input.SetScheme(new ControlScheme("touch"));
-            SchemeChangedDispatcher.DrainAndDispatch();
 
-            Assert.Equal(1, selfRemovingCalls);
-            Assert.Equal(2, otherCalls);
-        }
-        finally
-        {
-            SchemeChangedDispatcher.ResetForPlayExit();
-        }
+        Input.SetScheme(new ControlScheme("gamepad"));
+        DrainNextFrame(world);
+        Input.SetScheme(new ControlScheme("touch"));
+        DrainNextFrame(world);
+
+        Assert.Equal(1, selfRemovingCalls);
+        Assert.Equal(2, otherCalls);
     }
 
     [Fact]
@@ -89,7 +99,7 @@ public class SchemeChangedDispatcherTests
     {
         if (!NativeInputWorld.IsAvailable)
             return;
-        using NativeInputWorld world = NativeInputWorld.Install();
+        using NativeInputWorld world = InstallWorld("gamepad", "touch");
         int selfRemovingCalls = 0;
         var delivered = new List<string>();
         Action<ControlSchemeChanged>? selfRemoving = null;
@@ -99,21 +109,15 @@ public class SchemeChangedDispatcherTests
             SchemeChangedDispatcher.Unregister(selfRemoving!);
         };
         SchemeChangedDispatcher.Register(selfRemoving);
-        SchemeChangedDispatcher.Register(change => delivered.Add(change.Scheme.Name));
-        try
-        {
-            Input.SetScheme(new ControlScheme("gamepad"));
-            Input.SetScheme(new ControlScheme("touch"));
+        SchemeChangedDispatcher.Register(change => delivered.Add(change.Current.Name));
 
-            SchemeChangedDispatcher.DrainAndDispatch();
+        Input.SetScheme(new ControlScheme("gamepad"));
+        Input.SetScheme(new ControlScheme("touch"));
 
-            Assert.Equal(1, selfRemovingCalls);
-            Assert.Equal(new[] { "gamepad", "touch" }, delivered);
-        }
-        finally
-        {
-            SchemeChangedDispatcher.ResetForPlayExit();
-        }
+        DrainNextFrame(world);
+
+        Assert.Equal(1, selfRemovingCalls);
+        Assert.Equal(new[] { "gamepad", "touch" }, delivered);
     }
 
     [Fact]
@@ -121,21 +125,15 @@ public class SchemeChangedDispatcherTests
     {
         if (!NativeInputWorld.IsAvailable)
             return;
-        using NativeInputWorld world = NativeInputWorld.Install();
+        using NativeInputWorld world = InstallWorld("gamepad");
         SchemeChangedDispatcher.ResetForPlayExit();
         Input.SetScheme(new ControlScheme("gamepad"));
-        SchemeChangedDispatcher.DrainAndDispatch();
+        DrainNextFrame(world);
         int calls = 0;
         SchemeChangedDispatcher.Register(_ => calls++);
-        try
-        {
-            SchemeChangedDispatcher.DrainAndDispatch();
 
-            Assert.Equal(0, calls);
-        }
-        finally
-        {
-            SchemeChangedDispatcher.ResetForPlayExit();
-        }
+        DrainNextFrame(world);
+
+        Assert.Equal(0, calls);
     }
 }

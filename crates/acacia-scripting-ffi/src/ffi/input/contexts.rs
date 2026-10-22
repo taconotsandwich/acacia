@@ -1,7 +1,8 @@
 use super::helpers::decode_str;
 use super::user_access::write_user;
-use acacia_input::{InputBlocking, InputContextDescriptor};
+use acacia_input::{InputBlocking, InputContextDescriptor, InputResource};
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::write_resource;
 use acacia_scripting_core::StatusCode;
 
 /// # Safety
@@ -15,6 +16,7 @@ pub unsafe extern "C" fn acacia_input_push_context(
     map_ptr: *const u8,
     map_len: i32,
     blocking: u8,
+    session: u64,
 ) -> u32 {
     let Some(name) = (unsafe { decode_str(name_ptr, name_len) }) else {
         set_last_error("invalid input context name");
@@ -45,7 +47,7 @@ pub unsafe extern "C" fn acacia_input_push_context(
             map: map.to_string(),
             blocking,
         };
-        match state.context_stack.push(descriptor) {
+        match state.context_stack.push_for_session(descriptor, session) {
             Ok(context) => context.id,
             Err(error) => {
                 set_last_error(&error.to_string());
@@ -73,4 +75,24 @@ pub extern "C" fn acacia_input_pop_context(user_index: i32, context_id: u32) -> 
         }
     })
     .unwrap_or_else(|status| status)
+}
+
+/// Pops every context the script session `session` pushed, for every user.
+#[no_mangle]
+pub extern "C" fn acacia_input_pop_session_contexts(session: u64) -> StatusCode {
+    write_resource::<InputResource, _>(|input| {
+        let users = input.users().collect::<Vec<_>>();
+        for user in users {
+            input
+                .user_mut(user)
+                .expect("listed user is valid")
+                .context_stack
+                .pop_session(session);
+        }
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|status| {
+        set_last_error("input resource is unavailable");
+        status
+    })
 }

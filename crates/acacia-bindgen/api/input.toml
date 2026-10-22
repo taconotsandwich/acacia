@@ -647,6 +647,7 @@ params = [
     { name = "map_ptr", type = "*const u8" },
     { name = "map_len", type = "i32" },
     { name = "blocking", type = "u8" },
+    { name = "session", type = "u64" },
 ]
 doc = "Push an input context owned by a script session. Returns context ID or u32::MAX on error."
 
@@ -658,6 +659,14 @@ params = [
     { name = "context_id", type = "u32" },
 ]
 doc = "Pop an input context by ID."
+
+[[functions]]
+name = "acacia_input_pop_session_contexts"
+returns = "StatusCode"
+params = [
+    { name = "session", type = "u64" },
+]
+doc = "Pop every input context pushed by a script session."
 
 [[functions]]
 name = "acacia_input_get_frame_number"
@@ -731,22 +740,6 @@ params = [
     { name = "mode", type = "u8" },
 ]
 doc = "Set a custom cursor texture. Pass texture_handle = 0 to restore the default OS cursor."
-
-[[functions]]
-name = "acacia_cursor_set_visible"
-returns = "StatusCode"
-params = [
-    { name = "visible", type = "u8" },
-]
-doc = "Set cursor visibility. 1 = visible, 0 = hidden."
-
-[[functions]]
-name = "acacia_cursor_set_lock_mode"
-returns = "StatusCode"
-params = [
-    { name = "mode", type = "u8" },
-]
-doc = "Set cursor lock mode. 0 = None, 1 = Locked, 2 = Confined."
 
 [[functions]]
 name = "acacia_input_user_count"
