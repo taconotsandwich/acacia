@@ -279,3 +279,4 @@ mod paint;
 mod popup;
 mod setting;
 mod stacking;
+mod wheel;

@@ -9,20 +9,25 @@
 //! at one element, at nested elements, or one's popup over another's box --
 //! the one drawn highest takes it, the way the topmost of overlapping elements
 //! does. Direct input stays on that canvas, and hover reaches the elements
-//! that host it as it reaches the parents of a hovered item. A pointer a
-//! canvas holds stays that canvas's wherever it travels until it lifts.
+//! that host it as it reaches the parents of a hovered item, as does a wheel
+//! none of the canvas's own boxes takes. A pointer a canvas holds stays that
+//! canvas's wherever it travels until it lifts.
 
 use acacia_core::Entity;
 
 use super::frame::{PointerFrame, PointerFrames};
 use super::hit_test::on_open_popup;
+use super::scroll::wheel::Reach;
 use super::*;
 
 /// Where every pointer is on each canvas of one window, in that canvas's own
 /// space, and `None` where the canvas does not see it.
 pub(super) struct Pointing {
     positions: HashMap<Entity, Vec<Option<[f32; 2]>>>,
-    hovered_hosts: HashMap<Entity, Vec<Option<u32>>>,
+    /// For each mounted canvas, the hosts each pointer on it is seen through,
+    /// innermost first: the element it is mounted at there, and where the
+    /// pointer is in that host's space.
+    hosts: HashMap<Entity, Vec<Vec<Reach>>>,
 }
 
 impl Pointing {
@@ -46,7 +51,7 @@ impl Pointing {
         ) else {
             return Self {
                 positions,
-                hovered_hosts: HashMap::new(),
+                hosts: HashMap::new(),
             };
         };
         let mut reading = Reading {
@@ -77,12 +82,9 @@ impl Pointing {
             let mine = reading.mounted(&positions, entity, state);
             positions.insert(entity, mine);
         }
-        let hovered_hosts = reading.host_hovers(&positions);
+        let hosts = reading.hosts(&positions);
         reading.settle(&mut positions);
-        Self {
-            positions,
-            hovered_hosts,
-        }
+        Self { positions, hosts }
     }
 
     /// Where every pointer is on `canvas`, in the order the frame reports
@@ -93,11 +95,21 @@ impl Pointing {
 
     /// The host element whose mounted descendant is under this pointer.
     pub(super) fn hovered_host(&self, canvas: Entity, pointer: usize) -> Option<u32> {
-        self.hovered_hosts
+        self.hosts
+            .values()
+            .filter_map(|hosts| hosts.get(pointer))
+            .flatten()
+            .find(|host| host.canvas == canvas)
+            .map(|host| host.node)
+    }
+
+    /// The hosts the pointer at `pointer` on the mounted canvas `canvas` is
+    /// seen through, innermost first.
+    pub(super) fn hosts(&self, canvas: Entity, pointer: usize) -> &[Reach] {
+        self.hosts
             .get(&canvas)
             .and_then(|hosts| hosts.get(pointer))
-            .copied()
-            .flatten()
+            .map_or(&[], Vec::as_slice)
     }
 }
 
@@ -127,19 +139,24 @@ struct Reading<'a> {
 }
 
 impl Reading<'_> {
-    /// Carry hover from each winning canvas through its visible mount ancestry.
-    fn host_hovers(
+    /// Follow each pointer from the canvas drawn highest of those it reached
+    /// out through every host it is seen through: inside the content box the
+    /// canvas is mounted in, where the host shows the element it is mounted
+    /// at.
+    fn hosts(
         &self,
         positions: &HashMap<Entity, Vec<Option<[f32; 2]>>>,
-    ) -> HashMap<Entity, Vec<Option<u32>>> {
-        let mut hovered: HashMap<Entity, Vec<Option<u32>>> = HashMap::new();
+    ) -> HashMap<Entity, Vec<Vec<Reach>>> {
+        let mut hosts: HashMap<Entity, Vec<Vec<Reach>>> = HashMap::new();
         let count = self.pointers.all().len();
         let limit = self.store.iter().count();
         for tops in self.tops.values() {
             for (index, top) in tops.iter().enumerate() {
-                let Some((_, mut current)) = *top else {
+                let Some((_, top)) = *top else {
                     continue;
                 };
+                let mut chain = Vec::new();
+                let mut current = top;
                 for _ in 0..limit {
                     let Some(mount) = self.store.get(current).and_then(|state| state.mount) else {
                         break;
@@ -167,14 +184,19 @@ impl Reading<'_> {
                     {
                         break;
                     }
-                    hovered
-                        .entry(mount.target.host)
-                        .or_insert_with(|| vec![None; count])[index] = Some(placement.node);
+                    chain.push(Reach {
+                        canvas: mount.target.host,
+                        node: placement.node,
+                        position: at_host,
+                    });
                     current = mount.target.host;
+                }
+                if !chain.is_empty() {
+                    hosts.entry(top).or_insert_with(|| vec![Vec::new(); count])[index] = chain;
                 }
             }
         }
-        hovered
+        hosts
     }
 
     /// Where every pointer is on the mounted canvas `entity`, read through its

@@ -17,19 +17,34 @@
 //! How far a box may move is the scroll seam's answer, not this module's; this
 //! only says which box is being asked, and in what order.
 
+use std::collections::HashMap;
+
 use acacia_ui_api::{UiActionModifiers, UiPointerButton, UiPointerId};
 use acacia_ui_controls::StepOp;
 use acacia_window::WindowId;
 
 use crate::action_stream::UiActionStream;
-use crate::mounted::MountedUiInstance;
+use crate::mounted::{MountedUiInstance, UiDocumentStore};
 
 use super::frame::{PointerFrame, PointerFrames};
 use super::popup::PopupStack;
 use super::publish::push_scroll;
 use super::scroll;
-use super::scroll::wheel::Over;
+use super::scroll::wheel::Reach;
 use super::{control_kind, ControlKind, UiActionSource};
+
+/// What the wheel moved on hosts the routing pass has not reached yet, by
+/// canvas. A host comes after the canvases mounted in it, and publishes what
+/// its boxes took on its own turn.
+pub(super) type Carried = HashMap<acacia_core::Entity, Vec<(u32, [f32; 2])>>;
+
+/// Where the primary pointer's wheel reports go: what they landed on, and
+/// then the element each host holds the canvas at, outwards. `bar` is the
+/// axis of the bar they landed on, if they landed on one.
+pub(super) struct Aim {
+    reach: Vec<Reach>,
+    bar: Option<usize>,
+}
 
 /// What one canvas's frame does to the boxes on it that scroll.
 pub(super) struct Scrolling<'a> {
@@ -44,26 +59,33 @@ pub(super) struct Scrolling<'a> {
     moved: Vec<(u32, [f32; 2])>,
     /// How many of `moved` the pointers were last hit tested after.
     seen: usize,
+    /// Whether the wheel moved a box on a host, which moves this canvas
+    /// under its pointers after they were read.
+    moved_host: bool,
 }
 
 impl<'a> Scrolling<'a> {
     /// Carry every box the wheel set moving to where it has reached at `now`,
-    /// then read what every pointer on `canvas` is over on a bar it can reach
-    /// past `popups`, from where each pointer is in canvas space.
+    /// take what the wheel already moved here from `carried`, then read what
+    /// every pointer on `canvas` is over on a bar it can reach past `popups`,
+    /// from where each pointer is in canvas space.
     pub(super) fn read(
         state: &mut MountedUiInstance,
         positions: &[Option<[f32; 2]>],
         popups: &'a PopupStack,
         canvas: acacia_core::Entity,
+        carried: &mut Carried,
         now: f64,
     ) -> Self {
-        let moved = scroll::wheel::tick(state, now);
+        let mut moved = scroll::wheel::tick(state, now);
+        moved.extend(carried.remove(&canvas).into_iter().flatten());
         let mut scrolling = Self {
             popups,
             canvas,
             bars: Vec::new(),
             seen: moved.len(),
             moved,
+            moved_host: false,
         };
         scrolling.bars = scrolling.bars(state, positions);
         scrolling
@@ -105,49 +127,79 @@ impl<'a> Scrolling<'a> {
                 .is_some_and(|grab| grab.pointer == pointer)
     }
 
-    /// Hand the primary pointer's wheel reports to what it is over: the bar it
-    /// is on, or else the element in `targets`, for which Shift turns the
-    /// wheel across the way Slint's Flickable does.
-    ///
-    /// Says whether a box moved, which leaves what every pointer was found
-    /// over stale: the bars are read again here, and the caller hit tests the
-    /// document again.
-    pub(super) fn wheel(
-        &mut self,
-        state: &mut MountedUiInstance,
+    /// Where the primary pointer's wheel reports go: the bar it is on, or
+    /// else the element in `targets`, and after either the element each of
+    /// `hosts` holds this canvas at, outwards.
+    pub(super) fn aim(
+        &self,
         pointers: &PointerFrames,
         targets: &[Option<u32>],
         positions: &[Option<[f32; 2]>],
+        hosts: &[Reach],
+    ) -> Option<Aim> {
+        let index = pointers.primary_index();
+        let position = positions.get(index).copied().flatten()?;
+        let (node, bar) = match self.bars.get(index).copied().flatten() {
+            Some(hit) => (hit.node, Some(hit.axis)),
+            None => (targets.get(index).copied().flatten()?, None),
+        };
+        let landed = Reach {
+            canvas: self.canvas,
+            node,
+            position,
+        };
+        let mut reach = vec![landed];
+        reach.extend_from_slice(hosts);
+        Some(Aim { reach, bar })
+    }
+
+    /// Hand the primary pointer's wheel reports along `aim`, for which Shift
+    /// turns the wheel across the way Slint's Flickable does. A host is
+    /// carried to where its own glides have reached before a report is
+    /// offered to its boxes, and what moves there waits in `carried` for the
+    /// host's own turn of the routing pass.
+    ///
+    /// Says whether a box on this canvas moved, which leaves what every
+    /// pointer was found over stale: [`Self::reread`] reads the bars again,
+    /// and the caller hit tests the document again.
+    pub(super) fn wheel(
+        &mut self,
+        store: &mut UiDocumentStore,
+        aim: Option<Aim>,
+        carried: &mut Carried,
+        pointers: &PointerFrames,
         modifiers: UiActionModifiers,
         now: f64,
     ) -> bool {
-        let index = pointers.primary_index();
-        let Some(position) = positions.get(index).copied().flatten() else {
+        let (Some(aim), false) = (aim, pointers.wheels().is_empty()) else {
             return false;
         };
-        let over = match self.bars.get(index).copied().flatten() {
-            Some(hit) => Over::Bar {
-                node: hit.node,
-                axis: hit.axis,
-            },
-            None => match targets.get(index).copied().flatten() {
-                Some(node) => Over::Content(node),
-                None => return false,
-            },
-        };
+        for host in &aim.reach[1..] {
+            if let Some(state) = store.get_mut(host.canvas) {
+                let ticked = scroll::wheel::tick(state, now);
+                carried.entry(host.canvas).or_default().extend(ticked);
+            }
+        }
         let before = self.moved.len();
         for &turn in pointers.wheels() {
             let swapped = wheel_axes(turn.travel, modifiers, cfg!(target_os = "macos"));
-            self.moved.extend(scroll::wheel::turn(
-                state, over, turn, swapped, position, now,
-            ));
+            let turned = scroll::wheel::turn(store, &aim.reach, aim.bar, turn, swapped, now);
+            for (canvas, node, took) in turned {
+                if canvas == self.canvas {
+                    self.moved.push((node, took));
+                } else {
+                    carried.entry(canvas).or_default().push((node, took));
+                    self.moved_host = true;
+                }
+            }
         }
-        if self.moved.len() == before {
-            return false;
-        }
+        self.moved.len() > before
+    }
+
+    /// Read the bars again once the wheel has moved a box on this canvas.
+    pub(super) fn reread(&mut self, state: &MountedUiInstance, positions: &[Option<[f32; 2]>]) {
         self.bars = self.bars(state, positions);
         self.seen = self.moved.len();
-        true
     }
 
     /// Act on what one pointer does to a bar: a press takes hold of it or pages
@@ -275,7 +327,8 @@ impl<'a> Scrolling<'a> {
         window: WindowId,
         modifiers: UiActionModifiers,
     ) -> bool {
-        let stale = self.moved.len() > self.seen
+        let stale = self.moved_host
+            || self.moved.len() > self.seen
             || self
                 .moved
                 .iter()
