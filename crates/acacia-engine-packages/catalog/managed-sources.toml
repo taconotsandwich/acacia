@@ -658,6 +658,7 @@ files = [
 requirements = [["acacia-rendering3d"]]
 files = [
   "Cameras3D/Camera3D.cs",
+  "Cameras3D/CameraLens.cs",
   "Enablement/Camera3D.g.cs",
   "Lighting3D/DirectionalLight3D.cs",
   "Enablement/DirectionalLight3D.g.cs",

@@ -1,6 +1,6 @@
     #[test]
     fn ffi_camera_layout_matches_generated_contract() {
-        assert_eq!(std::mem::size_of::<FfiCamera3D>(), 96);
+        assert_eq!(std::mem::size_of::<FfiCamera3D>(), 128);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, fov), 0);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, aspect), 4);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, orthographic_size), 8);
@@ -19,13 +19,21 @@
             std::mem::offset_of!(FfiCamera3D, exposure_compensation),
             56
         );
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, priority), 60);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, target_texture), 64);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, culling_mask), 72);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, projection_type), 76);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_mode), 77);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, render_type), 78);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, renderer_id), 79);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_sensor_height), 60);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_aperture), 64);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_focus_distance), 68);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_blade_rotation), 72);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, shutter_time), 76);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, iso), 80);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, priority), 84);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, target_texture), 88);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, culling_mask), 96);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_blade_count), 100);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, projection_type), 104);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_mode), 105);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, render_type), 106);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, exposure_mode), 107);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, renderer_id), 108);
     }
 
     #[test]
@@ -55,6 +63,14 @@
             viewport_height: 1.0,
             exposure_ev100: 7.25,
             exposure_compensation: -1.5,
+            lens_sensor_height: 18.66,
+            lens_aperture: 1.4,
+            lens_focus_distance: 3.5,
+            lens_blade_rotation: 15.0,
+            shutter_time: 1.0 / 125.0,
+            iso: 400.0,
+            lens_blade_count: 9,
+            exposure_mode: FfiExposureMode::PHYSICAL,
             target_texture: 99,
             culling_mask: 0b101,
             renderer_id: [0x33; 16],
@@ -85,6 +101,14 @@
         assert_eq!(out.viewport_height, 1.0);
         assert_eq!(out.exposure_ev100, 7.25);
         assert_eq!(out.exposure_compensation, -1.5);
+        assert_eq!(out.lens_sensor_height, 18.66);
+        assert_eq!(out.lens_aperture, 1.4);
+        assert_eq!(out.lens_focus_distance, 3.5);
+        assert_eq!(out.lens_blade_rotation, 15.0);
+        assert_eq!(out.lens_blade_count, 9);
+        assert_eq!(out.shutter_time, 1.0 / 125.0);
+        assert_eq!(out.iso, 400.0);
+        assert_eq!(out.exposure_mode, FfiExposureMode::PHYSICAL);
         assert_eq!(out.target_texture, 99);
         assert_eq!(out.culling_mask, 0b101);
         assert_eq!(out.renderer_id, [0x33; 16]);
@@ -110,6 +134,7 @@
         let e = acacia_core::Entity::from(entity);
         let authored = acacia_render3d::Camera3D {
             exposure: acacia_render3d::ExposureSettings {
+                mode: acacia_render3d::ExposureMode::Physical,
                 ev100: 9.5,
                 compensation: 1.25,
             },
@@ -132,6 +157,7 @@
             .get_component::<acacia_render3d::Camera3D>(e)
             .unwrap();
         assert_eq!(camera.priority, 12);
+        assert_eq!(camera.exposure.mode, acacia_render3d::ExposureMode::Physical);
         assert_eq!(camera.exposure.ev100, 9.5);
         assert_eq!(camera.exposure.compensation, 1.25);
 

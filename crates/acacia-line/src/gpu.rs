@@ -9,7 +9,7 @@ use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::{
     scene_referred_scale, FrameTarget, RenderTargetSettings, FRAME_TARGET_GRAPH_OUTPUT,
 };
-use acacia_render3d::{main_camera3d, Camera3D};
+use acacia_render3d::{main_camera3d, shutter_frame_interval, Camera3D};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, VariantKey};
 use bytemuck::{Pod, Zeroable};
 
@@ -243,10 +243,11 @@ impl LineGpuResources {
         draw_lists: &LineDrawLists,
         camera: &Camera3D,
         transform: &GlobalTransform3D,
+        frame_interval: Option<f32>,
     ) -> Result<(), GpuError> {
         self.upload(
             gpu,
-            build_gpu_upload(draw_lists, camera.exposure.exposure_multiplier()),
+            build_gpu_upload(draw_lists, camera.exposure_multiplier(frame_interval)),
             LineViewUniform::from_camera(camera, transform),
         )
     }
@@ -368,9 +369,12 @@ pub fn prepare_line_gpu_resources(world: &mut World) {
         world.resource_mut::<LineGpuResources>().clear_draws();
         return;
     };
+    let frame_interval =
+        shutter_frame_interval(world.get_resource::<acacia_app::Time>().as_deref());
+    let exposure_multiplier = camera.exposure_multiplier(frame_interval);
     let upload = world
         .get_resource::<LineDrawLists>()
-        .map(|draw_lists| build_gpu_upload(&draw_lists, camera.exposure.exposure_multiplier()))
+        .map(|draw_lists| build_gpu_upload(&draw_lists, exposure_multiplier))
         .unwrap_or_default();
     let mut resources = world
         .remove_resource::<LineGpuResources>()

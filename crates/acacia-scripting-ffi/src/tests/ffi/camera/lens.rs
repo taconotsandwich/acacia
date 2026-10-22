@@ -1,0 +1,172 @@
+    fn physical_lens_camera() -> FfiCamera3D {
+        FfiCamera3D {
+            lens_sensor_height: 18.66,
+            lens_aperture: 1.4,
+            lens_focus_distance: 3.5,
+            lens_blade_count: 9,
+            lens_blade_rotation: 15.0,
+            shutter_time: 1.0 / 125.0,
+            iso: 400.0,
+            exposure_mode: FfiExposureMode::PHYSICAL,
+            ..perspective_camera(1.0, 0)
+        }
+    }
+
+    #[test]
+    fn camera_lens_shutter_iso_and_mode_reach_the_component() {
+        reset_dispatch_state();
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+        let entity = acacia_entity_create();
+
+        let ffi = physical_lens_camera();
+        assert_eq!(
+            unsafe { acacia_camera3d_set(entity, &ffi as *const FfiCamera3D) },
+            StatusCode::Ok
+        );
+
+        let camera = world
+            .get_component::<acacia_render3d::Camera3D>(acacia_core::Entity::from(entity))
+            .expect("the set adds the camera")
+            .clone();
+        assert_eq!(
+            camera.lens,
+            acacia_render3d::CameraLens {
+                sensor_height: 18.66,
+                aperture: 1.4,
+                focus_distance: 3.5,
+                blade_count: 9,
+                blade_rotation: 15.0,
+            }
+        );
+        assert_eq!(camera.shutter_time, 1.0 / 125.0);
+        assert_eq!(camera.iso, 400.0);
+        assert_eq!(camera.exposure.mode, acacia_render3d::ExposureMode::Physical);
+        assert_eq!(FfiCamera3D::from(camera), ffi);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn camera_default_carries_the_default_lens_in_fixed_mode() {
+        let ffi = FfiCamera3D::default();
+        let lens = acacia_render3d::CameraLens::default();
+        assert_eq!(ffi.lens_sensor_height, lens.sensor_height);
+        assert_eq!(ffi.lens_aperture, lens.aperture);
+        assert_eq!(ffi.lens_focus_distance, lens.focus_distance);
+        assert_eq!(ffi.lens_blade_count, lens.blade_count);
+        assert_eq!(ffi.lens_blade_rotation, lens.blade_rotation);
+        assert_eq!(ffi.shutter_time, 1.0 / 50.0);
+        assert_eq!(ffi.iso, 100.0);
+        assert_eq!(ffi.exposure_mode, FfiExposureMode::FIXED);
+    }
+
+    #[test]
+    fn camera_set_rejects_invalid_lens_shutter_iso_and_mode() {
+        reset_dispatch_state();
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+        let entity = acacia_entity_create();
+
+        let valid = physical_lens_camera();
+        let invalid = [
+            FfiCamera3D {
+                lens_sensor_height: 0.0,
+                ..valid
+            },
+            FfiCamera3D {
+                lens_aperture: f32::NAN,
+                ..valid
+            },
+            FfiCamera3D {
+                lens_focus_distance: -1.0,
+                ..valid
+            },
+            FfiCamera3D {
+                lens_blade_count: 2,
+                ..valid
+            },
+            FfiCamera3D {
+                lens_blade_rotation: f32::INFINITY,
+                ..valid
+            },
+            FfiCamera3D {
+                shutter_time: 0.0,
+                ..valid
+            },
+            FfiCamera3D {
+                iso: -100.0,
+                ..valid
+            },
+            FfiCamera3D {
+                exposure_mode: FfiExposureMode(255),
+                ..valid
+            },
+        ];
+        for cam in invalid {
+            assert_eq!(
+                unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+                StatusCode::InvalidArgument,
+                "{cam:?} must be rejected"
+            );
+        }
+        assert!(world
+            .get_component::<acacia_render3d::Camera3D>(acacia_core::Entity::from(entity))
+            .is_none());
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn camera_unrelated_ffi_write_preserves_authored_lens() {
+        reset_dispatch_state();
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+        let entity = acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+        let authored = camera_from_ffi(physical_lens_camera()).unwrap();
+        world.add_component(e, authored.clone());
+
+        let mut ffi = get_cam(entity);
+        ffi.priority = 12;
+        assert_eq!(
+            unsafe { acacia_camera3d_set(entity, &ffi as *const FfiCamera3D) },
+            StatusCode::Ok
+        );
+
+        let camera = world.get_component::<acacia_render3d::Camera3D>(e).unwrap();
+        assert_eq!(camera.priority, 12);
+        assert_eq!(camera.lens, authored.lens);
+        assert_eq!(camera.shutter_time, authored.shutter_time);
+        assert_eq!(camera.iso, authored.iso);
+        assert_eq!(camera.exposure.mode, authored.exposure.mode);
+
+        clear_world_ptr();
+    }
+
+    /// The deferred overlay carries the lens, shutter, ISO and exposure mode, so
+    /// a script reads back what it wrote before the write lands.
+    #[test]
+    fn deferred_read_your_writes_lens_and_exposure_mode() {
+        reset_dispatch_state();
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+        let entity = acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+        world.add_component(e, camera_from_ffi(perspective_camera(1.0, 0)).unwrap());
+
+        enter_deferred();
+        begin_script_overlay();
+
+        let written = physical_lens_camera();
+        assert_eq!(
+            unsafe { acacia_camera3d_set(entity, &written as *const FfiCamera3D) },
+            StatusCode::Ok
+        );
+        assert_eq!(get_cam(entity), written, "must read its own write");
+
+        end_script_overlay();
+        exit_deferred();
+        let _ = crate::domain_commands::take_domain_commands();
+        clear_world_ptr();
+    }

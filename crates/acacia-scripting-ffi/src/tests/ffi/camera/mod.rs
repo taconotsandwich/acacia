@@ -19,4 +19,5 @@ mod cases {
     include!("layout_and_access.rs");
     include!("projection.rs");
     include!("deferred.rs");
+    include!("lens.rs");
 }

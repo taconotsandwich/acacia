@@ -31,12 +31,20 @@ public sealed partial class Camera3D : Component3D
         ViewportHeight = 1.0f,
         ExposureEv100 = 15.0f,
         ExposureCompensation = 0.0f,
+        LensSensorHeight = 24.0f,
+        LensAperture = 2.8f,
+        LensFocusDistance = 10.0f,
+        LensBladeCount = 5,
+        LensBladeRotation = 0.0f,
+        ShutterTime = 1.0f / 50.0f,
+        Iso = 100.0f,
         Priority = 0,
         TargetTexture = 0,
         CullingMask = uint.MaxValue,
         ProjectionType = ProjectionType.Perspective,
         ClearMode = CameraClearMode.Skybox,
         RenderType = CameraRenderType.Base,
+        ExposureMode = ExposureMode.Fixed,
     };
 
     private unsafe FfiCamera3D ReadNativeCamera()
@@ -127,6 +135,85 @@ public sealed partial class Camera3D : Component3D
     {
         get { unsafe { return ReadNativeCamera().ExposureCompensation; } }
         set { unsafe { var data = ReadNativeCamera(); data.ExposureCompensation = value; WriteNativeCamera(data); } }
+    }
+
+    /// <summary>
+    /// How this camera exposes its image: at <see cref="ExposureEv100"/> when Fixed, or from
+    /// the lens aperture, <see cref="ShutterTime"/> and <see cref="Iso"/> when Physical.
+    /// </summary>
+    public ExposureMode ExposureMode
+    {
+        get { unsafe { return ReadNativeCamera().ExposureMode; } }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            unsafe { var data = ReadNativeCamera(); data.ExposureMode = value; WriteNativeCamera(data); }
+        }
+    }
+
+    /// <summary>The physical lens: sensor, aperture, focus and aperture blades.</summary>
+    public CameraLens Lens
+    {
+        get { unsafe { return CameraLens.FromNative(ReadNativeCamera()); } }
+        set
+        {
+            value.Validate(nameof(value));
+            unsafe { var data = ReadNativeCamera(); value.WriteTo(ref data); WriteNativeCamera(data); }
+        }
+    }
+
+    /// <summary>
+    /// Focal length in millimetres: the lens that gives <see cref="Lens"/>'s sensor this
+    /// camera's vertical <see cref="Fov"/>. Setting it writes <see cref="Fov"/>. Applies to
+    /// perspective cameras.
+    /// </summary>
+    public float FocalLength
+    {
+        get
+        {
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                return data.LensSensorHeight / (2.0f * MathF.Tan(data.Fov * 0.5f));
+            }
+        }
+        set
+        {
+            RuntimeReferenceGuards.RequirePositive(value, nameof(value));
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                float fov = 2.0f * MathF.Atan(data.LensSensorHeight / (2.0f * value));
+                RequireFovRadians(fov, nameof(value));
+                data.Fov = fov;
+                WriteNativeCamera(data);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Shutter time in seconds. It drives exposure only in <see cref="ExposureMode.Physical"/>,
+    /// and a frame cuts it to the frame interval.
+    /// </summary>
+    public float ShutterTime
+    {
+        get { unsafe { return ReadNativeCamera().ShutterTime; } }
+        set
+        {
+            RuntimeReferenceGuards.RequirePositive(value, nameof(value));
+            unsafe { var data = ReadNativeCamera(); data.ShutterTime = value; WriteNativeCamera(data); }
+        }
+    }
+
+    /// <summary>Sensor sensitivity (ISO). It drives exposure only in <see cref="ExposureMode.Physical"/>.</summary>
+    public float Iso
+    {
+        get { unsafe { return ReadNativeCamera().Iso; } }
+        set
+        {
+            RuntimeReferenceGuards.RequirePositive(value, nameof(value));
+            unsafe { var data = ReadNativeCamera(); data.Iso = value; WriteNativeCamera(data); }
+        }
     }
 
     public int Priority

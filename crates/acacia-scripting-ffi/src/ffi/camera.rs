@@ -25,12 +25,25 @@ pub struct FfiCamera3D {
     pub viewport_height: f32,
     pub exposure_ev100: f32,
     pub exposure_compensation: f32,
+    /// Sensor height in millimetres.
+    pub lens_sensor_height: f32,
+    /// Aperture as an f-number.
+    pub lens_aperture: f32,
+    /// Distance to the plane in focus, in metres.
+    pub lens_focus_distance: f32,
+    /// Aperture blade rotation in degrees.
+    pub lens_blade_rotation: f32,
+    /// Shutter time in seconds.
+    pub shutter_time: f32,
+    pub iso: f32,
     pub priority: i32,
     pub target_texture: u64,
     pub culling_mask: u32,
+    pub lens_blade_count: u32,
     pub projection_type: FfiProjectionType,
     pub clear_mode: FfiCameraClearMode,
     pub render_type: FfiCameraRenderType,
+    pub exposure_mode: FfiExposureMode,
     /// The renderer asset's id as big-endian UUID bytes; all zero names none.
     pub renderer_id: [u8; 16],
 }
@@ -67,6 +80,16 @@ impl FfiCameraRenderType {
     pub const OVERLAY: Self = Self(1);
 }
 
+/// FFI-safe exposure mode enum.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiExposureMode(pub u8);
+
+impl FfiExposureMode {
+    pub const FIXED: Self = Self(0);
+    pub const PHYSICAL: Self = Self(1);
+}
+
 impl Default for FfiCamera3D {
     fn default() -> Self {
         acacia_render3d::Camera3D::default().into()
@@ -77,6 +100,23 @@ fn render_type_to_ffi(render_type: acacia_render::CameraRenderType) -> FfiCamera
     match render_type {
         acacia_render::CameraRenderType::Base => FfiCameraRenderType::BASE,
         acacia_render::CameraRenderType::Overlay => FfiCameraRenderType::OVERLAY,
+    }
+}
+
+fn exposure_mode_to_ffi(mode: acacia_render3d::ExposureMode) -> FfiExposureMode {
+    match mode {
+        acacia_render3d::ExposureMode::Fixed => FfiExposureMode::FIXED,
+        acacia_render3d::ExposureMode::Physical => FfiExposureMode::PHYSICAL,
+    }
+}
+
+fn exposure_mode_from_ffi(
+    mode: FfiExposureMode,
+) -> Result<acacia_render3d::ExposureMode, StatusCode> {
+    match mode {
+        FfiExposureMode::FIXED => Ok(acacia_render3d::ExposureMode::Fixed),
+        FfiExposureMode::PHYSICAL => Ok(acacia_render3d::ExposureMode::Physical),
+        _ => invalid_camera("invalid ExposureMode"),
     }
 }
 
@@ -172,12 +212,20 @@ fn ffi_camera_from_parts(
         viewport_height: cam.viewport.height,
         exposure_ev100: cam.exposure.ev100,
         exposure_compensation: cam.exposure.compensation,
+        lens_sensor_height: cam.lens.sensor_height,
+        lens_aperture: cam.lens.aperture,
+        lens_focus_distance: cam.lens.focus_distance,
+        lens_blade_rotation: cam.lens.blade_rotation,
+        shutter_time: cam.shutter_time,
+        iso: cam.iso,
         priority: cam.priority,
         target_texture: cam.target_texture,
         culling_mask: cam.culling_mask,
+        lens_blade_count: cam.lens.blade_count,
         projection_type,
         clear_mode: clear_mode_to_ffi(cam.clear_mode),
         render_type: render_type_to_ffi(cam.render_type),
+        exposure_mode: exposure_mode_to_ffi(cam.exposure.mode),
         renderer_id: *cam.renderer.0.uuid().as_bytes(),
     }
 }
@@ -219,13 +267,30 @@ impl From<acacia_render3d::Camera3D> for FfiCamera3D {
     }
 }
 
+fn lens_from_ffi(ffi: &FfiCamera3D) -> Result<acacia_render3d::CameraLens, StatusCode> {
+    if ffi.lens_blade_count < 3 {
+        return invalid_camera("camera lens blade count must be at least 3");
+    }
+    Ok(acacia_render3d::CameraLens {
+        sensor_height: require_positive(ffi.lens_sensor_height, "camera lens sensor height")?,
+        aperture: require_positive(ffi.lens_aperture, "camera lens aperture")?,
+        focus_distance: require_positive(ffi.lens_focus_distance, "camera lens focus distance")?,
+        blade_count: ffi.lens_blade_count,
+        blade_rotation: require_finite(ffi.lens_blade_rotation, "camera lens blade rotation")?,
+    })
+}
+
 pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camera3D, StatusCode> {
     let projection_type = projection_type_from_ffi(ffi.projection_type)?;
     let clear_mode = clear_mode_from_ffi(ffi.clear_mode)?;
     let render_type = render_type_from_ffi(ffi.render_type)?;
+    let exposure_mode = exposure_mode_from_ffi(ffi.exposure_mode)?;
     let exposure_ev100 = require_finite(ffi.exposure_ev100, "camera exposure EV100")?;
     let exposure_compensation =
         require_finite(ffi.exposure_compensation, "camera exposure compensation")?;
+    let lens = lens_from_ffi(&ffi)?;
+    let shutter_time = require_positive(ffi.shutter_time, "camera shutter time")?;
+    let iso = require_positive(ffi.iso, "camera ISO")?;
 
     let aspect = require_positive(ffi.aspect, "camera aspect")?;
     let near = require_positive(ffi.near, "camera near plane")?;
@@ -278,7 +343,11 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
 
     Ok(acacia_render3d::Camera3D {
         projection,
+        lens,
+        shutter_time,
+        iso,
         exposure: acacia_render3d::ExposureSettings {
+            mode: exposure_mode,
             ev100: exposure_ev100,
             compensation: exposure_compensation,
         },

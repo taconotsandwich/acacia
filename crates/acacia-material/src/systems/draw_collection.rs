@@ -9,6 +9,7 @@ pub fn prepare_camera_uniforms(
     buffers: Option<Res<BufferStore>>,
     uploads: Option<ResMut<FrameUploadBatch>>,
     camera_buf: Option<ResMut<CameraUniformBuffer>>,
+    time: Option<Res<'_, acacia_app::Time>>,
 ) {
     let (Some(buffers), Some(mut uploads), Some(mut camera_buf)) = (buffers, uploads, camera_buf)
     else {
@@ -23,7 +24,16 @@ pub fn prepare_camera_uniforms(
         return;
     };
 
-    camera_buf.queue_upload(&mut uploads, &buffers, &camera_uniforms(camera, transform));
+    let frame_interval = acacia_render3d::shutter_frame_interval(time.as_deref());
+    camera_buf.queue_upload(
+        &mut uploads,
+        &buffers,
+        &camera_uniforms(
+            camera,
+            transform,
+            camera.exposure_multiplier(frame_interval),
+        ),
+    );
 }
 
 /// Runs in PreRender after frustum culling. Iterates visible entities, checks
