@@ -136,6 +136,10 @@ impl AcaciaPaths {
         &self.cache_dir
     }
 
+    pub fn native_build_cache_dir(&self) -> PathBuf {
+        self.cache_dir.join("native-builds")
+    }
+
     pub fn logs_dir(&self) -> &Path {
         &self.logs_dir
     }

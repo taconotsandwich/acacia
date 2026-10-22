@@ -1,0 +1,241 @@
+use std::{
+    ffi::OsString,
+    fs::{File, OpenOptions},
+    path::{Path, PathBuf},
+    process::Command,
+    time::{Instant, SystemTime},
+};
+
+use acacia_file_lock::{FileLock, TryLockError};
+use serde::Serialize;
+
+use super::{play_image::PlayImageBuildError, EngineSource};
+
+/// Keyed directories kept by pruning, counting the one being selected.
+const RETAINED: usize = 3;
+/// Touched on every selection; its modification time orders keys by last use.
+const LAST_USE: &str = "acacia-last-use";
+/// Every build holds this shared from selection until it drops its directory.
+/// It sits beside the keyed directories and is never removed, so every process
+/// always locks the same file.
+const LOCK: &str = ".lock";
+
+/// One engine and toolchain's Cargo build directory, kept from pruning while
+/// a build holds it.
+pub(super) struct SharedBuildDir {
+    path: PathBuf,
+    _lock: FileLock,
+}
+
+impl SharedBuildDir {
+    pub(super) fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+#[derive(Clone, Serialize)]
+struct Toolchain {
+    selection: Option<OsString>,
+    rustc: String,
+    cargo: String,
+    host: String,
+}
+
+pub(super) fn directory(
+    engine: &EngineSource,
+    working_dir: &Path,
+    target: Option<&str>,
+    deadline: Option<Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<SharedBuildDir, PlayImageBuildError> {
+    let toolchain = toolchain(engine, working_dir, deadline, should_cancel)?;
+    let paths = acacia_paths::AcaciaPaths::discover().map_err(|error| error.to_string())?;
+    select(
+        &paths.native_build_cache_dir(),
+        &key(engine, &toolchain, target)?,
+        deadline,
+        should_cancel,
+    )
+}
+
+/// Select the directory for `key` below `cache` and hold it until the result
+/// drops. Other keys beyond the newest few are removed first, but only while no
+/// build in any process holds a directory.
+pub(super) fn select(
+    cache: &Path,
+    key: &str,
+    deadline: Option<Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<SharedBuildDir, PlayImageBuildError> {
+    std::fs::create_dir_all(cache)
+        .map_err(|error| format!("create {}: {error}", cache.display()))?;
+    let lock = cache.join(LOCK);
+    match FileLock::try_lock(open(&lock)?) {
+        Ok(_exclusive) => prune(cache, key),
+        Err(TryLockError::WouldBlock(_)) => {}
+        Err(TryLockError::Error(error)) => {
+            return Err(format!("lock {}: {error}", lock.display()).into());
+        }
+    }
+    let lock = acacia_process_supervisor::lock_file_shared(
+        open(&lock)?,
+        "lock shared native builds",
+        deadline,
+        should_cancel,
+    )?;
+    let path = cache.join(key);
+    std::fs::create_dir_all(&path)
+        .and_then(|()| {
+            OpenOptions::new()
+                .create(true)
+                .truncate(false)
+                .write(true)
+                .open(path.join(LAST_USE))
+        })
+        .and_then(|stamp| stamp.set_modified(SystemTime::now()))
+        .map_err(|error| format!("mark {} used: {error}", path.display()))?;
+    Ok(SharedBuildDir { path, _lock: lock })
+}
+
+fn open(path: &Path) -> Result<File, PlayImageBuildError> {
+    OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(path)
+        .map_err(|error| format!("open {}: {error}", path.display()).into())
+}
+
+/// Remove the least recently used keyed directories beyond [`RETAINED`]. The
+/// caller holds the lock exclusively. Failures leave a directory for the next
+/// selection and never fail this build.
+fn prune(cache: &Path, selected: &str) {
+    let entries = match std::fs::read_dir(cache) {
+        Ok(entries) => entries,
+        Err(error) => {
+            tracing::warn!("list shared native builds {}: {error}", cache.display());
+            return;
+        }
+    };
+    let mut others = entries
+        .filter_map(Result::ok)
+        .filter(|entry| {
+            entry
+                .file_name()
+                .to_str()
+                .is_some_and(|name| name != selected && is_key(name))
+                && entry.file_type().is_ok_and(|kind| kind.is_dir())
+        })
+        .map(|entry| (last_use(&entry.path()), entry.path()))
+        .collect::<Vec<_>>();
+    others.sort_by(|left, right| right.cmp(left));
+    for (_, path) in others.into_iter().skip(RETAINED - 1) {
+        if let Err(error) = std::fs::remove_dir_all(&path) {
+            tracing::warn!("prune shared native build {}: {error}", path.display());
+        }
+    }
+}
+
+fn is_key(name: &str) -> bool {
+    name.len() == 64
+        && name
+            .bytes()
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+fn last_use(directory: &Path) -> SystemTime {
+    std::fs::metadata(directory.join(LAST_USE))
+        .and_then(|metadata| metadata.modified())
+        .unwrap_or(SystemTime::UNIX_EPOCH)
+}
+
+fn toolchain(
+    engine: &EngineSource,
+    working_dir: &Path,
+    deadline: Option<Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<Toolchain, PlayImageBuildError> {
+    let (rustc, selection) = version(
+        ("RUSTC", "rustc", "-vV"),
+        engine,
+        working_dir,
+        deadline,
+        should_cancel,
+    )?;
+    let (cargo, _) = version(
+        ("CARGO", "cargo", "--version"),
+        engine,
+        working_dir,
+        deadline,
+        should_cancel,
+    )?;
+    let host = rustc
+        .lines()
+        .find_map(|line| line.strip_prefix("host: "))
+        .filter(|host| !host.is_empty())
+        .ok_or_else(|| "Rust compiler did not report a host target".to_owned())?
+        .to_owned();
+    Ok(Toolchain {
+        selection,
+        rustc,
+        cargo,
+        host,
+    })
+}
+
+fn key(
+    engine: &EngineSource,
+    toolchain: &Toolchain,
+    target: Option<&str>,
+) -> Result<String, PlayImageBuildError> {
+    let source = engine
+        .root
+        .canonicalize()
+        .map_err(|error| error.to_string())?;
+    let encoded = serde_json::to_vec(&(
+        &engine.identity,
+        source,
+        toolchain,
+        target.unwrap_or(&toolchain.host),
+    ))
+    .map_err(|error| error.to_string())?;
+    Ok(acacia_asset::hash_bytes(&encoded).to_string())
+}
+
+fn version(
+    program: (&str, &str, &str),
+    engine: &EngineSource,
+    working_dir: &Path,
+    deadline: Option<Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<(String, Option<OsString>), PlayImageBuildError> {
+    let (variable, fallback, flag) = program;
+    let mut command = Command::new(std::env::var_os(variable).unwrap_or_else(|| fallback.into()));
+    command.arg(flag).current_dir(working_dir);
+    acacia_engine_identity::toolchain::configure(&mut command, &engine.root)?;
+    let selection = command
+        .get_envs()
+        .find(|(name, _)| *name == "RUSTUP_TOOLCHAIN")
+        .and_then(|(_, value)| value.map(OsString::from))
+        .or_else(|| std::env::var_os("RUSTUP_TOOLCHAIN"));
+    let output = acacia_process_supervisor::run_captured(
+        &mut command,
+        &format!("identify {fallback} for shared native builds"),
+        deadline,
+        should_cancel,
+    )?;
+    if !output.status.success() {
+        return Err(format!(
+            "identify {fallback} for shared native builds: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        )
+        .into());
+    }
+    let version = String::from_utf8(output.stdout).map_err(|error| error.to_string())?;
+    Ok((version, selection))
+}
+
+#[cfg(test)]
+#[path = "../tests/native_plugins/shared_build.rs"]
+mod tests;

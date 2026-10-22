@@ -118,6 +118,7 @@ pub struct ProjectImageBuild {
     mode: ScriptImageMode,
     engine_root: PathBuf,
     engine_identity: EngineBuildIdentity,
+    build_dir: super::shared_build::SharedBuildDir,
     root: PathBuf,
     project_root: PathBuf,
     binary: PathBuf,
@@ -175,6 +176,13 @@ impl ProjectImageBuild {
         )?;
         let engine_root = engine_source.root.clone();
         let engine_identity = engine_source.identity.clone();
+        let build_dir = super::shared_build::directory(
+            &engine_source,
+            &project_root,
+            target,
+            deadline,
+            should_cancel,
+        )?;
         let (manifest, main) = render(&engine_root, plugins, server, mode, tests)?;
         write_if_changed(&root.join("source/Cargo.toml"), manifest.as_bytes())?;
         write_if_changed(&source.join("main.rs"), main.as_bytes())?;
@@ -190,6 +198,7 @@ impl ProjectImageBuild {
             mode,
             engine_root,
             engine_identity,
+            build_dir,
             root,
             project_root,
             binary,
@@ -216,6 +225,7 @@ impl ProjectImageBuild {
             .arg("--bin")
             .arg(self.mode.name())
             .current_dir(&self.project_root)
+            .env("CARGO_BUILD_BUILD_DIR", self.build_dir.path())
             .env_remove("CARGO_BUILD_TARGET")
             .env_remove("ACACIA_SERVER");
         if let Some(target) = &self.target {
@@ -446,3 +456,7 @@ mod lockfile_tests;
 #[cfg(test)]
 #[path = "../tests/native_plugins/play_image/toolchain.rs"]
 mod toolchain_tests;
+
+#[cfg(test)]
+#[path = "../tests/native_plugins/play_image_shared_build.rs"]
+mod shared_build_tests;

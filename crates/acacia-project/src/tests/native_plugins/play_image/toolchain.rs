@@ -15,6 +15,13 @@ fn play_and_inspection_use_engine_toolchain() {
             mode: ScriptImageMode::Play,
             engine_root: root.to_path_buf(),
             engine_identity: identity,
+            build_dir: super::super::shared_build::select(
+                &root.join("../native-builds"),
+                &"0".repeat(64),
+                None,
+                &|| false,
+            )
+            .unwrap(),
             root: root.join("../generated"),
             project_root: root.join(".."),
             binary: root.join("bin"),
