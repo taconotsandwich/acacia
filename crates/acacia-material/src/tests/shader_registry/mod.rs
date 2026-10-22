@@ -100,6 +100,8 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
             &["FORWARD_PLUS"],
             &["LOD_CROSSFADE"],
             &["FORWARD_PLUS", "LOD_CROSSFADE"],
+            &["STORAGE_INSTANCES"],
+            &["FORWARD_PLUS", "STORAGE_INSTANCES"],
             &["BINDLESS", "GPU_DRIVEN_INSTANCING"],
         ])
     );
@@ -108,6 +110,7 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
         define_sets_of(&UNLIT_FORWARD),
         as_sets(&[
             &[],
+            &["STORAGE_INSTANCES"],
             &["GPU_DRIVEN_INSTANCING"],
             &["BINDLESS", "GPU_DRIVEN_INSTANCING"],
         ])
@@ -115,7 +118,7 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
     // pbr/pipeline.rs `PbrPipelineRes::new`
     assert_eq!(
         define_sets_of(&PBR_GBUFFER),
-        as_sets(&[&[], &["LOD_CROSSFADE"]])
+        as_sets(&[&[], &["LOD_CROSSFADE"], &["STORAGE_INSTANCES"]])
     );
     // pbr/deferred.rs `DeferredLightingPipelineRes::new`
     assert_eq!(
@@ -142,6 +145,10 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
                 | "pbr_deferred_lighting"
                 | "stylized_forward"
         ) {
+            continue;
+        }
+        if set.name.starts_with("shadow_depth") {
+            assert_eq!(define_sets_of(set), as_sets(&[&[], &["STORAGE_INSTANCES"]]));
             continue;
         }
         assert_eq!(

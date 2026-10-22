@@ -179,6 +179,10 @@ impl DrawLists {
             .chain(self.forward_pbr.iter_mut())
             .chain(self.transmissive.iter_mut())
         {
+            if cmd.instances.is_some() {
+                cmd.indirect_args_offset = None;
+                continue;
+            }
             cmd.indirect_args_offset = indirect.push_draw(
                 cmd.entity_index,
                 DrawIndexedIndirectArgs {
@@ -221,6 +225,9 @@ impl DrawLists {
             .chain(self.forward_pbr.iter())
             .chain(self.transmissive.iter())
         {
+            if cmd.instances.is_some() {
+                continue;
+            }
             if !instances.try_push(instance_data_for_command(instance_index, cmd)) {
                 return;
             }

@@ -124,10 +124,10 @@ impl OpaqueUnlitFeature {
                     // Live routing keeps ineligible commands for the legacy loop.
                     let coexist_state =
                         world.get_resource::<crate::gpu_driven_unlit::UnlitGpuDrivenState>();
-                    let shared = draw_lists
-                        .unlit
-                        .iter()
-                        .find(|cmd| !cmd.material_passes.contains(MaterialPassMask::TRANSPARENT));
+                    let shared = draw_lists.unlit.iter().find(|cmd| {
+                        cmd.instances.is_none()
+                            && !cmd.material_passes.contains(MaterialPassMask::TRANSPARENT)
+                    });
                     // Multi-batch parameters, if the opt-in resource carries them.
                     let batches = world
                         .get_resource::<GpuDrivenDraw>()
@@ -244,7 +244,9 @@ impl OpaqueUnlitFeature {
                         }
                     }
                     // Standalone GPU-driven lists must not be drawn a second time.
-                    if coexist_state.is_none() {
+                    if coexist_state.is_none()
+                        && !draw_lists.unlit.iter().any(|cmd| cmd.instances.is_some())
+                    {
                         return;
                     }
                 }
@@ -263,11 +265,27 @@ impl OpaqueUnlitFeature {
                     pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
 
                     for cmd in &draw_lists.unlit {
+                        if gpu_driven
+                            && world
+                                .get_resource::<crate::gpu_driven_unlit::UnlitGpuDrivenState>()
+                                .is_none()
+                            && cmd.instances.is_none()
+                        {
+                            continue;
+                        }
                         if cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
                             continue;
                         }
-                        let target_pipeline =
-                            pipeline_res.pipeline_for(cmd.alpha_mode, cmd.double_sided);
+                        let target_pipeline = if cmd.instances.is_some() {
+                            let Some(pipeline) =
+                                pipeline_res.static_pipeline_for(cmd.alpha_mode, cmd.double_sided)
+                            else {
+                                continue;
+                            };
+                            pipeline
+                        } else {
+                            pipeline_res.pipeline_for(cmd.alpha_mode, cmd.double_sided)
+                        };
                         let target_ptr = target_pipeline as *const acacia_gpu::api::RenderPipeline;
                         let need_switch = current_pipeline
                             .map(|p| !std::ptr::eq(p, target_ptr))
@@ -314,7 +332,7 @@ impl OpaqueUnlitFeature {
                                 1,
                             );
                         } else {
-                            pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
+                            pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, cmd.instance_range());
                         }
                     }
 
@@ -425,11 +443,20 @@ impl OpaqueUnlitFeature {
                             if cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
                                 continue;
                             }
-                            let target_pipeline = lit_pipeline.pipeline_for_mode_with_crossfade(
-                                cmd.alpha_mode,
-                                use_forward_plus,
-                                cmd.crossfade,
-                            );
+                            let target_pipeline = if cmd.instances.is_some() {
+                                let Some(pipeline) = lit_pipeline
+                                    .static_pipeline_for(cmd.alpha_mode, use_forward_plus)
+                                else {
+                                    continue;
+                                };
+                                pipeline
+                            } else {
+                                lit_pipeline.pipeline_for_mode_with_crossfade(
+                                    cmd.alpha_mode,
+                                    use_forward_plus,
+                                    cmd.crossfade,
+                                )
+                            };
                             let target_ptr =
                                 target_pipeline as *const acacia_gpu::api::RenderPipeline;
                             let need_switch = current_pipeline
@@ -482,7 +509,11 @@ impl OpaqueUnlitFeature {
                                     1,
                                 );
                             } else {
-                                pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
+                                pass.draw_indexed(
+                                    0..cmd.gpu_mesh.index_count,
+                                    0,
+                                    cmd.instance_range(),
+                                );
                             }
                         }
                     }
@@ -551,7 +582,11 @@ impl OpaqueUnlitFeature {
                                     1,
                                 );
                             } else {
-                                pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
+                                pass.draw_indexed(
+                                    0..cmd.gpu_mesh.index_count,
+                                    0,
+                                    cmd.instance_range(),
+                                );
                             }
                         }
                     }

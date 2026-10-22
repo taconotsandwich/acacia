@@ -498,3 +498,11 @@ gpu-graph-volumes:
 [env("LP_NUM_THREADS", "0")]
 gpu-output-sizing:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- output_sizing::
+# Resident static instance rendering contracts
+[group("gpu"), group("general")]
+[metadata("id=gpu.static-instances", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-static-instances:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- static_instances::

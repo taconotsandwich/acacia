@@ -306,9 +306,9 @@ pub fn build_gpu_driven_unlit_batches(world: &mut World) {
     // entity set, so the eligible entity indices identify exactly those commands.
     {
         let draw_lists = world.resource_mut::<DrawLists>();
-        draw_lists
-            .unlit
-            .retain(|cmd| !eligible_entity_indices.contains(&cmd.entity_index));
+        draw_lists.unlit.retain(|cmd| {
+            cmd.instances.is_some() || !eligible_entity_indices.contains(&cmd.entity_index)
+        });
     }
 
     let state = UnlitGpuDrivenState {

@@ -152,19 +152,7 @@ pub fn create_model_bind_group_layout(
         gpu,
         &acacia_gpu::api::BindGroupLayoutDescriptor {
             label: Some("model_matrix"),
-            entries: &[
-                acacia_gpu::api::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: acacia_gpu::api::ShaderStages::VERTEX,
-                    ty: acacia_gpu::api::BindingType::Buffer {
-                        ty: acacia_gpu::api::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-                crate::binding_layouts::instance_entries(false)[0],
-            ],
+            entries: &acacia_render3d::MODEL_BIND_GROUP_LAYOUT_ENTRIES,
         },
     )
 }

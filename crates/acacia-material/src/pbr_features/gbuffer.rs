@@ -97,8 +97,18 @@ impl RenderFeature for GBufferFeature {
                         continue;
                     }
 
-                    let target_pipeline =
-                        pipeline_res.opaque_pipeline(cmd.crossfade, cmd.double_sided);
+                    let target_pipeline = if cmd.instances.is_some() {
+                        let Some(pipeline) = pipeline_res.static_pipeline_for(
+                            cmd.alpha_mode,
+                            false,
+                            cmd.double_sided,
+                        ) else {
+                            continue;
+                        };
+                        pipeline
+                    } else {
+                        pipeline_res.opaque_pipeline(cmd.crossfade, cmd.double_sided)
+                    };
                     let target_ptr = target_pipeline as *const acacia_gpu::api::RenderPipeline;
                     if current_pipeline != Some(target_ptr) {
                         pass.set_pipeline(target_pipeline);
@@ -142,7 +152,7 @@ impl RenderFeature for GBufferFeature {
                             1,
                         );
                     } else {
-                        pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
+                        pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, cmd.instance_range());
                     }
                 }
             });

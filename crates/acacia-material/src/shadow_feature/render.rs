@@ -167,7 +167,16 @@ impl RenderFeature for ShadowFeature {
                     pass.set_scissor_rect(0, 0, cascade_resolution, cascade_resolution);
                     pass.set_bind_group(0, &cascade_vp_bg, &[]);
                     // One draw per caster, broadcast across all cascade layers.
-                    draw_shadow_casters(pass, &draw_lists, res, indirect_args);
+                    draw_shadow_casters(
+                        pass,
+                        &draw_lists,
+                        res,
+                        indirect_args,
+                        (
+                            cascade_pipeline,
+                            shadow_pipeline.static_cascade_pipeline.as_ref().unwrap(),
+                        ),
+                    );
                 });
             });
         }
@@ -247,7 +256,16 @@ impl RenderFeature for ShadowFeature {
                     pass.set_scissor_rect(0, 0, point_cube_resolution, point_cube_resolution);
                     pass.set_bind_group(0, &cube_vp_bg, &[]);
                     // One draw per caster, broadcast across the light's six faces.
-                    draw_shadow_casters(pass, &draw_lists, res, indirect_args);
+                    draw_shadow_casters(
+                        pass,
+                        &draw_lists,
+                        res,
+                        indirect_args,
+                        (
+                            cube_pipeline,
+                            shadow_pipeline.static_point_cube_pipeline.as_ref().unwrap(),
+                        ),
+                    );
                 });
             });
         }
@@ -327,7 +345,16 @@ impl RenderFeature for ShadowFeature {
                     pass.set_scissor_rect(0, 0, spot_array_resolution, spot_array_resolution);
                     pass.set_bind_group(0, &spot_vp_bg, &[]);
                     // One draw per caster, broadcast across the window's spot layers.
-                    draw_shadow_casters(pass, &draw_lists, res, indirect_args);
+                    draw_shadow_casters(
+                        pass,
+                        &draw_lists,
+                        res,
+                        indirect_args,
+                        (
+                            spot_pipeline,
+                            shadow_pipeline.static_spot_pipeline.as_ref().unwrap(),
+                        ),
+                    );
                 });
             });
         }
@@ -429,7 +456,13 @@ impl RenderFeature for ShadowFeature {
                     };
 
                     pass.set_bind_group(0, &light_vp_bg, &[]);
-                    draw_shadow_casters(pass, &draw_lists, res, indirect_args);
+                    draw_shadow_casters(
+                        pass,
+                        &draw_lists,
+                        res,
+                        indirect_args,
+                        (&shadow_pipeline.pipeline, &shadow_pipeline.static_pipeline),
+                    );
                 }
             });
         });
@@ -442,6 +475,7 @@ fn draw_lists_empty(draw_lists: &DrawLists) -> bool {
         && draw_lists.unlit.is_empty()
         && draw_lists.lit.is_empty()
         && draw_lists.stylized.is_empty()
+        && draw_lists.forward_pbr.is_empty()
 }
 
 /// Resolve the GPU-driven indirect draw buffer, if any is bound this frame.
@@ -468,6 +502,10 @@ fn draw_shadow_casters(
     draw_lists: &DrawLists,
     res: &RenderResources<'_>,
     indirect_args: Option<&acacia_gpu::api::Buffer>,
+    pipelines: (
+        &acacia_gpu::api::RenderPipeline,
+        &acacia_gpu::api::RenderPipeline,
+    ),
 ) {
     for cmd in draw_lists
         .gbuffer
@@ -475,10 +513,16 @@ fn draw_shadow_casters(
         .chain(draw_lists.unlit.iter())
         .chain(draw_lists.lit.iter())
         .chain(draw_lists.stylized.iter())
+        .chain(draw_lists.forward_pbr.iter())
     {
         if !cmd.casts_shadows || !cmd.material_passes.contains(MaterialPassMask::SHADOW) {
             continue;
         }
+        pass.set_pipeline(if cmd.instances.is_some() {
+            pipelines.1
+        } else {
+            pipelines.0
+        });
         let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {
             continue;
         };
@@ -504,7 +548,7 @@ fn draw_shadow_casters(
                 1,
             );
         } else {
-            pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
+            pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, cmd.instance_range());
         }
     }
 }

@@ -69,10 +69,16 @@ pub fn collect_draw_lists(
         Active,
     >,
     visibility: Res<VisibilityBitset3D>,
+    view_resources: (
+        Query<'_, (Entity, &Camera3D, &GlobalTransform3D), Active>,
+        Query<'_, (Entity, Option<&RenderLayers>), Active>,
+        Option<Res<'_, ExclusiveCamera3D>>,
+    ),
     mut draw_lists: ResMut<DrawLists>,
     gpu_resources: CollectDrawGpuResources<'_>,
     scene_resources: CollectDrawSceneResources<'_>,
 ) {
+    let (cameras, owners, exclusive) = view_resources;
     draw_lists.clear();
     let (
         gpu,
@@ -96,6 +102,7 @@ pub fn collect_draw_lists(
         skinned_gpu_store,
         instance_buffer,
         indirect_draws,
+        static_batches,
     ) = scene_resources;
     let (
         Some(gpu),
@@ -234,6 +241,7 @@ pub fn collect_draw_lists(
                     sort_key,
                     crossfade,
                     double_sided: prepared.double_sided,
+                    instances: None,
                 };
                 push_draw_command(&mut draw_lists, command, prepared.list);
             }
@@ -369,6 +377,7 @@ pub fn collect_draw_lists(
                         sort_key,
                         crossfade,
                         double_sided: prepared.double_sided,
+                        instances: None,
                     };
                     push_draw_command(&mut draw_lists, command, prepared.list);
                 }
@@ -395,6 +404,49 @@ pub fn collect_draw_lists(
             }
         }
         skinned_gpu_store.cleanup_stale(&live_skinned_entities, &mut buffers);
+    }
+    if let Some(batches) = static_batches.filter(|batches| !batches.is_empty()) {
+        let camera = cameras
+            .iter()
+            .filter(|(entity, _, _)| ExclusiveCamera3D::admits(exclusive.as_deref(), *entity))
+            .max_by_key(|(_, camera, _)| camera.priority);
+        let frustum = camera
+            .as_ref()
+            .map(|(_, camera, transform)| camera.frustum(transform));
+        let owners = owners
+            .iter()
+            .filter_map(|(entity, layers)| {
+                camera
+                    .as_ref()
+                    .is_none_or(|(_, camera, _)| {
+                        layers
+                            .copied()
+                            .unwrap_or_default()
+                            .intersects(camera.culling_mask)
+                    })
+                    .then_some(entity)
+            })
+            .collect();
+        collect_static_instance_draws(
+            &batches,
+            frustum.as_ref(),
+            &owners,
+            &mut draw_lists,
+            StaticDrawResources {
+                gpu: &gpu,
+                buffers: &mut buffers,
+                bind_groups: &mut bind_groups,
+                textures: &mut textures,
+                runtime_textures: &mut runtime_textures,
+                samplers: &mut samplers,
+                meshes: &mut mesh_gpu_store,
+                materials: &mut material_bind_groups,
+                material_store: material_store.as_deref(),
+                authored_materials: authored_materials.as_deref(),
+                defaults: &default_materials,
+            },
+            &mut live_materials,
+        );
     }
     model_bind_groups.cleanup_stale(&live_entities, &mut buffers, &mut bind_groups);
     material_bind_groups.cleanup_stale(

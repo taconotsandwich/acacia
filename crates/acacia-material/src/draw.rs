@@ -12,7 +12,8 @@ use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_render3d::gpu_mesh::GpuMesh;
 use acacia_render3d::{
-    DrawIndexedIndirectArgs, IndirectDrawBuffer, InstanceBuffer, InstanceData, MaterialId,
+    DrawIndexedIndirectArgs, IndirectDrawBuffer, InstanceBuffer, InstanceData, InstanceRange,
+    MaterialId,
 };
 use glam::{Mat4, Vec3};
 
@@ -62,6 +63,8 @@ pub struct DrawCommand {
     /// set, the draw loop selects the cull-disabled pipeline variant so back
     /// faces are rasterized and the shader flips their shading normal.
     pub double_sided: bool,
+    /// Range in a resident static instance buffer, or a single model draw.
+    pub instances: Option<InstanceRange>,
 }
 
 pub struct AuthoredDrawCommand {
@@ -89,6 +92,11 @@ impl AuthoredDrawCommand {
 }
 
 impl DrawCommand {
+    pub fn instance_range(&self) -> std::ops::Range<u32> {
+        self.instances
+            .map_or(0..1, |range| range.first..range.end())
+    }
+
     pub fn vertex_buffer(&self) -> BufferHandle {
         self.vertex_buffer_override
             .unwrap_or(self.gpu_mesh.vertex_buffer)

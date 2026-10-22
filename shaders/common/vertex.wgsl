@@ -85,11 +85,16 @@ fn vs_main(
 #endif
     return out;
 #else
-    let world_pos = model * vec4<f32>(in.position, 1.0);
+#ifdef STORAGE_INSTANCES
+    let m = instances[instance_index].model_matrix;
+#else
+    let m = model;
+#endif
+    let world_pos = m * vec4<f32>(in.position, 1.0);
     out.clip_position = camera.view_proj * world_pos;
     out.world_position = world_pos.xyz;
-    out.world_normal = normalize((model * vec4<f32>(in.normal, 0.0)).xyz);
-    out.world_tangent = transform_tangent(model, in.tangent, out.world_normal);
+    out.world_normal = normalize((m * vec4<f32>(in.normal, 0.0)).xyz);
+    out.world_tangent = transform_tangent(m, in.tangent, out.world_normal);
     out.uv = in.uv;
     out.color = in.color;
     out.crossfade_factor = instances[instance_index].crossfade_factor;

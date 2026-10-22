@@ -42,6 +42,7 @@ pub struct UnlitPipelineRes {
     pub bindless_textures_bgl: Option<acacia_gpu::api::BindGroupLayout>,
     /// The targets the pipelines above draw into.
     pub target: PipelineTarget,
+    static_pipelines: [acacia_gpu::api::RenderPipeline; 4],
 }
 
 impl Resource for UnlitPipelineRes {}
@@ -138,6 +139,7 @@ impl UnlitPipelineRes {
 
         let make_pipeline =
             |label: &str,
+             module: &acacia_gpu::api::ShaderModule,
              blend: Option<acacia_gpu::api::BlendState>,
              depth_write: bool,
              cull_mode: Option<acacia_gpu::api::Face>|
@@ -146,13 +148,13 @@ impl UnlitPipelineRes {
                     label: Some(label),
                     layout: Some(&pipeline_layout),
                     vertex: acacia_gpu::api::VertexState {
-                        module: &shader_module,
+                        module,
                         entry_point: Some("vs_main"),
                         buffers: std::slice::from_ref(&vertex_layout),
                         compilation_options: Default::default(),
                     },
                     fragment: Some(acacia_gpu::api::FragmentState {
-                        module: &shader_module,
+                        module,
                         entry_point: Some("fs_main"),
                         targets: &[Some(acacia_gpu::api::ColorTargetState {
                             format: hdr_format,
@@ -184,24 +186,77 @@ impl UnlitPipelineRes {
             };
 
         let cull_back = Some(acacia_gpu::api::Face::Back);
-        let opaque_pipeline = make_pipeline("unlit_opaque", None, true, cull_back)?;
-        let cutoff_pipeline = make_pipeline("unlit_cutoff", None, true, cull_back)?;
+        let opaque_pipeline = make_pipeline("unlit_opaque", &shader_module, None, true, cull_back)?;
+        let cutoff_pipeline = make_pipeline("unlit_cutoff", &shader_module, None, true, cull_back)?;
         let blend_pipeline = make_pipeline(
             "unlit_blend",
+            &shader_module,
             Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
             false,
             cull_back,
         )?;
-        let opaque_pipeline_double_sided =
-            make_pipeline("unlit_opaque_double_sided", None, true, None)?;
-        let cutoff_pipeline_double_sided =
-            make_pipeline("unlit_cutoff_double_sided", None, true, None)?;
+        let opaque_pipeline_double_sided = make_pipeline(
+            "unlit_opaque_double_sided",
+            &shader_module,
+            None,
+            true,
+            None,
+        )?;
+        let cutoff_pipeline_double_sided = make_pipeline(
+            "unlit_cutoff_double_sided",
+            &shader_module,
+            None,
+            true,
+            None,
+        )?;
         let blend_pipeline_double_sided = make_pipeline(
             "unlit_blend_double_sided",
+            &shader_module,
             Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
             false,
             None,
         )?;
+
+        let storage_package = crate::shader_package::variant(
+            shaders,
+            "unlit_forward",
+            BTreeSet::from(["STORAGE_INSTANCES".to_string()]),
+        )?;
+        let storage_module =
+            gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+                label: Some("unlit_static_instances"),
+                package: &storage_package,
+            })?;
+        let static_pipelines = [
+            make_pipeline(
+                "unlit_static_opaque",
+                &storage_module,
+                None,
+                true,
+                cull_back,
+            )?,
+            make_pipeline(
+                "unlit_static_cutoff",
+                &storage_module,
+                None,
+                true,
+                cull_back,
+            )?,
+            make_pipeline(
+                "unlit_static_opaque_double_sided",
+                &storage_module,
+                None,
+                true,
+                None,
+            )?,
+            make_pipeline(
+                "unlit_static_cutoff_double_sided",
+                &storage_module,
+                None,
+                true,
+                None,
+            )?,
+        ];
 
         // GPU-driven draws read model matrices from instances and visible indices
         // in group 2 instead of a per-model uniform.
@@ -359,6 +414,7 @@ impl UnlitPipelineRes {
             };
 
         Ok(Self {
+            static_pipelines,
             opaque_pipeline,
             cutoff_pipeline,
             blend_pipeline,
@@ -375,6 +431,19 @@ impl UnlitPipelineRes {
             bindless_textures_bgl,
             target,
         })
+    }
+
+    pub(crate) fn static_pipeline_for(
+        &self,
+        alpha_mode: AlphaMode,
+        double_sided: bool,
+    ) -> Option<&acacia_gpu::api::RenderPipeline> {
+        let alpha = match alpha_mode {
+            AlphaMode::Opaque => 0,
+            AlphaMode::Cutoff(_) => 1,
+            AlphaMode::Blend => return None,
+        };
+        Some(&self.static_pipelines[usize::from(double_sided) * 2 + alpha])
     }
 
     /// Select the pipeline matching the given alpha mode. `double_sided`

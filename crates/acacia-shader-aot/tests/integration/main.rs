@@ -11,6 +11,7 @@ mod render2d_frame;
 mod render3d_bindings;
 mod render3d_lights;
 mod runtime_graph;
+mod static_instances;
 mod temporal_views;
 // A plain `mod ui_pixels;` finds both ui_pixels.rs and ui_pixels/mod.rs (E0761).
 #[path = "ui_pixels.rs"]

@@ -119,6 +119,14 @@ fn cascade_view_proj_produces_valid_matrix() {
 
     let vp = compute_cascade_view_proj(light_dir, &corners, CASCADE_RESOLUTION);
 
+    for corner in corners {
+        let ndc = vp.project_point3(corner);
+        assert!(
+            ndc.x.abs() <= 1.0001 && ndc.y.abs() <= 1.0001 && (-0.0001..=1.0001).contains(&ndc.z),
+            "cascade corner must lie inside the shadow clip volume: {ndc:?}"
+        );
+    }
+
     // Matrix should have non-zero determinant (invertible)
     let det = vp.determinant();
     assert!(

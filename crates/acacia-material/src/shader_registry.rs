@@ -60,6 +60,8 @@ pub const LIT_FORWARD: ShaderVariantSet = ShaderVariantSet {
         &["FORWARD_PLUS"],
         &["LOD_CROSSFADE"],
         &["FORWARD_PLUS", "LOD_CROSSFADE"],
+        &["STORAGE_INSTANCES"],
+        &["FORWARD_PLUS", "STORAGE_INSTANCES"],
         &["GPU_DRIVEN_INSTANCING", "BINDLESS"],
     ],
 };
@@ -76,6 +78,7 @@ pub const UNLIT_FORWARD: ShaderVariantSet = ShaderVariantSet {
     ],
     define_sets: &[
         &[],
+        &["STORAGE_INSTANCES"],
         &["GPU_DRIVEN_INSTANCING"],
         &["GPU_DRIVEN_INSTANCING", "BINDLESS"],
     ],
@@ -99,7 +102,7 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/pbr/gbuffer_lighting.wgsl"),
         include_pair!("shaders/light/types.wgsl"),
     ],
-    define_sets: &[&[], &["LOD_CROSSFADE"]],
+    define_sets: &[&[], &["LOD_CROSSFADE"], &["STORAGE_INSTANCES"]],
 };
 
 /// Deferred lighting fullscreen shader, compiled by
@@ -176,8 +179,8 @@ pub const SHADOW_DEPTH: ShaderVariantSet = ShaderVariantSet {
     name: "shadow_depth",
     root_path: "shaders/light/shadow_depth.wgsl",
     root_source: embedded!("shaders/light/shadow_depth.wgsl"),
-    includes: &[],
-    define_sets: &[&[]],
+    includes: &[include_pair!("shaders/common/instance.wgsl")],
+    define_sets: &[&[], &["STORAGE_INSTANCES"]],
 };
 
 /// Multiview cascade shadow shader (built only on `supports_multiview()`).
@@ -185,8 +188,8 @@ pub const SHADOW_DEPTH_MULTIVIEW: ShaderVariantSet = ShaderVariantSet {
     name: "shadow_depth_multiview",
     root_path: "shaders/light/shadow_depth_multiview.wgsl",
     root_source: embedded!("shaders/light/shadow_depth_multiview.wgsl"),
-    includes: &[],
-    define_sets: &[&[]],
+    includes: &[include_pair!("shaders/common/instance.wgsl")],
+    define_sets: &[&[], &["STORAGE_INSTANCES"]],
 };
 
 /// Multiview point-cube shadow shader (built only on `supports_multiview()`).
@@ -194,8 +197,8 @@ pub const SHADOW_DEPTH_CUBE_MULTIVIEW: ShaderVariantSet = ShaderVariantSet {
     name: "shadow_depth_cube_multiview",
     root_path: "shaders/light/shadow_depth_cube_multiview.wgsl",
     root_source: embedded!("shaders/light/shadow_depth_cube_multiview.wgsl"),
-    includes: &[],
-    define_sets: &[&[]],
+    includes: &[include_pair!("shaders/common/instance.wgsl")],
+    define_sets: &[&[], &["STORAGE_INSTANCES"]],
 };
 
 /// Multiview spot shadow shader (built only on `supports_multiview()`).
@@ -203,8 +206,8 @@ pub const SHADOW_DEPTH_SPOT_MULTIVIEW: ShaderVariantSet = ShaderVariantSet {
     name: "shadow_depth_spot_multiview",
     root_path: "shaders/light/shadow_depth_spot_multiview.wgsl",
     root_source: embedded!("shaders/light/shadow_depth_spot_multiview.wgsl"),
-    includes: &[],
-    define_sets: &[&[]],
+    includes: &[include_pair!("shaders/common/instance.wgsl")],
+    define_sets: &[&[], &["STORAGE_INSTANCES"]],
 };
 
 /// Screen-space decal projection shader (`decal_feature.rs`).
