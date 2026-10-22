@@ -13,7 +13,13 @@ include!("winning_binding.rs");
 include!("history.rs");
 
 pub(super) fn detect_and_update_scheme(events: &[RawInputEvent], input: &mut InputResource) {
-    let detected_scheme = detect_scheme(events, &input.action_maps);
+    let (detected_scheme, scheme_used) = detect_scheme(
+        events,
+        &input.action_maps,
+        input.providers.devices(),
+        input.scheme_used,
+    );
+    input.scheme_used = scheme_used;
     apply_detected_scheme(detected_scheme, input);
 }
 
@@ -56,3 +62,5 @@ include!("blocking.rs");
 include!("defaults.rs");
 
 include!("reload.rs");
+
+include!("project_schemes.rs");

@@ -18,31 +18,15 @@ use crate::types::{
 // Serde structs for TOML parsing
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Deserialize)]
-pub struct TomlRoot {
-    pub input: Option<InputConfig>,
-    #[serde(rename = "valueTypes", default)]
-    pub value_types: StdHashMap<String, TomlValueType>,
-}
-
-#[derive(Debug, Deserialize)]
+#[derive(Debug)]
 pub struct InputConfig {
     pub log_capacity: Option<usize>,
-    pub default_scheme: Option<String>,
     pub simulate_touch: Option<bool>,
-    #[serde(default)]
-    pub schemes: StdHashMap<String, TomlScheme>,
-    #[serde(default)]
+    pub schemes: Vec<ControlScheme>,
+    project_settings: bool,
     pub maps: StdHashMap<String, TomlActionMap>,
-    #[serde(default)]
     pub accessibility: Option<TomlAccessibility>,
-    #[serde(rename = "valueTypes", default)]
     pub value_types: StdHashMap<String, TomlValueType>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct TomlScheme {
-    pub devices: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -154,6 +138,10 @@ pub enum InputConfigError {
     DuplicateMapId(u64),
     #[error("input action id collision: {0}")]
     DuplicateActionId(u64),
+    #[error("invalid project control schemes: {0}")]
+    InvalidSchemes(String),
+    #[error("undeclared project control scheme: {0}")]
+    UndeclaredScheme(String),
     #[error("unknown action type: {0}")]
     UnknownActionType(String),
     #[error("unknown composite: {0}")]
@@ -483,26 +471,21 @@ fn parse_value_schema(
 
 impl InputConfig {
     #[cfg(any(feature = "authoring", test))]
-    pub fn from_toml(s: &str) -> Result<InputConfig, InputConfigError> {
-        let root: TomlRoot = toml::from_str(s).map_err(InputConfigError::TomlParse)?;
-        let mut input = root.input.ok_or(InputConfigError::MissingInputSection)?;
-        input.value_types.extend(root.value_types);
-        Ok(input)
+    pub fn from_toml(source: &str) -> Result<Self, InputConfigError> {
+        let table = acacia_app::settings::decode_authored_settings_table(source.as_bytes())
+            .map_err(InputConfigError::InvalidSchemes)?;
+        Self::project_from_table(table)
     }
-
-    /// Build an `InputConfig` directly from a baked settings value.
-    pub fn from_value(value: acacia_binary::Value) -> Result<InputConfig, InputConfigError> {
-        let root: TomlRoot = acacia_binary::from_value(value)?;
-        let mut input = root.input.ok_or(InputConfigError::MissingInputSection)?;
-        input.value_types.extend(root.value_types);
-        Ok(input)
+    pub fn from_value(value: acacia_binary::Value) -> Result<Self, InputConfigError> {
+        let table = value
+            .as_table()
+            .cloned()
+            .ok_or(InputConfigError::MissingInputSection)?;
+        Self::project_from_table(table)
     }
-
-    /// Parse an `InputConfig` directly from TOML without requiring the `[input]`
-    /// wrapper. Used by `InputActionMapAsset` where the file IS the input config.
     #[cfg(any(feature = "authoring", test))]
-    pub fn from_asset_toml(s: &str) -> Result<InputConfig, InputConfigError> {
-        toml::from_str(s).map_err(InputConfigError::TomlParse)
+    pub fn from_asset_toml(source: &str) -> Result<Self, InputConfigError> {
+        toml::from_str(source).map_err(InputConfigError::TomlParse)
     }
 }
 
@@ -515,3 +498,5 @@ impl InputConfig {
 mod tests;
 
 mod build;
+
+mod schemes;

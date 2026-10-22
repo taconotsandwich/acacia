@@ -11,6 +11,8 @@ use serde::Serialize;
 
 mod files;
 mod load;
+mod order;
+pub use order::{settings_table_key_order, SETTINGS_TABLE_ORDER_KEY};
 
 #[cfg(any(feature = "authoring", test))]
 pub use files::decode_authored_settings_table;
@@ -108,6 +110,12 @@ pub trait SettingsProvider: Resource + Default + Sized {
     /// Deserialize from the baked value table stored in `.acaciadata`.
     fn from_value_table(table: &Table) -> Result<Self, SettingsError>;
 
+    fn from_settings_table(table: &Table) -> Result<Self, SettingsError> {
+        let mut fields = table.clone();
+        fields.remove(SETTINGS_TABLE_ORDER_KEY);
+        Self::from_value_table(&fields)
+    }
+
     fn prepare_apply(self, _world: &World) -> Result<PreparedSettingsApply, SettingsError> {
         Ok(Box::new(move |world| {
             world.insert_resource(self);
@@ -171,7 +179,7 @@ impl SettingsRegistry {
             scope: T::SCOPE,
             key: T::KEY,
             prepare_fn: |world, table| {
-                let config = T::from_value_table(table)?;
+                let config = T::from_settings_table(table)?;
                 config.prepare_apply(world)
             },
         });
@@ -193,7 +201,8 @@ pub fn settings_asset_id(key: &str) -> String {
 
 #[cfg(all(test, feature = "std"))]
 pub(crate) fn bake_settings_fixture(source: &str) -> Vec<u8> {
-    let table = toml::from_str::<Table>(source).expect("settings fixture must parse");
+    let table =
+        decode_authored_settings_table(source.as_bytes()).expect("settings fixture must parse");
     acacia_binary::binary_value::encode(&Value::Table(table))
 }
 

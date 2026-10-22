@@ -118,7 +118,16 @@ pub fn decode_settings_table(bytes: &[u8]) -> Result<Table, String> {
 #[cfg(any(feature = "authoring", test))]
 pub fn decode_authored_settings_table(bytes: &[u8]) -> Result<Table, String> {
     let text = core::str::from_utf8(bytes).map_err(|error| error.to_string())?;
-    toml::from_str(text).map_err(|error| error.to_string())
+    let mut table: Table = toml::from_str(text).map_err(|error| error.to_string())?;
+    if table.contains_key(super::order::SETTINGS_TABLE_ORDER_KEY) {
+        return Err("settings source contains a reserved table-order key".to_string());
+    }
+    let parsed = toml::de::DeTable::parse(text).map_err(|error| error.to_string())?;
+    table.insert(
+        super::order::SETTINGS_TABLE_ORDER_KEY.to_string(),
+        super::order::capture_table_order(parsed.get_ref()),
+    );
+    Ok(table)
 }
 
 /// Scan runtime-authoritative project and player settings directories.

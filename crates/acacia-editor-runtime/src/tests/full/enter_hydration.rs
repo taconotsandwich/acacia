@@ -321,11 +321,11 @@ fn scripting_play_app_loads_authored_input_settings() {
         settings_dir.join("input.acaciadata"),
         r#"
 type = "InputSettings"
-default_scheme = "KeyboardMouse"
 log_capacity = 120
 
 [input.schemes.KeyboardMouse]
-devices = ["Keyboard", "Mouse"]
+requires = ["Keyboard", "Mouse"]
+default = true
 
 [input.maps.Player.actions.Move]
 type = "Vector2"
@@ -349,7 +349,12 @@ path = "Mouse/LeftButton"
 
     let input = app.world.resource::<InputResource>();
     assert_eq!(
-        input.action_maps.active_scheme.as_deref(),
+        input
+            .action_maps
+            .schemes
+            .iter()
+            .find(|scheme| scheme.default)
+            .map(|scheme| scheme.name.as_str()),
         Some("KeyboardMouse")
     );
     let player = input

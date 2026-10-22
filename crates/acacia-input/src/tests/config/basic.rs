@@ -7,11 +7,10 @@ const MINIMAL_TOML: &str = r#"
 const FULL_TOML: &str = r#"
 [input]
 log_capacity = 120
-default_scheme = "KeyboardMouse"
 
 [input.schemes]
-KeyboardMouse = { devices = ["Keyboard", "Mouse"] }
-Gamepad = { devices = ["Gamepad"] }
+KeyboardMouse = { requires = ["Keyboard", "Mouse"], default = true }
+Gamepad = { requires = ["Gamepad"] }
 
 [input.maps.Gameplay.actions.Move]
 type = "Vector2"
@@ -47,7 +46,6 @@ mode = "Toggle"
 fn parse_minimal_toml_succeeds() {
     let config = InputConfig::from_toml(MINIMAL_TOML).unwrap();
     assert!(config.log_capacity.is_none());
-    assert!(config.default_scheme.is_none());
     assert!(config.maps.is_empty());
     assert!(config.schemes.is_empty());
 }
@@ -56,16 +54,26 @@ fn parse_minimal_toml_succeeds() {
 fn parse_full_toml_succeeds() {
     let config = InputConfig::from_toml(FULL_TOML).unwrap();
     assert_eq!(config.log_capacity, Some(120));
-    assert_eq!(config.default_scheme.as_deref(), Some("KeyboardMouse"));
+    assert!(config
+        .schemes
+        .iter()
+        .any(|scheme| scheme.name == "KeyboardMouse" && scheme.default));
     assert!(config.maps.contains_key("Gameplay"));
-    assert!(config.schemes.contains_key("KeyboardMouse"));
-    assert!(config.schemes.contains_key("Gamepad"));
+    assert!(config
+        .schemes
+        .iter()
+        .any(|scheme| scheme.name == "KeyboardMouse"));
+    assert!(config.schemes.iter().any(|scheme| scheme.name == "Gamepad"));
 }
 
 #[test]
 fn parse_composite_wasd_binding() {
     let toml = r#"
 [input]
+
+[input.schemes.KeyboardMouse]
+requires = ["Keyboard", "Mouse"]
+default = true
 
 [input.maps.Player.actions.Move]
 type = "Vector2"
@@ -258,11 +266,14 @@ log_capacity = 64
 }
 
 #[test]
-fn active_scheme_set_from_default_scheme() {
+fn project_schemes_retain_their_default_flag() {
     let config = InputConfig::from_toml(FULL_TOML).unwrap();
     let mut interner = ControlPathInterner::new();
     let (map_set, _, _) = config.build(&mut interner).unwrap();
-    assert_eq!(map_set.active_scheme.as_deref(), Some("KeyboardMouse"));
+    assert!(map_set
+        .schemes
+        .iter()
+        .any(|scheme| scheme.name == "KeyboardMouse" && scheme.default));
 }
 
 #[test]
@@ -276,15 +287,15 @@ fn schemes_built_correctly() {
         .iter()
         .find(|s| s.name == "KeyboardMouse")
         .expect("KeyboardMouse scheme expected");
-    assert!(km.devices.contains(&"Keyboard".to_string()));
-    assert!(km.devices.contains(&"Mouse".to_string()));
+    assert!(km.requires.contains(&"Keyboard".to_string()));
+    assert!(km.requires.contains(&"Mouse".to_string()));
 
     let gp = map_set
         .schemes
         .iter()
         .find(|s| s.name == "Gamepad")
         .expect("Gamepad scheme expected");
-    assert!(gp.devices.contains(&"Gamepad".to_string()));
+    assert!(gp.requires.contains(&"Gamepad".to_string()));
 }
 
 #[test]

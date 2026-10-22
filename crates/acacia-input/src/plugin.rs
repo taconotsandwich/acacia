@@ -57,6 +57,7 @@ impl Event for DeviceDisconnectedEvent {}
 pub struct SchemeChangedEvent {
     pub old_scheme: Option<String>,
     pub new_scheme: String,
+    pub frame: u64,
 }
 #[cfg(feature = "action-maps")]
 impl Event for SchemeChangedEvent {}
@@ -172,6 +173,8 @@ pub struct InputResource {
     /// Updated automatically when `input_poll` detects a dominant device type.
     #[cfg(feature = "action-maps")]
     pub active_scheme: Option<String>,
+    #[cfg(feature = "action-maps")]
+    scheme_used: bool,
     /// Pending scheme change events to be read by callers after each poll.
     #[cfg(feature = "action-maps")]
     pub pending_scheme_changes: Vec<SchemeChangedEvent>,
@@ -254,6 +257,8 @@ impl InputResource {
             #[cfg(feature = "action-maps")]
             active_scheme: None,
             #[cfg(feature = "action-maps")]
+            scheme_used: false,
+            #[cfg(feature = "action-maps")]
             pending_scheme_changes: Vec::new(),
             #[cfg(feature = "action-maps")]
             pending_action_events: Vec::new(),
@@ -293,6 +298,8 @@ impl InputResource {
             injected_frame: None,
             snapshot_history: VecDeque::with_capacity(SNAPSHOT_HISTORY_CAPACITY),
             active_scheme: None,
+            #[cfg(feature = "action-maps")]
+            scheme_used: false,
             pending_scheme_changes: Vec::new(),
             pending_action_events: Vec::new(),
             known_device_ids: HashSet::default(),
@@ -326,7 +333,8 @@ impl InputResource {
     ) -> Result<PreparedInputConfig, crate::config::InputConfigError> {
         let mut interner = self.interner.clone();
         let (configured_maps, accessibility_config, log_capacity) = config.build(&mut interner)?;
-        let action_maps = self.merge_asset_maps(configured_maps.clone(), None)?;
+        let mut action_maps = self.merge_asset_maps(configured_maps.clone(), None)?;
+        action_maps.active_scheme.clone_from(&self.active_scheme);
         Ok(PreparedInputConfig {
             interner,
             configured_maps,
@@ -352,6 +360,13 @@ impl InputResource {
         self.rebind = RebindState::new();
         self.last_rebind_status = None;
         self.simulate_touch = prepared.simulate_touch;
+        let (scheme, _) = detect_scheme(
+            &[],
+            &self.action_maps,
+            self.providers.devices(),
+            self.scheme_used,
+        );
+        apply_detected_scheme(scheme, self);
     }
 
     pub fn set_provider(&mut self, provider: Box<dyn InputProvider>) {
@@ -516,7 +531,6 @@ impl Plugin for InputPlugin {
         if app.world.get_resource::<InputPluginInstalled>().is_some() {
             return;
         }
-        app.register_settings::<crate::InputSettings>();
         if app.world.get_resource::<PendingInputProviders>().is_none() {
             app.add_resource(PendingInputProviders::default());
         }
@@ -540,6 +554,7 @@ impl Plugin for InputPlugin {
             }
             app.add_resource(resource);
         }
+        app.register_settings::<crate::InputSettings>();
         if app
             .world
             .get_resource::<crate::cursor::CursorState>()
@@ -554,7 +569,10 @@ impl Plugin for InputPlugin {
             app.add_event::<SchemeChangedEvent>();
             app.add_event::<ActionEvent>();
         }
-        app.add_system(Phase::EarlyUpdate, input_poll);
+        app.schedule
+            .add_system_to_set(Phase::EarlyUpdate, "input_poll", input_poll);
+        app.schedule
+            .configure_set_order(Phase::EarlyUpdate, "input_poll", "script_network_pump");
         app.add_resource(InputPluginInstalled);
     }
 }

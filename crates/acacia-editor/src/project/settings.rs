@@ -27,7 +27,7 @@ pub(crate) fn player_window_size(file: Option<&Path>) -> (u32, u32) {
     let config = file
         .and_then(|path| std::fs::read(path).ok())
         .and_then(|bytes| acacia_app::decode_authored_settings_table(&bytes).ok())
-        .and_then(|table| PlayerConfig::from_value_table(&table).ok())
+        .and_then(|table| PlayerConfig::from_settings_table(&table).ok())
         .unwrap_or_default();
     (config.default_width, config.default_height)
 }
@@ -198,9 +198,9 @@ pub fn set_project_setting_journaled(
                 }
             })?;
         let result = if category_key == "render_layers" {
-            acacia_app::RenderLayerSettings::from_value_table(&table).map(|_| ())
+            acacia_app::RenderLayerSettings::from_settings_table(&table).map(|_| ())
         } else {
-            acacia_app::CollisionSettings::from_value_table(&table).map(|_| ())
+            acacia_app::CollisionSettings::from_settings_table(&table).map(|_| ())
         };
         result.map_err(|error| EditorProjectError::InvalidSettingsFieldValue {
             field: field_key.to_string(),

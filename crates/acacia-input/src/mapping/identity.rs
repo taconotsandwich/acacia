@@ -57,18 +57,23 @@ impl ActionMapSet {
         }
         candidate.validate_identities()?;
         candidate.value_schemas.extend(other.value_schemas.clone());
-        for scheme in &other.schemes {
-            if !candidate
-                .schemes
-                .iter()
-                .any(|existing| existing.name == scheme.name)
-            {
-                candidate.schemes.push(scheme.clone());
+        Ok(candidate)
+    }
+    pub(crate) fn validate_schemes(&self) -> Result<(), InputConfigError> {
+        for map in self.maps.values() {
+            for bindings in map.bindings.values() {
+                for binding in bindings {
+                    if !binding.scheme.is_empty()
+                        && !self
+                            .schemes
+                            .iter()
+                            .any(|scheme| scheme.name == binding.scheme)
+                    {
+                        return Err(InputConfigError::UndeclaredScheme(binding.scheme.clone()));
+                    }
+                }
             }
         }
-        if candidate.active_scheme.is_none() {
-            candidate.active_scheme.clone_from(&other.active_scheme);
-        }
-        Ok(candidate)
+        Ok(())
     }
 }

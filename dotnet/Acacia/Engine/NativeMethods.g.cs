@@ -10504,21 +10504,21 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Drain every pending scheme change as a u32 little-endian byte length followed by UTF-8 name bytes. Returns required byte length. Clears only after a full copy; size queries and short buffers preserve all changes.</summary>
+    /// <summary>Drain the ordered scheme changes from earlier frames; size queries and insufficient buffers do not consume.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_drain_scheme_changes")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_input_drain_scheme_changes_native(IntPtr out_ptr, int out_capacity);
+    private static partial int acacia_input_drain_scheme_changes_native(IntPtr out_ptr, int out_capacity, IntPtr utf8_ptr, int utf8_capacity, IntPtr out_utf8_required);
 
-    internal static int acacia_input_drain_scheme_changes(IntPtr out_ptr, int out_capacity)
+    internal static int acacia_input_drain_scheme_changes(IntPtr out_ptr, int out_capacity, IntPtr utf8_ptr, int utf8_capacity, IntPtr out_utf8_required)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_input_drain_scheme_changes_native(out_ptr, out_capacity);
+            return acacia_input_drain_scheme_changes_native(out_ptr, out_capacity, utf8_ptr, utf8_capacity, out_utf8_required);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_input_drain_scheme_changes_native(out_ptr, out_capacity);
+            return acacia_input_drain_scheme_changes_native(out_ptr, out_capacity, utf8_ptr, utf8_capacity, out_utf8_required);
         }
         finally
         {

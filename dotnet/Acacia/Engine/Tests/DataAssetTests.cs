@@ -35,14 +35,14 @@ public class DataAssetTests
     {
         DataBridge.ClearCache();
         var id = AssetId.New();
-        var toml = "type = \"InputSettings\"\ndefault_scheme = \"Gamepad\"\nlog_capacity = 44";
+        var toml = "type = \"InputSettings\"\nlog_capacity = 44";
         Assert.Equal(0, DataBridge.CacheDataAsset(id, TestDataPayload.Encode(toml)));
 
         using var handle = Assets.Load(AssetRef<InputSettings>.From(id));
 
         Assert.True(handle.IsLoaded);
         Assert.True(handle.IsDone);
-        Assert.Equal("Gamepad", handle.Asset.default_scheme);
+        Assert.Equal(44, handle.Asset.log_capacity);
         Assert.True(Assets.TryGetLoaded(AssetRef<InputSettings>.From(id), out var cached));
         Assert.Same(handle.Asset, cached);
         Assert.Same(handle.Asset, awaiterResult(handle));

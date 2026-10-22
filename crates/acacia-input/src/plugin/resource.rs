@@ -18,7 +18,7 @@ impl InputResource {
                 self.frame += 1;
                 self.time += delta;
                 self.frame_delta = delta;
-                self.pending_scheme_changes.clear();
+
                 self.pending_action_events.clear();
                 normalize_frame_input(&self.action_maps, &mut frame_input);
                 inject(&frame_input, &mut self.intent_log);
@@ -194,7 +194,13 @@ impl InputResource {
         // so both edges of a short click use the same action/context policy.
         #[cfg(feature = "action-maps")]
         {
-            let detected_scheme = detect_scheme(&self.scratch.events, &self.action_maps);
+            let (detected_scheme, scheme_used) = detect_scheme(
+                &self.scratch.events,
+                &self.action_maps,
+                self.providers.devices(),
+                self.scheme_used,
+            );
+            self.scheme_used = scheme_used;
             apply_detected_scheme(detected_scheme, self);
             self.select_active_maps();
             self.cancel_inactive_maps();

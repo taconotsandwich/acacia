@@ -186,10 +186,9 @@ fn input_resource_with_config_loads_from_toml() {
     let toml_str = r#"
 [input]
 log_capacity = 64
-default_scheme = "KeyboardMouse"
 
 [input.schemes]
-KeyboardMouse = { devices = ["Keyboard", "Mouse"] }
+KeyboardMouse = { requires = ["Keyboard", "Mouse"], default = true }
 
 [input.maps.Gameplay.actions.Jump]
 type = "Button"

@@ -1,28 +1,61 @@
+fn scheme_resource() -> InputResource {
+    let config = crate::config::InputConfig::from_toml(
+        r#"
+[input.schemes.KeyboardMouse]
+requires = ["Keyboard", "Mouse"]
+default = true
+[input.schemes.Gamepad]
+requires = ["Gamepad"]
+[input.schemes.Touch]
+requires = ["TouchScreen"]
+"#,
+    )
+    .unwrap();
+    let mut resource = InputResource::with_config(&config).unwrap();
+    let mut devices = crate::provider::MockProvider::with_keyboard_and_mouse()
+        .devices()
+        .to_vec();
+    for (index, layout) in [(11, "Gamepad"), (12, "TouchScreen"), (13, "VRController")] {
+        devices.push(crate::provider::DeviceInfo {
+            id: DeviceId(index),
+            device_type: layout,
+            name: layout.into(),
+            controls: vec![],
+        });
+    }
+    resource.set_provider(Box::new(crate::provider::MockProvider::with_devices(
+        devices,
+    )));
+    resource
+}
+
 #[test]
 fn scheme_auto_switch_keyboard_sets_active_scheme() {
-    let mut res = InputResource::new();
+    let mut res = scheme_resource();
     let events = vec![make_event("Keyboard/Space", ActionValue::Bool(true))];
     detect_and_update_scheme(&events, &mut res);
-    assert_eq!(res.active_scheme.as_deref(), Some("keyboard_mouse"));
+    assert_eq!(res.active_scheme.as_deref(), Some("KeyboardMouse"));
     assert_eq!(res.pending_scheme_changes.len(), 1);
-    assert_eq!(res.pending_scheme_changes[0].new_scheme, "keyboard_mouse");
+    assert_eq!(res.pending_scheme_changes[0].new_scheme, "KeyboardMouse");
     assert!(res.pending_scheme_changes[0].old_scheme.is_none());
 }
 
 #[test]
 fn scheme_auto_switch_gamepad_sets_active_scheme() {
-    let mut res = InputResource::new();
+    let mut res = scheme_resource();
     let events = vec![make_event("Gamepad/South", ActionValue::Bool(true))];
     detect_and_update_scheme(&events, &mut res);
-    assert_eq!(res.active_scheme.as_deref(), Some("gamepad"));
+    assert_eq!(res.active_scheme.as_deref(), Some("Gamepad"));
 }
 
 #[test]
 fn scheme_auto_switch_uses_configured_provider_scheme() {
-    let mut res = InputResource::new();
+    let mut res = scheme_resource();
+    res.set_scheme("KeyboardMouse").unwrap();
     res.action_maps.schemes.push(crate::mapping::ControlScheme {
         name: "VR".to_string(),
-        devices: vec!["VRController".to_string()],
+        requires: vec!["VRController".to_string()],
+        default: false,
     });
 
     let events = vec![make_event(
@@ -37,8 +70,9 @@ fn scheme_auto_switch_uses_configured_provider_scheme() {
 
 #[test]
 fn scheme_auto_switch_no_change_emits_no_event() {
-    let mut res = InputResource::new();
-    res.active_scheme = Some("keyboard_mouse".to_string());
+    let mut res = scheme_resource();
+    res.active_scheme = Some("KeyboardMouse".to_string());
+    res.action_maps.active_scheme = res.active_scheme.clone();
     let events = vec![make_event("Keyboard/A", ActionValue::Bool(true))];
     detect_and_update_scheme(&events, &mut res);
     assert!(res.pending_scheme_changes.is_empty());
@@ -46,13 +80,13 @@ fn scheme_auto_switch_no_change_emits_no_event() {
 
 #[test]
 fn scheme_auto_switch_keyboard_overrides_gamepad_same_frame() {
-    let mut res = InputResource::new();
+    let mut res = scheme_resource();
     let events = vec![
         make_event("Gamepad/South", ActionValue::Bool(true)),
         make_event("Keyboard/Space", ActionValue::Bool(true)),
     ];
     detect_and_update_scheme(&events, &mut res);
-    assert_eq!(res.active_scheme.as_deref(), Some("keyboard_mouse"));
+    assert_eq!(res.active_scheme.as_deref(), Some("KeyboardMouse"));
 }
 
 #[test]
@@ -167,24 +201,24 @@ fn process_raw_event_ignores_out_of_range_finger() {
 
 #[test]
 fn scheme_auto_switch_touch_sets_active_scheme() {
-    let mut res = InputResource::new();
+    let mut res = scheme_resource();
     let events = vec![make_event(
         "TouchScreen/Finger0/Phase",
         ActionValue::Axis(1.0),
     )];
     detect_and_update_scheme(&events, &mut res);
-    assert_eq!(res.active_scheme.as_deref(), Some("touch"));
+    assert_eq!(res.active_scheme.as_deref(), Some("Touch"));
 }
 
 #[test]
 fn scheme_auto_switch_touch_with_keyboard_prefers_keyboard_mouse() {
-    let mut res = InputResource::new();
+    let mut res = scheme_resource();
     let events = vec![
         make_event("TouchScreen/Finger0/Phase", ActionValue::Axis(1.0)),
         make_event("Keyboard/Space", ActionValue::Bool(true)),
     ];
     detect_and_update_scheme(&events, &mut res);
-    assert_eq!(res.active_scheme.as_deref(), Some("keyboard_mouse"));
+    assert_eq!(res.active_scheme.as_deref(), Some("KeyboardMouse"));
 }
 
 // -- ActionEvent tests -------------------------------------------------
@@ -193,10 +227,9 @@ fn setup_action_event_resource() -> InputResource {
     let toml_str = r#"
 [input]
 log_capacity = 64
-default_scheme = "KeyboardMouse"
 
 [input.schemes]
-KeyboardMouse = { devices = ["Keyboard", "Mouse"] }
+KeyboardMouse = { requires = ["Keyboard", "Mouse"], default = true }
 
 [input.maps.Gameplay.actions.Jump]
 type = "Button"
@@ -207,6 +240,7 @@ path = "Keyboard/Space"
 "#;
     let config = crate::config::InputConfig::from_toml(toml_str).unwrap();
     let mut res = InputResource::with_config(&config).unwrap();
+    res.set_scheme("KeyboardMouse").unwrap();
     res.context_stack
         .push(crate::context::InputContextDescriptor {
             name: "Gameplay".to_string(),

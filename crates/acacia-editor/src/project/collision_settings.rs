@@ -87,7 +87,7 @@ pub(super) fn edit_preset(
     }
     let table: acacia_binary::Table =
         toml::from_str(&doc.to_string()).map_err(|error| invalid(error.to_string()))?;
-    acacia_app::CollisionSettings::from_value_table(&table)
+    acacia_app::CollisionSettings::from_settings_table(&table)
         .map_err(|error| invalid(error.to_string()))?;
     let after = doc.to_string().into_bytes();
     acacia_project::classification::apply_changes(

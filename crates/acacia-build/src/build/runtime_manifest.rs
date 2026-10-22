@@ -239,7 +239,9 @@ fn skipped_settings_provider(
     }
 }
 
-fn collect_project_settings_manifest_paths(ctx: &BuildContext) -> Result<Vec<String>, CliError> {
+pub(super) fn collect_project_settings_manifest_paths(
+    ctx: &BuildContext,
+) -> Result<Vec<String>, CliError> {
     let mut paths = Vec::new();
     for scope in SettingsScope::RUNTIME {
         let Some(src_dir) = scope
@@ -326,7 +328,8 @@ pub(super) fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), CliEr
                     }
                 }
                 let text = std::fs::read_to_string(&path)?;
-                let table: acacia_binary::Table = toml::from_str(&text).map_err(|e| {
+                let table = acacia_app::settings::decode_authored_settings_table(text.as_bytes())
+                    .map_err(|e| {
                     CliError::Other(format!("failed to parse settings {}: {e}", path.display()))
                 })?;
                 let bytes =

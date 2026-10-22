@@ -330,3 +330,41 @@ fn runtime_settings_never_stage_player_undecodable_keys() {
         );
     }
 }
+
+#[test]
+fn runtime_settings_stage_preserves_input_scheme_declaration_order() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::write(
+        root.join("acacia.toml"),
+        "[project]\nname=\"ordered-input\"\n[engine.packages]\nenabled=[\"acacia-input\"]\n",
+    )
+    .unwrap();
+    write_settings_file(
+        root,
+        "settings/project/input.acaciadata",
+        r#"
+[input.schemes.Zulu]
+requires = ["Gamepad"]
+default = true
+[input.schemes.Alpha]
+requires = ["Keyboard", "Mouse"]
+[input.schemes.Middle]
+requires = ["TouchScreen"]
+"#,
+    );
+    let context = BuildContext::new(root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_copy_project_settings(&context).unwrap();
+    step_write_runtime_manifest(&context).unwrap();
+    let bytes = std::fs::read(
+        context
+            .build_dir
+            .join("data/settings/project/input.acaciadata"),
+    )
+    .unwrap();
+    let table = acacia_app::settings::decode_settings_table(&bytes).unwrap();
+    assert_eq!(
+        acacia_app::settings::settings_table_key_order(&table, &["input", "schemes"]).unwrap(),
+        ["Zulu", "Alpha", "Middle"]
+    );
+}

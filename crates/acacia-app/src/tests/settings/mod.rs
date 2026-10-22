@@ -624,3 +624,6 @@ fn decode_settings_table_accepts_binary_and_rejects_text() {
 
     assert!(decode_settings_table(b"value = 7\n").is_err());
 }
+
+#[cfg(feature = "std")]
+include!("order.rs");

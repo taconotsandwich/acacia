@@ -1,15 +1,15 @@
 use super::*;
+use acacia_app::{AuthoringSettingsProvider, SettingsProvider};
+use acacia_binary::{Table, Value};
 use acacia_ecs::World;
 
 #[test]
 fn from_value_table_captures_action_map_sub_table() {
     let toml_text = r#"
 type = "InputSettings"
-default_scheme = "KeyboardMouse"
 log_capacity = 64
 
 [input]
-default_scheme = "KeyboardMouse"
 log_capacity = 64
 
 [input.maps.gameplay.actions.MoveUp]
@@ -19,9 +19,8 @@ type = "Button"
 scheme = "KeyboardMouse"
 path = "Keyboard/W"
 "#;
-    let table: Table = toml::from_str(toml_text).unwrap();
-    let settings = InputSettings::from_value_table(&table).unwrap();
-    assert_eq!(settings.default_scheme.as_deref(), Some("KeyboardMouse"));
+    let table = acacia_app::settings::decode_authored_settings_table(toml_text.as_bytes()).unwrap();
+    let settings = InputSettings::from_settings_table(&table).unwrap();
     assert_eq!(settings.log_capacity, 64);
     let map = settings.action_map.as_ref().expect("action_map captured");
     assert!(map.contains_key("maps"), "captured [input] block has maps");
@@ -31,11 +30,11 @@ path = "Keyboard/W"
 fn prepared_apply_merges_top_level_provider_fields_into_input_config() {
     let toml_text = r#"
 type = "InputSettings"
-default_scheme = "KeyboardMouse"
 log_capacity = 64
 
 [input.schemes.KeyboardMouse]
-devices = ["Keyboard", "Mouse"]
+requires = ["Keyboard", "Mouse"]
+default = true
 
 [input.maps.Player.actions.Click]
 type = "Button"
@@ -44,11 +43,15 @@ type = "Button"
 scheme = "KeyboardMouse"
 path = "Mouse/LeftButton"
 "#;
-    let table: Table = toml::from_str(toml_text).unwrap();
-    let settings = InputSettings::from_value_table(&table).unwrap();
+    let table = acacia_app::settings::decode_authored_settings_table(toml_text.as_bytes()).unwrap();
+    let settings = InputSettings::from_settings_table(&table).unwrap();
 
     let mut world = World::new();
-    world.insert_resource(plugin::InputResource::new());
+    let mut input = plugin::InputResource::new();
+    input.set_provider(Box::new(
+        crate::provider::MockProvider::with_keyboard_and_mouse(),
+    ));
+    world.insert_resource(input);
 
     let apply = settings.prepare_apply(&world).unwrap();
     apply(&mut world);
@@ -72,15 +75,14 @@ path = "Mouse/LeftButton"
 /// `InputResource`.
 const FLARE_INPUT_TOML: &str = r#"
 type = "InputSettings"
-default_scheme = "KeyboardMouse"
 log_capacity = 120
 
 [input]
-default_scheme = "KeyboardMouse"
 log_capacity = 120
 
 [input.schemes.KeyboardMouse]
-devices = ["Keyboard", "Mouse"]
+requires = ["Keyboard", "Mouse"]
+default = true
 
 [input.maps.gameplay.actions.MoveUp]
 type = "Button"
@@ -96,8 +98,9 @@ path = "Keyboard/ArrowUp"
 
 #[test]
 fn prepared_apply_merges_action_map_into_input_resource() {
-    let table: Table = toml::from_str(FLARE_INPUT_TOML).unwrap();
-    let settings = InputSettings::from_value_table(&table).unwrap();
+    let table =
+        acacia_app::settings::decode_authored_settings_table(FLARE_INPUT_TOML.as_bytes()).unwrap();
+    let settings = InputSettings::from_settings_table(&table).unwrap();
 
     let mut world = World::new();
     world.insert_resource(plugin::InputResource::new());
@@ -146,11 +149,11 @@ fn prepared_apply_merges_action_map_into_input_resource() {
 fn from_value_matches_from_toml_text() {
     let text = r#"
 [input]
-default_scheme = "KeyboardMouse"
 log_capacity = 64
 
 [input.schemes.KeyboardMouse]
-devices = ["Keyboard", "Mouse"]
+requires = ["Keyboard", "Mouse"]
+default = true
 
 [input.maps.gameplay.actions.MoveUp]
 type = "Button"
@@ -160,11 +163,10 @@ scheme = "KeyboardMouse"
 path = "Keyboard/W"
 "#;
     let via_text = crate::config::InputConfig::from_toml(text).unwrap();
-    let table: Table = toml::from_str(text).unwrap();
+    let table = acacia_app::settings::decode_authored_settings_table(text.as_bytes()).unwrap();
     let via_value = crate::config::InputConfig::from_value(Value::Table(table)).unwrap();
 
     assert_eq!(via_text.log_capacity, via_value.log_capacity);
-    assert_eq!(via_text.default_scheme, via_value.default_scheme);
     assert_eq!(via_text.simulate_touch, via_value.simulate_touch);
 
     let mut text_maps: Vec<&String> = via_text.maps.keys().collect();
@@ -173,11 +175,18 @@ path = "Keyboard/W"
     value_maps.sort();
     assert_eq!(text_maps, value_maps);
 
-    let mut text_schemes: Vec<&String> = via_text.schemes.keys().collect();
-    let mut value_schemes: Vec<&String> = via_value.schemes.keys().collect();
-    text_schemes.sort();
-    value_schemes.sort();
-    assert_eq!(text_schemes, value_schemes);
+    assert_eq!(
+        via_text
+            .schemes
+            .iter()
+            .map(|scheme| &scheme.name)
+            .collect::<Vec<_>>(),
+        via_value
+            .schemes
+            .iter()
+            .map(|scheme| &scheme.name)
+            .collect::<Vec<_>>()
+    );
 }
 
 #[test]
@@ -208,7 +217,7 @@ fn action_map_requires_input_resource_before_world_mutation() {
         ..InputSettings::default()
     };
     let original = InputSettings {
-        default_scheme: Some("Original".to_string()),
+        log_capacity: 77,
         ..InputSettings::default()
     };
     let mut world = World::new();
@@ -226,9 +235,9 @@ fn action_map_requires_input_resource_before_world_mutation() {
 #[test]
 fn programmatic_invalid_settings_are_rejected_before_world_mutation() {
     let settings = InputSettings {
-        default_scheme: Some(" ".to_string()),
         log_capacity: 0,
         action_map: None,
+        ..InputSettings::default()
     };
     let original = InputSettings::default();
     let mut world = World::new();
@@ -247,7 +256,7 @@ type = "Unknown"
 "#,
     )
     .unwrap();
-    let settings = InputSettings::from_value_table(&table).unwrap();
+    let settings = InputSettings::from_settings_table(&table).unwrap();
     let mut world = World::new();
     world.insert_resource(plugin::InputResource::new());
 
@@ -260,4 +269,16 @@ type = "Unknown"
     let resource = world.resource::<plugin::InputResource>();
     assert!(resource.interner.is_empty());
     assert!(resource.action_maps.maps.is_empty());
+}
+
+#[test]
+fn typed_settings_round_trip_preserves_project_scheme_order() {
+    let source = b"[input.schemes.Zulu]\nrequires=[\"Gamepad\"]\ndefault=true\n[input.schemes.Alpha]\nrequires=[\"Keyboard\",\"Mouse\"]\n";
+    let root = acacia_app::settings::decode_authored_settings_table(source).unwrap();
+    let settings = InputSettings::from_settings_table(&root).unwrap();
+    let round_trip = settings.to_value_table().unwrap();
+    assert_eq!(
+        acacia_app::settings::settings_table_key_order(&round_trip, &["input", "schemes"]).unwrap(),
+        ["Zulu", "Alpha"]
+    );
 }

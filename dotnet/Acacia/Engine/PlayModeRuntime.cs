@@ -507,6 +507,11 @@ internal static class ManagedServiceStartGate
         }
     }
 
+    internal static bool IsActive
+    {
+        get { lock (Gate) return s_state == GateState.Active; }
+    }
+
     internal static bool IsBlockedForTests
     {
         get

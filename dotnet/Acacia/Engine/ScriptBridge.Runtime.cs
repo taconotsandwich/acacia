@@ -30,6 +30,7 @@ public static partial class ScriptBridge
 #endif
         Events.Swap();
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
+        SchemeChangedDispatcher.DrainAndDispatch();
         InputCallbackDispatcher.DrainAndDispatch();
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING

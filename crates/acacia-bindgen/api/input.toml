@@ -49,6 +49,17 @@ fields = [
 ]
 
 [[types]]
+name = "SchemeChange"
+kind = "struct"
+generate_ffi = true
+fields = [
+    { name = "previous_offset", type = "i32" },
+    { name = "previous_len", type = "i32" },
+    { name = "current_offset", type = "i32" },
+    { name = "current_len", type = "i32" },
+]
+
+[[types]]
 name = "IntentEntry"
 kind = "struct"
 generate_ffi = true
@@ -656,10 +667,13 @@ doc = "Drain action events and copy custom payload bytes into a caller-owned pay
 name = "acacia_input_drain_scheme_changes"
 returns = "i32"
 params = [
-    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_ptr", type = "*mut SchemeChange" },
     { name = "out_capacity", type = "i32" },
+    { name = "utf8_ptr", type = "*mut u8" },
+    { name = "utf8_capacity", type = "i32" },
+    { name = "out_utf8_required", type = "*mut i32" },
 ]
-doc = "Drain every pending scheme change as a u32 little-endian byte length followed by UTF-8 name bytes. Returns required byte length. Clears only after a full copy; size queries and short buffers preserve all changes."
+doc = "Drain the ordered scheme changes from earlier frames; size queries and insufficient buffers do not consume."
 
 # --- Cursor ---
 

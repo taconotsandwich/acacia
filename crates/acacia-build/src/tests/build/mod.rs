@@ -335,3 +335,5 @@ include!("rust_embedded_e2e_tests.rs");
 include!("scripting_package_tests.rs");
 include!("shader_validation_tests.rs");
 include!("shader_validation_material_tests.rs");
+
+include!("input_scheme_tests.rs");

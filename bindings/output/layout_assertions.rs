@@ -207,6 +207,11 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiActionEvent, payload_len) == 64);
     assert!(std::mem::offset_of!(FfiActionEvent, timestamp) == 72);
     assert!(std::mem::offset_of!(FfiActionEvent, frame) == 80);
+    assert!(std::mem::size_of::<FfiSchemeChange>() == 16);
+    assert!(std::mem::offset_of!(FfiSchemeChange, previous_offset) == 0);
+    assert!(std::mem::offset_of!(FfiSchemeChange, previous_len) == 4);
+    assert!(std::mem::offset_of!(FfiSchemeChange, current_offset) == 8);
+    assert!(std::mem::offset_of!(FfiSchemeChange, current_len) == 12);
     assert!(std::mem::size_of::<FfiIntentEntry>() == 88);
     assert!(std::mem::offset_of!(FfiIntentEntry, action_id) == 0);
     assert!(std::mem::offset_of!(FfiIntentEntry, phase) == 8);

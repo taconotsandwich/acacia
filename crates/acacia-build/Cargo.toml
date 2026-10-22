@@ -12,10 +12,11 @@ acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-engine-identity = { path = "../acacia-engine-identity", features = ["capture"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-api-desc = { path = "../acacia-api-desc" }
-acacia-app = { path = "../acacia-app" }
+acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-bindgen = { path = "../acacia-bindgen" }
 acacia-core = { path = "../acacia-core" }
+acacia-input = { path = "../acacia-input", default-features = false, features = ["authoring"] }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-fs = { path = "../acacia-fs" }

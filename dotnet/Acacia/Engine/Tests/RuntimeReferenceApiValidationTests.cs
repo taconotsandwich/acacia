@@ -44,7 +44,7 @@ public class RuntimeReferenceApiValidationTests
             DataBridge.CacheDataAsset(
                 "legacy/settings-name",
                 TestDataPayload.Encode(
-                    "type = \"InputSettings\"\ndefault_scheme = \"Gamepad\"")));
+                    "type = \"InputSettings\"")));
 
         Assert.Equal(
             -1,

@@ -36,6 +36,7 @@ impl InputResource {
         if let Some(incoming) = &map_set {
             action_maps = action_maps.merged(incoming)?;
         }
+        action_maps.validate_schemes()?;
         if self.action_maps.active_scheme.is_some() {
             action_maps
                 .active_scheme
@@ -60,6 +61,7 @@ impl InputResource {
                 configured_maps = configured_maps.merged(existing)?;
             }
         }
+        configured_maps.validate_schemes()?;
         Ok(configured_maps)
     }
 

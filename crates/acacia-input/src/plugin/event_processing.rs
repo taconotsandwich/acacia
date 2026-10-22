@@ -4,75 +4,88 @@ use super::*;
 pub(super) fn detect_scheme(
     events: &[RawInputEvent],
     action_maps: &ActionMapSet,
-) -> Option<String> {
-    let mut has_keyboard_mouse = false;
-    let mut has_gamepad = false;
-    let mut has_touch = false;
-    let mut event_device_types: Vec<&str> = Vec::new();
-
-    for event in events {
-        let Some((device, _control)) = event.control_path.split_once('/') else {
-            continue;
-        };
-        if !event_device_types.contains(&device) {
-            event_device_types.push(device);
-        }
-        match device {
-            "Keyboard" | "Mouse" => has_keyboard_mouse = true,
-            "Gamepad" => has_gamepad = true,
-            "TouchScreen" => has_touch = true,
-            _ => {}
+    devices: &[crate::provider::DeviceInfo],
+    scheme_used: bool,
+) -> (Option<String>, bool) {
+    let available = |scheme: &&crate::mapping::ControlScheme| {
+        scheme.requires.iter().all(|required| {
+            devices
+                .iter()
+                .any(|device| device.device_type == required.as_str())
+        })
+    };
+    let is_press = |event: &RawInputEvent| {
+        matches!(event.value, ActionValue::Bool(true))
+            || (event.control_path.starts_with("TouchScreen/Finger")
+                && event.control_path.ends_with("/Phase")
+                && matches!(event.value, ActionValue::Axis(value) if value == 1.0))
+    };
+    let has_press = scheme_used || events.iter().any(is_press);
+    let presses = events
+        .iter()
+        .rev()
+        .filter(|event| is_press(event) || (has_press && event.value.as_bool()));
+    for event in presses {
+        if let Some((layout, _)) = event.control_path.split_once('/') {
+            if let Some(scheme) = action_maps
+                .schemes
+                .iter()
+                .filter(available)
+                .find(|scheme| scheme.requires.iter().any(|required| required == layout))
+            {
+                return (Some(scheme.name.clone()), true);
+            }
         }
     }
-
-    let dominant_device = if has_keyboard_mouse {
-        event_device_types
-            .iter()
-            .copied()
-            .find(|device| *device == "Keyboard" || *device == "Mouse")
-    } else if has_gamepad {
-        Some("Gamepad")
-    } else if has_touch {
-        Some("TouchScreen")
-    } else {
-        event_device_types.first().copied()
-    };
-
-    let configured_scheme = dominant_device.and_then(|device| {
-        action_maps
-            .schemes
-            .iter()
-            .find(|scheme| scheme.devices.iter().any(|configured| configured == device))
-            .map(|scheme| scheme.name.as_str())
-    });
-
-    let inferred_scheme = if has_touch && !has_keyboard_mouse && !has_gamepad {
-        Some("touch")
-    } else if has_gamepad && !has_keyboard_mouse {
-        Some("gamepad")
-    } else if has_keyboard_mouse {
-        Some("keyboard_mouse")
-    } else {
-        None
-    };
-
-    configured_scheme
-        .or(inferred_scheme)
-        .map(std::string::ToString::to_string)
+    let selected = action_maps
+        .schemes
+        .iter()
+        .filter(available)
+        .find(|scheme| {
+            scheme_used && action_maps.active_scheme.as_deref() == Some(scheme.name.as_str())
+        })
+        .or_else(|| {
+            action_maps
+                .schemes
+                .iter()
+                .filter(available)
+                .find(|scheme| scheme.default)
+        })
+        .or_else(|| action_maps.schemes.iter().find(available))
+        .map(|scheme| scheme.name.clone());
+    (selected, scheme_used)
 }
 
 #[cfg(feature = "action-maps")]
 pub(super) fn apply_detected_scheme(new_scheme: Option<String>, input: &mut InputResource) {
-    if let Some(scheme) = new_scheme {
-        if input.active_scheme.as_deref() != Some(scheme.as_str()) {
-            let old_scheme = input.active_scheme.take();
-            input.pending_scheme_changes.push(SchemeChangedEvent {
-                old_scheme,
-                new_scheme: scheme.clone(),
-            });
-            input.action_maps.active_scheme = Some(scheme.clone());
-            input.active_scheme = Some(scheme);
+    if input.active_scheme == new_scheme {
+        return;
+    }
+    let old_scheme = std::mem::replace(&mut input.active_scheme, new_scheme.clone());
+    input.pending_scheme_changes.push(SchemeChangedEvent {
+        old_scheme,
+        new_scheme: new_scheme.clone().unwrap_or_default(),
+        frame: input.frame,
+    });
+    input.action_maps.active_scheme = new_scheme;
+}
+
+#[cfg(feature = "action-maps")]
+impl InputResource {
+    pub fn set_scheme(&mut self, name: &str) -> Result<(), crate::config::InputConfigError> {
+        if !self
+            .action_maps
+            .schemes
+            .iter()
+            .any(|scheme| scheme.name == name)
+        {
+            return Err(crate::config::InputConfigError::UndeclaredScheme(
+                name.to_string(),
+            ));
         }
+        self.scheme_used = true;
+        apply_detected_scheme(Some(name.to_string()), self);
+        Ok(())
     }
 }
 

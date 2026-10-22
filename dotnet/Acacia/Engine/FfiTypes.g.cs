@@ -475,6 +475,15 @@ internal struct ActionEvent
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct SchemeChange
+{
+    public int PreviousOffset;
+    public int PreviousLen;
+    public int CurrentOffset;
+    public int CurrentLen;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct IntentEntry
 {
     public ulong ActionId;

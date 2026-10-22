@@ -426,6 +426,15 @@ pub struct FfiActionEvent {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiSchemeChange {
+    pub previous_offset: i32,
+    pub previous_len: i32,
+    pub current_offset: i32,
+    pub current_len: i32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiIntentEntry {
     pub action_id: u64,
     pub phase: FfiActionPhase,

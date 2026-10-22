@@ -7,20 +7,8 @@ impl InputConfig {
     ) -> Result<(ActionMapSet, AccessibilityConfig, usize), InputConfigError> {
         let log_capacity = self.log_capacity.unwrap_or(120);
 
-        // Build control schemes.
-        let schemes: Vec<ControlScheme> = self
-            .schemes
-            .iter()
-            .map(|(name, toml_scheme)| ControlScheme {
-                name: name.clone(),
-                devices: toml_scheme.devices.clone(),
-            })
-            .collect();
-
-        // Build action maps.
         let mut action_map_set = ActionMapSet::new();
-        action_map_set.schemes = schemes;
-        action_map_set.active_scheme = self.default_scheme.clone();
+        action_map_set.schemes = self.schemes.clone();
         for (name, toml_value_type) in &self.value_types {
             let schema = parse_value_schema(name, toml_value_type)?;
             action_map_set.value_schemas.insert(schema.type_id, schema);
@@ -100,6 +88,9 @@ impl InputConfig {
         }
 
         action_map_set.validate_identities()?;
+        if self.project_settings {
+            action_map_set.validate_schemes()?;
+        }
 
         // Build accessibility config.
         let mut accessibility_config = AccessibilityConfig::default();

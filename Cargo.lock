@@ -415,6 +415,7 @@ dependencies = [
  "acacia-fs",
  "acacia-graph-view-ui",
  "acacia-import",
+ "acacia-input",
  "acacia-light2d",
  "acacia-light3d",
  "acacia-loader",

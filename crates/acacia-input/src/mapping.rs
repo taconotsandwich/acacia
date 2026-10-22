@@ -94,7 +94,8 @@ impl ActionMap {
 #[derive(Debug, Clone)]
 pub struct ControlScheme {
     pub name: String,
-    pub devices: Vec<String>,
+    pub requires: Vec<String>,
+    pub default: bool,
 }
 
 #[derive(Debug, Clone)]

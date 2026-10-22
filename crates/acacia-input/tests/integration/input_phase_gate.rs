@@ -14,11 +14,10 @@ fn setup_test_input() -> InputResource {
     let toml_str = r#"
 [input]
 log_capacity = 120
-default_scheme = "KeyboardMouse"
 
 [input.schemes]
-KeyboardMouse = { devices = ["Keyboard", "Mouse"] }
-Gamepad = { devices = ["Gamepad"] }
+KeyboardMouse = { requires = ["Keyboard", "Mouse"], default = true }
+Gamepad = { requires = ["Gamepad"] }
 
 [input.maps.Gameplay.actions.Jump]
 type = "Button"
@@ -45,6 +44,7 @@ processors = ["Deadzone(0.15)", "Clamp(1.0)"]
 "#;
     let config = acacia_input::config::InputConfig::from_toml(toml_str).unwrap();
     let mut input = InputResource::with_config(&config).unwrap();
+    input.set_scheme("KeyboardMouse").unwrap();
 
     input
         .context_stack

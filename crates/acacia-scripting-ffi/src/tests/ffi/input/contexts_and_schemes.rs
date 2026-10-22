@@ -223,36 +223,107 @@ fn drain_events_with_payloads_copies_custom_payload() {
     clear_world_ptr();
 }
 
-// --- set scheme ---
+fn declare_test_schemes(input: &mut InputResource, names: &[&str]) {
+    input.action_maps.schemes = names
+        .iter()
+        .enumerate()
+        .map(|(index, name)| acacia_input::mapping::ControlScheme {
+            name: (*name).to_string(),
+            requires: vec!["Keyboard".to_string()],
+            default: index == 0,
+        })
+        .collect();
+}
+
+fn scheme_test_world() -> World {
+    let mut world = setup_world_with_input();
+    declare_test_schemes(
+        world.resource_mut::<InputResource>(),
+        &["KeyboardMouse", "Gamepad", "Touch"],
+    );
+    world
+}
+
+fn set_test_scheme(name: &str) -> StatusCode {
+    unsafe { acacia_input_set_scheme(name.as_ptr(), name.len() as i32) }
+}
+
+fn read_scheme_batch() -> Vec<(String, String)> {
+    let mut required = 0;
+    let count = unsafe {
+        acacia_input_drain_scheme_changes(
+            std::ptr::null_mut(),
+            0,
+            std::ptr::null_mut(),
+            0,
+            &mut required,
+        )
+    };
+    if count == 0 {
+        return vec![];
+    }
+    let mut records = vec![
+        acacia_scripting_core::FfiSchemeChange {
+            previous_offset: 0,
+            previous_len: 0,
+            current_offset: 0,
+            current_len: 0
+        };
+        count as usize
+    ];
+    let mut utf8 = vec![0; required as usize];
+    let written = unsafe {
+        acacia_input_drain_scheme_changes(
+            records.as_mut_ptr(),
+            count,
+            utf8.as_mut_ptr(),
+            required,
+            &mut required,
+        )
+    };
+    assert_eq!(written, count);
+    records
+        .iter()
+        .map(|record| {
+            let read = |offset: i32, len: i32| {
+                String::from_utf8(utf8[offset as usize..(offset + len) as usize].to_vec()).unwrap()
+            };
+            (
+                read(record.previous_offset, record.previous_len),
+                read(record.current_offset, record.current_len),
+            )
+        })
+        .collect()
+}
 
 #[test]
 fn set_scheme_changes_active_scheme() {
-    let mut world = setup_world_with_input();
-    set_world_ptr(&mut world as *mut World);
-    let scheme = b"gamepad";
-    let status = unsafe { acacia_input_set_scheme(scheme.as_ptr(), scheme.len() as i32) };
-    assert_eq!(status, StatusCode::Ok);
-    let mut buf = [0u8; 64];
-    let len = unsafe { acacia_input_active_scheme(buf.as_mut_ptr(), 64) };
-    assert_eq!(&buf[..len as usize], b"gamepad");
+    let mut world = scheme_test_world();
+    set_world_ptr(&mut world);
+    let status = set_test_scheme("Gamepad");
+    let mut bytes = [0; 64];
+    let length = unsafe { acacia_input_active_scheme(bytes.as_mut_ptr(), bytes.len() as i32) };
     clear_world_ptr();
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(&bytes[..length as usize], b"Gamepad");
 }
 
 #[test]
 fn set_scheme_same_value_is_noop() {
-    let mut world = setup_world_with_input();
-    set_world_ptr(&mut world as *mut World);
-    let scheme = b"gamepad";
-    unsafe { acacia_input_set_scheme(scheme.as_ptr(), scheme.len() as i32) };
-    // Clear the event from the first set
-    let input = world.resource_mut::<InputResource>();
-    input.pending_scheme_changes.clear();
-    set_world_ptr(&mut world as *mut World);
-    // Set again with same value
-    unsafe { acacia_input_set_scheme(scheme.as_ptr(), scheme.len() as i32) };
-    let input = world.resource::<InputResource>();
-    assert!(input.pending_scheme_changes.is_empty());
+    let mut world = scheme_test_world();
+    set_world_ptr(&mut world);
+    let first = set_test_scheme("Gamepad");
+    let second = set_test_scheme("Gamepad");
     clear_world_ptr();
+    assert_eq!(first, StatusCode::Ok);
+    assert_eq!(second, StatusCode::Ok);
+    assert_eq!(
+        world
+            .resource::<InputResource>()
+            .pending_scheme_changes
+            .len(),
+        1
+    );
 }
 
 #[test]
@@ -264,80 +335,130 @@ fn set_scheme_null_ptr_returns_invalid() {
 #[test]
 fn set_scheme_no_world_returns_error() {
     clear_world_ptr();
-    let scheme = b"gamepad";
-    let status = unsafe { acacia_input_set_scheme(scheme.as_ptr(), scheme.len() as i32) };
-    assert_eq!(status, StatusCode::InternalError);
-}
-
-// --- drain scheme changes ---
-
-#[test]
-fn drain_scheme_changes_returns_zero_when_none() {
-    let mut world = setup_world_with_input();
-    set_world_ptr(&mut world as *mut World);
-    let count = unsafe { acacia_input_drain_scheme_changes(std::ptr::null_mut(), 0) };
-    assert_eq!(count, 0);
-    clear_world_ptr();
+    assert_eq!(set_test_scheme("Gamepad"), StatusCode::InternalError);
 }
 
 #[test]
-fn drain_scheme_changes_returns_len_and_copies_name() {
-    let mut world = setup_world_with_input();
-    set_world_ptr(&mut world as *mut World);
-    let scheme = b"keyboard_mouse";
-    unsafe { acacia_input_set_scheme(scheme.as_ptr(), scheme.len() as i32) };
-    let mut buf = [0u8; 64];
-    let len = unsafe { acacia_input_drain_scheme_changes(buf.as_mut_ptr(), 64) };
-    assert_eq!(len, 18);
-    assert_eq!(&buf[..4], &14u32.to_le_bytes());
-    assert_eq!(&buf[4..18], b"keyboard_mouse");
-    let again = unsafe { acacia_input_drain_scheme_changes(buf.as_mut_ptr(), 64) };
-    assert_eq!(again, 0, "a full drain clears the pending changes");
-    clear_world_ptr();
-}
-
-#[test]
-fn drain_scheme_changes_returns_every_change_in_order() {
-    let mut world = setup_world_with_input();
-    set_world_ptr(&mut world as *mut World);
-    for scheme in [&b"gamepad"[..], &b"touch"[..]] {
-        unsafe { acacia_input_set_scheme(scheme.as_ptr(), scheme.len() as i32) };
+fn undeclared_scheme_name_is_rejected_and_bindings_stay_active() {
+    let (mut world, id) = setup_world_with_action("Jump");
+    {
+        let input = world.resource_mut::<InputResource>();
+        input
+            .context_stack
+            .push(acacia_input::InputContextDescriptor {
+                name: "Test".into(),
+                priority: 0,
+                map: "Test".into(),
+                blocking: acacia_input::InputBlocking::None,
+            })
+            .unwrap();
+        input.drive_keyboard_held(&["Space"]);
+        input.resolve_current_raw_state(0.125);
     }
-    let mut buf = [0u8; 64];
-    let len = unsafe { acacia_input_drain_scheme_changes(buf.as_mut_ptr(), 64) };
-    assert_eq!(len, 20);
-    assert_eq!(&buf[..4], &7u32.to_le_bytes());
-    assert_eq!(&buf[4..11], b"gamepad");
-    assert_eq!(&buf[11..15], &5u32.to_le_bytes());
-    assert_eq!(&buf[15..20], b"touch");
+    set_world_ptr(&mut world);
+    let status = set_test_scheme("Undeclared");
     clear_world_ptr();
+    let input = world.resource_mut::<InputResource>();
+    input.resolve_current_raw_state(0.125);
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert!(input.active_scheme.is_none());
+    assert!(input.pending_scheme_changes.is_empty());
+    assert!(input.intent_log.is_pressed(acacia_input::ActionId(id)));
 }
 
 #[test]
-fn drain_scheme_changes_null_buffer_returns_len() {
-    let mut world = setup_world_with_input();
-    set_world_ptr(&mut world as *mut World);
-    let scheme = b"touch";
-    unsafe { acacia_input_set_scheme(scheme.as_ptr(), scheme.len() as i32) };
-    let len = unsafe { acacia_input_drain_scheme_changes(std::ptr::null_mut(), 0) };
-    assert_eq!(len, 9);
-    let mut small = [0u8; 4];
-    let len = unsafe { acacia_input_drain_scheme_changes(small.as_mut_ptr(), 4) };
-    assert_eq!(len, 9, "a buffer too small leaves the changes pending");
-    let mut buf = [0u8; 9];
-    let len = unsafe { acacia_input_drain_scheme_changes(buf.as_mut_ptr(), 9) };
-    assert_eq!(len, 9);
-    assert_eq!(&buf[4..], b"touch");
+fn scheme_changes_wait_until_the_next_frame_and_drain_once_in_order() {
+    let mut world = scheme_test_world();
+    set_world_ptr(&mut world);
+    let first = set_test_scheme("KeyboardMouse");
+    let second = set_test_scheme("Gamepad");
+    let third = set_test_scheme("Touch");
+    let same_frame = read_scheme_batch();
     clear_world_ptr();
+    world
+        .resource_mut::<InputResource>()
+        .resolve_current_raw_state(0.125);
+    set_world_ptr(&mut world);
+    let next_frame = read_scheme_batch();
+    let repeated = read_scheme_batch();
+    clear_world_ptr();
+    assert_eq!([first, second, third], [StatusCode::Ok; 3]);
+    assert!(same_frame.is_empty());
+    assert_eq!(
+        next_frame,
+        [
+            ("".into(), "KeyboardMouse".into()),
+            ("KeyboardMouse".into(), "Gamepad".into()),
+            ("Gamepad".into(), "Touch".into())
+        ]
+    );
+    assert!(repeated.is_empty());
 }
 
 #[test]
-fn drain_scheme_changes_without_input_resource_is_empty() {
-    let mut world = World::new();
-    set_world_ptr(&mut world as *mut World);
-    let count = unsafe { acacia_input_drain_scheme_changes(std::ptr::null_mut(), 0) };
-    assert_eq!(count, 0);
+fn scheme_batch_size_queries_and_short_buffers_do_not_consume_or_truncate_utf8() {
+    let long = "\u{524d}".repeat(120);
+    let mut world = scheme_test_world();
+    declare_test_schemes(
+        world.resource_mut::<InputResource>(),
+        &["KeyboardMouse", &long],
+    );
+    set_world_ptr(&mut world);
+    let first = set_test_scheme("KeyboardMouse");
+    let second = set_test_scheme(&long);
     clear_world_ptr();
+    world
+        .resource_mut::<InputResource>()
+        .resolve_current_raw_state(0.125);
+    set_world_ptr(&mut world);
+    let mut required = 0;
+    let queried = unsafe {
+        acacia_input_drain_scheme_changes(
+            std::ptr::null_mut(),
+            0,
+            std::ptr::null_mut(),
+            0,
+            &mut required,
+        )
+    };
+    let mut records = [acacia_scripting_core::FfiSchemeChange {
+        previous_offset: 0,
+        previous_len: 0,
+        current_offset: 0,
+        current_len: 0,
+    }; 2];
+    let mut bytes = vec![0; required as usize];
+    let too_few_records = unsafe {
+        acacia_input_drain_scheme_changes(
+            records.as_mut_ptr(),
+            1,
+            bytes.as_mut_ptr(),
+            required,
+            &mut required,
+        )
+    };
+    let too_few_bytes = unsafe {
+        acacia_input_drain_scheme_changes(
+            records.as_mut_ptr(),
+            2,
+            bytes.as_mut_ptr(),
+            required - 1,
+            &mut required,
+        )
+    };
+    let batch = read_scheme_batch();
+    let repeated = read_scheme_batch();
+    clear_world_ptr();
+    assert_eq!([first, second], [StatusCode::Ok; 2]);
+    assert_eq!([queried, too_few_records, too_few_bytes], [2; 3]);
+    assert_eq!(
+        batch,
+        [
+            ("".into(), "KeyboardMouse".into()),
+            ("KeyboardMouse".into(), long)
+        ]
+    );
+    assert!(repeated.is_empty());
 }
 
 #[test]
