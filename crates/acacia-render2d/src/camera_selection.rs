@@ -2,10 +2,9 @@ use std::cmp::Ordering;
 
 use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform2D, Resource, World};
-use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::{
-    scene_referred_scale, CameraSourceKind, CurrentRenderCamera, CurrentRenderView,
-    InterleavedCameraJobs, RenderViewSpace,
+    CameraSourceKind, CurrentRenderCamera, CurrentRenderView, InterleavedCameraJobs,
+    RenderViewSpace,
 };
 use glam::Mat4;
 
@@ -176,9 +175,6 @@ pub enum Render2DView {
     World3D {
         culling_mask: u32,
         view_projection: Mat4,
-        /// Carries the sprites' authored colours into the camera's
-        /// scene-referred light, where its tone map's exposure returns them.
-        color_scale: f32,
     },
 }
 
@@ -203,7 +199,6 @@ pub fn render2d_view(world: &World) -> Option<Render2DView> {
     (view.space == RenderViewSpace::World3D).then(|| Render2DView::World3D {
         culling_mask: current.culling_mask,
         view_projection: view.view_projection,
-        color_scale: output_color_scale(world),
     })
 }
 

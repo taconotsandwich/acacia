@@ -1,8 +1,6 @@
 //! Fullscreen tone mapping feature.
 
 use acacia_ecs::World;
-use acacia_gpu::{BufferUsages, StreamedBuffer};
-use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings};
 
@@ -10,7 +8,8 @@ use crate::fullscreen::FullscreenPipelineRes;
 use crate::uniforms::TonemapParamsGpu;
 
 /// Settings for fullscreen tone mapping. Exposure is not one of them: the
-/// camera that renders the image owns it.
+/// camera that renders the image applies it before light reaches `hdr`, and
+/// the tone map reads `hdr` as it is.
 #[derive(Debug, Clone)]
 pub struct TonemapConfig {
     pub contrast: f32,
@@ -22,18 +21,11 @@ impl Default for TonemapConfig {
     }
 }
 
-fn camera_exposure_multiplier(world: &World) -> f32 {
-    world
-        .get_resource::<CurrentRenderCameraOutput>()
-        .map(|output| output.exposure_multiplier)
-        .unwrap_or(1.0)
-}
-
-fn tonemap_params(world: &World, contrast: f32) -> TonemapParamsGpu {
+fn tonemap_params(contrast: f32) -> TonemapParamsGpu {
     TonemapParamsGpu {
-        exposure: camera_exposure_multiplier(world),
         contrast,
-        _padding: glam::Vec2::ZERO,
+        _padding0: 0.0,
+        _padding1: glam::Vec2::ZERO,
     }
 }
 
@@ -125,7 +117,7 @@ impl RenderFeature for TonemapFeature {
                     return;
                 };
 
-                let params = tonemap_params(world, contrast);
+                let params = tonemap_params(contrast);
                 let Ok(params_buffer) =
                     res.gpu
                         .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {

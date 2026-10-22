@@ -68,16 +68,6 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
     // The 2D layer draws scene-referred light into the `hdr` a 3D camera's
     // meshes or a 2D post chain's tone map reads.
     PlayerShaderGroup {
-        requirements: &[
-            &["acacia-rendering2d"],
-            &["acacia-rendering3d", "acacia-post"],
-        ],
-        registry: (
-            "acacia-render2d/scene-referred",
-            acacia_render2d::SPRITE_SCENE_REFERRED_SHADER_VARIANTS,
-        ),
-    },
-    PlayerShaderGroup {
         requirements: &[&["acacia-lighting2d"]],
         registry: (
             "acacia-render2d/light2d",

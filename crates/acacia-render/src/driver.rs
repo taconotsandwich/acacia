@@ -9,8 +9,8 @@ mod execute;
 pub(crate) use execute::graph as execute_graph;
 
 use crate::camera::{
-    scene_referred_scale, CameraViewport, CurrentRenderCamera, CurrentRenderCameraOutput,
-    CurrentRenderView, RenderViewSpace,
+    CameraViewport, CurrentRenderCamera, CurrentRenderCameraOutput, CurrentRenderView,
+    RenderViewSpace,
 };
 use crate::camera_source::CameraSourceKind;
 use crate::frame_passes::run_frame_passes;
@@ -237,15 +237,16 @@ impl RenderPipelineFrame<'_> {
         configure_graph_extents(self.graph, viewport, &settings);
         self.graph
             .set_sample_count(self.target_settings.sample_count());
-        // The camera clears its own view, but a viewport that leaves part of
-        // the target to other cameras keeps the target's pixels. A capture
-        // renders all of its target.
-        self.graph.set_imported_color_load(
-            !output.capture && !viewport_covers_target(viewport, output_width, output_height),
-        );
-        if let Some(color) = output.color_clear {
-            self.graph
-                .set_clear_color(scene_referred_clear(color, output.exposure_multiplier));
+        let color_clear =
+            if output.capture || viewport_covers_target(viewport, output_width, output_height) {
+                output.color_clear
+            } else {
+                None
+            };
+        // The solid clear colour is display-referred: `hdr` takes it as
+        // authored, whatever the camera's exposure.
+        if let Some(color) = color_clear {
+            self.graph.set_clear_color(color);
         } else {
             self.graph.set_color_load();
         }
@@ -262,9 +263,8 @@ impl RenderPipelineFrame<'_> {
             clear_mode: output.clear_mode,
             clears_color: output.color_clear.is_some(),
             clears_depth: output.clear_depth,
-            draws_sky: output.draws_sky,
-            environment_effects: output.environment_effects,
-            exposure_multiplier: output.exposure_multiplier,
+            draws_skybox: output.draws_skybox,
+            pre_exposure: output.pre_exposure,
             capture: output.capture,
         });
 
@@ -461,17 +461,6 @@ pub fn viewport_covers_target(
         && viewport.y == 0
         && viewport.width == target_width.max(1)
         && viewport.height == target_height.max(1)
-}
-
-fn scene_referred_clear(
-    mut color: acacia_gpu::api::Color,
-    exposure_multiplier: f32,
-) -> acacia_gpu::api::Color {
-    let scale = f64::from(scene_referred_scale(exposure_multiplier));
-    color.r *= scale;
-    color.g *= scale;
-    color.b *= scale;
-    color
 }
 
 fn resolve_output_target(

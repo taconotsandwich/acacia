@@ -243,14 +243,15 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     ambient = ambient * ao;
 #endif
 
-    // Direct light is luminance, while probe irradiance must remain exposure-sensitive
-    // until environments declare a unit; only authored emissive is display-referred.
-    var color = ambient + lo + emissive * camera.inv_exposure;
+    // `hdr` holds cd/m² × pre_exposure: direct and probe light take the
+    // camera's exposure here, while the G-buffer already holds emissive in
+    // nits × pre_exposure.
+    var color = (ambient + lo) * camera.pre_exposure + emissive;
 
 #ifdef HAS_VOLUMETRICS
     let vol = textureSample(volumetric_texture, volumetric_sampler, in.uv);
     // Inscattered light is additive, transmittance is multiplicative
-    color = color * (1.0 - vol.a) + vol.rgb;
+    color = color * (1.0 - vol.a) + vol.rgb * camera.pre_exposure;
 #endif
 
     return vec4<f32>(color, 1.0);

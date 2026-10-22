@@ -36,10 +36,10 @@ pub mod view_history;
 pub use allocator::{PhysicalResource, ResourceAllocations};
 pub use builder::PassBuilder;
 pub use camera::{
-    collect_camera_viewports, is_camera_target, scene_referred_scale, CameraClearMode,
-    CameraRenderType, CameraTargetValidator, CameraViewport, CameraViewportPixels,
-    CameraViewportProvider, CameraViewportProviders, CurrentRenderCamera, CurrentRenderView,
-    RenderViewSpace, Renderer2DId, Renderer3DId,
+    collect_camera_viewports, is_camera_target, CameraClearMode, CameraRenderType,
+    CameraTargetValidator, CameraViewport, CameraViewportPixels, CameraViewportProvider,
+    CameraViewportProviders, CurrentRenderCamera, CurrentRenderView, RenderViewSpace, Renderer2DId,
+    Renderer3DId,
 };
 pub use camera_rect::camera_pass_rect;
 pub use camera_source::CameraSourceKind;

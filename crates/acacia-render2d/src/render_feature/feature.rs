@@ -298,9 +298,13 @@ impl RenderFeature for RenderFeature2D {
         .then_some(settings.depth_format);
 
         let target: &str = &self.target;
-        let pass_name = match self.layer {
-            Render2DLayer::World3D => "world_sprites",
-            Render2DLayer::All | Render2DLayer::Camera2D => "render2d_forward",
+        // The sprites drawn among a 3D camera's meshes write into its linear
+        // `hdr`, as authored.
+        let (pass_name, space) = match self.layer {
+            Render2DLayer::World3D => ("world_sprites", SpriteTargetSpace::SceneReferred),
+            Render2DLayer::All | Render2DLayer::Camera2D => {
+                ("render2d_forward", SpriteTargetSpace::Display)
+            }
         };
 
         graph.add_pass(pass_name, move |builder| {

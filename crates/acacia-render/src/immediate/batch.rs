@@ -1,5 +1,4 @@
 use super::ImmediateVertex;
-use crate::camera::scene_referred_scale;
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ImmediatePrimitiveBatch {
@@ -39,18 +38,5 @@ impl ImmediatePrimitiveBatch {
     pub fn clear(&mut self) {
         self.lines.clear();
         self.triangles.clear();
-    }
-
-    pub(super) fn compensate_rgb_for_exposure(&mut self, exposure_multiplier: f32) {
-        let scale = scene_referred_scale(exposure_multiplier);
-        if scale == 1.0 {
-            return;
-        }
-
-        for vertex in self.lines.iter_mut().chain(self.triangles.iter_mut()) {
-            for component in &mut vertex.color[..3] {
-                *component *= scale;
-            }
-        }
     }
 }

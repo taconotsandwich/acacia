@@ -28,7 +28,69 @@ use bytemuck::{Pod, Zeroable};
 use crate::instance;
 use crate::sprite_asset::AlphaMode;
 
-include!("pipeline/shader_variants.rs");
+/// Source for [`sprite.wgsl`] — embedded into the binary at compile time.
+#[cfg(feature = "shader-authoring")]
+pub const SPRITE_SHADER_SRC: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/sprite.wgsl"));
+
+/// Source for [`sprite_lit.wgsl`] — the MRT variant emitting color + normal.
+/// Selected at pipeline build time when `LightPlugin2D` is installed.
+///
+/// This remains a separate static module rather than a preprocessor variant of
+/// the base sprite shader, so each module has an independent baked package.
+#[cfg(feature = "shader-authoring")]
+pub const SPRITE_LIT_SHADER_SRC: &str =
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/sprite_lit.wgsl"));
+
+/// Every authored WGSL module this crate registers for AOT compilation, as
+/// statically enumerable shader variant sets. The lit MRT variant is a separate static module
+/// rather than a define of the base sprite shader (see
+/// [`SPRITE_LIT_SHADER_SRC`]), so both register with no includes: one variant
+/// per atlas alpha mode and target encoding.
+///
+/// `tests/integration/shader_parse.rs` validates every entry through
+/// `acacia_shader::validate_variant_set`; AOT staging enumerates this
+/// registry to learn the crate's full shader surface without scanning
+/// source.
+#[cfg(feature = "shader-authoring")]
+pub const SPRITE_SHADER_VARIANTS: &[ShaderVariantSet] = &[SPRITE_VARIANT];
+
+#[cfg(feature = "shader-authoring")]
+pub const SPRITE_LIT_SHADER_VARIANTS: &[ShaderVariantSet] = &[SPRITE_LIT_VARIANT];
+
+#[cfg(feature = "shader-authoring")]
+pub const RENDER2D_SHADER_VARIANTS: &[ShaderVariantSet] = &[SPRITE_VARIANT, SPRITE_LIT_VARIANT];
+
+#[cfg(feature = "shader-authoring")]
+pub const SPRITE_VARIANT: ShaderVariantSet = ShaderVariantSet {
+    name: SPRITE_SHADER,
+    root_path: "sprite.wgsl",
+    root_source: SPRITE_SHADER_SRC,
+    includes: &[],
+    define_sets: DISPLAY_DEFINE_SETS,
+};
+
+const SPRITE_SHADER: &str = "sprite";
+
+#[cfg(feature = "shader-authoring")]
+pub const SPRITE_LIT_VARIANT: ShaderVariantSet = ShaderVariantSet {
+    name: "sprite_lit",
+    root_path: "sprite_lit.wgsl",
+    root_source: SPRITE_LIT_SHADER_SRC,
+    includes: &[],
+    define_sets: DISPLAY_DEFINE_SETS,
+};
+
+/// Every define set [`sprite_defines`] can produce. `PREMULTIPLIED_ALPHA`
+/// scales RGB by the tint alpha for premultiplied atlases, whose blend does
+/// not apply the source alpha to color; `TARGET_NEEDS_SRGB_ENCODE` encodes
+/// the output for non-sRGB display targets.
+#[cfg(feature = "shader-authoring")]
+const DISPLAY_DEFINE_SETS: &[&[&str]] = &[
+    &[],
+    &["TARGET_NEEDS_SRGB_ENCODE"],
+    &["PREMULTIPLIED_ALPHA"],
+    &["PREMULTIPLIED_ALPHA", "TARGET_NEEDS_SRGB_ENCODE"],
+];
 
 /// One vertex of the shared unit quad. Layout matches the shader's slot-0
 /// vertex input: `@location(0) corner: vec2<f32>, @location(1) uv: vec2<f32>`.
@@ -63,25 +125,16 @@ pub const UNIT_QUAD_VERTICES: [SpriteQuadVertex; 4] = [
 pub const UNIT_QUAD_INDICES: [u16; 6] = [0, 1, 2, 0, 2, 3];
 
 /// View uniform: 4x4 view-projection matrix the shader applies to world
-/// positions before output, and the scale a scene-referred target's sprites
-/// apply to their colour.
+/// positions before output.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct ViewUniform {
     pub view_projection: [[f32; 4]; 4],
-    /// Carries the authored colours into the scene-referred light of the
-    /// output being rendered, so its tone map's exposure returns them.
-    pub color_scale: f32,
-    pub _padding: [f32; 3],
 }
 
 impl ViewUniform {
-    pub fn new(view_projection: [[f32; 4]; 4], color_scale: f32) -> Self {
-        Self {
-            view_projection,
-            color_scale,
-            _padding: [0.0; 3],
-        }
+    pub fn new(view_projection: [[f32; 4]; 4]) -> Self {
+        Self { view_projection }
     }
 }
 
@@ -90,8 +143,9 @@ impl ViewUniform {
 pub enum SpriteTargetSpace {
     /// The colours the display shows, which a non-sRGB format stores encoded.
     Display,
-    /// Linear, scene-referred light, as a 3D camera's meshes write it, which a
-    /// tone map returns to the display.
+    /// A 3D camera's linear `hdr`, which holds its pre-exposed scene light.
+    /// Sprites are display-referred, written into it as authored, and nothing
+    /// encodes them.
     SceneReferred,
     /// The display's colours as linear light, unencoded whatever the format,
     /// as the 2D lighting pass reads the lit sprites before it stores them in
@@ -131,13 +185,9 @@ pub fn compile_sprite_shader(
     alpha_mode: AlphaMode,
     space: SpriteTargetSpace,
 ) -> Result<ShaderModule, ShaderError> {
-    let name = match space {
-        SpriteTargetSpace::Display | SpriteTargetSpace::Linear => SPRITE_SHADER,
-        SpriteTargetSpace::SceneReferred => SPRITE_SCENE_REFERRED_SHADER,
-    };
     let package = shaders
         .package(&VariantKey::new(
-            name,
+            SPRITE_SHADER,
             sprite_defines(color_format, alpha_mode, space),
         ))?
         .clone();
@@ -490,14 +540,8 @@ fn sprite_defines(
     space: SpriteTargetSpace,
 ) -> BTreeSet<String> {
     let mut defines = BTreeSet::new();
-    match space {
-        SpriteTargetSpace::SceneReferred => {
-            defines.insert("SCENE_REFERRED_TARGET".to_string());
-        }
-        SpriteTargetSpace::Display if !color_format.is_srgb() => {
-            defines.insert("TARGET_NEEDS_SRGB_ENCODE".to_string());
-        }
-        SpriteTargetSpace::Display | SpriteTargetSpace::Linear => {}
+    if space == SpriteTargetSpace::Display && !color_format.is_srgb() {
+        defines.insert("TARGET_NEEDS_SRGB_ENCODE".to_string());
     }
     if alpha_mode == AlphaMode::Premultiplied {
         defines.insert("PREMULTIPLIED_ALPHA".to_string());

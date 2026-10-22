@@ -18,20 +18,9 @@ fn tonemap_params_gpu_layout() {
 }
 
 #[test]
-fn tonemap_params_use_current_camera_output_exposure() {
-    let mut world = World::new();
-    world.insert_resource(CurrentRenderCameraOutput {
-        clear_mode: acacia_render::camera::CameraClearMode::SolidColor,
-        clears_color: true,
-        clears_depth: true,
-        draws_sky: false,
-        environment_effects: acacia_render::camera::EnvironmentEffects::ALL,
-        exposure_multiplier: 0.25,
-        capture: false,
-    });
+fn tonemap_params_carry_only_the_contrast() {
+    let params = tonemap_params(0.75);
 
-    let params = tonemap_params(&world, 0.75);
-
-    assert_eq!(params.exposure, 0.25);
     assert_eq!(params.contrast, 0.75);
+    assert_eq!(&params.encode()[4..], &[0; 12]);
 }

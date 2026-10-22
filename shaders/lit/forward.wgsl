@@ -263,7 +263,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         }
     }
 
-    return vec4<f32>(color, base.a);
+    // Lit light takes the camera's exposure.
+    return vec4<f32>(color * camera.pre_exposure, base.a);
 }
 #else
 @fragment
@@ -339,6 +340,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     }
 #endif
 
-    return vec4<f32>(color, base.a);
+    // Lit light takes the camera's exposure.
+    return vec4<f32>(color * camera.pre_exposure, base.a);
 }
 #endif

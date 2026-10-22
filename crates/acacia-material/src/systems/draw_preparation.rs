@@ -373,6 +373,6 @@ pub(super) fn camera_uniforms(
         far: camera.far(),
         _pad_before_vec3: [0.0; 3],
         _padding: [0.0; 3],
-        inv_exposure: scene_referred_scale(exposure_multiplier),
+        pre_exposure: camera.exposure.exposure_multiplier(),
     }
 }

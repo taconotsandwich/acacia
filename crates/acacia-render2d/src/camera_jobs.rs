@@ -86,9 +86,8 @@ pub(crate) fn camera2d_render_output(
             a: a as f64,
         }),
         clear_depth: clear_mode != CameraClearMode::DontClear,
-        draws_sky: false,
-        environment_effects: acacia_render::camera::EnvironmentEffects::NONE,
-        exposure_multiplier: 1.0,
+        draws_skybox: false,
+        pre_exposure: 1.0,
         target_texture: planned.target_texture,
         view: Some(view),
         renderer: planned.renderer,
@@ -150,20 +149,15 @@ pub(crate) fn prepare_render2d_output(world: &mut World) {
     let prepared = world
         .get_resource::<PreparedRender2DView>()
         .is_some_and(|prepared| prepared.0 == Some(view));
-    match view {
-        Render2DView::Camera2D(camera) if prepared => {
-            rescale_sprite_view_uniform(world, &camera, output_color_scale(world));
-        }
-        _ if prepared => {}
-        Render2DView::Camera2D(camera) => prepare_camera2d_job(world, &camera),
-        Render2DView::World3D {
-            view_projection,
-            color_scale,
-            ..
-        } => {
-            crate::parallax::prepare_parallax(world, glam::Vec2::ZERO);
-            prepare_world_sprite_view_uniform(world, view_projection, color_scale);
-            prepare_sprite_frame(world, Some(&view));
+    if !prepared {
+        match view {
+            Render2DView::Camera2D(camera) => prepare_camera2d_job(world, &camera),
+            Render2DView::World3D {
+                view_projection, ..
+            } => {
+                prepare_world_sprite_view_uniform(world, view_projection);
+                prepare_sprite_frame(world, Some(&view));
+            }
         }
     }
     if let Some(frame) = world.get_resource_mut::<SpritePreparedFrame>() {

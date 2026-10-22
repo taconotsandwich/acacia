@@ -40,7 +40,18 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> GBuff
     out.normal = vec4<f32>(surface.normal, surface.occlusion);
     out.metallic_roughness = vec2<f32>(surface.metallic, surface.roughness);
 
-    out.emissive = vec4<f32>(surface.emissive, 1.0);
+    // Pack NDC depth [0,1] into the emissive alpha channel so the deferred
+    // lighting pass can reconstruct world position without needing a depth
+    // texture binding (Depth32Float cannot bind as Float { filterable }).
+    //
+    // In a fragment shader `@builtin(position)` is the framebuffer position:
+    // `.z` is already the NDC depth in [0,1] and `.w` is the interpolated
+    // `1/clip.w`. Dividing `.z` by `.w` therefore yields `z_ndc * clip.w`, not
+    // the depth, which corrupts world-position reconstruction (and breaks
+    // shadow sampling). The framebuffer `.z` is exactly the value we want.
+    let ndc_depth = in.clip_position.z;
+    // Emissive is in nits; it is stored exposed, as `hdr` will hold it.
+    out.emissive = vec4<f32>(surface.emissive * camera.pre_exposure, ndc_depth);
 
     return out;
 }
@@ -65,9 +76,9 @@ fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
 
     let color = pbr_forward_lighting(surface, in.world_position, camera.camera_position);
 
-    // Authored emissive is display-referred, so it undoes the camera's
-    // exposure as the deferred lighting pass does.
-    return vec4<f32>(color + surface.emissive * camera.inv_exposure, surface.base_color.a);
+    // Light and emissive (in nits) take the camera's exposure, as the
+    // deferred lighting pass applies it.
+    return vec4<f32>((color + surface.emissive) * camera.pre_exposure, surface.base_color.a);
 }
 
 // Scene-color snapshot bindings for the forward transmissive pass. The
@@ -158,7 +169,12 @@ fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     let f90 = surface.specular_f90 + (1.0 - surface.specular_f90) * surface.metallic;
     let fresnel = fresnel_schlick_color_f90(n_dot_v, f0, f90);
     let btdf = transmitted * surface.base_color.rgb * transmittance * (vec3<f32>(1.0) - fresnel);
-    color = color + btdf * surface.transmission * (1.0 - surface.metallic);
 
-    return vec4<f32>(color + surface.emissive * camera.inv_exposure, surface.base_color.a);
+    // The snapshot holds light the camera has already exposed; the reflected
+    // light and emissive (in nits) take its exposure here.
+    let exposed = (color + surface.emissive) * camera.pre_exposure;
+    return vec4<f32>(
+        exposed + btdf * surface.transmission * (1.0 - surface.metallic),
+        surface.base_color.a,
+    );
 }

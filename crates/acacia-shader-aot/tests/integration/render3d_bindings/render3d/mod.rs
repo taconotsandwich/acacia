@@ -103,7 +103,7 @@ impl Fixture {
                 far: 100.0,
                 _pad_before_vec3: [0.0; 3],
                 _padding: [0.0; 3],
-                inv_exposure: 1.0,
+                pre_exposure: 1.0,
             },
         );
         init.light_buffer.upload_lights(&mut uploads, &buffers, &[]);

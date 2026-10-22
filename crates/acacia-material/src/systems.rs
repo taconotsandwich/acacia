@@ -9,7 +9,6 @@ use acacia_gpu::{
     Tex2DRegistry, TextureStore,
 };
 use acacia_render::camera::{CameraClearMode, CameraRenderType, CameraViewport};
-use acacia_render::scene_referred_scale;
 use acacia_render3d::components::{
     BillboardQuadGpuMesh, BillboardRenderer, MeshFilter3D, MeshRenderer3D,
 };

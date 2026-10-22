@@ -9,7 +9,7 @@ use crate::upload_snapshot::UploadSnapshot;
 /// Per-frame camera uniforms, uploaded to a GPU buffer in PreRender.
 ///
 /// The WGSL struct layout aligns the tail `_padding: vec3<f32>` to 16 bytes,
-/// so it starts at offset 288. `inv_exposure` occupies the final lane at
+/// so it starts at offset 288. `pre_exposure` occupies the final lane at
 /// offset 300, keeping the total struct size at 304 bytes. The Rust layout
 /// must match.
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -24,7 +24,11 @@ pub struct CameraUniforms {
     pub far: f32,
     pub _pad_before_vec3: [f32; 3],
     pub _padding: [f32; 3],
-    pub inv_exposure: f32,
+    /// The exposure this camera applies to scene-referred light before it is
+    /// written to `hdr`, so `hdr` holds cd/m² × `pre_exposure` and the tone
+    /// map reads it as it is. Display-referred colours are written as
+    /// authored.
+    pub pre_exposure: f32,
 }
 
 /// ECS resource holding the GPU buffer for camera uniforms.

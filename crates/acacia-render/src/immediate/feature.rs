@@ -1,6 +1,6 @@
 use acacia_ecs::World;
 
-use crate::camera::{CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace};
+use crate::camera::{CurrentRenderView, RenderViewSpace};
 use crate::feature::{PipelineSlot, RenderFeature};
 use crate::frame_target::FRAME_TARGET_GRAPH_OUTPUT;
 use crate::graph::RenderGraph;
@@ -11,17 +11,9 @@ use super::{ImmediateDrawGpu, ImmediateDrawLayer, ImmediateDrawQueue, ImmediateP
 
 pub(super) fn depth_batch_for_camera(world: &World) -> Option<ImmediatePrimitiveBatch> {
     let queue = world.get_resource::<ImmediateDrawQueue>()?;
-    let mut batch = queue.batch(ImmediateDrawLayer::DepthTested).clone();
-    if batch.is_empty() {
-        return None;
-    }
-
-    let exposure_multiplier = world
-        .get_resource::<CurrentRenderCameraOutput>()
-        .map(|output| output.exposure_multiplier)
-        .unwrap_or(1.0);
-    batch.compensate_rgb_for_exposure(exposure_multiplier);
-    Some(batch)
+    let batch = queue.batch(ImmediateDrawLayer::DepthTested);
+    // Immediate draws are display-referred, written as authored.
+    (!batch.is_empty()).then(|| batch.clone())
 }
 
 pub struct ImmediateDepthFeature;

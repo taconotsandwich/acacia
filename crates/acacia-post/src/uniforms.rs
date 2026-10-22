@@ -6,9 +6,9 @@ use glam::{Mat4, UVec2};
 
 #[derive(Clone, Copy, encase::ShaderType)]
 pub(crate) struct TonemapParamsGpu {
-    pub(crate) exposure: f32,
     pub(crate) contrast: f32,
-    pub(crate) _padding: Vec2,
+    pub(crate) _padding0: f32,
+    pub(crate) _padding1: Vec2,
 }
 
 impl TonemapParamsGpu {

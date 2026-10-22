@@ -28,14 +28,13 @@ fn world_view(space: RenderViewSpace) -> CurrentRenderView {
     }
 }
 
-fn camera_output(exposure_multiplier: f32) -> CurrentRenderCameraOutput {
+fn camera_output(pre_exposure: f32) -> CurrentRenderCameraOutput {
     CurrentRenderCameraOutput {
         clear_mode: CameraClearMode::SolidColor,
         clears_color: true,
         clears_depth: true,
-        draws_sky: false,
-        environment_effects: crate::camera::EnvironmentEffects::ALL,
-        exposure_multiplier,
+        draws_skybox: false,
+        pre_exposure,
         capture: false,
     }
 }
@@ -130,7 +129,7 @@ fn features_register_on_opposite_sides_of_presentation() {
 }
 
 #[test]
-fn depth_feature_compensates_vertex_rgb_for_camera_exposure() {
+fn depth_feature_draws_vertex_colours_as_authored_under_any_exposure() {
     let mut world = World::new();
     world.insert_resource(world_view(RenderViewSpace::World3D));
     world.insert_resource(RenderTargetSettings::default());
@@ -162,7 +161,7 @@ fn depth_feature_compensates_vertex_rgb_for_camera_exposure() {
             .iter()
             .map(|vertex| vertex.color)
             .collect::<Vec<_>>(),
-        vec![[1.0, 2.0, 3.0, 0.75]; 2]
+        vec![[0.25, 0.5, 0.75, 0.75]; 2]
     );
     assert_eq!(
         batch
@@ -170,34 +169,12 @@ fn depth_feature_compensates_vertex_rgb_for_camera_exposure() {
             .iter()
             .map(|vertex| vertex.color)
             .collect::<Vec<_>>(),
-        vec![[4.0, 0.0, 1.0, 0.5]; 3]
+        vec![[1.0, 0.0, 0.25, 0.5]; 3]
     );
 }
 
 #[test]
-fn depth_exposure_compensation_ignores_unusable_multipliers() {
-    let mut world = World::new();
-    let mut queue = ImmediateDrawQueue::new();
-    queue.push_line([0.0; 3], [1.0, 0.0, 0.0], [0.25, 0.5, 0.75, 0.5]);
-    world.insert_resource(queue);
-    let original = world
-        .resource::<ImmediateDrawQueue>()
-        .batch(ImmediateDrawLayer::DepthTested)
-        .clone();
-
-    for exposure_multiplier in [0.0, -0.25, f32::NAN] {
-        world.insert_resource(camera_output(exposure_multiplier));
-
-        assert_eq!(
-            depth_batch_for_camera(&world).expect("depth batch should be prepared"),
-            original,
-            "multiplier {exposure_multiplier:?} should leave colors unchanged"
-        );
-    }
-}
-
-#[test]
-fn a_2d_view_draws_overlay_primitives_without_the_3d_depth_pass() {
+fn features_ignore_non_3d_views() {
     let mut world = World::new();
     world.insert_resource(world_view(RenderViewSpace::World2D));
     world.insert_resource(RenderTargetSettings::default());

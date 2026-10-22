@@ -359,9 +359,9 @@ pub(crate) const TONEMAP_SHADER_SRC: &str = concat!(
             "@group(0) @binding(0) var hdr_texture: texture_2d<f32>;\n",
             "@group(0) @binding(1) var hdr_sampler: sampler;\n\n",
             "struct TonemapParams {\n",
-            "    exposure: f32,\n",
             "    contrast: f32,\n",
-            "    _padding: vec2<f32>,\n",
+            "    _padding0: f32,\n",
+            "    _padding1: vec2<f32>,\n",
             "};\n\n",
             "@group(0) @binding(2) var<uniform> params: TonemapParams;\n\n",
             "fn saturate3(v: vec3<f32>) -> vec3<f32> {\n",
@@ -380,7 +380,8 @@ pub(crate) const TONEMAP_SHADER_SRC: &str = concat!(
             "}\n\n",
             "@fragment\n",
             "fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {\n",
-            "    let hdr = textureSample(hdr_texture, hdr_sampler, in.uv).rgb * params.exposure;\n",
+            // `hdr` holds light the camera has already exposed.
+            "    let hdr = textureSample(hdr_texture, hdr_sampler, in.uv).rgb;\n",
             "    let contrasted = max((hdr - vec3<f32>(0.5)) * params.contrast + vec3<f32>(0.5), vec3<f32>(0.0));\n",
             "    let mapped = aces_filmic(contrasted);\n",
             // The LDR target is an `*Srgb` format, so the hardware applies the

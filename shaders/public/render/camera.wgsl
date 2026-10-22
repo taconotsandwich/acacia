@@ -13,5 +13,7 @@ struct AcaciaCameraUniforms {
     near: f32,
     far: f32,
     _padding: vec3<f32>,
-    inv_exposure: f32,
+    // The exposure scene-referred light is multiplied by before it is written
+    // to `hdr`. Display-referred colours are written as authored.
+    pre_exposure: f32,
 };
