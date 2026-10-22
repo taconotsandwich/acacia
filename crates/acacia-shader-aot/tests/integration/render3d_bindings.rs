@@ -9,7 +9,7 @@ fn all_lobe_textures_render_like_the_unpacked_scalar_reference() {
 }
 
 #[test]
-fn webgpu_four_group_device_renders_geometry() {
+fn wgpu_device_renders_geometry() {
     let Some(gpu) = render3d::portable_gpu() else {
         return;
     };
