@@ -3,9 +3,10 @@
 //! another machine can reach, and what stdio over a locally launched child
 //! process cannot offer at all.
 //!
-//! Every HTTP session shares one [`EditorMcpServer`], and so one [`ShellProxy`]:
-//! there is one live editor behind this process, and concurrent agents queue on
-//! its mutex instead of each opening a control connection of its own.
+//! Every HTTP session shares one [`EditorMcpServer`], and so one [`ShellProxy`]
+//! and its idle connections: there is one live editor behind this process, and
+//! concurrent agents' calls each hold a connection of their own to it while
+//! they are in flight.
 
 use std::net::SocketAddr;
 use std::path::PathBuf;

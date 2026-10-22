@@ -272,7 +272,7 @@ fn has_alternatives(ty: &str) -> bool {
 /// result. Socket failures become `isError` text results so the caller sees the
 /// failure message.
 pub async fn call_tool(
-    proxy: &mut ShellProxy,
+    proxy: &ShellProxy,
     name: &str,
     request: &EditorHostRequest,
 ) -> CallToolResult {

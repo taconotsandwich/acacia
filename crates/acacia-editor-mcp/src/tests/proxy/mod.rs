@@ -55,7 +55,7 @@ async fn a_dead_connection_reconnects_and_retries_the_request_once() {
         vec![None, Some(success_line("second connection"))],
     ));
 
-    let mut proxy = ShellProxy::new(socket);
+    let proxy = ShellProxy::new(socket);
     let response = proxy
         .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
         .await
@@ -77,7 +77,7 @@ async fn a_second_failure_surfaces_the_error_instead_of_retrying_again() {
         vec![None, None, Some(success_line("third connection"))],
     ));
 
-    let mut proxy = ShellProxy::new(socket);
+    let proxy = ShellProxy::new(socket);
     let error = proxy
         .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
         .await
@@ -91,7 +91,7 @@ async fn a_second_failure_surfaces_the_error_instead_of_retrying_again() {
 async fn a_missing_socket_fails_without_a_retry_and_names_the_path() {
     let dir = tempfile::tempdir().unwrap();
     let socket = dir.path().join("absent.sock");
-    let mut proxy = ShellProxy::new(socket.clone());
+    let proxy = ShellProxy::new(socket.clone());
 
     let error = proxy
         .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
@@ -121,7 +121,7 @@ async fn unacknowledged_mutations_are_not_replayed() {
             listener,
             vec![None, Some(success_line("next request"))],
         ));
-        let mut proxy = ShellProxy::new(socket);
+        let proxy = ShellProxy::new(socket);
         let error = proxy
             .request(&EditorHostRequest::new(route))
             .await
@@ -145,7 +145,7 @@ async fn malformed_mutation_replies_are_not_replayed() {
     let dir = tempfile::tempdir().unwrap();
     let (socket, listener) = stub_socket(&dir);
     let shell = tokio::spawn(serve(listener, vec![Some("invalid JSON\n".to_string())]));
-    let mut proxy = ShellProxy::new(socket);
+    let proxy = ShellProxy::new(socket);
     let error = proxy
         .request(&EditorHostRequest::new(api::WORLD_WORLD_NODES_CREATE_NODE))
         .await
@@ -169,7 +169,7 @@ async fn a_socket_another_user_serves_gets_no_request() {
         line
     });
     let stranger = acacia_paths::runtime::current_user().wrapping_add(1);
-    let mut proxy = ShellProxy::for_user(socket, stranger);
+    let proxy = ShellProxy::for_user(socket, stranger);
 
     let error = proxy
         .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))

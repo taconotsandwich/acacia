@@ -1,6 +1,6 @@
 use super::*;
 use tokio::net::UnixListener;
-use tokio::sync::oneshot;
+use tokio::sync::mpsc;
 
 fn send_tool(id: u64, route: &str) -> Value {
     json!({
@@ -16,39 +16,58 @@ fn cancel_tool(id: u64) -> Value {
     })
 }
 
-fn stalled_editor(path: &Path) -> (oneshot::Receiver<()>, JoinHandle<()>) {
+/// What the stalled editor saw on one connection.
+#[derive(Debug, PartialEq)]
+enum Seen {
+    /// An edit arrived and was never answered.
+    Edit(String),
+    /// The connection holding that edit was closed.
+    Closed(String),
+}
+
+/// An editor that never answers an edit, and answers a snapshot query on any
+/// connection with `freshConnection`.
+fn stalled_editor(path: &Path) -> (mpsc::UnboundedReceiver<Seen>, JoinHandle<()>) {
     let listener = UnixListener::bind(path).unwrap();
-    let (received, ready) = oneshot::channel();
+    let (seen, events) = mpsc::unbounded_channel();
     let shell = tokio::spawn(async move {
-        let (first, _) = listener.accept().await.unwrap();
-        let mut first = AsyncBufReader::new(first);
-        let mut line = String::new();
-        first.read_line(&mut line).await.unwrap();
-        assert_eq!(
-            serde_json::from_str::<Value>(&line).unwrap()["api"],
-            api::WORLD_WORLD_NODES_CREATE_NODE
-        );
-        received.send(()).unwrap();
-        line.clear();
-        // An interrupted request must close its connection. Reusing it could
-        // consume a late mutation reply as the following query's reply.
-        assert_eq!(first.read_line(&mut line).await.unwrap(), 0);
-        let (second, _) = listener.accept().await.unwrap();
-        let mut second = AsyncBufReader::new(second);
-        second.read_line(&mut line).await.unwrap();
-        assert_eq!(
-            serde_json::from_str::<Value>(&line).unwrap()["api"],
-            api::HEADLESS_SNAPSHOT
-        );
-        second
-            .get_mut()
-            .write_all(
-                format!("{}\n", success_reply(json!({ "freshConnection": true }))).as_bytes(),
-            )
-            .await
-            .unwrap();
+        loop {
+            let (stream, _) = listener.accept().await.unwrap();
+            let seen = seen.clone();
+            tokio::spawn(async move {
+                let mut stream = AsyncBufReader::new(stream);
+                let mut line = String::new();
+                stream.read_line(&mut line).await.unwrap();
+                let api = serde_json::from_str::<Value>(&line).unwrap()["api"]
+                    .as_str()
+                    .unwrap()
+                    .to_owned();
+                if api == api::HEADLESS_SNAPSHOT {
+                    let reply = success_reply(json!({ "freshConnection": true }));
+                    stream
+                        .get_mut()
+                        .write_all(format!("{reply}\n").as_bytes())
+                        .await
+                        .unwrap();
+                    return;
+                }
+                seen.send(Seen::Edit(api.clone())).unwrap();
+                line.clear();
+                // An interrupted request must close its connection. Reusing it
+                // could consume a late mutation reply as another call's reply.
+                assert_eq!(stream.read_line(&mut line).await.unwrap(), 0);
+                seen.send(Seen::Closed(api)).unwrap();
+            });
+        }
     });
-    (ready, shell)
+    (events, shell)
+}
+
+async fn next_seen(events: &mut mpsc::UnboundedReceiver<Seen>) -> Seen {
+    timeout(REPLY_TIMEOUT, events.recv())
+        .await
+        .expect("the stalled editor saw nothing")
+        .unwrap()
 }
 
 async fn assert_recovered(client: &mut McpClient) {
@@ -70,12 +89,13 @@ async fn assert_recovered(client: &mut McpClient) {
 async fn timed_out_edits_release_the_connection_without_replay() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("editor.sock");
-    let (received, shell) = stalled_editor(&path);
+    let (mut events, shell) = stalled_editor(&path);
     let (mut client, _) = McpClient::connect(ShellProxy::new(path)).await;
     client
         .send(&send_tool(100, api::WORLD_WORLD_NODES_CREATE_NODE))
         .await;
-    timeout(REPLY_TIMEOUT, received).await.unwrap().unwrap();
+    let create = api::WORLD_WORLD_NODES_CREATE_NODE.to_owned();
+    assert_eq!(next_seen(&mut events).await, Seen::Edit(create.clone()));
     let ping = client.request("ping", Value::Null).await;
     assert_eq!(ping["result"], json!({}));
     tokio::time::pause();
@@ -88,25 +108,34 @@ async fn timed_out_edits_release_the_connection_without_replay() {
         .as_str()
         .unwrap()
         .contains("timed out"));
+    assert_eq!(next_seen(&mut events).await, Seen::Closed(create));
     assert_recovered(&mut client).await;
+    assert!(events.try_recv().is_err(), "the edit must not be replayed");
     client.shutdown().await;
-    timeout(REPLY_TIMEOUT, shell).await.unwrap().unwrap();
+    shell.abort();
 }
 
 #[tokio::test]
-async fn cancellation_drops_inflight_and_queued_edits() {
+async fn cancellation_drops_every_edit_in_flight() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("editor.sock");
-    let (received, shell) = stalled_editor(&path);
+    let (mut events, shell) = stalled_editor(&path);
     let (mut client, _) = McpClient::connect(ShellProxy::new(path)).await;
-    client
-        .send(&send_tool(100, api::WORLD_WORLD_NODES_CREATE_NODE))
-        .await;
-    timeout(REPLY_TIMEOUT, received).await.unwrap().unwrap();
-    client.send(&send_tool(101, api::WORLD_SELECTION_SET)).await;
+    let create = api::WORLD_WORLD_NODES_CREATE_NODE.to_owned();
+    let select = api::WORLD_SELECTION_SET.to_owned();
+    client.send(&send_tool(100, &create)).await;
+    assert_eq!(next_seen(&mut events).await, Seen::Edit(create.clone()));
+    // The second edit reaches the editor while the first is still in flight.
+    client.send(&send_tool(101, &select)).await;
+    assert_eq!(next_seen(&mut events).await, Seen::Edit(select.clone()));
+
     client.send(&cancel_tool(101)).await;
+    assert_eq!(next_seen(&mut events).await, Seen::Closed(select));
     client.send(&cancel_tool(100)).await;
+    assert_eq!(next_seen(&mut events).await, Seen::Closed(create));
+
     assert_recovered(&mut client).await;
+    assert!(events.try_recv().is_err(), "no edit may be replayed");
     client.shutdown().await;
-    timeout(REPLY_TIMEOUT, shell).await.unwrap().unwrap();
+    shell.abort();
 }
