@@ -76,7 +76,7 @@ public partial class ProjectSettingsTests
         var compositeId = AssetId.New();
         LoadDataAsset(
             forwardPlusId.ToString(),
-            "type = \"AcaciaForwardPlusLightingFeature\"");
+            "type = \"AcaciaLightClustersFeature\"");
         LoadDataAsset(
             opaqueId.ToString(),
             "type = \"AcaciaOpaqueFeature\"\norder = 1");
@@ -105,7 +105,7 @@ public partial class ProjectSettingsTests
         var compositeId = AssetId.New();
         LoadDataAsset(
             forwardPlusId.ToString(),
-            "type = \"AcaciaForwardPlusLightingFeature\"\norder = 3");
+            "type = \"AcaciaLightClustersFeature\"\norder = 3");
         LoadDataAsset(
             opaqueId.ToString(),
             "type = \"AcaciaOpaqueFeature\"");

@@ -75,7 +75,6 @@ impl RenderFeature for TransparentFeature {
                     .and_then(|pipeline| lighting.bind(world, res, pipeline.forward_lighting));
 
                 let pass = ctx.pass();
-                let use_forward_plus = lighting.clusters();
                 // Track both the active kind (so we know whether to rebind the
                 // per-kind bind groups) and the exact pipeline pointer (so we
                 // pick the LOD_CROSSFADE variant when a draw asks for it
@@ -139,11 +138,8 @@ impl RenderFeature for TransparentFeature {
                             else {
                                 continue;
                             };
-                            let target = lit_pipeline.pipeline_for_mode_with_crossfade(
-                                AlphaMode::Blend,
-                                use_forward_plus,
-                                cmd.crossfade,
-                            );
+                            let target = lit_pipeline
+                                .pipeline_for_with_crossfade(AlphaMode::Blend, cmd.crossfade);
                             let target_ptr = target as *const acacia_gpu::api::RenderPipeline;
                             if current_pipeline_ptr != Some(target_ptr) {
                                 pass.set_pipeline(target);

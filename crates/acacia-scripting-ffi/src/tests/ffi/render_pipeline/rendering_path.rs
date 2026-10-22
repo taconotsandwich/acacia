@@ -3,6 +3,10 @@ const FORWARD_DECAL_RENDERER: &[u8] = br#"type = "AcaciaRendererAsset3D"
 rendering_path = 0
 
 [[features]]
+id = "acacia::light_clusters"
+enabled = true
+
+[[features]]
 id = "acacia::gbuffer"
 enabled = true
 
@@ -60,6 +64,7 @@ fn apply_config_draws_a_forward_renderer_without_its_deferred_features() {
     assert_eq!(
         drawn,
         [
+            ("acacia::light_clusters", 1),
             ("acacia::gbuffer", 0),
             ("acacia::depth_copy", 0),
             ("acacia::decals", 0),

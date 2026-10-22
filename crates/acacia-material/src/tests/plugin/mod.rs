@@ -15,10 +15,11 @@ fn plugin_registers_resources_and_features() {
     let _ = app.world.resource::<IndirectDrawBuffer>();
     let _ = app.world.resource::<DrawLists>();
 
-    // Pipeline has 16 features (skinned_mesh_deform, shadow_csm, gbuffer,
-    // deferred_lighting, unlit_gpu_cull, opaque_unlit, forward_opaque_pbr, skybox,
-    // scene_color_copy, forward_transmissive, transparent, exposure,
-    // immediate_depth, tonemap, composite, immediate_overlay).
+    // Pipeline has 16 features (skinned_mesh_deform, shadow_csm,
+    // light_clusters, gbuffer, deferred_lighting, unlit_gpu_cull,
+    // opaque_unlit, forward_opaque_pbr, skybox, scene_color_copy,
+    // forward_transmissive, transparent, immediate_depth, tonemap,
+    // composite, immediate_overlay).
     let pipeline = app.world.resource::<RenderPipeline>();
     assert_eq!(pipeline.feature_count(), 16);
     assert!(pipeline.validate().is_ok());
@@ -32,6 +33,8 @@ fn plugin_registers_resources_and_features() {
     let pos = |id: &str| ids.iter().position(|candidate| *candidate == id);
     let deformation = pos("acacia::skinned_mesh_deform").expect("GPU deformation registered");
     let shadows = pos("acacia::shadow_csm").expect("shadow pass registered");
+    let clusters = pos("acacia::light_clusters").expect("light clusters registered");
+    let gbuffer = pos("acacia::gbuffer").expect("gbuffer pass registered");
     let opaque = pos("acacia::opaque_unlit").expect("opaque unlit pass registered");
     let skybox = pos("acacia::sky").expect("skybox pass registered");
     let transparent = pos("acacia::transparent").expect("transparent pass registered");
@@ -43,6 +46,8 @@ fn plugin_registers_resources_and_features() {
         pos("acacia::immediate_overlay").expect("immediate overlay pass registered");
     assert!(
         deformation < shadows
+            && shadows < clusters
+            && clusters < gbuffer
             && opaque < transparent
             && skybox < transparent
             && transparent < exposure

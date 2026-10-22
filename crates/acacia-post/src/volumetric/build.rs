@@ -31,16 +31,16 @@ macro_rules! volumetric_build {
         let buffer_size = grid_cells * BYTES_PER_CELL;
         let shader_packages = Arc::new(VolumetricShaderPackages::from_world(world));
 
-        // Forward+ clustered light lists. When all three cluster resources are
+        // The light clusters' light lists. When all three cluster resources are
         // present we restrict local (point/spot) lights per froxel to its
         // cluster's list; otherwise we fall back to the flat light-buffer loop.
         // All three must exist together (the clustering pass produces them as a
         // unit).
-        let clustered = graph.has_resource("forward_plus_clusters")
-            && graph.has_resource("forward_plus_light_indices")
-            && graph.has_resource("forward_plus_params");
+        let clustered = graph.has_resource("light_clusters")
+            && graph.has_resource("light_cluster_indices")
+            && graph.has_resource("light_cluster_params");
 
-        // Pass 0 (clustered only): copy `forward_plus_params` (storage) into a
+        // Pass 0 (clustered only): copy `light_cluster_params` (storage) into a
         // uniform-capable buffer. The clustered scatter shader already binds
         // four storage buffers (light_buffer, froxel_grid, clusters,
         // light_indices) which is the device's downlevel limit, so the params
@@ -50,18 +50,18 @@ macro_rules! volumetric_build {
             let cluster_shaders = Arc::clone(&shader_packages);
             let cluster_params = Arc::clone(&self.cluster_params);
             graph.add_compute_pass("volumetric_cluster_params", |b| {
-                b.read_buffer("forward_plus_params");
+                b.read_buffer("light_cluster_params");
                 b.write_buffer(
                     "volumetric_cluster_params",
                     acacia_gpu::BufferUsages::STORAGE
                         | acacia_gpu::BufferUsages::UNIFORM
                         | acacia_gpu::BufferUsages::COPY_DST,
-                    FORWARD_PLUS_PARAMS_BYTES,
+                    LIGHT_CLUSTER_PARAMS_BYTES,
                 );
                 b.set_compute_execute(move |ctx, res| {
                     let Some(src) = res
                         .resource_names
-                        .get("forward_plus_params")
+                        .get("light_cluster_params")
                         .and_then(|&id| res.allocations.buffer_handle(id))
                         .and_then(|h| res.buffers.get(h).ok())
                     else {
@@ -129,8 +129,8 @@ macro_rules! volumetric_build {
             }
             if clustered {
                 b.read_buffer("volumetric_cluster_params");
-                b.read_buffer("forward_plus_clusters");
-                b.read_buffer("forward_plus_light_indices");
+                b.read_buffer("light_clusters");
+                b.read_buffer("light_cluster_indices");
             }
             b.write_buffer("froxel_grid", acacia_gpu::BufferUsages::STORAGE, buffer_size);
             b.set_compute_execute_with_world(move |ctx, world, res| {
@@ -159,13 +159,13 @@ macro_rules! volumetric_build {
                     return;
                 };
 
-                // Resolve the Forward+ cluster buffers when the build step wired
+                // Resolve the light cluster buffers when the build step wired
                 // them in. If any handle is missing at runtime (e.g. the
                 // clustering pass did not execute) we drop back to the flat path
                 // so the shader variant, layout and bind group stay consistent.
                 // `params` is the uniform copy produced by the
                 // `volumetric_cluster_params` prepass (bound as a uniform);
-                // `clusters` and `indices` are the Forward+ storage buffers.
+                // `clusters` and `indices` are the light clusters' storage buffers.
                 let cluster_buffers: Option<(&Buffer, &Buffer, &Buffer)> =
                     if clustered {
                         let fp_params = res
@@ -175,12 +175,12 @@ macro_rules! volumetric_build {
                             .and_then(|h| res.buffers.get(h).ok());
                         let fp_clusters = res
                             .resource_names
-                            .get("forward_plus_clusters")
+                            .get("light_clusters")
                             .and_then(|&id| res.allocations.buffer_handle(id))
                             .and_then(|h| res.buffers.get(h).ok());
                         let fp_indices = res
                             .resource_names
-                            .get("forward_plus_light_indices")
+                            .get("light_cluster_indices")
                             .and_then(|&id| res.allocations.buffer_handle(id))
                             .and_then(|h| res.buffers.get(h).ok());
                         match (fp_params, fp_clusters, fp_indices) {
@@ -266,6 +266,107 @@ macro_rules! volumetric_build {
                     Some(buf) => buf.as_entire_binding(),
                     None => pipeline.no_shadow_uniforms.as_entire_binding(),
                 };
+
+                // Base bindings 0..5 (params, lights, froxel grid, shadow atlas,
+                // shadow sampler, shadow uniforms). Bindings 6..8 (light
+                // cluster buffers) are appended only for the clustered variant so
+                // the layout matches the compiled shader exactly.
+                let storage_read = BindingType::Buffer {
+                    ty: BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                };
+                let mut layout_entries = vec![
+                    // binding 0: VolumetricParams uniform
+                    BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: ShaderStages::COMPUTE,
+                        ty: BindingType::Buffer {
+                            ty: BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                    // binding 1: LightBuffer3D storage (read)
+                    BindGroupLayoutEntry {
+                        binding: 1,
+                        visibility: ShaderStages::COMPUTE,
+                        ty: storage_read,
+                        count: None,
+                    },
+                    // binding 2: froxel_grid storage (read_write)
+                    BindGroupLayoutEntry {
+                        binding: 2,
+                        visibility: ShaderStages::COMPUTE,
+                        ty: BindingType::Buffer {
+                            ty: BufferBindingType::Storage { read_only: false },
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                    // binding 3: shadow_atlas depth texture
+                    BindGroupLayoutEntry {
+                        binding: 3,
+                        visibility: ShaderStages::COMPUTE,
+                        ty: BindingType::Texture {
+                            sample_type: TextureSampleType::Depth,
+                            view_dimension: TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
+                    },
+                    // binding 4: shadow_sampler (comparison)
+                    BindGroupLayoutEntry {
+                        binding: 4,
+                        visibility: ShaderStages::COMPUTE,
+                        ty: BindingType::Sampler(SamplerBindingType::Comparison),
+                        count: None,
+                    },
+                    // binding 5: shadow_uniforms (matches `ShadowBuffer`)
+                    BindGroupLayoutEntry {
+                        binding: 5,
+                        visibility: ShaderStages::COMPUTE,
+                        ty: BindingType::Buffer {
+                            ty: BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                ];
+                if clustered_active {
+                    // binding 6: light_cluster_params (uniform copy from prepass)
+                    layout_entries.push(BindGroupLayoutEntry {
+                        binding: 6,
+                        visibility: ShaderStages::COMPUTE,
+                        ty: BindingType::Buffer {
+                            ty: BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    });
+                    // bindings 7/8: light_clusters / light_cluster_indices (storage)
+                    for binding in 7u32..=8 {
+                        layout_entries.push(BindGroupLayoutEntry {
+                            binding,
+                            visibility: ShaderStages::COMPUTE,
+                            ty: storage_read,
+                            count: None,
+                        });
+                    }
+                }
+                let Ok(bind_group_layout) =
+                    device.create_bind_group_layout(&BindGroupLayoutDescriptor {
+                        label: Some("volumetric_scatter_bgl"),
+                        entries: &layout_entries,
+                    })
+                else {
+                    return;
+                };
+
                 let mut bind_group_entries = vec![
                     BindGroupEntry {
                         binding: 0,

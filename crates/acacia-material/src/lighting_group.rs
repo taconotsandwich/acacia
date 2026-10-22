@@ -34,9 +34,9 @@ const SHADOW_TEXTURES: u32 = 4;
 const ENVIRONMENT_TEXTURES: u32 = 3;
 /// The graph buffers that hold the light clusters, in binding order.
 const CLUSTER_BUFFERS: [&str; 3] = [
-    "forward_plus_params",
-    "forward_plus_clusters",
-    "forward_plus_light_indices",
+    "light_cluster_params",
+    "light_clusters",
+    "light_cluster_indices",
 ];
 
 /// The bindings a pipeline's lighting group declares.

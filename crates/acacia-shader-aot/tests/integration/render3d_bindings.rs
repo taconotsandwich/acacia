@@ -27,6 +27,15 @@ fn deferred_and_forward_pbr_light_a_surface_alike() {
 }
 
 #[test]
+fn deferred_and_forward_pbr_shade_the_lights_their_cluster_lists() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut fixture = render3d::Fixture::new(&gpu);
+    render3d::shading::deferred_and_forward_pbr_shade_the_lights_their_cluster_lists(&mut fixture);
+}
+
+#[test]
 fn wgpu_device_renders_geometry() {
     let Some(gpu) = render3d::portable_gpu() else {
         return;

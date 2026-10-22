@@ -68,7 +68,7 @@ fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
 
     let view_dir = normalize(camera.camera_position - in.world_position);
     let color = shade_indirect(surface, view_dir)
-        + shade_direct(surface, in.world_position, view_dir);
+        + shade_direct(surface, in.clip_position.xy, in.world_position, view_dir);
 
     // Light and emissive (in nits) take the camera's exposure, as the
     // deferred lighting pass applies it.
@@ -122,7 +122,7 @@ fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     // shrinks by the transmitted fraction. Clearcoat/sheen/specular lobes
     // shade as usual.
     var color = shade_indirect(surface, view_dir)
-        + shade_direct(surface, in.world_position, view_dir);
+        + shade_direct(surface, in.clip_position.xy, in.world_position, view_dir);
 
     // Refract the view ray at the surface (KHR_materials_volume), march it
     // through `thickness` world units of the medium, and project the exit

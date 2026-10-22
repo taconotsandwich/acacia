@@ -1,11 +1,12 @@
 use super::*;
 use acacia_ecs::GlobalTransform3D;
+use acacia_render::feature::RenderingPath;
 use acacia_render::CurrentRenderCamera;
 use acacia_render3d::{Camera3D, Projection};
 
 #[test]
 fn config_is_sanitized() {
-    let feature = ForwardPlusLightingFeature::with_config(ForwardPlusConfig {
+    let feature = LightClustersFeature::with_config(LightClustersConfig {
         tile_size: 0,
         cluster_count_z: 0,
         max_lights_per_cluster: 0,
@@ -17,15 +18,23 @@ fn config_is_sanitized() {
 
 #[test]
 fn feature_metadata() {
-    let feature = ForwardPlusLightingFeature::new();
-    assert_eq!(feature.id(), "acacia::forward_plus_lighting");
+    let feature = LightClustersFeature::new();
+    assert_eq!(feature.id(), "acacia::light_clusters");
     assert_eq!(
         feature.requires(),
         vec![PipelineSlot::Buffer("light_buffer".into())]
     );
     assert!(feature
         .produces()
-        .contains(&PipelineSlot::Buffer("forward_plus_clusters".into())));
+        .contains(&PipelineSlot::Buffer("light_clusters".into())));
+    for path in [
+        RenderingPath::Forward,
+        RenderingPath::ForwardPlus,
+        RenderingPath::Deferred,
+    ] {
+        assert!(feature.rendering_paths().contains(path), "{path:?}");
+        assert!(feature.required_by().contains(path), "{path:?}");
+    }
 }
 
 #[test]
@@ -61,7 +70,7 @@ fn clusters_span_the_render_cameras_clip_planes() {
         culling_mask: u32::MAX,
     });
 
-    let params = ForwardPlusLightingFeature::new().cluster_params(64, 32, &world);
+    let params = LightClustersFeature::new().cluster_params(64, 32, &world);
 
     assert_eq!((params.near_plane, params.far_plane), (0.5, 5000.0));
     assert_eq!((params.tile_count_x, params.tile_count_y), (4, 2));
@@ -69,7 +78,7 @@ fn clusters_span_the_render_cameras_clip_planes() {
 
 #[test]
 fn build_creates_cluster_buffers() {
-    let feature = ForwardPlusLightingFeature::with_config(ForwardPlusConfig {
+    let feature = LightClustersFeature::with_config(LightClustersConfig {
         tile_size: 16,
         cluster_count_z: 8,
         max_lights_per_cluster: 32,
@@ -78,14 +87,14 @@ fn build_creates_cluster_buffers() {
     let world = World::new();
     feature.build(&mut graph, &world);
 
-    assert!(graph.try_set_output("forward_plus_params").is_ok());
-    assert!(graph.try_set_output("forward_plus_clusters").is_ok());
-    assert!(graph.try_set_output("forward_plus_light_indices").is_ok());
+    assert!(graph.try_set_output("light_cluster_params").is_ok());
+    assert!(graph.try_set_output("light_clusters").is_ok());
+    assert!(graph.try_set_output("light_cluster_indices").is_ok());
 }
 
 #[test]
-fn opaque_pass_keeps_forward_plus_pass_live_when_available() {
-    let feature = ForwardPlusLightingFeature::new();
+fn opaque_pass_keeps_the_light_clusters_pass_live() {
+    let feature = LightClustersFeature::new();
     let mut graph = RenderGraph::new(64, 64);
     let world = World::new();
     feature.build(&mut graph, &world);
@@ -95,16 +104,11 @@ fn opaque_pass_keeps_forward_plus_pass_live_when_available() {
     acacia_post::CompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 
-    let compiled = graph.compile().expect("forward plus graph should compile");
+    let compiled = graph.compile().expect("the clustered graph compiles");
     let names = acacia_render::debug::compiled_pass_names(&graph, &compiled);
     assert_eq!(
         names,
-        vec![
-            "forward_plus_lighting",
-            "unlit_forward",
-            "tonemap",
-            "composite"
-        ]
+        vec!["light_clusters", "unlit_forward", "tonemap", "composite"]
     );
 }
 
@@ -112,9 +116,9 @@ fn opaque_pass_keeps_forward_plus_pass_live_when_available() {
 #[cfg(feature = "shader-authoring")]
 fn cluster_shader_preprocesses() {
     let source = crate::shader_registry::compose(
-        &crate::shader_registry::FORWARD_PLUS_CLUSTER,
+        &crate::shader_registry::LIGHT_CLUSTERS,
         &std::collections::BTreeSet::new(),
     );
     assert!(source.contains("fn cs_main"));
-    assert!(source.contains("ForwardPlusCluster"));
+    assert!(source.contains("LightCluster"));
 }

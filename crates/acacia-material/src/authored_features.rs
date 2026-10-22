@@ -19,8 +19,8 @@ use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render3d::{indirect_draw_config_from_settings, IndirectDrawFeature};
 
 use crate::{
-    DecalFeature, DeferredLightingFeature, ForwardPlusConfig, ForwardPlusLightingFeature,
-    GBufferFeature, OpaqueUnlitFeature, ShadowFeature, SkyFeature, TransparentFeature,
+    DecalFeature, DeferredLightingFeature, GBufferFeature, LightClustersConfig,
+    LightClustersFeature, OpaqueUnlitFeature, ShadowFeature, SkyboxFeature, TransparentFeature,
 };
 
 /// Register every `acacia-rendering3d` catalog feature's constructor into `registry`.
@@ -28,9 +28,9 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     registry.register("acacia::shadow_csm", |_settings, _context| {
         Ok(Box::new(ShadowFeature))
     });
-    registry.register("acacia::forward_plus_lighting", |settings, _context| {
-        Ok(Box::new(ForwardPlusLightingFeature::with_config(
-            ForwardPlusConfig {
+    registry.register("acacia::light_clusters", |settings, _context| {
+        Ok(Box::new(LightClustersFeature::with_config(
+            LightClustersConfig {
                 tile_size: setting_u32_at_least(settings, "tile_size", 16, 1)?,
                 cluster_count_z: setting_u32_at_least(settings, "cluster_count_z", 24, 1)?,
                 max_lights_per_cluster: setting_u32_at_least(

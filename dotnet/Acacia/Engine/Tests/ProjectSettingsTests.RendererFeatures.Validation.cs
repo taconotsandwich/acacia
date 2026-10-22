@@ -212,7 +212,7 @@ public partial class ProjectSettingsTests
             new AcaciaShadowFeature(),
             new AcaciaOpaqueFeature(),
             new AcaciaTransparentFeature(),
-            new AcaciaForwardPlusLightingFeature(),
+            new AcaciaLightClustersFeature(),
             new AcaciaGBufferFeature(),
             new AcaciaDepthCopyFeature(),
             new AcaciaDecalFeature(),
@@ -244,7 +244,7 @@ public partial class ProjectSettingsTests
                 AcaciaRenderFeatureIds.ShadowCsm,
                 AcaciaRenderFeatureIds.OpaqueUnlit,
                 AcaciaRenderFeatureIds.Transparent,
-                AcaciaRenderFeatureIds.ForwardPlusLighting,
+                AcaciaRenderFeatureIds.LightClusters,
                 AcaciaRenderFeatureIds.GBuffer,
                 AcaciaRenderFeatureIds.DepthCopy,
                 AcaciaRenderFeatureIds.Decals,
@@ -270,7 +270,7 @@ public partial class ProjectSettingsTests
             ids);
 
         Assert.True(new AcaciaShadowFeature().IsNativeBacked);
-        Assert.True(new AcaciaForwardPlusLightingFeature().IsNativeBacked);
+        Assert.True(new AcaciaLightClustersFeature().IsNativeBacked);
         Assert.True(new AcaciaOpaqueFeature().IsNativeBacked);
         Assert.True(new AcaciaTransparentFeature().IsNativeBacked);
         Assert.True(new AcaciaGBufferFeature().IsNativeBacked);
@@ -318,7 +318,7 @@ public partial class ProjectSettingsTests
         var expected = new[]
         {
             AcaciaRenderFeatureIdValues.ShadowCsm,
-            AcaciaRenderFeatureIdValues.ForwardPlusLighting,
+            AcaciaRenderFeatureIdValues.LightClusters,
             AcaciaRenderFeatureIdValues.OpaqueUnlit,
             AcaciaRenderFeatureIdValues.Transparent,
             AcaciaRenderFeatureIdValues.GBuffer,

@@ -5,31 +5,22 @@ use acacia_shader::{ShaderError, ShaderLibrary};
 
 /// ECS resource holding forward lit render pipeline variants.
 ///
-/// Each (alpha-mode, forward-plus) combination compiles a baseline variant and
-/// an `LOD_CROSSFADE`-enabled variant. Per-draw selection chooses between them
-/// from the instance crossfade state.
+/// Each alpha mode compiles a baseline variant and an `LOD_CROSSFADE`-enabled
+/// variant. Per-draw selection chooses between them from the instance
+/// crossfade state.
 pub struct LitPipelineRes {
     pub opaque_pipeline: acacia_gpu::api::RenderPipeline,
     pub cutoff_pipeline: acacia_gpu::api::RenderPipeline,
     pub blend_pipeline: acacia_gpu::api::RenderPipeline,
-    pub forward_plus_opaque_pipeline: acacia_gpu::api::RenderPipeline,
-    pub forward_plus_cutoff_pipeline: acacia_gpu::api::RenderPipeline,
-    pub forward_plus_blend_pipeline: acacia_gpu::api::RenderPipeline,
     /// Crossfade-enabled variant of [`Self::opaque_pipeline`].
     pub opaque_pipeline_crossfade: acacia_gpu::api::RenderPipeline,
     /// Crossfade-enabled variant of [`Self::cutoff_pipeline`].
     pub cutoff_pipeline_crossfade: acacia_gpu::api::RenderPipeline,
     /// Crossfade-enabled variant of [`Self::blend_pipeline`].
     pub blend_pipeline_crossfade: acacia_gpu::api::RenderPipeline,
-    /// Crossfade-enabled variant of [`Self::forward_plus_opaque_pipeline`].
-    pub forward_plus_opaque_pipeline_crossfade: acacia_gpu::api::RenderPipeline,
-    /// Crossfade-enabled variant of [`Self::forward_plus_cutoff_pipeline`].
-    pub forward_plus_cutoff_pipeline_crossfade: acacia_gpu::api::RenderPipeline,
-    /// Crossfade-enabled variant of [`Self::forward_plus_blend_pipeline`].
-    pub forward_plus_blend_pipeline_crossfade: acacia_gpu::api::RenderPipeline,
     pub camera_bg_layout: BindGroupLayoutHandle,
-    /// Every lit pipeline binds the lights variant of the lighting group,
-    /// whose clusters only the Forward+ variants read.
+    /// Every lit pipeline binds the lights variant of the lighting group and
+    /// shades the lights its pixel's cluster lists.
     pub lighting: LightingLayouts,
     pub model_bg_layout: BindGroupLayoutHandle,
     pub material_bg_layout: BindGroupLayoutHandle,
@@ -42,8 +33,8 @@ pub struct LitPipelineRes {
     /// shader with `GPU_DRIVEN_INSTANCING` + `BINDLESS`; samples each instance's
     /// albedo + per-material params (base_color / tiling / offset / alpha_cutoff
     /// / shininess / has_texture) from a dedicated group-3 bindless array, and
-    /// runs Blinn-Phong over the group-1 light buffer EXACTLY as the legacy
-    /// (NON-Forward+) lit fragment does. Selected by the `OpaqueUnlitFeature`
+    /// runs Blinn-Phong over the group-1 light list EXACTLY as the legacy lit
+    /// fragment does. Selected by the `OpaqueUnlitFeature`
     /// lit sub-pass GPU-driven branch when a `LitGpuDrivenState` +
     /// `BindlessTextures` are present. `None` when the adapter lacks the bindless
     /// features, so the lit GPU-driven path is simply never taken there (the
@@ -124,15 +115,6 @@ impl LitPipelineRes {
             label: Some("lit_shader"),
             package: &shader_package,
         })?;
-        let mut forward_plus_defines = BTreeSet::new();
-        forward_plus_defines.insert("FORWARD_PLUS".to_string());
-        let forward_plus_package =
-            crate::shader_package::variant(shaders, "lit_forward", forward_plus_defines)?;
-        let forward_plus_shader_module =
-            gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-                label: Some("lit_forward_plus_shader"),
-                package: &forward_plus_package,
-            })?;
 
         let mut crossfade_defines = BTreeSet::new();
         crossfade_defines.insert("LOD_CROSSFADE".to_string());
@@ -142,17 +124,6 @@ impl LitPipelineRes {
             gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
                 label: Some("lit_shader_crossfade"),
                 package: &crossfade_package,
-            })?;
-
-        let mut forward_plus_crossfade_defines = BTreeSet::new();
-        forward_plus_crossfade_defines.insert("FORWARD_PLUS".to_string());
-        forward_plus_crossfade_defines.insert("LOD_CROSSFADE".to_string());
-        let forward_plus_crossfade_package =
-            crate::shader_package::variant(shaders, "lit_forward", forward_plus_crossfade_defines)?;
-        let forward_plus_crossfade_shader_module =
-            gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-                label: Some("lit_forward_plus_shader_crossfade"),
-                package: &forward_plus_crossfade_package,
             })?;
 
         let camera_layout = bind_groups.get_layout(layouts.camera_bg_layout).unwrap();
@@ -228,27 +199,6 @@ impl LitPipelineRes {
             Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
             false,
         )?;
-        let forward_plus_opaque_pipeline = make_pipeline(
-            "lit_forward_plus_opaque",
-            &forward_plus_shader_module,
-            &pipeline_layout,
-            None,
-            true,
-        )?;
-        let forward_plus_cutoff_pipeline = make_pipeline(
-            "lit_forward_plus_cutoff",
-            &forward_plus_shader_module,
-            &pipeline_layout,
-            None,
-            true,
-        )?;
-        let forward_plus_blend_pipeline = make_pipeline(
-            "lit_forward_plus_blend",
-            &forward_plus_shader_module,
-            &pipeline_layout,
-            Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
-            false,
-        )?;
 
         let opaque_pipeline_crossfade = make_pipeline(
             "lit_opaque_crossfade",
@@ -267,27 +217,6 @@ impl LitPipelineRes {
         let blend_pipeline_crossfade = make_pipeline(
             "lit_blend_crossfade",
             &crossfade_shader_module,
-            &pipeline_layout,
-            Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
-            false,
-        )?;
-        let forward_plus_opaque_pipeline_crossfade = make_pipeline(
-            "lit_forward_plus_opaque_crossfade",
-            &forward_plus_crossfade_shader_module,
-            &pipeline_layout,
-            None,
-            true,
-        )?;
-        let forward_plus_cutoff_pipeline_crossfade = make_pipeline(
-            "lit_forward_plus_cutoff_crossfade",
-            &forward_plus_crossfade_shader_module,
-            &pipeline_layout,
-            None,
-            true,
-        )?;
-        let forward_plus_blend_pipeline_crossfade = make_pipeline(
-            "lit_forward_plus_blend_crossfade",
-            &forward_plus_crossfade_shader_module,
             &pipeline_layout,
             Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
             false,
@@ -340,9 +269,8 @@ impl LitPipelineRes {
         ];
 
         // --- GPU-driven + BINDLESS lit pipeline (slice 5) ---
-        // The empty layout fills the GPU-driven lit pipeline's group-2 (model)
-        // and group-3 (forward-plus) slots, which the GPU_DRIVEN_INSTANCING +
-        // BINDLESS shader does not read. Groups 0/1/3/4/6 keep their indices.
+        // The instance layout fills the GPU-driven lit pipeline's group 2 in
+        // place of the model group, and the bindless textures group 3.
         let gpu_driven_instance_bgl =
             gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
                 label: Some("lit_instance_buffer_gpu_driven"),
@@ -435,15 +363,9 @@ impl LitPipelineRes {
             opaque_pipeline,
             cutoff_pipeline,
             blend_pipeline,
-            forward_plus_opaque_pipeline,
-            forward_plus_cutoff_pipeline,
-            forward_plus_blend_pipeline,
             opaque_pipeline_crossfade,
             cutoff_pipeline_crossfade,
             blend_pipeline_crossfade,
-            forward_plus_opaque_pipeline_crossfade,
-            forward_plus_cutoff_pipeline_crossfade,
-            forward_plus_blend_pipeline_crossfade,
             camera_bg_layout: layouts.camera_bg_layout,
             lighting: layouts.lighting,
             model_bg_layout: layouts.model_bg_layout,
@@ -469,39 +391,24 @@ impl LitPipelineRes {
     }
 
     pub fn pipeline_for(&self, alpha_mode: AlphaMode) -> &acacia_gpu::api::RenderPipeline {
-        self.pipeline_for_mode(alpha_mode, false)
+        self.pipeline_for_with_crossfade(alpha_mode, false)
     }
 
-    pub fn pipeline_for_mode(
+    /// Pick the pipeline matching the given `alpha_mode` and `crossfade`
+    /// flag. Pass `crossfade = true` to select the `LOD_CROSSFADE`-enabled
+    /// variant.
+    pub fn pipeline_for_with_crossfade(
         &self,
         alpha_mode: AlphaMode,
-        forward_plus: bool,
-    ) -> &acacia_gpu::api::RenderPipeline {
-        self.pipeline_for_mode_with_crossfade(alpha_mode, forward_plus, false)
-    }
-
-    /// Pick the pipeline matching the given `alpha_mode`, `forward_plus`, and
-    /// `crossfade` flags. Pass `crossfade = true` to select the
-    /// `LOD_CROSSFADE`-enabled variant.
-    pub fn pipeline_for_mode_with_crossfade(
-        &self,
-        alpha_mode: AlphaMode,
-        forward_plus: bool,
         crossfade: bool,
     ) -> &acacia_gpu::api::RenderPipeline {
-        match (alpha_mode, forward_plus, crossfade) {
-            (AlphaMode::Opaque, true, true) => &self.forward_plus_opaque_pipeline_crossfade,
-            (AlphaMode::Cutoff(_), true, true) => &self.forward_plus_cutoff_pipeline_crossfade,
-            (AlphaMode::Blend, true, true) => &self.forward_plus_blend_pipeline_crossfade,
-            (AlphaMode::Opaque, true, false) => &self.forward_plus_opaque_pipeline,
-            (AlphaMode::Cutoff(_), true, false) => &self.forward_plus_cutoff_pipeline,
-            (AlphaMode::Blend, true, false) => &self.forward_plus_blend_pipeline,
-            (AlphaMode::Opaque, false, true) => &self.opaque_pipeline_crossfade,
-            (AlphaMode::Cutoff(_), false, true) => &self.cutoff_pipeline_crossfade,
-            (AlphaMode::Blend, false, true) => &self.blend_pipeline_crossfade,
-            (AlphaMode::Opaque, false, false) => &self.opaque_pipeline,
-            (AlphaMode::Cutoff(_), false, false) => &self.cutoff_pipeline,
-            (AlphaMode::Blend, false, false) => &self.blend_pipeline,
+        match (alpha_mode, crossfade) {
+            (AlphaMode::Opaque, true) => &self.opaque_pipeline_crossfade,
+            (AlphaMode::Cutoff(_), true) => &self.cutoff_pipeline_crossfade,
+            (AlphaMode::Blend, true) => &self.blend_pipeline_crossfade,
+            (AlphaMode::Opaque, false) => &self.opaque_pipeline,
+            (AlphaMode::Cutoff(_), false) => &self.cutoff_pipeline,
+            (AlphaMode::Blend, false) => &self.blend_pipeline,
         }
     }
 }

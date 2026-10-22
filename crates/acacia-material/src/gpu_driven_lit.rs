@@ -24,10 +24,9 @@
 //!
 //! # Scope (this slice)
 //!
-//! * **NON-Forward+ only.** When the Forward+ lighting feature is active for a
-//!   frame the producer falls back to the pure legacy lit path (BINDLESS is
-//!   never combined with FORWARD_PLUS here). Detected by inspecting the
-//!   [`RenderPipeline`]'s features.
+//! * **Clustered or not.** The bindless pipeline reads the same lighting
+//!   group 1 as every lit pass, so it shades from the light clusters whenever
+//!   the frame builds them.
 //! * **Mutually exclusive with the GPU-driven unlit path per frame.** The unlit
 //!   and lit GPU-driven paths both flow through ONE [`GpuCullFeature`] and its
 //!   shared `instance_data` / `visible_instances` / `indirect_args` graph buffers
@@ -52,7 +51,6 @@ use acacia_gpu::{BufferStore, GpuDevice, StreamedBuffer, TextureStore};
 use acacia_mesh::VertexFormat;
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
-use acacia_render::RenderPipeline;
 use acacia_render3d::components::{MeshFilter3D, MeshRenderer3D};
 use acacia_render3d::gpu_cull::{GpuCullFeature, MultiBatchCull};
 use acacia_render3d::lod::LodIndex;
@@ -69,16 +67,11 @@ use crate::gpu_driven_unlit::{
 use crate::lit::LitMaterial;
 use crate::material::{AlphaMode, MaterialPipelineKind, MaterialStore};
 
-/// Stable id of the Forward+ lighting feature. The producer checks the
-/// [`RenderPipeline`] for an enabled feature with this id to decide whether the
-/// frame is Forward+ (in which case the lit GPU-driven path stays legacy).
-const FORWARD_PLUS_FEATURE_ID: &str = "acacia::forward_plus_lighting";
-
 /// Production toggle for routing the live lit forward pass through the
 /// GPU-driven batch path. The lit sibling of [`crate::GpuDrivenUnlitConfig`].
 /// Defaults to **on**: when present-and-enabled (or absent, treated as default
 /// off by the producer's explicit gate) the lit batch builder runs for eligible
-/// non-Forward+ draws; when disabled, the legacy per-entity lit loop runs
+/// draws; when disabled, the legacy per-entity lit loop runs
 /// unchanged.
 #[derive(Clone, Copy, Debug)]
 pub struct GpuDrivenLitConfig {
@@ -280,25 +273,10 @@ fn is_bindless_material_compatible(material: &LitMaterial) -> bool {
     material.albedo_runtime_texture.is_none()
 }
 
-/// True when the [`RenderPipeline`] has the Forward+ lighting feature enabled.
-/// On such frames the lit GPU-driven path stays legacy (this slice does not
-/// combine BINDLESS with FORWARD_PLUS).
-fn forward_plus_active(world: &World) -> bool {
-    world
-        .get_resource::<RenderPipeline>()
-        .map(|pipeline| {
-            pipeline
-                .feature_info()
-                .iter()
-                .any(|f| f.id == FORWARD_PLUS_FEATURE_ID && f.enabled)
-        })
-        .unwrap_or(false)
-}
-
 /// PreRender (exclusive) producer for the live GPU-driven LIT forward pass.
 ///
 /// Mirrors [`crate::gpu_driven_unlit::build_gpu_driven_unlit_batches`]. When
-/// [`GpuDrivenLitConfig`] is enabled, the frame is NOT Forward+, and the GPU-driven
+/// [`GpuDrivenLitConfig`] is enabled and the GPU-driven
 /// UNLIT path did NOT claim the cull this frame, this gathers the frame's
 /// *visible lit opaque/cutoff* draws, builds the batches via
 /// [`build_lit_batches`], and -- when at least one draw is eligible -- publishes
@@ -310,7 +288,6 @@ fn forward_plus_active(world: &World) -> bool {
 /// Falls back to the **pure legacy** lit path (clearing any stale GPU-driven lit
 /// resources and leaving `draw_lists.lit` intact) whenever:
 ///   * the config is absent or disabled, or
-///   * the frame is Forward+ (see [`forward_plus_active`]), or
 ///   * the GPU-driven unlit path already published [`UnlitGpuDrivenState`] this
 ///     frame (mutual exclusion over the shared cull buffers), or
 ///   * the adapter lacks the bindless features (the lit GPU-driven pipeline is
@@ -345,12 +322,6 @@ pub fn build_gpu_driven_lit_batches(world: &mut World) {
         .map(|g| g.supports_multi_draw_indirect())
         .unwrap_or(false);
     if !supports_indirect {
-        clear_gpu_driven_lit_resources(world);
-        return;
-    }
-
-    // Forward+ frames stay fully legacy (no BINDLESS+FORWARD_PLUS this slice).
-    if forward_plus_active(world) {
         clear_gpu_driven_lit_resources(world);
         return;
     }

@@ -121,7 +121,7 @@ public sealed class AcaciaTransparentFeature : AcaciaRendererFeatureAsset3D
     public override string DisplayName => "Transparent";
 }
 
-public sealed class AcaciaForwardPlusLightingFeature : AcaciaRendererFeatureAsset3D
+public sealed class AcaciaLightClustersFeature : AcaciaRendererFeatureAsset3D
 {
     [SerializeField]
     [Group("Clustering")]
@@ -142,8 +142,8 @@ public sealed class AcaciaForwardPlusLightingFeature : AcaciaRendererFeatureAsse
     public int ClusterCountZ { get => cluster_count_z; set => cluster_count_z = value; }
     public int MaxLightsPerCluster { get => max_lights_per_cluster; set => max_lights_per_cluster = value; }
 
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.ForwardPlusLighting;
-    public override string DisplayName => "Forward Plus Lighting";
+    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.LightClusters;
+    public override string DisplayName => "Light Clusters";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[]

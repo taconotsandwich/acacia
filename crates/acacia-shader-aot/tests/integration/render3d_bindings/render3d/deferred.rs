@@ -120,9 +120,13 @@ fn draw(fixture: &Fixture, pipeline: &api::RenderPipeline, groups: &[&api::BindG
     target.center(gpu)
 }
 
-/// The centre pixel the deferred pass, without shadow maps or environment,
-/// lights over the G-buffer `colors` with the fixture's lights.
-pub fn lit_pixel(fixture: &Fixture, colors: [[u8; 4]; 4]) -> [u8; 4] {
+/// The centre pixel the deferred pass lights over the G-buffer `colors`
+/// with the lighting `sources`.
+pub fn lit_pixel(
+    fixture: &Fixture,
+    colors: [[u8; 4]; 4],
+    sources: &LightingSources<'_>,
+) -> [u8; 4] {
     let inputs = gbuffer_inputs(fixture, colors);
     let depth = surface_depth(&fixture.gpu);
     let pipeline = &fixture.init.deferred_lighting_pipeline;
@@ -131,7 +135,7 @@ pub fn lit_pixel(fixture: &Fixture, colors: [[u8; 4]; 4]) -> [u8; 4] {
         &pipeline.pipeline,
         &[
             camera_group(fixture),
-            &fixture.lighting(pipeline.variant, &fixture.light_sources()),
+            &fixture.lighting(pipeline.variant, sources),
             &gbuffer_group(fixture, &inputs, &depth),
         ],
     )

@@ -52,7 +52,7 @@ public abstract partial class AcaciaRendererAsset {
         featureId.Value switch
         {
             AcaciaRenderFeatureIdValues.ShadowCsm => true,
-            AcaciaRenderFeatureIdValues.ForwardPlusLighting => true,
+            AcaciaRenderFeatureIdValues.LightClusters => true,
             AcaciaRenderFeatureIdValues.OpaqueUnlit => true,
             AcaciaRenderFeatureIdValues.Transparent => true,
             AcaciaRenderFeatureIdValues.GBuffer => true,
@@ -83,7 +83,7 @@ public abstract partial class AcaciaRendererAsset {
         featureId.Value switch
         {
             AcaciaRenderFeatureIdValues.ShadowCsm => true,
-            AcaciaRenderFeatureIdValues.ForwardPlusLighting => true,
+            AcaciaRenderFeatureIdValues.LightClusters => true,
             AcaciaRenderFeatureIdValues.OpaqueUnlit => true,
             AcaciaRenderFeatureIdValues.Transparent => true,
             AcaciaRenderFeatureIdValues.GBuffer => true,
@@ -124,7 +124,7 @@ public abstract partial class AcaciaRendererAsset {
             {
                 new PipelineSlot(PipelineSlotKind.Color, "emissive"),
             },
-            AcaciaRenderFeatureIdValues.ForwardPlusLighting => new[]
+            AcaciaRenderFeatureIdValues.LightClusters => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Buffer, "light_buffer"),
             },
@@ -236,11 +236,11 @@ public abstract partial class AcaciaRendererAsset {
             {
                 new PipelineSlot(PipelineSlotKind.Color, "hdr"),
             },
-            AcaciaRenderFeatureIdValues.ForwardPlusLighting => new[]
+            AcaciaRenderFeatureIdValues.LightClusters => new[]
             {
-                new PipelineSlot(PipelineSlotKind.Buffer, "forward_plus_params"),
-                new PipelineSlot(PipelineSlotKind.Buffer, "forward_plus_clusters"),
-                new PipelineSlot(PipelineSlotKind.Buffer, "forward_plus_light_indices"),
+                new PipelineSlot(PipelineSlotKind.Buffer, "light_cluster_params"),
+                new PipelineSlot(PipelineSlotKind.Buffer, "light_clusters"),
+                new PipelineSlot(PipelineSlotKind.Buffer, "light_cluster_indices"),
             },
             AcaciaRenderFeatureIdValues.GBuffer => new[]
             {

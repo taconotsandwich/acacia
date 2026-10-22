@@ -1,8 +1,8 @@
 // pbr/shading/direct.wgsl - Light from the scene's lights on a PBR surface,
-// shared by the deferred lighting pass, forward PBR and forward terrain. The
-// root declares GpuLight3D and `light_buffer` at its own bindings, and a
-// HAS_SHADOWS variant also `camera`.
+// shared by the deferred lighting pass and forward PBR. The root declares
+// `camera`; the lights and their clusters are lighting group 1.
 #import "../brdf.wgsl"
+#import "../../light/clusters.wgsl"
 #import "surface.wgsl"
 #import "shadows.wgsl"
 
@@ -159,19 +159,21 @@ fn shade_light(
     return base * (1.0 - fcc) + coat;
 }
 
-// Radiance every light in `light_buffer` reflects off `surface` at
-// `world_pos` toward `view_dir`.
-fn shade_direct(surface: PbrSurface, world_pos: vec3<f32>, view_dir: vec3<f32>) -> vec3<f32> {
-    // View-space depth picks the directional shadow cascade; variants
-    // without shadow maps have no cascade to pick.
-#ifdef HAS_SHADOWS
+// Radiance the lights reaching the pixel at `frag_xy` (framebuffer pixels)
+// reflect off `surface` at `world_pos` toward `view_dir`.
+fn shade_direct(
+    surface: PbrSurface,
+    frag_xy: vec2<f32>,
+    world_pos: vec3<f32>,
+    view_dir: vec3<f32>,
+) -> vec3<f32> {
+    // View-space depth picks the light cluster and the shadow cascade.
     let view_depth = -(camera.view * vec4<f32>(world_pos, 1.0)).z;
-#else
-    let view_depth = 0.0;
-#endif
+    let list = light_list(frag_xy, view_depth);
     var radiance = vec3<f32>(0.0);
-    for (var i = 0u; i < light_buffer.count; i = i + 1u) {
-        radiance = radiance + shade_light(surface, light_buffer.lights[i], world_pos, view_depth, view_dir);
+    for (var i = 0u; i < list.count; i = i + 1u) {
+        let light = light_buffer.lights[light_list_light(list, i)];
+        radiance = radiance + shade_light(surface, light, world_pos, view_depth, view_dir);
     }
     return radiance;
 }

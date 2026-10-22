@@ -303,7 +303,8 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
             .ToList();
 
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.ShadowCsm, AcaciaRenderFeatureIds.OpaqueUnlit, diagnostics);
-        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.ForwardPlusLighting, AcaciaRenderFeatureIds.OpaqueUnlit, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.LightClusters, AcaciaRenderFeatureIds.OpaqueUnlit, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.LightClusters, AcaciaRenderFeatureIds.DeferredLighting, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.ShadowCsm, AcaciaRenderFeatureIds.GBuffer, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.GBuffer, AcaciaRenderFeatureIds.DepthCopy, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.DepthCopy, AcaciaRenderFeatureIds.Decals, diagnostics);

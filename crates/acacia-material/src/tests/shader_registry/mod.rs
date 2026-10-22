@@ -97,11 +97,7 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
         define_sets_of(&LIT_FORWARD),
         as_sets(&[
             &[],
-            &["FORWARD_PLUS"],
             &["LOD_CROSSFADE"],
-            &["FORWARD_PLUS", "LOD_CROSSFADE"],
-            &["STORAGE_INSTANCES"],
-            &["FORWARD_PLUS", "STORAGE_INSTANCES"],
             &["BINDLESS", "GPU_DRIVEN_INSTANCING"],
         ])
     );

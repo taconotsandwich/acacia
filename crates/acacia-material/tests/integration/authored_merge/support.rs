@@ -46,13 +46,14 @@ pub(super) fn config_from_toml(source: &str) -> PipelineConfig {
 
 /// Build a realistic plugin-assembled deferred baseline, including a plugin-only
 /// feature (`acacia::lit_gpu_cull`) no constructor knows, to prove the merge
-/// preserves it untouched. Mirrors the runtime order: shadow, gbuffer,
-/// deferred_lighting, <plugin-only cull>, opaque, skybox, tonemap, ui_overlay,
-/// composite.
+/// preserves it untouched. Mirrors the runtime order: shadow, light clusters,
+/// gbuffer, deferred_lighting, <plugin-only cull>, opaque, skybox, tonemap,
+/// ui_overlay, composite.
 fn baseline_deferred_pipeline(registry: &RenderFeatureConstructorRegistry) -> RenderPipeline {
     let mut pipeline = RenderPipeline::new();
     for id in [
         "acacia::shadow_csm",
+        "acacia::light_clusters",
         "acacia::gbuffer",
         "acacia::deferred_lighting",
     ] {

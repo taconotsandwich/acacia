@@ -42,7 +42,7 @@ public sealed class AcaciaRendererAsset3D : AcaciaRendererAsset
             },
             AcaciaRendererPath.ForwardPlus => new[]
             {
-                AcaciaRenderFeatureIds.ForwardPlusLighting,
+                AcaciaRenderFeatureIds.LightClusters,
                 AcaciaRenderFeatureIds.OpaqueUnlit,
                 AcaciaRenderFeatureIds.Tonemap,
                 AcaciaRenderFeatureIds.Composite,
@@ -106,16 +106,13 @@ public sealed class AcaciaRendererAsset3D : AcaciaRendererAsset
                 ("filter_radius", 1),
                 ("cascade_split_lambda", 0.5f),
                 ("quality", 1)));
-        if (renderingPath == AcaciaRendererPath.ForwardPlus)
-        {
-            AddDefaultFeature(
-                features,
-                AcaciaRenderFeatureIdValues.ForwardPlusLighting,
-                FeatureSettings(
-                    ("tile_size", 16),
-                    ("cluster_count_z", 24),
-                    ("max_lights_per_cluster", 64)));
-        }
+        AddDefaultFeature(
+            features,
+            AcaciaRenderFeatureIdValues.LightClusters,
+            FeatureSettings(
+                ("tile_size", 16),
+                ("cluster_count_z", 24),
+                ("max_lights_per_cluster", 64)));
         if (renderingPath == AcaciaRendererPath.Deferred)
         {
             AddDefaultFeature(features, AcaciaRenderFeatureIdValues.GBuffer);

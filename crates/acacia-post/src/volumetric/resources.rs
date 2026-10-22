@@ -71,6 +71,6 @@ impl VolumetricShaderPackages {
     }
 }
 
-/// Byte size of the WGSL `ForwardPlusParams` struct (12 * u32 = 48 bytes),
-/// matching `ForwardPlusParamsGpu` in `acacia-material::forward_plus`.
-const FORWARD_PLUS_PARAMS_BYTES: u64 = 48;
+/// Byte size of the light cluster params (12 * u32 = 48 bytes), matching
+/// `LightClusterParamsGpu` in `acacia-material::light_clusters`.
+const LIGHT_CLUSTER_PARAMS_BYTES: u64 = 48;

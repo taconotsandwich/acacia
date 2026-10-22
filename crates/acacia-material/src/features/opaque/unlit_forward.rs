@@ -328,9 +328,8 @@ impl OpaqueUnlitFeature {
                         // its own albedo + per-material params, incl. shininess,
                         // from the group-3 bindless array), then fall through to
                         // the legacy lit loop below for the ineligible leftovers,
-                        // in the SAME render pass. Active only NON-Forward+ (the
-                        // producer keeps Forward+ frames fully legacy) and only
-                        // when the bindless lit pipeline compiled + the cull
+                        // in the SAME render pass. Active only when the
+                        // bindless lit pipeline compiled + the cull
                         // buffers resolve. Absent the state, this whole block is
                         // skipped and the legacy lit loop draws every lit command.
                         let lit_state =
@@ -418,25 +417,12 @@ impl OpaqueUnlitFeature {
                         current_pipeline = None;
                         pass.set_bind_group(0, camera_bg, &[]);
                         pass.set_bind_group(1, light_bg, &[]);
-                        let use_forward_plus = lighting.clusters();
                         for cmd in &draw_lists.lit {
                             if cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
                                 continue;
                             }
-                            let target_pipeline = if cmd.instances.is_some() {
-                                let Some(pipeline) = lit_pipeline
-                                    .static_pipeline_for(cmd.alpha_mode, use_forward_plus)
-                                else {
-                                    continue;
-                                };
-                                pipeline
-                            } else {
-                                lit_pipeline.pipeline_for_mode_with_crossfade(
-                                    cmd.alpha_mode,
-                                    use_forward_plus,
-                                    cmd.crossfade,
-                                )
-                            };
+                            let target_pipeline = lit_pipeline
+                                .pipeline_for_with_crossfade(cmd.alpha_mode, cmd.crossfade);
                             let target_ptr =
                                 target_pipeline as *const acacia_gpu::api::RenderPipeline;
                             let need_switch = current_pipeline

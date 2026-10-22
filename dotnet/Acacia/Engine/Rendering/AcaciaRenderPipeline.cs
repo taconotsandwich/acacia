@@ -99,7 +99,7 @@ internal static class AcaciaRenderFeatureIdValues
     internal const string ShadowCsm = "acacia::shadow_csm";
     internal const string OpaqueUnlit = "acacia::opaque_unlit";
     internal const string Transparent = "acacia::transparent";
-    internal const string ForwardPlusLighting = "acacia::forward_plus_lighting";
+    internal const string LightClusters = "acacia::light_clusters";
     internal const string GBuffer = "acacia::gbuffer";
     internal const string DepthCopy = "acacia::depth_copy";
     internal const string Decals = "acacia::decals";
@@ -129,7 +129,7 @@ public static class AcaciaRenderFeatureIds
     public static AcaciaRenderFeatureId ShadowCsm { get; } = new(AcaciaRenderFeatureIdValues.ShadowCsm);
     public static AcaciaRenderFeatureId OpaqueUnlit { get; } = new(AcaciaRenderFeatureIdValues.OpaqueUnlit);
     public static AcaciaRenderFeatureId Transparent { get; } = new(AcaciaRenderFeatureIdValues.Transparent);
-    public static AcaciaRenderFeatureId ForwardPlusLighting { get; } = new(AcaciaRenderFeatureIdValues.ForwardPlusLighting);
+    public static AcaciaRenderFeatureId LightClusters { get; } = new(AcaciaRenderFeatureIdValues.LightClusters);
     public static AcaciaRenderFeatureId GBuffer { get; } = new(AcaciaRenderFeatureIdValues.GBuffer);
     public static AcaciaRenderFeatureId DepthCopy { get; } = new(AcaciaRenderFeatureIdValues.DepthCopy);
     public static AcaciaRenderFeatureId Decals { get; } = new(AcaciaRenderFeatureIdValues.Decals);

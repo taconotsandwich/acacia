@@ -71,10 +71,9 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     ambient = ambient * ao;
 #endif
 
-    // `hdr` holds cd/m² × pre_exposure: direct and probe light take the
-    // camera's exposure here, while the G-buffer already holds emissive in
-    // nits × pre_exposure.
-    let direct = shade_direct(surface, world_pos, view_dir);
+    // Direct light is luminance, while probe irradiance must remain exposure-sensitive
+    // until environments declare a unit; only authored emissive is display-referred.
+    let direct = shade_direct(surface, in.position.xy, world_pos, view_dir);
     var color = ambient + direct + surface.emissive * camera.inv_exposure;
 
 #ifdef HAS_VOLUMETRICS

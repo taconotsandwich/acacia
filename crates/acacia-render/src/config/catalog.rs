@@ -69,8 +69,8 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
         true,
     ),
     descriptor(
-        "AcaciaForwardPlusLightingFeature",
-        "acacia::forward_plus_lighting",
+        "AcaciaLightClustersFeature",
+        "acacia::light_clusters",
         RENDERER_3D,
         PKG_RENDER3D,
         true,
@@ -266,7 +266,7 @@ pub(crate) fn normalize_feature_settings(
             insert_f32_range(&mut settings, source, "cascade_split_lambda", 0.5, 0.0, 1.0)?;
             insert_enum(&mut settings, source, "quality", 1, &[0, 1, 2, 3])?;
         }
-        "AcaciaForwardPlusLightingFeature" => {
+        "AcaciaLightClustersFeature" => {
             insert_u32(&mut settings, source, "tile_size", 16, 1, u32::MAX)?;
             insert_u32(&mut settings, source, "cluster_count_z", 24, 1, u32::MAX)?;
             insert_u32(
@@ -342,9 +342,7 @@ fn allowed_fields(authored_type: &str) -> &'static [&'static str] {
             "cascade_split_lambda",
             "quality",
         ],
-        "AcaciaForwardPlusLightingFeature" => {
-            &["tile_size", "cluster_count_z", "max_lights_per_cluster"]
-        }
+        "AcaciaLightClustersFeature" => &["tile_size", "cluster_count_z", "max_lights_per_cluster"],
         "AcaciaSsaoFeature" => &["radius", "bias", "sample_count"],
         "AcaciaDepthOfFieldFeature" => &["max_blur_radius"],
         "AcaciaBloomFeature" => &["threshold", "intensity", "scatter", "max_iterations"],

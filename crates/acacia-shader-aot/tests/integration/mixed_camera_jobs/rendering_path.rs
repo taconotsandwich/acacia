@@ -71,7 +71,7 @@ const FORWARD: Extra = Extra {
 
 const FORWARD_PLUS: Extra = Extra {
     registries: &[],
-    setup: |app| author(app, 1, &["acacia::forward_plus_lighting"]),
+    setup: |app| author(app, 1, &["acacia::light_clusters"]),
 };
 
 /// The screen-space and decal features the plugins add.

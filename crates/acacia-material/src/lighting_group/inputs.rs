@@ -49,11 +49,6 @@ impl LightingInputs {
         }
     }
 
-    /// Whether the frame clusters its lights.
-    pub fn clusters(&self) -> bool {
-        self.clusters
-    }
-
     /// The lighting group of `variant` for this frame, binding the lights,
     /// the inputs read and the scene's environment.
     pub fn bind(

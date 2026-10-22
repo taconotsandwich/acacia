@@ -4,10 +4,11 @@ const WORLD_SPRITES: &str = "acacia::world_sprites";
 /// A 3D pipeline in the order the material and 2D render plugins register
 /// it, the passes a config cannot name between the builtin ones
 /// `BUILTIN_RENDERER` names. The 2D render plugin inserts the world sprites
-/// at their canonical rank, before the exposure meter.
+/// at their canonical rank, before the tone map.
 const PLUGIN_BASELINE: [&str; 17] = [
     "acacia::skinned_mesh_deform",
     "acacia::shadow_csm",
+    "acacia::light_clusters",
     "acacia::gbuffer",
     "acacia::deferred_lighting",
     "acacia::unlit_gpu_cull",
@@ -31,6 +32,10 @@ rendering_path = 2
 
 [[features]]
 id = "acacia::shadow_csm"
+enabled = true
+
+[[features]]
+id = "acacia::light_clusters"
 enabled = true
 
 [[features]]

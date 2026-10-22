@@ -22,7 +22,7 @@ pub(super) fn is_native_feature(id: &str) -> bool {
     matches!(
         id,
         "acacia::shadow_csm"
-            | "acacia::forward_plus_lighting"
+            | "acacia::light_clusters"
             | "acacia::opaque_unlit"
             | "acacia::transparent"
             | "acacia::gbuffer"

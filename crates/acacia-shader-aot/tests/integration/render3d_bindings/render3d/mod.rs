@@ -8,6 +8,7 @@ use acacia_material::{
 use acacia_render::RenderTargetSettings;
 use acacia_shader_aot::{build_shader_library, ShaderBackend};
 
+mod clusters;
 mod culling;
 mod deferred;
 mod frame;
@@ -200,7 +201,7 @@ pub fn qualify(gpu: &GpuDevice) {
     let mut fixture = Fixture::new(gpu);
     frame::camera_clear_reaches_the_frame_target(&fixture);
     geometry::growth_rebinds_draws_and_retains_encoded_resources(&mut fixture);
-    scene::forward_plus_and_transmission_use_the_scene_group(&mut fixture);
+    scene::clustered_lit_and_transmission_use_the_scene_group(&mut fixture);
     deferred::optional_lighting_groups_render(&fixture);
     sky::visible_and_ibl_rotation_agree(&fixture);
     culling::culled_instances_draw_through_the_compact_group(fixture);

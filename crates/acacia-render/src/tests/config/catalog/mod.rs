@@ -9,10 +9,7 @@ use super::*;
 /// Adding a native feature means updating both sides; whichever drifts fails.
 const CANONICAL: &[(&str, &str)] = &[
     ("AcaciaShadowFeature", "acacia::shadow_csm"),
-    (
-        "AcaciaForwardPlusLightingFeature",
-        "acacia::forward_plus_lighting",
-    ),
+    ("AcaciaLightClustersFeature", "acacia::light_clusters"),
     ("AcaciaGBufferFeature", "acacia::gbuffer"),
     ("AcaciaDepthCopyFeature", "acacia::depth_copy"),
     ("AcaciaDecalFeature", "acacia::decals"),

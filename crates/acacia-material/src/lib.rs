@@ -7,13 +7,13 @@ pub mod decal_feature;
 pub mod diffusion_profile;
 pub mod draw;
 pub mod features;
-pub mod forward_plus;
 pub mod gpu_driven_lit;
 pub mod gpu_driven_unlit;
 pub mod gpu_init;
 pub mod ibl_build;
 pub mod instance_gpu_buffer;
 pub mod light_buffer;
+pub mod light_clusters;
 pub mod lighting_group;
 pub mod lit;
 pub mod lit_plugin;
@@ -56,9 +56,6 @@ pub use draw::{
     MaterialPassBindGroups, ModelBindGroupStore, MultiBatchDraw,
 };
 pub use features::{OpaqueUnlitFeature, TransparentFeature};
-pub use forward_plus::{
-    ForwardPlusClusterGpu, ForwardPlusConfig, ForwardPlusLightingFeature, ForwardPlusParamsGpu,
-};
 pub use gpu_driven_lit::{
     build_gpu_driven_lit_batches, build_lit_batches, GpuDrivenLitConfig, LitBatches,
     LitGpuCullFeature, LitGpuDrivenDraw, LitGpuDrivenState,
@@ -73,6 +70,9 @@ pub use instance_gpu_buffer::{
     prepare_instance_buffer, InstanceGpuBuffer, DEFAULT_INSTANCE_CAPACITY, INSTANCE_DATA_SIZE,
 };
 pub use light_buffer::{GpuLight3D, LightBuffer3D, MAX_LIGHTS_3D};
+pub use light_clusters::{
+    LightClusterGpu, LightClusterParamsGpu, LightClustersConfig, LightClustersFeature,
+};
 pub use lighting_group::{
     Environment, LightingGroup, LightingInputs, LightingLayouts, LightingSources, LightingVariant,
     ShadowMaps,

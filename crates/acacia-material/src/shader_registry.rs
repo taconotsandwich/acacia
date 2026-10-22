@@ -9,9 +9,8 @@
 //! [`SHADER_VARIANT_SETS`].
 //!
 //! The define sets mirror the pipeline call sites:
-//! - `lit/pipeline.rs` (`LitPipelineRes::new`): baseline, `FORWARD_PLUS`,
-//!   `LOD_CROSSFADE`, `FORWARD_PLUS`+`LOD_CROSSFADE`, and the slice-5
-//!   `GPU_DRIVEN_INSTANCING`+`BINDLESS` pipeline.
+//! - `lit/pipeline.rs` (`LitPipelineRes::new`): baseline, `LOD_CROSSFADE`,
+//!   and the slice-5 `GPU_DRIVEN_INSTANCING`+`BINDLESS` pipeline.
 //! - `unlit/pipeline.rs` (`UnlitPipelineRes::new`): baseline,
 //!   `GPU_DRIVEN_INSTANCING`, `GPU_DRIVEN_INSTANCING`+`BINDLESS`.
 //! - `pbr/pipeline.rs` (`PbrPipelineRes::new`): baseline, `LOD_CROSSFADE`,
@@ -57,15 +56,12 @@ pub const LIT_FORWARD: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/noise.wgsl"),
         include_pair!("shaders/common/lod_dither.wgsl"),
         include_pair!("shaders/light/types.wgsl"),
-        include_pair!("shaders/light/data.wgsl"),
+        include_pair!("shaders/light/clusters.wgsl"),
+        include_pair!("shaders/light/cluster_types.wgsl"),
     ],
     define_sets: &[
         &[],
-        &["FORWARD_PLUS"],
         &["LOD_CROSSFADE"],
-        &["FORWARD_PLUS", "LOD_CROSSFADE"],
-        &["STORAGE_INSTANCES"],
-        &["FORWARD_PLUS", "STORAGE_INSTANCES"],
         &["GPU_DRIVEN_INSTANCING", "BINDLESS"],
     ],
 };
@@ -111,7 +107,8 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/pbr/shading/direct.wgsl"),
         include_pair!("shaders/pbr/shading/indirect.wgsl"),
         include_pair!("shaders/light/types.wgsl"),
-        include_pair!("shaders/light/data.wgsl"),
+        include_pair!("shaders/light/clusters.wgsl"),
+        include_pair!("shaders/light/cluster_types.wgsl"),
     ],
     define_sets: &[
         &[],
@@ -133,6 +130,8 @@ pub const PBR_DEFERRED_LIGHTING: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/math.wgsl"),
         include_pair!("shaders/common/uniforms.wgsl"),
         include_pair!("shaders/light/types.wgsl"),
+        include_pair!("shaders/light/clusters.wgsl"),
+        include_pair!("shaders/light/cluster_types.wgsl"),
         include_pair!("shaders/pbr/brdf.wgsl"),
         include_pair!("shaders/pbr/lighting_shadows.wgsl"),
         include_pair!("shaders/pbr/shading/surface.wgsl"),
@@ -162,16 +161,16 @@ pub const STYLIZED_FORWARD: ShaderVariantSet = ShaderVariantSet {
     define_sets: &[&[], &["LOD_CROSSFADE"]],
 };
 
-/// Forward+ light-clustering compute shader (`forward_plus.rs`).
-pub const FORWARD_PLUS_CLUSTER: ShaderVariantSet = ShaderVariantSet {
-    name: "forward_plus_cluster",
-    root_path: "shaders/light/forward_plus_cluster.wgsl",
-    root_source: embedded!("shaders/light/forward_plus_cluster.wgsl"),
+/// The light clustering compute shader (`light_clusters.rs`).
+pub const LIGHT_CLUSTERS: ShaderVariantSet = ShaderVariantSet {
+    name: "light_clusters",
+    root_path: "shaders/light/build_clusters.wgsl",
+    root_source: embedded!("shaders/light/build_clusters.wgsl"),
     includes: &[
         include_pair!("shaders/common/uniforms.wgsl"),
         include_pair!("shaders/public/render/camera.wgsl"),
         include_pair!("shaders/light/types.wgsl"),
-        include_pair!("shaders/light/data.wgsl"),
+        include_pair!("shaders/light/cluster_types.wgsl"),
     ],
     define_sets: &[&[]],
 };
@@ -258,7 +257,7 @@ pub const RENDER3D_VARIANT_SETS: &[ShaderVariantSet] = &[
     PBR_GBUFFER,
     PBR_DEFERRED_LIGHTING,
     STYLIZED_FORWARD,
-    FORWARD_PLUS_CLUSTER,
+    LIGHT_CLUSTERS,
     SCENE_COLOR,
     SKYBOX,
     SHADOW_DEPTH,
@@ -275,7 +274,7 @@ pub const SHADER_VARIANT_SETS: &[ShaderVariantSet] = &[
     PBR_GBUFFER,
     PBR_DEFERRED_LIGHTING,
     STYLIZED_FORWARD,
-    FORWARD_PLUS_CLUSTER,
+    LIGHT_CLUSTERS,
     SCENE_COLOR,
     SKYBOX,
     SHADOW_DEPTH,

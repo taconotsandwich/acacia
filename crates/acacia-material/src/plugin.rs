@@ -27,6 +27,7 @@ use crate::gpu_driven_unlit::{
     build_gpu_driven_unlit_batches, GpuDrivenUnlitConfig, UnlitGpuCullFeature,
 };
 use crate::instance_gpu_buffer::prepare_instance_buffer;
+use crate::light_clusters::LightClustersFeature;
 use crate::loader::{
     MaterialInstanceLoader, MaterialLoader, MaterialShaderLoader, PbrMaterialLoader,
     StylizedMaterialLoader,
@@ -119,6 +120,8 @@ impl Plugin for UnlitPlugin {
         let pipeline = app.world.resource_mut::<RenderPipeline>();
         pipeline.add_feature(Box::new(SkinnedMeshDeformFeature));
         pipeline.add_feature(Box::new(ShadowFeature));
+        // Every lit pass after it shades the lights its pixel's cluster lists.
+        pipeline.add_feature(Box::new(LightClustersFeature::new()));
         pipeline.add_feature(Box::new(GBufferFeature));
         pipeline.add_feature(Box::new(DeferredLightingFeature));
         // Frustum-only multi-batch GPU cull for the unlit forward pass. Adds the

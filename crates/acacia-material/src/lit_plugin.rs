@@ -33,8 +33,8 @@ impl Plugin for LitPlugin {
             .configure_set_order(Phase::PreRender, "PrepareShadows", "PrepareLights");
 
         // GPU-driven lit toggle (default on). Standing in for a render-wide
-        // config flag, like `GpuDrivenUnlitConfig`. When enabled (and the frame
-        // is not Forward+ and the unlit GPU-driven path did not claim the cull),
+        // config flag, like `GpuDrivenUnlitConfig`. When enabled (and the unlit
+        // GPU-driven path did not claim the cull),
         // the producer routes eligible visible lit opaque/cutoff draws through
         // the GPU-driven batch path; otherwise the legacy lit loop runs
         // byte-identically.

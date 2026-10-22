@@ -64,9 +64,9 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
                 defaulted("quality", FieldType::I32, toml::Value::Integer(1)),
             ],
         )),
-        "AcaciaForwardPlusLightingFeature" => Some(feature_schema(
+        "AcaciaLightClustersFeature" => Some(feature_schema(
             type_header,
-            "AcaciaForwardPlusLightingFeature",
+            "AcaciaLightClustersFeature",
             vec![
                 defaulted("tile_size", FieldType::I32, toml::Value::Integer(16)),
                 defaulted("cluster_count_z", FieldType::I32, toml::Value::Integer(24)),
