@@ -43,6 +43,9 @@ typedef struct acacia_collider_props2_d acacia_collider_props2_d;
 typedef struct acacia_circle_collider2_d acacia_circle_collider2_d;
 typedef struct acacia_box_collider2_d acacia_box_collider2_d;
 typedef struct acacia_capsule_collider2_d acacia_capsule_collider2_d;
+typedef struct acacia_ffi_atmosphere acacia_ffi_atmosphere;
+typedef struct acacia_ffi_sky_cubemap acacia_ffi_sky_cubemap;
+typedef struct acacia_ffi_volumetric_clouds acacia_ffi_volumetric_clouds;
 typedef struct acacia_action_event acacia_action_event;
 typedef struct acacia_intent_entry acacia_intent_entry;
 typedef struct acacia_control_value acacia_control_value;
@@ -887,6 +890,18 @@ struct acacia_collider_props2_d {
 
 struct acacia_box_collider2_d {
     acacia_vec2 half_extents;
+};
+
+struct acacia_ffi_volumetric_clouds {
+    float bottom_altitude;
+    float thickness;
+    float coverage;
+    float cloud_type;
+    float extinction;
+    float scattering_albedo;
+    acacia_vec2 wind;
+    acacia_asset_ref_t weather_map;
+    uint32_t cast_shadows;
 };
 
 struct acacia_raycast_hit2_d_ffi {
