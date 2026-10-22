@@ -11,12 +11,12 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::Entity;
 use acacia_ecs::transform3d::GlobalTransform3D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Resource, With};
-use acacia_loader::{AssetServer, Handle, HandleState};
-use acacia_mesh::{BoundingBox, Mesh};
+use acacia_loader::{AssetServer, HandleState};
+use acacia_mesh::BoundingBox;
 use acacia_render3d::{
     InstanceData, InstanceRange, MaterialId, StaticInstanceBatch, StaticInstanceBatches,
     StaticInstanceOwner,
@@ -25,6 +25,7 @@ use bytemuck::Zeroable;
 use glam::{Affine3A, IVec3, Mat4, Vec3};
 
 use super::cells::{chunk_cell, Chunk3D};
+use super::meshes::{loaded_tileset, mesh_handle, transformed_box};
 use super::tilemap::Tilemap3D;
 use super::tileset::Tileset3D;
 
@@ -160,7 +161,7 @@ fn update_tilemap(
         return;
     };
     let server = world.get_resource::<AssetServer>();
-    let Some(tileset) = loaded(server.as_deref(), tilemap.tileset()) else {
+    let Some(tileset) = loaded_tileset(server.as_deref(), tilemap.tileset()) else {
         return;
     };
     let transform = world
@@ -276,7 +277,7 @@ fn build_chunk(
             .tile(tile_id)
             .expect("grouped tiles exist");
         let part = &tile.parts[index];
-        let mesh_handle = mesh(server, part.mesh);
+        let mesh_handle = mesh_handle(server, part.mesh);
         let Some(mesh) = mesh_handle.get() else {
             if matches!(
                 mesh_handle.state(),
@@ -289,7 +290,11 @@ fn build_chunk(
         let first = instances.len() as u32;
         let mut bounds: Option<(Vec3, Vec3)> = None;
         for transform in transforms {
-            let (min, max) = world_bounds(&mesh.bounds, transform);
+            let (min, max) = transformed_box(
+                Vec3::from_array(mesh.bounds.min),
+                Vec3::from_array(mesh.bounds.max),
+                transform,
+            );
             bounds = Some(bounds.map_or((min, max), |(lo, hi)| (lo.min(min), hi.max(max))));
             let center = (min + max) * 0.5;
             instances.push(InstanceData {
@@ -316,38 +321,4 @@ fn build_chunk(
         });
     }
     Some((instances, batches))
-}
-
-/// The world box around `bounds` under `transform`.
-fn world_bounds(bounds: &BoundingBox, transform: Affine3A) -> (Vec3, Vec3) {
-    let min = Vec3::from_array(bounds.min);
-    let max = Vec3::from_array(bounds.max);
-    let center = transform.transform_point3((min + max) * 0.5);
-    let half = (max - min) * 0.5;
-    let matrix = transform.matrix3;
-    let extent = Vec3::new(
-        matrix.row(0).abs().dot(half.into()),
-        matrix.row(1).abs().dot(half.into()),
-        matrix.row(2).abs().dot(half.into()),
-    );
-    (center - extent, center + extent)
-}
-
-fn loaded(server: Option<&AssetServer>, handle: &Handle<Tileset3D>) -> Option<Arc<Tileset3D>> {
-    if let Some(tileset) = handle.get() {
-        return Some(tileset);
-    }
-    if handle.id() == AssetId::NIL {
-        return None;
-    }
-    server?.get_handle::<Tileset3D>(handle.id())?.get()
-}
-
-fn mesh(server: Option<&AssetServer>, id: AssetId) -> Handle<Mesh> {
-    match server {
-        Some(server) => server
-            .get_handle::<Mesh>(id)
-            .unwrap_or_else(|| server.load::<Mesh>(id)),
-        None => Handle::new(id),
-    }
 }

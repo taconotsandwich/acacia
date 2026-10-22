@@ -421,3 +421,28 @@
         assert!(world.cleanup_live_entities.is_empty());
         assert!(world.cleanup_tracked_entities.is_empty());
     }
+
+    #[test]
+    fn cleanup_dead_removes_the_collider_of_a_dead_child_entity() {
+        let mut world = RapierBackend3D::new();
+        let body_entity = Entity::new(1, 1);
+        let kept_child = Entity::new(2, 1);
+        let dead_child = Entity::new(3, 1);
+        let body_handle = world.insert_body(body_entity, make_static_body());
+        world.insert_collider(kept_child, make_ball_collider(1.0), body_handle);
+        let dead_handle = world.insert_collider(dead_child, make_ball_collider(1.0), body_handle);
+
+        world.cleanup_dead_with_alive([body_entity, kept_child]);
+
+        assert!(world.lookup_body(body_entity).is_some(), "the body stays");
+        assert!(world.lookup_collider(kept_child).is_some());
+        assert!(world.lookup_collider(dead_child).is_none());
+        assert!(world.lookup_entity_by_collider(dead_handle).is_none());
+        assert!(
+            world.collider_set.get(dead_handle).is_none(),
+            "the rapier collider of a despawned child must leave the world"
+        );
+        assert_eq!(world.collider_count(), 1);
+        assert!(world.cleanup_live_entities.is_empty());
+        assert!(world.cleanup_tracked_entities.is_empty());
+    }

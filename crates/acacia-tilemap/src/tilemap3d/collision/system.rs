@@ -1,0 +1,234 @@
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+use acacia_core::Entity;
+use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::world::World;
+use acacia_ecs::{Active, Component, IncludeInactive, With};
+use acacia_loader::AssetServer;
+use acacia_physics3d::{Collider3D, ColliderProps3D, Rigidbody3D};
+use glam::{IVec3, Vec3};
+
+use super::merge::{build_chunk, ChunkMesh};
+use crate::tilemap3d::meshes::loaded_tileset;
+use crate::tilemap3d::tilemap::Tilemap3D;
+use crate::tilemap3d::tileset::Tileset3D;
+
+/// Marks the collider child that chunk `chunk` of its parent tilemap owns.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
+pub struct ChunkColliderChild {
+    pub chunk: IVec3,
+}
+
+/// What every chunk collider of a tilemap was built from.
+#[derive(Debug, Clone)]
+struct CollisionPlacement {
+    tileset: Arc<Tileset3D>,
+    scale: Vec3,
+    cell_size: Vec3,
+    tile_anchor: Vec3,
+    props: Option<ColliderProps3D>,
+}
+
+impl CollisionPlacement {
+    fn same_as(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.tileset, &other.tileset)
+            && self.scale == other.scale
+            && self.cell_size == other.cell_size
+            && self.tile_anchor == other.tile_anchor
+            && self.props == other.props
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct BuiltCollider {
+    revision: u64,
+    /// `None` when the chunk has nothing to collide with.
+    child: Option<Entity>,
+}
+
+/// The chunk colliders of one tilemap, on the tilemap entity.
+#[derive(Debug, Clone, Default, Component)]
+pub struct ChunkColliderState {
+    placement: Option<CollisionPlacement>,
+    chunks: HashMap<IVec3, BuiltCollider>,
+}
+
+impl ChunkColliderState {
+    /// The revision chunk `chunk` was last built at, or `None` when it was
+    /// never built.
+    pub fn built_revision(&self, chunk: IVec3) -> Option<u64> {
+        self.chunks.get(&chunk).map(|built| built.revision)
+    }
+
+    /// The collider child of chunk `chunk`, or `None` when the chunk has
+    /// nothing to collide with.
+    pub fn child(&self, chunk: IVec3) -> Option<Entity> {
+        self.chunks.get(&chunk)?.child
+    }
+}
+
+/// The `PreRender` set that rebuilds the colliders of changed chunks, after
+/// hydration.
+pub const GENERATE_TILEMAP3D_COLLIDERS_SET: &str = "GenerateTilemap3DColliders";
+
+/// `PreRender` system: rebuild the collider child of every changed chunk of
+/// every active [`Tilemap3D`] with a `Rigidbody3D`. A tilemap that lost its
+/// body, was disabled or went inactive loses its chunk colliders.
+pub fn generate_tilemap3d_colliders_system(world: &mut World) {
+    let mut candidates = Vec::new();
+    world.query_each::<Entity, Active, (With<Tilemap3D>, With<Rigidbody3D>)>(|entity| {
+        candidates.push(entity);
+    });
+    let live: HashSet<Entity> = candidates.iter().copied().collect();
+    let mut stale = Vec::new();
+    world.query_each::<Entity, IncludeInactive, With<ChunkColliderState>>(|(_, entity)| {
+        if !live.contains(&entity) {
+            stale.push(entity);
+        }
+    });
+    for entity in stale {
+        clear(world, entity);
+    }
+    for entity in candidates {
+        if let Some(plan) = plan(world, entity) {
+            apply(world, entity, plan);
+        }
+    }
+}
+
+/// The chunks to rebuild and drop, worked out while the world is shared.
+struct Plan {
+    placement: CollisionPlacement,
+    all_built: bool,
+    transform: GlobalTransform3D,
+    rebuilt: Vec<(IVec3, u64, ChunkMesh)>,
+    removed: Vec<IVec3>,
+}
+
+fn plan(world: &World, entity: Entity) -> Option<Plan> {
+    let tilemap = world.get_component::<Tilemap3D>(entity)?;
+    let server = world.get_resource::<AssetServer>();
+    let tileset = loaded_tileset(server.as_deref(), tilemap.tileset())?;
+    let transform = world
+        .get_component::<GlobalTransform3D>(entity)
+        .map(|transform| *transform)
+        .unwrap_or_default();
+    let placement = CollisionPlacement {
+        tileset,
+        scale: transform.scale,
+        cell_size: tilemap.cell_size(),
+        tile_anchor: tilemap.tile_anchor(),
+        props: world
+            .get_component::<ColliderProps3D>(entity)
+            .map(|props| (*props).clone()),
+    };
+    let state = world.get_component::<ChunkColliderState>(entity);
+    let rebuild_all = !state
+        .as_deref()
+        .and_then(|state| state.placement.as_ref())
+        .is_some_and(|built| built.same_as(&placement));
+
+    let cells = tilemap.cells();
+    let keys = cells.chunk_keys();
+    let mut plan = Plan {
+        placement,
+        all_built: true,
+        transform,
+        rebuilt: Vec::new(),
+        removed: Vec::new(),
+    };
+    for &key in &keys {
+        let chunk = cells.chunk(key).expect("listed chunk keys exist");
+        let built = state.as_deref().and_then(|state| state.built_revision(key));
+        if !rebuild_all && built == Some(chunk.revision()) {
+            continue;
+        }
+        let tileset = &plan.placement.tileset;
+        match build_chunk(
+            &tilemap,
+            tileset,
+            server.as_deref(),
+            transform.scale,
+            key,
+            chunk,
+        ) {
+            Ok(mesh) => plan.rebuilt.push((key, chunk.revision(), mesh)),
+            Err(_) => plan.all_built = false,
+        }
+    }
+    if let Some(state) = state.as_deref() {
+        let current: HashSet<IVec3> = keys.into_iter().collect();
+        plan.removed = state
+            .chunks
+            .keys()
+            .filter(|key| !current.contains(key))
+            .copied()
+            .collect();
+    }
+    Some(plan)
+}
+
+fn apply(world: &mut World, entity: Entity, plan: Plan) {
+    let mut state = world
+        .get_component_mut::<ChunkColliderState>(entity)
+        .map(std::mem::take)
+        .unwrap_or_default();
+    for key in plan.removed {
+        if let Some(child) = state.chunks.remove(&key).and_then(|built| built.child) {
+            world.despawn_recursive(child);
+        }
+    }
+    for (key, revision, mesh) in plan.rebuilt {
+        if let Some(child) = state.chunks.get(&key).and_then(|built| built.child) {
+            world.despawn_recursive(child);
+        }
+        let child = (!mesh.is_empty())
+            .then(|| spawn_child(world, entity, key, mesh, &plan.placement, plan.transform));
+        state.chunks.insert(key, BuiltCollider { revision, child });
+    }
+    // Until every chunk is built under the new placement, keep comparing
+    // against the old one so the rest rebuild next frame.
+    if plan.all_built {
+        state.placement = Some(plan.placement);
+    }
+    world.add_component(entity, state);
+}
+
+fn spawn_child(
+    world: &mut World,
+    tilemap: Entity,
+    chunk: IVec3,
+    mesh: ChunkMesh,
+    placement: &CollisionPlacement,
+    transform: GlobalTransform3D,
+) -> Entity {
+    let child = world.spawn();
+    world.add_component(child, Collider3D::trimesh(mesh.vertices, mesh.indices));
+    if let Some(props) = &placement.props {
+        world.add_component(child, props.clone());
+    }
+    world.add_component(child, LocalTransform3D::identity());
+    world.add_component(child, transform);
+    world.add_component(child, ChunkColliderChild { chunk });
+    world.set_parent(child, tilemap);
+    child
+}
+
+/// Despawn every chunk collider of `entity` and forget its state.
+fn clear(world: &mut World, entity: Entity) {
+    let children: Vec<Entity> = world
+        .get_component::<ChunkColliderState>(entity)
+        .map(|state| {
+            state
+                .chunks
+                .values()
+                .filter_map(|built| built.child)
+                .collect()
+        })
+        .unwrap_or_default();
+    for child in children {
+        world.despawn_recursive(child);
+    }
+    world.remove_component::<ChunkColliderState>(entity);
+}

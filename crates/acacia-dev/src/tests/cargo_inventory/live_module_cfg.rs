@@ -521,6 +521,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "all(+authoring,+tilemap3d)",
             ),
             (
+                "acacia-tilemap",
+                "integration",
+                "tilemap3d_collision",
+                "+physics-3d",
+            ),
+            (
                 "acacia-tween",
                 "integration",
                 "ffi",

@@ -35,6 +35,9 @@ physics-2d = ["dep:acacia-physics2d"]
 tilemap3d = ["acacia-ecs/dimension-3d", "acacia-node/dimension-3d"]
 # Tilemap3D chunks drawn as render3d static instance batches.
 render-3d = ["tilemap3d", "dep:acacia-mesh", "dep:acacia-render3d", "dep:bytemuck"]
+# Tilemap3D chunk colliders, one physics3d trimesh per chunk. The tile
+# meshes give box bounds and mesh triangles, so it needs acacia-mesh too.
+physics-3d = ["tilemap3d", "dep:acacia-physics3d", "dep:acacia-mesh"]
 # The tilemap domain's C ABI for the managed bridge. Off for the plain rlib
 # consumers; acacia-runtime turns it on with the acacia-tilemap package so the
 # exports reach the program image the managed side resolves `acacia_ffi`
@@ -59,6 +62,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-2d"] }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
+acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"] }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
@@ -80,6 +84,7 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 toml = { workspace = true, features = ["parse", "display"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier" }
+acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier" }
 criterion.workspace = true
 image.workspace = true
 proptest.workspace = true

@@ -2834,6 +2834,8 @@ dependencies = [
  "acacia-node",
  "acacia-physics2d",
  "acacia-physics2d-rapier",
+ "acacia-physics3d",
+ "acacia-physics3d-rapier",
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",

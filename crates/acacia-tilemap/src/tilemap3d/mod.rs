@@ -9,10 +9,16 @@
 //!   descriptor and the hydration that copies the cells in
 //! - [`TilemapRenderPlugin3D`] (feature `render-3d`): every chunk drawn
 //!   as static instance batches, one per tile part
+//! - chunk colliders (feature `physics-3d`): one trimesh child per chunk
+//!   of a tilemap whose entity carries a `Rigidbody3D`
 
 mod cells;
+#[cfg(feature = "physics-3d")]
+mod collision;
 mod coordinates;
 mod hydration;
+#[cfg(any(feature = "render-3d", feature = "physics-3d"))]
+mod meshes;
 mod orientation;
 mod plugin;
 #[cfg(feature = "render-3d")]
@@ -29,6 +35,11 @@ pub use self::serde::register_tilemap3d_descriptor;
 pub use cells::{
     chunk_cell, chunk_key, local_index, Chunk3D, TileCell3D, TileData3D, TilemapBoundsError3D,
     CHUNK_SIZE,
+};
+#[cfg(feature = "physics-3d")]
+pub use collision::{
+    generate_tilemap3d_colliders_system, ChunkColliderChild, ChunkColliderState,
+    GENERATE_TILEMAP3D_COLLIDERS_SET,
 };
 pub use hydration::{hydrate_tilemap3d_cells_system, Tilemap3DHydrationState};
 pub use orientation::{CellAxis, CellOrientation};

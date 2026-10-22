@@ -1,11 +1,23 @@
 //! `TilemapPlugin3D`: the data half of Tilemap3D, with the component, its
 //! node descriptor, the tileset and tile-data loaders and the hydration.
+//! With the `physics-3d` feature it also generates the chunk colliders.
 
 use acacia_app::{App, Plugin};
+#[cfg(feature = "physics-3d")]
+use acacia_ecs::hierarchy::{Children, Parent};
+#[cfg(feature = "physics-3d")]
+use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
+#[cfg(feature = "physics-3d")]
+use acacia_physics3d::{Collider3D, ColliderProps3D, Rigidbody3D};
 
+#[cfg(feature = "physics-3d")]
+use super::collision::{
+    generate_tilemap3d_colliders_system, ChunkColliderChild, ChunkColliderState,
+    GENERATE_TILEMAP3D_COLLIDERS_SET,
+};
 use super::hydration::{hydrate_tilemap3d_cells_system, Tilemap3DHydrationState};
 use super::serde::register_tilemap3d_descriptor;
 use super::tile_data::TileData3DLoader;
@@ -39,5 +51,32 @@ impl Plugin for TilemapPlugin3D {
             HYDRATE_TILEMAP3D_SET,
             hydrate_tilemap3d_cells_system,
         );
+
+        // The colliders reach the physics step in the next frame's
+        // `FixedUpdate`, as with Tilemap2D. `register_component` is
+        // idempotent, so `PhysicsPlugin3D` may register these too.
+        #[cfg(feature = "physics-3d")]
+        {
+            let world = &mut app.world;
+            world.register_component::<ChunkColliderState>("ChunkColliderState");
+            world.register_component::<ChunkColliderChild>("ChunkColliderChild");
+            world.register_component::<Rigidbody3D>("Rigidbody3D");
+            world.register_component::<Collider3D>("Collider3D");
+            world.register_component::<ColliderProps3D>("ColliderProps3D");
+            world.register_component::<LocalTransform3D>("LocalTransform3D");
+            world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+            world.register_component::<Parent>("Parent");
+            world.register_component::<Children>("Children");
+            app.add_exclusive_system_to_set(
+                Phase::PreRender,
+                GENERATE_TILEMAP3D_COLLIDERS_SET,
+                generate_tilemap3d_colliders_system,
+            );
+            app.schedule.configure_set_order(
+                Phase::PreRender,
+                HYDRATE_TILEMAP3D_SET,
+                GENERATE_TILEMAP3D_COLLIDERS_SET,
+            );
+        }
     }
 }

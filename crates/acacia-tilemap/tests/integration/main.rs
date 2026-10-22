@@ -14,3 +14,5 @@ mod headless_asset_server;
 mod shader_parse;
 #[cfg(all(feature = "tilemap3d", feature = "authoring"))]
 mod tilemap3d;
+#[cfg(feature = "physics-3d")]
+mod tilemap3d_collision;
