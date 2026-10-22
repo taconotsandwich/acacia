@@ -83,6 +83,7 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-shader-aot/tests/integration/render2d_camera_jobs.rs",
     "crates/acacia-shader-aot/tests/integration/render2d_frame.rs",
     "crates/acacia-shader-aot/tests/integration/render3d_bindings.rs",
+    "crates/acacia-shader-aot/tests/integration/render3d_lights.rs",
     "crates/acacia-shader-aot/tests/integration/temporal_views.rs",
     "crates/acacia-shader-aot/tests/integration/kept_passes.rs",
     "crates/acacia-shader-aot/tests/integration/frame_passes.rs",

@@ -20,16 +20,16 @@ pub(super) fn exists(
                 .get_component::<acacia_ecs::transform2d::LocalTransform2D>(_entity)
                 .is_some()
         ),
-        68 => gated_component_exists!(
-            68,
+        71 => gated_component_exists!(
+            71,
             feature = "dimension-3d",
             acacia_zone::Zone3D,
             _world
                 .get_component::<acacia_zone::Zone3D>(_entity)
                 .is_some()
         ),
-        69 => gated_component_exists!(
-            69,
+        72 => gated_component_exists!(
+            72,
             feature = "dimension-2d",
             acacia_zone::Zone2D,
             _world

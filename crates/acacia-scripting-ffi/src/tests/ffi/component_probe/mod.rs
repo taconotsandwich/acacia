@@ -41,9 +41,9 @@ const CIRCLE_COLLIDER_2D_KIND: u32 = 43;
 #[cfg(all(feature = "dimension-3d", feature = "dimension-2d"))]
 const TRANSFORM_2D_KIND: u32 = 53;
 #[cfg(feature = "dimension-3d")]
-const ZONE_3D_KIND: u32 = 68;
+const ZONE_3D_KIND: u32 = 71;
 #[cfg(feature = "dimension-2d")]
-const ZONE_2D_KIND: u32 = 69;
+const ZONE_2D_KIND: u32 = 72;
 /// The retired `ParticleSystemRenderer3D` facade's kind.
 #[cfg(feature = "acacia-particles3d")]
 const RETIRED_PARTICLE_RENDERER_KIND: u32 = 60;

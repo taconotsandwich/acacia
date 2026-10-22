@@ -86,6 +86,7 @@ pub struct PendingCamera3D {
     pub priority: i32,
     pub target_texture: u64,
     pub culling_mask: u32,
+    pub lens_blade_count: u32,
     pub zone_layers: u32,
     pub projection_type: u8,
     pub clear_mode: u8,

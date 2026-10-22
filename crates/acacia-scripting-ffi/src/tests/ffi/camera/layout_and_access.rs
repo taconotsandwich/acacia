@@ -1,6 +1,6 @@
     #[test]
     fn ffi_camera_layout_matches_generated_contract() {
-        assert_eq!(std::mem::size_of::<FfiCamera3D>(), 104);
+        assert_eq!(std::mem::size_of::<FfiCamera3D>(), 128);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, fov), 0);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, aspect), 4);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, orthographic_size), 8);
@@ -19,14 +19,22 @@
             std::mem::offset_of!(FfiCamera3D, exposure_compensation),
             56
         );
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, priority), 60);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, target_texture), 64);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, culling_mask), 72);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, zone_layers), 76);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, projection_type), 80);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_mode), 81);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, render_type), 82);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, renderer_id), 83);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_sensor_height), 60);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_aperture), 64);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_focus_distance), 68);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_blade_rotation), 72);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, shutter_time), 76);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, iso), 80);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, priority), 84);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, target_texture), 88);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, culling_mask), 96);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_blade_count), 100);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, zone_layers), 104);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, projection_type), 108);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_mode), 109);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, render_type), 110);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, exposure_mode), 111);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, renderer_id), 112);
     }
 
     #[test]

@@ -103,9 +103,12 @@ public class LayoutTests
     [Fact]
     public void Camera3D_Layout_Matches_Rust()
     {
-        Assert.Equal(104, Marshal.SizeOf<FfiCamera3D>());
-        Assert.Equal(76, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.ZoneLayers)).ToInt32());
-        Assert.Equal(83, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.RendererId)).ToInt32());
+        Assert.Equal(128, Marshal.SizeOf<FfiCamera3D>());
+        Assert.Equal(60, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.LensSensorHeight)).ToInt32());
+        Assert.Equal(100, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.LensBladeCount)).ToInt32());
+        Assert.Equal(104, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.ZoneLayers)).ToInt32());
+        Assert.Equal(111, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.ExposureMode)).ToInt32());
+        Assert.Equal(112, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.RendererId)).ToInt32());
     }
 
     [Fact]

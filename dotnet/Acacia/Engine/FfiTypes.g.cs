@@ -210,6 +210,7 @@ internal unsafe struct FfiCamera3D
     public int Priority;
     public ulong TargetTexture;
     public uint CullingMask;
+    public uint LensBladeCount;
     public uint ZoneLayers;
     public ProjectionType ProjectionType;
     public CameraClearMode ClearMode;
