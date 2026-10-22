@@ -391,13 +391,14 @@ pub fn compute_cascade_view_proj(
     let far = -center_ls.z + radius;
     let caster_margin = radius;
 
-    // Extend Z range to capture shadow casters behind the frustum
-    let z_margin = (max_z - min_z) * 0.5;
-    max_z += z_margin;
-
-    // Right-handed view Z is negative in front of the light. Projection
-    // near/far are distances, with the near plane closest to the light.
-    let light_proj = orthographic(min_x, max_x, min_y, max_y, -max_z, -min_z);
+    let light_proj = orthographic(
+        origin_x - half_extent,
+        origin_x + half_extent,
+        origin_y - half_extent,
+        origin_y + half_extent,
+        near - caster_margin,
+        far,
+    );
 
     light_proj * light_view
 }

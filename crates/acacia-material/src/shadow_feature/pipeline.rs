@@ -5,6 +5,7 @@ use acacia_shader::{ShaderError, ShaderLibrary};
 mod depth_pipelines;
 use depth_pipelines::depth_pipelines;
 
+#[derive(Clone, Copy)]
 pub struct ShadowSamplingPaths {
     pub cascade_array: bool,
     pub point_cube_array: bool,
@@ -290,6 +291,7 @@ impl ShadowDepthPipelineRes {
             };
 
         Ok(Self {
+            prepared_frame: None,
             static_pipeline,
             static_cascade_pipeline,
             static_point_cube_pipeline,
