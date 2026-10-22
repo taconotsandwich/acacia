@@ -69,15 +69,16 @@ impl Event for InputUnpairedDeviceUse {}
 
 #[cfg(feature = "action-maps")]
 #[derive(Debug, Clone)]
-pub struct ActionEvent {
+#[doc(hidden)]
+pub struct ActionPhaseEvent {
+    pub device: Option<DeviceId>,
+    pub order: u64,
     pub action_id: ActionId,
     pub phase: ActionPhase,
     pub value: ActionValue,
     pub timestamp: f64,
     pub frame: u64,
 }
-#[cfg(feature = "action-maps")]
-impl Event for ActionEvent {}
 
 // ---------------------------------------------------------------------------
 // InputResource
@@ -336,6 +337,9 @@ pub fn input_poll(
     #[cfg(feature = "action-maps")] mut rebind_finished: acacia_ecs::system::param::EventWriter<
         crate::InputRebindFinished,
     >,
+    #[cfg(feature = "action-maps")] mut action_events: acacia_ecs::system::param::EventWriter<
+        ActionEvent,
+    >,
 ) {
     if !pending.0.is_empty() {
         for provider in pending.0.drain(..) {
@@ -353,6 +357,7 @@ pub fn input_poll(
     }
     #[cfg(feature = "action-maps")]
     if poll_result.is_ok() {
+        action_events::publish_action_events(&input, &mut action_events);
         for event in &input.pending_unpaired_device_uses {
             unpaired_uses.send_current(*event);
         }
@@ -460,3 +465,8 @@ mod conflicts;
 
 #[cfg(feature = "action-maps")]
 mod persistence;
+
+#[cfg(feature = "action-maps")]
+mod action_events;
+#[cfg(feature = "action-maps")]
+pub use action_events::{ActionEvent, InputActionEvent};

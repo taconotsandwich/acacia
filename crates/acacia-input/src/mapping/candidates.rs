@@ -32,6 +32,46 @@ pub(super) struct BindingInput {
 }
 
 impl BindingInput {
+    pub fn source_device(
+        &self,
+        controls: &ControlValues<'_>,
+        prefer_actuated: bool,
+    ) -> Option<crate::DeviceId> {
+        let has_actuated = prefer_actuated
+            && self
+                .values
+                .keys()
+                .any(|path| !self.path_unavailable(path) && self.control(path).as_bool());
+        self.devices
+            .iter()
+            .filter_map(|assignment| {
+                let device = controls.devices.and_then(|devices| {
+                    devices
+                        .iter()
+                        .find(|device| device.key == assignment.device)
+                });
+                let sequence = self
+                    .values
+                    .keys()
+                    .filter(|path| {
+                        !self.path_unavailable(path)
+                            && (!has_actuated || self.control(path).as_bool())
+                            && path
+                                .split_once('/')
+                                .is_some_and(|(layout, _)| layout == assignment.layout)
+                    })
+                    .map(|path| {
+                        device.map_or(0, |device| {
+                            device.state.control_sequence(path, controls.interner)
+                        })
+                    })
+                    .max()?;
+                Some((assignment.device.id, sequence))
+            })
+            .max_by_key(|(device, sequence)| (*sequence, std::cmp::Reverse(device.0)))
+            .map(|(device, _)| device)
+    }
+
     pub fn captured_values(&self) -> HashMap<String, ActionValue> {
         self.values
             .iter()
@@ -81,19 +121,22 @@ impl BindingInput {
     }
 
     pub fn source(&self, source: &BindingSource) -> ActionValue {
-        let read = |path: &str| {
-            masked_control_value(path, &self.blocked, |name| {
-                if self.available.contains(name) {
-                    self.values.get(name).cloned().unwrap_or_default()
-                } else {
-                    ActionValue::None
-                }
-            })
-        };
         match source {
-            BindingSource::Simple { path } => read(path),
-            BindingSource::Composite(composite) => resolve_composite_with(composite, read),
+            BindingSource::Simple { path } => self.control(path),
+            BindingSource::Composite(composite) => {
+                resolve_composite_with(composite, |path| self.control(path))
+            }
         }
+    }
+
+    fn control(&self, path: &str) -> ActionValue {
+        masked_control_value(path, &self.blocked, |name| {
+            if self.available.contains(name) {
+                self.values.get(name).cloned().unwrap_or_default()
+            } else {
+                ActionValue::None
+            }
+        })
     }
 }
 

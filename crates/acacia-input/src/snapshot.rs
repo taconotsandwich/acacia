@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::control_path::ActionId;
 use crate::intent_log::{ActionIntent, IntentLog};
-use crate::plugin::ActionEvent;
+use crate::plugin::ActionPhaseEvent;
 use crate::types::{ActionPhase, ActionValue};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -25,7 +25,7 @@ pub struct FrameInput {
 pub fn capture(
     intent_log: &IntentLog,
     action_ids: &[ActionId],
-    phase_events: &[ActionEvent],
+    phase_events: &[ActionPhaseEvent],
     frame: u64,
     timestamp: f64,
 ) -> FrameInput {
@@ -66,6 +66,7 @@ pub fn capture(
 
 pub fn inject(frame_input: &FrameInput, intent_log: &mut IntentLog) {
     intent_log.reset_sample_deltas();
+    intent_log.reset_action_devices();
     for action in &frame_input.delta_actions {
         intent_log.set_sample_delta(*action, true);
     }

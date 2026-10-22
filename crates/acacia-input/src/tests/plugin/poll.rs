@@ -40,6 +40,7 @@ fn hold_completes_after_real_time_not_frame_count() {
     app.add_resource(input);
     app.add_event::<InputUnpairedDeviceUse>();
     app.add_event::<crate::InputRebindFinished>();
+    app.add_event::<crate::ActionEvent>();
     app.add_system(Phase::EarlyUpdate, input_poll);
 
     // W goes down on the first frame and stays held at 120 frames a second.

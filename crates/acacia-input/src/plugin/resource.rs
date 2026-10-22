@@ -200,6 +200,11 @@ impl InputResource {
                 })
                 .collect::<Vec<_>>();
             let state = self.users.get_mut(handle).expect("allocated user is valid");
+            state.intent_log.set_sample_order(
+                self.physical
+                    .event_sequence()
+                    .saturating_add(u64::from(!transitions_only)),
+            );
             resolve_user_sample(
                 state,
                 &self.action_maps,

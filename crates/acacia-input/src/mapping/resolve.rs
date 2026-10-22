@@ -7,12 +7,19 @@ use crate::control_path::ControlPathInterner;
 use crate::hash::HashSet;
 use crate::intent_log::{ActionIntent, IntentLog};
 use crate::interaction::Interaction;
-use crate::plugin::ActionEvent;
+use crate::plugin::ActionPhaseEvent;
 use crate::processor::apply_chain;
 use crate::raw::RawDeviceState;
 
-fn record_intent(intent: ActionIntent, intent_log: &mut IntentLog, events: &mut Vec<ActionEvent>) {
-    events.push(ActionEvent {
+fn record_intent(
+    intent: ActionIntent,
+    device: Option<crate::DeviceId>,
+    intent_log: &mut IntentLog,
+    events: &mut Vec<ActionPhaseEvent>,
+) {
+    events.push(ActionPhaseEvent {
+        device,
+        order: intent_log.sample_order(),
         action_id: intent.action_id,
         phase: intent.phase,
         value: intent.value.clone(),
@@ -34,7 +41,7 @@ pub fn resolve_bindings(
     current_time: f64,
     current_frame: u64,
     prev_values: &mut HashMap<ActionId, ActionValue>,
-    pending_action_events: &mut Vec<ActionEvent>,
+    pending_action_events: &mut Vec<ActionPhaseEvent>,
     interaction_states: &mut HashMap<ActionId, (InteractionDescriptor, Box<dyn Interaction>)>,
     dt: f64,
 ) {
@@ -71,7 +78,7 @@ pub(crate) fn resolve_bindings_for_maps(
     current_time: f64,
     current_frame: u64,
     prev_values: &mut HashMap<ActionId, ActionValue>,
-    pending_action_events: &mut Vec<ActionEvent>,
+    pending_action_events: &mut Vec<ActionPhaseEvent>,
     interaction_states: &mut HashMap<ActionId, (InteractionDescriptor, Box<dyn Interaction>)>,
     dt: f64,
     transitions_only: bool,
@@ -109,7 +116,7 @@ fn resolve_bindings_impl<'a>(
     current_time: f64,
     current_frame: u64,
     prev_values: &mut HashMap<ActionId, ActionValue>,
-    pending_action_events: &mut Vec<ActionEvent>,
+    pending_action_events: &mut Vec<ActionPhaseEvent>,
     interaction_states: &mut HashMap<ActionId, (InteractionDescriptor, Box<dyn Interaction>)>,
     dt: f64,
     transitions_only: bool,
@@ -226,6 +233,15 @@ fn resolve_bindings_impl<'a>(
                 intent_log.set_current_value(action_id, source_value.value.clone(), true);
             }
 
+            if now_active {
+                intent_log.set_action_device(
+                    action_id,
+                    winning_binding
+                        .as_ref()
+                        .and_then(|(_, input)| input.source_device(&controls, true)),
+                );
+            }
+
             // PassThrough actions fire independently for every active binding.
             if action_def.action_type == ActionType::PassThrough {
                 resolve_passthrough(
@@ -303,9 +319,19 @@ fn resolve_bindings_impl<'a>(
                             phase: ActionPhase::Performed,
                             ..transformed.clone()
                         });
-                    record_intent(transformed, intent_log, pending_action_events);
+                    record_intent(
+                        transformed,
+                        intent_log.action_device(action_id),
+                        intent_log,
+                        pending_action_events,
+                    );
                     if let Some(performed) = performed {
-                        record_intent(performed, intent_log, pending_action_events);
+                        record_intent(
+                            performed,
+                            intent_log.action_device(action_id),
+                            intent_log,
+                            pending_action_events,
+                        );
                     }
                 }
             }
@@ -317,7 +343,13 @@ fn resolve_bindings_impl<'a>(
                 accessibility,
                 intent_log,
             );
+            if actuated && !now_active && source_value.changed {
+                intent_log.set_action_device(action_id, source_value.device);
+            }
             intent_log.set_current_value(action_id, live_value, actuated);
+            if !actuated {
+                intent_log.set_action_device(action_id, None);
+            }
             if !actuated && winning_interaction.is_none() {
                 intent_log.clear_binding_samples(action_id);
             }
@@ -352,7 +384,7 @@ fn resolve_passthrough(
     accessibility: &mut AccessibilityState,
     current_time: f64,
     current_frame: u64,
-    pending_action_events: &mut Vec<ActionEvent>,
+    pending_action_events: &mut Vec<ActionPhaseEvent>,
     frame_delta: f64,
 ) {
     let previous = intent_log.binding_samples(action_id);
@@ -394,7 +426,12 @@ fn resolve_passthrough(
                     frame: current_frame,
                 };
                 for transformed in accessibility.transform(intent, current_time) {
-                    record_intent(transformed, intent_log, pending_action_events);
+                    record_intent(
+                        transformed,
+                        input.source_device(controls, now_active),
+                        intent_log,
+                        pending_action_events,
+                    );
                 }
             }
             if now_active {
@@ -418,6 +455,9 @@ fn resolve_passthrough(
         intent_log,
     );
     intent_log.set_current_value(action_id, live_value, actuated);
+    if !actuated {
+        intent_log.set_action_device(action_id, None);
+    }
     intent_log.set_binding_samples(action_id, sources);
     intent_log.set_passthrough_values(action_id, current_values);
 }
@@ -523,7 +563,7 @@ pub(crate) fn cancel_inactive_bindings(
     accessibility: &mut AccessibilityState,
     prev_values: &mut HashMap<ActionId, ActionValue>,
     interaction_states: &mut HashMap<ActionId, (InteractionDescriptor, Box<dyn Interaction>)>,
-    events: &mut Vec<ActionEvent>,
+    events: &mut Vec<ActionPhaseEvent>,
     time: f64,
     frame: u64,
 ) {
@@ -563,7 +603,7 @@ fn cancel_action(
     accessibility: &mut AccessibilityState,
     prev_values: &mut HashMap<ActionId, ActionValue>,
     interaction_states: &mut HashMap<ActionId, (InteractionDescriptor, Box<dyn Interaction>)>,
-    events: &mut Vec<ActionEvent>,
+    events: &mut Vec<ActionPhaseEvent>,
     time: f64,
     frame: u64,
 ) {
@@ -580,11 +620,13 @@ fn cancel_action(
                 timestamp: time,
                 frame,
             },
+            intent_log.action_device(action_id),
             intent_log,
             events,
         );
     }
     intent_log.set_current_value(action_id, value, false);
+    intent_log.set_action_device(action_id, None);
     intent_log.clear_binding_samples(action_id);
     intent_log.clear_passthrough_values(action_id);
     interaction_states.remove(&action_id);

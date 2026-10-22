@@ -12,6 +12,7 @@ pub(super) fn prepare_user_frame(
     frame: u64,
 ) {
     state.pending_action_events.clear();
+    state.intent_log.set_sample_order(0);
     state.scratch.effective_maps = state.binding_overrides.effective(maps);
     if state.injected_frame.is_some() {
         return;

@@ -29,6 +29,35 @@ pub(crate) struct PhysicalDevice {
 }
 
 impl PhysicalDevice {
+    #[cfg(feature = "action-maps")]
+    pub fn control_sequence(&self, path: &str, interner: &ControlPathInterner) -> u64 {
+        let direct = interner
+            .lookup(path)
+            .and_then(|id| self.sequence.get(&ControlId(id)))
+            .copied()
+            .unwrap_or(0);
+        let Some((layout, control)) = path.split_once('/') else {
+            return direct;
+        };
+        let control = match layout {
+            "Mouse" => match control.rsplit('/').next().unwrap_or(control) {
+                name @ ("Position" | "Delta" | "ScrollDelta") => name,
+                _ => return direct,
+            },
+            "Gamepad" => control.strip_prefix("axis/").unwrap_or(control),
+            _ => return direct,
+        };
+        [
+            format!("{layout}/{control}"),
+            format!("{layout}/axis/{control}"),
+        ]
+        .iter()
+        .filter_map(|path| interner.lookup(path))
+        .filter_map(|id| self.sequence.get(&ControlId(id)))
+        .copied()
+        .fold(direct, u64::max)
+    }
+
     pub fn raw_buttons(&self, layout: &str) -> &HashSet<ControlId> {
         match layout {
             "Keyboard" => &self.raw.keyboard.held,
@@ -48,6 +77,11 @@ pub(crate) struct PhysicalDevices {
 }
 
 impl PhysicalDevices {
+    #[cfg(feature = "action-maps")]
+    pub fn event_sequence(&self) -> u64 {
+        self.sequence
+    }
+
     fn ensure(&mut self, id: DeviceId) -> &mut PhysicalDevice {
         self.devices.entry(id).or_insert_with(|| {
             #[cfg(feature = "action-maps")]

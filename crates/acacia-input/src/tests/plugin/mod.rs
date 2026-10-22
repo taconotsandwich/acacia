@@ -46,6 +46,7 @@ fn input_poll_drains_pending_providers_without_replacing_existing_ones() {
     )]));
     app.add_event::<InputUnpairedDeviceUse>();
     app.add_event::<crate::InputRebindFinished>();
+    app.add_event::<crate::ActionEvent>();
     app.add_system(Phase::EarlyUpdate, input_poll);
 
     app.update();
@@ -99,3 +100,7 @@ include!("conflicts.rs");
 include!("persistence.rs");
 
 include!("fixed.rs");
+
+include!("action_events.rs");
+
+include!("action_event_sources.rs");

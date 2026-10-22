@@ -106,6 +106,8 @@ struct LiveActionValue {
 }
 
 pub struct IntentLog {
+    sample_order: u64,
+    action_devices: HashMap<ActionId, crate::DeviceId>,
     sample_deltas: crate::hash::HashSet<ActionId>,
     passthrough_values: HashMap<ActionId, HashMap<BindingSourceKey, ActionValue>>,
     live_sources: HashMap<ActionId, Vec<BindingSample>>,
@@ -118,6 +120,8 @@ impl IntentLog {
     pub fn new(capacity: usize) -> Self {
         Self {
             sample_deltas: crate::hash::HashSet::default(),
+            sample_order: 0,
+            action_devices: HashMap::default(),
             passthrough_values: HashMap::default(),
             live_values: HashMap::default(),
             live_sources: HashMap::default(),
@@ -280,6 +284,30 @@ impl IntentLog {
 
     pub(crate) fn reset_sample_deltas(&mut self) {
         self.sample_deltas.clear();
+    }
+
+    pub(crate) fn set_sample_order(&mut self, order: u64) {
+        self.sample_order = order;
+    }
+
+    pub(crate) fn sample_order(&self) -> u64 {
+        self.sample_order
+    }
+
+    pub(crate) fn set_action_device(&mut self, action: ActionId, device: Option<crate::DeviceId>) {
+        if let Some(device) = device {
+            self.action_devices.insert(action, device);
+        } else {
+            self.action_devices.remove(&action);
+        }
+    }
+
+    pub(crate) fn action_device(&self, action: ActionId) -> Option<crate::DeviceId> {
+        self.action_devices.get(&action).copied()
+    }
+
+    pub(crate) fn reset_action_devices(&mut self) {
+        self.action_devices.clear();
     }
 
     pub(crate) fn current_phase(&self, action: ActionId) -> ActionPhase {

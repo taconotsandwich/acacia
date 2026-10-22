@@ -3,7 +3,9 @@ fn capture(log: &IntentLog, ids: &[ActionId], frame: u64, time: f64) -> FrameInp
         .iter()
         .flat_map(|id| log.read_history(*id, time, f64::INFINITY))
         .filter(|intent| intent.frame == frame)
-        .map(|intent| crate::plugin::ActionEvent {
+        .map(|intent| crate::plugin::ActionPhaseEvent {
+            device: None,
+            order: 0,
             action_id: intent.action_id,
             phase: intent.phase,
             value: intent.value,

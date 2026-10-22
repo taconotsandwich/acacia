@@ -4,7 +4,7 @@ use crate::hash::{HashMap, HashSet};
 use crate::intent_log::IntentLog;
 use crate::interaction::{Interaction, InteractionDescriptor};
 use crate::mapping::{ActionMapSet, MapResolution};
-use crate::plugin::{ActionEvent, SchemeChangedEvent};
+use crate::plugin::{ActionPhaseEvent, SchemeChangedEvent};
 use crate::rebind::{BindingOverrides, RebindState, RebindStatus};
 use crate::snapshot::FrameInput;
 use crate::{ActionId, ActionValue, DeviceId};
@@ -71,7 +71,7 @@ pub struct UserState {
     pub active_scheme: Option<String>,
     pub scheme_used: bool,
     pub pending_scheme_changes: Vec<SchemeChangedEvent>,
-    pub pending_action_events: Vec<ActionEvent>,
+    pub pending_action_events: Vec<ActionPhaseEvent>,
     pub last_rebind_status: Option<RebindStatus>,
     pub(crate) scratch: UserScratch,
 }

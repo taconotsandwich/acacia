@@ -47,6 +47,7 @@ pub(super) fn capture_source(
 pub(super) struct SourceEvaluation {
     pub changed: bool,
     pub value: ActionValue,
+    pub device: Option<crate::DeviceId>,
 }
 
 pub(super) fn evaluate_sources(
@@ -60,6 +61,7 @@ pub(super) fn evaluate_sources(
     let mut result = SourceEvaluation {
         changed: false,
         value: ActionValue::None,
+        device: None,
     };
     for sample in samples {
         let Some(binding) = bindings
@@ -89,6 +91,7 @@ pub(super) fn evaluate_sources(
             || (value.as_bool() == result.value.as_bool()
                 && value.as_f32().abs() > result.value.as_f32().abs())
         {
+            result.device = input.source_device(controls, value.as_bool());
             result.value = value;
         }
     }
