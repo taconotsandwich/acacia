@@ -43,14 +43,15 @@ impl EditorPluginSession {
     pub(crate) fn with_transport(
         host: impl Fn(crate::native::HostRequest) -> Result<Value, String> + 'static,
     ) -> Self {
-        Self::scoped(PluginScope::default(), host)
+        Self::scoped(PluginScope::default(), None, host)
     }
 
     fn scoped(
         plugins: PluginScope,
+        project: Option<&std::path::Path>,
         host: impl Fn(crate::native::HostRequest) -> Result<Value, String> + 'static,
     ) -> Self {
-        let context = EditorContext::scoped(Rc::new(host), plugins);
+        let context = EditorContext::scoped(Rc::new(host), plugins, project);
         let windows = Rc::new(crate::window::Windows::new(context.clone()));
         context.set_windows(Rc::downgrade(&windows));
         let panels = Rc::new(crate::panels::Panels::new(context.clone()));
@@ -67,16 +68,17 @@ impl EditorPluginSession {
         }
     }
 
-    /// Builds a session of `plugins` over `host` and stages the saved window
-    /// state before any extension code runs. The owner publishes the session
-    /// before [`Self::start`], so host calls made while its hooks run can
-    /// reach it.
+    /// Builds a session of `plugins` for the open `project` over `host` and
+    /// stages the saved window state before any extension code runs. The
+    /// owner publishes the session before [`Self::start`], so host calls made
+    /// while its hooks run can reach it.
     pub(crate) fn stage(
         plugins: PluginScope,
+        project: Option<&std::path::Path>,
         host: impl Fn(crate::native::HostRequest) -> Result<Value, String> + 'static,
         state: &Value,
     ) -> Result<Rc<Self>, String> {
-        let session = Rc::new(Self::scoped(plugins, host));
+        let session = Rc::new(Self::scoped(plugins, project, host));
         session.call("windowStage", state)?;
         Ok(session)
     }

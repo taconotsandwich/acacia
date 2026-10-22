@@ -144,8 +144,11 @@ fn handle(request: Value, host: Option<HostDispatch>) -> Result<Value, String> {
                 return Err("The Rust editor session is already initialized".into());
             }
             acacia_dylib::exports::connect_function_source(plugin_function_from_host);
+            let arguments = &request["arguments"];
+            let project = arguments["project"].as_str().map(std::path::Path::new);
             let session = EditorPluginSession::stage(
                 PluginScope::default(),
+                project,
                 move |request| {
                     let request =
                         serde_json::to_vec(&request).map_err(|error| error.to_string())?;
@@ -167,7 +170,7 @@ fn handle(request: Value, host: Option<HostDispatch>) -> Result<Value, String> {
                     }
                     Ok(response["value"].clone())
                 },
-                &request["arguments"],
+                &arguments["state"],
             )?;
             SESSION.with(|current| current.set(Rc::into_raw(Rc::clone(&session))));
             Ok(json!(session.start()))

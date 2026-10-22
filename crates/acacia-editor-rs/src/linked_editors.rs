@@ -15,12 +15,14 @@ pub trait LinkedEditors {
     /// The declaration document of the chosen linked `plugins`.
     fn declarations(&self, plugins: &BTreeSet<String>) -> Result<Value, String>;
 
-    /// Starts a session of the chosen linked `plugins`: stages the saved
-    /// window `state`, runs the load hooks, restores windows and enables
-    /// tools. Returns the failures they reported.
+    /// Starts a session of the chosen linked `plugins` for the open
+    /// `project`: stages the saved window `state`, runs the load hooks,
+    /// restores windows and enables tools. Returns the failures they
+    /// reported.
     fn initialize(
         &self,
         plugins: &BTreeSet<String>,
+        project: Option<&std::path::Path>,
         state: &Value,
         host: Box<dyn Fn(HostRequest) -> Result<Value, String>>,
     ) -> Result<Value, String>;

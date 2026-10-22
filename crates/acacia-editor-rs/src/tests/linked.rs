@@ -2,7 +2,7 @@ use std::{cell::RefCell, collections::BTreeSet, rc::Rc};
 
 use serde_json::{Value, json};
 
-use super::{CALLS, TEST_GATE};
+use super::{CALLS, PROJECT, TEST_GATE};
 use crate::{LinkedEditorSession, LinkedEditors, native::HostRequest};
 
 /// The plugin name the extensions declared by this crate's tests carry.
@@ -34,9 +34,18 @@ fn a_linked_session_runs_load_hooks_against_the_host_as_values() {
     assert!(!linked.is_running());
 
     let failures = linked
-        .initialize(&plugins(&[PLUGIN]), &Value::Null, host(&requests))
+        .initialize(
+            &plugins(&[PLUGIN]),
+            Some(std::path::Path::new("/projects/game")),
+            &Value::Null,
+            host(&requests),
+        )
         .unwrap();
     assert_eq!(failures, json!([]));
+    assert_eq!(
+        PROJECT.lock().unwrap().as_deref(),
+        Some(std::path::Path::new("/projects/game"))
+    );
     assert!(linked.is_running());
     assert_eq!(*CALLS.lock().unwrap(), ["first", "loaded", "linked"]);
     // The initializing hook's route, then the declared tool's OnEnable.
@@ -52,10 +61,10 @@ fn a_linked_session_dispatches_operations_until_it_shuts_down() {
     let linked = LinkedEditorSession::default();
     let chosen = plugins(&[PLUGIN]);
     linked
-        .initialize(&chosen, &Value::Null, host(&requests))
+        .initialize(&chosen, None, &Value::Null, host(&requests))
         .unwrap();
     let error = linked
-        .initialize(&chosen, &Value::Null, host(&requests))
+        .initialize(&chosen, None, &Value::Null, host(&requests))
         .unwrap_err();
     assert!(error.contains("already initialized"), "{error}");
 
@@ -75,7 +84,7 @@ fn a_linked_session_dispatches_operations_until_it_shuts_down() {
 
     CALLS.lock().unwrap().clear();
     linked
-        .initialize(&chosen, &Value::Null, host(&requests))
+        .initialize(&chosen, None, &Value::Null, host(&requests))
         .unwrap();
     assert_eq!(*CALLS.lock().unwrap(), ["first", "loaded", "linked"]);
 }
@@ -89,6 +98,7 @@ fn a_malformed_window_state_leaves_the_linked_session_stopped() {
     let error = linked
         .initialize(
             &plugins(&[PLUGIN]),
+            None,
             &json!({"windows": false}),
             host(&requests),
         )
@@ -108,7 +118,7 @@ fn a_linked_session_runs_only_the_plugins_it_starts_with() {
     let other = plugins(&["another_package_editor"]);
 
     let failures = linked
-        .initialize(&other, &Value::Null, host(&requests))
+        .initialize(&other, None, &Value::Null, host(&requests))
         .unwrap();
     assert_eq!(failures, json!([]));
     assert!(CALLS.lock().unwrap().is_empty(), "no hook of {PLUGIN} ran");

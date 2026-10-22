@@ -132,6 +132,7 @@ pub struct EditorContext {
     panels: Rc<RefCell<std::rc::Weak<crate::panels::Panels>>>,
     #[cfg(feature = "plugin")]
     plugins: crate::plugins::PluginScope,
+    project: Option<Rc<std::path::Path>>,
 }
 
 thread_local! {
@@ -152,6 +153,12 @@ impl EditorContext {
             serde_json::json!({"node": node, "section": section, "enabled": enabled}),
         )?;
         Ok(())
+    }
+
+    /// The root directory of the project the editor has open, or `None`
+    /// when it has none.
+    pub fn project_root(&self) -> Option<&std::path::Path> {
+        self.project.as_deref()
     }
 
     pub fn current() -> Result<Self, String> {
@@ -197,13 +204,18 @@ impl EditorContext {
     }
 
     #[cfg(feature = "plugin")]
-    pub(crate) fn scoped(host: Host, plugins: crate::plugins::PluginScope) -> Self {
+    pub(crate) fn scoped(
+        host: Host,
+        plugins: crate::plugins::PluginScope,
+        project: Option<&std::path::Path>,
+    ) -> Self {
         Self {
             events: EditorEvents::new(),
             host,
             windows: Default::default(),
             panels: Default::default(),
             plugins,
+            project: project.map(Rc::from),
         }
     }
 

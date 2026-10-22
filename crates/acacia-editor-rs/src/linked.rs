@@ -34,13 +34,14 @@ impl LinkedEditors for LinkedEditorSession {
     fn initialize(
         &self,
         plugins: &BTreeSet<String>,
+        project: Option<&std::path::Path>,
         state: &Value,
         host: Box<dyn Fn(HostRequest) -> Result<Value, String>>,
     ) -> Result<Value, String> {
         if self.session.borrow().is_some() {
             return Err("The linked Rust editor session is already initialized".into());
         }
-        let session = EditorPluginSession::stage(PluginScope::only(plugins), host, state)?;
+        let session = EditorPluginSession::stage(PluginScope::only(plugins), project, host, state)?;
         *self.session.borrow_mut() = Some(Rc::clone(&session));
         Ok(json!(session.start()))
     }

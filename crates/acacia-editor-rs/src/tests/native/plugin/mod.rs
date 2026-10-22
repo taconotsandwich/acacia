@@ -6,7 +6,7 @@ fn malformed_window_capture_does_not_leave_an_initialized_image() {
         -1
     }
     let error = handle(
-        json!({"operation": "initialize", "arguments": {"windows": false}}),
+        json!({"operation": "initialize", "arguments": {"state": {"windows": false}}}),
         Some(unused_host),
     )
     .unwrap_err();
