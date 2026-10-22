@@ -1,6 +1,9 @@
 use std::path::Path;
 
-use acacia_editor::{host::EditorHost, session::EditorSession, state::ConsoleEntry};
+use acacia_editor::{
+    host::EditorHost, recent::LauncherService, session::EditorSession, state::ConsoleEntry,
+};
+use acacia_paths::AcaciaPaths;
 
 use crate::project_init::{empty_editor, open_project};
 use crate::project_packages::validate_startup_editor_package_support;
@@ -17,16 +20,25 @@ pub struct PreparedEditor {
 /// Prepare the project before starting project-bound workers or creating windows.
 /// Project-open failures recover with an empty session unless strict startup is requested.
 /// Extensions activate only after the live services have been constructed.
+///
+/// The session keeps its recent projects in `user_paths`, the folders the
+/// editor keeps across projects, and the startup project is registered there.
+/// Without them the session keeps no recent projects.
 pub fn prepare_editor(
     project: &Path,
     strict: bool,
+    user_paths: Option<&AcaciaPaths>,
 ) -> Result<PreparedEditor, Box<dyn std::error::Error>> {
-    match prepare_project(project) {
+    let launcher = user_paths
+        .map(|paths| LauncherService::with_recents_path(paths.editor_recents_file()))
+        .unwrap_or_default();
+    match prepare_project(project, launcher.clone()) {
         Ok(editor) => Ok(editor),
         Err(error) if strict => Err(error),
         Err(error) => {
             let failure = error.to_string();
-            let (host, mut session) = empty_editor()?;
+            let (host, session) = empty_editor()?;
+            let mut session = session.with_launcher(launcher);
             session.push_console_entry(ConsoleEntry::error(
                 format!("Startup project failed to load: {failure}"),
                 "project",
@@ -40,9 +52,13 @@ pub fn prepare_editor(
     }
 }
 
-fn prepare_project(project: &Path) -> Result<PreparedEditor, Box<dyn std::error::Error>> {
+fn prepare_project(
+    project: &Path,
+    launcher: LauncherService,
+) -> Result<PreparedEditor, Box<dyn std::error::Error>> {
     validate_startup_editor_package_support(project).map_err(std::io::Error::other)?;
-    let (host, mut session) = open_project(project)?;
+    let (host, session) = open_project(project)?;
+    let mut session = session.with_launcher(launcher);
     let project_path = session.project_path().to_owned();
     if let Err(error) = session.register_existing_project(&project_path) {
         session.push_console_entry(ConsoleEntry::warn(
@@ -73,7 +89,7 @@ pub fn initial_panel_availability(
 
 pub fn create_dock() -> acacia_editor::dock::controller::DockState {
     use acacia_editor::dock::controller::DockState;
-    acacia_paths::AcaciaPaths::discover()
+    AcaciaPaths::discover()
         .map(DockState::with_paths)
         .unwrap_or_else(|error| {
             tracing::error!("failed to resolve global editor state paths: {error}");

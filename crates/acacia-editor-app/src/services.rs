@@ -16,7 +16,11 @@ pub fn create(
     startup: &crate::startup::EditorStartup,
     gpu: GpuDevice,
 ) -> Result<EditorServices, String> {
-    let prepared = prepare_editor(project, false).map_err(|error| error.to_string())?;
+    // The dock resolves the user's folders once; the session keeps its recent
+    // projects there too.
+    let dock = create_dock();
+    let prepared =
+        prepare_editor(project, false, dock.user_paths()).map_err(|error| error.to_string())?;
     if let Some(failure) = &prepared.failure {
         startup.failed(failure.clone());
         tracing::error!(project = %project.display(), %failure, "startup project failed to load");
@@ -36,7 +40,6 @@ pub fn create(
         game_view: renderer(1, 1),
     };
     let mut thumbnail_renderer = renderer(THUMBNAIL_RENDER_SIZE, THUMBNAIL_RENDER_SIZE);
-    let dock = create_dock();
     initialize_renderers(
         &mut session,
         &mut renderers,

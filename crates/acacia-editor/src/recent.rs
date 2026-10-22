@@ -2,8 +2,8 @@
 //!
 //! [`launcher_service::LauncherService`] is the single entrypoint for opening,
 //! creating, and registering projects and for tracking the recent-projects
-//! list that backs them; `storage` owns the on-disk TOML persistence,
-//! normalization, and runtime path resolution underneath it.
+//! list that backs them; `storage` owns the on-disk TOML persistence and
+//! normalization underneath it.
 
 use serde::{Deserialize, Serialize};
 

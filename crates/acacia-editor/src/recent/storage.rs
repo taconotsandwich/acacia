@@ -1,6 +1,5 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use acacia_paths::AcaciaPaths;
 use serde::{Deserialize, Serialize};
 
 use super::{RecentProjectEntry, RecentProjectStatus, MAX_RECENTS};
@@ -87,12 +86,6 @@ pub(super) fn write_recent_projects_to_path(
     let content = toml::to_string(&RecentProjectsFile { projects })
         .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))?;
     std::fs::write(path, content)
-}
-
-pub(super) fn recents_path_for_runtime() -> Option<PathBuf> {
-    AcaciaPaths::discover()
-        .ok()
-        .map(|paths| paths.editor_recents_file())
 }
 
 pub(super) fn validate_recent_project_at_path(project_dir: &Path) -> RecentProjectStatus {
