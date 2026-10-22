@@ -14,9 +14,15 @@ pub(super) fn glowing_blue() -> PbrMaterial {
     PbrMaterial {
         base_color: [0.0, 0.0, 0.0, 1.0],
         emissive_color: [0.0, 0.0, 1.0],
-        emissive_strength: 1.0 / ExposureSettings::default().exposure_multiplier(),
+        emissive_strength: 1.0 / default_pre_exposure(),
         ..Default::default()
     }
+}
+
+/// The factor the default camera's Fixed exposure scales scene light by.
+fn default_pre_exposure() -> f32 {
+    let exposure = Camera3D::default().exposure;
+    exposure.exposure_multiplier_at(exposure.ev100)
 }
 
 /// Check that the [`world_space_pixels`] with the box drawn in `forward` are

@@ -236,6 +236,8 @@ public class RenderingApiValidationTests
             () => pipeline.SampleCount = 3);
         Assert.Throws<ArgumentOutOfRangeException>(
             () => pipeline.MsaaSampleCount = (AcaciaMsaaSampleCount)16);
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => pipeline.DefaultCamera3DExposureMode = (ExposureMode)255);
 
         (Type Type, string Namespace)[] movedTypes =
         {
@@ -323,6 +325,8 @@ public class RenderingApiValidationTests
             () => camera.RenderType = (CameraRenderType)255);
         Assert.Throws<ArgumentOutOfRangeException>(
             () => camera.ExposureMode = (ExposureMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => camera.ExposureMetering = (ExposureMetering)255);
     }
 
     [Fact]

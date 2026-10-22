@@ -83,6 +83,14 @@ public class CameraOutputApiTests
             () => camera.ScreenPointToRay(new Vector2(float.NaN, 0f), 100f, 100f));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => camera.ScreenPointToRay(new Vector2(50f, 50f), 100f, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureEv100 = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureCompensation = float.PositiveInfinity);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureMinEv100 = float.NegativeInfinity);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureMaxEv100 = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureDarkToLightSpeed = -1f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureLightToDarkSpeed = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureLowPercent = -0.5f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureHighPercent = 100.5f);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.ShutterTime = 0f);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.Iso = -100f);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.FocalLength = 0f);

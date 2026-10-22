@@ -215,6 +215,7 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
         "ProjectionType"
         | "CameraRenderType"
         | "ExposureMode"
+        | "ExposureMetering"
         | "FfiCamera3D"
         | "LightType"
         | "FfiLight"

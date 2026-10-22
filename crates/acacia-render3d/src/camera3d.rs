@@ -1,18 +1,15 @@
 use std::collections::HashMap;
 
-use acacia_api_desc as desc;
 use acacia_app::Time;
-use acacia_binary::{Table, Value};
 use acacia_core::Entity;
 use acacia_ecs::{Active, Component, GlobalTransform3D, Resource, World};
-use acacia_node::node_component::{field_error, group_key};
-use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeError};
 use glam::camera::rh::proj::directx::{orthographic, perspective};
 use glam::camera::rh::view::look_at_mat4;
 use glam::{Mat4, Vec3, Vec4};
 
 use crate::camera_lens::CameraLens;
 use crate::camera_selection3d::ExclusiveCamera3D;
+use crate::exposure::ExposureSettings;
 
 use acacia_render::camera::{
     CameraClearMode, CameraRenderType, CameraViewport, CurrentRenderView, RenderViewSpace,
@@ -38,11 +35,6 @@ pub enum Projection {
     },
 }
 
-/// Bright outdoor daylight exposure, chosen to correctly render the default
-/// 100,000 lux directional light. Node files written before exposure existed
-/// also decode to this value when they have no `ExposureEv100` key.
-const DEFAULT_EV100: f32 = 15.0;
-
 /// A cinema camera's default shutter: half the frame time of 24 fps footage,
 /// the 180-degree rule.
 const DEFAULT_SHUTTER_TIME: f32 = 1.0 / 50.0;
@@ -57,132 +49,6 @@ fn default_shutter_time() -> f32 {
 
 fn default_iso() -> f32 {
     DEFAULT_ISO
-}
-
-/// Where a camera's exposure value comes from.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum ExposureMode {
-    /// The authored EV100.
-    #[default]
-    Fixed,
-    /// The EV100 the lens aperture, the shutter time and the ISO give.
-    Physical,
-}
-
-impl DescriptorField for ExposureMode {
-    fn descriptor_field_type() -> desc::FieldType {
-        desc::enum_field_type!(vec!["Fixed".to_string(), "Physical".to_string()])
-    }
-
-    fn descriptor_default() -> Self {
-        Self::Fixed
-    }
-
-    fn encode_field(&self) -> Value {
-        Value::String(
-            match self {
-                Self::Fixed => "Fixed",
-                Self::Physical => "Physical",
-            }
-            .to_string(),
-        )
-    }
-
-    fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
-        let Some(text) = value.as_str() else {
-            return Err(field_error(component, field, "must be a string"));
-        };
-        match text {
-            "Fixed" => Ok(Self::Fixed),
-            "Physical" => Ok(Self::Physical),
-            other => Err(field_error(
-                component,
-                field,
-                format!("has invalid value '{other}'"),
-            )),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct ExposureSettings {
-    /// Where the exposure value comes from.
-    #[serde(default)]
-    pub mode: ExposureMode,
-    /// Photometric exposure value at ISO 100, used in Fixed mode. A value of
-    /// 15.0 suits full daylight, while roughly 3 suits a lit interior; this
-    /// approximately 12-stop gap is why exposure is authored per camera.
-    pub ev100: f32,
-    /// Artistic exposure compensation, in stops, applied in every mode.
-    pub compensation: f32,
-}
-
-impl ExposureSettings {
-    pub fn ev100_from_aperture_shutter_iso(aperture: f32, shutter_time: f32, iso: f32) -> f32 {
-        (aperture * aperture / shutter_time * 100.0 / iso).log2()
-    }
-
-    /// The factor scene radiance is scaled by at exposure value `ev100`, with
-    /// this compensation applied.
-    pub fn exposure_multiplier_at(&self, ev100: f32) -> f32 {
-        2.0_f32.powf(self.compensation) / (1.2 * 2.0_f32.powf(ev100))
-    }
-}
-
-impl Default for ExposureSettings {
-    fn default() -> Self {
-        Self {
-            mode: ExposureMode::Fixed,
-            ev100: DEFAULT_EV100,
-            compensation: 0.0,
-        }
-    }
-}
-
-impl DescriptorFieldGroup for ExposureSettings {
-    type Value = Self;
-
-    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
-        vec![
-            desc::field_descriptor!(
-                format!("{field}Mode"),
-                format!("{_display} Mode"),
-                ExposureMode::descriptor_field_type(),
-            ),
-            desc::field_descriptor!(
-                format!("{field}Ev100"),
-                format!("{_display} EV100"),
-                desc::FieldType::F32,
-            ),
-            desc::field_descriptor!(
-                format!("{field}Compensation"),
-                format!("{_display} Compensation"),
-                desc::FieldType::F32,
-            ),
-        ]
-    }
-
-    fn encode_group(value: &Self, field: &str, table: &mut Table) {
-        table.insert(format!("{field}Mode"), value.mode.encode_field());
-        table.insert(format!("{field}Ev100"), value.ev100.encode_field());
-        table.insert(
-            format!("{field}Compensation"),
-            value.compensation.encode_field(),
-        );
-    }
-
-    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self, NodeError> {
-        Ok(Self {
-            mode: group_key(
-                component,
-                &format!("{field}Mode"),
-                table,
-                ExposureMode::Fixed,
-            )?,
-            ev100: group_key(component, &format!("{field}Ev100"), table, DEFAULT_EV100)?,
-            compensation: group_key(component, &format!("{field}Compensation"), table, 0.0)?,
-        })
-    }
 }
 
 /// The field order is the descriptor's field order, which is the order the
@@ -419,32 +285,16 @@ impl Camera3D {
         })
     }
 
-    /// The exposure value this camera renders at. Fixed mode reads the
-    /// authored EV100; Physical mode derives it from the lens aperture, the
-    /// effective shutter time and the ISO, and falls back to the authored EV100
-    /// while those values cannot make one (a zero aperture, say).
-    pub fn exposure_ev100(&self, frame_interval: Option<f32>) -> f32 {
-        match self.exposure.mode {
-            ExposureMode::Fixed => self.exposure.ev100,
-            ExposureMode::Physical => {
-                let ev100 = ExposureSettings::ev100_from_aperture_shutter_iso(
-                    self.lens.aperture,
-                    self.effective_shutter_time(frame_interval),
-                    self.iso,
-                );
-                if ev100.is_finite() {
-                    ev100
-                } else {
-                    self.exposure.ev100
-                }
-            }
-        }
-    }
-
-    /// The factor this camera scales scene radiance by.
-    pub fn exposure_multiplier(&self, frame_interval: Option<f32>) -> f32 {
-        self.exposure
-            .exposure_multiplier_at(self.exposure_ev100(frame_interval))
+    /// The exposure value the lens aperture, the shutter time cut to
+    /// `frame_interval` and the ISO give, which Physical exposure renders at.
+    /// `None` while those values cannot make one: a zero aperture, say.
+    pub fn physical_ev100(&self, frame_interval: Option<f32>) -> Option<f32> {
+        let ev100 = ExposureSettings::ev100_from_aperture_shutter_iso(
+            self.lens.aperture,
+            self.effective_shutter_time(frame_interval),
+            self.iso,
+        );
+        ev100.is_finite().then_some(ev100)
     }
 }
 

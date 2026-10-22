@@ -144,7 +144,13 @@ typedef uint8_t acacia_camera_render_type;
 
 typedef uint8_t acacia_exposure_mode;
 #define ACACIA_EXPOSURE_MODE_FIXED 0
-#define ACACIA_EXPOSURE_MODE_PHYSICAL 1
+#define ACACIA_EXPOSURE_MODE_AUTOMATIC 1
+#define ACACIA_EXPOSURE_MODE_PHYSICAL 2
+
+typedef uint8_t acacia_exposure_metering;
+#define ACACIA_EXPOSURE_METERING_AVERAGE 0
+#define ACACIA_EXPOSURE_METERING_CENTER_WEIGHTED 1
+#define ACACIA_EXPOSURE_METERING_SPOT 2
 
 typedef uint8_t acacia_action_phase;
 #define ACACIA_ACTION_PHASE_WAITING 0
@@ -725,6 +731,12 @@ struct acacia_camera3_d {
     float viewport_height;
     float exposure_ev100;
     float exposure_compensation;
+    float exposure_min_ev100;
+    float exposure_max_ev100;
+    float exposure_dark_to_light_speed;
+    float exposure_light_to_dark_speed;
+    float exposure_low_percent;
+    float exposure_high_percent;
     float lens_sensor_height;
     float lens_aperture;
     float lens_focus_distance;
@@ -740,7 +752,8 @@ struct acacia_camera3_d {
     acacia_camera_clear_mode clear_mode;
     acacia_camera_render_type render_type;
     acacia_exposure_mode exposure_mode;
-    uint8_t environment_effects;
+    uint8_t has_exposure_mode;
+    acacia_exposure_metering exposure_metering;
     uint8_t renderer_id[16];
 };
 
@@ -1594,6 +1607,7 @@ acacia_status_code acacia_camera3d_clear_overlays(acacia_entity entity);
 acacia_status_code acacia_camera3d_world_to_screen(acacia_entity entity, const acacia_vec3* world_point, float viewport_w, float viewport_h, acacia_vec3* out);
 acacia_status_code acacia_camera3d_screen_to_world(acacia_entity entity, const acacia_vec3* screen_point, float viewport_w, float viewport_h, acacia_vec3* out);
 acacia_status_code acacia_camera3d_screen_point_to_ray(acacia_entity entity, float screen_x, float screen_y, float viewport_w, float viewport_h, acacia_vec3* out_origin, acacia_vec3* out_direction);
+acacia_status_code acacia_camera3d_get_exposure_ev100(acacia_entity entity, float* out);
 uint32_t acacia_camera3d_get_culling_mask(acacia_entity entity);
 acacia_status_code acacia_camera3d_set_culling_mask(acacia_entity entity, uint32_t mask);
 acacia_status_code acacia_camera2d_get(acacia_entity entity, acacia_camera2_d* out);

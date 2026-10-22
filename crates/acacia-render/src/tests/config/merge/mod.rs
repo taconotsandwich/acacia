@@ -178,7 +178,7 @@ fn canonical_2d_context_prefers_2d_ranks() {
 }
 
 /// Every id the 3D renderer table ranks, in the order it ranks them.
-const CANONICAL_3D_IDS: [&str; 21] = [
+const CANONICAL_3D_IDS: [&str; 22] = [
     "acacia::shadow_csm",
     "acacia::forward_plus_lighting",
     "acacia::gbuffer",
@@ -191,6 +191,7 @@ const CANONICAL_3D_IDS: [&str; 21] = [
     "acacia::transparent",
     "acacia::ssr",
     "acacia::world_sprites",
+    "acacia::exposure",
     "acacia::bloom",
     "acacia::color_grading",
     "acacia::tonemap",

@@ -248,7 +248,7 @@ fn physical_camera_job_exposes_for_the_measured_frame() {
     world.insert_resource(time);
 
     let mut camera = make_camera();
-    camera.exposure.mode = acacia_render3d::ExposureMode::Physical;
+    camera.exposure.mode = Some(acacia_render::camera::ExposureMode::Physical);
     camera.shutter_time = 1.0 / 50.0;
     let entity = world.spawn();
     world.add_component(entity, camera.clone());
@@ -256,26 +256,43 @@ fn physical_camera_job_exposes_for_the_measured_frame() {
 
     let jobs = camera_render_jobs(&world);
     assert_eq!(jobs.len(), 1);
-    let exposure = jobs[0].settings.exposure_multiplier;
-    assert_eq!(exposure, camera.exposure_multiplier(Some(1.0 / 60.0)));
-    assert_ne!(exposure, camera.exposure_multiplier(None));
-    assert_eq!(active_camera_settings(&world).exposure_multiplier, exposure);
+    let exposure = jobs[0].settings.pre_exposure;
+    let at = |frame_interval| {
+        let ev100 = camera.physical_ev100(frame_interval).unwrap();
+        camera.exposure.exposure_multiplier_at(ev100)
+    };
+    assert_eq!(exposure, at(Some(1.0 / 60.0)));
+    assert_ne!(exposure, at(None));
+    assert_eq!(active_camera_settings(&world).pre_exposure, exposure);
 }
 
+/// A camera that names no exposure mode follows the project's, and an
+/// Automatic one exposes at the EV100 it adapted to.
 #[test]
-fn camera_outputs_keep_their_own_environment_masks() {
-    use acacia_render::EnvironmentEffects;
-    for bits in 0..=EnvironmentEffects::ALL.bits() {
-        let camera = Camera3D {
-            environment_effects: EnvironmentEffects::from_bits(bits).unwrap(),
-            ..make_camera()
-        };
-        let settings = camera_settings(&camera, None);
-        let output = settings.render_output(None, false, None);
-        assert_eq!(output.environment_effects, camera.environment_effects);
-        assert_eq!(output.draws_sky, bits & EnvironmentEffects::SKY.bits() != 0);
-        let overlay = overlay_camera_settings(&camera, None).render_output(None, false, None);
-        assert_eq!(overlay.environment_effects, camera.environment_effects);
-        assert!(!overlay.draws_sky);
-    }
+fn camera_jobs_expose_at_the_adapted_ev100() {
+    let mut world = setup();
+    world.insert_resource(acacia_render::RenderPipelineSettings {
+        default_camera3d_exposure_mode: acacia_render::camera::ExposureMode::Automatic,
+        ..Default::default()
+    });
+    let camera = make_camera();
+    assert_eq!(camera.exposure.mode, None);
+    let entity = world.spawn();
+    world.add_component(entity, camera.clone());
+    world.add_component(entity, GlobalTransform3D::identity());
+    let authored = camera
+        .exposure
+        .exposure_multiplier_at(camera.exposure.ev100);
+    assert_eq!(
+        camera_render_jobs(&world)[0].settings.pre_exposure,
+        authored
+    );
+
+    let mut automatic = acacia_render3d::AutomaticExposure::default();
+    automatic.set(entity, 6.0);
+    world.insert_resource(automatic);
+    let adapted = camera.exposure.exposure_multiplier_at(6.0);
+    assert_ne!(adapted, authored);
+    assert_eq!(camera_render_jobs(&world)[0].settings.pre_exposure, adapted);
+    assert_eq!(active_camera_settings(&world).pre_exposure, adapted);
 }

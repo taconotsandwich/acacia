@@ -8,23 +8,30 @@
 //! [`ViewState`](acacia_render::ViewState), and
 //! [`read_back_view_luminance`] reads it at a frame end once the GPU has
 //! finished with it, one to three frames after it was measured, without
-//! waiting for the GPU.
+//! waiting for the GPU. Only the views of Automatic cameras measure, and
+//! [`adapt_camera_exposure`] adapts each such camera to the newest
+//! measurement of its views.
 
 mod gpu;
 mod meter;
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
+use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindingResource, BufferInitDescriptor,
     CommandEncoderDescriptor,
 };
-use acacia_gpu::{BufferUsages, GpuDevice, GpuError};
-use acacia_render::camera::CurrentRenderCameraOutput;
+use acacia_gpu::{BufferUsages, GpuDevice, GpuError, SubmissionId};
+use acacia_render::camera::{CurrentRenderCamera, CurrentRenderCameraOutput, ExposureMode};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{CurrentViewHistory, RenderGraph, ViewHistoryStore, ViewKey};
-use glam::UVec2;
+use acacia_render3d::{
+    adapt_automatic_exposure, camera3d_exposure_mode, Camera3D, ExposureMetering,
+};
+use glam::{UVec2, Vec2};
 
 use crate::uniforms::ExposureHistogramParamsGpu;
 
@@ -48,11 +55,12 @@ pub const LUMINANCE_GRID_MAX: (u32, u32) = (256, 144);
 const HISTOGRAM_BYTES: u64 = LUMINANCE_HISTOGRAM_BINS as u64 * 4;
 const WORKGROUP_SIZE: u32 = 16;
 
-/// The luminance a camera view saw in one frame: how many of the points
-/// measured over the view fell in each bin of log2 luminance.
+/// The luminance a camera view saw in one frame: how much of the points
+/// measured over the view, each counting its metering weight, fell in each
+/// bin of log2 luminance.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LuminanceHistogram {
-    /// Bin 0 counts black points, points darker than
+    /// Bin 0 weighs black points, points darker than
     /// [`LUMINANCE_HISTOGRAM_MIN_LOG2`] and those that are not a number. Bins
     /// 1 to 255 split the pre-exposed log2 luminance up to
     /// [`LUMINANCE_HISTOGRAM_MAX_LOG2`] evenly, the last also counting
@@ -64,9 +72,39 @@ pub struct LuminanceHistogram {
 }
 
 impl LuminanceHistogram {
-    /// How many points the histogram counts.
+    /// The weight of every point the histogram counts.
     pub fn count(&self) -> u64 {
         self.bins.iter().map(|&count| u64::from(count)).sum()
+    }
+
+    /// The average log2 scene luminance of the points, by weight, between
+    /// the `low_fraction` and the `high_fraction` of the whole weight in
+    /// order of luminance, which leaves the darkest and the brightest
+    /// points out. Bin 0 counts at the darkest luminance the histogram
+    /// measures. `None` for a histogram that counts nothing.
+    pub fn average_log2_luminance(&self, low_fraction: f32, high_fraction: f32) -> Option<f32> {
+        let total = self.count();
+        if total == 0 {
+            return None;
+        }
+        let share = |fraction: f32| total as f64 * f64::from(fraction.clamp(0.0, 1.0));
+        let low = (share(low_fraction) as u64).min(total - 1);
+        let high = (share(high_fraction).ceil() as u64).clamp(low + 1, total);
+        let mut below = 0;
+        let mut sum = 0.0;
+        for (bin, &count) in self.bins.iter().enumerate() {
+            let (start, end) = (below, below + u64::from(count));
+            below = end;
+            let taken = end.min(high).saturating_sub(start.max(low));
+            if taken > 0 {
+                let log2_luminance = self
+                    .bin_log2_luminance(bin)
+                    .unwrap_or(LUMINANCE_HISTOGRAM_MIN_LOG2 - self.pre_exposure.log2());
+                sum += taken as f64 * f64::from(log2_luminance);
+            }
+        }
+        let average = (sum / (high - low) as f64) as f32;
+        average.is_finite().then_some(average)
     }
 
     /// log2 of the scene luminance, in cd/m², at the middle of `bin`. `None`
@@ -120,6 +158,24 @@ pub fn luminance_grid(width: u32, height: u32) -> (u32, u32) {
     (points(width, most_across), points(height, most_down))
 }
 
+/// How much the point at `cell`, from 0 to 1 across and down a view `size`
+/// pixels, counts under `metering`, as the measuring pass weighs it: its
+/// distance from the centre is measured in pixels, as a share of half the
+/// view's shorter side. Centre-weighted metering counts the centre sixteen
+/// times as much as the edges; spot metering counts only the fifth of that
+/// distance around the centre.
+pub fn metering_weight(metering: ExposureMetering, cell: Vec2, size: Vec2) -> u32 {
+    if metering == ExposureMetering::Average {
+        return 1;
+    }
+    let radius = ((cell - 0.5) * size).length() / (0.5 * size.min_element());
+    if metering == ExposureMetering::CenterWeighted {
+        let falloff = (1.0 - radius).max(0.0);
+        return 1 + (15.0 * falloff * falloff) as u32;
+    }
+    u32::from(radius <= 0.2)
+}
+
 /// The latest luminance measured for the view `view` that reached the CPU.
 pub fn view_luminance(world: &World, view: &ViewKey) -> Option<LuminanceHistogram> {
     world
@@ -129,10 +185,19 @@ pub fn view_luminance(world: &World, view: &ViewKey) -> Option<LuminanceHistogra
         .latest()
 }
 
-/// Measures the luminance of each view it draws in, from the view's `hdr`
-/// colour, for automatic exposure to adapt to. It reads the colour after any
-/// multisampled draw into it is resolved.
+/// Measures the luminance of each view of an Automatic camera it draws in,
+/// from the view's `hdr` colour, for automatic exposure to adapt to. It
+/// reads the colour after any multisampled draw into it is resolved.
 pub struct ExposureMeterFeature;
+
+/// How the camera being rendered meters its view, when it is a 3D camera
+/// that exposes automatically.
+fn automatic_metering(world: &World) -> Option<ExposureMetering> {
+    let entity = world.get_resource::<CurrentRenderCamera>()?.entity?;
+    let camera = world.get_component::<Camera3D>(entity)?;
+    (camera3d_exposure_mode(world, &camera) == ExposureMode::Automatic)
+        .then_some(camera.exposure.metering)
+}
 
 impl RenderFeature for ExposureMeterFeature {
     fn in_capture(&self) -> bool {
@@ -159,6 +224,9 @@ impl RenderFeature for ExposureMeterFeature {
         if !graph.has_resource("hdr") {
             return;
         }
+        let Some(metering) = automatic_metering(world) else {
+            return;
+        };
         let Some(pipeline) = world
             .get_resource::<ExposureMeterPipeline>()
             .map(|pipeline| pipeline.clone())
@@ -193,6 +261,7 @@ impl RenderFeature for ExposureMeterFeature {
             grid: UVec2::new(grid.0, grid.1),
             min_log2: LUMINANCE_HISTOGRAM_MIN_LOG2,
             log2_range: LUMINANCE_HISTOGRAM_MAX_LOG2 - LUMINANCE_HISTOGRAM_MIN_LOG2,
+            metering: metering.index(),
         };
 
         graph.add_compute_pass("exposure_histogram", |builder| {
@@ -276,6 +345,41 @@ pub fn read_back_view_luminance(world: &mut World) {
     if let Err(error) = read_back(&gpu, &meters) {
         tracing::warn!("exposure: luminance readback failed: {error}");
     }
+}
+
+/// Frame-end system, after [`read_back_view_luminance`]: adapt each
+/// Automatic camera to the newest luminance any of its views measured,
+/// through [`adapt_automatic_exposure`].
+pub fn adapt_camera_exposure(world: &mut World) {
+    let measured = camera_luminance(world);
+    adapt_automatic_exposure(world, |camera, settings| {
+        let (low, high) = settings.metered_fractions();
+        measured.get(&camera)?.average_log2_luminance(low, high)
+    });
+}
+
+/// The newest luminance that reached the CPU for each camera, of all its
+/// views.
+fn camera_luminance(world: &World) -> HashMap<Entity, LuminanceHistogram> {
+    let mut newest: HashMap<Entity, (SubmissionId, LuminanceHistogram)> = HashMap::new();
+    let Some(store) = world.get_resource::<ViewHistoryStore>() else {
+        return HashMap::new();
+    };
+    for (view, state) in store.states() {
+        let (Some(camera), Some(meter)) = (view.camera, state.get::<LuminanceMeter>()) else {
+            continue;
+        };
+        let Some((at, histogram)) = meter.latest_measured() else {
+            continue;
+        };
+        if newest.get(&camera).is_none_or(|(newer, _)| at > *newer) {
+            newest.insert(camera, (at, histogram));
+        }
+    }
+    newest
+        .into_iter()
+        .map(|(camera, (_, histogram))| (camera, histogram))
+        .collect()
 }
 
 fn read_back(gpu: &GpuDevice, meters: &[Arc<LuminanceMeter>]) -> Result<(), GpuError> {

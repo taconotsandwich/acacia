@@ -138,6 +138,8 @@ pub(crate) struct ExposureHistogramParamsGpu {
     pub(crate) grid: UVec2,
     pub(crate) min_log2: f32,
     pub(crate) log2_range: f32,
+    // The `ExposureMetering` index: how much each point counts.
+    pub(crate) metering: u32,
 }
 
 #[cfg(feature = "post3d")]

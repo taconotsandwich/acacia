@@ -78,9 +78,10 @@ fn box_pixel_authored(
         .get_component_mut::<Camera3D>(camera3d)
         .unwrap()
         .exposure = ExposureSettings {
-        mode: acacia_render3d::ExposureMode::Fixed,
+        mode: Some(acacia_render::camera::ExposureMode::Fixed),
         ev100: -5.0,
         compensation: 0.0,
+        ..ExposureSettings::default()
     };
     if decal {
         let material = MaterialId(AssetId::new());

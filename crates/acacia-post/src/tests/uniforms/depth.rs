@@ -114,11 +114,13 @@ fn every_exposure_histogram_upload_byte_matches_wgsl() {
         grid: UVec2::new(256, 144),
         min_log2: -16.0,
         log2_range: 32.0,
+        metering: 2,
     };
-    let mut expected = [0; 16];
+    let mut expected = [0; 24];
     expected[0..4].copy_from_slice(&256u32.to_le_bytes());
     expected[4..8].copy_from_slice(&144u32.to_le_bytes());
     layout::put_floats(&mut expected, 8, &[-16.0, 32.0]);
+    expected[16..20].copy_from_slice(&2u32.to_le_bytes());
     assert_eq!(params.encode(), expected);
 }
 
@@ -140,7 +142,7 @@ mod shader_tests {
             layout::Layout {
                 name: "HistogramParams",
                 size: ExposureHistogramParamsGpu::SHADER_SIZE.get(),
-                fields: ["grid", "min_log2", "log2_range"]
+                fields: ["grid", "min_log2", "log2_range", "metering"]
                     .into_iter()
                     .enumerate()
                     .map(|(i, name)| (name, ExposureHistogramParamsGpu::METADATA.offset(i)))

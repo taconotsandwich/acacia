@@ -8,6 +8,7 @@ pub mod camera_selection3d;
 pub mod camera_serde;
 pub mod components;
 pub mod decal;
+pub mod exposure;
 pub mod gpu_cull;
 pub mod gpu_mesh;
 pub mod indirect;
@@ -27,8 +28,7 @@ pub mod visibility;
 
 pub use camera3d::{
     camera3d_viewports_into, current_render_view_from_camera3d, is_camera3d_target,
-    shutter_frame_interval, Camera3D, CameraOverlayStack, ExposureMode, ExposureSettings, Frustum,
-    Projection,
+    shutter_frame_interval, Camera3D, CameraOverlayStack, Frustum, Projection,
 };
 pub use camera_lens::CameraLens;
 pub use camera_selection3d::{
@@ -37,6 +37,10 @@ pub use camera_selection3d::{
 pub use camera_serde::register_camera_descriptor;
 pub use components::{BillboardRenderer, MaterialId, MeshFilter3D, MeshRenderer3D};
 pub use decal::{Decal, DecalChannels};
+pub use exposure::{
+    adapt_automatic_exposure, camera3d_exposure, camera3d_exposure_mode, project_exposure_mode,
+    AutomaticExposure, CameraExposure, ExposureMetering, ExposureSettings,
+};
 pub use gpu_cull::{GpuCullFeature, MultiBatchArgs, MultiBatchCull, TwoPhaseCull};
 pub use gpu_mesh::{
     invalidate_mesh_gpu_cache_system, GpuMesh, MeshGpuStore, MeshVertexOverrideStore,

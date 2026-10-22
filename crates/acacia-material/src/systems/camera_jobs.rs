@@ -51,11 +51,6 @@ impl ActiveCameraSettings {
     }
 }
 
-/// The frame interval this frame's cameras cut their shutter to.
-pub(super) fn world_frame_interval(world: &acacia_ecs::World) -> Option<f32> {
-    acacia_render3d::shutter_frame_interval(world.get_resource::<acacia_app::Time>().as_deref())
-}
-
 pub(super) fn clear_component(value: f32, default: f64) -> f64 {
     if value.is_finite() {
         value.clamp(0.0, 1.0) as f64
@@ -64,9 +59,16 @@ pub(super) fn clear_component(value: f32, default: f64) -> f64 {
     }
 }
 
+/// The factor `camera` scales scene light by this frame, in the exposure
+/// mode it resolves to.
+fn pre_exposure(world: &acacia_ecs::World, entity: Entity, camera: &Camera3D) -> f32 {
+    acacia_render3d::camera3d_exposure(world, entity, camera).pre_exposure
+}
+
 pub(super) fn camera_settings(
+    world: &acacia_ecs::World,
+    entity: Entity,
     camera: &Camera3D,
-    frame_interval: Option<f32>,
 ) -> ActiveCameraSettings {
     let (color_clear, clear_depth, draws_sky) = match camera.clear_mode {
         CameraClearMode::Sky => (Some(acacia_gpu::api::Color::BLACK), true, true),
@@ -90,7 +92,7 @@ pub(super) fn camera_settings(
         color_clear,
         clear_depth,
         draws_skybox,
-        pre_exposure: camera.exposure.exposure_multiplier(),
+        pre_exposure: pre_exposure(world, entity, camera),
         target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
         renderer: camera.renderer.asset(),
         culling_mask: camera.culling_mask,
@@ -98,8 +100,9 @@ pub(super) fn camera_settings(
 }
 
 pub(super) fn overlay_camera_settings(
+    world: &acacia_ecs::World,
+    entity: Entity,
     camera: &Camera3D,
-    frame_interval: Option<f32>,
 ) -> ActiveCameraSettings {
     let clear_depth = camera.clear_mode != CameraClearMode::DontClear;
     ActiveCameraSettings {
@@ -108,7 +111,7 @@ pub(super) fn overlay_camera_settings(
         color_clear: None,
         clear_depth,
         draws_skybox: false,
-        pre_exposure: camera.exposure.exposure_multiplier(),
+        pre_exposure: pre_exposure(world, entity, camera),
         target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
         renderer: camera.renderer.asset(),
         culling_mask: camera.culling_mask,
@@ -117,7 +120,6 @@ pub(super) fn overlay_camera_settings(
 
 pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraSettings {
     let exclusive = ExclusiveCamera3D::of(world);
-    let frame_interval = world_frame_interval(world);
     let mut best: Option<(i32, ActiveCameraSettings)> = None;
     world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), Active, ()>(
         |(entity, camera, _)| {
@@ -130,7 +132,7 @@ pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraS
                     .as_ref()
                     .is_none_or(|(priority, _)| camera.priority > *priority)
             {
-                best = Some((camera.priority, camera_settings(camera, frame_interval)));
+                best = Some((camera.priority, camera_settings(world, entity, camera)));
             }
         },
     );
@@ -151,7 +153,6 @@ pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraS
 
 pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJob> {
     let exclusive = ExclusiveCamera3D::of(world);
-    let frame_interval = world_frame_interval(world);
     let mut base_cameras = Vec::new();
     let mut overlay_cameras = Vec::new();
     world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), Active, ()>(
@@ -167,7 +168,7 @@ pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJ
                 entity,
                 camera: camera.clone(),
                 transform: *transform,
-                settings: camera_settings(camera, frame_interval),
+                settings: camera_settings(world, entity, camera),
                 is_main: false,
             };
 
@@ -176,7 +177,7 @@ pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJ
                 CameraRenderType::Overlay => overlay_cameras.push((
                     entity,
                     CameraRenderJob {
-                        settings: overlay_camera_settings(camera, frame_interval),
+                        settings: overlay_camera_settings(world, entity, camera),
                         ..job
                     },
                 )),
@@ -243,6 +244,18 @@ pub(super) fn upload_camera_uniforms_for_job(
     world: &mut acacia_ecs::World,
     job: &CameraRenderJob,
 ) -> bool {
+    queue_camera_uniforms(
+        world,
+        &camera_uniforms(&job.camera, &job.transform, job.settings.pre_exposure),
+    )
+}
+
+/// Queue `uniforms` into the camera uniform buffer, or report that the
+/// world has no buffer to queue them into.
+pub(super) fn queue_camera_uniforms(
+    world: &mut acacia_ecs::World,
+    uniforms: &CameraUniforms,
+) -> bool {
     if world.get_resource::<BufferStore>().is_none()
         || world.get_resource::<FrameUploadBatch>().is_none()
         || world.get_resource::<CameraUniformBuffer>().is_none()
@@ -254,15 +267,7 @@ pub(super) fn upload_camera_uniforms_for_job(
     let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
     {
         let buffers = world.resource::<BufferStore>();
-        camera_buf.queue_upload(
-            &mut uploads,
-            &buffers,
-            &camera_uniforms(
-                &job.camera,
-                &job.transform,
-                job.settings.exposure_multiplier,
-            ),
-        );
+        camera_buf.queue_upload(&mut uploads, &buffers, uniforms);
     }
     world.insert_resource(uploads);
     world.insert_resource(camera_buf);

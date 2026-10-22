@@ -48,10 +48,13 @@ enum Stage {
 impl LuminanceMeter {
     /// The latest luminance of the view that reached the CPU.
     pub fn latest(&self) -> Option<LuminanceHistogram> {
-        self.ring()
-            .latest
-            .as_ref()
-            .map(|(_, histogram)| histogram.clone())
+        self.latest_measured().map(|(_, histogram)| histogram)
+    }
+
+    /// [`Self::latest`] with the submission that copied it for the CPU, which
+    /// orders the measurements of different views.
+    pub fn latest_measured(&self) -> Option<(SubmissionId, LuminanceHistogram)> {
+        self.ring().latest.clone()
     }
 
     fn ring(&self) -> std::sync::MutexGuard<'_, Ring> {

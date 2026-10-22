@@ -194,6 +194,15 @@ public class AcaciaRenderPipelineAsset : AcaciaData
     [Tooltip("Renderer asset used by Camera2D sources when the 2D compositor is active.")]
     internal string default_camera2d_renderer = "";
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    [SerializeField]
+    [Group("Camera Exposure")]
+    [InspectorName("Default Camera3D Exposure Mode")]
+    [InspectorOrder(2)]
+    [Tooltip("Exposure mode of each Camera3D that does not choose one.")]
+    internal ExposureMode default_camera3d_exposure_mode = ExposureMode.Fixed;
+#endif
+
     [SerializeField]
     [Group("Target")]
     [InspectorName("Render Scale")]
@@ -275,6 +284,20 @@ public class AcaciaRenderPipelineAsset : AcaciaData
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>
+    /// The exposure mode of each <see cref="Cameras3D.Camera3D"/> whose own
+    /// <see cref="Cameras3D.Camera3D.ExposureMode"/> is null. Fixed unless the project sets one.
+    /// </summary>
+    public ExposureMode DefaultCamera3DExposureMode
+    {
+        get => default_camera3d_exposure_mode;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            default_camera3d_exposure_mode = value;
+        }
+    }
+
     public AssetRef<AcaciaRendererAsset3D> DefaultCameraRenderer3D
     {
         get => string.IsNullOrWhiteSpace(default_camera3d_renderer)

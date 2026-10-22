@@ -409,12 +409,15 @@ fn camera_uniforms_computation() {
         scale: Vec3::ONE,
     };
 
-    let uniforms = camera_uniforms(&camera, &transform, camera.exposure_multiplier(None));
+    let pre_exposure = camera
+        .exposure
+        .exposure_multiplier_at(camera.exposure.ev100);
+    let uniforms = camera_uniforms(&camera, &transform, pre_exposure);
 
     assert_eq!(uniforms.camera_position, [0.0, 5.0, 10.0]);
     assert_eq!(uniforms.near, 0.1);
     assert_eq!(uniforms.far, 100.0);
-    assert_eq!(uniforms.pre_exposure, camera.exposure.exposure_multiplier());
+    assert_eq!(uniforms.pre_exposure, pre_exposure);
 
     let roundtrip = glam::Mat4::from_cols_array_2d(&uniforms.view_proj)
         * glam::Mat4::from_cols_array_2d(&uniforms.inv_view_proj);

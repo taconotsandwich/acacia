@@ -46,8 +46,8 @@ pub use composite::CompositeFeature;
 pub use depth_copy::DepthCopyFeature;
 #[cfg(feature = "post3d")]
 pub use exposure::{
-    install_exposure_meter, read_back_view_luminance, view_luminance, ExposureMeterFeature,
-    ExposureMeterPipeline, LuminanceHistogram, LuminanceMeter,
+    adapt_camera_exposure, install_exposure_meter, read_back_view_luminance, view_luminance,
+    ExposureMeterFeature, ExposureMeterPipeline, LuminanceHistogram, LuminanceMeter,
 };
 pub use fullscreen::{install_fullscreen_pipelines, FullscreenPipelineRes};
 #[cfg(feature = "post3d")]

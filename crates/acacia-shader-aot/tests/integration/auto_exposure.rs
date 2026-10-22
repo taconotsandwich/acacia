@@ -1,7 +1,7 @@
-//! Each camera view measures the luminance it sees: the exposure meter
-//! counts the resolved, pre-exposed `hdr` colour of each view in a histogram
-//! that reaches the CPU a frame or more later, with the pre-exposure taken
-//! back out.
+//! Each view of an Automatic camera measures the luminance it sees: the
+//! exposure meter counts the resolved, pre-exposed `hdr` colour of each view
+//! in a histogram that reaches the CPU a frame or more later, with the
+//! pre-exposure taken back out, and the camera adapts its EV100 to it.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -20,16 +20,17 @@ use acacia_gpu::{
 };
 use acacia_post::exposure::{luminance_bin, luminance_grid};
 use acacia_post::{
-    install_exposure_meter, read_back_view_luminance, view_luminance, ExposureMeterFeature,
-    LuminanceHistogram,
+    adapt_camera_exposure, install_exposure_meter, read_back_view_luminance, view_luminance,
+    ExposureMeterFeature, LuminanceHistogram,
 };
-use acacia_render::camera::CurrentRenderCameraOutput;
+use acacia_render::camera::{CurrentRenderCameraOutput, ExposureMode};
 use acacia_render::{
     drive_render_pipeline, CameraSourceKind, CameraViewport, FrameTarget, FrameTargetDescriptor,
     FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderFeature, RenderGraph,
     RenderOutputDescriptor, RenderPipeline, RenderTargetSettings, ViewKey, ViewTarget,
     FRAME_TARGET_GRAPH_OUTPUT,
 };
+use acacia_render3d::{AutomaticExposure, Camera3D, ExposureMetering, ExposureSettings};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
 
@@ -179,15 +180,11 @@ const LEFT: CameraViewport = CameraViewport {
 };
 const RIGHT: CameraViewport = CameraViewport { x: 0.5, ..LEFT };
 
-/// Camera `id`'s output into `viewport` of the frame target, pre-exposing
-/// light by `pre_exposure`.
-fn camera(id: u32, viewport: CameraViewport, pre_exposure: f32) -> RenderOutputDescriptor {
-    RenderOutputDescriptor {
-        camera_entity: Some(Entity::new(id, 1)),
-        viewport,
-        kind: Some(CameraSourceKind::Camera3D),
-        pre_exposure,
-        ..RenderOutputDescriptor::default()
+fn automatic(metering: ExposureMetering) -> ExposureSettings {
+    ExposureSettings {
+        mode: Some(ExposureMode::Automatic),
+        metering,
+        ..ExposureSettings::default()
     }
 }
 
@@ -210,6 +207,7 @@ impl MeterApp {
         app.add_resource(ShaderVariantCache::new(shaders.clone()));
         acacia_gpu::GpuPlugin::insert_device(&mut app, gpu.clone());
         app.add_plugin(RenderCorePlugin);
+        app.world.register_component::<Camera3D>("Camera3D");
         app.add_resource(RenderTargetSettings {
             sample_count,
             ..RenderTargetSettings::default()
@@ -223,6 +221,7 @@ impl MeterApp {
         app.add_resource(FrameOutputs::default());
         app.add_exclusive_system(Phase::Render, render_frame_outputs);
         app.schedule.add_frame_end_system(read_back_view_luminance);
+        app.schedule.add_frame_end_system(adapt_camera_exposure);
         let mut meter = Self {
             app,
             gpu: gpu.clone(),
@@ -247,6 +246,31 @@ impl MeterApp {
         self.app.world.insert_resource(target);
     }
 
+    /// A new camera exposing as `exposure` says, and its output into
+    /// `viewport` of the frame target, pre-exposing light by `pre_exposure`.
+    fn camera(
+        &mut self,
+        viewport: CameraViewport,
+        pre_exposure: f32,
+        exposure: ExposureSettings,
+    ) -> RenderOutputDescriptor {
+        let entity: Entity = self.app.world.spawn();
+        self.app.world.add_component(
+            entity,
+            Camera3D {
+                exposure,
+                ..Camera3D::default()
+            },
+        );
+        RenderOutputDescriptor {
+            camera_entity: Some(entity),
+            viewport,
+            kind: Some(CameraSourceKind::Camera3D),
+            pre_exposure,
+            ..RenderOutputDescriptor::default()
+        }
+    }
+
     /// Render one frame of `outputs`.
     fn render(&mut self, outputs: &[RenderOutputDescriptor]) {
         self.app.world.resource_mut::<FrameOutputs>().0 = outputs.to_vec();
@@ -262,6 +286,12 @@ impl MeterApp {
 
     fn luminance(&self, output: &RenderOutputDescriptor) -> Option<LuminanceHistogram> {
         view_luminance(&self.app.world, &view(output))
+    }
+
+    /// The EV100 the camera of `output` adapted to.
+    fn adapted(&self, output: &RenderOutputDescriptor) -> Option<f32> {
+        let automatic = self.app.world.get_resource::<AutomaticExposure>()?;
+        automatic.ev100(output.camera_entity?)
     }
 }
 
@@ -285,7 +315,7 @@ fn seen(width: u32, height: u32, pre_exposure: f32) -> BTreeSet<(usize, u32)> {
 }
 
 #[test]
-fn each_camera_view_measures_the_scene_luminance_it_sees() {
+fn each_automatic_camera_view_measures_the_scene_luminance_it_sees() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
@@ -305,8 +335,8 @@ fn each_camera_view_measures_the_scene_luminance_it_sees() {
     for sample_count in [1, 4] {
         let config = format!("{sample_count}x");
         let mut meter = MeterApp::new(&gpu, &shaders, sample_count);
-        let a = camera(1, LEFT, 1.0);
-        let b = camera(2, RIGHT, 0.5);
+        let a = meter.camera(LEFT, 1.0, automatic(ExposureMetering::Average));
+        let b = meter.camera(RIGHT, 0.5, automatic(ExposureMetering::Average));
 
         meter.render(&[a, b]);
         meter.render_after_the_gpu(&[a, b]);
@@ -327,6 +357,10 @@ fn each_camera_view_measures_the_scene_luminance_it_sees() {
             });
             assert!((dim - DIM.log2()).abs() < 0.07, "{config}: {dim}");
             assert!((bright - BRIGHT.log2()).abs() < 0.07, "{config}: {bright}");
+            // With no clock the camera exposes for what it saw at once: the
+            // two halves average to 1 cd/m2, which meters at EV100 3.
+            let ev100 = meter.adapted(&output).expect(&config);
+            assert!((ev100 - 3.0).abs() < 0.07, "{config}: {ev100}");
         }
 
         // A view keeps its meter through a change of shape and measures at
@@ -342,6 +376,34 @@ fn each_camera_view_measures_the_scene_luminance_it_sees() {
         meter.render(&[a]);
         assert!(meter.luminance(&a).is_some(), "{config}");
         assert_eq!(meter.luminance(&b), None, "{config}");
+
+        // A Fixed camera's view measures nothing, and a spot-metering one
+        // counts only the points around the centre of its view.
+        let fixed = ExposureSettings {
+            mode: Some(ExposureMode::Fixed),
+            ..ExposureSettings::default()
+        };
+        let fixed = meter.camera(LEFT, 1.0, fixed);
+        let spot = meter.camera(RIGHT, 1.0, automatic(ExposureMetering::Spot));
+        meter.render(&[fixed, spot]);
+        meter.render_after_the_gpu(&[fixed, spot]);
+        assert_eq!(meter.luminance(&fixed), None, "{config}");
+        assert_eq!(meter.adapted(&fixed), None, "{config}");
+        let histogram = meter.luminance(&spot).expect(&config);
+        let whole_view: u64 = seen(width, height, 1.0)
+            .iter()
+            .map(|&(_, count)| u64::from(count))
+            .sum();
+        let points = histogram.count();
+        assert!(points > 0 && points * 4 < whole_view, "{config}: {points}");
+        let halves = [luminance_bin(DIM), luminance_bin(BRIGHT)];
+        assert!(
+            counted(&histogram)
+                .iter()
+                .all(|(bin, _)| halves.contains(bin)),
+            "{config}"
+        );
+        assert!(meter.adapted(&spot).is_some(), "{config}");
     }
 }
 

@@ -1,6 +1,9 @@
 use super::*;
 use acacia_gpu::{TextureFormat, TextureHandle};
 use acacia_render::debug::compiled_pass_names;
+use acacia_render::settings::RenderPipelineSettings;
+use acacia_render::CameraSourceKind;
+use acacia_render3d::ExposureSettings;
 
 #[test]
 fn bins_split_sixteen_stops_either_side_of_one_evenly() {
@@ -81,4 +84,124 @@ fn the_meter_measures_nothing_without_its_pipeline() {
         compiled_pass_names(&graph, &compiled),
         vec!["scene", "present"]
     );
+}
+
+fn histogram(points: &[(f32, u32)], pre_exposure: f32) -> LuminanceHistogram {
+    let mut histogram = LuminanceHistogram {
+        bins: [0; LUMINANCE_HISTOGRAM_BINS],
+        pre_exposure,
+    };
+    for &(luminance, weight) in points {
+        histogram.bins[luminance_bin(luminance * pre_exposure)] += weight;
+    }
+    histogram
+}
+
+fn near(actual: Option<f32>, expected: f32) -> bool {
+    actual.is_some_and(|actual| (actual - expected).abs() <= BIN_STOPS / 2.0)
+}
+
+#[test]
+fn the_average_leaves_the_darkest_and_brightest_points_out() {
+    assert_eq!(histogram(&[], 1.0).average_log2_luminance(0.1, 0.9), None);
+
+    // Half the view at a quarter and half at four average to one.
+    let split = histogram(&[(0.25, 50), (4.0, 50)], 1.0);
+    assert!(near(split.average_log2_luminance(0.1, 0.9), 0.0));
+    // Black points and a bright light past the shares do not move it.
+    let mixed = histogram(&[(0.0, 10), (1.0, 80), (65_000.0, 10)], 1.0);
+    assert!(near(mixed.average_log2_luminance(0.1, 0.9), 0.0));
+    let with_black = mixed.average_log2_luminance(0.0, 0.9).unwrap();
+    assert!(
+        with_black < -1.0,
+        "black counts once no dark share is left out"
+    );
+
+    // The pre-exposure comes back out, and black counts at the darkest bin.
+    let dim = histogram(&[(4.0, 100)], 0.25);
+    assert!(near(dim.average_log2_luminance(0.1, 0.9), 2.0));
+    let black = histogram(&[(0.0, 4)], 0.5);
+    assert_eq!(
+        black.average_log2_luminance(0.1, 0.9),
+        Some(LUMINANCE_HISTOGRAM_MIN_LOG2 + 1.0)
+    );
+    // Shares out of order or out of range still average a point.
+    assert!(near(split.average_log2_luminance(0.9, 0.1), 2.0));
+    assert!(near(split.average_log2_luminance(f32::NAN, 2.0), 0.0));
+}
+
+#[test]
+fn metering_weighs_the_points_by_their_distance_from_the_centre() {
+    let size = Vec2::new(200.0, 100.0);
+    let centre = Vec2::splat(0.5);
+    let corner = Vec2::new(0.01, 0.01);
+    assert_eq!(metering_weight(ExposureMetering::Average, corner, size), 1);
+    assert_eq!(
+        metering_weight(ExposureMetering::CenterWeighted, centre, size),
+        16
+    );
+    assert_eq!(
+        metering_weight(ExposureMetering::CenterWeighted, corner, size),
+        1
+    );
+    // Halfway to the shorter edge counts a quarter of the falloff.
+    let halfway = Vec2::new(0.5, 0.75);
+    assert_eq!(
+        metering_weight(ExposureMetering::CenterWeighted, halfway, size),
+        4
+    );
+    // The spot is a circle in pixels, a fifth of half the shorter side.
+    assert_eq!(metering_weight(ExposureMetering::Spot, centre, size), 1);
+    let inside = Vec2::new(0.5 + 9.0 / 200.0, 0.5);
+    let outside = Vec2::new(0.5 + 11.0 / 200.0, 0.5);
+    assert_eq!(metering_weight(ExposureMetering::Spot, inside, size), 1);
+    assert_eq!(metering_weight(ExposureMetering::Spot, outside, size), 0);
+}
+
+fn render_camera(world: &mut World, exposure: ExposureSettings) -> Entity {
+    world.register_component::<Camera3D>("Camera3D");
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        Camera3D {
+            exposure,
+            ..Camera3D::default()
+        },
+    );
+    world.insert_resource(CurrentRenderCamera {
+        entity: Some(entity),
+        is_main: true,
+        target_texture: None,
+        kind: Some(CameraSourceKind::Camera3D),
+        culling_mask: u32::MAX,
+    });
+    entity
+}
+
+#[test]
+fn only_the_views_of_automatic_cameras_measure() {
+    let mut world = World::new();
+    assert_eq!(automatic_metering(&world), None);
+    let spot = ExposureSettings {
+        mode: Some(ExposureMode::Automatic),
+        metering: ExposureMetering::Spot,
+        ..ExposureSettings::default()
+    };
+    render_camera(&mut world, spot);
+    assert_eq!(automatic_metering(&world), Some(ExposureMetering::Spot));
+
+    // A camera that sets no mode measures when the project's is Automatic.
+    render_camera(&mut world, ExposureSettings::default());
+    assert_eq!(automatic_metering(&world), None);
+    world.insert_resource(RenderPipelineSettings {
+        default_camera3d_exposure_mode: ExposureMode::Automatic,
+        ..RenderPipelineSettings::default()
+    });
+    assert_eq!(automatic_metering(&world), Some(ExposureMetering::Average));
+    let physical = ExposureSettings {
+        mode: Some(ExposureMode::Physical),
+        ..ExposureSettings::default()
+    };
+    render_camera(&mut world, physical);
+    assert_eq!(automatic_metering(&world), None);
 }

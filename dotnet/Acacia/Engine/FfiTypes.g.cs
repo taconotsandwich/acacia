@@ -178,7 +178,17 @@ public enum CameraRenderType : byte
 public enum ExposureMode : byte
 {
     Fixed = 0,
-    Physical = 1,
+    Automatic = 1,
+    Physical = 2,
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+public enum ExposureMetering : byte
+{
+    Average = 0,
+    CenterWeighted = 1,
+    Spot = 2,
 }
 
 #endif
@@ -201,6 +211,12 @@ internal unsafe struct FfiCamera3D
     public float ViewportHeight;
     public float ExposureEv100;
     public float ExposureCompensation;
+    public float ExposureMinEv100;
+    public float ExposureMaxEv100;
+    public float ExposureDarkToLightSpeed;
+    public float ExposureLightToDarkSpeed;
+    public float ExposureLowPercent;
+    public float ExposureHighPercent;
     public float LensSensorHeight;
     public float LensAperture;
     public float LensFocusDistance;
@@ -216,7 +232,8 @@ internal unsafe struct FfiCamera3D
     public CameraClearMode ClearMode;
     public CameraRenderType RenderType;
     public ExposureMode ExposureMode;
-    public byte EnvironmentEffects;
+    public byte HasExposureMode;
+    public ExposureMetering ExposureMetering;
     public fixed byte RendererId[16];
 }
 

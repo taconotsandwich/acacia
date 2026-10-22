@@ -122,7 +122,7 @@ field 12 Iso
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 13 ExposureMode
   id 90c8b6ee-4d9c-5180-a13e-f43524195b41
-  type Enum { variants: [\"Fixed\", \"Physical\"] }
+  type Enum { variants: [\"ProjectDefault\", \"Fixed\", \"Automatic\", \"Physical\"] }
   display Exposure Mode
   default None
   attributes []
@@ -141,105 +141,154 @@ field 15 ExposureCompensation
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 16 Priority
+field 16 ExposureMetering
+  id fd6ed769-6f71-55e3-b79a-9d5d88272597
+  type Enum { variants: [\"Average\", \"CenterWeighted\", \"Spot\"] }
+  display Exposure Metering
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 17 ExposureMinEv100
+  id baec178a-9654-561b-8a9b-7d709989c3ff
+  type F32
+  display Exposure Min EV100
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 18 ExposureMaxEv100
+  id ee2314e0-e0d1-5093-bbbc-cd8a6753b89d
+  type F32
+  display Exposure Max EV100
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 19 ExposureLowPercent
+  id 92f872cc-c32c-57b3-a986-df5b8e8689ec
+  type F32
+  display Exposure Low Percent
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 20 ExposureHighPercent
+  id 634ea697-fe90-5300-8e10-c815a3dd11d3
+  type F32
+  display Exposure High Percent
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 21 ExposureDarkToLightSpeed
+  id f5377d88-c527-50bd-8d03-d33073bd5099
+  type F32
+  display Exposure Dark To Light Speed
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 22 ExposureLightToDarkSpeed
+  id 3ba9d58f-7e47-5b89-87db-d70735c1eebd
+  type F32
+  display Exposure Light To Dark Speed
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 23 Priority
   id ca3c32ec-5814-5632-b517-1d8316052893
   type I32
   display Priority
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 17 ClearMode
+field 24 ClearMode
   id 694a1169-a890-55e7-8f7b-667a78216b1a
   type Enum { variants: [\"Sky\", \"SolidColor\", \"DepthOnly\", \"DontClear\"] }
   display Clear Mode
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 18 RenderType
+field 25 RenderType
   id e550819a-c6c8-5245-98ec-c702f5f1c60c
   type Enum { variants: [\"Base\", \"Overlay\"] }
   display Render Type
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 19 ClearColorR
+field 26 ClearColorR
   id a53aa5dd-eb94-590c-8ed2-22da80909d0e
   type F32
   display Clear Color R
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 20 ClearColorG
+field 27 ClearColorG
   id 4c6325a1-ff48-5f9d-a60f-7e9924d36cb5
   type F32
   display Clear Color G
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 21 ClearColorB
+field 28 ClearColorB
   id 0d7b7a29-05e8-5052-9f20-e0eeb6e03f89
   type F32
   display Clear Color B
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 22 ClearColorA
+field 29 ClearColorA
   id 8040d2c5-ee7d-50ec-94a9-4c9149685e53
   type F32
   display Clear Color A
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 23 ViewportX
+field 30 ViewportX
   id 202c78c3-fdfa-5afa-8f04-9ce527616f77
   type F32
   display Viewport X
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 24 ViewportY
+field 31 ViewportY
   id 5ce1e91e-4e5e-567c-8b68-f4f9b4820663
   type F32
   display Viewport Y
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 25 ViewportWidth
+field 32 ViewportWidth
   id 5e43cc99-d033-5225-bd67-2bf703e9bdf6
   type F32
   display Viewport Width
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 26 ViewportHeight
+field 33 ViewportHeight
   id 017bdd01-87c5-5942-aa7f-ff9c1e2ee70c
   type F32
   display Viewport Height
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 27 CullingMask
+field 34 CullingMask
   id 8bd19d4b-e437-58a2-bb04-64fc0cebe8d4
   type U32
   display Culling Mask
   default None
   attributes [FieldAttribute { name: \"RenderLayers\", arguments: Null }]
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 28 ZoneLayers
+field 35 ZoneLayers
   id 5fd08d78-1056-5fa8-bfb6-3198b89401ec
   type U32
   display Zone Layers
   default None
   attributes [FieldAttribute { name: \"ZoneLayers\", arguments: Null }]
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 29 TargetTexture
+field 36 TargetTexture
   id 8986dae4-f53b-51e9-8267-7a99050fe510
   type AssetRef { asset_type: Some(DescriptorRef { id: DescriptorId(20d105a3), key: DescriptorKey(\"RenderTextureAsset\") }) }
   display Target Texture
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 30 Renderer
+field 37 Renderer
   id 501419fa-5037-5a7e-8e7f-dfb428340f24
   type AssetRef { asset_type: Some(DescriptorRef { id: DescriptorId(2efb48d5), key: DescriptorKey(\"AcaciaRendererAsset3D\") }) }
   display Renderer
@@ -293,8 +342,15 @@ table
   EnvironmentEffectsSky = bool true
   EnvironmentEffectsWater = bool true
   ExposureCompensation = float 0.0
+  ExposureDarkToLightSpeed = float 3.0
   ExposureEv100 = float 15.0
-  ExposureMode = string \"Fixed\"
+  ExposureHighPercent = float 90.0
+  ExposureLightToDarkSpeed = float 1.0
+  ExposureLowPercent = float 10.0
+  ExposureMaxEv100 = float 18.0
+  ExposureMetering = string \"Average\"
+  ExposureMinEv100 = float -4.0
+  ExposureMode = string \"ProjectDefault\"
   Far = float 1000.0
   Fov = float 60.000003814697266
   Iso = float 100.0

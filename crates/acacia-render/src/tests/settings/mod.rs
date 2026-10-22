@@ -156,3 +156,72 @@ fn render_pipeline_settings_schema_uses_concrete_renderer_asset_refs() {
         }
     );
 }
+
+#[test]
+fn camera3d_exposure_mode_defaults_to_fixed_unless_the_project_sets_one() {
+    let unset = RenderPipelineSettings::from_value_table(&Table::new()).unwrap();
+    assert_eq!(unset.default_camera3d_exposure_mode, ExposureMode::Fixed);
+
+    let table: Table =
+        toml::from_str("type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_exposure_mode = 1")
+            .unwrap();
+    let settings = RenderPipelineSettings::from_value_table(&table).unwrap();
+    assert_eq!(
+        settings.default_camera3d_exposure_mode,
+        ExposureMode::Automatic
+    );
+    let serialized = settings.to_value_table().unwrap();
+    assert_eq!(
+        serialized
+            .get("default_camera3d_exposure_mode")
+            .and_then(Value::as_integer),
+        Some(1)
+    );
+    assert_eq!(
+        RenderPipelineSettings::from_value_table(&serialized).unwrap(),
+        settings
+    );
+
+    let physical: Table = toml::from_str("default_camera3d_exposure_mode = 2").unwrap();
+    assert_eq!(
+        RenderPipelineSettings::from_value_table(&physical)
+            .unwrap()
+            .default_camera3d_exposure_mode,
+        ExposureMode::Physical
+    );
+
+    for invalid in [
+        "default_camera3d_exposure_mode = 3",
+        "default_camera3d_exposure_mode = -1",
+        "default_camera3d_exposure_mode = \"Automatic\"",
+    ] {
+        let table: Table = toml::from_str(invalid).unwrap();
+        let error = RenderPipelineSettings::from_value_table(&table).unwrap_err();
+        let SettingsError::InvalidValue { field, .. } = error else {
+            panic!("unexpected settings error for {invalid}: {error}");
+        };
+        assert_eq!(field, "default_camera3d_exposure_mode", "{invalid}");
+    }
+}
+
+#[test]
+fn render_pipeline_settings_schema_offers_every_exposure_mode() {
+    let schema = RenderPipelineSettings::schema();
+    let field = schema
+        .sections
+        .iter()
+        .flat_map(|section| &section.fields)
+        .find(|field| field.key == "default_camera3d_exposure_mode")
+        .expect("the schema has the default exposure mode");
+    assert_eq!(field.field_type, SettingsFieldType::Enum);
+    assert_eq!(
+        field.variants.as_deref(),
+        Some(
+            &[
+                "Fixed".to_string(),
+                "Automatic".to_string(),
+                "Physical".to_string()
+            ][..]
+        )
+    );
+}

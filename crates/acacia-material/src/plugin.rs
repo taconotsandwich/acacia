@@ -3,7 +3,10 @@ use acacia_ecs::{Phase, World};
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, SamplerCache, TextureStore};
 use acacia_light3d::shadow::{ShadowConfig, ShadowState};
 use acacia_loader::AssetServer;
-use acacia_post::{CompositeFeature, TonemapFeature};
+use acacia_post::{
+    adapt_camera_exposure, install_exposure_meter, read_back_view_luminance, CompositeFeature,
+    ExposureMeterFeature, TonemapFeature,
+};
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::{
     ImmediateDepthFeature, ImmediateOverlayFeature, RenderPipeline, RenderTargetSettings,
@@ -109,6 +112,7 @@ impl Plugin for UnlitPlugin {
         // resources, default materials, etc. when a GpuDevice is available.
         // Falls back to a default DrawLists when no GPU is present.
         Self::try_init_gpu(&mut app.world);
+        install_exposure_meter(&mut app.world);
 
         // Add features to the render pipeline
         let pipeline = app.world.resource_mut::<RenderPipeline>();
@@ -150,6 +154,10 @@ impl Plugin for UnlitPlugin {
         // render nothing while opaque/cutoff draws (handled by the unlit/gbuffer
         // forward passes) are unaffected.
         pipeline.add_feature(Box::new(TransparentFeature));
+        // Meters the `hdr` the scene passes above drew, for the cameras that
+        // expose automatically, before the display-referred immediate draws
+        // and the post effects; it adds nothing for the other cameras.
+        pipeline.add_feature(Box::new(ExposureMeterFeature));
         pipeline.add_feature(Box::new(ImmediateDepthFeature));
         pipeline.add_feature(Box::new(TonemapFeature::new()));
         pipeline.add_feature(Box::new(CompositeFeature));
@@ -163,7 +171,9 @@ impl Plugin for UnlitPlugin {
             "RetargetMaterialPipelines",
             retarget_material_pipelines,
         );
-        app.schedule.add_system_to_set(
+        // Exclusive: a camera's exposure reads the project's default mode,
+        // the EV100 automatic exposure adapted to and the frame clock.
+        app.schedule.add_exclusive_system_to_set(
             Phase::PreRender,
             "PrepareCameraUniforms",
             prepare_camera_uniforms,
@@ -217,26 +227,11 @@ impl Plugin for UnlitPlugin {
         app.schedule
             .add_exclusive_system(Phase::Render, render3d_pipeline_system);
 
-        app.schedule.add_system_to_set(
-            Phase::PreRender,
-            "PrepareStaticInstanceLayout",
-            prepare_static_instance_layout,
-        );
-        app.schedule.configure_set_order(
-            Phase::PreRender,
-            "RetargetMaterialPipelines",
-            "PrepareStaticInstanceLayout",
-        );
-        app.schedule.configure_set_order(
-            Phase::PreRender,
-            "PrepareStaticInstanceLayout",
-            "UploadStaticInstances",
-        );
-        app.schedule.configure_set_order(
-            Phase::PreRender,
-            "UploadStaticInstances",
-            "CollectDrawLists",
-        );
+        // Once the frame is submitted, read back the luminance the meter
+        // measured and adapt each Automatic camera towards it.
+        app.schedule.add_frame_end_system(read_back_view_luminance);
+        app.schedule.add_frame_end_system(adapt_camera_exposure);
+
         // Ordering: FrustumCull -> PrepareCameraUniforms -> InvalidateMeshGpuCache -> CollectDrawLists -> PrepareShadows
         app.schedule.configure_set_order(
             Phase::PreRender,

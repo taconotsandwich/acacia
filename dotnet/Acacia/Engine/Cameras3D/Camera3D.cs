@@ -31,6 +31,12 @@ public sealed partial class Camera3D : Component3D
         ViewportHeight = 1.0f,
         ExposureEv100 = 15.0f,
         ExposureCompensation = 0.0f,
+        ExposureMinEv100 = -4.0f,
+        ExposureMaxEv100 = 18.0f,
+        ExposureDarkToLightSpeed = 3.0f,
+        ExposureLightToDarkSpeed = 1.0f,
+        ExposureLowPercent = 10.0f,
+        ExposureHighPercent = 90.0f,
         LensSensorHeight = 24.0f,
         LensAperture = 2.8f,
         LensFocusDistance = 10.0f,
@@ -46,7 +52,9 @@ public sealed partial class Camera3D : Component3D
         ClearMode = CameraClearMode.Sky,
         EnvironmentEffects = (byte)global::Acacia.Engine.Cameras3D.EnvironmentEffects.All,
         RenderType = CameraRenderType.Base,
-        ExposureMode = ExposureMode.Fixed,
+        ExposureMode = global::Acacia.Engine.ExposureMode.Fixed,
+        HasExposureMode = 0,
+        ExposureMetering = ExposureMetering.Average,
     };
 
     private unsafe FfiCamera3D ReadNativeCamera()
@@ -127,32 +135,6 @@ public sealed partial class Camera3D : Component3D
         }
     }
 
-    public float ExposureEv100
-    {
-        get { unsafe { return ReadNativeCamera().ExposureEv100; } }
-        set { unsafe { var data = ReadNativeCamera(); data.ExposureEv100 = value; WriteNativeCamera(data); } }
-    }
-
-    public float ExposureCompensation
-    {
-        get { unsafe { return ReadNativeCamera().ExposureCompensation; } }
-        set { unsafe { var data = ReadNativeCamera(); data.ExposureCompensation = value; WriteNativeCamera(data); } }
-    }
-
-    /// <summary>
-    /// How this camera exposes its image: at <see cref="ExposureEv100"/> when Fixed, or from
-    /// the lens aperture, <see cref="ShutterTime"/> and <see cref="Iso"/> when Physical.
-    /// </summary>
-    public ExposureMode ExposureMode
-    {
-        get { unsafe { return ReadNativeCamera().ExposureMode; } }
-        set
-        {
-            EnumGuards.ThrowIfUndefined(value, nameof(value));
-            unsafe { var data = ReadNativeCamera(); data.ExposureMode = value; WriteNativeCamera(data); }
-        }
-    }
-
     /// <summary>The physical lens: sensor, aperture, focus and aperture blades.</summary>
     public CameraLens Lens
     {
@@ -194,7 +176,7 @@ public sealed partial class Camera3D : Component3D
     }
 
     /// <summary>
-    /// Shutter time in seconds. It drives exposure only in <see cref="ExposureMode.Physical"/>,
+    /// Shutter time in seconds. It drives exposure only in <see cref="Acacia.Engine.ExposureMode.Physical"/>,
     /// and a frame cuts it to the frame interval.
     /// </summary>
     public float ShutterTime
@@ -207,7 +189,7 @@ public sealed partial class Camera3D : Component3D
         }
     }
 
-    /// <summary>Sensor sensitivity (ISO). It drives exposure only in <see cref="ExposureMode.Physical"/>.</summary>
+    /// <summary>Sensor sensitivity (ISO). It drives exposure only in <see cref="Acacia.Engine.ExposureMode.Physical"/>.</summary>
     public float Iso
     {
         get { unsafe { return ReadNativeCamera().Iso; } }

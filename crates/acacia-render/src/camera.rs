@@ -26,6 +26,39 @@ pub enum CameraRenderType {
     Overlay,
 }
 
+/// Where a 3D camera's exposure value comes from. A camera that names none
+/// takes the project's default, which is Fixed unless the project sets one.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum ExposureMode {
+    /// The authored EV100.
+    #[default]
+    Fixed,
+    /// The EV100 that suits the luminance the camera measured in the frames
+    /// before, reached at the camera's adaptation speeds.
+    Automatic,
+    /// The EV100 the lens aperture, the shutter time and the ISO give.
+    Physical,
+}
+
+impl ExposureMode {
+    /// Every mode, in the order a settings file counts them.
+    pub const ALL: [Self; 3] = [Self::Fixed, Self::Automatic, Self::Physical];
+
+    /// The name a node file stores the mode as.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Fixed => "Fixed",
+            Self::Automatic => "Automatic",
+            Self::Physical => "Physical",
+        }
+    }
+
+    /// The mode a node file names `name`.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|mode| mode.name() == name)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CameraViewport {
     pub x: f32,

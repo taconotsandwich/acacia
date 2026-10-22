@@ -409,6 +409,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_camera3d_get_culling_mask();
         #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_camera3d_get_exposure_ev100();
+        #[cfg(feature = "acacia-rendering3d")]
         fn acacia_camera3d_get_main();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_camera3d_get_overlay();
@@ -2345,6 +2347,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_camera3d_get as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_camera3d_get_culling_mask as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_camera3d_get_exposure_ev100 as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_camera3d_get_main as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]

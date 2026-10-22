@@ -178,6 +178,8 @@ public partial class ProjectSettingsTests
         Assert.Equal(1, s.sample_count);
         Assert.Equal(1, s.SampleCount);
         Assert.Equal(AcaciaMsaaSampleCount.One, s.MsaaSampleCount);
+        Assert.Equal(ExposureMode.Fixed, s.default_camera3d_exposure_mode);
+        Assert.Equal(ExposureMode.Fixed, s.DefaultCamera3DExposureMode);
 
         var renderer3DId = AssetId.New();
         s.DefaultCameraRenderer3D = AssetRef<AcaciaRendererAsset3D>.From(renderer3DId);
@@ -207,6 +209,7 @@ public partial class ProjectSettingsTests
             LdrFormat = AcaciaLdrRenderTargetFormat.Bgra8UnormSrgb,
             DepthFormat = AcaciaDepthRenderTargetFormat.Depth24PlusStencil8,
             MsaaSampleCount = AcaciaMsaaSampleCount.Four,
+            DefaultCamera3DExposureMode = ExposureMode.Automatic,
         };
 
         Assert.Equal(0.5f, s.render_scale, 5);
@@ -214,6 +217,21 @@ public partial class ProjectSettingsTests
         Assert.Equal(AcaciaLdrRenderTargetFormat.Bgra8UnormSrgb, s.ldr_format);
         Assert.Equal(AcaciaDepthRenderTargetFormat.Depth24PlusStencil8, s.depth_format);
         Assert.Equal(4, s.sample_count);
+        Assert.Equal(ExposureMode.Automatic, s.default_camera3d_exposure_mode);
+    }
+
+    [Fact]
+    public void AcaciaRenderPipelineAsset_ReadsTheProjectExposureModeOrdinal()
+    {
+        DataBridge.ClearCache();
+        LoadDataAsset(
+            "settings://render_pipeline",
+            "type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_exposure_mode = 1");
+
+        var settings = ProjectSettings.Get<AcaciaRenderPipelineAsset>();
+
+        Assert.Equal(ExposureMode.Automatic, settings.DefaultCamera3DExposureMode);
+        Assert.True(settings.DefaultCameraRenderer3D.IsEmpty);
     }
 
     [Fact]

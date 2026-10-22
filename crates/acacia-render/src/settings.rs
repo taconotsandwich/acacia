@@ -12,6 +12,7 @@ use serde::Deserialize;
 #[cfg(any(feature = "authoring", test))]
 use serde::Serialize;
 
+use crate::camera::ExposureMode;
 use crate::camera_source::CameraSourceKind;
 use crate::config::{
     render_target_settings_from_config, renderer_integer, renderer_number, RenderTargetConfig,
@@ -26,6 +27,7 @@ const LDR_FORMAT_TOKENS: [&str; 4] = [
     "bgra8_unorm",
 ];
 const DEPTH_FORMAT_TOKENS: [&str; 3] = ["depth32_float", "depth24_plus", "depth24_plus_stencil8"];
+const EXPOSURE_MODE_KEY: &str = "default_camera3d_exposure_mode";
 
 /// Project-level graphics settings for default renderers and the global render target.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -33,6 +35,10 @@ const DEPTH_FORMAT_TOKENS: [&str; 3] = ["depth32_float", "depth24_plus", "depth2
 pub struct RenderPipelineSettings {
     pub default_camera3d_renderer: String,
     pub default_camera2d_renderer: String,
+    /// The exposure mode of each `Camera3D` that names none. A settings file
+    /// without one leaves those cameras Fixed.
+    #[serde(default)]
+    pub default_camera3d_exposure_mode: ExposureMode,
     #[serde(default)]
     pub render_target: RenderTargetConfig,
 }
@@ -97,6 +103,30 @@ fn enum_token(table: &Table, key: &str, tokens: &[&str]) -> Result<String, Setti
                 format!("render pipeline {key} has unsupported value {index}"),
             )
         })
+}
+
+/// The exposure mode a settings file stores as its index in
+/// [`ExposureMode::ALL`].
+fn exposure_mode(table: &Table) -> Result<ExposureMode, SettingsError> {
+    let ordinal = renderer_integer(table, EXPOSURE_MODE_KEY, 0)
+        .map_err(|message| invalid_value(EXPOSURE_MODE_KEY, message))?;
+    usize::try_from(ordinal)
+        .ok()
+        .and_then(|index| ExposureMode::ALL.get(index).copied())
+        .ok_or_else(|| {
+            invalid_value(
+                EXPOSURE_MODE_KEY,
+                format!("render pipeline {EXPOSURE_MODE_KEY} has unsupported value {ordinal}"),
+            )
+        })
+}
+
+#[cfg(any(feature = "authoring", test))]
+fn exposure_mode_ordinal(mode: ExposureMode) -> i64 {
+    ExposureMode::ALL
+        .iter()
+        .position(|candidate| *candidate == mode)
+        .map_or(0, |index| index as i64)
 }
 
 fn resolved_render_target(
@@ -170,6 +200,7 @@ impl SettingsProvider for RenderPipelineSettings {
         Ok(Self {
             default_camera3d_renderer: Self::string_field(table, "default_camera3d_renderer")?,
             default_camera2d_renderer: Self::string_field(table, "default_camera2d_renderer")?,
+            default_camera3d_exposure_mode: exposure_mode(table)?,
             render_target: compile_render_target(table)?,
         })
     }
@@ -201,6 +232,10 @@ impl AuthoringSettingsProvider for RenderPipelineSettings {
         table.insert(
             "default_camera2d_renderer".to_string(),
             Value::String(self.default_camera2d_renderer.clone()),
+        );
+        table.insert(
+            EXPOSURE_MODE_KEY.to_string(),
+            Value::Integer(exposure_mode_ordinal(self.default_camera3d_exposure_mode)),
         );
         table.insert(
             "render_scale".to_string(),
@@ -270,6 +305,24 @@ impl AuthoringSettingsProvider for RenderPipelineSettings {
                             variants: None,
                         },
                     ],
+                },
+                SettingsSection {
+                    title: "Camera Exposure".to_string(),
+                    fields: vec![SettingsFieldDef {
+                        key: EXPOSURE_MODE_KEY.to_string(),
+                        label: "Default Camera3D Exposure Mode".to_string(),
+                        field_type: SettingsFieldType::Enum,
+                        tooltip: Some(
+                            "Exposure mode of each Camera3D that does not choose one.".to_string(),
+                        ),
+                        range: None,
+                        variants: Some(
+                            ExposureMode::ALL
+                                .iter()
+                                .map(|mode| mode.name().to_string())
+                                .collect(),
+                        ),
+                    }],
                 },
                 SettingsSection {
                     title: "Render Target".to_string(),
