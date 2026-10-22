@@ -87,8 +87,12 @@ pub(super) fn route_step(
         let popups = popup::stack(&store, canvases);
         let mut presses = popup::PressWitness::default();
         let mut field_escape_consumed = false;
+        let mut carried = super::scrolling::Carried::new();
 
         for &entity in canvases {
+            // A canvas a modal scope up on one of its hosts covers takes no
+            // focus from a press.
+            let covered = focus::covered(&store, entity);
             let Some(state) = store.get_mut(entity) else {
                 continue;
             };
@@ -104,7 +108,8 @@ pub(super) fn route_step(
             // bar is drawn over the box's content and is no part of the
             // document, so its pointer presses nothing, focuses nothing,
             // clicks nothing and drags nothing.
-            let mut scrolling = Scrolling::read(state, &canvas_positions, &popups, entity, now);
+            let mut scrolling =
+                Scrolling::read(state, &canvas_positions, &popups, entity, &mut carried, now);
             let hit = |state: &MountedUiInstance, scrolling: &Scrolling<'_>| -> Vec<Option<u32>> {
                 canvas_positions
                     .iter()
@@ -126,8 +131,17 @@ pub(super) fn route_step(
             let mut targets = hit(state, &scrolling);
             // The wheel moves its boxes before anything reads what the
             // pointers are over, so a pointer is over what the wheel brought
-            // under it in the frame it did so.
-            if scrolling.wheel(state, pointers, &targets, &canvas_positions, modifiers, now) {
+            // under it in the frame it did so. What none of this canvas's
+            // boxes takes goes on to the boxes holding it on its hosts.
+            let primary_index = pointers.primary_index();
+            let hosts = pointing.hosts(entity, primary_index);
+            let aim = scrolling.aim(pointers, &targets, &canvas_positions, hosts);
+            let turned = scrolling.wheel(&mut store, aim, &mut carried, pointers, modifiers, now);
+            let Some(state) = store.get_mut(entity) else {
+                continue;
+            };
+            if turned {
+                scrolling.reread(state, &canvas_positions);
                 targets = hit(state, &scrolling);
             }
             let pressed = scrolling.owners(&targets);
@@ -153,6 +167,13 @@ pub(super) fn route_step(
                 .copied()
                 .flatten();
             let hovered_node = targets.get(pointers.primary_index()).copied().flatten();
+            // The element a canvas mounted here is at, when the pointer is
+            // over that canvas.
+            let host_hover = popups.reached(
+                state.view(),
+                entity,
+                pointing.hovered_host(entity, primary_index),
+            );
 
             // What the primary pointer does to a bar. A wheel, a pan, a
             // scrollbar and a stepping key all move a box through the one
@@ -160,7 +181,7 @@ pub(super) fn route_step(
             // once, below, in the same terms.
             scrolling.bar(state, &pointer, pointers.primary_index(), canvas_position);
             scrolling.hover(state, pointers.primary_index());
-            Scrolling::press(state, &pointer, hovered_node);
+            Scrolling::press(state, &pointer, hovered_node.or(host_hover));
 
             // A press binds the pointer to the element it landed on, and from
             // here until it lifts the pointer is that element's wherever it
@@ -214,7 +235,7 @@ pub(super) fn route_step(
             );
 
             pointer::report(state, stream.as_deref_mut(), &routed, &primary);
-            if pointer::press(state, stream.as_deref_mut(), &routed, &primary) {
+            if pointer::press(state, stream.as_deref_mut(), &routed, &primary, covered) {
                 focus_holder = Some(entity);
             }
             let extend = keyboard.edit_keys.extend;
@@ -254,11 +275,6 @@ pub(super) fn route_step(
                 }
             }
 
-            let host_hover = popups.reached(
-                state.view(),
-                entity,
-                pointing.hovered_host(entity, pointers.primary_index()),
-            );
             reduce::refresh_pseudo_states(
                 state,
                 hovered_node.or(host_hover),

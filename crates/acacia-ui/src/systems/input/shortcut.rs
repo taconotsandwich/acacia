@@ -45,14 +45,17 @@ struct Chord<'a> {
 ///
 /// One press means one command, so the search stops at the first canvas that
 /// has one -- and routing visits canvases from the front, which is the one
-/// nearest whoever pressed the keys.
+/// nearest whoever pressed the keys. A canvas a host's modal scope covers has
+/// none: the scope owns the keys.
 pub(super) fn answering_canvas(
     store: &UiDocumentStore,
     canvases: &[acacia_core::Entity],
     keyboard: &KeyboardFrame,
 ) -> Option<(acacia_core::Entity, u32, UiActionModifiers)> {
     canvases.iter().copied().find_map(|entity| {
-        let state = store.get(entity)?;
+        let state = store
+            .get(entity)
+            .filter(|_| !focus::covered(store, entity))?;
         let node = commanded(state, keyboard)?;
         let chord = state.view().value(node, SHORTCUT).and_then(parse)?;
         Some((entity, node, chord.modifiers))

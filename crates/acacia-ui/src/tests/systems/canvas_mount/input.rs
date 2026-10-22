@@ -5,7 +5,7 @@
 use super::*;
 
 /// A field across the top of the mounted canvas and a box filling the rest.
-const CONTROLS_DOC: &str = r#"<html><head><style>
+pub(super) const CONTROLS_DOC: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #field { position: absolute; left: 0; top: 0; width: 120px; height: 20px; }
 #target { position: absolute; left: 0; top: 30px; width: 100%; height: 100%; }
@@ -14,7 +14,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 /// Where `#panel`'s content box, at (92, 72) and 376 by 276, has the mounted
 /// `#target` and `#field` under it, clear of `#cover` at (100, 100).
 pub(super) const ON_TARGET: [f32; 2] = [300.0, 200.0];
-const ON_FIELD: [f32; 2] = [102.0, 82.0];
+pub(super) const ON_FIELD: [f32; 2] = [102.0, 82.0];
 /// On `#cover`, which the host draws after the panel.
 const ON_COVER: [f32; 2] = [120.0, 120.0];
 /// In the panel's padding, outside its content box.
@@ -72,7 +72,7 @@ fn pointer(world: &mut World, position: [f32; 2], buttons: &[&str]) {
 }
 
 /// The canvas and node of every action of `kind` this frame published.
-fn sent(world: &World, kind: UiActionKind) -> Vec<(acacia_core::Entity, u32)> {
+pub(super) fn sent(world: &World, kind: UiActionKind) -> Vec<(acacia_core::Entity, u32)> {
     world
         .resource::<UiActionStream>()
         .current_frame_actions()

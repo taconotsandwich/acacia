@@ -119,12 +119,14 @@ pub(super) fn report(
 /// press, and leaves focus where it was otherwise. Focus is mirrored onto
 /// `PseudoState::FOCUS` in the pseudo pass so `:focus` keeps resolving, and
 /// the window it is on takes it from its other canvases once the frame is
-/// routed.
+/// routed. Nothing takes focus on a canvas a modal scope up on one of its
+/// hosts has `covered`.
 pub(super) fn press(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionStream>,
     routed: &RoutedFrame<'_>,
     primary: &Primary,
+    covered: bool,
 ) -> bool {
     let pointer = &primary.frame;
     let mut focused = false;
@@ -134,7 +136,8 @@ pub(super) fn press(
             .and_then(|hovered| reduce::press_target(state.view(), hovered));
         // A modal scope keeps focus, so a press that lands outside one
         // moves focus nowhere.
-        if let Some(target) = target.filter(|&node| focus::may_take(state.view(), Some(node))) {
+        let target = target.filter(|&node| !covered && focus::may_take(state.view(), Some(node)));
+        if let Some(target) = target {
             if let Some(previous) =
                 reduce::seat_focus(state, Some(target), focus::UiFocusModality::Pointer)
             {

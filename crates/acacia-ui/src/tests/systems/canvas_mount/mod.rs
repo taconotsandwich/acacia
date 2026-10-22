@@ -275,7 +275,9 @@ fn a_mounted_canvas_draws_no_entry_of_its_own() {
 
 mod focus;
 mod input;
+mod modal;
 mod paint;
 mod popup;
 mod setting;
 mod stacking;
+mod wheel;

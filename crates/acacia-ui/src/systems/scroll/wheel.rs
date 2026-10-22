@@ -26,15 +26,21 @@
 //! own comment says the hold is for. `overscroll-behavior` still decides
 //! whether a report a box refused carries on to the boxes holding it.
 //!
+//! A canvas mounted at an element of another is drawn inside the boxes that
+//! hold the element, the way a component embedded in a Flickable is inside
+//! it, so those boxes come after its own on the way out, and all of them are
+//! asked as one path.
+//!
 //! A bar the wheel turns over takes the movement along its own axis at once,
 //! as the platform reported it, before Shift turns it across. Anything else
 //! falls through to the box the bar belongs to.
 
 use std::collections::BTreeMap;
 
+use acacia_core::Entity;
 use acacia_window::WindowWheelPhase;
 
-use crate::mounted::MountedUiInstance;
+use crate::mounted::{MountedUiInstance, UiDocumentStore};
 
 use super::{area, behavior, scroll_to, ScrollArea, AXES};
 
@@ -66,13 +72,13 @@ pub(crate) struct WheelTurn {
     pub(crate) travel: [f32; 2],
 }
 
-/// What a wheel report landed on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Over {
-    /// An element, which hands the report to the boxes holding it.
-    Content(u32),
-    /// The bar `node` shows along `axis`.
-    Bar { node: u32, axis: usize },
+/// A canvas a wheel report reaches: the element it reaches there, and where
+/// the pointer is in that canvas's space.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Reach {
+    pub(crate) canvas: Entity,
+    pub(crate) node: u32,
+    pub(crate) position: [f32; 2],
 }
 
 /// What the boxes on one canvas remember between wheel reports, by node.
@@ -277,68 +283,98 @@ pub(crate) fn stop(state: &mut MountedUiInstance, from: u32) {
     }
 }
 
-/// Hand one wheel report to what it landed on, and report the pixels each box
-/// it moved at once took. A glide it starts moves nothing yet: [`tick`] carries
-/// it from the next frame on.
+/// Hand one wheel report to what it landed on, and report each box it moved
+/// at once: the canvas it is on, the box, and the pixels it took. A glide it
+/// starts moves nothing yet: [`tick`] carries it from the next frame on.
 ///
-/// `swapped` is the report as a box reads it, with Shift turning it across; a
-/// bar reads `turn` as it came. `position` is where the pointer is, in canvas
-/// space, and `now` is the frame's time in seconds.
+/// `reach` is what the report landed on, first, and then, outwards, the
+/// element each host the canvas is mounted through holds it at. `bar` is the
+/// axis of the first one's bar when the report landed on that bar rather than
+/// inside its box. `swapped` is the report as a box reads it, with Shift
+/// turning it across; a bar reads `turn` as it came. `now` is the frame's time
+/// in seconds.
 pub(crate) fn turn(
-    state: &mut MountedUiInstance,
-    over: Over,
+    store: &mut UiDocumentStore,
+    reach: &[Reach],
+    bar: Option<usize>,
     turn: WheelTurn,
     swapped: [f32; 2],
-    position: [f32; 2],
     now: f64,
-) -> Vec<(u32, [f32; 2])> {
+) -> Vec<(Entity, u32, [f32; 2])> {
     let mut moved = Vec::new();
+    let Some(&landed) = reach.first() else {
+        return moved;
+    };
     let opens = turn.phase == WindowWheelPhase::Started && swapped != [0.0, 0.0];
-    let report = Report {
-        phase: if opens {
-            WindowWheelPhase::Cancelled
-        } else {
-            turn.phase
-        },
-        travel: swapped,
-        position,
+    let phase = if opens {
+        WindowWheelPhase::Cancelled
+    } else {
+        turn.phase
+    };
+    let report = move |at: Reach, travel: [f32; 2]| Report {
+        phase,
+        travel,
+        position: at.position,
         now,
     };
-    let (from, bar) = match over {
-        Over::Content(node) => (node, None),
-        Over::Bar { node, axis } => (node, Some(axis)),
-    };
-    let path = boxes(state, from);
+    // Every box the report may go to, innermost first, each with where the
+    // pointer is on its own canvas.
+    let path: Vec<Reach> = reach
+        .iter()
+        .flat_map(|at| {
+            let nodes = store.get(at.canvas).map(|state| boxes(state, at.node));
+            nodes
+                .into_iter()
+                .flatten()
+                .map(move |node| Reach { node, ..*at })
+        })
+        .collect();
     // Boxes are asked outermost first whether they keep the report from the
     // boxes inside them. A bar stands beside its own box rather than inside
     // it, so only the boxes holding that one are asked before the bar is.
     let first = usize::from(bar.is_some()).min(path.len());
-    let keeper = (first..path.len())
-        .rev()
-        .find(|&index| intercepts(state, path[index], report));
+    let keeper = (first..path.len()).rev().find(|&index| {
+        let at = path[index];
+        store
+            .get_mut(at.canvas)
+            .is_some_and(|state| intercepts(state, at.node, report(at, swapped)))
+    });
     if let (None, Some(axis)) = (keeper, bar) {
         if turn.travel[axis] != 0.0 {
-            jump(state, from, axis, turn.travel[axis], &mut moved);
+            if let Some(state) = store.get_mut(landed.canvas) {
+                let mut here = Vec::new();
+                jump(state, landed.node, axis, turn.travel[axis], &mut here);
+                moved.extend(
+                    here.into_iter()
+                        .map(|(node, took)| (landed.canvas, node, took)),
+                );
+            }
             return moved;
         }
     }
-    let mut report = report;
-    for &node in &path[keeper.unwrap_or(0)..] {
-        if take(state, node, report, opens, &mut moved) {
+    let mut travel = swapped;
+    for &at in &path[keeper.unwrap_or(0)..] {
+        let Some(state) = store.get_mut(at.canvas) else {
+            continue;
+        };
+        let mut here = Vec::new();
+        let taken = take(state, at.node, report(at, travel), opens, &mut here);
+        moved.extend(here.into_iter().map(|(node, took)| (at.canvas, node, took)));
+        if taken {
             break;
         }
         // A box that refused the report lets it carry on only along the axes
         // its `overscroll-behavior` chains.
-        let asked = report.travel;
+        let asked = travel;
         let view = state.scroll_view();
-        let overflow = view.dom.style(node).overflow();
+        let overflow = view.dom.style(at.node).overflow();
         let scrolls = [overflow.x.scrolls(), overflow.y.scrolls()];
         for axis in AXES {
-            if scrolls[axis] && !behavior(view, node, axis).chains() {
-                report.travel[axis] = 0.0;
+            if scrolls[axis] && !behavior(view, at.node, axis).chains() {
+                travel[axis] = 0.0;
             }
         }
-        if asked != [0.0, 0.0] && report.travel == [0.0, 0.0] {
+        if asked != [0.0, 0.0] && travel == [0.0, 0.0] {
             break;
         }
     }
