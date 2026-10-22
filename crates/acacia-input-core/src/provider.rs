@@ -268,10 +268,10 @@ impl MockProvider {
                 ControlInfo::new("Space", ControlBindingKind::Button),
                 ControlInfo::new("Enter", ControlBindingKind::Button),
                 ControlInfo::new("Escape", ControlBindingKind::Button),
-                ControlInfo::new("W", ControlBindingKind::Button),
-                ControlInfo::new("A", ControlBindingKind::Button),
-                ControlInfo::new("S", ControlBindingKind::Button),
-                ControlInfo::new("D", ControlBindingKind::Button),
+                ControlInfo::new("KeyW", ControlBindingKind::Button),
+                ControlInfo::new("KeyA", ControlBindingKind::Button),
+                ControlInfo::new("KeyS", ControlBindingKind::Button),
+                ControlInfo::new("KeyD", ControlBindingKind::Button),
             ],
         };
 

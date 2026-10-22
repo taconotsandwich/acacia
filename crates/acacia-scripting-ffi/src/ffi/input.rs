@@ -77,7 +77,7 @@ mod raw_keyboard;
 
 pub use raw_keyboard::{
     acacia_input_keyboard_is_down, acacia_input_keyboard_is_held, acacia_input_keyboard_is_up,
-    acacia_input_keyboard_text,
+    acacia_input_keyboard_text, acacia_input_test_key_name,
 };
 
 mod raw_mouse;

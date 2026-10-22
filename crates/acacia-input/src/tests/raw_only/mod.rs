@@ -120,12 +120,12 @@ fn a_press_reads_down_for_exactly_one_frame_then_stays_held() {
 fn a_release_event_clears_the_held_set() {
     let mut input = InputResource::new();
     input.add_provider(Box::new(ScriptedProvider::new(vec![
-        vec![key_event("Keyboard/R", true)],
-        vec![key_event("Keyboard/R", false)],
+        vec![key_event("Keyboard/KeyR", true)],
+        vec![key_event("Keyboard/KeyR", false)],
     ])));
 
     input.poll_tick(1.0 / 60.0).unwrap();
-    let restart = ControlId(input.interner.intern("Keyboard/R"));
+    let restart = ControlId(input.interner.intern("Keyboard/KeyR"));
     assert!(input.raw_state.keyboard.is_held(restart));
 
     input.poll_tick(1.0 / 60.0).unwrap();

@@ -273,7 +273,7 @@ fn shift_turns_a_vertical_wheel_horizontal_except_on_macos() {
     );
 
     drive_window_wheel(&mut world, [20.0, 20.0], &[], [0.0, -60.0]);
-    window_keys(&mut world, PRIMARY_WINDOW_ID, &["LeftShift"]);
+    window_keys(&mut world, PRIMARY_WINDOW_ID, &["ShiftLeft"]);
     route_frame(&mut world);
     let offset = canvas(&world, entity).nodes[across as usize].scroll_offset;
     if cfg!(target_os = "macos") {

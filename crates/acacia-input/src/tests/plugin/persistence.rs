@@ -43,7 +43,7 @@ fn overrides_round_trip_and_report_unknown_actions_as_issues() {
         .unwrap();
     input.override_binding(&slot, "Keyboard/Enter").unwrap();
     let saved = u7_save(&input, user);
-    let text = format!("{saved}\n\"Unknown/Fire@#0\" = \"Keyboard/Q\"\n");
+    let text = format!("{saved}\n\"Unknown/Fire@#0\" = \"Keyboard/KeyQ\"\n");
     input.reset_all_bindings(user).unwrap();
     let (count, issues) = u7_load(&mut input, user, &text);
     assert_eq!(count, 1);
@@ -113,7 +113,7 @@ default=true
 type="Vector2"
 [[maps.Gameplay.actions.Move.bindings]]
 composite="Directions"
-parts={up="Keyboard/W",down="Keyboard/S",left="Keyboard/A",right="Keyboard/D"}
+parts={up="Keyboard/KeyW",down="Keyboard/KeyS",left="Keyboard/KeyA",right="Keyboard/KeyD"}
 "#,
     );
     let user = input.primary_user();
@@ -121,18 +121,18 @@ parts={up="Keyboard/W",down="Keyboard/S",left="Keyboard/A",right="Keyboard/D"}
     let up = input
         .binding_slot(user, movement, "", 0, crate::InputCompositePart::Up)
         .unwrap();
-    input.override_binding(&up, "Keyboard/I").unwrap();
+    input.override_binding(&up, "Keyboard/KeyI").unwrap();
     let text = input.save_binding_overrides(user).unwrap().to_toml();
     assert!(text.contains("Gameplay/Move@#0.Up"));
     let saved = input.parse_binding_overrides(&text);
     assert!(saved.issues().is_empty());
     input.reset_all_bindings(user).unwrap();
     input.load_binding_overrides(user, &saved).unwrap();
-    assert_eq!(input.binding_path(&up).unwrap(), "Keyboard/I");
+    assert_eq!(input.binding_path(&up).unwrap(), "Keyboard/KeyI");
     let right = input
         .binding_slot(user, movement, "", 0, crate::InputCompositePart::Right)
         .unwrap();
-    assert_eq!(input.binding_path(&right).unwrap(), "Keyboard/D");
+    assert_eq!(input.binding_path(&right).unwrap(), "Keyboard/KeyD");
     let malformed = input.parse_binding_overrides("[overrides");
     assert!(malformed.is_empty());
     assert!(!malformed.issues().is_empty());
@@ -162,7 +162,7 @@ type="Button"
 [[maps.Gameplay.actions.Second.bindings]]
 id="primary"
 scheme="Alt@"
-path="Keyboard/W"
+path="Keyboard/KeyW"
 "#,
     )
     .unwrap();
@@ -172,7 +172,7 @@ path="Keyboard/W"
     let user = input.primary_user();
     for (name, scheme, path) in [
         ("First", "", "Keyboard/Enter"),
-        ("Second", "Alt@", "Keyboard/Q"),
+        ("Second", "Alt@", "Keyboard/KeyQ"),
     ] {
         let action = input.action_maps.maps["Gameplay"].actions[name].action_id;
         let slot = input

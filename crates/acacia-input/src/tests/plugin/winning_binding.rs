@@ -8,7 +8,7 @@ path = "XRController/Left/Thumbstick"
 processors = ["StickDeadzone(0.2, 1.0)"]
 [[maps.Gameplay.actions.Move.bindings]]
 composite = "Directions"
-parts = { up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "Keyboard/D" }
+parts = { up = "Keyboard/KeyW", down = "Keyboard/KeyS", left = "Keyboard/KeyA", right = "Keyboard/KeyD" }
 "#,
     )
     .unwrap();
@@ -36,7 +36,7 @@ fn stick_drift_inside_deadzone_does_not_mask_keyboard() {
                 "XRController/Left/Thumbstick",
                 ActionValue::Vector2([0.05, 0.0]),
             ),
-            make_event("Keyboard/W", ActionValue::Bool(true)),
+            make_event("Keyboard/KeyW", ActionValue::Bool(true)),
         ],
     );
     let action = input.action_maps.action_id("Gameplay/Move").unwrap();
@@ -56,7 +56,7 @@ fn larger_processed_magnitude_wins_over_an_earlier_binding() {
                 "XRController/Left/Thumbstick",
                 ActionValue::Vector2([0.8, 0.0]),
             ),
-            make_event("Keyboard/W", ActionValue::Bool(true)),
+            make_event("Keyboard/KeyW", ActionValue::Bool(true)),
         ],
     );
     let action = input.action_maps.action_id("Gameplay/Move").unwrap();
@@ -87,7 +87,7 @@ fn equal_processed_magnitudes_keep_binding_order() {
                 "XRController/Left/Thumbstick",
                 ActionValue::Vector2([0.8, 0.0]),
             ),
-            make_event("Keyboard/W", ActionValue::Bool(true)),
+            make_event("Keyboard/KeyW", ActionValue::Bool(true)),
         ],
     );
     assert_eq!(

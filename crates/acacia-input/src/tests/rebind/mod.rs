@@ -213,13 +213,13 @@ fn binding_overrides_apply_modifies_binding_path() {
         InputCompositePart::None,
     )
     .unwrap();
-    overrides.insert(key, "Jump".into(), "Keyboard/X".into());
+    overrides.insert(key, "Jump".into(), "Keyboard/KeyX".into());
 
     overrides.apply(&mut map_set);
 
     let binding = &map_set.maps["Gameplay"].bindings[&action_id][0];
     match &binding.source {
-        BindingSource::Simple { path } => assert_eq!(path, "Keyboard/X"),
+        BindingSource::Simple { path } => assert_eq!(path, "Keyboard/KeyX"),
         _ => panic!("expected Simple binding source"),
     }
 }

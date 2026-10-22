@@ -78,7 +78,7 @@ fn scheme_auto_switch_uses_configured_provider_scheme() {
 fn scheme_auto_switch_no_change_emits_no_event() {
     let mut res = scheme_resource();
     res.primary_mut().active_scheme = Some("KeyboardMouse".to_string());
-    let events = vec![make_event("Keyboard/A", ActionValue::Bool(true))];
+    let events = vec![make_event("Keyboard/KeyA", ActionValue::Bool(true))];
     detect_and_update_scheme(&events, &mut res);
     assert!(res.primary().pending_scheme_changes.is_empty());
 }

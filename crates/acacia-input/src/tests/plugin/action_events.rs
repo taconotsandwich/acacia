@@ -409,7 +409,7 @@ parts={modifier="Keyboard/Shift",binding="Mouse/axis/Position"}
     let mut provider = MockProvider::with_keyboard_and_mouse();
     provider.enqueue(RawInputEvent {
         device_id: DeviceId(0),
-        control_path: "Keyboard/Q".into(),
+        control_path: "Keyboard/KeyQ".into(),
         value: ActionValue::Bool(true),
     });
     app.world

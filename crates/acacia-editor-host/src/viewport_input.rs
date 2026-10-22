@@ -47,22 +47,22 @@ impl ViewportInput {
             return Vec3::ZERO;
         }
         let mut dir = Vec3::ZERO;
-        if self.held_keys.contains("w") {
+        if self.held_keys.contains("KeyW") {
             dir.z -= 1.0;
         }
-        if self.held_keys.contains("s") {
+        if self.held_keys.contains("KeyS") {
             dir.z += 1.0;
         }
-        if self.held_keys.contains("a") {
+        if self.held_keys.contains("KeyA") {
             dir.x -= 1.0;
         }
-        if self.held_keys.contains("d") {
+        if self.held_keys.contains("KeyD") {
             dir.x += 1.0;
         }
-        if self.held_keys.contains("e") {
+        if self.held_keys.contains("KeyE") {
             dir.y += 1.0;
         }
-        if self.held_keys.contains("q") {
+        if self.held_keys.contains("KeyQ") {
             dir.y -= 1.0;
         }
         dir
@@ -133,9 +133,8 @@ impl ViewportInput {
             .map(|(dx, dy)| (mode, dx, dy))
     }
 
-    pub fn key(&mut self, text: &str, pressed: bool) -> ViewportKeyAction {
-        let key = text.to_lowercase();
-        if key == "f" {
+    pub fn key(&mut self, key: &str, pressed: bool) -> ViewportKeyAction {
+        if key == "KeyF" {
             return if pressed {
                 ViewportKeyAction::Frame
             } else {
@@ -143,20 +142,20 @@ impl ViewportInput {
             };
         }
         let action = if pressed && !self.right_down {
-            match key.as_str() {
-                "q" => ViewportKeyAction::Tool(BuiltinTool::Select),
-                "w" => ViewportKeyAction::Tool(BuiltinTool::Move),
-                "e" => ViewportKeyAction::Tool(BuiltinTool::Rotate),
-                "r" => ViewportKeyAction::Tool(BuiltinTool::Scale),
+            match key {
+                "KeyQ" => ViewportKeyAction::Tool(BuiltinTool::Select),
+                "KeyW" => ViewportKeyAction::Tool(BuiltinTool::Move),
+                "KeyE" => ViewportKeyAction::Tool(BuiltinTool::Rotate),
+                "KeyR" => ViewportKeyAction::Tool(BuiltinTool::Scale),
                 _ => ViewportKeyAction::None,
             }
         } else {
             ViewportKeyAction::None
         };
         if pressed {
-            self.held_keys.insert(key);
+            self.held_keys.insert(key.to_owned());
         } else {
-            self.held_keys.remove(&key);
+            self.held_keys.remove(key);
         }
         action
     }

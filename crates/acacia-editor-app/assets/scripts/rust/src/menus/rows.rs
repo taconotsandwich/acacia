@@ -121,8 +121,8 @@ fn row_with(
         .text("class", class)
 }
 
-/// How a shortcut's key reads on a menu row: a digit or a punctuation key
-/// as the character it types, any other key by its name.
+/// How a shortcut's key reads on a menu row: a letter, a digit or a
+/// punctuation key as the character it types, any other key by its name.
 fn key_label(key: &str) -> &str {
     match key {
         "Comma" => ",",
@@ -130,12 +130,15 @@ fn key_label(key: &str) -> &str {
         "Slash" => "/",
         "Semicolon" => ";",
         "Quote" => "'",
-        "LeftBracket" => "[",
-        "RightBracket" => "]",
+        "BracketLeft" => "[",
+        "BracketRight" => "]",
         "Backslash" => "\\",
         "Minus" => "-",
-        "Equals" => "=",
-        "BackQuote" => "`",
-        key => key.strip_prefix("Alpha").unwrap_or(key),
+        "Equal" => "=",
+        "Backquote" => "`",
+        key => key
+            .strip_prefix("Key")
+            .or_else(|| key.strip_prefix("Digit"))
+            .unwrap_or(key),
     }
 }

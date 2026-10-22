@@ -130,9 +130,9 @@ impl InputQueue {
 }
 
 fn device(id: u32, kind: &'static str) -> DeviceInfo {
-    use super::controls::{GAMEPAD_AXES, GAMEPAD_BUTTONS, KEYS};
+    use super::controls::{GAMEPAD_AXES, GAMEPAD_BUTTONS};
     let mut controls = match kind {
-        "Keyboard" => KEYS
+        "Keyboard" => crate::raw::KEY_NAMES
             .iter()
             .map(|name| ControlInfo::new(name, ControlBindingKind::Button))
             .collect(),

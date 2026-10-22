@@ -26,7 +26,7 @@ type = "InputActionMapAsset"
 type = "Button"
 [[maps.gameplay.actions.MoveUp.bindings]]
 scheme = "KeyboardMouse"
-path = "Keyboard/W"
+path = "Keyboard/KeyW"
 [[maps.gameplay.actions.MoveUp.bindings]]
 scheme = "KeyboardMouse"
 path = "Keyboard/ArrowUp"
@@ -88,7 +88,7 @@ fn prepared_apply_preserves_asset_maps_and_their_bindings() {
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert!(paths.contains(&"Keyboard/W"));
+    assert!(paths.contains(&"Keyboard/KeyW"));
     assert!(paths.contains(&"Keyboard/ArrowUp"));
 }
 

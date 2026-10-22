@@ -11,9 +11,9 @@ public sealed class EditorShortcutChordTests
     [InlineData("F00012")]
     [InlineData("Ctrl+1")]
     [InlineData("Ctrl+ /")]
-    [InlineData("Ctrl+LeftBracket")]
+    [InlineData("Ctrl+BracketLeft")]
     [InlineData("Ctrl+]")]
-    [InlineData("Alt+Equals")]
+    [InlineData("Alt+Equal")]
     [InlineData("Shift+`")]
     [InlineData("Backslash")]
     public void Runtime_registration_accepts_native_chord_spellings(string chord)
@@ -34,6 +34,8 @@ public sealed class EditorShortcutChordTests
     [InlineData("Ctrl+F13")]
     [InlineData("Ctrl+BB")]
     [InlineData("Alpha1")]
+    [InlineData("Ctrl+LeftBracket")]
+    [InlineData("Alt+Equals")]
     [InlineData("é")]
     public void Runtime_registration_refuses_invalid_chords(string chord)
     {

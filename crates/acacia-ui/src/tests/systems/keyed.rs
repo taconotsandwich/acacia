@@ -322,7 +322,7 @@ pub(super) fn keyed_multiple_selection_ranges_follow_logical_rows() {
     );
     layout(&mut world);
     super::click_at(&mut world, [100.0, 10.0]);
-    super::tap_key(&mut world, &["LeftShift"], "ArrowDown");
+    super::tap_key(&mut world, &["ShiftLeft"], "ArrowDown");
     layout(&mut world);
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(canvas).unwrap();

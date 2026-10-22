@@ -10,7 +10,7 @@ pub use context::{WindowContextMenuId, WindowContextMenuRequest, WindowContextMe
 /// An application command shortcut, using the window input control names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WindowShortcut {
-    /// A key such as `Keyboard/N`, `Keyboard/F2`, or `Keyboard/Comma`.
+    /// A key such as `Keyboard/KeyN`, `Keyboard/F2`, or `Keyboard/Comma`.
     pub key: String,
     /// Command on macOS; Control on other desktop platforms.
     pub primary: bool,

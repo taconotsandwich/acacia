@@ -491,8 +491,8 @@ impl Graph {
                     "Keyboard/Delete"
                         | "Keyboard/Backspace"
                         | "Keyboard/Space"
-                        | "Keyboard/F"
-                        | "Keyboard/A"
+                        | "Keyboard/KeyF"
+                        | "Keyboard/KeyA"
                         | "Keyboard/Escape"
                 )
         })?;
@@ -513,8 +513,8 @@ impl Graph {
                     .open_create(session, [self.bounds[2] / 2.0, self.bounds[3] / 2.0]);
                 Some(Ok(()))
             }
-            "Keyboard/F" if !command => Some(self.frame_selection(session)),
-            "Keyboard/A" if command => Some(session.with_services(|services| {
+            "Keyboard/KeyF" if !command => Some(self.frame_selection(session)),
+            "Keyboard/KeyA" if command => Some(session.with_services(|services| {
                 let elements = services.graph_surface().selectable_elements();
                 crate::actions::result(
                     services

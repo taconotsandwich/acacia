@@ -269,23 +269,23 @@ fn game_view_send_input_rejects_unknown_keys_before_sending_to_the_game() {
     let mut session = crate::test_play_backend::session(backend);
     session.enter_play_mode().unwrap();
 
-    let response = game_view_send_input(&mut session, &["A".into(), "KeyA".into()]);
+    let response = game_view_send_input(&mut session, &["KeyA".into(), "A".into()]);
     assert!(!response.is_success(), "{response:?}");
     assert!(response
         .error
         .unwrap()
         .message
-        .contains("unknown keyboard control 'KeyA'"));
+        .contains("unknown keyboard control 'A'"));
     assert!(inputs.lock().unwrap().is_empty());
 
-    assert!(game_view_send_input(&mut session, &["A".into()]).is_success());
+    assert!(game_view_send_input(&mut session, &["KeyA".into()]).is_success());
     assert!(game_view_send_input(&mut session, &[]).is_success());
     assert!(game_view_send_text(&mut session, "hello").is_success());
     session.send_play_pointer(1.0, 2.0, &[]).unwrap();
     assert_eq!(
         *inputs.lock().unwrap(),
         [
-            PlayInput::Keys(vec!["A".into()]),
+            PlayInput::Keys(vec!["KeyA".into()]),
             PlayInput::Keys(vec![]),
             PlayInput::Text("hello".into()),
             PlayInput::Pointer {

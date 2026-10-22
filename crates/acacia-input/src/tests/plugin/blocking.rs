@@ -11,7 +11,7 @@ path = "Keyboard/Enter"
 type = "Vector2"
 [[maps.Gameplay.actions.Move.bindings]]
 composite = "Directions"
-parts = {{ up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "Keyboard/D" }}
+parts = {{ up = "Keyboard/KeyW", down = "Keyboard/KeyS", left = "Keyboard/KeyA", right = "Keyboard/KeyD" }}
 [maps.Menu.actions.Submit]
 type = "Button"
 [[maps.Menu.actions.Submit.bindings]]
@@ -59,7 +59,7 @@ fn bound_controls_blocking_hides_only_shared_controls() {
 
 #[test]
 fn blocking_masks_individual_composite_parts_before_processors() {
-    let mut input = blocking_resource("Keyboard/W");
+    let mut input = blocking_resource("Keyboard/KeyW");
     input
         .primary_mut()
         .context_stack
@@ -71,7 +71,7 @@ fn blocking_masks_individual_composite_parts_before_processors() {
         })
         .expect("input context should fit");
     let movement = input.action_maps.action_id("Gameplay/Move").unwrap();
-    input.drive_keyboard_held(&["W", "D"]);
+    input.drive_keyboard_held(&["KeyW", "KeyD"]);
     input.resolve_current_raw_state(0.125);
     assert_eq!(
         input.primary().intent_log.current_value(movement),
@@ -95,7 +95,7 @@ fn all_blocking_hides_every_lower_action_at_equal_priority() {
     let jump = input.action_maps.action_id("Gameplay/Jump").unwrap();
     let movement = input.action_maps.action_id("Gameplay/Move").unwrap();
     let submit = input.action_maps.action_id("Menu/Submit").unwrap();
-    input.drive_keyboard_held(&["Space", "Enter", "W"]);
+    input.drive_keyboard_held(&["Space", "Enter", "KeyW"]);
     input.resolve_current_raw_state(0.125);
     assert!(input.primary().intent_log.is_pressed(submit));
     assert!(!input.primary().intent_log.is_pressed(jump));
@@ -229,7 +229,7 @@ fn fully_blocked_composites_do_not_reactuate_a_latch_through_processors() {
         let binding = &mut map.bindings.get_mut(&jump).unwrap()[0];
         binding.source =
             crate::mapping::BindingSource::Composite(crate::mapping::CompositeBinding::TwoKey {
-                negative: "Keyboard/A".into(),
+                negative: "Keyboard/KeyA".into(),
                 positive: "Keyboard/Space".into(),
             });
         binding.processors = vec![crate::processor::Processor::Curve(vec![
@@ -242,7 +242,7 @@ fn fully_blocked_composites_do_not_reactuate_a_latch_through_processors() {
         let submit = menu.actions["Submit"].action_id;
         let mut binding = menu.bindings[&submit][0].clone();
         binding.source = crate::mapping::BindingSource::Simple {
-            path: "Keyboard/A".into(),
+            path: "Keyboard/KeyA".into(),
         };
         menu.bindings.get_mut(&submit).unwrap().push(binding);
     }

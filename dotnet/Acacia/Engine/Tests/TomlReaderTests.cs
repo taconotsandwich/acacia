@@ -131,7 +131,7 @@ public class TomlReaderTests
             + "[maps.Gameplay.actions.Move]\n"
             + "type = \"Vector2\"\n"
             + "[[maps.Gameplay.actions.Move.bindings]]\n"
-            + "composite = \"Directions\"\n[maps.Gameplay.actions.Move.bindings.parts]\nup = \"Keyboard/W\"\ndown = \"Keyboard/S\"\nleft = \"Keyboard/A\"\nright = \"Keyboard/D\"";
+            + "composite = \"Directions\"\n[maps.Gameplay.actions.Move.bindings.parts]\nup = \"Keyboard/KeyW\"\ndown = \"Keyboard/KeyS\"\nleft = \"Keyboard/KeyA\"\nright = \"Keyboard/KeyD\"";
         var (typeName, fields) = TomlReader.Parse(toml);
         Assert.Equal("InputActionMapAsset", typeName);
 
@@ -159,7 +159,7 @@ public class TomlReaderTests
             + "composite = \"TwoKey\"\n"
             + "[maps.Gameplay.actions.Ascend.bindings.parts]\n"
             + "positive = \"Keyboard/Space\"\n"
-            + "negative = \"Keyboard/LeftShift\"";
+            + "negative = \"Keyboard/ShiftLeft\"";
         var (typeName, fields) = TomlReader.Parse(toml);
         Assert.Equal("InputActionMapAsset", typeName);
 
@@ -172,7 +172,7 @@ public class TomlReaderTests
         Assert.Equal("TwoKey", binding["composite"]);
         var parts = Assert.IsType<Dictionary<string, object>>(binding["parts"]);
         Assert.Equal("Keyboard/Space", parts["positive"]);
-        Assert.Equal("Keyboard/LeftShift", parts["negative"]);
+        Assert.Equal("Keyboard/ShiftLeft", parts["negative"]);
     }
 
     [Fact]

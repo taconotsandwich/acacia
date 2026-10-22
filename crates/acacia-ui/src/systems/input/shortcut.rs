@@ -7,12 +7,12 @@
 //! without knowing there were any.
 //!
 //! A chord is the modifiers held with it and the one key it names, written
-//! `ctrl+shift+s`. The key is the name the device gives it -- `S`, `F2`,
-//! `Escape`, `Alpha1` -- matched without regard to case, and the modifiers are
+//! `ctrl+shift+KeyS`. The key is the name the device gives it -- `KeyS`, `F2`,
+//! `Escape`, `Digit1` -- matched without regard to case, and the modifiers are
 //! `ctrl`, `shift`, `alt` and `meta`. Nothing is guessed at: a chord that names a
 //! modifier this build does not have, or a key no device reports, matches
 //! nothing rather than matching something near it. The modifiers must match
-//! exactly too, so `ctrl+s` is not what `ctrl+shift+s` presses.
+//! exactly too, so `ctrl+KeyS` is not what `ctrl+shift+KeyS` presses.
 //!
 //! Three things decide which of several chords a press means, in this order.
 //! A modal scope that is up owns the keys, exactly as it owns focus. Then the

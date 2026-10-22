@@ -111,10 +111,10 @@ fn graph_navigation_selects_pans_zooms_and_frames_without_authoring() {
     viewport::keys(
         &mut app,
         &[
-            ("LeftCtrl", true),
-            ("A", true),
-            ("A", false),
-            ("LeftCtrl", false),
+            ("ControlLeft", true),
+            ("KeyA", true),
+            ("KeyA", false),
+            ("ControlLeft", false),
         ],
     );
     assert!(
@@ -130,7 +130,7 @@ fn graph_navigation_selects_pans_zooms_and_frames_without_authoring() {
             .len()
             >= 4
     );
-    viewport::keys(&mut app, &[("F", true), ("F", false)]);
+    viewport::keys(&mut app, &[("KeyF", true), ("KeyF", false)]);
     let framed = thread
         .handle()
         .read()

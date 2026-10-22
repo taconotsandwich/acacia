@@ -262,7 +262,7 @@ fn overlay_behavior(rust: bool) {
     window_focus(&mut app, true);
     click_at(&mut app, apply);
     assert_eq!(status(&app, canvas), "applied");
-    viewport::keys(&mut app, &[("E", true), ("E", false)]);
+    viewport::keys(&mut app, &[("KeyE", true), ("KeyE", false)]);
     assert_eq!(
         active_tool(&thread),
         ToolId::from(BuiltinTool::Select),
@@ -273,7 +273,7 @@ fn overlay_behavior(rust: bool) {
         content.y + content.height.get() + 24.0,
     ];
     click_at(&mut app, below);
-    viewport::keys(&mut app, &[("E", true), ("E", false)]);
+    viewport::keys(&mut app, &[("KeyE", true), ("KeyE", false)]);
     assert_eq!(
         active_tool(&thread),
         ToolId::from(BuiltinTool::Rotate),

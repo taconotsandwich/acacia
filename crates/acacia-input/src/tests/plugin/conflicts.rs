@@ -18,7 +18,7 @@ path="Keyboard/Space"
 type="Vector2"
 [[maps.Gameplay.actions.Move.bindings]]
 composite="Directions"
-parts={up="Keyboard/W", down="Keyboard/S", left="Keyboard/A", right="Keyboard/D"}
+parts={up="Keyboard/KeyW", down="Keyboard/KeyS", left="Keyboard/KeyA", right="Keyboard/KeyD"}
 "#,
     );
     let user = input.primary_user();
@@ -30,13 +30,13 @@ parts={up="Keyboard/W", down="Keyboard/S", left="Keyboard/A", right="Keyboard/D"
     let up = input
         .binding_slot(user, movement, "", 0, crate::InputCompositePart::Up)
         .unwrap();
-    u6_swap(&mut input, &jump_slot, "Keyboard/W");
-    assert_eq!(input.binding_path(&jump_slot).unwrap(), "Keyboard/W");
+    u6_swap(&mut input, &jump_slot, "Keyboard/KeyW");
+    assert_eq!(input.binding_path(&jump_slot).unwrap(), "Keyboard/KeyW");
     assert_eq!(input.binding_path(&up).unwrap(), "Keyboard/Space");
     let down = input
         .binding_slot(user, movement, "", 0, crate::InputCompositePart::Down)
         .unwrap();
-    assert_eq!(input.binding_path(&down).unwrap(), "Keyboard/S");
+    assert_eq!(input.binding_path(&down).unwrap(), "Keyboard/KeyS");
     poll_button_events(
         &mut input,
         vec![make_event("Keyboard/Space", ActionValue::Bool(true))],

@@ -180,10 +180,10 @@ impl WindowInputFrame {
     pub fn modifiers(&self) -> WindowKeyModifiers {
         let held = |left, right| self.is_key_held(left) || self.is_key_held(right);
         WindowKeyModifiers {
-            control: held("Keyboard/LeftCtrl", "Keyboard/RightCtrl"),
-            shift: held("Keyboard/LeftShift", "Keyboard/RightShift"),
-            alt: held("Keyboard/LeftAlt", "Keyboard/RightAlt"),
-            meta: held("Keyboard/LeftSuper", "Keyboard/RightSuper"),
+            control: held("Keyboard/ControlLeft", "Keyboard/ControlRight"),
+            shift: held("Keyboard/ShiftLeft", "Keyboard/ShiftRight"),
+            alt: held("Keyboard/AltLeft", "Keyboard/AltRight"),
+            meta: held("Keyboard/MetaLeft", "Keyboard/MetaRight"),
         }
     }
 
@@ -197,14 +197,14 @@ impl WindowInputFrame {
                 edge.pressed
                     && !matches!(
                         edge.control_path.as_str(),
-                        "Keyboard/LeftCtrl"
-                            | "Keyboard/RightCtrl"
-                            | "Keyboard/LeftShift"
-                            | "Keyboard/RightShift"
-                            | "Keyboard/LeftAlt"
-                            | "Keyboard/RightAlt"
-                            | "Keyboard/LeftSuper"
-                            | "Keyboard/RightSuper"
+                        "Keyboard/ControlLeft"
+                            | "Keyboard/ControlRight"
+                            | "Keyboard/ShiftLeft"
+                            | "Keyboard/ShiftRight"
+                            | "Keyboard/AltLeft"
+                            | "Keyboard/AltRight"
+                            | "Keyboard/MetaLeft"
+                            | "Keyboard/MetaRight"
                     )
             })
             .map_or_else(|| self.modifiers(), |edge| edge.modifiers)

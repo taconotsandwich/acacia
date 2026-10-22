@@ -111,7 +111,7 @@ fn shift_tab_walks_through_a_mounted_canvas_the_other_way() {
 
     let mut walked = Vec::new();
     for _ in 0..5 {
-        tap(&mut world, &["LeftShift"], "Tab");
+        tap(&mut world, &["ShiftLeft"], "Tab");
         walked.push(holder(&world, [host, child]));
     }
     assert_eq!(

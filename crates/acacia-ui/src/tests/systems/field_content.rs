@@ -274,7 +274,7 @@ fn field_glyphs_caret_selection_and_decorations_share_the_line_baseline() {
     key_frame(&mut world, [20.0, 14.0], &[]);
     for selecting in [false, true] {
         if selecting {
-            tap_keys(&mut world, &["LeftShift"], &["ArrowLeft"]);
+            tap_keys(&mut world, &["ShiftLeft"], &["ArrowLeft"]);
         }
         placeholder_frame(&mut world);
         let state = canvas(&world, entity);

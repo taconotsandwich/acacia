@@ -200,7 +200,9 @@ mod macos {
     }
 
     fn accelerator(shortcut: &WindowShortcut) -> Option<Accelerator> {
-        let code = crate::event_loop::input::shortcut_key_code(&shortcut.key)?
+        let code = shortcut
+            .key
+            .strip_prefix("Keyboard/")?
             .parse::<Code>()
             .ok()?;
         let mut modifiers = Modifiers::empty();

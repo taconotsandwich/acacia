@@ -35,9 +35,9 @@ mod support;
 use support::*;
 
 const PRIMARY_MODIFIER: &str = if cfg!(target_os = "macos") {
-    "LeftSuper"
+    "MetaLeft"
 } else {
-    "LeftCtrl"
+    "ControlLeft"
 };
 
 fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {

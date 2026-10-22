@@ -71,7 +71,7 @@ fn a_held_shortcut_asks_for_its_command_once_per_repeat() {
     one_frame(
         &mut world,
         AWAY_FROM_EVERYTHING,
-        &[presses("LeftCtrl", 1), presses("S", 3)],
+        &[presses("ControlLeft", 1), presses("KeyS", 3)],
     );
     let save_command = (canvas, save, acacia_ui_api::UiActionId::from_name("save"));
     assert_eq!(commands(&world), vec![save_command; 3]);
@@ -84,8 +84,13 @@ fn a_held_letter_types_once_per_repeat() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "");
 
     let held: Vec<Report> = (0..3)
-        .flat_map(|_| [Report::Text("a".to_owned()), Report::Down("A".to_owned())])
+        .flat_map(|_| {
+            [
+                Report::Text("a".to_owned()),
+                Report::Down("KeyA".to_owned()),
+            ]
+        })
         .collect();
-    one_frame(&mut world, IN_FIELD, &[held, release("A")]);
+    one_frame(&mut world, IN_FIELD, &[held, release("KeyA")]);
     assert_eq!(field_text(&world, entity, input), "aaa");
 }

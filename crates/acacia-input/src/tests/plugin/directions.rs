@@ -6,7 +6,7 @@ fn directions_composite_reads_its_four_parts() {
 type = "Vector2"
 [[maps.Gameplay.actions.Move.bindings]]
 composite = "Directions"
-parts = { up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "Keyboard/D" }
+parts = { up = "Keyboard/KeyW", down = "Keyboard/KeyS", left = "Keyboard/KeyA", right = "Keyboard/KeyD" }
 "#,
     )
     .unwrap();
@@ -22,13 +22,13 @@ parts = { up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "
         })
         .unwrap();
     let action = input.action_maps.maps["Gameplay"].actions["Move"].action_id;
-    input.drive_keyboard_held(&["W"]);
+    input.drive_keyboard_held(&["KeyW"]);
     input.resolve_current_raw_state(0.125);
     assert_eq!(
         input.primary().intent_log.current_value(action),
         ActionValue::Vector2([0.0, 1.0])
     );
-    input.drive_keyboard_held(&["S", "A"]);
+    input.drive_keyboard_held(&["KeyS", "KeyA"]);
     input.resolve_current_raw_state(0.125);
     let expected = -1.0 / 2.0_f32.sqrt();
     assert_eq!(
@@ -46,7 +46,7 @@ fn removed_composite_names_report_the_directions_replacement() {
 type = "Vector2"
 [[maps.Gameplay.actions.Move.bindings]]
 composite = "{name}"
-parts = {{ up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "Keyboard/D" }}
+parts = {{ up = "Keyboard/KeyW", down = "Keyboard/KeyS", left = "Keyboard/KeyA", right = "Keyboard/KeyD" }}
 "#
         ))
         .unwrap();

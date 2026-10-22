@@ -224,7 +224,7 @@ fn a_canvas_with_nothing_focused_asks_for_no_frame() {
 fn selected_text_draws_no_caret_and_asks_for_no_frame() {
     let (mut world, entity, input) = field_canvas();
     focus_field(&mut world, entity, input);
-    let selected = frame(&mut world, entity, input, 100, keys(&["LeftShift", "End"]));
+    let selected = frame(&mut world, entity, input, 100, keys(&["ShiftLeft", "End"]));
     assert!(
         !canvas(&world, entity).selection().is_empty(),
         "shift and End select to the end"

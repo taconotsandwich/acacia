@@ -62,14 +62,14 @@ impl ScriptTest for CreateProject {
             8 => {
                 let field = window.element("project-name");
                 let modifier = if cfg!(target_os = "macos") {
-                    "LeftSuper"
+                    "MetaLeft"
                 } else {
-                    "LeftCtrl"
+                    "ControlLeft"
                 };
                 for (key, down) in [
                     (modifier, true),
-                    ("A", true),
-                    ("A", false),
+                    ("KeyA", true),
+                    ("KeyA", false),
                     (modifier, false),
                 ] {
                     field.key(key, down);

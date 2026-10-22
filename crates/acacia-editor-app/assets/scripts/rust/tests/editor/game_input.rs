@@ -277,7 +277,7 @@ fn plain_escape_reaches_the_game_and_shift_escape_frees_the_cursor() {
         "and leaves the game its cursor"
     );
 
-    play.keys(&[("LeftShift", true)]);
+    play.keys(&[("ShiftLeft", true)]);
     play.sent();
     play.keys(&[("Escape", true)]);
     let sent = play.sent();
@@ -293,7 +293,7 @@ fn plain_escape_reaches_the_game_and_shift_escape_frees_the_cursor() {
         "and tells the game its cursor is free: {sent:?}"
     );
     assert_eq!(held_cursor(&mut play.app), free, "Shift+Escape frees it");
-    play.keys(&[("Escape", false), ("LeftShift", false)]);
+    play.keys(&[("Escape", false), ("ShiftLeft", false)]);
     play.session(step);
     assert_eq!(
         held_cursor(&mut play.app),
@@ -421,13 +421,13 @@ fn release_hint_shows_only_while_the_game_holds_the_cursor() {
         "the hint shows again once the Game View has the keyboard"
     );
 
-    play.keys(&[("LeftShift", true)]);
+    play.keys(&[("ShiftLeft", true)]);
     play.keys(&[("Escape", true)]);
     assert!(
         !play.shown("game-cursor-hint"),
         "Shift+Escape frees the cursor and hides the hint"
     );
-    play.keys(&[("Escape", false), ("LeftShift", false)]);
+    play.keys(&[("Escape", false), ("ShiftLeft", false)]);
     play.finish();
 }
 

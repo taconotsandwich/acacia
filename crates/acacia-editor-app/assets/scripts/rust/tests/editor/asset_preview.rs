@@ -275,8 +275,8 @@ fn stylesheet_preview_displays_read_only_source_without_a_render_surface() {
     viewport::keys(
         &mut app,
         &[
-            ("A", true),
-            ("A", false),
+            ("KeyA", true),
+            ("KeyA", false),
             ("Backspace", true),
             ("Backspace", false),
         ],

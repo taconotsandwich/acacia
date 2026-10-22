@@ -104,7 +104,7 @@ fn middle_drag_and_modified_wheel_pan_without_reaching_game_input_or_resizing() 
         .sent()
         .iter()
         .any(|input| matches!(input, PlayInput::Pointer { .. })));
-    play.keys(&[("LeftShift", true)]);
+    play.keys(&[("ShiftLeft", true)]);
     play.sent();
     play.wheel(point, 1.0);
     assert!(
@@ -118,6 +118,6 @@ fn middle_drag_and_modified_wheel_pan_without_reaching_game_input_or_resizing() 
             .unwrap(),
         viewport
     );
-    play.keys(&[("LeftShift", false)]);
+    play.keys(&[("ShiftLeft", false)]);
     play.finish();
 }

@@ -258,14 +258,14 @@ public class DataAssetTests
             "[maps.Gameplay.actions.Move]\n" +
             "type = \"Vector2\"\n" +
             "[[maps.Gameplay.actions.Move.bindings]]\n" +
-            "composite = \"Directions\"\n[maps.Gameplay.actions.Move.bindings.parts]\nup = \"Keyboard/W\"\ndown = \"Keyboard/S\"\nleft = \"Keyboard/A\"\nright = \"Keyboard/D\"\n" +
+            "composite = \"Directions\"\n[maps.Gameplay.actions.Move.bindings.parts]\nup = \"Keyboard/KeyW\"\ndown = \"Keyboard/KeyS\"\nleft = \"Keyboard/KeyA\"\nright = \"Keyboard/KeyD\"\n" +
             "[maps.Gameplay.actions.Ascend]\n" +
             "type = \"Axis\"\n" +
             "[[maps.Gameplay.actions.Ascend.bindings]]\n" +
             "composite = \"TwoKey\"\n" +
             "[maps.Gameplay.actions.Ascend.bindings.parts]\n" +
             "positive = \"Keyboard/Space\"\n" +
-            "negative = \"Keyboard/LeftShift\"\n" +
+            "negative = \"Keyboard/ShiftLeft\"\n" +
             "[maps.Gameplay.actions.Jump]\n" +
             "type = \"Button\"\n" +
             "[[maps.Gameplay.actions.Jump.bindings]]\n" +

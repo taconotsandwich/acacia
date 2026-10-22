@@ -44,14 +44,14 @@ impl ScriptTest for InspectorHistory {
             4 => {
                 let field = position(&snapshot, test)?;
                 let modifier = if cfg!(target_os = "macos") {
-                    "LeftSuper"
+                    "MetaLeft"
                 } else {
-                    "LeftCtrl"
+                    "ControlLeft"
                 };
                 for (key, down) in [
                     (modifier, true),
-                    ("A", true),
-                    ("A", false),
+                    ("KeyA", true),
+                    ("KeyA", false),
                     (modifier, false),
                 ] {
                     field.key(key, down);

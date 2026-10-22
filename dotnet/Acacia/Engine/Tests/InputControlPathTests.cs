@@ -10,12 +10,12 @@ public sealed class InputControlPathTests
     [InlineData(Key.Slash, "Slash")]
     [InlineData(Key.Semicolon, "Semicolon")]
     [InlineData(Key.Quote, "Quote")]
-    [InlineData(Key.LeftBracket, "LeftBracket")]
-    [InlineData(Key.RightBracket, "RightBracket")]
+    [InlineData(Key.BracketLeft, "BracketLeft")]
+    [InlineData(Key.BracketRight, "BracketRight")]
     [InlineData(Key.Backslash, "Backslash")]
     [InlineData(Key.Minus, "Minus")]
-    [InlineData(Key.Equals, "Equals")]
-    [InlineData(Key.BackQuote, "BackQuote")]
+    [InlineData(Key.Equal, "Equal")]
+    [InlineData(Key.Backquote, "Backquote")]
     public void Keyboard_PunctuationKeys_MatchBackendControlNames(Key key, string expected)
     {
         Assert.Equal(expected, InputControlPath.Keyboard(key));

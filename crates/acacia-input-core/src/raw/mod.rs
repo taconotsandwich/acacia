@@ -1,5 +1,6 @@
 pub mod gamepad;
 pub mod keyboard;
+pub mod keys;
 pub mod mouse;
 pub mod touch;
 
@@ -11,6 +12,7 @@ use crate::types::GamepadModel;
 
 pub use gamepad::GamepadState;
 pub use keyboard::{KeyboardState, TextComposition, TextInputEvent};
+pub use keys::KEY_NAMES;
 pub use mouse::MouseState;
 pub use touch::TouchState;
 

@@ -28,12 +28,12 @@ const KEYS: &[(&[&str], &str, &str)] = &[
     (&["Slash", "/"], "Slash", "Slash"),
     (&["Semicolon", ";"], "Semicolon", "Semicolon"),
     (&["Quote", "'"], "Quote", "Quote"),
-    (&["LeftBracket", "["], "LeftBracket", "LeftBracket"),
-    (&["RightBracket", "]"], "RightBracket", "RightBracket"),
+    (&["BracketLeft", "["], "BracketLeft", "BracketLeft"),
+    (&["BracketRight", "]"], "BracketRight", "BracketRight"),
     (&["Backslash", "\\"], "Backslash", "Backslash"),
     (&["Minus", "-"], "Minus", "Minus"),
-    (&["Equals", "="], "Equals", "Equals"),
-    (&["BackQuote", "`"], "BackQuote", "BackQuote"),
+    (&["Equal", "="], "Equal", "Equal"),
+    (&["Backquote", "`"], "Backquote", "Backquote"),
 ];
 
 /// A parsed shortcut chord.
@@ -105,7 +105,8 @@ impl fmt::Display for ShortcutChord {
             .iter()
             .find(|(_, control, _)| *control == self.key)
             .map(|(_, _, shown)| *shown)
-            .or_else(|| self.key.strip_prefix("Alpha"))
+            .or_else(|| self.key.strip_prefix("Key"))
+            .or_else(|| self.key.strip_prefix("Digit"))
             .unwrap_or(&self.key);
         f.write_str(shown)
     }
@@ -115,10 +116,10 @@ fn key_name(key: &str) -> Option<String> {
     let mut chars = key.chars();
     if let (Some(single), None) = (chars.next(), chars.next()) {
         if single.is_ascii_alphabetic() {
-            return Some(single.to_ascii_uppercase().to_string());
+            return Some(format!("Key{}", single.to_ascii_uppercase()));
         }
         if single.is_ascii_digit() {
-            return Some(format!("Alpha{single}"));
+            return Some(format!("Digit{single}"));
         }
     }
     if let Some(number) = key

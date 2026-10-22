@@ -196,8 +196,8 @@ fn extension_tool_drag_changes_world_in_the_routed_frame() {
         .extension_tool_key("Space", true, ToolModifiers::default()));
     assert!(!tools
         .services
-        .extension_tool_key("W", true, ToolModifiers::default()));
-    assert_eq!(tools.drain(), "drag:key:Space:True\ndrag:key:W:True\n");
+        .extension_tool_key("KeyW", true, ToolModifiers::default()));
+    assert_eq!(tools.drain(), "drag:key:Space:True\ndrag:key:KeyW:True\n");
 
     assert!(!tools.services.draw_extension_tool());
     assert_eq!(

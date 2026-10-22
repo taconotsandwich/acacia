@@ -11,11 +11,11 @@ fn type_key(world: &mut World, text: &str) {
 }
 
 fn undo(world: &mut World) {
-    tap_keys(world, &[EDIT_ACCELERATOR], &["Z"]);
+    tap_keys(world, &[EDIT_ACCELERATOR], &["KeyZ"]);
 }
 
 fn redo(world: &mut World) {
-    tap_keys(world, &[EDIT_ACCELERATOR, "LeftShift"], &["Z"]);
+    tap_keys(world, &[EDIT_ACCELERATOR, "ShiftLeft"], &["KeyZ"]);
 }
 
 #[test]
@@ -52,7 +52,7 @@ fn control_y_steps_forward_as_well() {
     undo(&mut world);
     assert_eq!(field_text(&world, entity, input), "");
 
-    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["Y"]);
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["KeyY"]);
     assert_eq!(field_text(&world, entity, input), "ab");
 }
 
@@ -100,8 +100,8 @@ fn deleting_steps_back_separately_from_the_typing_before_it() {
 #[test]
 fn a_replaced_selection_steps_back_with_what_it_replaced() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "abcdef");
-    tap_keys(&mut world, &["LeftShift"], &["ArrowLeft"]);
-    tap_keys(&mut world, &["LeftShift"], &["ArrowLeft"]);
+    tap_keys(&mut world, &["ShiftLeft"], &["ArrowLeft"]);
+    tap_keys(&mut world, &["ShiftLeft"], &["ArrowLeft"]);
     type_key(&mut world, "Z");
     assert_eq!(field_text(&world, entity, input), "abcdZ");
 
@@ -134,7 +134,7 @@ fn typing_after_a_step_back_abandons_the_way_forward() {
 fn a_paste_steps_back_in_one_press() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "");
     type_key(&mut world, "ab");
-    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["V"]);
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["KeyV"]);
     let request = only_read(&world);
     answer_clipboard(
         &mut world,
@@ -157,7 +157,7 @@ fn a_paste_steps_back_in_one_press() {
 fn a_cut_steps_back_in_one_press() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "abcdef");
     select_all(&mut world);
-    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["X"]);
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["KeyX"]);
     assert_eq!(field_text(&world, entity, input), "");
 
     undo(&mut world);

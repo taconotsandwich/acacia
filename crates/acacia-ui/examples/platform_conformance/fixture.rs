@@ -159,9 +159,9 @@ impl Fixture {
 
     pub fn chord(&mut self, key: &str) {
         let accelerator = if cfg!(target_os = "macos") {
-            "LeftSuper"
+            "MetaLeft"
         } else {
-            "LeftCtrl"
+            "ControlLeft"
         };
         self.key(accelerator, true);
         self.tap(key);

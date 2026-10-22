@@ -41,6 +41,7 @@ fn retain_navigation_test_exports() {
 
 #[cfg(feature = "acacia-input")]
 fn retain_input_test_exports() {
+    retain!(acacia_script_cs::ffi::input::acacia_input_test_key_name);
     retain!(acacia_script_cs::ffi::input::acacia_input_test_world_advance_frame);
     retain!(acacia_script_cs::ffi::input::acacia_input_test_world_declare_scheme);
     retain!(acacia_script_cs::ffi::input::acacia_input_test_world_inject_button);

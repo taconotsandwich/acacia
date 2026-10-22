@@ -153,7 +153,7 @@ fn quick_chords_respect_modifier_order_in_the_event_stream() {
         .get_mut(&action)
         .unwrap()[0]
         .source = BindingSource::Composite(CompositeBinding::OneModifier {
-        modifier: "Keyboard/LeftCtrl".into(),
+        modifier: "Keyboard/ControlLeft".into(),
         binding: "Mouse/LeftButton".into(),
     });
     poll_button_events(
@@ -161,7 +161,7 @@ fn quick_chords_respect_modifier_order_in_the_event_stream() {
         vec![
             make_event("Mouse/LeftButton", ActionValue::Bool(true)),
             make_event("Mouse/LeftButton", ActionValue::Bool(false)),
-            make_event("Keyboard/LeftCtrl", ActionValue::Bool(true)),
+            make_event("Keyboard/ControlLeft", ActionValue::Bool(true)),
         ],
     );
     assert!(
@@ -173,7 +173,7 @@ fn quick_chords_respect_modifier_order_in_the_event_stream() {
         vec![
             make_event("Mouse/LeftButton", ActionValue::Bool(true)),
             make_event("Mouse/LeftButton", ActionValue::Bool(false)),
-            make_event("Keyboard/LeftCtrl", ActionValue::Bool(false)),
+            make_event("Keyboard/ControlLeft", ActionValue::Bool(false)),
         ],
     );
     assert_eq!(button_phases(&input), vec![Started, Performed, Canceled]);

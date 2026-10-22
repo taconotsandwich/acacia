@@ -130,7 +130,7 @@ impl EditorServices {
     }
 
     /// Offer a world-viewport key to the active declared tool, by its control
-    /// name (`"W"`, `"LeftShift"`). Returns whether the tool took it.
+    /// name (`"KeyW"`, `"ShiftLeft"`). Returns whether the tool took it.
     pub fn extension_tool_key(
         self: &Rc<Self>,
         key: &str,

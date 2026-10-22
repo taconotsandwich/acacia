@@ -25,8 +25,8 @@ impl EditorTool for RustPaint {
         }
     }
     fn on_key(&mut self, event: &ToolKeyEvent) -> Result<ToolResponse, String> {
-        if event.key == Key::P { record("tool:key"); return Ok(ToolResponse::Handled); }
-        if event.key == Key::X { return Err("Rust tool key failure".into()); }
+        if event.key == Key::KeyP { record("tool:key"); return Ok(ToolResponse::Handled); }
+        if event.key == Key::KeyX { return Err("Rust tool key failure".into()); }
         Ok(ToolResponse::Ignored)
     }
     fn on_draw(&mut self, draw: &mut ToolDrawContext) -> Result<(), String> {

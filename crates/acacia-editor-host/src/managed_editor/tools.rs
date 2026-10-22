@@ -102,7 +102,7 @@ pub fn tool_pointer(pointer: &ToolPointer) -> Result<ToolResponse, ManagedEditor
 }
 
 /// Offer a key to the active tool. `key` is the key's control name, such as
-/// `"Escape"` or `"W"`.
+/// `"Escape"` or `"KeyW"`.
 pub fn tool_key(
     key: &str,
     pressed: bool,

@@ -12,9 +12,9 @@ public partial class SourceGeneratorTests
     [InlineData("F00012")]
     [InlineData("Ctrl+1")]
     [InlineData("Ctrl+ /")]
-    [InlineData("Ctrl+LeftBracket")]
+    [InlineData("Ctrl+BracketLeft")]
     [InlineData("Ctrl+]")]
-    [InlineData("Alt+Equals")]
+    [InlineData("Alt+Equal")]
     [InlineData("Shift+`")]
     [InlineData("Backslash")]
     public void ValidShortcutChord_EmitsDeclarations(string chord)
@@ -41,6 +41,8 @@ public partial class SourceGeneratorTests
     [InlineData("Ctrl+F13")]
     [InlineData("Ctrl+BB")]
     [InlineData("Alpha1")]
+    [InlineData("Ctrl+LeftBracket")]
+    [InlineData("Alt+Equals")]
     [InlineData("é")]
     public void InvalidShortcutChord_IsCompileError(string chord)
     {

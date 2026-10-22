@@ -283,8 +283,8 @@ fn graph_tab_passes_over_checkboxes_and_dropdowns() {
     );
     let tab = |app: &mut App| viewport::keys(app, &[("Tab", true), ("Tab", false)]);
     let shift_tab = |app: &mut App| {
-        viewport::keys(app, &[("LeftShift", true), ("Tab", true)]);
-        viewport::keys(app, &[("Tab", false), ("LeftShift", false)]);
+        viewport::keys(app, &[("ShiftLeft", true), ("Tab", true)]);
+        viewport::keys(app, &[("Tab", false), ("ShiftLeft", false)]);
     };
     let left_the_property = |landed: Option<acacia_ui_api::UiElementId>| {
         landed.is_some_and(|element| !channels.contains(&element) && !skipped.contains(&element))

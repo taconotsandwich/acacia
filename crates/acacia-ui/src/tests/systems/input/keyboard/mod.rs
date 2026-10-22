@@ -3,8 +3,8 @@ use acacia_window::WindowEventKind;
 
 #[test]
 fn released_chords_keep_their_modifiers_until_the_frame_is_consumed() {
-    for (macos, modifier) in [(false, "LeftCtrl"), (true, "LeftSuper")] {
-        for key in ["A", "C", "Z"] {
+    for (macos, modifier) in [(false, "ControlLeft"), (true, "MetaLeft")] {
+        for key in ["KeyA", "KeyC", "KeyZ"] {
             let mut input = WindowInputFrame::new(WindowId(2));
             for (name, pressed) in [
                 (modifier, true),
@@ -20,9 +20,9 @@ fn released_chords_keep_their_modifiers_until_the_frame_is_consumed() {
             assert_eq!(input.keys_held().count(), 0);
             let frame = only_step(&input, macos);
             match key {
-                "A" => assert!(frame.select_all),
-                "C" => assert_eq!(frame.clipboard, Some(ClipboardIntent::Copy)),
-                "Z" => assert!(matches!(frame.history, Some(HistoryStep::Back))),
+                "KeyA" => assert!(frame.select_all),
+                "KeyC" => assert_eq!(frame.clipboard, Some(ClipboardIntent::Copy)),
+                "KeyZ" => assert!(matches!(frame.history, Some(HistoryStep::Back))),
                 _ => unreachable!(),
             }
             assert_eq!(modifiers(&input), UiActionModifiers::EMPTY);
@@ -60,11 +60,11 @@ fn each_press_is_its_own_step_after_the_text_that_came_before_it() {
     let mut input = WindowInputFrame::new(WindowId(2));
     for event in [
         WindowEventKind::Text(acacia_window::WindowTextEvent::Committed("a".into())),
-        key("A", true),
-        key("A", false),
+        key("KeyA", true),
+        key("KeyA", false),
         key("ArrowLeft", true),
         key("ArrowLeft", false),
-        key("LeftShift", true),
+        key("ShiftLeft", true),
         key("ArrowLeft", true),
         WindowEventKind::Text(acacia_window::WindowTextEvent::Committed("b".into())),
     ] {
@@ -87,7 +87,7 @@ fn each_press_is_its_own_step_after_the_text_that_came_before_it() {
     assert_eq!(
         read,
         vec![
-            (vec!["A"], 1, false),
+            (vec!["KeyA"], 1, false),
             (vec!["ArrowLeft"], 0, true),
             (vec!["ArrowLeft"], 0, true),
             (Vec::new(), 1, false),
@@ -106,38 +106,38 @@ fn each_press_is_its_own_step_after_the_text_that_came_before_it() {
 #[test]
 fn platform_editing_accelerators_use_command_on_macos_and_control_elsewhere() {
     for (macos, accelerator, other) in [
-        (true, "LeftSuper", "LeftCtrl"),
-        (false, "LeftCtrl", "LeftSuper"),
+        (true, "MetaLeft", "ControlLeft"),
+        (false, "ControlLeft", "MetaLeft"),
     ] {
         for (key, intent) in [
-            ("C", ClipboardIntent::Copy),
-            ("X", ClipboardIntent::Cut),
-            ("V", ClipboardIntent::Paste),
+            ("KeyC", ClipboardIntent::Copy),
+            ("KeyX", ClipboardIntent::Cut),
+            ("KeyV", ClipboardIntent::Paste),
         ] {
             assert_eq!(keys(&[accelerator, key], macos).clipboard, Some(intent));
             assert_eq!(keys(&[other, key], macos).clipboard, None);
         }
-        assert!(keys(&[accelerator, "A"], macos).select_all);
-        assert!(!keys(&[other, "A"], macos).select_all);
+        assert!(keys(&[accelerator, "KeyA"], macos).select_all);
+        assert!(!keys(&[other, "KeyA"], macos).select_all);
         assert!(matches!(
-            keys(&[accelerator, "Z"], macos).history,
+            keys(&[accelerator, "KeyZ"], macos).history,
             Some(HistoryStep::Back)
         ));
         assert!(matches!(
-            keys(&[accelerator, "LeftShift", "Z"], macos).history,
+            keys(&[accelerator, "ShiftLeft", "KeyZ"], macos).history,
             Some(HistoryStep::Forward)
         ));
-        assert!(keys(&[other, "Z"], macos).history.is_none());
+        assert!(keys(&[other, "KeyZ"], macos).history.is_none());
     }
 }
 
 #[test]
 fn word_navigation_uses_option_on_macos_and_control_elsewhere() {
     for (macos, modifier, other) in [
-        (true, "LeftAlt", "LeftCtrl"),
-        (false, "LeftCtrl", "LeftAlt"),
+        (true, "AltLeft", "ControlLeft"),
+        (false, "ControlLeft", "AltLeft"),
     ] {
-        let frame = keys(&[modifier, "LeftShift", "ArrowLeft"], macos);
+        let frame = keys(&[modifier, "ShiftLeft", "ArrowLeft"], macos);
         assert!(frame.edit_keys.word && frame.edit_keys.extend && frame.edit_keys.left);
         assert!(!keys(&[other, "ArrowLeft"], macos).edit_keys.word);
     }
@@ -145,20 +145,20 @@ fn word_navigation_uses_option_on_macos_and_control_elsewhere() {
 
 #[test]
 fn super_modifiers_preserve_meta_without_becoming_shortcut_keys() {
-    for name in ["LeftSuper", "RightSuper"] {
-        let frame = keys(&[name, "S"], false);
+    for name in ["MetaLeft", "MetaRight"] {
+        let frame = keys(&[name, "KeyS"], false);
         assert!(frame.modifiers.contains(UiActionModifiers::META));
         assert!(!frame.modifiers.contains(UiActionModifiers::CONTROL));
         assert_eq!(frame.chords.len(), 1);
-        assert_eq!(frame.chords[0].key, "S");
+        assert_eq!(frame.chords[0].key, "KeyS");
         assert!(frame.chords[0].modifiers.contains(UiActionModifiers::META));
     }
 }
 
 #[test]
 fn editing_accelerators_survive_release_before_the_frame_runs() {
-    for (macos, accelerator) in [(false, "LeftCtrl"), (true, "LeftSuper")] {
-        for key in ["A", "C", "V", "Z"] {
+    for (macos, accelerator) in [(false, "ControlLeft"), (true, "MetaLeft")] {
+        for key in ["KeyA", "KeyC", "KeyV", "KeyZ"] {
             let mut input = WindowInputFrame::new(WindowId(2));
             for (name, pressed) in [
                 (accelerator, true),
@@ -173,10 +173,10 @@ fn editing_accelerators_survive_release_before_the_frame_runs() {
             }
             let frame = only_step(&input, macos);
             match key {
-                "A" => assert!(frame.select_all),
-                "C" => assert_eq!(frame.clipboard, Some(ClipboardIntent::Copy)),
-                "V" => assert_eq!(frame.clipboard, Some(ClipboardIntent::Paste)),
-                "Z" => assert_eq!(frame.history, Some(HistoryStep::Back)),
+                "KeyA" => assert!(frame.select_all),
+                "KeyC" => assert_eq!(frame.clipboard, Some(ClipboardIntent::Copy)),
+                "KeyV" => assert_eq!(frame.clipboard, Some(ClipboardIntent::Paste)),
+                "KeyZ" => assert_eq!(frame.history, Some(HistoryStep::Back)),
                 _ => unreachable!(),
             }
         }
@@ -185,7 +185,7 @@ fn editing_accelerators_survive_release_before_the_frame_runs() {
 
 #[test]
 fn later_modifiers_do_not_turn_an_earlier_letter_into_an_accelerator() {
-    let frame = keys(&["A", "LeftCtrl"], false);
+    let frame = keys(&["KeyA", "ControlLeft"], false);
     assert!(!frame.select_all);
     assert_eq!(frame.chords[0].modifiers, UiActionModifiers::EMPTY);
 }
@@ -194,12 +194,12 @@ fn later_modifiers_do_not_turn_an_earlier_letter_into_an_accelerator() {
 fn word_selection_keeps_shift_and_control_when_released_in_the_same_frame() {
     let mut input = WindowInputFrame::new(WindowId(2));
     for (name, pressed) in [
-        ("LeftCtrl", true),
-        ("RightShift", true),
+        ("ControlLeft", true),
+        ("ShiftRight", true),
         ("ArrowLeft", true),
         ("ArrowLeft", false),
-        ("RightShift", false),
-        ("LeftCtrl", false),
+        ("ShiftRight", false),
+        ("ControlLeft", false),
     ] {
         input.ingest(&WindowEventKind::KeyboardInput {
             control_path: format!("Keyboard/{name}"),
