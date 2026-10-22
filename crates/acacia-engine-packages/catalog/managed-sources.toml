@@ -428,6 +428,7 @@ files = [
   "InputControlPath.cs",
   "InputDevice.cs",
   "InputGuards.cs",
+  "InputHandlerTable.cs",
   "InputKeyHash.cs",
   "InputSession.cs",
   "InputSettings.cs",

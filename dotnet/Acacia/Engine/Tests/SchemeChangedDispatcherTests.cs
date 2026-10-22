@@ -15,7 +15,7 @@ public sealed class SchemeChangedDispatcherTests : IDisposable
 
     public void Dispose()
     {
-        SchemeChangedDispatcher.ResetForPlayExit();
+        InputSession.End();
         ManagedServiceStartGate.ResetForTests();
     }
 
@@ -126,7 +126,7 @@ public sealed class SchemeChangedDispatcherTests : IDisposable
         if (!NativeInputWorld.IsAvailable)
             return;
         using NativeInputWorld world = InstallWorld("gamepad");
-        SchemeChangedDispatcher.ResetForPlayExit();
+        InputSession.End();
         Input.SetScheme(ControlScheme.FromName("gamepad"));
         DrainNextFrame(world);
         int calls = 0;

@@ -1,10 +1,11 @@
 namespace Acacia.Engine;
 
 /// <summary>
-/// The input state owned by the running scripts. Native contexts pushed through
-/// <see cref="InputUser.PushContext"/> are tagged with the session generation, so
-/// ending the session pops every one of them, whatever happened to the managed
-/// handles.
+/// The input state owned by the running scripts: the handler table of every
+/// input event, and the native contexts pushed through
+/// <see cref="InputUser.PushContext"/>. Those contexts are tagged with the
+/// session generation, so ending the session pops every one of them, whatever
+/// happened to the managed handles.
 /// </summary>
 internal sealed class InputSession
 {
@@ -20,6 +21,9 @@ internal sealed class InputSession
 
     /// <summary>Whether <see cref="End"/> already ended this session.</summary>
     internal bool HasEnded { get; private set; }
+
+    /// <summary>The handlers of every input event this session's scripts subscribed.</summary>
+    internal InputHandlerTable Handlers { get; } = new();
 
     internal InputContext PushContext(int userIndex, InputActionMap map, int priority, InputBlocking blocking)
     {
@@ -45,16 +49,16 @@ internal sealed class InputSession
     }
 
     /// <summary>
-    /// Ends the current session: pops the contexts its scripts pushed and begins
-    /// the next session. Runs at play exit and on every gameplay assembly reload.
+    /// Ends the current session: drops its handlers, pops the contexts its
+    /// scripts pushed and begins the next session. Runs at play exit and on
+    /// every gameplay assembly reload.
     /// </summary>
     internal static void End()
     {
         InputSession ended = Current;
         Current = new InputSession(ended.Generation + 1);
         ended.HasEnded = true;
-        InputCallbackDispatcher.ResetForPlayExit();
-        SchemeChangedDispatcher.ResetForPlayExit();
+        ended.Handlers.Clear();
         if (!ended._pushedContexts)
             return;
         StatusCode status = NativeMethods.acacia_input_pop_session_contexts(ended.Generation);

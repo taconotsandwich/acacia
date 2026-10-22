@@ -18,7 +18,7 @@ public sealed class InputSchemeBatchTests
     [Fact]
     public void UnsubscribingDuringAnOrderedBatchIsSafe()
     {
-        SchemeChangedDispatcher.ResetForPlayExit();
+        InputSession.End();
         var calls = new List<string>();
         Action<ControlSchemeChanged> first = null!;
         first = change =>
@@ -40,7 +40,7 @@ public sealed class InputSchemeBatchTests
         }
         finally
         {
-            SchemeChangedDispatcher.ResetForPlayExit();
+            InputSession.End();
         }
     }
 }

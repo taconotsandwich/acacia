@@ -372,6 +372,7 @@
     <Compile Include="InputControlPath.cs" />
     <Compile Include="InputDevice.cs" />
     <Compile Include="InputGuards.cs" />
+    <Compile Include="InputHandlerTable.cs" />
     <Compile Include="InputKeyHash.cs" />
     <Compile Include="InputSession.cs" />
     <Compile Include="InputSettings.cs" />

@@ -11,7 +11,7 @@ public class InputDispatcherPlayExitTests
         void Count(in InputActionContext<bool> context) => hits++;
         new InputAction<bool>(Input.PrimaryUser, 1, "Gameplay/Jump", InputTypes.Button).Started += Count;
 
-        InputCallbackDispatcher.ResetForPlayExit();
+        InputSession.End();
         InputCallbackDispatcher.DrainAndDispatch();
 
         Assert.Equal(0, hits);
@@ -23,7 +23,7 @@ public class InputDispatcherPlayExitTests
         int hits = 0;
         SchemeChangedDispatcher.Register(_ => hits++);
 
-        SchemeChangedDispatcher.ResetForPlayExit();
+        InputSession.End();
         SchemeChangedDispatcher.DrainAndDispatch();
 
         Assert.Equal(0, hits);

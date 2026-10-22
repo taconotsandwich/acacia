@@ -2,22 +2,13 @@ using System.Buffers;
 
 namespace Acacia.Engine;
 
-/// <summary>The action events a handle raises.</summary>
-internal enum InputActionEvent : byte
-{
-    Started,
-    Performed,
-    Canceled,
-    Actuated,
-}
-
 /// <summary>One handler subscribed to one event of one user's action.</summary>
-internal abstract class InputActionSubscription
+internal abstract class InputActionSubscription : InputHandler
 {
-    /// <summary>Set when the handler is removed, so a dispatch already running skips it.</summary>
-    internal bool Removed;
-
-    internal abstract Delegate Handler { get; }
+    protected InputActionSubscription(Delegate handler)
+        : base(handler)
+    {
+    }
 
     internal abstract void Invoke(in ActionEvent evt, ReadOnlySpan<byte> payload);
 }
@@ -28,12 +19,13 @@ internal sealed class InputActionSubscription<T> : InputActionSubscription
     private readonly InputActionHandler<T> _handler;
 
     internal InputActionSubscription(InputAction<T> action, InputActionHandler<T> handler)
+        : base(handler)
     {
         _action = action;
         _handler = handler;
     }
 
-    internal override Delegate Handler => _handler;
+    internal override Delegate Delegate => _handler;
 
     internal override void Invoke(in ActionEvent evt, ReadOnlySpan<byte> payload)
     {
@@ -45,68 +37,28 @@ internal sealed class InputActionSubscription<T> : InputActionSubscription
 /// <summary>Routes drained native action events to the handlers of each user's action events, once per frame.</summary>
 internal static class InputCallbackDispatcher
 {
-    private static readonly Dictionary<(int User, ulong Action, InputActionEvent Event), List<InputActionSubscription>> _handlers = new();
-
-    // How many (action, event) entries of each user have handlers, so a frame
-    // drains only the users someone listens to.
-    private static readonly Dictionary<int, int> _userEntryCounts = new();
-
-    internal static void Subscribe<T>(InputAction<T> action, InputActionEvent kind, InputActionHandler<T>? handler)
+    internal static void Subscribe<T>(InputAction<T> action, InputHandlerEvent kind, InputActionHandler<T>? handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
         ulong id = action.RequireId();
-        int user = action.User.Index;
-        if (!_handlers.TryGetValue((user, id, kind), out var list))
-        {
-            list = new List<InputActionSubscription>();
-            _handlers[(user, id, kind)] = list;
-            _userEntryCounts[user] = _userEntryCounts.GetValueOrDefault(user) + 1;
-        }
-        list.Add(new InputActionSubscription<T>(action, handler));
+        InputSession.Current.Handlers.Add(action.User.Index, id, kind, new InputActionSubscription<T>(action, handler));
     }
 
     /// <summary>Removes the last subscription of <paramref name="handler"/>; a default handle or a null handler is a no-op, as for any event.</summary>
-    internal static void Unsubscribe<T>(InputAction<T> action, InputActionEvent kind, InputActionHandler<T>? handler)
+    internal static void Unsubscribe<T>(InputAction<T> action, InputHandlerEvent kind, InputActionHandler<T>? handler)
     {
         int user = action.User.Index;
         ulong id = action.Untyped.Id;
         if (handler is null || id == 0UL || user < 0)
             return;
-        var key = (user, id, kind);
-        if (!_handlers.TryGetValue(key, out var list))
-            return;
-        for (int i = list.Count - 1; i >= 0; i--)
-        {
-            if (!list[i].Handler.Equals(handler))
-                continue;
-            list[i].Removed = true;
-            list.RemoveAt(i);
-            break;
-        }
-        if (list.Count > 0)
-            return;
-        _handlers.Remove(key);
-        int remaining = _userEntryCounts[user] - 1;
-        if (remaining == 0)
-            _userEntryCounts.Remove(user);
-        else
-            _userEntryCounts[user] = remaining;
-    }
-
-    internal static void ResetForPlayExit()
-    {
-        foreach (List<InputActionSubscription> list in _handlers.Values)
-        {
-            foreach (InputActionSubscription subscription in list)
-                subscription.Removed = true;
-        }
-        _handlers.Clear();
-        _userEntryCounts.Clear();
+        InputSession.Current.Handlers.Remove(user, id, kind, handler);
     }
 
     internal static void DrainAndDispatch()
     {
-        int userCount = _userEntryCounts.Count;
+        InputHandlerTable table = InputSession.Current.Handlers;
+        Dictionary<int, int>.KeyCollection actionUsers = table.ActionUsers;
+        int userCount = actionUsers.Count;
         if (userCount == 0) return;
 
         // A pooled, sorted snapshot: users drain in index order, and handlers
@@ -114,10 +66,10 @@ internal static class InputCallbackDispatcher
         int[] users = ArrayPool<int>.Shared.Rent(userCount);
         try
         {
-            _userEntryCounts.Keys.CopyTo(users, 0);
+            actionUsers.CopyTo(users, 0);
             Array.Sort(users, 0, userCount);
             for (int i = 0; i < userCount; i++)
-                DrainUser(users[i]);
+                DrainUser(table, users[i]);
         }
         finally
         {
@@ -125,7 +77,7 @@ internal static class InputCallbackDispatcher
         }
     }
 
-    private static unsafe void DrainUser(int user)
+    private static unsafe void DrainUser(InputHandlerTable table, int user)
     {
         int payloadRequired = 0;
         int count = NativeMethods.acacia_input_drain_events_with_payloads(
@@ -158,7 +110,12 @@ internal static class InputCallbackDispatcher
             // The drain lists a frame's phase records before its Actuated
             // records, so phase handlers run first.
             for (int i = 0; i < count; i++)
-                Dispatch(user, in events[i], new ReadOnlySpan<byte>(payload, 0, payloadLength));
+            {
+                if (!TryKind(in events[i], out InputHandlerEvent kind))
+                    continue;
+                var invoker = new ActionInvoker(events[i], payload, payloadLength);
+                table.Dispatch(user, events[i].ActionId, kind, ref invoker);
+            }
         }
         finally
         {
@@ -167,39 +124,39 @@ internal static class InputCallbackDispatcher
         }
     }
 
-    private static void Dispatch(int user, in ActionEvent evt, ReadOnlySpan<byte> payload)
+    /// <summary>A record is Actuated when its flag is set, else its phase; Waiting records are not delivered.</summary>
+    private static bool TryKind(in ActionEvent evt, out InputHandlerEvent kind)
     {
-        InputActionEvent kind;
         if (evt.IsActuated != 0)
-            kind = InputActionEvent.Actuated;
+            kind = InputHandlerEvent.Actuated;
         else if (evt.Phase == ActionPhase.Started)
-            kind = InputActionEvent.Started;
+            kind = InputHandlerEvent.Started;
         else if (evt.Phase == ActionPhase.Performed)
-            kind = InputActionEvent.Performed;
+            kind = InputHandlerEvent.Performed;
         else if (evt.Phase == ActionPhase.Canceled)
-            kind = InputActionEvent.Canceled;
+            kind = InputHandlerEvent.Canceled;
         else
-            return;
-        if (!_handlers.TryGetValue((user, evt.ActionId, kind), out var list))
-            return;
+        {
+            kind = default;
+            return false;
+        }
+        return true;
+    }
 
-        // A pooled snapshot: a handler added while it runs first sees the next
-        // event, and one removed while it runs is skipped at once.
-        int count = list.Count;
-        InputActionSubscription[] subscriptions = ArrayPool<InputActionSubscription>.Shared.Rent(count);
-        try
+    private readonly struct ActionInvoker : IInputHandlerInvoker
+    {
+        private readonly ActionEvent _event;
+        private readonly byte[] _payload;
+        private readonly int _payloadLength;
+
+        internal ActionInvoker(ActionEvent evt, byte[] payload, int payloadLength)
         {
-            list.CopyTo(subscriptions);
-            for (int i = 0; i < count; i++)
-            {
-                InputActionSubscription subscription = subscriptions[i];
-                if (!subscription.Removed)
-                    subscription.Invoke(in evt, payload);
-            }
+            _event = evt;
+            _payload = payload;
+            _payloadLength = payloadLength;
         }
-        finally
-        {
-            ArrayPool<InputActionSubscription>.Shared.Return(subscriptions, clearArray: true);
-        }
+
+        public void Invoke(InputHandler handler) =>
+            ((InputActionSubscription)handler).Invoke(in _event, new ReadOnlySpan<byte>(_payload, 0, _payloadLength));
     }
 }

@@ -66,8 +66,8 @@ public readonly struct InputAction<T>
     /// <summary>Raised when the action's interaction begins: a press, or a value leaving zero.</summary>
     public event InputActionHandler<T> Started
     {
-        add => InputCallbackDispatcher.Subscribe(this, InputActionEvent.Started, value);
-        remove => InputCallbackDispatcher.Unsubscribe(this, InputActionEvent.Started, value);
+        add => InputCallbackDispatcher.Subscribe(this, InputHandlerEvent.Started, value);
+        remove => InputCallbackDispatcher.Unsubscribe(this, InputHandlerEvent.Started, value);
     }
 
     /// <summary>
@@ -76,8 +76,8 @@ public readonly struct InputAction<T>
     /// </summary>
     public event InputActionHandler<T> Performed
     {
-        add => InputCallbackDispatcher.Subscribe(this, InputActionEvent.Performed, value);
-        remove => InputCallbackDispatcher.Unsubscribe(this, InputActionEvent.Performed, value);
+        add => InputCallbackDispatcher.Subscribe(this, InputHandlerEvent.Performed, value);
+        remove => InputCallbackDispatcher.Unsubscribe(this, InputHandlerEvent.Performed, value);
     }
 
     /// <summary>
@@ -86,15 +86,15 @@ public readonly struct InputAction<T>
     /// </summary>
     public event InputActionHandler<T> Actuated
     {
-        add => InputCallbackDispatcher.Subscribe(this, InputActionEvent.Actuated, value);
-        remove => InputCallbackDispatcher.Unsubscribe(this, InputActionEvent.Actuated, value);
+        add => InputCallbackDispatcher.Subscribe(this, InputHandlerEvent.Actuated, value);
+        remove => InputCallbackDispatcher.Unsubscribe(this, InputHandlerEvent.Actuated, value);
     }
 
     /// <summary>Raised on release, a return to zero, or when the action's map stops being active.</summary>
     public event InputActionHandler<T> Canceled
     {
-        add => InputCallbackDispatcher.Subscribe(this, InputActionEvent.Canceled, value);
-        remove => InputCallbackDispatcher.Unsubscribe(this, InputActionEvent.Canceled, value);
+        add => InputCallbackDispatcher.Subscribe(this, InputHandlerEvent.Canceled, value);
+        remove => InputCallbackDispatcher.Unsubscribe(this, InputHandlerEvent.Canceled, value);
     }
 
     /// <summary>Whether the action is currently actuated.</summary>

@@ -414,6 +414,12 @@ public abstract partial class AcaciaScript {
     /// </summary>
     public CancellationToken Destroyed => _destroyCts.Token;
 
+    /// <summary>Whether the script was destroyed or released.</summary>
+    internal bool IsDestroyed => _destroyCts.IsCancellationRequested;
+
+    /// <summary>Whether the script's <c>OnEnable</c> ran and its <c>OnDisable</c> has not since.</summary>
+    internal bool IsLifecycleActive => _lifecycleActive == true;
+
     /// <summary>
     /// Cancelled on <c>OnDisable()</c>, reset on <c>OnEnable()</c>. Use this
     /// for async work that should stop when the behaviour is disabled.

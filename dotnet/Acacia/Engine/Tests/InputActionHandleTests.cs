@@ -34,7 +34,7 @@ public sealed class InputActionHandleTests
         }
         finally
         {
-            InputCallbackDispatcher.ResetForPlayExit();
+            InputSession.End();
         }
     }
 
@@ -67,7 +67,7 @@ public sealed class InputActionHandleTests
         }
         finally
         {
-            InputCallbackDispatcher.ResetForPlayExit();
+            InputSession.End();
         }
     }
 
