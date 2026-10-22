@@ -123,6 +123,7 @@ files = [
   "MarshalHelper.cs",
   "Mathematics/AcaciaMath.cs",
   "Mathematics/Bounds3D.cs",
+  "Mathematics/BoundsInt.cs",
   "Mathematics/Color.cs",
   "Mathematics/Color32.cs",
   "Mathematics/RangeInt.cs",

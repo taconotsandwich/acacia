@@ -4,6 +4,7 @@
 //! - Asset types: [`Tileset`], [`TileDef`], [`TileCollision`],
 //!   [`TileAnimationFrame`] (+ stored siblings)
 //! - Baked `.acaciadata` loader: [`TilesetLoader`]
+//! - [`RectInt`] and its 3D twin [`BoundsInt`], integer cell boxes
 //! - [`Tilemap2D`] component with [`RectInt`] cell bounds that grow,
 //!   [`TileData`] binary asset + [`TileDataLoader`]
 //! - Node-file descriptor for `Tilemap2D`
@@ -38,6 +39,7 @@
 
 #[cfg(feature = "render")]
 pub mod atlas_upload;
+pub mod bounds_int;
 #[cfg(feature = "render")]
 mod camera_viewport;
 #[cfg(feature = "physics-2d")]
@@ -71,6 +73,7 @@ pub mod tilemap_serde;
 pub mod tileset;
 pub mod visible_range;
 
+pub use bounds_int::BoundsInt;
 #[cfg(feature = "physics-2d")]
 pub use collision::{
     generate_tilemap_colliders_system, TilemapColliderChild, TilemapColliderState,
