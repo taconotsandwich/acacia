@@ -89,7 +89,6 @@ fn entity_rpc_waits_for_backpressured_spawn_and_preserves_call_order() {
         &mut server.world,
         entity,
         1,
-        0,
         Some(RpcTarget::Single(ConnectionId(7))),
         &[1],
     )
@@ -98,7 +97,6 @@ fn entity_rpc_waits_for_backpressured_spawn_and_preserves_call_order() {
         &mut server.world,
         entity,
         1,
-        0,
         Some(RpcTarget::Single(ConnectionId(7))),
         &[2],
     )
@@ -136,7 +134,6 @@ fn entity_rpc_explicit_target_outside_interest_is_rejected() {
             &mut server.world,
             entity,
             1,
-            0,
             Some(crate::rpc::RpcTarget::Single(ConnectionId(7))),
             &[]
         ),
@@ -223,6 +220,20 @@ fn pump(server: &mut App, client: &mut App) {
         .peer_ready(ConnectionId(7)));
 }
 
+/// Put the app in fixed step `step`, the step its sends take as input tick.
+/// An app without a fixed step schedule keeps its step count in its clock.
+pub(super) fn at_fixed_step(app: &mut App, step: u64) {
+    use acacia_scripting_core::time::TimeResource;
+    if let Some(fixed) = app.world.get_resource_mut::<acacia_ecs::FixedTimestep>() {
+        fixed.tick_count = step;
+        return;
+    }
+    if app.world.get_resource::<TimeResource>().is_none() {
+        app.world.insert_resource(TimeResource::default());
+    }
+    app.world.resource_mut::<TimeResource>().fixed_tick_count = step;
+}
+
 pub(super) fn target(app: &mut App, owner: u64) -> (acacia_core::Entity, NetworkEntityId) {
     let entity = app.world.spawn();
     app.world
@@ -240,7 +251,9 @@ fn entity_rpc_travels_through_the_ready_world_session_and_replay_is_rejected() {
     let (server_entity, server_id) = target(&mut server, 7);
     let (client_entity, client_id) = target(&mut client, 7);
     assert_eq!(server_id, client_id);
-    queue_script_rpc(&mut client.world, client_entity, 1, 42, None, &[8, 9]).unwrap();
+    // The input tick is the low 32 bits of the fixed step count.
+    at_fixed_step(&mut client, (1 << 32) + 42);
+    queue_script_rpc(&mut client.world, client_entity, 1, None, &[8, 9]).unwrap();
     ecs_ir_emit(&mut client.world);
     transfer(&client, &server);
     ecs_ir_apply(&mut server.world);
@@ -280,7 +293,7 @@ fn entity_rpc_dispatch_rechecks_owner_lifetime_and_session() {
         let (mut server, mut client) = pair();
         let (server_entity, _) = target(&mut server, 7);
         let (client_entity, _) = target(&mut client, 7);
-        queue_script_rpc(&mut client.world, client_entity, 1, 42, None, &[]).unwrap();
+        queue_script_rpc(&mut client.world, client_entity, 1, None, &[]).unwrap();
         ecs_ir_emit(&mut client.world);
         transfer(&client, &server);
         ecs_ir_apply(&mut server.world);
@@ -317,7 +330,7 @@ fn entity_rpc_send_reports_unready_recipient_without_queuing() {
     register(&mut client, ScriptRpcDirection::Server);
     let (entity, _) = target(&mut client, 7);
     assert_eq!(
-        queue_script_rpc(&mut client.world, entity, 1, 0, None, &[]),
+        queue_script_rpc(&mut client.world, entity, 1, None, &[]),
         Err(crate::rpc::ScriptRpcError::PeerNotReady)
     );
 }
@@ -375,7 +388,7 @@ fn entity_rpc_registration_change_restarts_handshake_and_discards_pending_calls(
     let (mut server, mut client) = pair();
     let (_, _) = target(&mut server, 7);
     let (entity, _) = target(&mut client, 7);
-    queue_script_rpc(&mut client.world, entity, 1, 0, None, &[]).unwrap();
+    queue_script_rpc(&mut client.world, entity, 1, None, &[]).unwrap();
     ecs_ir_emit(&mut client.world);
     transfer(&client, &server);
     ecs_ir_apply(&mut server.world);

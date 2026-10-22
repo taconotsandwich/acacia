@@ -79,13 +79,13 @@ public static class NetworkActorProbe
     }
 
     [UnmanagedCallersOnly]
-    public static int SendInput(ulong handle, int health, uint tick)
+    public static int SendInput(ulong handle, int health)
     {
         try
         {
             ScriptThread.MarkCurrent();
             var actor = (NetworkActor)MarshalHelper.GetBehaviour(handle)!;
-            actor.SendApplyInput(health, tick);
+            actor.SendApplyInput(health);
             return 0;
         }
         catch (Exception error)

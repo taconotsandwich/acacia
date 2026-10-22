@@ -70,9 +70,21 @@ pub unsafe extern "C" fn acacia_net_input_ack(
 }
 
 #[cfg(test)]
+thread_local! {
+    static ACKNOWLEDGMENTS: std::cell::RefCell<Vec<u32>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The statuses [`acknowledge_and_capture`] got back, oldest first.
+#[cfg(test)]
+pub(crate) fn take_acknowledgments() -> Vec<u32> {
+    ACKNOWLEDGMENTS.take()
+}
+
+#[cfg(test)]
 pub(crate) unsafe extern "C" fn acknowledge_and_capture(packet: *mut u8, length: u32) -> u32 {
     assert!(acacia_scripting_core::script_commands::is_deferred());
-    assert_eq!(crate::ffi::acacia_net_acknowledge_input(), 0);
+    let status = crate::ffi::acacia_net_acknowledge_input();
+    ACKNOWLEDGMENTS.with_borrow_mut(|statuses| statuses.push(status));
     // SAFETY: Forward the exact packet supplied by the managed dispatch host.
     unsafe { crate::ffi::capture_script_rpc(packet, length) }
 }

@@ -38,14 +38,17 @@ internal struct FfiScriptRpcRequest
     public ulong Attachment;
     public ulong Method;
     public ulong Recipient;
-    public uint InputTick;
     public uint Target;
 }
 
 public static partial class Network
 {
+    /// <summary>
+    /// Send a script RPC. The engine stamps it with the number of the current fixed step
+    /// (the last step outside one) as its <see cref="RpcContext.InputTick"/>.
+    /// </summary>
     public static unsafe void SendScriptRpc(
-        AcaciaScript script, ulong method, uint inputTick, RpcTarget? target,
+        AcaciaScript script, ulong method, RpcTarget? target,
         ClientId recipient, ReadOnlySpan<byte> payload)
     {
         ArgumentNullException.ThrowIfNull(script);
@@ -63,7 +66,6 @@ public static partial class Network
             Attachment = script.AttachmentIdentity,
             Method = method,
             Recipient = recipient.Raw,
-            InputTick = inputTick,
             Target = target.HasValue ? (uint)target.Value : 255,
         };
         fixed (byte* bytes = payload)

@@ -263,11 +263,13 @@ where
         // EarlyUpdate: drain inbound PredictionInputAck into the stash.
         app.add_exclusive_system_to_set(
             Phase::EarlyUpdate,
-            "net_predict",
+            "net_input_ack",
             net_drain_prediction_input_ack,
         );
         app.schedule
-            .configure_set_order(Phase::EarlyUpdate, "net_drain", "net_predict");
+            .configure_set_order(Phase::EarlyUpdate, "net_drain", "net_input_ack");
+        app.schedule
+            .configure_set_order(Phase::EarlyUpdate, "net_input_ack", "net_predict");
 
         // Update: read ReplicationApplied + LatestProcessedInput,
         // synthesize ServerSnapshot<S> into the prediction inbox.
@@ -314,18 +316,15 @@ fn synthesize_server_snapshot<S>(
         None => return,
     };
 
-    let last_processed = match world.get_resource::<LatestProcessedInput>() {
-        Some(stash) => match stash.seq {
-            Some(s) => s,
-            // No input ack yet: use 0 as a conservative "nothing yet"
-            // marker. The reconcile system tolerates this — it will
-            // just drop nothing from the input buffer and snap to the
-            // server state, which is bit-identical to a match in the
-            // common no-divergence case.
-            None => InputSeq(0),
-        },
-        None => InputSeq(0),
-    };
+    // With no input ack yet the server has processed nothing, so the
+    // snapshot is labelled with the sequence just before the first
+    // input. The reconcile system then keeps every buffered input,
+    // the first one included, and replays it on top of the server
+    // state.
+    let last_processed = world
+        .get_resource::<LatestProcessedInput>()
+        .and_then(|stash| stash.seq)
+        .unwrap_or(InputSeq::FIRST.prev());
 
     // The originating connection: the freshest applied message's `from`.
     let conn = {

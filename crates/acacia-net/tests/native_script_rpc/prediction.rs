@@ -5,9 +5,8 @@ use acacia_net::rpc::{ScriptRpcError, ScriptRpcPhase};
 #[test]
 fn authoritative_correction_replays_only_unacknowledged_inputs_across_sequence_wrap() {
     let (mut server, mut client, entity, replica) = ready_pair();
-    client.send(replica, true, |ctx| {
-        Player::send_step(ctx, 10, u32::MAX).unwrap()
-    });
+    client.at_fixed_step(u64::from(u32::MAX));
+    client.send(replica, true, |ctx| Player::send_step(ctx, 10).unwrap());
     client.app.update();
     assert_eq!(client.read(replica).number, 10);
     assert_eq!(client.read(replica).authority_updates, 0);
@@ -16,7 +15,8 @@ fn authoritative_correction_replays_only_unacknowledged_inputs_across_sequence_w
     transfer(&client, &server);
     server.app.update();
     assert_eq!(server.read(entity).number, 3);
-    client.send(replica, true, |ctx| Player::send_step(ctx, 10, 0).unwrap());
+    client.at_fixed_step(1 << 32);
+    client.send(replica, true, |ctx| Player::send_step(ctx, 10).unwrap());
     client.app.update();
     assert_eq!(client.read(replica).number, 20);
     transfer(&server, &client);
@@ -55,7 +55,7 @@ fn authoritative_correction_replays_only_unacknowledged_inputs_across_sequence_w
 #[test]
 fn losing_ownership_restores_authoritative_fields_and_rejects_new_prediction() {
     let (mut server, mut client, entity, replica) = ready_pair();
-    client.send(replica, true, |ctx| Player::send_step(ctx, 10, 9).unwrap());
+    client.send(replica, true, |ctx| Player::send_step(ctx, 10).unwrap());
     client.app.update();
     assert_eq!(client.read(replica).number, 10);
     set_network_owner(&mut server.app.world, entity, None).unwrap();
@@ -64,10 +64,7 @@ fn losing_ownership_restores_authoritative_fields_and_rejects_new_prediction() {
     client.app.update();
     assert_eq!(client.read(replica).number, 0);
     client.send(replica, true, |ctx| {
-        assert_eq!(
-            Player::send_step(ctx, 10, 10),
-            Err(ScriptRpcError::NotOwner)
-        );
+        assert_eq!(Player::send_step(ctx, 10), Err(ScriptRpcError::NotOwner));
     });
     pump(&mut server, &mut client);
     assert_eq!(server.read(entity).number, 0);
@@ -92,7 +89,7 @@ fn native_transport_predicts_before_the_server_runs_and_settles_to_authority() {
         .resolve_inbound(upstream, id)
         .unwrap()
         .unwrap();
-    client.send(replica, true, |ctx| Player::send_step(ctx, 10, 1).unwrap());
+    client.send(replica, true, |ctx| Player::send_step(ctx, 10).unwrap());
     client.app.update();
     assert_eq!(client.read(replica).number, 10);
     assert_eq!(server.read(entity).number, 0);
@@ -112,7 +109,7 @@ fn incomplete_authoritative_prediction_state_disconnects_without_replaying_it() 
         decode_ecs_ir_message, encode_ecs_ir_message, EcsIrMessage, EcsIrSnapshotBatch,
     };
     let (mut server, mut client, _, replica) = ready_pair();
-    client.send(replica, true, |ctx| Player::send_step(ctx, 10, 1).unwrap());
+    client.send(replica, true, |ctx| Player::send_step(ctx, 10).unwrap());
     client.app.update();
     transfer(&client, &server);
     server.app.update();
@@ -169,4 +166,104 @@ fn incomplete_authoritative_prediction_state_disconnects_without_replaying_it() 
         .peers()
         .is_empty());
     assert!(!client.app.world.is_alive(replica));
+}
+
+#[test]
+fn predicted_sends_in_consecutive_steps_both_apply() {
+    let (mut server, mut client, entity, replica) = ready_pair();
+    for (step, value) in [(301, 11), (302, 12)] {
+        client.at_fixed_step(step);
+        client.send(replica, true, |ctx| {
+            Player::send_predicted_input(ctx, value).unwrap()
+        });
+    }
+    pump(&mut server, &mut client);
+    assert_eq!(server.read(entity).calls, 2);
+    assert_eq!(server.read(entity).number, 12);
+    let script = ScriptTypeId::from_name(SCRIPT).0;
+    let ack = network_input_ack(&client.app.world, replica, script).unwrap();
+    assert_eq!(ack.sequence.0, 302);
+}
+
+#[test]
+fn second_send_in_one_step_is_rejected_as_a_replay() {
+    let (mut server, mut client, entity, replica) = ready_pair();
+    client.at_fixed_step(301);
+    for value in [11, 12] {
+        client.send(replica, true, |ctx| {
+            Player::send_predicted_input(ctx, value).unwrap()
+        });
+    }
+    pump(&mut server, &mut client);
+    assert_eq!(server.read(entity).calls, 1);
+    assert_eq!(server.read(entity).number, 11);
+    assert_eq!(client.read(replica).number, 11);
+}
+
+#[test]
+fn script_rpc_uses_each_scheduled_fixed_step() {
+    let (mut server, mut client, entity, replica) = ready_pair();
+    let mut fixed = acacia_ecs::FixedTimestep::new();
+    fixed.tick_count = 300;
+    fixed.delta_secs = fixed.fixed_delta_secs * 2.0;
+    client.app.world.insert_resource(fixed);
+    client.app.add_exclusive_system_to_set(
+        acacia_ecs::Phase::FixedUpdate,
+        "test_input_send",
+        move |world: &mut World| {
+            let step = world.resource::<acacia_ecs::FixedTimestep>().tick_count;
+            let payload = postcard::to_allocvec(&(step,)).unwrap();
+            acacia_net::rpc::queue_script_rpc(
+                world,
+                replica,
+                method_id("Game.Player::PredictedInput"),
+                None,
+                &payload,
+            )
+            .unwrap();
+        },
+    );
+
+    client.app.update();
+    client
+        .app
+        .world
+        .resource_mut::<acacia_ecs::FixedTimestep>()
+        .delta_secs = 0.0;
+    pump(&mut server, &mut client);
+
+    assert_eq!(server.read(entity).calls, 2);
+    assert_eq!(server.read(entity).number, 302);
+    let script = ScriptTypeId::from_name(SCRIPT).0;
+    let ack = network_input_ack(&client.app.world, replica, script).unwrap();
+    assert_eq!(ack.sequence.0, 302);
+}
+
+#[test]
+fn generated_send_uses_the_last_scheduler_step_when_the_script_clock_lags() {
+    let (mut server, mut client, entity, replica) = ready_pair();
+    let mut fixed = acacia_ecs::FixedTimestep::new();
+    fixed.tick_count = (1_u64 << 32) + 37;
+    fixed.delta_secs = 0.0;
+    client.app.world.insert_resource(fixed);
+    client
+        .app
+        .world
+        .resource_mut::<acacia_scripting_core::time::TimeResource>()
+        .fixed_tick_count = 999;
+
+    client.send(replica, true, |ctx| {
+        Player::send_apply(ctx, 11, vec![], vec![]).unwrap()
+    });
+    pump(&mut server, &mut client);
+
+    assert_eq!(server.read(entity).context.unwrap().input_tick, 37);
+    assert_eq!(
+        client
+            .app
+            .world
+            .resource::<acacia_ecs::FixedTimestep>()
+            .tick_count,
+        (1_u64 << 32) + 37
+    );
 }

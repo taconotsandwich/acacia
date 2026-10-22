@@ -620,7 +620,6 @@ struct acacia_ffi_script_rpc_request {
     uint64_t attachment;
     uint64_t method;
     uint64_t recipient;
-    uint32_t input_tick;
     uint32_t target;
 };
 

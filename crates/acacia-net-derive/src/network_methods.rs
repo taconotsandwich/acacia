@@ -275,12 +275,11 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
                 __ctx: &::acacia_script_rs::ScriptCtx<'_>,
                 #(#args: #types,)*
                 #recipient
-                __input_tick: u32,
             ) -> Result<(), ::acacia_net::rpc::ScriptRpcError> {
                 let mut __payload = ::std::vec::Vec::new();
                 ::acacia_net::core::codec::encode_bounded_into_str(&(#(#args,)*), &mut __payload)
                     .map_err(|_| ::acacia_net::rpc::ScriptRpcError::Capacity)?;
-                ::acacia_net::rpc::generated::send::<Self>(__ctx, #method_id, __input_tick, #target, &__payload)
+                ::acacia_net::rpc::generated::send::<Self>(__ctx, #method_id, #target, &__payload)
             }
         });
         method.attrs.retain(|attr| {

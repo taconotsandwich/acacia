@@ -16,8 +16,9 @@ const MAX_REGISTERED_METHODS: usize = 4096;
 
 pub use acacia_scripting_core::script_rpc::{ScriptRpcDirection, ScriptRpcMethod};
 
-/// Metadata comes from the receiving world. `input_tick` is explicitly the
-/// caller's simulation claim; `received_frame` comes from the host clock.
+/// Metadata comes from the receiving world. `input_tick` is the caller's
+/// claim: the fixed step it sent the call in, as its low 32 bits;
+/// `received_frame` comes from the host clock.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ScriptRpcContext {
     pub phase: ScriptRpcPhase,

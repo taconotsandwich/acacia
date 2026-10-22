@@ -77,7 +77,6 @@ fn deferred_managed_rpc_rechecks_method_ownership_after_registration_changes() {
         permit: None,
         entity,
         method: 1,
-        input_tick: 0,
         target: None,
         payload: vec![],
         generation,

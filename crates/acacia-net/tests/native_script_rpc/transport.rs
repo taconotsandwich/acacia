@@ -115,7 +115,8 @@ fn native_sessions_drive_script_state_rpc_and_reconnect_without_a_managed_pump()
         .resolve_inbound(upstream, id)
         .unwrap()
         .unwrap();
-    client.send(replica, true, |ctx| Player::send_input(ctx, 27, 9).unwrap());
+    client.at_fixed_step(9);
+    client.send(replica, true, |ctx| Player::send_input(ctx, 27).unwrap());
     tick(&mut server, &mut client);
     assert_eq!(server.read(entity).number, 27);
     assert_eq!(client.read(replica).number, 27);
@@ -171,8 +172,11 @@ fn native_sessions_drive_script_state_rpc_and_reconnect_without_a_managed_pump()
         Some(next_peer)
     );
     assert!(network_input_ack(&client.app.world, next_replica, script).is_none());
+    // The server keeps no input progress across the reconnect, so a lower
+    // step than the last session's is still taken.
+    client.at_fixed_step(0);
     client.send(next_replica, true, |ctx| {
-        Player::send_input(ctx, 31, 0).unwrap()
+        Player::send_input(ctx, 31).unwrap()
     });
     tick(&mut server, &mut client);
     assert_eq!(server.read(entity).number, 31);

@@ -283,7 +283,6 @@ fields = [
     { name = "attachment", type = "u64" },
     { name = "method", type = "u64" },
     { name = "recipient", type = "u64" },
-    { name = "input_tick", type = "u32" },
     { name = "target", type = "u32" },
 ]
 

@@ -372,3 +372,55 @@ fn input_envelope_message_type_id_is_stable_and_unique() {
     let other = <InputEnvelope<PlayerState> as NetMessage>::type_id();
     assert_ne!(a, other);
 }
+
+// ---- Test 6: a reconnect starts from no input ack -----------------
+
+#[cfg(feature = "replication")]
+#[test]
+fn reconnect_does_not_reuse_the_previous_ack() {
+    use crate::core::error::DisconnectReason;
+    use crate::core::net::NetEvent;
+    use crate::prediction::bridge::{
+        net_drain_prediction_input_ack, LatestProcessedInput, PredictionInputAck,
+    };
+
+    let server = ConnectionId(1);
+    let mut world = acacia_ecs::World::new();
+    world.register_event::<NetEvent>();
+    let mut config = PredictionConfig::new();
+    config.server_conn = Some(server);
+    world.insert_resource(config);
+    world.insert_resource(InputBuffer::<PlayerInput>::with_capacity(8));
+    world.insert_resource(LatestProcessedInput {
+        seq: Some(InputSeq(500)),
+    });
+    let acks = NetInbox::<PredictionInputAck>::new();
+    let ack_handle = acks.handle();
+    world.insert_resource(acks);
+
+    world.send_event(NetEvent::Disconnected {
+        conn: server,
+        reason: DisconnectReason::RemoteClose,
+    });
+    world.swap_events();
+    net_predict_handle_disconnect::<PlayerInput>(&mut world);
+    assert_eq!(world.resource::<LatestProcessedInput>().seq, None);
+
+    // The next session numbers its inputs from the start, and its
+    // server's first ack is taken even though it is below the old one.
+    ack_handle
+        .lock()
+        .expect("ack inbox poisoned")
+        .push_back(NetIncoming {
+            from: ConnectionId(2),
+            channel: crate::core::channel::ChannelKind::Unreliable,
+            message: PredictionInputAck {
+                last_processed_input: InputSeq(2),
+            },
+        });
+    net_drain_prediction_input_ack(&mut world);
+    assert_eq!(
+        world.resource::<LatestProcessedInput>().seq,
+        Some(InputSeq(2))
+    );
+}

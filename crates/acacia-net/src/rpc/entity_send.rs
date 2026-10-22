@@ -51,22 +51,41 @@ impl ScriptRpcOutbox {
 /// Queue a method call for the shared world session. Server snapshots are
 /// emitted before this queue. Calls wait until the recipient's entity spawn
 /// has been retained. Broadcasts include ready peers that can observe the entity.
+/// The call's input tick is the number of the current fixed step.
 pub fn queue_script_rpc(
     world: &mut World,
     entity: Entity,
     method: u64,
-    input_tick: u32,
     target: Option<RpcTarget>,
     payload: &[u8],
 ) -> Result<(), ScriptRpcError> {
-    queue_reserved_rpc(world, entity, method, input_tick, target, payload, None)
+    queue_reserved_rpc(world, entity, method, target, payload, None)
+}
+
+/// The input tick of a call sent now: the number of the fixed step it is
+/// sent in, or of the last step when it is sent outside one. The scheduler
+/// counts steps in 64 bits (`FixedTimestep::tick_count`, which C# reads as
+/// `Time.FixedTickCount`); the tick is the low 32 bits of that count, and
+/// ticks compare with wraparound as [`crate::prediction::InputSeq`]s. A
+/// world without a fixed step schedule falls back to the step count in its
+/// `TimeResource`, in the same order as `Time.FixedTickCount`.
+pub(crate) fn input_tick(world: &World) -> u32 {
+    let step = world
+        .get_resource::<acacia_ecs::FixedTimestep>()
+        .map(|fixed| fixed.tick_count)
+        .or_else(|| {
+            world
+                .get_resource::<acacia_scripting_core::time::TimeResource>()
+                .map(|time| time.fixed_tick_count)
+        })
+        .unwrap_or(0);
+    step as u32
 }
 
 pub(crate) fn queue_reserved_rpc(
     world: &mut World,
     entity: Entity,
     method: u64,
-    input_tick: u32,
     target: Option<RpcTarget>,
     payload: &[u8],
     permit: Option<RpcSendPermit>,
@@ -103,6 +122,7 @@ pub(crate) fn queue_reserved_rpc(
     let inbox = world.get_resource_mut::<ScriptRpcInbox>().unwrap();
     inbox.synchronize(status.generation, &bridge.peers());
     let sequence = inbox.allocate_sequence()?;
+    let input_tick = input_tick(world);
     let call = ScriptRpcCall::new(
         identity.network_id,
         method,

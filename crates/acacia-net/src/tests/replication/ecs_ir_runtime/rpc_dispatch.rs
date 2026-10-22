@@ -39,8 +39,9 @@ fn queued_calls(handle: u64) -> (App, acacia_core::Entity) {
         .insert_resource(acacia_scripting_core::ScriptDispatchScope::new(
             callback_scope,
         ));
+    super::rpc::at_fixed_step(&mut client, u64::from(u32::MAX));
     for payload in [&[8][..], &[9][..]] {
-        queue_script_rpc(&mut client.world, client_entity, 1, u32::MAX, None, payload).unwrap();
+        queue_script_rpc(&mut client.world, client_entity, 1, None, payload).unwrap();
     }
     ecs_ir_emit(&mut client.world);
     transfer(&client, &server);
@@ -134,6 +135,12 @@ fn managed_rpc_input_commands_wait_for_the_host_callback_scope() {
         .insert_resource(ScriptDispatchScope::new(callback_scope));
     crate::rpc::dispatch::dispatch_script_rpcs(&mut server.world);
     assert_eq!(take_calls().len(), 2);
+    // Both calls carry the same tick, so the second acknowledgment is a
+    // replay and its caller is told so.
+    assert_eq!(
+        crate::ffi::take_acknowledgments(),
+        [0, crate::ffi::net_status::Conflict]
+    );
     let progress = server
         .world
         .resource::<crate::replication::ScriptInputProgress>();

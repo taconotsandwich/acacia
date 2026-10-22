@@ -22,7 +22,6 @@ pub struct FfiScriptRpcRequest {
     pub attachment: u64,
     pub method: u64,
     pub recipient: u64,
-    pub input_tick: u32,
     pub target: u32,
 }
 
@@ -47,7 +46,6 @@ pub unsafe extern "C" fn acacia_net_script_rpc_send(
         attachment,
         method,
         recipient,
-        input_tick,
         target,
     } = unsafe { request.read_unaligned() };
     if length < 0
@@ -95,7 +93,6 @@ pub unsafe extern "C" fn acacia_net_script_rpc_send(
             permit: None,
             entity,
             method,
-            input_tick,
             target,
             payload: bytes,
             generation,

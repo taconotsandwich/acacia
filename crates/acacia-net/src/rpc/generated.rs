@@ -39,7 +39,6 @@ pub const fn script_type_id(name: &str) -> u64 {
 pub fn send<T: Component + ScriptRpcMethods>(
     ctx: &ScriptCtx<'_>,
     method: u64,
-    input_tick: u32,
     target: Option<RpcTarget>,
     payload: &[u8],
 ) -> Result<(), ScriptRpcError> {
@@ -96,7 +95,6 @@ pub fn send<T: Component + ScriptRpcMethods>(
             permit: None,
             entity: ctx.entity(),
             method,
-            input_tick,
             target,
             payload: payload.to_vec(),
             generation,

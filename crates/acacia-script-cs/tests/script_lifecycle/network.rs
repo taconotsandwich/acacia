@@ -19,7 +19,7 @@ const ACTOR: &str = "ScriptTestAssembly.NetworkActor";
 
 struct Probe {
     create: extern "C" fn() -> u64,
-    send_input: extern "C" fn(u64, i32, u32) -> i32,
+    send_input: extern "C" fn(u64, i32) -> i32,
     verify_input: extern "C" fn(u64, i32, u32) -> i32,
     set_position: extern "C" fn(u64, f32) -> i32,
     verify_position: extern "C" fn(u64, f32, f32) -> i32,
@@ -35,47 +35,65 @@ impl Probe {
         let name = "ScriptTestAssembly.NetworkActorProbe, ScriptTestAssembly";
         unsafe {
             Self {
-                send_input: std::mem::transmute(
+                send_input: std::mem::transmute::<
+                    *mut std::ffi::c_void,
+                    extern "C" fn(u64, i32) -> i32,
+                >(
                     runtime
                         .get_function_pointer(assembly, name, "SendInput")
                         .unwrap(),
                 ),
-                verify_input: std::mem::transmute(
+                verify_input: std::mem::transmute::<
+                    *mut std::ffi::c_void,
+                    extern "C" fn(u64, i32, u32) -> i32,
+                >(
                     runtime
                         .get_function_pointer(assembly, name, "VerifyInput")
                         .unwrap(),
                 ),
-                set_position: std::mem::transmute(
+                set_position: std::mem::transmute::<
+                    *mut std::ffi::c_void,
+                    extern "C" fn(u64, f32) -> i32,
+                >(
                     runtime
                         .get_function_pointer(assembly, name, "SetPosition")
                         .unwrap(),
                 ),
-                verify_position: std::mem::transmute(
+                verify_position: std::mem::transmute::<
+                    *mut std::ffi::c_void,
+                    extern "C" fn(u64, f32, f32) -> i32,
+                >(
                     runtime
                         .get_function_pointer(assembly, name, "VerifyPosition")
                         .unwrap(),
                 ),
-                register: std::mem::transmute(
+                register: std::mem::transmute::<
+                    *mut std::ffi::c_void,
+                    extern "C" fn(u64, u64, u16) -> i32,
+                >(
                     runtime
                         .get_function_pointer(assembly, name, "RegisterNetworkActor")
                         .unwrap(),
                 ),
-                clock: std::mem::transmute(
+                clock: std::mem::transmute::<*mut std::ffi::c_void, extern "C" fn(u64, f64) -> i32>(
                     runtime
                         .get_function_pointer(assembly, name, "VerifyClock")
                         .unwrap(),
                 ),
-                create: std::mem::transmute(
+                create: std::mem::transmute::<*mut std::ffi::c_void, extern "C" fn() -> u64>(
                     runtime
                         .get_function_pointer(assembly, name, "Create")
                         .unwrap(),
                 ),
-                set: std::mem::transmute(
+                set: std::mem::transmute::<*mut std::ffi::c_void, extern "C" fn(u64, i32) -> i32>(
                     runtime
                         .get_function_pointer(assembly, name, "SetState")
                         .unwrap(),
                 ),
-                verify: std::mem::transmute(
+                verify: std::mem::transmute::<
+                    *mut std::ffi::c_void,
+                    extern "C" fn(u64, i32, i32) -> i32,
+                >(
                     runtime
                         .get_function_pointer(assembly, name, "Verify")
                         .unwrap(),
