@@ -97,6 +97,7 @@ fn pad_event(
             model: model_from_names(gilrs.gamepad(id).name(), gilrs.gamepad(id).os_name()),
         }),
         gilrs::EventType::Disconnected => Some(PadEvent::Disconnected),
+        gilrs::EventType::ButtonChanged(button, value, _) => button_changed(button, value),
         gilrs::EventType::ButtonPressed(button, _) => Some(PadEvent::Button(button, true)),
         gilrs::EventType::ButtonReleased(button, _) => Some(PadEvent::Button(button, false)),
         gilrs::EventType::AxisChanged(axis, value, _) => Some(PadEvent::Axis(axis, value)),
@@ -213,6 +214,15 @@ fn model_from_names(name: &str, os_name: &str) -> GamepadModel {
         }
     }
     GamepadModel::Generic
+}
+
+fn button_changed(button: gilrs::Button, value: f32) -> Option<PadEvent> {
+    let axis = match button {
+        gilrs::Button::LeftTrigger2 => gilrs::Axis::LeftZ,
+        gilrs::Button::RightTrigger2 => gilrs::Axis::RightZ,
+        _ => return None,
+    };
+    Some(PadEvent::Axis(axis, value))
 }
 
 fn map_button(btn: gilrs::Button) -> Option<&'static str> {

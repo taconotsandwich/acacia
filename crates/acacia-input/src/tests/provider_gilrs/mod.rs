@@ -136,3 +136,24 @@ fn gamepad_model_uses_the_mapped_or_os_name() {
     pads.disconnect(1);
     assert!(!pads.models.contains_key(&device));
 }
+
+#[test]
+fn trigger_button_changed_drives_the_trigger_axis() {
+    let mut pads = Pads::<u32>::new();
+    pads.connect(1, "Test pad".to_string(), GamepadModel::Generic);
+    let mut events = Vec::new();
+    for (button, path) in [
+        (gilrs::Button::LeftTrigger2, "Gamepad/LeftTrigger"),
+        (gilrs::Button::RightTrigger2, "Gamepad/RightTrigger"),
+    ] {
+        for value in [0.25, 0.75, 0.0] {
+            let mapped = button_changed(button, value).map(|event| (1, event));
+            pads.map_poll(mapped, &mut events);
+            let event = events.last().expect("a trigger value emits an axis event");
+            assert_eq!(event.control_path, path);
+            assert_eq!(event.device_id, pads.devices[0].id);
+            assert_eq!(event.value, ActionValue::Axis(value));
+        }
+    }
+    assert!(button_changed(gilrs::Button::South, 0.5).is_none());
+}
