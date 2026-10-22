@@ -150,22 +150,8 @@ fn write_texture_slots(
                 doc,
                 dependencies,
                 texture_ids,
-                &textures.occlusion,
-                "occlusion_texture",
-            );
-            write_slot(
-                doc,
-                dependencies,
-                texture_ids,
                 &textures.emissive,
                 "emissive_texture",
-            );
-            write_slot(
-                doc,
-                dependencies,
-                texture_ids,
-                &textures.alpha,
-                "alpha_texture",
             );
         }
         MaterialPipeline::Unlit => {}
@@ -230,6 +216,9 @@ fn write_extensions(
     material: &ModelMaterial,
 ) {
     let ext = &material.ext;
+    if let Some(flags) = ext.lobe_flags {
+        doc["lobe_flags"] = value(i64::from(flags));
+    }
     if let Some(double_sided) = ext.double_sided {
         doc["double_sided"] = value(double_sided);
     }
@@ -253,13 +242,6 @@ fn write_extensions(
         ext.specular_texture,
         "specular_texture",
     );
-    write_ext_texture(
-        doc,
-        dependencies,
-        texture_ids,
-        ext.specular_color_texture,
-        "specular_color_texture",
-    );
     if let Some(transmission) = ext.transmission {
         doc["transmission"] = value(transmission as f64);
     }
@@ -273,13 +255,6 @@ fn write_extensions(
     if let Some(thickness) = ext.thickness {
         doc["thickness"] = value(thickness as f64);
     }
-    write_ext_texture(
-        doc,
-        dependencies,
-        texture_ids,
-        ext.thickness_texture,
-        "thickness_texture",
-    );
     if let Some(color) = ext.attenuation_color {
         doc["attenuation_color"] = value(float_array(color));
     }
@@ -303,13 +278,6 @@ fn write_extensions(
         doc,
         dependencies,
         texture_ids,
-        ext.clearcoat_roughness_texture,
-        "clearcoat_roughness_texture",
-    );
-    write_ext_texture(
-        doc,
-        dependencies,
-        texture_ids,
         ext.clearcoat_normal_texture,
         "clearcoat_normal_texture",
     );
@@ -325,13 +293,6 @@ fn write_extensions(
         texture_ids,
         ext.sheen_color_texture,
         "sheen_color_texture",
-    );
-    write_ext_texture(
-        doc,
-        dependencies,
-        texture_ids,
-        ext.sheen_roughness_texture,
-        "sheen_roughness_texture",
     );
     if let Some(strength) = ext.anisotropy_strength {
         doc["anisotropy_strength"] = value(strength as f64);
@@ -359,21 +320,12 @@ fn write_samplers(doc: &mut DocumentMut, samplers: &MaterialSamplers) {
         "metallic_roughness_sampler",
         samplers.metallic_roughness,
     );
-    write_sampler(doc, "occlusion_sampler", samplers.occlusion);
     write_sampler(doc, "emissive_sampler", samplers.emissive);
-    write_sampler(doc, "alpha_sampler", samplers.alpha);
     write_sampler(doc, "clearcoat_sampler", samplers.clearcoat);
-    write_sampler(
-        doc,
-        "clearcoat_roughness_sampler",
-        samplers.clearcoat_roughness,
-    );
     write_sampler(doc, "clearcoat_normal_sampler", samplers.clearcoat_normal);
     write_sampler(doc, "sheen_color_sampler", samplers.sheen_color);
-    write_sampler(doc, "sheen_roughness_sampler", samplers.sheen_roughness);
     write_sampler(doc, "specular_sampler", samplers.specular);
     write_sampler(doc, "transmission_sampler", samplers.transmission);
-    write_sampler(doc, "thickness_sampler", samplers.thickness);
     write_sampler(doc, "anisotropy_sampler", samplers.anisotropy);
 }
 

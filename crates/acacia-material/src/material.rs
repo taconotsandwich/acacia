@@ -52,52 +52,19 @@ pub enum MaterialPipelineKind {
 pub const PBR_TEXTURE_BASE_COLOR: u32 = 1 << 0;
 pub const PBR_TEXTURE_NORMAL: u32 = 1 << 1;
 pub const PBR_TEXTURE_METALLIC_ROUGHNESS: u32 = 1 << 2;
-pub const PBR_TEXTURE_OCCLUSION: u32 = 1 << 3;
-pub const PBR_TEXTURE_EMISSIVE: u32 = 1 << 4;
-pub const PBR_TEXTURE_ALPHA: u32 = 1 << 5;
-/// Clearcoat lobe texture-ready bits (slots 6-8): coat strength (R),
-/// coat roughness (G) and an independent coat normal map. These live in the
-/// same `texture_flags.x` word as the core slots above and MUST stay in
-/// lockstep with the mirrored `PBR_TEXTURE_CLEARCOAT*` constants in
-/// `shaders/pbr/gbuffer.wgsl`.
-pub const PBR_TEXTURE_CLEARCOAT: u32 = 1 << 6;
-pub const PBR_TEXTURE_CLEARCOAT_ROUGHNESS: u32 = 1 << 7;
-pub const PBR_TEXTURE_CLEARCOAT_NORMAL: u32 = 1 << 8;
-/// Sheen lobe texture-ready bits (slots 9-10): sheen color (RGB) and sheen
-/// roughness (single channel). These live in the same `texture_flags.x` word as
-/// the core slots above and MUST stay in lockstep with the mirrored
-/// `PBR_TEXTURE_SHEEN_*` constants in `shaders/pbr/gbuffer.wgsl`.
-pub const PBR_TEXTURE_SHEEN_COLOR: u32 = 1 << 9;
-pub const PBR_TEXTURE_SHEEN_ROUGHNESS: u32 = 1 << 10;
-/// Specular/transmission/volume lobe texture-ready bits (slots 11-13):
-/// combined specular (F0 color in RGB, strength in A), transmission factor
-/// (single channel) and volume thickness (single channel). These live in the
-/// same `texture_flags.x` word as the core slots above and MUST stay in
-/// lockstep with the mirrored `PBR_TEXTURE_*` constants in
-/// `shaders/pbr/gbuffer.wgsl`.
-pub const PBR_TEXTURE_SPECULAR: u32 = 1 << 11;
-pub const PBR_TEXTURE_TRANSMISSION: u32 = 1 << 12;
-pub const PBR_TEXTURE_THICKNESS: u32 = 1 << 13;
-/// Anisotropy lobe texture-ready bit (slot 14): the KHR_materials_anisotropy
-/// direction/strength map (RG = tangent-space direction, B = strength
-/// multiplier). Lives in the same `texture_flags.x` word as the core slots
-/// above and MUST stay in lockstep with the mirrored `PBR_TEXTURE_ANISOTROPY`
-/// constant in `shaders/pbr/gbuffer.wgsl`. Shares the `ext_sampler` binding
-/// (26) with the specular/transmission/thickness slots.
-pub const PBR_TEXTURE_ANISOTROPY: u32 = 1 << 14;
-/// Number of GPU texture slots a PBR material binds. Core PBR uses 6
-/// (base, normal, metallic-roughness, occlusion, emissive, alpha); the
-/// clearcoat lobe adds 3 (strength, roughness, coat normal), the sheen lobe
-/// adds 2 (sheen color, sheen roughness), the specular/transmission/volume
-/// lobes add 3 (specular, transmission, thickness) and the anisotropy lobe adds
-/// 1 (direction/strength map) for 15 total. Slots 0-10 each bind their own
-/// sampler; slots 11-14 (specular, transmission, thickness, anisotropy) share
-/// one sampler binding, so the material bind group uses 15 of the device's
-/// 16-sampled-textures-per-stage budget and 12 of its 16-samplers-per-stage
-/// budget. The transmissive forward pass adds one more sampled texture +
-/// sampler (the scene-color snapshot) in its own bind group, landing at exactly
-/// 16 sampled textures + 13 samplers for that fragment stage.
-pub const PBR_TEXTURE_SLOT_COUNT: usize = 15;
+pub const PBR_TEXTURE_EMISSIVE: u32 = 1 << 3;
+pub const PBR_TEXTURE_CLEARCOAT: u32 = 1 << 4;
+pub const PBR_TEXTURE_CLEARCOAT_NORMAL: u32 = 1 << 5;
+pub const PBR_TEXTURE_SHEEN_COLOR: u32 = 1 << 6;
+pub const PBR_TEXTURE_SPECULAR: u32 = 1 << 7;
+pub const PBR_TEXTURE_TRANSMISSION: u32 = 1 << 8;
+pub const PBR_TEXTURE_ANISOTROPY: u32 = 1 << 9;
+/// Packed material maps: base+alpha, normal, ORM, emissive, coat, coat normal,
+/// sheen, specular, volume and anisotropy.
+pub const PBR_TEXTURE_SLOT_COUNT: usize = 10;
+/// Four shared sampler bindings, selected by texture slot.
+pub(crate) const PBR_SAMPLER_SLOTS: [usize; PBR_TEXTURE_SLOT_COUNT] =
+    [0, 1, 2, 3, 2, 1, 0, 0, 2, 2];
 
 /// Material flag bits packed into the `texture_flags.y` word (the shader's
 /// material_flags slot). Bit 0 marks a double-sided material so the geometry
@@ -228,6 +195,7 @@ pub struct MaterialGpuSignature {
     pub alpha_mode: u32,
     pub alpha_cutoff_bits: u32,
     textures: MaterialTextureSignature,
+    material_flags: u32,
     // Change-detection payload of the material's scalar parameters. PBR fills
     // all 16 texture/color/tiling/offset scalars, `uv_rotation`, the two
     // clearcoat scalars (coat strength + coat roughness), the four sheen
@@ -275,8 +243,8 @@ impl MaterialTextureSignature {
             MaterialTextureBindings::Pbr(bindings) => {
                 let mut signatures: [TextureBindingSignature; PBR_TEXTURE_SLOT_COUNT] =
                     bindings.slots().map(Into::into);
-                for slot in 12..PBR_TEXTURE_SLOT_COUNT {
-                    signatures[slot].sampler = signatures[11].sampler;
+                for slot in 0..PBR_TEXTURE_SLOT_COUNT {
+                    signatures[slot].sampler = signatures[PBR_SAMPLER_SLOTS[slot]].sampler;
                 }
                 Self::Pbr(signatures)
             }
@@ -288,6 +256,11 @@ impl MaterialTextureSignature {
 }
 
 impl MaterialGpuSignature {
+    pub(crate) fn with_material_flags(mut self, flags: u32) -> Self {
+        self.material_flags = flags;
+        self
+    }
+
     pub fn new(
         pipeline: MaterialPipelineKind,
         alpha_mode: AlphaMode,
@@ -311,6 +284,7 @@ impl MaterialGpuSignature {
             alpha_cutoff_bits,
             textures: MaterialTextureSignature::from_bindings(*texture_bindings),
             values: packed,
+            material_flags: 0,
         }
     }
 }

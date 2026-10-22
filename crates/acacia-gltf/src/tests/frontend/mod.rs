@@ -279,7 +279,7 @@ fn first_authored_identity_core_texture_blocks_later_transform_fallback() {
 }
 
 #[test]
-fn distinct_specular_sources_warn_while_one_combined_source_does_not() {
+fn specular_sources_are_preserved_for_channel_packing() {
     let distinct = document(
         r#"{
                 "asset": {"version": "2.0"},
@@ -303,11 +303,10 @@ fn distinct_specular_sources_warn_while_one_combined_source_does_not() {
         &settings,
     )
     .unwrap();
-    assert!(distinct_model.diagnostics.iter().any(|line| {
-        line.contains("Distinct")
-            && line.contains("distinct source textures")
-            && line.contains("ignores the factor map's alpha")
-    }));
+    assert_ne!(
+        distinct_model.materials[0].ext.specular_texture,
+        distinct_model.materials[0].ext.specular_color_texture
+    );
 
     let combined = document(
         r#"{
@@ -492,8 +491,7 @@ fn clearcoat_and_sheen_texture_samplers_are_preserved_per_slot() {
 }
 
 #[test]
-fn shared_extension_sampler_divergence_is_diagnosed_and_anisotropy_texture_survives_zero_strength()
-{
+fn extension_samplers_and_zero_strength_anisotropy_are_preserved_for_packing() {
     let doc = document(
         r#"{
                 "asset": {"version": "2.0"},
@@ -540,13 +538,34 @@ fn shared_extension_sampler_divergence_is_diagnosed_and_anisotropy_texture_survi
         ext.samplers.anisotropy.expect("anisotropy sampler").wrap_u,
         SamplerWrap::Mirror
     );
-    assert!(
-        model.diagnostics.iter().any(|line| {
-            line.contains("SharedSampler")
-                && line.contains("shared specular/transmission/thickness/anisotropy")
-        }),
-        "expected a shared-sampler diagnostic, got: {:?}",
-        model.diagnostics
+}
+
+#[test]
+fn packed_material_uv_set_mismatches_warn_once() {
+    let source = document(
+        r#"{
+        "asset": {"version": "2.0"},
+        "images": [{"uri": "map.png"}], "textures": [{"source": 0}],
+        "materials": [{"name": "MixedUV", "pbrMetallicRoughness": {
+            "baseColorTexture": {"index": 0, "texCoord": 0},
+            "metallicRoughnessTexture": {"index": 0, "texCoord": 1}
+        }, "normalTexture": {"index": 0, "texCoord": 2}}]
+    }"#,
+    );
+    let model = build_document(
+        &source,
+        &[],
+        &[embedded_image()],
+        &resolved(ModelImportSettings::default()),
+    )
+    .unwrap();
+    assert_eq!(
+        model
+            .diagnostics
+            .iter()
+            .filter(|line| line.contains("UV sets"))
+            .count(),
+        1
     );
 }
 

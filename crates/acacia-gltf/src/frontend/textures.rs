@@ -1,4 +1,48 @@
 impl<'a> Builder<'a> {
+    fn diagnose_material_uv_sets(&mut self, name: &str, material: &gltf::Material<'a>) {
+        let coord = |info: gltf::texture::Info<'a>| {
+            info.texture_transform().and_then(|transform| transform.tex_coord()).unwrap_or_else(|| info.tex_coord())
+        };
+        let pbr = material.pbr_metallic_roughness();
+        let mut sets = Vec::new();
+        sets.extend(pbr.base_color_texture().map(coord));
+        sets.extend(pbr.metallic_roughness_texture().map(coord));
+        sets.extend(material.emissive_texture().map(coord));
+        if let Some(info) = material.normal_texture() {
+            sets.push(info.extension_value("KHR_texture_transform")
+                .and_then(|value| value.get("texCoord")).and_then(|value| value.as_u64())
+                .map_or(info.tex_coord(), |value| value as u32));
+        }
+        if let Some(info) = material.occlusion_texture() {
+            sets.push(info.extension_value("KHR_texture_transform")
+                .and_then(|value| value.get("texCoord")).and_then(|value| value.as_u64())
+                .map_or(info.tex_coord(), |value| value as u32));
+        }
+        if let Some(specular) = material.specular() {
+            sets.extend(specular.specular_texture().map(coord));
+            sets.extend(specular.specular_color_texture().map(coord));
+        }
+        sets.extend(material.transmission().and_then(|value| value.transmission_texture()).map(coord));
+        sets.extend(material.volume().and_then(|value| value.thickness_texture()).map(coord));
+        for (extension, slots) in [
+            ("KHR_materials_clearcoat", &["clearcoatTexture", "clearcoatRoughnessTexture", "clearcoatNormalTexture"][..]),
+            ("KHR_materials_sheen", &["sheenColorTexture", "sheenRoughnessTexture"][..]),
+            ("KHR_materials_anisotropy", &["anisotropyTexture"][..]),
+        ] {
+            for slot in slots {
+                if let Some(info) = material.extension_value(extension).and_then(|value| value.get(slot)) {
+                    let transform = info.get("extensions").and_then(|value| value.get("KHR_texture_transform"));
+                    sets.push(transform.and_then(|value| value.get("texCoord"))
+                        .or_else(|| info.get("texCoord")).and_then(|value| value.as_u64()).unwrap_or(0) as u32);
+                }
+            }
+        }
+        if sets.iter().any(|&set| set != 0) {
+            self.diagnostics.push(format!("material '{name}': packed PBR textures use mismatched or unsupported UV sets; all slots use UV set 0"));
+        }
+    }
+
+
     fn diagnose_texture_transform(
         &mut self,
         material_name: &str,
@@ -172,41 +216,6 @@ impl<'a> Builder<'a> {
             _ => None,
         };
         (index, index.map(|_| sampler))
-    }
-
-    fn diagnose_shared_extension_samplers(
-        &mut self,
-        material_name: &str,
-        samplers: &MaterialSamplers,
-    ) {
-        let shared = [
-            ("specular", samplers.specular),
-            ("transmission", samplers.transmission),
-            ("thickness", samplers.thickness),
-            ("anisotropy", samplers.anisotropy),
-        ];
-        let Some((selected_slot, selected)) = shared
-            .iter()
-            .find_map(|(slot, sampler)| sampler.map(|sampler| (*slot, sampler)))
-        else {
-            return;
-        };
-        let divergent = shared
-            .iter()
-            .filter_map(|(slot, sampler)| {
-                sampler
-                    .filter(|sampler| *sampler != selected)
-                    .map(|_| *slot)
-            })
-            .collect::<Vec<_>>();
-        if !divergent.is_empty() {
-            self.diagnostics.push(format!(
-                "material '{material_name}': extension texture samplers differ across the shared \
-                 specular/transmission/thickness/anisotropy GPU sampler binding; using the \
-                 {selected_slot} sampler for {}",
-                divergent.join(", ")
-            ));
-        }
     }
 
     fn intern_texture(

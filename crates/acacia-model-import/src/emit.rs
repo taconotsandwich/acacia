@@ -40,6 +40,11 @@ use crate::node_build::{build_node_file, node_dependencies};
 use crate::settings::ModelImportSettings;
 use crate::texture::{TextureEncodeRequest, TextureEncoder};
 
+mod paths;
+use paths::model_file_stem;
+#[cfg(all(feature = "mesh", feature = "animation"))]
+use paths::model_source_reference;
+
 #[cfg(all(feature = "mesh", feature = "animation"))]
 use crate::document::ModelInfluence;
 #[cfg(feature = "mesh")]
@@ -63,6 +68,9 @@ pub fn emit_model(
     settings: &ModelImportSettings,
     texture_encoder: &dyn TextureEncoder,
 ) -> Result<ImportResult, AssetRegistryError> {
+    let mut packed_doc = doc.clone();
+    let packed_textures = crate::packing::pack_pbr_textures(&mut packed_doc)?;
+    let doc = &packed_doc;
     // The pipeline routes outputs through `ctx.cache_path`, which includes the
     // active profile name. Create the on-disk directory from any cache path's
     // parent.
@@ -89,6 +97,7 @@ pub fn emit_model(
                     bytes,
                     color_space: texture.color_space,
                     suggested_name: suggested_name.as_deref(),
+                    preserve_channels: packed_textures.contains(&index),
                 })?;
                 let fragment = format!("texture/{index}.{}", encoded.extension);
                 let asset_id = ctx.subasset_id(&fragment)?;
@@ -453,27 +462,6 @@ pub fn emit_model(
     }
 
     Ok(ImportResult { outputs })
-}
-
-/// The model's file stem, the prefix of every generated node and class name.
-/// Falls back to `Model` for a source path without a usable stem.
-fn model_file_stem(ctx: &ImportExecuteRequest) -> String {
-    Path::new(ctx.source_path())
-        .file_stem()
-        .and_then(|stem| stem.to_str())
-        .unwrap_or("Model")
-        .to_string()
-}
-
-/// The model's source path relative to the asset root.
-///
-/// Read off the source key rather than the on-disk path: the key is already
-/// normalized and `/`-separated, and a symlinked asset root makes the two paths
-/// disagree while the key stays the same string the whole pipeline is keyed on.
-#[cfg(all(feature = "mesh", feature = "animation"))]
-fn model_source_reference(ctx: &ImportExecuteRequest) -> String {
-    let path = ctx.source_key().path_without_scheme();
-    path.strip_prefix("assets/").unwrap_or(path).to_string()
 }
 
 fn write_output(

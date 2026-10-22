@@ -1,6 +1,26 @@
 use super::*;
 
 #[test]
+fn packed_secondary_masks_keep_the_imported_shading_path() {
+    let bytes = bake(
+        br#"
+lobe_flags = 0
+clearcoat_texture = "550e8400-e29b-41d4-a716-446655440010"
+sheen_color_texture = "550e8400-e29b-41d4-a716-446655440011"
+transmission_texture = "550e8400-e29b-41d4-a716-446655440012"
+"#,
+    );
+    let mut ctx = LoadContext::new(AssetId::new());
+    let material = PbrMaterialLoader.load(&bytes, &mut ctx).unwrap();
+    assert_eq!(ctx.dependencies.len(), 3);
+    assert_eq!(material.lobe_flags, 0);
+    assert!(material
+        .pass_info()
+        .passes
+        .contains(MaterialPassMask::GBUFFER));
+}
+
+#[test]
 fn clearcoat_defaults_absent_and_round_trips() {
     // V1 defines omitted clearcoat keys as coat-free: zero strength, no lobe
     // flag, and deferred routing.
@@ -9,7 +29,6 @@ fn clearcoat_defaults_absent_and_round_trips() {
     assert_eq!(pbr_default.clearcoat, 0.0);
     assert_eq!(pbr_default.clearcoat_roughness, 0.0);
     assert!(pbr_default.clearcoat_texture.is_none());
-    assert!(pbr_default.clearcoat_roughness_texture.is_none());
     assert!(pbr_default.clearcoat_normal_texture.is_none());
     assert_eq!(pbr_default.lobe_flags, 0);
     assert!(!pbr_default.has_extension_lobes());
@@ -25,7 +44,6 @@ fn clearcoat_defaults_absent_and_round_trips() {
 clearcoat = 0.8
 clearcoat_roughness = 0.2
 clearcoat_texture = "550e8400-e29b-41d4-a716-446655440010"
-clearcoat_roughness_texture = "550e8400-e29b-41d4-a716-446655440011"
 clearcoat_normal_texture = "550e8400-e29b-41d4-a716-446655440012"
 "#;
     let mut ctx = LoadContext::new(AssetId::new());
@@ -33,9 +51,8 @@ clearcoat_normal_texture = "550e8400-e29b-41d4-a716-446655440012"
     assert_eq!(mat.clearcoat, 0.8);
     assert_eq!(mat.clearcoat_roughness, 0.2);
     assert!(mat.clearcoat_texture.is_some());
-    assert!(mat.clearcoat_roughness_texture.is_some());
     assert!(mat.clearcoat_normal_texture.is_some());
-    assert_eq!(ctx.dependencies.len(), 3);
+    assert_eq!(ctx.dependencies.len(), 2);
     assert_eq!(mat.lobe_flags, MATERIAL_FLAG_CLEARCOAT);
     assert!(mat.has_extension_lobes());
     assert!(mat
@@ -68,7 +85,6 @@ fn sheen_defaults_absent_and_round_trips() {
     assert_eq!(pbr_default.sheen_color, [0.0, 0.0, 0.0]);
     assert_eq!(pbr_default.sheen_roughness, 0.0);
     assert!(pbr_default.sheen_color_texture.is_none());
-    assert!(pbr_default.sheen_roughness_texture.is_none());
     assert_eq!(pbr_default.lobe_flags, 0);
     assert!(!pbr_default.has_extension_lobes());
     assert!(pbr_default
@@ -82,15 +98,13 @@ fn sheen_defaults_absent_and_round_trips() {
 sheen_color = [0.9, 0.4, 0.1]
 sheen_roughness = 0.3
 sheen_color_texture = "550e8400-e29b-41d4-a716-446655440020"
-sheen_roughness_texture = "550e8400-e29b-41d4-a716-446655440021"
 "#;
     let mut ctx = LoadContext::new(AssetId::new());
     let mat = PbrMaterialLoader.load(&bake(toml), &mut ctx).unwrap();
     assert_eq!(mat.sheen_color, [0.9, 0.4, 0.1]);
     assert_eq!(mat.sheen_roughness, 0.3);
     assert!(mat.sheen_color_texture.is_some());
-    assert!(mat.sheen_roughness_texture.is_some());
-    assert_eq!(ctx.dependencies.len(), 2);
+    assert_eq!(ctx.dependencies.len(), 1);
     assert_eq!(mat.lobe_flags, MATERIAL_FLAG_SHEEN);
     assert!(mat.has_extension_lobes());
     assert!(mat
@@ -158,7 +172,7 @@ fn specular_defaults_absent_and_round_trips() {
 ior = 1.33
 specular = 0.6
 specular_color = [0.9, 0.8, 0.7]
-specular_color_texture = "550e8400-e29b-41d4-a716-446655440030"
+specular_texture = "550e8400-e29b-41d4-a716-446655440030"
 "#;
     let mut ctx = LoadContext::new(AssetId::new());
     let mat = PbrMaterialLoader.load(&bake(toml), &mut ctx).unwrap();
@@ -201,36 +215,6 @@ specular_texture = "550e8400-e29b-41d4-a716-446655440031"
     assert!(mat.specular_texture.is_some());
     assert_eq!(ctx.dependencies.len(), 1);
     assert_eq!(mat.lobe_flags, MATERIAL_FLAG_SPECULAR);
-
-    let combined = br#"
-specular_texture = "550e8400-e29b-41d4-a716-446655440031"
-specular_color_texture = "550e8400-e29b-41d4-a716-446655440031"
-"#;
-    let mut ctx = LoadContext::new(AssetId::new());
-    let mat = PbrMaterialLoader.load(&bake(combined), &mut ctx).unwrap();
-    let combined_id: AssetId = "550e8400-e29b-41d4-a716-446655440031".parse().unwrap();
-    assert_eq!(mat.specular_texture.as_ref().unwrap().id(), combined_id);
-    assert_eq!(ctx.dependencies, vec![combined_id]);
-    assert_eq!(
-        distinct_specular_texture_ids(Some(combined_id), Some(combined_id)),
-        None
-    );
-
-    let distinct = br#"
-specular_texture = "550e8400-e29b-41d4-a716-446655440031"
-specular_color_texture = "550e8400-e29b-41d4-a716-446655440032"
-"#;
-    let mut ctx = LoadContext::new(AssetId::new());
-    let mat = PbrMaterialLoader.load(&bake(distinct), &mut ctx).unwrap();
-    assert!(mat.specular_texture.is_some());
-    assert_eq!(ctx.dependencies.len(), 1);
-    let factor_id: AssetId = "550e8400-e29b-41d4-a716-446655440031".parse().unwrap();
-    let color_id: AssetId = "550e8400-e29b-41d4-a716-446655440032".parse().unwrap();
-    assert_eq!(ctx.dependencies[0], color_id);
-    assert_eq!(
-        distinct_specular_texture_ids(Some(factor_id), Some(color_id)),
-        Some((factor_id, color_id))
-    );
 }
 
 #[test]
@@ -243,7 +227,6 @@ fn transmission_defaults_absent_and_round_trips() {
     assert_eq!(pbr_default.transmission, 0.0);
     assert!(pbr_default.transmission_texture.is_none());
     assert_eq!(pbr_default.thickness, 0.0);
-    assert!(pbr_default.thickness_texture.is_none());
     assert_eq!(pbr_default.attenuation_color, [1.0, 1.0, 1.0]);
     assert_eq!(pbr_default.attenuation_distance, 0.0);
     assert_eq!(pbr_default.lobe_flags, 0);
@@ -259,7 +242,6 @@ fn transmission_defaults_absent_and_round_trips() {
 transmission = 0.9
 transmission_texture = "550e8400-e29b-41d4-a716-446655440040"
 thickness = 0.25
-thickness_texture = "550e8400-e29b-41d4-a716-446655440041"
 attenuation_color = [0.4, 0.9, 0.6]
 attenuation_distance = 0.5
 "#;
@@ -268,10 +250,9 @@ attenuation_distance = 0.5
     assert_eq!(mat.transmission, 0.9);
     assert!(mat.transmission_texture.is_some());
     assert_eq!(mat.thickness, 0.25);
-    assert!(mat.thickness_texture.is_some());
     assert_eq!(mat.attenuation_color, [0.4, 0.9, 0.6]);
     assert_eq!(mat.attenuation_distance, 0.5);
-    assert_eq!(ctx.dependencies.len(), 2);
+    assert_eq!(ctx.dependencies.len(), 1);
     assert_eq!(mat.lobe_flags, MATERIAL_FLAG_TRANSMISSION);
     assert!(mat
         .pass_info()

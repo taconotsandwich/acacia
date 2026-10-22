@@ -15,6 +15,8 @@ use crate::document::ColorSpace;
 pub struct TextureEncodeRequest<'a> {
     pub bytes: &'a [u8],
     pub color_space: ColorSpace,
+    /// Packed material masks keep RGB independent of their alpha channel.
+    pub preserve_channels: bool,
     /// Original file name (with extension when known).
     pub suggested_name: Option<&'a str>,
 }

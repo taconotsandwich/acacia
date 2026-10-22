@@ -9,12 +9,11 @@ mod helpers;
 
 use helpers::{
     asset_id_from_ptr, material_base_runtime_texture, material_base_texture,
-    material_id_from_halves, material_offset, material_tiling, pbr_scalar_slot, pbr_texture_slot,
-    set_material_base_runtime_texture, set_material_base_texture, set_material_offset,
-    set_material_tiling, set_pbr_scalar_slot, set_pbr_texture_slot, set_stylized_color_slot,
+    material_id_from_halves, material_offset, material_tiling, set_material_base_runtime_texture,
+    set_material_base_texture, set_material_offset, set_material_tiling, set_stylized_color_slot,
     set_stylized_scalar_slot, set_stylized_texture_slot, stylized_color_slot,
     stylized_color_slot_from_u8, stylized_scalar_slot, stylized_scalar_slot_from_u8,
-    stylized_texture_slot, stylized_texture_slot_from_u8, PbrScalarSlot, PbrTextureSlot,
+    stylized_texture_slot, stylized_texture_slot_from_u8,
 };
 
 #[path = "material/create.rs"]
@@ -53,7 +52,7 @@ pub use stylized::*;
 
 #[path = "material/emissive.rs"]
 mod emissive;
-pub use emissive::{acacia_material_get_emissive, acacia_material_set_emissive};
+pub use emissive::{acacia_material_get_pbr_slot, acacia_material_set_pbr_slot};
 
 #[path = "material/project.rs"]
 mod project;

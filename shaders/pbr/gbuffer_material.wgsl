@@ -2,33 +2,14 @@
 const PBR_TEXTURE_BASE_COLOR: u32 = 1u;
 const PBR_TEXTURE_NORMAL: u32 = 2u;
 const PBR_TEXTURE_METALLIC_ROUGHNESS: u32 = 4u;
-const PBR_TEXTURE_OCCLUSION: u32 = 8u;
-const PBR_TEXTURE_EMISSIVE: u32 = 16u;
-const PBR_TEXTURE_ALPHA: u32 = 32u;
-// Clearcoat lobe texture-ready bits (slots 6-8). Mirror the
-// PBR_TEXTURE_CLEARCOAT* constants in crates/acacia-material/src/material.rs.
-const PBR_TEXTURE_CLEARCOAT: u32 = 64u;
-const PBR_TEXTURE_CLEARCOAT_ROUGHNESS: u32 = 128u;
-const PBR_TEXTURE_CLEARCOAT_NORMAL: u32 = 256u;
-// Sheen lobe texture-ready bits (slots 9-10). Mirror the PBR_TEXTURE_SHEEN_*
-// constants in crates/acacia-material/src/material.rs.
-const PBR_TEXTURE_SHEEN_COLOR: u32 = 512u;
-const PBR_TEXTURE_SHEEN_ROUGHNESS: u32 = 1024u;
-// Specular / transmission / volume / anisotropy texture-ready bits (slots
-// 11-14). Mirror the PBR_TEXTURE_SPECULAR / _TRANSMISSION / _THICKNESS /
-// _ANISOTROPY constants in crates/acacia-material/src/material.rs. These four
-// slots share the single `ext_sampler` binding (26) to stay inside the
-// 16-sampler fragment budget.
-const PBR_TEXTURE_SPECULAR: u32 = 2048u;
-const PBR_TEXTURE_TRANSMISSION: u32 = 4096u;
-const PBR_TEXTURE_THICKNESS: u32 = 8192u;
-const PBR_TEXTURE_ANISOTROPY: u32 = 16384u;
+const PBR_TEXTURE_EMISSIVE: u32 = 8u;
+const PBR_TEXTURE_CLEARCOAT: u32 = 16u;
+const PBR_TEXTURE_CLEARCOAT_NORMAL: u32 = 32u;
+const PBR_TEXTURE_SHEEN_COLOR: u32 = 64u;
+const PBR_TEXTURE_SPECULAR: u32 = 128u;
+const PBR_TEXTURE_TRANSMISSION: u32 = 256u;
+const PBR_TEXTURE_ANISOTROPY: u32 = 512u;
 
-// Material flag bits live in texture_flags.y (the material_flags word),
-// distinct from the texture-ready bits in texture_flags.x. Clearcoat, sheen,
-// transmission, specular, and anisotropy are all live forward lobes.
-// This list MUST stay in lockstep with the MATERIAL_FLAG_* constants in
-// crates/acacia-material/src/material.rs (identical bit values).
 const MATERIAL_DOUBLE_SIDED: u32 = 1u;
 const MATERIAL_CLEARCOAT: u32 = 2u;
 const MATERIAL_SHEEN: u32 = 4u;
@@ -125,37 +106,19 @@ struct PbrSurface {
 
 @group(3) @binding(0) var<uniform> material: PbrMaterialUniforms;
 @group(3) @binding(1) var albedo_texture: texture_2d<f32>;
-@group(3) @binding(2) var albedo_sampler: sampler;
-@group(3) @binding(3) var normal_texture: texture_2d<f32>;
-@group(3) @binding(4) var normal_sampler: sampler;
-@group(3) @binding(5) var emissive_texture: texture_2d<f32>;
-@group(3) @binding(6) var emissive_sampler: sampler;
-@group(3) @binding(7) var mr_texture: texture_2d<f32>;
-@group(3) @binding(8) var mr_sampler: sampler;
-@group(3) @binding(9) var occlusion_texture: texture_2d<f32>;
-@group(3) @binding(10) var occlusion_sampler: sampler;
-@group(3) @binding(11) var alpha_texture: texture_2d<f32>;
-@group(3) @binding(12) var alpha_sampler: sampler;
-@group(3) @binding(13) var clearcoat_texture: texture_2d<f32>;
-@group(3) @binding(14) var clearcoat_sampler: sampler;
-@group(3) @binding(15) var clearcoat_roughness_texture: texture_2d<f32>;
-@group(3) @binding(16) var clearcoat_roughness_sampler: sampler;
-@group(3) @binding(17) var clearcoat_normal_texture: texture_2d<f32>;
-@group(3) @binding(18) var clearcoat_normal_sampler: sampler;
-@group(3) @binding(19) var sheen_color_texture: texture_2d<f32>;
-@group(3) @binding(20) var sheen_color_sampler: sampler;
-@group(3) @binding(21) var sheen_roughness_texture: texture_2d<f32>;
-@group(3) @binding(22) var sheen_roughness_sampler: sampler;
-// Specular / transmission / volume / anisotropy maps (slots 11-14). These four
-// textures deliberately share one sampler (`ext_sampler`, binding 26) instead
-// of the per-slot pairing above: the fragment sampler budget is 16 and per-slot
-// samplers would exhaust it, and all four maps are low-frequency masks that
-// are always sampled with default linear/repeat state.
-@group(3) @binding(23) var specular_texture: texture_2d<f32>;
-@group(3) @binding(24) var transmission_texture: texture_2d<f32>;
-@group(3) @binding(25) var thickness_texture: texture_2d<f32>;
-@group(3) @binding(26) var ext_sampler: sampler;
-@group(3) @binding(27) var anisotropy_texture: texture_2d<f32>;
+@group(3) @binding(2) var normal_texture: texture_2d<f32>;
+@group(3) @binding(3) var mr_texture: texture_2d<f32>;
+@group(3) @binding(4) var emissive_texture: texture_2d<f32>;
+@group(3) @binding(5) var clearcoat_texture: texture_2d<f32>;
+@group(3) @binding(6) var clearcoat_normal_texture: texture_2d<f32>;
+@group(3) @binding(7) var sheen_color_texture: texture_2d<f32>;
+@group(3) @binding(8) var specular_texture: texture_2d<f32>;
+@group(3) @binding(9) var transmission_texture: texture_2d<f32>;
+@group(3) @binding(10) var anisotropy_texture: texture_2d<f32>;
+@group(3) @binding(11) var albedo_sampler: sampler;
+@group(3) @binding(12) var normal_sampler: sampler;
+@group(3) @binding(13) var mr_sampler: sampler;
+@group(3) @binding(14) var emissive_sampler: sampler;
 
 fn has_texture(flag: u32) -> bool {
     return (material.texture_flags.x & flag) != 0u;
@@ -218,7 +181,7 @@ fn normal_from_map(in: VertexOutput, uv: vec2<f32>) -> vec3<f32> {
 }
 
 fn clearcoat_normal_from_map(in: VertexOutput, uv: vec2<f32>) -> vec3<f32> {
-    let tangent_normal = textureSample(clearcoat_normal_texture, clearcoat_normal_sampler, uv).rgb * 2.0 - 1.0;
+    let tangent_normal = textureSample(clearcoat_normal_texture, normal_sampler, uv).rgb * 2.0 - 1.0;
     let basis = uv_tangent_basis(in);
     if (!basis.valid) {
         return normalize(in.world_normal);
@@ -238,9 +201,6 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         base = base * textureSample(albedo_texture, albedo_sampler, uv);
     }
     base = base * in.color;
-    if (has_texture(PBR_TEXTURE_ALPHA)) {
-        base.a = base.a * textureSample(alpha_texture, alpha_sampler, uv).r;
-    }
 
     var normal = normalize(in.world_normal);
     if (has_texture(PBR_TEXTURE_NORMAL)) {
@@ -257,8 +217,8 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
     }
 
     var occlusion = 1.0;
-    if (has_texture(PBR_TEXTURE_OCCLUSION)) {
-        let sampled_occlusion = textureSample(occlusion_texture, occlusion_sampler, uv).r;
+    if (has_texture(PBR_TEXTURE_METALLIC_ROUGHNESS)) {
+        let sampled_occlusion = textureSample(mr_texture, mr_sampler, uv).r;
         occlusion = mix(1.0, sampled_occlusion, material.occlusion_strength);
     }
 
@@ -278,10 +238,10 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         clearcoat = material.clearcoat_factor;
         clearcoat_roughness = material.clearcoat_roughness;
         if (has_texture(PBR_TEXTURE_CLEARCOAT)) {
-            clearcoat = clearcoat * textureSample(clearcoat_texture, clearcoat_sampler, uv).r;
+            clearcoat = clearcoat * textureSample(clearcoat_texture, mr_sampler, uv).r;
         }
-        if (has_texture(PBR_TEXTURE_CLEARCOAT_ROUGHNESS)) {
-            clearcoat_roughness = clearcoat_roughness * textureSample(clearcoat_roughness_texture, clearcoat_roughness_sampler, uv).g;
+        if (has_texture(PBR_TEXTURE_CLEARCOAT)) {
+            clearcoat_roughness = clearcoat_roughness * textureSample(clearcoat_texture, mr_sampler, uv).g;
         }
         if (has_texture(PBR_TEXTURE_CLEARCOAT_NORMAL)) {
             clearcoat_normal = clearcoat_normal_from_map(in, uv);
@@ -299,18 +259,17 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         sheen_color = material.sheen_color;
         sheen_roughness = material.sheen_roughness;
         if (has_texture(PBR_TEXTURE_SHEEN_COLOR)) {
-            sheen_color = sheen_color * textureSample(sheen_color_texture, sheen_color_sampler, uv).rgb;
+            sheen_color = sheen_color * textureSample(sheen_color_texture, albedo_sampler, uv).rgb;
         }
-        if (has_texture(PBR_TEXTURE_SHEEN_ROUGHNESS)) {
-            sheen_roughness = sheen_roughness * textureSample(sheen_roughness_texture, sheen_roughness_sampler, uv).a;
+        if (has_texture(PBR_TEXTURE_SHEEN_COLOR)) {
+            sheen_roughness = sheen_roughness * textureSample(sheen_color_texture, albedo_sampler, uv).a;
         }
     }
 
     // Specular lobe (KHR_materials_specular + KHR_materials_ior). Gated on the
     // material flag so materials without the lobe keep the classic 0.04 / 1.0
     // dielectric reflectance and shade byte-identically. The combined map
-    // carries the F0 tint in RGB and the strength in A (the loader binds the
-    // spec's specular_color_texture here when both are authored). Per the KHR
+    // carries the F0 tint in RGB and the strength in A. Per the KHR
     // spec the strength scales both F0 and the grazing reflectance F90.
     var specular_f0 = vec3<f32>(0.04);
     var specular_f90 = 1.0;
@@ -318,7 +277,7 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         var f0_tint = material.specular_color;
         var strength = material.specular_factor;
         if (has_texture(PBR_TEXTURE_SPECULAR)) {
-            let spec_sample = textureSample(specular_texture, ext_sampler, uv);
+            let spec_sample = textureSample(specular_texture, albedo_sampler, uv);
             f0_tint = f0_tint * spec_sample.rgb;
             strength = strength * spec_sample.a;
         }
@@ -327,18 +286,18 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
     }
 
     // Transmission + volume (KHR_materials_transmission / _volume). Gated on
-    // the material flag; the transmission map stores its factor in R and the
-    // thickness map stores its factor in G (glTF channel conventions).
+    // the material flag; the packed volume map stores transmission in R and
+    // thickness in G.
     var transmission = 0.0;
     var thickness = 0.0;
     if ((material.texture_flags.y & MATERIAL_TRANSMISSION) != 0u) {
         transmission = material.transmission_factor;
         if (has_texture(PBR_TEXTURE_TRANSMISSION)) {
-            transmission = transmission * textureSample(transmission_texture, ext_sampler, uv).r;
+            transmission = transmission * textureSample(transmission_texture, mr_sampler, uv).r;
         }
         thickness = material.thickness;
-        if (has_texture(PBR_TEXTURE_THICKNESS)) {
-            thickness = thickness * textureSample(thickness_texture, ext_sampler, uv).g;
+        if (has_texture(PBR_TEXTURE_TRANSMISSION)) {
+            thickness = thickness * textureSample(transmission_texture, mr_sampler, uv).g;
         }
     }
 
@@ -357,7 +316,7 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         var strength = material.anisotropy_strength;
         var direction = vec2<f32>(1.0, 0.0);
         if (has_texture(PBR_TEXTURE_ANISOTROPY)) {
-            let aniso_sample = textureSample(anisotropy_texture, ext_sampler, uv);
+            let aniso_sample = textureSample(anisotropy_texture, mr_sampler, uv);
             direction = aniso_sample.rg * 2.0 - 1.0;
             strength = strength * aniso_sample.b;
         }

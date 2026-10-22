@@ -86,7 +86,10 @@ pub use material_shader::{
     MaterialSamplerDescriptor, MaterialShader, MaterialShaderDescriptor, MaterialTextureColorSpace,
     MATERIAL_SHADER_SCHEMA,
 };
-pub use pbr::{DeferredLightingPipelineRes, PbrMaterial, PbrMaterialUniforms, PbrPipelineRes};
+pub use pbr::{
+    Anisotropy, Clearcoat, DeferredLightingPipelineRes, PbrMaterial, PbrMaterialUniforms,
+    PbrPipelineRes, ShadingPath, Sheen, Specular, Transmission,
+};
 pub use pbr_features::{
     DeferredLightingFeature, ForwardOpaquePbrFeature, ForwardTransmissiveFeature, GBufferFeature,
 };

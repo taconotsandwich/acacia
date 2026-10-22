@@ -576,6 +576,8 @@
     <Compile Include="Rendering/Material.cs" />
     <Compile Include="Rendering/Mesh.cs" />
     <Compile Include="Rendering/PbrMaterial.cs" />
+    <Compile Include="Rendering/PbrMaterial.g.cs" />
+    <Compile Include="Rendering/PbrParameters.g.cs" />
     <Compile Include="Rendering/PrimitiveMesh.cs" />
     <Compile Include="Rendering/ProjectMaterial.cs" />
     <Compile Include="Rendering/StylizedMaterial.cs" />

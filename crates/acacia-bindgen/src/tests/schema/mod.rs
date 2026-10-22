@@ -133,6 +133,7 @@ fn round_trip_serialize() {
         }],
         functions: vec![],
         managed_components: vec![],
+        material_slots: vec![],
     };
     let serialized = toml::to_string(&file).unwrap();
     let deserialized: ApiFile = toml::from_str(&serialized).unwrap();

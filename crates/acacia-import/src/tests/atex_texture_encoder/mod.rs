@@ -93,6 +93,7 @@ fn standalone_atex(png: &[u8], target: &ImportTarget, space: InputColorSpace) ->
 fn encode(png: &[u8], target: &ImportTarget, color_space: ColorSpace) -> EncodedTexture {
     AtexTextureEncoder::from_target(target)
         .encode(TextureEncodeRequest {
+            preserve_channels: false,
             bytes: png,
             color_space,
             suggested_name: Some("albedo.png"),
@@ -141,4 +142,26 @@ fn embedded_linear_matches_standalone_and_differs_from_srgb() {
     // skips the sRGB linearise round-trip and tags the compressor
     // differently, so the two containers are not identical.
     assert_ne!(linear.bytes, srgb.bytes);
+}
+
+#[test]
+fn packed_lobe_alpha_does_not_premultiply_color_channels() {
+    let mut png = Vec::new();
+    image::codecs::png::PngEncoder::new(&mut png)
+        .write_image(&[211, 127, 63, 37], 1, 1, ExtendedColorType::Rgba8)
+        .unwrap();
+    let target = ImportTarget::standard("macos", acacia_asset::ImportRole::Client).unwrap();
+    let encoded = AtexTextureEncoder::from_target(&target)
+        .encode(TextureEncodeRequest {
+            preserve_channels: true,
+            bytes: &png,
+            color_space: ColorSpace::Srgb,
+            suggested_name: None,
+        })
+        .unwrap();
+    let mut ctx = LoadContext::new(AssetId::new());
+    ctx.extension = Some("acaciadata".to_string());
+    let texture = ImageLoader.load(&encoded.bytes, &mut ctx).unwrap();
+    assert_eq!(texture.format, ImageFormat::Rgba8);
+    assert_eq!(texture.data, [211, 127, 63, 37]);
 }

@@ -36,9 +36,7 @@ fn pbr_descriptor_mirrors_loader() {
             "albedo_texture",
             "normal_texture",
             "metallic_roughness_texture",
-            "occlusion_texture",
             "emissive_texture",
-            "alpha_texture",
             "emissive_color",
             "normal_scale",
             "occlusion_strength",
@@ -107,9 +105,7 @@ fn color_and_vec_fields_use_expected_types() {
     for key in [
         "normal_texture",
         "metallic_roughness_texture",
-        "occlusion_texture",
         "emissive_texture",
-        "alpha_texture",
     ] {
         match &by_key(key).ty {
             FieldType::AssetRef {

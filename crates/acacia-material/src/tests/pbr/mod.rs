@@ -1,6 +1,20 @@
 use super::*;
 
 #[test]
+#[cfg(feature = "shader-authoring")]
+fn all_lobes_fit_ten_texture_slots() {
+    let source = PbrMaterial::gbuffer_shader_source();
+    let textures = source
+        .lines()
+        .filter(|line| line.contains("@group(3)") && line.contains("texture_2d<f32>"))
+        .count();
+    assert!(
+        textures <= 10,
+        "all-lobe material binds {textures} textures"
+    );
+}
+
+#[test]
 fn default_is_white_pbr() {
     let mat = PbrMaterial::default();
     assert_eq!(mat.base_color, [1.0, 1.0, 1.0, 1.0]);
@@ -9,10 +23,8 @@ fn default_is_white_pbr() {
     assert!(mat.albedo_texture.is_none());
     assert!(mat.normal_texture.is_none());
     assert!(mat.metallic_roughness_texture.is_none());
-    assert!(mat.occlusion_texture.is_none());
     assert_eq!(mat.emissive_color, [0.0, 0.0, 0.0]);
     assert!(mat.emissive_texture.is_none());
-    assert!(mat.alpha_texture.is_none());
     assert_eq!(mat.normal_scale, 1.0);
     assert_eq!(mat.occlusion_strength, 1.0);
     assert_eq!(mat.emissive_strength, 1.0);
@@ -49,9 +61,7 @@ fn uniforms_carry_texture_flags() {
     let flags = crate::material::PBR_TEXTURE_BASE_COLOR
         | crate::material::PBR_TEXTURE_NORMAL
         | crate::material::PBR_TEXTURE_METALLIC_ROUGHNESS
-        | crate::material::PBR_TEXTURE_OCCLUSION
-        | crate::material::PBR_TEXTURE_EMISSIVE
-        | crate::material::PBR_TEXTURE_ALPHA;
+        | crate::material::PBR_TEXTURE_EMISSIVE;
     let mat = PbrMaterial::default();
     let u = mat.to_uniforms_with_texture_flags(flags);
     assert_eq!(u.texture_flags, [flags, 0, 0, 0]);
@@ -95,8 +105,8 @@ fn gbuffer_shader_preprocesses_successfully() {
     assert!(source.contains("fn fs_main"));
     assert!(source.contains("fn fs_forward_main"));
     assert!(source.contains("GBufferOutput"));
-    assert!(source.contains("occlusion_texture"));
-    assert!(source.contains("alpha_texture"));
+    assert!(source.contains("mr_texture"));
+    assert!(source.contains("albedo_texture"));
 }
 
 #[test]
@@ -134,4 +144,113 @@ fn lighting_depth_test_keeps_to_drawn_surfaces() {
         Some(acacia_gpu::api::CompareFunction::Greater)
     );
     assert_eq!(state.depth_write_enabled, Some(false));
+}
+
+#[test]
+fn render_flags_invalidate_the_uniform_signature() {
+    use crate::material::{PbrTextureBindings, ResolvedTextureBinding, MATERIAL_FLAG_CLEARCOAT};
+    let binding = ResolvedTextureBinding {
+        texture: unsafe { TextureHandle::from_bits(1) },
+        sampler: unsafe { SamplerHandle::from_bits(1) },
+        ready: false,
+    };
+    let textures = MaterialTextureBindings::Pbr(PbrTextureBindings {
+        base: binding,
+        normal: binding,
+        metallic_roughness: binding,
+        emissive: binding,
+        clearcoat: binding,
+        clearcoat_normal: binding,
+        sheen_color: binding,
+        specular: binding,
+        transmission: binding,
+        anisotropy: binding,
+    });
+    let mut mat = PbrMaterial::default();
+    let original = mat.gpu_signature_for_textures(&textures);
+    mat.lobe_flags = MATERIAL_FLAG_CLEARCOAT;
+    assert_ne!(mat.gpu_signature_for_textures(&textures), original);
+    mat.lobe_flags = 0;
+    mat.double_sided = true;
+    assert_ne!(mat.gpu_signature_for_textures(&textures), original);
+}
+
+#[test]
+fn grouped_parameters_keep_defaults_and_follow_the_renderer_path() {
+    use crate::{Anisotropy, Clearcoat, ShadingPath, Sheen, Specular, Transmission};
+    let mut mat = PbrMaterial::default();
+    assert_eq!(mat.shading_path(), ShadingPath::Deferred);
+    assert_eq!(mat.specular().factor, Specular::default().factor);
+    assert_eq!(mat.specular().ior, 1.5);
+    assert_eq!(mat.transmission().attenuation_color, [1.0; 3]);
+    mat.set_clearcoat(Clearcoat {
+        factor: 0.8,
+        roughness: 0.2,
+        ..Default::default()
+    });
+    assert_eq!(mat.clearcoat().factor, 0.8);
+    assert_eq!(mat.clearcoat_roughness, 0.2);
+    assert_eq!(mat.shading_path(), ShadingPath::ForwardOpaque);
+    mat.set_sheen(Sheen {
+        color: [0.2, 0.4, 0.6],
+        roughness: 0.7,
+        ..Default::default()
+    });
+    mat.set_specular(Specular {
+        factor: 0.9,
+        ior: 1.4,
+        ..Default::default()
+    });
+    mat.set_anisotropy(Anisotropy {
+        strength: -0.5,
+        rotation: 0.3,
+        ..Default::default()
+    });
+    mat.set_transmission(Transmission {
+        factor: 0.6,
+        thickness: 0.8,
+        attenuation_distance: 2.0,
+        ..Default::default()
+    });
+    assert_eq!(mat.lobe_flags, crate::material::MATERIAL_LOBE_FLAGS);
+    assert_eq!(mat.shading_path(), ShadingPath::ForwardTransmissive);
+    assert_eq!(mat.anisotropy().strength, -0.5);
+    assert_eq!(mat.transmission().thickness, 0.8);
+    mat.set_clearcoat(Clearcoat::default());
+    mat.set_sheen(Sheen::default());
+    mat.set_specular(Specular::default());
+    mat.set_anisotropy(Anisotropy::default());
+    mat.set_transmission(Transmission::default());
+    assert_eq!(mat.lobe_flags, 0);
+    assert_eq!(mat.shading_path(), ShadingPath::Deferred);
+    mat.alpha_mode = AlphaMode::Blend;
+    assert_eq!(mat.shading_path(), ShadingPath::Transparent);
+}
+
+#[test]
+fn secondary_only_packed_masks_keep_the_imported_lobe_activity() {
+    use crate::material::{MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_TRANSMISSION};
+    let texture = Some(Handle::new(acacia_core::AssetId::new()));
+    let mut mat = PbrMaterial {
+        clearcoat_texture: texture.clone(),
+        transmission_texture: texture,
+        ..Default::default()
+    };
+    let mut coat = mat.clearcoat();
+    coat.roughness = 0.7;
+    mat.set_clearcoat(coat);
+    let mut volume = mat.transmission();
+    volume.thickness = 0.8;
+    mat.set_transmission(volume);
+    assert_eq!(mat.lobe_flags, 0);
+    let mut coat = mat.clearcoat();
+    coat.factor = 0.5;
+    mat.set_clearcoat(coat);
+    let mut volume = mat.transmission();
+    volume.factor = 0.4;
+    mat.set_transmission(volume);
+    assert_eq!(
+        mat.lobe_flags,
+        MATERIAL_FLAG_CLEARCOAT | MATERIAL_FLAG_TRANSMISSION
+    );
 }

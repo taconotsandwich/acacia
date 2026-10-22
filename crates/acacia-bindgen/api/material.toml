@@ -147,146 +147,6 @@ params = [
 doc = "Set the base texture asset ID of a material. Pass an all-zero ID to clear it."
 
 [[functions]]
-name = "acacia_material_get_normal_texture"
-returns = "StatusCode"
-params = [
-    { name = "id_lo", type = "u64" },
-    { name = "id_hi", type = "u64" },
-    { name = "out_asset_id", type = "*mut u8" },
-]
-doc = "Read the normal texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned."
-
-[[functions]]
-name = "acacia_material_set_normal_texture"
-returns = "StatusCode"
-params = [
-    { name = "id_lo", type = "u64" },
-    { name = "id_hi", type = "u64" },
-    { name = "asset_id_ptr", type = "*const u8" },
-]
-doc = "Set the normal texture asset ID of a PBR material. Pass an all-zero ID to clear it."
-
-[[functions]]
-name = "acacia_material_get_metallic_roughness_texture"
-returns = "StatusCode"
-params = [
-    { name = "id_lo", type = "u64" },
-    { name = "id_hi", type = "u64" },
-    { name = "out_asset_id", type = "*mut u8" },
-]
-doc = "Read the metallic-roughness texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned."
-
-[[functions]]
-name = "acacia_material_set_metallic_roughness_texture"
-returns = "StatusCode"
-params = [
-    { name = "id_lo", type = "u64" },
-    { name = "id_hi", type = "u64" },
-    { name = "asset_id_ptr", type = "*const u8" },
-]
-doc = "Set the metallic-roughness texture asset ID of a PBR material. Pass an all-zero ID to clear it."
-
-[[functions]]
-name = "acacia_material_get_occlusion_texture"
-returns = "StatusCode"
-params = [
-    { name = "id_lo", type = "u64" },
-    { name = "id_hi", type = "u64" },
-    { name = "out_asset_id", type = "*mut u8" },
-]
-doc = "Read the occlusion texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned."
-
-[[functions]]
-name = "acacia_material_set_occlusion_texture"
-returns = "StatusCode"
-params = [
-    { name = "id_lo", type = "u64" },
-    { name = "id_hi", type = "u64" },
-    { name = "asset_id_ptr", type = "*const u8" },
-]
-doc = "Set the occlusion texture asset ID of a PBR material. Pass an all-zero ID to clear it."
-
-[[functions]]
-name = "acacia_material_get_emissive_texture"
-returns = "StatusCode"
-params = [
-    { name = "id_lo", type = "u64" },
-    { name = "id_hi", type = "u64" },
-    { name = "out_asset_id", type = "*mut u8" },
-]
-doc = "Read the emissive texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned."
-
-[[functions]]
-name = "acacia_material_set_emissive_texture"
-returns = "StatusCode"
-params = [
-    { name = "id_lo", type = "u64" },
-    { name = "id_hi", type = "u64" },
-    { name = "asset_id_ptr", type = "*const u8" },
-]
-doc = "Set the emissive texture asset ID of a PBR material. Pass an all-zero ID to clear it."
-
-[[functions]]
-name = "acacia_material_get_normal_scale"
-returns = "StatusCode"
-params = [
-    { name = "id_lo", type = "u64" },
-    { name = "id_hi", type = "u64" },
-    { name = "out_value", type = "*mut f32" },
-]
-doc = "Read the normal texture scale of a PBR material."
-
-[[functions]]
-name = "acacia_material_set_normal_scale"
-returns = "StatusCode"
-params = [
-    { name = "id_lo", type = "u64" },
-    { name = "id_hi", type = "u64" },
-    { name = "value", type = "f32" },
-]
-doc = "Set the normal texture scale of a PBR material."
-
-[[functions]]
-name = "acacia_material_get_occlusion_strength"
-returns = "StatusCode"
-params = [
-    { name = "id_lo", type = "u64" },
-    { name = "id_hi", type = "u64" },
-    { name = "out_value", type = "*mut f32" },
-]
-doc = "Read the occlusion texture strength of a PBR material."
-
-[[functions]]
-name = "acacia_material_set_occlusion_strength"
-returns = "StatusCode"
-params = [
-    { name = "id_lo", type = "u64" },
-    { name = "id_hi", type = "u64" },
-    { name = "value", type = "f32" },
-]
-doc = "Set the occlusion texture strength of a PBR material."
-
-[[functions]]
-name = "acacia_material_get_emissive_strength"
-returns = "StatusCode"
-params = [
-    { name = "id_lo", type = "u64" },
-    { name = "id_hi", type = "u64" },
-    { name = "out_value", type = "*mut f32" },
-]
-doc = "Read the emissive texture strength of a PBR material."
-
-[[functions]]
-name = "acacia_material_set_emissive_strength"
-returns = "StatusCode"
-params = [
-    { name = "id_lo", type = "u64" },
-    { name = "id_hi", type = "u64" },
-    { name = "value", type = "f32" },
-]
-doc = "Set the emissive texture strength of a PBR material."
-
-[[functions]]
 name = "acacia_material_get_stylized_texture"
 returns = "StatusCode"
 params = [
@@ -527,66 +387,184 @@ params = [
 ]
 doc = "Set the shininess value of a lit material."
 
-[[functions]]
-name = "acacia_material_get_metallic"
-returns = "StatusCode"
-params = [
-    { name = "id_lo", type = "u64" },
-    { name = "id_hi", type = "u64" },
-    { name = "out_metallic", type = "*mut f32" },
-]
-doc = "Read the metallic value of a PBR material."
 
 [[functions]]
-name = "acacia_material_set_metallic"
+name = "acacia_material_get_pbr_slot"
 returns = "StatusCode"
 params = [
     { name = "id_lo", type = "u64" },
     { name = "id_hi", type = "u64" },
-    { name = "metallic", type = "f32" },
+    { name = "slot", type = "u8" },
+    { name = "words", type = "*mut u32" },
+    { name = "word_count", type = "usize" },
 ]
-doc = "Set the metallic value of a PBR material."
 
 [[functions]]
-name = "acacia_material_get_roughness"
+name = "acacia_material_set_pbr_slot"
 returns = "StatusCode"
 params = [
     { name = "id_lo", type = "u64" },
     { name = "id_hi", type = "u64" },
-    { name = "out_roughness", type = "*mut f32" },
+    { name = "slot", type = "u8" },
+    { name = "words", type = "*const u32" },
+    { name = "word_count", type = "usize" },
 ]
-doc = "Read the roughness value of a PBR material."
 
-[[functions]]
-name = "acacia_material_set_roughness"
-returns = "StatusCode"
-params = [
-    { name = "id_lo", type = "u64" },
-    { name = "id_hi", type = "u64" },
-    { name = "roughness", type = "f32" },
+[[material_slots]]
+id = 0
+name = "Metallic"
+fields = [
+    { name = "Metallic", native = "metallic", kind = "float", default = 0, activates = false },
 ]
-doc = "Set the roughness value of a PBR material."
 
-[[functions]]
-name = "acacia_material_get_emissive"
-returns = "StatusCode"
-params = [
-    { name = "id_lo", type = "u64" },
-    { name = "id_hi", type = "u64" },
-    { name = "out_r", type = "*mut f32" },
-    { name = "out_g", type = "*mut f32" },
-    { name = "out_b", type = "*mut f32" },
+[[material_slots]]
+id = 1
+name = "Roughness"
+fields = [
+    { name = "Roughness", native = "roughness", kind = "float", default = 0.5, activates = false },
 ]
-doc = "Read the emissive color of a PBR material."
 
-[[functions]]
-name = "acacia_material_set_emissive"
-returns = "StatusCode"
-params = [
-    { name = "id_lo", type = "u64" },
-    { name = "id_hi", type = "u64" },
-    { name = "r", type = "f32" },
-    { name = "g", type = "f32" },
-    { name = "b", type = "f32" },
+[[material_slots]]
+id = 2
+name = "EmissiveColor"
+fields = [
+    { name = "EmissiveColor", native = "emissive_color", kind = "color", default = 0, activates = false },
 ]
-doc = "Set the emissive color of a PBR material."
+
+[[material_slots]]
+id = 3
+name = "NormalScale"
+fields = [
+    { name = "NormalScale", native = "normal_scale", kind = "float", default = 1, activates = false },
+]
+
+[[material_slots]]
+id = 4
+name = "OcclusionStrength"
+fields = [
+    { name = "OcclusionStrength", native = "occlusion_strength", kind = "float", default = 1, activates = false },
+]
+
+[[material_slots]]
+id = 5
+name = "EmissiveStrength"
+fields = [
+    { name = "EmissiveStrength", native = "emissive_strength", kind = "float", default = 1, activates = false },
+]
+
+[[material_slots]]
+id = 6
+name = "NormalTextureAsset"
+fields = [
+    { name = "NormalTextureAsset", native = "normal_texture", kind = "texture", default = 0, activates = false },
+]
+
+[[material_slots]]
+id = 7
+name = "MetallicRoughnessTextureAsset"
+fields = [
+    { name = "MetallicRoughnessTextureAsset", native = "metallic_roughness_texture", kind = "texture", default = 0, activates = false },
+]
+
+[[material_slots]]
+id = 8
+name = "EmissiveTextureAsset"
+fields = [
+    { name = "EmissiveTextureAsset", native = "emissive_texture", kind = "texture", default = 0, activates = false },
+]
+
+[[material_slots]]
+id = 9
+name = "UvRotation"
+fields = [
+    { name = "UvRotation", native = "uv_rotation", kind = "float", default = 0, activates = false },
+]
+
+[[material_slots]]
+id = 10
+name = "DoubleSided"
+fields = [
+    { name = "DoubleSided", native = "double_sided", kind = "bool", default = 0, activates = false },
+]
+
+[[material_slots]]
+id = 11
+name = "Clearcoat"
+group = true
+flag = "CLEARCOAT"
+active = "self.clearcoat > 0.0 || self.clearcoat_texture.is_some()"
+fields = [
+    { name = "Factor", native = "clearcoat", kind = "float", default = 0, activates = true },
+    { name = "Roughness", native = "clearcoat_roughness", kind = "float", default = 0, activates = false },
+    { name = "TextureAsset", native = "clearcoat_texture", kind = "texture", default = 0, activates = true },
+    { name = "NormalTextureAsset", native = "clearcoat_normal_texture", kind = "texture", default = 0, activates = false },
+]
+
+[[material_slots]]
+id = 12
+name = "Sheen"
+group = true
+flag = "SHEEN"
+active = "self.sheen_color.iter().any(|v| *v > 0.0) || self.sheen_color_texture.is_some()"
+fields = [
+    { name = "Color", native = "sheen_color", kind = "color", default = 0, activates = true },
+    { name = "Roughness", native = "sheen_roughness", kind = "float", default = 0, activates = false },
+    { name = "TextureAsset", native = "sheen_color_texture", kind = "texture", default = 0, activates = true },
+]
+
+[[material_slots]]
+id = 13
+name = "Specular"
+group = true
+flag = "SPECULAR"
+active = "self.specular != 1.0 || self.specular_color != [1.0; 3] || self.ior != 1.5 || self.specular_texture.is_some()"
+fields = [
+    { name = "Factor", native = "specular", kind = "float", default = 1, activates = true },
+    { name = "Color", native = "specular_color", kind = "color", default = 1, activates = true },
+    { name = "Ior", native = "ior", kind = "float", default = 1.5, activates = true },
+    { name = "TextureAsset", native = "specular_texture", kind = "texture", default = 0, activates = true },
+]
+
+[[material_slots]]
+id = 14
+name = "Anisotropy"
+group = true
+flag = "ANISOTROPY"
+active = "self.anisotropy_strength != 0.0 || self.anisotropy_texture.is_some()"
+fields = [
+    { name = "Strength", native = "anisotropy_strength", kind = "float", default = 0, activates = true },
+    { name = "Rotation", native = "anisotropy_rotation", kind = "float", default = 0, activates = false },
+    { name = "TextureAsset", native = "anisotropy_texture", kind = "texture", default = 0, activates = true },
+]
+
+[[material_slots]]
+id = 15
+name = "Transmission"
+group = true
+flag = "TRANSMISSION"
+active = "self.transmission > 0.0 || self.transmission_texture.is_some()"
+fields = [
+    { name = "Factor", native = "transmission", kind = "float", default = 0, activates = true },
+    { name = "Thickness", native = "thickness", kind = "float", default = 0, activates = false },
+    { name = "AttenuationColor", native = "attenuation_color", kind = "color", default = 1, activates = false },
+    { name = "AttenuationDistance", native = "attenuation_distance", kind = "float", default = 0, activates = false },
+    { name = "TextureAsset", native = "transmission_texture", kind = "texture", default = 0, activates = true },
+]
+
+[[material_slots]]
+id = 16
+name = "ShadingPath"
+read_only = true
+fields = [
+    { name = "ShadingPath", native = "shading_path()", kind = "path", default = 0, activates = false },
+]
+
+[[material_slots]]
+id = 17
+name = "Samplers"
+fields = [{ name = "Samplers", native = "samplers", kind = "samplers" }]
+
+[[material_slots]]
+id = 18
+name = "LobeFlags"
+fields = [{ name = "LobeFlags", native = "lobe_flags", kind = "uint" }]

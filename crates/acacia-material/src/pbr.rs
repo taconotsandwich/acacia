@@ -22,6 +22,10 @@ use crate::material::{
 mod bind_group;
 mod deferred;
 mod pipeline;
+mod parameters {
+    include!("../../../bindings/output/pbr_parameters.rs");
+}
+pub use parameters::{Anisotropy, Clearcoat, ShadingPath, Sheen, Specular, Transmission};
 #[cfg(feature = "shader-authoring")]
 mod shader_sources;
 mod uniforms;
@@ -39,11 +43,10 @@ pub struct PbrMaterial {
     pub albedo_texture: Option<Handle<Texture>>,
     pub albedo_runtime_texture: Option<GpuHandle<RuntimeTexture>>,
     pub normal_texture: Option<Handle<Texture>>,
+    /// Packed occlusion (R), roughness (G), metallic (B).
     pub metallic_roughness_texture: Option<Handle<Texture>>,
-    pub occlusion_texture: Option<Handle<Texture>>,
     pub emissive_color: [f32; 3],
     pub emissive_texture: Option<Handle<Texture>>,
-    pub alpha_texture: Option<Handle<Texture>>,
     pub normal_scale: f32,
     pub occlusion_strength: f32,
     pub emissive_strength: f32,
@@ -62,12 +65,9 @@ pub struct PbrMaterial {
     /// `lobe_flags`, which routes the opaque draw to the forward path.
     pub clearcoat: f32,
     pub clearcoat_roughness: f32,
-    /// Optional clearcoat textures. `clearcoat_texture` modulates the coat
-    /// strength (R channel), `clearcoat_roughness_texture` the coat roughness
-    /// (G channel), and `clearcoat_normal_texture` supplies an independent coat
-    /// normal (defaults to the geometric normal when absent).
+    /// Packed coat texture: strength in R and roughness in G; missing inputs
+    /// are one. The coat normal has its own map.
     pub clearcoat_texture: Option<Handle<Texture>>,
-    pub clearcoat_roughness_texture: Option<Handle<Texture>>,
     pub clearcoat_normal_texture: Option<Handle<Texture>>,
     /// Sheen lobe (Charlie distribution + Ashikhmin visibility, following the
     /// Filament / glTF `KHR_materials_sheen` model): a retroreflective grazing
@@ -78,11 +78,8 @@ pub struct PbrMaterial {
     /// which routes the opaque draw to the forward path.
     pub sheen_color: [f32; 3],
     pub sheen_roughness: f32,
-    /// Optional sheen textures. `sheen_color_texture` modulates the sheen tint
-    /// (RGB) and `sheen_roughness_texture` the sheen roughness (A channel, glTF
-    /// convention).
+    /// Packed sheen tint in RGB (sRGB), roughness in A (linear).
     pub sheen_color_texture: Option<Handle<Texture>>,
-    pub sheen_roughness_texture: Option<Handle<Texture>>,
     /// Index of refraction of the dielectric base (glTF `KHR_materials_ior`).
     /// Drives the base F0 = ((ior-1)/(ior+1))^2 and the refraction bend of the
     /// transmission lobe. Default 1.5 (F0 = 0.04) is the glTF-neutral value.
@@ -95,10 +92,7 @@ pub struct PbrMaterial {
     /// to the forward path.
     pub specular: f32,
     pub specular_color: [f32; 3],
-    /// Optional combined specular texture: F0 tint in RGB, strength factor in
-    /// A (the loader binds `specular_color_texture` here when both it and
-    /// `specular_texture` are authored, matching the glTF convention where the
-    /// two references usually point at the same image).
+    /// Packed specular F0 tint in RGB (sRGB), strength in A (linear).
     pub specular_texture: Option<Handle<Texture>>,
     /// Transmission lobe (glTF `KHR_materials_transmission`): fraction of
     /// non-specularly-reflected light that passes through the surface (glass,
@@ -109,6 +103,7 @@ pub struct PbrMaterial {
     /// the draw to the forward transmissive pass after the scene-color
     /// snapshot.
     pub transmission: f32,
+    /// Packed transmission (R), thickness (G), reserved mask (B).
     pub transmission_texture: Option<Handle<Texture>>,
     /// Volume extension (glTF `KHR_materials_volume`): `thickness` is the
     /// object-space thickness of the volume beneath the surface (0 = thin
@@ -117,7 +112,6 @@ pub struct PbrMaterial {
     /// is tinted to `attenuation_color`. `attenuation_distance` of 0.0 means
     /// "no absorption" (the serialized form of glTF's +infinity default).
     pub thickness: f32,
-    pub thickness_texture: Option<Handle<Texture>>,
     pub attenuation_color: [f32; 3],
     pub attenuation_distance: f32,
     /// Anisotropy extension (glTF `KHR_materials_anisotropy`, Filament
@@ -141,12 +135,8 @@ pub struct PbrMaterial {
     /// The loader sets these bits from authored extension parameters and
     /// textures.
     pub lobe_flags: u32,
-    /// Authored per-slot GPU samplers, indexed by PBR texture slot
-    /// (0=base_color, 1=normal, 2=metallic_roughness, 3=occlusion, 4=emissive,
-    /// 5=alpha, 6=clearcoat, 7=clearcoat_roughness, 8=clearcoat_normal,
-    /// 9=sheen_color, 10=sheen_roughness, 11=specular, 12=transmission,
-    /// 13=thickness, 14=anisotropy). Loader normalization makes slots 11-14
-    /// identical because those four textures share one hardware sampler.
+    /// Packed slot order: base+alpha, normal, ORM, emissive, coat, coat normal,
+    /// sheen, specular, volume, anisotropy. These use four shared GPU samplers.
     pub samplers: [TextureSampler; PBR_TEXTURE_SLOT_COUNT],
 }
 
@@ -195,53 +185,33 @@ impl Material for PbrMaterial {
                 asset: self.metallic_roughness_texture.as_ref(),
                 sampler: self.samplers[2],
             },
-            occlusion: AssetTextureSource {
-                asset: self.occlusion_texture.as_ref(),
-                sampler: self.samplers[3],
-            },
             emissive: AssetTextureSource {
                 asset: self.emissive_texture.as_ref(),
-                sampler: self.samplers[4],
-            },
-            alpha: AssetTextureSource {
-                asset: self.alpha_texture.as_ref(),
-                sampler: self.samplers[5],
+                sampler: self.samplers[3],
             },
             clearcoat: AssetTextureSource {
                 asset: self.clearcoat_texture.as_ref(),
-                sampler: self.samplers[6],
-            },
-            clearcoat_roughness: AssetTextureSource {
-                asset: self.clearcoat_roughness_texture.as_ref(),
-                sampler: self.samplers[7],
+                sampler: self.samplers[4],
             },
             clearcoat_normal: AssetTextureSource {
                 asset: self.clearcoat_normal_texture.as_ref(),
-                sampler: self.samplers[8],
+                sampler: self.samplers[5],
             },
             sheen_color: AssetTextureSource {
                 asset: self.sheen_color_texture.as_ref(),
-                sampler: self.samplers[9],
-            },
-            sheen_roughness: AssetTextureSource {
-                asset: self.sheen_roughness_texture.as_ref(),
-                sampler: self.samplers[10],
+                sampler: self.samplers[6],
             },
             specular: AssetTextureSource {
                 asset: self.specular_texture.as_ref(),
-                sampler: self.samplers[11],
+                sampler: self.samplers[7],
             },
             transmission: AssetTextureSource {
                 asset: self.transmission_texture.as_ref(),
-                sampler: self.samplers[12],
-            },
-            thickness: AssetTextureSource {
-                asset: self.thickness_texture.as_ref(),
-                sampler: self.samplers[13],
+                sampler: self.samplers[8],
             },
             anisotropy: AssetTextureSource {
                 asset: self.anisotropy_texture.as_ref(),
-                sampler: self.samplers[14],
+                sampler: self.samplers[9],
             },
         })
     }
@@ -292,6 +262,14 @@ impl Material for PbrMaterial {
                 self.anisotropy_rotation,
             ],
         )
+        .with_material_flags(
+            self.lobe_flags
+                | if self.double_sided {
+                    crate::material::MATERIAL_FLAG_DOUBLE_SIDED
+                } else {
+                    0
+                },
+        )
     }
     fn create_gpu_bind_group(
         &self,
@@ -322,16 +300,11 @@ impl Material for PbrMaterial {
             None, // normal
             None, // emissive
             None, // metallic-roughness
-            None, // occlusion
-            None, // alpha
             None, // clearcoat
-            None, // clearcoat roughness
             None, // clearcoat normal
             None, // sheen color
-            None, // sheen roughness
             None, // specular
             None, // transmission
-            None, // thickness
             None, // anisotropy
         ))
     }
@@ -362,23 +335,56 @@ impl Material for PbrMaterial {
             Some(texture_bindings.normal.texture),
             Some(texture_bindings.emissive.texture),
             Some(texture_bindings.metallic_roughness.texture),
-            Some(texture_bindings.occlusion.texture),
-            Some(texture_bindings.alpha.texture),
             Some(texture_bindings.clearcoat.texture),
-            Some(texture_bindings.clearcoat_roughness.texture),
             Some(texture_bindings.clearcoat_normal.texture),
             Some(texture_bindings.sheen_color.texture),
-            Some(texture_bindings.sheen_roughness.texture),
             Some(texture_bindings.specular.texture),
             Some(texture_bindings.transmission.texture),
-            Some(texture_bindings.thickness.texture),
             Some(texture_bindings.anisotropy.texture),
         ))
     }
 }
 
+impl PbrMaterial {
+    pub(crate) fn normalize_samplers(&mut self) {
+        let bound = [
+            self.albedo_texture.is_some(),
+            self.normal_texture.is_some(),
+            self.metallic_roughness_texture.is_some(),
+            self.emissive_texture.is_some(),
+            self.clearcoat_texture.is_some(),
+            self.clearcoat_normal_texture.is_some(),
+            self.sheen_color_texture.is_some(),
+            self.specular_texture.is_some(),
+            self.transmission_texture.is_some(),
+            self.anisotropy_texture.is_some(),
+        ];
+        let mut collapsed = false;
+        for group in 0..4 {
+            let selected = (0..PBR_TEXTURE_SLOT_COUNT)
+                .find(|&slot| crate::material::PBR_SAMPLER_SLOTS[slot] == group && bound[slot])
+                .unwrap_or(group);
+            let sampler = self.samplers[selected];
+            for (slot, present) in bound.iter().enumerate() {
+                if crate::material::PBR_SAMPLER_SLOTS[slot] == group {
+                    collapsed |= *present && self.samplers[slot] != sampler;
+                    self.samplers[slot] = sampler;
+                }
+            }
+        }
+        if collapsed {
+            tracing::warn!("PBR texture samplers differ within shared bindings; using the first bound slot in each group");
+        }
+    }
+}
+
 impl Default for PbrMaterial {
     fn default() -> Self {
+        let clearcoat = Clearcoat::default();
+        let sheen = Sheen::default();
+        let specular = Specular::default();
+        let anisotropy = Anisotropy::default();
+        let transmission = Transmission::default();
         Self {
             base_color: [1.0, 1.0, 1.0, 1.0],
             metallic: 0.0,
@@ -387,10 +393,8 @@ impl Default for PbrMaterial {
             albedo_runtime_texture: None,
             normal_texture: None,
             metallic_roughness_texture: None,
-            occlusion_texture: None,
             emissive_color: [0.0, 0.0, 0.0],
             emissive_texture: None,
-            alpha_texture: None,
             normal_scale: 1.0,
             occlusion_strength: 1.0,
             emissive_strength: 1.0,
@@ -399,28 +403,25 @@ impl Default for PbrMaterial {
             offset: [0.0, 0.0],
             uv_rotation: 0.0,
             double_sided: false,
-            clearcoat: 0.0,
-            clearcoat_roughness: 0.0,
-            clearcoat_texture: None,
-            clearcoat_roughness_texture: None,
-            clearcoat_normal_texture: None,
-            sheen_color: [0.0, 0.0, 0.0],
-            sheen_roughness: 0.0,
-            sheen_color_texture: None,
-            sheen_roughness_texture: None,
-            ior: 1.5,
-            specular: 1.0,
-            specular_color: [1.0, 1.0, 1.0],
-            specular_texture: None,
-            transmission: 0.0,
-            transmission_texture: None,
-            thickness: 0.0,
-            thickness_texture: None,
-            attenuation_color: [1.0, 1.0, 1.0],
-            attenuation_distance: 0.0,
-            anisotropy_strength: 0.0,
-            anisotropy_rotation: 0.0,
-            anisotropy_texture: None,
+            clearcoat: clearcoat.factor,
+            clearcoat_roughness: clearcoat.roughness,
+            clearcoat_texture: clearcoat.texture_asset,
+            clearcoat_normal_texture: clearcoat.normal_texture_asset,
+            sheen_color: sheen.color,
+            sheen_roughness: sheen.roughness,
+            sheen_color_texture: sheen.texture_asset,
+            ior: specular.ior,
+            specular: specular.factor,
+            specular_color: specular.color,
+            specular_texture: specular.texture_asset,
+            transmission: transmission.factor,
+            transmission_texture: transmission.texture_asset,
+            thickness: transmission.thickness,
+            attenuation_color: transmission.attenuation_color,
+            attenuation_distance: transmission.attenuation_distance,
+            anisotropy_strength: anisotropy.strength,
+            anisotropy_rotation: anisotropy.rotation,
+            anisotropy_texture: anisotropy.texture_asset,
             lobe_flags: 0,
             samplers: [TextureSampler::default(); PBR_TEXTURE_SLOT_COUNT],
         }

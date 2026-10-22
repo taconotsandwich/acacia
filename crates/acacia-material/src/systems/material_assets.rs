@@ -174,14 +174,26 @@ fn bind_pbr_material_dependencies(server: &AssetServer, material: &mut PbrMateri
     if let Some(handle) = material.metallic_roughness_texture.as_ref() {
         material.metallic_roughness_texture = Some(canonical_image_handle(server, handle));
     }
-    if let Some(handle) = material.occlusion_texture.as_ref() {
-        material.occlusion_texture = Some(canonical_image_handle(server, handle));
-    }
     if let Some(handle) = material.emissive_texture.as_ref() {
         material.emissive_texture = Some(canonical_image_handle(server, handle));
     }
-    if let Some(handle) = material.alpha_texture.as_ref() {
-        material.alpha_texture = Some(canonical_image_handle(server, handle));
+    if let Some(handle) = material.clearcoat_texture.as_ref() {
+        material.clearcoat_texture = Some(canonical_image_handle(server, handle));
+    }
+    if let Some(handle) = material.clearcoat_normal_texture.as_ref() {
+        material.clearcoat_normal_texture = Some(canonical_image_handle(server, handle));
+    }
+    if let Some(handle) = material.sheen_color_texture.as_ref() {
+        material.sheen_color_texture = Some(canonical_image_handle(server, handle));
+    }
+    if let Some(handle) = material.specular_texture.as_ref() {
+        material.specular_texture = Some(canonical_image_handle(server, handle));
+    }
+    if let Some(handle) = material.transmission_texture.as_ref() {
+        material.transmission_texture = Some(canonical_image_handle(server, handle));
+    }
+    if let Some(handle) = material.anisotropy_texture.as_ref() {
+        material.anisotropy_texture = Some(canonical_image_handle(server, handle));
     }
 }
 

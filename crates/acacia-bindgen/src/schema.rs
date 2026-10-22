@@ -14,6 +14,8 @@ pub struct ApiFile {
     pub functions: Vec<FunctionDesc>,
     #[serde(default)]
     pub managed_components: Vec<ManagedComponentDesc>,
+    #[serde(default)]
+    pub material_slots: Vec<MaterialSlot>,
 }
 
 /// A type definition (primitive, struct, or enum).
@@ -159,3 +161,41 @@ pub fn parse_asset_ref(ty: &str) -> Option<&str> {
 #[cfg(test)]
 #[path = "tests/schema/mod.rs"]
 mod tests;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MaterialSlot {
+    pub id: u8,
+    pub name: String,
+    #[serde(default)]
+    pub group: bool,
+    #[serde(default)]
+    pub flag: String,
+    #[serde(default)]
+    pub active: String,
+    #[serde(default)]
+    pub read_only: bool,
+    pub fields: Vec<MaterialSlotField>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MaterialSlotField {
+    pub name: String,
+    pub native: String,
+    pub kind: MaterialSlotKind,
+    #[serde(default)]
+    pub default: f32,
+    #[serde(default)]
+    pub activates: bool,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum MaterialSlotKind {
+    Float,
+    Color,
+    Texture,
+    Bool,
+    Path,
+    Uint,
+    Samplers,
+}

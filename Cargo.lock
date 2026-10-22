@@ -1665,6 +1665,7 @@ dependencies = [
  "acacia-mesh",
  "acacia-node",
  "glam 0.33.7",
+ "image",
  "serde",
  "tempfile",
  "toml",

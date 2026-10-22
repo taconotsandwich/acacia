@@ -250,7 +250,7 @@ fn load_timeline(input_path: &Path) -> TimelineApi {
 }
 
 /// The Rust outputs, by file name, in the order `--rust-out` writes them.
-fn rust_outputs(model: &ApiModel) -> [(&'static str, String); 6] {
+fn rust_outputs(model: &ApiModel) -> [(&'static str, String); 8] {
     use acacia_bindgen::emit_rust;
     [
         (
@@ -271,6 +271,14 @@ fn rust_outputs(model: &ApiModel) -> [(&'static str, String); 6] {
             emit_rust::emit_rust_managed_component_enablement(model),
         ),
         ("ffi_retain.rs", emit_rust::emit_rust_ffi_retain(model)),
+        (
+            "pbr_parameters.rs",
+            acacia_bindgen::emit_material::rust_parameters(model),
+        ),
+        (
+            "pbr_slots.rs",
+            acacia_bindgen::emit_material::rust_slots(model),
+        ),
     ]
 }
 
@@ -283,6 +291,7 @@ fn csharp_outputs(model: &ApiModel, project_subfolder: Option<&str>) -> Vec<(Str
         emit_csharp::emit_csharp_native_methods(model),
         emit_csharp::emit_csharp_managed_component_kinds(model),
         acacia_bindgen::emit_ui_properties::emit_csharp_property_surfaces(),
+        acacia_bindgen::emit_material::csharp(model),
     ];
     for (path, content) in project_files.into_iter().flatten() {
         if csharp_path_matches_project(project_subfolder, &path) {
