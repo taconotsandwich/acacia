@@ -18,7 +18,7 @@ std = [
 
 [dependencies]
 acacia-reflect = { path = "../acacia-reflect", default-features = false }
-uuid = { version = "=1.26.1", default-features = false, features = ["v5", "serde"] }
+uuid = { version = "=1.28.0", default-features = false, features = ["v5", "serde"] }
 serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
 thiserror = { version = "=2.0.20", default-features = false }
 sha2.workspace = true
