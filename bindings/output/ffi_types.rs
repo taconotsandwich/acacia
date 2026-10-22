@@ -190,7 +190,18 @@ pub struct FfiExposureMode(pub u8);
 
 impl FfiExposureMode {
     pub const FIXED: Self = Self(0);
-    pub const PHYSICAL: Self = Self(1);
+    pub const AUTOMATIC: Self = Self(1);
+    pub const PHYSICAL: Self = Self(2);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiExposureMetering(pub u8);
+
+impl FfiExposureMetering {
+    pub const AVERAGE: Self = Self(0);
+    pub const CENTER_WEIGHTED: Self = Self(1);
+    pub const SPOT: Self = Self(2);
 }
 
 #[repr(C)]
@@ -211,6 +222,12 @@ pub struct FfiCamera3D {
     pub viewport_height: f32,
     pub exposure_ev100: f32,
     pub exposure_compensation: f32,
+    pub exposure_min_ev100: f32,
+    pub exposure_max_ev100: f32,
+    pub exposure_dark_to_light_speed: f32,
+    pub exposure_light_to_dark_speed: f32,
+    pub exposure_low_percent: f32,
+    pub exposure_high_percent: f32,
     pub lens_sensor_height: f32,
     pub lens_aperture: f32,
     pub lens_focus_distance: f32,
@@ -227,6 +244,8 @@ pub struct FfiCamera3D {
     pub render_type: FfiCameraRenderType,
     pub exposure_mode: FfiExposureMode,
     pub environment_effects: u8,
+    pub has_exposure_mode: u8,
+    pub exposure_metering: FfiExposureMetering,
     pub renderer_id: [u8; 16],
 }
 

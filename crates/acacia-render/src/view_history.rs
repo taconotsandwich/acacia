@@ -1,9 +1,13 @@
 //! What a camera view carries from one frame it renders to the next, for
 //! passes that build on earlier frames: how many frames in a row it has
-//! rendered, its previous view-projection, and the textures its graph kept.
+//! rendered, its previous view-projection, the textures its graph kept, and
+//! the state its features hold for it.
 
+use std::any::Any;
 use std::collections::hash_map::Entry;
 use std::collections::HashMap;
+use std::fmt;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Resource, World};
@@ -44,6 +48,52 @@ pub struct ViewShape {
     pub renderer: Option<AssetId>,
 }
 
+/// What the features of a view hold for it for as long as it renders, through
+/// changes of shape: one value of each type, made the first time a feature
+/// asks for it and dropped when the view is forgotten. Clones share the
+/// values.
+#[derive(Clone, Default)]
+pub struct ViewState(Arc<Mutex<Vec<Arc<dyn Any + Send + Sync>>>>);
+
+impl ViewState {
+    /// The view's value of type `T`, made with `T::default()` the first time.
+    pub fn get_or_default<T: Any + Send + Sync + Default>(&self) -> Arc<T> {
+        let mut values = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(value) = find(&values) {
+            return value;
+        }
+        let value = Arc::new(T::default());
+        values.push(value.clone());
+        value
+    }
+
+    /// The view's value of type `T`, if a feature made one.
+    pub fn get<T: Any + Send + Sync>(&self) -> Option<Arc<T>> {
+        find(&self.0.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+}
+
+fn find<T: Any + Send + Sync>(values: &[Arc<dyn Any + Send + Sync>]) -> Option<Arc<T>> {
+    values
+        .iter()
+        .find_map(|value| Arc::clone(value).downcast::<T>().ok())
+}
+
+impl PartialEq for ViewState {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl fmt::Debug for ViewState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let values = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        f.debug_struct("ViewState")
+            .field("values", &values.len())
+            .finish()
+    }
+}
+
 /// The history of the view an output renders, while its graph is built and
 /// run.
 #[derive(Debug, Clone, PartialEq)]
@@ -52,6 +102,7 @@ pub struct CurrentViewHistory {
     frame_index: u64,
     previous_view_projection: Option<Mat4>,
     textures: Vec<(String, TextureHandle)>,
+    state: ViewState,
 }
 
 impl Resource for CurrentViewHistory {}
@@ -87,6 +138,12 @@ impl CurrentViewHistory {
             .find(|(kept, _)| kept == name)
             .map(|&(_, texture)| texture)
     }
+
+    /// What the view's features hold for it, which outlasts a change of
+    /// shape.
+    pub fn state(&self) -> &ViewState {
+        &self.state
+    }
 }
 
 struct ViewEntry {
@@ -95,6 +152,7 @@ struct ViewEntry {
     view_projection: Option<Mat4>,
     previous_view_projection: Option<Mat4>,
     textures: Vec<(String, TextureHandle)>,
+    state: ViewState,
     rendered: bool,
 }
 
@@ -140,6 +198,7 @@ impl ViewHistoryStore {
                 view_projection: None,
                 previous_view_projection: None,
                 textures: Vec::new(),
+                state: ViewState::default(),
                 rendered: false,
             }),
         };
@@ -150,6 +209,7 @@ impl ViewHistoryStore {
             frame_index: entry.frame_index,
             previous_view_projection: entry.previous_view_projection,
             textures: entry.textures.clone(),
+            state: entry.state.clone(),
         }
     }
 
@@ -184,6 +244,16 @@ impl ViewHistoryStore {
     /// Whether the store holds the history of the view `key`.
     pub fn contains(&self, key: &ViewKey) -> bool {
         self.views.contains_key(key)
+    }
+
+    /// What the features of the view `key` hold for it.
+    pub fn state(&self, key: &ViewKey) -> Option<&ViewState> {
+        self.views.get(key).map(|entry| &entry.state)
+    }
+
+    /// Each view the store holds, with what its features hold for it.
+    pub fn states(&self) -> impl Iterator<Item = (&ViewKey, &ViewState)> {
+        self.views.iter().map(|(key, entry)| (key, &entry.state))
     }
 }
 

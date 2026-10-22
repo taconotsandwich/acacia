@@ -269,10 +269,10 @@ fn vs_surface(
     return acacia_surface_vertex(input, instance_index);
 }}
 
-// Scene referred, as the engine's unlit shader writes its color.
+// Display-referred, as the engine's unlit shader writes its color.
 @fragment
 fn fs_surface(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
-    return vec4<f32>(vec3<f32>(0.0, 0.0, 1.0) * acacia_camera.inv_exposure, 1.0);
+    return vec4<f32>(0.0, 0.0, 1.0, 1.0);
 }}
 "#
         ),

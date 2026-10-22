@@ -63,6 +63,10 @@ impl Fixture {
                     "acacia-post",
                     acacia_post::shader_registry::SHARED_VARIANT_SETS,
                 ),
+                (
+                    "acacia-post/post3d",
+                    acacia_post::shader_registry::POST3D_VARIANT_SETS,
+                ),
                 ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
             ],
             &[backend],
@@ -103,7 +107,7 @@ impl Fixture {
                 far: 100.0,
                 _pad_before_vec3: [0.0; 3],
                 _padding: [0.0; 3],
-                inv_exposure: 1.0,
+                pre_exposure: 1.0,
             },
         );
         init.light_buffer.upload_lights(&mut uploads, &buffers, &[]);

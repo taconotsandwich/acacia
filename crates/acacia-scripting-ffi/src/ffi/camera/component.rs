@@ -29,6 +29,12 @@ fn pending_camera_from_ffi(
         viewport_height: ffi.viewport_height,
         exposure_ev100: ffi.exposure_ev100,
         exposure_compensation: ffi.exposure_compensation,
+        exposure_min_ev100: ffi.exposure_min_ev100,
+        exposure_max_ev100: ffi.exposure_max_ev100,
+        exposure_dark_to_light_speed: ffi.exposure_dark_to_light_speed,
+        exposure_light_to_dark_speed: ffi.exposure_light_to_dark_speed,
+        exposure_low_percent: ffi.exposure_low_percent,
+        exposure_high_percent: ffi.exposure_high_percent,
         lens_sensor_height: ffi.lens_sensor_height,
         lens_aperture: ffi.lens_aperture,
         lens_focus_distance: ffi.lens_focus_distance,
@@ -45,6 +51,8 @@ fn pending_camera_from_ffi(
         render_type: ffi.render_type.0,
         exposure_mode: ffi.exposure_mode.0,
         environment_effects: ffi.environment_effects,
+        has_exposure_mode: ffi.has_exposure_mode,
+        exposure_metering: ffi.exposure_metering.0,
         renderer_id: ffi.renderer_id,
     }
 }
@@ -69,6 +77,12 @@ fn ffi_from_pending_camera(
         viewport_height: pending.viewport_height,
         exposure_ev100: pending.exposure_ev100,
         exposure_compensation: pending.exposure_compensation,
+        exposure_min_ev100: pending.exposure_min_ev100,
+        exposure_max_ev100: pending.exposure_max_ev100,
+        exposure_dark_to_light_speed: pending.exposure_dark_to_light_speed,
+        exposure_light_to_dark_speed: pending.exposure_light_to_dark_speed,
+        exposure_low_percent: pending.exposure_low_percent,
+        exposure_high_percent: pending.exposure_high_percent,
         lens_sensor_height: pending.lens_sensor_height,
         lens_aperture: pending.lens_aperture,
         lens_focus_distance: pending.lens_focus_distance,
@@ -85,6 +99,8 @@ fn ffi_from_pending_camera(
         render_type: super::FfiCameraRenderType(pending.render_type),
         exposure_mode: super::FfiExposureMode(pending.exposure_mode),
         environment_effects: pending.environment_effects,
+        has_exposure_mode: pending.has_exposure_mode,
+        exposure_metering: super::FfiExposureMetering(pending.exposure_metering),
         renderer_id: pending.renderer_id,
     }
 }
@@ -203,6 +219,49 @@ pub unsafe extern "C" fn acacia_camera3d_get_main(out: *mut FfiEntity) -> Status
         None => {
             set_last_error("no enabled camera found");
             StatusCode::ComponentNotFound
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Read the EV100 the camera renders at this frame: in its own exposure mode,
+/// else in the project's default one, with the zones it is in blended in, as
+/// rendering resolves it.
+///
+/// # Safety
+///
+/// `out` must point to a valid, writable `f32`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_camera3d_get_exposure_ev100(
+    entity: FfiEntity,
+    out: *mut f32,
+) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    match with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component::<acacia_render3d::Camera3D>(e) {
+            Some(camera) => {
+                let exposure = acacia_render3d::camera3d_exposure(world, e, &camera);
+                unsafe { *out = exposure.ev100 };
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("component has no Camera3D");
+                StatusCode::ComponentNotFound
+            }
         }
     }) {
         Some(status) => status,

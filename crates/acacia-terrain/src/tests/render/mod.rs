@@ -183,6 +183,7 @@ fn frame_uniform_reflects_default_render_settings() {
         &terrain_data,
         &TerrainGpuStorage::new(),
         TerrainRenderSettings::default(),
+        1.0,
     );
     assert_eq!(frame.enable_triplanar, 0);
     assert_eq!(frame.triplanar_threshold, 0.5);
@@ -204,6 +205,7 @@ fn terrain_render_settings_propagate_to_frame_uniform() {
             triplanar_sharpness: 6.0,
             debug_lod_overlay: true,
         },
+        1.0,
     );
     assert_eq!(frame.enable_triplanar, 1);
     assert_eq!(frame.triplanar_threshold, 0.25);

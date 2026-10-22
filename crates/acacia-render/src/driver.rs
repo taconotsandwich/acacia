@@ -9,8 +9,8 @@ mod execute;
 pub(crate) use execute::graph as execute_graph;
 
 use crate::camera::{
-    scene_referred_scale, CameraViewport, CurrentRenderCamera, CurrentRenderCameraOutput,
-    CurrentRenderView, RenderViewSpace,
+    CameraViewport, CurrentRenderCamera, CurrentRenderCameraOutput, CurrentRenderView,
+    RenderViewSpace,
 };
 use crate::camera_source::CameraSourceKind;
 use crate::frame_passes::run_frame_passes;
@@ -243,17 +243,16 @@ impl RenderPipelineFrame<'_> {
         self.graph.set_imported_color_load(
             !output.capture && !viewport_covers_target(viewport, output_width, output_height),
         );
+        // The solid clear colour is display-referred: `hdr` takes it as
+        // authored, whatever the camera's exposure.
         if let Some(color) = output.color_clear {
-            self.graph
-                .set_clear_color(scene_referred_clear(color, output.exposure_multiplier));
+            self.graph.set_clear_color(color);
         } else {
             self.graph.set_color_load();
         }
         // Local attachments belong to this camera even when its final output
         // loads neighboring viewports. Do not load another camera's pooled HDR.
-        self.graph.owned_color_clear = output
-            .color_clear
-            .map(|color| scene_referred_clear(color, output.exposure_multiplier));
+        self.graph.owned_color_clear = output.color_clear;
         self.graph.set_depth_clear(output.clear_depth);
         self.graph
             .import_texture(self.frame_target.output_resource(), output_texture);
@@ -264,7 +263,7 @@ impl RenderPipelineFrame<'_> {
             clears_depth: output.clear_depth,
             draws_sky: output.draws_sky,
             environment_effects: output.environment_effects,
-            exposure_multiplier: output.exposure_multiplier,
+            pre_exposure: output.pre_exposure,
             capture: output.capture,
         });
 
@@ -461,17 +460,6 @@ pub fn viewport_covers_target(
         && viewport.y == 0
         && viewport.width == target_width.max(1)
         && viewport.height == target_height.max(1)
-}
-
-fn scene_referred_clear(
-    mut color: acacia_gpu::api::Color,
-    exposure_multiplier: f32,
-) -> acacia_gpu::api::Color {
-    let scale = f64::from(scene_referred_scale(exposure_multiplier));
-    color.r *= scale;
-    color.g *= scale;
-    color.b *= scale;
-    color
 }
 
 fn resolve_output_target(

@@ -6,9 +6,9 @@ use glam::{Mat4, UVec2};
 
 #[derive(Clone, Copy, encase::ShaderType)]
 pub(crate) struct TonemapParamsGpu {
-    pub(crate) exposure: f32,
     pub(crate) contrast: f32,
-    pub(crate) _padding: Vec2,
+    pub(crate) _padding0: f32,
+    pub(crate) _padding1: Vec2,
 }
 
 impl TonemapParamsGpu {
@@ -125,6 +125,27 @@ impl HiZParamsGpu {
     pub(crate) fn encode(&self) -> [u8; 32] {
         // Preserve the existing 32-byte upload; WGSL consumes the first 24.
         let mut bytes = [0; 32];
+        encase::UniformBuffer::new(bytes.as_mut_slice())
+            .write(self)
+            .expect("fixed uniform buffer matches shader size");
+        bytes
+    }
+}
+
+#[cfg(feature = "post3d")]
+#[derive(Clone, Copy, encase::ShaderType)]
+pub(crate) struct ExposureHistogramParamsGpu {
+    pub(crate) grid: UVec2,
+    pub(crate) min_log2: f32,
+    pub(crate) log2_range: f32,
+    // The `ExposureMetering` index: how much each point counts.
+    pub(crate) metering: u32,
+}
+
+#[cfg(feature = "post3d")]
+impl ExposureHistogramParamsGpu {
+    pub(crate) fn encode(&self) -> [u8; Self::SHADER_SIZE.get() as usize] {
+        let mut bytes = [0; Self::SHADER_SIZE.get() as usize];
         encase::UniformBuffer::new(bytes.as_mut_slice())
             .write(self)
             .expect("fixed uniform buffer matches shader size");

@@ -217,3 +217,22 @@ fn sky_feature_authors_only_validated_quality_settings() {
     content.insert("luminance".into(), acacia_binary::Value::Float(2.0));
     assert!(normalize_feature_settings(descriptor, &content).is_err());
 }
+
+/// Exposure belongs to the camera. The tone mapper has no exposure of its
+/// own, so an authored tonemap feature that still sets one is rejected
+/// instead of silently scaling the image a second time.
+#[test]
+fn tonemap_rejects_an_authored_exposure() {
+    let descriptor =
+        authored_feature_descriptor("AcaciaTonemapFeature").expect("tonemap is in the catalog");
+    let mut source = Table::new();
+    source.insert("exposure".to_string(), Value::Float(1.25));
+
+    let error = normalize_feature_settings(descriptor, &source)
+        .expect_err("exposure is not a tonemap setting");
+
+    assert_eq!(
+        error,
+        "AcaciaTonemapFeature has unknown setting \"exposure\""
+    );
+}

@@ -9,13 +9,13 @@ fn float_bytes(values: &[f32]) -> Vec<u8> {
 fn every_fullscreen_upload_byte_matches_shader_words() {
     for value in [1.25, -0.0, f32::from_bits(0x7fc0_1234)] {
         let tonemap = TonemapParamsGpu {
-            exposure: value,
-            contrast: 2.5,
-            _padding: Vec2::ZERO,
+            contrast: value,
+            _padding0: 0.0,
+            _padding1: Vec2::ZERO,
         };
         assert_eq!(
             tonemap.encode().as_slice(),
-            float_bytes(&[value, 2.5, 0.0, 0.0])
+            float_bytes(&[value, 0.0, 0.0, 0.0])
         );
         let prefilter = BloomPrefilterParamsGpu {
             threshold: value,
@@ -80,7 +80,7 @@ mod shader_tests {
             layout::Layout {
                 name: "TonemapParams",
                 size: TonemapParamsGpu::SHADER_SIZE.get(),
-                fields: ["exposure", "contrast", "_padding"]
+                fields: ["contrast", "_padding0", "_padding1"]
                     .into_iter()
                     .enumerate()
                     .map(|(i, name)| (name, TonemapParamsGpu::METADATA.offset(i)))

@@ -8,6 +8,7 @@
             shutter_time: 1.0 / 125.0,
             iso: 400.0,
             exposure_mode: FfiExposureMode::PHYSICAL,
+            has_exposure_mode: 1,
             ..perspective_camera(1.0, 0)
         }
     }
@@ -41,14 +42,17 @@
         );
         assert_eq!(camera.shutter_time, 1.0 / 125.0);
         assert_eq!(camera.iso, 400.0);
-        assert_eq!(camera.exposure.mode, acacia_render3d::ExposureMode::Physical);
+        assert_eq!(
+            camera.exposure.mode,
+            Some(acacia_render::camera::ExposureMode::Physical)
+        );
         assert_eq!(FfiCamera3D::from(camera), ffi);
 
         clear_world_ptr();
     }
 
     #[test]
-    fn camera_default_carries_the_default_lens_in_fixed_mode() {
+    fn camera_default_carries_the_default_lens_and_the_project_exposure_mode() {
         let ffi = FfiCamera3D::default();
         let lens = acacia_render3d::CameraLens::default();
         assert_eq!(ffi.lens_sensor_height, lens.sensor_height);
@@ -58,6 +62,7 @@
         assert_eq!(ffi.lens_blade_rotation, lens.blade_rotation);
         assert_eq!(ffi.shutter_time, 1.0 / 50.0);
         assert_eq!(ffi.iso, 100.0);
+        assert_eq!(ffi.has_exposure_mode, 0);
         assert_eq!(ffi.exposure_mode, FfiExposureMode::FIXED);
     }
 

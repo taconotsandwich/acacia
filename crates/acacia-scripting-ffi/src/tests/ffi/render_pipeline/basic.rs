@@ -311,7 +311,7 @@ enabled = true
 [[features]]
 id = "acacia::tonemap"
 enabled = true
-settings = { exposure = 1.25, contrast = 0.9 }
+settings = { contrast = 0.9 }
 
 [[features]]
 id = "acacia::composite"

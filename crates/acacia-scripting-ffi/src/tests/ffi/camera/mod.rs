@@ -20,4 +20,5 @@ mod cases {
     include!("projection.rs");
     include!("deferred.rs");
     include!("lens.rs");
+    include!("exposure.rs");
 }

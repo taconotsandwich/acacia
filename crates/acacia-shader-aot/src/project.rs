@@ -9,9 +9,14 @@ use acacia_shader::{
 use sha2::{Digest, Sha256};
 
 pub const PUBLIC_SHADER_IMPORT_PREFIX: &str = "@acacia/";
+pub const CAMERA_SHADER_IMPORT: &str = "@acacia/render/camera.wgsl";
 pub const SURFACE_SHADER_IMPORT: &str = "@acacia/render/surface.wgsl";
 pub const LIGHTING_SHADER_IMPORT: &str = "@acacia/render/lighting.wgsl";
 
+const CAMERA_SHADER_SOURCE: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../shaders/public/render/camera.wgsl"
+));
 const SURFACE_SHADER_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../shaders/public/render/surface.wgsl"
@@ -21,6 +26,7 @@ const LIGHTING_SHADER_SOURCE: &str = include_str!(concat!(
     "/../../shaders/public/render/lighting.wgsl"
 ));
 const PUBLIC_SHADER_IMPORTS: &[(&str, &str)] = &[
+    (CAMERA_SHADER_IMPORT, CAMERA_SHADER_SOURCE),
     (SURFACE_SHADER_IMPORT, SURFACE_SHADER_SOURCE),
     (LIGHTING_SHADER_IMPORT, LIGHTING_SHADER_SOURCE),
 ];

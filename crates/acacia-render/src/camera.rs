@@ -26,6 +26,39 @@ pub enum CameraRenderType {
     Overlay,
 }
 
+/// Where a 3D camera's exposure value comes from. A camera that names none
+/// takes the project's default, which is Fixed unless the project sets one.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum ExposureMode {
+    /// The authored EV100.
+    #[default]
+    Fixed,
+    /// The EV100 that suits the luminance the camera measured in the frames
+    /// before, reached at the camera's adaptation speeds.
+    Automatic,
+    /// The EV100 the lens aperture, the shutter time and the ISO give.
+    Physical,
+}
+
+impl ExposureMode {
+    /// Every mode, in the order a settings file counts them.
+    pub const ALL: [Self; 3] = [Self::Fixed, Self::Automatic, Self::Physical];
+
+    /// The name a node file stores the mode as.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Fixed => "Fixed",
+            Self::Automatic => "Automatic",
+            Self::Physical => "Physical",
+        }
+    }
+
+    /// The mode a node file names `name`.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|mode| mode.name() == name)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CameraViewport {
     pub x: f32,
@@ -442,17 +475,6 @@ pub struct CurrentRenderView {
 
 impl Resource for CurrentRenderView {}
 
-/// Scale that carries a display-referred colour into the scene-referred working
-/// space, so the tone map's exposure multiplier returns it to the authored value.
-/// Multipliers that cannot be inverted leave the colour untouched.
-pub fn scene_referred_scale(exposure_multiplier: f32) -> f32 {
-    if !exposure_multiplier.is_finite() || exposure_multiplier <= 0.0 {
-        1.0
-    } else {
-        exposure_multiplier.recip()
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CurrentRenderCameraOutput {
     pub clear_mode: CameraClearMode,
@@ -460,9 +482,9 @@ pub struct CurrentRenderCameraOutput {
     pub clears_depth: bool,
     pub draws_sky: bool,
     pub environment_effects: crate::camera::EnvironmentEffects,
-    /// Multiplier applied to scene-referred luminance before tone mapping.
-    /// Cameras without photometric exposure use `1.0`.
-    pub exposure_multiplier: f32,
+    /// The exposure scene-referred light was multiplied by before it was
+    /// written to `hdr`. Cameras without photometric exposure use `1.0`.
+    pub pre_exposure: f32,
     pub capture: bool,
 }
 

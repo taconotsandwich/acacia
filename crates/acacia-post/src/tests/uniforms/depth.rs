@@ -108,6 +108,22 @@ fn hiz_preserves_all_32_upload_bytes() {
     assert_eq!(HiZParamsGpu::SHADER_SIZE.get(), 24);
 }
 
+#[test]
+fn every_exposure_histogram_upload_byte_matches_wgsl() {
+    let params = ExposureHistogramParamsGpu {
+        grid: UVec2::new(256, 144),
+        min_log2: -16.0,
+        log2_range: 32.0,
+        metering: 2,
+    };
+    let mut expected = [0; 24];
+    expected[0..4].copy_from_slice(&256u32.to_le_bytes());
+    expected[4..8].copy_from_slice(&144u32.to_le_bytes());
+    layout::put_floats(&mut expected, 8, &[-16.0, 32.0]);
+    expected[16..20].copy_from_slice(&2u32.to_le_bytes());
+    assert_eq!(params.encode(), expected);
+}
+
 #[cfg(feature = "shader-authoring")]
 mod shader_tests {
     use super::*;
@@ -121,6 +137,15 @@ mod shader_tests {
                     .into_iter()
                     .enumerate()
                     .map(|(i, name)| (name, HiZParamsGpu::METADATA.offset(i)))
+                    .collect(),
+            },
+            layout::Layout {
+                name: "HistogramParams",
+                size: ExposureHistogramParamsGpu::SHADER_SIZE.get(),
+                fields: ["grid", "min_log2", "log2_range", "metering"]
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, name)| (name, ExposureHistogramParamsGpu::METADATA.offset(i)))
                     .collect(),
             },
             layout::Layout {
@@ -201,6 +226,7 @@ mod shader_tests {
 
     fn shader() -> String {
         layout::registered_struct("hiz_build", "HiZParams")
+            + &layout::registered_struct("exposure_histogram", "HistogramParams")
             + &layout::registered_struct("ssao_f32", "SsaoParams")
             + &layout::registered_struct("ssr_f32", "SsrParams")
             + &layout::registered_struct("ssao_temporal", "SsaoTemporalParams")

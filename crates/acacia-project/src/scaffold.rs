@@ -245,7 +245,7 @@ fn finalize_sample_project(
     std::fs::create_dir_all(acacia_paths::project_cache_dir(project_dir))?;
     rewrite_manifest_project_name(&project_dir.join("acacia.toml"), name)?;
     rust_project::rewrite_native_plugin_dependency_paths(project_dir, template_dir)?;
-    apply_native_plugin_package_features(project_dir)?;
+    apply_sample_package_defaults(project_dir)?;
 
     if project_has_csharp(project_dir)? {
         write_dotnet_global_json(project_dir)?;
@@ -283,20 +283,41 @@ fn finalize_sample_project(
     Ok(())
 }
 
-/// Apply the dimension features of whatever `acacia.toml` currently enables to
-/// the project's native-plugin crates.
+/// Apply the packages `acacia.toml` currently enables to a new project: the
+/// dimension features of its native-plugin crates and its render pipeline
+/// settings.
 ///
 /// The package-driven path rewrites the enabled list after the sample copy, so
-/// it calls `rust_project::apply_engine_package_features` again with the user's
-/// resolved set; this call carries the sample's own list, which is all a
-/// template scaffold has.
-fn apply_native_plugin_package_features(project_dir: &Path) -> Result<(), ProjectError> {
+/// it applies them again with the user's resolved set; this call carries the
+/// sample's own list, which is all a template scaffold has.
+fn apply_sample_package_defaults(project_dir: &Path) -> Result<(), ProjectError> {
     let manifest = crate::manifest::ProjectManifest::load(project_dir)
         .map_err(|err| ProjectError::Other(err.to_string()))?;
     let resolved_packages = manifest
         .resolve_engine_packages()
         .map_err(|err| ProjectError::Other(err.to_string()))?;
-    rust_project::apply_engine_package_features(project_dir, &resolved_packages)
+    rust_project::apply_engine_package_features(project_dir, &resolved_packages)?;
+    write_render_pipeline_settings(project_dir, &resolved_packages)
+}
+
+/// A new project that draws 3D starts the cameras that set no exposure mode in
+/// automatic exposure. The settings name no renderer, so the plugin-assembled
+/// pipeline stays its default. A project without them, one made before this,
+/// keeps the engine's Fixed default and so its brightness.
+fn write_render_pipeline_settings(
+    project_dir: &Path,
+    packages: &ResolvedEnginePackages,
+) -> Result<(), ProjectError> {
+    if !packages.contains("acacia-rendering3d") {
+        return Ok(());
+    }
+    let settings_dir = project_dir.join("settings/project");
+    std::fs::create_dir_all(&settings_dir)?;
+    std::fs::write(
+        settings_dir.join("render_pipeline.acaciadata"),
+        DEFAULT_RENDER_PIPELINE,
+    )?;
+    Ok(())
 }
 
 fn rewrite_manifest_project_name(manifest_path: &Path, name: &str) -> Result<(), ProjectError> {
@@ -431,6 +452,7 @@ fn create_project_package_driven(
     // After the rewrite, never before it: until now the enabled list is still
     // the sample's, not the set the user asked for.
     rust_project::apply_engine_package_features(project_dir, &resolved_packages)?;
+    write_render_pipeline_settings(project_dir, &resolved_packages)?;
 
     if scaffold_csharp {
         let namespace = csharp_project_namespace(name);

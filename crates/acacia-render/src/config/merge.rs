@@ -13,8 +13,9 @@ use super::{PipelineConfig, RendererContext};
 /// the hdr post-process passes before tonemap; tonemap before the UI passes;
 /// the UI passes before anti_aliasing; anti_aliasing before composite).
 /// `acacia::world_sprites` draws the sprites a 3D camera sees into `hdr` among
-/// its meshes, so it sorts before the post effects; `acacia::render2d`, a
-/// `Camera2D`'s layer, draws on `ldr` after tonemap.
+/// its meshes, so it sorts before the post effects; `acacia::exposure` meters
+/// that `hdr` once every scene pass drew it, before bloom spreads light over
+/// it; `acacia::render2d`, a `Camera2D`'s layer, draws on `ldr` after tonemap.
 /// `acacia::terrain_gbuffer` writes the terrain into the G-buffer the material
 /// pass writes, so it sorts after `acacia::gbuffer` and before every pass that
 /// reads the G-buffer. It is not authorable, so the merge never inserts it; the
@@ -49,6 +50,7 @@ pub(crate) fn canonical_feature_rank(id: &str) -> Option<u32> {
         "acacia::transparent" => 100,
         "acacia::ssr" => 110,
         "acacia::world_sprites" => 120,
+        "acacia::exposure" => 125,
         "acacia::bloom" => 130,
         "acacia::color_grading" => 140,
         "acacia::tonemap" => 150,

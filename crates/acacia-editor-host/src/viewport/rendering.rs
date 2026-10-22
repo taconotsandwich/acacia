@@ -392,9 +392,10 @@ impl ViewportRenderer {
         {
             // 2^compensation / (1.2 * 2^ev100) = 1.
             ExposureSettings {
-                mode: acacia_render3d::ExposureMode::Fixed,
+                mode: Some(acacia_render::camera::ExposureMode::Fixed),
                 ev100: 0.0,
                 compensation: 1.2_f32.log2(),
+                ..ExposureSettings::default()
             }
         } else {
             ExposureSettings::default()

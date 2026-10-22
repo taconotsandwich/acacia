@@ -158,7 +158,7 @@ fn the_first_clearing_camera2d_clears_the_whole_target_and_names_its_renderer() 
             clear_depth: true,
             draws_sky: false,
             environment_effects: acacia_render::camera::EnvironmentEffects::NONE,
-            exposure_multiplier: 1.0,
+            pre_exposure: 1.0,
             target_texture: None,
             view: Some(view),
             renderer: Some(renderer),

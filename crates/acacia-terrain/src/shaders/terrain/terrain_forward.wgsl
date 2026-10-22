@@ -22,5 +22,7 @@ fn fs_forward_main(in: VertexOutput) -> @location(0) vec4<f32> {
     surface.specular_f0 = vec3<f32>(0.04);
     surface.specular_f90 = 1.0;
     let color = pbr_forward_lighting(surface, in.world_position, view.camera_world.xyz);
-    return vec4<f32>(color, surface.base_color.a);
+    // Light (in nits) takes the drawing camera's exposure, as mesh
+    // forward lighting does.
+    return vec4<f32>(color * frame.pre_exposure, surface.base_color.a);
 }

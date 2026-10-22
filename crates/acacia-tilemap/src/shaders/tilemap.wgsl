@@ -47,9 +47,6 @@
 
 struct ViewUniform {
     view_projection: mat4x4<f32>,
-    // Carries the authored colours into the output's scene-referred light,
-    // where its tone map's exposure returns them.
-    color_scale: f32,
 };
 
 struct TilemapInfo {
@@ -235,12 +232,7 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
 #ifdef TARGET_NEEDS_SRGB_ENCODE
     let encoded = linear_to_srgb(sampled.rgb);
 #else
-#ifdef SCENE_REFERRED_TARGET
-    // A scene-referred target holds linear light, which a tone map resolves.
-    let encoded = sampled.rgb * view.color_scale;
-#else
     let encoded = sampled.rgb;
-#endif
 #endif
     // The tilemap pipeline blends premultiplied (`One, OneMinusSrcAlpha`), but
     // the atlas is straight (non-premultiplied) alpha. Premultiply here so a

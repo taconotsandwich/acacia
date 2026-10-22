@@ -10,12 +10,13 @@ use super::*;
 /// `triplanar_sharpness`, `debug_lod_overlay`) come from
 /// [`TerrainRenderSettings`]; everything else (origin, height range,
 /// hole-mask layout, `use_precomputed_normals`) is derived from the
-/// terrain itself.
+/// terrain itself. `pre_exposure` is the drawing camera's.
 pub(super) fn build_frame_uniform(
     terrain: &Terrain3D,
     terrain_data: &TerrainData,
     storage: &TerrainGpuStorage,
     render_settings: TerrainRenderSettings,
+    pre_exposure: f32,
 ) -> TerrainFrameUniform {
     TerrainFrameUniform {
         origin: terrain.world_origin_xz.to_array(),
@@ -52,7 +53,8 @@ pub(super) fn build_frame_uniform(
         // from rendering. The marker keeps startup frames on the
         // central-difference path before the first tile is resident.
         use_precomputed_normals: u32::from(storage.has_any_normal_map()),
-        _frame_pad_2: [0, 0, 0],
+        pre_exposure,
+        _frame_pad_2: [0, 0],
     }
 }
 

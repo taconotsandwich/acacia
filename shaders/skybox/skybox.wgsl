@@ -42,5 +42,6 @@ fn vs_main(@builtin(vertex_index) idx: u32) -> VertexOutput {
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let color = textureSample(skybox_texture, skybox_sampler, environment_sample_direction(in.world_dir, params.rotation_sin, params.rotation_cos));
-    return vec4<f32>(color.rgb * params.intensity * camera.inv_exposure, 1.0);
+    // The cubemap sky is display-referred, written as authored.
+    return vec4<f32>(color.rgb * params.intensity, 1.0);
 }

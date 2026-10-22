@@ -244,7 +244,6 @@ impl RenderFeature for RenderFeature2D {
         } else {
             render2d_target_space(&self.target)
         };
-        let color_scale = output_color_scale(world);
         let job = current_camera2d_job(world);
 
         // A Camera2D job clears every target it draws into. When its viewport
@@ -258,15 +257,15 @@ impl RenderFeature for RenderFeature2D {
                     // The lighting pass clears its actual output and keeps
                     // the background separate from the lit sprite buffers.
                     graph.set_clear_color(camera2d_clear_color(
-                        background, format, SpriteTargetSpace::Linear, color_scale,
+                        background, format, SpriteTargetSpace::Linear,
                     ));
                 } else if graph.clears_color(&self.target) {
                     graph.set_clear_color(camera2d_clear_color(
-                        background, format, space, color_scale,
+                        background, format, space,
                     ));
                 } else {
                     fill = Some(camera2d_clear_color(
-                        background, format, space, color_scale,
+                        background, format, space,
                     ));
                 }
             }
@@ -281,7 +280,6 @@ impl RenderFeature for RenderFeature2D {
                             background,
                             format,
                             space,
-                            color_scale,
                         ));
                     }
                 }

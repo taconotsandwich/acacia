@@ -6,7 +6,7 @@ use acacia_core::AssetId;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::{Entity, GlobalTransform3D, RenderLayers};
 use acacia_gpu::{GpuDevice, TextureStore, TextureUsages};
-use acacia_material::{Material, MaterialStore, PbrMaterial, UnlitMaterial};
+use acacia_material::{Material, MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{
     CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderPipeline, RenderTargetSettings,
@@ -34,6 +34,8 @@ use multisampling::check_same_under_4x;
 mod rendering_path;
 mod target_settings;
 pub(super) mod terrain;
+
+use emissive::glowing_blue;
 
 use super::render2d_frame::{
     loaded, shader_backend, spawn_white_tile, white_atlas, RENDER2D_REGISTRIES, SIZE,
@@ -437,16 +439,6 @@ pub(super) fn world_space_app(
 fn unlit_blue() -> UnlitMaterial {
     UnlitMaterial {
         base_color: [0.0, 0.0, 1.0, 1.0],
-        ..Default::default()
-    }
-}
-
-/// The black PBR glowing blue the deferred path draws the box of
-/// [`world_space_app`] in.
-fn glowing_blue() -> PbrMaterial {
-    PbrMaterial {
-        base_color: [0.0, 0.0, 0.0, 1.0],
-        emissive_color: [0.0, 0.0, 1.0],
         ..Default::default()
     }
 }

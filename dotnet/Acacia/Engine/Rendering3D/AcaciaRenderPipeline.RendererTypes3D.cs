@@ -131,7 +131,7 @@ public sealed class AcaciaRendererAsset3D : AcaciaRendererAsset
         AddDefaultFeature(
             features,
             AcaciaRenderFeatureIdValues.Tonemap,
-            FeatureSettings(("exposure", 1.0f), ("contrast", 1.0f)));
+            FeatureSettings(("contrast", 1.0f)));
         if (includeUi)
         {
             AddDefaultFeature(features, AcaciaRenderFeatureIdValues.UiWorldSpace);

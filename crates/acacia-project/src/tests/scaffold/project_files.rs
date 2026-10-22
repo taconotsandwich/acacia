@@ -66,9 +66,7 @@ fn default_template_copies_only_the_3d_minimal_project() {
     assert!(project_path.join("hooks/pre-commit").exists());
     assert!(project_path.join("assets/worlds/main.acacia").exists());
     assert!(!project_path.join("assets/rendering").exists());
-    assert!(!project_path
-        .join("settings/project/render_pipeline.acaciadata")
-        .exists());
+    assert_starts_in_automatic_exposure(&project_path);
     assert!(acacia_paths::project_cache_dir(&project_path).exists());
     let attributes = std::fs::read_to_string(project_path.join(".gitattributes")).unwrap();
     for rule in [
@@ -404,10 +402,51 @@ fn settings_files_have_type_field() {
 
     // Scaffolds author no renderer: the plugin-assembled default pipeline is
     // the default, and renderer authoring is a deliberate editor act.
-    assert!(!project_path
-        .join("settings/project/render_pipeline.acaciadata")
-        .exists());
+    assert_starts_in_automatic_exposure(&project_path);
     assert!(!project_path.join("assets/rendering").exists());
+}
+
+/// A new 3D project's render pipeline settings start the cameras that set no
+/// exposure mode in automatic exposure, and name no renderer.
+fn assert_starts_in_automatic_exposure(project_path: &Path) {
+    let path = project_path.join("settings/project/render_pipeline.acaciadata");
+    let settings = std::fs::read_to_string(&path)
+        .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    let settings: toml::Table = toml::from_str(&settings).unwrap();
+    assert_eq!(
+        settings.get("type").and_then(toml::Value::as_str),
+        Some("AcaciaRenderPipelineAsset")
+    );
+    assert_eq!(
+        settings
+            .get("default_camera3d_exposure_mode")
+            .and_then(toml::Value::as_integer),
+        Some(1),
+        "the Automatic ordinal"
+    );
+    assert_eq!(settings.len(), 2, "no renderer is authored: {settings:?}");
+}
+
+#[test]
+fn only_projects_that_draw_3d_author_an_exposure_mode() {
+    let dir = tempfile::tempdir().unwrap();
+    let rust_3d = dir.path().join("rust-3d");
+    create_package_project(&rust_3d, "rust-3d", &["acacia-script-rs", "acacia-rendering3d"]);
+    assert_starts_in_automatic_exposure(&rust_3d);
+
+    for (name, packages) in [
+        ("only-2d", &["acacia-rendering2d"][..]),
+        ("only-rust", &["acacia-script-rs"][..]),
+    ] {
+        let project = dir.path().join(name);
+        create_package_project(&project, name, packages);
+        assert!(
+            !project
+                .join("settings/project/render_pipeline.acaciadata")
+                .exists(),
+            "{name}"
+        );
+    }
 }
 
 /// User settings belong to the user, outside the project: a new project

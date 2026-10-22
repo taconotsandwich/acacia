@@ -353,18 +353,17 @@ pub fn active_camera2d_clear_color(
 /// `space`'s light, as the sprites write it there. They write sRGB-encoded
 /// display colours to a non-sRGB target, so the authored colour clears such a
 /// target as it is, and is linearized for an sRGB target, which encodes it on
-/// store. A scene-referred target holds linear light scaled by
-/// `color_scale`, and a linear one linear light. Alpha is passed through
-/// unchanged.
+/// store. A 3D camera's `hdr` and a linear target hold the colour as linear
+/// light, as authored. Alpha is passed through unchanged.
 pub(crate) fn camera2d_clear_color(
     background: [f32; 4],
     format: acacia_gpu::api::TextureFormat,
     space: SpriteTargetSpace,
-    color_scale: f32,
 ) -> acacia_gpu::api::Color {
     let channel = |value: f32| match space {
-        SpriteTargetSpace::SceneReferred => (srgb_to_linear(value) * color_scale) as f64,
-        SpriteTargetSpace::Linear => srgb_to_linear(value) as f64,
+        SpriteTargetSpace::SceneReferred | SpriteTargetSpace::Linear => {
+            srgb_to_linear(value) as f64
+        }
         SpriteTargetSpace::Display if format.is_srgb() => srgb_to_linear(value) as f64,
         SpriteTargetSpace::Display => value as f64,
     };

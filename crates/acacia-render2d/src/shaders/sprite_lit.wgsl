@@ -23,7 +23,6 @@
 
 struct ViewUniform {
     view_projection: mat4x4<f32>,
-    color_scale: f32,
 };
 
 @group(0) @binding(0) var<uniform> view: ViewUniform;
@@ -189,7 +188,7 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
     let rgb = filled;
 #endif
 #ifdef FORWARD_LIGHTING
-    let lit = evaluate_light_2d(rgb, view_normal, in.world_position) * view.color_scale;
+    let lit = evaluate_light_2d(rgb, view_normal, in.world_position);
     return vec4<f32>(lit, sampled.a * tint_linear.a);
 #else
     var out: FragmentOutput;

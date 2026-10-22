@@ -16,10 +16,6 @@ pub const SPRITE_LIT_SHADER_SRC: &str =
 /// rather than a define of the base sprite shader (see
 /// [`SPRITE_LIT_SHADER_SRC`]). Its world-lighting variant includes the shared
 /// 2D light evaluation. Variants cover atlas alpha modes and target encoding.
-/// The base shader's variants for a
-/// scene-referred target, such as a 3D camera's or the `hdr` a 2D post chain
-/// tone maps, register as a set of their own, which only a player with 2D
-/// rendering and either 3D rendering or post effects selects.
 ///
 /// `tests/integration/shader_parse.rs` validates every entry through
 /// `acacia_shader::validate_variant_set`; AOT staging enumerates this
@@ -32,16 +28,8 @@ pub const SPRITE_SHADER_VARIANTS: &[ShaderVariantSet] = &[SPRITE_VARIANT];
 pub const SPRITE_LIT_SHADER_VARIANTS: &[ShaderVariantSet] = &[SPRITE_LIT_VARIANT, SPRITE_WORLD_LIT_VARIANT];
 
 #[cfg(feature = "shader-authoring")]
-pub const SPRITE_SCENE_REFERRED_SHADER_VARIANTS: &[ShaderVariantSet] =
-    &[SPRITE_SCENE_REFERRED_VARIANT];
-
-#[cfg(feature = "shader-authoring")]
-pub const RENDER2D_SHADER_VARIANTS: &[ShaderVariantSet] = &[
-    SPRITE_VARIANT,
-    SPRITE_SCENE_REFERRED_VARIANT,
-    SPRITE_LIT_VARIANT,
-    SPRITE_WORLD_LIT_VARIANT,
-];
+pub const RENDER2D_SHADER_VARIANTS: &[ShaderVariantSet] =
+    &[SPRITE_VARIANT, SPRITE_LIT_VARIANT, SPRITE_WORLD_LIT_VARIANT];
 
 #[cfg(feature = "shader-authoring")]
 pub const SPRITE_VARIANT: ShaderVariantSet = ShaderVariantSet {
@@ -52,18 +40,7 @@ pub const SPRITE_VARIANT: ShaderVariantSet = ShaderVariantSet {
     define_sets: DISPLAY_DEFINE_SETS,
 };
 
-/// The base sprite shader drawing into scene-referred light.
-#[cfg(feature = "shader-authoring")]
-pub const SPRITE_SCENE_REFERRED_VARIANT: ShaderVariantSet = ShaderVariantSet {
-    name: SPRITE_SCENE_REFERRED_SHADER,
-    root_path: "sprite.wgsl",
-    root_source: SPRITE_SHADER_SRC,
-    includes: &[],
-    define_sets: SCENE_REFERRED_DEFINE_SETS,
-};
-
 const SPRITE_SHADER: &str = "sprite";
-const SPRITE_SCENE_REFERRED_SHADER: &str = "sprite_scene_referred";
 
 #[cfg(feature = "shader-authoring")]
 pub const SPRITE_LIT_VARIANT: ShaderVariantSet = ShaderVariantSet {
@@ -88,10 +65,10 @@ pub const SPRITE_WORLD_LIT_VARIANT: ShaderVariantSet = ShaderVariantSet {
     ],
 };
 
-/// Every define set [`sprite_defines`] can produce for a display target.
-/// `PREMULTIPLIED_ALPHA` scales RGB by the tint alpha for premultiplied
-/// atlases, whose blend does not apply the source alpha to color;
-/// `TARGET_NEEDS_SRGB_ENCODE` encodes the output for non-sRGB targets.
+/// Every define set [`sprite_defines`] can produce. `PREMULTIPLIED_ALPHA`
+/// scales RGB by the tint alpha for premultiplied atlases, whose blend does
+/// not apply the source alpha to color; `TARGET_NEEDS_SRGB_ENCODE` encodes
+/// the output for non-sRGB display targets.
 #[cfg(feature = "shader-authoring")]
 const DISPLAY_DEFINE_SETS: &[&[&str]] = &[
     &[],
@@ -104,12 +81,3 @@ const DISPLAY_DEFINE_SETS: &[&[&str]] = &[
 /// linear display light, where only the atlas alpha mode varies.
 #[cfg(feature = "shader-authoring")]
 const LINEAR_DEFINE_SETS: &[&[&str]] = &[&[], &["PREMULTIPLIED_ALPHA"]];
-
-/// Every define set [`sprite_defines`] can produce for a scene-referred
-/// target, where `SCENE_REFERRED_TARGET` writes linear light scaled by the
-/// view's colour scale.
-#[cfg(feature = "shader-authoring")]
-const SCENE_REFERRED_DEFINE_SETS: &[&[&str]] = &[
-    &["SCENE_REFERRED_TARGET"],
-    &["PREMULTIPLIED_ALPHA", "SCENE_REFERRED_TARGET"],
-];

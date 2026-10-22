@@ -352,12 +352,12 @@ pub(super) fn push_draw_command(
     }
 }
 
-/// The view uniforms for `camera`, exposed by the multiplier its render job
-/// resolved for this frame.
+/// The view uniforms for `camera`, at the pre-exposure its render job resolved
+/// for this frame.
 pub(super) fn camera_uniforms(
     camera: &Camera3D,
     transform: &GlobalTransform3D,
-    exposure_multiplier: f32,
+    pre_exposure: f32,
 ) -> CameraUniforms {
     let view = camera.view_matrix(transform);
     let proj = camera.projection_matrix();
@@ -373,6 +373,6 @@ pub(super) fn camera_uniforms(
         far: camera.far(),
         _pad_before_vec3: [0.0; 3],
         _padding: [0.0; 3],
-        inv_exposure: scene_referred_scale(exposure_multiplier),
+        pre_exposure,
     }
 }

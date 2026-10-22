@@ -1,3 +1,5 @@
+use acacia_render::camera::ExposureMode;
+use acacia_render3d::{ExposureMetering, ExposureSettings};
 use acacia_scripting_core::error_buffer::set_last_error;
 #[cfg(test)]
 use acacia_scripting_core::FfiEntity;
@@ -25,6 +27,19 @@ pub struct FfiCamera3D {
     pub viewport_height: f32,
     pub exposure_ev100: f32,
     pub exposure_compensation: f32,
+    /// The darkest EV100 automatic exposure goes to.
+    pub exposure_min_ev100: f32,
+    /// The brightest EV100 automatic exposure goes to.
+    pub exposure_max_ev100: f32,
+    /// How fast automatic exposure follows a scene that gets brighter.
+    pub exposure_dark_to_light_speed: f32,
+    /// How fast automatic exposure follows a scene that gets darker.
+    pub exposure_light_to_dark_speed: f32,
+    /// The share of the darkest points automatic exposure leaves out, in
+    /// percent.
+    pub exposure_low_percent: f32,
+    /// The share of the points automatic exposure averages up to, in percent.
+    pub exposure_high_percent: f32,
     /// Sensor height in millimetres.
     pub lens_sensor_height: f32,
     /// Aperture as an f-number.
@@ -44,8 +59,14 @@ pub struct FfiCamera3D {
     pub projection_type: FfiProjectionType,
     pub clear_mode: FfiCameraClearMode,
     pub render_type: FfiCameraRenderType,
+    /// The camera's own exposure mode, read only while `has_exposure_mode`
+    /// is 1.
     pub exposure_mode: FfiExposureMode,
     pub environment_effects: u8,
+    /// 1 when the camera chooses its exposure mode, 0 when it takes the
+    /// project's default.
+    pub has_exposure_mode: u8,
+    pub exposure_metering: FfiExposureMetering,
     /// The renderer asset's id as big-endian UUID bytes; all zero names none.
     pub renderer_id: [u8; 16],
 }
@@ -89,7 +110,19 @@ pub struct FfiExposureMode(pub u8);
 
 impl FfiExposureMode {
     pub const FIXED: Self = Self(0);
-    pub const PHYSICAL: Self = Self(1);
+    pub const AUTOMATIC: Self = Self(1);
+    pub const PHYSICAL: Self = Self(2);
+}
+
+/// FFI-safe exposure metering enum.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiExposureMetering(pub u8);
+
+impl FfiExposureMetering {
+    pub const AVERAGE: Self = Self(0);
+    pub const CENTER_WEIGHTED: Self = Self(1);
+    pub const SPOT: Self = Self(2);
 }
 
 impl Default for FfiCamera3D {
@@ -105,20 +138,44 @@ fn render_type_to_ffi(render_type: acacia_render::CameraRenderType) -> FfiCamera
     }
 }
 
-fn exposure_mode_to_ffi(mode: acacia_render3d::ExposureMode) -> FfiExposureMode {
+fn exposure_mode_to_ffi(mode: ExposureMode) -> FfiExposureMode {
     match mode {
-        acacia_render3d::ExposureMode::Fixed => FfiExposureMode::FIXED,
-        acacia_render3d::ExposureMode::Physical => FfiExposureMode::PHYSICAL,
+        ExposureMode::Fixed => FfiExposureMode::FIXED,
+        ExposureMode::Automatic => FfiExposureMode::AUTOMATIC,
+        ExposureMode::Physical => FfiExposureMode::PHYSICAL,
     }
 }
 
-fn exposure_mode_from_ffi(
-    mode: FfiExposureMode,
-) -> Result<acacia_render3d::ExposureMode, StatusCode> {
-    match mode {
-        FfiExposureMode::FIXED => Ok(acacia_render3d::ExposureMode::Fixed),
-        FfiExposureMode::PHYSICAL => Ok(acacia_render3d::ExposureMode::Physical),
-        _ => invalid_camera("invalid ExposureMode"),
+fn exposure_mode_from_ffi(ffi: &FfiCamera3D) -> Result<Option<ExposureMode>, StatusCode> {
+    let mode = match ffi.exposure_mode {
+        FfiExposureMode::FIXED => ExposureMode::Fixed,
+        FfiExposureMode::AUTOMATIC => ExposureMode::Automatic,
+        FfiExposureMode::PHYSICAL => ExposureMode::Physical,
+        _ => return invalid_camera("invalid ExposureMode"),
+    };
+    match ffi.has_exposure_mode {
+        0 => Ok(None),
+        1 => Ok(Some(mode)),
+        _ => invalid_camera("camera has_exposure_mode must be 0 or 1"),
+    }
+}
+
+fn exposure_metering_to_ffi(metering: ExposureMetering) -> FfiExposureMetering {
+    match metering {
+        ExposureMetering::Average => FfiExposureMetering::AVERAGE,
+        ExposureMetering::CenterWeighted => FfiExposureMetering::CENTER_WEIGHTED,
+        ExposureMetering::Spot => FfiExposureMetering::SPOT,
+    }
+}
+
+fn exposure_metering_from_ffi(
+    metering: FfiExposureMetering,
+) -> Result<ExposureMetering, StatusCode> {
+    match metering {
+        FfiExposureMetering::AVERAGE => Ok(ExposureMetering::Average),
+        FfiExposureMetering::CENTER_WEIGHTED => Ok(ExposureMetering::CenterWeighted),
+        FfiExposureMetering::SPOT => Ok(ExposureMetering::Spot),
+        _ => invalid_camera("invalid ExposureMetering"),
     }
 }
 
@@ -137,6 +194,20 @@ fn require_finite(value: f32, name: &str) -> Result<f32, StatusCode> {
 fn require_positive(value: f32, name: &str) -> Result<f32, StatusCode> {
     if !value.is_finite() || value <= 0.0 {
         return invalid_camera(&format!("{name} must be finite and greater than zero"));
+    }
+    Ok(value)
+}
+
+fn require_non_negative(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if !value.is_finite() || value < 0.0 {
+        return invalid_camera(&format!("{name} must be finite and not negative"));
+    }
+    Ok(value)
+}
+
+fn require_percent(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if !value.is_finite() || !(0.0..=100.0).contains(&value) {
+        return invalid_camera(&format!("{name} must be finite and in [0, 100]"));
     }
     Ok(value)
 }
@@ -214,6 +285,12 @@ fn ffi_camera_from_parts(
         viewport_height: cam.viewport.height,
         exposure_ev100: cam.exposure.ev100,
         exposure_compensation: cam.exposure.compensation,
+        exposure_min_ev100: cam.exposure.min_ev100,
+        exposure_max_ev100: cam.exposure.max_ev100,
+        exposure_dark_to_light_speed: cam.exposure.dark_to_light_speed,
+        exposure_light_to_dark_speed: cam.exposure.light_to_dark_speed,
+        exposure_low_percent: cam.exposure.low_percent,
+        exposure_high_percent: cam.exposure.high_percent,
         lens_sensor_height: cam.lens.sensor_height,
         lens_aperture: cam.lens.aperture,
         lens_focus_distance: cam.lens.focus_distance,
@@ -228,8 +305,10 @@ fn ffi_camera_from_parts(
         projection_type,
         clear_mode: clear_mode_to_ffi(cam.clear_mode),
         render_type: render_type_to_ffi(cam.render_type),
-        exposure_mode: exposure_mode_to_ffi(cam.exposure.mode),
+        exposure_mode: exposure_mode_to_ffi(cam.exposure.mode.unwrap_or_default()),
         environment_effects: cam.environment_effects.bits(),
+        has_exposure_mode: u8::from(cam.exposure.mode.is_some()),
+        exposure_metering: exposure_metering_to_ffi(cam.exposure.metering),
         renderer_id: *cam.renderer.0.uuid().as_bytes(),
     }
 }
@@ -284,19 +363,37 @@ fn lens_from_ffi(ffi: &FfiCamera3D) -> Result<acacia_render3d::CameraLens, Statu
     })
 }
 
+fn exposure_from_ffi(ffi: &FfiCamera3D) -> Result<ExposureSettings, StatusCode> {
+    Ok(ExposureSettings {
+        mode: exposure_mode_from_ffi(ffi)?,
+        ev100: require_finite(ffi.exposure_ev100, "camera exposure EV100")?,
+        compensation: require_finite(ffi.exposure_compensation, "camera exposure compensation")?,
+        min_ev100: require_finite(ffi.exposure_min_ev100, "camera exposure min EV100")?,
+        max_ev100: require_finite(ffi.exposure_max_ev100, "camera exposure max EV100")?,
+        dark_to_light_speed: require_non_negative(
+            ffi.exposure_dark_to_light_speed,
+            "camera exposure dark-to-light speed",
+        )?,
+        light_to_dark_speed: require_non_negative(
+            ffi.exposure_light_to_dark_speed,
+            "camera exposure light-to-dark speed",
+        )?,
+        metering: exposure_metering_from_ffi(ffi.exposure_metering)?,
+        low_percent: require_percent(ffi.exposure_low_percent, "camera exposure low percent")?,
+        high_percent: require_percent(ffi.exposure_high_percent, "camera exposure high percent")?,
+    })
+}
+
 pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camera3D, StatusCode> {
     let projection_type = projection_type_from_ffi(ffi.projection_type)?;
     let clear_mode = clear_mode_from_ffi(ffi.clear_mode)?;
     let render_type = render_type_from_ffi(ffi.render_type)?;
-    let exposure_mode = exposure_mode_from_ffi(ffi.exposure_mode)?;
     let environment_effects =
         match acacia_render::EnvironmentEffects::from_bits(ffi.environment_effects) {
             Some(effects) => effects,
             None => return invalid_camera("invalid environment effects"),
         };
-    let exposure_ev100 = require_finite(ffi.exposure_ev100, "camera exposure EV100")?;
-    let exposure_compensation =
-        require_finite(ffi.exposure_compensation, "camera exposure compensation")?;
+    let exposure = exposure_from_ffi(&ffi)?;
     let lens = lens_from_ffi(&ffi)?;
     let shutter_time = require_positive(ffi.shutter_time, "camera shutter time")?;
     let iso = require_positive(ffi.iso, "camera ISO")?;
@@ -355,11 +452,7 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
         lens,
         shutter_time,
         iso,
-        exposure: acacia_render3d::ExposureSettings {
-            mode: exposure_mode,
-            ev100: exposure_ev100,
-            compensation: exposure_compensation,
-        },
+        exposure,
         priority: ffi.priority,
         clear_mode,
         environment_effects,
@@ -382,8 +475,8 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
 
 mod component;
 pub use component::{
-    acacia_camera3d_get, acacia_camera3d_get_culling_mask, acacia_camera3d_get_main,
-    acacia_camera3d_set, acacia_camera3d_set_culling_mask,
+    acacia_camera3d_get, acacia_camera3d_get_culling_mask, acacia_camera3d_get_exposure_ev100,
+    acacia_camera3d_get_main, acacia_camera3d_set, acacia_camera3d_set_culling_mask,
 };
 
 mod overlays;

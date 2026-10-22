@@ -1,39 +1,36 @@
 use super::*;
 
 /// Runs in PreRender. Selects the highest-priority enabled camera an
-/// [`ExclusiveCamera3D`] admits and uploads its view/projection matrices to
-/// the GPU uniform buffer.
-pub fn prepare_camera_uniforms(
-    cameras: Query<'_, (Entity, &Camera3D, &GlobalTransform3D), Active>,
-    exclusive: Option<Res<'_, ExclusiveCamera3D>>,
-    buffers: Option<Res<BufferStore>>,
-    uploads: Option<ResMut<FrameUploadBatch>>,
-    camera_buf: Option<ResMut<CameraUniformBuffer>>,
-    time: Option<Res<'_, acacia_app::Time>>,
-) {
-    let (Some(buffers), Some(mut uploads), Some(mut camera_buf)) = (buffers, uploads, camera_buf)
-    else {
-        return;
-    };
-
-    let Some((_, camera, transform)) = cameras
-        .iter()
-        .filter(|(entity, _, _)| ExclusiveCamera3D::admits(exclusive.as_deref(), *entity))
-        .max_by_key(|(_, c, _)| c.priority)
-    else {
-        return;
-    };
-
-    let frame_interval = acacia_render3d::shutter_frame_interval(time.as_deref());
-    camera_buf.queue_upload(
-        &mut uploads,
-        &buffers,
-        &camera_uniforms(
-            camera,
-            transform,
-            camera.exposure_multiplier(frame_interval),
-        ),
+/// [`ExclusiveCamera3D`] admits and uploads its view/projection matrices and
+/// the exposure it resolves to this frame to the GPU uniform buffer.
+pub fn prepare_camera_uniforms(world: &mut acacia_ecs::World) {
+    let exclusive = ExclusiveCamera3D::of(world);
+    let mut chosen: Option<(i32, Entity)> = None;
+    world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), Active, ()>(
+        |(entity, camera, _)| {
+            // The last of the cameras that share the highest priority wins.
+            if ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
+                && chosen.is_none_or(|(priority, _)| camera.priority >= priority)
+            {
+                chosen = Some((camera.priority, entity));
+            }
+        },
     );
+    let Some((_, entity)) = chosen else {
+        return;
+    };
+
+    let uniforms = {
+        let (Some(camera), Some(transform)) = (
+            world.get_component::<Camera3D>(entity),
+            world.get_component::<GlobalTransform3D>(entity),
+        ) else {
+            return;
+        };
+        let pre_exposure = acacia_render3d::camera3d_exposure(world, entity, &camera).pre_exposure;
+        camera_uniforms(&camera, &transform, pre_exposure)
+    };
+    queue_camera_uniforms(world, &uniforms);
 }
 
 /// Runs in PreRender after frustum culling. Iterates visible entities, checks

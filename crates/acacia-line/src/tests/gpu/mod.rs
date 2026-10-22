@@ -45,7 +45,7 @@ fn upload_rebases_indices_and_preserves_draw_order() {
         transparent: vec![command(first, 0.0), command(second, 10.0)],
     };
 
-    let upload = build_gpu_upload(&lists, 1.0);
+    let upload = build_gpu_upload(&lists);
 
     assert_eq!(upload.vertices.len(), 6);
     assert_eq!(upload.indices, vec![0, 1, 2, 3, 4, 5]);
@@ -75,7 +75,7 @@ fn upload_skips_commands_with_invalid_indices() {
         transparent: vec![invalid],
     };
 
-    let upload = build_gpu_upload(&lists, 1.0);
+    let upload = build_gpu_upload(&lists);
 
     assert!(upload.vertices.is_empty());
     assert!(upload.indices.is_empty());
@@ -83,9 +83,8 @@ fn upload_skips_commands_with_invalid_indices() {
 }
 
 #[test]
-fn outdoor_exposure_round_trips_uploaded_vertex_colors() {
+fn uploaded_vertices_keep_their_authored_colors() {
     let authored = [0.05, 0.55, 0.65, 0.75];
-    let exposure_multiplier = 2.5431e-5;
     let mut draw = command(Entity::new(1, 0), 0.0);
     for vertex in &mut draw.vertices {
         vertex.color = authored;
@@ -93,48 +92,13 @@ fn outdoor_exposure_round_trips_uploaded_vertex_colors() {
     let lists = LineDrawLists {
         transparent: vec![draw],
     };
-
-    let upload = build_gpu_upload(&lists, exposure_multiplier);
-
-    for vertex in upload.vertices {
-        for (uploaded, authored) in vertex.color[..3].iter().zip(authored) {
-            assert!((uploaded * exposure_multiplier - authored).abs() <= 1e-6);
-        }
-        assert_eq!(vertex.color[3], authored[3]);
-    }
-}
-
-#[test]
-fn neutral_exposure_leaves_uploaded_vertices_bit_identical() {
-    let lists = LineDrawLists {
-        transparent: vec![command(Entity::new(1, 0), 0.0)],
-    };
     let expected = lists.transparent[0].vertices.clone();
 
-    let upload = build_gpu_upload(&lists, 1.0);
+    let upload = build_gpu_upload(&lists);
 
     let uploaded_bytes: &[u8] = bytemuck::cast_slice(&upload.vertices);
     let expected_bytes: &[u8] = bytemuck::cast_slice(&expected);
     assert_eq!(uploaded_bytes, expected_bytes);
-}
-
-#[test]
-fn unusable_exposure_leaves_uploaded_vertices_unchanged() {
-    let lists = LineDrawLists {
-        transparent: vec![command(Entity::new(1, 0), 0.0)],
-    };
-    let expected = lists.transparent[0].vertices.clone();
-    let expected_bytes: &[u8] = bytemuck::cast_slice(&expected);
-
-    for exposure_multiplier in [0.0, -0.25, f32::NAN] {
-        let upload = build_gpu_upload(&lists, exposure_multiplier);
-        let uploaded_bytes: &[u8] = bytemuck::cast_slice(&upload.vertices);
-
-        assert_eq!(
-            uploaded_bytes, expected_bytes,
-            "multiplier {exposure_multiplier:?} should leave vertices unchanged"
-        );
-    }
 }
 
 #[test]

@@ -36,8 +36,6 @@ pub fn compile_tilemap_shader(
 ) -> Result<ShaderModule, ShaderError> {
     let name = if target.lit {
         TILEMAP_LIT_SHADER
-    } else if target.space == SpriteTargetSpace::SceneReferred {
-        TILEMAP_SCENE_REFERRED_SHADER
     } else {
         TILEMAP_SHADER
     };
@@ -205,7 +203,6 @@ pub fn create_tilemap_pipeline(
 }
 
 pub(crate) const TILEMAP_SHADER: &str = "tilemap";
-pub(crate) const TILEMAP_SCENE_REFERRED_SHADER: &str = "tilemap_scene_referred";
 pub(crate) const TILEMAP_LIT_SHADER: &str = "tilemap_lit";
 
 fn target_defines(target: RenderPassTarget2D) -> BTreeSet<String> {
@@ -213,8 +210,7 @@ fn target_defines(target: RenderPassTarget2D) -> BTreeSet<String> {
     // normals it lights them with.
     let define = match target.space {
         _ if target.lit => Some("LIT_TARGET"),
-        SpriteTargetSpace::SceneReferred => Some("SCENE_REFERRED_TARGET"),
-        SpriteTargetSpace::Linear => None,
+        SpriteTargetSpace::SceneReferred | SpriteTargetSpace::Linear => None,
         SpriteTargetSpace::Display if target.color_format.is_srgb() => None,
         SpriteTargetSpace::Display => Some("TARGET_NEEDS_SRGB_ENCODE"),
     };

@@ -72,8 +72,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             discard;
         }
     }
-    // Convert display-referred output into the scene-referred HDR working space.
-    return vec4<f32>(color.rgb * camera.inv_exposure, color.a);
+    // Unlit colour is display-referred, written as authored.
+    return color;
 }
 #else
 @group(3) @binding(0) var<uniform> material: MaterialUniforms;
@@ -93,7 +93,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             discard;
         }
     }
-    // Convert display-referred output into the scene-referred HDR working space.
-    return vec4<f32>(color.rgb * camera.inv_exposure, color.a);
+    // Unlit colour is display-referred, written as authored.
+    return color;
 }
 #endif

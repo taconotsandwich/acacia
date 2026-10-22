@@ -1,5 +1,6 @@
 // pbr/lighting.wgsl - Deferred lighting pass with Cook-Torrance BRDF
 #import "../common/math.wgsl"
+#import "../public/render/camera.wgsl"
 #import "brdf.wgsl"
 #import "../fullscreen.wgsl"
 
@@ -11,22 +12,11 @@
 @group(0) @binding(4) var gbuffer_sampler: sampler;
 @group(0) @binding(9) var scene_depth: texture_2d<f32>;
 
-// Camera uniforms - group 1 (re-declared here to use group 1 instead of
-// the shared uniforms.wgsl group 0, since gbuffer occupies group 0)
-struct CameraUniforms {
-    view:            mat4x4<f32>,
-    proj:            mat4x4<f32>,
-    view_proj:       mat4x4<f32>,
-    inv_view_proj:   mat4x4<f32>,
-    camera_position: vec3<f32>,
-    near:            f32,
-    far:             f32,
-    _padding:        vec3<f32>,
-    inv_exposure:    f32,
-};
-
+// Camera uniforms - group 1, because the G-buffer occupies group 0. The
+// block is the shared declaration; only the binding differs from
+// common/uniforms.wgsl.
 @group(1) @binding(0)
-var<uniform> camera: CameraUniforms;
+var<uniform> camera: AcaciaCameraUniforms;
 
 // Lights share group 1 with the camera, at binding 1.
 struct GpuLight3D {
@@ -253,14 +243,15 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     ambient = ambient * ao;
 #endif
 
-    // Direct light is luminance, while probe irradiance must remain exposure-sensitive
-    // until environments declare a unit; only authored emissive is display-referred.
-    var color = ambient + lo + emissive * camera.inv_exposure;
+    // `hdr` holds cd/m² × pre_exposure: direct and probe light take the
+    // camera's exposure here, while the G-buffer already holds emissive in
+    // nits × pre_exposure.
+    var color = (ambient + lo) * camera.pre_exposure + emissive;
 
 #ifdef HAS_VOLUMETRICS
     let vol = textureSample(volumetric_texture, volumetric_sampler, in.uv);
     // Inscattered light is additive, transmittance is multiplicative
-    color = color * (1.0 - vol.a) + vol.rgb;
+    color = color * (1.0 - vol.a) + vol.rgb * camera.pre_exposure;
 #endif
 
     return vec4<f32>(color, 1.0);

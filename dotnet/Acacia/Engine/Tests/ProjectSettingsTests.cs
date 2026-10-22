@@ -178,6 +178,8 @@ public partial class ProjectSettingsTests
         Assert.Equal(1, s.sample_count);
         Assert.Equal(1, s.SampleCount);
         Assert.Equal(AcaciaMsaaSampleCount.One, s.MsaaSampleCount);
+        Assert.Equal(ExposureMode.Fixed, s.default_camera3d_exposure_mode);
+        Assert.Equal(ExposureMode.Fixed, s.DefaultCamera3DExposureMode);
 
         var renderer3DId = AssetId.New();
         s.DefaultCameraRenderer3D = AssetRef<AcaciaRendererAsset3D>.From(renderer3DId);
@@ -207,6 +209,7 @@ public partial class ProjectSettingsTests
             LdrFormat = AcaciaLdrRenderTargetFormat.Bgra8UnormSrgb,
             DepthFormat = AcaciaDepthRenderTargetFormat.Depth24PlusStencil8,
             MsaaSampleCount = AcaciaMsaaSampleCount.Four,
+            DefaultCamera3DExposureMode = ExposureMode.Automatic,
         };
 
         Assert.Equal(0.5f, s.render_scale, 5);
@@ -214,6 +217,21 @@ public partial class ProjectSettingsTests
         Assert.Equal(AcaciaLdrRenderTargetFormat.Bgra8UnormSrgb, s.ldr_format);
         Assert.Equal(AcaciaDepthRenderTargetFormat.Depth24PlusStencil8, s.depth_format);
         Assert.Equal(4, s.sample_count);
+        Assert.Equal(ExposureMode.Automatic, s.default_camera3d_exposure_mode);
+    }
+
+    [Fact]
+    public void AcaciaRenderPipelineAsset_ReadsTheProjectExposureModeOrdinal()
+    {
+        DataBridge.ClearCache();
+        LoadDataAsset(
+            "settings://render_pipeline",
+            "type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_exposure_mode = 1");
+
+        var settings = ProjectSettings.Get<AcaciaRenderPipelineAsset>();
+
+        Assert.Equal(ExposureMode.Automatic, settings.DefaultCamera3DExposureMode);
+        Assert.True(settings.DefaultCameraRenderer3D.IsEmpty);
     }
 
     [Fact]
@@ -300,7 +318,7 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaShadowFeature\"\norder = 1\natlas_size = 2048\ncascade_count = 2");
         LoadDataAsset(
             tonemapId.ToString(),
-            "type = \"AcaciaTonemapFeature\"\nenabled = false\norder = 2\nexposure = 1.25\ncontrast = 0.9");
+            "type = \"AcaciaTonemapFeature\"\nenabled = false\norder = 2\ncontrast = 0.9");
         var s = new AcaciaRendererAsset3D
         {
             feature_assets = new[] { tonemapId.ToString(), shadowId.ToString() },
@@ -316,7 +334,6 @@ public partial class ProjectSettingsTests
         Assert.Equal(2048L, shadow["atlas_size"]);
         Assert.Equal(2L, shadow["cascade_count"]);
         Assert.Equal(100.0, Assert.IsType<double>(shadow["max_distance"]), 5);
-        Assert.Equal(1.25, Assert.IsType<double>(tonemap["exposure"]), 5);
         Assert.Equal(0.9, Assert.IsType<double>(tonemap["contrast"]), 5);
         Assert.Equal(false, TestDataPayload.Feature(config, "acacia::tonemap")["enabled"]);
     }
@@ -332,7 +349,7 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaShadowFeature\"\natlas_size = 4096\ncascade_count = 3\nmax_distance = 250.0\ndepth_bias = 0.01\nslope_bias = 0.02\nnormal_bias = 0.03\nfilter_radius = 2\ncascade_split_lambda = 0.75\nquality = 2");
         LoadDataAsset(
             tonemapId.ToString(),
-            "type = \"AcaciaTonemapFeature\"\nexposure = 1.5\ncontrast = 1.2\norder = 1");
+            "type = \"AcaciaTonemapFeature\"\ncontrast = 1.2\norder = 1");
         var s = new AcaciaRendererAsset3D
         {
             feature_assets = new[] { shadowId.ToString(), tonemapId.ToString() },
@@ -349,8 +366,41 @@ public partial class ProjectSettingsTests
         Assert.Equal(3L, shadow["cascade_count"]);
         Assert.Equal(250.0, Assert.IsType<double>(shadow["max_distance"]), 5);
         Assert.Equal(0.01, Assert.IsType<double>(shadow["depth_bias"]), 5);
-        Assert.Equal(1.5, Assert.IsType<double>(tonemap["exposure"]), 5);
         Assert.Equal(1.2, Assert.IsType<double>(tonemap["contrast"]), 5);
+    }
+
+    [Fact]
+    public void AcaciaTonemapFeature_PipelineSettingsCarryNoExposure()
+    {
+        DataBridge.ClearCache();
+        var tonemapId = AssetId.New();
+        LoadDataAsset(
+            tonemapId.ToString(),
+            "type = \"AcaciaTonemapFeature\"\ncontrast = 0.9");
+        var s = new AcaciaRendererAsset3D
+        {
+            feature_assets = new[] { tonemapId.ToString() },
+        };
+
+        var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());
+        var tonemap = TestDataPayload.Table(
+            TestDataPayload.Feature(config, "acacia::tonemap"),
+            "settings");
+
+        Assert.Equal(new[] { "contrast" }, tonemap.Keys.Order(StringComparer.Ordinal).ToArray());
+
+        foreach (byte[] payload in new[]
+        {
+            AcaciaRendererAsset3D.CreateForwardDefaultConfigPayload(),
+            AcaciaRendererAsset3D.CreateForwardPlusDefaultConfigPayload(),
+            AcaciaRendererAsset3D.CreateDeferredDefaultConfigPayload(),
+        })
+        {
+            var defaults = TestDataPayload.Table(
+                TestDataPayload.Feature(TestDataPayload.DecodeTable(payload), "acacia::tonemap"),
+                "settings");
+            Assert.Equal(new[] { "contrast" }, defaults.Keys.Order(StringComparer.Ordinal).ToArray());
+        }
     }
 
     [Fact]

@@ -17,7 +17,7 @@ enabled = true
 [[features]]
 id = "acacia::tonemap"
 enabled = true
-settings = { exposure = 1.5, contrast = 1.2 }
+settings = { contrast = 1.2 }
 "#;
 
     let status =

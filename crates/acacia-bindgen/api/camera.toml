@@ -28,7 +28,15 @@ kind = "enum"
 repr = "u8"
 generate_ffi = true
 public = true
-variants = ["Fixed", "Physical"]
+variants = ["Fixed", "Automatic", "Physical"]
+
+[[types]]
+name = "ExposureMetering"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Average", "CenterWeighted", "Spot"]
 
 [[types]]
 name = "Camera3D"
@@ -51,6 +59,12 @@ fields = [
     { name = "viewport_height", type = "f32" },
     { name = "exposure_ev100", type = "f32" },
     { name = "exposure_compensation", type = "f32" },
+    { name = "exposure_min_ev100", type = "f32" },
+    { name = "exposure_max_ev100", type = "f32" },
+    { name = "exposure_dark_to_light_speed", type = "f32" },
+    { name = "exposure_light_to_dark_speed", type = "f32" },
+    { name = "exposure_low_percent", type = "f32" },
+    { name = "exposure_high_percent", type = "f32" },
     { name = "lens_sensor_height", type = "f32" },
     { name = "lens_aperture", type = "f32" },
     { name = "lens_focus_distance", type = "f32" },
@@ -67,6 +81,8 @@ fields = [
     { name = "render_type", type = "CameraRenderType" },
     { name = "exposure_mode", type = "ExposureMode" },
     { name = "environment_effects", type = "u8" },
+    { name = "has_exposure_mode", type = "u8" },
+    { name = "exposure_metering", type = "ExposureMetering" },
     { name = "renderer_id", type = "[u8; 16]" },
 ]
 
@@ -177,6 +193,15 @@ params = [
     { name = "out_direction", type = "*mut Vec3" },
 ]
 doc = "Build a world-space picking ray through a screen point: origin on the near plane, normalized direction into the world."
+
+[[functions]]
+name = "acacia_camera3d_get_exposure_ev100"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut f32" },
+]
+doc = "Read the EV100 the camera renders at this frame, in its own exposure mode or the project's default one, with the zones it is in blended in."
 
 [[functions]]
 name = "acacia_camera3d_get_culling_mask"

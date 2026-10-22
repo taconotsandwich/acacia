@@ -32,6 +32,7 @@ acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-3d"] }
 acacia-render = { path = "../acacia-render", features = ["dimension-3d"] }
 acacia-shader = { path = "../acacia-shader" }
+acacia-zone = { path = "../acacia-zone", default-features = false, features = ["dimension-3d"] }
 glam.workspace = true
 bytemuck.workspace = true
 serde.workspace = true

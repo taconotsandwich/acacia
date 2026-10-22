@@ -14,7 +14,7 @@ fn uniforms_carry_texture_flags() {
 fn shader_preprocesses_successfully() {
     let source = StylizedMaterial::shader_source();
     assert!(source.contains("fs_main"));
-    assert!(source.contains("struct CameraUniforms"));
+    assert!(source.contains("struct AcaciaCameraUniforms"));
 }
 
 #[test]

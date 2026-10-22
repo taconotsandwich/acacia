@@ -2,41 +2,31 @@
 
 use acacia_ecs::World;
 use acacia_gpu::{BufferUsages, StreamedBuffer};
-use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings};
 
 use crate::fullscreen::FullscreenPipelineRes;
 use crate::uniforms::TonemapParamsGpu;
 
-/// Settings for fullscreen tone mapping.
+/// Settings for fullscreen tone mapping. Exposure is not one of them: the
+/// camera that renders the image applies it before light reaches `hdr`, and
+/// the tone map reads `hdr` as it is.
 #[derive(Debug, Clone)]
 pub struct TonemapConfig {
-    pub exposure: f32,
     pub contrast: f32,
 }
 
 impl Default for TonemapConfig {
     fn default() -> Self {
-        Self {
-            exposure: 1.0,
-            contrast: 1.0,
-        }
+        Self { contrast: 1.0 }
     }
 }
 
-fn camera_exposure_multiplier(world: &World) -> f32 {
-    world
-        .get_resource::<CurrentRenderCameraOutput>()
-        .map(|output| output.exposure_multiplier)
-        .unwrap_or(1.0)
-}
-
-fn tonemap_params(world: &World, exposure: f32, contrast: f32) -> TonemapParamsGpu {
+fn tonemap_params(contrast: f32) -> TonemapParamsGpu {
     TonemapParamsGpu {
-        exposure: exposure * camera_exposure_multiplier(world),
         contrast,
-        _padding: glam::Vec2::ZERO,
+        _padding0: 0.0,
+        _padding1: glam::Vec2::ZERO,
     }
 }
 
@@ -91,7 +81,6 @@ impl RenderFeature for TonemapFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let exposure = self.config.exposure;
         let contrast = self.config.contrast;
         let ldr_format = world
             .get_resource::<RenderTargetSettings>()
@@ -129,7 +118,7 @@ impl RenderFeature for TonemapFeature {
                     return;
                 };
 
-                let params = tonemap_params(world, exposure, contrast).encode();
+                let params = tonemap_params(contrast).encode();
                 let Ok(params_buffer) = params_stream.write(res.gpu, &params, |buffer, bytes| {
                     ctx.write_buffer(buffer, 0, bytes);
                 }) else {
