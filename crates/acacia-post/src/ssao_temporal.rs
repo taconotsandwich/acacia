@@ -236,9 +236,10 @@ impl Reprojection {
 ///
 /// This is the exact Rust mirror of the reprojection in
 /// `shaders/post/ssao_temporal.wgsl`: project to clip space, perspective
-/// divide, then map NDC `[-1, 1]` to UV `[0, 1]` with no Y flip (matching the
-/// `uv * 2 - 1` unprojection convention shared with `ssao.wgsl`). Used by the
-/// CPU property test to validate the math against analytic expectations.
+/// divide, then map NDC `[-1, 1]` to UV `[0, 1]` with `ndc_to_uv` of
+/// `shaders/common/screen_uv.wgsl`, whose UV y runs down where NDC y runs up.
+/// Used by the CPU property test to validate the math against analytic
+/// expectations.
 pub fn reproject_to_prev_uv(world_pos: Vec3, prev_view_proj: Mat4) -> Reprojection {
     let clip = prev_view_proj * world_pos.extend(1.0);
     if clip.w <= 0.0 {
@@ -249,7 +250,7 @@ pub fn reproject_to_prev_uv(world_pos: Vec3, prev_view_proj: Mat4) -> Reprojecti
         };
     }
     let ndc = clip.truncate() / clip.w;
-    let prev_uv = ndc.truncate() * 0.5 + Vec2::splat(0.5);
+    let prev_uv = Vec2::new(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
     let offscreen = prev_uv.x < 0.0 || prev_uv.x > 1.0 || prev_uv.y < 0.0 || prev_uv.y > 1.0;
     Reprojection {
         prev_uv,
@@ -259,11 +260,12 @@ pub fn reproject_to_prev_uv(world_pos: Vec3, prev_view_proj: Mat4) -> Reprojecti
 }
 
 /// Unproject a UV + NDC depth back to world space using an inverse
-/// view-projection. Rust mirror of `unproject` in the temporal shader; shared
-/// convention with [`reproject_to_prev_uv`] so the two compose to the identity
-/// on static cameras.
+/// view-projection. Rust mirror of `unproject` in the temporal shader, mapping
+/// UV to NDC with `uv_to_ndc` of `shaders/common/screen_uv.wgsl`, the inverse
+/// of [`reproject_to_prev_uv`]'s mapping, so the two compose to the identity on
+/// static cameras.
 pub fn unproject_to_world(inv_view_proj: Mat4, uv: Vec2, depth: f32) -> Vec3 {
-    let ndc = glam::Vec4::new(uv.x * 2.0 - 1.0, uv.y * 2.0 - 1.0, depth, 1.0);
+    let ndc = glam::Vec4::new(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
     let world = inv_view_proj * ndc;
     world.truncate() / world.w
 }

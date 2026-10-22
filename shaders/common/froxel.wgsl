@@ -1,4 +1,5 @@
 // common/froxel.wgsl - Frustum-aligned voxel (froxel) coordinate math
+#import "screen_uv.wgsl"
 
 struct FroxelParams {
     grid_size: vec3<u32>,  // x, y, z grid dimensions
@@ -18,7 +19,7 @@ fn froxel_to_world(froxel: vec3<u32>, params: FroxelParams) -> vec3<f32> {
     let linear_depth = params.near * pow(params.far / params.near, depth_slice);
 
     // Reconstruct view-space position
-    let ndc_xy = uv * 2.0 - 1.0;
+    let ndc_xy = uv_to_ndc(uv);
     let view_pos = params.inv_proj * vec4<f32>(ndc_xy, 0.5, 1.0);
     let view_dir = normalize(view_pos.xyz / view_pos.w);
     let view_point = view_dir * linear_depth / (-view_dir.z);

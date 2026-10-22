@@ -123,7 +123,7 @@ pub const PBR_DEFERRED_LIGHTING: ShaderVariantSet = ShaderVariantSet {
     includes: &[
         include_pair!("shaders/common/constants.wgsl"),
         include_pair!("shaders/common/math.wgsl"),
-        include_pair!("shaders/public/render/camera.wgsl"),
+        include_pair!("shaders/common/screen_uv.wgsl"),
         include_pair!("shaders/pbr/brdf.wgsl"),
         include_pair!("shaders/pbr/lighting_shadows.wgsl"),
         include_pair!("shaders/pbr/shading/surface.wgsl"),
@@ -238,7 +238,7 @@ pub const DECAL: ShaderVariantSet = ShaderVariantSet {
     root_source: embedded!("shaders/decal/decal.wgsl"),
     includes: &[
         include_pair!("shaders/common/uniforms.wgsl"),
-        include_pair!("shaders/public/render/camera.wgsl"),
+        include_pair!("shaders/common/screen_uv.wgsl"),
     ],
     define_sets: &[&[]],
 };

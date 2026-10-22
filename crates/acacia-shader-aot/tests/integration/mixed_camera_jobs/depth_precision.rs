@@ -2,7 +2,16 @@ use super::*;
 use acacia_light3d::PointLight3D;
 use acacia_material::PbrMaterial;
 
-fn point_lit_box(gpu: &GpuDevice, path: i64, samples: u32) -> [u8; 4] {
+/// The grey box of [`world_space_app`], lit by a point light 4 units in front
+/// of its middle and drawn through `path` at `samples` samples per pixel by
+/// its camera moved to `camera_y`. Returns the pixel at `x` on `row`.
+fn point_lit_box(
+    gpu: &GpuDevice,
+    path: i64,
+    samples: u32,
+    camera_y: f32,
+    (x, row): (u32, u32),
+) -> [u8; 4] {
     let material = PbrMaterial {
         base_color: [0.4, 0.4, 0.4, 1.0],
         metallic: 0.0,
@@ -15,6 +24,11 @@ fn point_lit_box(gpu: &GpuDevice, path: i64, samples: u32) -> [u8; 4] {
         .unwrap()
         .exposure
         .ev100 = 0.0;
+    app.world
+        .get_component_mut::<GlobalTransform3D>(camera)
+        .unwrap()
+        .position
+        .y = camera_y;
     acacia_render::config::apply_authored_pipeline(
         &mut app.world,
         &acacia_render::config::PipelineConfig {
@@ -41,7 +55,32 @@ fn point_lit_box(gpu: &GpuDevice, path: i64, samples: u32) -> [u8; 4] {
             ..Default::default()
         },
     );
-    pixel(&render(&mut app, &target, gpu), 24)
+    let pixels = render(&mut app, &target, gpu);
+    let start = ((row * SIZE + x) * 4) as usize;
+    pixels[start..start + 4].try_into().unwrap()
+}
+
+/// Check that the deferred path lights the box at `(x, row)` the way the
+/// forward path does, seen from `camera_y`.
+fn check_deferred_matches_forward(gpu: &GpuDevice, camera_y: f32, at: (u32, u32)) {
+    for samples in [1, 4] {
+        let forward = point_lit_box(gpu, 0, samples, camera_y, at);
+        let deferred = point_lit_box(gpu, 2, samples, camera_y, at);
+        assert!(
+            forward[0] > 50
+                && forward[0].abs_diff(forward[1]) <= 1
+                && forward[1].abs_diff(forward[2]) <= 1
+                && forward[3] == 255,
+            "want a lit grey box in the reference image at {at:?}, got {forward:?}"
+        );
+        assert!(
+            deferred
+                .iter()
+                .zip(forward)
+                .all(|(got, want)| got.abs_diff(want) <= 3),
+            "{samples} samples at {at:?}: got {deferred:?}, want the nearby point light in the forward image {forward:?}"
+        );
+    }
 }
 
 #[test]
@@ -49,17 +88,18 @@ fn deferred_lighting_keeps_the_depth_precision_a_nearby_point_light_needs() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    for samples in [1, 4] {
-        let forward = point_lit_box(&gpu, 0, samples);
-        let deferred = point_lit_box(&gpu, 2, samples);
-        assert!(
-            forward[0] > 50
-                && forward[0].abs_diff(forward[1]) <= 1
-                && forward[1].abs_diff(forward[2]) <= 1
-                && forward[3] == 255,
-            "want a lit grey box in the reference image, got {forward:?}"
-        );
-        assert!(deferred.iter().zip(forward).all(|(got, want)| got.abs_diff(want) <= 3),
-            "{samples} samples: got {deferred:?}, want the nearby point light in the forward image {forward:?}");
-    }
+    check_deferred_matches_forward(&gpu, 0.0, (24, 32));
+}
+
+#[test]
+fn deferred_lighting_finds_a_point_light_where_forward_does_above_the_view_centre() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    // Lowering the camera 24 units lifts the lit middle of the box about 13
+    // rows above the view centre, the box face standing a little under two
+    // world units to a pixel. Rebuilt upside down, row 19 would stand some 46
+    // units below the light, beyond its range, so it is lit only when the
+    // deferred pass rebuilds its position the right way up.
+    check_deferred_matches_forward(&gpu, -24.0, (24, 19));
 }

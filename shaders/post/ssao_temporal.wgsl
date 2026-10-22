@@ -16,6 +16,8 @@
 //   output_tex    (binding 4) - resolved AO, half-res (storage)
 //   params        (binding 5) - reprojection uniforms
 
+#import "../common/screen_uv.wgsl"
+
 const EPSILON: f32 = 1e-6;
 
 struct SsaoTemporalParams {
@@ -49,11 +51,12 @@ struct SsaoTemporalParams {
 @group(0) @binding(5) var<uniform> params: SsaoTemporalParams;
 
 /// Unproject a UV + NDC depth into world space using the supplied inverse
-/// view-projection matrix. UV is mapped to NDC as `uv * 2 - 1` on both axes
-/// (no Y flip), matching `reconstruct_view_pos` in ssao.wgsl so the forward
-/// and backward transforms are self-consistent.
+/// view-projection matrix. `uv_to_ndc` here and `ndc_to_uv` in the
+/// reprojection are the mapping `reconstruct_view_pos` in ssao.wgsl and
+/// the shared Rust temporal math (`reproject_to_prev_uv` /
+/// `unproject_to_world`) use too.
 fn unproject(inv_vp: mat4x4<f32>, uv: vec2<f32>, depth: f32) -> vec3<f32> {
-    let ndc = vec4<f32>(uv * 2.0 - 1.0, depth, 1.0);
+    let ndc = vec4<f32>(uv_to_ndc(uv), depth, 1.0);
     let world = inv_vp * ndc;
     return world.xyz / world.w;
 }
@@ -91,7 +94,7 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
         return;
     }
     let prev_ndc = prev_clip.xyz / prev_clip.w;
-    let prev_uv = prev_ndc.xy * 0.5 + 0.5;
+    let prev_uv = ndc_to_uv(prev_ndc.xy);
 
     // Off-screen reprojection: no valid history, reject.
     if prev_uv.x < 0.0 || prev_uv.x > 1.0 || prev_uv.y < 0.0 || prev_uv.y > 1.0 {

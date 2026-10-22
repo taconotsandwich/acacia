@@ -8,14 +8,16 @@
 //! Four composition mechanisms exist in this crate and each is captured:
 //!
 //! * **Plain static modules** — fed verbatim (`anti_aliasing.rs`,
-//!   `color_grading.rs`, `depth_copy.rs`, `exposure/gpu.rs`, `hiz.rs`, the
-//!   composite blit of `fullscreen.rs`, the temporal/blur/copy kernels of
-//!   `ssao.rs`/`ssao/resources.rs`, `ssr.rs`/`ssr/resources.rs`/
-//!   `ssr/build.rs`, and the volumetric cluster-params prepass).
+//!   `color_grading.rs`, `depth_copy.rs`, `hiz.rs`, the composite blit of
+//!   `fullscreen.rs`, the blur/copy kernels of `ssao.rs`/
+//!   `ssao/resources.rs`, `ssr.rs`/`ssr/resources.rs`/`ssr/build.rs`, and the
+//!   volumetric cluster-params prepass).
 //! * **`#import`/`#ifdef` roots** — `volumetric/resources.rs` inlines
 //!   `constants.wgsl`/`froxel.wgsl` into the scatter and integrate kernels and
 //!   resolves the `CLUSTERED_LIGHTS` guard; declared with includes plus both
-//!   define sets.
+//!   define sets. Every kernel that maps between screen UV and NDC (SSAO,
+//!   SSR, both temporal resolves and, through `froxel.wgsl`, the volumetric
+//!   kernels) imports `screen_uv.wgsl`.
 //! * **Precision preludes (Rust-side string substitution)** — the SSAO, SSR,
 //!   and bloom HDR kernels are single-sourced over the `hf` half-type alias
 //!   and prefixed at pipeline-build time with `precision::F16_PRELUDE` or
@@ -76,6 +78,8 @@ const COMPOSITE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/com
 const COMMON_CONSTANTS: &str =
     include_str!(concat!(env!("OUT_DIR"), "/shaders/common/constants.wgsl"));
 const COMMON_FROXEL: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/froxel.wgsl"));
+const COMMON_SCREEN_UV: &str =
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/common/screen_uv.wgsl"));
 
 // The two precision preludes, literal copies of `precision::F16_PRELUDE` /
 // `precision::F32_PRELUDE` (pinned by test). One entry per produced form of
@@ -179,7 +183,7 @@ const SSAO_TEMPORAL_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ssao_temporal",
     root_path: "shaders/post/ssao_temporal.wgsl",
     root_source: SSAO_TEMPORAL,
-    includes: &[],
+    includes: &[("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV)],
     define_sets: &[&[]],
 };
 const SSAO_HISTORY_COPY_VARIANTS: ShaderVariantSet = ShaderVariantSet {
@@ -207,7 +211,7 @@ const SSR_TEMPORAL_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ssr_temporal",
     root_path: "shaders/post/ssr_temporal.wgsl",
     root_source: SSR_TEMPORAL,
-    includes: &[],
+    includes: &[("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV)],
     define_sets: &[&[]],
 };
 const VOLUMETRIC_CLUSTER_PARAMS_VARIANTS: ShaderVariantSet = ShaderVariantSet {
@@ -224,6 +228,7 @@ const VOLUMETRIC_SCATTER_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     includes: &[
         ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
         ("shaders/common/froxel.wgsl", COMMON_FROXEL),
+        ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
     ],
     define_sets: &[&[], &["CLUSTERED_LIGHTS"]],
 };
@@ -231,35 +236,38 @@ const VOLUMETRIC_INTEGRATE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "volumetric_integrate",
     root_path: "shaders/post/volumetric_integrate.wgsl",
     root_source: VOLUMETRIC_INTEGRATE,
-    includes: &[("shaders/common/froxel.wgsl", COMMON_FROXEL)],
+    includes: &[
+        ("shaders/common/froxel.wgsl", COMMON_FROXEL),
+        ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
+    ],
     define_sets: &[&[]],
 };
 const SSAO_F16_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ssao_f16",
     root_path: "shaders/post/ssao.wgsl",
     root_source: SSAO_F16,
-    includes: &[],
+    includes: &[("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV)],
     define_sets: &[&[]],
 };
 const SSAO_F32_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ssao_f32",
     root_path: "shaders/post/ssao.wgsl",
     root_source: SSAO_F32,
-    includes: &[],
+    includes: &[("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV)],
     define_sets: &[&[]],
 };
 const SSR_F16_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ssr_f16",
     root_path: "shaders/post/ssr.wgsl",
     root_source: SSR_F16,
-    includes: &[],
+    includes: &[("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV)],
     define_sets: &[&[]],
 };
 const SSR_F32_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ssr_f32",
     root_path: "shaders/post/ssr.wgsl",
     root_source: SSR_F32,
-    includes: &[],
+    includes: &[("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV)],
     define_sets: &[&[]],
 };
 
