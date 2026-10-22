@@ -1,5 +1,6 @@
 use crate::control_path::{ControlId, ControlPathInterner, DeviceId};
 use crate::hash::{HashMap, HashSet};
+use crate::layout::LayoutTable;
 use crate::plugin::process_raw_event;
 use crate::provider::{DeviceInfo, RawInputEvent};
 use crate::raw::{GamepadState, RawDeviceState};
@@ -30,6 +31,12 @@ pub(crate) struct PhysicalDevice {
 }
 
 impl PhysicalDevice {
+    fn add_layout(&mut self, layout: &str) {
+        if !self.layouts.contains(layout) {
+            self.layouts.insert(layout.to_owned());
+        }
+    }
+
     #[cfg(feature = "action-maps")]
     pub fn control_sequence(&self, path: &str, interner: &ControlPathInterner) -> u64 {
         let direct = interner
@@ -120,7 +127,7 @@ impl PhysicalDevices {
         self.ensure(id).layouts.insert(layout.to_owned());
     }
 
-    pub fn sync(&mut self, current: &[DeviceInfo]) {
+    pub fn sync(&mut self, current: &[DeviceInfo], layouts: &LayoutTable) {
         let unplugged = &mut self.unplugged_gamepads;
         self.devices.retain(|id, device| {
             if self.virtual_devices.contains(id) || current.iter().any(|info| info.id == *id) {
@@ -136,7 +143,14 @@ impl PhysicalDevices {
             .retain(|gamepad| !current.iter().any(|info| info.id == gamepad.device_id));
         for info in current {
             let device = self.ensure(info.id);
-            device.layouts.insert(info.device_type.to_owned());
+            match layouts.get(info.device_type) {
+                Some(layout) => {
+                    for layout in layout.chain() {
+                        device.add_layout(layout.name());
+                    }
+                }
+                None => device.add_layout(info.device_type),
+            }
         }
     }
 

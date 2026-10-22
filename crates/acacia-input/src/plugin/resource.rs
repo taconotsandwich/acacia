@@ -115,12 +115,12 @@ impl InputResource {
                 });
             false
         });
-        self.physical.sync(devices);
+        self.physical.sync(devices, &self.layouts);
         for device in devices {
             if self.known_devices.contains_key(&device.id) {
                 continue;
             }
-            if device.device_type == "Gamepad" {
+            if self.layouts.is(device.device_type, "Gamepad") {
                 self.physical.connect_gamepad(
                     device.id,
                     device.name.clone(),

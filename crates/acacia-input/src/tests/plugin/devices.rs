@@ -129,9 +129,13 @@ impl InputProvider for NamedGamepadProvider {
 }
 
 fn named_gamepad_provider() -> NamedGamepadProvider {
+    named_pad_provider("Gamepad")
+}
+
+fn named_pad_provider(device_type: &'static str) -> NamedGamepadProvider {
     NamedGamepadProvider(MockProvider::with_devices(vec![DeviceInfo {
         id: DeviceId(100),
-        device_type: "Gamepad",
+        device_type,
         name: "Test pad".to_string(),
         platform_user: None,
         controls: Vec::new(),
@@ -166,6 +170,47 @@ fn a_connected_gamepad_has_metadata_before_its_first_input() {
     let pad = &input.raw_state.gamepads[0];
     assert_eq!(pad.name, "Test pad");
     assert_eq!(pad.model, crate::types::GamepadModel::PlayStation);
+}
+
+#[test]
+fn gamepad_path_binds_a_device_whose_layout_extends_gamepad() {
+    let asset = crate::config::InputConfig::from_asset_toml(
+        r#"
+[maps.Gameplay]
+default = true
+[maps.Gameplay.actions.Fire]
+type = "Button"
+[[maps.Gameplay.actions.Fire.bindings]]
+path = "Gamepad/South"
+"#,
+    )
+    .unwrap();
+    let mut input = crate::tests::resource_from_asset(&asset).unwrap();
+    input
+        .add_layouts([crate::layout::LayoutFile {
+            name: "DualSense".into(),
+            extends: Some("Gamepad".into()),
+            controls: Vec::new(),
+        }])
+        .unwrap();
+    input.set_provider(Box::new(named_pad_provider("DualSense")));
+    input.poll_tick(1.0 / 60.0).unwrap();
+    let pad = &input.raw_state.gamepads[0];
+    assert_eq!(pad.name, "Test pad");
+    assert_eq!(pad.model, crate::types::GamepadModel::PlayStation);
+
+    let mut provider = named_pad_provider("DualSense");
+    provider.0.enqueue(RawInputEvent {
+        device_id: DeviceId(100),
+        control_path: "Gamepad/South".to_string(),
+        value: ActionValue::Bool(true),
+    });
+    input.set_provider(Box::new(provider));
+    input.poll_tick(1.0 / 60.0).unwrap();
+
+    let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
+    assert!(input.primary().intent_log.is_pressed(fire));
+    assert_eq!(input.raw_state.gamepads.len(), 1);
 }
 
 #[test]

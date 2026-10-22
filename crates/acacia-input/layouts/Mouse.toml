@@ -1,0 +1,12 @@
+# The built-in mouse.
+name = "Mouse"
+controls = [
+    { name = "LeftButton", value = "button" },
+    { name = "RightButton", value = "button" },
+    { name = "MiddleButton", value = "button" },
+    { name = "Button4", value = "button" },
+    { name = "Button5", value = "button" },
+    { name = "Position", value = "vector2" },
+    { name = "Delta", value = "vector2" },
+    { name = "ScrollDelta", value = "vector2" },
+]

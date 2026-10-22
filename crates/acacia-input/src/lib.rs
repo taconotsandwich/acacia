@@ -36,7 +36,7 @@ pub mod rebind;
 #[cfg(feature = "action-maps")]
 pub mod snapshot;
 
-pub use acacia_input_core::{control_path, cursor, hash, pointer, provider, raw, types};
+pub use acacia_input_core::{control_path, cursor, hash, layout, pointer, provider, raw, types};
 
 #[cfg(feature = "action-maps")]
 pub use context::{
@@ -78,6 +78,7 @@ pub use settings::InputSettings;
 mod tests;
 
 mod devices;
+pub mod layouts;
 #[cfg(feature = "action-maps")]
 pub mod users;
 #[cfg(feature = "action-maps")]

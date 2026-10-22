@@ -159,6 +159,7 @@ pub struct InputResource {
     #[cfg(feature = "action-maps")]
     rebind_suppression: crate::rebind::suppression::RebindSuppression,
     physical: PhysicalDevices,
+    layouts: crate::layout::LayoutTable,
     #[cfg(feature = "action-maps")]
     pub action_maps: ActionMapSet,
     #[cfg(feature = "action-maps")]
@@ -221,6 +222,7 @@ impl InputResource {
             #[cfg(feature = "action-maps")]
             rebind_suppression: crate::rebind::suppression::RebindSuppression::default(),
             physical: PhysicalDevices::default(),
+            layouts: crate::layouts::builtin_layouts(),
             #[cfg(feature = "action-maps")]
             action_maps: ActionMapSet::new(),
             #[cfg(feature = "action-maps")]
@@ -309,6 +311,22 @@ impl InputResource {
 
     pub fn add_provider(&mut self, provider: Box<dyn InputProvider>) {
         self.providers.add(provider);
+    }
+
+    /// The device layouts: the built-in ones and any a provider added.
+    pub fn layouts(&self) -> &crate::layout::LayoutTable {
+        &self.layouts
+    }
+
+    /// Adds a provider's layout files. Add them before its devices connect:
+    /// a device takes its layout, and every layout that one extends, when it
+    /// connects.
+    pub fn add_layouts(
+        &mut self,
+        files: impl IntoIterator<Item = crate::layout::LayoutFile>,
+    ) -> Result<(), crate::layout::LayoutError> {
+        self.layouts = self.layouts.with(files)?;
+        Ok(())
     }
 }
 
