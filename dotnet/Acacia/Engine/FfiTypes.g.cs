@@ -463,6 +463,7 @@ internal struct ActionEvent
 {
     public ulong ActionId;
     public ActionPhase Phase;
+    public byte IsActuated;
     public byte ValueType;
     public float ValueF0;
     public float ValueF1;

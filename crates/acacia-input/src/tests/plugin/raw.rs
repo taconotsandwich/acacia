@@ -450,6 +450,7 @@ value = "HandJoint"
     let type_id = crate::types::custom_value_type_id("HandJoint");
     let schema_hash = res.action_maps.custom_value_schema_hash(type_id);
     res.inject_frame_input(FrameInput {
+        actuated: Vec::new(),
         frame: 1,
         timestamp: 0.1,
         actions: vec![crate::snapshot::FrameActionState {
@@ -481,6 +482,7 @@ value = "HandJoint"
 fn inject_frame_input_sets_injected_field() {
     let mut res = InputResource::new();
     let fi = crate::snapshot::FrameInput {
+        actuated: Vec::new(),
         frame: 5,
         timestamp: 1.0,
         actions: vec![],
@@ -503,6 +505,7 @@ fn snapshot_history_caps_at_capacity() {
     let mut res = InputResource::new();
     for i in 0..70u64 {
         res.push_snapshot(FrameInput {
+            actuated: Vec::new(),
             frame: i,
             timestamp: i as f64,
             actions: vec![],
@@ -532,5 +535,6 @@ fn pushing_the_same_map_twice_resolves_each_binding_once() {
     );
     assert_eq!(button_phases(&input), vec![ActionPhase::Performed]);
     poll_button_events(&mut input, vec![]);
-    assert_eq!(button_phases(&input), vec![ActionPhase::Performed]);
+    assert!(button_phases(&input).is_empty());
+    assert_eq!(input.last_snapshot().unwrap().actuated.len(), 1);
 }

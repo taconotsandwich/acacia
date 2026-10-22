@@ -39,6 +39,7 @@ generate_ffi = true
 fields = [
     { name = "action_id", type = "u64" },
     { name = "phase", type = "ActionPhase" },
+    { name = "is_actuated", type = "u8" },
     { name = "value_type", type = "u8" },
     { name = "value_f0", type = "f32" },
     { name = "value_f1", type = "f32" },

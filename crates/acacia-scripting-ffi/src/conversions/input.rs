@@ -157,6 +157,7 @@ pub fn intent_to_ffi_event(i: &acacia_input::ActionIntent) -> FfiActionEvent {
     FfiActionEvent {
         action_id: i.action_id.0,
         phase: action_phase_to_ffi(i.phase),
+        is_actuated: 0,
         value_type: value.value_type,
         value_f0: value.values[0],
         value_f1: value.values[1],

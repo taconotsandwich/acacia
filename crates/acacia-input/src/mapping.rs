@@ -256,6 +256,7 @@ impl Default for ActionMapSet {
 }
 
 mod resolve;
+pub(crate) use resolve::neutral_value;
 pub use resolve::resolve_bindings;
 pub(crate) use resolve::{cancel_inactive_bindings, resolve_bindings_for_maps};
 

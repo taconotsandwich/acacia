@@ -1,3 +1,19 @@
+fn capture(log: &IntentLog, ids: &[ActionId], frame: u64, time: f64) -> FrameInput {
+    let events = ids
+        .iter()
+        .flat_map(|id| log.read_history(*id, time, f64::INFINITY))
+        .filter(|intent| intent.frame == frame)
+        .map(|intent| crate::plugin::ActionEvent {
+            action_id: intent.action_id,
+            phase: intent.phase,
+            value: intent.value,
+            timestamp: intent.timestamp,
+            frame: intent.frame,
+        })
+        .collect::<Vec<_>>();
+    super::capture(log, ids, &events, frame, time)
+}
+
 use super::*;
 
 #[test]
@@ -79,6 +95,7 @@ fn capture_canceled_action() {
 fn inject_pushes_intents_to_log() {
     let action_id = ActionId(10);
     let fi = FrameInput {
+        actuated: Vec::new(),
         frame: 3,
         timestamp: 0.5,
         actions: vec![FrameActionState {
@@ -98,6 +115,7 @@ fn inject_pushes_intents_to_log() {
 fn inject_skips_waiting_phase() {
     let action_id = ActionId(20);
     let fi = FrameInput {
+        actuated: Vec::new(),
         frame: 1,
         timestamp: 0.1,
         actions: vec![FrameActionState {
@@ -153,4 +171,47 @@ fn held_button_has_no_phase_entry_after_the_press_frame() {
     let frame = capture(&log, &[action], 2, 0.2);
     assert!(frame.actions.is_empty());
     assert!(log.is_pressed(action));
+}
+
+#[test]
+fn injecting_a_held_only_snapshot_retains_its_phase_without_history() {
+    let action = ActionId(71);
+    let frame = FrameInput {
+        frame: 1,
+        timestamp: 0.125,
+        actions: vec![],
+        actuated: vec![FrameActionState {
+            action_id: action,
+            phase: ActionPhase::Started,
+            value: ActionValue::Bool(true),
+        }],
+    };
+    let mut log = IntentLog::new(16);
+    inject(&frame, &mut log);
+    assert!(log.is_pressed(action));
+    assert_eq!(log.current_phase(action), ActionPhase::Started);
+    assert!(log.read_history(action, 0.125, 1.0).is_empty());
+    let captured = super::capture(&log, &[action], &[], 2, 0.25);
+    assert_eq!(captured.actuated, frame.actuated);
+    assert!(captured.actions.is_empty());
+}
+
+#[test]
+fn injecting_a_canceled_typed_value_restores_neutral_state() {
+    let action = ActionId(72);
+    let frame = FrameInput {
+        frame: 1,
+        timestamp: 0.125,
+        actuated: vec![],
+        actions: vec![FrameActionState {
+            action_id: action,
+            phase: ActionPhase::Canceled,
+            value: ActionValue::Vector2([0.5, 0.25]),
+        }],
+    };
+    let mut log = IntentLog::new(16);
+    inject(&frame, &mut log);
+    assert!(!log.is_pressed(action));
+    assert_eq!(log.current_value(action), ActionValue::Vector2([0.0, 0.0]));
+    assert_eq!(log.current_phase(action), ActionPhase::Canceled);
 }

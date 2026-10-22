@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::control_path::ActionId;
 use crate::intent_log::{ActionIntent, IntentLog};
+use crate::plugin::ActionEvent;
 use crate::types::{ActionPhase, ActionValue};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -15,54 +16,74 @@ pub struct FrameActionState {
 pub struct FrameInput {
     pub frame: u64,
     pub timestamp: f64,
-    /// States in event order within each action, including both edges of short clicks.
     pub actions: Vec<FrameActionState>,
+    pub actuated: Vec<FrameActionState>,
 }
 
 pub fn capture(
     intent_log: &IntentLog,
     action_ids: &[ActionId],
+    phase_events: &[ActionEvent],
     frame: u64,
     timestamp: f64,
 ) -> FrameInput {
-    let mut actions = Vec::with_capacity(action_ids.len());
-
-    for &action_id in action_ids {
-        let events = intent_log.frame_intents(action_id, frame);
-        actions.extend(
-            events
-                .into_iter()
-                .filter(|intent| intent.phase != ActionPhase::Waiting)
-                .map(|intent| FrameActionState {
-                    action_id,
-                    phase: intent.phase,
-                    value: intent.value.clone(),
-                }),
-        );
-    }
-
+    let actions = phase_events
+        .iter()
+        .filter(|event| event.frame == frame && event.phase != ActionPhase::Waiting)
+        .map(|event| FrameActionState {
+            action_id: event.action_id,
+            phase: event.phase,
+            value: event.value.clone(),
+        })
+        .collect();
+    let mut held = action_ids.to_vec();
+    held.sort_by_key(|action| action.0);
+    held.dedup();
+    let actuated = held
+        .iter()
+        .copied()
+        .filter(|action| intent_log.is_pressed(*action))
+        .map(|action_id| FrameActionState {
+            action_id,
+            phase: intent_log.current_phase(action_id),
+            value: intent_log.current_value(action_id),
+        })
+        .collect();
     FrameInput {
         frame,
         timestamp,
         actions,
+        actuated,
     }
 }
 
 pub fn inject(frame_input: &FrameInput, intent_log: &mut IntentLog) {
+    let previous = intent_log.actuated_action_ids().collect::<Vec<_>>();
+    for action in previous {
+        let value = crate::mapping::neutral_value(&intent_log.current_value(action));
+        intent_log.set_current_value(action, value, false);
+    }
     for state in &frame_input.actions {
         if state.phase == ActionPhase::Waiting {
             continue;
         }
-
-        let intent = ActionIntent {
+        intent_log.push(ActionIntent {
             action_id: state.action_id,
             phase: state.phase,
             value: state.value.clone(),
             timestamp: frame_input.timestamp,
             frame: frame_input.frame,
+        });
+        let value = if state.phase == ActionPhase::Canceled {
+            crate::mapping::neutral_value(&state.value)
+        } else {
+            state.value.clone()
         };
-
-        intent_log.push(intent);
+        intent_log.set_current_value(state.action_id, value, false);
+    }
+    for state in &frame_input.actuated {
+        intent_log.set_current_value(state.action_id, state.value.clone(), state.value.as_bool());
+        intent_log.set_current_phase(state.action_id, state.phase);
     }
 }
 

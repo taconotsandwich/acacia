@@ -196,7 +196,7 @@ public readonly struct InputAction
         ulong actionId = RequireId();
         Action<ActionEvent, ReadOnlyMemory<byte>> nativeCallback = (evt, payload) =>
         {
-            if (evt.Phase == phase)
+            if (evt.IsActuated == 0 && evt.Phase == phase)
                 callback(new InputActionContext(action, evt, payload.Span));
         };
         InputCallbackDispatcher.Register(actionId, nativeCallback);

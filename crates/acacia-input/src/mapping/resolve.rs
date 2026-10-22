@@ -119,7 +119,12 @@ fn resolve_bindings_impl<'a>(
 
         for action_def in map.actions.values() {
             let action_id = action_def.action_id;
-            if transitions_only && action_def.action_type != ActionType::Button {
+            if transitions_only
+                && !matches!(
+                    action_def.action_type,
+                    ActionType::Button | ActionType::PassThrough
+                )
+            {
                 continue;
             }
 
@@ -278,28 +283,14 @@ fn resolve_bindings_impl<'a>(
                     }
                 }
             }
-            let (live_value, actuated) = match mode {
-                crate::types::AccessibilityMode::HoldToTap => (neutral_value(&processed), false),
-                crate::types::AccessibilityMode::Toggle
-                | crate::types::AccessibilityMode::TapToHold => {
-                    let toggled = accessibility
-                        .toggle_state
-                        .get(&action_id)
-                        .copied()
-                        .unwrap_or(false);
-                    let value = if !toggled {
-                        neutral_value(&processed)
-                    } else if now_active {
-                        processed.clone()
-                    } else if !sources.is_empty() {
-                        source_value.value.clone()
-                    } else {
-                        intent_log.current_value(action_id)
-                    };
-                    (value, toggled)
-                }
-                _ => (processed.clone(), now_active),
-            };
+            let (live_value, actuated) = live_action_value(
+                action_id,
+                &processed,
+                &source_value.value,
+                !sources.is_empty(),
+                accessibility,
+                intent_log,
+            );
             intent_log.set_current_value(action_id, live_value, actuated);
             if !actuated && winning_interaction.is_none() {
                 intent_log.clear_binding_samples(action_id);
@@ -337,10 +328,13 @@ fn resolve_passthrough(
     pending_action_events: &mut Vec<ActionEvent>,
     frame_delta: f64,
 ) {
+    let previous = intent_log.binding_samples(action_id);
+    let previous_values = intent_log.take_passthrough_values(action_id);
+    let mut current_values = HashMap::default();
     let mut sources = Vec::new();
+    let mut live_value = ActionValue::None;
     for binding in bindings {
         let raw_value = controls.source(&binding.source);
-
         let processed = action_maps.normalize_action_value(apply_chain(
             &binding.processors,
             raw_value,
@@ -350,34 +344,50 @@ fn resolve_passthrough(
             continue;
         }
         let now_active = is_active(&processed);
-
-        if !now_active {
-            continue;
+        if (now_active && !is_active(&live_value))
+            || (now_active == is_active(&live_value)
+                && processed.as_f32().abs() > live_value.as_f32().abs())
+            || matches!(live_value, ActionValue::None)
+        {
+            live_value = processed.clone();
         }
-
-        // Emit Performed directly (no Started/Canceled).
-        let intent = ActionIntent {
-            action_id,
-            phase: ActionPhase::Performed,
-            value: processed,
-            timestamp: current_time,
-            frame: current_frame,
-        };
-
-        let transformed = accessibility.transform(intent, current_time);
-        for intent in transformed {
-            record_intent(intent, intent_log, pending_action_events);
-        }
-        if let Some(index) = all_bindings
+        let index = all_bindings
             .iter()
             .position(|candidate| std::ptr::eq(candidate, *binding))
-        {
+            .expect("matching bindings belong to the action");
+        let changed = previous_values.get(&index).map_or_else(
+            || processed != neutral_value(&processed),
+            |before| *before != processed,
+        );
+        current_values.insert(index, processed.clone());
+        if changed {
+            let intent = ActionIntent {
+                action_id,
+                phase: ActionPhase::Performed,
+                value: processed,
+                timestamp: current_time,
+                frame: current_frame,
+            };
+            for transformed in accessibility.transform(intent, current_time) {
+                record_intent(transformed, intent_log, pending_action_events);
+            }
+        }
+        if now_active {
             sources.push(capture_source(index, binding, controls, frame_delta));
         }
     }
-    if !sources.is_empty() {
-        intent_log.set_binding_samples(action_id, sources);
-    }
+    let retained = evaluate_sources(action_maps, all_bindings, &previous, controls);
+    let (live_value, actuated) = live_action_value(
+        action_id,
+        &live_value,
+        &retained.value,
+        !previous.is_empty(),
+        accessibility,
+        intent_log,
+    );
+    intent_log.set_current_value(action_id, live_value, actuated);
+    intent_log.set_binding_samples(action_id, sources);
+    intent_log.set_passthrough_values(action_id, current_values);
 }
 
 fn resolve_best_binding_with_interaction<'a>(
@@ -406,11 +416,42 @@ fn resolve_best_binding_with_interaction<'a>(
     best.unwrap_or_default()
 }
 
+fn live_action_value(
+    action: ActionId,
+    processed: &ActionValue,
+    retained: &ActionValue,
+    has_sources: bool,
+    accessibility: &AccessibilityState,
+    intent_log: &IntentLog,
+) -> (ActionValue, bool) {
+    match accessibility.get_mode(action) {
+        crate::types::AccessibilityMode::HoldToTap => (neutral_value(processed), false),
+        crate::types::AccessibilityMode::Toggle | crate::types::AccessibilityMode::TapToHold => {
+            let toggled = accessibility
+                .toggle_state
+                .get(&action)
+                .copied()
+                .unwrap_or(false);
+            let value = if !toggled {
+                neutral_value(processed)
+            } else if is_active(processed) {
+                processed.clone()
+            } else if has_sources {
+                retained.clone()
+            } else {
+                intent_log.current_value(action)
+            };
+            (value, toggled)
+        }
+        _ => (processed.clone(), is_active(processed)),
+    }
+}
+
 fn is_active(value: &ActionValue) -> bool {
     value.as_bool()
 }
 
-fn neutral_value(value: &ActionValue) -> ActionValue {
+pub(crate) fn neutral_value(value: &ActionValue) -> ActionValue {
     match value {
         ActionValue::None => ActionValue::None,
         ActionValue::Bool(_) => ActionValue::Bool(false),
@@ -452,7 +493,10 @@ pub(crate) fn cancel_inactive_bindings(
     let mut active = Vec::new();
     action_maps.active_action_ids_for_map_names_into(active_maps, &mut active);
     let mut tracked: Vec<_> = prev_values.keys().copied().collect();
-    for id in intent_log.actuated_action_ids() {
+    for id in intent_log
+        .actuated_action_ids()
+        .chain(intent_log.passthrough_action_ids())
+    {
         if !tracked.contains(&id) {
             tracked.push(id);
         }
@@ -505,6 +549,7 @@ fn cancel_action(
     }
     intent_log.set_current_value(action_id, value, false);
     intent_log.clear_binding_samples(action_id);
+    intent_log.clear_passthrough_values(action_id);
     interaction_states.remove(&action_id);
     accessibility.toggle_state.remove(&action_id);
     accessibility.auto_repeat_timers.remove(&action_id);

@@ -211,7 +211,7 @@ impl InputResource {
         for event in &self.scratch.events {
             process_raw_event(event, &mut self.raw_state, &mut self.interner);
             #[cfg(feature = "action-maps")]
-            if matches!(event.value, ActionValue::Bool(_)) {
+            {
                 resolve_bindings_for_maps(
                     &self.action_maps,
                     &self.scratch.active_maps,
@@ -303,6 +303,7 @@ impl InputResource {
         let snapshot = capture(
             &self.intent_log,
             &self.scratch.active_action_ids,
+            &self.pending_action_events,
             self.frame,
             self.time,
         );
@@ -423,7 +424,7 @@ fn validate_frame_input(
     action_maps: &ActionMapSet,
     frame_input: &FrameInput,
 ) -> Result<(), InputPollError> {
-    for state in &frame_input.actions {
+    for state in frame_input.actions.iter().chain(&frame_input.actuated) {
         validate_frame_action(action_maps, state)?;
     }
     Ok(())
@@ -511,16 +512,20 @@ fn action_value_type(action_maps: &ActionMapSet, value: &ActionValue) -> ActionV
 
 #[cfg(feature = "action-maps")]
 fn normalize_frame_input(action_maps: &ActionMapSet, frame_input: &mut FrameInput) {
-    for state in &mut frame_input.actions {
+    for state in frame_input
+        .actions
+        .iter_mut()
+        .chain(&mut frame_input.actuated)
+    {
         state.value = action_maps.normalize_action_value(std::mem::take(&mut state.value));
     }
+    frame_input.actuated.retain(|state| state.value.as_bool());
 }
 
 #[cfg(feature = "action-maps")]
 fn filter_valid_frame_input(action_maps: &ActionMapSet, frame_input: &mut FrameInput) {
-    frame_input
-        .actions
-        .retain_mut(|state| match validate_frame_action(action_maps, state) {
+    for states in [&mut frame_input.actions, &mut frame_input.actuated] {
+        states.retain_mut(|state| match validate_frame_action(action_maps, state) {
             Ok(()) => {
                 state.value = action_maps.normalize_action_value(std::mem::take(&mut state.value));
                 true
@@ -530,4 +535,6 @@ fn filter_valid_frame_input(action_maps: &ActionMapSet, frame_input: &mut FrameI
                 false
             }
         });
+    }
+    frame_input.actuated.retain(|state| state.value.as_bool());
 }

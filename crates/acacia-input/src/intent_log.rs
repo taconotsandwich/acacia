@@ -100,11 +100,13 @@ impl IntentRing {
 }
 
 struct LiveActionValue {
+    phase: ActionPhase,
     value: ActionValue,
     actuated: bool,
 }
 
 pub struct IntentLog {
+    passthrough_values: HashMap<ActionId, HashMap<usize, ActionValue>>,
     live_sources: HashMap<ActionId, Vec<BindingSample>>,
     live_values: HashMap<ActionId, LiveActionValue>,
     rings: HashMap<ActionId, IntentRing>,
@@ -114,6 +116,7 @@ pub struct IntentLog {
 impl IntentLog {
     pub fn new(capacity: usize) -> Self {
         Self {
+            passthrough_values: HashMap::default(),
             live_values: HashMap::default(),
             live_sources: HashMap::default(),
             rings: HashMap::default(),
@@ -125,6 +128,7 @@ impl IntentLog {
         self.live_values.insert(
             intent.action_id,
             LiveActionValue {
+                phase: intent.phase,
                 value: intent.value.clone(),
                 actuated: matches!(intent.phase, ActionPhase::Started | ActionPhase::Performed),
             },
@@ -179,8 +183,15 @@ impl IntentLog {
         value: ActionValue,
         actuated: bool,
     ) {
-        self.live_values
-            .insert(action_id, LiveActionValue { value, actuated });
+        let phase = self.current_phase(action_id);
+        self.live_values.insert(
+            action_id,
+            LiveActionValue {
+                phase,
+                value,
+                actuated,
+            },
+        );
     }
 
     pub fn was_performed_within(&self, action_id: ActionId, timestamp: f64, window: f64) -> bool {
@@ -253,16 +264,39 @@ impl IntentLog {
         entries
     }
 
-    pub(crate) fn frame_intents(&self, action_id: ActionId, frame: u64) -> Vec<&ActionIntent> {
-        let mut entries: Vec<_> = self
-            .rings
-            .get(&action_id)
-            .into_iter()
-            .flat_map(|ring| ring.iter())
-            .filter(|intent| intent.frame == frame)
-            .collect();
-        entries.reverse();
-        entries
+    pub(crate) fn current_phase(&self, action: ActionId) -> ActionPhase {
+        self.live_values
+            .get(&action)
+            .map_or(ActionPhase::Waiting, |state| state.phase)
+    }
+
+    pub(crate) fn set_current_phase(&mut self, action: ActionId, phase: ActionPhase) {
+        if let Some(state) = self.live_values.get_mut(&action) {
+            state.phase = phase;
+        }
+    }
+
+    pub(crate) fn passthrough_action_ids(&self) -> impl Iterator<Item = ActionId> + '_ {
+        self.passthrough_values.keys().copied()
+    }
+
+    pub(crate) fn take_passthrough_values(
+        &mut self,
+        action: ActionId,
+    ) -> HashMap<usize, ActionValue> {
+        self.passthrough_values.remove(&action).unwrap_or_default()
+    }
+
+    pub(crate) fn set_passthrough_values(
+        &mut self,
+        action: ActionId,
+        values: HashMap<usize, ActionValue>,
+    ) {
+        self.passthrough_values.insert(action, values);
+    }
+
+    pub(crate) fn clear_passthrough_values(&mut self, action: ActionId) {
+        self.passthrough_values.remove(&action);
     }
 
     pub(crate) fn clear_binding_samples(&mut self, action: ActionId) {

@@ -271,7 +271,13 @@ fn frame_input_round_trip() {
     );
 
     let action_ids = vec![jump_id, move_id];
-    let snapshot = capture(&input.intent_log, &action_ids, input.frame, input.time);
+    let snapshot = capture(
+        &input.intent_log,
+        &action_ids,
+        &input.pending_action_events,
+        input.frame,
+        input.time,
+    );
 
     let json = serde_json::to_string(&snapshot).unwrap();
     let restored: FrameInput = serde_json::from_str(&json).unwrap();
@@ -363,7 +369,13 @@ fn frame_input_snapshot() {
     );
 
     let action_ids = vec![jump_id, move_id];
-    let snapshot = capture(&input.intent_log, &action_ids, input.frame, input.time);
+    let snapshot = capture(
+        &input.intent_log,
+        &action_ids,
+        &input.pending_action_events,
+        input.frame,
+        input.time,
+    );
 
     // Replace raw action_id integers with stable string names so the snapshot
     // doesn't depend on HashMap iteration order in config.build().

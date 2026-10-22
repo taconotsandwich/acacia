@@ -416,6 +416,7 @@ impl FfiGamepadModel {
 pub struct FfiActionEvent {
     pub action_id: u64,
     pub phase: FfiActionPhase,
+    pub is_actuated: u8,
     pub value_type: u8,
     pub value_f0: f32,
     pub value_f1: f32,

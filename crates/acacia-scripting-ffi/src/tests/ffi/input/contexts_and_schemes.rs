@@ -153,6 +153,7 @@ fn drain_events_with_payloads_copies_custom_payload() {
         let input = world.resource_mut::<InputResource>();
         let schema_hash = input.action_maps.custom_value_schema_hash(type_id);
         input.inject_frame_input(acacia_input::FrameInput {
+            actuated: Vec::new(),
             frame: 9,
             timestamp: 0.25,
             actions: vec![acacia_input::FrameActionState {
@@ -182,6 +183,7 @@ fn drain_events_with_payloads_copies_custom_payload() {
     assert_eq!(payload_required, 4);
 
     let mut event = FfiActionEvent {
+        is_actuated: 0,
         action_id: 0,
         phase: FfiActionPhase::WAITING,
         value_type: 0,

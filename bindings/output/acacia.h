@@ -779,6 +779,7 @@ struct acacia_camera3_d {
 struct acacia_action_event {
     uint64_t action_id;
     acacia_action_phase phase;
+    uint8_t is_actuated;
     uint8_t value_type;
     float value_f0;
     float value_f1;

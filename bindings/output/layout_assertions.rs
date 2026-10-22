@@ -192,7 +192,8 @@ const _: () = {
     assert!(std::mem::size_of::<FfiActionEvent>() == 88);
     assert!(std::mem::offset_of!(FfiActionEvent, action_id) == 0);
     assert!(std::mem::offset_of!(FfiActionEvent, phase) == 8);
-    assert!(std::mem::offset_of!(FfiActionEvent, value_type) == 9);
+    assert!(std::mem::offset_of!(FfiActionEvent, is_actuated) == 9);
+    assert!(std::mem::offset_of!(FfiActionEvent, value_type) == 10);
     assert!(std::mem::offset_of!(FfiActionEvent, value_f0) == 12);
     assert!(std::mem::offset_of!(FfiActionEvent, value_f1) == 16);
     assert!(std::mem::offset_of!(FfiActionEvent, value_f2) == 20);
