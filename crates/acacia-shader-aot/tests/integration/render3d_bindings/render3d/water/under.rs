@@ -1,8 +1,9 @@
 //! What the eye sees from under a water surface: the water's fog over what
-//! it holds.
+//! it holds, a window to the scene above, the water's blue mirrored past
+//! it, and a waterline where the surface crosses the near plane.
 
 use acacia_ecs::GlobalTransform3D;
-use glam::Vec3;
+use glam::{Quat, Vec3};
 
 use super::scene::count;
 use super::{bluish, reddish, Scene, WIDTH};
@@ -12,12 +13,17 @@ use super::{bluish, reddish, Scene, WIDTH};
 const UNDER: Vec3 = Vec3::new(0.0, -5.0, 0.0);
 /// The first row that looks down as far as the camera's pitch.
 const LOOKING_DOWN: usize = 27;
+/// The first row that, with the camera pitched 60 degrees up, looks up
+/// less than 39 degrees: past the critical angle, 41 degrees up.
+const PAST_THE_WINDOW: usize = 46;
 
 impl Scene {
     /// The checks from under the water, with the camera back above after.
     pub(super) fn looks_from_under_water(&mut self, case: &str) {
         let above = self.place_camera(UNDER);
         self.fogs_what_it_holds(case);
+        self.opens_a_window_to_the_sky(case);
+        self.draws_its_waterline(case);
         self.place_camera(above);
     }
 
@@ -51,6 +57,77 @@ impl Scene {
             .filter(|pixel| pixel[0] <= pixel[2] && pixel[..3].iter().any(|channel| *channel > 8))
             .count();
         assert_eq!(lit, 0, "{case}: clear water lights {lit} pixels");
+    }
+
+    /// Looking up 60 degrees from under calm water, the eye sees a box in
+    /// the air through the surface, which mirrors the water's blue past the
+    /// critical angle.
+    fn opens_a_window_to_the_sky(&mut self, case: &str) {
+        let pitch = self.turn_camera(Quat::from_rotation_x(-60f32.to_radians()));
+        let aloft = self.swap_box(Vec3::new(0.0, 15.0, 16.0), Vec3::splat(10.0));
+        self.set_wind(0.0);
+        let mirrored = self.render();
+        self.set_optics(Vec3::ZERO, Vec3::ZERO);
+        let clear = self.render();
+        self.set_optics_default();
+        self.restore_box(aloft);
+        self.turn_camera(pitch);
+        let past = &mirrored[PAST_THE_WINDOW * WIDTH as usize..];
+        let blue = count(past, bluish);
+        assert_eq!(
+            blue,
+            past.len(),
+            "{case}: only {blue} pixels past the window mirror the water's blue"
+        );
+        let red = count(&clear, reddish);
+        assert!(
+            red > 20,
+            "{case}: only {red} pixels of the box through the window"
+        );
+    }
+
+    /// 2 cm above or under calm water and looking level, the view splits
+    /// at the waterline: what looks from above the water at the sky keeps
+    /// the clear, what looks from under it shows the water's blue.
+    fn draws_its_waterline(&mut self, case: &str) {
+        let pitch = self.turn_camera(Quat::IDENTITY);
+        self.set_wind(0.0);
+        // The rows clear of the waterline on either side, which crosses the
+        // near plane 9 rows above or under the middle one.
+        for (height, sky, water) in [(-0.02, 0..15, 22..), (0.02, 0..23, 40..)] {
+            let position = self.place_camera(Vec3::new(0.0, height, 0.0));
+            let pixels = self.render();
+            self.place_camera(position);
+            let rows = |range: std::ops::Range<usize>| {
+                &pixels[range.start * WIDTH as usize..range.end * WIDTH as usize]
+            };
+            let lit = rows(sky)
+                .iter()
+                .filter(|pixel| pixel[..3].iter().any(|channel| *channel > 8))
+                .count();
+            assert_eq!(
+                lit, 0,
+                "{case}, {height} m: {lit} pixels lit above the waterline"
+            );
+            let under = rows(water.start..pixels.len() / WIDTH as usize);
+            let blue = count(under, bluish);
+            assert_eq!(
+                blue,
+                under.len(),
+                "{case}, {height} m: only {blue} pixels under the waterline show the water's blue"
+            );
+        }
+        self.turn_camera(pitch);
+    }
+
+    /// Turn the camera to `rotation`, and return how it was turned.
+    fn turn_camera(&mut self, rotation: Quat) -> Quat {
+        let transform = self
+            .app
+            .world
+            .get_component_mut::<GlobalTransform3D>(self.camera)
+            .unwrap();
+        std::mem::replace(&mut transform.rotation, rotation)
     }
 
     /// Move the camera to `position`, and return where it was.
