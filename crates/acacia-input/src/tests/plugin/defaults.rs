@@ -1,17 +1,17 @@
 fn default_map_resource(default: bool) -> InputResource {
-    let config = crate::config::InputConfig::from_toml(&format!(
+    let config = crate::config::InputConfig::from_asset_toml(&format!(
         r#"
-[input.maps.Gameplay]
+[maps.Gameplay]
 default = {default}
-[input.maps.Gameplay.actions.Jump]
+[maps.Gameplay.actions.Jump]
 type = "Button"
-[[input.maps.Gameplay.actions.Jump.bindings]]
+[[maps.Gameplay.actions.Jump.bindings]]
 path = "Keyboard/Space"
-[input.maps.Menu]
+[maps.Menu]
 "#
     ))
     .unwrap();
-    InputResource::with_config(&config).unwrap()
+    crate::tests::resource_from_asset(&config).unwrap()
 }
 
 #[test]
@@ -60,26 +60,26 @@ fn all_blocking_context_suppresses_default_maps_until_popped() {
 
 #[test]
 fn bound_context_masks_shared_controls_before_default_maps_resolve() {
-    let config = crate::config::InputConfig::from_toml(
+    let config = crate::config::InputConfig::from_asset_toml(
         r#"
-[input.maps.Gameplay]
+[maps.Gameplay]
 default = true
-[input.maps.Gameplay.actions.Jump]
+[maps.Gameplay.actions.Jump]
 type = "Button"
-[[input.maps.Gameplay.actions.Jump.bindings]]
+[[maps.Gameplay.actions.Jump.bindings]]
 path = "Keyboard/Space"
-[input.maps.Gameplay.actions.Dash]
+[maps.Gameplay.actions.Dash]
 type = "Button"
-[[input.maps.Gameplay.actions.Dash.bindings]]
+[[maps.Gameplay.actions.Dash.bindings]]
 path = "Keyboard/Enter"
-[input.maps.Menu.actions.Confirm]
+[maps.Menu.actions.Confirm]
 type = "Button"
-[[input.maps.Menu.actions.Confirm.bindings]]
+[[maps.Menu.actions.Confirm.bindings]]
 path = "Keyboard/Space"
 "#,
     )
     .unwrap();
-    let mut input = InputResource::with_config(&config).unwrap();
+    let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
         .context_stack
         .push(crate::InputContextDescriptor {

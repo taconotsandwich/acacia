@@ -182,28 +182,36 @@ fn input_resource_default_equals_new() {
 }
 
 #[test]
-fn input_resource_with_config_loads_from_toml() {
+fn input_resource_loads_maps_from_an_owned_asset() {
     let toml_str = r#"
 [input]
 log_capacity = 64
 
 [input.schemes]
 KeyboardMouse = { requires = ["Keyboard", "Mouse"], default = true }
-
-[input.maps.Gameplay.actions.Jump]
-type = "Button"
-
-[[input.maps.Gameplay.actions.Jump.bindings]]
-scheme = "KeyboardMouse"
-path = "Keyboard/Space"
 "#;
     let config = crate::config::InputConfig::from_toml(toml_str).unwrap();
-    let res = InputResource::with_config(&config).unwrap();
+    let mut res = InputResource::with_config(&config).unwrap();
+    assert!(res.action_maps.maps.is_empty());
+    let asset = crate::config::InputConfig::from_asset_toml(
+        r#"
+[maps.Gameplay.actions.Jump]
+type = "Button"
+
+[[maps.Gameplay.actions.Jump.bindings]]
+scheme = "KeyboardMouse"
+path = "Keyboard/Space"
+"#,
+    )
+    .unwrap();
+    let prepared = res.prepare_asset_maps("fixture", &asset).unwrap();
+    res.apply_prepared_asset_maps(prepared);
+
     assert_eq!(res.frame, 0);
     let jump_id = res.action_maps.action_id("Gameplay/Jump");
     assert!(
         jump_id.is_some(),
-        "Gameplay/Jump should be interned by config"
+        "Gameplay/Jump should be installed by its asset"
     );
 }
 
@@ -346,23 +354,21 @@ fn poll_tick_accepts_registered_custom_provider_payload() {
 
 #[test]
 fn poll_tick_uses_presence_actuation_for_zero_byte_custom_payload() {
-    let config = crate::config::InputConfig::from_toml(
+    let config = crate::config::InputConfig::from_asset_toml(
         r#"
-[input]
-
 [valueTypes.Marker]
 actuation = "presence"
 
-[input.maps.XR.actions.Marker]
+[maps.XR.actions.Marker]
 type = "PassThrough"
 value = "Marker"
 
-[[input.maps.XR.actions.Marker.bindings]]
+[[maps.XR.actions.Marker.bindings]]
 path = "XRController/Left/Marker"
 "#,
     )
     .unwrap();
-    let mut res = InputResource::with_config(&config).unwrap();
+    let mut res = crate::tests::resource_from_asset(&config).unwrap();
     res.context_stack
         .push(crate::context::InputContextDescriptor {
             name: "XR".to_string(),
@@ -427,10 +433,8 @@ fn poll_tick_rejects_wrong_schema_hash_custom_provider_payload() {
 
 #[test]
 fn poll_tick_rejects_wrong_sized_injected_custom_action() {
-    let config = crate::config::InputConfig::from_toml(
+    let config = crate::config::InputConfig::from_asset_toml(
         r#"
-[input]
-
 [valueTypes.HandJoint]
 fields = [
   { name = "B0", type = "Button" },
@@ -439,13 +443,13 @@ fields = [
   { name = "B3", type = "Button" },
 ]
 
-[input.maps.Test.actions.Hand]
+[maps.Test.actions.Hand]
 type = "PassThrough"
 value = "HandJoint"
 "#,
     )
     .unwrap();
-    let mut res = InputResource::with_config(&config).unwrap();
+    let mut res = crate::tests::resource_from_asset(&config).unwrap();
     let action_id = res.action_maps.action_id("Test/Hand").unwrap();
     let type_id = crate::types::custom_value_type_id("HandJoint");
     let schema_hash = res.action_maps.custom_value_schema_hash(type_id);

@@ -6,6 +6,7 @@ pub struct PreparedAssetMaps {
     asset_id: String,
     map_set: Option<ActionMapSet>,
     action_maps: ActionMapSet,
+    accessibility_config: crate::accessibility::AccessibilityConfig,
 }
 
 impl InputResource {
@@ -32,7 +33,7 @@ impl InputResource {
         map_set: Option<ActionMapSet>,
     ) -> Result<PreparedAssetMaps, InputConfigError> {
         let mut action_maps =
-            self.merge_asset_maps(self.configured_maps.clone(), Some(asset_id))?;
+            self.merge_asset_maps(self.project_definitions.clone(), Some(asset_id))?;
         if let Some(incoming) = &map_set {
             action_maps = action_maps.merged(incoming)?;
         }
@@ -42,27 +43,32 @@ impl InputResource {
                 .active_scheme
                 .clone_from(&self.action_maps.active_scheme);
         }
+        let accessibility_config = crate::accessibility::resolve_authored_accessibility(
+            &self.project_accessibility,
+            &action_maps,
+        );
         Ok(PreparedAssetMaps {
             asset_id: asset_id.to_owned(),
             map_set,
             action_maps,
+            accessibility_config,
         })
     }
 
     pub(super) fn merge_asset_maps(
         &self,
-        mut configured_maps: ActionMapSet,
+        mut project_definitions: ActionMapSet,
         excluding: Option<&str>,
     ) -> Result<ActionMapSet, InputConfigError> {
         let mut assets = self.asset_maps.iter().collect::<Vec<_>>();
         assets.sort_by_key(|(left, _)| *left);
         for (id, existing) in assets {
             if Some(id.as_str()) != excluding {
-                configured_maps = configured_maps.merged(existing)?;
+                project_definitions = project_definitions.merged(existing)?;
             }
         }
-        configured_maps.validate_schemes()?;
-        Ok(configured_maps)
+        project_definitions.validate_schemes()?;
+        Ok(project_definitions)
     }
 
     pub fn apply_prepared_asset_maps(&mut self, prepared: PreparedAssetMaps) {
@@ -72,5 +78,6 @@ impl InputResource {
             self.asset_maps.remove(&prepared.asset_id);
         }
         self.action_maps = prepared.action_maps;
+        self.accessibility.config = prepared.accessibility_config;
     }
 }

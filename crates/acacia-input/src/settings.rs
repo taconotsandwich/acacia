@@ -18,7 +18,7 @@ pub struct InputSettings {
     pub log_capacity: usize,
     #[cfg(feature = "action-maps")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub action_map: Option<Table>,
+    pub(crate) action_map: Option<Table>,
     #[serde(skip)]
     pub(crate) table_order: Option<Value>,
 }
@@ -119,6 +119,16 @@ impl SettingsProvider for InputSettings {
                     .clone(),
             ),
         };
+        if input
+            .as_ref()
+            .is_some_and(|input| input.contains_key("maps"))
+        {
+            return Err(SettingsError::InvalidValue {
+                field: "input.maps".into(),
+                message: "action maps belong in input assets; remove maps from project settings"
+                    .into(),
+            });
+        }
         if input
             .as_ref()
             .is_some_and(|input| input.contains_key("default_scheme"))
@@ -226,3 +236,7 @@ impl AuthoringSettingsProvider for InputSettings {
         }
     }
 }
+
+#[cfg(all(test, not(feature = "action-maps")))]
+#[path = "tests/settings_raw.rs"]
+mod raw_tests;

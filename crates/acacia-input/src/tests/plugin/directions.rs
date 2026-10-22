@@ -1,16 +1,16 @@
 #[test]
 fn directions_composite_reads_its_four_parts() {
-    let config = crate::config::InputConfig::from_toml(
+    let config = crate::config::InputConfig::from_asset_toml(
         r#"
-[input.maps.Gameplay.actions.Move]
+[maps.Gameplay.actions.Move]
 type = "Vector2"
-[[input.maps.Gameplay.actions.Move.bindings]]
+[[maps.Gameplay.actions.Move.bindings]]
 composite = "Directions"
 parts = { up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "Keyboard/D" }
 "#,
     )
     .unwrap();
-    let mut input = InputResource::with_config(&config).unwrap();
+    let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
         .context_stack
         .push(crate::InputContextDescriptor {
@@ -39,17 +39,17 @@ parts = { up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "
 #[test]
 fn removed_composite_names_report_the_directions_replacement() {
     for name in ["Wasd", "ArrowKeys", "DpadButtons", "Custom"] {
-        let config = crate::config::InputConfig::from_toml(&format!(
+        let config = crate::config::InputConfig::from_asset_toml(&format!(
             r#"
-[input.maps.Gameplay.actions.Move]
+[maps.Gameplay.actions.Move]
 type = "Vector2"
-[[input.maps.Gameplay.actions.Move.bindings]]
+[[maps.Gameplay.actions.Move.bindings]]
 composite = "{name}"
 parts = {{ up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "Keyboard/D" }}
 "#
         ))
         .unwrap();
-        let error = match InputResource::with_config(&config) {
+        let error = match crate::tests::resource_from_asset(&config) {
             Ok(_) => panic!("removed composite {name} was accepted"),
             Err(error) => error.to_string(),
         };

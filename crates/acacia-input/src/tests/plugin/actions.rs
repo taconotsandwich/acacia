@@ -128,17 +128,17 @@ fn pending_action_events_initialized_empty() {
     assert!(res.pending_action_events.is_empty());
 
     let toml_str = r#"
-[input]
+
 log_capacity = 16
 
-[input.maps.Test.actions.Fire]
+[maps.Test.actions.Fire]
 type = "Button"
 
-[[input.maps.Test.actions.Fire.bindings]]
+[[maps.Test.actions.Fire.bindings]]
 path = "Keyboard/Space"
 "#;
-    let config = crate::config::InputConfig::from_toml(toml_str).unwrap();
-    let res2 = InputResource::with_config(&config).unwrap();
+    let config = crate::config::InputConfig::from_asset_toml(toml_str).unwrap();
+    let res2 = crate::tests::resource_from_asset(&config).unwrap();
     assert!(res2.pending_action_events.is_empty());
 }
 

@@ -47,17 +47,19 @@ fields = [
         .unwrap_or_default();
     let toml_str = format!(
         r#"
-[input]
+
 {schema_lines}
-[input.maps.Test.actions.{action_name}]
+[maps.Test.actions.{action_name}]
 type = "{action_type}"
 {value_line}
-[[input.maps.Test.actions.{action_name}.bindings]]
+[[maps.Test.actions.{action_name}.bindings]]
 path = "Keyboard/Space"
 "#
     );
-    let config = acacia_input::config::InputConfig::from_toml(&toml_str).unwrap();
-    let res = InputResource::with_config(&config).unwrap();
+    let config = acacia_input::config::InputConfig::from_asset_toml(&toml_str).unwrap();
+    let mut res = InputResource::new();
+    let prepared = res.prepare_asset_maps("fixture", &config).unwrap();
+    res.apply_prepared_asset_maps(prepared);
     let action_path = format!("Test/{action_name}");
     let action_id = res.action_maps.action_id(&action_path).unwrap().0;
     let mut world = World::new();
@@ -71,18 +73,20 @@ fn setup_world_with_zero_byte_custom_value_action(
 ) -> (World, u64) {
     let toml_str = format!(
         r#"
-[input]
+
 [valueTypes.{value_name}]
 fields = []
-[input.maps.Test.actions.{action_name}]
+[maps.Test.actions.{action_name}]
 type = "PassThrough"
 value = "{value_name}"
-[[input.maps.Test.actions.{action_name}.bindings]]
+[[maps.Test.actions.{action_name}.bindings]]
 path = "Keyboard/Space"
 "#
     );
-    let config = acacia_input::config::InputConfig::from_toml(&toml_str).unwrap();
-    let res = InputResource::with_config(&config).unwrap();
+    let config = acacia_input::config::InputConfig::from_asset_toml(&toml_str).unwrap();
+    let mut res = InputResource::new();
+    let prepared = res.prepare_asset_maps("fixture", &config).unwrap();
+    res.apply_prepared_asset_maps(prepared);
     let action_path = format!("Test/{action_name}");
     let action_id = res.action_maps.action_id(&action_path).unwrap().0;
     let mut world = World::new();

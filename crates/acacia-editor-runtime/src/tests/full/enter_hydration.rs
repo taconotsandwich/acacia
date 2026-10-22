@@ -326,27 +326,35 @@ log_capacity = 120
 [input.schemes.KeyboardMouse]
 requires = ["Keyboard", "Mouse"]
 default = true
-
-[input.maps.Player.actions.Move]
-type = "Vector2"
-
-[[input.maps.Player.actions.Move.bindings]]
-scheme = "KeyboardMouse"
-composite = "Directions"
-parts = { up = "Keyboard/ArrowUp", down = "Keyboard/ArrowDown", left = "Keyboard/ArrowLeft", right = "Keyboard/ArrowRight" }
-
-[input.maps.Player.actions.Click]
-type = "Button"
-
-[[input.maps.Player.actions.Click.bindings]]
-scheme = "KeyboardMouse"
-path = "Mouse/LeftButton"
 "#,
     )
     .unwrap();
 
     let mut app = RuntimePlayBackend::build_scripting_app();
     acacia_app::load_all_authored_settings(&mut app.world, project.path());
+    {
+        let input = app.world.resource_mut::<InputResource>();
+        assert!(input.action_maps.maps.is_empty());
+        let asset=acacia_input::config::InputConfig::from_asset_toml(r#"
+type = "InputActionMapAsset"
+[maps.Player.actions.Move]
+type = "Vector2"
+
+[[maps.Player.actions.Move.bindings]]
+scheme = "KeyboardMouse"
+composite = "Directions"
+parts = { up = "Keyboard/ArrowUp", down = "Keyboard/ArrowDown", left = "Keyboard/ArrowLeft", right = "Keyboard/ArrowRight" }
+
+[maps.Player.actions.Click]
+type = "Button"
+
+[[maps.Player.actions.Click.bindings]]
+scheme = "KeyboardMouse"
+path = "Mouse/LeftButton"
+"#).unwrap();
+        let prepared = input.prepare_asset_maps("player", &asset).unwrap();
+        input.apply_prepared_asset_maps(prepared);
+    }
 
     let input = app.world.resource::<InputResource>();
     assert_eq!(

@@ -1,18 +1,18 @@
 fn move_resource() -> InputResource {
-    let config = crate::config::InputConfig::from_toml(
+    let config = crate::config::InputConfig::from_asset_toml(
         r#"
-[input.maps.Gameplay.actions.Move]
+[maps.Gameplay.actions.Move]
 type = "Vector2"
-[[input.maps.Gameplay.actions.Move.bindings]]
+[[maps.Gameplay.actions.Move.bindings]]
 path = "XRController/Left/Thumbstick"
 processors = ["StickDeadzone(0.2, 1.0)"]
-[[input.maps.Gameplay.actions.Move.bindings]]
+[[maps.Gameplay.actions.Move.bindings]]
 composite = "Directions"
 parts = { up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "Keyboard/D" }
 "#,
     )
     .unwrap();
-    let mut input = InputResource::with_config(&config).unwrap();
+    let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
         .context_stack
         .push(crate::InputContextDescriptor {

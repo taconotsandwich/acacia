@@ -4,7 +4,7 @@ const MINIMAL_TOML: &str = r#"
 [input]
 "#;
 
-const FULL_TOML: &str = r#"
+const FULL_PROJECT_TOML: &str = r#"
 [input]
 log_capacity = 120
 
@@ -12,35 +12,36 @@ log_capacity = 120
 KeyboardMouse = { requires = ["Keyboard", "Mouse"], default = true }
 Gamepad = { requires = ["Gamepad"] }
 
-[input.maps.Gameplay.actions.Move]
+[input.accessibility.overrides.Gameplay.Jump]
+mode = "Toggle"
+"#;
+const FULL_ASSET_TOML: &str = r#"
+[maps.Gameplay.actions.Move]
 type = "Vector2"
 
-[input.maps.Gameplay.actions.Jump]
+[maps.Gameplay.actions.Jump]
 type = "Button"
 
-[input.maps.Gameplay.actions.Fire]
+[maps.Gameplay.actions.Fire]
 type = "Button"
 
-[[input.maps.Gameplay.actions.Move.bindings]]
+[[maps.Gameplay.actions.Move.bindings]]
 scheme = "KeyboardMouse"
 composite = "Directions"
 parts = { up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "Keyboard/D" }
 
-[[input.maps.Gameplay.actions.Move.bindings]]
+[[maps.Gameplay.actions.Move.bindings]]
 scheme = "Gamepad"
 path = "Gamepad/LeftStick"
 processors = ["Deadzone(0.15)", "Clamp(1.0)"]
 
-[[input.maps.Gameplay.actions.Jump.bindings]]
+[[maps.Gameplay.actions.Jump.bindings]]
 scheme = "KeyboardMouse"
 path = "Keyboard/Space"
 
-[[input.maps.Gameplay.actions.Jump.bindings]]
+[[maps.Gameplay.actions.Jump.bindings]]
 scheme = "Gamepad"
 path = "Gamepad/South"
-
-[input.accessibility.overrides.Gameplay.Jump]
-mode = "Toggle"
 "#;
 
 #[test]
@@ -52,39 +53,35 @@ fn parse_minimal_toml_succeeds() {
 }
 
 #[test]
-fn parse_full_toml_succeeds() {
-    let config = InputConfig::from_toml(FULL_TOML).unwrap();
-    assert_eq!(config.log_capacity, Some(120));
-    assert!(config
+fn parse_project_and_asset_metadata_from_their_own_documents() {
+    let project = InputConfig::from_toml(FULL_PROJECT_TOML).unwrap();
+    assert_eq!(project.log_capacity, Some(120));
+    assert!(project.maps.is_empty());
+    assert!(project
         .schemes
         .iter()
         .any(|scheme| scheme.name == "KeyboardMouse" && scheme.default));
-    assert!(config.maps.contains_key("Gameplay"));
-    assert!(config
+    assert!(project
         .schemes
         .iter()
-        .any(|scheme| scheme.name == "KeyboardMouse"));
-    assert!(config.schemes.iter().any(|scheme| scheme.name == "Gamepad"));
+        .any(|scheme| scheme.name == "Gamepad"));
+    let asset = InputConfig::from_asset_toml(FULL_ASSET_TOML).unwrap();
+    assert!(asset.maps.contains_key("Gameplay"));
+    assert!(asset.schemes.is_empty());
 }
 
 #[test]
 fn parse_directions_composite_binding() {
     let toml = r#"
-[input]
-
-[input.schemes.KeyboardMouse]
-requires = ["Keyboard", "Mouse"]
-default = true
-
-[input.maps.Player.actions.Move]
+[maps.Player.actions.Move]
 type = "Vector2"
 
-[[input.maps.Player.actions.Move.bindings]]
+[[maps.Player.actions.Move.bindings]]
 scheme = "KeyboardMouse"
 composite = "Directions"
 parts = { up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "Keyboard/D" }
 "#;
-    let config = InputConfig::from_toml(toml).unwrap();
+    let config = InputConfig::from_asset_toml(toml).unwrap();
     let mut interner = ControlPathInterner::new();
     let (map_set, _, _) = config.build(&mut interner).unwrap();
 
@@ -104,19 +101,17 @@ parts = { up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "
 #[test]
 fn parse_two_key_composite_with_parts() {
     let toml = r#"
-[input]
-
-[input.maps.Player.actions.Lean]
+[maps.Player.actions.Lean]
 type = "Axis"
 
-[[input.maps.Player.actions.Lean.bindings]]
+[[maps.Player.actions.Lean.bindings]]
 composite = "TwoKey"
 
-[input.maps.Player.actions.Lean.bindings.parts]
+[maps.Player.actions.Lean.bindings.parts]
 negative = "Keyboard/Q"
 positive = "Keyboard/E"
 "#;
-    let config = InputConfig::from_toml(toml).unwrap();
+    let config = InputConfig::from_asset_toml(toml).unwrap();
     let mut interner = ControlPathInterner::new();
     let (map_set, _, _) = config.build(&mut interner).unwrap();
 
@@ -134,17 +129,17 @@ positive = "Keyboard/E"
 }
 
 #[test]
-fn parse_accessibility_overrides() {
-    let config = InputConfig::from_toml(FULL_TOML).unwrap();
-    let mut interner = ControlPathInterner::new();
-    let (map_set, accessibility, _) = config.build(&mut interner).unwrap();
-
-    let jump_path = "Gameplay/Jump";
-    let action_id = map_set
-        .action_id(jump_path)
-        .expect("Jump action should exist");
-    let mode = accessibility.overrides.get(&action_id).copied();
-    assert_eq!(mode, Some(AccessibilityMode::Toggle));
+fn parse_accessibility_overrides_against_loaded_asset_actions() {
+    let project = InputConfig::from_toml(FULL_PROJECT_TOML).unwrap();
+    let asset = InputConfig::from_asset_toml(FULL_ASSET_TOML).unwrap();
+    let mut input = crate::InputResource::with_config(&project).unwrap();
+    let prepared = input.prepare_asset_maps("gameplay", &asset).unwrap();
+    input.apply_prepared_asset_maps(prepared);
+    let action = input.action_maps.action_id("Gameplay/Jump").unwrap();
+    assert_eq!(
+        input.accessibility.get_mode(action),
+        AccessibilityMode::Toggle
+    );
 }
 
 #[test]
@@ -163,12 +158,10 @@ key = "value"
 #[test]
 fn unknown_action_type_returns_error() {
     let toml = r#"
-[input]
-
-[input.maps.Player.actions.Fly]
+[maps.Player.actions.Fly]
 type = "FlyingPig"
 "#;
-    let config = InputConfig::from_toml(toml).unwrap();
+    let config = InputConfig::from_asset_toml(toml).unwrap();
     let mut interner = ControlPathInterner::new();
     let result = config.build(&mut interner);
     assert!(
@@ -180,15 +173,13 @@ type = "FlyingPig"
 #[test]
 fn unknown_composite_returns_error() {
     let toml = r#"
-[input]
-
-[input.maps.Player.actions.Move]
+[maps.Player.actions.Move]
 type = "Vector2"
 
-[[input.maps.Player.actions.Move.bindings]]
+[[maps.Player.actions.Move.bindings]]
 composite = "Frobnicator"
 "#;
-    let config = InputConfig::from_toml(toml).unwrap();
+    let config = InputConfig::from_asset_toml(toml).unwrap();
     let mut interner = ControlPathInterner::new();
     let result = config.build(&mut interner);
     assert!(
@@ -199,7 +190,7 @@ composite = "Frobnicator"
 
 #[test]
 fn build_produces_correct_action_map_set_with_action_ids() {
-    let config = InputConfig::from_toml(FULL_TOML).unwrap();
+    let config = InputConfig::from_asset_toml(FULL_ASSET_TOML).unwrap();
     let mut interner = ControlPathInterner::new();
     let (map_set, _, _) = config.build(&mut interner).unwrap();
 
@@ -226,16 +217,14 @@ fn build_produces_correct_action_map_set_with_action_ids() {
 #[test]
 fn processor_strings_parsed_correctly() {
     let toml = r#"
-[input]
-
-[input.maps.Player.actions.Aim]
+[maps.Player.actions.Aim]
 type = "Vector2"
 
-[[input.maps.Player.actions.Aim.bindings]]
+[[maps.Player.actions.Aim.bindings]]
 path = "Gamepad/RightStick"
 processors = ["Deadzone(0.15)", "Clamp(1.0)"]
 "#;
-    let config = InputConfig::from_toml(toml).unwrap();
+    let config = InputConfig::from_asset_toml(toml).unwrap();
     let mut interner = ControlPathInterner::new();
     let (map_set, _, _) = config.build(&mut interner).unwrap();
 
@@ -269,7 +258,7 @@ log_capacity = 64
 
 #[test]
 fn project_schemes_retain_their_default_flag() {
-    let config = InputConfig::from_toml(FULL_TOML).unwrap();
+    let config = InputConfig::from_toml(FULL_PROJECT_TOML).unwrap();
     let mut interner = ControlPathInterner::new();
     let (map_set, _, _) = config.build(&mut interner).unwrap();
     assert!(map_set
@@ -280,7 +269,7 @@ fn project_schemes_retain_their_default_flag() {
 
 #[test]
 fn schemes_built_correctly() {
-    let config = InputConfig::from_toml(FULL_TOML).unwrap();
+    let config = InputConfig::from_toml(FULL_PROJECT_TOML).unwrap();
     let mut interner = ControlPathInterner::new();
     let (map_set, _, _) = config.build(&mut interner).unwrap();
 
@@ -303,15 +292,13 @@ fn schemes_built_correctly() {
 #[test]
 fn binding_with_neither_path_nor_composite_returns_error() {
     let toml = r#"
-[input]
-
-[input.maps.Player.actions.Jump]
+[maps.Player.actions.Jump]
 type = "Button"
 
-[[input.maps.Player.actions.Jump.bindings]]
+[[maps.Player.actions.Jump.bindings]]
 scheme = "KeyboardMouse"
 "#;
-    let config = InputConfig::from_toml(toml).unwrap();
+    let config = InputConfig::from_asset_toml(toml).unwrap();
     let mut interner = ControlPathInterner::new();
     let result = config.build(&mut interner);
     assert!(
@@ -323,18 +310,16 @@ scheme = "KeyboardMouse"
 #[test]
 fn parse_passthrough_action_type() {
     let toml = r#"
-[input]
-
-[input.maps.Debug.actions.AnyInput]
+[maps.Debug.actions.AnyInput]
 type = "PassThrough"
 
-[[input.maps.Debug.actions.AnyInput.bindings]]
+[[maps.Debug.actions.AnyInput.bindings]]
 path = "Keyboard/Space"
 
-[[input.maps.Debug.actions.AnyInput.bindings]]
+[[maps.Debug.actions.AnyInput.bindings]]
 path = "Keyboard/W"
 "#;
-    let config = InputConfig::from_toml(toml).unwrap();
+    let config = InputConfig::from_asset_toml(toml).unwrap();
     let mut interner = ControlPathInterner::new();
     let (map_set, _, _) = config.build(&mut interner).unwrap();
 

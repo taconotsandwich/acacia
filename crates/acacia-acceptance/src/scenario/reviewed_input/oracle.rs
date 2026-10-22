@@ -4,24 +4,23 @@ use acacia_input::{
 };
 
 pub(in crate::scenario) const ROUTING_CONFIG: &str = r#"
-[input]
+
 log_capacity = 32
 
-[input.maps.Gameplay.actions.Jump]
+[maps.Gameplay.actions.Jump]
 type = "Button"
 
-[[input.maps.Gameplay.actions.Jump.bindings]]
+[[maps.Gameplay.actions.Jump.bindings]]
 path = "Keyboard/Space"
 
-[input.maps.Gameplay.actions.Unrelated]
+[maps.Gameplay.actions.Unrelated]
 type = "Button"
 
-[[input.maps.Gameplay.actions.Unrelated.bindings]]
+[[maps.Gameplay.actions.Unrelated.bindings]]
 path = "Keyboard/Enter"
 "#;
 
 pub(in crate::scenario) const CUSTOM_CONFIG: &str = r#"
-[input]
 
 [valueTypes.HandJoint]
 fields = [
@@ -31,11 +30,11 @@ fields = [
   { name = "B3", type = "Button" },
 ]
 
-[input.maps.Debug.actions.Hand]
+[maps.Debug.actions.Hand]
 type = "PassThrough"
 value = "HandJoint"
 
-[[input.maps.Debug.actions.Hand.bindings]]
+[[maps.Debug.actions.Hand.bindings]]
 path = "XRController/Left/Joint"
 "#;
 

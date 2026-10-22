@@ -112,10 +112,13 @@ impl InputFrameAdapter {
     }
 
     pub fn configure_from_toml(&self, source: &str) -> Result<(), String> {
-        let config = InputConfig::from_toml(source)
+        let config = InputConfig::from_asset_toml(source)
             .map_err(|error| format!("parse reviewed input configuration: {error}"))?;
-        let resource = InputResource::with_config(&config)
-            .map_err(|error| format!("build reviewed input configuration: {error}"))?;
+        let mut resource = InputResource::new();
+        let prepared = resource
+            .prepare_asset_maps("reviewed-input", &config)
+            .map_err(|error| format!("build reviewed input asset: {error}"))?;
+        resource.apply_prepared_asset_maps(prepared);
         let mut state = self
             .state
             .try_borrow_mut()

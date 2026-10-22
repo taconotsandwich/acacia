@@ -6,9 +6,13 @@ use crate::scenario::reviewed_input::{
 
 #[test]
 fn space_to_jump_has_exact_neutral_press_held_release_frame_projection() {
-    let config = InputConfig::from_toml(ROUTING_CONFIG).expect("reviewed input map must parse");
-    let mut input =
-        InputResource::with_config(&config).expect("reviewed input map must build publicly");
+    let config =
+        InputConfig::from_asset_toml(ROUTING_CONFIG).expect("reviewed input map must parse");
+    let mut input = InputResource::new();
+    let prepared = input
+        .prepare_asset_maps("reviewed", &config)
+        .expect("reviewed asset must build publicly");
+    input.apply_prepared_asset_maps(prepared);
     input
         .context_stack
         .push(InputContextDescriptor {

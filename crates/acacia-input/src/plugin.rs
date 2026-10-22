@@ -148,7 +148,9 @@ pub struct InputResource {
     #[cfg(feature = "action-maps")]
     pub action_maps: ActionMapSet,
     #[cfg(feature = "action-maps")]
-    configured_maps: ActionMapSet,
+    project_definitions: ActionMapSet,
+    #[cfg(feature = "action-maps")]
+    project_accessibility: crate::accessibility::AuthoredAccessibility,
     #[cfg(feature = "action-maps")]
     asset_maps: HashMap<String, ActionMapSet>,
     #[cfg(feature = "action-maps")]
@@ -200,7 +202,9 @@ pub struct InputResource {
 #[cfg(feature = "action-maps")]
 pub(crate) struct PreparedInputConfig {
     interner: ControlPathInterner,
-    configured_maps: ActionMapSet,
+    project_definitions: ActionMapSet,
+    #[cfg(feature = "action-maps")]
+    project_accessibility: crate::accessibility::AuthoredAccessibility,
     action_maps: ActionMapSet,
     accessibility_config: AccessibilityConfig,
     log_capacity: usize,
@@ -235,7 +239,9 @@ impl InputResource {
             #[cfg(feature = "action-maps")]
             action_maps: ActionMapSet::new(),
             #[cfg(feature = "action-maps")]
-            configured_maps: ActionMapSet::new(),
+            project_definitions: ActionMapSet::new(),
+            #[cfg(feature = "action-maps")]
+            project_accessibility: crate::accessibility::AuthoredAccessibility::default(),
             #[cfg(feature = "action-maps")]
             asset_maps: HashMap::default(),
             #[cfg(feature = "action-maps")]
@@ -278,13 +284,17 @@ impl InputResource {
 
     #[cfg(feature = "action-maps")]
     pub fn with_config(config: &InputConfig) -> Result<Self, crate::config::InputConfigError> {
+        if !config.maps.is_empty() {
+            return Err(crate::config::InputConfigError::SettingsMaps);
+        }
         let mut interner = ControlPathInterner::new();
         let (action_maps, accessibility_config, log_capacity) = config.build(&mut interner)?;
         Ok(Self {
             interner,
             intent_log: IntentLog::new(log_capacity),
             raw_state: RawDeviceState::new(),
-            configured_maps: action_maps.clone(),
+            project_definitions: action_maps.clone(),
+            project_accessibility: config.authored_accessibility()?,
             action_maps,
             asset_maps: HashMap::default(),
             context_stack: ContextStack::new(),
@@ -331,13 +341,22 @@ impl InputResource {
         &self,
         config: &InputConfig,
     ) -> Result<PreparedInputConfig, crate::config::InputConfigError> {
+        if !config.maps.is_empty() {
+            return Err(crate::config::InputConfigError::SettingsMaps);
+        }
         let mut interner = self.interner.clone();
-        let (configured_maps, accessibility_config, log_capacity) = config.build(&mut interner)?;
-        let mut action_maps = self.merge_asset_maps(configured_maps.clone(), None)?;
+        let (project_definitions, _, log_capacity) = config.build(&mut interner)?;
+        let mut action_maps = self.merge_asset_maps(project_definitions.clone(), None)?;
         action_maps.active_scheme.clone_from(&self.active_scheme);
+        let project_accessibility = config.authored_accessibility()?;
+        let accessibility_config = crate::accessibility::resolve_authored_accessibility(
+            &project_accessibility,
+            &action_maps,
+        );
         Ok(PreparedInputConfig {
             interner,
-            configured_maps,
+            project_definitions,
+            project_accessibility,
             action_maps,
             accessibility_config,
             log_capacity,
@@ -348,7 +367,8 @@ impl InputResource {
     #[cfg(feature = "action-maps")]
     pub(crate) fn apply_prepared_config(&mut self, prepared: PreparedInputConfig) {
         self.interner = prepared.interner;
-        self.configured_maps = prepared.configured_maps;
+        self.project_definitions = prepared.project_definitions;
+        self.project_accessibility = prepared.project_accessibility;
         self.action_maps = prepared.action_maps;
         self.accessibility = AccessibilityState::new(prepared.accessibility_config);
         self.intent_log = IntentLog::new(prepared.log_capacity);

@@ -72,3 +72,5 @@ include!("directions.rs");
 include!("delta_processor.rs");
 
 include!("actuated.rs");
+
+include!("assets_only.rs");

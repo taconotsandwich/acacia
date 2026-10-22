@@ -119,6 +119,10 @@ pub struct TomlValueActuationField {
 
 #[derive(Debug, thiserror::Error)]
 pub enum InputConfigError {
+    #[error(
+        "action maps belong in input assets; remove maps from project settings and load the asset"
+    )]
+    SettingsMaps,
     #[cfg(any(feature = "authoring", test))]
     #[error("TOML parse error: {0}")]
     TomlParse(#[from] toml::de::Error),

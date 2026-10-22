@@ -5,13 +5,13 @@ use acacia_navigation_core::NavMesh3D;
 use super::super::*;
 
 const INPUT_CONFIG: &str = r#"
-[input]
+
 log_capacity = 8
 
-[input.maps.Gameplay.actions.Jump]
+[maps.Gameplay.actions.Jump]
 type = "Button"
 
-[[input.maps.Gameplay.actions.Jump.bindings]]
+[[maps.Gameplay.actions.Jump.bindings]]
 path = "Keyboard/Space"
 "#;
 

@@ -28,9 +28,13 @@ fn malformed_custom_input_subprocess_helper() {
 }
 
 fn assert_malformed_event_is_reported_and_skipped() {
-    let config = InputConfig::from_toml(CUSTOM_CONFIG).expect("reviewed custom map must parse");
-    let mut input =
-        InputResource::with_config(&config).expect("reviewed custom map must build publicly");
+    let config =
+        InputConfig::from_asset_toml(CUSTOM_CONFIG).expect("reviewed custom map must parse");
+    let mut input = InputResource::new();
+    let prepared = input
+        .prepare_asset_maps("reviewed", &config)
+        .expect("reviewed asset must build publicly");
+    input.apply_prepared_asset_maps(prepared);
     input
         .context_stack
         .push(InputContextDescriptor {

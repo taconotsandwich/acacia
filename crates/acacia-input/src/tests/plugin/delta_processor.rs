@@ -1,16 +1,16 @@
 #[test]
 fn scale_by_delta_time_multiplies_by_the_frame_delta() {
-    let config = crate::config::InputConfig::from_toml(
+    let config = crate::config::InputConfig::from_asset_toml(
         r#"
-[input.maps.Gameplay.actions.Move]
+[maps.Gameplay.actions.Move]
 type = "Vector2"
-[[input.maps.Gameplay.actions.Move.bindings]]
+[[maps.Gameplay.actions.Move.bindings]]
 path = "Mouse/Delta"
 processors = ["ScaleByDeltaTime"]
 "#,
     )
     .unwrap();
-    let mut input = InputResource::with_config(&config).unwrap();
+    let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
         .context_stack
         .push(crate::InputContextDescriptor {
@@ -35,19 +35,19 @@ processors = ["ScaleByDeltaTime"]
 
 #[test]
 fn scale_by_delta_time_uses_real_delta_during_a_subframe_button_sample() {
-    let config = crate::config::InputConfig::from_toml(
+    let config = crate::config::InputConfig::from_asset_toml(
         r#"
-[input.maps.Gameplay.actions.Aim]
+[maps.Gameplay.actions.Aim]
 type = "Button"
 value = "Vector2"
-[[input.maps.Gameplay.actions.Aim.bindings]]
+[[maps.Gameplay.actions.Aim.bindings]]
 composite = "OneModifier"
 parts = { modifier = "Keyboard/Space", binding = "Mouse/Delta" }
 processors = ["ScaleByDeltaTime"]
 "#,
     )
     .unwrap();
-    let mut input = InputResource::with_config(&config).unwrap();
+    let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
         .context_stack
         .push(crate::InputContextDescriptor {
@@ -73,17 +73,17 @@ processors = ["ScaleByDeltaTime"]
 
 #[test]
 fn scale_by_delta_time_scales_passthrough_values() {
-    let config = crate::config::InputConfig::from_toml(
+    let config = crate::config::InputConfig::from_asset_toml(
         r#"
-[input.maps.Gameplay.actions.Look]
+[maps.Gameplay.actions.Look]
 type = "PassThrough"
-[[input.maps.Gameplay.actions.Look.bindings]]
+[[maps.Gameplay.actions.Look.bindings]]
 path = "Mouse/Delta"
 processors = ["ScaleByDeltaTime"]
 "#,
     )
     .unwrap();
-    let mut input = InputResource::with_config(&config).unwrap();
+    let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
         .context_stack
         .push(crate::InputContextDescriptor {
@@ -106,17 +106,17 @@ processors = ["ScaleByDeltaTime"]
 
 #[test]
 fn scale_by_delta_time_keeps_the_original_delta_of_a_latched_source() {
-    let config = crate::config::InputConfig::from_toml(
+    let config = crate::config::InputConfig::from_asset_toml(
         r#"
-[input.maps.Gameplay.actions.Move]
+[maps.Gameplay.actions.Move]
 type = "Vector2"
-[[input.maps.Gameplay.actions.Move.bindings]]
+[[maps.Gameplay.actions.Move.bindings]]
 path = "Mouse/Delta"
 processors = ["ScaleByDeltaTime"]
 "#,
     )
     .unwrap();
-    let mut input = InputResource::with_config(&config).unwrap();
+    let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
         .context_stack
         .push(crate::InputContextDescriptor {

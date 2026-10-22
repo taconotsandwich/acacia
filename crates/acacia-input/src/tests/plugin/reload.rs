@@ -30,17 +30,17 @@ fn settings_reload_keeps_merged_asset_maps() {
 
 #[test]
 fn settings_reload_clears_hold_progress() {
-    let config = crate::config::InputConfig::from_toml(
+    let config = crate::config::InputConfig::from_asset_toml(
         r#"
-[input.maps.Gameplay.actions.Hold]
+[maps.Gameplay.actions.Hold]
 type = "Button"
-[[input.maps.Gameplay.actions.Hold.bindings]]
+[[maps.Gameplay.actions.Hold.bindings]]
 path = "Keyboard/Space"
 interaction = "Hold(0.5)"
 "#,
     )
     .unwrap();
-    let mut input = InputResource::with_config(&config).unwrap();
+    let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
         .context_stack
         .push(crate::InputContextDescriptor {
@@ -53,7 +53,9 @@ interaction = "Hold(0.5)"
     input.drive_keyboard_held(&["Space"]);
     input.resolve_current_raw_state(0.125);
     input.resolve_current_raw_state(0.375);
-    input.reload_config(&config).unwrap();
+    input
+        .reload_config(&crate::config::InputConfig::from_toml("[input]").unwrap())
+        .unwrap();
     input.resolve_current_raw_state(0.25);
     assert!(!button_phases(&input).contains(&ActionPhase::Performed));
     input.resolve_current_raw_state(0.25);

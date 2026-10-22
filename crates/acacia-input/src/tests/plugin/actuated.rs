@@ -73,20 +73,20 @@ fn actuated_hold_keeps_the_current_started_phase() {
 
 #[test]
 fn phase_snapshots_preserve_time_order_across_actions() {
-    let config = crate::config::InputConfig::from_toml(
+    let config = crate::config::InputConfig::from_asset_toml(
         r#"
-[input.maps.Gameplay.actions.First]
+[maps.Gameplay.actions.First]
 type = "Button"
-[[input.maps.Gameplay.actions.First.bindings]]
+[[maps.Gameplay.actions.First.bindings]]
 path = "Keyboard/Space"
-[input.maps.Gameplay.actions.Second]
+[maps.Gameplay.actions.Second]
 type = "Button"
-[[input.maps.Gameplay.actions.Second.bindings]]
+[[maps.Gameplay.actions.Second.bindings]]
 path = "Keyboard/Enter"
 "#,
     )
     .unwrap();
-    let mut input = InputResource::with_config(&config).unwrap();
+    let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
         .context_stack
         .push(crate::InputContextDescriptor {
@@ -123,16 +123,16 @@ path = "Keyboard/Enter"
 
 #[test]
 fn passthrough_performs_only_when_its_value_changes_including_zero() {
-    let config = crate::config::InputConfig::from_toml(
+    let config = crate::config::InputConfig::from_asset_toml(
         r#"
-[input.maps.Gameplay.actions.Look]
+[maps.Gameplay.actions.Look]
 type = "PassThrough"
-[[input.maps.Gameplay.actions.Look.bindings]]
+[[maps.Gameplay.actions.Look.bindings]]
 path = "Gamepad/LeftStickX"
 "#,
     )
     .unwrap();
-    let mut input = InputResource::with_config(&config).unwrap();
+    let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
         .context_stack
         .push(crate::InputContextDescriptor {
@@ -170,16 +170,16 @@ path = "Gamepad/LeftStickX"
 
 #[test]
 fn passthrough_keeps_all_subframe_value_changes() {
-    let config = crate::config::InputConfig::from_toml(
+    let config = crate::config::InputConfig::from_asset_toml(
         r#"
-[input.maps.Gameplay.actions.Look]
+[maps.Gameplay.actions.Look]
 type = "PassThrough"
-[[input.maps.Gameplay.actions.Look.bindings]]
+[[maps.Gameplay.actions.Look.bindings]]
 path = "Gamepad/LeftStickX"
 "#,
     )
     .unwrap();
-    let mut input = InputResource::with_config(&config).unwrap();
+    let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
         .context_stack
         .push(crate::InputContextDescriptor {
@@ -209,21 +209,21 @@ path = "Gamepad/LeftStickX"
 
 #[test]
 fn passthrough_reports_custom_value_changes_without_actuation() {
-    let config = crate::config::InputConfig::from_toml(
+    let config = crate::config::InputConfig::from_asset_toml(
         r#"
-[input]
+
 [valueTypes.Marker]
 actuation = "none"
 fields = [{ name = "X", type = "Axis" }]
-[input.maps.Gameplay.actions.Marker]
+[maps.Gameplay.actions.Marker]
 type = "PassThrough"
 value = "Marker"
-[[input.maps.Gameplay.actions.Marker.bindings]]
+[[maps.Gameplay.actions.Marker.bindings]]
 path = "XRController/Marker"
 "#,
     )
     .unwrap();
-    let mut input = InputResource::with_config(&config).unwrap();
+    let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
         .context_stack
         .push(crate::InputContextDescriptor {

@@ -1,17 +1,17 @@
 fn button_resource(path: &str, interaction: &str) -> InputResource {
-    let config = crate::config::InputConfig::from_toml(&format!(
+    let config = crate::config::InputConfig::from_asset_toml(&format!(
         r#"
-[input]
+
 log_capacity = 64
-[input.maps.Gameplay.actions.Click]
+[maps.Gameplay.actions.Click]
 type = "Button"
-[[input.maps.Gameplay.actions.Click.bindings]]
+[[maps.Gameplay.actions.Click.bindings]]
 path = "{path}"
 {interaction}
 "#
     ))
     .unwrap();
-    let mut input = InputResource::with_config(&config).unwrap();
+    let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
         .context_stack
         .push(crate::InputContextDescriptor {

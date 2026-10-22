@@ -1,6 +1,6 @@
 fn identity_config(map: &str, map_id: &str, action: &str, action_id: &str) -> InputConfig {
-    InputConfig::from_toml(&format!(
-        "[input.maps.{map}]\n{map_id}\n[input.maps.{map}.actions.{action}]\ntype = \"Button\"\n{action_id}\n"
+    InputConfig::from_asset_toml(&format!(
+        "[maps.{map}]\n{map_id}\n[maps.{map}.actions.{action}]\ntype = \"Button\"\n{action_id}\n"
     ))
     .unwrap()
 }
@@ -52,12 +52,12 @@ fn map_id_key_keeps_its_action_ids_across_a_map_rename() {
 
 #[test]
 fn duplicate_action_keys_in_one_asset_are_config_errors() {
-    let config = InputConfig::from_toml(
+    let config = InputConfig::from_asset_toml(
         r#"
-[input.maps.Gameplay.actions.Jump]
+[maps.Gameplay.actions.Jump]
 id = "shared-action"
 type = "Button"
-[input.maps.Menu.actions.Confirm]
+[maps.Menu.actions.Confirm]
 id = "shared-action"
 type = "Button"
 "#,
@@ -68,11 +68,11 @@ type = "Button"
 
 #[test]
 fn duplicate_map_keys_in_one_asset_are_config_errors() {
-    let config = InputConfig::from_toml(
+    let config = InputConfig::from_asset_toml(
         r#"
-[input.maps.Gameplay]
+[maps.Gameplay]
 id = "shared-map"
-[input.maps.Menu]
+[maps.Menu]
 id = "shared-map"
 "#,
     )

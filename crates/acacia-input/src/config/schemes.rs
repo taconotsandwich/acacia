@@ -60,6 +60,9 @@ impl InputConfig {
             .and_then(Value::as_table)
             .cloned()
             .ok_or(InputConfigError::MissingInputSection)?;
+        if input.contains_key("maps") {
+            return Err(InputConfigError::SettingsMaps);
+        }
         let mut schemes = Vec::new();
         if let Some(value) = input.remove("schemes") {
             let table = value.as_table().ok_or_else(|| {

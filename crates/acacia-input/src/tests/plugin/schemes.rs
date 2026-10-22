@@ -230,16 +230,24 @@ log_capacity = 64
 
 [input.schemes]
 KeyboardMouse = { requires = ["Keyboard", "Mouse"], default = true }
-
-[input.maps.Gameplay.actions.Jump]
-type = "Button"
-
-[[input.maps.Gameplay.actions.Jump.bindings]]
-scheme = "KeyboardMouse"
-path = "Keyboard/Space"
 "#;
     let config = crate::config::InputConfig::from_toml(toml_str).unwrap();
     let mut res = InputResource::with_config(&config).unwrap();
+    assert!(res.action_maps.maps.is_empty());
+    let asset = crate::config::InputConfig::from_asset_toml(
+        r#"
+[maps.Gameplay.actions.Jump]
+type = "Button"
+
+[[maps.Gameplay.actions.Jump.bindings]]
+scheme = "KeyboardMouse"
+path = "Keyboard/Space"
+"#,
+    )
+    .unwrap();
+    let prepared = res.prepare_asset_maps("fixture", &asset).unwrap();
+    res.apply_prepared_asset_maps(prepared);
+
     res.set_scheme("KeyboardMouse").unwrap();
     res.context_stack
         .push(crate::context::InputContextDescriptor {

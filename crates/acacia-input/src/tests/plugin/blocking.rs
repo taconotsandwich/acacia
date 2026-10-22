@@ -1,25 +1,25 @@
 fn blocking_resource(menu: &str) -> InputResource {
-    let config = crate::config::InputConfig::from_toml(&format!(
+    let config = crate::config::InputConfig::from_asset_toml(&format!(
         r#"
-[input.maps.Gameplay.actions.Jump]
+[maps.Gameplay.actions.Jump]
 type = "Button"
-[[input.maps.Gameplay.actions.Jump.bindings]]
+[[maps.Gameplay.actions.Jump.bindings]]
 path = "Keyboard/Space"
-[[input.maps.Gameplay.actions.Jump.bindings]]
+[[maps.Gameplay.actions.Jump.bindings]]
 path = "Keyboard/Enter"
-[input.maps.Gameplay.actions.Move]
+[maps.Gameplay.actions.Move]
 type = "Vector2"
-[[input.maps.Gameplay.actions.Move.bindings]]
+[[maps.Gameplay.actions.Move.bindings]]
 composite = "Directions"
 parts = {{ up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "Keyboard/D" }}
-[input.maps.Menu.actions.Submit]
+[maps.Menu.actions.Submit]
 type = "Button"
-[[input.maps.Menu.actions.Submit.bindings]]
+[[maps.Menu.actions.Submit.bindings]]
 path = "{menu}"
 "#
     ))
     .unwrap();
-    let mut input = InputResource::with_config(&config).unwrap();
+    let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
         .context_stack
         .push(crate::InputContextDescriptor {

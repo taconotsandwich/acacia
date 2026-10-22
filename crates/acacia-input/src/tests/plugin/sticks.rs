@@ -1,15 +1,15 @@
 #[test]
 fn left_stick_path_drives_a_vector2_action() {
-    let config = crate::config::InputConfig::from_toml(
+    let config = crate::config::InputConfig::from_asset_toml(
         r#"
-[input.maps.Gameplay.actions.Move]
+[maps.Gameplay.actions.Move]
 type = "Vector2"
-[[input.maps.Gameplay.actions.Move.bindings]]
+[[maps.Gameplay.actions.Move.bindings]]
 path = "Gamepad/LeftStick"
 "#,
     )
     .unwrap();
-    let mut input = InputResource::with_config(&config).unwrap();
+    let mut input = crate::tests::resource_from_asset(&config).unwrap();
     let movement = input.action_maps.maps["Gameplay"].actions["Move"].action_id;
     input
         .context_stack
@@ -34,20 +34,20 @@ path = "Gamepad/LeftStick"
 }
 
 fn stick_blocking_resource(upper_path: &str, lower_path: &str, lower_type: &str) -> InputResource {
-    let config = crate::config::InputConfig::from_toml(&format!(
+    let config = crate::config::InputConfig::from_asset_toml(&format!(
         r#"
-[input.maps.Gameplay.actions.Move]
+[maps.Gameplay.actions.Move]
 type = "{lower_type}"
-[[input.maps.Gameplay.actions.Move.bindings]]
+[[maps.Gameplay.actions.Move.bindings]]
 path = "{lower_path}"
-[input.maps.Menu.actions.Navigate]
+[maps.Menu.actions.Navigate]
 type = "PassThrough"
-[[input.maps.Menu.actions.Navigate.bindings]]
+[[maps.Menu.actions.Navigate.bindings]]
 path = "{upper_path}"
 "#
     ))
     .unwrap();
-    let mut input = InputResource::with_config(&config).unwrap();
+    let mut input = crate::tests::resource_from_asset(&config).unwrap();
     input
         .context_stack
         .push(crate::InputContextDescriptor {

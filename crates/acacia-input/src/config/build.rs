@@ -92,20 +92,27 @@ impl InputConfig {
             action_map_set.validate_schemes()?;
         }
 
-        // Build accessibility config.
-        let mut accessibility_config = AccessibilityConfig::default();
-        if let Some(toml_accessibility) = &self.accessibility {
-            for (map_name, action_overrides) in &toml_accessibility.overrides {
-                for (action_name, toml_override) in action_overrides {
-                    let action_path = format!("{}/{}", map_name, action_name);
-                    if let Some(action_id) = action_map_set.action_id(&action_path) {
-                        let mode = parse_accessibility_mode(&toml_override.mode)?;
-                        accessibility_config.overrides.insert(action_id, mode);
-                    }
+        let accessibility_config = crate::accessibility::resolve_authored_accessibility(
+            &self.authored_accessibility()?,
+            &action_map_set,
+        );
+
+        Ok((action_map_set, accessibility_config, log_capacity))
+    }
+    pub(crate) fn authored_accessibility(
+        &self,
+    ) -> Result<crate::accessibility::AuthoredAccessibility, InputConfigError> {
+        let mut result = crate::accessibility::AuthoredAccessibility::default();
+        if let Some(accessibility) = &self.accessibility {
+            for (map, actions) in &accessibility.overrides {
+                for (action, settings) in actions {
+                    result.insert(
+                        format!("{map}/{action}"),
+                        parse_accessibility_mode(&settings.mode)?,
+                    );
                 }
             }
         }
-
-        Ok((action_map_set, accessibility_config, log_capacity))
+        Ok(result)
     }
 }

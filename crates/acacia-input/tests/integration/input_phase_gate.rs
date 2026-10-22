@@ -18,33 +18,41 @@ log_capacity = 120
 [input.schemes]
 KeyboardMouse = { requires = ["Keyboard", "Mouse"], default = true }
 Gamepad = { requires = ["Gamepad"] }
-
-[input.maps.Gameplay.actions.Jump]
+"#;
+    let config = acacia_input::config::InputConfig::from_toml(toml_str).unwrap();
+    let mut input = InputResource::with_config(&config).unwrap();
+    assert!(input.action_maps.maps.is_empty());
+    let asset = acacia_input::config::InputConfig::from_asset_toml(
+        r#"
+[maps.Gameplay.actions.Jump]
 type = "Button"
 
-[[input.maps.Gameplay.actions.Jump.bindings]]
+[[maps.Gameplay.actions.Jump.bindings]]
 scheme = "KeyboardMouse"
 path = "Keyboard/Space"
 
-[[input.maps.Gameplay.actions.Jump.bindings]]
+[[maps.Gameplay.actions.Jump.bindings]]
 scheme = "Gamepad"
 path = "Gamepad/South"
 
-[input.maps.Gameplay.actions.Move]
+[maps.Gameplay.actions.Move]
 type = "Vector2"
 
-[[input.maps.Gameplay.actions.Move.bindings]]
+[[maps.Gameplay.actions.Move.bindings]]
 scheme = "KeyboardMouse"
 composite = "Directions"
 parts = { up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "Keyboard/D" }
 
-[[input.maps.Gameplay.actions.Move.bindings]]
+[[maps.Gameplay.actions.Move.bindings]]
 scheme = "Gamepad"
 path = "Gamepad/LeftStick"
 processors = ["Deadzone(0.15)", "Clamp(1.0)"]
-"#;
-    let config = acacia_input::config::InputConfig::from_toml(toml_str).unwrap();
-    let mut input = InputResource::with_config(&config).unwrap();
+"#,
+    )
+    .unwrap();
+    let prepared = input.prepare_asset_maps("fixture", &asset).unwrap();
+    input.apply_prepared_asset_maps(prepared);
+
     input.set_scheme("KeyboardMouse").unwrap();
 
     input
