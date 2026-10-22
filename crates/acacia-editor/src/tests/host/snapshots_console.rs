@@ -256,3 +256,72 @@ fn error_pause_pauses_play_mode_only_for_runtime_errors() {
         Some("Paused".to_string())
     );
 }
+
+/// `(sequence, message)` of each entry the console route returns.
+fn console_sequences(state: EditorState, since: Option<u64>) -> Vec<(Option<u64>, String)> {
+    let mut host = EditorFixture::with_session(EditorSession::from_state(state));
+    let mut request = EditorHostRequest::new("Acacia.Editor.Diagnostics.EditorConsole.GetEntries");
+    if let Some(since) = since {
+        request = request.with_argument("since", since.into());
+    }
+    let Some(EditorHostValue::List(entries)) = host.dispatch(request).value else {
+        panic!("expected console entry list");
+    };
+    entries
+        .iter()
+        .map(|entry| {
+            let EditorHostValue::Object(fields) = entry else {
+                panic!("console entries are objects");
+            };
+            (
+                fields.get("sequence").and_then(EditorHostValue::as_u64),
+                string_field(entry, "message").to_owned(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn console_route_reads_only_what_was_logged_after_a_sequence_number() {
+    let mut state = EditorState::default();
+    state.report_info("first", "test");
+    state.report_info("second", "test");
+
+    assert_eq!(
+        console_sequences(state.clone(), None),
+        vec![(Some(1), "first".into()), (Some(2), "second".into())]
+    );
+    assert_eq!(
+        console_sequences(state.clone(), Some(1)),
+        vec![(Some(2), "second".into())]
+    );
+    assert!(console_sequences(state, Some(2)).is_empty());
+}
+
+#[test]
+fn console_sequence_numbers_survive_clearing_and_trimming() {
+    let mut state = EditorState::default();
+    state.report_info("cleared", "test");
+    state.clear_console();
+    state.report_info("after clear", "test");
+    assert_eq!(
+        console_sequences(state.clone(), None),
+        vec![(Some(2), "after clear".into())]
+    );
+
+    for index in 0..2_000 {
+        state.push_console_entry(crate::state::ConsoleEntry::info(
+            format!("entry {index}"),
+            "test",
+        ));
+    }
+    let entries = console_sequences(state, Some(2_000));
+    assert_eq!(
+        entries,
+        vec![
+            (Some(2_001), "entry 1998".into()),
+            (Some(2_002), "entry 1999".into())
+        ],
+        "trimming the oldest entries must not renumber the rest"
+    );
+}

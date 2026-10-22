@@ -8,11 +8,12 @@ route_group! {
         description: "Read editor console entries.",
         arguments: [
             ("filter", "object { minimumLevel?: string, search?: string, category?: string, includeCollapsed?: bool }", false, "Console entry filter."),
+            ("since", "u64", false, "Return only logged entries numbered after this sequence number."),
         ],
         result: "list<ConsoleLogEntry>",
         requirements: [],
         refresh: [],
-        notes: [],
+        notes: ["Each logged entry carries its sequence number, which never changes; validation diagnostics carry null and are left out when since is given. Pass the largest sequence number seen as since to read only what was logged after it."],
     }
     DIAGNOSTICS_EDITOR_CONSOLE_CLEAR => DiagnosticsEditorConsoleClear {
         api: "Acacia.Editor.Diagnostics.EditorConsole.Clear",
