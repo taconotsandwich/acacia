@@ -492,6 +492,55 @@ gpu-host-viewport-model: import-fixture-worker editor-play-child-fixture
 gpu-host-play-cpu: import-fixture-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib render_coordinator::readback::presented_tests::shared_frames::the_editors_cpu_cost_per_play_tick -- --exact --ignored --nocapture --test-threads=1
 
+
+[group("gpu"), group("general")]
+[metadata("id=gpu.frame-passes", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-frame-passes:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- frame_passes::
+
+[group("gpu"), group("general")]
+[metadata("id=gpu.kept-passes", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-kept-passes:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- kept_passes::
+
+[group("gpu"), group("general")]
+[metadata("id=gpu.capture-outputs", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-capture-outputs:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- capture_outputs::
+
+[group("gpu"), group("general")]
+[metadata("id=gpu.graph-volumes", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-graph-volumes:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- graph_volumes::
+
+[group("gpu"), group("general")]
+[metadata("id=gpu.output-sizing", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-output-sizing:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- output_sizing::
+# Resident static instance rendering contracts
+[group("gpu"), group("general")]
+[metadata("id=gpu.static-instances", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-static-instances:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- static_instances::
+
 # Native Vulkan RHI tests enumerate both adapter classes themselves.
 [group("gpu"), group("linux")]
 [metadata("id=gpu.rhi-ash-library", "timeout=900", "host=linux-x86_64", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
