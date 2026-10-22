@@ -1,5 +1,5 @@
-// Roslyn incremental source generator that reads .acaciadata files with
-// type = "InputActionMapAsset" and emits a strongly-typed Actions.g.cs.
+// Custom value types of an input asset: a struct per value type and a
+// ValueTypes class of their descriptors, both nested in the asset's controls struct.
 
 using System.Collections.Generic;
 using System.Linq;
@@ -8,34 +8,35 @@ using Microsoft.CodeAnalysis;
 
 namespace Acacia.SourceGenerator
 {
-    public partial class InputActionsGenerator     {
+    public partial class InputActionsGenerator
+    {
 
         private static void EmitCustomValueStruct(StringBuilder sb, InputValueTypeInfo valueType)
         {
             string typeName = SanitizeIdentifier(valueType.Name);
-            sb.AppendLine($"    public readonly struct {typeName}");
-            sb.AppendLine("    {");
+            sb.AppendLine($"        public readonly struct {typeName}");
+            sb.AppendLine("        {");
 
             if (valueType.Fields.Count > 0)
             {
                 string parameters = string.Join(", ", valueType.Fields.Select(
                     f => FieldTypeToManagedType(f.Type) + " " + ToParameterName(f.Name)));
-                sb.AppendLine($"        public {typeName}({parameters})");
-                sb.AppendLine("        {");
+                sb.AppendLine($"            public {typeName}({parameters})");
+                sb.AppendLine("            {");
                 foreach (InputValueFieldInfo field in valueType.Fields)
                 {
-                    sb.AppendLine($"            {SanitizeIdentifier(field.Name)} = {ToParameterName(field.Name)};");
+                    sb.AppendLine($"                {SanitizeIdentifier(field.Name)} = {ToParameterName(field.Name)};");
                 }
-                sb.AppendLine("        }");
+                sb.AppendLine("            }");
                 sb.AppendLine();
             }
 
             foreach (InputValueFieldInfo field in valueType.Fields)
             {
-                sb.AppendLine($"        public {FieldTypeToManagedType(field.Type)} {SanitizeIdentifier(field.Name)} {{ get; }}");
+                sb.AppendLine($"            public {FieldTypeToManagedType(field.Type)} {SanitizeIdentifier(field.Name)} {{ get; }}");
             }
 
-            sb.AppendLine("    }");
+            sb.AppendLine("        }");
         }
 
         private static void EmitGeneratedValueTypes(StringBuilder sb, IReadOnlyList<InputValueTypeInfo> valueTypes)
@@ -176,7 +177,7 @@ namespace Acacia.SourceGenerator
                 case "None":
                 case "PassThrough":
                 case "InputValue": return "InputTypes.Value";
-                default: return "Actions.ValueTypes." + SanitizeIdentifier(valueType);
+                default: return "ValueTypes." + SanitizeIdentifier(valueType);
             }
         }
 

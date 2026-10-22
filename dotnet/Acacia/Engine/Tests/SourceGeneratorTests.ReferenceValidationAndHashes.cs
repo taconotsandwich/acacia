@@ -469,10 +469,10 @@ type = "PassThrough"
         GeneratedSourceResult generated = Assert.Single(result.GeneratedSources);
         string source = generated.SourceText.ToString();
 
-        Assert.Contains("private static readonly InputAction<bool> s_Jump = Input.ResolveAction(\"Gameplay/Jump\", InputTypes.Button);", source);
-        Assert.Contains("public static InputAction<bool> Jump => s_Jump;", source);
-        Assert.Contains("private static readonly InputAction<Vector2> s_Move = Input.ResolveAction(\"Gameplay/Move\", InputTypes.Vector2);", source);
-        Assert.Contains("private static readonly InputAction<InputValue> s_Any = Input.ResolveAction(\"Gameplay/Any\", InputTypes.Value);", source);
+        Assert.Contains("private static readonly InputAction<bool> s_Jump = global::Acacia.Engine.Input.ResolveAction(\"Gameplay/Jump\", InputTypes.Button);", source);
+        Assert.Contains("public InputAction<bool> Jump => s_Jump;", source);
+        Assert.Contains("private static readonly InputAction<Vector2> s_Move = global::Acacia.Engine.Input.ResolveAction(\"Gameplay/Move\", InputTypes.Vector2);", source);
+        Assert.Contains("private static readonly InputAction<InputValue> s_Any = global::Acacia.Engine.Input.ResolveAction(\"Gameplay/Any\", InputTypes.Value);", source);
         Assert.DoesNotContain("InputButtonAction", source);
         Assert.DoesNotContain("InputVector2Action", source);
     }
@@ -532,7 +532,7 @@ value = "HandJoint"
         Assert.Contains($"value.TryGetCustom({typeId}UL, {schemaHash}UL", source);
         Assert.Contains(", 29, TryReadHandJoint);", source);
         Assert.Contains("memory.Length != 29", source);
-        Assert.Contains("private static readonly InputAction<HandJoint> s_LeftIndexTip = Input.ResolveAction(\"XR/LeftIndexTip\", Actions.ValueTypes.HandJoint);", source);
+        Assert.Contains("private static readonly InputAction<HandJoint> s_LeftIndexTip = global::Acacia.Engine.Input.ResolveAction(\"XR/LeftIndexTip\", ValueTypes.HandJoint);", source);
     }
 
     [Fact]

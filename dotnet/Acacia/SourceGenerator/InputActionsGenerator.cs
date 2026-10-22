@@ -1,8 +1,8 @@
 // Roslyn incremental source generator that reads .acaciadata files with
-// type = "InputActionMapAsset" and emits a strongly-typed Actions.g.cs.
+// type = "InputActionMapAsset" and emits one controls struct per asset, named
+// after the asset file, in the asset's `namespace` or the project namespace.
 
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
@@ -22,33 +22,41 @@ namespace Acacia.SourceGenerator
                     {
                         string? text = file.GetText(ct)?.ToString();
                         if (text == null) return null;
-                        return ParseInputActionMap(text);
+                        return ParseInputActionMap(file.Path, text);
                     })
                     .Where(static info => info != null);
 
-            IncrementalValueProvider<ImmutableArray<InputActionMapInfo?>> collected =
-                provider.Collect();
+            // An asset without a `namespace` key lands in the project's own
+            // namespace, which MSBuild surfaces as build_property.RootNamespace.
+            IncrementalValueProvider<string> namespaceProvider =
+                context.AnalyzerConfigOptionsProvider.Select(
+                    static (options, _) => GeneratorNaming.ProjectNamespace(options));
 
-            context.RegisterSourceOutput(collected, static (spc, items) =>
+            context.RegisterSourceOutput(provider.Collect().Combine(namespaceProvider), static (spc, input) =>
             {
-                List<InputActionMapInfo> maps = new List<InputActionMapInfo>();
-                foreach (InputActionMapInfo? item in items)
+                var hintNames = new HashSet<string>();
+                foreach (InputActionMapInfo? asset in input.Left.OrderBy(a => a!.Path, System.StringComparer.Ordinal))
                 {
-                    if (item != null)
+                    if (asset == null)
                     {
-                        maps.Add(item);
+                        continue;
                     }
-                }
 
-                if (maps.Count > 0)
-                {
-                    spc.AddSource("Actions.g.cs",
-                        SourceText.From(BuildActions(maps), Encoding.UTF8));
+                    string ns = asset.Namespace ?? input.Right;
+                    string typeName = SanitizeIdentifier(asset.Name);
+                    // Two assets that claim one type name still both emit, so the
+                    // compiler names the duplicate type instead of the generator failing.
+                    string hintName = ns + "." + typeName + ".g.cs";
+                    for (int i = 2; !hintNames.Add(hintName); i++)
+                    {
+                        hintName = ns + "." + typeName + "." + i + ".g.cs";
+                    }
+                    spc.AddSource(hintName, SourceText.From(BuildControls(asset, ns, typeName), Encoding.UTF8));
                 }
             });
         }
 
-        private static InputActionMapInfo? ParseInputActionMap(string toml)
+        private static InputActionMapInfo? ParseInputActionMap(string path, string toml)
         {
             string? typeName = null;
             foreach (string line in toml.Split('\n'))
@@ -70,6 +78,8 @@ namespace Acacia.SourceGenerator
             string? currentActionType = null;
             string? currentActionValue = null;
             string? currentValueType = null;
+            string? assetNamespace = null;
+            bool inRootTable = true;
 
             void FlushAction()
             {
@@ -95,6 +105,20 @@ namespace Acacia.SourceGenerator
             foreach (string line in toml.Split('\n'))
             {
                 string trimmed = line.Trim();
+
+                if (trimmed.StartsWith("["))
+                {
+                    inRootTable = false;
+                }
+                else if (inRootTable)
+                {
+                    if (GeneratorToml.TryReadStringAssignment(trimmed, "namespace", out string? declaredNamespace)
+                        && declaredNamespace != null)
+                    {
+                        assetNamespace = GeneratorNaming.SanitizeNamespace(declaredNamespace);
+                    }
+                    continue;
+                }
 
                 if (trimmed.StartsWith("[maps.") && !trimmed.StartsWith("[["))
                 {
@@ -165,7 +189,12 @@ namespace Acacia.SourceGenerator
             FlushAction();
 
             if (actionMaps.Count == 0) return null;
-            return new InputActionMapInfo(actionMaps, valueTypes.Values.ToList());
+            return new InputActionMapInfo(
+                path,
+                System.IO.Path.GetFileNameWithoutExtension(path),
+                assetNamespace,
+                actionMaps,
+                valueTypes.Values.ToList());
         }
 
         private static IEnumerable<InputValueFieldInfo> ParseInlineFields(string line)
@@ -230,7 +259,7 @@ namespace Acacia.SourceGenerator
             return true;
         }
 
-        private static string BuildActions(List<InputActionMapInfo> allMaps)
+        private static string BuildControls(InputActionMapInfo asset, string ns, string typeName)
         {
             StringBuilder sb = new StringBuilder();
             sb.AppendLine("// <auto-generated/>");
@@ -239,56 +268,56 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("using System.Numerics;");
             sb.AppendLine("using Acacia.Engine;");
             sb.AppendLine();
-            sb.AppendLine("namespace Acacia.Engine");
+            sb.AppendLine($"namespace {ns}");
             sb.AppendLine("{");
-            Dictionary<string, InputValueTypeInfo> customTypes = MergeCustomValueTypes(allMaps);
-            foreach (InputValueTypeInfo valueType in customTypes.Values.OrderBy(t => t.Name))
+            sb.AppendLine($"    public readonly struct {typeName}");
+            sb.AppendLine("    {");
+
+            List<InputValueTypeInfo> customTypes = asset.ValueTypes
+                .Where(t => !IsBuiltInValueType(t.Name))
+                .OrderBy(t => t.Name, System.StringComparer.Ordinal)
+                .ToList();
+            foreach (InputValueTypeInfo valueType in customTypes)
             {
                 EmitCustomValueStruct(sb, valueType);
                 sb.AppendLine();
             }
-
-            sb.AppendLine("    public static class Actions");
-            sb.AppendLine("    {");
             if (customTypes.Count > 0)
             {
-                EmitGeneratedValueTypes(sb, customTypes.Values.OrderBy(t => t.Name).ToList());
+                EmitGeneratedValueTypes(sb, customTypes);
                 sb.AppendLine();
             }
 
-            var merged = new Dictionary<string, List<InputActionInfo>>();
-            foreach (InputActionMapInfo map in allMaps)
+            List<KeyValuePair<string, List<InputActionInfo>>> maps = asset.Maps
+                .OrderBy(k => k.Key, System.StringComparer.Ordinal)
+                .ToList();
+            sb.AppendLine("        public static class Maps");
+            sb.AppendLine("        {");
+            foreach (var kvp in maps)
             {
-                foreach (var kvp in map.Maps)
-                {
-                    if (!merged.TryGetValue(kvp.Key, out List<InputActionInfo>? list))
-                    {
-                        list = new List<InputActionInfo>();
-                        merged[kvp.Key] = list;
-                    }
-                    list.AddRange(kvp.Value);
-                }
+                sb.AppendLine($"            public static InputActionMap {SanitizeIdentifier(kvp.Key)} {{ get; }} = new InputActionMap(\"{EscapeString(kvp.Key)}\");");
             }
+            sb.AppendLine("        }");
 
-            foreach (var kvp in merged.OrderBy(k => k.Key))
+            foreach (var kvp in maps)
             {
-                string mapName = kvp.Key;
-                sb.AppendLine($"        public static class {mapName}");
+                string mapName = SanitizeIdentifier(kvp.Key);
+                string mapStruct = mapName + "Actions";
+                sb.AppendLine();
+                sb.AppendLine($"        public {mapStruct} {mapName} => default;");
+                sb.AppendLine();
+                sb.AppendLine($"        public readonly struct {mapStruct}");
                 sb.AppendLine("        {");
-                sb.AppendLine($"            public static InputActionMap Map {{ get; }} = new InputActionMap(\"{mapName}\");");
-                sb.AppendLine();
-
-                foreach (InputActionInfo action in kvp.Value.OrderBy(a => a.Name))
+                foreach (InputActionInfo action in kvp.Value.OrderBy(a => a.Name, System.StringComparer.Ordinal))
                 {
                     string managedType = ValueTypeToManagedType(action.ValueType);
                     string descriptor = ValueTypeToDescriptor(action.ValueType);
-                    string path = mapName + "/" + action.Name;
+                    string path = kvp.Key + "/" + action.Name;
                     string fieldName = "s_" + SanitizeIdentifier(action.Name);
                     string propertyName = SanitizeIdentifier(action.Name);
-                    sb.AppendLine($"            private static readonly InputAction<{managedType}> {fieldName} = Input.ResolveAction(\"{EscapeString(path)}\", {descriptor});");
-                    sb.AppendLine($"            public static InputAction<{managedType}> {propertyName} => {fieldName};");
+                    sb.AppendLine($"            private static readonly InputAction<{managedType}> {fieldName} = global::Acacia.Engine.Input.ResolveAction(\"{EscapeString(path)}\", {descriptor});");
+                    sb.AppendLine($"            public InputAction<{managedType}> {propertyName} => {fieldName};");
                 }
-
                 sb.AppendLine("        }");
             }
 
@@ -296,39 +325,29 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("}");
             return sb.ToString();
         }
-
-        private static Dictionary<string, InputValueTypeInfo> MergeCustomValueTypes(List<InputActionMapInfo> allMaps)
-        {
-            var customTypes = new Dictionary<string, InputValueTypeInfo>();
-            foreach (InputActionMapInfo map in allMaps)
-            {
-                foreach (InputValueTypeInfo valueType in map.ValueTypes)
-                {
-                    if (IsBuiltInValueType(valueType.Name))
-                    {
-                        continue;
-                    }
-
-                    if (!customTypes.ContainsKey(valueType.Name))
-                    {
-                        customTypes[valueType.Name] = valueType;
-                    }
-                }
-            }
-
-            return customTypes;
-        }
     }
 
     internal sealed class InputActionMapInfo
     {
+        /// <summary>The asset's path, which orders the generated sources.</summary>
+        public string Path { get; }
+        /// <summary>The asset's file name without extension; names the controls struct.</summary>
+        public string Name { get; }
+        /// <summary>The asset's sanitized `namespace` key, or null for the project namespace.</summary>
+        public string? Namespace { get; }
         public Dictionary<string, List<InputActionInfo>> Maps { get; }
         public IReadOnlyList<InputValueTypeInfo> ValueTypes { get; }
 
         public InputActionMapInfo(
+            string path,
+            string name,
+            string? ns,
             Dictionary<string, List<InputActionInfo>> maps,
             IReadOnlyList<InputValueTypeInfo> valueTypes)
         {
+            Path = path;
+            Name = name;
+            Namespace = ns;
             Maps = maps;
             ValueTypes = valueTypes;
         }
