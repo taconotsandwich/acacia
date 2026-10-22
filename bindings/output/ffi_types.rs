@@ -393,6 +393,15 @@ impl FfiInputBlocking {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiGamepadStick(pub u8);
+
+impl FfiGamepadStick {
+    pub const LEFT: Self = Self(0);
+    pub const RIGHT: Self = Self(1);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiGamepadModel(pub u8);
 
 impl FfiGamepadModel {

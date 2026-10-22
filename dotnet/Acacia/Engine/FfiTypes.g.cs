@@ -444,6 +444,12 @@ public enum InputBlocking : byte
     All = 2,
 }
 
+public enum GamepadStick : byte
+{
+    Left = 0,
+    Right = 1,
+}
+
 public enum GamepadModel : byte
 {
     Xbox = 0,

@@ -39,6 +39,17 @@ pub fn resolve_control_value(
             let Some(gamepad) = raw_state.gamepads.iter().find(|g| g.connected) else {
                 return ActionValue::default();
             };
+            match path {
+                "Gamepad/LeftStick" => {
+                    return ActionValue::Vector2(gamepad.stick(crate::GamepadStick::Left, interner))
+                }
+                "Gamepad/RightStick" => {
+                    return ActionValue::Vector2(
+                        gamepad.stick(crate::GamepadStick::Right, interner),
+                    )
+                }
+                _ => {}
+            }
             let Some(id) = interner.lookup(path) else {
                 return ActionValue::Bool(false);
             };
@@ -111,32 +122,36 @@ pub(super) struct ControlValues<'a> {
 impl ControlValues<'_> {
     pub fn unavailable(&self, source: &super::BindingSource) -> bool {
         match source {
-            super::BindingSource::Simple { path } => self.blocked.contains(path),
+            super::BindingSource::Simple { path } => self.path_unavailable(path),
             super::BindingSource::Composite(CompositeBinding::OneModifier {
                 modifier,
                 binding,
-            }) => self.blocked.contains(modifier) || self.blocked.contains(binding),
+            }) => self.path_unavailable(modifier) || self.path_unavailable(binding),
             super::BindingSource::Composite(CompositeBinding::TwoModifier {
                 modifier1,
                 modifier2,
                 binding,
             }) => {
-                self.blocked.contains(modifier1)
-                    || self.blocked.contains(modifier2)
-                    || self.blocked.contains(binding)
+                self.path_unavailable(modifier1)
+                    || self.path_unavailable(modifier2)
+                    || self.path_unavailable(binding)
             }
             _ => super::blocking::control_paths(source)
                 .iter()
-                .all(|path| self.blocked.contains(*path)),
+                .all(|path| self.path_unavailable(path)),
         }
     }
 
+    fn path_unavailable(&self, path: &str) -> bool {
+        self.blocked.contains(path)
+            || stick_axes(path)
+                .is_some_and(|axes| axes.iter().all(|axis| self.blocked.contains(*axis)))
+    }
+
     fn read(&self, path: &str) -> ActionValue {
-        if self.blocked.contains(path) {
-            ActionValue::None
-        } else {
+        masked_control_value(path, self.blocked, |path| {
             resolve_control_value(path, self.raw_state, self.interner)
-        }
+        })
     }
 
     pub fn source(&self, source: &super::BindingSource) -> ActionValue {
@@ -235,4 +250,32 @@ fn combine_directions(up: bool, down: bool, left: bool, right: bool) -> ActionVa
     } else {
         ActionValue::Vector2([x, y])
     }
+}
+
+pub(super) fn stick_axes(path: &str) -> Option<[&'static str; 2]> {
+    match path {
+        "Gamepad/LeftStick" => Some(["Gamepad/LeftStickX", "Gamepad/LeftStickY"]),
+        "Gamepad/RightStick" => Some(["Gamepad/RightStickX", "Gamepad/RightStickY"]),
+        _ => None,
+    }
+}
+
+pub(super) fn masked_control_value(
+    path: &str,
+    blocked: &crate::hash::HashSet<String>,
+    read: impl Fn(&str) -> ActionValue,
+) -> ActionValue {
+    if blocked.contains(path) {
+        return ActionValue::None;
+    }
+    if let Some(axes) = stick_axes(path) {
+        return ActionValue::Vector2(axes.map(|axis| {
+            if blocked.contains(axis) {
+                0.0
+            } else {
+                read(axis).as_f32()
+            }
+        }));
+    }
+    read(path)
 }

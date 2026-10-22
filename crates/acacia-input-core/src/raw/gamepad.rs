@@ -1,7 +1,7 @@
 use crate::hash::{HashMap, HashSet};
 
 use crate::control_path::{ControlId, DeviceId};
-use crate::types::GamepadModel;
+use crate::types::{GamepadModel, GamepadStick};
 
 pub struct GamepadState {
     pub device_id: DeviceId,
@@ -64,6 +64,19 @@ impl GamepadState {
 
     pub fn is_up(&self, id: ControlId) -> bool {
         self.up_this_frame.contains(&id)
+    }
+
+    pub fn stick(&self, stick: GamepadStick, interner: &crate::ControlPathInterner) -> [f32; 2] {
+        let paths = match stick {
+            GamepadStick::Left => ["Gamepad/LeftStickX", "Gamepad/LeftStickY"],
+            GamepadStick::Right => ["Gamepad/RightStickX", "Gamepad/RightStickY"],
+        };
+        paths.map(|path| {
+            interner
+                .lookup(path)
+                .map(|id| self.axis(ControlId(id)))
+                .unwrap_or(0.0)
+        })
     }
 
     pub fn axis(&self, id: ControlId) -> f32 {

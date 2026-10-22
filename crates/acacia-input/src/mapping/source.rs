@@ -1,5 +1,5 @@
 use super::blocking::control_paths;
-use super::control::{resolve_composite_with, ControlValues};
+use super::control::{masked_control_value, resolve_composite_with, ControlValues};
 use super::{ActionMapSet, Binding, BindingSource};
 use crate::hash::HashMap;
 use crate::processor::apply_chain;
@@ -63,11 +63,9 @@ pub(super) fn evaluate_sources(
             .keys()
             .any(|path| controls.blocked.contains(path));
         let read = |path: &str| {
-            if controls.blocked.contains(path) {
-                ActionValue::None
-            } else {
+            masked_control_value(path, controls.blocked, |path| {
                 sample.values.get(path).cloned().unwrap_or_default()
-            }
+            })
         };
         let raw = match &binding.source {
             BindingSource::Simple { path } => read(path),

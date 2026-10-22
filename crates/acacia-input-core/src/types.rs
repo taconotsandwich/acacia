@@ -480,3 +480,10 @@ impl ControlBindingKind {
 #[cfg(test)]
 #[path = "tests/types/mod.rs"]
 mod tests;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[repr(u8)]
+pub enum GamepadStick {
+    Left,
+    Right,
+}

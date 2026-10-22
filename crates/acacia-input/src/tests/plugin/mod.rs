@@ -64,3 +64,5 @@ include!("defaults.rs");
 include!("reload.rs");
 
 include!("project_schemes.rs");
+
+include!("sticks.rs");

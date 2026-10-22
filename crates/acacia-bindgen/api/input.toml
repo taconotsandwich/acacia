@@ -17,6 +17,14 @@ public = true
 variants = ["None", "BoundControls", "All"]
 
 [[types]]
+name = "GamepadStick"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Left", "Right"]
+
+[[types]]
 name = "GamepadModel"
 kind = "enum"
 repr = "u8"

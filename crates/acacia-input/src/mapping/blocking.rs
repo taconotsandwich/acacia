@@ -56,7 +56,7 @@ pub(crate) fn context_maps(maps: &ActionMapSet, contexts: &ContextStack) -> Vec<
 }
 
 pub(super) fn control_paths(source: &BindingSource) -> Vec<&str> {
-    match source {
+    let paths: Vec<&str> = match source {
         BindingSource::Simple { path } => vec![path],
         BindingSource::Composite(composite) => match composite {
             CompositeBinding::Wasd => vec!["Keyboard/W", "Keyboard/S", "Keyboard/A", "Keyboard/D"],
@@ -86,5 +86,13 @@ pub(super) fn control_paths(source: &BindingSource) -> Vec<&str> {
                 binding,
             } => vec![modifier1, modifier2, binding],
         },
+    };
+    let mut expanded = Vec::new();
+    for path in paths {
+        expanded.push(path);
+        if let Some(axes) = super::control::stick_axes(path) {
+            expanded.extend(axes);
+        }
     }
+    expanded
 }

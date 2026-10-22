@@ -169,6 +169,10 @@ typedef uint8_t acacia_input_blocking;
 #define ACACIA_INPUT_BLOCKING_BOUND_CONTROLS 1
 #define ACACIA_INPUT_BLOCKING_ALL 2
 
+typedef uint8_t acacia_gamepad_stick;
+#define ACACIA_GAMEPAD_STICK_LEFT 0
+#define ACACIA_GAMEPAD_STICK_RIGHT 1
+
 typedef uint8_t acacia_gamepad_model;
 #define ACACIA_GAMEPAD_MODEL_XBOX 0
 #define ACACIA_GAMEPAD_MODEL_PLAY_STATION 1
