@@ -51,12 +51,14 @@ runtime-render = [
 ]
 shader-authoring = ["runtime-render", "acacia-shader/authoring"]
 # The 2D shape terrain (`terrain2d` module): control points, outline
-# geometry and the ShapeProfile asset. Independent of the 3D heightmap
-# `runtime`, so a 2D-only build carries no `dimension-3d` crate.
+# geometry, the ShapeProfile asset and the fill, edge and corner mesh.
+# Independent of the 3D heightmap `runtime`, so a 2D-only build carries no
+# `dimension-3d` crate.
 terrain2d = [
     "dep:acacia-core",
     "dep:acacia-loader",
     "dep:acacia-render2d",
+    "dep:earcutr",
 ]
 # 3D physics collider + rigidbody wiring (heightfield collider sync from
 # streamed tiles). Off by default so enabling only the `acacia-rendering3d`
@@ -101,6 +103,7 @@ acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 bytemuck = { workspace = true, optional = true }
+earcutr = { version = "=0.5.0", optional = true }
 glam.workspace = true
 serde.workspace = true
 thiserror.workspace = true

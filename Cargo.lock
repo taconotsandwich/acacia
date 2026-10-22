@@ -2669,6 +2669,7 @@ dependencies = [
  "acacia-wgsl-minify",
  "bytemuck",
  "criterion",
+ "earcutr",
  "glam 0.33.7",
  "half",
  "image",
