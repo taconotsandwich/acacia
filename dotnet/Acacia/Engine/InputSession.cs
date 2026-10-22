@@ -54,7 +54,6 @@ internal sealed class InputSession
         InputSession ended = Current;
         Current = new InputSession(ended.Generation + 1);
         ended.HasEnded = true;
-        Input.ResetForPlayExit();
         InputCallbackDispatcher.ResetForPlayExit();
         SchemeChangedDispatcher.ResetForPlayExit();
         if (!ended._pushedContexts)

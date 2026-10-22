@@ -229,7 +229,7 @@ public class InputValueTests
     [Fact]
     public void ActionContext_CustomPayload_UsesPayloadOffsetAndLength()
     {
-        InputAction action = new("XR/HandJoint", InputValueKind.Custom);
+        InputAction action = new(7UL, "XR/HandJoint", InputValueKind.Custom);
         ActionEvent evt = new()
         {
             ActionId = 7UL,
@@ -273,7 +273,7 @@ public class InputValueTests
     [Fact]
     public void ActionContext_RejectsInvalidPayloadRangesAndSchemaLessCustom()
     {
-        InputAction action = new("XR/HandJoint", InputValueKind.Custom);
+        InputAction action = new(7UL, "XR/HandJoint", InputValueKind.Custom);
         ActionEvent invalidRange = new()
         {
             ActionId = 7UL,
@@ -302,12 +302,9 @@ public class InputValueTests
     }
 
     [Fact]
-    public void InputAction_RejectsDefaultValueTypeAndNullTypedCallback()
+    public void InputAction_RejectsNullTypedCallback()
     {
-        Assert.Throws<ArgumentException>(() =>
-            Input.ResolveAction("Gameplay/Jump", default(InputValueType<bool>)));
-
-        InputAction<bool> action = Input.ResolveAction("Gameplay/Jump", InputTypes.Button);
+        InputAction<bool> action = new(Input.PrimaryUser, 1UL, "Gameplay/Jump", InputTypes.Button);
         Assert.Throws<ArgumentNullException>(() => action.OnStarted(null!));
         Assert.Throws<ArgumentNullException>(() => action.OnPerformed(null!));
         Assert.Throws<ArgumentNullException>(() => action.OnCanceled(null!));

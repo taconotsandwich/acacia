@@ -105,9 +105,9 @@ pub(crate) fn boot_project(
     }
     // Apply project settings (e.g. the InputSettings action map) from
     // `<data_dir>/settings/project/*.acaciadata`. The CLI stages this directory
-    // under `data/` so the action-map lookups (`Input.ResolveAction`) used by
-    // gameplay scripts resolve against the project's authored bindings instead
-    // of defaults. `load_all_settings` scans `<project_path>/settings/project/`,
+    // under `data/` so the actions behind the generated input handles used by
+    // gameplay scripts read the project's authored bindings instead of
+    // defaults. `load_all_settings` scans `<project_path>/settings/project/`,
     // so the directory that *contains* `settings/project/` is `data_dir`.
     let settings_report = acacia_app::load_all_settings(&mut app.world, data_dir);
     if !settings_report.is_success() {

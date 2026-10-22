@@ -13,19 +13,17 @@ public partial class SchemeSubscriberScript : AcaciaScript, IAwake, IUpdate, IHa
 
     public void Awake()
     {
-        Input.SchemeChanged += change => Record(change.Current.Name switch
-        {
-            "gamepad" => 1,
-            "touch" => 2,
-            "keyboard_mouse" => 3,
-            _ => 9,
-        });
-        InputAction jump = Input.ResolveAction("Gameplay/Jump", InputValueKind.Button);
+        Input.SchemeChanged += change => Record(
+            change.Current == ControlSchemes.Gamepad ? 1
+            : change.Current == ControlSchemes.Touch ? 2
+            : change.Current == ControlSchemes.KeyboardMouse ? 3
+            : 9);
+        InputAction<bool> jump = JumpControls.For(Input.PrimaryUser).Gameplay.Jump;
         jump.OnStarted(RecordAction);
         jump.OnPerformed(RecordAction);
     }
 
-    private void RecordAction(InputActionContext _)
+    private void RecordAction(InputActionContext<bool> _)
     {
         // Probe ordering independently of the phase rules owned by input-core.
         if (_recordedAction)
@@ -40,15 +38,15 @@ public partial class SchemeSubscriberScript : AcaciaScript, IAwake, IUpdate, IHa
         Trace = _trace;
     }
 
-    public void Handle(SchemeChangeSignal _) => Input.SetScheme(new ControlScheme("gamepad"));
+    public void Handle(SchemeChangeSignal _) => Input.SetScheme(ControlSchemes.Gamepad);
 
     public void Update()
     {
         UpdateCount++;
         if (UpdateCount == 1)
         {
-            Input.SetScheme(new ControlScheme("gamepad"));
-            Input.SetScheme(new ControlScheme("touch"));
+            Input.SetScheme(ControlSchemes.Gamepad);
+            Input.SetScheme(ControlSchemes.Touch);
             Events.Send(new SchemeChangeSignal());
         }
     }

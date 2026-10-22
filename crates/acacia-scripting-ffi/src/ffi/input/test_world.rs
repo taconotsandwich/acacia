@@ -43,9 +43,12 @@ pub unsafe extern "C" fn acacia_input_test_world_uninstall(handle: u64) -> u8 {
 }
 
 /// Injects one frame in which the Button action `action_id` (an FFI action
-/// id) enters `phase`, and polls it, so the next event drain reports it.
+/// id) enters `phase` for the user at `user_index`, and polls it, so the next
+/// event drain of that user reports it. Started and Performed leave the
+/// action actuated for that frame.
 #[no_mangle]
 pub extern "C" fn acacia_input_test_world_inject_button(
+    user_index: i32,
     action_id: u64,
     phase: FfiActionPhase,
 ) -> StatusCode {
@@ -60,18 +63,40 @@ pub extern "C" fn acacia_input_test_world_inject_button(
             set_last_error("no input resource");
             return StatusCode::InternalError;
         };
+        let Some(user) = u32::try_from(user_index)
+            .ok()
+            .and_then(|index| input.user_at(index))
+        else {
+            set_last_error("input user is invalid or has been removed");
+            return StatusCode::InvalidHandle;
+        };
         let frame = input.frame + 1;
-        input.primary_mut().inject_frame_input(FrameInput {
-            delta_actions: Vec::new(),
-            frame,
-            timestamp: 0.0,
-            actions: vec![FrameActionState {
-                action_id,
-                phase,
-                value: ActionValue::Bool(pressed),
-            }],
-            actuated: Vec::new(),
-        });
+        let state = FrameActionState {
+            action_id,
+            phase,
+            value: ActionValue::Bool(pressed),
+        };
+        // A press frame ends with the action actuated, as a polled frame
+        // would: the Actuated record is what the state reads see as held.
+        let actuated = if pressed {
+            vec![state.clone()]
+        } else {
+            Vec::new()
+        };
+        let injected = input.inject_frame_input(
+            user,
+            FrameInput {
+                delta_actions: Vec::new(),
+                frame,
+                timestamp: 0.0,
+                actions: vec![state],
+                actuated,
+            },
+        );
+        if injected.is_err() {
+            set_last_error("input user is invalid or has been removed");
+            return StatusCode::InvalidHandle;
+        }
         match input.poll_tick(1.0 / 60.0) {
             Ok(()) => StatusCode::Ok,
             Err(error) => {

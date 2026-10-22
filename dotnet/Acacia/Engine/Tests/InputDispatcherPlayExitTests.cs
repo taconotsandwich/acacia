@@ -8,7 +8,7 @@ public class InputDispatcherPlayExitTests
     public void InputResetDropsCallbacksWithoutDispatchingThem()
     {
         int hits = 0;
-        InputCallbackDispatcher.Register(1, (_, _) => hits++);
+        InputCallbackDispatcher.Register(0, 1, (_, _) => hits++);
 
         InputCallbackDispatcher.ResetForPlayExit();
         InputCallbackDispatcher.DrainAndDispatch();
@@ -26,22 +26,6 @@ public class InputDispatcherPlayExitTests
         SchemeChangedDispatcher.DrainAndDispatch();
 
         Assert.Equal(0, hits);
-    }
-
-    [Fact]
-    public void InputResetDropsWorldScopedActionIds()
-    {
-        Input.CacheActionForTests(
-            "Gameplay/Jump",
-            77,
-            InputValueKind.Button,
-            0,
-            0);
-
-        Assert.Equal(1, Input.CachedActionCountForTests);
-        Input.ResetForPlayExit();
-
-        Assert.Equal(0, Input.CachedActionCountForTests);
     }
 
     [Fact]

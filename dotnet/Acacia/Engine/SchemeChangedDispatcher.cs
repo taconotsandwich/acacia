@@ -30,7 +30,7 @@ internal static class SchemeChangedDispatcher
             SchemeChange record = records[index];
             string previous = InputGuards.StrictUtf8.GetString(utf8, record.PreviousOffset, record.PreviousLen);
             string current = InputGuards.StrictUtf8.GetString(utf8, record.CurrentOffset, record.CurrentLen);
-            changes[index] = new ControlSchemeChanged(new ControlScheme(previous), new ControlScheme(current));
+            changes[index] = new ControlSchemeChanged(ControlScheme.FromName(previous), ControlScheme.FromName(current));
         }
         DispatchBatch(changes);
     }

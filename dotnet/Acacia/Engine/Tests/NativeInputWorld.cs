@@ -38,9 +38,9 @@ internal sealed class NativeInputWorld : IDisposable
             throw new InvalidOperationException("The input test world was not uninstalled.");
     }
 
-    internal void InjectButton(ulong actionId, ActionPhase phase)
+    internal void InjectButton(int userIndex, ulong actionId, ActionPhase phase)
     {
-        StatusCode status = NativeMethods.acacia_input_test_world_inject_button(actionId, phase);
+        StatusCode status = NativeMethods.acacia_input_test_world_inject_button(userIndex, actionId, phase);
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Input test frame injection failed", status));
     }

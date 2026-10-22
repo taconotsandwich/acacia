@@ -18,6 +18,12 @@
   <ItemGroup>
     <CompilerVisibleProperty Include="AcaciaGameAssembly" />
     <CompilerVisibleProperty Include="AcaciaEntryAssembly" />
+    <CompilerVisibleProperty Include="RootNamespace" />
+  </ItemGroup>
+  <!-- The input generator's sources: JumpControls and ControlSchemes. -->
+  <ItemGroup>
+    <AdditionalFiles Include="Input/JumpControls.acaciadata" />
+    <AdditionalFiles Include="settings/project/input.acaciadata" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../ScriptPackageAssembly/ScriptPackageAssembly.csproj" />

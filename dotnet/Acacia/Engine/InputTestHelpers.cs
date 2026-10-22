@@ -30,11 +30,12 @@ internal static partial class NativeMethods
 
     /// <summary>
     /// Inject one frame in which the Button action <paramref name="actionId"/>
-    /// enters <paramref name="phase"/>, and poll it into the event snapshot.
+    /// enters <paramref name="phase"/> for the user at <paramref name="userIndex"/>,
+    /// and poll it into the event snapshot.
     /// </summary>
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_input_test_world_inject_button(ulong actionId, ActionPhase phase);
+    internal static partial StatusCode acacia_input_test_world_inject_button(int userIndex, ulong actionId, ActionPhase phase);
 
     /// <summary>
     /// Declare the control scheme named by <paramref name="namePtr"/> in the

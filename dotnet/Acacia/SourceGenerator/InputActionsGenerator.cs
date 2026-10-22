@@ -77,11 +77,15 @@ namespace Acacia.SourceGenerator
             var actionMaps = new Dictionary<string, List<InputActionInfo>>();
             var mapKeys = new Dictionary<string, string>();
             bool readingMap = false;
+            // True only inside an action's own table: keys under its
+            // [[...bindings]] tables, such as a binding's `id`, are not the action's.
+            bool readingAction = false;
             var valueTypes = new Dictionary<string, InputValueTypeInfo>();
             string? currentMap = null;
             string? currentAction = null;
             string? currentActionType = null;
             string? currentActionValue = null;
+            string? currentActionId = null;
             string? currentValueType = null;
             string? assetNamespace = null;
             bool inRootTable = true;
@@ -100,18 +104,22 @@ namespace Acacia.SourceGenerator
                     list = new List<InputActionInfo>();
                     actionMaps[currentMap] = list;
                 }
-                list.Add(new InputActionInfo(currentAction, actionType, valueType));
+                list.Add(new InputActionInfo(currentAction, actionType, valueType, currentActionId));
 
                 currentAction = null;
                 currentActionType = null;
                 currentActionValue = null;
+                currentActionId = null;
             }
 
             foreach (string line in toml.Split('\n'))
             {
                 string trimmed = line.Trim();
                 if (trimmed.StartsWith("["))
+                {
                     readingMap = false;
+                    readingAction = false;
+                }
 
                 if (trimmed.StartsWith("["))
                 {
@@ -150,6 +158,8 @@ namespace Acacia.SourceGenerator
                         currentAction = parts[3];
                         currentActionType = null;
                         currentActionValue = null;
+                        currentActionId = null;
+                        readingAction = true;
                     }
                     else
                     {
@@ -186,7 +196,7 @@ namespace Acacia.SourceGenerator
                     continue;
                 }
 
-                if (currentAction != null && currentMap != null)
+                if (readingAction && currentAction != null && currentMap != null)
                 {
                     if (GeneratorToml.TryReadStringAssignment(trimmed, "type", out string? actionType))
                     {
@@ -195,6 +205,10 @@ namespace Acacia.SourceGenerator
                     else if (GeneratorToml.TryReadStringAssignment(trimmed, "value", out string? valueType))
                     {
                         currentActionValue = valueType;
+                    }
+                    else if (GeneratorToml.TryReadStringAssignment(trimmed, "id", out string? actionKey))
+                    {
+                        currentActionId = actionKey;
                     }
                     continue;
                 }
@@ -293,8 +307,28 @@ namespace Acacia.SourceGenerator
             sb.AppendLine();
             sb.AppendLine($"namespace {ns}");
             sb.AppendLine("{");
-            sb.AppendLine($"    public readonly struct {typeName}");
+            sb.AppendLine($"    /// <summary>The actions of {XmlEscape(asset.Name)} for one user. Take them with <see cref=\"For\"/>.</summary>");
+            sb.AppendLine($"    public readonly struct {typeName} : IEquatable<{typeName}>");
             sb.AppendLine("    {");
+            sb.AppendLine("        private readonly InputUser _user;");
+            sb.AppendLine();
+            sb.AppendLine($"        private {typeName}(InputUser user) => _user = user;");
+            sb.AppendLine();
+            sb.AppendLine("        /// <summary>The controls that read for <paramref name=\"user\"/>.</summary>");
+            sb.AppendLine($"        public static {typeName} For(InputUser user) => new {typeName}(user);");
+            sb.AppendLine();
+            sb.AppendLine("        /// <summary>The user these controls read for.</summary>");
+            sb.AppendLine("        public InputUser User => _user;");
+            sb.AppendLine();
+            sb.AppendLine("        /// <summary>Whether the user exists.</summary>");
+            sb.AppendLine("        public bool IsValid => _user.IsValid;");
+            sb.AppendLine();
+            sb.AppendLine($"        public bool Equals({typeName} other) => _user.Equals(other._user);");
+            sb.AppendLine($"        public override bool Equals(object obj) => obj is {typeName} other && Equals(other);");
+            sb.AppendLine("        public override int GetHashCode() => _user.GetHashCode();");
+            sb.AppendLine($"        public static bool operator ==({typeName} left, {typeName} right) => left.Equals(right);");
+            sb.AppendLine($"        public static bool operator !=({typeName} left, {typeName} right) => !left.Equals(right);");
+            sb.AppendLine();
 
             List<InputValueTypeInfo> customTypes = asset.ValueTypes
                 .Where(t => !IsBuiltInValueType(t.Name))
@@ -330,24 +364,36 @@ namespace Acacia.SourceGenerator
             {
                 string mapName = SanitizeIdentifier(kvp.Key);
                 string mapStruct = mapName + "Actions";
+                string mapKey = asset.MapKeys.TryGetValue(kvp.Key, out string? key) ? key : kvp.Key;
                 sb.AppendLine();
-                sb.AppendLine($"        public {mapStruct} {mapName} => default;");
+                sb.AppendLine($"        public {mapStruct} {mapName} => new {mapStruct}(_user);");
                 sb.AppendLine();
                 sb.AppendLine($"        public readonly struct {mapStruct}");
                 sb.AppendLine("        {");
+                sb.AppendLine("            private readonly InputUser _user;");
+                sb.AppendLine();
+                sb.AppendLine($"            internal {mapStruct}(InputUser user) => _user = user;");
                 foreach (InputActionInfo action in kvp.Value.OrderBy(a => a.Name, System.StringComparer.Ordinal))
                 {
                     string managedType = ValueTypeToManagedType(action.ValueType);
                     string descriptor = ValueTypeToDescriptor(action.ValueType);
                     string path = kvp.Key + "/" + action.Name;
-                    string fieldName = "s_" + SanitizeIdentifier(action.Name);
+                    string actionKey = action.Key ?? mapKey + "/" + action.Name;
+                    ulong actionId = XxHash64.Hash(Encoding.UTF8.GetBytes(actionKey));
                     string propertyName = SanitizeIdentifier(action.Name);
-                    sb.AppendLine($"            private static readonly InputAction<{managedType}> {fieldName} = global::Acacia.Engine.Input.ResolveAction(\"{EscapeString(path)}\", {descriptor});");
-                    sb.AppendLine($"            public InputAction<{managedType}> {propertyName} => {fieldName};");
+                    sb.AppendLine();
+                    sb.AppendLine($"            public InputAction<{managedType}> {propertyName} =>");
+                    sb.AppendLine($"                HandleAccess<{managedType}>.Create(_user, 0x{actionId:X16}UL, \"{EscapeString(path)}\", {descriptor});");
                 }
                 sb.AppendLine("        }");
             }
 
+            sb.AppendLine();
+            sb.AppendLine("        private static class HandleAccess<T>");
+            sb.AppendLine("        {");
+            sb.AppendLine("            [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]");
+            sb.AppendLine("            internal static extern InputAction<T> Create(InputUser user, ulong id, string path, InputValueType<T> valueType);");
+            sb.AppendLine("        }");
             sb.AppendLine("    }");
             sb.AppendLine("}");
             return sb.ToString();
@@ -388,12 +434,15 @@ namespace Acacia.SourceGenerator
         public string Name { get; }
         public string ActionType { get; }
         public string ValueType { get; }
+        /// <summary>The action's `id` key, or null for "&lt;map key&gt;/&lt;name&gt;".</summary>
+        public string? Key { get; }
 
-        public InputActionInfo(string name, string actionType, string valueType)
+        public InputActionInfo(string name, string actionType, string valueType, string? key)
         {
             Name = name;
             ActionType = actionType;
             ValueType = valueType;
+            Key = key;
         }
     }
 

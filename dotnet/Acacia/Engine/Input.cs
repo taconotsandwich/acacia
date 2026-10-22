@@ -4,8 +4,6 @@ namespace Acacia.Engine;
 /// <summary>Provides the action-first input API used by generated action maps.</summary>
 public static class Input
 {
-    private static readonly Dictionary<string, ActionCacheEntry> _actionCache = new();
-
     /// <summary>The current input frame number.</summary>
     public static ulong FrameNumber => NativeMethods.acacia_input_get_frame_number();
 
@@ -22,8 +20,11 @@ public static class Input
         }
     }
 
+    /// <summary>The primary local user. It always exists.</summary>
+    public static InputUser PrimaryUser => new(0);
+
     /// <summary>The currently active control scheme.</summary>
-    public static ControlScheme ActiveScheme => new(ReadActiveScheme());
+    public static ControlScheme ActiveScheme => ControlScheme.FromName(ReadActiveScheme());
 
     /// <summary>Current devices reported by registered native input providers.</summary>
     public static IReadOnlyList<InputDevice> Devices
@@ -82,81 +83,6 @@ public static class Input
         }
     }
 
-    /// <summary>Resolves an action path into an action handle. Intended for generated action code.</summary>
-    public static InputAction ResolveAction(string path, InputValueKind valueKind) =>
-        new(path, valueKind);
-
-    /// <summary>Resolves an action path into a typed action handle. Intended for generated action code.</summary>
-    public static InputAction<T> ResolveAction<T>(string path, InputValueType<T> valueType)
-    {
-        valueType.Validate(nameof(valueType));
-        return new(new InputAction(path, valueType.Kind, valueType.TypeId, valueType.SchemaHash), valueType);
-    }
-
-    internal static unsafe ulong FindActionCached(
-        string path,
-        InputValueKind expectedKind,
-        ulong expectedTypeId,
-        ulong expectedSchemaHash)
-    {
-        InputGuards.RequireActionPath(path, nameof(path));
-        InputGuards.RequireValueKind(expectedKind, nameof(expectedKind));
-        if (_actionCache.TryGetValue(path, out ActionCacheEntry cached))
-        {
-            ValidateActionType(
-                path,
-                expectedKind,
-                expectedTypeId,
-                expectedSchemaHash,
-                cached.ValueKind,
-                cached.TypeId,
-                cached.SchemaHash);
-            return cached.Id;
-        }
-
-        ulong id = FindAction(path);
-        if (id != 0)
-        {
-            InputValueKind actualKind = ReadActionValueKind(id);
-            ulong actualTypeId = NativeMethods.acacia_input_action_value_type_id(0, id);
-            ulong actualSchemaHash = NativeMethods.acacia_input_action_value_schema_hash(0, id);
-            ValidateActionType(
-                path,
-                expectedKind,
-                expectedTypeId,
-                expectedSchemaHash,
-                actualKind,
-                actualTypeId,
-                actualSchemaHash);
-            _actionCache[path] = new ActionCacheEntry(id, actualKind, actualTypeId, actualSchemaHash);
-        }
-        return id;
-    }
-
-    internal static void ResetForPlayExit() => _actionCache.Clear();
-
-    internal static void CacheActionForTests(
-        string path,
-        ulong id,
-        InputValueKind valueKind,
-        ulong typeId,
-        ulong schemaHash)
-    {
-        _actionCache[path] = new ActionCacheEntry(id, valueKind, typeId, schemaHash);
-    }
-
-    internal static int CachedActionCountForTests => _actionCache.Count;
-
-    private static unsafe ulong FindAction(string path)
-    {
-        InputGuards.RequireActionPath(path, nameof(path));
-        byte[] bytes = InputGuards.StrictUtf8.GetBytes(path);
-        fixed (byte* ptr = bytes)
-        {
-            return NativeMethods.acacia_input_find_action(0, (IntPtr)ptr, bytes.Length);
-        }
-    }
-
     private static unsafe string ReadActiveScheme()
     {
         int len = NativeMethods.acacia_input_active_scheme(0, IntPtr.Zero, 0);
@@ -173,12 +99,6 @@ public static class Input
                 throw new InvalidOperationException("Input active scheme read failed.");
         }
         return InputGuards.StrictUtf8.GetString(bytes);
-    }
-
-    private static InputValueKind ReadActionValueKind(ulong actionId)
-    {
-        byte value = NativeMethods.acacia_input_action_value_kind(0, actionId);
-        return ToInputValueKindStrict(value);
     }
 
     internal static IReadOnlyList<InputControl> ReadDeviceControls(InputDevice device)
@@ -388,49 +308,4 @@ public static class Input
         if (!Enum.IsDefined(options.Blocking))
             throw new ArgumentOutOfRangeException(nameof(options), options.Blocking, "Invalid input blocking mode.");
     }
-
-    private static void ValidateActionType(
-        string path,
-        InputValueKind expectedKind,
-        ulong expectedTypeId,
-        ulong expectedSchemaHash,
-        InputValueKind actualKind,
-        ulong actualTypeId,
-        ulong actualSchemaHash)
-    {
-        if (expectedKind == InputValueKind.None)
-            return;
-
-        if (actualKind == InputValueKind.None)
-            throw new InvalidOperationException(
-                $"Input action '{path}' has no declared value kind, but managed code requested {expectedKind}.");
-
-        if (expectedKind == actualKind)
-        {
-            if (expectedKind == InputValueKind.Custom &&
-                expectedTypeId != 0UL &&
-                expectedTypeId != actualTypeId)
-            {
-                throw new InvalidOperationException(
-                    $"Input action '{path}' has custom value type id {actualTypeId}, but managed code requested {expectedTypeId}.");
-            }
-            if (expectedKind == InputValueKind.Custom &&
-                expectedSchemaHash != 0UL &&
-                expectedSchemaHash != actualSchemaHash)
-            {
-                throw new InvalidOperationException(
-                    $"Input action '{path}' has custom schema hash {actualSchemaHash}, but managed code requested {expectedSchemaHash}.");
-            }
-            return;
-        }
-
-        throw new InvalidOperationException(
-            $"Input action '{path}' is declared as {actualKind}, but managed code requested {expectedKind}.");
-    }
-
-    private readonly record struct ActionCacheEntry(
-        ulong Id,
-        InputValueKind ValueKind,
-        ulong TypeId,
-        ulong SchemaHash);
 }

@@ -123,15 +123,19 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("/// <summary>The control schemes declared in project settings, in their declared order.</summary>");
             sb.AppendLine("public static class ControlSchemes");
             sb.AppendLine("{");
+            sb.AppendLine("    [global::System.Runtime.CompilerServices.UnsafeAccessor(global::System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]");
+            sb.AppendLine("    private static extern global::Acacia.Engine.ControlScheme CreateScheme(ulong id, string name);");
             foreach (ControlSchemeInfo scheme in schemes)
             {
                 string property = GeneratorNaming.ManagedPropertyName(scheme.Name);
                 string documented = XmlEscape(scheme.Name);
+                ulong id = XxHash64.Hash(Encoding.UTF8.GetBytes(scheme.Name));
+                sb.AppendLine();
                 sb.AppendLine(scheme.IsDefault
                     ? $"    /// <summary>The \"{documented}\" control scheme, the default: users are on it until a device picks another.</summary>"
                     : $"    /// <summary>The \"{documented}\" control scheme.</summary>");
                 sb.AppendLine($"    public static global::Acacia.Engine.ControlScheme {property} {{ get; }} =");
-                sb.AppendLine($"        new global::Acacia.Engine.ControlScheme(\"{EscapeString(scheme.Name)}\");");
+                sb.AppendLine($"        CreateScheme(0x{id:X16}UL, \"{EscapeString(scheme.Name)}\");");
             }
             sb.AppendLine("}");
             return sb.ToString();

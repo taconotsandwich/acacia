@@ -10,7 +10,8 @@ public sealed class InputSchemeBatchTests
     public void SchemeNoneMatchesDefaultAndEmptyNativeNames()
     {
         Assert.Equal(ControlScheme.None, default(ControlScheme));
-        Assert.Equal(ControlScheme.None, new ControlScheme(string.Empty));
+        Assert.Equal(ControlScheme.None, ControlScheme.FromName(string.Empty));
+        Assert.Equal(0UL, ControlScheme.None.Id);
         Assert.Equal(string.Empty, ControlScheme.None.Name);
     }
 
@@ -32,8 +33,8 @@ public sealed class InputSchemeBatchTests
         {
             SchemeChangedDispatcher.DispatchBatch(new[]
             {
-                new ControlSchemeChanged(ControlScheme.None, new ControlScheme("KeyboardMouse")),
-                new ControlSchemeChanged(new ControlScheme("KeyboardMouse"), new ControlScheme("Gamepad")),
+                new ControlSchemeChanged(ControlScheme.None, ControlScheme.FromName("KeyboardMouse")),
+                new ControlSchemeChanged(ControlScheme.FromName("KeyboardMouse"), ControlScheme.FromName("Gamepad")),
             });
             Assert.Equal(new[] { "first:KeyboardMouse", "second:KeyboardMouse", "second:Gamepad" }, calls);
         }

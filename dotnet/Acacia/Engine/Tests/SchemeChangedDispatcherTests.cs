@@ -42,8 +42,8 @@ public sealed class SchemeChangedDispatcherTests : IDisposable
         var delivered = new List<string>();
         SchemeChangedDispatcher.Register(change => delivered.Add(change.Current.Name));
 
-        Input.SetScheme(new ControlScheme("gamepad"));
-        Input.SetScheme(new ControlScheme("touch"));
+        Input.SetScheme(ControlScheme.FromName("gamepad"));
+        Input.SetScheme(ControlScheme.FromName("touch"));
 
         DrainNextFrame(world);
         DrainNextFrame(world);
@@ -61,7 +61,7 @@ public sealed class SchemeChangedDispatcherTests : IDisposable
         string? delivered = null;
         SchemeChangedDispatcher.Register(change => delivered = change.Current.Name);
 
-        Input.SetScheme(new ControlScheme(longName));
+        Input.SetScheme(ControlScheme.FromName(longName));
 
         DrainNextFrame(world);
 
@@ -85,9 +85,9 @@ public sealed class SchemeChangedDispatcherTests : IDisposable
         SchemeChangedDispatcher.Register(selfRemoving);
         SchemeChangedDispatcher.Register(_ => otherCalls++);
 
-        Input.SetScheme(new ControlScheme("gamepad"));
+        Input.SetScheme(ControlScheme.FromName("gamepad"));
         DrainNextFrame(world);
-        Input.SetScheme(new ControlScheme("touch"));
+        Input.SetScheme(ControlScheme.FromName("touch"));
         DrainNextFrame(world);
 
         Assert.Equal(1, selfRemovingCalls);
@@ -111,8 +111,8 @@ public sealed class SchemeChangedDispatcherTests : IDisposable
         SchemeChangedDispatcher.Register(selfRemoving);
         SchemeChangedDispatcher.Register(change => delivered.Add(change.Current.Name));
 
-        Input.SetScheme(new ControlScheme("gamepad"));
-        Input.SetScheme(new ControlScheme("touch"));
+        Input.SetScheme(ControlScheme.FromName("gamepad"));
+        Input.SetScheme(ControlScheme.FromName("touch"));
 
         DrainNextFrame(world);
 
@@ -127,7 +127,7 @@ public sealed class SchemeChangedDispatcherTests : IDisposable
             return;
         using NativeInputWorld world = InstallWorld("gamepad");
         SchemeChangedDispatcher.ResetForPlayExit();
-        Input.SetScheme(new ControlScheme("gamepad"));
+        Input.SetScheme(ControlScheme.FromName("gamepad"));
         DrainNextFrame(world);
         int calls = 0;
         SchemeChangedDispatcher.Register(_ => calls++);
