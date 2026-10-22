@@ -48,6 +48,7 @@ fn authored_draw_preparation_keeps_ordered_passes_in_each_render_phase() {
                 vertex_count: 3,
                 index_count: 3,
                 vertex_format: acacia_mesh::VertexFormat::Position,
+                lightmap_uv_buffer: None,
             },
             vertex_buffer_override: None,
             model_matrix: Mat4::IDENTITY,

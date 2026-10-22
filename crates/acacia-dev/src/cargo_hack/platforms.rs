@@ -58,7 +58,8 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-validation"
         | "acacia-video-ffmpeg"
         | "acacia-video-fixtures"
-        | "acacia-wgsl-minify" => Ok(false),
+        | "acacia-wgsl-minify"
+        | "acacia-xatlas" => Ok(false),
         "acacia"
         | "acacia-acceptance-native-script-probe"
         | "acacia-animation2d"

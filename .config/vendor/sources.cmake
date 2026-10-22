@@ -21,3 +21,12 @@ acacia_native_source(rtm
     TAG v2.3.1
     REVISION 745bd25673d93b46941eda55e0993327dbc12b53
     HEADER rtm/version.h)
+
+# Upstream publishes no releases. Pinned to the commit Godot ships. MIT licensed.
+acacia_native_source(xatlas
+    REPOSITORY https://github.com/jpcy/xatlas.git
+    REVISION f700c7790aaa030e794b52ba7791a05c085faf0c
+    SOURCE_DIR source/xatlas
+    HEADER xatlas.h)
+
+acacia_validate_native_sources()

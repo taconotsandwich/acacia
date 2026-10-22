@@ -185,6 +185,7 @@ warnings-runtime:
         -p acacia-window \
         -p acacia-winit \
         -p acacia-world-hydrate \
+        -p acacia-xatlas \
         -p acacia-zone \
         --all-targets --locked \
         --features acacia-animation2d/render \

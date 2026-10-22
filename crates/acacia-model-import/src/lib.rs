@@ -130,6 +130,8 @@ pub const MODEL_IMPORT_ALGORITHM: &str = model_import_algorithm!();
 mod document;
 mod emit;
 mod frontend_helpers;
+#[cfg(feature = "mesh")]
+mod lightmap_uv;
 mod material;
 mod morph_schema;
 mod node_build;
@@ -157,8 +159,8 @@ pub use morph_schema::{
     MORPH_BINDING_TYPE_NAME,
 };
 pub use settings::{
-    CubicSplineMode, LodSettings, MaterialSettingsFile, ModelImportCapabilities,
-    ModelImportSettings, TextureColorSpacePolicy,
+    CubicSplineMode, LightmapUvImportSettings, LodSettings, MaterialSettingsFile,
+    ModelImportCapabilities, ModelImportSettings, TextureColorSpacePolicy,
 };
 pub use settings_decode::{canonical_model_texture_reference, decode_model_import_settings};
 pub use settings_resolve::{ResolvedMaterialOverride, ResolvedModelImportSettings};

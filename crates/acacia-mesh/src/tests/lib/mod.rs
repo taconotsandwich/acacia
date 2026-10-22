@@ -359,3 +359,29 @@ fn integration_load_through_server() {
     assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);
     assert_eq!(handle.get().unwrap().vertex_count(), 3);
 }
+
+#[test]
+fn the_second_uv_set_is_the_lightmap_set() {
+    let mut mesh = sample_mesh();
+    assert_eq!(
+        mesh.lightmap_uvs(),
+        None,
+        "one UV set leaves no lightmap UVs"
+    );
+
+    let lightmap = vec![[0.25, 0.5], [0.75, 0.5], [0.25, 1.0]];
+    mesh.uv_sets.push(lightmap.clone());
+    assert_eq!(mesh.lightmap_uvs(), Some(lightmap.as_slice()));
+
+    let decoded = MeshLoader
+        .load(&encode_mesh(&mesh), &mut LoadContext::new(AssetId::new()))
+        .unwrap();
+    assert_eq!(decoded.lightmap_uvs(), Some(lightmap.as_slice()));
+
+    mesh.uv_sets[1].pop();
+    assert_eq!(
+        mesh.lightmap_uvs(),
+        None,
+        "a set missing vertices is not used"
+    );
+}

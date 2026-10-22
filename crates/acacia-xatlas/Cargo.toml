@@ -1,0 +1,15 @@
+[package]
+name = "acacia-xatlas"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+doctest = false
+
+[dependencies]
+libm = { version = "=0.2.16", default-features = false, features = ["force-soft-floats"] }
+thiserror.workspace = true
+
+[build-dependencies]
+cc = "=1.4.0"

@@ -44,10 +44,12 @@ acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-gpu = { path = "../acacia-gpu" }
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 acacia-render = { path = "../acacia-render", features = ["authoring"] }
 acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
 criterion.workspace = true
+pollster.workspace = true
 proptest.workspace = true
 uuid.workspace = true
 

@@ -417,6 +417,15 @@ gpu-material-camera-renderer:
 gpu-material-lod-mesh:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-material --lib systems::tests::resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks -- --exact
 
+# mesh lightmap UV stream upload contract
+[group("gpu"), group("general")]
+[metadata("id=gpu.render3d-mesh-lightmap-uv", "timeout=300", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-render3d-mesh-lightmap-uv:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-render3d --lib gpu_mesh::tests::lightmap_uv::lightmap_uvs_upload_as_their_own_vertex_stream -- --exact
+
 # material instance buffer upload dedup contract
 [group("gpu"), group("general")]
 [metadata("id=gpu.material-instance-upload-dedup", "timeout=300", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]

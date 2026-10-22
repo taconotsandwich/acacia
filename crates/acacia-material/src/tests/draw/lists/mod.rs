@@ -18,6 +18,7 @@ fn draw_command_prefers_vertex_buffer_override() {
         vertex_count: 3,
         index_count: 3,
         vertex_format: acacia_mesh::VertexFormat::Position,
+        lightmap_uv_buffer: None,
     };
     let override_buffer = unsafe { BufferHandle::from_bits(1 << 32) };
     let cmd = DrawCommand {
@@ -60,6 +61,7 @@ fn rebuild_instance_buffer_uses_sorted_draw_order() {
         vertex_count: 3,
         index_count: 3,
         vertex_format: acacia_mesh::VertexFormat::Position,
+        lightmap_uv_buffer: None,
     };
     let material_id = MaterialId(AssetId::NIL);
     let mut lists = DrawLists::new();
@@ -132,6 +134,7 @@ fn authored_command(entity_index: u32, phase: MaterialPassPhase) -> AuthoredDraw
             vertex_count: 3,
             index_count: 3,
             vertex_format: acacia_mesh::VertexFormat::Position,
+            lightmap_uv_buffer: None,
         },
         vertex_buffer_override: None,
         model_matrix: Mat4::IDENTITY,
@@ -188,6 +191,7 @@ fn static_commands_keep_their_range_out_of_frame_buffers() {
             vertex_count: 3,
             index_count: 3,
             vertex_format: acacia_mesh::VertexFormat::Position,
+            lightmap_uv_buffer: None,
         },
         vertex_buffer_override: None,
         model_matrix: Mat4::IDENTITY,

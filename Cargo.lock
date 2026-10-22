@@ -1689,8 +1689,10 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-light3d",
+ "acacia-loader",
  "acacia-mesh",
  "acacia-node",
+ "acacia-xatlas",
  "glam 0.33.7",
  "image",
  "serde",
@@ -2158,6 +2160,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
+ "acacia-gpu-test-support",
  "acacia-light3d",
  "acacia-loader",
  "acacia-mesh",
@@ -2168,6 +2171,7 @@ dependencies = [
  "bytemuck",
  "criterion",
  "glam 0.33.7",
+ "pollster 1.0.1",
  "proptest",
  "serde",
  "uuid",
@@ -3118,6 +3122,15 @@ dependencies = [
  "image",
  "toml",
  "tracing",
+]
+
+[[package]]
+name = "acacia-xatlas"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "libm",
+ "thiserror 2.0.20",
 ]
 
 [[package]]

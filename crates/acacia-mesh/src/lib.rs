@@ -64,6 +64,18 @@ impl Mesh {
         self.indices.len()
     }
 
+    /// The lightmap UVs: the second UV set, when it covers every vertex.
+    ///
+    /// A lightmap needs a parameterisation where no two triangles share
+    /// texels, which material UVs rarely are, so it reads its own set. A mesh
+    /// with no second set, or one that misses vertices, has none.
+    pub fn lightmap_uvs(&self) -> Option<&[[f32; 2]]> {
+        self.uv_sets
+            .get(1)
+            .filter(|set| !set.is_empty() && set.len() == self.vertex_count())
+            .map(Vec::as_slice)
+    }
+
     /// Interleave vertex data into canonical `SurfaceVertex` bytes for GPU upload.
     pub fn interleaved_vertex_data(&self) -> Vec<u8> {
         SurfaceVertex::encode(&self.surface_vertices())

@@ -6,6 +6,66 @@ use crate::{
 use acacia_asset::ImporterSettings;
 
 #[test]
+fn lightmap_uv_generation_is_opt_in_and_padding_is_in_texels() {
+    for capabilities in [
+        ModelImportCapabilities::full(),
+        ModelImportCapabilities::fbx(true, true),
+        ModelImportCapabilities::obj(true),
+    ] {
+        let schema = model_import_settings_schema(capabilities);
+        let defaults = schema.defaults();
+        let decoded = decode_model_import_settings(&defaults, capabilities).unwrap();
+        assert_eq!(
+            decoded.lightmap_uvs,
+            crate::LightmapUvImportSettings::default()
+        );
+        let mut absent = defaults.values().clone();
+        for key in [
+            "generate_lightmap_uvs",
+            "lightmap_uv_padding",
+            "lightmap_uv_resolution",
+        ] {
+            absent.remove(key);
+        }
+        assert_eq!(
+            decode_model_import_settings(&ImporterSettings::new(absent).unwrap(), capabilities)
+                .unwrap()
+                .lightmap_uvs,
+            crate::LightmapUvImportSettings::default()
+        );
+        let mut values = defaults.values().clone();
+        values.insert(
+            "generate_lightmap_uvs".into(),
+            ImporterSettingValue::Boolean(true),
+        );
+        values.insert(
+            "lightmap_uv_padding".into(),
+            ImporterSettingValue::Integer(6),
+        );
+        values.insert(
+            "lightmap_uv_resolution".into(),
+            ImporterSettingValue::Integer(128),
+        );
+        let decoded = decode_model_import_settings(
+            &ImporterSettings::new(values.clone()).unwrap(),
+            capabilities,
+        )
+        .unwrap();
+        assert!(decoded.lightmap_uvs.generate_lightmap_uvs);
+        assert_eq!(decoded.lightmap_uvs.padding_texels, 6);
+        assert_eq!(decoded.lightmap_uvs.resolution, 128);
+        values.insert(
+            "lightmap_uv_padding".into(),
+            ImporterSettingValue::Integer(64),
+        );
+        let error =
+            decode_model_import_settings(&ImporterSettings::new(values).unwrap(), capabilities)
+                .unwrap_err();
+        assert!(error.to_string().contains("$.lightmap_uv_padding"));
+    }
+}
+
+#[test]
 fn model_defaults_are_complete_and_share_one_schema() {
     let capabilities = ModelImportCapabilities::full();
     let schema = model_import_settings_schema(capabilities);

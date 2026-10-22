@@ -5,6 +5,11 @@
 //! byte-stable fragment strings so FBX and glTF produce identical asset
 //! structures by construction.
 
+#[cfg(feature = "mesh")]
+pub(crate) mod mesh;
+#[cfg(feature = "mesh")]
+use mesh::build_mesh;
+
 use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
@@ -60,7 +65,7 @@ use acacia_mesh::{
 /// and returning them. `texture_encoder` handles embedded texture bytes;
 /// [`crate::texture::PassthroughEncoder`] writes them unchanged.
 ///
-/// Only `settings.generate_node` and `settings.lod` are consumed here; every
+/// Node, LOD, and lightmap UV settings are consumed here; every
 /// other setting shapes the document upstream in the frontend.
 pub fn emit_model(
     ctx: &ImportExecuteRequest,
@@ -71,6 +76,10 @@ pub fn emit_model(
     let mut packed_doc = doc.clone();
     let packed_textures = crate::packing::pack_pbr_textures(&mut packed_doc)?;
     let doc = &packed_doc;
+    #[cfg(feature = "mesh")]
+    let prepared = crate::lightmap_uv::prepare(doc, settings)?;
+    #[cfg(feature = "mesh")]
+    let doc = prepared.as_ref();
     // The pipeline routes outputs through `ctx.cache_path`, which includes the
     // active profile name. Create the on-disk directory from any cache path's
     // parent.
@@ -558,53 +567,6 @@ fn interpolation_mode(mode: ModelInterpolation) -> InterpolationMode {
         ModelInterpolation::Linear => InterpolationMode::Linear,
         ModelInterpolation::CubicSpline => InterpolationMode::CubicSpline,
     }
-}
-
-#[cfg(feature = "mesh")]
-fn build_mesh(mesh: &ModelMesh) -> Mesh {
-    let uvs = mesh.uv_sets.first().cloned().unwrap_or_default();
-    let vertex_format = if !uvs.is_empty() {
-        VertexFormat::PositionNormalUv
-    } else if !mesh.normals.is_empty() {
-        VertexFormat::PositionNormal
-    } else {
-        VertexFormat::Position
-    };
-    let mut tangents = mesh.tangents.clone();
-    if tangents.is_empty() {
-        tangents = generate_tangents(&mesh.positions, &mesh.normals, &uvs, &mesh.indices);
-    }
-    Mesh {
-        positions: mesh.positions.clone(),
-        normals: mesh.normals.clone(),
-        uvs,
-        uv_sets: mesh.uv_sets.clone(),
-        colors: mesh.colors.clone(),
-        tangents,
-        indices: mesh.indices.clone(),
-        bounds: compute_bounds(&mesh.positions),
-        vertex_format,
-        lods: Vec::new(),
-    }
-}
-
-#[cfg(feature = "mesh")]
-fn compute_bounds(positions: &[[f32; 3]]) -> BoundingBox {
-    if positions.is_empty() {
-        return BoundingBox {
-            min: [0.0; 3],
-            max: [0.0; 3],
-        };
-    }
-    let mut min = [f32::INFINITY; 3];
-    let mut max = [f32::NEG_INFINITY; 3];
-    for position in positions {
-        for axis in 0..3 {
-            min[axis] = min[axis].min(position[axis]);
-            max[axis] = max[axis].max(position[axis]);
-        }
-    }
-    BoundingBox { min, max }
 }
 
 #[cfg(all(feature = "mesh", feature = "animation"))]
