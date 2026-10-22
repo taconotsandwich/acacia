@@ -907,6 +907,8 @@ dependencies = [
 name = "acacia-editor-mcp"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
+ "acacia-api-manifest",
  "acacia-editor",
  "acacia-editor-protocol",
  "acacia-editor-test-support",
