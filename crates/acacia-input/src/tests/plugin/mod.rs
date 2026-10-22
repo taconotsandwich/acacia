@@ -68,3 +68,5 @@ include!("project_schemes.rs");
 include!("sticks.rs");
 
 include!("directions.rs");
+
+include!("delta_processor.rs");

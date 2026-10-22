@@ -8,6 +8,7 @@ use crate::types::ActionValue;
 #[derive(Clone)]
 pub(crate) struct BindingSample {
     pub index: usize,
+    frame_delta: f64,
     values: HashMap<String, ActionValue>,
 }
 
@@ -15,6 +16,7 @@ pub(super) fn capture_source(
     index: usize,
     binding: &Binding,
     controls: &ControlValues<'_>,
+    frame_delta: f64,
 ) -> BindingSample {
     let values = control_paths(&binding.source)
         .into_iter()
@@ -27,7 +29,11 @@ pub(super) fn capture_source(
             (path.to_owned(), value)
         })
         .collect();
-    BindingSample { index, values }
+    BindingSample {
+        index,
+        frame_delta,
+        values,
+    }
 }
 
 pub(super) struct SourceEvaluation {
@@ -74,6 +80,7 @@ pub(super) fn evaluate_sources(
         let value = maps.normalize_action_value(apply_chain(
             &binding.processors,
             maps.normalize_action_value(raw),
+            sample.frame_delta,
         ));
         if (value.as_bool() && !result.value.as_bool())
             || (value.as_bool() == result.value.as_bool()

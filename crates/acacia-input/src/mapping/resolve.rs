@@ -150,8 +150,12 @@ fn resolve_bindings_impl<'a>(
                 continue;
             }
 
-            let (mut processed, winning_binding) =
-                resolve_best_binding_with_interaction(action_maps, &matching_bindings, &controls);
+            let (mut processed, winning_binding) = resolve_best_binding_with_interaction(
+                action_maps,
+                &matching_bindings,
+                &controls,
+                dt,
+            );
             processed = action_maps.normalize_action_value(processed);
             if !action_maps.validate_action_value(&action_def.value_type, &processed) {
                 processed = ActionValue::None;
@@ -207,6 +211,7 @@ fn resolve_bindings_impl<'a>(
                     current_time,
                     current_frame,
                     pending_action_events,
+                    dt,
                 );
                 continue;
             }
@@ -234,9 +239,12 @@ fn resolve_bindings_impl<'a>(
                     *entry = (descriptor.clone(), descriptor.create());
                 }
                 (
-                    entry
-                        .1
-                        .process(processed.clone(), now_active, current_time, dt),
+                    entry.1.process(
+                        processed.clone(),
+                        now_active,
+                        current_time,
+                        if transitions_only { 0.0 } else { dt },
+                    ),
                     false,
                 )
             } else {
@@ -304,7 +312,7 @@ fn resolve_bindings_impl<'a>(
                 {
                     intent_log.set_binding_samples(
                         action_id,
-                        vec![capture_source(index, binding, &controls)],
+                        vec![capture_source(index, binding, &controls, dt)],
                     );
                 }
             }
@@ -327,13 +335,17 @@ fn resolve_passthrough(
     current_time: f64,
     current_frame: u64,
     pending_action_events: &mut Vec<ActionEvent>,
+    frame_delta: f64,
 ) {
     let mut sources = Vec::new();
     for binding in bindings {
         let raw_value = controls.source(&binding.source);
 
-        let processed =
-            action_maps.normalize_action_value(apply_chain(&binding.processors, raw_value));
+        let processed = action_maps.normalize_action_value(apply_chain(
+            &binding.processors,
+            raw_value,
+            frame_delta,
+        ));
         if !action_maps.validate_action_value(value_type, &processed) {
             continue;
         }
@@ -360,7 +372,7 @@ fn resolve_passthrough(
             .iter()
             .position(|candidate| std::ptr::eq(candidate, *binding))
         {
-            sources.push(capture_source(index, binding, controls));
+            sources.push(capture_source(index, binding, controls, frame_delta));
         }
     }
     if !sources.is_empty() {
@@ -372,6 +384,7 @@ fn resolve_best_binding_with_interaction<'a>(
     action_maps: &ActionMapSet,
     bindings: &[&'a Binding],
     controls: &ControlValues<'_>,
+    frame_delta: f64,
 ) -> (ActionValue, Option<&'a Binding>) {
     let mut best: Option<(ActionValue, Option<&Binding>)> = None;
     for binding in bindings {
@@ -379,6 +392,7 @@ fn resolve_best_binding_with_interaction<'a>(
         let processed = action_maps.normalize_action_value(apply_chain(
             &binding.processors,
             action_maps.normalize_action_value(raw),
+            frame_delta,
         ));
         let replace = best.as_ref().is_none_or(|(value, _)| {
             (is_active(&processed) && !is_active(value))

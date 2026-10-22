@@ -224,7 +224,7 @@ impl InputResource {
                     &mut self.prev_values,
                     &mut self.pending_action_events,
                     &mut self.interaction_states,
-                    0.0,
+                    delta,
                     true,
                 );
             }
