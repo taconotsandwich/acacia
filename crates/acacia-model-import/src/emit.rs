@@ -73,6 +73,9 @@ pub fn emit_model(
     settings: &ModelImportSettings,
     texture_encoder: &dyn TextureEncoder,
 ) -> Result<ImportResult, AssetRegistryError> {
+    let mut packed_doc = doc.clone();
+    let packed_textures = crate::packing::pack_pbr_textures(&mut packed_doc)?;
+    let doc = &packed_doc;
     #[cfg(feature = "mesh")]
     let prepared = crate::lightmap_uv::prepare(doc, settings)?;
     #[cfg(feature = "mesh")]

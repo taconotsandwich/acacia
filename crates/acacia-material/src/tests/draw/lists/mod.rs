@@ -191,6 +191,7 @@ fn static_commands_keep_their_range_out_of_frame_buffers() {
             vertex_count: 3,
             index_count: 3,
             vertex_format: acacia_mesh::VertexFormat::Position,
+            lightmap_uv_buffer: None,
         },
         vertex_buffer_override: None,
         model_matrix: Mat4::IDENTITY,

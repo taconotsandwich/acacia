@@ -3134,6 +3134,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-zone"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-node",
+ "glam 0.33.7",
+ "serde",
+ "toml",
+]
+
+[[package]]
 name = "accesskit"
 version = "0.24.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
