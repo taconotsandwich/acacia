@@ -48,7 +48,6 @@ impl RenderFeature for DeferredLightingFeature {
             PipelineSlot::Depth("depth".into()),
             PipelineSlot::Buffer("light_buffer".into()),
             // Optional: PipelineSlot::Color("ao_blurred") -- from SSAO
-            // Optional: PipelineSlot::Color("volumetric_result") -- from Volumetrics
         ]
     }
 
@@ -81,12 +80,6 @@ impl RenderFeature for DeferredLightingFeature {
             let has_ssao = b.has_resource("ao_blurred");
             if has_ssao {
                 b.read("ao_blurred");
-            }
-
-            // Optional: Volumetric lighting
-            let has_volumetrics = b.has_resource("volumetric_result");
-            if has_volumetrics {
-                b.read("volumetric_result");
             }
 
             // Optional: Shadow atlas (2D: locals + fallback cascades)

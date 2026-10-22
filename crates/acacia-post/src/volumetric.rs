@@ -1,47 +1,53 @@
 //! Froxel-based volumetric lighting feature.
 //!
-//! Two compute passes are registered in the render graph:
+//! Three passes are registered in the render graph:
 //!
 //! 1. `"volumetric_scatter"` – scatters light contributions into a 3D froxel
 //!    grid buffer (`vec4<f32>` per cell: RGB = inscattered light, A = extinction).
-//! 2. `"volumetric_integrate"` – front-to-back ray marches through the froxel
-//!    grid to produce a screen-space `"volumetric_result"` (Rgba16Float) texture.
+//! 2. `"volumetric_integrate"` – integrates each froxel column front to back
+//!    into `"volumetric_volume"`, a grid-sized Rgba16Float volume texture whose
+//!    slice z holds the fog from the eye to that slice's far edge.
+//! 3. `"volumetric_apply"` – samples the volume at each pixel's depth and
+//!    blends the fog over the lit scene in `"hdr"`.
 
 use std::sync::Arc;
 
 use acacia_ecs::World;
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, Buffer, BufferBindingType, ComputePipelineDescriptor, FilterMode,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, SamplerBindingType, SamplerDescriptor,
-    ShaderModuleDescriptor, StorageTextureAccess, TextureDescriptor, TextureSampleType,
-    TextureViewDescriptor, TextureViewDimension,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
+    BindGroupLayoutEntry, BindingResource, BindingType, Buffer, BufferBindingType,
+    BufferInitDescriptor, ColorTargetState, ComputePipelineDescriptor, FilterMode, FragmentState,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor,
+    Sampler, SamplerBindingType, SamplerDescriptor, ShaderModuleDescriptor, StorageTextureAccess,
+    TextureDescriptor, TextureSampleType, TextureViewDescriptor, TextureViewDimension, VertexState,
 };
 use acacia_gpu::{
-    BufferUsages, CompareFunction, Extent3d, ShaderArtifactPackage, ShaderStages, StreamedBuffer,
-    TextureDimension, TextureUsages,
+    BlendComponent, BlendFactor, BlendOperation, BlendState, ColorWrites, CompareFunction,
+    Extent3d, GpuDevice, GpuError, MultisampleState, PrimitiveState, PrimitiveTopology,
+    ShaderArtifactPackage, ShaderStages, TextureDimension, TextureFormat, TextureUsages,
 };
 use acacia_light3d::shadow::ShadowUniformBuffer;
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
+use acacia_render::camera::CurrentRenderCameraOutput;
+use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
+use acacia_render::{RenderTargetSettings, ResourceSizing};
 use acacia_render3d::render_camera3d;
 use glam::{Mat4, UVec3, Vec2};
 
 mod uniforms;
 use uniforms::*;
 
+use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use crate::VolumetricConfig;
 
 /// Froxel-based volumetric fog and god rays.
 ///
-/// Creates two compute passes: a 3D scatter pass that writes light contributions
-/// into a froxel grid buffer, and a 2D integration pass that ray-marches through
-/// the grid to produce a screen-space volumetric result texture.
+/// Scatters the lights into a froxel grid, integrates it into a volume along
+/// each view ray, and fogs the lit scene in `hdr` by each pixel's depth, on
+/// every rendering path that lights `hdr` and writes `depth`.
 pub struct VolumetricFeature {
     config: VolumetricConfig,
-    scatter_params: StreamedBuffer,
-    no_shadow_uniforms: StreamedBuffer,
-    integrate_params: StreamedBuffer,
+    apply: Arc<PostPipelineCell<VolumetricApplyPipeline>>,
 }
 
 impl VolumetricFeature {
@@ -50,12 +56,9 @@ impl VolumetricFeature {
     }
 
     pub fn with_config(config: VolumetricConfig) -> Self {
-        let uniform = |label| StreamedBuffer::new(label, BufferUsages::UNIFORM);
         Self {
             config,
-            scatter_params: uniform("volumetric_scatter_params"),
-            no_shadow_uniforms: uniform("volumetric_scatter_dummy_shadow_uniforms"),
-            integrate_params: uniform("volumetric_integrate_params"),
+            apply: PostPipelineCell::new(),
         }
     }
 }
@@ -68,6 +71,7 @@ impl Default for VolumetricFeature {
 
 include!("volumetric/resources.rs");
 include!("volumetric/integrate.rs");
+include!("volumetric/apply.rs");
 include!("volumetric/build.rs");
 
 impl RenderFeature for VolumetricFeature {
@@ -79,11 +83,6 @@ impl RenderFeature for VolumetricFeature {
         "acacia::volumetric"
     }
 
-    // Only deferred lighting reads the volumetric result.
-    fn rendering_paths(&self) -> RenderingPaths {
-        RenderingPaths::only(RenderingPath::Deferred)
-    }
-
     fn name(&self) -> &str {
         "Volumetric Lighting"
     }
@@ -93,11 +92,15 @@ impl RenderFeature for VolumetricFeature {
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Buffer("light_buffer".into())]
+        vec![
+            PipelineSlot::Buffer("light_buffer".into()),
+            PipelineSlot::Color("hdr".into()),
+            PipelineSlot::Depth("depth".into()),
+        ]
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color("volumetric_result".into())]
+        vec![PipelineSlot::Color("hdr".into())]
     }
 
     volumetric_build!();

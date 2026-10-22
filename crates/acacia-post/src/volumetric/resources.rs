@@ -15,6 +15,19 @@ fn active_camera_projection(world: &World) -> (Mat4, f32, f32) {
         .unwrap_or((Mat4::IDENTITY, 0.1, 100.0))
 }
 
+/// The froxel mapping of the active camera's view frustum.
+fn froxel_params(world: &World, grid_size: [u32; 3], viewport_size: [u32; 2]) -> FroxelParamsGpu {
+    let (projection, near, far) = active_camera_projection(world);
+    FroxelParamsGpu {
+        grid_size: grid_size.into(),
+        near,
+        far,
+        inv_proj: projection.inverse(),
+        viewport_size: Vec2::new(viewport_size[0] as f32, viewport_size[1] as f32),
+        _padding: Vec2::ZERO,
+    }
+}
+
 /// Resolve the active camera's view matrix (or identity if no camera is
 /// configured). Used by the scatter pass to convert view-space froxel
 /// positions to world-space for shadow projection.
@@ -29,6 +42,7 @@ struct VolumetricShaderPackages {
     scatter: Option<ShaderArtifactPackage>,
     scatter_clustered: Option<ShaderArtifactPackage>,
     integrate: Option<ShaderArtifactPackage>,
+    apply: Option<ShaderArtifactPackage>,
 }
 
 impl VolumetricShaderPackages {
@@ -44,6 +58,7 @@ impl VolumetricShaderPackages {
                 clustered,
             ),
             integrate: crate::shader_package::fixed(world, "volumetric_integrate"),
+            apply: crate::shader_package::fixed(world, "volumetric_apply"),
         }
     }
 

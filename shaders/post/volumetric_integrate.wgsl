@@ -1,53 +1,56 @@
-// post/volumetric_integrate.wgsl - Front-to-back ray march through froxel grid
+// post/volumetric_integrate.wgsl - Front-to-back integration of the froxel grid
 #import "../common/froxel.wgsl"
 
 struct IntegrateParams {
     froxel: FroxelParams,
+    // Scales the integrated light into `hdr`'s pre-exposed units.
+    pre_exposure: f32,
 };
 
 @group(0) @binding(0) var<uniform> params: IntegrateParams;
 @group(0) @binding(1) var<storage, read> froxel_grid: array<vec4<f32>>;
-@group(0) @binding(2) var output_tex: texture_storage_2d<rgba16float, write>;
+@group(0) @binding(2) var volume: texture_storage_3d<rgba16float, write>;
 
+// One invocation per froxel column. Texel (x, y, z) of the volume holds the
+// light the fog scatters toward the eye between the eye and the far edge of
+// slice z (rgb, pre-exposed) and the transmittance over that span (a).
 @compute @workgroup_size(8, 8, 1)
 fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
-    let dims = textureDimensions(output_tex);
-    if gid.x >= dims.x || gid.y >= dims.y {
+    let grid_size = params.froxel.grid_size;
+    if gid.x >= grid_size.x || gid.y >= grid_size.y {
         return;
     }
 
-    let grid_size = params.froxel.grid_size;
+    // Slices are bounded by view depth; the ray crosses each over a span
+    // longer by 1 / cos of its angle to the view axis.
+    let uv = (vec2<f32>(gid.xy) + 0.5) / vec2<f32>(grid_size.xy);
+    let ray_per_depth = 1.0 / -froxel_view_dir(uv, params.froxel).z;
 
-    // Map pixel to grid XY
-    let grid_x = u32(f32(gid.x) / f32(dims.x) * f32(grid_size.x));
-    let grid_y = u32(f32(gid.y) / f32(dims.y) * f32(grid_size.y));
-
-    // Integrate front-to-back through depth slices
-    var accumulated_color = vec3<f32>(0.0);
+    var light = vec3<f32>(0.0);
     var transmittance = 1.0;
-
-    let depth_step = 1.0 / f32(grid_size.z);
-
+    var near_edge = 0.0;
     for (var z = 0u; z < grid_size.z; z = z + 1u) {
-        let coord = vec3<u32>(min(grid_x, grid_size.x - 1u), min(grid_y, grid_size.y - 1u), z);
-        let idx = froxel_linear_index(coord, grid_size);
-        let cell = froxel_grid[idx];
-
+        let far_edge = froxel_slice_far(z, params.froxel);
+        let span = (far_edge - near_edge) * ray_per_depth;
+        let cell = froxel_grid[froxel_linear_index(vec3<u32>(gid.xy, z), grid_size)];
         let inscatter = cell.rgb;
         let extinction = cell.a;
 
-        // Beer-Lambert transmittance for this slice
-        let slice_transmittance = exp(-extinction * depth_step);
-
-        // Accumulate
-        accumulated_color += transmittance * inscatter * depth_step;
-        transmittance *= slice_transmittance;
-
-        // Early exit if fully opaque
-        if transmittance < 0.001 {
-            break;
+        // Beer-Lambert over the slice, and the light scattered inside it as
+        // seen through the rest of the slice.
+        let slice_transmittance = exp(-extinction * span);
+        var scattered = inscatter * span;
+        if extinction > 1e-6 {
+            scattered = inscatter * (1.0 - slice_transmittance) / extinction;
         }
-    }
+        light += transmittance * scattered;
+        transmittance *= slice_transmittance;
+        near_edge = far_edge;
 
-    textureStore(output_tex, vec2<i32>(gid.xy), vec4<f32>(accumulated_color, 1.0 - transmittance));
+        textureStore(
+            volume,
+            vec3<u32>(gid.xy, z),
+            vec4<f32>(light * params.pre_exposure, transmittance),
+        );
+    }
 }

@@ -1,0 +1,475 @@
+//! Volumetric fog reaches the lit scene: the froxel volume the scatter and
+//! integrate passes fill dims and lights `hdr` by each pixel's depth, at one
+//! sample and multisampled, with each light's glow where the camera sees it.
+
+use std::f32::consts::{FRAC_PI_6, PI};
+use std::sync::Arc;
+
+use acacia_app::{App, FrameExecution};
+use acacia_ecs::{GlobalTransform3D, Phase, Resource, World};
+use acacia_gpu::api::{BindGroupDescriptor, BindGroupEntry, BindingResource, BufferInitDescriptor};
+use acacia_gpu::{BufferUsages, GpuDevice, TextureFormat, TextureStore};
+use acacia_post::{VolumetricConfig, VolumetricFeature};
+use acacia_render::camera::CurrentRenderCameraOutput;
+use acacia_render::{
+    drive_render_pipeline, CameraSourceKind, FrameTargetDescriptor, FrameTargetKind, PipelineSlot,
+    RenderCorePlugin, RenderFeature, RenderGraph, RenderOutputDescriptor, RenderPipeline,
+    RenderTargetSettings, FRAME_TARGET_GRAPH_OUTPUT,
+};
+use acacia_render3d::{Camera3D, Projection};
+use acacia_shader::{ShaderLibrary, ShaderVariantCache};
+use acacia_shader_aot::build_shader_library;
+use glam::{UVec3, Vec3, Vec4};
+
+use super::render2d_frame::shader_backend;
+
+mod pipelines;
+use pipelines::{fog_pipelines, FogPipelines, TEST_SHADERS};
+
+const SIZE: u32 = 64;
+const NEAR: f32 = 0.5;
+const FAR: f32 = 60.0;
+const FOV_Y: f32 = FRAC_PI_6;
+const PRE_EXPOSURE: f32 = 0.5;
+const DENSITY: f32 = 0.1;
+const SCATTERING: f32 = 0.5;
+const ABSORPTION: f32 = 0.1;
+/// The WGSL `LightBuffer3D`: a count padded to 16 bytes, then 256 lights of
+/// four `vec4<f32>` each.
+const LIGHT_BUFFER_BYTES: usize = 16 + 256 * 64;
+const PIXEL_BYTES: u64 = (SIZE * SIZE * 16) as u64;
+
+/// A white sun shining straight down, unshadowed.
+const SUN_INTENSITY: f32 = 10.0;
+const SUN: [[f32; 4]; 4] = [
+    [0.0, 0.0, 0.0, 0.0],
+    [0.0, -1.0, 0.0, 0.0],
+    [1.0, 1.0, 1.0, SUN_INTENSITY],
+    [0.0, 0.0, -1.0, 0.0],
+];
+
+/// The point light's height above the view axis, at [`LAMP_DISTANCE`] in
+/// front of the camera.
+const LAMP_HEIGHT: f32 = 1.5;
+const LAMP_DISTANCE: f32 = 10.0;
+/// A white, unshadowed point light reaching 8 m.
+const LAMP: [[f32; 4]; 4] = [
+    [0.0, LAMP_HEIGHT, LAMP_DISTANCE, 8.0],
+    [0.0, 0.0, 0.0, 1.0],
+    [1.0, 1.0, 1.0, 100.0],
+    [0.0, 0.0, -1.0, 0.0],
+];
+
+/// What the camera looks at: an unlit colour at a depth on each half of the
+/// view, in fog lit by one light.
+#[derive(Clone, Copy)]
+struct FogScene {
+    color: Vec3,
+    left_depth: f32,
+    right_depth: f32,
+    light: [[f32; 4]; 4],
+}
+
+impl Resource for FogScene {}
+
+/// The scene lights, uploaded to the `light_buffer` the fog scatters.
+struct LightsFeature;
+
+impl RenderFeature for LightsFeature {
+    fn id(&self) -> &'static str {
+        "test::volumetric_fog_lights"
+    }
+
+    fn name(&self) -> &str {
+        "Volumetric fog lights"
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Buffer("light_buffer".into())]
+    }
+
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        let bytes = light_buffer(world.resource::<FogScene>().light);
+        graph.add_compute_pass("fog_lights", |builder| {
+            builder.write_buffer(
+                "light_buffer",
+                BufferUsages::STORAGE | BufferUsages::COPY_DST,
+                LIGHT_BUFFER_BYTES as u64,
+            );
+            builder.set_compute_execute(move |context, resources| {
+                let buffer = resources
+                    .resource_names
+                    .get("light_buffer")
+                    .and_then(|&id| resources.allocations.buffer_handle(id))
+                    .and_then(|handle| resources.buffers.get(handle).ok())
+                    .expect("the light buffer");
+                context.write_buffer(buffer, 0, &bytes);
+            });
+        });
+    }
+}
+
+/// Draws the [`FogScene`] colour, pre-exposed as the renderer pre-exposes
+/// light, into `hdr` with its depths, so at more than one sample `hdr` and
+/// `depth` are multisampled.
+struct SceneFeature;
+
+impl RenderFeature for SceneFeature {
+    fn id(&self) -> &'static str {
+        "test::volumetric_fog_scene"
+    }
+
+    fn name(&self) -> &str {
+        "Volumetric fog scene"
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![
+            PipelineSlot::Color("hdr".into()),
+            PipelineSlot::Depth("depth".into()),
+        ]
+    }
+
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        let pipelines = world.resource::<FogPipelines>().clone();
+        let scene = *world.resource::<FogScene>();
+        let settings = *world.resource::<RenderTargetSettings>();
+        let pre_exposure = world
+            .get_resource::<CurrentRenderCameraOutput>()
+            .map_or(1.0, |output| output.pre_exposure);
+        let color = scene.color * pre_exposure;
+        let split = (graph.viewport_width() / 2) as f32;
+        let uniform: Vec<u8> = [
+            color.x,
+            color.y,
+            color.z,
+            1.0,
+            ndc_depth(scene.left_depth),
+            ndc_depth(scene.right_depth),
+            split,
+            0.0,
+        ]
+        .iter()
+        .flat_map(|value| value.to_le_bytes())
+        .collect();
+        graph.add_pass("fog_scene", |builder| {
+            builder.write_color("hdr", settings.hdr_format);
+            builder.write_depth("depth", settings.depth_format);
+            builder.set_execute(move |context, resources| {
+                let buffer = resources
+                    .gpu
+                    .create_buffer_init(&BufferInitDescriptor {
+                        label: Some("volumetric_fog_scene"),
+                        contents: &uniform,
+                        usage: BufferUsages::UNIFORM,
+                    })
+                    .unwrap();
+                let bind_group = resources
+                    .gpu
+                    .create_bind_group(&BindGroupDescriptor {
+                        label: Some("volumetric_fog_scene"),
+                        layout: &pipelines.scene_layout,
+                        entries: &[BindGroupEntry {
+                            binding: 0,
+                            resource: buffer.as_entire_binding(),
+                        }],
+                    })
+                    .unwrap();
+                let pass = context.pass();
+                pass.set_pipeline(&pipelines.scene);
+                pass.set_bind_group(0, &bind_group, &[]);
+                pass.draw(0..3, 0..1);
+            });
+        });
+    }
+}
+
+/// Reads back the resolved `hdr` after every feature before it drew there.
+struct ProbeFeature;
+
+impl RenderFeature for ProbeFeature {
+    fn id(&self) -> &'static str {
+        "test::volumetric_fog_probe"
+    }
+
+    fn name(&self) -> &str {
+        "Volumetric fog probe"
+    }
+
+    fn requires(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color("hdr".into())]
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())]
+    }
+
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        let pipelines = world.resource::<FogPipelines>().clone();
+        graph.add_compute_pass("fog_probe", |builder| {
+            builder.read("hdr");
+            // The pixels leave the graph for the CPU.
+            builder.keep();
+            builder.set_compute_execute(move |context, resources| {
+                let hdr = resources
+                    .resource_names
+                    .get("hdr")
+                    .and_then(|&id| resources.allocations.texture_handle(id))
+                    .and_then(|handle| resources.textures.view(handle).ok())
+                    .expect("the resolved hdr");
+                let bind_group = resources
+                    .gpu
+                    .create_bind_group(&BindGroupDescriptor {
+                        label: Some("volumetric_fog_probe"),
+                        layout: &pipelines.probe_layout,
+                        entries: &[
+                            BindGroupEntry {
+                                binding: 0,
+                                resource: BindingResource::TextureView(hdr),
+                            },
+                            BindGroupEntry {
+                                binding: 1,
+                                resource: pipelines.pixels.as_entire_binding(),
+                            },
+                        ],
+                    })
+                    .unwrap();
+                let pass = context.pass();
+                pass.set_pipeline(&pipelines.probe);
+                pass.set_bind_group(0, &bind_group, &[]);
+                pass.dispatch_workgroups(SIZE / 8, SIZE / 8, 1);
+            });
+        });
+        // The frame target needs a writer; what the view shows there is not
+        // what this test reads.
+        graph.add_pass("present", |builder| {
+            builder.read("hdr");
+            builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
+            builder.set_execute(|_, _| {});
+        });
+    }
+}
+
+/// The camera output the frame renders.
+#[derive(Clone, Copy)]
+struct FogView(RenderOutputDescriptor);
+
+impl Resource for FogView {}
+
+fn render_fog_view(world: &mut World) {
+    let view = world.resource::<FogView>().0;
+    drive_render_pipeline(world, |world, frame| frame.render_output(world, view));
+}
+
+/// The camera at the origin, looking down +Z with +Y up.
+fn camera() -> Camera3D {
+    Camera3D {
+        projection: Projection::Perspective {
+            fov_y: FOV_Y,
+            aspect: 1.0,
+            near: NEAR,
+            far: FAR,
+        },
+        ..Camera3D::default()
+    }
+}
+
+/// The depth-buffer value of a point `view_depth` metres in front of the
+/// camera.
+fn ndc_depth(view_depth: f32) -> f32 {
+    let clip = camera().projection_matrix() * Vec4::new(0.0, 0.0, -view_depth, 1.0);
+    clip.z / clip.w
+}
+
+fn fog() -> VolumetricConfig {
+    VolumetricConfig {
+        grid_size: UVec3::new(32, 32, 32),
+        density: DENSITY,
+        scattering: SCATTERING,
+        absorption: ABSORPTION,
+        enabled: true,
+    }
+}
+
+fn light_buffer(light: [[f32; 4]; 4]) -> Vec<u8> {
+    let mut bytes = vec![0; LIGHT_BUFFER_BYTES];
+    bytes[..4].copy_from_slice(&1u32.to_le_bytes());
+    for (index, value) in light.iter().flatten().enumerate() {
+        let offset = 16 + index * 4;
+        bytes[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+    }
+    bytes
+}
+
+/// Renders one frame of `scene` at `sample_count` samples per pixel and
+/// returns the resolved `hdr` pixels, row by row from the top.
+fn render(
+    gpu: &GpuDevice,
+    shaders: &Arc<ShaderLibrary>,
+    sample_count: u32,
+    scene: FogScene,
+) -> Vec<[f32; 4]> {
+    let mut app = App::new();
+    app.add_resource(ShaderVariantCache::new(shaders.clone()));
+    acacia_gpu::GpuPlugin::insert_device(&mut app, gpu.clone());
+    app.add_plugin(RenderCorePlugin);
+    app.world.register_component::<Camera3D>("Camera3D");
+    app.world
+        .register_component::<GlobalTransform3D>("GlobalTransform3D");
+    let settings = RenderTargetSettings {
+        sample_count,
+        ..RenderTargetSettings::default()
+    };
+    app.add_resource(settings);
+    let pipelines = fog_pipelines(gpu, shaders, settings);
+    let pixels = Arc::clone(&pipelines.pixels);
+    app.add_resource(pipelines);
+    app.add_resource(scene);
+    let mut pipeline = RenderPipeline::new();
+    pipeline.add_feature(Box::new(LightsFeature));
+    pipeline.add_feature(Box::new(SceneFeature));
+    pipeline.add_feature(Box::new(VolumetricFeature::with_config(fog())));
+    pipeline.add_feature(Box::new(ProbeFeature));
+    app.add_resource(pipeline);
+    let target = FrameTargetDescriptor::new(
+        FrameTargetKind::GameView,
+        "volumetric_fog_frame_target",
+        SIZE,
+        SIZE,
+        TextureFormat::Rgba8UnormSrgb,
+    )
+    .create(gpu, app.world.resource_mut::<TextureStore>());
+    app.world.insert_resource(target);
+    let entity = app.world.spawn();
+    app.world.add_component(entity, camera());
+    app.world
+        .add_component(entity, GlobalTransform3D::identity());
+    app.add_resource(FogView(RenderOutputDescriptor {
+        camera_entity: Some(entity),
+        kind: Some(CameraSourceKind::Camera3D),
+        pre_exposure: PRE_EXPOSURE,
+        ..RenderOutputDescriptor::default()
+    }));
+    app.add_exclusive_system(Phase::Render, render_fog_view);
+
+    app.run_frame(FrameExecution::RenderOnly);
+    gpu.poll_wait().unwrap();
+    let bytes = pollster::block_on(gpu.read_buffer(&pixels, 0..PIXEL_BYTES, None)).unwrap();
+    bytes
+        .as_chunks::<16>()
+        .0
+        .iter()
+        .map(|texel| {
+            std::array::from_fn(|channel| {
+                let start = channel * 4;
+                f32::from_le_bytes(texel[start..start + 4].try_into().unwrap())
+            })
+        })
+        .collect()
+}
+
+/// What a pixel shows of a surface of `color` at `view_depth` through
+/// homogeneous fog lit evenly by the sun: the surface dimmed by the fog in
+/// front of it plus the light the fog scatters toward the camera, all
+/// pre-exposed.
+fn sunlit_fog(color: f32, view_depth: f32, x: u32, y: u32) -> f32 {
+    let half_height = (FOV_Y / 2.0).tan();
+    let ndc_x = (x as f32 + 0.5) / SIZE as f32 * 2.0 - 1.0;
+    let ndc_y = 1.0 - (y as f32 + 0.5) / SIZE as f32 * 2.0;
+    let ray = Vec3::new(ndc_x * half_height, ndc_y * half_height, 1.0);
+    let distance = view_depth * ray.length();
+    let extinction = (ABSORPTION + SCATTERING) * DENSITY;
+    let inscatter = SUN_INTENSITY / (4.0 * PI) * SCATTERING * DENSITY;
+    let transmittance = (-extinction * distance).exp();
+    PRE_EXPOSURE * (color * transmittance + inscatter / extinction * (1.0 - transmittance))
+}
+
+fn shader_library(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
+    let registries = [
+        (
+            "acacia-render",
+            acacia_render::shader_registry::VARIANT_SETS,
+        ),
+        (
+            "acacia-post/post3d",
+            acacia_post::shader_registry::POST3D_VARIANT_SETS,
+        ),
+        ("volumetric-fog-test", TEST_SHADERS),
+    ];
+    Arc::new(build_shader_library(&registries, &[shader_backend(gpu)]).unwrap())
+}
+
+#[test]
+fn fog_dims_and_lights_each_pixel_by_the_depth_it_sees() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let shaders = shader_library(&gpu);
+    let scene = FogScene {
+        color: Vec3::new(1.0, 0.25, 0.0),
+        left_depth: 4.0,
+        right_depth: 30.0,
+        light: SUN,
+    };
+    for sample_count in [1, 4] {
+        let pixels = render(&gpu, &shaders, sample_count, scene);
+        for (index, pixel) in pixels.iter().enumerate() {
+            let (x, y) = (index as u32 % SIZE, index as u32 / SIZE);
+            let depth = if x < SIZE / 2 {
+                scene.left_depth
+            } else {
+                scene.right_depth
+            };
+            for (channel, &shown) in pixel.iter().enumerate().take(3) {
+                let expected = sunlit_fog(scene.color[channel], depth, x, y);
+                assert!(
+                    (shown - expected).abs() <= 0.03 * expected + 0.005,
+                    "at {sample_count}x, channel {channel} of pixel ({x}, {y}) at {depth} m \
+                     shows {shown}, not {expected}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_point_light_glows_in_the_fog_where_the_camera_sees_it() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let shaders = shader_library(&gpu);
+    let scene = FogScene {
+        color: Vec3::ZERO,
+        left_depth: 30.0,
+        right_depth: 30.0,
+        light: LAMP,
+    };
+    // The row of the view the light projects to, counted from the top.
+    let ndc_y = LAMP_HEIGHT / (LAMP_DISTANCE * (FOV_Y / 2.0).tan());
+    let lamp_row = ((1.0 - ndc_y) / 2.0 * SIZE as f32) as usize;
+    let mirrored_row = SIZE as usize - 1 - lamp_row;
+    for sample_count in [1, 4] {
+        let pixels = render(&gpu, &shaders, sample_count, scene);
+        let rows: Vec<f32> = pixels
+            .chunks(SIZE as usize)
+            .map(|row| row.iter().map(|pixel| pixel[2]).sum::<f32>() / SIZE as f32)
+            .collect();
+        let brightest = (0..rows.len())
+            .max_by(|&a, &b| rows[a].total_cmp(&rows[b]))
+            .unwrap();
+        assert!(
+            rows[brightest] > 0.01,
+            "at {sample_count}x the fog shows no glow: {rows:?}"
+        );
+        assert!(
+            brightest.abs_diff(lamp_row) <= 4,
+            "at {sample_count}x the glow peaks on row {brightest}, not near the light's \
+             row {lamp_row}: {rows:?}"
+        );
+        assert!(
+            rows[mirrored_row] < 0.5 * rows[brightest],
+            "at {sample_count}x row {mirrored_row}, the light's row mirrored, glows as \
+             brightly as the light's: {rows:?}"
+        );
+    }
+}

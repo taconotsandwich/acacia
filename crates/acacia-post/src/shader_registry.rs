@@ -14,10 +14,8 @@
 //!   `ssr/build.rs`, and the volumetric cluster-params prepass).
 //! * **`#import`/`#ifdef` roots** — `volumetric/resources.rs` inlines
 //!   `constants.wgsl`/`froxel.wgsl` into the scatter and integrate kernels and
-//!   resolves the `CLUSTERED_LIGHTS` guard; declared with includes plus both
-//!   define sets. Every kernel that maps between screen UV and NDC (SSAO,
-//!   SSR, both temporal resolves and, through `froxel.wgsl`, the volumetric
-//!   kernels) imports `screen_uv.wgsl`.
+//!   the apply draw, and resolves the `CLUSTERED_LIGHTS` guard; declared with
+//!   includes plus both define sets.
 //! * **Precision preludes (Rust-side string substitution)** — the SSAO, SSR,
 //!   and bloom HDR kernels are single-sourced over the `hf` half-type alias
 //!   and prefixed at pipeline-build time with `precision::F16_PRELUDE` or
@@ -73,6 +71,10 @@ const VOLUMETRIC_SCATTER: &str = include_str!(concat!(
 const VOLUMETRIC_INTEGRATE: &str = include_str!(concat!(
     env!("OUT_DIR"),
     "/shaders/post/volumetric_integrate.wgsl"
+));
+const VOLUMETRIC_APPLY: &str = include_str!(concat!(
+    env!("OUT_DIR"),
+    "/shaders/post/volumetric_apply.wgsl"
 ));
 const COMPOSITE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/composite.wgsl"));
 const COMMON_CONSTANTS: &str =
@@ -242,6 +244,13 @@ const VOLUMETRIC_INTEGRATE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     ],
     define_sets: &[&[]],
 };
+const VOLUMETRIC_APPLY_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "volumetric_apply",
+    root_path: "shaders/post/volumetric_apply.wgsl",
+    root_source: VOLUMETRIC_APPLY,
+    includes: &[("shaders/common/froxel.wgsl", COMMON_FROXEL)],
+    define_sets: &[&[]],
+};
 const SSAO_F16_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ssao_f16",
     root_path: "shaders/post/ssao.wgsl",
@@ -298,6 +307,7 @@ pub const POST3D_VARIANT_SETS: &[ShaderVariantSet] = &[
     VOLUMETRIC_CLUSTER_PARAMS_VARIANTS,
     VOLUMETRIC_SCATTER_VARIANTS,
     VOLUMETRIC_INTEGRATE_VARIANTS,
+    VOLUMETRIC_APPLY_VARIANTS,
     SSAO_F16_VARIANTS,
     SSAO_F32_VARIANTS,
     SSR_F16_VARIANTS,
@@ -322,6 +332,7 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
     VOLUMETRIC_CLUSTER_PARAMS_VARIANTS,
     VOLUMETRIC_SCATTER_VARIANTS,
     VOLUMETRIC_INTEGRATE_VARIANTS,
+    VOLUMETRIC_APPLY_VARIANTS,
     BLOOM_F16_VARIANTS,
     BLOOM_F32_VARIANTS,
     SSAO_F16_VARIANTS,

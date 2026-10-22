@@ -1,5 +1,8 @@
 // common/froxel.wgsl - Frustum-aligned voxel (froxel) coordinate math
-#import "screen_uv.wgsl"
+//
+// Froxel and screen UVs start at the top-left corner with y pointing down;
+// depth slice z spans view depths [froxel_slice_far(z - 1), froxel_slice_far(z)]
+// and slice 0 starts at the eye.
 
 struct FroxelParams {
     grid_size: vec3<u32>,  // x, y, z grid dimensions
@@ -10,7 +13,21 @@ struct FroxelParams {
     _padding: vec2<f32>,
 };
 
-/// Convert a froxel grid coordinate to a world-space position at the center of the froxel cell.
+/// View-space unit direction of the ray through a screen UV.
+fn froxel_view_dir(uv: vec2<f32>, params: FroxelParams) -> vec3<f32> {
+    let ndc_xy = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
+    let view_pos = params.inv_proj * vec4<f32>(ndc_xy, 0.5, 1.0);
+    return normalize(view_pos.xyz / view_pos.w);
+}
+
+/// View depth of the far edge of depth slice `z`, spaced exponentially from
+/// `near` to `far` for near-field precision.
+fn froxel_slice_far(z: u32, params: FroxelParams) -> f32 {
+    let t = f32(z + 1u) / f32(params.grid_size.z);
+    return params.near * pow(params.far / params.near, t);
+}
+
+/// Convert a froxel grid coordinate to the view-space position at the center of the froxel cell.
 fn froxel_to_world(froxel: vec3<u32>, params: FroxelParams) -> vec3<f32> {
     let uv = (vec2<f32>(froxel.xy) + 0.5) / vec2<f32>(params.grid_size.xy);
     let depth_slice = (f32(froxel.z) + 0.5) / f32(params.grid_size.z);
@@ -18,13 +35,8 @@ fn froxel_to_world(froxel: vec3<u32>, params: FroxelParams) -> vec3<f32> {
     // Exponential depth distribution for better near-field precision
     let linear_depth = params.near * pow(params.far / params.near, depth_slice);
 
-    // Reconstruct view-space position
-    let ndc_xy = uv_to_ndc(uv);
-    let view_pos = params.inv_proj * vec4<f32>(ndc_xy, 0.5, 1.0);
-    let view_dir = normalize(view_pos.xyz / view_pos.w);
-    let view_point = view_dir * linear_depth / (-view_dir.z);
-
-    return view_point;
+    let view_dir = froxel_view_dir(uv, params);
+    return view_dir * linear_depth / (-view_dir.z);
 }
 
 /// Convert a screen UV and view-space Z to the froxel grid index.

@@ -1,3 +1,6 @@
+/// Integrates the froxel grid along each froxel column into
+/// `"volumetric_volume"`, a grid-sized Rgba16Float volume whose texel z holds
+/// the fog from the eye to the far edge of slice z.
 fn add_volumetric_integrate_pass(
     graph: &mut RenderGraph,
     grid_size: [u32; 3],
@@ -7,47 +10,47 @@ fn add_volumetric_integrate_pass(
 ) {
     graph.add_compute_pass("volumetric_integrate", |builder| {
         builder.read_buffer("froxel_grid");
-        builder.write_color(
-            "volumetric_result",
+        builder.write_volume(
+            "volumetric_volume",
             acacia_gpu::TextureFormat::Rgba16Float,
+            ResourceSizing::Fixed {
+                width: grid_size[0],
+                height: grid_size[1],
+            },
+            grid_size[2],
         );
         builder.set_compute_execute_with_world(move |context, world, resources| {
             let Some(&froxel_id) = resources.resource_names.get("froxel_grid") else {
                 tracing::warn!("volumetric_integrate: froxel_grid resource not found");
                 return;
             };
-            let Some(&result_id) = resources.resource_names.get("volumetric_result") else {
-                tracing::warn!("volumetric_integrate: volumetric_result resource not found");
+            let Some(&volume_id) = resources.resource_names.get("volumetric_volume") else {
+                tracing::warn!("volumetric_integrate: volumetric_volume resource not found");
                 return;
             };
             let Some(froxel_handle) = resources.allocations.buffer_handle(froxel_id) else {
                 tracing::warn!("volumetric_integrate: froxel_grid handle missing");
                 return;
             };
-            let Some(result_handle) = resources.allocations.texture_handle(result_id) else {
-                tracing::warn!("volumetric_integrate: volumetric_result handle missing");
+            let Some(volume_handle) = resources.allocations.texture_handle(volume_id) else {
+                tracing::warn!("volumetric_integrate: volumetric_volume handle missing");
                 return;
             };
             let Ok(froxel_buffer) = resources.buffers.get(froxel_handle) else {
                 tracing::warn!("volumetric_integrate: froxel buffer lookup failed");
                 return;
             };
-            let Ok(result_view) = resources.textures.view(result_handle) else {
-                tracing::warn!("volumetric_integrate: volumetric_result view failed");
+            let Ok(volume_view) = resources.textures.view(volume_handle) else {
+                tracing::warn!("volumetric_integrate: volumetric_volume view failed");
                 return;
             };
 
             let gpu = resources.gpu;
-            let (projection, near, far) = active_camera_projection(world);
             let params = IntegrateParamsGpu {
-                froxel: FroxelParamsGpu {
-                    grid_size: grid_size.into(),
-                    near,
-                    far,
-                    inv_proj: projection.inverse(),
-                    viewport_size: Vec2::new(viewport_size[0] as f32, viewport_size[1] as f32),
-                    _padding: Vec2::ZERO,
-                },
+                froxel: froxel_params(world, grid_size, viewport_size),
+                pre_exposure: world
+                    .get_resource::<CurrentRenderCameraOutput>()
+                    .map_or(1.0, |output| output.pre_exposure),
             };
             let Ok(params_buffer) = params_stream.write(gpu, &params.encode(), |buffer, bytes| {
                 context.write_buffer(buffer, 0, bytes);
@@ -84,7 +87,7 @@ fn add_volumetric_integrate_pass(
                             ty: BindingType::StorageTexture {
                                 access: StorageTextureAccess::WriteOnly,
                                 format: acacia_gpu::TextureFormat::Rgba16Float,
-                                view_dimension: TextureViewDimension::D2,
+                                view_dimension: TextureViewDimension::D3,
                             },
                             count: None,
                         },
@@ -107,7 +110,7 @@ fn add_volumetric_integrate_pass(
                     },
                     BindGroupEntry {
                         binding: 2,
-                        resource: BindingResource::TextureView(result_view),
+                        resource: BindingResource::TextureView(volume_view),
                     },
                 ],
             }) else {
@@ -140,17 +143,17 @@ fn add_volumetric_integrate_pass(
                 return;
             };
 
-            let workgroups = [viewport_size[0].div_ceil(8), viewport_size[1].div_ceil(8)];
+            let workgroups = [grid_size[0].div_ceil(8), grid_size[1].div_ceil(8)];
             let pass = context.pass();
             pass.set_pipeline(&pipeline);
             pass.set_bind_group(0, &bind_group, &[]);
             pass.dispatch_workgroups(workgroups[0], workgroups[1], 1);
             tracing::trace!(
-                "volumetric_integrate: dispatched {}x{} workgroups ({}x{} pixels)",
+                "volumetric_integrate: dispatched {}x{} workgroups ({}x{} froxel columns)",
                 workgroups[0],
                 workgroups[1],
-                viewport_size[0],
-                viewport_size[1],
+                grid_size[0],
+                grid_size[1],
             );
         });
     });

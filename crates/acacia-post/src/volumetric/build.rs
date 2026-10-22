@@ -1,20 +1,25 @@
 macro_rules! volumetric_build {
     () => {
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        if world.get_resource::<acacia_render::camera::CurrentRenderCameraOutput>().is_some_and(|output|
-            !output.environment_effects.contains(acacia_render::EnvironmentEffects::FOG))
-        { return; }
+        // The fog lands in the lit scene, so it needs the lights, `hdr` and
+        // the depth each pixel sees.
+        if !["light_buffer", "hdr", "depth"]
+            .into_iter()
+            .all(|name| graph.has_resource(name))
+        {
+            return;
+        }
 
-        if !graph.has_resource("light_buffer") {
+        let grid_x = self.config.grid_size.x;
+        let grid_y = self.config.grid_size.y;
+        let grid_z = self.config.grid_size.z;
+        if grid_x == 0 || grid_y == 0 || grid_z == 0 {
+            tracing::warn!("volumetric: grid size {grid_x}x{grid_y}x{grid_z} is empty, no fog");
             return;
         }
 
         let vw = graph.viewport_width();
         let vh = graph.viewport_height();
-
-        let grid_x = self.config.grid_size.x;
-        let grid_y = self.config.grid_size.y;
-        let grid_z = self.config.grid_size.z;
         let density = self.config.density;
         let scattering = self.config.scattering;
         let absorption = self.config.absorption;
@@ -173,11 +178,6 @@ macro_rules! volumetric_build {
             }
             b.write_buffer("froxel_grid", acacia_gpu::BufferUsages::STORAGE, buffer_size);
             b.set_compute_execute_with_world(move |ctx, world, res| {
-                if grid_x == 0 || grid_y == 0 || grid_z == 0 {
-                    tracing::warn!("volumetric: grid size is zero, skipping scatter");
-                    return;
-                }
-
                 let Some(&lb_id) = res.resource_names.get("light_buffer") else {
                     tracing::warn!("volumetric_scatter: light_buffer resource not found");
                     return;
@@ -534,6 +534,18 @@ macro_rules! volumetric_build {
             [vw, vh],
             Arc::clone(&shader_packages),
             self.integrate_params.clone(),
+        );
+        let hdr_format = world
+            .get_resource::<RenderTargetSettings>()
+            .map(|settings| *settings)
+            .unwrap_or_default()
+            .hdr_format;
+        add_volumetric_apply_pass(
+            graph,
+            [grid_x, grid_y, grid_z],
+            hdr_format,
+            Arc::clone(&self.apply),
+            shader_packages,
         );
     }
     };
