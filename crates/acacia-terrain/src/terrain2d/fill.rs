@@ -43,6 +43,7 @@ pub(super) fn build_fill(
             position,
             uv: position * pixels_per_unit,
             tangent: Vec2::X,
+            bitangent: Vec2::Y,
         })
         .collect();
     // Ring indices are below the sample count, which a u32 always holds.

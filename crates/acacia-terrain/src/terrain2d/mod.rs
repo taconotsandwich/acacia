@@ -12,6 +12,16 @@ mod plugin;
 mod point_values;
 mod points;
 mod profile;
+#[cfg(feature = "render-2d")]
+mod render;
+#[cfg(feature = "render-2d")]
+mod render_pipeline;
+#[cfg(feature = "render-2d")]
+mod render_resources;
+#[cfg(feature = "render-2d")]
+mod render_upload;
+#[cfg(feature = "shader-authoring")]
+mod shaders;
 
 pub use component::{Terrain2D, TerrainError};
 pub use descriptor::register_terrain2d_descriptor;
@@ -30,3 +40,7 @@ pub use profile::{
     ShapeProfileError, ShapeProfileLoader, StoredShapeAngleRange, StoredShapeCorner,
     StoredShapeFill, StoredShapeProfile, SHAPE_PROFILE_TYPE_NAME,
 };
+#[cfg(feature = "render-2d")]
+pub use render::{TerrainRenderPlugin2D, TERRAIN2D_DRAW_CONTRIBUTOR};
+#[cfg(feature = "shader-authoring")]
+pub use shaders::SHAPE_SHADER_VARIANTS;

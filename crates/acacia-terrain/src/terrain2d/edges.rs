@@ -89,7 +89,8 @@ pub(super) fn build_edges(
             stretch,
             &variant_frame,
             |frame, vertices, indices| {
-                batch_for(&mut batches, range.order, frame.atlas).append(vertices, indices);
+                batch_for(&mut batches, range.order, frame.atlas, frame.normal_map)
+                    .append(vertices, indices);
             },
         );
     }
@@ -98,13 +99,16 @@ pub(super) fn build_edges(
     let corner_order = batches.last().map_or(0, |batch| batch.order);
     let edge_count = batches.len();
     for corner in corners.iter().flatten() {
-        let batch = match batches[edge_count..]
-            .iter()
-            .position(|batch| batch.atlas == corner.frame.atlas)
-        {
+        let batch = match batches[edge_count..].iter().position(|batch| {
+            batch.atlas == corner.frame.atlas && batch.normal_map == corner.frame.normal_map
+        }) {
             Some(index) => &mut batches[edge_count + index],
             None => {
-                batches.push(empty_batch(corner_order, corner.frame.atlas));
+                batches.push(empty_batch(
+                    corner_order,
+                    corner.frame.atlas,
+                    corner.frame.normal_map,
+                ));
                 batches.last_mut().expect("just pushed")
             }
         };
@@ -340,11 +344,13 @@ fn tile_run(
                 position: position + extent * (1.0 - frame.pivot.y),
                 uv: Vec2::new(u, rect.min.y),
                 tangent,
+                bitangent: normal.normalize_or_zero(),
             });
             vertices.push(ShapeVertex {
                 position: position - extent * frame.pivot.y,
                 uv: Vec2::new(u, rect.max.y),
                 tangent,
+                bitangent: normal.normalize_or_zero(),
             });
         }
         emit(&frame, vertices, strip_indices(columns.len(), closed));
@@ -377,6 +383,7 @@ fn corner_quad(corner: &PlacedCorner) -> (Vec<ShapeVertex>, Vec<u32>) {
         position: Vec2::new(x, y),
         uv: Vec2::new(u, v),
         tangent: Vec2::X,
+        bitangent: Vec2::Y,
     };
     let vertices = vec![
         vertex(q.min.x, q.min.y, r.min.x, r.max.y),
@@ -387,24 +394,29 @@ fn corner_quad(corner: &PlacedCorner) -> (Vec<ShapeVertex>, Vec<u32>) {
     (vertices, vec![0, 1, 2, 0, 2, 3])
 }
 
-fn empty_batch(order: i32, atlas: AssetId) -> ShapeEdgeBatch {
+fn empty_batch(order: i32, atlas: AssetId, normal_map: Option<AssetId>) -> ShapeEdgeBatch {
     ShapeEdgeBatch {
         order,
         atlas,
+        normal_map,
         vertices: Vec::new(),
         indices: Vec::new(),
     }
 }
 
 /// The batch for (order, atlas), created at the end when missing.
-fn batch_for(batches: &mut Vec<ShapeEdgeBatch>, order: i32, atlas: AssetId) -> &mut ShapeEdgeBatch {
-    match batches
-        .iter()
-        .position(|batch| batch.order == order && batch.atlas == atlas)
-    {
+fn batch_for(
+    batches: &mut Vec<ShapeEdgeBatch>,
+    order: i32,
+    atlas: AssetId,
+    normal_map: Option<AssetId>,
+) -> &mut ShapeEdgeBatch {
+    match batches.iter().position(|batch| {
+        batch.order == order && batch.atlas == atlas && batch.normal_map == normal_map
+    }) {
         Some(index) => &mut batches[index],
         None => {
-            batches.push(empty_batch(order, atlas));
+            batches.push(empty_batch(order, atlas, normal_map));
             batches.last_mut().expect("just pushed")
         }
     }

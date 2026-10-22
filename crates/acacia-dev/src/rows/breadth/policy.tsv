@@ -95,3 +95,4 @@ default	-	-	acacia-tilemap	test|-p|acacia-tilemap|--no-default-features|--featur
 default	-	-	acacia-ui-paint	test|-p|acacia-ui-paint|--features|shader-authoring	-	600	none	none
 default	-	-	acacia-vfx	-	-	1200	none	gpu-adapter
 variant	breadth.acacia-terrain.terrain2d	-	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|terrain2d,authoring	-	600	none	none
+variant	breadth.acacia-terrain.render-2d	-	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|render-2d,authoring,shader-authoring	-	600	none	none

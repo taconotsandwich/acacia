@@ -68,6 +68,8 @@ pub struct ShapeVertex {
     pub uv: Vec2,
     /// The local direction the texture's +u runs in, for normal maps.
     pub tangent: Vec2,
+    /// The local direction of the normal map's upward axis.
+    pub bitangent: Vec2,
 }
 
 /// Edge or corner geometry that draws with one sprite atlas.
@@ -78,6 +80,7 @@ pub struct ShapeEdgeBatch {
     pub order: i32,
     /// The atlas whose texture the batch samples.
     pub atlas: AssetId,
+    pub normal_map: Option<AssetId>,
     pub vertices: Vec<ShapeVertex>,
     pub indices: Vec<u32>,
 }
@@ -152,6 +155,7 @@ impl ShapeMesh {
 #[derive(Debug, Clone, Copy)]
 pub(super) struct SpriteFrame {
     pub atlas: AssetId,
+    pub normal_map: Option<AssetId>,
     /// The sprite's rect in atlas texels, `+y` down.
     pub rect: Rect2,
     /// Normalized over the rect, `y = 0` at the bottom.
@@ -167,6 +171,10 @@ impl SpriteFrame {
         let usable = ppu.is_finite() && ppu > 0.0 && size.x > 0.0 && size.y > 0.0;
         usable.then(|| Self {
             atlas: sprite.atlas.id(),
+            #[cfg(feature = "render-2d")]
+            normal_map: sprite.normal_map.as_ref().map(Handle::id),
+            #[cfg(not(feature = "render-2d"))]
+            normal_map: None,
             rect: sprite.rect,
             pivot: sprite.pivot,
             size: size / ppu,

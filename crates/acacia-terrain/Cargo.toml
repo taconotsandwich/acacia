@@ -47,7 +47,7 @@ render-3d = [
     "dep:acacia-shader",
     "dep:bytemuck",
 ]
-shader-authoring = ["acacia-shader?/authoring"]
+shader-authoring = ["dep:acacia-shader", "acacia-shader/authoring"]
 # The 2D shape terrain (`terrain2d` module): control points, outline
 # geometry, the ShapeProfile asset and the fill, edge and corner mesh.
 # Independent of the 3D heightmap `terrain3d`, so a 2D-only build carries no
@@ -63,6 +63,14 @@ terrain2d = [
     "acacia-node/dimension-2d",
     "dep:acacia-render2d",
     "dep:earcutr",
+]
+render-2d = [
+    "terrain2d",
+    "dep:acacia-gpu",
+    "dep:acacia-image",
+    "dep:acacia-shader",
+    "dep:bytemuck",
+    "acacia-render2d/render",
 ]
 # 3D physics collider + rigidbody wiring (heightfield collider sync from
 # streamed tiles). Off by default so enabling only the `acacia-rendering3d`

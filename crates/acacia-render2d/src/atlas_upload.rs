@@ -165,7 +165,7 @@ pub fn upload_image(
     upload_image_inner(gpu, textures, image, UploadColorSpace::Srgb, "sprite_atlas")
 }
 
-fn upload_normal_image(
+pub fn upload_normal_image(
     gpu: &GpuDevice,
     textures: &mut TextureStore,
     image: &Texture,

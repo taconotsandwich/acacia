@@ -74,6 +74,19 @@ fn tilemap_package_adds_only_its_shader_to_render2d() {
 }
 
 #[test]
+fn terrain2d_package_adds_only_its_four_painter_variants() {
+    let render2d = player_shader_registries(&["acacia-rendering", "acacia-rendering2d"]);
+    let terrain2d =
+        player_shader_registries(&["acacia-rendering", "acacia-rendering2d", "acacia-terrain2d"]);
+    let added = set_names(&terrain2d)
+        .difference(&set_names(&render2d))
+        .copied()
+        .collect::<BTreeSet<_>>();
+    assert_eq!(added, BTreeSet::from(["terrain2d"]));
+    assert_eq!(variant_count(&terrain2d), variant_count(&render2d) + 4);
+}
+
+#[test]
 fn post_package_selects_the_shared_effects_without_the_3d_passes() {
     let registries =
         player_shader_registries(&["acacia-rendering", "acacia-rendering2d", "acacia-post"]);
@@ -101,6 +114,7 @@ fn all_render_capabilities_cover_the_whole_validation_corpus_once() {
         "acacia-post",
         "acacia-lighting2d",
         "acacia-terrain3d",
+        "acacia-terrain2d",
         "acacia-ui",
         "acacia-particles2d",
         "acacia-particles3d",
