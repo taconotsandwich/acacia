@@ -152,7 +152,10 @@ impl RenderGraph {
         let topo_order = topological_sort(&adjacency, &in_degree, pass_count)?;
 
         // Step 3: Dead pass elimination -- BFS backward from live roots
-        let live_passes = dead_pass_elimination(self, output);
+        let live_passes = match output {
+            Some(output) => dead_pass_elimination(self, output),
+            None => (0..pass_count as u32).map(PassId).collect(),
+        };
 
         // Step 3.5: Validate all resources read by live passes have writers or are imported
         for &pass_id in &live_passes {
@@ -405,39 +408,30 @@ fn dead_pass_elimination(graph: &RenderGraph, output: VirtualResourceId) -> Hash
         .iter()
         .filter_map(|name| graph.resource_names.get(name))
         .flat_map(|id| graph.resources[id.0 as usize].writers.iter().copied());
+    let side_effect_passes = graph
+        .passes
+        .iter()
+        .enumerate()
+        .filter(|(_, pass)| pass.has_side_effects)
+        .map(|(index, _)| PassId(index as u32));
     // Seed: ALL writers of the output resource (overdraw chains need every
     // writer), the passes that read it (for imported resources written by
-    // external code), and the passes whose result leaves the graph.
+    // external code), the passes whose result leaves the graph, and the
+    // passes with effects outside it.
     let seeds = output
         .writers
         .iter()
         .chain(&output.readers)
         .copied()
         .chain(kept_passes)
-        .chain(kept_texture_writers);
+        .chain(kept_texture_writers)
+        .chain(side_effect_passes);
 
     let mut live = HashSet::new();
     let mut queue = VecDeque::new();
-
-    for (index, pass) in graph.passes.iter().enumerate() {
-        if pass.has_side_effects {
-            let id = PassId(index as u32);
-            live.insert(id);
-            queue.push_back(id);
-        }
-    }
-
-    // Seed: ALL writers of the output resource (overdraw chains need every writer)
-    for &writer in &graph.resources[output.0 as usize].writers {
-        if live.insert(writer) {
-            queue.push_back(writer);
-        }
-    }
-
-    // Also mark passes that read the output (for imported resources written by external code)
-    for &reader in &graph.resources[output.0 as usize].readers {
-        if live.insert(reader) {
-            queue.push_back(reader);
+    for pass in seeds {
+        if live.insert(pass) {
+            queue.push_back(pass);
         }
     }
 
