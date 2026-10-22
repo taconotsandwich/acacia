@@ -504,6 +504,8 @@ mod activity;
 
 #[path = "editor/profiler.rs"]
 mod profiler;
+#[path = "editor/ui_spikes.rs"]
+mod ui_spikes;
 
 #[path = "editor/asset_actions.rs"]
 mod asset_actions;
