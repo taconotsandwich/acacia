@@ -44,6 +44,7 @@ pub fn default_descriptor_key_for_component(name: &str) -> DescriptorKey {
         "Cloth" => "acacia.cloth.Cloth".to_string(),
         "Atmosphere" => "acacia.environment.Atmosphere".to_string(),
         "SkyCubemap" => "acacia.environment.SkyCubemap".to_string(),
+        "VolumetricClouds" => "acacia.environment.VolumetricClouds".to_string(),
         "BoxCollider3D"
         | "SphereCollider3D"
         | "CapsuleCollider3D"

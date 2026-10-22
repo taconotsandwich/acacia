@@ -6,7 +6,7 @@ pub fn managed_component_category_exists(category: u32) -> bool {
 
 pub fn managed_component_kind_in_category(kind: u32, category: u32) -> bool {
     match category {
-        0 => matches!(kind, 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 61 | 62 | 63 | 64 | 65 | 66 | 67 | 68 | 69 | 70 | 71 | 72 | 73 | 74),
+        0 => matches!(kind, 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 61 | 62 | 63 | 64 | 65 | 66 | 67 | 68 | 69 | 70 | 71 | 72 | 73 | 74 | 75),
         1 => matches!(kind, 43 | 44 | 45 | 46 | 47),
         2 => matches!(kind, 3 | 4 | 5 | 6 | 7 | 8 | 9),
         3 => matches!(kind, 48 | 49 | 50 | 51 | 52),
@@ -95,6 +95,7 @@ pub fn managed_component_exists(world: &acacia_ecs::world::World, entity: acacia
         72 => Some(world.get_component::<acacia_zone::Zone2D>(entity).is_some()),
         73 => Some(world.get_component::<acacia_environment::Atmosphere>(entity).is_some()),
         74 => Some(world.get_component::<acacia_environment::SkyCubemap>(entity).is_some()),
+        75 => Some(world.get_component::<acacia_environment::VolumetricClouds>(entity).is_some()),
         _ => None,
     }
 }
@@ -176,6 +177,7 @@ pub fn managed_component_first(world: &acacia_ecs::world::World, entity: acacia_
     if managed_component_kind_in_category(72, category) && (world.get_component::<acacia_zone::Zone2D>(entity).is_some()) { return Some(72); }
     if managed_component_kind_in_category(73, category) && (world.get_component::<acacia_environment::Atmosphere>(entity).is_some()) { return Some(73); }
     if managed_component_kind_in_category(74, category) && (world.get_component::<acacia_environment::SkyCubemap>(entity).is_some()) { return Some(74); }
+    if managed_component_kind_in_category(75, category) && (world.get_component::<acacia_environment::VolumetricClouds>(entity).is_some()) { return Some(75); }
     None
 }
 
@@ -257,6 +259,7 @@ pub fn managed_component_count(world: &acacia_ecs::world::World, entity: acacia_
     if managed_component_kind_in_category(72, category) && (world.get_component::<acacia_zone::Zone2D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(73, category) && (world.get_component::<acacia_environment::Atmosphere>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(74, category) && (world.get_component::<acacia_environment::SkyCubemap>(entity).is_some()) { count += 1; }
+    if managed_component_kind_in_category(75, category) && (world.get_component::<acacia_environment::VolumetricClouds>(entity).is_some()) { count += 1; }
     Some(count)
 }
 
@@ -338,6 +341,7 @@ pub fn managed_component_at(world: &acacia_ecs::world::World, entity: acacia_cor
     if managed_component_kind_in_category(72, category) && (world.get_component::<acacia_zone::Zone2D>(entity).is_some()) { if current == index { return Some(72); } current += 1; }
     if managed_component_kind_in_category(73, category) && (world.get_component::<acacia_environment::Atmosphere>(entity).is_some()) { if current == index { return Some(73); } current += 1; }
     if managed_component_kind_in_category(74, category) && (world.get_component::<acacia_environment::SkyCubemap>(entity).is_some()) { if current == index { return Some(74); } current += 1; }
+    if managed_component_kind_in_category(75, category) && (world.get_component::<acacia_environment::VolumetricClouds>(entity).is_some()) { if current == index { return Some(75); } current += 1; }
     let _ = current;
     None
 }

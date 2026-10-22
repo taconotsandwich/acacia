@@ -1,7 +1,7 @@
 use acacia_api_desc as desc;
 use acacia_node::NodeComponentRegistry;
 
-use crate::{Atmosphere, SkyCubemap};
+use crate::{Atmosphere, SkyCubemap, VolumetricClouds};
 
 /// Register the authoring descriptor of [`Atmosphere`], once.
 pub fn register_atmosphere_descriptor(registry: &mut NodeComponentRegistry) {
@@ -83,6 +83,41 @@ fn face(name: &'static str, _display_name: &'static str) -> desc::FieldDescripto
             )),
         }
     )
+}
+
+/// Register the cloud layer's authoring descriptor.
+pub fn register_clouds_descriptor(registry: &mut NodeComponentRegistry) {
+    if registry.get_by_name("VolumetricClouds").is_some() {
+        return;
+    }
+    let mut descriptor = desc::component_descriptor!(
+        desc::DescriptorKey::new("acacia.environment.VolumetricClouds").unwrap(),
+        "VolumetricClouds",
+        "Volumetric Clouds",
+        desc::ComponentCategory::Rendering,
+        desc::ComponentClassification::authoring(),
+        desc::ComponentDimension::Requires3D,
+    )
+    .with_icon(desc::EditorIcons::SUN);
+    descriptor.fields = vec![
+        desc::field_descriptor!("bottom_altitude", "Bottom Altitude", desc::FieldType::F32),
+        desc::field_descriptor!("thickness", "Thickness", desc::FieldType::F32),
+        desc::field_descriptor!("coverage", "Coverage", desc::FieldType::F32),
+        desc::field_descriptor!("cloud_type", "Cloud Type", desc::FieldType::F32),
+        desc::field_descriptor!("extinction", "Extinction", desc::FieldType::F32),
+        desc::field_descriptor!(
+            "scattering_albedo",
+            "Scattering Albedo",
+            desc::FieldType::F32
+        ),
+        desc::field_descriptor!("wind", "Wind", desc::FieldType::Vec2),
+        face("weather_map", "Weather Map"),
+        desc::field_descriptor!("cast_shadows", "Cast Shadows", desc::FieldType::Bool),
+    ];
+    registry.register_with_default_component_descriptor::<VolumetricClouds>(
+        "VolumetricClouds",
+        descriptor,
+    );
 }
 
 #[cfg(test)]

@@ -538,3 +538,10 @@ name = "SkyCubemap"
 enableable = true
 csharp_type = "global::Acacia.Engine.Environments.SkyCubemap"
 rust_probe = "world.get_component::<acacia_environment::SkyCubemap>(entity).is_some()"
+
+[[managed_components]]
+id = 75
+name = "VolumetricClouds"
+enableable = true
+csharp_type = "global::Acacia.Engine.Environments.VolumetricClouds"
+rust_probe = "world.get_component::<acacia_environment::VolumetricClouds>(entity).is_some()"

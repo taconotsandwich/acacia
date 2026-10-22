@@ -25,7 +25,10 @@ use glam::Vec3;
 use uuid::Uuid;
 
 pub use crate::ffi_medium::*;
+#[path = "ffi_clouds.rs"]
+mod clouds;
 use crate::{Atmosphere, SkyCubemap};
+pub use clouds::*;
 
 /// A component scripts read and write whole through this module.
 trait ScriptedComponent: Component + Clone {
@@ -340,5 +343,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_environment_medium_transmittance_to_top,
         acacia_environment_sky_cubemap_get,
         acacia_environment_sky_cubemap_set,
+        acacia_environment_clouds_get,
+        acacia_environment_clouds_set,
     ],
 }

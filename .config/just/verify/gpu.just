@@ -364,6 +364,15 @@ gpu-material-texture-lifetime:
 gpu-material-sky-cubemap:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-material --lib skybox_load::tests::gpu::
 
+# cloud noise volume upload contract
+[group("gpu"), group("unix-desktop")]
+[metadata("id=gpu.environment-cloud-noise", "timeout=900", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-environment-cloud-noise:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-environment --features runtime-render --lib cloud_noise_upload::tests::
+
 # photometric light upload contract
 [group("gpu"), group("general")]
 [metadata("id=gpu.material-light-upload", "timeout=300", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]

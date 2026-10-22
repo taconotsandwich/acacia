@@ -83,6 +83,7 @@ internal enum ManagedComponentKind : uint
     Zone2D = 72,
     Atmosphere = 73,
     SkyCubemap = 74,
+    VolumetricClouds = 75,
 }
 
 internal enum NativeComponentCategory : uint
@@ -339,6 +340,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
         RegisterNativeKind<global::Acacia.Engine.Environments.SkyCubemap>(ManagedComponentKind.SkyCubemap);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+        RegisterNativeKind<global::Acacia.Engine.Environments.VolumetricClouds>(ManagedComponentKind.VolumetricClouds);
 #endif
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
@@ -610,6 +614,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
             ManagedComponentKind.SkyCubemap => new global::Acacia.Engine.Environments.SkyCubemap(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+            ManagedComponentKind.VolumetricClouds => new global::Acacia.Engine.Environments.VolumetricClouds(entityRef),
 #endif
             _ => null,
         };

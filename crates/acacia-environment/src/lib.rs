@@ -9,6 +9,15 @@
 pub mod atmosphere;
 #[cfg(feature = "runtime")]
 pub mod atmosphere_component;
+#[cfg(feature = "runtime-render")]
+mod cloud_noise;
+#[cfg(all(test, feature = "runtime-render"))]
+#[path = "tests/cloud_noise/mod.rs"]
+mod cloud_noise_tests;
+#[cfg(feature = "runtime-render")]
+mod cloud_noise_upload;
+#[cfg(feature = "runtime")]
+pub mod clouds;
 #[cfg(feature = "ffi")]
 pub mod ffi;
 #[cfg(feature = "ffi")]
@@ -26,7 +35,11 @@ pub use atmosphere::{mie_phase, rayleigh_phase, AtmosphereMedium, MediumSample};
 #[cfg(feature = "runtime")]
 pub use atmosphere_component::{Atmosphere, InvalidAtmosphere};
 #[cfg(feature = "runtime")]
-pub use node_descriptor::{register_atmosphere_descriptor, register_sky_cubemap_descriptor};
+pub use clouds::{InvalidVolumetricClouds, VolumetricClouds};
+#[cfg(feature = "runtime")]
+pub use node_descriptor::{
+    register_atmosphere_descriptor, register_clouds_descriptor, register_sky_cubemap_descriptor,
+};
 #[cfg(feature = "runtime")]
 pub use plugin::EnvironmentPlugin;
 #[cfg(feature = "runtime")]
