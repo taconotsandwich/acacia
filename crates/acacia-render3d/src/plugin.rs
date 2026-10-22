@@ -157,6 +157,9 @@ fn install_render3d_domain(app: &mut App) {
     app.world.register_component::<LodIndex>("LodIndex");
     app.world.register_component::<LodCrossfade>("LodCrossfade");
 
+    // Zones that reach a 3D camera blend their exposure into its own.
+    acacia_zone::register_zone_override::<crate::ExposureOverride>(&mut app.world);
+
     let viewport_providers = app.world.resource_mut::<CameraViewportProviders>();
     viewport_providers.register_viewport_provider(camera3d_viewports_into);
     viewport_providers.register_target_validator(is_camera3d_target);

@@ -5330,7 +5330,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the EV100 the camera renders at this frame, in its own exposure mode or the project's default one.</summary>
+    /// <summary>Read the EV100 the camera renders at this frame, in its own exposure mode or the project's default one, with the zones it is in blended in.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_get_exposure_ev100")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_camera3d_get_exposure_ev100_native(Entity entity, IntPtr @out);

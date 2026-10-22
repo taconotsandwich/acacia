@@ -1,0 +1,146 @@
+use acacia_core::AssetId;
+use acacia_ecs::GlobalTransform3D;
+use acacia_loader::Handle;
+use acacia_zone::{
+    register_zone_override, Zone3D, ZoneBlend, ZoneOverride, ZoneOverrideRegistry, ZoneProfile,
+    ZoneShape3D, ZoneValue,
+};
+use glam::{Quat, Vec3};
+
+use super::*;
+
+fn placed(position: Vec3) -> GlobalTransform3D {
+    GlobalTransform3D {
+        position,
+        rotation: Quat::IDENTITY,
+        scale: Vec3::ONE,
+    }
+}
+
+fn zoned_world() -> World {
+    let mut world = World::new();
+    world.register_component::<Camera3D>("Camera3D");
+    acacia_zone::install(&mut world);
+    register_zone_override::<ExposureOverride>(&mut world);
+    world
+}
+
+/// A 10 m box zone at the origin on zone layer 1 that applies `exposure`.
+fn spawn_zone(world: &mut World, exposure: ExposureOverride, weight: f32) {
+    let profile = Handle::new(AssetId::new());
+    assert!(profile.set_loading());
+    assert!(profile.set_loaded(ZoneProfile::new().with(exposure)));
+    let zone = world.spawn();
+    world.add_component(
+        zone,
+        Zone3D {
+            shape: ZoneShape3D::Box,
+            box_size: Vec3::splat(10.0),
+            weight,
+            layers: 1,
+            profile,
+            ..Zone3D::default()
+        },
+    );
+    world.add_component(zone, placed(Vec3::ZERO));
+}
+
+fn spawn_camera(world: &mut World, camera: Camera3D, position: Option<Vec3>) -> Entity {
+    let entity = world.spawn();
+    world.add_component(entity, camera);
+    if let Some(position) = position {
+        world.add_component(entity, placed(position));
+    }
+    entity
+}
+
+fn exposure_of(world: &World, entity: Entity) -> CameraExposure {
+    let camera = world.get_component::<Camera3D>(entity).unwrap().clone();
+    camera3d_exposure(world, entity, &camera)
+}
+
+#[test]
+fn zones_blend_the_exposure_of_the_cameras_in_them_by_weight() {
+    let mut world = zoned_world();
+    let interior = ExposureOverride {
+        ev100: ZoneValue::set(6.0),
+        compensation: ZoneValue::set(1.0),
+        ..ExposureOverride::default()
+    };
+    spawn_zone(&mut world, interior, 0.5);
+    let fixed = camera(Some(ExposureMode::Fixed));
+
+    // Half way from the camera's EV100 12 and compensation 0 to the zone's.
+    let inside = spawn_camera(&mut world, fixed.clone(), Some(Vec3::new(1.0, 2.0, 3.0)));
+    let exposure = exposure_of(&world, inside);
+    assert_eq!(exposure.ev100, 9.0);
+    assert_eq!(exposure.settings.compensation, 0.5);
+    assert_eq!(
+        exposure.settings.min_ev100, -4.0,
+        "a parameter it leaves alone"
+    );
+    assert!(close(
+        exposure.pre_exposure,
+        2f32.powf(0.5) / (1.2 * 2f32.powf(9.0))
+    ));
+
+    let outside = spawn_camera(&mut world, fixed.clone(), Some(Vec3::new(20.0, 0.0, 0.0)));
+    assert_eq!(exposure_of(&world, outside).ev100, 12.0);
+    let unplaced = spawn_camera(&mut world, fixed.clone(), None);
+    assert_eq!(exposure_of(&world, unplaced).ev100, 12.0);
+    let other_layers = spawn_camera(
+        &mut world,
+        Camera3D {
+            zone_layers: 2,
+            ..fixed
+        },
+        Some(Vec3::ZERO),
+    );
+    assert_eq!(exposure_of(&world, other_layers).ev100, 12.0);
+}
+
+#[test]
+fn zones_bound_how_far_automatic_exposure_goes() {
+    let mut world = zoned_world();
+    let dim = ExposureOverride {
+        max_ev100: ZoneValue::set(8.0),
+        ..ExposureOverride::default()
+    };
+    spawn_zone(&mut world, dim, 1.0);
+    let automatic = camera(Some(ExposureMode::Automatic));
+    let inside = spawn_camera(&mut world, automatic.clone(), Some(Vec3::ZERO));
+    let outside = spawn_camera(&mut world, automatic, Some(Vec3::splat(20.0)));
+
+    // A view metered at log2 luminance 7 exposes at EV100 10, which the zone
+    // caps at 8.
+    adapt_automatic_exposure(&mut world, |_, _| Some(7.0));
+    assert_eq!(adapted(&world, inside), Some(8.0));
+    assert_eq!(adapted(&world, outside), Some(10.0));
+    assert_eq!(exposure_of(&world, inside).ev100, 8.0);
+}
+
+#[test]
+fn the_3d_render_plugin_registers_the_exposure_override() {
+    let mut app = acacia_app::App::new();
+    app.add_plugin(crate::RenderPlugin3D);
+    let registry = app.world.resource::<ZoneOverrideRegistry>();
+    let parameters = registry
+        .parameters::<ExposureOverride>()
+        .expect("registered")
+        .iter()
+        .collect::<Vec<_>>();
+    assert_eq!(
+        parameters,
+        [
+            ("ev100", ZoneBlend::Lerp),
+            ("compensation", ZoneBlend::Lerp),
+            ("min_ev100", ZoneBlend::Lerp),
+            ("max_ev100", ZoneBlend::Lerp),
+        ]
+    );
+    assert_eq!(ExposureOverride::TYPE_NAME, "acacia.render3d.Exposure");
+    assert_eq!(
+        ExposureOverride::default(),
+        ExposureOverride::inherit(&ExposureSettings::default())
+    );
+}

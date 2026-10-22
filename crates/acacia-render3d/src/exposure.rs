@@ -15,6 +15,10 @@ use acacia_render::settings::RenderPipelineSettings;
 
 use crate::camera3d::{shutter_frame_interval, Camera3D};
 
+mod zone;
+
+pub use zone::{camera3d_exposure_settings, ExposureOverride};
+
 /// Bright outdoor daylight exposure, chosen to correctly render the default
 /// 100,000 lux directional light. Node files written before exposure existed
 /// also decode to this value when they have no `ExposureEv100` key.
@@ -381,28 +385,32 @@ pub fn camera3d_exposure_mode(world: &World, camera: &Camera3D) -> ExposureMode 
 }
 
 /// Adapt the EV100 of each active Automatic camera towards the log2 scene
-/// luminance `metered` gives for it, at the speeds its settings give, over
-/// the frame the world's clock measured. A world without a clock exposes for
-/// the measurement at once. A camera whose views have measured nothing yet
-/// keeps what it adapted to, and one that is not Automatic forgets it.
+/// luminance `metered` gives for it, at the speeds the settings in effect for
+/// it give, its own with its zones blended in, over the frame the world's
+/// clock measured. A world without a clock exposes for the measurement at
+/// once. A camera whose views have measured nothing yet keeps what it adapted
+/// to, and one that is not Automatic forgets it.
 pub fn adapt_automatic_exposure(
     world: &mut World,
     mut metered: impl FnMut(Entity, &ExposureSettings) -> Option<f32>,
 ) {
     let dt = world.get_resource::<Time>().map(|time| time.delta_secs());
     let project = project_exposure_mode(world);
+    let mut cameras = Vec::new();
+    world.query_each::<(Entity, &Camera3D), Active, ()>(|(entity, camera)| {
+        if camera.exposure.mode.unwrap_or(project) == ExposureMode::Automatic {
+            cameras.push((entity, camera.exposure, camera.zone_layers));
+        }
+    });
     let mut adapted = AutomaticExposure::default();
     {
         let previous = world.get_resource::<AutomaticExposure>();
-        world.query_each::<(Entity, &Camera3D), Active, ()>(|(entity, camera)| {
-            let settings = &camera.exposure;
-            if settings.mode.unwrap_or(project) != ExposureMode::Automatic {
-                return;
-            }
+        for (entity, settings, layers) in cameras {
+            let settings = zone::zoned(world, entity, settings, layers);
             let current = previous
                 .as_ref()
                 .and_then(|previous| previous.ev100(entity));
-            let ev100 = match (metered(entity, settings), dt) {
+            let ev100 = match (metered(entity, &settings), dt) {
                 (Some(log2_luminance), Some(dt)) => {
                     let target = settings.automatic_target_ev100(log2_luminance);
                     settings.adapted_ev100(current, target, dt)
@@ -410,22 +418,23 @@ pub fn adapt_automatic_exposure(
                 (Some(log2_luminance), None) => settings.automatic_target_ev100(log2_luminance),
                 (None, _) => match current {
                     Some(current) => current,
-                    None => return,
+                    None => continue,
                 },
             };
             adapted.set(entity, ev100);
-        });
+        }
     }
     world.insert_resource(adapted);
 }
 
-/// The exposure the camera `entity` renders this frame at. Fixed takes the
-/// authored EV100; Physical takes the one the lens and shutter give, cut to
-/// the frame the world's clock measured; Automatic takes the one the camera
-/// adapted to, or the authored EV100 until it has measured its view.
+/// The exposure the camera `entity` renders this frame at, from the settings
+/// in effect for it: its own, with its zones blended in. Fixed takes their
+/// EV100; Physical takes the one the lens and shutter give, cut to the frame
+/// the world's clock measured; Automatic takes the one the camera adapted to,
+/// or their EV100 until it has measured its view.
 pub fn camera3d_exposure(world: &World, entity: Entity, camera: &Camera3D) -> CameraExposure {
     let mode = camera3d_exposure_mode(world, camera);
-    let settings = camera.exposure;
+    let settings = camera3d_exposure_settings(world, entity, camera);
     let ev100 = match mode {
         ExposureMode::Fixed => None,
         ExposureMode::Physical => camera.physical_ev100(shutter_frame_interval(

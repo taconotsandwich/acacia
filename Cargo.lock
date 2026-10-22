@@ -2182,6 +2182,7 @@ dependencies = [
  "acacia-render",
  "acacia-shader",
  "acacia-wgsl-minify",
+ "acacia-zone",
  "bytemuck",
  "criterion",
  "glam 0.33.7",

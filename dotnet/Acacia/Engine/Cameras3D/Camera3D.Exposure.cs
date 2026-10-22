@@ -142,7 +142,8 @@ public sealed partial class Camera3D
 
     /// <summary>
     /// The EV100 this camera renders at this frame, in its own <see cref="ExposureMode"/> or the
-    /// project's default one, before <see cref="ExposureCompensation"/>.
+    /// project's default one, with the zones it is in blended in, before
+    /// <see cref="ExposureCompensation"/>.
     /// </summary>
     public float CurrentExposureEv100
     {

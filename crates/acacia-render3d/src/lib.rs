@@ -38,8 +38,9 @@ pub use camera_serde::register_camera_descriptor;
 pub use components::{BillboardRenderer, MaterialId, MeshFilter3D, MeshRenderer3D};
 pub use decal::{Decal, DecalChannels};
 pub use exposure::{
-    adapt_automatic_exposure, camera3d_exposure, camera3d_exposure_mode, project_exposure_mode,
-    AutomaticExposure, CameraExposure, ExposureMetering, ExposureSettings,
+    adapt_automatic_exposure, camera3d_exposure, camera3d_exposure_mode,
+    camera3d_exposure_settings, project_exposure_mode, AutomaticExposure, CameraExposure,
+    ExposureMetering, ExposureOverride, ExposureSettings,
 };
 pub use gpu_cull::{GpuCullFeature, MultiBatchArgs, MultiBatchCull, TwoPhaseCull};
 pub use gpu_mesh::{

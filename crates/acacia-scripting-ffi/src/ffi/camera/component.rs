@@ -228,7 +228,8 @@ pub unsafe extern "C" fn acacia_camera3d_get_main(out: *mut FfiEntity) -> Status
 }
 
 /// Read the EV100 the camera renders at this frame: in its own exposure mode,
-/// else in the project's default one, as rendering resolves it.
+/// else in the project's default one, with the zones it is in blended in, as
+/// rendering resolves it.
 ///
 /// # Safety
 ///

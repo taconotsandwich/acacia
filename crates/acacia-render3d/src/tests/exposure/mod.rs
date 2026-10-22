@@ -1,5 +1,7 @@
 use super::*;
 
+mod zone;
+
 fn close(actual: f32, expected: f32) -> bool {
     (actual - expected).abs() <= expected.abs().max(1.0) * 1e-5
 }

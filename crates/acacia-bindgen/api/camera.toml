@@ -200,7 +200,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut f32" },
 ]
-doc = "Read the EV100 the camera renders at this frame, in its own exposure mode or the project's default one."
+doc = "Read the EV100 the camera renders at this frame, in its own exposure mode or the project's default one, with the zones it is in blended in."
 
 [[functions]]
 name = "acacia_camera3d_get_culling_mask"
