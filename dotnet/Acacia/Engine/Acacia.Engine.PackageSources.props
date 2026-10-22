@@ -388,6 +388,7 @@
     <Compile Include="Keyboard.cs" />
     <Compile Include="Mouse.cs" />
     <Compile Include="SchemeChangedDispatcher.cs" />
+    <Compile Include="TextInputSession.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D'))))">
     <Compile Include="Lighting2D/AmbientLight2D.cs" />

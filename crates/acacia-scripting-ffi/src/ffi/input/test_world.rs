@@ -245,3 +245,56 @@ pub extern "C" fn acacia_input_test_world_step_fixed() -> StatusCode {
         status
     })
 }
+
+/// Reports one text fact to the test world's keyboard in the current frame,
+/// as the platform does: `kind` 0 opens a composition, 1 sets its preedit to
+/// the text (with the byte range `selection_start..selection_end` selected,
+/// or nothing when `selection_start` is negative), 2 commits the text and 3
+/// ends the composition. Holding keys starts the next frame.
+///
+/// # Safety
+/// `text_ptr` must point to `text_len` valid UTF-8 bytes, or be null when
+/// `text_len` is zero.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_input_test_world_text(
+    kind: i32,
+    text_ptr: *const u8,
+    text_len: i32,
+    selection_start: i32,
+    selection_end: i32,
+) -> StatusCode {
+    use acacia_input::raw::TextInputEvent;
+    let text = if text_len == 0 {
+        ""
+    } else {
+        let Some(text) = (unsafe { decode_str(text_ptr, text_len) }) else {
+            set_last_error("invalid text string");
+            return StatusCode::InvalidArgument;
+        };
+        text
+    };
+    let selection = usize::try_from(selection_start)
+        .ok()
+        .zip(usize::try_from(selection_end).ok());
+    let event = match kind {
+        0 => TextInputEvent::CompositionEnabled,
+        1 => TextInputEvent::Preedit {
+            text: text.to_owned(),
+            selection,
+        },
+        2 => TextInputEvent::Commit(text.to_owned()),
+        3 => TextInputEvent::CompositionDisabled,
+        _ => {
+            set_last_error("invalid text event kind");
+            return StatusCode::InvalidArgument;
+        }
+    };
+    write_resource::<InputResource, _>(|input| {
+        input.raw_state.keyboard.push_text_event(event);
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|status| {
+        set_last_error("input resource is unavailable");
+        status
+    })
+}

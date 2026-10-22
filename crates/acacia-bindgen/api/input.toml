@@ -352,6 +352,61 @@ params = [
 ]
 doc = "Copy ordered text input received by the keyboard this frame. Returns required UTF-8 byte count."
 
+# --- Text input sessions ---
+
+[[functions]]
+name = "acacia_input_text_session_begin"
+returns = "u64"
+params = [
+    { name = "generation", type = "u64" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "width", type = "f32" },
+    { name = "height", type = "f32" },
+    { name = "has_area", type = "u8" },
+    { name = "block_gameplay_keys", type = "u8" },
+]
+doc = "Open a text input session for a script session and return its handle, or 0 with the last error set. has_area is 1 when x, y, width and height give where it composes, in the primary window's physical pixels."
+
+[[functions]]
+name = "acacia_input_text_session_set_candidate_area"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "width", type = "f32" },
+    { name = "height", type = "f32" },
+    { name = "has_area", type = "u8" },
+]
+doc = "Move where a text input session composes; has_area 0 lets the platform place its candidates."
+
+[[functions]]
+name = "acacia_input_text_session_end"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "End a text input session."
+
+[[functions]]
+name = "acacia_input_text_sessions_end"
+returns = "StatusCode"
+params = [
+    { name = "generation", type = "u64" },
+]
+doc = "End every text input session a script session opened."
+
+[[functions]]
+name = "acacia_input_text_composition"
+returns = "i32"
+params = [
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_capacity", type = "i32" },
+    { name = "out_selection", type = "*mut i32" },
+]
+doc = "Copy the keyboard's uncommitted composition as UTF-8 and return its byte length. out_selection takes the selected byte range, or -1 and -1."
+
 # --- Raw mouse ---
 
 [[functions]]

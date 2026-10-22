@@ -53,6 +53,14 @@ public static class Input
         }
     }
 
+    /// <summary>
+    /// Begins taking text: the main window's input method stays on until the
+    /// session is disposed or the running scripts end. While a UI field has
+    /// focus, the field's caret places the candidates.
+    /// </summary>
+    public static TextInputSession BeginTextInput(in TextInputOptions options) =>
+        InputSession.Current.BeginText(options);
+
     /// <summary>Fires when the active control scheme changes.</summary>
     public static event Action<ControlSchemeChanged> SchemeChanged
     {

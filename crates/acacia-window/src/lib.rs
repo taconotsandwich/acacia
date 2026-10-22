@@ -14,6 +14,7 @@ mod menu;
 mod native;
 mod preparation;
 mod text;
+mod text_claims;
 
 #[cfg(feature = "input-injection")]
 pub mod injection;
@@ -43,6 +44,7 @@ pub use menu::{
 pub use native::{NativeWindow, NativeWindowHandle, NativeWindowHandles};
 pub use preparation::WindowPreparation;
 pub use text::{WindowCandidateArea, WindowComposition, WindowTextEvent};
+pub use text_claims::{claim_text_input, TextInputClaim, TextInputClaims, TextInputOwner};
 
 // W7: demonstrator for the workspace-wide `server` Cargo feature
 // (the design notes Build and Deployment). acacia-window is

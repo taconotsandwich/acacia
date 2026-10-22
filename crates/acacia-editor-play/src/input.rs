@@ -10,9 +10,9 @@ pub enum PlayInput {
     /// `"ArrowLeft"`, `"A"`) matching the engine's `Key` enum. Empty releases
     /// all keys.
     Keys(Vec<String>),
-    /// Text inserted into the keyboard, read through
-    /// `Keyboard.Current.ReadText()` rather than as physical key names, so
-    /// text-entry UI and held-key controls stay independent.
+    /// Text inserted into the keyboard, read through a script's
+    /// `TextInputSession.CommittedThisFrame` rather than as physical key names,
+    /// so text-entry UI and held-key controls stay independent.
     Text(String),
     /// The cursor at `(x, y)` with exactly `buttons` held: bare names under
     /// `Mouse/` (e.g. `"LeftButton"`). Empty releases all buttons.

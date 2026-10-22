@@ -923,6 +923,16 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-input")]
         fn acacia_input_set_scheme();
         #[cfg(feature = "acacia-input")]
+        fn acacia_input_text_composition();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_text_session_begin();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_text_session_end();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_text_session_set_candidate_area();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_text_sessions_end();
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_unpair_device();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_user_count();
@@ -2046,8 +2056,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-window")]
         fn acacia_window_set_size_by_id();
         #[cfg(feature = "acacia-window")]
-        fn acacia_window_set_text_input_enabled_by_id();
-        #[cfg(feature = "acacia-window")]
         fn acacia_window_set_title_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_set_vsync_by_id();
@@ -2979,6 +2987,16 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_input_remove_user as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_set_scheme as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_text_composition as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_text_session_begin as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_text_session_end as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_text_session_set_candidate_area as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_text_sessions_end as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_unpair_device as *const () as usize);
     #[cfg(feature = "acacia-input")]
@@ -4102,8 +4120,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_window_set_resizable_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_size_by_id as *const () as usize);
-    #[cfg(feature = "acacia-window")]
-    black_box(acacia_window_set_text_input_enabled_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_title_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]

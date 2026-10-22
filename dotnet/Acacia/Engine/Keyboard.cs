@@ -19,22 +19,6 @@ public readonly struct KeyboardDevice
 
     public bool CanceledThisFrame(Key key) => ReadKey(key, NativeMethods.acacia_input_keyboard_is_up);
 
-    /// <summary>Ordered UTF-8 text input received by the keyboard this frame.</summary>
-    public unsafe string ReadText()
-    {
-        int required = NativeMethods.acacia_input_keyboard_text(IntPtr.Zero, 0);
-        if (required <= 0)
-            return string.Empty;
-
-        byte[] buffer = new byte[required];
-        fixed (byte* ptr = buffer)
-        {
-            int writtenRequired = NativeMethods.acacia_input_keyboard_text((IntPtr)ptr, buffer.Length);
-            int byteCount = Math.Min(buffer.Length, Math.Max(0, writtenRequired));
-            return InputGuards.StrictUtf8.GetString(buffer, 0, byteCount);
-        }
-    }
-
     private static unsafe bool ReadKey(Key key, Func<IntPtr, int, byte> query)
     {
         byte[] bytes = Encoding.UTF8.GetBytes(InputControlPath.Keyboard(key));

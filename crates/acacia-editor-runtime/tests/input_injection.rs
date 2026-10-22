@@ -249,7 +249,11 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
     );
 
     let s = drive_text(&mut backend, "Hero");
-    assert_eq!(fstr(&s, "Text"), "Hero", "text injection reaches ReadText");
+    assert_eq!(
+        fstr(&s, "Text"),
+        "Hero",
+        "text injection reaches the text session"
+    );
     assert_eq!(fint(&s, "TextEvents"), 1, "text arrives in one event");
     let s = drive_text(&mut backend, "");
     assert_eq!(fstr(&s, "Text"), "Hero", "text does not repeat");

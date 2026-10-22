@@ -9668,6 +9668,116 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Open a text input session for a script session and return its handle, or 0 with the last error set. has_area is 1 when x, y, width and height give where it composes, in the primary window's physical pixels.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_text_session_begin")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial ulong acacia_input_text_session_begin_native(ulong generation, float x, float y, float width, float height, byte has_area, byte block_gameplay_keys);
+
+    internal static ulong acacia_input_text_session_begin(ulong generation, float x, float y, float width, float height, byte has_area, byte block_gameplay_keys)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_text_session_begin_native(generation, x, y, width, height, has_area, block_gameplay_keys);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_text_session_begin_native(generation, x, y, width, height, has_area, block_gameplay_keys);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_text_session_begin", __ffiStart);
+        }
+    }
+
+    /// <summary>Move where a text input session composes; has_area 0 lets the platform place its candidates.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_text_session_set_candidate_area")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_text_session_set_candidate_area_native(ulong handle, float x, float y, float width, float height, byte has_area);
+
+    internal static StatusCode acacia_input_text_session_set_candidate_area(ulong handle, float x, float y, float width, float height, byte has_area)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_text_session_set_candidate_area_native(handle, x, y, width, height, has_area);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_text_session_set_candidate_area_native(handle, x, y, width, height, has_area);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_text_session_set_candidate_area", __ffiStart);
+        }
+    }
+
+    /// <summary>End a text input session.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_text_session_end")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_text_session_end_native(ulong handle);
+
+    internal static StatusCode acacia_input_text_session_end(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_text_session_end_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_text_session_end_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_text_session_end", __ffiStart);
+        }
+    }
+
+    /// <summary>End every text input session a script session opened.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_text_sessions_end")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_text_sessions_end_native(ulong generation);
+
+    internal static StatusCode acacia_input_text_sessions_end(ulong generation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_text_sessions_end_native(generation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_text_sessions_end_native(generation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_text_sessions_end", __ffiStart);
+        }
+    }
+
+    /// <summary>Copy the keyboard's uncommitted composition as UTF-8 and return its byte length. out_selection takes the selected byte range, or -1 and -1.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_text_composition")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_input_text_composition_native(IntPtr out_ptr, int out_capacity, IntPtr out_selection);
+
+    internal static int acacia_input_text_composition(IntPtr out_ptr, int out_capacity, IntPtr out_selection)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_text_composition_native(out_ptr, out_capacity, out_selection);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_text_composition_native(out_ptr, out_capacity, out_selection);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_text_composition", __ffiStart);
+        }
+    }
+
     /// <summary>Check whether a mouse button was pressed this frame.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_mouse_is_down")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -23694,7 +23804,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
-    /// <summary>Return 1 when committed text input is enabled for a runtime window.</summary>
+    /// <summary>Return 1 when committed text input is enabled for a runtime window. It is on while a focused UI field or a script text session claims it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_text_input_enabled_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial byte acacia_window_is_text_input_enabled_by_id_native(ulong window_id);
@@ -23713,30 +23823,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_window_is_text_input_enabled_by_id", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
-    /// <summary>Set whether committed text input is enabled for a runtime window.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_text_input_enabled_by_id")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_window_set_text_input_enabled_by_id_native(ulong window_id, byte enabled);
-
-    internal static StatusCode acacia_window_set_text_input_enabled_by_id(ulong window_id, byte enabled)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_window_set_text_input_enabled_by_id_native(window_id, enabled);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_window_set_text_input_enabled_by_id_native(window_id, enabled);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_window_set_text_input_enabled_by_id", __ffiStart);
         }
     }
 

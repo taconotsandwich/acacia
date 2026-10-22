@@ -68,7 +68,8 @@ pub use test_world::{
     acacia_input_test_world_advance_frame, acacia_input_test_world_declare_scheme,
     acacia_input_test_world_hold_keys, acacia_input_test_world_inject_button,
     acacia_input_test_world_install, acacia_input_test_world_load_actions,
-    acacia_input_test_world_step_fixed, acacia_input_test_world_uninstall,
+    acacia_input_test_world_step_fixed, acacia_input_test_world_text,
+    acacia_input_test_world_uninstall,
 };
 
 mod events;
@@ -101,6 +102,13 @@ pub use raw_gamepad::{
 mod cursor;
 
 pub use cursor::acacia_cursor_set_custom;
+
+mod text;
+
+pub use text::{
+    acacia_input_text_composition, acacia_input_text_session_begin, acacia_input_text_session_end,
+    acacia_input_text_session_set_candidate_area, acacia_input_text_sessions_end,
+};
 
 // ---------------------------------------------------------------------------
 // Tests

@@ -76,4 +76,15 @@ internal static partial class NativeMethods
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial StatusCode acacia_input_test_world_step_fixed();
+
+    /// <summary>
+    /// Report one text fact to the test world's keyboard in the current frame:
+    /// <paramref name="kind"/> 0 opens a composition, 1 sets its preedit (with
+    /// the byte range <paramref name="selectionStart"/>..<paramref name="selectionEnd"/>
+    /// selected, or nothing when <paramref name="selectionStart"/> is negative),
+    /// 2 commits the text and 3 ends the composition.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_input_test_world_text(int kind, IntPtr textPtr, int textLen, int selectionStart, int selectionEnd);
 }

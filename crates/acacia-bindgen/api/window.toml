@@ -242,16 +242,7 @@ returns = "u8"
 params = [
     { name = "window_id", type = "u64" },
 ]
-doc = "Return 1 when committed text input is enabled for a runtime window."
-
-[[functions]]
-name = "acacia_window_set_text_input_enabled_by_id"
-returns = "StatusCode"
-params = [
-    { name = "window_id", type = "u64" },
-    { name = "enabled", type = "u8" },
-]
-doc = "Set whether committed text input is enabled for a runtime window."
+doc = "Return 1 when committed text input is enabled for a runtime window. It is on while a focused UI field or a script text session claims it."
 
 [[functions]]
 name = "acacia_window_request_close_by_id"

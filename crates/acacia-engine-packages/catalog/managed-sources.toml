@@ -444,6 +444,7 @@ files = [
   "Keyboard.cs",
   "Mouse.cs",
   "SchemeChangedDispatcher.cs",
+  "TextInputSession.cs",
 ]
 
 [[projects.groups]]

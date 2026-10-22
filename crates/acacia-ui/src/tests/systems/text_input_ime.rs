@@ -4,7 +4,9 @@
 // commit is an edit, and it is one edit however many characters it carries.
 
 use acacia_window::WindowTextEvent;
-use acacia_window::{WindowCandidateArea, WindowCommand, WindowCommands};
+use acacia_window::{
+    TextInputClaim, TextInputOwner, WindowCandidateArea, WindowCommand, WindowCommands,
+};
 
 /// A field with a box under it that takes focus from a press: a press moves
 /// focus off a field only to what takes it, as in Slint.
@@ -321,6 +323,52 @@ fn press_on_field_enables_text_input_before_update() {
     assert!(
         !world.resource::<WindowState>().text_input_enabled,
         "the frame focus leaves the field in reads the window taking no text"
+    );
+}
+
+/// A game's text session holds the window's text input on its own: a field
+/// that takes focus and loses it again hands the input method back to the
+/// game, composing where the game asked, instead of turning it off.
+#[test]
+fn game_session_survives_a_ui_field_losing_focus() {
+    let (mut world, _entity) = input_canvas(FIELD_AND_BOX_DOC, 300, 100);
+    let window = world.resource::<WindowState>().id;
+    let chat = WindowCandidateArea {
+        x: 8.0,
+        y: 70.0,
+        width: 2.0,
+        height: 20.0,
+    };
+    acacia_window::claim_text_input(
+        &mut world,
+        window,
+        TextInputOwner::Game,
+        Some(TextInputClaim {
+            candidate_area: Some(chat),
+        }),
+    );
+    apply_window_commands(&mut world);
+
+    pointer_frame(&mut world, IN_FIELD, &["LeftButton"]);
+    pointer_frame(&mut world, IN_FIELD, &[]);
+    apply_window_commands(&mut world);
+    assert!(world.resource::<WindowState>().text_input_enabled);
+
+    pointer_frame(&mut world, [20.0, 60.0], &["LeftButton"]);
+    let turned_off = world.resource::<WindowCommands>().queue.iter().any(|command| {
+        matches!(
+            command,
+            WindowCommand::SetTextInputEnabled { enabled: false, .. }
+        )
+    });
+    assert!(!turned_off, "the field losing focus does not end the game's text input");
+    apply_window_commands(&mut world);
+    let state = world.resource::<WindowState>();
+    assert!(state.text_input_enabled, "the game's session still holds text input");
+    assert_eq!(
+        state.ime_candidate_area,
+        Some(chat),
+        "and the platform composes where the game asked again"
     );
 }
 

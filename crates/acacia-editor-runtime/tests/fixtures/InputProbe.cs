@@ -1,9 +1,10 @@
 // Minimal headless input-injection probe. Reflects the live keyboard into public
 // fields and nudges its transform one unit per tick a key is held. It has no game
 // logic, physics, or win condition: its only job is to let a test assert that the
-// editor's SendInput route (a virtual keyboard) delivers raw key state to a script
-// reading the normal Keyboard API, with correct held / release / press-edge
-// semantics. Namespaceless so the simple class name is its field-map name.
+// editor's SendInput route (a virtual keyboard) delivers raw key state and text
+// to a script reading the normal Keyboard and text session APIs, with correct
+// held / release / press-edge semantics. Namespaceless so the simple class name
+// is its field-map name.
 
 using System.Numerics;
 using Acacia.Engine;
@@ -32,12 +33,17 @@ public sealed partial class InputProbe : AcaciaScript3D, IUpdate
 
     private bool _spaceLast;
 
+    // Ending play or a reload ends it, so a probe that outlives that opens another.
+    private TextInputSession? _text;
+
     public void Update()
     {
         RightHeld = Keyboard.Current.IsPressed(Key.ArrowRight);
         LeftHeld = Keyboard.Current.IsPressed(Key.ArrowLeft);
         SpaceHeld = Keyboard.Current.IsPressed(Key.Space);
-        string text = Keyboard.Current.ReadText();
+        if (_text is not { IsActive: true })
+            _text = Input.BeginTextInput(new TextInputOptions(default, BlockGameplayKeys: false));
+        string text = _text.CommittedThisFrame;
         if (text.Length > 0)
         {
             Text += text;
