@@ -53,3 +53,11 @@ tilemap-collision-invalidation:
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-shader-parse:
     env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-tilemap --test integration --features shader-authoring -- shader_parse::
+
+# Tilemap3D cells, orientations, coordinates and assets
+[group("tilemap"), group("general")]
+[metadata("id=tilemap.tilemap3d", "timeout=240", "kind=nextest")]
+[env("NEXTEST_PROFILE", "acacia")]
+[env("NEXTEST_USER_CONFIG_FILE", "none")]
+tilemap-tilemap3d:
+    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-tilemap --lib --features tilemap3d -- tilemap3d::

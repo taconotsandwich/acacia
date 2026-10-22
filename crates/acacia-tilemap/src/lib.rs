@@ -8,6 +8,8 @@
 //! - [`Tilemap2D`] component with [`RectInt`] cell bounds that grow,
 //!   [`TileData`] binary asset + [`TileDataLoader`]
 //! - Node-file descriptor for `Tilemap2D`
+//! - `tilemap3d` (feature `tilemap3d`): the sparse, chunked
+//!   `Tilemap3D` grid with 24 cell orientations
 //! - Pure-logic visible-tile-range culling ([`visible_tile_range`])
 //! - Per-tilemap CPU prep: [`prepare_tilemap`] → [`CollectedTilemap`] (sort
 //!   key, `TilemapInfo` uniform, packed visible-tile storage buffer payload)
@@ -66,6 +68,8 @@ pub mod render_resources;
 pub mod sort;
 pub mod tile_data;
 pub mod tilemap;
+#[cfg(feature = "tilemap3d")]
+pub mod tilemap3d;
 pub mod tilemap_animation;
 pub mod tilemap_animation_loader;
 pub mod tilemap_animation_serde;

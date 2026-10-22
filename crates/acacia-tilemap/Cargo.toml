@@ -31,6 +31,8 @@ shader-authoring = ["render", "acacia-shader/authoring"]
 # this feature when both 2D rendering and 2D physics are selected. Mirrors the
 # `acacia-render2d` crate's own `lighting-2d = ["dep:acacia-light2d"]` gate.
 physics-2d = ["dep:acacia-physics2d"]
+# The sparse, chunked 3D tile grid (`tilemap3d` module).
+tilemap3d = ["acacia-ecs/dimension-3d"]
 # The tilemap domain's C ABI for the managed bridge. Off for the plain rlib
 # consumers; acacia-runtime turns it on with the acacia-tilemap package so the
 # exports reach the program image the managed side resolves `acacia_ffi`
