@@ -381,19 +381,19 @@
             <button id="timeline-add-clip" class="flat-button" data-action="timeline-add-clip" data-bind-visible="timeline-ordinary" data-bind-enabled="timeline-can-add-clip" focusable="false"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Clip</label><ui-use component="tooltip" text="Append a clip to the selected track"></ui-use></button>
             <button id="timeline-remove-clip" class="flat-button timeline-icon destructive" data-action="timeline-remove-clip" data-bind-visible="timeline-selected" data-bind-enabled="timeline-can-remove-clip" focusable="false" accessibility-label="Remove selected clip"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Remove selected clip"></ui-use></button>
           </div>
-        <div class="timeline-toolbar tween-composition" data-bind-visible="timeline-tween">
-          <label>Parent</label><label class="tween-parent" data-bind-text="tween-parent"></label>
-          <button id="timeline-tween-kind" data-action="timeline-tween-kind" data-bind-text="tween-kind" title="Cycle clip type: Float, Vector2, Vector3, Vector4, Quaternion, Delay, Callback, Sequence, Color"></button>
-          <button id="timeline-tween-append" data-action="timeline-tween-append" data-bind-enabled="timeline-can-add-clip">Append</button>
-          <button id="timeline-tween-join" data-action="timeline-tween-join" data-bind-enabled="timeline-can-add-clip">Join</button>
-          <button id="timeline-tween-insert" data-action="timeline-tween-insert" data-bind-enabled="timeline-can-add-clip">Insert at</button>
-          <input id="timeline-tween-offset" class="tween-seconds" data-bind-value="tween-offset" accessibility-label="Tween insertion offset in seconds"><label>s</label>
-        </div>
-        <div class="timeline-toolbar tween-preview" data-bind-visible="timeline-tween">
-          <label>Preview time</label><input id="timeline-tween-time" class="tween-seconds" data-bind-value="tween-time" accessibility-label="Tween preview time in seconds"><label>s</label>
-          <button id="timeline-tween-preview" data-action="timeline-tween-preview" data-bind-enabled="timeline-playback">Preview</button>
-          <button id="timeline-tween-stop" data-action="timeline-tween-stop">Stop</button>
-        </div>
+          <div class="timeline-toolbar tween-composition" data-bind-visible="timeline-tween">
+            <label>Parent</label><label class="tween-parent" data-bind-text="tween-parent"></label>
+            <button id="timeline-tween-kind" data-action="timeline-tween-kind" data-bind-text="tween-kind" title="Cycle clip type: Float, Vector2, Vector3, Vector4, Quaternion, Delay, Callback, Sequence, Color"></button>
+            <button id="timeline-tween-append" data-action="timeline-tween-append" data-bind-enabled="timeline-can-add-clip">Append</button>
+            <button id="timeline-tween-join" data-action="timeline-tween-join" data-bind-enabled="timeline-can-add-clip">Join</button>
+            <button id="timeline-tween-insert" data-action="timeline-tween-insert" data-bind-enabled="timeline-can-add-clip">Insert at</button>
+            <input id="timeline-tween-offset" class="tween-seconds" data-bind-value="tween-offset" accessibility-label="Tween insertion offset in seconds"><label>s</label>
+          </div>
+          <div class="timeline-toolbar tween-preview" data-bind-visible="timeline-tween">
+            <label>Preview time</label><input id="timeline-tween-time" class="tween-seconds" data-bind-value="tween-time" accessibility-label="Tween preview time in seconds"><label>s</label>
+            <button id="timeline-tween-preview" data-action="timeline-tween-preview" data-bind-enabled="timeline-playback">Preview</button>
+            <button id="timeline-tween-stop" data-action="timeline-tween-stop">Stop</button>
+          </div>
           <label class="empty-state" data-bind-visible="timeline-empty">Select a Timeline asset or a node with a Timeline player.</label>
           <div class="timeline-body" data-bind-visible="timeline-selected">
           <div class="timeline-main">

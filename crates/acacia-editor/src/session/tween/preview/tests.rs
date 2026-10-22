@@ -107,6 +107,12 @@ fn inspector_bindings_are_session_owned_typed_and_revision_checked() {
         session.tween_preview_request(&latest).unwrap().1[0].node_id,
         node_id
     );
+    let published = session.publish_snapshot();
+    std::fs::remove_file(&file).unwrap();
+    let rebuilt = session.snapshot_from_published_files();
+    assert_eq!(rebuilt.timeline_panel, published.timeline_panel);
+    assert_eq!(rebuilt.inspector_fields, published.inspector_fields);
+    assert_eq!(rebuilt.inspector_sections, published.inspector_sections);
 }
 
 #[test]

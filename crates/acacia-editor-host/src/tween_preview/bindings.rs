@@ -114,6 +114,7 @@ mod tests {
         struct Color {
             value: Vec4,
         }
+        acacia_ecs::impl_component!(Color);
         let mut world = World::new();
         world.register_component::<Color>("Color");
         let entity = world.spawn();

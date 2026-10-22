@@ -5,7 +5,7 @@ use acacia_tween::{TweenClip, TweenValueKind};
 use crate::{
     project::{self, TweenPreviewAsset},
     session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession},
-    state::{EditorPanelSnapshot, InspectorField},
+    state::{InspectorField, TimelinePanelView},
     tween_preview::{TweenPreviewBinding, TweenPreviewTarget},
 };
 
@@ -38,19 +38,15 @@ impl EditorSession {
         Ok((asset.clip, bindings))
     }
 
-    pub(in crate::session) fn fill_tween_preview(&self, snapshot: &mut EditorPanelSnapshot) {
-        let Some(view) = snapshot
-            .timeline_panel
-            .as_mut()
-            .filter(|view| view.is_tween)
-        else {
-            return;
-        };
+    pub(in crate::session) fn read_tween_preview(
+        &self,
+        view: &mut TimelinePanelView,
+    ) -> Vec<InspectorField> {
         let asset = match project::selected_tween_preview_asset(&self.workspace.state) {
             Ok(asset) => asset,
             Err(error) => {
                 view.status_label = error.to_string();
-                return;
+                return Vec::new();
             }
         };
         view.playback_enabled = !self.play_session_state().is_active()
@@ -61,20 +57,7 @@ impl EditorSession {
             view.status_label =
                 "Set preview bindings in Inspector; lanes use parent-local seconds".into();
         }
-        if snapshot.inspector_target_type != "asset"
-            || snapshot.inspector_target_id != asset.asset_id
-        {
-            return;
-        }
-        let fields = self.preview_fields(&asset);
-        snapshot.inspector_fields.extend(fields.clone());
-        if let Some(section) = snapshot
-            .inspector_sections
-            .iter_mut()
-            .find(|section| section.title == "Tween")
-        {
-            section.fields.extend(fields);
-        }
+        self.preview_fields(&asset)
     }
 
     pub(in crate::session) fn set_tween_preview_field(

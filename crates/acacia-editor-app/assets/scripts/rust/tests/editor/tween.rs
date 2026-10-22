@@ -29,7 +29,7 @@ fn tween_fixture() -> (
     .unwrap();
     let (mut app, thread, entity) = fixture_from(thread);
     asset_preview::show(&mut app, "assets", "timeline");
-    settle(&mut app);
+    run_until_idle(&mut app);
     let snapshot = thread.handle().read().snapshot;
     let view = snapshot.timeline_panel.as_ref().unwrap();
     assert!(view.is_tween);
@@ -173,14 +173,14 @@ fn nested_tween_insert_move_remove_use_parent_local_time() {
             delta: [0., -100.],
         },
     );
-    app.update();
+    host_frame(&mut app);
     app.world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .begin_frame();
     app.world
         .resource_mut::<acacia_app::Time>()
         .advance_seconds_before_schedule(0.2);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let point = collection_point(&app, entity, "timeline-tracks", nested, "timeline-track");
     click_at(&mut app, point);
     assert_eq!(
@@ -231,7 +231,7 @@ fn nested_tween_insert_move_remove_use_parent_local_time() {
     pointer_frame(&mut app, end, true);
     assert_eq!(std::fs::read(&path).unwrap(), before);
     pointer_frame(&mut app, end, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let moved = std::fs::read(&path).unwrap();
     let doc: serde_json::Value = serde_json::from_slice(&moved).unwrap();
     assert!((doc["nodes"][2]["at"].as_f64().unwrap() - 1.5).abs() < 0.001);
