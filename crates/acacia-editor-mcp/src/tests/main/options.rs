@@ -5,7 +5,7 @@ use std::ffi::OsString;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 
-use crate::{parse_options, DEFAULT_HTTP_ADDR, DEFAULT_SOCKET};
+use crate::{parse_options, DEFAULT_HTTP_ADDR};
 
 fn arguments(list: &[&str]) -> Vec<String> {
     list.iter().map(|argument| argument.to_string()).collect()
@@ -15,7 +15,11 @@ fn arguments(list: &[&str]) -> Vec<String> {
 fn without_http_the_transport_stays_stdio() {
     let options = parse_options(arguments(&[]), None, None).unwrap();
     assert_eq!(options.http, None);
-    assert_eq!(options.socket, PathBuf::from(DEFAULT_SOCKET));
+    assert_eq!(
+        options.socket,
+        acacia_paths::runtime::editor_control_socket(),
+        "without a flag or the environment, the socket is the one a bare --serve opens"
+    );
 }
 
 /// A transport that drives a live editor must not listen on every interface

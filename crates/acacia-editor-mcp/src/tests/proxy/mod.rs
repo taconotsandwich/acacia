@@ -157,3 +157,30 @@ async fn malformed_mutation_replies_are_not_replayed() {
     assert!(error.contains("request was not replayed"), "{error}");
     shell.await.unwrap();
 }
+
+#[tokio::test]
+async fn a_socket_another_user_serves_gets_no_request() {
+    let dir = tempfile::tempdir().unwrap();
+    let (socket, listener) = stub_socket(&dir);
+    let shell = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let mut line = String::new();
+        BufReader::new(stream).read_line(&mut line).await.unwrap();
+        line
+    });
+    let stranger = acacia_paths::runtime::current_user().wrapping_add(1);
+    let mut proxy = ShellProxy::for_user(socket, stranger);
+
+    let error = proxy
+        .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
+        .await
+        .unwrap_err();
+
+    assert!(error.contains("is served by another user"), "{error}");
+    drop(proxy);
+    assert_eq!(
+        shell.await.unwrap(),
+        "",
+        "the endpoint must not receive a single request byte"
+    );
+}

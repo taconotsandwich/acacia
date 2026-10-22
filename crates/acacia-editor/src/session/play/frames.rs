@@ -220,7 +220,9 @@ fn new_ring(
     storage: FrameStorage,
 ) -> Result<(FrameRing, PresentTarget), PlayError> {
     let generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
-    let ring_path = ring_directory().join(format!(
+    let ring_directory = ring_directory()
+        .map_err(|error| PlayError::backend(format!("frame ring directory: {error}")))?;
+    let ring_path = ring_directory.join(format!(
         "play-frames-{}-{generation}-{}.ring",
         std::process::id(),
         uuid::Uuid::new_v4().simple()

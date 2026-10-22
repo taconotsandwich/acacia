@@ -167,13 +167,14 @@ fn launch_macos_editor_app(
     // native window, so it mirrors that spawn against the staged bundle's sibling
     // acacia-editor-app symlink -- which also keeps current_exe-relative lookups
     // (bundled dotnet, editor package) resolving inside the .app -- and passes
-    // `--serve` so the editor opens the control socket the smoke drives.
+    // `--serve=<socket>` so the editor opens the control socket the smoke drives.
     let editor_app = app_dir.join("Contents/MacOS/acacia-editor-app");
+    let mut serve = std::ffi::OsString::from("--serve=");
+    serve.push(socket);
     let mut command = Command::new(&editor_app);
     command
         .current_dir(root)
-        .arg("--serve")
-        .arg(socket)
+        .arg(serve)
         .env("HOME", &home)
         .env("ACACIA_EDITOR_PROJECT", project)
         .stdout(Stdio::from(log))

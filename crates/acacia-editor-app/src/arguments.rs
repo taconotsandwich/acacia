@@ -1,30 +1,40 @@
 use std::{ffi::OsString, path::PathBuf};
 
+const SERVE: &str = "--serve";
+const SERVE_AT: &str = "--serve=";
+
 #[derive(Default)]
 pub struct EditorArguments {
     pub project: Option<OsString>,
-    pub serve: Option<PathBuf>,
+    pub serve: Option<ControlSocket>,
+}
+
+/// Where `--serve` asked the live control endpoint to listen.
+#[derive(Debug, PartialEq, Eq)]
+pub enum ControlSocket {
+    /// Bare `--serve`: the editor socket in the user's private runtime
+    /// directory, where a driver looks for it by default.
+    Default,
+    /// `--serve=<path>`.
+    At(PathBuf),
 }
 
 impl EditorArguments {
     pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Self, String> {
         let mut parsed = Self::default();
-        let mut args = args.into_iter();
         let mut positional = false;
-        while let Some(arg) = args.next() {
+        for arg in args {
             if !positional && arg == "--" {
                 positional = true;
                 continue;
             }
-            if !positional && arg == "--serve" {
-                let path = args
-                    .next()
-                    .filter(|value| !value.is_empty())
-                    .ok_or("--serve requires a socket path")?;
-                if parsed.serve.replace(path.into()).is_some() {
-                    return Err("--serve may only be specified once".into());
+            if !positional {
+                if let Some(socket) = control_socket(&arg)? {
+                    if parsed.serve.replace(socket).is_some() {
+                        return Err("--serve may only be specified once".into());
+                    }
+                    continue;
                 }
-                continue;
             }
             if !positional && arg.to_string_lossy().starts_with('-') {
                 return Err(format!(
@@ -38,6 +48,23 @@ impl EditorArguments {
         }
         Ok(parsed)
     }
+}
+
+/// The endpoint `arg` asks for, when it is `--serve` or `--serve=<path>`.
+fn control_socket(arg: &OsString) -> Result<Option<ControlSocket>, String> {
+    if arg == SERVE {
+        return Ok(Some(ControlSocket::Default));
+    }
+    if !arg.as_encoded_bytes().starts_with(SERVE_AT.as_bytes()) {
+        return Ok(None);
+    }
+    let path = arg
+        .to_str()
+        .ok_or("--serve=<path> needs a UTF-8 socket path")?
+        .strip_prefix(SERVE_AT)
+        .filter(|path| !path.is_empty())
+        .ok_or("--serve=<path> needs a socket path")?;
+    Ok(Some(ControlSocket::At(path.into())))
 }
 
 #[cfg(test)]

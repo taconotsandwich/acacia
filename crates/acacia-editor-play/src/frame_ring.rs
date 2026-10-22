@@ -136,24 +136,11 @@ struct RingHeader {
 
 const _: () = assert!(size_of::<RingHeader>() <= STORAGE_OFFSET);
 
-/// The directory the editor makes rings in: on Linux the user's runtime
-/// directory when the session has one, which only the user can enter and
-/// which lives in memory, and the temporary directory otherwise.
-pub fn ring_directory() -> PathBuf {
-    #[cfg(target_os = "linux")]
-    if let Some(directory) = runtime_directory(std::env::var_os("XDG_RUNTIME_DIR")) {
-        return directory;
-    }
-    std::env::temp_dir()
-}
-
-/// The runtime directory `XDG_RUNTIME_DIR` names. The spec has a relative
-/// one ignored.
-#[cfg(target_os = "linux")]
-pub(crate) fn runtime_directory(value: Option<std::ffi::OsString>) -> Option<PathBuf> {
-    value
-        .map(PathBuf::from)
-        .filter(|directory| directory.is_absolute())
+/// The directory the editor makes rings in: the user's private runtime
+/// directory, which only the user can enter and which, on Linux, usually
+/// lives in memory. It is created on first use.
+pub fn ring_directory() -> io::Result<PathBuf> {
+    acacia_paths::runtime::ensure_runtime_dir()
 }
 
 /// One side's mapping of a ring.

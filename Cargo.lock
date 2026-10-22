@@ -744,6 +744,7 @@ dependencies = [
  "acacia-loader",
  "acacia-mesh",
  "acacia-node",
+ "acacia-paths",
  "acacia-project",
  "acacia-runtime",
  "acacia-scripting-core",
@@ -909,6 +910,7 @@ dependencies = [
  "acacia-editor",
  "acacia-editor-protocol",
  "acacia-editor-test-support",
+ "acacia-paths",
  "axum",
  "rmcp",
  "serde_json",
@@ -1880,6 +1882,7 @@ name = "acacia-paths"
 version = "0.1.0"
 dependencies = [
  "dirs",
+ "libc",
  "tempfile",
  "thiserror 2.0.20",
  "uuid",

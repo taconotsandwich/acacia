@@ -10,6 +10,7 @@ path = "src/main.rs"
 
 [dependencies]
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-paths = { path = "../acacia-paths" }
 axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio"] }
 rmcp = { workspace = true, features = ["transport-streamable-http-server"] }
 serde_json = { workspace = true }
