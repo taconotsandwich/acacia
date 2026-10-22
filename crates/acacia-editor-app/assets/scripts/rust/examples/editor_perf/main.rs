@@ -7,10 +7,15 @@
 //! frames; the engine's schedule profiler times every frame and its parts,
 //! and the UI's work counters count what the frames did.
 //!
+//! `--compare` sets two reports side by side: counters exactly, frame
+//! times with their spread. It reports what moved and never fails.
+//!
 //! ```text
 //! editor-perf [--project <dir>] [--scenario <name>]... [--frames <n>] [--out <report.json>]
+//! editor-perf --compare <before.json> <after.json>
 //! ```
 
+mod compare;
 mod measure;
 mod report;
 mod rig;
@@ -19,7 +24,7 @@ mod scenarios;
 #[allow(dead_code)]
 mod support;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use report::Report;
@@ -27,6 +32,7 @@ use scenarios::{Scenario, MIN_FRAMES};
 
 const USAGE: &str = "usage: editor-perf [--project <dir>] [--scenario <name>]... \
                      [--frames <n>] [--out <report.json>]\n\
+                     \x20      editor-perf --compare <before.json> <after.json>\n\
                      scenarios: idle profiler orbit inspector hierarchy";
 
 struct Options {
@@ -63,6 +69,9 @@ impl Options {
                         .ok_or_else(|| format!("--frames takes a count of {MIN_FRAMES} or more"))?;
                 }
                 "--out" => options.out = PathBuf::from(value()?),
+                "--compare" => {
+                    return Err("--compare takes two reports and nothing else".to_owned())
+                }
                 _ => return Err(format!("unknown argument `{arg}`")),
             }
         }
@@ -74,7 +83,13 @@ impl Options {
 }
 
 fn main() -> ExitCode {
-    let options = match Options::parse(std::env::args().skip(1)) {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let [flag, before, after] = args.as_slice() {
+        if flag == "--compare" {
+            return compare_reports(Path::new(before), Path::new(after));
+        }
+    }
+    let options = match Options::parse(args.into_iter()) {
         Ok(options) => options,
         Err(error) => {
             eprintln!("editor-perf: {error}\n{USAGE}");
@@ -97,5 +112,20 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
     println!("report {}", options.out.display());
+    ExitCode::SUCCESS
+}
+
+/// Print the compare of two reports. A compare never fails; only a report
+/// that cannot be read stops it.
+fn compare_reports(before: &Path, after: &Path) -> ExitCode {
+    let read = |path: &Path| {
+        Report::read(path)
+            .inspect_err(|error| eprintln!("editor-perf: reading {}: {error}", path.display()))
+    };
+    let (Ok(before), Ok(after)) = (read(before), read(after)) else {
+        return ExitCode::from(2);
+    };
+    let rows = compare::compare(&before, &after);
+    print!("{}", compare::render(&before, &after, &rows));
     ExitCode::SUCCESS
 }

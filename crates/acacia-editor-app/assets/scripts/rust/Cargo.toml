@@ -65,6 +65,7 @@ acacia-gpu-test-support = { path = "../../../../acacia-gpu-test-support" }
 acacia-render = { path = "../../../../acacia-render" }
 acacia-shader = { path = "../../../../acacia-shader" }
 acacia-ui = { path = "../../../../acacia-ui", features = ["test-support"] }
+acacia-ui-layout = { path = "../../../../acacia-ui-layout" }
 acacia-ui-paint = { path = "../../../../acacia-ui-paint" }
 acacia-ui-style = { path = "../../../../acacia-ui-style" }
 

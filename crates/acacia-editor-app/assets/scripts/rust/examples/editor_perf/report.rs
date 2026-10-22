@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::measure::{Phases, Stats, SETTLE};
 use crate::rig::Rig;
-use crate::scenarios::{self, Scenario};
+use crate::scenarios::{self, Measured, Scenario};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Report {
@@ -39,6 +39,20 @@ pub struct ScenarioReport {
     pub phase_mean_us: Phases,
     /// The UI work the scenario's frames did, summed over them.
     pub counters: BTreeMap<String, u64>,
+}
+
+impl ScenarioReport {
+    /// What `measured`, a run of `scenario`, comes to.
+    pub fn of(scenario: Scenario, measured: Measured) -> Self {
+        let totals: Vec<f64> = measured.frames.iter().map(|frame| frame.total_us).collect();
+        Self {
+            name: scenario.name().to_owned(),
+            frames: measured.frames.len(),
+            frame_us: Stats::of(&totals, SETTLE),
+            phase_mean_us: Phases::mean(&measured.frames),
+            counters: measured.counters,
+        }
+    }
 }
 
 impl Report {
@@ -70,14 +84,7 @@ impl Report {
                 let mut rig = Rig::open(project, gpu);
                 let measured = scenarios::measure(&mut rig, scenario, frames, &mut |_| {});
                 rig.close();
-                let totals: Vec<f64> = measured.frames.iter().map(|frame| frame.total_us).collect();
-                ScenarioReport {
-                    name: scenario.name().to_owned(),
-                    frames: measured.frames.len(),
-                    frame_us: Stats::of(&totals, SETTLE),
-                    phase_mean_us: Phases::mean(&measured.frames),
-                    counters: measured.counters,
-                }
+                ScenarioReport::of(scenario, measured)
             })
             .collect();
         Report {
@@ -171,6 +178,11 @@ impl Report {
             line(&mut out, label, cells);
         }
         out
+    }
+
+    pub fn read(path: &Path) -> std::io::Result<Self> {
+        let text = std::fs::read_to_string(path)?;
+        serde_json::from_str(&text).map_err(std::io::Error::other)
     }
 
     pub fn write(&self, path: &Path) -> std::io::Result<()> {
