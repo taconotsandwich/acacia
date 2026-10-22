@@ -216,6 +216,10 @@ impl<E: Event> EventWriter<'_, E> {
     pub fn send(&mut self, event: E) {
         self.queue.send(event);
     }
+
+    pub fn send_current(&mut self, event: E) {
+        self.queue.send_current(event);
+    }
 }
 
 pub struct EventWriterState<E: Event> {

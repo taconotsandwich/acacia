@@ -44,6 +44,7 @@ fn input_poll_drains_pending_providers_without_replacing_existing_ones() {
     app.add_resource(PendingInputProviders(vec![Box::new(
         MockProvider::with_keyboard_and_mouse(),
     )]));
+    app.add_event::<InputUnpairedDeviceUse>();
     app.add_system(Phase::EarlyUpdate, input_poll);
 
     app.update();
@@ -83,3 +84,5 @@ include!("assets_only.rs");
 
 include!("user_sources.rs");
 include!("users.rs");
+
+include!("unpaired.rs");

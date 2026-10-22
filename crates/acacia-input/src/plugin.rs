@@ -59,6 +59,15 @@ pub struct SchemeChangedEvent {
 impl Event for SchemeChangedEvent {}
 
 #[cfg(feature = "action-maps")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InputUnpairedDeviceUse {
+    pub device: DeviceId,
+    pub control: ControlId,
+}
+#[cfg(feature = "action-maps")]
+impl Event for InputUnpairedDeviceUse {}
+
+#[cfg(feature = "action-maps")]
 #[derive(Debug, Clone)]
 pub struct ActionEvent {
     pub action_id: ActionId,
@@ -135,6 +144,8 @@ pub struct InputResource {
     pub rejected_events: Vec<InputPollError>,
     pub pending_device_connected: Vec<DeviceConnectedEvent>,
     pub pending_device_disconnected: Vec<DeviceDisconnectedEvent>,
+    #[cfg(feature = "action-maps")]
+    pub pending_unpaired_device_uses: Vec<InputUnpairedDeviceUse>,
     physical: PhysicalDevices,
     #[cfg(feature = "action-maps")]
     pub action_maps: ActionMapSet,
@@ -188,6 +199,8 @@ impl InputResource {
             rejected_events: Vec::new(),
             pending_device_connected: Vec::new(),
             pending_device_disconnected: Vec::new(),
+            #[cfg(feature = "action-maps")]
+            pending_unpaired_device_uses: Vec::new(),
             physical: PhysicalDevices::default(),
             #[cfg(feature = "action-maps")]
             action_maps: ActionMapSet::new(),
@@ -305,19 +318,29 @@ pub fn input_poll(
     mut input: acacia_ecs::system::param::ResMut<InputResource>,
     mut pending: acacia_ecs::system::param::ResMut<PendingInputProviders>,
     time: acacia_ecs::system::param::Res<acacia_app::Time>,
+    #[cfg(feature = "action-maps")] mut unpaired_uses: acacia_ecs::system::param::EventWriter<
+        InputUnpairedDeviceUse,
+    >,
 ) {
     if !pending.0.is_empty() {
         for provider in pending.0.drain(..) {
             input.add_provider(provider);
         }
     }
-    if let Err(error) = input.poll_tick(f64::from(time.delta_secs())) {
+    let poll_result = input.poll_tick(f64::from(time.delta_secs()));
+    if let Err(error) = &poll_result {
         tracing::warn!(?error, "Input poll rejected malformed input");
         return;
     }
     if let Some(cursor) = cursor.filter(|cursor| !cursor.dirty) {
         input.raw_state.mouse.locked = cursor.lock_mode != crate::cursor::CursorLockMode::None;
         input.raw_state.mouse.visible = cursor.visible;
+    }
+    #[cfg(feature = "action-maps")]
+    if poll_result.is_ok() {
+        for event in &input.pending_unpaired_device_uses {
+            unpaired_uses.send_current(*event);
+        }
     }
 }
 
@@ -373,6 +396,7 @@ impl Plugin for InputPlugin {
         {
             app.add_event::<SchemeChangedEvent>();
             app.add_event::<ActionEvent>();
+            app.add_event::<InputUnpairedDeviceUse>();
         }
         app.schedule
             .add_system_to_set(Phase::EarlyUpdate, "input_poll", input_poll);
@@ -397,3 +421,6 @@ pub use assets::PreparedAssetMaps;
 
 #[cfg(feature = "action-maps")]
 mod touch_simulation;
+
+#[cfg(feature = "action-maps")]
+mod unpaired;

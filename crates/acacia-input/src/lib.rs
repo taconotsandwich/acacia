@@ -51,7 +51,7 @@ pub use interaction::{Interaction, InteractionDescriptor, PressMode};
 #[cfg(feature = "action-maps")]
 pub use mapping::ActionMapSet;
 #[cfg(feature = "action-maps")]
-pub use plugin::{ActionEvent, SchemeChangedEvent};
+pub use plugin::{ActionEvent, InputUnpairedDeviceUse, SchemeChangedEvent};
 pub use plugin::{InputPlugin, InputPollError, InputResource, InputValueLocation};
 pub use provider::{InputProvider, InputProviderRegistry, RawInputEvent};
 #[cfg(feature = "action-maps")]

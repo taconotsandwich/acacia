@@ -68,6 +68,8 @@ impl InputResource {
             if event.control_path.starts_with("TextInput/") {
                 process_raw_event(event, &mut self.raw_state, &mut self.interner);
             } else {
+                #[cfg(feature = "action-maps")]
+                self.record_unpaired_press(event);
                 self.physical.process(event, &mut self.interner);
                 self.physical.aggregate(&mut self.raw_state, &self.interner);
             }
@@ -81,6 +83,8 @@ impl InputResource {
     }
 
     fn advance_frame(&mut self, delta: f64) {
+        #[cfg(feature = "action-maps")]
+        self.pending_unpaired_device_uses.clear();
         self.frame += 1;
         self.time += delta;
         self.frame_delta = delta;

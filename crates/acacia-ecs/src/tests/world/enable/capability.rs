@@ -1,5 +1,6 @@
 use super::*;
 use crate::{Active, IncludeInactive};
+use alloc::boxed::Box;
 
 #[derive(Clone, Debug, PartialEq)]
 struct Data(u32);
