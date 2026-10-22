@@ -33,7 +33,6 @@ use defaults::{
     timeline_apply_default_keyframes, timeline_default_binding_target,
     timeline_ensure_binding_slot, timeline_scene_transforms,
 };
-pub(super) use document::TimelineFieldEdit;
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub(super) use document::set_project_timeline_field_journaled;
 #[cfg(feature = "editor-package-acacia-timeline")]

@@ -96,6 +96,9 @@ pub enum EditorProjectError {
     #[error("'{0}' changed outside the editor since this edit, so undo and redo leave it alone")]
     ExternalAssetChange(String),
 
+    #[error("the source of '{asset}' cannot be edited: {message}")]
+    InvalidAssetSource { asset: String, message: String },
+
     #[error("asset '{0}' is not an editable UI document")]
     NotEditableUiDocument(String),
 

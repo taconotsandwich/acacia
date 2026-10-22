@@ -54,6 +54,8 @@ mod animation;
 mod asset_bytes;
 #[path = "project/asset_create.rs"]
 mod asset_create;
+#[path = "project/asset_document.rs"]
+mod asset_document;
 #[path = "project/asset_field_dispatch.rs"]
 mod asset_field_dispatch;
 #[path = "project/asset_field_edit.rs"]
@@ -74,6 +76,8 @@ mod css_authoring;
 mod data_inspector;
 #[path = "project/data_types.rs"]
 mod data_types;
+#[path = "project/document_edit.rs"]
+mod document_edit;
 #[path = "project/error.rs"]
 mod error;
 #[cfg(feature = "editor-package-acacia-graph")]
@@ -114,8 +118,6 @@ mod tag_settings;
 #[cfg(feature = "editor-package-acacia-timeline")]
 #[path = "project/timeline.rs"]
 mod timeline;
-#[path = "project/toml_edit_value.rs"]
-mod toml_edit_value;
 #[cfg(feature = "editor-package-acacia-ui")]
 #[path = "project/ui_authoring.rs"]
 mod ui_authoring;
@@ -134,6 +136,7 @@ pub use asset_bytes::{read_project_asset_bytes, write_project_asset_bytes_journa
 pub(crate) use asset_bytes::{resolve_tilemap3d_data_path, unique_project_asset_path};
 pub use asset_create::{create_data_asset, create_material_asset, create_primitive_mesh_asset};
 pub use asset_field_dispatch::set_project_asset_field_journaled;
+pub use asset_field_edit::edit_project_data_array_journaled;
 use asset_import::import_project_asset_sources;
 pub use asset_import::{
     ProjectImportOptions, apply_background_import_outcome, import_project_asset,

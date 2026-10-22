@@ -1,0 +1,147 @@
+//! An asset's authored TOML source, opened for one journaled edit.
+
+use std::path::PathBuf;
+
+use acacia_asset::{ProjectImportStore, ProjectImportWrite};
+use acacia_core::AssetId;
+use acacia_import::ProjectImportService;
+
+use crate::state::EditorState;
+
+use super::asset_field_edit::read_data_type_header;
+use super::paths::{
+    open_project_dir_from_state, parse_asset_id, resolve_asset_source_file,
+    source_path_from_registry_path, write_project_file_atomically,
+};
+use super::{
+    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
+    ProjectImportOptions, asset_entries_from_store, begin_journaled_asset_write,
+    committed_generation, import_project_file,
+};
+
+/// The source of one asset, with the import write lease held until its edited
+/// bytes are on disk.
+pub(super) struct AssetDocument {
+    pub(super) project_dir: PathBuf,
+    write: ProjectImportWrite,
+    before_generation_sha256: acacia_asset::Sha256Digest,
+    id: AssetId,
+    pub(super) source_file: PathBuf,
+}
+
+impl AssetDocument {
+    /// The source of `asset_id` in the open project.
+    pub(super) fn open(state: &EditorState, asset_id: &str) -> Result<Self, EditorProjectError> {
+        let project_dir = open_project_dir_from_state(state)?;
+        let (write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
+        let id = parse_asset_id(asset_id)?;
+        let entry = write
+            .registry()
+            .lookup(id)
+            .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
+        let source_path = source_path_from_registry_path(entry.path());
+        let source_file = resolve_asset_source_file(&project_dir, &source_path)?
+            .ok_or_else(|| EditorProjectError::NotEditableAsset(asset_id.to_string()))?;
+        Ok(Self {
+            project_dir,
+            write,
+            before_generation_sha256,
+            id,
+            source_file,
+        })
+    }
+
+    /// The `type` header of a `.acaciadata` source, or `None` for any other
+    /// file or one without a header.
+    pub(super) fn type_header(&self) -> Option<String> {
+        let acaciadata = self
+            .source_file
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("acaciadata"));
+        acaciadata
+            .then(|| read_data_type_header(&self.source_file))
+            .flatten()
+    }
+
+    /// Run `mutate` on the parsed source and journal the rewrite under
+    /// `label`: the bytes are written atomically, the asset imports again,
+    /// and undo restores them exactly. A `mutate` that leaves the bytes as
+    /// they were yields an operation with no effect.
+    pub(super) fn edit(
+        self,
+        service: &ProjectImportService,
+        state: &mut EditorState,
+        label: String,
+        mutate: impl FnOnce(&mut toml_edit::DocumentMut) -> Result<(), EditorProjectError>,
+    ) -> Result<AssetFilesystemOperation, EditorProjectError> {
+        let Self {
+            project_dir,
+            write,
+            before_generation_sha256,
+            id,
+            source_file,
+        } = self;
+        let before_bytes = std::fs::read(&source_file)?;
+        let invalid = |message: String| EditorProjectError::InvalidAssetSource {
+            asset: source_file.display().to_string(),
+            message,
+        };
+        let text = std::str::from_utf8(&before_bytes)
+            .map_err(|_| invalid("it is not UTF-8 text".to_string()))?;
+        let mut document = text
+            .parse::<toml_edit::DocumentMut>()
+            .map_err(|error| invalid(error.to_string()))?;
+
+        mutate(&mut document)?;
+
+        let after_bytes = document.to_string().into_bytes();
+        if after_bytes == before_bytes {
+            return Ok(AssetFilesystemOperation {
+                transaction_id: crate::EditorTransactionId::new(),
+                label,
+                project_dir,
+                before_generation_sha256: before_generation_sha256.clone(),
+                after_generation_sha256: before_generation_sha256,
+                moves: Vec::new(),
+                rewrites: Vec::new(),
+            });
+        }
+
+        write_project_file_atomically(&source_file, &after_bytes)?;
+        drop(write);
+        // Capture the generation for these bytes before a watcher can replay
+        // the write. A source that no longer imports stays undoable.
+        if let Err(error) =
+            import_project_file(service, &source_file, ProjectImportOptions::new(true))
+        {
+            state.report_warn(
+                format!("{label}: the asset did not import: {error}"),
+                "assets",
+            );
+        }
+        let store = ProjectImportStore::open(&project_dir)?;
+        let after_generation_sha256 = committed_generation(&store)?;
+        let transaction_id = state.record_asset_filesystem_edit(
+            label.clone(),
+            asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
+        );
+        state.report_info(format!("{label}."), "assets");
+
+        Ok(AssetFilesystemOperation {
+            transaction_id,
+            label,
+            project_dir,
+            before_generation_sha256,
+            after_generation_sha256,
+            moves: Vec::new(),
+            rewrites: vec![AssetFileRewrite {
+                file: source_file.clone(),
+                reimport_file: source_file,
+                asset_id: id,
+                before_bytes,
+                after_bytes,
+            }],
+        })
+    }
+}

@@ -160,11 +160,11 @@ pub use field_kinds::{
 };
 pub(crate) use field_kinds::{reference_picker_display, reference_type_option_values};
 pub use field_path::ComponentArrayOp;
-#[cfg(test)]
-use field_path::{
-    FieldPathSeg, array_at_path, default_value_for_type, parse_field_path, resolve_leaf_type,
-    set_field_path_value,
+pub(crate) use field_path::{
+    FieldPathSeg, default_value_for_type, parse_field_path, resolve_leaf_type,
 };
+#[cfg(test)]
+use field_path::{array_at_path, set_field_path_value};
 pub(crate) use field_values::parse_component_field_value;
 pub(crate) use held_world_command::{HeldScriptChange, HeldWorldCommand};
 pub(crate) use inspector::collapsed_foldouts;
