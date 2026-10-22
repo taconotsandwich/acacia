@@ -1,5 +1,9 @@
 use super::*;
 
+#[cfg(unix)]
+#[path = "play_image_shared_build/reuse.rs"]
+mod reuse;
+
 fn generate(project: &Path, mode: ScriptImageMode) -> ProjectImageBuild {
     ProjectImageBuild::generate(
         project,

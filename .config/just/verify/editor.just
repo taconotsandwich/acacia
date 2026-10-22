@@ -18,6 +18,12 @@ editor-controlled-play-child-fixture:
 editor-project-play:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child --test integration multiple_scripts_rebuild_and_project_switch_run_the_selected_code -- --ignored --exact --test-threads=1
 
+# Play image engine units reused by a second project's cold build
+[group("editor"), group("unix-desktop")]
+[metadata("id=editor.play-image-reuse", "timeout=3600", "host=unix-desktop", "resource=project-play-build", "kind=libtest")]
+editor-play-image-reuse:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-project --lib native_plugins::play_image::shared_build_tests::reuse::a_second_project_compiles_no_engine_units -- --ignored --exact --nocapture --test-threads=1
+
 # managed editor declaration fixture
 [group("fast"), group("editor"), group("unix-desktop")]
 [metadata("id=editor.managed-declarations", "timeout=600", "host=unix-desktop", "resource=dotnet-output")]
