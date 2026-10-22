@@ -4,6 +4,6 @@ mod fingerprint;
 mod registry_architecture;
 mod registry_contract;
 mod route_kinds;
-mod similar_routes;
+mod route_names;
 mod wire;
 mod wire_ownership;
