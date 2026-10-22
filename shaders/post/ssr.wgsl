@@ -20,6 +20,8 @@
 // view_z < 0. View Z is negative away from the camera (larger == nearer); the
 // pyramid stores the per-cell minimum NDC depth = the nearest surface.
 
+#import "../common/screen_uv.wgsl"
+
 struct SsrParams {
     proj: mat4x4<f32>,
     inv_proj: mat4x4<f32>,
@@ -51,7 +53,7 @@ struct SsrParams {
 @group(0) @binding(8) var<storage, read> hiz_pyramid: array<f32>;
 
 fn reconstruct_view_pos(uv: vec2<f32>, depth: f32) -> vec3<f32> {
-    let ndc = vec4<f32>(uv * 2.0 - 1.0, depth, 1.0);
+    let ndc = vec4<f32>(uv_to_ndc(uv), depth, 1.0);
     let view = params.inv_proj * ndc;
     return view.xyz / view.w;
 }
@@ -59,7 +61,7 @@ fn reconstruct_view_pos(uv: vec2<f32>, depth: f32) -> vec3<f32> {
 fn project_to_uv(view_pos: vec3<f32>) -> vec3<f32> {
     let clip = params.proj * vec4<f32>(view_pos, 1.0);
     let ndc = clip.xyz / clip.w;
-    return vec3<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5, ndc.z);
+    return vec3<f32>(ndc_to_uv(ndc.xy), ndc.z);
 }
 
 fn saturate_f32(x: f32) -> f32 {

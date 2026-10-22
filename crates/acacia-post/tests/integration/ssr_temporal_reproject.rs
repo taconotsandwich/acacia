@@ -84,7 +84,7 @@ fn camera_dolly_shifts_reprojected_uv_as_expected() {
     // directly. The helper must reproduce this exactly.
     let clip = view_proj_prev * world.extend(1.0);
     let ndc = clip.truncate() / clip.w;
-    let expected_uv = Vec2::new(ndc.x, ndc.y) * 0.5 + Vec2::splat(0.5);
+    let expected_uv = Vec2::new(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
 
     let reproj = reproject_to_prev_uv(world, view_proj_prev);
     assert!(!reproj.rejected(), "expected on-screen reprojection");

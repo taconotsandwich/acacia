@@ -3,6 +3,7 @@
 // PBR does.
 #import "../common/math.wgsl"
 #import "../public/render/camera.wgsl"
+#import "../common/screen_uv.wgsl"
 #import "brdf.wgsl"
 #import "../fullscreen.wgsl"
 
@@ -89,7 +90,7 @@ struct IblParams {
 #import "shading/indirect.wgsl"
 
 fn reconstruct_world_position(uv: vec2<f32>, depth: f32, inv_vp: mat4x4<f32>) -> vec3<f32> {
-    let ndc = vec4<f32>(uv * 2.0 - 1.0, depth, 1.0);
+    let ndc = vec4<f32>(uv_to_ndc(uv), depth, 1.0);
     let world = inv_vp * ndc;
     return world.xyz / world.w;
 }

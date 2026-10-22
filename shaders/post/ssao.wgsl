@@ -1,4 +1,5 @@
 // post/ssao.wgsl - Ground Truth Ambient Occlusion (GTAO)
+#import "../common/screen_uv.wgsl"
 
 const PI: f32 = 3.14159265358979323846;
 const EPSILON: f32 = 1e-6;
@@ -34,7 +35,7 @@ fn noise_rotation_angle(pixel: vec2<f32>) -> f32 {
 }
 
 fn reconstruct_view_pos(uv: vec2<f32>, depth: f32) -> vec3<f32> {
-    let ndc = vec4<f32>(uv * 2.0 - 1.0, depth, 1.0);
+    let ndc = vec4<f32>(uv_to_ndc(uv), depth, 1.0);
     let view_pos = params.inv_proj * ndc;
     return view_pos.xyz / view_pos.w;
 }

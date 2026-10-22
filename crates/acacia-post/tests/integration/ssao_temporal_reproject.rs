@@ -3,14 +3,15 @@
 //! Mirrors the reprojection in `shaders/post/ssao_temporal.wgsl` via the Rust
 //! ports [`acacia_post::reproject_to_prev_uv`] and
 //! [`acacia_post::unproject_to_world`]. The shader and these helpers share the
-//! same NDC<->UV convention (`uv * 2 - 1` on both axes, no Y flip), so the
-//! forward and backward transforms compose to the identity on a static camera.
+//! NDC<->UV mapping of `shaders/common/screen_uv.wgsl` (UV y down, NDC y up),
+//! so the forward and backward transforms compose to the identity on a static
+//! camera.
 //!
 //! Validates:
 //!   * unproject -> reproject round-trips to the original UV under a static
 //!     camera (`prev_view_proj == view_proj`);
 //!   * a known camera translation shifts the reprojected UV by the analytically
-//!     expected amount;
+//!     expected amount, the right way up;
 //!   * a point that projects outside `[0, 1]^2` is classified as reject.
 
 use acacia_post::{reproject_to_prev_uv, unproject_to_world};
@@ -82,7 +83,7 @@ fn known_translation_shifts_reprojected_uv_as_expected() {
     // directly. The helper must reproduce this exactly.
     let clip = view_proj_prev * world.extend(1.0);
     let ndc = clip.truncate() / clip.w;
-    let expected_uv = Vec2::new(ndc.x, ndc.y) * 0.5 + Vec2::splat(0.5);
+    let expected_uv = Vec2::new(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
 
     let reproj = reproject_to_prev_uv(world, view_proj_prev);
     assert!(!reproj.rejected(), "expected on-screen reprojection");
@@ -98,6 +99,25 @@ fn known_translation_shifts_reprojected_uv_as_expected() {
         reproj.prev_uv.x < 0.5,
         "expected centre point to be left-of-centre last frame, got u={}",
         reproj.prev_uv.x
+    );
+}
+
+#[test]
+fn a_camera_lower_last_frame_saw_the_centre_above_it() {
+    // UV y runs down the screen, so a point the previous camera, a little
+    // lower, saw above its view axis sat above the centre: prev_uv.y < 0.5.
+    let proj = perspective(std::f32::consts::FRAC_PI_3, 1.0, 0.1, 100.0);
+    let inv_now = camera_view_proj().inverse();
+    let world = unproject_to_world(inv_now, Vec2::new(0.5, 0.5), 0.9);
+
+    let prev_eye = Vec3::new(0.0, -0.05, 0.0);
+    let view_prev = look_at_mat4(prev_eye, prev_eye + Vec3::NEG_Z, Vec3::Y);
+    let reproj = reproject_to_prev_uv(world, proj * view_prev);
+    assert!(!reproj.rejected(), "expected on-screen reprojection");
+    assert!(
+        reproj.prev_uv.y < 0.5,
+        "expected the centre point above centre last frame, got v={}",
+        reproj.prev_uv.y
     );
 }
 
