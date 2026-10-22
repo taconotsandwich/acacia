@@ -270,6 +270,37 @@ fn blur_clears_the_selection_and_keeps_what_can_be_stepped_back() {
 }
 
 #[test]
+fn a_field_set_aside_keeps_its_selection_for_when_focus_comes_back() {
+    let mut field = Field::new("hello");
+    field.select(1..4);
+    field.compose("x", None);
+
+    let change = field.state.set_aside();
+    assert!(change.composition_moved && !change.selection_moved);
+    assert!(!field.state.is_composing());
+    let kept = TextSelection::new(1, 4, TextAffinity::Downstream);
+    assert_eq!(field.state.selection(), kept);
+
+    assert_eq!(field.state.resume(&field.value), TextFieldChange::default());
+    assert_eq!(field.state.selection(), kept);
+}
+
+#[test]
+fn a_field_resumed_over_rewritten_text_keeps_its_selection_inside_it() {
+    let mut field = Field::new("hello");
+    field.select(1..4);
+    field.state.set_aside();
+
+    // A script wrote a shorter value while the field was set aside.
+    let change = field.state.resume("he");
+    assert!(change.selection_moved);
+    assert_eq!(
+        field.state.selection(),
+        TextSelection::new(1, 2, TextAffinity::Downstream)
+    );
+}
+
+#[test]
 fn a_composition_that_ends_without_committing_leaves_the_value_alone() {
     let mut field = Field::new("ab");
     field.compose("c", None);

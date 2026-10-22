@@ -1,7 +1,7 @@
 use super::collection::ProjectedItem;
 use super::{MountedNode, MountedUiInstance};
 use crate::popup::UiPopupAnchor;
-use crate::systems::{seat_focus, DragState, UiFocusModality};
+use crate::systems::{hand_focus, DragState, FocusHandoff, UiFocusModality};
 
 impl MountedUiInstance {
     pub(super) fn release_item(&mut self, item: &mut ProjectedItem) {
@@ -28,7 +28,14 @@ impl MountedUiInstance {
         if self.focused_node.is_some_and(holds) {
             let logical = self.logical_focus.clone();
             let modality = self.focus_modality;
-            seat_focus(self, restore, UiFocusModality::Programmatic);
+            // The scope that took focus is going away with the item, so it
+            // hands focus back the way closing it would.
+            hand_focus(
+                self,
+                restore,
+                UiFocusModality::Programmatic,
+                FocusHandoff::HANDED_BACK,
+            );
             if restore.is_none() {
                 self.logical_focus = logical;
                 self.focus_modality = modality;

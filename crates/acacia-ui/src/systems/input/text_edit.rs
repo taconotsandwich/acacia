@@ -101,6 +101,21 @@ pub(super) fn edit(
 /// A field that was typed into shows what its binding asked for meanwhile, as
 /// Slint's field takes its bound text back once it is no longer focused.
 pub(super) fn blur_field(state: &mut MountedUiInstance, control: u32) {
+    leave_field(state, control, TextFieldState::blur);
+}
+
+/// Take focus away from `control` until a modal scope hands it back: the
+/// field is left the way [`blur_field`] leaves it, except that its selection
+/// and caret stay for [`resume_field`].
+pub(super) fn set_aside_field(state: &mut MountedUiInstance, control: u32) {
+    leave_field(state, control, TextFieldState::set_aside);
+}
+
+fn leave_field(
+    state: &mut MountedUiInstance,
+    control: u32,
+    leave: fn(&mut TextFieldState) -> TextFieldChange,
+) {
     controls::field_variant::finish_number(state, control);
     if let Some(TypedField {
         bound: Some(text), ..
@@ -111,7 +126,18 @@ pub(super) fn blur_field(state: &mut MountedUiInstance, control: u32) {
     let Some(field) = state.text_fields.get_mut(&control) else {
         return;
     };
-    let change = field.blur();
+    let change = leave(field);
+    settle(state, control, change);
+}
+
+/// Hand focus back to `control` with the selection and caret
+/// [`set_aside_field`] kept, inside whatever text it holds now.
+pub(super) fn resume_field(state: &mut MountedUiInstance, control: u32) {
+    let value = state.direct_text_content(control).unwrap_or_default();
+    let Some(field) = state.text_fields.get_mut(&control) else {
+        return;
+    };
+    let change = field.resume(&value);
     settle(state, control, change);
 }
 

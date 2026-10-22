@@ -25,6 +25,16 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; fl
 #really { width: 200px; height: 30px; }
 </style></head><body><div id="page" focusable></div><div id="outer" focus-scope="modal"><div id="confirm" focusable default-focus></div><div id="inner" focus-scope="modal"><div id="really" focusable></div></div></div></body></html>"#;
 
+/// The same page with a text field on it and one in the dialog, so a test can
+/// select text and watch what each field keeps as the dialog comes and goes.
+const FIELD_DIALOG_PAGE: &str = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
+#name { width: 200px; height: 30px; }
+#dialog { width: 200px; height: 40px; display: flex; flex-direction: column; }
+#rename { width: 200px; height: 20px; }
+#ok { width: 200px; height: 20px; }
+</style></head><body><input id="name" value="hello"><div id="dialog" focus-scope="modal"><input id="rename" value="world" default-focus><div id="ok" focusable></div></div></body></html>"#;
+
 /// Where the page sits, where the dialog's first button sits once the dialog is
 /// up, and a point below everything authored -- bare body, which states nothing
 /// and so takes no focus.
@@ -81,6 +91,36 @@ fn focused(world: &World, canvas: acacia_core::Entity) -> Option<u32> {
         .resource::<UiDocumentStore>()
         .get(canvas)
         .and_then(|state| state.focused_node)
+}
+
+/// Select from `anchor` to `caret` in `field`'s text, the way a drag across it
+/// would.
+fn select_text(world: &mut World, canvas: acacia_core::Entity, field: u32, anchor: usize, caret: usize) {
+    let store = world.resource_mut::<UiDocumentStore>();
+    let state = store
+        .get_mut(canvas)
+        .expect("the canvas should still be mounted");
+    let value = state.direct_text_content(field).unwrap_or_default();
+    for (offset, extend) in [(anchor, false), (caret, true)] {
+        state.text_field_mut(field).apply(
+            &value,
+            acacia_ui_text::TextFieldPolicy::default(),
+            acacia_ui_text::TextFieldOp::Place {
+                offset,
+                affinity: acacia_ui_text::TextAffinity::Downstream,
+                extend,
+            },
+        );
+    }
+}
+
+/// What the field focused on `canvas` has selected, and where its caret is.
+fn focused_selection(world: &World, canvas: acacia_core::Entity) -> acacia_ui_text::TextSelection {
+    world
+        .resource::<UiDocumentStore>()
+        .get(canvas)
+        .expect("the canvas should still be mounted")
+        .selection()
 }
 
 /// What moved focus to where it is on `canvas`.
@@ -183,6 +223,61 @@ fn focus_goes_back_to_where_the_scope_took_it_from() {
         focused(&world, canvas),
         Some(page),
         "closing the dialog should hand focus back to what had it before it opened"
+    );
+}
+
+#[test]
+fn a_field_focus_is_handed_back_to_keeps_its_selection_and_caret() {
+    let (mut world, canvas) = focus_world(FIELD_DIALOG_PAGE, "#dialog");
+    let dialog = node_index(&world, canvas, "#dialog");
+    let name = node_index(&world, canvas, "#name");
+    let rename = node_index(&world, canvas, "#rename");
+
+    click_at(&mut world, ON_PAGE);
+    select_text(&mut world, canvas, name, 1, 4);
+    show(&mut world, canvas, dialog, true);
+    assert_eq!(
+        focused(&world, canvas),
+        Some(rename),
+        "the dialog should be holding focus before it goes away"
+    );
+
+    show(&mut world, canvas, dialog, false);
+
+    assert_eq!(
+        focused(&world, canvas),
+        Some(name),
+        "closing the dialog should hand focus back to the field"
+    );
+    assert_eq!(
+        focused_selection(&world, canvas),
+        acacia_ui_text::TextSelection::new(1, 4, acacia_ui_text::TextAffinity::Downstream),
+        "a field focus is handed back to should find its selection and caret where it left \
+         them, as Slint's text input keeps them through a popup"
+    );
+}
+
+#[test]
+fn a_field_focused_anew_starts_with_nothing_selected() {
+    let (mut world, canvas) = focus_world(FIELD_DIALOG_PAGE, "#dialog");
+    let dialog = node_index(&world, canvas, "#dialog");
+    let rename = node_index(&world, canvas, "#rename");
+
+    show(&mut world, canvas, dialog, true);
+    select_text(&mut world, canvas, rename, 0, 5);
+    show(&mut world, canvas, dialog, false);
+    show(&mut world, canvas, dialog, true);
+
+    assert_eq!(
+        focused(&world, canvas),
+        Some(rename),
+        "the dialog should start on its own field again"
+    );
+    assert_eq!(
+        focused_selection(&world, canvas),
+        acacia_ui_text::TextSelection::default(),
+        "a dialog opened again focuses its field anew, and a field focused anew starts with \
+         nothing selected"
     );
 }
 

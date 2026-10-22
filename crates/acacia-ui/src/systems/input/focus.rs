@@ -20,6 +20,7 @@
 use acacia_ui_api::{UiActionModifiers, UiActionPayloadData, UiOptionElementId};
 
 use super::publish::push_focus_change;
+use super::reduce::FocusHandoff;
 use super::*;
 
 /// Whether an element takes keyboard focus at all.
@@ -422,7 +423,12 @@ fn release_covered(
             continue;
         };
         let held = state.focused_node.map(|node| state.identify(node));
-        let Some(previous) = reduce::seat_focus(state, None, UiFocusModality::Programmatic) else {
+        let Some(previous) = reduce::hand_focus(
+            state,
+            None,
+            UiFocusModality::Programmatic,
+            FocusHandoff::SET_ASIDE,
+        ) else {
             continue;
         };
         if let (Some(mount), Some(held)) = (state.mount.as_mut(), held) {
@@ -478,8 +484,12 @@ fn restore_uncovered(
         else {
             continue;
         };
-        let Some(previous) = reduce::seat_focus(state, Some(node), UiFocusModality::Programmatic)
-        else {
+        let Some(previous) = reduce::hand_focus(
+            state,
+            Some(node),
+            UiFocusModality::Programmatic,
+            FocusHandoff::HANDED_BACK,
+        ) else {
             continue;
         };
         push_focus_change(
@@ -514,7 +524,12 @@ fn settle_traps(state: &mut MountedUiInstance) -> Option<Option<u32>> {
         // settle at all.
         let restore = restore?;
         let target = restore.filter(|&node| is_focusable(state.view(), node));
-        return reduce::seat_focus(state, target, UiFocusModality::Programmatic);
+        return reduce::hand_focus(
+            state,
+            target,
+            UiFocusModality::Programmatic,
+            FocusHandoff::HANDED_BACK,
+        );
     };
     let entered = state.focus_scopes.last().map(|frame| frame.scope) != Some(trap);
     if entered {
@@ -537,12 +552,17 @@ fn settle_traps(state: &mut MountedUiInstance) -> Option<Option<u32>> {
         return None;
     }
     // Coming back from a scope that was over this one lands where that scope
-    // found focus; arriving at one for the first time lands where it says to.
-    let target = restore
+    // found focus; arriving at one for the first time lands where it says to,
+    // setting aside what it took focus from until it hands focus back.
+    let restored = restore
         .flatten()
-        .filter(|&node| contains(state.view(), trap, node) && is_focusable(state.view(), node))
-        .or_else(|| default_focus(state.view(), trap));
-    reduce::seat_focus(state, target, UiFocusModality::Programmatic)
+        .filter(|&node| contains(state.view(), trap, node) && is_focusable(state.view(), node));
+    let target = restored.or_else(|| default_focus(state.view(), trap));
+    let handoff = FocusHandoff {
+        set_aside: entered,
+        handed_back: restored.is_some(),
+    };
+    reduce::hand_focus(state, target, UiFocusModality::Programmatic, handoff)
 }
 
 /// Whether `node` is on screen at all.

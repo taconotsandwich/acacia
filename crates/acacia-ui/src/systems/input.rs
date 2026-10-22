@@ -70,7 +70,7 @@ use hit_test::{
 pub(crate) use navigate::focus_step;
 pub use platform::ui_accessibility_action_system;
 pub(crate) use publish::{push_focus_change, push_scroll};
-pub(crate) use reduce::{focus_target, seat_focus};
+pub(crate) use reduce::{focus_target, hand_focus, seat_focus, FocusHandoff};
 pub use system::ui_input_system;
 pub(crate) use text_edit::TypedField;
 
