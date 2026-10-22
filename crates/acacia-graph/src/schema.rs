@@ -8,9 +8,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::descriptor::{descriptor_ref_serde, validate_descriptor_ref};
 use crate::{
-    validate_core, DiagnosticSeverity, EdgeKindDescriptor, EdgeKindRegistry, GraphCapabilities,
-    GraphDocument, GraphId, GraphRegistryError, GraphTypeDescriptor, GraphTypeRegistry,
-    NodeKindDescriptor, NodeKindRegistry,
+    DiagnosticSeverity, EdgeKindDescriptor, EdgeKindRegistry, GraphCapabilities, GraphDocument,
+    GraphId, GraphRegistryError, GraphTypeDescriptor, GraphTypeRegistry, GraphValue,
+    NodeKindDescriptor, NodeKindRegistry, validate_core,
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -36,16 +36,30 @@ pub struct GraphTemplate {
     pub reference: DescriptorRef,
     pub display_name: String,
     pub document: GraphDocument,
+    /// The document setting that holds the new asset's name, such as the
+    /// name of a class the graph generates.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::descriptor::optional_descriptor_ref_serde"
+    )]
+    pub name_setting: Option<DescriptorRef>,
 }
 
 impl GraphTemplate {
-    /// The document of a new asset made from this template, under an id of
-    /// its own.
-    pub fn instantiate(&self) -> GraphDocument {
-        GraphDocument {
+    /// The document of a new asset named `name` made from this template,
+    /// under an id of its own.
+    pub fn instantiate(&self, name: &str) -> GraphDocument {
+        let mut document = GraphDocument {
             id: GraphId::new(),
             ..self.document.clone()
+        };
+        if let Some(setting) = &self.name_setting {
+            document
+                .settings
+                .insert(setting.key.clone(), GraphValue::String(name.to_string()));
         }
+        document
     }
 }
 

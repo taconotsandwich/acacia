@@ -161,13 +161,13 @@ fn rollback_graph_source(
     Ok(())
 }
 
-/// Write `document` as the new Graph source `assets/graphs/<name>.acaciadata`
-/// and import it.
+/// Write the document `template` starts as, named after the asset, as the
+/// new Graph source `assets/graphs/<name>.acaciadata` and import it.
 pub fn create_graph_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
     name: &str,
-    document: GraphDocument,
+    template: &acacia_graph::GraphTemplate,
 ) -> Result<(String, AssetId), GraphAuthoringError> {
     let project_dir = open_project_dir_from_state(state)?;
     let stem = normalize_asset_stem(name)?;
@@ -179,7 +179,7 @@ pub fn create_graph_asset(
     if let Some(parent) = source_file.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let source = GraphSourceDocument::from_graph(document)?;
+    let source = GraphSourceDocument::from_graph(template.instantiate(&stem))?;
     write_project_file_atomically(&source_file, source.source_bytes())?;
     let asset_id = match import_project_asset(service, state, &relative_path, false) {
         Ok(asset_id) => asset_id,

@@ -29,6 +29,7 @@ fn node_descriptor(title: &str) -> NodeKindDescriptor {
         dynamic_ports: DynamicPortPolicy::None,
         semantic_parents: Vec::new(),
         view_key: None,
+        instance_kind: None,
     }
 }
 

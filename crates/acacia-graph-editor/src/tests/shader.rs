@@ -106,7 +106,7 @@ fn the_template_compiles_to_a_shader() {
     let template = schema
         .template(&descriptor(UNLIT_TEMPLATE).unwrap().key)
         .unwrap();
-    let document = template.instantiate();
+    let document = template.instantiate("ShaderGraph");
 
     assert_ne!(document.id, template.document.id);
     assert!(

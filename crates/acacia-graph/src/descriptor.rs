@@ -190,15 +190,28 @@ pub struct NodeKindDescriptor {
     pub semantic_parents: Vec<DescriptorRef>,
     #[serde(default, with = "optional_descriptor_ref_serde")]
     pub view_key: Option<DescriptorRef>,
+    /// The kind of node this palette entry creates, when the entry is a
+    /// preset of a kind many entries share, such as a call to one method.
+    /// `None` creates a node of the entry's own kind.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "optional_descriptor_ref_serde"
+    )]
+    pub instance_kind: Option<DescriptorRef>,
 }
 
 impl NodeKindDescriptor {
-    /// A new node of this kind at `position`: every declared port, each with
-    /// a fresh id, and every property that has a default set to it.
+    /// A new node at `position` of the kind this entry creates: every
+    /// declared port, each with a fresh id, and every property that has a
+    /// default set to it.
     pub fn instantiate(&self, position: [f32; 2]) -> GraphNode {
         GraphNode {
             id: crate::NodeId::new(),
-            kind: self.reference.clone(),
+            kind: self
+                .instance_kind
+                .clone()
+                .unwrap_or_else(|| self.reference.clone()),
             kind_version: self.version,
             position,
             authored_size: None,

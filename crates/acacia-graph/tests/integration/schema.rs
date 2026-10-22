@@ -99,6 +99,7 @@ fn blend_node() -> NodeKindDescriptor {
         dynamic_ports: DynamicPortPolicy::None,
         semantic_parents: Vec::new(),
         view_key: None,
+        instance_kind: None,
     }
 }
 
@@ -109,6 +110,7 @@ fn template(domain: &str, version: u32) -> GraphTemplate {
         reference: descriptor("acacia.test.template.blend").unwrap(),
         display_name: "Blend Graph".to_string(),
         document,
+        name_setting: None,
     }
 }
 
@@ -220,15 +222,45 @@ fn a_schema_validates_its_descriptors_and_templates() {
 }
 
 #[test]
-fn a_template_instantiates_under_a_new_graph_id() {
+fn a_template_instantiates_under_a_new_graph_id_named_after_its_asset() {
     let schema = schema();
     let template = schema
         .template(&descriptor("acacia.test.template.blend").unwrap().key)
         .unwrap();
-    let document = template.instantiate();
+    let document = template.instantiate("Blender");
 
     assert_ne!(document.id, template.document.id);
     assert_eq!(document.nodes, template.document.nodes);
+    assert!(document.settings.is_empty());
+
+    let class_name = descriptor("acacia.test.setting.class_name").unwrap();
+    let named = GraphTemplate {
+        name_setting: Some(class_name.clone()),
+        ..template.clone()
+    };
+    assert_eq!(
+        named.instantiate("Blender").settings.get(&class_name.key),
+        Some(&GraphValue::String("Blender".to_string()))
+    );
+}
+
+#[test]
+fn a_preset_entry_creates_a_node_of_the_kind_it_names() {
+    let shared = descriptor("acacia.test.node.call").unwrap();
+    let preset = NodeKindDescriptor {
+        reference: descriptor("acacia.test.call.jump").unwrap(),
+        instance_kind: Some(shared.clone()),
+        ..blend_node()
+    };
+
+    let node = preset.instantiate([0.0, 0.0]);
+
+    assert_eq!(node.kind, shared);
+    assert_eq!(node.ports.len(), 2);
+    assert_eq!(
+        blend_node().instantiate([0.0, 0.0]).kind,
+        blend_node().reference
+    );
 }
 
 #[test]

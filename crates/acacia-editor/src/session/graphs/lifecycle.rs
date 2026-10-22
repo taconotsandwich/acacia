@@ -200,10 +200,7 @@ impl EditorSession {
         template: &str,
         name: &str,
     ) -> (EditorCommandResult, Option<String>) {
-        let Some(document) = self
-            .graph_template(template)
-            .map(|template| template.instantiate())
-        else {
+        let Some(template_document) = self.graph_template(template).cloned() else {
             return (
                 self.report_graph_error(
                     "Graph create failed",
@@ -223,7 +220,12 @@ impl EditorSession {
                 );
             }
         };
-        match project::create_graph_asset(&service, &mut self.workspace.state, name, document) {
+        match project::create_graph_asset(
+            &service,
+            &mut self.workspace.state,
+            name,
+            &template_document,
+        ) {
             Ok((path, asset_id)) => {
                 let asset_id = asset_id.to_string();
                 self.workspace.state.select_asset(&asset_id);

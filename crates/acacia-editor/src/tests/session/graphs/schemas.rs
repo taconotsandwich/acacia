@@ -54,6 +54,7 @@ fn kind(
         dynamic_ports: DynamicPortPolicy::None,
         semantic_parents: Vec::new(),
         view_key: None,
+        instance_kind: None,
     }
 }
 
@@ -154,6 +155,7 @@ fn schema() -> GraphSchema {
             reference: descriptor(TEMPLATE).unwrap(),
             display_name: "Counter Graph".to_string(),
             document,
+            name_setting: None,
         }],
     }
 }
@@ -233,7 +235,7 @@ fn project(hooks: Box<dyn GraphSchemaHooks + Send>) -> (tempfile::TempDir, Edito
     session.replace_graph_schemas(vec![schema()], Some(hooks));
     let source_file = project_dir.join("assets/graphs/counter.acaciadata");
     std::fs::create_dir_all(source_file.parent().unwrap()).unwrap();
-    let document = schema().templates[0].instantiate();
+    let document = schema().templates[0].instantiate("counter");
     let source = GraphSourceDocument::from_graph(document).unwrap();
     std::fs::write(&source_file, source.source_bytes()).unwrap();
     assert!(session.refresh_assets().is_success());

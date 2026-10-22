@@ -178,6 +178,7 @@ fn node_kind(
         dynamic_ports: DynamicPortPolicy::None,
         semantic_parents: Vec::new(),
         view_key: None,
+        instance_kind: None,
     }
 }
 
@@ -349,5 +350,6 @@ fn unlit_template() -> GraphTemplate {
         reference: key_ref(UNLIT_TEMPLATE),
         display_name: "Shader Graph".to_string(),
         document,
+        name_setting: None,
     }
 }
