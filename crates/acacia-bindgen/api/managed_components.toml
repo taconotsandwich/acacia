@@ -492,13 +492,69 @@ rust_probe = "world.get_component::<acacia_vfx::GpuParticleSystem2D>(entity).is_
 
 [[managed_components]]
 id = 68
+name = "RectLight"
+enableable = true
+csharp_type = "global::Acacia.Engine.Lighting3D.RectLight"
+rust_probe = "world.get_component::<acacia_light3d::RectLight>(entity).is_some()"
+
+[[managed_components]]
+id = 69
+name = "DiscLight"
+enableable = true
+csharp_type = "global::Acacia.Engine.Lighting3D.DiscLight"
+rust_probe = "world.get_component::<acacia_light3d::DiscLight>(entity).is_some()"
+
+[[managed_components]]
+id = 70
+name = "ReflectionProbe"
+enableable = true
+csharp_type = "global::Acacia.Engine.Lighting3D.ReflectionProbe"
+rust_probe = "world.get_component::<acacia_light3d::ReflectionProbe>(entity).is_some()"
+
+[[managed_components]]
+id = 71
+name = "Zone3D"
+enableable = true
+csharp_type = "Zone3D"
+rust_probe = "world.get_component::<acacia_zone::Zone3D>(entity).is_some()"
+
+[[managed_components]]
+id = 72
+name = "Zone2D"
+enableable = true
+csharp_type = "Zone2D"
+rust_probe = "world.get_component::<acacia_zone::Zone2D>(entity).is_some()"
+
+[[managed_components]]
+id = 73
+name = "Atmosphere"
+enableable = true
+csharp_type = "global::Acacia.Engine.Environments.Atmosphere"
+rust_probe = "world.get_component::<acacia_environment::Atmosphere>(entity).is_some()"
+
+[[managed_components]]
+id = 74
+name = "SkyCubemap"
+enableable = true
+csharp_type = "global::Acacia.Engine.Environments.SkyCubemap"
+rust_probe = "world.get_component::<acacia_environment::SkyCubemap>(entity).is_some()"
+
+[[managed_components]]
+id = 75
+name = "VolumetricClouds"
+enableable = true
+csharp_type = "global::Acacia.Engine.Environments.VolumetricClouds"
+rust_probe = "world.get_component::<acacia_environment::VolumetricClouds>(entity).is_some()"
+
+[[managed_components]]
+id = 76
 name = "Terrain3D"
 enableable = true
 csharp_type = "global::Acacia.Engine.Terrain3D.Terrain3D"
 rust_probe = "world.get_component::<acacia_terrain::Terrain3D>(entity).is_some()"
 
 [[managed_components]]
-id = 69
+id = 77
 name = "TerrainStreamingSource"
 enableable = true
 csharp_type = "global::Acacia.Engine.Terrain3D.TerrainStreamingSource"
