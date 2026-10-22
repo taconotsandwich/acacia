@@ -3,8 +3,8 @@ source: crates/acacia-editor/tests/integration/ux_snapshots.rs
 expression: value
 ---
 {
-  "describedRouteCount": 189,
-  "registeredRouteCount": 189,
+  "describedRouteCount": 191,
+  "registeredRouteCount": 191,
   "replay": {
     "entryCount": 7,
     "formatVersion": 1,
@@ -2026,6 +2026,61 @@ expression: value
         "open-project"
       ],
       "result": "string AssetId",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Assets.EditorAssets.GetSourceRevision",
+      "arguments": [
+        {
+          "name": "id",
+          "required": true,
+          "type": "string AssetId"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "string sha256",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Assets.EditorAssets.EditFields",
+      "arguments": [
+        {
+          "name": "id",
+          "required": true,
+          "type": "string AssetId"
+        },
+        {
+          "name": "revision",
+          "required": false,
+          "type": "string sha256"
+        },
+        {
+          "name": "undoLabel",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "edits",
+          "required": true,
+          "type": "list<object { path: string, value?: string, op?: \"add\" | \"remove\" | \"move\", index?: number, to?: number }>"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "command result",
       "surfaces": [
         "host"
       ]

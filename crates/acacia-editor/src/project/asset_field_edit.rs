@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use acacia_api_desc::FieldType;
+use acacia_api_desc::{FieldType, ReferenceContract};
 use acacia_import::ProjectImportService;
 
 use crate::data_fields::{DataTypeSchema, builtin_engine_data_schema};
@@ -60,99 +60,171 @@ pub(super) fn set_project_material_field_journaled(
         service,
         state,
         format!("Edit material {asset_id}.{field_key}"),
+        None,
         |document| apply_material_field_edit(document, descriptor, value),
     )
 }
 
-/// Data `.acaciadata` source edit: set the field at `field_path`, such as
-/// `waves[2].delay`, validated against the type's harvested `schema`.
-/// Comments, ordering, the `type` header, and untouched keys are preserved.
-pub(super) fn set_project_data_field_journaled(
-    service: &ProjectImportService,
-    state: &mut EditorState,
-    document: AssetDocument,
-    asset_id: &str,
-    schema: &DataTypeSchema,
-    field_path: &str,
-    value: &str,
-) -> Result<AssetFilesystemOperation, EditorProjectError> {
-    let leaf = data_field_type(schema, field_path)?;
-    let label = format!("Edit data {asset_id}.{field_path}");
-    if let FieldType::Reference { contract } = leaf {
-        if field_path.contains(['.', '[']) {
-            return Err(EditorProjectError::InvalidDataFieldValue {
-                field: field_path.to_string(),
-                message: "only a top-level reference field picks its implementation".to_string(),
-            });
-        }
-        return document.edit(service, state, label, |document| {
-            apply_data_reference_type(document, field_path, contract, value)
-        });
-    }
-    let edit = data_field_edit(leaf, field_path, value)?;
-    document.edit(
-        service,
-        state,
-        label,
-        |document| match edit {
-            Some(edit) => apply_data_edit(document, field_path, &edit),
-            None => {
-                document.as_table_mut().remove(field_path);
-                Ok(())
-            }
-        },
-    )
+/// One edit of a data asset's fields, as an Inspector row or an extension
+/// makes it. Paths use the component path syntax, such as `waves[2].delay`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DataFieldEdit<'a> {
+    /// Set the value at `path` from its inspector text.
+    Set { path: &'a str, value: &'a str },
+    /// Append to, remove from or reorder the array at `path`. An appended
+    /// element holds the default of the array's element type; appending to
+    /// an unset top-level array creates it.
+    Array { path: &'a str, op: ComponentArrayOp },
 }
 
-/// Insert, remove or move an element of the array at `field_path` in the data
-/// asset `asset_id`, journaled like a field edit. An inserted element holds
-/// the default of the array's element type, and is appended; inserting into
-/// an unset top-level array creates it.
-pub fn edit_project_data_array_journaled(
+/// Apply `edits` to the data asset `asset_id`, checked against its type's
+/// harvested schema, as one journaled rewrite labelled `label`, so one undo
+/// step reverts them all. With `expected`, the edits are refused unless the
+/// source still holds that revision (see
+/// [`project_asset_source_revision`](super::project_asset_source_revision)).
+pub fn edit_project_data_fields_journaled(
     service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
-    field_path: &str,
-    op: ComponentArrayOp,
+    expected: Option<&acacia_asset::Sha256Digest>,
+    label: &str,
+    edits: &[DataFieldEdit<'_>],
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let document = AssetDocument::open(state, asset_id)?;
     let schema = document
         .type_header()
         .and_then(|type_header| data_type_schema(&document.project_dir, &type_header))
         .ok_or_else(|| EditorProjectError::NotEditableDataAsset(asset_id.to_string()))?;
-    let FieldType::Array { element } = data_field_type(&schema, field_path)? else {
-        return Err(EditorProjectError::InvalidDataFieldValue {
-            field: field_path.to_string(),
-            message: "the field is not an array".to_string(),
-        });
-    };
-    let element = default_value_for_type(element);
-    let top_level = !field_path.contains(['.', '[']);
-    document.edit(
+    edit_data_document(
         service,
         state,
-        format!("Edit data {asset_id}.{field_path}"),
-        |document| {
-            let edit = match (op, array_len(document, field_path)) {
-                (ComponentArrayOp::Insert, Some(len)) => DocumentEditOp::Insert {
-                    index: len,
-                    value: element,
-                },
-                (ComponentArrayOp::Insert, None) if top_level => {
-                    DocumentEditOp::Set(acacia_binary::Value::Array(vec![element]))
-                }
-                (ComponentArrayOp::Remove(index), Some(_)) => DocumentEditOp::Remove { index },
-                (ComponentArrayOp::Move { from, to }, Some(_)) => DocumentEditOp::Move { from, to },
-                _ => {
-                    return Err(EditorProjectError::InvalidDataFieldValue {
-                        field: field_path.to_string(),
-                        message: "the asset holds no array there".to_string(),
+        document,
+        &schema,
+        expected,
+        label.to_string(),
+        edits,
+    )
+}
+
+/// Apply `edits` to the opened data asset `document` of type `schema`: every
+/// edit is checked before any is applied.
+pub(super) fn edit_data_document(
+    service: &ProjectImportService,
+    state: &mut EditorState,
+    document: AssetDocument,
+    schema: &DataTypeSchema,
+    expected: Option<&acacia_asset::Sha256Digest>,
+    label: String,
+    edits: &[DataFieldEdit<'_>],
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let planned = edits
+        .iter()
+        .map(|edit| PlannedEdit::of(schema, *edit))
+        .collect::<Result<Vec<_>, _>>()?;
+    document.edit(service, state, label, expected, |document| {
+        planned
+            .into_iter()
+            .try_for_each(|edit| edit.apply(document))
+    })
+}
+
+/// A data field edit checked against the schema, ready to apply.
+enum PlannedEdit<'a> {
+    /// Set the value at `path`, or remove a top-level key left empty.
+    Set {
+        path: &'a str,
+        edit: Option<DocumentEditOp>,
+    },
+    /// Edit the array at `path`, whose new elements hold `element`.
+    Array {
+        path: &'a str,
+        op: ComponentArrayOp,
+        element: acacia_binary::Value,
+    },
+    /// Pick the implementation of the top-level reference field `path` by
+    /// the type id `value`.
+    Reference {
+        path: &'a str,
+        contract: &'a ReferenceContract,
+        value: &'a str,
+    },
+}
+
+impl<'a> PlannedEdit<'a> {
+    fn of(schema: &'a DataTypeSchema, edit: DataFieldEdit<'a>) -> Result<Self, EditorProjectError> {
+        match edit {
+            DataFieldEdit::Set { path, value } => match data_field_type(schema, path)? {
+                FieldType::Reference { .. } if path.contains(['.', '[']) => {
+                    Err(EditorProjectError::InvalidDataFieldValue {
+                        field: path.to_string(),
+                        message: "only a top-level reference field picks its implementation"
+                            .to_string(),
                     })
                 }
-            };
-            apply_data_edit(document, field_path, &edit)
-        },
-    )
+                FieldType::Reference { contract } => Ok(Self::Reference {
+                    path,
+                    contract,
+                    value,
+                }),
+                leaf => Ok(Self::Set {
+                    path,
+                    edit: data_field_edit(leaf, path, value)?,
+                }),
+            },
+            DataFieldEdit::Array { path, op } => match data_field_type(schema, path)? {
+                FieldType::Array { element } => Ok(Self::Array {
+                    path,
+                    op,
+                    element: default_value_for_type(element),
+                }),
+                _ => Err(EditorProjectError::InvalidDataFieldValue {
+                    field: path.to_string(),
+                    message: "the field is not an array".to_string(),
+                }),
+            },
+        }
+    }
+
+    fn apply(self, document: &mut toml_edit::DocumentMut) -> Result<(), EditorProjectError> {
+        match self {
+            Self::Set {
+                path,
+                edit: Some(edit),
+            } => apply_data_edit(document, path, &edit),
+            Self::Set { path, edit: None } => {
+                document.as_table_mut().remove(path);
+                Ok(())
+            }
+            Self::Array { path, op, element } => {
+                let top_level = !path.contains(['.', '[']);
+                let edit = match (op, array_len(document, path)) {
+                    (ComponentArrayOp::Insert, Some(len)) => DocumentEditOp::Insert {
+                        index: len,
+                        value: element,
+                    },
+                    (ComponentArrayOp::Insert, None) if top_level => {
+                        DocumentEditOp::Set(acacia_binary::Value::Array(vec![element]))
+                    }
+                    (ComponentArrayOp::Remove(index), Some(_)) => DocumentEditOp::Remove { index },
+                    (ComponentArrayOp::Move { from, to }, Some(_)) => {
+                        DocumentEditOp::Move { from, to }
+                    }
+                    _ => {
+                        return Err(EditorProjectError::InvalidDataFieldValue {
+                            field: path.to_string(),
+                            message: "the asset holds no array there".to_string(),
+                        });
+                    }
+                };
+                apply_data_edit(document, path, &edit)
+            }
+            Self::Reference {
+                path,
+                contract,
+                value,
+            } => apply_data_reference_type(document, path, contract, value),
+        }
+    }
 }
 
 /// The declared type of the value at `field_path` in a `schema` data asset.
@@ -227,7 +299,7 @@ fn apply_data_edit(
 fn apply_data_reference_type(
     document: &mut toml_edit::DocumentMut,
     key: &str,
-    contract: &acacia_api_desc::ReferenceContract,
+    contract: &ReferenceContract,
     value: &str,
 ) -> Result<(), EditorProjectError> {
     let invalid = |message: String| EditorProjectError::InvalidDataFieldValue {

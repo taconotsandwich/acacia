@@ -4,7 +4,7 @@ use acacia_import::ProjectImportService;
 
 use super::asset_document::AssetDocument;
 use super::asset_field_edit::{
-    data_type_schema, set_project_data_field_journaled, set_project_material_field_journaled,
+    DataFieldEdit, data_type_schema, edit_data_document, set_project_material_field_journaled,
 };
 #[cfg(feature = "editor-package-acacia-timeline")]
 use super::is_timeline_type;
@@ -54,8 +54,17 @@ pub fn set_project_asset_field_journaled(
                     asset_id.to_string(),
                 ));
             };
-            return set_project_data_field_journaled(
-                service, state, document, asset_id, &schema, field_key, value,
+            return edit_data_document(
+                service,
+                state,
+                document,
+                &schema,
+                None,
+                format!("Edit data {asset_id}.{field_key}"),
+                &[DataFieldEdit::Set {
+                    path: field_key,
+                    value,
+                }],
             );
         }
     }

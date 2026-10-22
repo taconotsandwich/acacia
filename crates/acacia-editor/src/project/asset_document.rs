@@ -67,12 +67,14 @@ impl AssetDocument {
     /// Run `mutate` on the parsed source and journal the rewrite under
     /// `label`: the bytes are written atomically, the asset imports again,
     /// and undo restores them exactly. A `mutate` that leaves the bytes as
-    /// they were yields an operation with no effect.
+    /// they were yields an operation with no effect. With `expected`, the
+    /// source must still be the revision the edit was made against.
     pub(super) fn edit(
         self,
         service: &ProjectImportService,
         state: &mut EditorState,
         label: String,
+        expected: Option<&acacia_asset::Sha256Digest>,
         mutate: impl FnOnce(&mut toml_edit::DocumentMut) -> Result<(), EditorProjectError>,
     ) -> Result<AssetFilesystemOperation, EditorProjectError> {
         let Self {
@@ -83,6 +85,11 @@ impl AssetDocument {
             source_file,
         } = self;
         let before_bytes = std::fs::read(&source_file)?;
+        if expected.is_some_and(|revision| *revision != acacia_asset::hash_bytes(&before_bytes)) {
+            return Err(EditorProjectError::ExternalAssetChange(
+                source_file.display().to_string(),
+            ));
+        }
         let invalid = |message: String| EditorProjectError::InvalidAssetSource {
             asset: source_file.display().to_string(),
             message,

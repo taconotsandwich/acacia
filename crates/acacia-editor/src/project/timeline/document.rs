@@ -38,6 +38,7 @@ pub(in crate::project) fn set_project_timeline_field_journaled(
         service,
         state,
         format!("Edit timeline {asset_id}.{field_key}"),
+        None,
         |document| {
             document["duration"] = toml_edit::value(duration);
             Ok(())
@@ -167,5 +168,5 @@ pub(super) fn edit_timeline_document_journaled(
             asset_id.to_string(),
         ));
     }
-    document.edit(service, state, label, mutate)
+    document.edit(service, state, label, None, mutate)
 }

@@ -77,6 +77,24 @@ fn wave_value(source: &Path, path: &str) -> acacia_binary::Value {
     value
 }
 
+/// Edit the data array at `path` of `asset_id` with `op`.
+fn array_edit(
+    service: &acacia_import::ProjectImportService,
+    state: &mut EditorState,
+    asset_id: &str,
+    path: &str,
+    op: crate::state::ComponentArrayOp,
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    edit_project_data_fields_journaled(
+        service,
+        state,
+        asset_id,
+        None,
+        "Edit waves",
+        &[DataFieldEdit::Array { path, op }],
+    )
+}
+
 #[test]
 fn a_nested_data_field_edits_in_place_and_undoes_exactly() {
     let (_temp, mut state, service, asset_id, source) = project_with_data_asset(
@@ -112,32 +130,15 @@ fn data_arrays_take_appended_removed_and_moved_elements() {
         WAVES,
     );
 
-    edit_project_data_array_journaled(
-        &service,
-        &mut state,
-        &asset_id,
-        "waves",
-        crate::state::ComponentArrayOp::Insert,
-    )
+    array_edit(&service, &mut state, &asset_id, "waves", crate::state::ComponentArrayOp::Insert)
     .unwrap();
     assert_eq!(wave_value(&source, "waves").as_array().unwrap().len(), 3);
     assert_eq!(wave_value(&source, "waves[2].delay").as_float(), Some(0.0));
     assert_eq!(wave_value(&source, "waves[2].enemy").as_str(), Some(""));
 
-    edit_project_data_array_journaled(
-        &service,
-        &mut state,
-        &asset_id,
-        "tags",
-        crate::state::ComponentArrayOp::Move { from: 0, to: 2 },
-    )
+    array_edit(&service, &mut state, &asset_id, "tags", crate::state::ComponentArrayOp::Move { from: 0, to: 2 })
     .unwrap();
-    edit_project_data_array_journaled(
-        &service,
-        &mut state,
-        &asset_id,
-        "tags",
-        crate::state::ComponentArrayOp::Remove(0),
+    array_edit(&service, &mut state, &asset_id, "tags", crate::state::ComponentArrayOp::Remove(0),
     )
     .unwrap();
     assert_eq!(
@@ -145,12 +146,7 @@ fn data_arrays_take_appended_removed_and_moved_elements() {
         acacia_binary::Value::Array(vec!["c".into(), "a".into()])
     );
 
-    let removed = edit_project_data_array_journaled(
-        &service,
-        &mut state,
-        &asset_id,
-        "waves",
-        crate::state::ComponentArrayOp::Remove(0),
+    let removed = array_edit(&service, &mut state, &asset_id, "waves", crate::state::ComponentArrayOp::Remove(0),
     )
     .unwrap();
     assert_eq!(wave_value(&source, "waves[0].enemy").as_str(), Some("bat"));
@@ -166,13 +162,7 @@ fn a_moved_table_of_a_data_array_takes_its_new_place() {
         WAVES,
     );
 
-    edit_project_data_array_journaled(
-        &service,
-        &mut state,
-        &asset_id,
-        "waves",
-        crate::state::ComponentArrayOp::Move { from: 0, to: 1 },
-    )
+    array_edit(&service, &mut state, &asset_id, "waves", crate::state::ComponentArrayOp::Move { from: 0, to: 1 })
     .unwrap();
 
     assert_eq!(wave_value(&source, "waves[0].enemy").as_str(), Some("bat"));
@@ -187,13 +177,7 @@ fn appending_to_an_unset_data_array_creates_it() {
         "type = \"WaveData\"\n",
     );
 
-    edit_project_data_array_journaled(
-        &service,
-        &mut state,
-        &asset_id,
-        "tags",
-        crate::state::ComponentArrayOp::Insert,
-    )
+    array_edit(&service, &mut state, &asset_id, "tags", crate::state::ComponentArrayOp::Insert)
     .unwrap();
 
     assert_eq!(
@@ -225,25 +209,14 @@ fn data_paths_outside_the_schema_or_the_document_are_refused() {
         matches!(error, EditorProjectError::InvalidDataFieldValue { .. }),
         "{error}"
     );
-    let error = edit_project_data_array_journaled(
-        &service,
-        &mut state,
-        &asset_id,
-        "tags",
-        crate::state::ComponentArrayOp::Remove(9),
+    let error = array_edit(&service, &mut state, &asset_id, "tags", crate::state::ComponentArrayOp::Remove(9),
     )
     .unwrap_err();
     assert!(
         matches!(error, EditorProjectError::InvalidDataFieldValue { .. }),
         "{error}"
     );
-    let error = edit_project_data_array_journaled(
-        &service,
-        &mut state,
-        &asset_id,
-        "waves[0].delay",
-        crate::state::ComponentArrayOp::Insert,
-    )
+    let error = array_edit(&service, &mut state, &asset_id, "waves[0].delay", crate::state::ComponentArrayOp::Insert)
     .unwrap_err();
     assert!(
         matches!(error, EditorProjectError::InvalidDataFieldValue { .. }),
@@ -251,3 +224,88 @@ fn data_paths_outside_the_schema_or_the_document_are_refused() {
     );
     assert_eq!(std::fs::read(&source).unwrap(), before);
 }
+
+#[test]
+fn a_batch_of_data_edits_applies_whole_against_the_revision_it_read() {
+    let (_temp, mut state, service, asset_id, source) = project_with_data_asset(
+        Some(WAVE_MANIFEST_FIXTURE),
+        "assets/data/waves.acaciadata",
+        WAVES,
+    );
+    let project_dir = PathBuf::from(state.project_path());
+    let revision = project_asset_source_revision(&project_dir, &asset_id).unwrap();
+    let edits = [
+        DataFieldEdit::Array {
+            path: "waves",
+            op: crate::state::ComponentArrayOp::Insert,
+        },
+        DataFieldEdit::Set {
+            path: "waves[2].enemy",
+            value: "ghost",
+        },
+        DataFieldEdit::Set {
+            path: "waves[2].delay",
+            value: "9",
+        },
+    ];
+
+    let before = std::fs::read(&source).unwrap();
+    let op = edit_project_data_fields_journaled(
+        &service,
+        &mut state,
+        &asset_id,
+        Some(&revision),
+        "Add a ghost wave",
+        &edits,
+    )
+    .unwrap();
+    assert_eq!(wave_value(&source, "waves[2].enemy").as_str(), Some("ghost"));
+    assert_eq!(wave_value(&source, "waves[2].delay").as_float(), Some(9.0));
+    assert_eq!(op.label, "Add a ghost wave");
+    op.undo(&service).unwrap();
+    assert_eq!(std::fs::read(&source).unwrap(), before);
+    op.redo(&service).unwrap();
+
+    let error = edit_project_data_fields_journaled(
+        &service,
+        &mut state,
+        &asset_id,
+        Some(&revision),
+        "Stale",
+        &[DataFieldEdit::Set {
+            path: "waves[0].delay",
+            value: "3",
+        }],
+    )
+    .unwrap_err();
+    assert!(
+        matches!(error, EditorProjectError::ExternalAssetChange(_)),
+        "{error}"
+    );
+
+    let current = std::fs::read(&source).unwrap();
+    let error = edit_project_data_fields_journaled(
+        &service,
+        &mut state,
+        &asset_id,
+        None,
+        "Half valid",
+        &[
+            DataFieldEdit::Set {
+                path: "waves[0].delay",
+                value: "3",
+            },
+            DataFieldEdit::Set {
+                path: "waves[0].speed",
+                value: "1",
+            },
+        ],
+    )
+    .unwrap_err();
+    assert!(
+        matches!(error, EditorProjectError::UnknownDataField { .. }),
+        "{error}"
+    );
+    assert_eq!(std::fs::read(&source).unwrap(), current);
+}
+

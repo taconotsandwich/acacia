@@ -95,6 +95,8 @@ internal static class EditorRoutes
     internal const string ASSETS_EDITOR_ASSETS_SET_FIELD = "Acacia.Editor.Assets.EditorAssets.SetField";
     internal const string ASSETS_EDITOR_ASSETS_READ_BYTES = "Acacia.Editor.Assets.EditorAssets.ReadBytes";
     internal const string ASSETS_EDITOR_ASSETS_WRITE_BYTES = "Acacia.Editor.Assets.EditorAssets.WriteBytes";
+    internal const string ASSETS_EDITOR_ASSETS_GET_SOURCE_REVISION = "Acacia.Editor.Assets.EditorAssets.GetSourceRevision";
+    internal const string ASSETS_EDITOR_ASSETS_EDIT_FIELDS = "Acacia.Editor.Assets.EditorAssets.EditFields";
     internal const string ASSETS_NODE_ASSETS_SET_NODE_FIELD = "Acacia.Editor.Assets.NodeAssets.SetNodeField";
     internal const string ASSETS_CSS_ASSETS_SET_STYLESHEET_FIELD = "Acacia.Editor.Assets.CssAssets.SetStylesheetField";
     internal const string UI_UI_DOCUMENTS_SET_ELEMENT_FIELD = "Acacia.Editor.UI.UIDocuments.SetElementField";

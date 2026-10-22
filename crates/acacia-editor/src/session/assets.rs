@@ -401,24 +401,46 @@ impl EditorSession {
         field_path: &str,
         op: crate::state::ComponentArrayOp,
     ) -> EditorCommandResult {
+        self.edit_asset_fields(
+            asset_id,
+            None,
+            &format!("Edit data {asset_id}.{field_path}"),
+            &[project::DataFieldEdit::Array {
+                path: field_path,
+                op,
+            }],
+        )
+    }
+
+    /// Apply `edits` to the fields of the data asset `asset_id` as one undo
+    /// step labelled `label`. With `expected`, they are refused once the
+    /// asset's source no longer holds that revision.
+    pub fn edit_asset_fields(
+        &mut self,
+        asset_id: &str,
+        expected: Option<&acacia_asset::Sha256Digest>,
+        label: &str,
+        edits: &[project::DataFieldEdit<'_>],
+    ) -> EditorCommandResult {
         let service = match self.project_import_service() {
             Ok(service) => service,
             Err(error) => {
-                return self.report_project_error("Asset array edit failed", "assets", error);
+                return self.report_project_error("Asset field edit failed", "assets", error);
             }
         };
-        let edit = project::edit_project_data_array_journaled(
+        let edit = project::edit_project_data_fields_journaled(
             &service,
             &mut self.workspace.state,
             asset_id,
-            field_path,
-            op,
+            expected,
+            label,
+            edits,
         );
         self.record_asset_edit(
             edit,
-            format!("Edited {asset_id}.{field_path}."),
-            format!("Asset {asset_id}.{field_path} did not change."),
-            "Asset array edit failed",
+            format!("{label}."),
+            format!("{label} changed nothing."),
+            "Asset field edit failed",
         )
     }
 

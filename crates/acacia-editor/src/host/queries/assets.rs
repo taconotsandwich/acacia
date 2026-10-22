@@ -20,7 +20,7 @@ use crate::host::{
     asset_value, importer_descriptor_value, object, object_field, object_list_string_field,
     object_string_field, read_editor_import_manifest, string_arg,
 };
-use crate::project::{EditorProjectError, read_project_asset_bytes};
+use crate::project::{EditorProjectError, project_asset_source_revision, read_project_asset_bytes};
 use crate::state::EditorPanelSnapshot;
 
 pub(in crate::host) fn answer(
@@ -36,6 +36,9 @@ pub(in crate::host) fn answer(
         AssetsRoute::AssetsEditorAssetsGetAssetAtPath => asset_at_path(snapshot, request),
         AssetsRoute::AssetsEditorAssetsGetPath => asset_path(snapshot, request),
         AssetsRoute::AssetsEditorAssetsReadBytes => asset_bytes(snapshot, request),
+        AssetsRoute::AssetsEditorAssetsGetSourceRevision => {
+            asset_source_revision(snapshot, request)
+        }
         AssetsRoute::AssetsEditorAssetsSearch => search_assets(snapshot, request),
         AssetsRoute::AssetsEditorAssetsGetPreview => asset_preview(snapshot, request),
         AssetsRoute::AssetsEditorAssetsGetDependencies => asset_dependencies(snapshot, request),
@@ -317,6 +320,22 @@ pub(in crate::host) fn asset_bytes(
     };
     match read_project_asset_bytes(Path::new(&snapshot.project_path), &id) {
         Ok(bytes) => EditorHostResponse::success(Some(BASE64.encode(bytes).into())),
+        Err(EditorProjectError::AssetNotFound(_)) => missing_asset_response(&id),
+        Err(error) => EditorHostResponse::error(EditorHostErrorKind::Project, error.to_string()),
+    }
+}
+
+/// The revision of an asset's source file, read from the snapshot's project.
+pub(in crate::host) fn asset_source_revision(
+    snapshot: &EditorPanelSnapshot,
+    request: &EditorHostRequest,
+) -> EditorHostResponse {
+    let id = match string_arg(request, "id") {
+        Ok(id) => id,
+        Err(response) => return response,
+    };
+    match project_asset_source_revision(Path::new(&snapshot.project_path), &id) {
+        Ok(revision) => EditorHostResponse::success(Some(revision.to_string().into())),
         Err(EditorProjectError::AssetNotFound(_)) => missing_asset_response(&id),
         Err(error) => EditorHostResponse::error(EditorHostErrorKind::Project, error.to_string()),
     }
