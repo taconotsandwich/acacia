@@ -21,13 +21,20 @@ use tokio::net::UnixStream;
 
 pub struct ShellProxy {
     socket_path: PathBuf,
+    /// The only user whose process this proxy sends requests to.
+    user: u32,
     conn: Option<BufReader<UnixStream>>,
 }
 
 impl ShellProxy {
     pub fn new(socket_path: PathBuf) -> Self {
+        Self::for_user(socket_path, acacia_paths::runtime::current_user())
+    }
+
+    pub(crate) fn for_user(socket_path: PathBuf, user: u32) -> Self {
         Self {
             socket_path,
+            user,
             conn: None,
         }
     }
@@ -49,7 +56,10 @@ impl ShellProxy {
             let mut conn = match self.conn.take() {
                 Some(conn) => conn,
                 None => match UnixStream::connect(&self.socket_path).await {
-                    Ok(stream) => BufReader::new(stream),
+                    Ok(stream) => {
+                        self.verify_peer(&stream)?;
+                        BufReader::new(stream)
+                    }
                     Err(err) => {
                         return Err(format!(
                             "cannot connect to editor control socket {}: {err}",
@@ -79,6 +89,25 @@ impl ShellProxy {
             }
         }
         Err(last_err)
+    }
+
+    /// Refuse an endpoint another user serves before sending it anything: a
+    /// socket at the expected path is no proof that it is this user's editor.
+    fn verify_peer(&self, stream: &UnixStream) -> Result<(), String> {
+        let peer = stream.peer_cred().map_err(|err| {
+            format!(
+                "cannot identify the process serving {}: {err}",
+                self.socket_path.display()
+            )
+        })?;
+        if peer.uid() != self.user {
+            return Err(format!(
+                "editor control socket {} is served by another user (uid {}); no request was sent",
+                self.socket_path.display(),
+                peer.uid()
+            ));
+        }
+        Ok(())
     }
 
     async fn exchange(

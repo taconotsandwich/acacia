@@ -3,7 +3,7 @@
 //!
 //! It serves MCP through the Rust SDK (`rmcp`) and forwards each tool call to
 //! the live editor's control socket (opened by an editor started with
-//! `--serve <path>`). So tool calls land on the same
+//! `--serve`, or `--serve=<path>`). So tool calls land on the same
 //! `EditorSession` the window renders -- edits repaint the window, `render_frame`
 //! returns the on-screen pixels, and `play` drives the visible simulation.
 //!
@@ -14,7 +14,8 @@
 //!
 //! Usage: `acacia-editor-mcp [--socket <path>] [--http[=<addr>]]`, or the
 //! environment equivalents `ACACIA_EDITOR_MCP_SOCKET=<path>` and
-//! `ACACIA_EDITOR_MCP_HTTP=<addr>`.
+//! `ACACIA_EDITOR_MCP_HTTP=<addr>`. Without either, the socket is the one a
+//! bare `--serve` opens in the user's private runtime directory.
 
 mod http;
 mod proxy;
@@ -31,7 +32,6 @@ use rmcp::ServiceExt;
 use proxy::ShellProxy;
 use server::EditorMcpServer;
 
-const DEFAULT_SOCKET: &str = "/tmp/acacia-editor.sock";
 const SOCKET_ENV: &str = "ACACIA_EDITOR_MCP_SOCKET";
 const HTTP_ENV: &str = "ACACIA_EDITOR_MCP_HTTP";
 
@@ -138,7 +138,7 @@ fn parse_options(
     Ok(Options {
         socket: socket
             .or_else(|| socket_env.map(PathBuf::from))
-            .unwrap_or_else(|| PathBuf::from(DEFAULT_SOCKET)),
+            .unwrap_or_else(acacia_paths::runtime::editor_control_socket),
         http,
     })
 }

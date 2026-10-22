@@ -910,6 +910,7 @@ dependencies = [
  "acacia-editor",
  "acacia-editor-protocol",
  "acacia-editor-test-support",
+ "acacia-paths",
  "axum",
  "rmcp",
  "serde_json",
