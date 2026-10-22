@@ -27,6 +27,7 @@ mod depth_precision;
 mod emissive;
 mod lighting;
 mod multisampling;
+mod vfx_depth;
 mod viewports;
 use multisampling::check_same_under_4x;
 mod rendering_path;

@@ -492,8 +492,8 @@ fn apply_draw_order(
 /// Selected color/depth/sample formats for the billboard pipeline. The color
 /// format follows the configured [`VfxBillboardTarget`] (default: the swapchain
 /// graph output) via [`billboard_color_format`], so the cached pipeline matches
-/// whatever attachment the pass writes; depth + sample count come from
-/// `RenderTargetSettings` (the pass always depth-tests the shared `"depth"`).
+/// whatever attachment the pass writes. Depth format follows the settings;
+/// intermediate targets retain scene MSAA while the frame is single-sampled.
 fn target_formats(
     world: &World,
 ) -> (
@@ -512,7 +512,7 @@ fn target_formats(
     (
         billboard_color_format(world, &target),
         settings.depth_format,
-        settings.sample_count(),
+        if target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT { 1 } else { settings.sample_count() },
     )
 }
 

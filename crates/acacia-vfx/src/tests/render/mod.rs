@@ -393,7 +393,7 @@ fn feature_ids_and_slots() {
         .contains(&PipelineSlot::Color(VFX_COLOR_TARGET.to_string())));
     assert!(f
         .produces()
-        .contains(&PipelineSlot::Depth(VFX_DEPTH_TARGET.to_string())));
+        .contains(&PipelineSlot::Depth(VFX_OUTPUT_DEPTH_TARGET.to_string())));
 }
 
 #[test]
@@ -455,3 +455,23 @@ fn billboard_color_format_follows_target() {
 mod draw_order;
 mod draw_uniforms;
 mod particle_order;
+
+#[test]
+fn particle_pipelines_match_the_sample_count_of_their_color_attachment() {
+    let frame = acacia_render::FrameTargetDescriptor::game_view(64, 64);
+    let mut world = World::new();
+    for samples in [1, 4] {
+        world.insert_resource(RenderTargetSettings {
+            sample_count: samples,
+            ..Default::default()
+        });
+        world.insert_resource(VfxBillboardTarget::new(VFX_HDR_COLOR_TARGET));
+        assert_eq!(target_formats(&world).2, samples);
+        world.insert_resource(VfxBillboardTarget::default());
+        assert_eq!(
+            target_formats(&world).2,
+            frame.sample_count,
+            "presentable particle pipelines must match the frame attachment"
+        );
+    }
+}

@@ -123,6 +123,7 @@ include!("render/scratch.rs");
 include!("render/textures.rs");
 include!("render/view.rs");
 include!("render/prepare.rs");
+include!("render/output_depth.rs");
 include!("render/feature.rs");
 #[cfg(any(feature = "particles2d", feature = "particles3d"))]
 include!("render/gpu_draw.rs");

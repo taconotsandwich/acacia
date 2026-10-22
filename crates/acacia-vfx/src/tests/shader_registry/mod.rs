@@ -24,11 +24,13 @@ fn registry_entries_are_unique() {
     assert_eq!(roots.len(), SHADER_VARIANT_SETS.len(), "duplicate roots");
 }
 
-/// The kernels interpret each effect's program at runtime, so every module
-/// compiles exactly once with no defines and packed content adds nothing.
+/// Particle programs are interpreted at runtime; packed content adds no variants.
 #[test]
 fn every_module_compiles_once_without_defines() {
-    for set in SHADER_VARIANT_SETS {
+    for set in SHADER_VARIANT_SETS
+        .iter()
+        .filter(|set| set.name != OUTPUT_DEPTH.name)
+    {
         assert_eq!(
             set.define_sets,
             &[&[] as &[&str]],
@@ -48,6 +50,7 @@ fn registry_names_the_runtime_packages() {
         [
             "vfx_billboard",
             "vfx_draw_gpu",
+            "vfx_output_depth",
             "vfx_particle_collision",
             "vfx_particle_compact",
             "vfx_particle_events",

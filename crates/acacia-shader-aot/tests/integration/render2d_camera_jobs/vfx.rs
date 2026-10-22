@@ -7,11 +7,11 @@ use acacia_vfx::{
 };
 use glam::Vec4;
 
-fn particle_app(gpu: &GpuDevice, mixed: bool) -> (App, TextureHandle) {
+fn particle_app(gpu: &GpuDevice, mixed: bool, samples: u32) -> (App, TextureHandle) {
     let vfx = [("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS)];
     if mixed {
         let (app, target, camera3d) =
-            super::super::mixed_camera_jobs::bare_mixed_app_with(gpu, false, &vfx);
+            super::super::mixed_camera_jobs::composed_mixed_app(gpu, false, &vfx, true, samples);
         let mut app = app;
         app.world.register_component::<RenderLayers>("RenderLayers");
         app.world
@@ -35,7 +35,7 @@ fn particle_app(gpu: &GpuDevice, mixed: bool) -> (App, TextureHandle) {
     }
 }
 
-fn assert_particle_views(on_gpu: bool, in_texture: bool) {
+fn assert_particle_views(on_gpu: bool, in_texture: bool, samples: u32, scale: f32) {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
@@ -45,7 +45,13 @@ fn assert_particle_views(on_gpu: bool, in_texture: bool) {
         (true, [0, 1]),
         (true, [1, 0]),
     ] {
-        let (mut app, mut output) = particle_app(&gpu, mixed);
+        let (mut app, mut output) = particle_app(&gpu, mixed, samples);
+        app.world
+            .resource_mut::<acacia_render::RenderTargetSettings>()
+            .render_scale = scale;
+        app.world
+            .resource_mut::<acacia_render::RenderTargetSettings>()
+            .sample_count = samples;
         let camera_target = if in_texture {
             let window = acacia_render::FrameTargetDescriptor::new(
                 acacia_render::FrameTargetKind::Swapchain,
@@ -146,29 +152,29 @@ fn assert_particle_views(on_gpu: bool, in_texture: bool) {
             let offset = ((32 * SIZE + x) * 4) as usize;
             let got = &pixels[offset..offset + 4];
             assert!(got.iter().zip(want).all(|(got, want)| got.abs_diff(want) <= 1),
-                "mixed {mixed}, GPU particles {on_gpu}, column {x}: got {got:?}, want particles through their own camera {want:?}");
+                "mixed {mixed}, GPU particles {on_gpu}, scale {scale}, samples {samples}, column {x}: got {got:?}, want particles through their own camera {want:?}");
         }
     }
 }
 
 #[test]
 fn cpu_2d_particles_draw_through_each_camera_and_its_viewport() {
-    assert_particle_views(false, false);
+    assert_particle_views(false, false, 1, 1.0);
 }
 
 #[test]
 fn gpu_2d_particles_draw_through_each_camera_and_its_viewport() {
-    assert_particle_views(true, false);
+    assert_particle_views(true, false, 1, 1.0);
 }
 
 #[test]
 fn cpu_2d_particles_draw_into_a_texture_with_a_different_format_than_the_frame() {
-    assert_particle_views(false, true);
+    assert_particle_views(false, true, 1, 1.0);
 }
 
 #[test]
 fn gpu_2d_particles_draw_into_a_texture_with_a_different_format_than_the_frame() {
-    assert_particle_views(true, true);
+    assert_particle_views(true, true, 1, 1.0);
 }
 
 fn assert_dimension_viewports(on_gpu: bool) {
@@ -287,7 +293,7 @@ fn assert_particle_order(on_gpu: bool) {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let (mut app, output) = particle_app(&gpu, false);
+    let (mut app, output) = particle_app(&gpu, false, 1);
     app.add_resource(acacia_app::Time::new());
     app.add_plugin(VfxPlugin);
     app.add_plugin(VfxRenderPlugin);
@@ -387,4 +393,129 @@ fn cpu_2d_particles_sort_for_each_camera_without_advancing_twice() {
 #[test]
 fn gpu_2d_particles_sort_for_each_camera_without_advancing_twice() {
     assert_particle_order(true);
+}
+
+fn assert_scaled_particle_views(on_gpu: bool) {
+    for samples in [1, 4] {
+        for scale in [0.5, 1.5] {
+            assert_particle_views(on_gpu, false, samples, scale);
+        }
+    }
+}
+
+#[test]
+fn cpu_2d_particles_match_each_outputs_scale_and_sample_count() {
+    assert_scaled_particle_views(false);
+}
+
+#[test]
+fn gpu_2d_particles_match_each_outputs_scale_and_sample_count() {
+    assert_scaled_particle_views(true);
+}
+
+fn assert_first_loading_camera_particles(on_gpu: bool) {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for samples in [1, 4] {
+        for scale in [0.5, 1.5] {
+            let (mut app, output) = particle_app(&gpu, false, samples);
+            let settings = app.world.resource_mut::<RenderTargetSettings>();
+            settings.render_scale = scale;
+            settings.sample_count = samples;
+            let textures = app.world.resource::<TextureStore>();
+            gpu.write_texture(
+                acacia_gpu::api::TexelCopyTextureInfo {
+                    texture: textures.texture(output).unwrap(),
+                    mip_level: 0,
+                    origin: Default::default(),
+                    aspect: acacia_gpu::api::TextureAspect::All,
+                },
+                &[0, 0, 255, 255].repeat((SIZE * SIZE) as usize),
+                acacia_gpu::api::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(SIZE * 4),
+                    rows_per_image: Some(SIZE),
+                },
+                acacia_gpu::api::Extent3d {
+                    width: SIZE,
+                    height: SIZE,
+                    depth_or_array_layers: 1,
+                },
+            )
+            .unwrap();
+            drop(textures);
+            app.add_resource(acacia_app::Time::new());
+            app.add_plugin(VfxPlugin);
+            app.add_plugin(VfxRenderPlugin);
+            spawn_camera(
+                &mut app,
+                camera(
+                    0,
+                    [0.25, 0.0, 0.5, 1.0],
+                    CameraClearMode::DontClear,
+                    [0.0; 4],
+                ),
+                Vec2::ZERO,
+            );
+            let mut effect = ParticleEffect::default();
+            effect.lifecycle.max_particles = 4;
+            effect.emission.rate_over_time = ParticleValue::constant(0.0);
+            effect.initial.lifetime = ParticleValue::constant(10.0);
+            effect.initial.speed = ParticleValue::constant(0.0);
+            effect.initial.size = ParticleValue::constant(8.0);
+            effect.initial.color = ParticleColor::constant(Vec4::new(1.0, 0.0, 0.0, 1.0));
+            let id = AssetId::new();
+            let bytes =
+                acacia_binary::binary_value::encode(&acacia_binary::to_value(&effect).unwrap());
+            let handle = app
+                .world
+                .resource_mut::<AssetServer>()
+                .load_from_bytes::<ParticleEffect>(id, &bytes);
+            assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);
+            let emitter = app.world.spawn();
+            if on_gpu {
+                let mut system = GpuParticleSystem2D::from_ref(AssetRef::new(id));
+                system.emit(1);
+                app.world.add_component(emitter, system);
+            } else {
+                let mut system = CpuParticleSystem2D::from_ref(AssetRef::new(id));
+                system.emit(1);
+                app.world.add_component(emitter, system);
+            }
+            app.world
+                .add_component(emitter, GlobalTransform2D::default());
+            app.world
+                .resource_mut::<acacia_app::Time>()
+                .advance_seconds_before_schedule(1.0 / 60.0);
+            app.run_frame(FrameExecution::UpdateAndRender);
+            let textures = app.world.resource::<TextureStore>();
+            let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
+                &gpu,
+                textures.texture(output).unwrap(),
+                SIZE,
+                SIZE,
+            ));
+            for (x, want) in [
+                (32, [255, 0, 0, 255]),
+                (4, [0, 0, 255, 255]),
+                (60, [0, 0, 255, 255]),
+            ] {
+                let offset = ((32 * SIZE + x) * 4) as usize;
+                let got = &pixels[offset..offset + 4];
+                assert!(got.iter().zip(want).all(|(got, want)| got.abs_diff(want) <= 1),
+                    "GPU particles {on_gpu}, scale {scale}, samples {samples}, column {x}: got {got:?}, want particles in the first loading camera over the preserved frame {want:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn cpu_particles_draw_when_the_first_camera_loads_colour_without_scene_depth() {
+    assert_first_loading_camera_particles(false);
+}
+
+#[test]
+fn gpu_particles_draw_when_the_first_camera_loads_colour_without_scene_depth() {
+    assert_first_loading_camera_particles(true);
 }

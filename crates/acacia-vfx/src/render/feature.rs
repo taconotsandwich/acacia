@@ -47,6 +47,11 @@ impl VfxBillboardFeature {
         }
     }
 
+    fn depth_target(&self) -> &'static str {
+        if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT { VFX_OUTPUT_DEPTH_TARGET }
+        else { VFX_DEPTH_TARGET }
+    }
+
     /// The graph color target this feature writes.
     pub fn target(&self) -> &str {
         &self.target
@@ -73,14 +78,15 @@ impl RenderFeature for VfxBillboardFeature {
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![
             PipelineSlot::Color(self.target.to_string()),
-            PipelineSlot::Depth(VFX_DEPTH_TARGET.to_string()),
+            PipelineSlot::Depth(self.depth_target().into()),
         ]
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         // Color format follows the configured target so the pass attachment
         // matches the cached pipeline the lazy-init built (keyed off the same
-        // target via `VfxBillboardTarget`). Depth always tracks settings.
+        // target via `VfxBillboardTarget`). Frame output uses matching native
+        // depth, while an intermediate target keeps its scene depth and MSAA.
         let color_format = billboard_color_format(world, &self.target);
         let depth_format = world
             .get_resource::<RenderTargetSettings>()
@@ -97,6 +103,12 @@ impl RenderFeature for VfxBillboardFeature {
                 })
             });
         let clips_output = self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
+        let depth_target = self.depth_target();
+        if clips_output {
+            if let Some(extent) = output_extent {
+                add_vfx_output_depth(graph, depth_format, extent);
+            }
+        }
         let native = graph.native_output_rect();
         #[cfg(feature = "particles2d")]
         let output_rect = {
@@ -122,12 +134,12 @@ impl RenderFeature for VfxBillboardFeature {
             // Depth-test (read) when an earlier pass already produced depth;
             // otherwise create it so the pass has a depth attachment that
             // matches the pipeline's depth-stencil state.
-            if b.has_resource(VFX_DEPTH_TARGET) {
-                b.read_depth(VFX_DEPTH_TARGET);
+            if b.has_resource(depth_target) {
+                b.read_depth(depth_target);
             } else if let Some(extent) = output_extent {
-                b.write_depth_region(VFX_DEPTH_TARGET, depth_format, extent);
+                b.write_depth_region(depth_target, depth_format, extent);
             } else {
-                b.write_depth(VFX_DEPTH_TARGET, depth_format);
+                b.write_depth(depth_target, depth_format);
             }
 
             b.set_execute_with_world(move |ctx, world, res| {
@@ -283,6 +295,7 @@ pub(crate) fn register_vfx_render_systems(app: &mut App) {
 }
 
 fn prepare_vfx_output(world: &mut World) {
+    prepare_vfx_output_depth_gpu(world);
     prepare_vfx_render_resources_system(world);
     prepare_vfx_particle_textures_system(world);
     prepare_vfx_view_uniform_system(world);
