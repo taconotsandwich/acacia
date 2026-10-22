@@ -60,7 +60,7 @@ namespace Acacia.SourceGenerator
             });
         }
 
-        private static InputActionMapInfo? ParseInputActionMap(string path, string toml)
+        internal static InputActionMapInfo? ParseInputActionMap(string path, string toml)
         {
             string? typeName = null;
             foreach (string line in toml.Split('\n'))
@@ -395,7 +395,7 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine("        }");
                 if (fixedStep)
                 {
-                    EmitFixedStepFrame(sb, mapName, kvp.Value);
+                    EmitFixedStepFrame(sb, asset, mapName, kvp.Value);
                 }
             }
 

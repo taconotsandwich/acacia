@@ -67,7 +67,7 @@ namespace Acacia.SourceGenerator
         private static readonly DiagnosticDescriptor UnsupportedRpcParamRule = new DiagnosticDescriptor(
             id: "ACACIA104",
             title: "Unsupported [ServerRpc] / [ClientRpc] parameter type",
-            messageFormat: "Parameter '{0}' on RPC '{1}.{2}' has type '{3}' which is not supported by the postcard-compatible source generator. Use a primitive (u8..u64, i8..i64, f32, f64, bool, string), an enum, an array/List of a supported primitive type, an Option<T>, or a System.Numerics math type (Vector2/3/4, Quaternion).",
+            messageFormat: "Parameter '{0}' on RPC '{1}.{2}' has type '{3}' which is not supported by the postcard-compatible source generator. Use a primitive (u8..u64, i8..i64, f32, f64, bool, string), an enum, an array/List of a supported primitive type, an Option<T>, a System.Numerics math type (Vector2/3/4, Quaternion), or a FixedStep frame generated from this project's input assets.",
             category: "Acacia.Networking",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
@@ -116,8 +116,13 @@ namespace Acacia.SourceGenerator
             IncrementalValueProvider<(ImmutableArray<NetMessageInfo?>, ImmutableArray<NetworkScriptInfo?>)> combined =
                 messageProvider.Collect().Combine(scriptProvider.Collect());
 
-            context.RegisterSourceOutput(combined, static (spc, items) =>
+            // The input frames, and the compilation to bind frame parameters in.
+            IncrementalValueProvider<(List<InputFrameType> Left, Compilation Right)> frames =
+                InputFrameTypes(context).Combine(context.CompilationProvider);
+
+            context.RegisterSourceOutput(combined.Combine(frames), static (spc, input) =>
             {
+                var items = input.Left;
                 List<NetMessageInfo> messages = new List<NetMessageInfo>();
                 foreach (NetMessageInfo? item in items.Item1)
                 {
@@ -128,6 +133,7 @@ namespace Acacia.SourceGenerator
                 {
                     if (item != null) scripts.Add(item);
                 }
+                scripts = ResolveInputFrames(scripts, input.Right.Left, input.Right.Right);
 
                 // Report any per-message field violations.
                 foreach (NetMessageInfo message in messages)

@@ -80,6 +80,8 @@ internal static class Consumer
     [InlineData("Tick", "Button", "generated FixedStep member")]
     [InlineData("FixedStep", "Button", "generated FixedStep member")]
     [InlineData("GameplayFrame", "Button", "generated FixedStep member")]
+    [InlineData("WriteRpc", "Button", "generated FixedStep member")]
+    [InlineData("ReadRpc", "Button", "generated FixedStep member")]
     [InlineData("tick", "Button", "constructor parameter 'tick'")]
     [InlineData("jump", "Button", "constructor parameter 'jump'")]
     public void MapThatCannotFormAFrameHasNoFixedStepEventAndSaysWhy(string action, string type, string reason)

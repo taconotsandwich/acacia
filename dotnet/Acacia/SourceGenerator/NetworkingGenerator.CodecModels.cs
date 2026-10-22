@@ -27,8 +27,10 @@
 // derive when its module_path!() matches.
 
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Acacia.SourceGenerator
 {
@@ -112,6 +114,8 @@ namespace Acacia.SourceGenerator
                     return $"{{ float __x = {reader}.ReadF32(); float __y = {reader}.ReadF32(); float __z = {reader}.ReadF32(); float __w = {reader}.ReadF32(); {lhs} = new global::System.Numerics.Vector4(__x, __y, __z, __w); }}";
                 case NetFieldKind.Quaternion:
                     return $"{{ float __x = {reader}.ReadF32(); float __y = {reader}.ReadF32(); float __z = {reader}.ReadF32(); float __w = {reader}.ReadF32(); {lhs} = new global::System.Numerics.Quaternion(__x, __y, __z, __w); }}";
+                case NetFieldKind.InputFrame:
+                    return $"{lhs} = {field.CodeType}.ReadRpc(ref {reader});";
                 default:
                     return "/* unsupported field kind: " + field.Kind + " */";
             }
@@ -175,6 +179,9 @@ namespace Acacia.SourceGenerator
             // Wire layout matches the Rust side's postcard sequential
             // f32 encoding for `glam::Vec2/3/4 / Quat`.
             Vector2, Vector3, Vector4, Quaternion,
+            // A FixedStep frame the input generator emits, which writes and
+            // reads itself (NetworkingGenerator.InputFrames.cs).
+            InputFrame,
         }
 
         private enum NetworkSide
@@ -198,6 +205,8 @@ namespace Acacia.SourceGenerator
             public string? ElementCodeType { get; }
             public string CodeType { get; }
             public string? EnumUnderlying { get; }
+            /// <summary>An input frame's layout hash, which joins the RPC signature.</summary>
+            public ulong LayoutHash { get; set; }
 
             public NetFieldInfo(
                 string name,
@@ -302,6 +311,27 @@ namespace Acacia.SourceGenerator
                 SideAttributeViolations = sideAttributeViolations;
                 RpcParamViolations = rpcParamViolations;
             }
+
+            public NetworkScriptInfo WithRpcMethods(List<RpcMethodInfo> rpcMethods, List<RpcParamViolation> rpcParamViolations)
+            {
+                return new NetworkScriptInfo(
+                    FullyQualifiedName,
+                    CodeQualifiedName,
+                    ScriptTypeId,
+                    InheritsAcaciaScript,
+                    SideRestriction,
+                    rpcMethods,
+                    SideMethods,
+                    RpcReturnViolations,
+                    SideAttributeViolations,
+                    rpcParamViolations)
+                {
+                    Namespace = Namespace,
+                    ClassName = ClassName,
+                    RpcDeclarationViolations = RpcDeclarationViolations,
+                    NetworkTypeId = NetworkTypeId,
+                };
+            }
         }
 
         private sealed class RpcMethodInfo
@@ -312,7 +342,9 @@ namespace Acacia.SourceGenerator
             public List<RpcParameterInfo> Parameters { get; }
             public string Path { get; }
             public ulong DispatchId { get; }
-            public ulong Signature { get; set; }
+            /// <summary>The hash of the parameters' wire types; valid once every parameter is classified.</summary>
+            public ulong Signature => XxHash3.HashUtf8("acacia.rpc:" +
+                string.Join(",", Parameters.Select(p => RpcWireType(p.Classification!))));
             public bool RequireOwner { get; set; }
             public bool Predict { get; set; }
             public bool HasContext { get; set; }
@@ -332,6 +364,16 @@ namespace Acacia.SourceGenerator
                 Path = path;
                 DispatchId = dispatchId;
             }
+
+            public RpcMethodInfo WithParameters(List<RpcParameterInfo> parameters)
+            {
+                return new RpcMethodInfo(MethodName, Direction, RpcTargetExpression, parameters, Path, DispatchId)
+                {
+                    RequireOwner = RequireOwner,
+                    Predict = Predict,
+                    HasContext = HasContext,
+                };
+            }
         }
 
         private sealed class RpcDeclarationViolation
@@ -349,13 +391,23 @@ namespace Acacia.SourceGenerator
         {
             public string Name { get; }
             public string CodeType { get; }
-            public NetFieldInfo Classification { get; }
+            /// <summary>
+            /// How the parameter goes on the wire, or null while it has a type
+            /// no codec knows, which may be an input frame this compilation
+            /// does not have yet.
+            /// </summary>
+            public NetFieldInfo? Classification { get; }
+            /// <summary>The parameter's type as written, bound again for input frames.</summary>
+            public TypeSyntax? TypeSyntax { get; }
+            public Location Location { get; }
 
-            public RpcParameterInfo(string name, string codeType, NetFieldInfo classification)
+            public RpcParameterInfo(string name, string codeType, NetFieldInfo? classification, TypeSyntax? typeSyntax, Location location)
             {
                 Name = name;
                 CodeType = codeType;
                 Classification = classification;
+                TypeSyntax = typeSyntax;
+                Location = location;
             }
         }
 

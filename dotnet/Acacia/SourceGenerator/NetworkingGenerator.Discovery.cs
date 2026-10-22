@@ -123,8 +123,6 @@ namespace Acacia.SourceGenerator
             List<RpcMethodInfo> rpcMethods = new List<RpcMethodInfo>();
             List<SideMethodInfo> sideMethods = new List<SideMethodInfo>();
             List<RpcMethodViolation> rpcReturnViolations = new List<RpcMethodViolation>();
-            // W8.5 A3: ACACIA104 — unsupported RPC parameter type.
-            List<RpcParamViolation> rpcParamViolations = new List<RpcParamViolation>();
             foreach (ISymbol member in symbol.GetMembers())
             {
                 if (member is not IMethodSymbol method) continue;
@@ -201,14 +199,12 @@ namespace Acacia.SourceGenerator
                         continue;
                     }
 
-                    // Build parameter list + per-parameter encode strategy.
-                    // W8.5 A3: previously an unsupported parameter type caused
-                    // the RPC to be silently dropped from the table -- so the
-                    // dispatcher never fired and the developer found out at
-                    // runtime via "RPC just doesn't run". We now collect each
-                    // unsupported parameter and emit ACACIA104 below.
+                    // Build parameter list + per-parameter encode strategy. A
+                    // parameter no codec knows stays unclassified: it may be a
+                    // generated input frame, which this compilation does not
+                    // have yet. ResolveInputFrames binds it once the frames are
+                    // known, and reports ACACIA104 for each that is not one.
                     List<RpcParameterInfo> parameters = new List<RpcParameterInfo>();
-                    bool allOk = true;
                     bool hasContext = false;
                     foreach (IParameterSymbol p in method.Parameters)
                     {
@@ -217,21 +213,13 @@ namespace Acacia.SourceGenerator
                             hasContext = true;
                             continue;
                         }
-                        NetFieldInfo? cls = ClassifyNetField(p.Name, p.Type, null);
-                        if (cls == null)
-                        {
-                            allOk = false;
-                            Location ploc = p.Locations.Length > 0
-                                ? p.Locations[0]
-                                : (method.Locations.Length > 0 ? method.Locations[0] : decl.Identifier.GetLocation());
-                            rpcParamViolations.Add(new RpcParamViolation(
-                                p.Name, method.Name, DisplayType(p.Type), ploc));
-                            // Continue collecting all bad params so the user sees them all.
-                            continue;
-                        }
-                        parameters.Add(new RpcParameterInfo(p.Name, DisplayType(p.Type), cls));
+                        Location ploc = p.Locations.Length > 0
+                            ? p.Locations[0]
+                            : (method.Locations.Length > 0 ? method.Locations[0] : decl.Identifier.GetLocation());
+                        TypeSyntax? typeSyntax = (p.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() as ParameterSyntax)?.Type;
+                        parameters.Add(new RpcParameterInfo(
+                            p.Name, DisplayType(p.Type), ClassifyNetField(p.Name, p.Type, null), typeSyntax, ploc));
                     }
-                    if (!allOk) continue;
 
                     // Path-hash the dispatch id: "{Namespace}::{Class}::{Method}".
                     string ns = symbol.ContainingNamespace.IsGlobalNamespace
@@ -254,8 +242,6 @@ namespace Acacia.SourceGenerator
                         RequireOwner = isServerRpc && requireOwner,
                         Predict = predict,
                         HasContext = hasContext,
-                        Signature = XxHash3.HashUtf8("acacia.rpc:" +
-                            string.Join(",", parameters.Select(p => RpcWireType(p.Classification)))),
                     });
                 }
                 else if (isServer || isClient)
@@ -284,7 +270,6 @@ namespace Acacia.SourceGenerator
                 && sideMethods.Count == 0
                 && !isServerOnly && !isClientOnly
                 && sideViolations.Count == 0
-                && rpcParamViolations.Count == 0
                 && rpcReturnViolations.Count == 0
                 && declarationViolations.Count == 0)
             {
@@ -311,7 +296,7 @@ namespace Acacia.SourceGenerator
                 sideMethods,
                 rpcReturnViolations,
                 sideViolations,
-                rpcParamViolations)
+                new List<RpcParamViolation>())
             {
                 NetworkTypeId = networkContract == null ? null : XxHash64.Hash(Encoding.UTF8.GetBytes(networkContract)),
                 Namespace = symbol.ContainingNamespace.IsGlobalNamespace ? string.Empty : symbol.ContainingNamespace.ToDisplayString(),

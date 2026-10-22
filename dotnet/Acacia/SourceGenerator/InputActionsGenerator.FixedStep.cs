@@ -1,7 +1,8 @@
 // The per-map FixedStep event: a frame struct per map, holding the fixed
 // step's tick and every action over the step, its handler delegate, and the
-// event on the map's actions struct. Frames are blittable, so they can be
-// RPC parameters; a map whose actions cannot all live in one gets no event.
+// event on the map's actions struct. A frame is blittable and writes itself
+// as an RPC argument (.FrameCodec.cs); a map whose actions cannot all live in
+// one gets no event.
 
 using System.Collections.Generic;
 using System.Linq;
@@ -38,10 +39,10 @@ namespace Acacia.SourceGenerator
             // The generated members an action's property or frame member would collide with.
             var reserved = new HashSet<string>(System.StringComparer.Ordinal)
             {
-                "Tick", "FixedStep", "_fixedStepInvoker", mapName + "Frame",
+                "Tick", "FixedStep", "_fixedStepInvoker", mapName + "Frame", "WriteRpc", "ReadRpc",
             };
             var parameters = new HashSet<string>(System.StringComparer.Ordinal) { "tick" };
-            foreach (InputActionInfo action in actions.OrderBy(a => a.Name, System.StringComparer.Ordinal))
+            foreach (InputActionInfo action in FrameOrder(actions))
             {
                 if (reserved.Contains(SanitizeIdentifier(action.Name)))
                 {
@@ -82,15 +83,21 @@ namespace Acacia.SourceGenerator
             return null;
         }
 
+        /// <summary>The order of a frame's members, of its constructor's parameters and of its wire layout: by name.</summary>
+        private static List<InputActionInfo> FrameOrder(List<InputActionInfo> actions)
+        {
+            return actions.OrderBy(a => a.Name, System.StringComparer.Ordinal).ToList();
+        }
+
         private static string FrameMemberType(InputActionInfo action)
         {
             return action.ValueType == "Button" ? "InputButtonState" : ValueTypeToManagedType(action.ValueType);
         }
 
         /// <summary>The frame struct and its handler delegate, nested in the controls struct.</summary>
-        private static void EmitFixedStepFrame(StringBuilder sb, string mapName, List<InputActionInfo> actions)
+        private static void EmitFixedStepFrame(StringBuilder sb, InputActionMapInfo asset, string mapName, List<InputActionInfo> actions)
         {
-            List<InputActionInfo> ordered = actions.OrderBy(a => a.Name, System.StringComparer.Ordinal).ToList();
+            List<InputActionInfo> ordered = FrameOrder(actions);
             string frame = mapName + "Frame";
             sb.AppendLine();
             sb.AppendLine($"        /// <summary>Handles one fixed step of the {XmlEscape(mapName)} map.</summary>");
@@ -117,6 +124,7 @@ namespace Acacia.SourceGenerator
             {
                 sb.AppendLine($"            public {FrameMemberType(action)} {SanitizeIdentifier(action.Name)} {{ get; }}");
             }
+            EmitFrameCodec(sb, asset, frame, ordered);
             sb.AppendLine("        }");
         }
 
@@ -130,8 +138,7 @@ namespace Acacia.SourceGenerator
             List<InputActionInfo> actions)
         {
             string frame = mapName + "Frame";
-            IEnumerable<string> reads = actions
-                .OrderBy(a => a.Name, System.StringComparer.Ordinal)
+            IEnumerable<string> reads = FrameOrder(actions)
                 .Select(action =>
                 {
                     string actionKey = action.Key ?? mapKey + "/" + action.Name;

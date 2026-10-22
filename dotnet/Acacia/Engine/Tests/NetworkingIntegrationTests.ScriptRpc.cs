@@ -27,7 +27,7 @@ public sealed partial class RpcGameplayFixture : AcaciaScript
 
 public sealed partial class NetworkingIntegrationTests
 {
-    private static byte[] RpcArguments(byte[] payload)
+    internal static byte[] RpcArguments(byte[] payload)
     {
         byte[] bytes = new byte[40 + payload.Length];
         BinaryPrimitives.WriteUInt64LittleEndian(bytes, ulong.MaxValue);
