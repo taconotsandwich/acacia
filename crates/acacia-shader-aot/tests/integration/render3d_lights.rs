@@ -64,7 +64,7 @@ fn shadow_cascades_are_fitted_and_uploaded_for_each_camera_output() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let mut app = lit_app(&gpu);
+    let mut app = lit_app(&gpu, true);
     let mut cameras = Vec::new();
     app.world
         .query_each::<(acacia_core::Entity, &Camera3D), acacia_ecs::Active, ()>(|(entity, _)| {

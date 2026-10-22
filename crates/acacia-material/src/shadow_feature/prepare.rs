@@ -37,7 +37,10 @@ pub fn prepare_shadows(
     let has_camera = cameras
         .iter()
         .any(|(entity, _, _)| ExclusiveCamera3D::admits(exclusive.as_deref(), entity));
-    let csm_light = directional_lights.iter().next();
+    let csm_light = directional_lights
+        .iter()
+        .take(MAX_LIGHTS_3D)
+        .find(|(_, light, _)| light.casts_shadows);
     let atlas_size = config.atlas_size.max(1);
 
     let cascade_count = if has_camera && csm_light.is_some() {
