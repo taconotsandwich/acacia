@@ -341,6 +341,12 @@ isolation-audio-wasm-lint:
 isolation-editor-host-cli-lint:
     cargo clippy --no-deps -p acacia-editor-host --all-targets --no-default-features --features editor-package-acacia-editor -- -D warnings
 
+# editor host lint with the features the editor UI's scripts and their tests give it
+[group("feature-isolation"), group("unix-desktop")]
+[metadata("id=isolation.editor-host-ui-lint", "timeout=600", "host=unix-desktop")]
+isolation-editor-host-ui-lint:
+    cargo clippy --no-deps -p acacia-editor-host --all-targets --no-default-features --features editor-package-acacia-editor,editor-package-acacia-ui,editor-package-acacia-timeline,editor-package-acacia-animation2d,editor-package-acacia-graph,editor-package-acacia-rendering,test-support -- -D warnings
+
 # scripting core default-feature lint
 [group("feature-isolation"), group("general")]
 [metadata("id=isolation.scripting-core-default-lint", "timeout=600")]

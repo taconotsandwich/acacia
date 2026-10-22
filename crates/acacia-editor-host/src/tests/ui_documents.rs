@@ -1,7 +1,9 @@
 //! The one way a test gets a UI document: authored markup, compiled the way an
 //! import compiles it, projected the way a mount projects it.
 
-/// The bytes an import writes for `markup`.
+/// The bytes an import writes for `markup`, which only the viewport's
+/// tests load.
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 pub(crate) fn compiled_bytes(markup: &str) -> Vec<u8> {
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[])
         .expect("the engine's own authoring surface merges");

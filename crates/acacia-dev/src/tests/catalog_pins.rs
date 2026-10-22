@@ -43,6 +43,7 @@ fn catalog_pins_the_formatter_linter_and_source_inventory_gates() {
             "isolation.audio-ffi-lint",
             "isolation.audio-wasm-lint",
             "isolation.editor-host-cli-lint",
+            "isolation.editor-host-ui-lint",
             "isolation.editor-runtime-editor-only-lint",
             "isolation.scripting-core-default-lint",
             "isolation.loader-no-default-lint",
