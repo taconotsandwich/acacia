@@ -291,7 +291,7 @@ fn timeline_remove_clip_and_track() {
 fn timeline_add_and_remove_marker() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_empty_timeline();
     let (_op, marker_id) =
-        timeline_add_marker(&service, &mut state, &asset_id, "Beat", 3.0).unwrap();
+        timeline_add_marker(&service, &mut state, &asset_id, "Signal", 3.0).unwrap();
 
     let text = std::fs::read_to_string(&source_file).unwrap();
     let table = toml::from_str::<acacia_binary::Table>(&text).unwrap();
@@ -300,15 +300,22 @@ fn timeline_add_and_remove_marker() {
         .and_then(acacia_binary::Value::as_array)
         .unwrap();
     assert_eq!(markers.len(), 1);
+    let marker = markers[0].as_table().unwrap();
+    // The runtime `TimelineTomlLoader` rejects any marker key outside
+    // id/type/time/binding/payload and requires `type`.
+    let keys: Vec<&str> = marker.keys().map(String::as_str).collect();
+    assert_eq!(keys, ["id", "time", "type"]);
     assert_eq!(
-        markers[0].get("id").and_then(acacia_binary::Value::as_str),
+        marker.get("id").and_then(acacia_binary::Value::as_str),
         Some(marker_id.as_str())
     );
     assert_eq!(
-        markers[0]
-            .get("name")
-            .and_then(acacia_binary::Value::as_str),
-        Some("Beat")
+        marker.get("type").and_then(acacia_binary::Value::as_str),
+        Some("Signal")
+    );
+    assert_eq!(
+        marker.get("time").and_then(acacia_binary::Value::as_float),
+        Some(3.0)
     );
 
     timeline_remove_marker(&service, &mut state, &asset_id, &marker_id).unwrap();
@@ -323,6 +330,22 @@ fn timeline_add_and_remove_marker() {
         markers.is_none_or(|markers| markers.is_empty()),
         "no markers remain"
     );
+}
+
+#[cfg(feature = "editor-package-acacia-timeline")]
+#[test]
+fn timeline_add_marker_rejects_empty_type() {
+    // The runtime loader requires a marker `type`; an empty one would make the
+    // whole asset unloadable.
+    let (_temp, mut state, service, asset_id, source_file) = project_with_empty_timeline();
+    let before = std::fs::read(&source_file).unwrap();
+
+    let result = timeline_add_marker(&service, &mut state, &asset_id, " ", 1.0);
+    assert!(
+        matches!(result, Err(EditorProjectError::InvalidTimelineEdit(_))),
+        "an empty marker type must be rejected, got {result:?}"
+    );
+    assert_eq!(std::fs::read(&source_file).unwrap(), before);
 }
 
 #[cfg(feature = "editor-package-acacia-timeline")]
