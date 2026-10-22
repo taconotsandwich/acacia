@@ -1,4 +1,6 @@
 use super::*;
+use std::path::PathBuf;
+
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use serde_json::json;
@@ -7,7 +9,11 @@ async fn initialize_status(bind: &str, host: &str, origin: Option<&str>) -> Stat
     let config = config(bind.parse().unwrap());
     let cancellation = config.cancellation_token.clone();
     let service = StreamableHttpService::new(
-        || Ok(EditorMcpServer::new(ShellProxy::new("/unused.sock".into()))),
+        || {
+            Ok(EditorMcpServer::new(ShellProxy::new(PathBuf::from(
+                "/unused.sock",
+            ))))
+        },
         Arc::new(LocalSessionManager::default()),
         config,
     );

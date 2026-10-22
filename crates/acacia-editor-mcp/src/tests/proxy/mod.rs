@@ -184,3 +184,78 @@ async fn a_socket_another_user_serves_gets_no_request() {
         "the endpoint must not receive a single request byte"
     );
 }
+
+/// A Session reply naming the project an editor has open.
+fn session_line(project: &str) -> String {
+    let mut line = json!({
+        "value": { "projectPath": project },
+        "error": Value::Null,
+        "message": "",
+        "refreshHints": []
+    })
+    .to_string();
+    line.push('\n');
+    line
+}
+
+fn only_editor_in(dir: &tempfile::TempDir) -> ShellProxy {
+    ShellProxy::new(EditorTarget::OnlyEditorIn(dir.path().to_path_buf()))
+}
+
+#[tokio::test]
+async fn the_one_serving_editor_is_found_past_a_socket_left_behind() {
+    let dir = tempfile::tempdir().unwrap();
+    drop(UnixListener::bind(dir.path().join("editor-0000000000000000.sock")).unwrap());
+    let listener = UnixListener::bind(dir.path().join("editor-1111111111111111.sock")).unwrap();
+    let shell = tokio::spawn(serve(listener, vec![Some(success_line("the only editor"))]));
+
+    let response = only_editor_in(&dir)
+        .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
+        .await
+        .expect("the serving editor answers");
+
+    assert_eq!(response.message, "the only editor");
+    shell.await.unwrap();
+}
+
+#[tokio::test]
+async fn with_no_editor_serving_the_call_says_how_to_start_one() {
+    let dir = tempfile::tempdir().unwrap();
+
+    let error = only_editor_in(&dir)
+        .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
+        .await
+        .unwrap_err();
+
+    assert!(error.contains("no editor is serving"), "{error}");
+    assert!(error.contains("--serve"), "{error}");
+}
+
+#[tokio::test]
+async fn several_serving_editors_are_named_instead_of_guessed() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut editors = Vec::new();
+    for (name, project) in [
+        ("editor-aaaaaaaaaaaaaaaa.sock", "/projects/first"),
+        ("editor-bbbbbbbbbbbbbbbb.sock", "/projects/second"),
+    ] {
+        let listener = UnixListener::bind(dir.path().join(name)).unwrap();
+        editors.push(tokio::spawn(serve(
+            listener,
+            vec![Some(session_line(project))],
+        )));
+    }
+
+    let error = only_editor_in(&dir)
+        .request(&EditorHostRequest::new(api::WORLD_WORLD_NODES_CREATE_NODE))
+        .await
+        .unwrap_err();
+
+    assert!(error.starts_with("2 editors are serving"), "{error}");
+    for expected in ["/projects/first", "/projects/second", "--project"] {
+        assert!(error.contains(expected), "{error}");
+    }
+    for editor in editors {
+        editor.await.unwrap();
+    }
+}

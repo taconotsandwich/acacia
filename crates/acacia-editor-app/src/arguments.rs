@@ -12,8 +12,8 @@ pub struct EditorArguments {
 /// Where `--serve` asked the live control endpoint to listen.
 #[derive(Debug, PartialEq, Eq)]
 pub enum ControlSocket {
-    /// Bare `--serve`: the editor socket in the user's private runtime
-    /// directory, where a driver looks for it by default.
+    /// Bare `--serve`: the socket named after the project the editor started
+    /// on, in the user's private runtime directory, where a driver finds it.
     Default,
     /// `--serve=<path>`.
     At(PathBuf),

@@ -11,14 +11,19 @@
 //! The socket is a `tokio::net::UnixStream`, so a call in flight parks the task
 //! instead of a thread: the MCP service loop keeps answering pings and
 //! notifications while the editor works on a `render_frame`.
+//!
+//! Without a socket of its own to use, the proxy looks for the editor every
+//! time it needs a new connection, so it finds an editor started after it and
+//! follows one that restarts.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
 
 use acacia_editor_protocol::{
     decode_response, encode_request,
-    routes::{route_spec, RouteKind},
-    EditorHostRequest, EditorHostResponse,
+    routes::{api, route_spec, RouteKind},
+    EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
@@ -27,21 +32,40 @@ use tokio::net::UnixStream;
 /// get a connection; the extra ones close when their call ends.
 const MAX_IDLE_CONNECTIONS: usize = 8;
 
+/// How long an editor found alongside others gets to say which project it has
+/// open, for the error that lists them.
+const PROJECT_QUERY_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// Which editor tool calls go to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EditorTarget {
+    /// The editor serving the control socket at this path.
+    Socket(PathBuf),
+    /// The one editor serving a control socket in this runtime directory.
+    OnlyEditorIn(PathBuf),
+}
+
+impl From<PathBuf> for EditorTarget {
+    fn from(socket: PathBuf) -> Self {
+        Self::Socket(socket)
+    }
+}
+
 pub struct ShellProxy {
-    socket_path: PathBuf,
+    target: EditorTarget,
     /// The only user whose process this proxy sends requests to.
     user: u32,
     idle: Mutex<Vec<BufReader<UnixStream>>>,
 }
 
 impl ShellProxy {
-    pub fn new(socket_path: PathBuf) -> Self {
-        Self::for_user(socket_path, acacia_paths::runtime::current_user())
+    pub fn new(target: impl Into<EditorTarget>) -> Self {
+        Self::for_user(target, acacia_paths::runtime::current_user())
     }
 
-    pub(crate) fn for_user(socket_path: PathBuf, user: u32) -> Self {
+    pub(crate) fn for_user(target: impl Into<EditorTarget>, user: u32) -> Self {
         Self {
-            socket_path,
+            target: target.into(),
             user,
             idle: Mutex::new(Vec::new()),
         }
@@ -91,16 +115,63 @@ impl ShellProxy {
     }
 
     async fn connect(&self) -> Result<BufReader<UnixStream>, String> {
-        let stream = UnixStream::connect(&self.socket_path)
-            .await
-            .map_err(|err| {
-                format!(
-                    "cannot connect to editor control socket {}: {err}",
-                    self.socket_path.display()
-                )
-            })?;
-        self.verify_peer(&stream)?;
+        match &self.target {
+            EditorTarget::Socket(socket) => self.connect_to(socket).await,
+            EditorTarget::OnlyEditorIn(dir) => self.connect_to_only_editor(dir).await,
+        }
+    }
+
+    async fn connect_to(&self, socket: &Path) -> Result<BufReader<UnixStream>, String> {
+        let stream = UnixStream::connect(socket).await.map_err(|err| {
+            format!(
+                "cannot connect to editor control socket {}: {err}",
+                socket.display()
+            )
+        })?;
+        self.verify_peer(socket, &stream)?;
         Ok(BufReader::new(stream))
+    }
+
+    /// Connect to the one editor serving a control socket in `dir`. A socket
+    /// nobody serves -- one an editor left behind when it exited -- is passed
+    /// over. With several editors serving, none is picked: the error names the
+    /// project each one has open.
+    async fn connect_to_only_editor(&self, dir: &Path) -> Result<BufReader<UnixStream>, String> {
+        let sockets = acacia_paths::runtime::editor_control_sockets(dir).map_err(|err| {
+            format!(
+                "cannot list the editor control sockets in {}: {err}",
+                dir.display()
+            )
+        })?;
+        let mut serving = Vec::new();
+        for socket in sockets {
+            if let Ok(conn) = self.connect_to(&socket).await {
+                serving.push((socket, conn));
+            }
+        }
+        if serving.len() == 1 {
+            if let Some((_, conn)) = serving.pop() {
+                return Ok(conn);
+            }
+        }
+        if serving.is_empty() {
+            return Err(format!(
+                "no editor is serving a control socket in {}; start one with --serve",
+                dir.display()
+            ));
+        }
+        let mut editors = Vec::new();
+        for (socket, mut conn) in serving {
+            let project = open_project(&mut conn)
+                .await
+                .unwrap_or_else(|| "an unknown project".to_string());
+            editors.push(format!("{project} ({})", socket.display()));
+        }
+        Err(format!(
+            "{} editors are serving: {}; pick one with --project <path> or --socket <path>",
+            editors.len(),
+            editors.join(", ")
+        ))
     }
 
     fn take_idle(&self) -> Option<BufReader<UnixStream>> {
@@ -126,17 +197,17 @@ impl ShellProxy {
 
     /// Refuse an endpoint another user serves before sending it anything: a
     /// socket at the expected path is no proof that it is this user's editor.
-    fn verify_peer(&self, stream: &UnixStream) -> Result<(), String> {
+    fn verify_peer(&self, socket: &Path, stream: &UnixStream) -> Result<(), String> {
         let peer = stream.peer_cred().map_err(|err| {
             format!(
                 "cannot identify the process serving {}: {err}",
-                self.socket_path.display()
+                socket.display()
             )
         })?;
         if peer.uid() != self.user {
             return Err(format!(
                 "editor control socket {} is served by another user (uid {}); no request was sent",
-                self.socket_path.display(),
+                socket.display(),
                 peer.uid()
             ));
         }
@@ -171,6 +242,29 @@ impl ShellProxy {
         }
         decode_response(response.trim())
             .map_err(|err| format!("invalid response JSON from editor: {err}"))
+    }
+}
+
+/// The project the editor on `conn` has open, if it says so within
+/// [`PROJECT_QUERY_TIMEOUT`].
+async fn open_project(conn: &mut BufReader<UnixStream>) -> Option<String> {
+    let mut line = encode_request(&EditorHostRequest::new(api::EDITOR_APPLICATION_SESSION)).ok()?;
+    line.push('\n');
+    let mut submitted = false;
+    let response = tokio::time::timeout(
+        PROJECT_QUERY_TIMEOUT,
+        ShellProxy::exchange(conn, &line, &mut submitted),
+    )
+    .await
+    .ok()?
+    .ok()?;
+    match response.value? {
+        EditorHostValue::Object(fields) => fields
+            .get("projectPath")
+            .and_then(EditorHostValue::as_str)
+            .filter(|project| !project.is_empty())
+            .map(str::to_owned),
+        _ => None,
     }
 }
 

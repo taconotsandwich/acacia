@@ -88,9 +88,44 @@ fn a_symlink_or_file_in_its_place_is_refused() {
 }
 
 #[test]
-fn the_editor_control_socket_lives_in_the_runtime_directory() {
-    assert_eq!(
-        editor_control_socket(),
-        runtime_dir().join(EDITOR_CONTROL_SOCKET)
+fn each_project_gets_a_short_socket_name_of_its_own() {
+    let temp = tempfile::tempdir().unwrap();
+    let first = temp.path().join("first");
+    let second = temp.path().join("second");
+    std::fs::create_dir(&first).unwrap();
+    std::fs::create_dir(&second).unwrap();
+
+    let name = editor_control_socket_name(&first);
+    assert!(
+        name.starts_with("editor-") && name.ends_with(".sock"),
+        "{name}"
     );
+    assert_eq!(name.len(), "editor-".len() + 16 + ".sock".len(), "{name}");
+    assert_eq!(name, editor_control_socket_name(&first.join(".")));
+    assert_ne!(name, editor_control_socket_name(&second));
+    assert_eq!(editor_control_socket(&first), runtime_dir().join(&name));
+}
+
+#[test]
+fn only_editor_sockets_are_listed_in_name_order() {
+    let temp = tempfile::tempdir().unwrap();
+    for name in [
+        "editor-b.sock",
+        "editor-a.sock",
+        "frames.ring",
+        "editor-c.txt",
+    ] {
+        std::fs::write(temp.path().join(name), b"").unwrap();
+    }
+
+    assert_eq!(
+        editor_control_sockets(temp.path()).unwrap(),
+        [
+            temp.path().join("editor-a.sock"),
+            temp.path().join("editor-b.sock")
+        ]
+    );
+    assert!(editor_control_sockets(&temp.path().join("missing"))
+        .unwrap()
+        .is_empty());
 }
