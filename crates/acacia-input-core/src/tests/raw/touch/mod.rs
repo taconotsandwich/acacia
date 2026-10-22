@@ -83,6 +83,7 @@ fn primary_position_returns_finger0_when_touching() {
     let mut state = TouchState::new();
     state.touch_count = 1;
     state.fingers[0].position = [100.0, 200.0];
+    state.fingers[0].phase = TouchPhase::Began;
     assert_eq!(state.primary_position(), [100.0, 200.0]);
 }
 
@@ -115,4 +116,21 @@ fn finger_state_default_has_zero_values() {
     assert_eq!(finger.pressure, 0.0);
     assert_eq!(finger.radius, 0.0);
     assert_eq!(finger.phase, TouchPhase::None);
+}
+
+#[test]
+fn primary_touch_skips_an_inactive_slot_zero() {
+    let mut state = TouchState::new();
+    state.fingers[0].position = [90.0, 80.0];
+    state.fingers[3].position = [10.0, 20.0];
+    state.fingers[3].phase = TouchPhase::Moved;
+    state.touch_count = 1;
+    for phase in [TouchPhase::None, TouchPhase::Ended, TouchPhase::Canceled] {
+        state.fingers[0].phase = phase;
+        assert_eq!(state.primary_position(), [10.0, 20.0]);
+    }
+    state.fingers[3].phase = TouchPhase::Ended;
+    assert_eq!(state.primary_position(), [0.0, 0.0]);
+    state.fingers[0].phase = TouchPhase::Began;
+    assert_eq!(state.primary_position(), [90.0, 80.0]);
 }
