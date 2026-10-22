@@ -453,3 +453,6 @@ mod rebinding;
 
 #[cfg(feature = "action-maps")]
 mod conflicts;
+
+#[cfg(feature = "action-maps")]
+mod persistence;

@@ -88,3 +88,6 @@ pub use rebind::{InputRebind, InputRebindFinished, InputRebindOptions};
 
 #[cfg(feature = "action-maps")]
 pub use rebind::InputConflictPolicy;
+
+#[cfg(feature = "action-maps")]
+pub use rebind::InputOverrideIssue;

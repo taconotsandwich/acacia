@@ -164,3 +164,26 @@ fn modifier_parts_target_the_modifier_fields_and_none_targets_the_binding() {
             && binding == "Keyboard/KeyZ"
     ));
 }
+
+#[test]
+fn persistence_names_are_exact_and_the_main_path_has_no_suffix() {
+    assert_eq!(InputCompositePart::default(), InputCompositePart::None);
+    assert_eq!(part_name(InputCompositePart::None), None);
+    assert_eq!(parse_part("None"), Some(InputCompositePart::None));
+    for part in ALL_PARTS.into_iter().skip(1) {
+        let name = part_name(part).unwrap();
+        assert_eq!(parse_part(name), Some(part));
+    }
+    for invalid in [
+        "",
+        "up",
+        "UP",
+        "Modifier1",
+        "modifier2",
+        " Up",
+        "Up ",
+        "Main",
+    ] {
+        assert_eq!(parse_part(invalid), None, "{invalid:?}");
+    }
+}

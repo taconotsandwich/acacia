@@ -151,7 +151,7 @@ pub(crate) mod operations;
 pub(crate) mod suppression;
 pub use operations::{InputRebind, InputRebindFinished, InputRebindOptions};
 
-mod overrides;
+pub(crate) mod overrides;
 pub(crate) mod parts;
 pub(crate) mod slots;
 pub use overrides::BindingOverrides;
@@ -169,3 +169,6 @@ pub enum InputConflictPolicy {
     Swap,
     Allow,
 }
+
+pub(crate) mod codec;
+pub use codec::InputOverrideIssue;

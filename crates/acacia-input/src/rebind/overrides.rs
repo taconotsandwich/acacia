@@ -6,6 +6,7 @@ use crate::rebind::slots::{find_binding_mut, BindingSlotKey};
 #[derive(Debug, Clone, Default)]
 pub struct BindingOverrides {
     entries: HashMap<BindingSlotKey, BindingOverride>,
+    issues: Vec<super::codec::InputOverrideIssue>,
 }
 
 #[derive(Debug, Clone)]
@@ -63,5 +64,84 @@ impl BindingOverrides {
         let mut effective = maps.clone();
         self.apply(&mut effective);
         Some(effective)
+    }
+}
+
+pub(crate) fn saved_key(key: &BindingSlotKey, action_key: &str) -> String {
+    let binding = match &key.binding {
+        crate::rebind::slots::BindingIdentity::Id(id) => id.clone(),
+        crate::rebind::slots::BindingIdentity::Index(index) => index.to_string(),
+    };
+    let mut result = format!("{action_key}@{}#{binding}", key.scheme);
+    if let Some(part) = parts::part_name(key.part) {
+        result.push('.');
+        result.push_str(part);
+    }
+    result
+}
+
+impl BindingOverrides {
+    pub fn issues(&self) -> &[super::codec::InputOverrideIssue] {
+        &self.issues
+    }
+
+    pub fn to_toml(&self) -> String {
+        let (entries, _) = self.serializable_entries();
+        super::codec::encode(&entries)
+    }
+
+    pub(crate) fn saved_snapshot(&self) -> Self {
+        let (entries, issues) = self.serializable_entries();
+        let mut snapshot = self.clone();
+        snapshot
+            .entries
+            .retain(|key, entry| entries.contains_key(&saved_key(key, &entry.action_key)));
+        snapshot.issues.extend(issues);
+        snapshot
+    }
+
+    fn serializable_entries(
+        &self,
+    ) -> (
+        std::collections::BTreeMap<String, String>,
+        Vec<super::codec::InputOverrideIssue>,
+    ) {
+        let mut grouped = std::collections::BTreeMap::<String, Option<String>>::new();
+        for (key, entry) in &self.entries {
+            let text = saved_key(key, &entry.action_key);
+            match grouped.entry(text) {
+                std::collections::btree_map::Entry::Vacant(slot) => {
+                    slot.insert(Some(entry.path.clone()));
+                }
+                std::collections::btree_map::Entry::Occupied(mut slot) => {
+                    slot.insert(None);
+                }
+            }
+        }
+        let mut entries = std::collections::BTreeMap::new();
+        let mut issues = Vec::new();
+        for (key, path) in grouped {
+            if let Some(path) = path {
+                entries.insert(key, path);
+            } else {
+                issues.push(super::codec::InputOverrideIssue {
+                    key,
+                    reason: "ambiguous persisted slot key".into(),
+                });
+            }
+        }
+        (entries, issues)
+    }
+
+    pub(crate) fn entries(&self) -> impl Iterator<Item = (&BindingSlotKey, &BindingOverride)> {
+        self.entries.iter()
+    }
+
+    pub(crate) fn set_issues(&mut self, issues: Vec<super::codec::InputOverrideIssue>) {
+        self.issues = issues;
+    }
+
+    pub(crate) fn push_issue(&mut self, issue: super::codec::InputOverrideIssue) {
+        self.issues.push(issue);
     }
 }

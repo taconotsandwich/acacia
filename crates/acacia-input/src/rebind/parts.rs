@@ -115,6 +115,39 @@ pub(crate) fn parts(source: &BindingSource) -> &'static [InputCompositePart] {
     }
 }
 
+pub(crate) fn part_name(part: InputCompositePart) -> Option<&'static str> {
+    use InputCompositePart as Part;
+
+    match part {
+        Part::None => None,
+        Part::Up => Some("Up"),
+        Part::Down => Some("Down"),
+        Part::Left => Some("Left"),
+        Part::Right => Some("Right"),
+        Part::Negative => Some("Negative"),
+        Part::Positive => Some("Positive"),
+        Part::Modifier => Some("Modifier"),
+        Part::Modifier2 => Some("Modifier2"),
+    }
+}
+
+pub(crate) fn parse_part(name: &str) -> Option<InputCompositePart> {
+    use InputCompositePart as Part;
+
+    match name {
+        "None" => Some(Part::None),
+        "Up" => Some(Part::Up),
+        "Down" => Some(Part::Down),
+        "Left" => Some(Part::Left),
+        "Right" => Some(Part::Right),
+        "Negative" => Some(Part::Negative),
+        "Positive" => Some(Part::Positive),
+        "Modifier" => Some(Part::Modifier),
+        "Modifier2" => Some(Part::Modifier2),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 #[path = "../tests/rebind/parts.rs"]
 mod tests;
