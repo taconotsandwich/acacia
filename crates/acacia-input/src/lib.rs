@@ -85,3 +85,6 @@ pub use rebind::{BindingError, InputBindingSlot, InputCompositePart};
 
 #[cfg(feature = "action-maps")]
 pub use rebind::{InputRebind, InputRebindFinished, InputRebindOptions};
+
+#[cfg(feature = "action-maps")]
+pub use rebind::InputConflictPolicy;

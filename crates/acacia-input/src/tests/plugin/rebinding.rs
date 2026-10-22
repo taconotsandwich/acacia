@@ -9,7 +9,13 @@ fn start_u5_rebind(input: &mut InputResource, action: ActionId) {
         )
         .unwrap();
     input
-        .start_rebind(&slot, crate::InputRebindOptions::default())
+        .start_rebind(
+            &slot,
+            crate::InputRebindOptions {
+                conflicts: crate::InputConflictPolicy::Allow,
+                ..Default::default()
+            },
+        )
         .unwrap();
 }
 
@@ -288,7 +294,13 @@ fn consumed_control_follows_a_device_to_its_new_owner_until_rearmed() {
         .binding_slot(first, fire, "", 0, crate::InputCompositePart::None)
         .unwrap();
     input
-        .start_rebind(&slot, crate::InputRebindOptions::default())
+        .start_rebind(
+            &slot,
+            crate::InputRebindOptions {
+                conflicts: crate::InputConflictPolicy::Allow,
+                ..Default::default()
+            },
+        )
         .unwrap();
     users_poll(
         &mut input,

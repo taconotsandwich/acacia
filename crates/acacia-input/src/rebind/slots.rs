@@ -64,6 +64,8 @@ pub enum BindingError {
     InvalidPart,
     #[error("binding path must not be empty")]
     EmptyPath,
+    #[error("the candidate control conflicts with another binding slot")]
+    Conflict,
 }
 
 impl BindingSlotKey {

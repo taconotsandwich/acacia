@@ -93,3 +93,5 @@ include!("overrides.rs");
 include!("rebinding.rs");
 
 include!("rebinding_aliases.rs");
+
+include!("conflicts.rs");

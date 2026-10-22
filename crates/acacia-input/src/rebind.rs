@@ -16,6 +16,7 @@ pub enum RebindStatus {
     Completed { path: String },
     Canceled,
     TimedOut,
+    Rejected { path: String },
 }
 
 #[derive(Debug)]
@@ -160,3 +161,11 @@ pub use slots::{BindingError, InputBindingSlot};
 #[cfg(test)]
 #[path = "tests/rebind/mod.rs"]
 mod tests;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum InputConflictPolicy {
+    #[default]
+    Reject,
+    Swap,
+    Allow,
+}

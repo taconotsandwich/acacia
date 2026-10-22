@@ -27,7 +27,9 @@ impl InputResource {
         };
         let time = self.time;
         let state = self.user_mut(slot.user())?;
-        let handle = state.rebind_operations.begin(slot.clone());
+        let handle = state
+            .rebind_operations
+            .begin(slot.clone(), options.conflicts);
         state.rebind.start(
             RebindRequest {
                 action_id: slot.action(),
@@ -44,6 +46,17 @@ impl InputResource {
     pub fn rebind_status(&self, handle: InputRebind) -> Option<&RebindStatus> {
         self.rebind_operation(handle)
             .map(|operation| &operation.status)
+    }
+
+    pub fn rebind_candidate(&self, handle: InputRebind) -> Option<&str> {
+        match self.rebind_status(handle)? {
+            RebindStatus::Completed { path } | RebindStatus::Rejected { path } => Some(path),
+            _ => None,
+        }
+    }
+
+    pub fn rebind_swapped_with(&self, handle: InputRebind) -> Option<&InputBindingSlot> {
+        self.rebind_operation(handle)?.swapped_with.as_ref()
     }
 
     pub fn rebind_slot(&self, handle: InputRebind) -> Option<&InputBindingSlot> {
@@ -135,27 +148,42 @@ impl InputResource {
                     !candidate_actuated(&previous)
                 });
             }
-            let state = self.users.get_mut(handle).expect("allocated user is valid");
-            let status = state.rebind.poll(&candidates, self.time);
-            if let Some((device, path)) = state.rebind.take_consumed() {
+            let (mut status, consumed, policy) = {
+                let state = self.users.get_mut(handle).expect("allocated user is valid");
+                let id = state
+                    .rebind_operations
+                    .active
+                    .expect("active operation was validated");
+                let policy = state.rebind_operations.records[&id].conflicts;
+                let status = state.rebind.poll(&candidates, self.time);
+                (status, state.rebind.take_consumed(), policy)
+            };
+            if let Some((device, path)) = consumed {
                 self.rebind_suppression.suppress(device, path);
             }
-            state.last_rebind_status = Some(status.clone());
+            let mut swapped_with = None;
             if let RebindStatus::Completed { path } = &status {
-                let action_key = self
-                    .action_maps
-                    .maps
-                    .values()
-                    .flat_map(|map| map.actions.values())
-                    .find(|action| action.action_id == slot.action())
-                    .map(|action| action.key.clone());
-                if let Some(action_key) = action_key {
-                    state
-                        .binding_overrides
-                        .insert(slot.key.clone(), action_key, path.clone());
-                    refresh_effective_maps(state, &self.action_maps);
+                match self.apply_rebind_candidate(&slot, path, policy) {
+                    Ok(swapped) => swapped_with = swapped,
+                    Err(BindingError::Conflict) => {
+                        status = RebindStatus::Rejected { path: path.clone() }
+                    }
+                    Err(_) => status = RebindStatus::Canceled,
                 }
             }
+            let state = self.users.get_mut(handle).expect("allocated user is valid");
+            if matches!(status, RebindStatus::Completed { .. }) {
+                refresh_effective_maps(state, &self.action_maps);
+            }
+            if let Some(id) = state.rebind_operations.active {
+                state
+                    .rebind_operations
+                    .records
+                    .get_mut(&id)
+                    .expect("active record exists")
+                    .swapped_with = swapped_with;
+            }
+            state.last_rebind_status = Some(status.clone());
             state.rebind_operations.finish(status);
         }
     }

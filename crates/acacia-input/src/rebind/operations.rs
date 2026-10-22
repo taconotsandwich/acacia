@@ -12,6 +12,7 @@ pub struct InputRebind {
 pub struct InputRebindOptions {
     pub cancel_with: Option<String>,
     pub timeout: std::time::Duration,
+    pub conflicts: super::InputConflictPolicy,
 }
 
 #[derive(Debug, Clone)]
@@ -19,14 +20,17 @@ pub struct InputRebindFinished {
     pub rebind: InputRebind,
     pub slot: InputBindingSlot,
     pub status: RebindStatus,
+    pub swapped_with: Option<InputBindingSlot>,
 }
 
 impl acacia_ecs::Event for InputRebindFinished {}
 
 #[derive(Debug, Clone)]
 pub(crate) struct RebindOperation {
+    pub conflicts: super::InputConflictPolicy,
     pub slot: InputBindingSlot,
     pub status: RebindStatus,
+    pub swapped_with: Option<InputBindingSlot>,
 }
 
 #[derive(Default)]
@@ -38,7 +42,11 @@ pub(crate) struct RebindOperations {
 }
 
 impl RebindOperations {
-    pub fn begin(&mut self, slot: InputBindingSlot) -> InputRebind {
+    pub fn begin(
+        &mut self,
+        slot: InputBindingSlot,
+        conflicts: super::InputConflictPolicy,
+    ) -> InputRebind {
         self.finish(RebindStatus::Canceled);
         self.next_id = self
             .next_id
@@ -53,6 +61,8 @@ impl RebindOperations {
             RebindOperation {
                 slot,
                 status: RebindStatus::Listening,
+                conflicts,
+                swapped_with: None,
             },
         );
         self.active = Some(handle.id);
@@ -76,6 +86,7 @@ impl RebindOperations {
                 },
                 slot: operation.slot.clone(),
                 status,
+                swapped_with: operation.swapped_with.clone(),
             });
         }
     }

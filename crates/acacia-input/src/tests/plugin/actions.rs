@@ -202,7 +202,13 @@ fn rebind_wired_into_poll_tick() {
         )
         .unwrap();
     let handle = res
-        .start_rebind(&slot, crate::InputRebindOptions::default())
+        .start_rebind(
+            &slot,
+            crate::InputRebindOptions {
+                conflicts: crate::InputConflictPolicy::Allow,
+                ..Default::default()
+            },
+        )
         .unwrap();
     poll_button_events(
         &mut res,
