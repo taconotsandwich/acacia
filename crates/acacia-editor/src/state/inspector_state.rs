@@ -82,6 +82,7 @@ impl EditorState {
             script_behavior_discovery_error: self.script_behavior_discovery_error.clone(),
             data_asset_types,
             console_entries: self.console_entries.clone(),
+            console_first_sequence: self.console_first_sequence,
             component_manifest_available: self.component_manifest.is_some(),
             diagnostics,
             selected_node_id: self.selected_node_id.clone(),

@@ -252,26 +252,42 @@ pub(in crate::host) fn console_entries(
     let include_collapsed = filter
         .and_then(|fields| object_bool_field(fields, "includeCollapsed"))
         .unwrap_or(false);
+    let since = request
+        .arguments
+        .get("since")
+        .and_then(EditorHostValue::as_u64);
+    // Logged entries come first and carry their sequence numbers; the
+    // diagnostics after them are current state rather than history, so they
+    // have none and a reader asking for what is new does not get them again.
+    let logged = snapshot.console_entries.len();
     let mut seen = HashSet::<(&'static str, String, String)>::new();
     let entries = console_entries_with_diagnostics(snapshot)
         .into_iter()
-        .filter(|entry| {
+        .enumerate()
+        .map(|(index, entry)| {
+            let sequence = (index < logged).then(|| snapshot.console_first_sequence + index as u64);
+            (sequence, entry)
+        })
+        .filter(|(sequence, _)| {
+            since.is_none_or(|since| sequence.is_some_and(|sequence| sequence > since))
+        })
+        .filter(|(_, entry)| {
             minimum_level.is_none_or(|minimum| {
                 console_level_rank(entry.level.label()).unwrap_or(1) >= minimum
             })
         })
-        .filter(|entry| {
+        .filter(|(_, entry)| {
             search.as_ref().is_none_or(|search| {
                 entry.message.to_lowercase().contains(search)
                     || entry.source.to_lowercase().contains(search)
             })
         })
-        .filter(|entry| {
+        .filter(|(_, entry)| {
             category
                 .as_ref()
                 .is_none_or(|category| &entry.source == category)
         })
-        .filter(|entry| {
+        .filter(|(_, entry)| {
             !snapshot.console_collapse_enabled
                 || include_collapsed
                 || seen.insert((
@@ -280,7 +296,16 @@ pub(in crate::host) fn console_entries(
                     entry.message.clone(),
                 ))
         })
-        .map(console_entry_value)
+        .map(|(sequence, entry)| {
+            let mut value = console_entry_value(entry);
+            if let EditorHostValue::Object(fields) = &mut value {
+                fields.insert(
+                    "sequence".to_owned(),
+                    sequence.map_or(EditorHostValue::Null, EditorHostValue::U64),
+                );
+            }
+            value
+        })
         .collect();
     EditorHostResponse::success(Some(EditorHostValue::List(entries)))
 }

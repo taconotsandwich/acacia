@@ -226,6 +226,10 @@ pub struct EditorState {
     project_settings_dirty: bool,
     scripts_dirty: bool,
     console_entries: Vec<ConsoleEntry>,
+    /// The sequence number of `console_entries[0]`. Entries are numbered from 1
+    /// in the order they were logged, and a number stays with its entry: trimming
+    /// or clearing the console advances this instead of renumbering.
+    console_first_sequence: u64,
     asset_import_diagnostics: BTreeMap<String, EditorDiagnostic>,
     selected_node_id: String,
     /// The full multi-selection set (the active `selected_node_id` is its
@@ -295,6 +299,7 @@ impl Default for EditorState {
             project_settings_dirty: false,
             scripts_dirty: false,
             console_entries: Vec::new(),
+            console_first_sequence: 1,
             asset_import_diagnostics: BTreeMap::new(),
             selected_node_id: String::new(),
             selected_node_ids: Vec::new(),

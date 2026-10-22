@@ -56,6 +56,7 @@ impl ConsoleEntry {
 
 impl EditorState {
     pub fn clear_console(&mut self) {
+        self.console_first_sequence += self.console_entries.len() as u64;
         self.console_entries.clear();
         self.clear_reported_errors();
     }
@@ -73,6 +74,7 @@ impl EditorState {
         if self.console_entries.len() > MAX_CONSOLE_ENTRIES {
             let excess = self.console_entries.len() - CONSOLE_TRIM_TO;
             self.console_entries.drain(0..excess);
+            self.console_first_sequence += excess as u64;
         }
     }
 

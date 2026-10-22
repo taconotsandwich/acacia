@@ -3139,6 +3139,11 @@ expression: value
           "name": "filter",
           "required": false,
           "type": "object { minimumLevel?: string, search?: string, category?: string, includeCollapsed?: bool }"
+        },
+        {
+          "name": "since",
+          "required": false,
+          "type": "u64"
         }
       ],
       "kind": "query",
