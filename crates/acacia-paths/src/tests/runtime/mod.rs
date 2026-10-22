@@ -103,14 +103,7 @@ fn each_project_gets_a_short_socket_name_of_its_own() {
     assert_eq!(name.len(), "editor-".len() + 16 + ".sock".len(), "{name}");
     assert_eq!(name, editor_control_socket_name(&first.join(".")));
     assert_ne!(name, editor_control_socket_name(&second));
-}
-
-#[test]
-fn the_editor_control_socket_lives_in_the_runtime_directory() {
-    assert_eq!(
-        editor_control_socket(),
-        runtime_dir().join(EDITOR_CONTROL_SOCKET)
-    );
+    assert_eq!(editor_control_socket(&first), runtime_dir().join(&name));
 }
 
 #[test]

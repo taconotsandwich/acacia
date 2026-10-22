@@ -16,7 +16,7 @@
 
 use std::io::{Read, Write};
 use std::net::SocketAddr;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use axum::extract::{Request, State};
@@ -29,7 +29,7 @@ use rmcp::transport::streamable_http_server::session::local::LocalSessionManager
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 use tokio::net::TcpListener;
 
-use crate::proxy::ShellProxy;
+use crate::proxy::{EditorTarget, ShellProxy};
 use crate::server::EditorMcpServer;
 
 /// The path the MCP endpoint is mounted at, so a client's URL is
@@ -106,23 +106,23 @@ pub async fn bind(address: SocketAddr) -> Result<TcpListener, String> {
         .map_err(|err| format!("cannot bind the HTTP transport to {address}: {err}"))
 }
 
-/// Serve MCP on an already bound listener.
+/// Serve MCP on an already bound listener, for the editor `editor` names.
 pub async fn serve_on(
     listener: TcpListener,
-    socket: PathBuf,
+    editor: impl Into<EditorTarget>,
     token: Option<HttpToken>,
 ) -> Result<(), String> {
     let address = listener
         .local_addr()
         .map_err(|err| format!("the HTTP transport listener has no address: {err}"))?;
     eprintln!("acacia-editor-mcp: serving MCP on http://{address}{MCP_PATH}");
-    axum::serve(listener, router(socket, address, token))
+    axum::serve(listener, router(editor.into(), address, token))
         .await
         .map_err(|err| format!("the HTTP transport stopped: {err}"))
 }
 
-fn router(socket: PathBuf, address: SocketAddr, token: Option<HttpToken>) -> Router {
-    let server = EditorMcpServer::new(ShellProxy::new(socket));
+fn router(editor: EditorTarget, address: SocketAddr, token: Option<HttpToken>) -> Router {
+    let server = EditorMcpServer::new(ShellProxy::new(editor));
     let service: StreamableHttpService<EditorMcpServer, LocalSessionManager> =
         StreamableHttpService::new(
             move || Ok(server.clone()),

@@ -2,7 +2,7 @@
 //! drive the RUNNING Acacia editor.
 //!
 //! It serves MCP through the Rust SDK (`rmcp`) and forwards each tool call to
-//! the live editor's control socket (opened by an editor started with
+//! a live editor's control socket (opened by an editor started with
 //! `--serve`, or `--serve=<path>`). So tool calls land on the same
 //! `EditorSession` the window renders -- edits repaint the window, `render_frame`
 //! returns the on-screen pixels, and `play` drives the visible simulation.
@@ -12,10 +12,14 @@
 //! [`http`] instead, which is the one an agent on another machine can reach at
 //! all.
 //!
-//! Usage: `acacia-editor-mcp [--socket <path>] [--http[=<addr>]]`, or the
-//! environment equivalents `ACACIA_EDITOR_MCP_SOCKET=<path>` and
-//! `ACACIA_EDITOR_MCP_HTTP=<addr>`. Without either, the socket is the one a
-//! bare `--serve` opens in the user's private runtime directory.
+//! Usage: `acacia-editor-mcp [--project <path> | --socket <path>]
+//! [--http[=<addr>]]`, or the environment equivalents
+//! `ACACIA_EDITOR_MCP_PROJECT=<path>`, `ACACIA_EDITOR_MCP_SOCKET=<path>` and
+//! `ACACIA_EDITOR_MCP_HTTP=<addr>`. `--project` drives the editor a bare
+//! `--serve` opened for that project; `--socket` names a socket outright.
+//! Without either, tool calls go to the only editor serving in the user's
+//! private runtime directory, and fail naming every editor when there are
+//! several.
 //! `ACACIA_EDITOR_MCP_HTTP_TOKEN=<token>` sets the bearer token HTTP requests
 //! must carry; it is taken from the environment only, so it never shows in a
 //! process listing.
@@ -32,9 +36,10 @@ use std::process::ExitCode;
 
 use rmcp::ServiceExt;
 
-use proxy::ShellProxy;
+use proxy::{EditorTarget, ShellProxy};
 use server::EditorMcpServer;
 
+const PROJECT_ENV: &str = "ACACIA_EDITOR_MCP_PROJECT";
 const SOCKET_ENV: &str = "ACACIA_EDITOR_MCP_SOCKET";
 const HTTP_ENV: &str = "ACACIA_EDITOR_MCP_HTTP";
 const TOKEN_ENV: &str = "ACACIA_EDITOR_MCP_HTTP_TOKEN";
@@ -53,6 +58,7 @@ const DEFAULT_HTTP_ADDR: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCAL
 async fn main() -> ExitCode {
     let options = match parse_options(
         std::env::args().skip(1),
+        std::env::var_os(PROJECT_ENV),
         std::env::var_os(SOCKET_ENV),
         std::env::var(HTTP_ENV).ok(),
     ) {
@@ -63,8 +69,8 @@ async fn main() -> ExitCode {
         }
     };
     let served = match options.http {
-        Some(address) => serve_http(address, options.socket).await,
-        None => serve_stdio(options.socket).await,
+        Some(address) => serve_http(address, options.editor).await,
+        None => serve_stdio(options.editor).await,
     };
     match served {
         Ok(()) => ExitCode::SUCCESS,
@@ -77,8 +83,8 @@ async fn main() -> ExitCode {
 
 /// Serve one stdio client -- the agent that launched this process -- until it
 /// closes the pipe.
-async fn serve_stdio(socket: PathBuf) -> Result<(), String> {
-    let server = EditorMcpServer::new(ShellProxy::new(socket));
+async fn serve_stdio(editor: EditorTarget) -> Result<(), String> {
+    let server = EditorMcpServer::new(ShellProxy::new(editor));
     let running = server
         .serve(rmcp::transport::io::stdio())
         .await
@@ -93,7 +99,7 @@ async fn serve_stdio(socket: PathBuf) -> Result<(), String> {
 /// Bind the HTTP transport, settle the bearer token its bound address needs,
 /// and serve until the listener fails. Binding first means a port of 0 names
 /// the token file after the port it actually got.
-async fn serve_http(address: SocketAddr, socket: PathBuf) -> Result<(), String> {
+async fn serve_http(address: SocketAddr, editor: EditorTarget) -> Result<(), String> {
     let listener = http::bind(address).await?;
     let bound = listener
         .local_addr()
@@ -104,33 +110,45 @@ async fn serve_http(address: SocketAddr, socket: PathBuf) -> Result<(), String> 
     let dir = acacia_paths::runtime::ensure_runtime_dir()
         .map_err(|err| format!("cannot prepare the runtime directory: {err}"))?;
     let token = http::token_for(bound, supplied, &dir)?;
-    http::serve_on(listener, socket, token).await
+    http::serve_on(listener, editor, token).await
 }
 
 /// What the command line and the environment asked this process to serve.
 struct Options {
-    /// The editor control socket every tool call is forwarded to.
-    socket: PathBuf,
+    /// The editor every tool call is forwarded to.
+    editor: EditorTarget,
     /// `Some(address)` selects the streamable HTTP transport bound there;
     /// `None` keeps stdio.
     http: Option<SocketAddr>,
 }
 
-/// Parse `--socket <path>` / `--socket=<path>` and `--http` / `--http=<addr>`,
-/// each falling back to its environment variable (an empty `ACACIA_EDITOR_MCP_HTTP`
-/// means the default address, so the transport can be selected without naming a
-/// port). The environment is passed in rather than read here, which keeps this a
-/// function of its inputs.
+/// Parse `--project <path>`, `--socket <path>` and `--http` / `--http=<addr>`,
+/// with `=` forms of the first two, each falling back to its environment
+/// variable (an empty `ACACIA_EDITOR_MCP_HTTP` means the default address, so the
+/// transport can be selected without naming a port). The environment is passed
+/// in rather than read here, which keeps this a function of its inputs.
+///
+/// The command line names the editor before the environment does. Naming it by
+/// project and by socket at the same level is refused rather than resolved, and
+/// naming it neither way leaves it to whichever single editor is serving.
 fn parse_options(
     arguments: impl IntoIterator<Item = String>,
+    project_env: Option<OsString>,
     socket_env: Option<OsString>,
     http_env: Option<String>,
 ) -> Result<Options, String> {
+    let mut project = None;
     let mut socket = None;
     let mut http = None;
     let mut arguments = arguments.into_iter();
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
+            "--project" => {
+                let path = arguments
+                    .next()
+                    .ok_or_else(|| "--project needs a path".to_string())?;
+                project = Some(PathBuf::from(path));
+            }
             "--socket" => {
                 let path = arguments
                     .next()
@@ -139,7 +157,9 @@ fn parse_options(
             }
             "--http" => http = Some(DEFAULT_HTTP_ADDR),
             _ => {
-                if let Some(path) = argument.strip_prefix("--socket=") {
+                if let Some(path) = argument.strip_prefix("--project=") {
+                    project = Some(PathBuf::from(path));
+                } else if let Some(path) = argument.strip_prefix("--socket=") {
                     socket = Some(PathBuf::from(path));
                 } else if let Some(address) = argument.strip_prefix("--http=") {
                     http = Some(parse_http_address(address)?);
@@ -156,12 +176,37 @@ fn parse_options(
             None => None,
         };
     }
-    Ok(Options {
-        socket: socket
-            .or_else(|| socket_env.map(PathBuf::from))
-            .unwrap_or_else(acacia_paths::runtime::editor_control_socket),
-        http,
-    })
+    let editor = match editor_named(project, socket, "--project", "--socket")? {
+        Some(editor) => editor,
+        None => editor_named(
+            project_env.map(PathBuf::from),
+            socket_env.map(PathBuf::from),
+            PROJECT_ENV,
+            SOCKET_ENV,
+        )?
+        .unwrap_or_else(|| EditorTarget::OnlyEditorIn(acacia_paths::runtime::runtime_dir())),
+    };
+    Ok(Options { editor, http })
+}
+
+/// The editor one source -- the command line or the environment -- names, by
+/// project or by socket.
+fn editor_named(
+    project: Option<PathBuf>,
+    socket: Option<PathBuf>,
+    project_source: &str,
+    socket_source: &str,
+) -> Result<Option<EditorTarget>, String> {
+    match (project, socket) {
+        (Some(_), Some(_)) => Err(format!(
+            "{project_source} and {socket_source} both name an editor; give one of them"
+        )),
+        (Some(project), None) => Ok(Some(EditorTarget::Socket(
+            acacia_paths::runtime::editor_control_socket(&project),
+        ))),
+        (None, Some(socket)) => Ok(Some(EditorTarget::Socket(socket))),
+        (None, None) => Ok(None),
+    }
 }
 
 /// An explicit address is honored as given, non-loopback ones included: reaching

@@ -1,6 +1,7 @@
-//! The per-user runtime directory: where the editor keeps what only its own
-//! user may reach -- the control socket an agent drives it through and the
-//! shared-memory rings its play child presents frames into.
+//! The per-user runtime directory: where editors keep what only their own
+//! user may reach -- the control socket, one per project, that an agent drives
+//! an editor through and the shared-memory rings a play child presents frames
+//! into.
 //!
 //! On Linux it is `$XDG_RUNTIME_DIR/acacia` when the session names an absolute
 //! runtime directory. Everywhere else on Unix it is `<temp>/acacia-<uid>`. The
@@ -14,9 +15,6 @@ use std::path::{Path, PathBuf};
 use std::ffi::OsString;
 
 use crate::{project_path_key, APPLICATION_DIRECTORY};
-
-/// File name of the editor's live-control socket inside [`runtime_dir`].
-pub const EDITOR_CONTROL_SOCKET: &str = "editor.sock";
 
 /// What every editor control socket's file name starts and ends with.
 const EDITOR_SOCKET_PREFIX: &str = "editor-";
@@ -64,10 +62,10 @@ pub fn editor_control_socket_name(project_root: &Path) -> String {
     )
 }
 
-/// Where the editor serves its control socket unless told otherwise, and where
-/// a driver looks for it.
-pub fn editor_control_socket() -> PathBuf {
-    runtime_dir().join(EDITOR_CONTROL_SOCKET)
+/// Where the editor serving `project_root` opens its control socket unless
+/// told otherwise, and where a driver looks for it.
+pub fn editor_control_socket(project_root: &Path) -> PathBuf {
+    runtime_dir().join(editor_control_socket_name(project_root))
 }
 
 /// The editor control sockets in `dir`, served or left behind by an editor
