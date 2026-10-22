@@ -111,15 +111,10 @@ impl AssetDocument {
         write_project_file_atomically(&source_file, &after_bytes)?;
         drop(write);
         // Capture the generation for these bytes before a watcher can replay
-        // the write. A source that no longer imports stays undoable.
-        if let Err(error) =
-            import_project_file(service, &source_file, ProjectImportOptions::new(true))
-        {
-            state.report_warn(
-                format!("{label}: the asset did not import: {error}"),
-                "assets",
-            );
-        }
+        // the write. A source that no longer imports stays undoable, and its
+        // last imported version stays in use: a failed import commits
+        // nothing.
+        let imported = import_project_file(service, &source_file, ProjectImportOptions::new(true));
         let store = ProjectImportStore::open(&project_dir)?;
         let after_generation_sha256 = committed_generation(&store)?;
         let transaction_id = state.record_asset_filesystem_edit(
@@ -127,6 +122,25 @@ impl AssetDocument {
             asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
         );
         state.report_info(format!("{label}."), "assets");
+        // The asset's import diagnostic follows what this edit left: the
+        // failure, which names the refused field when the importer gave one,
+        // or nothing once the source imports again.
+        let asset_id = id.to_string();
+        match imported {
+            Ok(_) => {
+                state.clear_asset_import_diagnostics([asset_id.as_str()]);
+            }
+            Err(failure) => {
+                if let Some(asset) = state
+                    .assets()
+                    .iter()
+                    .find(|asset| asset.id == asset_id)
+                    .cloned()
+                {
+                    state.set_asset_import_diagnostic(&asset, &failure);
+                }
+            }
+        }
 
         Ok(AssetFilesystemOperation {
             transaction_id,

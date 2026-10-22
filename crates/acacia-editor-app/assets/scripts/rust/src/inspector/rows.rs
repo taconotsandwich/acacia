@@ -75,7 +75,8 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
     let icon = section && cx.node;
     let help = section && !row.help_url.is_empty();
     let ranged = super::range::shows(row);
-    let invalid = feedback.stamp == row.stamp && !feedback.message.is_empty();
+    let invalid =
+        (feedback.stamp == row.stamp && !feedback.message.is_empty()) || !row.diagnostic.is_empty();
     UiCollectionRow::new(&row.key)
         .text(
             "kind",
@@ -119,7 +120,14 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
             },
         )
         .text("name", &row.name)
-        .text("name-tooltip", &row.hints.tooltip)
+        .text(
+            "name-tooltip",
+            if row.diagnostic.is_empty() {
+                &row.hints.tooltip
+            } else {
+                &row.diagnostic
+            },
+        )
         .text("axis-x", if kind == "rgba" { "R" } else { "X" })
         .text("axis-y", if kind == "rgba" { "G" } else { "Y" })
         .text("axis-z", if kind == "rgba" { "B" } else { "Z" })

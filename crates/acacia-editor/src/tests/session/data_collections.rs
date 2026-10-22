@@ -240,3 +240,96 @@ fn a_settings_list_of_records_edits_through_its_inspector_rows() {
     assert!(session.undo().is_success());
     assert_eq!(names(), ["Music", "Effects"]);
 }
+
+/// A data type whose header a typed importer imports: the material shader
+/// importer resolves its `shader` reference and refuses it by field.
+const SHADER_MANIFEST: &str = r#"{
+    "schemaVersion": 1,
+    "types": [{
+        "fullName": "acacia.material.materialshader",
+        "name": "acacia.material.materialshader",
+        "typeId": 1234567890123456789,
+        "fields": [
+            { "name": "shader", "tomlKey": "shader", "type": { "kind": "string" } }
+        ]
+    }]
+}"#;
+
+#[test]
+fn an_edit_that_stops_importing_marks_its_row_until_it_imports_again() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("shaders");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let scripts = project_dir.join("builds/editor/debug/scripts-native");
+    std::fs::create_dir_all(&scripts).unwrap();
+    std::fs::write(
+        scripts.join(crate::data_fields::DATA_MANIFEST_FILE),
+        SHADER_MANIFEST,
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/target.acaciadata"),
+        "type = \"Placeholder\"\n",
+    )
+    .unwrap();
+    assert!(
+        session
+            .register_asset("assets/target.acaciadata")
+            .is_success()
+    );
+    std::fs::write(
+        project_dir.join("assets/look.acaciadata"),
+        "type = \"acacia.material.materialshader\"\nschema = 1\n\
+         shader = \"project://assets/target.acaciadata\"\n",
+    )
+    .unwrap();
+    assert!(
+        session
+            .register_asset("assets/look.acaciadata")
+            .is_success()
+    );
+    let id = session
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == "assets/look.acaciadata")
+        .unwrap()
+        .id
+        .clone();
+    assert!(session.select_asset(&id).is_success());
+    assert_eq!(row(&session, "shader").diagnostic, "");
+
+    let shader = row(&session, "shader");
+    assert!(
+        session
+            .edit_inspector_field(
+                &shader.stamp,
+                InspectorFieldEdit::Value("project://assets/missing.acaciadata"),
+            )
+            .is_success()
+    );
+    let refused = row(&session, "shader");
+    assert!(
+        refused.diagnostic.contains("names no asset"),
+        "{}",
+        refused.diagnostic
+    );
+    assert!(
+        session
+            .snapshot()
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.asset_field() == Some("shader"))
+    );
+
+    assert!(
+        session
+            .edit_inspector_field(
+                &refused.stamp,
+                InspectorFieldEdit::Value("project://assets/target.acaciadata"),
+            )
+            .is_success()
+    );
+    assert_eq!(row(&session, "shader").diagnostic, "");
+    assert!(session.snapshot().diagnostics.is_empty());
+}
