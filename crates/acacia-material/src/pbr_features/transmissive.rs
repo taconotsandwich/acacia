@@ -80,15 +80,6 @@ impl RenderFeature for ForwardTransmissiveFeature {
                     tracing::warn!("forward_transmissive: SceneColorTarget missing");
                     return;
                 };
-                let indirect_args = if res.gpu.supports_multi_draw_indirect() {
-                    world
-                        .get_resource::<IndirectDrawBuffer>()
-                        .and_then(|indirect| indirect.gpu_buffer())
-                        .and_then(|handle| res.buffers.get(handle).ok())
-                } else {
-                    None
-                };
-
                 let Ok(camera) = res.buffers.get(camera_ub.buffer) else {
                     tracing::warn!("forward_transmissive: camera buffer lookup failed");
                     return;
@@ -112,65 +103,14 @@ impl RenderFeature for ForwardTransmissiveFeature {
                 pass.set_bind_group(1, &lighting_bg, &[]);
 
                 // Opaque depth semantics render order-independently (no
-                // back-to-front reversal). Rebind the pipeline only across a
-                // crossfade / cull-mode boundary.
-                let mut current_pipeline: Option<*const acacia_gpu::api::RenderPipeline> = None;
-                for cmd in &draw_lists.transmissive {
-                    if !cmd
-                        .material_passes
-                        .contains(MaterialPassMask::FORWARD_TRANSMISSIVE)
-                    {
-                        continue;
-                    }
-
-                    let target_pipeline =
-                        pipeline_res.forward_transmissive_pipeline(cmd.crossfade, cmd.double_sided);
-                    let target_ptr = target_pipeline as *const acacia_gpu::api::RenderPipeline;
-                    if current_pipeline != Some(target_ptr) {
-                        pass.set_pipeline(target_pipeline);
-                        current_pipeline = Some(target_ptr);
-                    }
-
-                    let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {
-                        continue;
-                    };
-                    pass.set_bind_group(2, model_bg, &[]);
-
-                    let Some(material_bind_group) =
-                        cmd.material_bind_group_for(MaterialPassMask::FORWARD_TRANSMISSIVE)
-                    else {
-                        continue;
-                    };
-                    let Ok(mat_bg) = res.bind_groups.get_group(material_bind_group) else {
-                        continue;
-                    };
-                    pass.set_bind_group(3, mat_bg, &[]);
-
-                    let vertex_buffer = cmd.vertex_buffer();
-                    let Ok(vb) = res.buffers.get(vertex_buffer) else {
-                        continue;
-                    };
-                    pass.set_vertex_buffer(0, vb.slice(..));
-
-                    let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
-                        continue;
-                    };
-                    pass.set_index_buffer(ib.slice(..), acacia_gpu::api::IndexFormat::Uint32);
-
-                    if let (Some(indirect_buffer), Some(offset)) =
-                        (indirect_args, cmd.indirect_args_offset)
-                    {
-                        let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);
-                        dispatch_indirect_draws(
-                            &mut dispatcher,
-                            res.gpu.supports_multi_draw_indirect(),
-                            offset,
-                            1,
-                        );
-                    } else {
-                        pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
-                    }
-                }
+                // back-to-front reversal).
+                let draws = draw_lists
+                    .transmissive
+                    .iter()
+                    .map(|cmd| (cmd, MaterialPassMask::FORWARD_TRANSMISSIVE));
+                draw_pbr(pass, world, res, draws, |cmd| {
+                    pipeline_res.forward_transmissive_pipeline(cmd.crossfade, cmd.double_sided)
+                });
             });
         });
     }

@@ -68,15 +68,6 @@ impl RenderFeature for GBufferFeature {
                     tracing::warn!("gbuffer: DrawLists missing");
                     return;
                 };
-                let indirect_args = if res.gpu.supports_multi_draw_indirect() {
-                    world
-                        .get_resource::<IndirectDrawBuffer>()
-                        .and_then(|indirect| indirect.gpu_buffer())
-                        .and_then(|handle| res.buffers.get(handle).ok())
-                } else {
-                    None
-                };
-
                 let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
                     tracing::warn!("gbuffer: camera bind group lookup failed");
                     return;
@@ -90,73 +81,13 @@ impl RenderFeature for GBufferFeature {
                 pass.set_bind_group(0, camera_bg, &[]);
                 pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
 
-                // Track the active pipeline so we only rebind on a crossfade
-                // boundary. When `crossfade_count == 0` (the common case) only
-                // the base pipeline is ever bound.
-                let mut current_pipeline: Option<*const acacia_gpu::api::RenderPipeline> = None;
-                for cmd in &draw_lists.gbuffer {
-                    if !cmd.material_passes.contains(MaterialPassMask::GBUFFER) {
-                        continue;
-                    }
-
-                    let target_pipeline = if cmd.instances.is_some() {
-                        let Some(pipeline) = pipeline_res.static_pipeline_for(
-                            cmd.alpha_mode,
-                            false,
-                            cmd.double_sided,
-                        ) else {
-                            continue;
-                        };
-                        pipeline
-                    } else {
-                        pipeline_res.opaque_pipeline(cmd.crossfade, cmd.double_sided)
-                    };
-                    let target_ptr = target_pipeline as *const acacia_gpu::api::RenderPipeline;
-                    if current_pipeline != Some(target_ptr) {
-                        pass.set_pipeline(target_pipeline);
-                        current_pipeline = Some(target_ptr);
-                    }
-
-                    let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {
-                        continue;
-                    };
-                    pass.set_bind_group(2, model_bg, &[]);
-
-                    let Some(material_bind_group) =
-                        cmd.material_bind_group_for(MaterialPassMask::GBUFFER)
-                    else {
-                        continue;
-                    };
-                    let Ok(mat_bg) = res.bind_groups.get_group(material_bind_group) else {
-                        continue;
-                    };
-                    pass.set_bind_group(3, mat_bg, &[]);
-
-                    let vertex_buffer = cmd.vertex_buffer();
-                    let Ok(vb) = res.buffers.get(vertex_buffer) else {
-                        continue;
-                    };
-                    pass.set_vertex_buffer(0, vb.slice(..));
-
-                    let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
-                        continue;
-                    };
-                    pass.set_index_buffer(ib.slice(..), acacia_gpu::api::IndexFormat::Uint32);
-
-                    if let (Some(indirect_buffer), Some(offset)) =
-                        (indirect_args, cmd.indirect_args_offset)
-                    {
-                        let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);
-                        dispatch_indirect_draws(
-                            &mut dispatcher,
-                            res.gpu.supports_multi_draw_indirect(),
-                            offset,
-                            1,
-                        );
-                    } else {
-                        pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, cmd.instance_range());
-                    }
-                }
+                let draws = draw_lists
+                    .gbuffer
+                    .iter()
+                    .map(|cmd| (cmd, MaterialPassMask::GBUFFER));
+                draw_pbr(pass, world, res, draws, |cmd| {
+                    pipeline_res.opaque_pipeline(cmd.crossfade, cmd.double_sided)
+                });
             });
         });
     }
