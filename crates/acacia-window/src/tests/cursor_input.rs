@@ -7,6 +7,7 @@ use acacia_input::InputResource;
 #[test]
 fn window_cursor_report_reaches_raw_mouse_on_the_next_poll() {
     let mut app = App::new();
+    app.add_resource(acacia_app::Time::new());
     app.add_resource(InputResource::new());
     app.add_resource(PendingInputProviders::default());
     app.add_resource(acacia_input_core::CursorState::new());
