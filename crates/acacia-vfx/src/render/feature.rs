@@ -279,7 +279,7 @@ pub(crate) fn register_vfx_render_systems(app: &mut App) {
     if app.world.get_resource::<acacia_render::RenderOutputPreparers>().is_none() {
         app.add_resource(acacia_render::RenderOutputPreparers::default());
     }
-    app.world.resource_mut::<acacia_render::RenderOutputPreparers>().register(prepare_vfx_output);
+    app.world.resource_mut::<acacia_render::RenderOutputPreparers>().register(&["acacia::vfx_billboard"], prepare_vfx_output);
 }
 
 fn prepare_vfx_output(world: &mut World) {

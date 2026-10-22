@@ -455,3 +455,60 @@ fn a_camera2d_recomputes_parallax_when_it_moves_in_a_render_only_frame() {
     ));
     assert_pixels(&pixels, &[(40, 32, [255; 4]), (60, 32, [255, 0, 0, 255])]);
 }
+
+#[test]
+fn sprite_preparation_skips_outputs_that_do_not_draw_the_sprite_feature() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for mode in ["absent", "disabled", "missing renderer"] {
+        let (mut app, output) = camera_app(&gpu);
+        let atlas = super::render2d_frame::atlas(&mut app, &gpu, [255; 4]);
+        let sprite = super::render2d_frame::loaded(acacia_render2d::Sprite::from_atlas(
+            atlas,
+            acacia_render2d::Rect2::new(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+            Vec2::splat(0.5),
+            1.0,
+        ));
+        let entity = app.world.spawn();
+        app.world
+            .add_component(entity, acacia_render2d::SpriteRenderer::new(sprite));
+        app.world
+            .add_component(entity, GlobalTransform2D::default());
+        let id = acacia_core::AssetId::new();
+        let mut renderers = acacia_render::CameraRenderers::default();
+        if mode != "missing renderer" {
+            let mut pipeline = acacia_render::RenderPipeline::new();
+            if mode == "disabled" {
+                pipeline
+                    .add_feature_enabled(Box::new(acacia_render2d::RenderFeature2D::new()), false);
+            }
+            assert!(pipeline.validate().is_ok());
+            renderers.insert(id, pipeline);
+        }
+        app.add_resource(renderers);
+        for priority in [0, 1] {
+            let mut view = camera(
+                priority,
+                [0.0, 0.0, 1.0, 1.0],
+                CameraClearMode::SolidColor,
+                [0.0, 0.0, 0.0, 1.0],
+            );
+            if priority == 1 {
+                view.renderer = acacia_render::camera::Renderer2DId(id);
+            }
+            spawn_camera(&mut app, view, Vec2::ZERO);
+        }
+        let pixels = render(&mut app, &gpu, output);
+        assert_pixels(&pixels, &[(32, 32, [255; 4])]);
+        let prepared = app
+            .world
+            .resource::<acacia_render2d::SpritePreparedFrame>()
+            .frame_sprites;
+        let expected = if mode == "missing renderer" { 2 } else { 1 };
+        assert_eq!(
+            prepared, expected,
+            "{mode}: only outputs that draw the sprite feature should prepare and count sprites"
+        );
+    }
+}

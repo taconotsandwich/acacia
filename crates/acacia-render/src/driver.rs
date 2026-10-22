@@ -30,12 +30,19 @@ pub type PrepareRenderOutput = fn(&mut World);
 /// built.
 #[derive(Default)]
 pub struct RenderOutputPreparers {
-    preparers: Vec<PrepareRenderOutput>,
+    preparers: Vec<OutputPreparer>,
+}
+
+struct OutputPreparer {
+    features: &'static [&'static str],
+    prepare: PrepareRenderOutput,
 }
 
 impl RenderOutputPreparers {
-    pub fn register(&mut self, prepare: PrepareRenderOutput) {
-        self.preparers.push(prepare);
+    /// Prepare an output only when it draws one of the consuming features.
+    /// An empty feature list registers unconditional output preparation.
+    pub fn register(&mut self, features: &'static [&'static str], prepare: PrepareRenderOutput) {
+        self.preparers.push(OutputPreparer { features, prepare });
     }
 }
 
@@ -249,31 +256,23 @@ impl RenderPipelineFrame<'_> {
             .unwrap_or(0);
         world.insert_resource(crate::MultiviewSupport(multiview_view_count));
 
-        let view = ViewKey {
-            camera: output.camera_entity,
-            kind: output.kind,
-            target: match output.target_texture {
-                Some(texture) => ViewTarget::Texture(texture),
-                None => ViewTarget::Frame(self.frame_target.kind),
-            },
-        };
-        let (_, _, render_width, render_height) = self.graph.viewport_rect();
-        begin_view_history(
-            world,
-            view,
-            ViewShape {
-                render_size: (render_width, render_height),
-                output_size: (viewport.width, viewport.height),
-                renderer: selected_renderer(world, output.renderer, output.kind),
-            },
-        );
-
-        crate::zones::set_output_zones(world, output.zone_point, output.zone_layers);
-
-        let preparers = world
-            .get_resource::<RenderOutputPreparers>()
-            .map(|preparers| preparers.preparers.clone())
-            .unwrap_or_default();
+        let preparers: Vec<PrepareRenderOutput> =
+            with_output_pipeline(world, output.renderer, output.kind, |pipeline| {
+                world
+                    .get_resource::<RenderOutputPreparers>()
+                    .map(|preparers| {
+                        preparers
+                            .preparers
+                            .iter()
+                            .filter(|entry| {
+                                entry.features.is_empty()
+                                    || entry.features.iter().any(|id| pipeline.draws_feature(id))
+                            })
+                            .map(|entry| entry.prepare)
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            });
         for prepare in preparers {
             prepare(world);
         }

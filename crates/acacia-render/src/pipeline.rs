@@ -326,6 +326,10 @@ impl RenderPipeline {
             .collect()
     }
 
+    pub(crate) fn draws_feature(&self, id: &str) -> bool {
+        self.active_features().any(|entry| entry.id() == id)
+    }
+
     pub fn has_feature(&self, id: &str) -> bool {
         self.features.iter().any(|entry| entry.feature.id() == id)
     }

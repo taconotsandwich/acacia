@@ -42,7 +42,14 @@ fn ui_app(gpu: &GpuDevice, camera2d_jobs: bool) -> (App, FrameTarget, Entity) {
     }
     app.world
         .resource_mut::<acacia_render::RenderOutputPreparers>()
-        .register(acacia_ui_paint::ui_gpu_upload_system);
+        .register(
+            &[
+                "acacia::ui_world_space",
+                "acacia::ui_screen_camera",
+                "acacia::ui_overlay",
+            ],
+            acacia_ui_paint::ui_gpu_upload_system,
+        );
     (app, target, camera3d)
 }
 
