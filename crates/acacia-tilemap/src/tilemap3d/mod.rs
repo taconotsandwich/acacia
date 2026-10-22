@@ -5,6 +5,8 @@
 //! - [`TileCell3D`], [`Chunk3D`] and [`TileData3D`]: cells kept in
 //!   16x16x16 chunks, only where a cell was set, with bounds that grow
 //! - [`Tilemap3D`]: the component, with cell, local and world coordinates
+//! - [`CellHit`]: the first occupied cell along a ray, from
+//!   [`Tilemap3D::raycast`] or [`TileData3D::raycast`]
 //! - [`Tileset3D`] and the [`TileData3D`] asset, their loaders, the node
 //!   descriptor and the hydration that copies the cells in
 //! - [`TilemapRenderPlugin3D`] (feature `render-3d`): every chunk drawn
@@ -29,6 +31,7 @@ mod meshes;
 mod navigation;
 mod orientation;
 mod plugin;
+mod raycast;
 #[cfg(feature = "render-3d")]
 mod render;
 #[cfg(feature = "render-3d")]
@@ -54,6 +57,7 @@ pub use hydration::{hydrate_tilemap3d_cells_system, Tilemap3DHydrationState};
 pub use navigation::add_tilemap3d_navigation_surfaces;
 pub use orientation::{CellAxis, CellOrientation};
 pub use plugin::{TilemapPlugin3D, HYDRATE_TILEMAP3D_SET};
+pub use raycast::CellHit;
 #[cfg(feature = "render-3d")]
 pub use render::{build_tilemap3d_batches_system, Tilemap3DRenderCache};
 #[cfg(feature = "render-3d")]
