@@ -21,7 +21,8 @@ use core::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
 
 use acacia_ecs::{
-    Children, Component, ComponentTypeId, Disabled, Entity, Name, Parent, World, WorldAccess,
+    ActivityPolicyKind, Children, Component, ComponentTypeId, Disabled, Entity, Name, Parent,
+    World, WorldAccess,
 };
 use acacia_scripting_core::script_commands;
 

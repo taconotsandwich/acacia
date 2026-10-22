@@ -11,7 +11,9 @@
 //! second pins the constructor's shape, so a unique world borrow cannot creep
 //! back into `ScriptCtx::new`.
 
-use acacia_ecs::{Component, ComponentTypeId, Entity, Name, World, WorldAccess};
+use acacia_ecs::{
+    ActivityPolicyKind, Component, ComponentTypeId, Entity, Name, World, WorldAccess,
+};
 use acacia_scripting_core::ScriptTypeId;
 
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields};
@@ -59,7 +61,7 @@ impl Update for Prober {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let alive = cx.is_alive(cx.entity());
         let other = cx
-            .find_node("other")
+            .find_node("other", ActivityPolicyKind::Active)
             .expect("the fixture names the other node");
         let bumped = match cx.get_on_mut::<Bump>(other) {
             Some(bump) => {

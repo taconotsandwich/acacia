@@ -181,7 +181,10 @@ fn successive_reaches_release_the_row_the_previous_one_parked() {
     // A name scan reads a different column, but it releases the parked row all
     // the same, so it never runs against a borrow the context itself holds.
     ctx.get_on_mut::<Health>(f.entity).expect("own row").hp = 3;
-    assert_eq!(ctx.find_node("beacon"), Some(beacon));
+    assert_eq!(
+        ctx.find_node("beacon", ActivityPolicyKind::Active),
+        Some(beacon)
+    );
     assert_eq!(ctx.get_on::<Health>(f.entity).expect("own row").hp, 3);
 }
 

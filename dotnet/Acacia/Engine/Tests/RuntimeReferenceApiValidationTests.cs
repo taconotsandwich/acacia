@@ -103,8 +103,21 @@ public class RuntimeReferenceApiValidationTests
         Assert.Throws<ArgumentException>(() => World.GetNode(NodePath.Self));
         Assert.False(World.TryGetNode(NodeId.Empty, out _));
         Assert.Throws<ArgumentException>(() => World.FindTags(new TagQuery(new[] { "" }, TagQueryMode.Any), ActivityPolicy.Active));
+        Assert.Throws<ArgumentNullException>(() => World.FindByName(null!));
+        Assert.Throws<ArgumentException>(() => World.FindByName(" "));
+        Assert.Throws<ArgumentOutOfRangeException>(() => World.FindByName("Player", (ActivityPolicy)9));
         Node.Destroy(ReadOnlySpan<Node>.Empty);
         Assert.Throws<ArgumentException>(() => Node.Destroy(new Node[] { null! }));
+    }
+
+    [Fact]
+    public void WorldFindByName_SkipsInactiveNodesByDefault()
+    {
+        var method = typeof(World).GetMethod(nameof(World.FindByName), new[] { typeof(string), typeof(ActivityPolicy) });
+        Assert.NotNull(method);
+        var activity = method!.GetParameters()[1];
+        Assert.True(activity.HasDefaultValue);
+        Assert.Equal(ActivityPolicy.Active, (ActivityPolicy)activity.DefaultValue!);
     }
 
     [Fact]

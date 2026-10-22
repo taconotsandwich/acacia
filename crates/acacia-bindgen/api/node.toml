@@ -82,8 +82,9 @@ returns = "Entity"
 params = [
     { name = "name_ptr", type = "*const u8" },
     { name = "name_len", type = "i32" },
+    { name = "activity", type = "u8" },
 ]
-doc = "Find a user-facing Node by name. Returns a null entity if not found."
+doc = "Find a user-facing Node by name: activity 0 skips nodes inactive in the hierarchy, 1 includes them. Returns a null entity if not found."
 
 [[functions]]
 name = "acacia_node_find_by_id"

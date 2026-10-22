@@ -16,7 +16,7 @@ impl Update for FrameCounter {
 #[cfg(feature = "acacia-tests")]
 mod tests {
     use super::*;
-    use acacia_ecs::Disabled;
+    use acacia_ecs::{ActivityPolicyKind, Disabled};
     use acacia_test::native::{ScriptTest, TestContext, TestStep};
     use acacia_test::{acacia_test, TestFailure, TestHost};
     use serde::Serialize;
@@ -56,7 +56,7 @@ mod tests {
                 return Ok(TestStep::WaitFrames(OBSERVED_FRAME - test.frame()));
             }
             let roots = cx
-                .find_node(ROOT_NAME)
+                .find_node(ROOT_NAME, ActivityPolicyKind::IncludeInactive)
                 .filter(|&node| cx.parent(node).is_none())
                 .map(|node| Root {
                     name: ROOT_NAME,

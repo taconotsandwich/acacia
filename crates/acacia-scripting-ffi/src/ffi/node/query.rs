@@ -1,27 +1,42 @@
 use acacia_ecs::tags::Name;
-use acacia_ecs::Parent;
+use acacia_ecs::{ActivityPolicyKind, Parent};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
+use super::tags::policy;
 use super::{read_utf8, require_non_blank};
 
 /// Find the first user-facing Node whose `Name` component matches.
+///
+/// `activity` is 0 (`Active`: a node inactive in the hierarchy is skipped) or
+/// 1 (`IncludeInactive`: every live node).
 ///
 /// # Safety
 ///
 /// `name_ptr` must point to valid UTF-8 bytes of length `name_len`.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_node_find_by_name(name_ptr: *const u8, name_len: i32) -> FfiEntity {
+pub unsafe extern "C" fn acacia_node_find_by_name(
+    name_ptr: *const u8,
+    name_len: i32,
+    activity: u8,
+) -> FfiEntity {
     let name = match (unsafe { read_utf8(name_ptr, name_len, "name") })
         .and_then(|value| require_non_blank(value, "name"))
     {
         Ok(value) => value,
         Err(_) => return FfiEntity(0),
     };
+    let Ok(activity) = policy(activity) else {
+        return FfiEntity(0);
+    };
+    let active_only = activity == ActivityPolicyKind::Active;
 
     with_world(|world| {
         for entity in world.entities() {
+            if active_only && !world.is_active_in_hierarchy(entity) {
+                continue;
+            }
             if !acacia_node::is_node_entity(world, entity) {
                 continue;
             }

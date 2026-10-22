@@ -10,7 +10,7 @@
 use crate::test_prelude::*;
 use std::sync::Mutex;
 
-use acacia_ecs::{Entity, Name, Parent, World};
+use acacia_ecs::{ActivityPolicyKind, Entity, Name, Parent, World};
 use acacia_scripting_core::time::TimeResource;
 
 use super::eq_record;
@@ -283,7 +283,7 @@ fn delayed_destroy_of_a_subtree_is_equivalent() {
 struct Seeker;
 impl Update for Seeker {
     fn update(&mut self, cx: &mut ScriptCtx) {
-        if let Some(beacon) = cx.find_node("beacon") {
+        if let Some(beacon) = cx.find_node("beacon", ActivityPolicyKind::Active) {
             if let Some(p) = cx.get_on_mut::<Position>(beacon) {
                 p.x += 1.0;
             }
