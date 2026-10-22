@@ -2,8 +2,8 @@ use std::collections::HashMap;
 
 use acacia_gpu::{
     BufferDescriptor, BufferHandle, BufferPool, BufferStore, BufferUsages, Extent3d, GpuDevice,
-    MemoryIntent, TextureDescriptor, TextureDimension, TextureHandle, TexturePool, TextureStore,
-    TextureUsages,
+    MemoryIntent, TextureAspect, TextureDescriptor, TextureDimension, TextureHandle, TexturePool,
+    TextureSampleClass, TextureStore, TextureUsages,
 };
 
 use crate::compile::CompiledGraph;
@@ -18,6 +18,10 @@ pub enum PhysicalResource {
     Texture {
         sampled: TextureHandle,
         attachment: Option<TextureHandle>,
+        /// Whether the render pass drawing `attachment` resolves it into
+        /// `sampled`. A depth or integer attachment is resolved by a draw
+        /// before a pass samples it instead.
+        pass_resolves: bool,
     },
     Buffer(BufferHandle),
     Imported(TextureHandle),
@@ -80,14 +84,20 @@ impl ResourceAllocations {
                             dimension: *dimension,
                         },
                     );
-                    let attachment = if needs_msaa_attachment(graph, res_id) {
-                        // A resolve samples a multisampled depth before a
-                        // pass samples what the resolve wrote.
-                        let resolved_depth = compiled
-                            .depth_resolves
-                            .iter()
-                            .any(|&(_, resolved)| resolved == res_id);
-                        let usage = if resolved_depth {
+                    let resolve = sample_resolve(graph, res_id);
+                    let attachment = if let Some(resolve) = resolve {
+                        // A resolve draw samples the multisampled depth, for
+                        // the depth itself and for each integer companion,
+                        // and the integer attachment it resolves.
+                        let sampled_by_resolve = match resolve {
+                            SampleResolve::Average => false,
+                            SampleResolve::NearestDepth => !compiled.depth_resolves.is_empty(),
+                            SampleResolve::NearestSample => compiled
+                                .depth_resolves
+                                .iter()
+                                .any(|&(_, resolved)| resolved == res_id),
+                        };
+                        let usage = if sampled_by_resolve {
                             TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING
                         } else {
                             TextureUsages::RENDER_ATTACHMENT
@@ -99,13 +109,12 @@ impl ResourceAllocations {
                         // expresses that lifetime as a memory intent; each RHI
                         // backend maps it to its native memoryless/transient
                         // mechanism.
-                        let memory = if is_resolved_color_attachment(graph, res_id)
-                            && !graph.loads_color(res_id)
-                        {
-                            MemoryIntent::TransientAttachment
-                        } else {
-                            MemoryIntent::GpuOnly
-                        };
+                        let memory =
+                            if resolve == SampleResolve::Average && !graph.loads_color(res_id) {
+                                MemoryIntent::TransientAttachment
+                            } else {
+                                MemoryIntent::GpuOnly
+                            };
                         Some(pool.acquire_with_memory(
                             textures,
                             gpu,
@@ -130,6 +139,7 @@ impl ResourceAllocations {
                     PhysicalResource::Texture {
                         sampled,
                         attachment,
+                        pass_resolves: resolve == Some(SampleResolve::Average),
                     }
                 }
                 VirtualResourceDesc::Buffer { usage, size } => {
@@ -183,18 +193,21 @@ impl ResourceAllocations {
             PhysicalResource::Texture {
                 sampled,
                 attachment,
+                ..
             } => Some(attachment.unwrap_or(*sampled)),
             PhysicalResource::Imported(h) => Some(*h),
             PhysicalResource::Buffer(_) => None,
         }
     }
 
-    /// Get the single-sample resolve target for a multisampled color attachment.
+    /// Get the single-sample resolve target for a multisampled color
+    /// attachment the render pass drawing it resolves.
     pub fn resolve_target_handle(&self, id: VirtualResourceId) -> Option<TextureHandle> {
         match self.get(id)? {
             PhysicalResource::Texture {
                 sampled,
                 attachment: Some(_),
+                pass_resolves: true,
             } => Some(*sampled),
             PhysicalResource::Texture { .. }
             | PhysicalResource::Imported(_)
@@ -214,6 +227,7 @@ impl ResourceAllocations {
         let PhysicalResource::Texture {
             sampled,
             attachment,
+            ..
         } = *self.map.get(&id)?
         else {
             return None;
@@ -232,6 +246,7 @@ impl ResourceAllocations {
                 PhysicalResource::Texture {
                     sampled,
                     attachment,
+                    ..
                 } => {
                     pool.release(sampled);
                     if let Some(attachment) = attachment {
@@ -331,31 +346,54 @@ fn needs_msaa_attachment(graph: &RenderGraph, res_id: VirtualResourceId) -> bool
         .any(|pass| pass.depth_output == Some(depth_id) && pass.color_outputs.contains(&res_id))
 }
 
-/// Whether a virtual resource is a depth some pass draws into through a
-/// multisampled attachment.
-pub(crate) fn is_multisampled_depth(graph: &RenderGraph, res_id: VirtualResourceId) -> bool {
-    needs_msaa_attachment(graph, res_id) && !is_resolved_color_attachment(graph, res_id)
+/// How the samples of a multisampled attachment reach the single-sampled
+/// texture later passes sample.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SampleResolve {
+    /// A float color attachment, averaged by the render pass drawing it.
+    ///
+    /// Only these are eligible for `MemoryIntent::TransientAttachment`: their
+    /// samples are never sampled or read back, and when no pass loads them
+    /// the resolve consumes them and they are discarded.
+    Average,
+    /// A depth, which has no portable render pass resolve: a draw writes
+    /// each pixel's nearest sample before a pass samples it.
+    NearestDepth,
+    /// An integer color attachment, which a render pass cannot resolve and
+    /// averaging would corrupt: a draw writes the value of each pixel's
+    /// nearest depth sample before a pass samples it.
+    NearestSample,
 }
 
-/// Whether a virtual resource's multisampled attachment is a *color* attachment
-/// that gets resolved into its single-sample companion.
-///
-/// Only such attachments are eligible for `MemoryIntent::TransientAttachment`:
-/// their multisample contents are never sampled or read back, and when no pass
-/// loads them they are consumed entirely by the resolve and then discarded.
-/// Multisampled depth attachments have no resolve target and are stored, so
-/// they are excluded.
-fn is_resolved_color_attachment(graph: &RenderGraph, res_id: VirtualResourceId) -> bool {
+/// How the multisampled attachment of a virtual resource is resolved, or
+/// `None` when the resource has no multisampled attachment.
+pub(crate) fn sample_resolve(
+    graph: &RenderGraph,
+    res_id: VirtualResourceId,
+) -> Option<SampleResolve> {
     if !needs_msaa_attachment(graph, res_id) {
-        return false;
+        return None;
     }
-    // A resource is depth iff some pass declares it as its depth output. Such a
-    // resource is never the resolve source for a color attachment.
-    let is_depth = graph
+    // A resource is depth iff some pass declares it as its depth output.
+    if graph
         .passes
         .iter()
-        .any(|pass| pass.depth_output == Some(res_id));
-    !is_depth
+        .any(|pass| pass.depth_output == Some(res_id))
+    {
+        return Some(SampleResolve::NearestDepth);
+    }
+    let integer = match &graph.resources[res_id.0 as usize].desc {
+        VirtualResourceDesc::Texture { format, .. } => matches!(
+            format.sample_class(TextureAspect::All),
+            Some(TextureSampleClass::Uint)
+        ),
+        _ => false,
+    };
+    Some(if integer {
+        SampleResolve::NearestSample
+    } else {
+        SampleResolve::Average
+    })
 }
 
 /// Accumulate usage flags for a texture based on how it's used across passes.

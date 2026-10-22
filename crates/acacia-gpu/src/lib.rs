@@ -53,8 +53,8 @@ pub use api::{
     ShaderArtifactPackage, ShaderEntryPoint, ShaderOverride, ShaderStage, ShaderStages,
     StencilFaceState, StencilOperation, StencilState, StorageTextureAccess, StoreOp,
     TexelCopyBufferLayout, TextureAspect, TextureDimension, TextureFormat, TextureFormatFeatures,
-    TextureSampleType, TextureUsages, TextureViewDimension, VertexAttribute, VertexBufferLayout,
-    VertexFormat, VertexStepMode, COPY_BYTES_PER_ROW_ALIGNMENT,
+    TextureSampleClass, TextureSampleType, TextureUsages, TextureViewDimension, VertexAttribute,
+    VertexBufferLayout, VertexFormat, VertexStepMode, COPY_BYTES_PER_ROW_ALIGNMENT,
 };
 pub use bind_group_store::{BindGroupEntry, BindGroupStore};
 pub use buffer_pool::BufferPool;

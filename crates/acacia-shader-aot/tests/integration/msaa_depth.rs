@@ -22,6 +22,8 @@ use acacia_shader_aot::build_shader_library;
 
 use super::render2d_frame::shader_backend;
 
+mod nearest_sample;
+
 const SIZE: u32 = 32;
 /// The depth the triangle draws at, in the green of the probe's output.
 const NEAR: u8 = 64;

@@ -249,6 +249,50 @@ fn camera_resources_allocate_msaa_attachments_and_single_sampled_resolves() {
     allocs.release_all(&mut pool, &mut buffer_pool);
 }
 
+/// A render pass cannot resolve an integer attachment, so the graph keeps
+/// its samples for a resolve draw instead of naming a resolve target.
+#[test]
+fn an_integer_msaa_attachment_has_no_render_pass_resolve() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut textures = TextureStore::new();
+    let mut buffers = BufferStore::new();
+    let mut pool = TexturePool::new();
+    let mut buffer_pool = BufferPool::new();
+
+    let mut graph = RenderGraph::new(64, 64);
+    graph.set_sample_count(4);
+    graph.add_pass("gbuffer", |b| {
+        b.write_color("model", acacia_gpu::TextureFormat::Rgba8Uint);
+        b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
+    });
+    graph.add_pass("lighting", |b| {
+        b.read("model");
+        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
+    });
+    graph.set_output("hdr");
+
+    let compiled = graph.compile().unwrap();
+    let allocs = ResourceAllocations::allocate(
+        &compiled,
+        &graph,
+        &mut pool,
+        &mut buffer_pool,
+        &mut textures,
+        &mut buffers,
+        &gpu,
+    )
+    .unwrap();
+
+    let model_id = graph.resource_names["model"];
+    let attachment = allocs.attachment_handle(model_id).unwrap();
+    assert_eq!(textures.sample_count(attachment).unwrap(), 4);
+    assert_eq!(allocs.resolve_target_handle(model_id), None);
+
+    allocs.release_all(&mut pool, &mut buffer_pool);
+}
+
 #[test]
 fn post_resources_stay_single_sampled_when_graph_uses_msaa() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
