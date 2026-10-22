@@ -115,3 +115,22 @@ fn exclusive_sync_observes_component_enable_changes() {
     assert!(scratch.routing[0].3.is_some());
     assert!(scratch.child_colliders.is_empty());
 }
+
+#[test]
+fn force_routing_skips_a_disabled_rigidbody() {
+    let mut world = World::new();
+    world.register_component::<Rigidbody2D>("Rigidbody2D");
+    let enabled = world.spawn();
+    world.add_component(enabled, Rigidbody2D::default());
+    let disabled = world.spawn();
+    world.add_component(disabled, Rigidbody2D::default());
+    world.set_component_enabled::<Rigidbody2D>(disabled, false);
+
+    let routing = collect_world_ids(&world);
+    assert_eq!(routing.get(&enabled), Some(&WorldId2D(0)));
+    assert_eq!(
+        routing.get(&disabled),
+        None,
+        "a disabled rigidbody must get no force route, as in the scheduled step",
+    );
+}
