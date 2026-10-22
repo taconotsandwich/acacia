@@ -105,7 +105,16 @@ fn resolve_composite_wasd_w_pressed_gives_positive_y() {
     let w_id = interner.lookup("Keyboard/W").unwrap();
     let mut raw = RawDeviceState::new();
     raw.keyboard.press(ControlId(w_id));
-    let value = resolve_composite(&CompositeBinding::Wasd, &raw, &interner);
+    let value = resolve_composite(
+        &CompositeBinding::Directions {
+            up: "Keyboard/W".into(),
+            down: "Keyboard/S".into(),
+            left: "Keyboard/A".into(),
+            right: "Keyboard/D".into(),
+        },
+        &raw,
+        &interner,
+    );
     if let ActionValue::Vector2([x, y]) = value {
         assert!((x).abs() < 1e-6, "x should be 0, got {x}");
         assert!(y > 0.0, "y should be positive, got {y}");
@@ -126,7 +135,16 @@ fn resolve_composite_wasd_a_and_w_normalizes() {
     let mut raw = RawDeviceState::new();
     raw.keyboard.press(ControlId(w_id));
     raw.keyboard.press(ControlId(a_id));
-    let value = resolve_composite(&CompositeBinding::Wasd, &raw, &interner);
+    let value = resolve_composite(
+        &CompositeBinding::Directions {
+            up: "Keyboard/W".into(),
+            down: "Keyboard/S".into(),
+            left: "Keyboard/A".into(),
+            right: "Keyboard/D".into(),
+        },
+        &raw,
+        &interner,
+    );
     if let ActionValue::Vector2([x, y]) = value {
         let mag = (x * x + y * y).sqrt();
         assert!(

@@ -59,21 +59,8 @@ pub(super) fn control_paths(source: &BindingSource) -> Vec<&str> {
     let paths: Vec<&str> = match source {
         BindingSource::Simple { path } => vec![path],
         BindingSource::Composite(composite) => match composite {
-            CompositeBinding::Wasd => vec!["Keyboard/W", "Keyboard/S", "Keyboard/A", "Keyboard/D"],
-            CompositeBinding::ArrowKeys => vec![
-                "Keyboard/ArrowUp",
-                "Keyboard/ArrowDown",
-                "Keyboard/ArrowLeft",
-                "Keyboard/ArrowRight",
-            ],
-            CompositeBinding::DpadButtons => vec![
-                "Gamepad/DpadUp",
-                "Gamepad/DpadDown",
-                "Gamepad/DpadLeft",
-                "Gamepad/DpadRight",
-            ],
             CompositeBinding::TwoKey { negative, positive } => vec![negative, positive],
-            CompositeBinding::Custom {
+            CompositeBinding::Directions {
                 up,
                 down,
                 left,

@@ -194,9 +194,9 @@ fn parse_composite(
     parts: Option<&TomlCompositeParts>,
 ) -> Result<CompositeBinding, InputConfigError> {
     match name {
-        "Wasd" => Ok(CompositeBinding::Wasd),
-        "ArrowKeys" => Ok(CompositeBinding::ArrowKeys),
-        "DpadButtons" => Ok(CompositeBinding::DpadButtons),
+        "Wasd" | "ArrowKeys" | "DpadButtons" | "Custom" => Err(InputConfigError::UnknownComposite(
+            format!("{name} was removed; use Directions with explicit parts.up/down/left/right"),
+        )),
         "TwoKey" => {
             let p = parts.ok_or_else(|| {
                 InputConfigError::UnknownComposite(
@@ -211,25 +211,25 @@ fn parse_composite(
             })?;
             Ok(CompositeBinding::TwoKey { negative, positive })
         }
-        "Custom" => {
+        "Directions" => {
             let p = parts.ok_or_else(|| {
                 InputConfigError::UnknownComposite(
-                    "Custom requires parts.up/down/left/right".to_string(),
+                    "Directions requires parts.up/down/left/right".to_string(),
                 )
             })?;
             let up = p.up.clone().ok_or_else(|| {
-                InputConfigError::UnknownComposite("Custom missing parts.up".to_string())
+                InputConfigError::UnknownComposite("Directions missing parts.up".to_string())
             })?;
             let down = p.down.clone().ok_or_else(|| {
-                InputConfigError::UnknownComposite("Custom missing parts.down".to_string())
+                InputConfigError::UnknownComposite("Directions missing parts.down".to_string())
             })?;
             let left = p.left.clone().ok_or_else(|| {
-                InputConfigError::UnknownComposite("Custom missing parts.left".to_string())
+                InputConfigError::UnknownComposite("Directions missing parts.left".to_string())
             })?;
             let right = p.right.clone().ok_or_else(|| {
-                InputConfigError::UnknownComposite("Custom missing parts.right".to_string())
+                InputConfigError::UnknownComposite("Directions missing parts.right".to_string())
             })?;
-            Ok(CompositeBinding::Custom {
+            Ok(CompositeBinding::Directions {
                 up,
                 down,
                 left,

@@ -35,7 +35,8 @@ type = "Vector2"
 
 [[input.maps.Gameplay.actions.Move.bindings]]
 scheme = "KeyboardMouse"
-composite = "Wasd"
+composite = "Directions"
+parts = { up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "Keyboard/D" }
 
 [[input.maps.Gameplay.actions.Move.bindings]]
 scheme = "Gamepad"

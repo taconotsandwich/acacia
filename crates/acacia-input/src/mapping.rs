@@ -25,14 +25,11 @@ pub enum BindingSource {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum CompositeBinding {
-    Wasd,
-    ArrowKeys,
-    DpadButtons,
     TwoKey {
         negative: String,
         positive: String,
     },
-    Custom {
+    Directions {
         up: String,
         down: String,
         left: String,

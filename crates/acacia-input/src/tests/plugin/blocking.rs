@@ -10,7 +10,8 @@ path = "Keyboard/Enter"
 [input.maps.Gameplay.actions.Move]
 type = "Vector2"
 [[input.maps.Gameplay.actions.Move.bindings]]
-composite = "Wasd"
+composite = "Directions"
+parts = {{ up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "Keyboard/D" }}
 [input.maps.Menu.actions.Submit]
 type = "Button"
 [[input.maps.Menu.actions.Submit.bindings]]

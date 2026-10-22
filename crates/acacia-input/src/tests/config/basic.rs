@@ -23,7 +23,8 @@ type = "Button"
 
 [[input.maps.Gameplay.actions.Move.bindings]]
 scheme = "KeyboardMouse"
-composite = "Wasd"
+composite = "Directions"
+parts = { up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "Keyboard/D" }
 
 [[input.maps.Gameplay.actions.Move.bindings]]
 scheme = "Gamepad"
@@ -67,7 +68,7 @@ fn parse_full_toml_succeeds() {
 }
 
 #[test]
-fn parse_composite_wasd_binding() {
+fn parse_directions_composite_binding() {
     let toml = r#"
 [input]
 
@@ -80,7 +81,8 @@ type = "Vector2"
 
 [[input.maps.Player.actions.Move.bindings]]
 scheme = "KeyboardMouse"
-composite = "Wasd"
+composite = "Directions"
+parts = { up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "Keyboard/D" }
 "#;
     let config = InputConfig::from_toml(toml).unwrap();
     let mut interner = ControlPathInterner::new();
@@ -93,9 +95,9 @@ composite = "Wasd"
     assert!(
         matches!(
             &bindings[0].source,
-            BindingSource::Composite(CompositeBinding::Wasd)
+            BindingSource::Composite(CompositeBinding::Directions { .. })
         ),
-        "expected Wasd composite"
+        "expected Directions composite"
     );
 }
 

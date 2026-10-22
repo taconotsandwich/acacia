@@ -169,30 +169,6 @@ pub(super) fn resolve_composite_with(
     read: impl Fn(&str) -> ActionValue,
 ) -> ActionValue {
     match composite {
-        CompositeBinding::Wasd => {
-            let up = bool_value(read("Keyboard/W"));
-            let down = bool_value(read("Keyboard/S"));
-            let left = bool_value(read("Keyboard/A"));
-            let right = bool_value(read("Keyboard/D"));
-            combine_directions(up, down, left, right)
-        }
-
-        CompositeBinding::ArrowKeys => {
-            let up = bool_value(read("Keyboard/ArrowUp"));
-            let down = bool_value(read("Keyboard/ArrowDown"));
-            let left = bool_value(read("Keyboard/ArrowLeft"));
-            let right = bool_value(read("Keyboard/ArrowRight"));
-            combine_directions(up, down, left, right)
-        }
-
-        CompositeBinding::DpadButtons => {
-            let up = bool_value(read("Gamepad/DpadUp"));
-            let down = bool_value(read("Gamepad/DpadDown"));
-            let left = bool_value(read("Gamepad/DpadLeft"));
-            let right = bool_value(read("Gamepad/DpadRight"));
-            combine_directions(up, down, left, right)
-        }
-
         CompositeBinding::TwoKey { negative, positive } => {
             let neg = bool_value(read(negative));
             let pos = bool_value(read(positive));
@@ -200,7 +176,7 @@ pub(super) fn resolve_composite_with(
             ActionValue::Axis(v)
         }
 
-        CompositeBinding::Custom {
+        CompositeBinding::Directions {
             up,
             down,
             left,

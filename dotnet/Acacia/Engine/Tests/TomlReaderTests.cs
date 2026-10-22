@@ -131,7 +131,7 @@ public class TomlReaderTests
             + "[maps.Gameplay.actions.Move]\n"
             + "type = \"Vector2\"\n"
             + "[[maps.Gameplay.actions.Move.bindings]]\n"
-            + "composite = \"Wasd\"";
+            + "composite = \"Directions\"\n[maps.Gameplay.actions.Move.bindings.parts]\nup = \"Keyboard/W\"\ndown = \"Keyboard/S\"\nleft = \"Keyboard/A\"\nright = \"Keyboard/D\"";
         var (typeName, fields) = TomlReader.Parse(toml);
         Assert.Equal("InputActionMapAsset", typeName);
 
@@ -142,7 +142,7 @@ public class TomlReaderTests
         Assert.Equal("Vector2", move["type"]);
         var bindings = Assert.IsType<List<object>>(move["bindings"]);
         var first = Assert.IsType<Dictionary<string, object>>(bindings[0]);
-        Assert.Equal("Wasd", first["composite"]);
+        Assert.Equal("Directions", first["composite"]);
     }
 
     [Fact]

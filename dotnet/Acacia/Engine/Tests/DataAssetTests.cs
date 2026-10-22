@@ -258,7 +258,7 @@ public class DataAssetTests
             "[maps.Gameplay.actions.Move]\n" +
             "type = \"Vector2\"\n" +
             "[[maps.Gameplay.actions.Move.bindings]]\n" +
-            "composite = \"Wasd\"\n" +
+            "composite = \"Directions\"\n[maps.Gameplay.actions.Move.bindings.parts]\nup = \"Keyboard/W\"\ndown = \"Keyboard/S\"\nleft = \"Keyboard/A\"\nright = \"Keyboard/D\"\n" +
             "[maps.Gameplay.actions.Ascend]\n" +
             "type = \"Axis\"\n" +
             "[[maps.Gameplay.actions.Ascend.bindings]]\n" +

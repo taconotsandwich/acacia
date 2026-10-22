@@ -332,7 +332,8 @@ type = "Vector2"
 
 [[input.maps.Player.actions.Move.bindings]]
 scheme = "KeyboardMouse"
-composite = "ArrowKeys"
+composite = "Directions"
+parts = { up = "Keyboard/ArrowUp", down = "Keyboard/ArrowDown", left = "Keyboard/ArrowLeft", right = "Keyboard/ArrowRight" }
 
 [input.maps.Player.actions.Click]
 type = "Button"

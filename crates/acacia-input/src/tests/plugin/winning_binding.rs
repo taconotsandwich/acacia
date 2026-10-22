@@ -7,7 +7,8 @@ type = "Vector2"
 path = "XRController/Left/Thumbstick"
 processors = ["StickDeadzone(0.2, 1.0)"]
 [[input.maps.Gameplay.actions.Move.bindings]]
-composite = "Wasd"
+composite = "Directions"
+parts = { up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "Keyboard/D" }
 "#,
     )
     .unwrap();
