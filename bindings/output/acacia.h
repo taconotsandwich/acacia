@@ -50,6 +50,7 @@ typedef struct acacia_action_event acacia_action_event;
 typedef struct acacia_scheme_change acacia_scheme_change;
 typedef struct acacia_intent_entry acacia_intent_entry;
 typedef struct acacia_control_value acacia_control_value;
+typedef struct acacia_fixed_action_sample acacia_fixed_action_sample;
 typedef struct acacia_joint acacia_joint;
 typedef struct acacia_joint2_d acacia_joint2_d;
 typedef struct acacia_light acacia_light;
@@ -837,6 +838,14 @@ struct acacia_control_value {
     uint64_t custom_schema_hash;
     uint8_t custom_actuated;
     int32_t payload_len;
+};
+
+struct acacia_fixed_action_sample {
+    uint64_t action_id;
+    uint8_t button_flags;
+    uint32_t press_count;
+    acacia_control_value value;
+    int32_t payload_offset;
 };
 
 struct acacia_light2_d {
@@ -1920,6 +1929,9 @@ acacia_status_code acacia_input_remove_user(int32_t user_index);
 acacia_status_code acacia_input_pair_device(int32_t user_index, uint32_t device_id);
 acacia_status_code acacia_input_unpair_device(int32_t user_index, uint32_t device_id);
 int32_t acacia_input_paired_devices(int32_t user_index, uint32_t* out_ptr, int32_t out_capacity);
+uint64_t acacia_input_fixed_reader_create(int32_t user_index, uint64_t map_id);
+uint8_t acacia_input_fixed_reader_release(uint64_t reader);
+int32_t acacia_input_fixed_reader_sample(uint64_t reader, acacia_fixed_action_sample* out_ptr, int32_t out_capacity, uint8_t* payload_ptr, int32_t payload_capacity, uint32_t* out_tick, uint8_t* out_overrun, int32_t* out_payload_required);
 acacia_status_code acacia_joint_get(acacia_entity entity, acacia_joint* out);
 acacia_status_code acacia_joint_set(acacia_entity entity, const acacia_joint* data);
 acacia_status_code acacia_joint_remove(acacia_entity entity);

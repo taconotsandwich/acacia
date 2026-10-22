@@ -244,6 +244,12 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiControlValue, custom_schema_hash) == 40);
     assert!(std::mem::offset_of!(FfiControlValue, custom_actuated) == 48);
     assert!(std::mem::offset_of!(FfiControlValue, payload_len) == 52);
+    assert!(std::mem::size_of::<FfiFixedActionSample>() == 80);
+    assert!(std::mem::offset_of!(FfiFixedActionSample, action_id) == 0);
+    assert!(std::mem::offset_of!(FfiFixedActionSample, button_flags) == 8);
+    assert!(std::mem::offset_of!(FfiFixedActionSample, press_count) == 12);
+    assert!(std::mem::offset_of!(FfiFixedActionSample, value) == 16);
+    assert!(std::mem::offset_of!(FfiFixedActionSample, payload_offset) == 72);
     assert!(std::mem::size_of::<FfiJoint>() == 80);
     assert!(std::mem::offset_of!(FfiJoint, connected_entity) == 0);
     assert!(std::mem::offset_of!(FfiJoint, joint_type) == 8);

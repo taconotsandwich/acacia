@@ -161,6 +161,7 @@ fn drain_events_with_payloads_copies_custom_payload() {
         input
             .primary_mut()
             .inject_frame_input(acacia_input::FrameInput {
+                delta_actions: Vec::new(),
                 actuated: Vec::new(),
                 frame: 9,
                 timestamp: 0.25,

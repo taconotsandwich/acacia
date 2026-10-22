@@ -825,6 +825,12 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-input")]
         fn acacia_input_find_action();
         #[cfg(feature = "acacia-input")]
+        fn acacia_input_fixed_reader_create();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_fixed_reader_release();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_fixed_reader_sample();
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_gamepad_axis();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_gamepad_count();
@@ -2871,6 +2877,12 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_input_drain_scheme_changes as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_find_action as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_fixed_reader_create as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_fixed_reader_release as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_fixed_reader_sample as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_gamepad_axis as *const () as usize);
     #[cfg(feature = "acacia-input")]

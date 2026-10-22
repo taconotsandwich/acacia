@@ -144,6 +144,7 @@ fn rejected_injected_input_does_not_republish_the_previous_unpaired_press() {
         .resource_mut::<InputResource>()
         .primary_mut()
         .inject_frame_input(FrameInput {
+            delta_actions: Vec::new(),
             frame: 2,
             timestamp: 0.25,
             actions: vec![crate::FrameActionState {

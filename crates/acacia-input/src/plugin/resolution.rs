@@ -110,5 +110,10 @@ pub(super) fn complete_user_frame(
             time,
         )
     };
+    let fixed_record = crate::fixed::capture_frame(state, maps, frame, &snapshot);
+    if state.fixed_history.len() >= crate::users::SNAPSHOT_HISTORY_CAPACITY {
+        state.fixed_history.pop_front();
+    }
+    state.fixed_history.push_back(fixed_record);
     state.push_snapshot(snapshot);
 }

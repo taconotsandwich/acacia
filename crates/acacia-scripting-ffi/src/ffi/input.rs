@@ -98,3 +98,9 @@ mod user_access;
 
 mod users;
 pub use users::*;
+
+mod fixed;
+pub use fixed::{
+    acacia_input_fixed_reader_create, acacia_input_fixed_reader_release,
+    acacia_input_fixed_reader_sample,
+};

@@ -161,6 +161,7 @@ value = "HandJoint"
     let type_id = crate::types::custom_value_type_id("HandJoint");
     let schema_hash = res.action_maps.custom_value_schema_hash(type_id);
     res.primary_mut().inject_frame_input(FrameInput {
+        delta_actions: Vec::new(),
         actuated: Vec::new(),
         frame: 1,
         timestamp: 0.1,
@@ -196,6 +197,7 @@ value = "HandJoint"
 fn inject_frame_input_sets_injected_field() {
     let mut res = InputResource::new();
     let fi = crate::snapshot::FrameInput {
+        delta_actions: Vec::new(),
         actuated: Vec::new(),
         frame: 5,
         timestamp: 1.0,
@@ -219,6 +221,7 @@ fn snapshot_history_caps_at_capacity() {
     let mut res = InputResource::new();
     for i in 0..70u64 {
         res.primary_mut().push_snapshot(FrameInput {
+            delta_actions: Vec::new(),
             actuated: Vec::new(),
             frame: i,
             timestamp: i as f64,

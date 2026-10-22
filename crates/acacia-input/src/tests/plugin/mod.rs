@@ -97,3 +97,5 @@ include!("rebinding_aliases.rs");
 include!("conflicts.rs");
 
 include!("persistence.rs");
+
+include!("fixed.rs");

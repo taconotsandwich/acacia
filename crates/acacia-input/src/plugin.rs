@@ -162,6 +162,8 @@ pub struct InputResource {
     #[cfg(feature = "action-maps")]
     users: UserRegistry,
     #[cfg(feature = "action-maps")]
+    pub(crate) fixed_readers: crate::fixed::FixedReaders,
+    #[cfg(feature = "action-maps")]
     pub simulate_touch: bool,
     scratch: InputScratch,
 }
@@ -220,6 +222,8 @@ impl InputResource {
             asset_maps: HashMap::default(),
             #[cfg(feature = "action-maps")]
             users: UserRegistry::new(120, AccessibilityConfig::default()),
+            #[cfg(feature = "action-maps")]
+            fixed_readers: crate::fixed::FixedReaders::default(),
             #[cfg(feature = "action-maps")]
             simulate_touch: false,
             scratch: InputScratch::default(),

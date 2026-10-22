@@ -171,6 +171,14 @@ fn resolve_bindings_impl<'a>(
                 &controls,
                 dt,
             );
+            if processed.as_bool() {
+                intent_log.set_sample_delta(
+                    action_id,
+                    winning_binding
+                        .as_ref()
+                        .is_some_and(|(binding, _)| crate::fixed::binding_is_delta(binding)),
+                );
+            }
             processed = action_maps.normalize_action_value(processed);
             if !action_maps.validate_action_value(&action_def.value_type, &processed) {
                 processed = ActionValue::None;

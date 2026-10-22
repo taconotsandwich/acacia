@@ -483,6 +483,16 @@ pub struct FfiControlValue {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiFixedActionSample {
+    pub action_id: u64,
+    pub button_flags: u8,
+    pub press_count: u32,
+    pub value: FfiControlValue,
+    pub payload_offset: i32,
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiJointType3D(pub u8);
 

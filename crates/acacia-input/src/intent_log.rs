@@ -106,6 +106,7 @@ struct LiveActionValue {
 }
 
 pub struct IntentLog {
+    sample_deltas: crate::hash::HashSet<ActionId>,
     passthrough_values: HashMap<ActionId, HashMap<BindingSourceKey, ActionValue>>,
     live_sources: HashMap<ActionId, Vec<BindingSample>>,
     live_values: HashMap<ActionId, LiveActionValue>,
@@ -116,6 +117,7 @@ pub struct IntentLog {
 impl IntentLog {
     pub fn new(capacity: usize) -> Self {
         Self {
+            sample_deltas: crate::hash::HashSet::default(),
             passthrough_values: HashMap::default(),
             live_values: HashMap::default(),
             live_sources: HashMap::default(),
@@ -262,6 +264,22 @@ impl IntentLog {
             .collect();
         entries.reverse();
         entries
+    }
+
+    pub(crate) fn set_sample_delta(&mut self, action: ActionId, is_delta: bool) {
+        if is_delta {
+            self.sample_deltas.insert(action);
+        } else {
+            self.sample_deltas.remove(&action);
+        }
+    }
+
+    pub(crate) fn sample_is_delta(&self, action: ActionId) -> bool {
+        self.sample_deltas.contains(&action)
+    }
+
+    pub(crate) fn reset_sample_deltas(&mut self) {
+        self.sample_deltas.clear();
     }
 
     pub(crate) fn current_phase(&self, action: ActionId) -> ActionPhase {

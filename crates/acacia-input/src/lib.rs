@@ -91,3 +91,7 @@ pub use rebind::InputConflictPolicy;
 
 #[cfg(feature = "action-maps")]
 pub use rebind::InputOverrideIssue;
+
+#[cfg(feature = "action-maps")]
+#[doc(hidden)]
+pub mod fixed;

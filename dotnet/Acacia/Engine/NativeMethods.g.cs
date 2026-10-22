@@ -10768,6 +10768,69 @@ internal static partial class NativeMethods
         }
     }
 
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_fixed_reader_create")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial ulong acacia_input_fixed_reader_create_native(int user_index, ulong map_id);
+
+    internal static ulong acacia_input_fixed_reader_create(int user_index, ulong map_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_fixed_reader_create_native(user_index, map_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_fixed_reader_create_native(user_index, map_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_fixed_reader_create", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_fixed_reader_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_input_fixed_reader_release_native(ulong reader);
+
+    internal static byte acacia_input_fixed_reader_release(ulong reader)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_fixed_reader_release_native(reader);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_fixed_reader_release_native(reader);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_fixed_reader_release", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_fixed_reader_sample")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_input_fixed_reader_sample_native(ulong reader, IntPtr out_ptr, int out_capacity, IntPtr payload_ptr, int payload_capacity, IntPtr out_tick, IntPtr out_overrun, IntPtr out_payload_required);
+
+    internal static int acacia_input_fixed_reader_sample(ulong reader, IntPtr out_ptr, int out_capacity, IntPtr payload_ptr, int payload_capacity, IntPtr out_tick, IntPtr out_overrun, IntPtr out_payload_required)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_fixed_reader_sample_native(reader, out_ptr, out_capacity, payload_ptr, payload_capacity, out_tick, out_overrun, out_payload_required);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_fixed_reader_sample_native(reader, out_ptr, out_capacity, payload_ptr, payload_capacity, out_tick, out_overrun, out_payload_required);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_fixed_reader_sample", __ffiStart);
+        }
+    }
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Read the Joint3D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint_get")]

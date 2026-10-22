@@ -152,6 +152,11 @@ pub(super) fn action_value_type(
 
 #[cfg(feature = "action-maps")]
 pub(super) fn normalize_frame_input(action_maps: &ActionMapSet, frame_input: &mut FrameInput) {
+    frame_input
+        .delta_actions
+        .retain(|action| action_maps.action_value_type(*action).is_some());
+    frame_input.delta_actions.sort_by_key(|action| action.0);
+    frame_input.delta_actions.dedup();
     for state in frame_input
         .actions
         .iter_mut()
@@ -164,6 +169,11 @@ pub(super) fn normalize_frame_input(action_maps: &ActionMapSet, frame_input: &mu
 
 #[cfg(feature = "action-maps")]
 pub(super) fn filter_valid_frame_input(action_maps: &ActionMapSet, frame_input: &mut FrameInput) {
+    frame_input
+        .delta_actions
+        .retain(|action| action_maps.action_value_type(*action).is_some());
+    frame_input.delta_actions.sort_by_key(|action| action.0);
+    frame_input.delta_actions.dedup();
     for states in [&mut frame_input.actions, &mut frame_input.actuated] {
         states.retain_mut(|state| match validate_frame_action(action_maps, state) {
             Ok(()) => {

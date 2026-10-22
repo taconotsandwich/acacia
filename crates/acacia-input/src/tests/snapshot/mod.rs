@@ -95,6 +95,7 @@ fn capture_canceled_action() {
 fn inject_pushes_intents_to_log() {
     let action_id = ActionId(10);
     let fi = FrameInput {
+        delta_actions: Vec::new(),
         actuated: Vec::new(),
         frame: 3,
         timestamp: 0.5,
@@ -115,6 +116,7 @@ fn inject_pushes_intents_to_log() {
 fn inject_skips_waiting_phase() {
     let action_id = ActionId(20);
     let fi = FrameInput {
+        delta_actions: Vec::new(),
         actuated: Vec::new(),
         frame: 1,
         timestamp: 0.1,
@@ -177,6 +179,7 @@ fn held_button_has_no_phase_entry_after_the_press_frame() {
 fn injecting_a_held_only_snapshot_retains_its_phase_without_history() {
     let action = ActionId(71);
     let frame = FrameInput {
+        delta_actions: Vec::new(),
         frame: 1,
         timestamp: 0.125,
         actions: vec![],
@@ -200,6 +203,7 @@ fn injecting_a_held_only_snapshot_retains_its_phase_without_history() {
 fn injecting_a_canceled_typed_value_restores_neutral_state() {
     let action = ActionId(72);
     let frame = FrameInput {
+        delta_actions: Vec::new(),
         frame: 1,
         timestamp: 0.125,
         actuated: vec![],

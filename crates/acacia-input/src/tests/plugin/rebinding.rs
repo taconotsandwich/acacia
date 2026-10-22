@@ -349,6 +349,7 @@ fn injected_users_do_not_capture_or_time_out_live_rebinds() {
         .inject_frame_input(
             user,
             FrameInput {
+                delta_actions: Vec::new(),
                 frame: 1,
                 timestamp: 0.125,
                 actions: vec![],

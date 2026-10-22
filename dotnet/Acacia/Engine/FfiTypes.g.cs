@@ -529,6 +529,16 @@ internal struct ControlValue
     public int PayloadLen;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FixedActionSample
+{
+    public ulong ActionId;
+    public byte ButtonFlags;
+    public uint PressCount;
+    public ControlValue Value;
+    public int PayloadOffset;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 public enum JointType3D : byte
 {

@@ -14,6 +14,8 @@ pub struct FrameActionState {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FrameInput {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub delta_actions: Vec<ActionId>,
     pub frame: u64,
     pub timestamp: f64,
     pub actions: Vec<FrameActionState>,
@@ -50,6 +52,11 @@ pub fn capture(
         })
         .collect();
     FrameInput {
+        delta_actions: held
+            .iter()
+            .copied()
+            .filter(|action| intent_log.sample_is_delta(*action))
+            .collect(),
         frame,
         timestamp,
         actions,
@@ -58,6 +65,10 @@ pub fn capture(
 }
 
 pub fn inject(frame_input: &FrameInput, intent_log: &mut IntentLog) {
+    intent_log.reset_sample_deltas();
+    for action in &frame_input.delta_actions {
+        intent_log.set_sample_delta(*action, true);
+    }
     let previous = intent_log.actuated_action_ids().collect::<Vec<_>>();
     for action in previous {
         let value = crate::mapping::neutral_value(&intent_log.current_value(action));

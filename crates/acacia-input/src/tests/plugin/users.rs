@@ -209,6 +209,7 @@ fn injecting_one_user_does_not_skip_provider_poll_or_the_other_user() {
         .inject_frame_input(
             first,
             FrameInput {
+                delta_actions: Vec::new(),
                 frame: 1,
                 timestamp: 0.125,
                 actions: vec![],

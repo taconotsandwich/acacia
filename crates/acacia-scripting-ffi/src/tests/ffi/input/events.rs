@@ -71,6 +71,7 @@ fn drain_events_excludes_waiting_custom_payloads_from_counts_and_copies() {
     input
         .primary_mut()
         .inject_frame_input(acacia_input::FrameInput {
+            delta_actions: Vec::new(),
             actuated: Vec::new(),
             frame: 9,
             timestamp: 0.25,
@@ -145,6 +146,7 @@ fn actuated_custom_payloads_follow_the_phase_payloads() {
     input
         .primary_mut()
         .inject_frame_input(acacia_input::FrameInput {
+            delta_actions: Vec::new(),
             frame: 1,
             timestamp: 0.125,
             actions: vec![state.clone()],
