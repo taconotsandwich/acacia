@@ -157,6 +157,7 @@ impl Fixture {
                     clusters: None,
                     shadows: Default::default(),
                     environment: None,
+                    occlusion: None,
                 },
             )
             .unwrap();
@@ -174,13 +175,15 @@ impl Fixture {
         }
     }
 
-    /// The fixture's lights, with no clusters, shadow maps or environment.
+    /// The fixture's lights, with no clusters, shadow maps, environment or
+    /// ambient occlusion.
     pub fn light_sources(&self) -> LightingSources<'_> {
         LightingSources {
             lights: self.buffers.get(self.init.light_buffer.buffer).unwrap(),
             clusters: None,
             shadows: Default::default(),
             environment: None,
+            occlusion: None,
         }
     }
 

@@ -24,6 +24,14 @@ use super::{
     NO_EXTRA, SIZE,
 };
 
+mod occlusion;
+
+/// The shaders of the screen-space and decal features.
+const POST3D: &[(&str, &[acacia_shader::ShaderVariantSet])] = &[(
+    "acacia-post/post3d",
+    acacia_post::shader_registry::POST3D_VARIANT_SETS,
+)];
+
 /// Apply an authored 3D renderer naming `path` and turning on `features`.
 fn author(app: &mut App, path: i64, features: &[&str]) {
     let config = PipelineConfig {

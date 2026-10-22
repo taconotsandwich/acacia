@@ -2,14 +2,15 @@ use super::*;
 
 #[test]
 fn pbr_lighting_is_shadowed_where_the_shadow_maps_fit() {
-    // Forward PBR samples ten material textures: with the four shadow maps
-    // and three environment textures that is seventeen.
+    // Forward PBR samples ten material textures: with the four shadow maps,
+    // the three environment textures and the ambient occlusion that is
+    // eighteen.
     assert_eq!(
-        LightingVariant::choose(true, 16, 10),
+        LightingVariant::choose(true, 17, 10),
         LightingVariant::Unshadowed
     );
     assert_eq!(
-        LightingVariant::choose(true, 17, 10),
+        LightingVariant::choose(true, 18, 10),
         LightingVariant::Shadowed
     );
     assert_eq!(
@@ -37,10 +38,10 @@ fn each_variant_declares_its_bindings() {
     assert_eq!(bindings(LightingVariant::Lights), [0, 1, 2, 3]);
     assert_eq!(
         bindings(LightingVariant::Unshadowed),
-        [0, 1, 2, 3, 10, 11, 12, 13, 14, 15, 16]
+        [0, 1, 2, 3, 10, 11, 12, 13, 14, 15, 16, 17]
     );
     assert_eq!(
         bindings(LightingVariant::Shadowed),
-        (0..=16).collect::<Vec<_>>()
+        (0..=17).collect::<Vec<_>>()
     );
 }

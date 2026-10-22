@@ -1,7 +1,8 @@
 // pbr/shading/indirect.wgsl - Ambient light on a PBR surface, shared by the
 // deferred lighting pass and forward PBR. It reads the environment the
 // lighting group (group 1) binds at 10-16; while `ibl_params.enabled` is 0
-// the textures are placeholders and the ambient is a flat 0.03.
+// the textures are placeholders and the ambient is a flat 0.03. The
+// screen-space ambient occlusion at 17 is 1 while the frame has none.
 #import "../brdf.wgsl"
 #import "surface.wgsl"
 
@@ -32,6 +33,33 @@ struct IblParams {
 // surface normal direction). Built by `shaders/ibl/irradiance.wgsl`.
 @group(1) @binding(15) var ibl_irradiance: texture_cube<f32>;
 @group(1) @binding(16) var ibl_irradiance_sampler: sampler;
+// R32Float, 1 where unoccluded, at any fraction of the screen's size. Not
+// every device filters it, so `screen_occlusion` filters it itself.
+@group(1) @binding(17) var screen_occlusion_texture: texture_2d<f32>;
+
+fn screen_occlusion_texel(texel: vec2<i32>, size: vec2<i32>) -> f32 {
+    return textureLoad(screen_occlusion_texture, clamp(texel, vec2<i32>(0), size - 1), 0).r;
+}
+
+// The screen-space ambient occlusion at `uv`, the position on the screen
+// with y down, bilinearly filtered.
+fn screen_occlusion(uv: vec2<f32>) -> f32 {
+    let size = vec2<i32>(textureDimensions(screen_occlusion_texture));
+    let texel = uv * vec2<f32>(size) - 0.5;
+    let base = vec2<i32>(floor(texel));
+    let weight = texel - floor(texel);
+    let top = mix(
+        screen_occlusion_texel(base, size),
+        screen_occlusion_texel(base + vec2<i32>(1, 0), size),
+        weight.x,
+    );
+    let bottom = mix(
+        screen_occlusion_texel(base + vec2<i32>(0, 1), size),
+        screen_occlusion_texel(base + vec2<i32>(1, 1), size),
+        weight.x,
+    );
+    return mix(top, bottom, weight.y);
+}
 
 fn shade_indirect(surface: PbrSurface, view_dir: vec3<f32>) -> vec3<f32> {
     // The transmitted fraction of the dielectric diffuse is not reflected,

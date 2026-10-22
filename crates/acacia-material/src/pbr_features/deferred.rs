@@ -34,7 +34,9 @@ impl RenderFeature for DeferredLightingFeature {
             PipelineSlot::Color("emissive".into()),
             PipelineSlot::Depth("depth".into()),
             PipelineSlot::Buffer("light_buffer".into()),
-            // Optional: PipelineSlot::Color("ao_blurred") -- from SSAO
+            // Optional: PipelineSlot::Color("ao_blurred") -- from SSAO, read
+            // through the lighting group
+            // Optional: PipelineSlot::Color("volumetric_result") -- from Volumetrics
         ]
     }
 
@@ -67,19 +69,14 @@ impl RenderFeature for DeferredLightingFeature {
                 b.read_depth("depth");
             }
 
-            // Optional: SSAO ambient occlusion
-            let has_ssao = b.has_resource("ao_blurred");
-            if has_ssao {
-                b.read("ao_blurred");
-            }
-
             // Optional: Volumetric lighting
             let has_volumetrics = b.has_resource("volumetric_result");
             if has_volumetrics {
                 b.read("volumetric_result");
             }
 
-            let lighting = LightingInputs::read(b);
+            // The SSAO, when on, darkens the ambient light.
+            let lighting = LightingInputs::read_occluded(b);
 
             b.write_color("hdr", hdr_format);
             b.set_execute_with_world(move |ctx, world, res| {

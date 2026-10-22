@@ -18,12 +18,6 @@
 @group(2) @binding(4) var gbuffer_sampler: sampler;
 @group(2) @binding(5) var gbuffer_depth: texture_depth_2d;
 
-// Optional: SSAO ambient occlusion - G-buffer inputs
-#ifdef HAS_SSAO
-@group(2) @binding(6) var ao_texture: texture_2d<f32>;
-@group(2) @binding(7) var ao_sampler: sampler;
-#endif
-
 // Optional: Volumetric lighting - G-buffer inputs
 #ifdef HAS_VOLUMETRICS
 @group(2) @binding(8) var volumetric_texture: texture_2d<f32>;
@@ -67,11 +61,8 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     let world_pos = reconstruct_world_position(in.uv, depth, camera.inv_view_proj);
     let view_dir = normalize(camera.camera_position - world_pos);
 
-    var ambient = shade_indirect(surface, view_dir);
-#ifdef HAS_SSAO
-    let ao = textureSampleLevel(ao_texture, ao_sampler, in.uv, 0.0).r;
-    ambient = ambient * ao;
-#endif
+    // The screen-space ambient occlusion darkens the ambient light alone.
+    let ambient = shade_indirect(surface, view_dir) * screen_occlusion(in.uv);
 
     // Direct light is luminance, while probe irradiance must remain exposure-sensitive
     // until environments declare a unit; only authored emissive is display-referred.

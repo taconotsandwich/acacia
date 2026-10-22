@@ -12,8 +12,11 @@ use super::{
 use crate::light_buffer::LightBuffer3D;
 use crate::shadow_feature::ShadowDepthPipelineRes;
 
-/// The lighting inputs a pass declared on the render graph: the clusters
-/// and each shadow map the frame renders.
+/// The graph texture of the screen-space ambient occlusion.
+const OCCLUSION: &str = "ao_blurred";
+
+/// The lighting inputs a pass declared on the render graph: the clusters,
+/// each shadow map the frame renders and the screen-space ambient occlusion.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct LightingInputs {
     clusters: bool,
@@ -21,6 +24,7 @@ pub struct LightingInputs {
     cascades: bool,
     point_cubes: bool,
     spots: bool,
+    occlusion: bool,
 }
 
 impl LightingInputs {
@@ -46,7 +50,20 @@ impl LightingInputs {
             cascades: read("shadow_cascades"),
             point_cubes: read("shadow_point_cubes"),
             spots: read("shadow_spot_array"),
+            occlusion: false,
         }
+    }
+
+    /// [`Self::read`], and the screen-space ambient occlusion the graph
+    /// holds, for a pass whose ambient light it darkens: one that draws
+    /// every pixel of it, so the occlusion was computed from its surfaces.
+    pub fn read_occluded(b: &mut PassBuilder<'_>) -> Self {
+        let mut inputs = Self::read(b);
+        inputs.occlusion = b.has_resource(OCCLUSION);
+        if inputs.occlusion {
+            b.read(OCCLUSION);
+        }
+        inputs
     }
 
     /// The lighting group of `variant` for this frame, binding the lights,
@@ -85,13 +102,15 @@ impl LightingInputs {
 
         let shadow_pipeline = world.get_resource::<ShadowDepthPipelineRes>();
         let graph_texture = |present: bool, name: &str| {
-            if !present || !variant.shadowed() {
+            if !present {
                 return None;
             }
             let id = *res.resource_names.get(name)?;
             let handle = res.allocations.texture_handle(id)?;
             res.textures.texture(handle).ok()
         };
+        let shadow_map =
+            |present: bool, name: &str| graph_texture(present && variant.shadowed(), name);
         let array_view = |texture: &Texture, dimension| {
             texture.create_view(&acacia_gpu::api::TextureViewDescriptor {
                 label: Some("lighting_shadow_view"),
@@ -99,14 +118,21 @@ impl LightingInputs {
                 ..Default::default()
             })
         };
-        let atlas = graph_texture(self.atlas, "shadow_atlas")
+        let atlas = shadow_map(self.atlas, "shadow_atlas")
             .map(|texture| array_view(texture, TextureViewDimension::D2));
-        let cascades = graph_texture(self.cascades, "shadow_cascades")
+        let cascades = shadow_map(self.cascades, "shadow_cascades")
             .map(|texture| array_view(texture, TextureViewDimension::D2Array));
-        let point_cubes = graph_texture(self.point_cubes, "shadow_point_cubes")
+        let point_cubes = shadow_map(self.point_cubes, "shadow_point_cubes")
             .map(|texture| array_view(texture, TextureViewDimension::CubeArray));
-        let spots = graph_texture(self.spots, "shadow_spot_array")
+        let spots = shadow_map(self.spots, "shadow_spot_array")
             .map(|texture| array_view(texture, TextureViewDimension::D2Array));
+        let occlusion = graph_texture(self.occlusion && variant.lit_by_environment(), OCCLUSION)
+            .map(|texture| {
+                texture.create_view(&acacia_gpu::api::TextureViewDescriptor {
+                    label: Some("lighting_occlusion_view"),
+                    ..Default::default()
+                })
+            });
         let uniforms = shadow_pipeline
             .as_deref()
             .filter(|_| atlas.is_some())
@@ -143,6 +169,7 @@ impl LightingInputs {
                 spots: spots.as_ref(),
             },
             environment,
+            occlusion: occlusion.as_ref(),
         };
         group
             .create_bind_group(res.gpu, res.bind_groups, variant, &sources)

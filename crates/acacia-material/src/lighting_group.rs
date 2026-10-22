@@ -10,10 +10,13 @@
 //! - 10-16, every PBR variant: the environment parameters, then the
 //!   prefiltered cube, the BRDF LUT and the irradiance cube, each followed by
 //!   its sampler
+//! - 17, every PBR variant: the screen-space ambient occlusion, which
+//!   darkens the ambient light
 //!
-//! What the frame lacks is bound to placeholders the shaders never sample:
-//! zeroed shadow uniforms see every light unshadowed, and a disabled
-//! environment falls back to the flat ambient.
+//! What the frame lacks is bound to placeholders the shaders never sample
+//! or that change nothing: zeroed shadow uniforms see every light
+//! unshadowed, a disabled environment falls back to the flat ambient, and
+//! an occlusion of 1 leaves the ambient light whole.
 
 use acacia_ecs::Resource;
 use acacia_gpu::api::{
@@ -30,8 +33,9 @@ pub use inputs::LightingInputs;
 
 /// Textures the shadow maps take: the atlas, cascades, point cubes and spots.
 const SHADOW_TEXTURES: u32 = 4;
-/// Textures the environment takes: prefiltered, BRDF LUT and irradiance.
-const ENVIRONMENT_TEXTURES: u32 = 3;
+/// Textures the ambient light takes: the environment's prefiltered cube,
+/// BRDF LUT and irradiance cube, and the screen-space ambient occlusion.
+const AMBIENT_TEXTURES: u32 = 4;
 /// The graph buffers that hold the light clusters, in binding order.
 const CLUSTER_BUFFERS: [&str; 3] = [
     "light_cluster_params",
@@ -55,9 +59,9 @@ pub enum LightingVariant {
 impl LightingVariant {
     /// The PBR variant for a pipeline that samples `other_textures` besides
     /// its lighting: shadowed when the device samples shadow maps and the
-    /// shadow maps and environment fit in `texture_limit` with them.
+    /// shadow maps and ambient light fit in `texture_limit` with them.
     pub fn choose(shadow_maps_supported: bool, texture_limit: u32, other_textures: u32) -> Self {
-        let shadowed = other_textures + SHADOW_TEXTURES + ENVIRONMENT_TEXTURES;
+        let shadowed = other_textures + SHADOW_TEXTURES + AMBIENT_TEXTURES;
         if shadow_maps_supported && shadowed <= texture_limit {
             Self::Shadowed
         } else {
@@ -143,9 +147,9 @@ fn layout_entries(variant: LightingVariant) -> Vec<BindGroupLayoutEntry> {
         multisampled: false,
     };
     let depth = |view_dimension| texture(acacia_gpu::api::TextureSampleType::Depth, view_dimension);
-    let color = |view_dimension| {
+    let color = |filterable, view_dimension| {
         texture(
-            acacia_gpu::api::TextureSampleType::Float { filterable: true },
+            acacia_gpu::api::TextureSampleType::Float { filterable },
             view_dimension,
         )
     };
@@ -166,12 +170,14 @@ fn layout_entries(variant: LightingVariant) -> Vec<BindGroupLayoutEntry> {
     if variant.lit_by_environment() {
         entries.extend([
             entry(10, buffer(BufferBindingType::Uniform)),
-            entry(11, color(TextureViewDimension::Cube)),
+            entry(11, color(true, TextureViewDimension::Cube)),
             entry(12, filtering),
-            entry(13, color(TextureViewDimension::D2)),
+            entry(13, color(true, TextureViewDimension::D2)),
             entry(14, filtering),
-            entry(15, color(TextureViewDimension::Cube)),
+            entry(15, color(true, TextureViewDimension::Cube)),
             entry(16, filtering),
+            // R32Float, which only some devices filter.
+            entry(17, color(false, TextureViewDimension::D2)),
         ]);
     }
     entries
@@ -208,6 +214,9 @@ pub struct LightingSources<'a> {
     pub clusters: Option<[&'a Buffer; 3]>,
     pub shadows: ShadowMaps<'a>,
     pub environment: Option<Environment<'a>>,
+    /// The screen-space ambient occlusion: an R32Float view where 1 is
+    /// unoccluded, of any size, since it is sampled by screen position.
+    pub occlusion: Option<&'a TextureView>,
 }
 
 /// Mirrors `IblParams` in `shaders/pbr/shading/indirect.wgsl`.
@@ -245,6 +254,8 @@ pub struct LightingGroup {
     shadow_uniforms: Buffer,
     shadows: Option<ShadowPlaceholders>,
     environment: EnvironmentPlaceholders,
+    _unoccluded: Texture,
+    unoccluded: TextureView,
 }
 
 impl Resource for LightingGroup {}
@@ -276,12 +287,15 @@ impl LightingGroup {
         } else {
             None
         };
+        let unoccluded = unoccluded_texture(gpu)?;
         Ok(Self {
             layouts,
             clusters,
             shadow_uniforms,
             shadows,
             environment: EnvironmentPlaceholders::new(gpu)?,
+            unoccluded: view(&unoccluded, TextureViewDimension::D2),
+            _unoccluded: unoccluded,
         })
     }
 
@@ -369,6 +383,7 @@ impl LightingGroup {
                 sampler_entry(14, brdf_lut.1),
                 view_entry(15, irradiance.0),
                 sampler_entry(16, irradiance.1),
+                view_entry(17, sources.occlusion.unwrap_or(&self.unoccluded)),
             ]);
         }
 
@@ -434,6 +449,43 @@ impl EnvironmentPlaceholders {
             })?,
         })
     }
+}
+
+/// A 1x1 R32Float texture holding 1: the screen-space ambient occlusion of
+/// a frame that has none.
+fn unoccluded_texture(gpu: &GpuDevice) -> Result<Texture, GpuError> {
+    let size = acacia_gpu::api::Extent3d {
+        width: 1,
+        height: 1,
+        depth_or_array_layers: 1,
+    };
+    let texture = gpu.create_texture(&acacia_gpu::api::TextureDescriptor {
+        label: Some("lighting_occlusion_placeholder"),
+        size,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: acacia_gpu::api::TextureDimension::D2,
+        format: acacia_gpu::api::TextureFormat::R32Float,
+        usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING
+            | acacia_gpu::api::TextureUsages::COPY_DST,
+        view_formats: &[],
+    })?;
+    gpu.write_texture(
+        acacia_gpu::api::TexelCopyTextureInfo {
+            texture: &texture,
+            mip_level: 0,
+            origin: acacia_gpu::api::Origin3d { x: 0, y: 0, z: 0 },
+            aspect: acacia_gpu::api::TextureAspect::All,
+        },
+        bytemuck::bytes_of(&1.0_f32),
+        acacia_gpu::api::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(4),
+            rows_per_image: Some(1),
+        },
+        size,
+    )?;
+    Ok(texture)
 }
 
 fn depth_texture(gpu: &GpuDevice, label: &'static str, layers: u32) -> Result<Texture, GpuError> {
