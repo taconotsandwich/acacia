@@ -1,4 +1,4 @@
-use crate::control_path::{ControlId, ControlPathInterner, DeviceId};
+use crate::control_path::{ActionId, ControlId, ControlPathInterner, DeviceId, InputUser, MapId};
 use crate::raw::TextInputEvent;
 use crate::types::{ActionValue, ActionValueType, ControlBindingKind, GamepadModel};
 use acacia_core::AssetId;
@@ -32,6 +32,27 @@ impl QueuedInputEvent {
             value: self.value,
         }
     }
+}
+
+/// How a device's controls become actions.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum InputResolution {
+    /// The provider writes control values, and the user's bindings resolve
+    /// them.
+    #[default]
+    Bindings,
+    /// The provider resolves actions itself and writes them with
+    /// [`InputProvider::poll_actions`]; bindings skip its devices.
+    Actions,
+}
+
+/// An action value an action-mode provider resolved for a user. It holds
+/// until the provider writes the action again.
+#[derive(Clone)]
+pub struct ProviderActionEvent {
+    pub user: InputUser,
+    pub action: ActionId,
+    pub value: ActionValue,
 }
 
 #[derive(Clone)]
@@ -128,6 +149,24 @@ pub trait InputProvider: Send + Sync {
     /// that owns the device.
     fn set_haptics(&mut self, device_id: DeviceId, low: f32, high: f32, duration_secs: f32);
     fn stop_haptics(&mut self, device_id: DeviceId);
+    /// How the device's controls become actions. A device in action mode
+    /// gives its user the actions [`Self::poll_actions`] writes, and the
+    /// user's bindings skip it.
+    fn resolution(&self, _device_id: DeviceId) -> InputResolution {
+        InputResolution::Bindings
+    }
+    /// Appends the action values resolved since the last poll. Called after
+    /// [`Self::poll`].
+    fn poll_actions(&mut self, _actions: &mut Vec<ProviderActionEvent>) {}
+    /// The user's active maps, highest priority first, or the devices it
+    /// reads, changed. Every provider hears it; one in action mode turns on
+    /// the matching action sets on those of the devices it owns.
+    fn active_maps_changed(&mut self, _user: InputUser, _devices: &[DeviceId], _maps: &[MapId]) {}
+    /// Opens the provider's own binding panel for the user, who reads
+    /// `devices`. False when the provider has none.
+    fn open_binding_panel(&mut self, _user: InputUser, _devices: &[DeviceId]) -> bool {
+        false
+    }
 }
 
 /// Input providers handed over by a platform backend before the input pipeline
@@ -281,6 +320,32 @@ impl InputProvider for InputProviderRegistry {
         if let Some(provider) = self.owner_mut(device_id) {
             provider.stop_haptics(device_id);
         }
+    }
+
+    fn resolution(&self, device_id: DeviceId) -> InputResolution {
+        self.owner(device_id)
+            .map_or(InputResolution::Bindings, |provider| {
+                provider.resolution(device_id)
+            })
+    }
+
+    fn poll_actions(&mut self, actions: &mut Vec<ProviderActionEvent>) {
+        for provider in &mut self.providers {
+            provider.poll_actions(actions);
+        }
+    }
+
+    fn active_maps_changed(&mut self, user: InputUser, devices: &[DeviceId], maps: &[MapId]) {
+        for provider in &mut self.providers {
+            provider.active_maps_changed(user, devices, maps);
+        }
+    }
+
+    /// The first provider that opens a panel opens it.
+    fn open_binding_panel(&mut self, user: InputUser, devices: &[DeviceId]) -> bool {
+        self.providers
+            .iter_mut()
+            .any(|provider| provider.open_binding_panel(user, devices))
     }
 }
 

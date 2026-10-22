@@ -71,6 +71,7 @@ pub(super) fn resolve_user_sample(
         state.active_scheme.as_deref(),
         devices,
         &state.scratch.active_maps,
+        &state.provider_actions,
         raw,
         interner,
         &mut state.intent_log,

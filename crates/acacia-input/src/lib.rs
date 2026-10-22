@@ -42,7 +42,7 @@ pub use acacia_input_core::{control_path, cursor, hash, layout, pointer, provide
 pub use context::{
     ContextStack, InputBlocking, InputContext, InputContextDescriptor, InputContextError,
 };
-pub use control_path::{ActionId, ControlId, ControlPathInterner, DeviceId, MapId};
+pub use control_path::{ActionId, ControlId, ControlPathInterner, DeviceId, InputUser, MapId};
 pub use cursor::{CursorLockMode, CursorMode, CursorState};
 #[cfg(feature = "action-maps")]
 pub use intent_log::{ActionIntent, IntentLog};
@@ -56,7 +56,10 @@ pub use plugin::ActionPhaseEvent;
 #[cfg(feature = "action-maps")]
 pub use plugin::{ActionEvent, InputActionEvent, InputUnpairedDeviceUse, SchemeChangedEvent};
 pub use plugin::{InputPlugin, InputPollError, InputResource, InputValueLocation};
-pub use provider::{InputProvider, InputProviderRegistry, QueuedInputEvent, RawInputEvent};
+pub use provider::{
+    InputProvider, InputProviderRegistry, InputResolution, ProviderActionEvent, QueuedInputEvent,
+    RawInputEvent,
+};
 #[cfg(feature = "action-maps")]
 pub use snapshot::{FrameActionState, FrameInput};
 pub use types::*;
@@ -82,7 +85,7 @@ pub mod layouts;
 #[cfg(feature = "action-maps")]
 pub mod users;
 #[cfg(feature = "action-maps")]
-pub use users::{InputUser, InputUserError};
+pub use users::InputUserError;
 
 #[cfg(feature = "action-maps")]
 pub use rebind::{BindingError, InputBindingSlot, InputCompositePart};

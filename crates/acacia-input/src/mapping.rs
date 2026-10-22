@@ -261,10 +261,12 @@ impl Default for ActionMapSet {
     }
 }
 
+mod cancel;
 mod resolve;
+pub(crate) use cancel::cancel_inactive_bindings;
 pub(crate) use resolve::neutral_value;
 pub use resolve::resolve_bindings;
-pub(crate) use resolve::{cancel_inactive_bindings, resolve_bindings_for_maps};
+pub(crate) use resolve::resolve_bindings_for_maps;
 
 mod blocking;
 pub(crate) use blocking::{context_maps, MapResolution};

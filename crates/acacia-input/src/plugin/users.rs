@@ -1,7 +1,7 @@
 use super::InputResource;
 use crate::provider::InputProvider;
-use crate::users::{InputUser, InputUserError, UserState};
-use crate::{DeviceId, FrameInput};
+use crate::users::{InputUserError, UserState};
+use crate::{DeviceId, FrameInput, InputUser};
 
 impl InputResource {
     pub fn primary_user(&self) -> InputUser {

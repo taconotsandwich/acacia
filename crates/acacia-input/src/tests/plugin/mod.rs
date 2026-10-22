@@ -99,6 +99,7 @@ include!("assets_only.rs");
 
 include!("user_sources.rs");
 include!("users.rs");
+include!("action_mode.rs");
 
 include!("unpaired.rs");
 

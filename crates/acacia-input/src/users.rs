@@ -7,31 +7,10 @@ use crate::mapping::{ActionMapSet, MapResolution};
 use crate::plugin::{ActionPhaseEvent, SchemeChangedEvent};
 use crate::rebind::{BindingOverrides, RebindState, RebindStatus};
 use crate::snapshot::FrameInput;
-use crate::{ActionId, ActionValue, DeviceId};
+use crate::{ActionId, ActionValue, DeviceId, InputUser, MapId};
 use std::collections::VecDeque;
 
 pub(crate) const SNAPSHOT_HISTORY_CAPACITY: usize = 60;
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-pub struct InputUser {
-    index_plus_one: u32,
-}
-
-impl InputUser {
-    pub fn index(self) -> Option<u32> {
-        self.index_plus_one.checked_sub(1)
-    }
-
-    pub(crate) fn from_index(index: u32) -> Option<Self> {
-        index
-            .checked_add(1)
-            .map(|index_plus_one| Self { index_plus_one })
-    }
-
-    pub fn is_primary(self) -> bool {
-        self.index() == Some(0)
-    }
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum InputUserError {
@@ -73,6 +52,10 @@ pub struct UserState {
     pub pending_scheme_changes: Vec<SchemeChangedEvent>,
     pub pending_action_events: Vec<ActionPhaseEvent>,
     pub last_rebind_status: Option<RebindStatus>,
+    /// The values action-mode providers wrote, by action.
+    pub(crate) provider_actions: HashMap<ActionId, ActionValue>,
+    /// The devices and active maps last reported to the providers.
+    pub(crate) reported_maps: Option<(Vec<DeviceId>, Vec<MapId>)>,
     pub(crate) scratch: UserScratch,
 }
 
@@ -96,6 +79,8 @@ impl UserState {
             pending_scheme_changes: Vec::new(),
             pending_action_events: Vec::new(),
             last_rebind_status: None,
+            provider_actions: HashMap::default(),
+            reported_maps: None,
             scratch: UserScratch::default(),
         }
     }

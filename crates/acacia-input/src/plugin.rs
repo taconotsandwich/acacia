@@ -139,6 +139,7 @@ pub enum InputPollError {
 pub struct KnownDevice {
     pub layout: &'static str,
     pub name: String,
+    pub resolution: crate::provider::InputResolution,
 }
 
 pub struct InputResource {
@@ -198,6 +199,8 @@ struct InputScratch {
     synthetic_events: Vec<RawInputEvent>,
     #[cfg(feature = "action-maps")]
     current_device_ids: HashSet<DeviceId>,
+    #[cfg(feature = "action-maps")]
+    provider_actions: Vec<crate::provider::ProviderActionEvent>,
     drive_desired_control_ids: Vec<ControlId>,
     drive_release_control_ids: Vec<ControlId>,
 }
@@ -336,6 +339,8 @@ impl Default for InputResource {
     }
 }
 
+#[cfg(feature = "action-maps")]
+mod action_mode;
 mod drive;
 mod event_processing;
 #[cfg(feature = "action-maps")]

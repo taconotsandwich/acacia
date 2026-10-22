@@ -20,6 +20,9 @@ impl InputResource {
             &mut self.scratch.text_events,
             &mut self.interner,
         );
+        #[cfg(feature = "action-maps")]
+        self.providers
+            .poll_actions(&mut self.scratch.provider_actions);
         self.rejected_events.clear();
         #[cfg(feature = "action-maps")]
         let action_maps = &self.action_maps;
@@ -142,6 +145,7 @@ impl InputResource {
                 KnownDevice {
                     layout: device.layout,
                     name: device.name.clone(),
+                    resolution: self.providers.resolution(device.id),
                 },
             );
         }
@@ -164,16 +168,21 @@ impl InputResource {
 
     #[cfg(feature = "action-maps")]
     fn prepare_users(&mut self) {
+        self.apply_provider_actions();
         let handles = self.users().collect::<Vec<_>>();
         for handle in handles {
+            // A device in action mode picks no scheme: no binding reads it.
             let events = self
                 .scratch
                 .events
                 .iter()
-                .filter(|event| self.users.eligible(handle, event.device_id))
+                .filter(|event| {
+                    self.users.eligible(handle, event.device_id) && self.binds(event.device_id)
+                })
                 .cloned()
                 .collect::<Vec<_>>();
-            let devices = self.scheme_devices(handle);
+            let mut devices = self.scheme_devices(handle);
+            devices.retain(|(id, _)| self.binds(*id));
             let state = self.users.get_mut(handle).expect("allocated user is valid");
             prepare_user_frame(
                 handle,
@@ -186,6 +195,7 @@ impl InputResource {
                 self.frame,
             );
         }
+        self.report_active_maps();
     }
 
     #[cfg(feature = "action-maps")]
@@ -195,7 +205,7 @@ impl InputResource {
             let devices = self
                 .physical
                 .iter()
-                .filter(|(id, _)| self.users.eligible(handle, *id))
+                .filter(|(id, _)| self.users.eligible(handle, *id) && self.binds(*id))
                 .map(|(id, state)| DeviceView {
                     key: crate::devices::SourceDevice {
                         id,
