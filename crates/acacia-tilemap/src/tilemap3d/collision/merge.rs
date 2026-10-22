@@ -1,8 +1,8 @@
-//! One chunk's collision triangles: every box tile's 12 triangles under its
-//! cell placement and every mesh tile's triangles. A box that fills its cell
-//! drops the face it shares with a neighbour that fills its own cell too.
-//! Corners that meet weld into one vertex, so the chunk is one connected
-//! trimesh.
+//! One chunk's triangles, for collision and navigation: every box tile's 12
+//! triangles under its cell placement and every mesh tile's triangles. A box
+//! that fills its cell drops the face it shares with a neighbour that fills
+//! its own cell too. Corners that meet weld into one vertex, so the chunk is
+//! one connected trimesh.
 
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
@@ -34,14 +34,14 @@ pub(super) const FACES: [(IVec3, [usize; 4]); 6] = [
 const WELD: f32 = 1e-4;
 
 #[derive(Debug, Default)]
-pub(super) struct ChunkMesh {
-    pub(super) vertices: Vec<Vec3>,
-    pub(super) indices: Vec<[u32; 3]>,
+pub(in crate::tilemap3d) struct ChunkMesh {
+    pub(in crate::tilemap3d) vertices: Vec<Vec3>,
+    pub(in crate::tilemap3d) indices: Vec<[u32; 3]>,
     welded: HashMap<[i64; 3], u32>,
 }
 
 impl ChunkMesh {
-    pub(super) fn is_empty(&self) -> bool {
+    pub(in crate::tilemap3d) fn is_empty(&self) -> bool {
         self.indices.is_empty()
     }
 
@@ -126,7 +126,7 @@ fn weld_key(position: Vec3) -> [i64; 3] {
 
 /// A mesh the chunk collides with is still loading.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Pending;
+pub(in crate::tilemap3d) struct Pending;
 
 /// What one tile collides with, in tile space.
 enum TileShape {
@@ -143,17 +143,19 @@ struct PlacedBox {
     fills_cell: bool,
 }
 
-/// The collision of chunk `key` in tilemap-local space times `scale`, since
-/// physics ignores the scale of a body. Only neighbours in the same chunk
-/// drop shared faces, so an edit never changes another chunk's collider. A
-/// tile id the tileset lacks and a mesh that failed to load add nothing.
-pub(super) fn build_chunk(
+/// The triangles of chunk `key` in tilemap-local space times `scale`, since
+/// physics ignores the scale of a body. `select` picks the shape each tile
+/// adds, `None` leaving the tile out. Only neighbours in the same chunk drop
+/// shared faces, so an edit never changes another chunk's triangles. A tile
+/// id the tileset lacks and a mesh that failed to load add nothing.
+pub(in crate::tilemap3d) fn build_chunk(
     tilemap: &Tilemap3D,
     tileset: &Tileset3D,
     server: Option<&AssetServer>,
     scale: Vec3,
     key: IVec3,
     chunk: &Chunk3D,
+    select: impl Fn(&TileDef3D) -> Option<&TileCollision3D>,
 ) -> Result<ChunkMesh, Pending> {
     let cell_size = tilemap.cell_size();
     let tolerance = 1e-4 * cell_size.abs().max_element();
@@ -165,9 +167,12 @@ pub(super) fn build_chunk(
         let Some(tile) = value.tile_id().and_then(|id| tileset.tile(id)) else {
             continue;
         };
+        let Some(collision) = select(tile) else {
+            continue;
+        };
         let shape = match shapes.entry(tile.id) {
             Entry::Occupied(entry) => entry.into_mut(),
-            Entry::Vacant(entry) => entry.insert(tile_shape(tile, server)?),
+            Entry::Vacant(entry) => entry.insert(tile_shape(tile, collision, server)?),
         };
         let cell = chunk_cell(key, local);
         let placement = tilemap.tile_placement(cell, value.orientation());
@@ -217,8 +222,13 @@ pub(super) fn build_chunk(
     Ok(mesh)
 }
 
-fn tile_shape(tile: &TileDef3D, server: Option<&AssetServer>) -> Result<TileShape, Pending> {
-    Ok(match &tile.collision {
+/// The shape `collision` gives `tile`, which holds the part meshes.
+fn tile_shape(
+    tile: &TileDef3D,
+    collision: &TileCollision3D,
+    server: Option<&AssetServer>,
+) -> Result<TileShape, Pending> {
+    Ok(match collision {
         TileCollision3D::None => TileShape::None,
         TileCollision3D::Box(Some(shape)) => {
             let half = (shape.size * 0.5).abs();

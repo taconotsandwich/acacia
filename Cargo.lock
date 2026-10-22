@@ -2831,6 +2831,7 @@ dependencies = [
  "acacia-image",
  "acacia-loader",
  "acacia-mesh",
+ "acacia-navigation-core",
  "acacia-node",
  "acacia-physics2d",
  "acacia-physics2d-rapier",

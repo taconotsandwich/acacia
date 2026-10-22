@@ -11,14 +11,22 @@
 //!   as static instance batches, one per tile part
 //! - chunk colliders (feature `physics-3d`): one trimesh child per chunk
 //!   of a tilemap whose entity carries a `Rigidbody3D`
+//! - [`add_tilemap3d_navigation_surfaces`] (feature `navigation-3d`): the
+//!   chunk triangles as navmesh bake surfaces
 
 mod cells;
-#[cfg(feature = "physics-3d")]
+#[cfg(any(feature = "physics-3d", feature = "navigation-3d"))]
 mod collision;
 mod coordinates;
 mod hydration;
-#[cfg(any(feature = "render-3d", feature = "physics-3d"))]
+#[cfg(any(
+    feature = "render-3d",
+    feature = "physics-3d",
+    feature = "navigation-3d"
+))]
 mod meshes;
+#[cfg(feature = "navigation-3d")]
+mod navigation;
 mod orientation;
 mod plugin;
 #[cfg(feature = "render-3d")]
@@ -42,6 +50,8 @@ pub use collision::{
     GENERATE_TILEMAP3D_COLLIDERS_SET,
 };
 pub use hydration::{hydrate_tilemap3d_cells_system, Tilemap3DHydrationState};
+#[cfg(feature = "navigation-3d")]
+pub use navigation::add_tilemap3d_navigation_surfaces;
 pub use orientation::{CellAxis, CellOrientation};
 pub use plugin::{TilemapPlugin3D, HYDRATE_TILEMAP3D_SET};
 #[cfg(feature = "render-3d")]

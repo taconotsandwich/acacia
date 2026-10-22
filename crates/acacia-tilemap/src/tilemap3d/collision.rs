@@ -12,10 +12,15 @@
 //! scale, cell size, tile anchor or `ColliderProps3D` rebuilds every chunk. A
 //! tileset or mesh that is still loading keeps the colliders already there
 //! and retries next frame.
+//!
+//! The triangle build in `merge` also gives navigation the collision
+//! triangles of its tiles, so it compiles for `navigation-3d` alone.
 
-mod merge;
+pub(super) mod merge;
+#[cfg(feature = "physics-3d")]
 mod system;
 
+#[cfg(feature = "physics-3d")]
 pub use system::{
     generate_tilemap3d_colliders_system, ChunkColliderChild, ChunkColliderState,
     GENERATE_TILEMAP3D_COLLIDERS_SET,

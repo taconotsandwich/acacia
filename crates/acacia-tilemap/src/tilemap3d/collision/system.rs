@@ -144,15 +144,16 @@ fn plan(world: &World, entity: Entity) -> Option<Plan> {
         if !rebuild_all && built == Some(chunk.revision()) {
             continue;
         }
-        let tileset = &plan.placement.tileset;
-        match build_chunk(
+        let built = build_chunk(
             &tilemap,
-            tileset,
+            &plan.placement.tileset,
             server.as_deref(),
             transform.scale,
             key,
             chunk,
-        ) {
+            |tile| Some(&tile.collision),
+        );
+        match built {
             Ok(mesh) => plan.rebuilt.push((key, chunk.revision(), mesh)),
             Err(_) => plan.all_built = false,
         }

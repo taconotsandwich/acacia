@@ -38,6 +38,9 @@ render-3d = ["tilemap3d", "dep:acacia-mesh", "dep:acacia-render3d", "dep:bytemuc
 # Tilemap3D chunk colliders, one physics3d trimesh per chunk. The tile
 # meshes give box bounds and mesh triangles, so it needs acacia-mesh too.
 physics-3d = ["tilemap3d", "dep:acacia-physics3d", "dep:acacia-mesh"]
+# Tilemap3D chunks as navmesh bake surfaces, from the tile collision
+# shapes or render meshes. A chunk left out of a bake is logged.
+navigation-3d = ["tilemap3d", "dep:acacia-mesh", "dep:acacia-navigation-core", "dep:tracing"]
 # The tilemap domain's C ABI for the managed bridge. Off for the plain rlib
 # consumers; acacia-runtime turns it on with the acacia-tilemap package so the
 # exports reach the program image the managed side resolves `acacia_ffi`
@@ -60,6 +63,7 @@ acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
+acacia-navigation-core = { path = "../acacia-navigation-core", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-2d"] }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
