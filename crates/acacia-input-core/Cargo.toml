@@ -10,6 +10,7 @@ publish = false
 layout-files = ["dep:toml"]
 
 [dependencies]
+acacia-core = { path = "../acacia-core", default-features = false }
 acacia-ecs = { path = "../acacia-ecs" }
 foldhash.workspace = true
 hashbrown.workspace = true

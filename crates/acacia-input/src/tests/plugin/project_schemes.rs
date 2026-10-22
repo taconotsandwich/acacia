@@ -4,7 +4,7 @@ fn project_scheme_devices(layouts: &[&'static str]) -> Vec<crate::provider::Devi
         .enumerate()
         .map(|(index, layout)| crate::provider::DeviceInfo {
             id: DeviceId(index as u32),
-            device_type: layout,
+            layout,
             name: layout.to_string(),
             platform_user: None,
             controls: vec![],

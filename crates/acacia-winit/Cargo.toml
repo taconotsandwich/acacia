@@ -76,6 +76,7 @@ web-sys = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
+acacia-input-core = { path = "../acacia-input-core", default-features = false, features = ["layout-files"] }
 
 [[test]]
 name = "native_lifecycle"

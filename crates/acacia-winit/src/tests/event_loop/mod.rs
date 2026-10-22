@@ -486,7 +486,7 @@ fn adding_winit_provider_preserves_existing_gamepad_provider() {
     let mut registry = InputProviderRegistry::new();
     let pad = DeviceInfo {
         id: DeviceId(50),
-        device_type: "Gamepad",
+        layout: "Gamepad",
         name: "Pad".to_string(),
         platform_user: None,
         controls: vec![],
@@ -504,10 +504,10 @@ fn adding_winit_provider_preserves_existing_gamepad_provider() {
         &mut text_events,
         &mut ControlPathInterner::new(),
     );
-    let types: Vec<&str> = registry.devices().iter().map(|d| d.device_type).collect();
-    assert!(types.contains(&"Gamepad"), "gamepad provider was dropped");
-    assert!(types.contains(&"Keyboard"));
-    assert!(types.contains(&"Mouse"));
+    let layouts: Vec<&str> = registry.devices().iter().map(|d| d.layout).collect();
+    assert!(layouts.contains(&"Gamepad"), "gamepad provider was dropped");
+    assert!(layouts.contains(&"Keyboard"));
+    assert!(layouts.contains(&"Mouse"));
 }
 
 #[test]

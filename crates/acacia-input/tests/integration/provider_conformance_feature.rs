@@ -11,7 +11,7 @@ use acacia_input::{ActionValue, ControlBindingKind, ControlPathInterner, DeviceI
 fn provider_conformance_feature_is_publicly_usable() {
     let devices = vec![DeviceInfo {
         id: DeviceId(42),
-        device_type: "XRController",
+        layout: "XRController",
         name: "XR Left".to_string(),
         platform_user: None,
         controls: vec![ControlInfo::new("Trigger", ControlBindingKind::Axis)],
@@ -22,7 +22,7 @@ fn provider_conformance_feature_is_publicly_usable() {
         &provider,
         &[ExpectedDevice {
             id: DeviceId(42),
-            device_type: "XRController",
+            layout: "XRController",
             controls: vec![ExpectedControl::new("Trigger", ControlBindingKind::Axis)],
         }],
         &[ExpectedScheme {

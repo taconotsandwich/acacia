@@ -143,13 +143,13 @@ impl PhysicalDevices {
             .retain(|gamepad| !current.iter().any(|info| info.id == gamepad.device_id));
         for info in current {
             let device = self.ensure(info.id);
-            match layouts.get(info.device_type) {
+            match layouts.get(info.layout) {
                 Some(layout) => {
                     for layout in layout.chain() {
                         device.add_layout(layout.name());
                     }
                 }
-                None => device.add_layout(info.device_type),
+                None => device.add_layout(info.layout),
             }
         }
     }

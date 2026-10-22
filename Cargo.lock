@@ -1492,6 +1492,7 @@ dependencies = [
 name = "acacia-input-core"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
  "acacia-ecs",
  "foldhash 0.2.0",
  "hashbrown 0.17.1",

@@ -108,7 +108,7 @@ impl InputResource {
             self.pending_device_disconnected
                 .push(DeviceDisconnectedEvent {
                     device_id: *device_id,
-                    device_type: known.device_type.to_owned(),
+                    device_type: known.layout.to_owned(),
                     device_name: known.name.clone(),
                 });
             false
@@ -118,7 +118,7 @@ impl InputResource {
             if self.known_devices.contains_key(&device.id) {
                 continue;
             }
-            if self.layouts.is(device.device_type, "Gamepad") {
+            if self.layouts.is(device.layout, "Gamepad") {
                 self.physical.connect_gamepad(
                     device.id,
                     device.name.clone(),
@@ -127,13 +127,13 @@ impl InputResource {
             }
             self.pending_device_connected.push(DeviceConnectedEvent {
                 device_id: device.id,
-                device_type: device.device_type.to_owned(),
+                device_type: device.layout.to_owned(),
                 device_name: device.name.clone(),
             });
             self.known_devices.insert(
                 device.id,
                 KnownDevice {
-                    device_type: device.device_type,
+                    layout: device.layout,
                     name: device.name.clone(),
                 },
             );

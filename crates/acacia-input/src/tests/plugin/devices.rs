@@ -30,7 +30,7 @@ fn test_input_devices() -> Vec<DeviceInfo> {
     ] {
         devices.push(DeviceInfo {
             id: DeviceId(id),
-            device_type: layout,
+            layout,
             name: layout.into(),
             platform_user: None,
             controls: Vec::new(),
@@ -42,7 +42,7 @@ fn test_input_devices() -> Vec<DeviceInfo> {
 fn custom_fixture_provider() -> MockProvider {
     MockProvider::with_devices(vec![DeviceInfo {
         id: DeviceId(7),
-        device_type: "XRController",
+        layout: "XRController",
         name: "Test custom input".into(),
         platform_user: None,
         controls: Vec::new(),
@@ -121,10 +121,10 @@ fn named_gamepad_provider() -> NamedGamepadProvider {
     named_pad_provider("Gamepad")
 }
 
-fn named_pad_provider(device_type: &'static str) -> NamedGamepadProvider {
+fn named_pad_provider(layout: &'static str) -> NamedGamepadProvider {
     NamedGamepadProvider(MockProvider::with_devices(vec![DeviceInfo {
         id: DeviceId(100),
-        device_type,
+        layout,
         name: "Test pad".to_string(),
         platform_user: None,
         controls: Vec::new(),

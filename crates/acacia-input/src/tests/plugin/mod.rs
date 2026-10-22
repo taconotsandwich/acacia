@@ -22,7 +22,7 @@ pub(super) fn detect_and_update_scheme(events: &[QueuedInputEvent], input: &mut 
         .providers
         .devices()
         .iter()
-        .map(|device| (device.id, device.device_type))
+        .map(|device| (device.id, device.layout))
         .collect();
     let state = input.primary();
     let (detected_scheme, scheme_used) = detect_scheme(
@@ -47,7 +47,7 @@ fn input_poll_drains_pending_providers_without_replacing_existing_ones() {
     let mut input = InputResource::new();
     input.add_provider(Box::new(MockProvider::with_devices(vec![DeviceInfo {
         id: DeviceId(50),
-        device_type: "Gamepad",
+        layout: "Gamepad",
         name: "Pad".to_string(),
         platform_user: None,
         controls: Vec::new(),
@@ -68,7 +68,7 @@ fn input_poll_drains_pending_providers_without_replacing_existing_ones() {
         .providers
         .devices()
         .iter()
-        .map(|device| device.device_type)
+        .map(|device| device.layout)
         .collect::<Vec<_>>();
     assert!(device_types.contains(&"Gamepad"));
     assert!(device_types.contains(&"Keyboard"));

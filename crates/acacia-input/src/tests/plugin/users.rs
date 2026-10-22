@@ -28,7 +28,7 @@ fn user_test_devices() -> Vec<DeviceInfo> {
         .into_iter()
         .map(|id| DeviceInfo {
             id: DeviceId(id),
-            device_type: "Gamepad",
+            layout: "Gamepad",
             name: "Test pad".into(),
             platform_user: None,
             controls: Vec::new(),
@@ -284,7 +284,7 @@ path = "Mouse/Delta"
     let mut input = crate::tests::resource_from_asset(&asset).unwrap();
     let mut provider = MockProvider::with_devices(vec![DeviceInfo {
         id: DeviceId(30),
-        device_type: "Mouse",
+        layout: "Mouse",
         name: "Test pointer".into(),
         platform_user: None,
         controls: Vec::new(),

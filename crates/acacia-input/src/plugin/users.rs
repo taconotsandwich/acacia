@@ -123,7 +123,7 @@ impl InputResource {
             .devices()
             .iter()
             .filter(|device| self.users.eligible(handle, device.id))
-            .map(|device| (device.id, device.device_type))
+            .map(|device| (device.id, device.layout))
             .collect::<Vec<_>>();
         for (id, layout) in self.physical.virtual_devices() {
             if self.users.eligible(handle, id) && !devices.iter().any(|(known, _)| *known == id) {

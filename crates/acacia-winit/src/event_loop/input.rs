@@ -259,14 +259,14 @@ impl WinitInputProvider {
         let devices = vec![
             DeviceInfo {
                 id: DeviceId(0),
-                device_type: "Keyboard",
+                layout: "Keyboard",
                 name: "Keyboard".to_string(),
                 platform_user: None,
                 controls: keyboard_controls(),
             },
             DeviceInfo {
                 id: DeviceId(1),
-                device_type: "Mouse",
+                layout: "Mouse",
                 name: "Mouse".to_string(),
                 platform_user: None,
                 controls: vec![
@@ -599,3 +599,7 @@ mod keyboard_modifier_tests;
 #[cfg(test)]
 #[path = "../tests/event_loop/input/key_names.rs"]
 mod key_names;
+
+#[cfg(test)]
+#[path = "../tests/event_loop/input/builtin_layouts.rs"]
+mod builtin_layouts;

@@ -93,10 +93,10 @@ struct HeldKeyAndMovingStick {
 
 impl HeldKeyAndMovingStick {
     fn new() -> Self {
-        let device = |id, device_type, controls| DeviceInfo {
+        let device = |id, layout, controls| DeviceInfo {
             id: DeviceId(id),
-            device_type,
-            name: device_type.to_owned(),
+            layout,
+            name: layout.to_owned(),
             platform_user: None,
             controls,
         };

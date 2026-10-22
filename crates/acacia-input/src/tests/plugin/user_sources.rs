@@ -17,14 +17,14 @@ processors = ["StickDeadzone(0.1, 1.0)"]
     let mut provider = MockProvider::with_devices(vec![
         DeviceInfo {
             id: DeviceId(10),
-            device_type: "Gamepad",
+            layout: "Gamepad",
             name: "First pad".into(),
             platform_user: None,
             controls: Vec::new(),
         },
         DeviceInfo {
             id: DeviceId(11),
-            device_type: "Gamepad",
+            layout: "Gamepad",
             name: "Second pad".into(),
             platform_user: None,
             controls: Vec::new(),
@@ -54,7 +54,7 @@ fn releasing_one_keyboard_does_not_release_another_keyboard() {
             .into_iter()
             .map(|id| DeviceInfo {
                 id: DeviceId(id),
-                device_type: "Keyboard",
+                layout: "Keyboard",
                 name: "Test keyboard".into(),
                 platform_user: None,
                 controls: Vec::new(),
@@ -81,7 +81,7 @@ fn disconnected_device_releases_its_global_raw_contribution() {
     let mut input = InputResource::new();
     let mut provider = MockProvider::with_devices(vec![DeviceInfo {
         id: DeviceId(30),
-        device_type: "Keyboard",
+        layout: "Keyboard",
         name: "Test keyboard".into(),
         platform_user: None,
         controls: Vec::new(),

@@ -18,7 +18,7 @@ requires = ["TouchScreen"]
     for (index, layout) in [(11, "Gamepad"), (12, "TouchScreen"), (13, "VRController")] {
         devices.push(crate::provider::DeviceInfo {
             id: DeviceId(index),
-            device_type: layout,
+            layout,
             name: layout.into(),
             platform_user: None,
             controls: vec![],

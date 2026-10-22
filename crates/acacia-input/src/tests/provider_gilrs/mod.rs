@@ -4,7 +4,7 @@ use super::*;
 fn mapped_gilrs_controls_are_declared_with_matching_value_kinds() {
     let device = DeviceInfo {
         id: DeviceId(100),
-        device_type: "Gamepad",
+        layout: "Gamepad",
         name: "Gamepad".to_string(),
         platform_user: None,
         controls: gamepad_controls(),
@@ -162,4 +162,35 @@ fn trigger_button_changed_drives_the_trigger_axis() {
         }
     }
     assert!(button_changed(gilrs::Button::South, 0.5).is_none());
+}
+
+#[cfg(feature = "action-maps")]
+#[test]
+fn builtin_pad_is_a_gamepad_layout_device() {
+    let mut pads = Pads::<u32>::new();
+    pads.connect(1, "Pad".to_string(), GamepadModel::Generic);
+    let pad = &pads.devices[0];
+    let layouts = crate::layouts::builtin_layouts();
+    let layout = layouts
+        .get(pad.layout)
+        .expect("the pad names a built-in layout");
+
+    assert!(layout.is("Gamepad"));
+    assert_eq!(layout.declaration_errors(pad), Vec::<String>::new());
+}
+
+#[test]
+fn playstation_pad_names_south_cross() {
+    let mut pads = Pads::<u32>::new();
+    pads.connect(1, "DualSense".to_string(), GamepadModel::PlayStation);
+    pads.connect(2, "Xbox".to_string(), GamepadModel::Xbox);
+    pads.connect(3, "Pad".to_string(), GamepadModel::Generic);
+    let [playstation, xbox, generic] = [0, 1, 2].map(|index| pads.devices[index].id);
+
+    assert_eq!(pads.label(playstation, "Gamepad/South"), Some("Cross"));
+    assert_eq!(pads.label(playstation, "Gamepad/East"), Some("Circle"));
+    assert_eq!(pads.label(xbox, "Gamepad/South"), Some("A"));
+    assert_eq!(pads.label(generic, "Gamepad/South"), None);
+    assert_eq!(pads.label(playstation, "Gamepad/LeftStickX"), None);
+    assert_eq!(pads.label(playstation, "Keyboard/KeyS"), None);
 }

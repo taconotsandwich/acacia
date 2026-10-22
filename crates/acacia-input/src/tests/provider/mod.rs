@@ -89,7 +89,7 @@ fn mock_provider_with_keyboard_and_mouse_keyboard_device() {
     let provider = MockProvider::with_keyboard_and_mouse();
     let keyboard = &provider.devices()[0];
     assert_eq!(keyboard.id, DeviceId(0));
-    assert_eq!(keyboard.device_type, "Keyboard");
+    assert_eq!(keyboard.layout, "Keyboard");
     assert!(!keyboard.controls.is_empty());
 }
 
@@ -98,7 +98,7 @@ fn mock_provider_with_keyboard_and_mouse_mouse_device() {
     let provider = MockProvider::with_keyboard_and_mouse();
     let mouse = &provider.devices()[1];
     assert_eq!(mouse.id, DeviceId(1));
-    assert_eq!(mouse.device_type, "Mouse");
+    assert_eq!(mouse.layout, "Mouse");
     assert!(!mouse.controls.is_empty());
 }
 
@@ -119,7 +119,7 @@ impl ChangingDeviceProvider {
         Self {
             devices: vec![DeviceInfo {
                 id: DeviceId(10),
-                device_type: "Keyboard",
+                layout: "Keyboard",
                 name: "Keyboard".to_string(),
                 platform_user: None,
                 controls: vec![ControlInfo::new("Space", ControlBindingKind::Button)],
@@ -142,7 +142,7 @@ impl InputProvider for ChangingDeviceProvider {
         self.changed = true;
         self.devices.push(DeviceInfo {
             id: DeviceId(11),
-            device_type: "Mouse",
+            layout: "Mouse",
             name: "Mouse".to_string(),
             platform_user: None,
             controls: vec![ControlInfo::new("LeftButton", ControlBindingKind::Button)],
@@ -173,7 +173,7 @@ fn registry_refreshes_when_provider_descriptors_change() {
     );
 
     assert_eq!(registry.devices().len(), 2);
-    assert_eq!(registry.devices()[1].device_type, "Mouse");
+    assert_eq!(registry.devices()[1].layout, "Mouse");
 }
 
 #[test]
@@ -183,7 +183,7 @@ fn mock_provider_conforms_to_descriptor_contract() {
         &[
             conformance::ExpectedDevice {
                 id: DeviceId(0),
-                device_type: "Keyboard",
+                layout: "Keyboard",
                 controls: vec![
                     conformance::ExpectedControl::new("Space", ControlBindingKind::Button),
                     conformance::ExpectedControl::new("Enter", ControlBindingKind::Button),
@@ -196,7 +196,7 @@ fn mock_provider_conforms_to_descriptor_contract() {
             },
             conformance::ExpectedDevice {
                 id: DeviceId(1),
-                device_type: "Mouse",
+                layout: "Mouse",
                 controls: vec![
                     conformance::ExpectedControl::new("LeftButton", ControlBindingKind::Button),
                     conformance::ExpectedControl::new("RightButton", ControlBindingKind::Button),
@@ -262,7 +262,7 @@ actuation = { field = "Tracked", equals = true }
     let schema_hash = action_maps.custom_value_schema_hash(type_id);
     let devices = vec![DeviceInfo {
         id: DeviceId(7),
-        device_type: "XRController",
+        layout: "XRController",
         name: "XR Left".to_string(),
         platform_user: None,
         controls: vec![ControlInfo::typed(
@@ -276,7 +276,7 @@ actuation = { field = "Tracked", equals = true }
         &provider,
         &[conformance::ExpectedDevice {
             id: DeviceId(7),
-            device_type: "XRController",
+            layout: "XRController",
             controls: vec![conformance::ExpectedControl::typed(
                 "Left/Joint",
                 ControlBindingKind::None,
@@ -380,7 +380,7 @@ actuation = { field = "Value", mode = "non_default" }
 fn descriptor_conformance_reports_duplicate_controls_deterministically() {
     let devices = vec![DeviceInfo {
         id: DeviceId(3),
-        device_type: "Keyboard",
+        layout: "Keyboard",
         name: "Keyboard".to_string(),
         platform_user: None,
         controls: vec![
@@ -400,7 +400,7 @@ fn descriptor_conformance_reports_duplicate_controls_deterministically() {
 fn descriptor_conformance_reports_invalid_paths_and_missing_scheme_devices() {
     let devices = vec![DeviceInfo {
         id: DeviceId(4),
-        device_type: "",
+        layout: "",
         name: "Broken".to_string(),
         platform_user: None,
         controls: vec![ControlInfo::new("Left//Trigger", ControlBindingKind::Axis)],
@@ -418,9 +418,9 @@ fn descriptor_conformance_reports_invalid_paths_and_missing_scheme_devices() {
     assert_eq!(
         errors,
         vec![
-            "invalid device type for device 4: ''".to_string(),
+            "invalid layout name for device 4: ''".to_string(),
             "invalid control name for device 4: 'Left//Trigger'".to_string(),
-            "scheme 'XR' references provider device type 'XRController' that is not declared"
+            "scheme 'XR' references layout 'XRController' that no provider device declares"
                 .to_string(),
         ]
     );
@@ -430,7 +430,7 @@ fn descriptor_conformance_reports_invalid_paths_and_missing_scheme_devices() {
 fn event_conformance_reports_undeclared_controls_and_wrong_value_kinds() {
     let devices = vec![DeviceInfo {
         id: DeviceId(1),
-        device_type: "Mouse",
+        layout: "Mouse",
         name: "Mouse".to_string(),
         platform_user: None,
         controls: vec![ControlInfo::new("Delta", ControlBindingKind::Vector2)],

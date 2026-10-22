@@ -8,6 +8,8 @@
 //! controls under its own name (`DualSense/Touchpad`).
 
 use crate::hash::HashMap;
+use crate::provider::DeviceInfo;
+use crate::types::ActionValueType;
 use serde::Deserialize;
 
 /// The value a layout control produces.
@@ -20,6 +22,20 @@ pub enum LayoutValue {
     Vector3,
     Quaternion,
     Pose,
+}
+
+impl LayoutValue {
+    /// The value type a control of this kind reports.
+    pub fn value_type(self) -> ActionValueType {
+        match self {
+            Self::Button => ActionValueType::Button,
+            Self::Axis => ActionValueType::Axis,
+            Self::Vector2 => ActionValueType::Vector2,
+            Self::Vector3 => ActionValueType::Vector3,
+            Self::Quaternion => ActionValueType::Quaternion,
+            Self::Pose => ActionValueType::Pose,
+        }
+    }
 }
 
 /// One control as a layout file declares it.
@@ -299,6 +315,54 @@ impl<'a> Layout<'a> {
             .into_iter()
             .filter_map(|name| self.usage(name).map(|control| (name, control)))
             .collect()
+    }
+
+    /// Where `device` differs from this layout. A provider declares a
+    /// device by its layout, so the device lists exactly the layout's
+    /// controls, each with the layout's value kind.
+    pub fn declaration_errors(&self, device: &DeviceInfo) -> Vec<String> {
+        let id = device.id.0;
+        let mut errors = Vec::new();
+        if device.layout != self.name() {
+            errors.push(format!(
+                "device {id} names layout '{}', not '{}'",
+                device.layout,
+                self.name()
+            ));
+        }
+        let controls = self.controls();
+        for resolved in &controls {
+            let control = resolved.control;
+            match device
+                .controls
+                .iter()
+                .find(|declared| declared.name == control.name)
+            {
+                None => errors.push(format!("device {id} lacks {}", resolved.path())),
+                Some(declared) if declared.value_type != control.value.value_type() => {
+                    errors.push(format!(
+                        "device {id} declares {} as {:?}, its layout as {:?}",
+                        resolved.path(),
+                        declared.value_type,
+                        control.value
+                    ));
+                }
+                Some(_) => {}
+            }
+        }
+        for declared in &device.controls {
+            if !controls
+                .iter()
+                .any(|resolved| resolved.control.name == declared.name)
+            {
+                errors.push(format!(
+                    "device {id} declares {}, which layout '{}' lacks",
+                    declared.name,
+                    self.name()
+                ));
+            }
+        }
+        errors
     }
 
     fn check(&self) -> Result<(), LayoutError> {

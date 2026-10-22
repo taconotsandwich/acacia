@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::hash::Hash;
 use std::sync::Mutex;
 
@@ -80,6 +81,10 @@ impl InputProvider for GilrsProvider {
             .get(&device_id)
             .copied()
             .unwrap_or(GamepadModel::Generic)
+    }
+
+    fn display_name(&self, device_id: DeviceId, control: &str) -> Option<Cow<'_, str>> {
+        self.pads.label(device_id, control).map(Cow::Borrowed)
     }
 
     fn set_haptics(&mut self, device_id: DeviceId, low: f32, high: f32, duration_secs: f32) {
@@ -176,11 +181,17 @@ impl<K: Copy + Eq + Hash> Pads<K> {
         self.models.insert(device_id, model);
         self.devices.push(DeviceInfo {
             id: device_id,
-            device_type: "Gamepad",
+            layout: "Gamepad",
             name,
             platform_user: None,
             controls: gamepad_controls(),
         });
+    }
+
+    /// What the pad prints on the control at `path`, by its model.
+    fn label(&self, device_id: DeviceId, path: &str) -> Option<&'static str> {
+        let model = *self.models.get(&device_id)?;
+        pad_label(model, path.strip_prefix("Gamepad/")?)
     }
 
     fn disconnect(&mut self, pad: K) {
@@ -308,6 +319,61 @@ fn map_axis(axis: gilrs::Axis) -> Option<&'static str> {
     }
 }
 
+/// The label a pad of `model` prints on `control`, where it names the
+/// control otherwise than the layout does. gilrs maps buttons by position,
+/// so `South` is the bottom face button on every model.
+fn pad_label(model: GamepadModel, control: &str) -> Option<&'static str> {
+    let labels: &[(&str, &'static str)] = match model {
+        GamepadModel::PlayStation => &[
+            ("South", "Cross"),
+            ("East", "Circle"),
+            ("West", "Square"),
+            ("North", "Triangle"),
+            ("LeftBumper", "L1"),
+            ("RightBumper", "R1"),
+            ("LeftTrigger", "L2"),
+            ("RightTrigger", "R2"),
+            ("LeftStickPress", "L3"),
+            ("RightStickPress", "R3"),
+            ("Start", "Options"),
+            ("Guide", "PS"),
+        ],
+        GamepadModel::Xbox => &[
+            ("South", "A"),
+            ("East", "B"),
+            ("West", "X"),
+            ("North", "Y"),
+            ("LeftBumper", "LB"),
+            ("RightBumper", "RB"),
+            ("LeftTrigger", "LT"),
+            ("RightTrigger", "RT"),
+            ("LeftStickPress", "LS"),
+            ("RightStickPress", "RS"),
+            ("Select", "View"),
+            ("Start", "Menu"),
+            ("Guide", "Xbox"),
+        ],
+        GamepadModel::Switch => &[
+            ("South", "B"),
+            ("East", "A"),
+            ("West", "Y"),
+            ("North", "X"),
+            ("LeftBumper", "L"),
+            ("RightBumper", "R"),
+            ("LeftTrigger", "ZL"),
+            ("RightTrigger", "ZR"),
+            ("Select", "-"),
+            ("Start", "+"),
+            ("Guide", "Home"),
+        ],
+        GamepadModel::Generic => &[],
+    };
+    labels
+        .iter()
+        .find(|(name, _)| *name == control)
+        .map(|(_, label)| *label)
+}
+
 fn gamepad_controls() -> Vec<ControlInfo> {
     vec![
         ControlInfo::new("South", ControlBindingKind::Button),
@@ -333,6 +399,8 @@ fn gamepad_controls() -> Vec<ControlInfo> {
         ControlInfo::new("RightTrigger", ControlBindingKind::Axis),
         ControlInfo::new("DpadX", ControlBindingKind::Axis),
         ControlInfo::new("DpadY", ControlBindingKind::Axis),
+        ControlInfo::new("LeftStick", ControlBindingKind::Vector2),
+        ControlInfo::new("RightStick", ControlBindingKind::Vector2),
     ]
 }
 

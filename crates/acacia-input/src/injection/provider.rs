@@ -37,7 +37,7 @@ impl InputQueue {
         let previous_gamepads = frame
             .devices
             .iter()
-            .filter(|device| device.device_type == "Gamepad")
+            .filter(|device| device.layout == "Gamepad")
             .map(|device| device.id.0)
             .collect::<Vec<_>>();
         frame.devices = vec![device(u32::MAX, "Keyboard"), device(u32::MAX - 1, "Mouse")];
@@ -166,7 +166,7 @@ fn device(id: u32, kind: &'static str) -> DeviceInfo {
     }
     DeviceInfo {
         id: DeviceId(id),
-        device_type: kind,
+        layout: kind,
         name: format!("Play {kind} {id}"),
         platform_user: None,
         controls,

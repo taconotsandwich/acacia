@@ -1,6 +1,7 @@
 use crate::control_path::{ControlId, ControlPathInterner, DeviceId};
 use crate::raw::TextInputEvent;
 use crate::types::{ActionValue, ActionValueType, ControlBindingKind, GamepadModel};
+use acacia_core::AssetId;
 use acacia_ecs::Resource;
 use std::borrow::Cow;
 
@@ -79,15 +80,19 @@ impl PlatformUserId {
     }
 }
 
+/// A device as its provider declares it: by the layout that names its
+/// controls, which are the layout's controls.
 #[derive(Clone)]
 pub struct DeviceInfo {
     pub id: DeviceId,
-    pub device_type: &'static str,
+    pub layout: &'static str,
     pub name: String,
     pub platform_user: Option<PlatformUserId>,
     pub controls: Vec<ControlInfo>,
 }
 
+/// A source of devices and their control values. The built-in keyboard,
+/// mouse, gamepad and touch providers use it as any other provider does.
 pub trait InputProvider: Send + Sync {
     /// Appends the events since the last poll. A provider interns each
     /// control's `Layout/control` path in `controls`; a path it has interned
@@ -102,6 +107,25 @@ pub trait InputProvider: Send + Sync {
     fn gamepad_model(&self, _device_id: DeviceId) -> GamepadModel {
         GamepadModel::Generic
     }
+    /// What the device prints on the control at `control`, a
+    /// `Layout/control` path: "Cross" for `Gamepad/South` on a PlayStation
+    /// pad. `None` shows the control's own name.
+    fn display_name(&self, _device_id: DeviceId, _control: &str) -> Option<Cow<'_, str>> {
+        None
+    }
+    /// The texture asset drawn for the control at `control`, when the
+    /// provider has one.
+    fn glyph(&self, _device_id: DeviceId, _control: &str) -> Option<AssetId> {
+        None
+    }
+    /// The `Layout/control` path that fills `usage` on the device when the
+    /// provider moved it off the control its layout gives it. `None` keeps
+    /// the layout's.
+    fn usage_control(&self, _device_id: DeviceId, _usage: &str) -> Option<&str> {
+        None
+    }
+    /// Rumbles the device's motors; the registry calls only the provider
+    /// that owns the device.
     fn set_haptics(&mut self, device_id: DeviceId, low: f32, high: f32, duration_secs: f32);
     fn stop_haptics(&mut self, device_id: DeviceId);
 }
@@ -142,6 +166,19 @@ impl InputProviderRegistry {
         self.devices.clear();
     }
 
+    fn owner(&self, device_id: DeviceId) -> Option<&dyn InputProvider> {
+        self.providers
+            .iter()
+            .find(|provider| owns(provider.as_ref(), device_id))
+            .map(|provider| provider.as_ref())
+    }
+
+    fn owner_mut(&mut self, device_id: DeviceId) -> Option<&mut Box<dyn InputProvider>> {
+        self.providers
+            .iter_mut()
+            .find(|provider| owns(provider.as_ref(), device_id))
+    }
+
     fn refresh_devices(&mut self) -> bool {
         if devices_match_providers(&self.devices, &self.providers) {
             return false;
@@ -152,6 +189,13 @@ impl InputProviderRegistry {
         }
         true
     }
+}
+
+fn owns(provider: &dyn InputProvider, device_id: DeviceId) -> bool {
+    provider
+        .devices()
+        .iter()
+        .any(|device| device.id == device_id)
 }
 
 fn devices_match_providers(cached: &[DeviceInfo], providers: &[Box<dyn InputProvider>]) -> bool {
@@ -171,7 +215,7 @@ fn devices_match_providers(cached: &[DeviceInfo], providers: &[Box<dyn InputProv
 
 fn device_info_matches(a: &DeviceInfo, b: &DeviceInfo) -> bool {
     a.id == b.id
-        && a.device_type == b.device_type
+        && a.layout == b.layout
         && a.name == b.name
         && a.platform_user == b.platform_user
         && a.controls.len() == b.controls.len()
@@ -209,42 +253,33 @@ impl InputProvider for InputProviderRegistry {
     }
 
     fn gamepad_model(&self, device_id: DeviceId) -> GamepadModel {
-        self.providers
-            .iter()
-            .find(|provider| {
-                provider
-                    .devices()
-                    .iter()
-                    .any(|device| device.id == device_id)
-            })
+        self.owner(device_id)
             .map_or(GamepadModel::Generic, |provider| {
                 provider.gamepad_model(device_id)
             })
     }
 
+    fn display_name(&self, device_id: DeviceId, control: &str) -> Option<Cow<'_, str>> {
+        self.owner(device_id)?.display_name(device_id, control)
+    }
+
+    fn glyph(&self, device_id: DeviceId, control: &str) -> Option<AssetId> {
+        self.owner(device_id)?.glyph(device_id, control)
+    }
+
+    fn usage_control(&self, device_id: DeviceId, usage: &str) -> Option<&str> {
+        self.owner(device_id)?.usage_control(device_id, usage)
+    }
+
     fn set_haptics(&mut self, device_id: DeviceId, low: f32, high: f32, duration_secs: f32) {
-        for provider in &mut self.providers {
-            if provider
-                .devices()
-                .iter()
-                .any(|device| device.id == device_id)
-            {
-                provider.set_haptics(device_id, low, high, duration_secs);
-                return;
-            }
+        if let Some(provider) = self.owner_mut(device_id) {
+            provider.set_haptics(device_id, low, high, duration_secs);
         }
     }
 
     fn stop_haptics(&mut self, device_id: DeviceId) {
-        for provider in &mut self.providers {
-            if provider
-                .devices()
-                .iter()
-                .any(|device| device.id == device_id)
-            {
-                provider.stop_haptics(device_id);
-                return;
-            }
+        if let Some(provider) = self.owner_mut(device_id) {
+            provider.stop_haptics(device_id);
         }
     }
 }
@@ -303,7 +338,7 @@ impl MockProvider {
     pub fn with_keyboard_and_mouse() -> Self {
         let keyboard = DeviceInfo {
             id: DeviceId(0),
-            device_type: "Keyboard",
+            layout: "Keyboard",
             name: "Keyboard".to_string(),
             platform_user: None,
             controls: vec![
@@ -319,7 +354,7 @@ impl MockProvider {
 
         let mouse = DeviceInfo {
             id: DeviceId(1),
-            device_type: "Mouse",
+            layout: "Mouse",
             name: "Mouse".to_string(),
             platform_user: None,
             controls: vec![

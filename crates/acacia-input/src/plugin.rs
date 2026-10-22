@@ -137,7 +137,7 @@ pub enum InputPollError {
 }
 
 pub struct KnownDevice {
-    pub device_type: &'static str,
+    pub layout: &'static str,
     pub name: String,
 }
 
