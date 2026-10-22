@@ -113,3 +113,6 @@ pub use acacia_storage as persistence;
 pub use acacia_terrain_runtime as terrain3d;
 #[cfg(feature = "acacia-tweening")]
 pub use acacia_tween as tweening;
+
+#[cfg(feature = "acacia-terrain2d")]
+pub use acacia_terrain_runtime::terrain2d;

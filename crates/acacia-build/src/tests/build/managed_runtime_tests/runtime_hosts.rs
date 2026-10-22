@@ -80,16 +80,20 @@ fn dedicated_server_keeps_selected_scripting_hosts() {
 #[test]
 fn server_runtime_features_keep_terrain_and_cloth_simulation() {
     let packages =
-        acacia_engine_packages::resolve_engine_packages(["acacia-terrain3d", "acacia-cloth"])
+        acacia_engine_packages::resolve_engine_packages(["acacia-terrain2d", "acacia-terrain3d", "acacia-cloth", "acacia-physics2d"])
             .unwrap();
 
     let features = runtime_cargo_features_for_build(&packages, true, TargetPlatform::Linux);
 
-    assert!(features.contains(&"internal-server-terrain".to_string()));
+    assert!(features.contains(&"internal-server-terrain3d".to_string()));
+    assert!(features.contains(&"internal-server-terrain2d".to_string()));
+    assert!(features.contains(&"acacia-physics2d".to_string()));
     assert!(features.contains(&"internal-server-cloth".to_string()));
     assert!(features.contains(&"acacia-physics3d".to_string()));
     assert!(!features.contains(&"acacia-rendering".to_string()));
     assert!(!features.contains(&"acacia-rendering3d".to_string()));
+    assert!(!features.contains(&"acacia-rendering2d".to_string()));
+    assert!(!features.contains(&"acacia-terrain2d".to_string()));
     assert!(!features.contains(&"acacia-terrain3d".to_string()));
     assert!(!features.contains(&"acacia-cloth".to_string()));
 }

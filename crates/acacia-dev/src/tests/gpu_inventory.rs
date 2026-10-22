@@ -1,4 +1,5 @@
 const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
+    "crates/acacia-editor-host/src/tests/viewport/terrain2d.rs",
     "crates/acacia-shader-aot/tests/integration/terrain2d.rs",
     "crates/acacia-animation3d/src/tests/systems/render_targets.rs",
     "crates/acacia-cloth/src/tests/mesh_output/mod.rs",
@@ -116,6 +117,7 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
 // of the abstraction, which takes an adapter of either class, or a mac and a
 // linux step for a backend test that picks its adapter class itself.
 const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
+    ("crates/acacia-editor-host/src/tests/viewport/terrain2d.rs", &["gpu.terrain2d-viewport"]),
     ("crates/acacia-animation3d/src/tests/systems/render_targets.rs", &["gpu.animation-morph-target"]),
     ("crates/acacia-cloth/src/tests/mesh_output/mod.rs", &["gpu.cloth-mesh-output"]),
     ("crates/acacia-editor-runtime/src/tests/full/package_parity.rs", &["gpu.runtime-packages"]),

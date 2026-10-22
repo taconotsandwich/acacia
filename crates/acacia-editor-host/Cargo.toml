@@ -23,6 +23,7 @@ default = [
     "editor-package-acacia-import-gltf",
     "editor-package-acacia-import-fbx",
     "editor-package-acacia-import-obj",
+    "editor-package-acacia-terrain2d",
     "editor-package-acacia-terrain3d",
     "editor-package-acacia-ui",
     "editor-package-acacia-audio",
@@ -110,6 +111,7 @@ editor-package-acacia-particles3d = ["acacia-editor-manifest?/editor-package-aca
 editor-package-acacia-physics2d = [
     "dep:acacia-physics2d-rapier",
     "acacia-tilemap?/physics-2d",
+    "acacia-terrain?/physics-2d",
     "acacia-editor-manifest?/editor-package-acacia-physics2d",
 ]
 editor-package-acacia-physics3d = ["acacia-editor-manifest?/editor-package-acacia-physics3d"]
@@ -141,6 +143,12 @@ editor-package-acacia-rendering3d = [
     "acacia-editor-manifest?/editor-package-acacia-rendering3d",
 ]
 editor-package-acacia-persistence = ["acacia-editor-manifest?/editor-package-acacia-persistence"]
+editor-package-acacia-terrain2d = [
+    "editor-package-acacia-rendering2d",
+    "dep:acacia-terrain",
+    "acacia-terrain/render-2d",
+    "acacia-editor-manifest?/editor-package-acacia-terrain2d",
+]
 editor-package-acacia-terrain3d = ["acacia-editor-manifest?/editor-package-acacia-terrain3d"]
 editor-package-acacia-tilemap = [
     "editor-package-acacia-rendering2d",
@@ -222,6 +230,7 @@ acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-script-manifest = { path = "../acacia-script-manifest" }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-shader = { path = "../acacia-shader", optional = true }
+acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-ui-core = { path = "../acacia-ui-core", optional = true }

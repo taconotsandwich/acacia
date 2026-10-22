@@ -29,6 +29,7 @@ default = [
     "acacia-import-gltf",
     "acacia-import-fbx",
     "acacia-import-obj",
+    "acacia-terrain2d",
     "acacia-terrain3d",
     "acacia-ui",
     "acacia-audio",
@@ -188,8 +189,7 @@ acacia-animation2d = [
     "acacia-rendering2d",
     "dep:acacia-animation2d",
 ]
-acacia-environment3d = ["acacia-rendering3d"]
-acacia-water = ["acacia-rendering3d"]
+acacia-terrain2d = ["acacia-rendering2d"]
 
 [dependencies]
 acacia-ui-text = { path = "../acacia-ui-text", default-features = false, optional = true }

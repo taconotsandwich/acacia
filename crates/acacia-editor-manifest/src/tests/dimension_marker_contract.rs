@@ -12,7 +12,6 @@ const DEFERRED_DIMENSION_TWIN_DEBTS: &[&str] = &[
     "ShadowCaster2D",
     "SkinnedMeshRenderer3D",
     "SpotLight3D",
-    "Terrain3D",
     "Tilemap2D",
     "TransformAnimationTarget3D",
 ];

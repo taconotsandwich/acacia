@@ -20,6 +20,7 @@ pub(super) struct ViewportAssetStatus {
     pub anim_clips: usize,
     pub tilesets: usize,
     pub tile_data: usize,
+    pub shape_profiles: usize,
     pub ui_documents: usize,
     pub loading: usize,
     pub failed: usize,
@@ -48,6 +49,10 @@ pub(super) fn preload_viewport_asset_handles(world: &World) {
         let Some(server) = world.get_resource::<AssetServer>() else {
             return;
         };
+        #[cfg(feature = "editor-package-acacia-terrain2d")]
+        for id in refs.shape_profiles {
+            server.load::<acacia_terrain::terrain2d::ShapeProfile>(id);
+        }
         for id in refs.sprites {
             server.load::<acacia_render2d::Sprite>(id);
         }
@@ -110,14 +115,24 @@ fn viewport_2d_asset_status(world: &World) -> ViewportAssetStatus {
             anim_clips: refs.anim_clips.len(),
             tilesets: refs.tilesets.len(),
             tile_data: refs.tile_data.len(),
+            shape_profiles: refs.shape_profiles.len(),
             ..Default::default()
         };
         let Some(server) = world.get_resource::<AssetServer>() else {
-            status.missing =
-                status.sprites + status.anim_clips + status.tilesets + status.tile_data;
+            status.missing = status.sprites
+                + status.anim_clips
+                + status.tilesets
+                + status.tile_data
+                + status.shape_profiles;
             return status;
         };
 
+        #[cfg(feature = "editor-package-acacia-terrain2d")]
+        count_asset_states::<acacia_terrain::terrain2d::ShapeProfile>(
+            &server,
+            &refs.shape_profiles,
+            &mut status,
+        );
         count_asset_states::<acacia_render2d::Sprite>(&server, &refs.sprites, &mut status);
         #[cfg(feature = "editor-package-acacia-animation2d")]
         {
@@ -143,11 +158,19 @@ struct ViewportAssetRefs {
     anim_clips: HashSet<AssetId>,
     tilesets: HashSet<AssetId>,
     tile_data: HashSet<AssetId>,
+    shape_profiles: HashSet<AssetId>,
 }
 
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 fn collect_viewport_asset_refs(world: &World) -> ViewportAssetRefs {
     let mut refs = ViewportAssetRefs::default();
+    #[cfg(feature = "editor-package-acacia-terrain2d")]
+    world.for_each_instance::<acacia_terrain::terrain2d::Terrain2D>(
+        IncludeInactive,
+        |_, terrain| {
+            push_asset_id(&mut refs.shape_profiles, terrain.profile.id());
+        },
+    );
     world.for_each_instance::<acacia_render2d::SpriteRenderer>(IncludeInactive, |_, renderer| {
         push_asset_id(&mut refs.sprites, renderer.sprite.id());
     });

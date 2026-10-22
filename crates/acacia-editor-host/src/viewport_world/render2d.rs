@@ -12,6 +12,11 @@ pub fn add_plugins(app: &mut App) {
     #[cfg(feature = "editor-package-acacia-animation2d")]
     app.add_plugin(acacia_animation2d::AnimationPlugin2D);
     app.add_plugin(acacia_render2d::SpriteRenderPrepPlugin);
+    #[cfg(feature = "editor-package-acacia-terrain2d")]
+    {
+        app.add_plugin(acacia_terrain::terrain2d::TerrainPlugin2D);
+        app.add_plugin(acacia_terrain::terrain2d::TerrainRenderPlugin2D);
+    }
     // The editor composes SpriteRenderPrepPlugin rather than RenderPlugin2D, so
     // the 2D authored-feature constructor arrives with no plugin. Register it
     // here so the Game View can apply an authored 2D renderer like built players.

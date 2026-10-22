@@ -9,6 +9,99 @@ fn terrain_is_its_own_3d_render_package() {
 }
 
 #[test]
+fn terrain2d_package_requires_rendering2d_and_weakly_enables_physics2d() {
+    let terrain = package_spec("acacia-terrain2d").expect("Terrain2D has an engine package");
+    assert_eq!(terrain.requires, ["acacia-rendering2d"]);
+
+    let resolved = resolve_engine_packages(["acacia-terrain2d"]).unwrap();
+    for required in [
+        "acacia-core",
+        "acacia-rendering",
+        "acacia-rendering2d",
+        "acacia-terrain2d",
+    ] {
+        assert!(resolved.contains(required), "Terrain2D requires {required}");
+    }
+    for excluded in ["acacia-physics2d", "acacia-rendering3d", "acacia-terrain3d"] {
+        assert!(
+            !resolved.contains(excluded),
+            "Terrain2D must not require {excluded}"
+        );
+    }
+    assert_eq!(
+        runtime_cargo_features_for_package("acacia-terrain2d"),
+        ["acacia-terrain2d"]
+    );
+    let client = generated_cargo_feature_entries_for_package(
+        CargoFeatureContext::Runtime,
+        "acacia-terrain2d",
+    );
+    for required in [
+        "acacia-rendering2d",
+        "dep:acacia-terrain-runtime",
+        "acacia-terrain-runtime/terrain2d",
+        "acacia-terrain-runtime/render-2d",
+    ] {
+        assert!(
+            client.iter().any(|entry| entry == required),
+            "missing client feature {required}"
+        );
+    }
+
+    assert_eq!(
+        server_runtime_cargo_features_for_package("acacia-terrain2d"),
+        ["internal-server-terrain2d"]
+    );
+    let server_closure = resolved
+        .enabled()
+        .iter()
+        .flat_map(|package| server_runtime_cargo_features_for_package(package))
+        .copied()
+        .collect::<BTreeSet<_>>();
+    assert!(server_closure.contains("internal-server-terrain2d"));
+    for excluded in [
+        "acacia-rendering",
+        "acacia-rendering2d",
+        "acacia-terrain2d",
+        "acacia-physics2d",
+    ] {
+        assert!(
+            !server_closure.contains(excluded),
+            "server closure must not select {excluded}"
+        );
+    }
+
+    let physics = resolve_engine_packages(["acacia-physics2d"]).unwrap();
+    assert!(!physics.contains("acacia-terrain2d"));
+    assert!(!physics.contains("acacia-terrain3d"));
+    for (context, alias) in [
+        (
+            CargoFeatureContext::Runtime,
+            "acacia-terrain-runtime",
+        ),
+        (CargoFeatureContext::EditorManifest, "acacia-terrain"),
+        (
+            CargoFeatureContext::Facade,
+            "acacia-terrain-runtime",
+        ),
+    ] {
+        let expected = format!("{alias}?/physics-2d");
+        let catalog_entries = cargo_feature_entries_for_package(context, "acacia-physics2d");
+        assert!(
+            catalog_entries.iter().any(|entry| *entry == expected),
+            "{context:?} catalog must weakly forward Terrain2D physics"
+        );
+        assert!(
+            catalog_entries
+                .iter()
+                .filter(|entry| entry.contains(alias))
+                .all(|entry| entry.starts_with(&format!("{alias}?/"))),
+            "{context:?} physics must not eagerly activate the terrain dependency: {catalog_entries:?}"
+        );
+    }
+}
+
+#[test]
 fn cloth_is_its_own_3d_package() {
     let resolved = resolve_engine_packages(["acacia-cloth"]).unwrap();
     assert!(resolved.contains("acacia-rendering3d"));
@@ -171,7 +264,10 @@ fn editor_profile_tomls_resolve_through_catalog() {
     assert!(editor_core.packages.contains("acacia-rendering"));
     assert!(!editor_core.packages.contains("acacia-rendering2d"));
     assert!(!editor_core.packages.contains("acacia-rendering3d"));
-    assert!(package_spec(EDITOR_CORE_PACKAGE).unwrap().crates.contains(&"acacia-ui-compiler"));
+    assert!(package_spec(EDITOR_CORE_PACKAGE)
+        .unwrap()
+        .crates
+        .contains(&"acacia-ui-compiler"));
 
     let two_d = resolve_editor_build_profile(&root, "2d").unwrap();
     assert!(two_d.packages.contains(EDITOR_CORE_PACKAGE));

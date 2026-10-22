@@ -127,12 +127,13 @@ impl ViewportRenderer {
             return Err(format!(
                 "viewport capture has unresolved runtime asset dependencies: \
                  sprites={}, animation_clips={}, tilesets={}, tile_data={}, \
-                 ui_documents={}, loading={}, failed={}, missing={}",
+                 ui_documents={}, shape_profiles={}, loading={}, failed={}, missing={}",
                 assets.sprites,
                 assets.anim_clips,
                 assets.tilesets,
                 assets.tile_data,
                 assets.ui_documents,
+                assets.shape_profiles,
                 assets.loading,
                 assets.failed,
                 assets.missing,
