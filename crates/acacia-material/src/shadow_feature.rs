@@ -7,8 +7,8 @@ use acacia_gpu::{
 use acacia_light3d::shadow::{
     compute_cascade_splits, compute_cascade_view_proj, compute_point_cube_face_view_proj,
     compute_point_light_view_proj, compute_shadow_atlas_layout, compute_spot_light_view_proj,
-    shadow_tile_uv_rect, shadow_tile_viewport, CascadeData, LocalShadowData, LocalShadowKind,
-    ShadowBuffer, ShadowConfig, ShadowState, MAX_CASCADES, MAX_LOCAL_SHADOW_SLOTS,
+    shadow_tile_uv_rect, shadow_tile_viewport, CascadeData, LightShadowSlots, LocalShadowData,
+    LocalShadowKind, ShadowBuffer, ShadowConfig, ShadowState, MAX_CASCADES, MAX_LOCAL_SHADOW_SLOTS,
     MAX_POINT_SHADOWS, MAX_SPOT_SHADOWS, POINT_CUBE_ARRAY_LAYERS, POINT_SHADOW_FACE_COUNT,
     SPOT_MULTIVIEW_VIEWS, SPOT_MULTIVIEW_WINDOWS,
 };
@@ -23,7 +23,7 @@ use acacia_render3d::{Camera3D, ExclusiveCamera3D};
 use glam::{Mat4, Vec3, Vec4};
 
 use crate::draw::DrawLists;
-use crate::light_buffer::{GpuLight3D, LightBuffer3D, MAX_LIGHTS_3D};
+use crate::light_buffer::MAX_LIGHTS_3D;
 use crate::material::MaterialPassMask;
 use crate::upload_snapshot::UploadSnapshot;
 
