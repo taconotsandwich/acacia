@@ -18,7 +18,9 @@ internal sealed class NativeInputWorld : IDisposable
         "acacia_input_pop_context",
         "acacia_input_test_world_inject_button",
         "acacia_input_test_world_declare_scheme",
-        "acacia_input_test_world_advance_frame");
+        "acacia_input_test_world_advance_frame",
+        "acacia_input_test_world_load_actions",
+        "acacia_input_test_world_hold_keys");
 
     internal static NativeInputWorld Install()
     {
@@ -53,6 +55,30 @@ internal sealed class NativeInputWorld : IDisposable
             StatusCode status = NativeMethods.acacia_input_test_world_declare_scheme((IntPtr)ptr, bytes.Length);
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Input test scheme declaration failed", status));
+        }
+    }
+
+    /// <summary>Loads an input asset, written as JSON, as the test world's only asset.</summary>
+    internal unsafe void LoadActions(string json)
+    {
+        byte[] bytes = InputGuards.StrictUtf8.GetBytes(json);
+        fixed (byte* ptr = bytes)
+        {
+            StatusCode status = NativeMethods.acacia_input_test_world_load_actions((IntPtr)ptr, bytes.Length);
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(NativeErrors.Describe("Input test asset load failed", status));
+        }
+    }
+
+    /// <summary>Holds exactly <paramref name="keys"/> (keyboard control names) for one input frame.</summary>
+    internal unsafe void HoldKeys(params string[] keys)
+    {
+        byte[] bytes = InputGuards.StrictUtf8.GetBytes(string.Join('\n', keys));
+        fixed (byte* ptr = bytes)
+        {
+            StatusCode status = NativeMethods.acacia_input_test_world_hold_keys((IntPtr)ptr, bytes.Length);
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(NativeErrors.Describe("Input test key frame failed", status));
         }
     }
 

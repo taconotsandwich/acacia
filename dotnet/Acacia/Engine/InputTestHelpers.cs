@@ -54,11 +54,18 @@ internal static partial class NativeMethods
     internal static partial StatusCode acacia_input_test_world_advance_frame();
 
     /// <summary>
-    /// Copy the name of key <paramref name="index"/> in the native key table
-    /// into <paramref name="outPtr"/>. Returns the required UTF-8 byte count,
-    /// or zero past the last key.
+    /// Load the input asset in <paramref name="jsonPtr"/> (its tables as JSON)
+    /// into the test world as its only asset.
     /// </summary>
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_input_test_key_name(int index, IntPtr outPtr, int outCapacity);
+    internal static partial StatusCode acacia_input_test_world_load_actions(IntPtr jsonPtr, int jsonLen);
+
+    /// <summary>
+    /// Hold exactly the newline-separated keyboard keys in
+    /// <paramref name="namesPtr"/> and advance the test world one input frame.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_input_test_world_hold_keys(IntPtr namesPtr, int namesLen);
 }

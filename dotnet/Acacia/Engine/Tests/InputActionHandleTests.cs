@@ -21,7 +21,8 @@ public sealed class InputActionHandleTests
         using NativeInputWorld world = NativeInputWorld.Install();
         InputAction<bool> jump = Jump(Input.PrimaryUser);
         int starts = 0;
-        using IDisposable subscription = jump.OnStarted(_ => starts++);
+        void Count(in InputActionContext<bool> context) => starts++;
+        jump.Started += Count;
         try
         {
             world.InjectButton(Input.PrimaryUser.Index, JumpId, ActionPhase.Started);
@@ -49,8 +50,10 @@ public sealed class InputActionHandleTests
         InputAction<bool> secondJump = Jump(new InputUser(index));
         int primaryStarts = 0;
         int secondStarts = 0;
-        using IDisposable primarySubscription = primaryJump.OnStarted(_ => primaryStarts++);
-        using IDisposable secondSubscription = secondJump.OnStarted(_ => secondStarts++);
+        void CountPrimary(in InputActionContext<bool> context) => primaryStarts++;
+        void CountSecond(in InputActionContext<bool> context) => secondStarts++;
+        primaryJump.Started += CountPrimary;
+        secondJump.Started += CountSecond;
         try
         {
             world.InjectButton(index, JumpId, ActionPhase.Started);
@@ -76,6 +79,7 @@ public sealed class InputActionHandleTests
         Assert.False(handle.IsValid);
         Assert.False(handle.User.IsValid);
         Assert.Throws<InvalidOperationException>(() => handle.IsActuated);
-        Assert.Throws<InvalidOperationException>(() => handle.OnStarted(_ => { }));
+        void Ignore(in InputActionContext<bool> context) { }
+        Assert.Throws<InvalidOperationException>(() => handle.Started += Ignore);
     }
 }

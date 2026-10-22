@@ -1,6 +1,7 @@
 use super::common::action_id_from_ffi;
 use super::helpers::decode_str;
 use acacia_ecs::World;
+use acacia_input::config::InputConfig;
 use acacia_input::mapping::ControlScheme;
 use acacia_input::{ActionPhase, ActionValue, FrameActionState, FrameInput, InputResource};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -147,6 +148,79 @@ pub unsafe extern "C" fn acacia_input_test_world_declare_scheme(
 #[no_mangle]
 pub extern "C" fn acacia_input_test_world_advance_frame() -> StatusCode {
     write_resource::<InputResource, _>(|input| {
+        input.resolve_current_raw_state(1.0 / 60.0);
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|status| {
+        set_last_error("input resource is unavailable");
+        status
+    })
+}
+
+/// Loads the input asset `json` (an input asset's tables, as JSON) into the
+/// test world as its only asset, so its actions read and raise events the way
+/// an imported asset's do.
+///
+/// # Safety
+/// `json_ptr` must point to `json_len` valid UTF-8 bytes, or be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_input_test_world_load_actions(
+    json_ptr: *const u8,
+    json_len: i32,
+) -> StatusCode {
+    let Some(json) = (unsafe { decode_str(json_ptr, json_len) }) else {
+        set_last_error("invalid input asset string");
+        return StatusCode::InvalidArgument;
+    };
+    let config = match serde_json::from_str::<InputConfig>(json) {
+        Ok(config) => config,
+        Err(error) => {
+            set_last_error(&format!("invalid input asset: {error}"));
+            return StatusCode::InvalidArgument;
+        }
+    };
+    write_resource::<InputResource, _>(|input| {
+        match input.prepare_asset_maps("test-world", &config) {
+            Ok(prepared) => {
+                input.apply_prepared_asset_maps(prepared);
+                StatusCode::Ok
+            }
+            Err(error) => {
+                set_last_error(&format!("input asset does not build: {error}"));
+                StatusCode::InvalidArgument
+            }
+        }
+    })
+    .unwrap_or_else(|status| {
+        set_last_error("input resource is unavailable");
+        status
+    })
+}
+
+/// Holds exactly the keyboard keys named in `names` (newline-separated
+/// control names such as `Space`; empty holds none) and advances the test
+/// world one input frame, so the actions they drive become drainable.
+///
+/// # Safety
+/// `names_ptr` must point to `names_len` valid UTF-8 bytes, or be null when
+/// `names_len` is zero.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_input_test_world_hold_keys(
+    names_ptr: *const u8,
+    names_len: i32,
+) -> StatusCode {
+    let names = if names_len == 0 {
+        ""
+    } else {
+        let Some(names) = (unsafe { decode_str(names_ptr, names_len) }) else {
+            set_last_error("invalid key name string");
+            return StatusCode::InvalidArgument;
+        };
+        names
+    };
+    let keys: Vec<&str> = names.split('\n').filter(|name| !name.is_empty()).collect();
+    write_resource::<InputResource, _>(|input| {
+        input.drive_keyboard_held(&keys);
         input.resolve_current_raw_state(1.0 / 60.0);
         StatusCode::Ok
     })

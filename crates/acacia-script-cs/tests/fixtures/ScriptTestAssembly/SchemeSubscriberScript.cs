@@ -19,11 +19,11 @@ public partial class SchemeSubscriberScript : AcaciaScript, IAwake, IUpdate, IHa
             : change.Current == ControlSchemes.KeyboardMouse ? 3
             : 9);
         InputAction<bool> jump = JumpControls.For(Input.PrimaryUser).Gameplay.Jump;
-        jump.OnStarted(RecordAction);
-        jump.OnPerformed(RecordAction);
+        jump.Started += RecordAction;
+        jump.Performed += RecordAction;
     }
 
-    private void RecordAction(InputActionContext<bool> _)
+    private void RecordAction(in InputActionContext<bool> context)
     {
         // Probe ordering independently of the phase rules owned by input-core.
         if (_recordedAction)

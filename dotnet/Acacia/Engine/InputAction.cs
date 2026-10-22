@@ -63,17 +63,42 @@ public readonly struct InputAction<T>
     /// <summary>Whether this handle names an action and a user that exists.</summary>
     public bool IsValid => _action.Id != 0UL && _user.IsValid;
 
+    /// <summary>Raised when the action's interaction begins: a press, or a value leaving zero.</summary>
+    public event InputActionHandler<T> Started
+    {
+        add => InputCallbackDispatcher.Subscribe(this, InputActionEvent.Started, value);
+        remove => InputCallbackDispatcher.Unsubscribe(this, InputActionEvent.Started, value);
+    }
+
+    /// <summary>
+    /// Raised once when the action's interaction completes: on the press for a
+    /// plain button, when the hold time is reached for a hold.
+    /// </summary>
+    public event InputActionHandler<T> Performed
+    {
+        add => InputCallbackDispatcher.Subscribe(this, InputActionEvent.Performed, value);
+        remove => InputCallbackDispatcher.Unsubscribe(this, InputActionEvent.Performed, value);
+    }
+
+    /// <summary>
+    /// Raised on every frame that ends with the action actuated, after that
+    /// frame's phase events, whatever the action's phase.
+    /// </summary>
+    public event InputActionHandler<T> Actuated
+    {
+        add => InputCallbackDispatcher.Subscribe(this, InputActionEvent.Actuated, value);
+        remove => InputCallbackDispatcher.Unsubscribe(this, InputActionEvent.Actuated, value);
+    }
+
+    /// <summary>Raised on release, a return to zero, or when the action's map stops being active.</summary>
+    public event InputActionHandler<T> Canceled
+    {
+        add => InputCallbackDispatcher.Subscribe(this, InputActionEvent.Canceled, value);
+        remove => InputCallbackDispatcher.Unsubscribe(this, InputActionEvent.Canceled, value);
+    }
+
     /// <summary>Whether the action is currently actuated.</summary>
     public bool IsActuated => InputActionReads.IsActuated(UserIndex, RequireId());
-
-    /// <summary>Whether the action entered the Started phase this frame.</summary>
-    public bool StartedThisFrame => InputActionReads.StartedThisFrame(UserIndex, RequireId());
-
-    /// <summary>Whether the action entered the Performed phase this frame.</summary>
-    public bool PerformedThisFrame => InputActionReads.PerformedThisFrame(UserIndex, RequireId());
-
-    /// <summary>Whether the action entered the Canceled phase this frame.</summary>
-    public bool CanceledThisFrame => InputActionReads.CanceledThisFrame(UserIndex, RequireId());
 
     /// <summary>The current phase of the action lifecycle.</summary>
     public ActionPhase Phase => InputActionReads.Phase(UserIndex, RequireId());
@@ -117,63 +142,12 @@ public readonly struct InputAction<T>
     public int ReadHistory(Span<InputIntent> destination, TimeSpan window) =>
         InputActionReads.ReadHistory(UserIndex, RequireId(), destination, window);
 
-    /// <summary>Registers a callback invoked when the action enters the Started phase.</summary>
-    public IDisposable OnStarted(Action<InputActionContext<T>> callback) =>
-        RegisterCallback(ActionPhase.Started, callback);
-
-    /// <summary>Registers a callback invoked when the action enters the Performed phase.</summary>
-    public IDisposable OnPerformed(Action<InputActionContext<T>> callback) =>
-        RegisterCallback(ActionPhase.Performed, callback);
-
-    /// <summary>Registers a callback invoked when the action enters the Canceled phase.</summary>
-    public IDisposable OnCanceled(Action<InputActionContext<T>> callback) =>
-        RegisterCallback(ActionPhase.Canceled, callback);
-
-    private IDisposable RegisterCallback(ActionPhase phase, Action<InputActionContext<T>> callback)
-    {
-        ArgumentNullException.ThrowIfNull(callback);
-        ulong actionId = RequireId();
-        int user = UserIndex;
-        InputAction<T> action = this;
-        Action<ActionEvent, ReadOnlyMemory<byte>> nativeCallback = (evt, payload) =>
-        {
-            if (evt.IsActuated == 0 && evt.Phase == phase)
-                callback(new InputActionContext<T>(action, new InputActionContext(action.Untyped, evt, payload.Span)));
-        };
-        InputCallbackDispatcher.Register(user, actionId, nativeCallback);
-        return new InputActionCallbackSubscription(user, actionId, nativeCallback);
-    }
-
     private int UserIndex => _user.Index;
 
-    private ulong RequireId()
+    internal ulong RequireId()
     {
         if (_action.Id == 0UL || _user.Index < 0)
             throw new InvalidOperationException("Input action handle is default; take handles from generated controls.");
         return _action.Id;
-    }
-}
-
-internal sealed class InputActionCallbackSubscription : IDisposable
-{
-    private readonly int _user;
-    private readonly ulong _actionId;
-    private Action<ActionEvent, ReadOnlyMemory<byte>>? _callback;
-
-    internal InputActionCallbackSubscription(int user, ulong actionId, Action<ActionEvent, ReadOnlyMemory<byte>> callback)
-    {
-        _user = user;
-        _actionId = actionId;
-        _callback = callback;
-    }
-
-    public void Dispose()
-    {
-        Action<ActionEvent, ReadOnlyMemory<byte>>? callback = _callback;
-        if (callback == null)
-            return;
-
-        InputCallbackDispatcher.Unregister(_user, _actionId, callback);
-        _callback = null;
     }
 }

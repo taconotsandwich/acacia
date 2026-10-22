@@ -302,12 +302,13 @@ public class InputValueTests
     }
 
     [Fact]
-    public void InputAction_RejectsNullTypedCallback()
+    public void InputAction_RejectsNullHandler()
     {
         InputAction<bool> action = new(Input.PrimaryUser, 1UL, "Gameplay/Jump", InputTypes.Button);
-        Assert.Throws<ArgumentNullException>(() => action.OnStarted(null!));
-        Assert.Throws<ArgumentNullException>(() => action.OnPerformed(null!));
-        Assert.Throws<ArgumentNullException>(() => action.OnCanceled(null!));
+        Assert.Throws<ArgumentNullException>(() => action.Started += null!);
+        Assert.Throws<ArgumentNullException>(() => action.Performed += null!);
+        Assert.Throws<ArgumentNullException>(() => action.Actuated += null!);
+        Assert.Throws<ArgumentNullException>(() => action.Canceled += null!);
     }
 
     [Fact]

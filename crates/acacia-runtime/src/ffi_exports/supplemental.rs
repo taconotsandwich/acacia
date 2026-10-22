@@ -44,8 +44,10 @@ fn retain_input_test_exports() {
     retain!(acacia_script_cs::ffi::input::acacia_input_test_key_name);
     retain!(acacia_script_cs::ffi::input::acacia_input_test_world_advance_frame);
     retain!(acacia_script_cs::ffi::input::acacia_input_test_world_declare_scheme);
+    retain!(acacia_script_cs::ffi::input::acacia_input_test_world_hold_keys);
     retain!(acacia_script_cs::ffi::input::acacia_input_test_world_inject_button);
     retain!(acacia_script_cs::ffi::input::acacia_input_test_world_install);
+    retain!(acacia_script_cs::ffi::input::acacia_input_test_world_load_actions);
     retain!(acacia_script_cs::ffi::input::acacia_input_test_world_uninstall);
 }
 

@@ -8,7 +8,8 @@ public class InputDispatcherPlayExitTests
     public void InputResetDropsCallbacksWithoutDispatchingThem()
     {
         int hits = 0;
-        InputCallbackDispatcher.Register(0, 1, (_, _) => hits++);
+        void Count(in InputActionContext<bool> context) => hits++;
+        new InputAction<bool>(Input.PrimaryUser, 1, "Gameplay/Jump", InputTypes.Button).Started += Count;
 
         InputCallbackDispatcher.ResetForPlayExit();
         InputCallbackDispatcher.DrainAndDispatch();

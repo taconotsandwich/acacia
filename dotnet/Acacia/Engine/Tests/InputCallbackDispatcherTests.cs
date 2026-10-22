@@ -16,8 +16,10 @@ public class InputCallbackDispatcherTests
             return;
         using NativeInputWorld world = NativeInputWorld.Install();
         int calls = 0;
-        InputCallbackDispatcher.Register(PrimaryUser, JumpActionId, (_, _) => calls++);
-        InputCallbackDispatcher.Register(PrimaryUser, JumpActionId, (_, _) => calls++);
+        void Count(in InputActionContext<bool> context) => calls++;
+        InputAction<bool> jump = new(Input.PrimaryUser, JumpActionId, "Gameplay/Jump", InputTypes.Button);
+        jump.Started += Count;
+        jump.Started += Count;
         try
         {
             // Warm up native imports, the pools and the JIT with real frames.
@@ -36,8 +38,9 @@ public class InputCallbackDispatcherTests
             }
             long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
-            // Each press frame drains a Started and an Actuated record.
-            Assert.Equal(400, calls);
+            // Each press frame raises Started once per handler; its Actuated
+            // record finds no Actuated handler.
+            Assert.Equal(200, calls);
             Assert.Equal(0, allocated);
         }
         finally

@@ -6,15 +6,6 @@ internal static class InputActionReads
     internal static bool IsActuated(int user, ulong actionId) =>
         ReadNativeBool(NativeMethods.acacia_input_is_pressed(user, actionId), nameof(IsActuated));
 
-    internal static bool StartedThisFrame(int user, ulong actionId) =>
-        ReadNativeBool(NativeMethods.acacia_input_was_pressed(user, actionId), nameof(StartedThisFrame));
-
-    internal static bool PerformedThisFrame(int user, ulong actionId) =>
-        ReadNativeBool(NativeMethods.acacia_input_was_performed(user, actionId), nameof(PerformedThisFrame));
-
-    internal static bool CanceledThisFrame(int user, ulong actionId) =>
-        ReadNativeBool(NativeMethods.acacia_input_was_released(user, actionId), nameof(CanceledThisFrame));
-
     internal static ActionPhase Phase(int user, ulong actionId)
     {
         var phase = NativeMethods.acacia_input_get_phase(user, actionId);
