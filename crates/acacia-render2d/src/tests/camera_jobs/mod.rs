@@ -165,6 +165,7 @@ fn the_first_clearing_camera2d_clears_the_whole_target_and_names_its_renderer() 
             culling_mask: u32::MAX,
             zone_point: Some(acacia_render::ZonePoint::Point2D(Vec2::ZERO)),
             zone_layers: u32::MAX,
+            capture: false,
         }
     );
 }

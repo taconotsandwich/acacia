@@ -102,6 +102,10 @@ impl Default for HiZBuildFeature {
 }
 
 impl RenderFeature for HiZBuildFeature {
+    fn in_capture(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> &'static str {
         "acacia::hiz_build"
     }

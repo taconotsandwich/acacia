@@ -6,8 +6,8 @@ use acacia_gpu::{
 };
 
 use crate::camera::{
-    scene_referred_scale, CameraClearMode, CameraViewport, CurrentRenderCamera,
-    CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace,
+    scene_referred_scale, CameraViewport, CurrentRenderCamera, CurrentRenderCameraOutput,
+    CurrentRenderView, RenderViewSpace,
 };
 use crate::camera_source::CameraSourceKind;
 use crate::frame_passes::run_frame_passes;
@@ -17,54 +17,8 @@ use crate::pipeline::{CameraRenderers, OncePerFrameCover, RenderPipeline};
 use crate::target_settings::RenderTargetSettings;
 use crate::view_history::{begin_view_history, keep_view_history, ViewKey, ViewShape, ViewTarget};
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct RenderOutputDescriptor {
-    pub camera_entity: Option<Entity>,
-    pub is_main_camera: bool,
-    pub viewport: CameraViewport,
-    pub clear_mode: CameraClearMode,
-    pub color_clear: Option<acacia_gpu::api::Color>,
-    pub clear_depth: bool,
-    pub draws_skybox: bool,
-    /// Multiplier applied to scene-referred luminance before tone mapping.
-    /// Cameras without photometric exposure use `1.0`.
-    pub exposure_multiplier: f32,
-    pub target_texture: Option<u64>,
-    pub view: Option<CurrentRenderView>,
-    /// The renderer the camera names. `None`, or a renderer with no pipeline in
-    /// [`CameraRenderers`], draws with the pipeline of the camera's `kind`
-    /// there, else with the live [`RenderPipeline`].
-    pub renderer: Option<AssetId>,
-    /// The kind of camera the output renders, `None` for an output with no
-    /// camera.
-    pub kind: Option<CameraSourceKind>,
-    /// The layers the camera sees, all of them for an output with no camera.
-    pub culling_mask: u32,
-    pub zone_point: Option<crate::ZonePoint>,
-    pub zone_layers: u32,
-}
-
-impl Default for RenderOutputDescriptor {
-    fn default() -> Self {
-        Self {
-            camera_entity: None,
-            is_main_camera: true,
-            viewport: CameraViewport::FULL,
-            clear_mode: CameraClearMode::SolidColor,
-            color_clear: Some(acacia_gpu::api::Color::BLACK),
-            clear_depth: true,
-            draws_skybox: false,
-            exposure_multiplier: 1.0,
-            target_texture: None,
-            view: None,
-            renderer: None,
-            kind: None,
-            culling_mask: u32::MAX,
-            zone_point: None,
-            zone_layers: u32::MAX,
-        }
-    }
-}
+mod output;
+pub use output::RenderOutputDescriptor;
 
 /// Prepares what an output draws, such as the buffers holding what its camera
 /// sees, from the current [`CurrentRenderCamera`] and [`CurrentRenderView`].
@@ -109,6 +63,7 @@ pub struct PlannedOutput {
     pub viewport: CameraViewport,
     pub renderer: Option<AssetId>,
     pub kind: Option<CameraSourceKind>,
+    pub capture: bool,
 }
 
 impl PlannedOutput {
@@ -117,6 +72,7 @@ impl PlannedOutput {
         self.camera_entity == output.camera_entity
             && self.target_texture == output.target_texture
             && self.kind == output.kind
+            && self.capture == output.capture
     }
 }
 
@@ -128,6 +84,7 @@ impl From<&RenderOutputDescriptor> for PlannedOutput {
             viewport: output.viewport,
             renderer: output.renderer,
             kind: output.kind,
+            capture: output.capture,
         }
     }
 }
@@ -158,6 +115,7 @@ impl<'a> RenderPipelineFrame<'a> {
         target_settings: &'a RenderTargetSettings,
     ) -> Self {
         world.remove_resource::<crate::CurrentRenderZones>();
+        world.remove_resource::<CurrentRenderCameraOutput>();
         run_frame_passes(world, frame_target, target_settings);
         Self {
             graph,
@@ -181,7 +139,7 @@ impl RenderPipelineFrame<'_> {
         let (width, height) = (self.frame_target.width, self.frame_target.height);
         let candidates: Vec<(PlannedOutput, bool)> = outputs
             .into_iter()
-            .filter(|output| output.target_texture.is_none())
+            .filter(|output| !output.capture && output.target_texture.is_none())
             .filter_map(|output| {
                 let cover = with_output_pipeline(
                     world,
@@ -241,14 +199,23 @@ impl RenderPipelineFrame<'_> {
         let viewport = output
             .viewport
             .pixel_rect(output_width.max(1), output_height.max(1));
-        configure_graph_extents(self.graph, viewport, self.target_settings);
+        let settings = if output.capture {
+            RenderTargetSettings {
+                render_scale: 1.0,
+                ..*self.target_settings
+            }
+        } else {
+            *self.target_settings
+        };
+        configure_graph_extents(self.graph, viewport, &settings);
         self.graph
             .set_sample_count(self.target_settings.sample_count());
-        let color_clear = if viewport_covers_target(viewport, output_width, output_height) {
-            output.color_clear
-        } else {
-            None
-        };
+        let color_clear =
+            if output.capture || viewport_covers_target(viewport, output_width, output_height) {
+                output.color_clear
+            } else {
+                None
+            };
         if let Some(color) = color_clear {
             self.graph
                 .set_clear_color(scene_referred_clear(color, output.exposure_multiplier));
@@ -258,12 +225,14 @@ impl RenderPipelineFrame<'_> {
         self.graph.set_depth_clear(output.clear_depth);
         self.graph
             .import_texture(self.frame_target.output_resource(), output_texture);
+        self.graph.set_output(self.frame_target.output_resource());
         world.insert_resource(CurrentRenderCameraOutput {
             clear_mode: output.clear_mode,
             clears_color: color_clear.is_some(),
             clears_depth: output.clear_depth,
             draws_skybox: output.draws_skybox,
             exposure_multiplier: output.exposure_multiplier,
+            capture: output.capture,
         });
 
         let multiview_view_count = world
@@ -309,11 +278,16 @@ impl RenderPipelineFrame<'_> {
         let graph = &mut *self.graph;
         let world_ref: &World = world;
         with_output_pipeline(world_ref, output.renderer, output.kind, |pipeline| {
-            pipeline.build_output_graph(graph, world_ref, once_per_frame);
+            pipeline.build_output_graph(graph, world_ref, once_per_frame, output.capture);
         });
-        self.graph.set_output(self.frame_target.output_resource());
+        let release_scene = output.capture && crate::capture::keep_capture_source(self.graph);
         execute_graph(self.graph, world);
         let kept = self.graph.take_kept_textures();
+        let kept = if output.capture {
+            crate::capture::finish_capture(world, kept, output_texture, viewport, release_scene)
+        } else {
+            kept
+        };
         keep_view_history(world, view, kept);
     }
 }

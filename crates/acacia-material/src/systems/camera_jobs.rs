@@ -46,6 +46,7 @@ impl ActiveCameraSettings {
             culling_mask: self.culling_mask,
             zone_point: None,
             zone_layers: u32::MAX,
+            capture: false,
         }
     }
 }

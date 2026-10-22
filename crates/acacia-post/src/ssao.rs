@@ -65,6 +65,10 @@ impl Default for SsaoFeature {
 }
 
 impl RenderFeature for SsaoFeature {
+    fn in_capture(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> &'static str {
         "acacia::ssao"
     }

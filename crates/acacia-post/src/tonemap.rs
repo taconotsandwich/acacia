@@ -63,6 +63,10 @@ impl Default for TonemapFeature {
 }
 
 impl RenderFeature for TonemapFeature {
+    fn in_capture(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> &'static str {
         "acacia::tonemap"
     }

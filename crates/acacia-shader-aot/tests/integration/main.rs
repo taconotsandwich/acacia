@@ -17,3 +17,5 @@ mod temporal_views;
 mod ui_pixels;
 mod vfx_particles;
 mod vfx_particles_2d;
+
+mod capture_outputs;

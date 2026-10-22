@@ -485,3 +485,5 @@ mod view_history;
 
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 mod zones;
+
+mod capture;

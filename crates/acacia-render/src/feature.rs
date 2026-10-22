@@ -95,6 +95,11 @@ pub trait RenderFeature: Send + Sync + 'static {
         vec![]
     }
 
+    /// Whether this feature participates in scene captures.
+    fn in_capture(&self) -> bool {
+        true
+    }
+
     /// Add passes to the render graph.
     fn build(&self, graph: &mut RenderGraph, world: &World);
 

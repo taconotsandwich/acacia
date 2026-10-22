@@ -141,6 +141,10 @@ impl Default for ColorGradingFeature {
 }
 
 impl RenderFeature for ColorGradingFeature {
+    fn in_capture(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> &'static str {
         "acacia::color_grading"
     }

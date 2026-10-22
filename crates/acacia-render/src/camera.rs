@@ -462,6 +462,7 @@ pub struct CurrentRenderCameraOutput {
     /// Multiplier applied to scene-referred luminance before tone mapping.
     /// Cameras without photometric exposure use `1.0`.
     pub exposure_multiplier: f32,
+    pub capture: bool,
 }
 
 impl Resource for CurrentRenderCameraOutput {}

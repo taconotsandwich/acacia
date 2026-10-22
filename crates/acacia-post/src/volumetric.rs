@@ -63,6 +63,10 @@ include!("volumetric/integrate.rs");
 include!("volumetric/build.rs");
 
 impl RenderFeature for VolumetricFeature {
+    fn in_capture(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> &'static str {
         "acacia::volumetric"
     }

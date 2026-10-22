@@ -91,6 +91,10 @@ impl Default for AntiAliasingFeature {
 }
 
 impl RenderFeature for AntiAliasingFeature {
+    fn in_capture(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> &'static str {
         "acacia::anti_aliasing"
     }

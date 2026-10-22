@@ -234,7 +234,7 @@ impl RenderPipeline {
 
     /// Iterate active features and call build() on each.
     pub fn build_graph(&self, graph: &mut RenderGraph, world: &World) {
-        self.build_output_graph(graph, world, true);
+        self.build_output_graph(graph, world, true, false);
     }
 
     /// Build the graph of one output of a frame: every active feature, and
@@ -244,10 +244,28 @@ impl RenderPipeline {
         graph: &mut RenderGraph,
         world: &World,
         once_per_frame: bool,
+        capture: bool,
     ) {
+        let mut available = vec![PipelineSlot::Buffer("light_buffer".into())];
+        if let Some(id) = graph.output {
+            available.push(PipelineSlot::Color(
+                graph.resources[id.0 as usize].name.clone(),
+            ));
+        }
         for entry in self.active_features() {
+            if capture
+                && (!entry.feature.in_capture()
+                    || entry
+                        .feature
+                        .requires()
+                        .iter()
+                        .any(|slot| !available.contains(slot)))
+            {
+                continue;
+            }
             if once_per_frame || !entry.feature.draws_once_per_frame() {
                 entry.feature.build(graph, world);
+                available.extend(entry.feature.produces());
             }
         }
     }

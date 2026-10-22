@@ -14,6 +14,10 @@ fn composite_output_rect(graph: &RenderGraph) -> (u32, u32, u32, u32) {
 }
 
 impl RenderFeature for CompositeFeature {
+    fn in_capture(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> &'static str {
         "acacia::composite"
     }

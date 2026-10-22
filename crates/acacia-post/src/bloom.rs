@@ -101,6 +101,10 @@ impl Default for BloomFeature {
 }
 
 impl RenderFeature for BloomFeature {
+    fn in_capture(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> &'static str {
         "acacia::bloom"
     }

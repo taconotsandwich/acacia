@@ -94,6 +94,7 @@ pub(crate) fn camera2d_render_output(
         culling_mask: camera.camera.culling_mask,
         zone_point: Some(acacia_render::ZonePoint::Point2D(camera.transform.position)),
         zone_layers: camera.camera.zone_layers,
+        capture: false,
     }
 }
 
@@ -105,6 +106,7 @@ pub(crate) fn camera2d_planned_output(camera: &RenderCamera2D) -> PlannedOutput 
         viewport: camera.camera.viewport().sanitized(),
         renderer: camera.camera.renderer.asset(),
         kind: Some(CameraSourceKind::Camera2D),
+        capture: false,
     }
 }
 
