@@ -30,7 +30,7 @@ use acacia_tilemap::ffi::{
     acacia_tilemap_tile_to_world, acacia_tilemap_world_to_tile, DOMAIN_FFI_EXPORTS,
 };
 use acacia_tilemap::{Projection, TileCell, TileCollision, TileDef, Tilemap2D, Tileset};
-use glam::{UVec2, Vec2};
+use glam::{IVec2, UVec2, Vec2};
 
 fn setup_world() -> World {
     let mut world = World::new();
@@ -582,7 +582,7 @@ fn deferred_set_tile_overlays_reads_and_flushes() {
     let live = world
         .get_component::<Tilemap2D>(e)
         .expect("tilemap present");
-    assert_eq!(live.get_tile(0, 0), TileCell::new(1));
+    assert_eq!(live.get_tile(IVec2::new(0, 0)), TileCell::new(1));
     drop(live);
 
     end_script_overlay();
@@ -597,7 +597,7 @@ fn deferred_set_tile_overlays_reads_and_flushes() {
     let live = world
         .get_component::<Tilemap2D>(e)
         .expect("tilemap present");
-    assert_eq!(live.get_tile(0, 0), TileCell::new(0));
+    assert_eq!(live.get_tile(IVec2::new(0, 0)), TileCell::new(0));
 
     clear_world_ptr();
     reset_dispatch_state();

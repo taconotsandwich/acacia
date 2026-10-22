@@ -1,0 +1,48 @@
+using System.Numerics;
+using System.Reflection;
+using Acacia.Engine.Mathematics;
+using TilemapComponent = Acacia.Engine.Tilemap2D.Tilemap2D;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+/// <summary>
+/// The managed Tilemap2D surface. The unit-test host has no world, so these
+/// cover the API shape and the validation that runs before the native call;
+/// the cell reads, writes and conversions through a live world are covered by
+/// the Rust FFI tests in <c>crates/acacia-tilemap/tests/integration/ffi.rs</c>.
+/// </summary>
+public class Tilemap2DApiTests
+{
+    private static TilemapComponent Detached() => new(new EntityRef(new Entity { Bits = 1 }));
+
+    private static Type[] ParameterTypes(string name) =>
+        typeof(TilemapComponent).GetMethod(name, BindingFlags.Public | BindingFlags.Instance)!
+            .GetParameters()
+            .Select(parameter => parameter.ParameterType)
+            .ToArray();
+
+    [Fact]
+    public void CellsAreAddressedByVector2Int()
+    {
+        Assert.Equal(new[] { typeof(Vector2Int) }, ParameterTypes(nameof(TilemapComponent.GetTile)));
+        Assert.Equal(new[] { typeof(Vector2Int), typeof(int) }, ParameterTypes(nameof(TilemapComponent.SetTile)));
+        Assert.Equal(new[] { typeof(Vector2Int) }, ParameterTypes(nameof(TilemapComponent.CellHasCollision)));
+        Assert.Equal(new[] { typeof(Vector2Int) }, ParameterTypes(nameof(TilemapComponent.TileToWorld)));
+        Assert.Equal(new[] { typeof(Vector2) }, ParameterTypes(nameof(TilemapComponent.WorldToTile)));
+        Assert.Equal(
+            typeof(Vector2Int),
+            typeof(TilemapComponent).GetMethod(nameof(TilemapComponent.WorldToTile))!.ReturnType);
+    }
+
+    [Fact]
+    public void CellCallsRejectInvalidArgumentsBeforeNativeCall()
+    {
+        TilemapComponent tilemap = Detached();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.SetTile(new Vector2Int(0, 0), -2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.WorldToTile(new Vector2(float.NaN, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => tilemap.WorldToTile(new Vector2(0f, float.PositiveInfinity)));
+    }
+}

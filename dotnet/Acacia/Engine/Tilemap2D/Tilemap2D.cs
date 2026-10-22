@@ -64,11 +64,11 @@ public sealed partial class Tilemap2D : Component2D
     }
 
     /// <summary>Tile id at the cell, or <c>-1</c> for an empty cell.</summary>
-    public unsafe int GetTile(int x, int y)
+    public unsafe int GetTile(Vector2Int cell)
     {
-        ThrowIfOutOfBounds(x, y);
+        ThrowIfOutOfBounds(cell);
         int* tile = stackalloc int[1];
-        ThrowIfFailed(NativeMethods.acacia_tilemap_get_tile(Entity.Inner, x, y, (IntPtr)tile));
+        ThrowIfFailed(NativeMethods.acacia_tilemap_get_tile(Entity.Inner, cell.X, cell.Y, (IntPtr)tile));
         return *tile;
     }
 
@@ -77,21 +77,21 @@ public sealed partial class Tilemap2D : Component2D
     /// The id is validated against the loaded tileset. The change renders the
     /// same frame and wall colliders are rebuilt before the next physics step.
     /// </remarks>
-    public void SetTile(int x, int y, int tileId)
+    public void SetTile(Vector2Int cell, int tileId)
     {
-        ThrowIfOutOfBounds(x, y);
         if (tileId < -1)
             throw new ArgumentOutOfRangeException(nameof(tileId), tileId, "Tile id must be -1 (empty) or a tileset index.");
-        ThrowIfFailed(NativeMethods.acacia_tilemap_set_tile(Entity.Inner, x, y, tileId));
+        ThrowIfOutOfBounds(cell);
+        ThrowIfFailed(NativeMethods.acacia_tilemap_set_tile(Entity.Inner, cell.X, cell.Y, tileId));
     }
 
     /// <summary>Whether the cell holds a tile whose tileset definition has a collision shape.</summary>
-    public unsafe bool CellHasCollision(int x, int y)
+    public unsafe bool CellHasCollision(Vector2Int cell)
     {
-        ThrowIfOutOfBounds(x, y);
+        ThrowIfOutOfBounds(cell);
         byte* has = stackalloc byte[1];
         ThrowIfFailed(NativeMethods.acacia_tilemap_cell_has_collision(
-            Entity.Inner, x, y, (IntPtr)has));
+            Entity.Inner, cell.X, cell.Y, (IntPtr)has));
         return *has != 0;
     }
 
@@ -217,13 +217,11 @@ public sealed partial class Tilemap2D : Component2D
         return new Vector2(world->X, world->Y);
     }
 
-    private void ThrowIfOutOfBounds(int x, int y)
+    private void ThrowIfOutOfBounds(Vector2Int cell)
     {
         Vector2Int size = Size;
-        if (x < 0 || x >= size.X)
-            throw new ArgumentOutOfRangeException(nameof(x), x, $"Cell x must be within the {size.X}x{size.Y} grid.");
-        if (y < 0 || y >= size.Y)
-            throw new ArgumentOutOfRangeException(nameof(y), y, $"Cell y must be within the {size.X}x{size.Y} grid.");
+        if (cell.X < 0 || cell.X >= size.X || cell.Y < 0 || cell.Y >= size.Y)
+            throw new ArgumentOutOfRangeException(nameof(cell), cell, $"Cell must be within the {size.X}x{size.Y} grid.");
     }
 
     private static void ThrowIfNegativeTileId(int tileId)

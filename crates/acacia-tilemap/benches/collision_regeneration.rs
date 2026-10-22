@@ -17,7 +17,7 @@ use criterion::{
     criterion_group, criterion_main, measurement::WallTime, BatchSize, BenchmarkGroup, Criterion,
     Throughput,
 };
-use glam::{UVec2, Vec2};
+use glam::{IVec2, UVec2, Vec2};
 
 static SAMPLE_SEED: OnceLock<u64> = OnceLock::new();
 
@@ -190,7 +190,7 @@ fn bench_single_cell_edit(c: &mut Criterion) {
                         .get_component_mut::<Tilemap2D>(fixture.tilemap)
                         .expect("fixture retains its tilemap");
                     tilemap
-                        .set_tile(side / 2, side / 2, TileCell::new(1))
+                        .set_tile(IVec2::splat((side / 2) as i32), TileCell::new(1))
                         .expect("benchmark edit stays in bounds");
                     generate_tilemap_colliders_system(&mut fixture.world);
                     black_box(generated_revision(&fixture));

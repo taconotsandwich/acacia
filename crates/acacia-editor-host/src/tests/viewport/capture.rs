@@ -395,7 +395,9 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
             0,
             0,
         );
-        tilemap.set_tile(0, 0, TileCell::new(0)).unwrap();
+        tilemap
+            .set_tile(glam::IVec2::new(0, 0), TileCell::new(0))
+            .unwrap();
         let entity = renderer.app.world.spawn();
         renderer
             .app

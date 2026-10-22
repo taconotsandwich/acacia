@@ -27,9 +27,10 @@ fn tile_mutations_mark_only_their_fixed_chunks() {
     let mut map = tilemap(UVec2::new(192, 128));
     let observed = map.revision();
 
-    map.set_tile(63, 63, TileCell::new(1)).unwrap();
-    map.set_tile_clamped(64, 63, TileCell::new(1));
-    map.set_tile(191, 127, TileCell::new(1)).unwrap();
+    map.set_tile(IVec2::new(63, 63), TileCell::new(1)).unwrap();
+    map.set_tile_clamped(IVec2::new(64, 63), TileCell::new(1));
+    map.set_tile(IVec2::new(191, 127), TileCell::new(1))
+        .unwrap();
 
     assert_eq!(
         map.collision_invalidation_since(observed),
@@ -46,7 +47,7 @@ fn unchanged_tile_write_marks_nothing() {
     let mut map = tilemap(UVec2::new(32, 32));
     let observed = map.revision();
 
-    map.set_tile(0, 0, TileCell::EMPTY).unwrap();
+    map.set_tile(IVec2::new(0, 0), TileCell::EMPTY).unwrap();
 
     assert_eq!(
         map.collision_invalidation_since(observed),

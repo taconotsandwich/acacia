@@ -6,6 +6,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 pub(super) use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::script_commands::{is_deferred, overlay_get_tilemap_tile};
 use acacia_scripting_core::{FfiEntity, StatusCode};
+use glam::IVec2;
 
 use crate::{canonical_tileset_handle, TileCell, Tilemap2D, Tileset};
 
@@ -48,16 +49,17 @@ pub(super) fn loaded_tileset(
     }
 }
 
-pub(super) fn checked_cell(tilemap: &Tilemap2D, x: i32, y: i32) -> Result<(u32, u32), StatusCode> {
-    let size = tilemap.size();
-    let (width, height) = (size.x, size.y);
-    if x < 0 || y < 0 || x as u32 >= width || y as u32 >= height {
+pub(super) fn checked_cell(tilemap: &Tilemap2D, x: i32, y: i32) -> Result<IVec2, StatusCode> {
+    let cell = IVec2::new(x, y);
+    if tilemap.linear_index(cell).is_none() {
+        let size = tilemap.size();
         set_last_error(&format!(
-            "tile coordinate ({x}, {y}) is outside tilemap of size ({width}, {height})"
+            "cell ({x}, {y}) is outside tilemap of size ({}, {})",
+            size.x, size.y
         ));
         return Err(StatusCode::InvalidArgument);
     }
-    Ok((x as u32, y as u32))
+    Ok(cell)
 }
 
 pub(super) fn checked_tile_id(tileset: &Tileset, tile_id: i32) -> Result<u32, StatusCode> {
@@ -71,16 +73,11 @@ pub(super) fn checked_tile_id(tileset: &Tileset, tile_id: i32) -> Result<u32, St
     Ok(tile_id as u32)
 }
 
-pub(super) fn observed_tile(
-    e: acacia_core::Entity,
-    tilemap: &Tilemap2D,
-    x: u32,
-    y: u32,
-) -> TileCell {
+pub(super) fn observed_tile(e: acacia_core::Entity, tilemap: &Tilemap2D, cell: IVec2) -> TileCell {
     if is_deferred() {
-        if let Some(pending) = overlay_get_tilemap_tile(e, x, y) {
+        if let Some(pending) = overlay_get_tilemap_tile(e, cell.x, cell.y) {
             return pending.map_or(TileCell::EMPTY, TileCell::new);
         }
     }
-    tilemap.get_tile(x, y)
+    tilemap.get_tile(cell)
 }

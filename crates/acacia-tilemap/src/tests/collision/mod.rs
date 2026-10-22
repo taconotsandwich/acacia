@@ -3,7 +3,7 @@ use super::*;
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::Handle;
-use glam::Vec2;
+use glam::{IVec2, Vec2};
 use proptest::prelude::*;
 
 use crate::{tileset::Tileset, TileCell};
@@ -429,7 +429,9 @@ fn regenerates_when_tiles_change() {
     // Make the top-right cell empty (no collision id 1).
     {
         let tilemap = world.get_component_mut::<Tilemap2D>(e).unwrap();
-        tilemap.set_tile(1, 0, TileCell::new(1)).unwrap();
+        tilemap
+            .set_tile(IVec2::new(1, 0), TileCell::new(1))
+            .unwrap();
     }
 
     generate_tilemap_colliders_system(&mut world);

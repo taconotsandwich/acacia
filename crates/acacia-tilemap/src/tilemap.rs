@@ -109,11 +109,10 @@ pub fn iso_local_to_grid(local: Vec2, tile_world_size: Vec2) -> Vec2 {
     )
 }
 
-/// Result of attempting to mutate a tile out of bounds via [`Tilemap2D::set_tile`].
+/// Result of attempting to mutate a cell outside the grid via [`Tilemap2D::set_tile`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OutOfBounds {
-    pub x: u32,
-    pub y: u32,
+    pub cell: IVec2,
     pub size: UVec2,
 }
 
@@ -121,8 +120,8 @@ impl std::fmt::Display for OutOfBounds {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "tile coordinate ({}, {}) is outside tilemap of size ({}, {})",
-            self.x, self.y, self.size.x, self.size.y
+            "cell ({}, {}) is outside tilemap of size ({}, {})",
+            self.cell.x, self.cell.y, self.size.x, self.size.y
         )
     }
 }
@@ -333,51 +332,46 @@ impl Tilemap2D {
         self.size.x == 0 || self.size.y == 0
     }
 
-    /// Linear index of `(x, y)`, or `None` if out of bounds.
-    pub fn linear_index(&self, x: u32, y: u32) -> Option<usize> {
+    /// Linear index of `cell`, or `None` if it lies outside the grid.
+    pub fn linear_index(&self, cell: IVec2) -> Option<usize> {
+        let x = u32::try_from(cell.x).ok()?;
+        let y = u32::try_from(cell.y).ok()?;
         if x >= self.size.x || y >= self.size.y {
             return None;
         }
         Some(y as usize * self.size.x as usize + x as usize)
     }
 
-    /// Tile at `(x, y)`. Out-of-bounds coordinates read as an empty cell;
+    /// Tile at `cell`. Cells outside the grid read as an empty cell;
     /// callers use [`Self::linear_index`] when the distinction matters.
-    pub fn get_tile(&self, x: u32, y: u32) -> TileCell {
-        self.linear_index(x, y)
+    pub fn get_tile(&self, cell: IVec2) -> TileCell {
+        self.linear_index(cell)
             .map_or(TileCell::EMPTY, |i| self.tiles[i])
     }
 
-    /// Set the tile at `(x, y)`. Returns [`OutOfBounds`] for out-of-range
-    /// coordinates.
-    pub fn set_tile(&mut self, x: u32, y: u32, tile: TileCell) -> Result<(), OutOfBounds> {
-        let i = self.linear_index(x, y).ok_or(OutOfBounds {
-            x,
-            y,
+    /// Set the tile at `cell`. Returns [`OutOfBounds`] for a cell outside
+    /// the grid.
+    pub fn set_tile(&mut self, cell: IVec2, tile: TileCell) -> Result<(), OutOfBounds> {
+        let i = self.linear_index(cell).ok_or(OutOfBounds {
+            cell,
             size: self.size,
         })?;
         if self.tiles[i] != tile {
             self.tiles[i] = tile;
             self.bump_revision();
+            // In the grid, so both axes are non-negative.
             #[cfg(feature = "physics-2d")]
-            self.collision_dirty.mark_tile(x, y, self.revision);
+            self.collision_dirty
+                .mark_tile(cell.x as u32, cell.y as u32, self.revision);
         }
         Ok(())
     }
 
-    /// Set the tile at `(x, y)`. Silently no-ops for out-of-range coordinates.
+    /// Set the tile at `cell`. Silently no-ops for a cell outside the grid.
     /// Spec lists "silently clamps" as an acceptable failure mode; this is
     /// the no-op variant when callers want it explicit.
-    pub fn set_tile_clamped(&mut self, x: u32, y: u32, tile: TileCell) {
-        if let Some(i) = self.linear_index(x, y) {
-            if self.tiles[i] == tile {
-                return;
-            }
-            self.tiles[i] = tile;
-            self.bump_revision();
-            #[cfg(feature = "physics-2d")]
-            self.collision_dirty.mark_tile(x, y, self.revision);
-        }
+    pub fn set_tile_clamped(&mut self, cell: IVec2, tile: TileCell) {
+        let _ = self.set_tile(cell, tile);
     }
 
     /// Replace the tile grid from a freshly loaded [`TileData`] payload.

@@ -24,7 +24,7 @@ use acacia_tilemap::{
     generate_tilemap_colliders_system, TileCell, TileCollision, TileData, TileDef, Tilemap2D,
     TilemapColliderChild, TilemapColliderState, TilemapPlugin, Tileset,
 };
-use glam::{UVec2, Vec2};
+use glam::{IVec2, UVec2, Vec2};
 
 fn loaded_tileset(tile_size: UVec2, defs: Vec<TileDef>) -> Handle<Tileset> {
     let atlas_id = AssetId::new();
@@ -218,7 +218,7 @@ fn runtime_tile_edit_triggers_regeneration() {
     // tilemap on the next tick.
     {
         let tilemap = app.world.get_component_mut::<Tilemap2D>(entity).unwrap();
-        tilemap.set_tile(1, 1, TileCell::EMPTY).unwrap();
+        tilemap.set_tile(IVec2::new(1, 1), TileCell::EMPTY).unwrap();
     }
 
     // Driving the system directly verifies regen without depending on the

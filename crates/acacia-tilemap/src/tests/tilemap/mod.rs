@@ -73,12 +73,12 @@ fn with_tiles_rejects_length_mismatch() {
 #[test]
 fn linear_index_is_row_major() {
     let m = Tilemap2D::empty(tileset_handle(), tile_data_handle(), UVec2::new(4, 3), 0, 0);
-    assert_eq!(m.linear_index(0, 0), Some(0));
-    assert_eq!(m.linear_index(3, 0), Some(3));
-    assert_eq!(m.linear_index(0, 1), Some(4));
-    assert_eq!(m.linear_index(3, 2), Some(11));
-    assert_eq!(m.linear_index(4, 0), None);
-    assert_eq!(m.linear_index(0, 3), None);
+    assert_eq!(m.linear_index(IVec2::new(0, 0)), Some(0));
+    assert_eq!(m.linear_index(IVec2::new(3, 0)), Some(3));
+    assert_eq!(m.linear_index(IVec2::new(0, 1)), Some(4));
+    assert_eq!(m.linear_index(IVec2::new(3, 2)), Some(11));
+    assert_eq!(m.linear_index(IVec2::new(4, 0)), None);
+    assert_eq!(m.linear_index(IVec2::new(0, 3)), None);
 }
 
 #[test]
@@ -86,45 +86,64 @@ fn set_tile_in_bounds_succeeds_and_reads_back() {
     let mut m = Tilemap2D::empty(tileset_handle(), tile_data_handle(), UVec2::new(4, 3), 0, 0);
     let before = m.revision();
     let transformed = TileCell::transformed(7, true, false, true);
-    m.set_tile(2, 1, transformed).expect("in-bounds set");
-    assert_eq!(m.get_tile(2, 1), transformed);
+    m.set_tile(IVec2::new(2, 1), transformed)
+        .expect("in-bounds set");
+    assert_eq!(m.get_tile(IVec2::new(2, 1)), transformed);
     assert!(m.revision() > before);
     // Sibling cell still empty.
-    assert!(m.get_tile(2, 2).is_empty());
+    assert!(m.get_tile(IVec2::new(2, 2)).is_empty());
 }
 
 #[test]
 fn unchanged_tile_write_does_not_bump_revision() {
     let mut m = Tilemap2D::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0);
     let before = m.revision();
-    m.set_tile(1, 1, TileCell::EMPTY).expect("in-bounds set");
+    m.set_tile(IVec2::new(1, 1), TileCell::EMPTY)
+        .expect("in-bounds set");
     assert_eq!(m.revision(), before);
 }
 
 #[test]
-fn set_tile_out_of_bounds_errors_with_coords() {
+fn set_tile_out_of_bounds_errors_with_the_cell() {
     let mut m = Tilemap2D::empty(tileset_handle(), tile_data_handle(), UVec2::new(4, 3), 0, 0);
     let err = m
-        .set_tile(4, 0, TileCell::new(1))
+        .set_tile(IVec2::new(4, 0), TileCell::new(1))
         .expect_err("OOB x must error");
     assert_eq!(
         err,
         OutOfBounds {
-            x: 4,
-            y: 0,
+            cell: IVec2::new(4, 0),
             size: UVec2::new(4, 3)
         }
     );
     let err = m
-        .set_tile(0, 3, TileCell::new(1))
+        .set_tile(IVec2::new(0, 3), TileCell::new(1))
         .expect_err("OOB y must error");
-    assert_eq!(err.y, 3);
+    assert_eq!(err.cell, IVec2::new(0, 3));
+}
+
+#[test]
+fn negative_cells_lie_outside_the_grid() {
+    let mut m = Tilemap2D::empty(tileset_handle(), tile_data_handle(), UVec2::new(4, 3), 0, 0);
+    assert_eq!(m.linear_index(IVec2::new(-1, 0)), None);
+    assert_eq!(m.linear_index(IVec2::new(0, -1)), None);
+    assert!(m.get_tile(IVec2::new(-1, -1)).is_empty());
+    let err = m
+        .set_tile(IVec2::new(-1, 2), TileCell::new(1))
+        .expect_err("a negative cell must error");
+    assert_eq!(err.cell, IVec2::new(-1, 2));
+    assert_eq!(
+        err.to_string(),
+        "cell (-1, 2) is outside tilemap of size (4, 3)"
+    );
+    assert!(m.tiles().iter().all(|t| t.is_empty()));
 }
 
 #[test]
 fn set_tile_clamped_is_silent_no_op_outside_bounds() {
     let mut m = Tilemap2D::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0);
-    m.set_tile_clamped(99, 99, TileCell::new(7));
+    m.set_tile_clamped(IVec2::new(99, 99), TileCell::new(7));
+    m.set_tile_clamped(IVec2::new(-1, 0), TileCell::new(7));
     assert!(m.tiles().iter().all(|t| t.is_empty()));
 }
 

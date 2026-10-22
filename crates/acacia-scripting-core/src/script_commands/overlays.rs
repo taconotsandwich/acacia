@@ -16,7 +16,7 @@ use crate::types::{FfiJoint, FfiLight, FfiRigidbody3D, FfiTransform3D};
 use crate::types::{FfiLight2D, FfiTransform2D};
 
 #[cfg(feature = "dimension-2d")]
-type TilemapTileWrites = HashMap<(u32, u32), Option<u32>>;
+type TilemapTileWrites = HashMap<(i32, i32), Option<u32>>;
 #[cfg(feature = "dimension-2d")]
 type TilemapTileOverlay = HashMap<Entity, TilemapTileWrites>;
 type GenericOverlayKey = (Entity, &'static str);

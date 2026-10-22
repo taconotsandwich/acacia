@@ -36,14 +36,14 @@ fn spawn_tilemap_node(
 
 /// Mark tile `(x, y)` occupied (tile id `0`) on the tilemap component of
 /// `entity`.
-fn occupy_tile(r: &mut ViewportRenderer, entity: Entity, x: u32, y: u32) {
+fn occupy_tile(r: &mut ViewportRenderer, entity: Entity, x: i32, y: i32) {
     let tilemap = r
         .app
         .world
         .get_component_mut::<acacia_tilemap::Tilemap2D>(entity)
         .expect("entity has a Tilemap component");
     tilemap
-        .set_tile(x, y, acacia_tilemap::TileCell::new(0))
+        .set_tile(glam::IVec2::new(x, y), acacia_tilemap::TileCell::new(0))
         .expect("tile coordinate in bounds");
 }
 

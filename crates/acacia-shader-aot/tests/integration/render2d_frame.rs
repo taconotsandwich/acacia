@@ -19,7 +19,7 @@ use acacia_tilemap::{
     TileCell, TileData, TileDef, Tilemap2D, TilemapGpuPreparedFrame, TilemapRenderPlugin,
     TilemapRenderResources, Tileset,
 };
-use glam::{UVec2, Vec2};
+use glam::{IVec2, UVec2, Vec2};
 
 pub(super) const SIZE: u32 = 64;
 
@@ -147,7 +147,9 @@ pub(super) fn spawn_tile(app: &mut App, gpu: &GpuDevice, texel: [u8; 4]) {
         0,
         0,
     );
-    tilemap.set_tile(0, 0, TileCell::new(0)).unwrap();
+    tilemap
+        .set_tile(IVec2::new(0, 0), TileCell::new(0))
+        .unwrap();
     app.world.register_component::<Tilemap2D>("Tilemap2D");
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);

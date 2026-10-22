@@ -78,11 +78,11 @@ pub unsafe extern "C" fn acacia_tilemap_get_tile(
         return StatusCode::InvalidArgument;
     }
     with_tilemap(entity, |_, e, tilemap| {
-        let (cx, cy) = match checked_cell(tilemap, x, y) {
+        let cell = match checked_cell(tilemap, x, y) {
             Ok(cell) => cell,
             Err(status) => return status,
         };
-        let tile = observed_tile(e, tilemap, cx, cy);
+        let tile = observed_tile(e, tilemap, cell);
         unsafe {
             *out_tile = tile
                 .tile_id()
@@ -115,16 +115,16 @@ pub extern "C" fn acacia_tilemap_set_tile(
             set_last_error("entity has no Tilemap2D");
             return Err(StatusCode::ComponentNotFound);
         };
-        let (cx, cy) = checked_cell(&tilemap, x, y)?;
+        let cell = checked_cell(&tilemap, x, y)?;
         let tile = if tile_id == -1 {
             TileCell::EMPTY
         } else {
             let tileset = loaded_tileset(world, &tilemap)?;
             TileCell::new(checked_tile_id(&tileset, tile_id)?)
         };
-        Ok((cx, cy, tile))
+        Ok((cell, tile))
     });
-    let (cx, cy, tile) = match validated {
+    let (cell, tile) = match validated {
         Some(Ok(write)) => write,
         Some(Err(status)) => return status,
         None => {
@@ -135,11 +135,11 @@ pub extern "C" fn acacia_tilemap_set_tile(
 
     if is_deferred() {
         let e = acacia_core::Entity::from(entity);
-        overlay_record_tilemap_tile(e, cx, cy, tile.tile_id());
+        overlay_record_tilemap_tile(e, cell.x, cell.y, tile.tile_id());
         push_world_command(move |world| {
             if world.is_alive(e) {
                 if let Some(tilemap) = world.get_component_mut::<Tilemap2D>(e) {
-                    let _ = tilemap.set_tile(cx, cy, tile);
+                    let _ = tilemap.set_tile(cell, tile);
                 }
             }
         });
@@ -152,7 +152,7 @@ pub extern "C" fn acacia_tilemap_set_tile(
             set_last_error("entity has no Tilemap2D");
             return StatusCode::ComponentNotFound;
         };
-        match tilemap.set_tile(cx, cy, tile) {
+        match tilemap.set_tile(cell, tile) {
             Ok(()) => StatusCode::Ok,
             Err(err) => {
                 set_last_error(&err.to_string());
@@ -186,7 +186,7 @@ pub unsafe extern "C" fn acacia_tilemap_cell_has_collision(
         return StatusCode::InvalidArgument;
     }
     with_tilemap(entity, |world, e, tilemap| {
-        let (cx, cy) = match checked_cell(tilemap, x, y) {
+        let cell = match checked_cell(tilemap, x, y) {
             Ok(cell) => cell,
             Err(status) => return status,
         };
@@ -194,7 +194,7 @@ pub unsafe extern "C" fn acacia_tilemap_cell_has_collision(
             Ok(tileset) => tileset,
             Err(status) => return status,
         };
-        let has = observed_tile(e, tilemap, cx, cy)
+        let has = observed_tile(e, tilemap, cell)
             .tile_id()
             .and_then(|id| usize::try_from(id).ok())
             .and_then(|id| tileset.tiles.get(id))

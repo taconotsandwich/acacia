@@ -3,7 +3,7 @@ use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_loader::Handle;
-use glam::UVec2;
+use glam::{IVec2, UVec2};
 
 use crate::{tile_data::TileCell, tileset::Tileset};
 
@@ -166,7 +166,7 @@ fn hydrated_marker_skips_recomparison_on_later_frames() {
 
     hydrate_tilemap_tiles_system(&mut world);
     let mut edited = world.get_component::<Tilemap2D>(entity).unwrap().clone();
-    edited.set_tile(0, 0, TileCell::EMPTY).unwrap();
+    edited.set_tile(IVec2::new(0, 0), TileCell::EMPTY).unwrap();
     world.add_component(entity, edited);
 
     hydrate_tilemap_tiles_system(&mut world);
