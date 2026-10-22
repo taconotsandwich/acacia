@@ -1120,12 +1120,16 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-gpu",
+ "acacia-gpu-test-support",
  "acacia-node",
  "acacia-render3d",
  "acacia-scripting-core",
  "glam 0.33.7",
+ "pollster 1.0.1",
  "serde",
  "serde_json",
+ "tracing",
  "uuid",
 ]
 

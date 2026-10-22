@@ -37,6 +37,8 @@ ffi = [
 runtime-render = [
     "runtime",
     "dep:acacia-render3d",
+    "dep:acacia-gpu",
+    "dep:tracing",
 ]
 
 [dependencies]
@@ -44,14 +46,19 @@ acacia-api-desc = { path = "../acacia-api-desc", optional = true }
 acacia-app = { path = "../acacia-app", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
+acacia-gpu = { path = "../acacia-gpu", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 glam.workspace = true
+tracing = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
+acacia-gpu = { path = "../acacia-gpu", features = ["wgpu-alternative"] }
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
+pollster.workspace = true
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 serde_json.workspace = true
 

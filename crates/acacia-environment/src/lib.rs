@@ -9,6 +9,13 @@
 pub mod atmosphere;
 #[cfg(feature = "runtime")]
 pub mod atmosphere_component;
+#[cfg(feature = "runtime-render")]
+mod cloud_noise;
+#[cfg(all(test, feature = "runtime-render"))]
+#[path = "tests/cloud_noise/mod.rs"]
+mod cloud_noise_tests;
+#[cfg(feature = "runtime-render")]
+mod cloud_noise_upload;
 #[cfg(feature = "runtime")]
 pub mod clouds;
 #[cfg(feature = "ffi")]

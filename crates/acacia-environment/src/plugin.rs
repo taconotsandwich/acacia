@@ -27,6 +27,12 @@ impl Plugin for EnvironmentPlugin {
         {
             use acacia_render3d::AuthoredSkyCubemap;
 
+            app.add_resource(crate::cloud_noise_upload::CloudNoiseState::default());
+            app.add_system(
+                acacia_ecs::Phase::PreRender,
+                crate::cloud_noise_upload::prepare_cloud_noise,
+            );
+
             if app.world.get_resource::<AuthoredSkyCubemap>().is_none() {
                 app.world.insert_resource(AuthoredSkyCubemap::default());
             }
