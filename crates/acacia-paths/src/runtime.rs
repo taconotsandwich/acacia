@@ -1,0 +1,105 @@
+//! The per-user runtime directory: where the editor keeps what only its own
+//! user may reach -- the control socket an agent drives it through and the
+//! shared-memory rings its play child presents frames into.
+//!
+//! On Linux it is `$XDG_RUNTIME_DIR/acacia` when the session names an absolute
+//! runtime directory. Everywhere else on Unix it is `<temp>/acacia-<uid>`. The
+//! directory is created mode 0700 and refused when another user owns it or can
+//! enter it, so one planted by another local user cannot capture the socket.
+
+use std::io;
+use std::path::PathBuf;
+
+#[cfg(unix)]
+use std::ffi::OsString;
+#[cfg(unix)]
+use std::path::Path;
+
+use crate::APPLICATION_DIRECTORY;
+
+/// File name of the editor's live-control socket inside [`runtime_dir`].
+pub const EDITOR_CONTROL_SOCKET: &str = "editor.sock";
+
+/// Where the runtime directory is, without creating or checking it.
+pub fn runtime_dir() -> PathBuf {
+    #[cfg(unix)]
+    {
+        #[cfg(target_os = "linux")]
+        let session = std::env::var_os("XDG_RUNTIME_DIR");
+        #[cfg(not(target_os = "linux"))]
+        let session = None;
+        location(session, std::env::temp_dir(), current_user())
+    }
+    #[cfg(not(unix))]
+    {
+        std::env::temp_dir().join(APPLICATION_DIRECTORY)
+    }
+}
+
+/// The runtime directory, created when missing and checked to belong to the
+/// current user alone.
+pub fn ensure_runtime_dir() -> io::Result<PathBuf> {
+    let dir = runtime_dir();
+    #[cfg(unix)]
+    ensure_private(&dir, current_user())?;
+    #[cfg(not(unix))]
+    std::fs::create_dir_all(&dir)?;
+    Ok(dir)
+}
+
+/// Where the editor serves its control socket unless told otherwise, and where
+/// a driver looks for it.
+pub fn editor_control_socket() -> PathBuf {
+    runtime_dir().join(EDITOR_CONTROL_SOCKET)
+}
+
+/// The real user id of this process.
+#[cfg(unix)]
+pub fn current_user() -> u32 {
+    // SAFETY: getuid has no preconditions and always succeeds.
+    unsafe { libc::getuid() }
+}
+
+/// The runtime directory a session names, or the per-user one under `temp`.
+/// The runtime directory spec has a relative path ignored.
+#[cfg(unix)]
+fn location(session: Option<OsString>, temp: PathBuf, user: u32) -> PathBuf {
+    match session.map(PathBuf::from).filter(|dir| dir.is_absolute()) {
+        Some(dir) => dir.join(APPLICATION_DIRECTORY),
+        None => temp.join(format!("{APPLICATION_DIRECTORY}-{user}")),
+    }
+}
+
+/// Create `dir` mode 0700 unless it exists, then refuse it unless it is a real
+/// directory that `user` owns and nobody else can enter.
+#[cfg(unix)]
+fn ensure_private(dir: &Path, user: u32) -> io::Result<()> {
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt};
+
+    match std::fs::DirBuilder::new().mode(0o700).create(dir) {
+        Ok(()) => {}
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+        Err(error) => return Err(error),
+    }
+    let metadata = std::fs::symlink_metadata(dir)?;
+    let refuse = |reason: &str| {
+        Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            format!("runtime directory {} {reason}", dir.display()),
+        ))
+    };
+    if !metadata.is_dir() {
+        return refuse("is not a directory");
+    }
+    if metadata.uid() != user {
+        return refuse("is owned by another user");
+    }
+    if metadata.mode() & 0o077 != 0 {
+        return refuse("is accessible to other users");
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "tests/runtime/mod.rs"]
+mod tests;
