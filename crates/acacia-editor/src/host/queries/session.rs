@@ -5,8 +5,8 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 
 use acacia_editor_protocol::routes::{
-    route_spec, route_specs, ApplicationRoute, BuildRoute, DiagnosticsRoute, HeadlessRoute,
-    JobsRoute, LauncherRoute, RouteSpec, UndoRoute,
+    closest_routes_hint, route_spec, route_specs, ApplicationRoute, BuildRoute, DiagnosticsRoute,
+    HeadlessRoute, JobsRoute, LauncherRoute, RouteSpec, UndoRoute,
 };
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
@@ -117,7 +117,10 @@ pub(in crate::host) fn describe_route(request: &EditorHostRequest) -> EditorHost
         Some(spec) => EditorHostResponse::success(Some((*spec).descriptor())),
         None => EditorHostResponse::error(
             EditorHostErrorKind::MissingRoute,
-            format!("The editor registry has no route spec for '{api}'."),
+            format!(
+                "The editor registry has no route spec for '{api}'.{}",
+                closest_routes_hint(&api)
+            ),
         ),
     }
 }

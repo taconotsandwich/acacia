@@ -1,5 +1,5 @@
 use acacia_editor_protocol::routes::{
-    route_spec, validate_argument_shape, HostRoute, RouteKind, RouteSpec,
+    closest_routes_hint, route_spec, validate_argument_shape, HostRoute, RouteKind, RouteSpec,
 };
 
 use crate::session::EditorSession;
@@ -118,7 +118,10 @@ impl EditorHost {
     pub fn missing_route(api: &str) -> EditorHostResponse {
         EditorHostResponse::error(
             EditorHostErrorKind::MissingRoute,
-            format!("The editor host has no route for '{api}'."),
+            format!(
+                "The editor host has no route for '{api}'.{}",
+                closest_routes_hint(api)
+            ),
         )
     }
 }

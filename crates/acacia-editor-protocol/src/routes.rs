@@ -1,5 +1,6 @@
 mod live;
 mod registry;
+mod similar;
 
 use std::collections::BTreeMap;
 
@@ -11,6 +12,7 @@ pub use registry::{
     HeadlessRoute, HostRoute, InspectionRoute, JobsRoute, LauncherRoute, PackagesRoute, UndoRoute,
     WorldDocumentRoute, WorldRoute, ROUTE_GROUPS,
 };
+pub use similar::{closest_routes_hint, similar_routes};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RouteKind {
