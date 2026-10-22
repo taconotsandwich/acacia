@@ -217,6 +217,9 @@ impl EditorSession {
             RowWrite::Array { path, op } if panel.target.target_type == "asset" => {
                 self.edit_asset_array(&panel.target.id, path, op)
             }
+            RowWrite::Array { path, op } if panel.target.target_type == "project-settings" => {
+                self.edit_project_setting_list(path, op)
+            }
             RowWrite::Array { path, op } if row.script => {
                 self.mutate_node_script_array(&panel.target.id, &row.component, path, op)
             }
@@ -455,8 +458,10 @@ impl<'a> RowWrite<'a> {
             }
             InspectorFieldEdit::Array(op) => {
                 let header = row.editor_kind == "array-header";
-                if !matches!(panel.target.target_type.as_str(), "node" | "asset")
-                    || row.fixed_size
+                if !matches!(
+                    panel.target.target_type.as_str(),
+                    "node" | "asset" | "project-settings"
+                ) || row.fixed_size
                     || (!header && row.array_index < 0)
                 {
                     return Err("This inspector row has no editable array structure.");

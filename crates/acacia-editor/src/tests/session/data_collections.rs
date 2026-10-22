@@ -142,3 +142,101 @@ fn a_data_array_of_tables_edits_through_its_inspector_rows() {
     assert!(session.undo().is_success());
     assert_eq!(delays(&source), [2.5, 0.0, 1.0]);
 }
+
+/// Settings categories holding a list of bus records.
+fn bus_categories() -> Vec<crate::settings_fields::SettingsCategory> {
+    use acacia_app::{SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsSection};
+    let field = |key: &str, field_type| SettingsFieldDef {
+        key: key.to_string(),
+        label: key.to_string(),
+        field_type,
+        tooltip: None,
+        range: None,
+        variants: None,
+    };
+    let bus = field(
+        "bus",
+        SettingsFieldType::Record {
+            fields: vec![field("name", SettingsFieldType::String)],
+        },
+    );
+    vec![crate::settings_fields::SettingsCategory::new(
+        "audio_buses",
+        "Audio Buses",
+        SettingsSchema {
+            sections: vec![SettingsSection {
+                title: "Mixer".to_string(),
+                fields: vec![field(
+                    "buses",
+                    SettingsFieldType::List {
+                        element: Box::new(bus),
+                    },
+                )],
+            }],
+        },
+    )]
+}
+
+#[test]
+fn a_settings_list_of_records_edits_through_its_inspector_rows() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("buses");
+    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let mut session = session.with_settings_categories(bus_categories());
+    assert!(session.select_project_settings().is_success());
+    let path = project_dir.join("settings/project/audio_buses.acaciadata");
+    let names = || -> Vec<String> {
+        let table: acacia_binary::Table =
+            toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        table["buses"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|bus| {
+                bus.as_table().unwrap()["name"]
+                    .as_str()
+                    .unwrap()
+                    .to_string()
+            })
+            .collect()
+    };
+
+    let header = row(&session, "audio_buses/buses");
+    assert_eq!(header.editor_kind, "array-header");
+    assert_eq!(header.value, "0");
+    for _ in 0..2 {
+        let header = row(&session, "audio_buses/buses");
+        assert!(
+            session
+                .edit_inspector_field(
+                    &header.stamp,
+                    InspectorFieldEdit::Array(ComponentArrayOp::Insert)
+                )
+                .is_success()
+        );
+    }
+    for (index, name) in ["Music", "Effects"].into_iter().enumerate() {
+        let name_row = row(&session, &format!("audio_buses/buses[{index}].name"));
+        assert_eq!(name_row.hints.foldout, [format!("buses [{index}]")]);
+        assert!(
+            session
+                .edit_inspector_field(&name_row.stamp, InspectorFieldEdit::Value(name))
+                .is_success()
+        );
+    }
+    assert_eq!(names(), ["Music", "Effects"]);
+
+    let second = row(&session, "audio_buses/buses[1]");
+    assert_eq!(second.array_index, 1);
+    assert!(
+        session
+            .edit_inspector_field(
+                &second.stamp,
+                InspectorFieldEdit::Array(ComponentArrayOp::Move { from: 1, to: 0 }),
+            )
+            .is_success()
+    );
+    assert_eq!(names(), ["Effects", "Music"]);
+    assert!(session.undo().is_success());
+    assert_eq!(names(), ["Music", "Effects"]);
+}

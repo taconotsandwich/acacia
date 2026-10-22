@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use acacia_app::SettingsScope;
+use acacia_app::{SettingsFieldDef, SettingsFieldType, SettingsScope};
 
 use super::EditorState;
 use super::FieldHints;
@@ -283,6 +283,22 @@ impl EditorState {
                         continue;
                     }
 
+                    if matches!(
+                        field.field_type,
+                        SettingsFieldType::List { .. } | SettingsFieldType::Record { .. }
+                    ) {
+                        settings_collection_rows(
+                            &mut fields,
+                            &category.label,
+                            &qualified_field_key(&category.key, &field.key),
+                            &field.label,
+                            field,
+                            table.as_ref().and_then(|table| table.get(&field.key)),
+                            &[],
+                        );
+                        continue;
+                    }
+
                     let value = table
                         .as_ref()
                         .and_then(|table| table.get(&field.key))
@@ -363,4 +379,101 @@ fn control_scheme_fields(source: &str) -> Vec<InspectorField> {
         "text",
     ));
     fields
+}
+
+/// The rows of the settings value `stored` at the qualified key `path`,
+/// defined by `field`, labelled `label` and sitting in the foldouts
+/// `foldout`: the rows of each field of a record, and for a list a header row
+/// holding its element count followed by each element's rows. A record
+/// element opens its own foldout, which starts with the element's row so it
+/// can move or be removed.
+fn settings_collection_rows(
+    rows: &mut Vec<InspectorField>,
+    group: &str,
+    path: &str,
+    label: &str,
+    field: &SettingsFieldDef,
+    stored: Option<&acacia_binary::Value>,
+    foldout: &[String],
+) {
+    match &field.field_type {
+        SettingsFieldType::Record { fields } => {
+            for child in fields {
+                settings_collection_rows(
+                    rows,
+                    group,
+                    &format!("{path}.{}", child.key),
+                    &child.label,
+                    child,
+                    stored.and_then(|stored| stored.get(&child.key)),
+                    foldout,
+                );
+            }
+        }
+        SettingsFieldType::List { element } => {
+            let elements = stored.and_then(acacia_binary::Value::as_array);
+            let mut header = settings_row(group, label, path, foldout);
+            header.value = elements.map_or(0, Vec::len).to_string();
+            header.editor_kind = "array-header".to_string();
+            header.editable = true;
+            rows.push(header);
+            for (index, item) in elements.into_iter().flatten().enumerate() {
+                let element_path = format!("{path}[{index}]");
+                let mut element_foldout = foldout.to_vec();
+                if let SettingsFieldType::Record { .. } = element.field_type {
+                    element_foldout.push(format!("{label} [{index}]"));
+                }
+                let mut row = settings_row(
+                    group,
+                    &format!("[{index}]"),
+                    &element_path,
+                    &element_foldout,
+                );
+                row.array_index = index as i32;
+                row.editable = true;
+                if let SettingsFieldType::Record { .. } = element.field_type {
+                    rows.push(row);
+                    settings_collection_rows(
+                        rows,
+                        group,
+                        &element_path,
+                        label,
+                        element,
+                        Some(item),
+                        &element_foldout,
+                    );
+                } else {
+                    set_settings_value(&mut row, element, Some(item));
+                    rows.push(row);
+                }
+            }
+        }
+        _ => {
+            let mut row = settings_row(group, label, path, foldout);
+            set_settings_value(&mut row, field, stored);
+            row.editable = true;
+            rows.push(row);
+        }
+    }
+}
+
+fn settings_row(group: &str, label: &str, path: &str, foldout: &[String]) -> InspectorField {
+    let mut row = InspectorField::new(group, label, "");
+    row.field_key = path.to_string();
+    row.hints.foldout = foldout.to_vec();
+    row
+}
+
+/// `row` showing the value `stored` of the settings `field` in its widget.
+fn set_settings_value(
+    row: &mut InspectorField,
+    field: &SettingsFieldDef,
+    stored: Option<&acacia_binary::Value>,
+) {
+    let (editor_kind, enum_variants, _) =
+        crate::settings_fields::editor_kind_for_settings_field(&field.field_type, &field.variants);
+    row.value = stored.map(format_settings_value).unwrap_or_default();
+    row.editor_kind = editor_kind.to_string();
+    row.enum_variants = enum_variants;
+    row.asset_type = crate::settings_fields::asset_type_for_settings_field(&field.field_type);
 }
