@@ -744,6 +744,7 @@ dependencies = [
  "acacia-loader",
  "acacia-mesh",
  "acacia-node",
+ "acacia-paths",
  "acacia-project",
  "acacia-runtime",
  "acacia-scripting-core",
