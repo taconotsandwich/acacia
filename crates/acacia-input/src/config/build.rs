@@ -52,14 +52,20 @@ impl InputConfig {
                 // Parse bindings for this action.
                 let mut bindings: Vec<Binding> = Vec::new();
                 for toml_binding in &toml_action.bindings {
-                    let source = if let Some(composite_name) = &toml_binding.composite {
-                        let composite =
-                            parse_composite(composite_name, toml_binding.parts.as_ref())?;
-                        BindingSource::Composite(composite)
-                    } else if let Some(path) = &toml_binding.path {
-                        BindingSource::Simple { path: path.clone() }
-                    } else {
-                        return Err(InputConfigError::EmptyBinding);
+                    let source = match (
+                        &toml_binding.path,
+                        &toml_binding.usage,
+                        &toml_binding.composite,
+                    ) {
+                        (Some(path), None, None) => BindingSource::Simple { path: path.clone() },
+                        (None, Some(usage), None) => BindingSource::Usage {
+                            usage: usage.clone(),
+                        },
+                        (None, None, Some(composite_name)) => BindingSource::Composite(
+                            parse_composite(composite_name, toml_binding.parts.as_ref())?,
+                        ),
+                        (None, None, None) => return Err(InputConfigError::EmptyBinding),
+                        _ => return Err(InputConfigError::AmbiguousBinding),
                     };
 
                     let processors = parse_processors(&toml_binding.processors)?;

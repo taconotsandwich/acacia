@@ -118,6 +118,13 @@ impl InputResource {
             if self.known_devices.contains_key(&device.id) {
                 continue;
             }
+            #[cfg(feature = "action-maps")]
+            self.physical.set_usages(
+                device.id,
+                crate::devices::usage_controls(&self.layouts, device.layout, |usage| {
+                    self.providers.usage_control(device.id, usage)
+                }),
+            );
             if self.layouts.is(device.layout, "Gamepad") {
                 self.physical.connect_gamepad(
                     device.id,

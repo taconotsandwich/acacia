@@ -54,8 +54,15 @@ impl InputResource {
     }
 
     fn register_virtual_inputs(&mut self) {
-        self.physical.register_virtual(VIRTUAL_KEYBOARD, "Keyboard");
-        self.physical.register_virtual(VIRTUAL_MOUSE, "Mouse");
+        for (id, layout) in [(VIRTUAL_KEYBOARD, "Keyboard"), (VIRTUAL_MOUSE, "Mouse")] {
+            if self.physical.register_virtual(id, layout) {
+                #[cfg(feature = "action-maps")]
+                self.physical.set_usages(
+                    id,
+                    crate::devices::usage_controls(&self.layouts, layout, |_| None),
+                );
+            }
+        }
     }
 
     fn drive_buttons<S: AsRef<str>>(&mut self, device: DeviceId, layout: &str, buttons: &[S]) {

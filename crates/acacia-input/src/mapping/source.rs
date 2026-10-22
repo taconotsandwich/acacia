@@ -12,6 +12,7 @@ pub(crate) struct BindingSample {
     frame_delta: f64,
     devices: Vec<SourceAssignment>,
     values: HashMap<String, ActionValue>,
+    path: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -41,6 +42,7 @@ pub(super) fn capture_source(
         frame_delta,
         devices: input.devices.clone(),
         values: input.captured_values(),
+        path: input.path.clone(),
     }
 }
 
@@ -75,7 +77,8 @@ pub(super) fn evaluate_sources(
             result.changed = true;
             continue;
         }
-        let input = controls.retained_input(&sample.values, &sample.devices);
+        let input =
+            controls.retained_input(&sample.values, &sample.devices, sample.path.as_deref());
         if input.unavailable(&binding.source) {
             result.changed = true;
             continue;

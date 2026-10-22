@@ -100,6 +100,8 @@ pub(crate) fn parts(source: &BindingSource) -> &'static [InputCompositePart] {
 
     match source {
         BindingSource::Simple { .. } => &[Part::None],
+        // A usage slot has no path to override yet.
+        BindingSource::Usage { .. } => &[],
         BindingSource::Composite(CompositeBinding::Directions { .. }) => {
             &[Part::Up, Part::Down, Part::Left, Part::Right]
         }

@@ -26,6 +26,9 @@ pub(crate) struct PhysicalDevice {
     pub layouts: HashSet<String>,
     #[cfg(feature = "action-maps")]
     pub connection: u64,
+    /// Each usage the device fills, with the control that fills it.
+    #[cfg(feature = "action-maps")]
+    pub usages: HashMap<String, String>,
     sequence: HashMap<ControlId, u64>,
     last_event: u64,
 }
@@ -75,6 +78,27 @@ impl PhysicalDevice {
     }
 }
 
+/// The control that fills each usage of `layout`: the one the provider
+/// moves it to, else the one the layout gives it.
+#[cfg(feature = "action-maps")]
+pub(crate) fn usage_controls<'a>(
+    layouts: &LayoutTable,
+    layout: &str,
+    moved: impl Fn(&str) -> Option<&'a str>,
+) -> HashMap<String, String> {
+    let Some(layout) = layouts.get(layout) else {
+        return HashMap::default();
+    };
+    layout
+        .usages()
+        .into_iter()
+        .map(|(usage, control)| {
+            let path = moved(usage).map_or_else(|| control.path(), str::to_owned);
+            (usage.to_owned(), path)
+        })
+        .collect()
+}
+
 #[derive(Default)]
 pub(crate) struct PhysicalDevices {
     devices: HashMap<DeviceId, PhysicalDevice>,
@@ -107,6 +131,8 @@ impl PhysicalDevices {
                 layouts: HashSet::default(),
                 #[cfg(feature = "action-maps")]
                 connection: self.next_connection,
+                #[cfg(feature = "action-maps")]
+                usages: HashMap::default(),
                 sequence: HashMap::default(),
                 last_event: 0,
             }
@@ -122,9 +148,17 @@ impl PhysicalDevices {
         }
     }
 
-    pub fn register_virtual(&mut self, id: DeviceId, layout: &str) {
-        self.virtual_devices.insert(id);
+    /// Registers a virtual device; true the first time.
+    pub fn register_virtual(&mut self, id: DeviceId, layout: &str) -> bool {
         self.ensure(id).layouts.insert(layout.to_owned());
+        self.virtual_devices.insert(id)
+    }
+
+    #[cfg(feature = "action-maps")]
+    pub fn set_usages(&mut self, id: DeviceId, usages: HashMap<String, String>) {
+        if let Some(device) = self.devices.get_mut(&id) {
+            device.usages = usages;
+        }
     }
 
     pub fn sync(&mut self, current: &[DeviceInfo], layouts: &LayoutTable) {

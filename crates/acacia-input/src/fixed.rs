@@ -233,6 +233,7 @@ pub(crate) fn binding_is_delta(binding: &crate::mapping::Binding) -> bool {
         .any(|processor| matches!(processor, crate::processor::Processor::ScaleByDeltaTime))
         || match &binding.source {
             crate::mapping::BindingSource::Simple { path } => delta_path(path),
+            crate::mapping::BindingSource::Usage { .. } => false,
             crate::mapping::BindingSource::Composite(composite) => match composite {
                 crate::mapping::CompositeBinding::OneModifier { binding, .. }
                 | crate::mapping::CompositeBinding::TwoModifier { binding, .. } => {

@@ -19,7 +19,14 @@ pub struct ActionDef {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum BindingSource {
-    Simple { path: String },
+    Simple {
+        path: String,
+    },
+    /// A role such as `Submit`, bound on each device to the control its
+    /// layout gives the role, or the control its provider moves it to.
+    Usage {
+        usage: String,
+    },
     Composite(CompositeBinding),
 }
 

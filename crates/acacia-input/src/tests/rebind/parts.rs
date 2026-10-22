@@ -59,6 +59,7 @@ fn sources() -> Vec<(BindingSource, Vec<InputCompositePart>)> {
 fn source_shape(source: &BindingSource) -> &'static str {
     match source {
         BindingSource::Simple { .. } => "Simple",
+        BindingSource::Usage { .. } => "Usage",
         BindingSource::Composite(CompositeBinding::Directions { .. }) => "Directions",
         BindingSource::Composite(CompositeBinding::TwoKey { .. }) => "TwoKey",
         BindingSource::Composite(CompositeBinding::OneModifier { .. }) => "OneModifier",

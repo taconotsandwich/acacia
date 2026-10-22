@@ -12,6 +12,7 @@ include!("accessibility.rs");
 include!("phases.rs");
 include!("winning_binding.rs");
 include!("history.rs");
+include!("usages.rs");
 
 pub(super) fn detect_and_update_scheme(events: &[QueuedInputEvent], input: &mut InputResource) {
     let events: Vec<RawInputEvent> = events

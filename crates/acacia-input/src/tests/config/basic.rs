@@ -308,6 +308,25 @@ scheme = "KeyboardMouse"
 }
 
 #[test]
+fn binding_with_path_and_usage_is_a_config_error() {
+    let toml = r#"
+[maps.Menu.actions.Confirm]
+type = "Button"
+
+[[maps.Menu.actions.Confirm.bindings]]
+path = "Gamepad/South"
+usage = "Submit"
+"#;
+    let config = InputConfig::from_asset_toml(toml).unwrap();
+    let mut interner = ControlPathInterner::new();
+    let error = config.build(&mut interner).err().map(|error| error.to_string());
+    assert_eq!(
+        error.as_deref(),
+        Some("binding has more than one of path, usage and composite")
+    );
+}
+
+#[test]
 fn parse_passthrough_action_type() {
     let toml = r#"
 [maps.Debug.actions.AnyInput]
