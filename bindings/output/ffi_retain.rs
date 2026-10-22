@@ -893,6 +893,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-input")]
         fn acacia_input_pop_context();
         #[cfg(feature = "acacia-input")]
+        fn acacia_input_pop_session_contexts();
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_press_count();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_push_context();
@@ -2925,6 +2927,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_input_phase_duration as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_pop_context as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_pop_session_contexts as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_press_count as *const () as usize);
     #[cfg(feature = "acacia-input")]

@@ -12,6 +12,8 @@ pub struct InputContext {
     pub id: u32,
     pub descriptor: InputContextDescriptor,
     pub consumer_bit: u8,
+    /// The script session that pushed this context, or `None` for a native push.
+    pub session: Option<u64>,
 }
 
 pub struct ContextStack {
@@ -32,6 +34,20 @@ impl ContextStack {
     }
 
     pub fn push(&mut self, descriptor: InputContextDescriptor) -> InputContext {
+        self.insert(descriptor, None)
+    }
+
+    /// Pushes a context owned by the script session `session`, which
+    /// [`pop_session`](Self::pop_session) removes when that session ends.
+    pub fn push_for_session(
+        &mut self,
+        descriptor: InputContextDescriptor,
+        session: u64,
+    ) -> InputContext {
+        self.insert(descriptor, Some(session))
+    }
+
+    fn insert(&mut self, descriptor: InputContextDescriptor, session: Option<u64>) -> InputContext {
         let id = self.next_id;
         self.next_id += 1;
 
@@ -48,6 +64,7 @@ impl ContextStack {
             id,
             descriptor,
             consumer_bit,
+            session,
         };
 
         let priority = context.descriptor.priority;
@@ -64,6 +81,20 @@ impl ContextStack {
         let removed = self.contexts.remove(pos);
         self.free_bits.push(removed.consumer_bit);
         Some(removed)
+    }
+
+    /// Pops every context pushed for `session` and returns how many were popped.
+    pub fn pop_session(&mut self, session: u64) -> usize {
+        let before = self.contexts.len();
+        let free_bits = &mut self.free_bits;
+        self.contexts.retain(|context| {
+            let owned = context.session == Some(session);
+            if owned {
+                free_bits.push(context.consumer_bit);
+            }
+            !owned
+        });
+        before - self.contexts.len()
     }
 
     pub fn is_blocked(&self, context_id: u32) -> bool {

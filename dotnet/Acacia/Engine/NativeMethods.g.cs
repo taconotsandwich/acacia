@@ -10372,21 +10372,21 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Push an input context. Returns context ID or u32::MAX on error.</summary>
+    /// <summary>Push an input context owned by a script session. Returns context ID or u32::MAX on error.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_push_context")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial uint acacia_input_push_context_native(IntPtr name_ptr, int name_len, int priority, IntPtr maps_ptr, int maps_len, byte consume_all, byte modal);
+    private static partial uint acacia_input_push_context_native(IntPtr name_ptr, int name_len, int priority, IntPtr maps_ptr, int maps_len, byte consume_all, byte modal, ulong session);
 
-    internal static uint acacia_input_push_context(IntPtr name_ptr, int name_len, int priority, IntPtr maps_ptr, int maps_len, byte consume_all, byte modal)
+    internal static uint acacia_input_push_context(IntPtr name_ptr, int name_len, int priority, IntPtr maps_ptr, int maps_len, byte consume_all, byte modal, ulong session)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_input_push_context_native(name_ptr, name_len, priority, maps_ptr, maps_len, consume_all, modal);
+            return acacia_input_push_context_native(name_ptr, name_len, priority, maps_ptr, maps_len, consume_all, modal, session);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_input_push_context_native(name_ptr, name_len, priority, maps_ptr, maps_len, consume_all, modal);
+            return acacia_input_push_context_native(name_ptr, name_len, priority, maps_ptr, maps_len, consume_all, modal, session);
         }
         finally
         {
@@ -10413,6 +10413,28 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_pop_context", __ffiStart);
+        }
+    }
+
+    /// <summary>Pop every input context pushed by a script session.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_pop_session_contexts")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_pop_session_contexts_native(ulong session);
+
+    internal static StatusCode acacia_input_pop_session_contexts(ulong session)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_pop_session_contexts_native(session);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_pop_session_contexts_native(session);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_pop_session_contexts", __ffiStart);
         }
     }
 

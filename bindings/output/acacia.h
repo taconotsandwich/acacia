@@ -1885,8 +1885,9 @@ acacia_status_code acacia_input_read_control_custom(const uint8_t* path_ptr, int
 int32_t acacia_input_active_scheme(uint8_t* out_ptr, int32_t out_capacity);
 uint8_t acacia_input_has_keyboard(void);
 uint8_t acacia_input_has_mouse(void);
-uint32_t acacia_input_push_context(const uint8_t* name_ptr, int32_t name_len, int32_t priority, const uint8_t* maps_ptr, int32_t maps_len, uint8_t consume_all, uint8_t modal);
+uint32_t acacia_input_push_context(const uint8_t* name_ptr, int32_t name_len, int32_t priority, const uint8_t* maps_ptr, int32_t maps_len, uint8_t consume_all, uint8_t modal, uint64_t session);
 acacia_status_code acacia_input_pop_context(uint32_t context_id);
+acacia_status_code acacia_input_pop_session_contexts(uint64_t session);
 int32_t acacia_input_context_consumer_bit(uint32_t context_id);
 uint64_t acacia_input_get_frame_number(void);
 double acacia_input_get_frame_timestamp(void);

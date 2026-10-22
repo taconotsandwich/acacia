@@ -602,8 +602,9 @@ params = [
     { name = "maps_len", type = "i32" },
     { name = "consume_all", type = "u8" },
     { name = "modal", type = "u8" },
+    { name = "session", type = "u64" },
 ]
-doc = "Push an input context. Returns context ID or u32::MAX on error."
+doc = "Push an input context owned by a script session. Returns context ID or u32::MAX on error."
 
 [[functions]]
 name = "acacia_input_pop_context"
@@ -612,6 +613,14 @@ params = [
     { name = "context_id", type = "u32" },
 ]
 doc = "Pop an input context by ID."
+
+[[functions]]
+name = "acacia_input_pop_session_contexts"
+returns = "StatusCode"
+params = [
+    { name = "session", type = "u64" },
+]
+doc = "Pop every input context pushed by a script session."
 
 [[functions]]
 name = "acacia_input_context_consumer_bit"

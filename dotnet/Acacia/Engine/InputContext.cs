@@ -28,17 +28,25 @@ public readonly struct InputContextOptions
 
 /// <summary>
 /// Represents an active input context on the context stack. Disposing the context
-/// removes it from the stack.
+/// removes it from the stack; ending the script session that pushed it removes it
+/// as well.
 /// </summary>
 public sealed class InputContext : IDisposable
 {
     private readonly uint _contextId;
+    private readonly InputSession _session;
     private bool _disposed;
 
-    internal InputContext(uint contextId) => _contextId = contextId;
+    internal InputContext(uint contextId, InputSession session)
+    {
+        _contextId = contextId;
+        _session = session;
+    }
 
-    /// <summary>Whether this context holds a valid native handle.</summary>
-    public bool IsValid => !_disposed && _contextId != uint.MaxValue;
+    internal uint Id => _contextId;
+
+    /// <summary>Whether this context is still on the stack.</summary>
+    public bool IsValid => !_disposed && _contextId != uint.MaxValue && !_session.HasEnded;
 
     /// <summary>The consumer bit assigned to this context, used for input consumption tracking.</summary>
     public int ConsumerBit
@@ -56,10 +64,8 @@ public sealed class InputContext : IDisposable
 
     public void Dispose()
     {
-        if (!_disposed && _contextId != uint.MaxValue)
-        {
+        if (IsValid)
             NativeMethods.acacia_input_pop_context(_contextId);
-            _disposed = true;
-        }
+        _disposed = true;
     }
 }

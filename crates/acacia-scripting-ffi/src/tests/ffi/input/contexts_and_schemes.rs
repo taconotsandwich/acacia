@@ -1,7 +1,7 @@
 #[test]
 fn push_context_null_name_returns_max() {
     let id =
-        unsafe { acacia_input_push_context(std::ptr::null(), 0, 0, std::ptr::null(), 0, 0, 0) };
+        unsafe { acacia_input_push_context(std::ptr::null(), 0, 0, std::ptr::null(), 0, 0, 0, 1) };
     assert_eq!(id, u32::MAX);
 }
 
@@ -18,6 +18,7 @@ fn push_context_no_world_returns_max() {
             0,
             0,
             0,
+            1,
         )
     };
     assert_eq!(id, u32::MAX);
@@ -38,11 +39,48 @@ fn push_pop_context_round_trip() {
             maps.len() as i32,
             0,
             0,
+            1,
         )
     };
     assert_ne!(id, u32::MAX);
     assert_eq!(acacia_input_pop_context(id), StatusCode::Ok);
     clear_world_ptr();
+}
+
+fn push_session_context(name: &[u8], session: u64) -> u32 {
+    let maps = b"Gameplay";
+    unsafe {
+        acacia_input_push_context(
+            name.as_ptr(),
+            name.len() as i32,
+            0,
+            maps.as_ptr(),
+            maps.len() as i32,
+            0,
+            0,
+            session,
+        )
+    }
+}
+
+#[test]
+fn pop_session_contexts_pops_only_that_session() {
+    let mut world = setup_world_with_input();
+    set_world_ptr(&mut world as *mut World);
+    let first = push_session_context(b"menu", 1);
+    let second = push_session_context(b"hud", 1);
+    let next = push_session_context(b"pause", 2);
+    assert_eq!(acacia_input_pop_session_contexts(1), StatusCode::Ok);
+    assert_eq!(acacia_input_pop_context(first), StatusCode::InvalidArgument);
+    assert_eq!(acacia_input_pop_context(second), StatusCode::InvalidArgument);
+    assert_eq!(acacia_input_pop_context(next), StatusCode::Ok);
+    clear_world_ptr();
+}
+
+#[test]
+fn pop_session_contexts_no_world_returns_error() {
+    clear_world_ptr();
+    assert_eq!(acacia_input_pop_session_contexts(1), StatusCode::InternalError);
 }
 
 #[test]
