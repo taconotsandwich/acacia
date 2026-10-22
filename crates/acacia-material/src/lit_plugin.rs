@@ -3,13 +3,17 @@ use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Entity, GlobalTransform3D, Phase};
 use acacia_gpu::{BufferStore, FrameUploadBatch};
 use acacia_light3d::{
-    luminous_intensity, DirectionalLight3D, PointLight3D, ShadowState, SpotLight3D,
+    luminous_intensity, AtmosphereLight, DirectionalLight3D, DiscLight, PointLight3D, RectLight,
+    ShadowState, SpotLight3D,
 };
 use acacia_render::RenderPipeline;
 use glam::Vec3;
 
 use crate::gpu_driven_lit::{build_gpu_driven_lit_batches, GpuDrivenLitConfig, LitGpuCullFeature};
-use crate::light_buffer::{GpuLight3D, LightBuffer3D, MAX_LIGHTS_3D};
+use crate::light_buffer::{
+    GpuLight3D, LightBuffer3D, LIGHT_FLAG_CASTS_SHADOWS, LIGHT_FLAG_CONTACT_SHADOWS,
+    LIGHT_PARAM_NONE, MAX_LIGHTS_3D,
+};
 
 /// Lit rendering plugin. Registers the `prepare_lights` system that uploads
 /// active scene lights to the GPU light buffer each frame, plus the GPU-driven
@@ -61,14 +65,63 @@ impl Plugin for LitPlugin {
     }
 }
 
+/// `GpuLight3D::params` for a light's authored shadow settings and
+/// atmosphere role. No light has a contact mask bit or a cookie yet.
+fn light_params(casts_shadows: bool, contact_shadows: bool, atmosphere_role: u32) -> [u32; 4] {
+    let mut flags = 0;
+    if casts_shadows {
+        flags |= LIGHT_FLAG_CASTS_SHADOWS;
+    }
+    if contact_shadows {
+        flags |= LIGHT_FLAG_CONTACT_SHADOWS;
+    }
+    [flags, LIGHT_PARAM_NONE, atmosphere_role, LIGHT_PARAM_NONE]
+}
+
+fn atmosphere_role(role: AtmosphereLight) -> u32 {
+    match role {
+        AtmosphereLight::None => 0,
+        AtmosphereLight::Primary => 1,
+        AtmosphereLight::Secondary => 2,
+    }
+}
+
+/// An area light facing the transform's +Z, with `half_x` spanning its local
+/// +X axis and `half_y` its local +Y axis.
+fn area_light(
+    light_type: f32,
+    transform: &GlobalTransform3D,
+    color: Vec3,
+    luminance: f32,
+    half_x: f32,
+    half_y: f32,
+    params: [u32; 4],
+) -> GpuLight3D {
+    let pos = transform.position;
+    let normal = transform.rotation * Vec3::Z;
+    let axis_x = transform.rotation * Vec3::X * half_x;
+    GpuLight3D {
+        position_range: [pos.x, pos.y, pos.z, 0.0],
+        direction_type: [normal.x, normal.y, normal.z, light_type],
+        color_intensity: [color.x, color.y, color.z, luminance],
+        spot_angles: [0.0; 4],
+        shape: [axis_x.x, axis_x.y, axis_x.z, half_y],
+        params,
+    }
+}
+
 /// Runs in PreRender. Queries all enabled lights, packs them into GpuLight3D
 /// array, and uploads to the light buffer resource. A light the shadow pass
 /// reserved shadow slots for this frame carries them; every other light is
-/// unshadowed.
+/// unshadowed. Area lights follow the punctual lights, whose indices the
+/// shadow pass relies on.
+#[allow(clippy::too_many_arguments)]
 pub fn prepare_lights(
     dir_lights: Query<'_, (Entity, &DirectionalLight3D, &GlobalTransform3D), Active>,
     point_lights: Query<'_, (Entity, &PointLight3D, &GlobalTransform3D), Active>,
     spot_lights: Query<'_, (Entity, &SpotLight3D, &GlobalTransform3D), Active>,
+    rect_lights: Query<'_, (&RectLight, &GlobalTransform3D), Active>,
+    disc_lights: Query<'_, (&DiscLight, &GlobalTransform3D), Active>,
     buffers: Option<Res<BufferStore>>,
     uploads: Option<ResMut<FrameUploadBatch>>,
     light_buf: Option<ResMut<LightBuffer3D>>,
@@ -100,6 +153,12 @@ pub fn prepare_lights(
                 direction_type: [direction.x, direction.y, direction.z, 0.0],
                 color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
                 spot_angles: [0.0, 0.0, 0.0, 0.0],
+                shape: [0.0, 0.0, 0.0, (light.angular_diameter * 0.5).to_radians()],
+                params: light_params(
+                    light.casts_shadows,
+                    light.contact_shadows,
+                    atmosphere_role(light.atmosphere_light),
+                ),
             },
         ));
     }
@@ -122,6 +181,8 @@ pub fn prepare_lights(
                     luminous_intensity(light.intensity, -1.0),
                 ],
                 spot_angles: [0.0, 0.0, 0.0, 0.0],
+                shape: [0.0, 0.0, 0.0, light.source_radius],
+                params: light_params(light.casts_shadows, light.contact_shadows, 0),
             },
         ));
     }
@@ -145,8 +206,46 @@ pub fn prepare_lights(
                     luminous_intensity(light.intensity, light.outer_angle.cos()),
                 ],
                 spot_angles: [light.inner_angle.cos(), light.outer_angle.cos(), 0.0, 0.0],
+                shape: [0.0, 0.0, 0.0, light.source_radius],
+                params: light_params(light.casts_shadows, light.contact_shadows, 0),
             },
         ));
+    }
+
+    // Area lights. They have no shadow slots yet.
+    for (light, transform) in rect_lights.iter() {
+        if lights.len() >= MAX_LIGHTS_3D {
+            break;
+        }
+        lights.push(
+            area_light(
+                3.0,
+                transform,
+                light.color,
+                light.luminance(),
+                light.size.x * 0.5,
+                light.size.y * 0.5,
+                light_params(light.casts_shadows, light.contact_shadows, 0),
+            )
+            .without_shadow(),
+        );
+    }
+    for (light, transform) in disc_lights.iter() {
+        if lights.len() >= MAX_LIGHTS_3D {
+            break;
+        }
+        lights.push(
+            area_light(
+                4.0,
+                transform,
+                light.color,
+                light.luminance(),
+                light.radius,
+                light.radius,
+                light_params(light.casts_shadows, light.contact_shadows, 0),
+            )
+            .without_shadow(),
+        );
     }
 
     light_buf.upload_lights(&mut uploads, &buffers, &lights);

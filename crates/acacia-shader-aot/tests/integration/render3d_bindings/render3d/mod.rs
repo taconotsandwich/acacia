@@ -10,6 +10,7 @@ mod deferred;
 mod frame;
 mod geometry;
 pub(super) mod scene;
+pub(super) mod shading;
 mod sky;
 
 pub fn portable_gpu() -> Option<GpuDevice> {

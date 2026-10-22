@@ -1,8 +1,13 @@
 use super::*;
 use acacia_ecs::{IntoSystem, System, World};
 use acacia_gpu::{BufferDescriptor, BufferUsages, FrameUploadBatch, GpuDevice};
+use acacia_light3d::{AtmosphereLight, DiscLight, RectLight};
 use acacia_render::RenderPipeline;
-use glam::{Quat, Vec3};
+use glam::{Quat, Vec2, Vec3};
+
+use crate::light_buffer::{
+    LIGHT_FLAG_CASTS_SHADOWS, LIGHT_FLAG_CONTACT_SHADOWS, LIGHT_PARAM_NONE, SHADOW_SLOT_DISABLED,
+};
 
 fn light_upload_world() -> Option<World> {
     let gpu = acacia_gpu_test_support::linked_gpu()?;
@@ -22,6 +27,8 @@ fn light_upload_world() -> Option<World> {
     world.register_component::<DirectionalLight3D>("DirectionalLight3D");
     world.register_component::<PointLight3D>("PointLight3D");
     world.register_component::<SpotLight3D>("SpotLight3D");
+    world.register_component::<RectLight>("RectLight");
+    world.register_component::<DiscLight>("DiscLight");
     world.insert_resource(gpu);
     world.insert_resource(buffers);
     world.insert_resource(FrameUploadBatch::new());
@@ -115,6 +122,8 @@ fn gpu_light_from_directional() {
         direction_type: [direction.x, direction.y, direction.z, 0.0],
         color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
         spot_angles: [0.0, 0.0, 0.0, 0.0],
+        shape: [0.0; 4],
+        params: [0; 4],
     };
     assert_eq!(gpu_light.direction_type, [0.0, 0.0, 1.0, 0.0]);
     assert_eq!(gpu_light.color_intensity, [1.0, 0.9, 0.8, 2.0]);
@@ -143,6 +152,8 @@ fn gpu_light_from_point() {
         direction_type: [0.0, 0.0, 0.0, 1.0],
         color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
         spot_angles: [0.0, 0.0, 0.0, 0.0],
+        shape: [0.0; 4],
+        params: [0; 4],
     };
     assert_eq!(gpu_light.position_range, [5.0, 10.0, 15.0, 20.0]);
     assert_eq!(gpu_light.direction_type[3], 1.0);
@@ -163,6 +174,8 @@ fn gpu_light_from_spot() {
         direction_type: [0.0, 0.0, -1.0, 2.0],
         color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
         spot_angles: [light.inner_angle.cos(), light.outer_angle.cos(), 0.0, 0.0],
+        shape: [0.0; 4],
+        params: [0; 4],
     };
     assert_eq!(gpu_light.direction_type[3], 2.0);
     assert!((gpu_light.spot_angles[0] - 0.436_f32.cos()).abs() < 1e-6);
@@ -283,4 +296,239 @@ fn prepare_lights_preserves_directional_illuminance() {
 
     assert_eq!(lights.len(), 1);
     assert_eq!(lights[0].color_intensity[3], authored_intensity);
+}
+
+fn assert_close(actual: f32, expected: f32, what: &str) {
+    assert!(
+        (actual - expected).abs() < 1e-5,
+        "{what}: expected {expected}, got {actual}"
+    );
+}
+
+fn assert_vec_close(actual: &[f32], expected: Vec3, what: &str) {
+    for (axis, (actual, expected)) in actual.iter().zip(expected.to_array()).enumerate() {
+        assert_close(*actual, expected, &format!("{what}[{axis}]"));
+    }
+}
+
+#[test]
+fn prepare_lights_uploads_shadow_and_contact_flags() {
+    let Some(mut world) = light_upload_world() else {
+        return;
+    };
+    let sun = world.spawn();
+    world.add_component(
+        sun,
+        DirectionalLight3D {
+            casts_shadows: false,
+            contact_shadows: true,
+            ..DirectionalLight3D::default()
+        },
+    );
+    world.add_component(sun, GlobalTransform3D::identity());
+    let point = world.spawn();
+    world.add_component(
+        point,
+        PointLight3D {
+            casts_shadows: true,
+            contact_shadows: false,
+            ..PointLight3D::default()
+        },
+    );
+    world.add_component(point, GlobalTransform3D::identity());
+    let spot = world.spawn();
+    world.add_component(
+        spot,
+        SpotLight3D {
+            casts_shadows: true,
+            contact_shadows: true,
+            ..SpotLight3D::default()
+        },
+    );
+    world.add_component(spot, GlobalTransform3D::identity());
+
+    let lights = read_uploaded_lights(&mut world);
+
+    assert_eq!(lights.len(), 3);
+    assert_eq!(lights[0].params[0], LIGHT_FLAG_CONTACT_SHADOWS);
+    assert_eq!(lights[1].params[0], LIGHT_FLAG_CASTS_SHADOWS);
+    assert_eq!(
+        lights[2].params[0],
+        LIGHT_FLAG_CASTS_SHADOWS | LIGHT_FLAG_CONTACT_SHADOWS
+    );
+    for light in &lights {
+        assert_eq!(light.params[1], LIGHT_PARAM_NONE, "no contact mask bit yet");
+        assert_eq!(light.params[3], LIGHT_PARAM_NONE, "no light has a cookie");
+    }
+}
+
+#[test]
+fn prepare_lights_uploads_source_sizes() {
+    let Some(mut world) = light_upload_world() else {
+        return;
+    };
+    let sun = world.spawn();
+    world.add_component(
+        sun,
+        DirectionalLight3D {
+            angular_diameter: 0.53,
+            ..DirectionalLight3D::default()
+        },
+    );
+    world.add_component(sun, GlobalTransform3D::identity());
+    let point = world.spawn();
+    world.add_component(
+        point,
+        PointLight3D {
+            source_radius: 0.25,
+            ..PointLight3D::default()
+        },
+    );
+    world.add_component(point, GlobalTransform3D::identity());
+    let spot = world.spawn();
+    world.add_component(
+        spot,
+        SpotLight3D {
+            source_radius: 0.1,
+            ..SpotLight3D::default()
+        },
+    );
+    world.add_component(spot, GlobalTransform3D::identity());
+
+    let lights = read_uploaded_lights(&mut world);
+
+    assert_eq!(lights.len(), 3);
+    assert_eq!(&lights[0].shape[..3], &[0.0; 3]);
+    assert_close(
+        lights[0].shape[3],
+        (0.53_f32 * 0.5).to_radians(),
+        "sun angular radius",
+    );
+    assert_eq!(lights[1].shape, [0.0, 0.0, 0.0, 0.25]);
+    assert_eq!(lights[2].shape, [0.0, 0.0, 0.0, 0.1]);
+}
+
+#[test]
+fn prepare_lights_uploads_atmosphere_roles() {
+    let Some(mut world) = light_upload_world() else {
+        return;
+    };
+    let roles = [
+        (AtmosphereLight::None, 1.0, 0),
+        (AtmosphereLight::Primary, 2.0, 1),
+        (AtmosphereLight::Secondary, 3.0, 2),
+    ];
+    for (role, intensity, _) in roles {
+        let light = world.spawn();
+        world.add_component(
+            light,
+            DirectionalLight3D {
+                atmosphere_light: role,
+                intensity,
+                ..DirectionalLight3D::default()
+            },
+        );
+        world.add_component(light, GlobalTransform3D::identity());
+    }
+    let point = world.spawn();
+    world.add_component(point, PointLight3D::default());
+    world.add_component(point, GlobalTransform3D::identity());
+
+    let lights = read_uploaded_lights(&mut world);
+
+    assert_eq!(lights.len(), 4);
+    for (role, intensity, expected) in roles {
+        let light = lights
+            .iter()
+            .find(|light| light.direction_type[3] == 0.0 && light.color_intensity[3] == intensity)
+            .unwrap_or_else(|| panic!("{role:?} directional light was uploaded"));
+        assert_eq!(light.params[2], expected, "{role:?}");
+    }
+    let point = lights
+        .iter()
+        .find(|light| light.direction_type[3] == 1.0)
+        .expect("point light was uploaded");
+    assert_eq!(point.params[2], 0, "only directional lights take a role");
+}
+
+#[test]
+fn prepare_lights_uploads_rect_and_disc_shapes_after_punctual_lights() {
+    let Some(mut world) = light_upload_world() else {
+        return;
+    };
+    let rect_rotation = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+    let rect_light = RectLight {
+        intensity: 1_000.0,
+        size: Vec2::new(2.0, 1.0),
+        casts_shadows: false,
+        contact_shadows: true,
+        ..RectLight::default()
+    };
+    let rect = world.spawn();
+    world.add_component(rect, rect_light.clone());
+    world.add_component(
+        rect,
+        GlobalTransform3D {
+            position: Vec3::new(1.0, 2.0, 3.0),
+            rotation: rect_rotation,
+            scale: Vec3::ONE,
+        },
+    );
+    let disc_light = DiscLight {
+        radius: 0.25,
+        ..DiscLight::default()
+    };
+    let disc = world.spawn();
+    world.add_component(disc, disc_light.clone());
+    world.add_component(
+        disc,
+        GlobalTransform3D {
+            position: Vec3::new(-1.0, 0.0, 0.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    let point = world.spawn();
+    world.add_component(point, PointLight3D::default());
+    world.add_component(point, GlobalTransform3D::identity());
+
+    let lights = read_uploaded_lights(&mut world);
+
+    assert_eq!(lights.len(), 3);
+    assert_eq!(
+        lights[0].direction_type[3], 1.0,
+        "area lights follow the punctual lights the shadow pass indexes"
+    );
+
+    let rect = lights
+        .iter()
+        .find(|light| light.direction_type[3] == 3.0)
+        .expect("rect light was uploaded");
+    assert_eq!(rect.position_range, [1.0, 2.0, 3.0, 0.0]);
+    assert_vec_close(
+        &rect.direction_type[..3],
+        rect_rotation * Vec3::Z,
+        "rect normal",
+    );
+    assert_close(rect.color_intensity[3], rect_light.luminance(), "rect nits");
+    assert_vec_close(
+        &rect.shape[..3],
+        rect_rotation * Vec3::X,
+        "rect half width axis",
+    );
+    assert_close(rect.shape[3], 0.5, "rect half height");
+    assert_eq!(rect.params[0], LIGHT_FLAG_CONTACT_SHADOWS);
+    assert_eq!(rect.spot_angles[2], SHADOW_SLOT_DISABLED);
+
+    let disc = lights
+        .iter()
+        .find(|light| light.direction_type[3] == 4.0)
+        .expect("disc light was uploaded");
+    assert_eq!(disc.position_range, [-1.0, 0.0, 0.0, 0.0]);
+    assert_vec_close(&disc.direction_type[..3], Vec3::Z, "disc normal");
+    assert_close(disc.color_intensity[3], disc_light.luminance(), "disc nits");
+    assert_vec_close(&disc.shape[..3], Vec3::X * 0.25, "disc radius axis");
+    assert_close(disc.shape[3], 0.25, "disc radius");
+    assert_eq!(disc.params[0], LIGHT_FLAG_CASTS_SHADOWS);
+    assert_eq!(disc.spot_angles[2], SHADOW_SLOT_DISABLED);
 }

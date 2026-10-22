@@ -1,4 +1,6 @@
-// pbr/lighting.wgsl - Deferred lighting pass with Cook-Torrance BRDF
+// pbr/lighting.wgsl - Deferred lighting pass: rebuilds each pixel's PBR
+// surface from the G-buffer and shades it through pbr/shading, as forward
+// PBR does.
 #import "../common/math.wgsl"
 #import "../public/render/camera.wgsl"
 #import "brdf.wgsl"
@@ -24,6 +26,8 @@ struct GpuLight3D {
     direction_type:  vec4<f32>,
     color_intensity: vec4<f32>,
     spot_angles:     vec4<f32>,
+    shape:           vec4<f32>,
+    params:          vec4<u32>,
 };
 
 struct LightBuffer3D {
@@ -81,22 +85,8 @@ struct IblParams {
 @group(3) @binding(6) var ibl_irradiance_sampler: sampler;
 #endif
 
-#import "lighting_shadows.wgsl"
-
-fn distance_attenuation(distance: f32, range: f32) -> f32 {
-    if range <= 0.0 {
-        return 1.0;
-    }
-    let ratio = distance / range;
-    let ratio2 = ratio * ratio;
-    let ratio4 = ratio2 * ratio2;
-    let falloff = saturate(1.0 - ratio4);
-    return (falloff * falloff) / max(distance * distance, EPSILON);
-}
-
-fn spot_attenuation(cos_angle: f32, cos_inner: f32, cos_outer: f32) -> f32 {
-    return saturate((cos_angle - cos_outer) / max(cos_inner - cos_outer, EPSILON));
-}
+#import "shading/direct.wgsl"
+#import "shading/indirect.wgsl"
 
 fn reconstruct_world_position(uv: vec2<f32>, depth: f32, inv_vp: mat4x4<f32>) -> vec3<f32> {
     let ndc = vec4<f32>(uv * 2.0 - 1.0, depth, 1.0);
@@ -108,136 +98,24 @@ fn reconstruct_world_position(uv: vec2<f32>, depth: f32, inv_vp: mat4x4<f32>) ->
 fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     let albedo = textureSample(gbuffer_albedo, gbuffer_sampler, in.uv).rgb;
     let normal_sample = textureSample(gbuffer_normal, gbuffer_sampler, in.uv);
-    let normal = normalize(normal_sample.rgb);
-    let occlusion = normal_sample.a;
     let mr = textureSample(gbuffer_metallic_roughness, gbuffer_sampler, in.uv).rg;
-    let metallic = mr.r;
-    let roughness = max(mr.g, 0.04);
+    let emissive_sample = textureSample(gbuffer_emissive, gbuffer_sampler, in.uv);
+    // The G-buffer stores no extension lobes, so they rest.
+    let surface = pbr_surface_base(
+        vec4<f32>(albedo, 1.0),
+        normalize(normal_sample.rgb),
+        mr.r,
+        max(mr.g, 0.04),
+        normal_sample.a,
+        emissive_sample.rgb,
+    );
 
     // The full-precision copy preserves depth for world-position reconstruction.
-    let emissive_sample = textureSample(gbuffer_emissive, gbuffer_sampler, in.uv);
-    let emissive = emissive_sample.rgb;
     let depth = textureLoad(scene_depth, vec2<i32>(in.position.xy), 0).r;
     let world_pos = reconstruct_world_position(in.uv, depth, camera.inv_view_proj);
     let view_dir = normalize(camera.camera_position - world_pos);
-    let n_dot_v = max(dot(normal, view_dir), EPSILON);
 
-    // Compute view-space depth for cascade selection
-    let view_pos = camera.view * vec4<f32>(world_pos, 1.0);
-    let view_depth = -view_pos.z;
-
-    let f0 = mix(vec3<f32>(0.04), albedo, metallic);
-
-    var lo = vec3<f32>(0.0);
-
-    for (var i = 0u; i < light_buffer.count; i = i + 1u) {
-        let light = light_buffer.lights[i];
-        let light_type = light.direction_type.w;
-        let light_color = light.color_intensity.xyz * light.color_intensity.w;
-
-        var light_dir: vec3<f32>;
-        var attenuation: f32 = 1.0;
-
-        if light_type < 0.5 {
-            light_dir = normalize(-light.direction_type.xyz);
-
-            #ifdef HAS_SHADOWS
-            if light.spot_angles.z >= 0.0 {
-                attenuation = attenuation * sample_shadow(world_pos, view_depth, normal);
-            }
-            #endif
-        } else {
-            let to_light = light.position_range.xyz - world_pos;
-            let dist = length(to_light);
-            light_dir = to_light / max(dist, EPSILON);
-            attenuation = distance_attenuation(dist, light.position_range.w);
-
-            if light_type > 1.5 {
-                let cos_angle = dot(-light_dir, normalize(light.direction_type.xyz));
-                attenuation = attenuation * spot_attenuation(
-                    cos_angle,
-                    light.spot_angles.x,
-                    light.spot_angles.y,
-                );
-            }
-
-            #ifdef HAS_SHADOWS
-            if light_type > 1.5 {
-                attenuation = attenuation * sample_spot_shadow(world_pos, normal, light);
-            } else {
-                attenuation = attenuation * sample_point_shadow(world_pos, normal, light);
-            }
-            #endif
-        }
-
-        let n_dot_l = max(dot(normal, light_dir), 0.0);
-        if n_dot_l <= 0.0 { continue; }
-
-        let half_vec = normalize(view_dir + light_dir);
-        let n_dot_h = max(dot(normal, half_vec), 0.0);
-        let h_dot_v = max(dot(half_vec, view_dir), 0.0);
-
-        let d = distribution_ggx(n_dot_h, roughness);
-        let f = fresnel_schlick(h_dot_v, f0);
-        let g = geometry_smith(n_dot_v, n_dot_l, roughness);
-
-        let numerator = d * f * g;
-        let denominator = 4.0 * n_dot_v * n_dot_l;
-        let specular = numerator / max(denominator, EPSILON);
-
-        let ks = f;
-        let kd = (vec3<f32>(1.0) - ks) * (1.0 - metallic);
-        let diffuse = kd * albedo / PI;
-
-        lo = lo + (diffuse + specular) * light_color * attenuation * n_dot_l;
-    }
-
-    // Emissive was sampled with the other surface properties above.
-    var ambient = vec3<f32>(0.03) * albedo * occlusion;
-
-#ifdef HAS_IBL
-    // Image-based lighting via split-sum approximation:
-    //
-    //   L_specular ~= prefilter(R, roughness) * (F0 * scale + bias)
-    //
-    // where (scale, bias) come from the precomputed BRDF LUT keyed by
-    // (NdotV, roughness). Replaces the flat 0.03 ambient when an IBL
-    // environment is bound; the constant ambient is kept as a fallback
-    // for entities lit without IBL (e.g. forward materials elsewhere in
-    // the engine that don't share this code path).
-    let reflect_dir = reflect(-view_dir, normal);
-    let prefilter_lod = roughness * ibl_params.mip_max;
-    let prefilter_color = textureSampleLevel(
-        ibl_prefilter,
-        ibl_prefilter_sampler,
-        reflect_dir,
-        prefilter_lod,
-    ).rgb;
-    let brdf_lut_uv = vec2<f32>(n_dot_v, roughness);
-    let brdf = textureSampleLevel(
-        ibl_brdf_lut,
-        ibl_brdf_lut_sampler,
-        brdf_lut_uv,
-        0.0,
-    ).rg;
-    let ibl_specular = prefilter_color * (f0 * brdf.x + vec3<f32>(brdf.y));
-
-    // Diffuse IBL: sample the cosine-convolved irradiance cube in the
-    // surface normal direction. The cube already stores E/PI, so the
-    // Lambertian outgoing radiance is just irradiance * albedo with the
-    // energy-conserving (1 - F) factor.
-    let diffuse_irradiance = textureSample(
-        ibl_irradiance,
-        ibl_irradiance_sampler,
-        normal,
-    ).rgb;
-    let f_ibl = fresnel_schlick(n_dot_v, f0);
-    let kd_ibl = (vec3<f32>(1.0) - f_ibl) * (1.0 - metallic);
-    let ibl_diffuse = kd_ibl * diffuse_irradiance * albedo;
-
-    ambient = (ibl_diffuse + ibl_specular) * occlusion * ibl_params.intensity;
-#endif
-
+    var ambient = shade_indirect(surface, view_dir);
 #ifdef HAS_SSAO
     let ao = textureSample(ao_texture, ao_sampler, in.uv).r;
     ambient = ambient * ao;
@@ -246,7 +124,8 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     // `hdr` holds cd/m² × pre_exposure: direct and probe light take the
     // camera's exposure here, while the G-buffer already holds emissive in
     // nits × pre_exposure.
-    var color = (ambient + lo) * camera.pre_exposure + emissive;
+    let direct = shade_direct(surface, world_pos, view_dir);
+    var color = (ambient + direct) * camera.pre_exposure + surface.emissive;
 
 #ifdef HAS_VOLUMETRICS
     let vol = textureSample(volumetric_texture, volumetric_sampler, in.uv);

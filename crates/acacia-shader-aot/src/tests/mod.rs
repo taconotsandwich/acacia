@@ -1,5 +1,8 @@
 use super::*;
 
+mod light_layout;
+mod pbr_shading;
+
 /// The keystone test: the real engine registries compose and fully
 /// naga-validate, and the report's bookkeeping is consistent.
 #[test]

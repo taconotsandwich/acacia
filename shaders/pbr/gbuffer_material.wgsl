@@ -1,4 +1,4 @@
-#import "surface.wgsl"
+#import "shading/surface.wgsl"
 
 const PBR_TEXTURE_BASE_COLOR: u32 = 1u;
 const PBR_TEXTURE_NORMAL: u32 = 2u;
@@ -63,7 +63,6 @@ struct PbrMaterialUniforms {
     ior:                  f32,
     _lobe_pad:            f32,
 };
-
 
 @group(3) @binding(0) var<uniform> material: PbrMaterialUniforms;
 @group(3) @binding(1) var albedo_texture: texture_2d<f32>;

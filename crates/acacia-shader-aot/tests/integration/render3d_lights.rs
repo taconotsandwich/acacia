@@ -1,19 +1,32 @@
 //! The lights of a 3D scene reach the GPU light buffer the same way whatever
 //! the frame's shadow setup is.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_ecs::GlobalTransform3D;
-use acacia_gpu::{BufferStore, GpuDevice, TextureStore};
-use acacia_light3d::{
-    luminous_intensity, DirectionalLight3D, PointLight3D, ShadowConfig, SpotLight3D,
+use acacia_gpu::api::{
+    Color, ColorTargetState, CommandEncoderDescriptor, Extent3d, FragmentState, LoadOp, Operations,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPassColorAttachment,
+    RenderPassDescriptor, RenderPipelineDescriptor, ShaderModuleDescriptor, StoreOp,
+    TextureDescriptor, TextureDimension, TextureUsages, VertexState,
 };
-use acacia_material::{ForwardPlusLightingFeature, GpuLight3D, LightBuffer3D};
+use acacia_gpu::{
+    BindGroupStore, BufferStore, ColorWrites, GpuDevice, MultisampleState, PrimitiveState,
+    TextureFormat, TextureStore,
+};
+use acacia_light3d::{
+    luminous_intensity, AtmosphereLight, DirectionalLight3D, PointLight3D, ShadowConfig,
+    SpotLight3D,
+};
+use acacia_material::{CameraUniformBuffer, ForwardPlusLightingFeature, GpuLight3D, LightBuffer3D};
 use acacia_render::{FrameTargetDescriptor, RenderPipeline, ScreenSize};
 use acacia_render3d::Camera3D;
-use acacia_shader::ShaderVariantCache;
-use acacia_shader_aot::build_shader_library;
+use acacia_shader::{ShaderVariantCache, VariantKey};
+use acacia_shader_aot::{
+    build_player_shader_library, build_shader_library, ProjectShaderSource, LIGHTING_SHADER_IMPORT,
+};
 use glam::{Quat, Vec3};
 
 use super::render2d_frame::{shader_backend, SIZE};
@@ -182,8 +195,39 @@ const POINT_POWER: f32 = 800.0;
 /// The six faces a shadowed point light renders.
 const POINT_SHADOW_FACES: f32 = 6.0;
 
+/// Emitter radius of the scene's point light, in metres.
+const POINT_RADIUS: f32 = 0.6;
+
+/// A project shader reading the uploaded lights through the public lighting
+/// ABI. It writes the ABI revision to red in fifths, the point light's source
+/// radius to green, its shadow flags to blue in fifths and the directional
+/// light's atmosphere role to alpha in fifths.
+const LIGHTING_ABI_PROBE: &str = "
+@vertex
+fn vs_main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
+    let x = f32(i32(index & 1u) * 4 - 1);
+    let y = f32(i32(index & 2u) * 2 - 1);
+    return vec4<f32>(x, y, 0.0, 1.0);
+}
+
+@fragment
+fn fs_main() -> @location(0) vec4<f32> {
+    var probe = vec4<f32>(f32(ACACIA_LIGHTING_ABI_REVISION) * 0.2, 0.0, 0.0, 0.0);
+    for (var i = 0u; i < acacia_light_buffer.count; i = i + 1u) {
+        let light = acacia_light_buffer.lights[i];
+        if (light.direction_type.w == 0.0) {
+            probe.a = f32(light.params.z) * 0.2;
+        } else if (light.direction_type.w == 1.0) {
+            probe.g = light.shape.w;
+            probe.b = f32(light.params.x) * 0.2;
+        }
+    }
+    return probe;
+}
+";
+
 /// A 3D app drawing into a 64x64 game view, with one camera, one directional
-/// light and one point light.
+/// light, the primary atmosphere light, and one point light.
 fn lit_app(gpu: &GpuDevice, casts_shadows: bool) -> App {
     let registries = [
         (
@@ -239,6 +283,7 @@ fn lit_app(gpu: &GpuDevice, casts_shadows: bool) -> App {
     app.world.add_component(
         sun,
         DirectionalLight3D {
+            atmosphere_light: AtmosphereLight::Primary,
             color: Vec3::ONE,
             intensity: 3.0,
             casts_shadows,
@@ -261,6 +306,7 @@ fn lit_app(gpu: &GpuDevice, casts_shadows: bool) -> App {
             intensity: POINT_POWER,
             range: 10.0,
             casts_shadows,
+            source_radius: POINT_RADIUS,
             ..Default::default()
         },
     );
@@ -412,4 +458,129 @@ fn lights_can_disable_shadows_without_disabling_their_illumination() {
             "disabled shadows reserve no slots"
         );
     }
+}
+
+/// Draw [`LIGHTING_ABI_PROBE`], built the way a project build bakes a project
+/// shader, over the lights the app's last frame uploaded, and return the
+/// colour it writes.
+fn lighting_abi_probe(app: &App, gpu: &GpuDevice) -> [u8; 4] {
+    let source = ProjectShaderSource {
+        library_key: "project://lighting_abi_probe".to_string(),
+        virtual_path: "assets/shaders/lighting_abi_probe.wgsl".to_string(),
+        source: format!("#import \"{LIGHTING_SHADER_IMPORT}\"\n{LIGHTING_ABI_PROBE}"),
+    };
+    let (library, _) = build_player_shader_library(
+        &[],
+        std::slice::from_ref(&source),
+        &[],
+        &[shader_backend(gpu)],
+        None,
+        &|| false,
+    )
+    .unwrap_or_else(|error| panic!("{error}"));
+    let shader = gpu
+        .create_shader_module(&ShaderModuleDescriptor {
+            label: Some("lighting_abi_probe"),
+            package: library
+                .package(&VariantKey::new(
+                    source.library_key.as_str(),
+                    BTreeSet::new(),
+                ))
+                .unwrap(),
+        })
+        .unwrap();
+    let groups = app.world.resource::<BindGroupStore>();
+    let camera = app.world.resource::<CameraUniformBuffer>();
+    let lights = app.world.resource::<LightBuffer3D>();
+    let layout = gpu
+        .create_pipeline_layout(&PipelineLayoutDescriptor {
+            label: Some("lighting_abi_probe"),
+            bind_group_layouts: &[
+                Some(groups.get_layout(camera.layout).unwrap()),
+                Some(groups.get_layout(lights.bind_group_layout).unwrap()),
+            ],
+            immediate_size: 0,
+        })
+        .unwrap();
+    let pipeline = gpu
+        .create_render_pipeline(&RenderPipelineDescriptor {
+            label: Some("lighting_abi_probe"),
+            layout: Some(&layout),
+            vertex: VertexState {
+                module: &shader,
+                entry_point: Some("vs_main"),
+                buffers: &[],
+                compilation_options: PipelineCompilationOptions::default(),
+            },
+            fragment: Some(FragmentState {
+                module: &shader,
+                entry_point: Some("fs_main"),
+                targets: &[Some(ColorTargetState {
+                    format: TextureFormat::Rgba8Unorm,
+                    blend: None,
+                    write_mask: ColorWrites::ALL,
+                })],
+                compilation_options: PipelineCompilationOptions::default(),
+            }),
+            primitive: PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        })
+        .unwrap();
+    let texture = gpu
+        .create_texture(&TextureDescriptor {
+            label: Some("lighting_abi_probe"),
+            size: Extent3d {
+                width: SIZE,
+                height: SIZE,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: TextureDimension::D2,
+            format: TextureFormat::Rgba8Unorm,
+            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+            view_formats: &[],
+        })
+        .unwrap();
+    let view = texture.create_view(&Default::default());
+    let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
+        label: Some("lighting_abi_probe"),
+    });
+    {
+        let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
+            color_attachments: &[Some(RenderPassColorAttachment {
+                view: &view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: Operations {
+                    load: LoadOp::Clear(Color::BLACK),
+                    store: StoreOp::Store,
+                },
+            })],
+            ..Default::default()
+        });
+        pass.set_pipeline(&pipeline);
+        pass.set_bind_group(0, groups.get_group(camera.bind_group).unwrap(), &[]);
+        pass.set_bind_group(1, groups.get_group(lights.bind_group).unwrap(), &[]);
+        pass.draw(0..3, 0..1);
+    }
+    gpu.submit(encoder.finish()).unwrap();
+    let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(gpu, &texture, SIZE, SIZE));
+    pixels[..4].try_into().unwrap()
+}
+
+#[test]
+fn project_shaders_read_the_uploaded_lights_through_lighting_abi_revision_two() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut app = lit_app(&gpu, true);
+    app.run_frame(FrameExecution::UpdateAndRender);
+
+    // Revision 2 in fifths, the point light's 0.6 m radius, its casts-shadows
+    // flag in fifths and the sun's primary atmosphere role in fifths.
+    assert_eq!(lighting_abi_probe(&app, &gpu), [102, 153, 51, 51]);
 }

@@ -9,6 +9,24 @@ fn all_lobe_textures_render_like_the_unpacked_scalar_reference() {
 }
 
 #[test]
+fn blended_glass_reflects_the_ambient_transmissive_glass_does() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut fixture = render3d::Fixture::new(&gpu);
+    render3d::shading::blended_glass_reflects_the_ambient_transmissive_glass_does(&mut fixture);
+}
+
+#[test]
+fn deferred_and_forward_pbr_light_a_surface_alike() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut fixture = render3d::Fixture::new(&gpu);
+    render3d::shading::deferred_and_forward_pbr_light_a_surface_alike(&mut fixture);
+}
+
+#[test]
 fn wgpu_device_renders_geometry() {
     let Some(gpu) = render3d::portable_gpu() else {
         return;
