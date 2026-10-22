@@ -120,3 +120,13 @@ fn component_payload_requires_the_fields_envelope() {
     let error = try_decode_component_payload(descriptor_id, &flat).unwrap_err();
     assert_eq!(error, "component payload must contain a fields table");
 }
+
+#[test]
+fn a_general_node_is_the_smallest_authored_node() {
+    let id = Uuid::from_u128(7);
+    let authored: NodeData = toml::from_str(&format!(
+        "id = \"{id}\"\nname = \"Root\"\ndimension = \"general\"\n"
+    ))
+    .unwrap();
+    assert_eq!(NodeData::general(id, "Root"), authored);
+}
