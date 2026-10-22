@@ -107,7 +107,7 @@ mod clipboard;
 mod input;
 #[cfg(any(target_os = "ios", test))]
 mod ios_scene;
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", all(target_os = "linux", feature = "x11"), test))]
 mod key_labels;
 mod menu;
 #[cfg(target_arch = "wasm32")]
@@ -296,6 +296,10 @@ struct AcaciaApp {
     /// page's update-only frames are timed from it.
     #[cfg(target_arch = "wasm32")]
     web_last_frame_start: Option<f64>,
+    /// The display server's key labels, read again when a window gains
+    /// focus.
+    #[cfg(all(target_os = "linux", feature = "x11"))]
+    key_labels: Option<key_labels::linux::LinuxKeyLabels>,
 }
 
 #[cfg(feature = "accessibility")]

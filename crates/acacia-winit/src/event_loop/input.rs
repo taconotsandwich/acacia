@@ -240,7 +240,7 @@ impl WinitInputQueue {
         self.text_events.push(event);
     }
 
-    #[cfg(any(test, target_os = "macos"))]
+    #[cfg(any(test, target_os = "macos", all(target_os = "linux", feature = "x11")))]
     pub(super) fn install_key_labels(&mut self, labels: KeyLabels) {
         self.key_labels = Some(labels);
     }

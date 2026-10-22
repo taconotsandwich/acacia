@@ -3192,6 +3192,8 @@ dependencies = [
  "wasm-bindgen",
  "web-sys",
  "winit",
+ "x11-dl",
+ "xkbcommon-dl",
 ]
 
 [[package]]
