@@ -74,6 +74,10 @@ copyleft:
 bench *args:
     @cargo run --quiet -p acacia-dev -- bench "$@"
 
+# Measure the editor UI's frame cost under scripted input, drawn offscreen; `--project <dir>` measures another project.
+perf *args:
+    cargo run --release --locked -p acacia-editor-ui --example editor-perf -- "$@"
+
 # Time the editor's orbit-to-Profiler session headless, window by window; `project` opens one read-only, `report` gets JSON lines.
 ui-spikes project="" report="":
     cargo run --quiet -p acacia-dev -- fixture import-worker

@@ -27,6 +27,9 @@ impl Work {
             Work::Shape(_) => "ui.shape",
             Work::Structure(_) => "ui.structure",
             Work::Children(_) => "ui.children",
+            Work::InlineKey(_) => "ui.inline_key",
+            Work::Placement(_) => "ui.placement",
+            Work::StructuralProbe(_) => "ui.structural_probe",
         }
     }
 }
