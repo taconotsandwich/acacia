@@ -480,7 +480,8 @@ pub struct CurrentRenderCameraOutput {
     pub clear_mode: CameraClearMode,
     pub clears_color: bool,
     pub clears_depth: bool,
-    pub draws_skybox: bool,
+    pub draws_sky: bool,
+    pub environment_effects: crate::camera::EnvironmentEffects,
     /// The exposure scene-referred light was multiplied by before it was
     /// written to `hdr`. Cameras without photometric exposure use `1.0`.
     pub pre_exposure: f32,

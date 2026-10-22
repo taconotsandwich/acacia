@@ -201,13 +201,3 @@ pub fn render2d_view(world: &World) -> Option<Render2DView> {
         view_projection: view.view_projection,
     })
 }
-
-/// The scale that carries the 2D layer's display colours into the
-/// scene-referred light of the output being rendered, where its tone map's
-/// exposure returns them.
-pub(crate) fn output_color_scale(world: &World) -> f32 {
-    let exposure_multiplier = world
-        .get_resource::<CurrentRenderCameraOutput>()
-        .map_or(1.0, |output| output.exposure_multiplier);
-    scene_referred_scale(exposure_multiplier)
-}

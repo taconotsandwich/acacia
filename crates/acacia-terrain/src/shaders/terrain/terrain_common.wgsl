@@ -112,13 +112,15 @@ struct TerrainFrameUniform {
     // the central-difference gradient. Spec §5 "Normal Computation"
     // / §11 `TERRAIN_PRECOMPUTED_NORMALS`.
     use_precomputed_normals: u32,
+    // The exposure the drawing camera multiplies scene light by before
+    // it reaches `hdr`. Only the forward pass reads it; deferred
+    // terrain is exposed by the lighting pass.
+    pre_exposure: f32,
     // Padding to round the struct to 80 bytes (multiple of 16) for
-    // std140 / WGSL uniform-buffer alignment. The flag above pushed
-    // the struct past the previous 64-byte boundary; the next std140
-    // cell is 80. Mirrors `_frame_pad_2: [u32; 3]` in Rust.
+    // std140 / WGSL uniform-buffer alignment. Mirrors
+    // `_frame_pad_2: [u32; 2]` in Rust.
     _frame_pad_2_a: u32,
     _frame_pad_2_b: u32,
-    _frame_pad_2_c: u32,
 };
 
 // Sentinel value in the slot map for "no tile loaded here". The

@@ -232,6 +232,7 @@ internal unsafe struct FfiCamera3D
     public CameraClearMode ClearMode;
     public CameraRenderType RenderType;
     public ExposureMode ExposureMode;
+    public byte EnvironmentEffects;
     public byte HasExposureMode;
     public ExposureMetering ExposureMetering;
     public fixed byte RendererId[16];

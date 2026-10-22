@@ -1,5 +1,6 @@
 use super::*;
 use acacia_light3d::PointLight3D;
+use acacia_material::PbrMaterial;
 
 fn point_lit_box(gpu: &GpuDevice, path: i64, samples: u32) -> [u8; 4] {
     let material = PbrMaterial {

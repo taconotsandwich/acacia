@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use acacia_core::Entity;
 use acacia_ecs::{GlobalTransform3D, Resource, World};
-use acacia_gpu::{GpuDevice, GpuError};
+use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer};
 use acacia_render::{FrameTarget, RenderTargetSettings, FRAME_TARGET_GRAPH_OUTPUT};
 use acacia_render3d::{main_camera3d, Camera3D};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, VariantKey};
@@ -238,7 +238,6 @@ impl LineGpuResources {
         draw_lists: &LineDrawLists,
         camera: &Camera3D,
         transform: &GlobalTransform3D,
-        frame_interval: Option<f32>,
     ) -> Result<(), GpuError> {
         self.upload(
             gpu,
@@ -363,9 +362,6 @@ pub fn prepare_line_gpu_resources(world: &mut World) {
         world.resource_mut::<LineGpuResources>().clear_draws();
         return;
     };
-    let frame_interval =
-        shutter_frame_interval(world.get_resource::<acacia_app::Time>().as_deref());
-    let exposure_multiplier = camera.exposure_multiplier(frame_interval);
     let upload = world
         .get_resource::<LineDrawLists>()
         .map(|draw_lists| build_gpu_upload(&draw_lists))

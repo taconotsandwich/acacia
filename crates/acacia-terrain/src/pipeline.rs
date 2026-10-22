@@ -121,12 +121,16 @@ pub struct TerrainFrameUniform {
     /// difference. Spec §5 "Normal Computation" / §11
     /// (`TERRAIN_PRECOMPUTED_NORMALS`).
     pub use_precomputed_normals: u32,
+    /// The exposure the drawing camera multiplies scene light by
+    /// before it reaches `hdr`
+    /// (`acacia_render::camera::CurrentRenderCameraOutput::pre_exposure`).
+    /// Only the forward pass reads it; deferred terrain is exposed by
+    /// the lighting pass that resolves the G-buffer.
+    pub pre_exposure: f32,
     /// Explicit padding to round the struct up to 80 bytes
     /// (multiple of 16) for std140 / WGSL uniform-buffer alignment
-    /// compliance. The new `use_precomputed_normals` flag pushed
-    /// the struct past the previous 64-byte boundary; the next
-    /// std140 cell is 80.
-    pub _frame_pad_2: [u32; 3],
+    /// compliance.
+    pub _frame_pad_2: [u32; 2],
 }
 
 /// Mirrors `RingPushConstants` in `terrain_common.wgsl`. One per draw

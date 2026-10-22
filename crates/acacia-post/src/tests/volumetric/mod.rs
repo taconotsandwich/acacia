@@ -241,7 +241,7 @@ fn cameras_without_fog_do_not_build_volumetric_passes() {
             clears_depth: true,
             draws_sky: true,
             environment_effects: mask,
-            exposure_multiplier: 1.0,
+            pre_exposure: 1.0,
             capture: false,
         });
         let mut graph = RenderGraph::new(32, 32);

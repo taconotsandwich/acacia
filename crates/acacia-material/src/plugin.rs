@@ -227,6 +227,27 @@ impl Plugin for UnlitPlugin {
         app.schedule
             .add_exclusive_system(Phase::Render, render3d_pipeline_system);
 
+        app.schedule.add_system_to_set(
+            Phase::PreRender,
+            "PrepareStaticInstanceLayout",
+            prepare_static_instance_layout,
+        );
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "RetargetMaterialPipelines",
+            "PrepareStaticInstanceLayout",
+        );
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "PrepareStaticInstanceLayout",
+            "UploadStaticInstances",
+        );
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "UploadStaticInstances",
+            "CollectDrawLists",
+        );
+
         // Once the frame is submitted, read back the luminance the meter
         // measured and adapt each Automatic camera towards it.
         app.schedule.add_frame_end_system(read_back_view_luminance);

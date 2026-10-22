@@ -237,24 +237,22 @@ impl RenderPipelineFrame<'_> {
         configure_graph_extents(self.graph, viewport, &settings);
         self.graph
             .set_sample_count(self.target_settings.sample_count());
-        let color_clear =
-            if output.capture || viewport_covers_target(viewport, output_width, output_height) {
-                output.color_clear
-            } else {
-                None
-            };
+        // The camera clears its own view, but a viewport that leaves part of
+        // the target to other cameras keeps the target's pixels. A capture
+        // renders all of its target.
+        self.graph.set_imported_color_load(
+            !output.capture && !viewport_covers_target(viewport, output_width, output_height),
+        );
         // The solid clear colour is display-referred: `hdr` takes it as
         // authored, whatever the camera's exposure.
-        if let Some(color) = color_clear {
+        if let Some(color) = output.color_clear {
             self.graph.set_clear_color(color);
         } else {
             self.graph.set_color_load();
         }
         // Local attachments belong to this camera even when its final output
         // loads neighboring viewports. Do not load another camera's pooled HDR.
-        self.graph.owned_color_clear = output
-            .color_clear
-            .map(|color| scene_referred_clear(color, output.exposure_multiplier));
+        self.graph.owned_color_clear = output.color_clear;
         self.graph.set_depth_clear(output.clear_depth);
         self.graph
             .import_texture(self.frame_target.output_resource(), output_texture);
@@ -263,7 +261,8 @@ impl RenderPipelineFrame<'_> {
             clear_mode: output.clear_mode,
             clears_color: output.color_clear.is_some(),
             clears_depth: output.clear_depth,
-            draws_skybox: output.draws_skybox,
+            draws_sky: output.draws_sky,
+            environment_effects: output.environment_effects,
             pre_exposure: output.pre_exposure,
             capture: output.capture,
         });

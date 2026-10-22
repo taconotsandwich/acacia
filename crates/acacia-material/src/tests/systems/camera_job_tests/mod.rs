@@ -296,3 +296,24 @@ fn camera_jobs_expose_at_the_adapted_ev100() {
     assert_eq!(camera_render_jobs(&world)[0].settings.pre_exposure, adapted);
     assert_eq!(active_camera_settings(&world).pre_exposure, adapted);
 }
+
+#[test]
+fn camera_outputs_keep_their_own_environment_masks() {
+    use acacia_render::EnvironmentEffects;
+    let mut world = setup();
+    let entity = world.spawn();
+    for bits in 0..=EnvironmentEffects::ALL.bits() {
+        let camera = Camera3D {
+            environment_effects: EnvironmentEffects::from_bits(bits).unwrap(),
+            ..make_camera()
+        };
+        let settings = camera_settings(&world, entity, &camera);
+        let output = settings.render_output(None, false, None);
+        assert_eq!(output.environment_effects, camera.environment_effects);
+        assert_eq!(output.draws_sky, bits & EnvironmentEffects::SKY.bits() != 0);
+        let overlay =
+            overlay_camera_settings(&world, entity, &camera).render_output(None, false, None);
+        assert_eq!(overlay.environment_effects, camera.environment_effects);
+        assert!(!overlay.draws_sky);
+    }
+}

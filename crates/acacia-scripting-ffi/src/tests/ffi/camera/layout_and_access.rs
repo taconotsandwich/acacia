@@ -37,9 +37,10 @@
         assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_mode), 133);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, render_type), 134);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, exposure_mode), 135);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, has_exposure_mode), 136);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, exposure_metering), 137);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, renderer_id), 138);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, environment_effects), 136);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, has_exposure_mode), 137);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, exposure_metering), 138);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, renderer_id), 139);
     }
 
     #[test]

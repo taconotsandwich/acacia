@@ -134,7 +134,11 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
         "AcaciaTonemapFeature" => Some(feature_schema(
             type_header,
             "AcaciaTonemapFeature",
-            vec![field("contrast", FieldType::F32)],
+            vec![defaulted(
+                "contrast",
+                FieldType::F32,
+                toml::Value::Float(1.0),
+            )],
         )),
         "AcaciaIndirectDrawFeature" => Some(feature_schema(
             type_header,

@@ -148,25 +148,26 @@ fn sprite_view_buffer_is_stale(world: &World) -> bool {
 /// first).
 pub fn prepare_sprite_view_uniform_system(world: &mut World) {
     let camera = active_render_camera2d(world);
-    prepare_sprite_view_uniform(world, camera.as_ref(), 1.0);
+    prepare_sprite_view_uniform(world, camera.as_ref());
 }
 
-/// Write `camera`'s view-projection and the `color_scale` into the light of
-/// the output it draws in into `SpriteViewBuffer`, so the draws that follow
-/// render from it.
-pub(crate) fn prepare_sprite_view_uniform(
-    world: &mut World,
-    camera: Option<&RenderCamera2D>,
-    color_scale: f32,
-) {
+/// Write `camera`'s view-projection into `SpriteViewBuffer`, so the draws that
+/// follow render from it.
+pub(crate) fn prepare_sprite_view_uniform(world: &mut World, camera: Option<&RenderCamera2D>) {
     let Some(created_buffer) = ensure_sprite_view_buffer(world) else {
         return;
     };
 
+    let ppu = world
+        .get_resource::<PixelsPerUnit>()
+        .map(|ppu| *ppu)
+        .unwrap_or_default();
+
     // Phase 2: build the camera's shared view data.
-    let Some((current_view, uniform)) =
-        camera.map(|camera| camera2d_view_data(world, camera, color_scale))
-    else {
+    let Some((current_view, uniform)) = camera.map(|camera| {
+        let size = camera2d_target_size(world, &camera.camera);
+        sprite_view_data(camera, &size, &ppu)
+    }) else {
         // No camera. On the very first frame, `SpriteViewBuffer.buffer` has
         // never received an initial upload and reads as all-zeros. Later frames
         // keep whatever VP the last camera frame produced. The render feature

@@ -13,7 +13,7 @@ use acacia_shader::validate_variant_set;
 use acacia_tilemap::{TILEMAP_SHADER_SRC, TILEMAP_SHADER_VARIANTS};
 
 /// The registry must cover exactly the module `pipeline.rs` feeds to wgpu,
-/// for display and scene-referred targets and lit passes, and each entry's
+/// for display targets and lit passes, and each entry's
 /// source must be the fed constant, not a stale copy.
 #[test]
 fn registry_covers_the_tilemap_shader() {
@@ -25,7 +25,6 @@ fn registry_covers_the_tilemap_shader() {
         entries,
         [
             ("tilemap", TILEMAP_SHADER_SRC),
-            ("tilemap_scene_referred", TILEMAP_SHADER_SRC),
             ("tilemap_lit", TILEMAP_SHADER_SRC),
         ]
     );

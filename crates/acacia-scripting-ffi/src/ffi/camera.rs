@@ -62,6 +62,7 @@ pub struct FfiCamera3D {
     /// The camera's own exposure mode, read only while `has_exposure_mode`
     /// is 1.
     pub exposure_mode: FfiExposureMode,
+    pub environment_effects: u8,
     /// 1 when the camera chooses its exposure mode, 0 when it takes the
     /// project's default.
     pub has_exposure_mode: u8,
@@ -305,6 +306,7 @@ fn ffi_camera_from_parts(
         clear_mode: clear_mode_to_ffi(cam.clear_mode),
         render_type: render_type_to_ffi(cam.render_type),
         exposure_mode: exposure_mode_to_ffi(cam.exposure.mode.unwrap_or_default()),
+        environment_effects: cam.environment_effects.bits(),
         has_exposure_mode: u8::from(cam.exposure.mode.is_some()),
         exposure_metering: exposure_metering_to_ffi(cam.exposure.metering),
         renderer_id: *cam.renderer.0.uuid().as_bytes(),
@@ -386,6 +388,11 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
     let projection_type = projection_type_from_ffi(ffi.projection_type)?;
     let clear_mode = clear_mode_from_ffi(ffi.clear_mode)?;
     let render_type = render_type_from_ffi(ffi.render_type)?;
+    let environment_effects =
+        match acacia_render::EnvironmentEffects::from_bits(ffi.environment_effects) {
+            Some(effects) => effects,
+            None => return invalid_camera("invalid environment effects"),
+        };
     let exposure = exposure_from_ffi(&ffi)?;
     let lens = lens_from_ffi(&ffi)?;
     let shutter_time = require_positive(ffi.shutter_time, "camera shutter time")?;

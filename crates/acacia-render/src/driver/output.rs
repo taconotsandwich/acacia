@@ -9,7 +9,8 @@ pub struct RenderOutputDescriptor {
     pub clear_mode: CameraClearMode,
     pub color_clear: Option<acacia_gpu::api::Color>,
     pub clear_depth: bool,
-    pub draws_skybox: bool,
+    pub draws_sky: bool,
+    pub environment_effects: crate::camera::EnvironmentEffects,
     /// The exposure the camera multiplies scene-referred light by before it
     /// is written to `hdr`. Cameras without photometric exposure use `1.0`.
     pub pre_exposure: f32,
@@ -38,7 +39,8 @@ impl Default for RenderOutputDescriptor {
             clear_mode: CameraClearMode::SolidColor,
             color_clear: Some(acacia_gpu::api::Color::BLACK),
             clear_depth: true,
-            draws_skybox: false,
+            draws_sky: false,
+            environment_effects: crate::camera::EnvironmentEffects::ALL,
             pre_exposure: 1.0,
             target_texture: None,
             view: None,

@@ -26,8 +26,8 @@ const GREY_COLOR: [f32; 4] = [
     1.0,
 ];
 
-/// The exposure of an output that is not a `Camera2D`'s, such as an editor
-/// camera's.
+/// The pre-exposure of an output that is not a `Camera2D`'s, such as an
+/// editor camera's.
 const EXPOSURE: f32 = 4.0;
 
 /// A 2D-only app with post effects and nothing to draw: the 2D layer writes
@@ -143,14 +143,14 @@ fn a_2d_post_chain_tone_maps_the_linear_light_of_its_sprites() {
     assert_pixels(&pixels, &[(32, 32, grey(GREY as f32 / 255.0))]);
 }
 
-/// Renders the frame once through an output of [`EXPOSURE`] that draws the
-/// active `Camera2D`'s layer.
+/// Renders the frame once through an output pre-exposed by [`EXPOSURE`] that
+/// draws the active `Camera2D`'s layer.
 fn render_at_exposure(world: &mut World) {
     drive_render_pipeline(world, |world, frame| {
         frame.render_output(
             world,
             RenderOutputDescriptor {
-                exposure_multiplier: EXPOSURE,
+                pre_exposure: EXPOSURE,
                 ..Default::default()
             },
         );

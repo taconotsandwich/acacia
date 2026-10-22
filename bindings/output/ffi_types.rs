@@ -243,6 +243,7 @@ pub struct FfiCamera3D {
     pub clear_mode: FfiCameraClearMode,
     pub render_type: FfiCameraRenderType,
     pub exposure_mode: FfiExposureMode,
+    pub environment_effects: u8,
     pub has_exposure_mode: u8,
     pub exposure_metering: FfiExposureMetering,
     pub renderer_id: [u8; 16],

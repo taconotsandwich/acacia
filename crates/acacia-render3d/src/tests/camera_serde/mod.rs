@@ -6,8 +6,6 @@ use acacia_node::NodeComponent;
 use acacia_render::camera::{CameraClearMode, CameraRenderType, CameraViewport};
 use acacia_render::Renderer3DId;
 
-use crate::{CameraLens, ExposureMode, ExposureSettings};
-
 fn renderer_asset() -> AssetId {
     AssetId::from_stable_name("camera3d-serde-renderer")
 }
@@ -295,28 +293,28 @@ field 37 Renderer
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 31 EnvironmentEffectsSky
+field 38 EnvironmentEffectsSky
   id af5d4c80-55e6-50e2-9b7d-3ac90834e92f
   type Bool
   display Environment Effects Sky
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 32 EnvironmentEffectsFog
+field 39 EnvironmentEffectsFog
   id a006a891-faf5-5a06-8451-4a68b23f08d9
   type Bool
   display Environment Effects Fog
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 33 EnvironmentEffectsClouds
+field 40 EnvironmentEffectsClouds
   id f5230dff-c69c-5553-a296-9a913cedfb3e
   type Bool
   display Environment Effects Clouds
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 34 EnvironmentEffectsWater
+field 41 EnvironmentEffectsWater
   id 7ad2f557-fe41-5180-9f82-60618f449ad6
   type Bool
   display Environment Effects Water
@@ -630,110 +628,6 @@ fn unnamed_renderer_reads_as_the_project_default() {
 }
 
 #[test]
-fn camera_lens_shutter_and_exposure_mode_round_trip() {
-    let mut world = World::new();
-    world.register_component::<Camera3D>("Camera3D");
-    let mut registry = NodeComponentRegistry::new();
-    register_camera_descriptor(&mut registry);
-
-    let entity = world.spawn();
-    let lens = CameraLens {
-        sensor_height: 18.66,
-        aperture: 1.4,
-        focus_distance: 3.5,
-        blade_count: 9,
-        blade_rotation: 15.0,
-    };
-    world.add_component(
-        entity,
-        Camera3D {
-            lens,
-            shutter_time: 1.0 / 125.0,
-            iso: 400.0,
-            exposure: ExposureSettings {
-                mode: ExposureMode::Physical,
-                ev100: 12.0,
-                compensation: -0.5,
-            },
-            ..Camera3D::default()
-        },
-    );
-
-    let descriptor = registry.get_by_name("Camera3D").unwrap();
-    let value = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
-        .unwrap()
-        .expect("Camera3D is present");
-    let table = value.as_table().unwrap();
-    assert_eq!(
-        table
-            .get("ExposureMode")
-            .and_then(acacia_binary::Value::as_str),
-        Some("Physical")
-    );
-    assert_eq!(
-        table
-            .get("LensBladeCount")
-            .and_then(acacia_binary::Value::as_integer),
-        Some(9)
-    );
-
-    let loaded = world.spawn();
-    (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
-    let camera = world.get_component::<Camera3D>(loaded).unwrap();
-    assert_eq!(camera.lens, lens);
-    assert_eq!(camera.shutter_time, 1.0 / 125.0);
-    assert_eq!(camera.iso, 400.0);
-    assert_eq!(camera.exposure.mode, ExposureMode::Physical);
-    assert_eq!(camera.exposure.ev100, 12.0);
-    assert_eq!(camera.exposure.compensation, -0.5);
-}
-
-/// A camera saved before the lens existed loads with the default lens and
-/// shutter and keeps its authored exposure, in Fixed mode.
-#[test]
-fn camera_without_lens_keys_loads_the_default_lens_in_fixed_mode() {
-    let mut world = World::new();
-    world.register_component::<Camera3D>("Camera3D");
-    let mut registry = NodeComponentRegistry::new();
-    register_camera_descriptor(&mut registry);
-    let descriptor = registry.get_by_name("Camera3D").unwrap();
-
-    let mut table = acacia_binary::Table::new();
-    table.insert("ExposureEv100".into(), acacia_binary::Value::Float(8.0));
-    let entity = world.spawn();
-    (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table)).unwrap();
-
-    let camera = world.get_component::<Camera3D>(entity).unwrap();
-    assert_eq!(camera.lens, CameraLens::default());
-    assert_eq!(camera.shutter_time, 1.0 / 50.0);
-    assert_eq!(camera.iso, 100.0);
-    assert_eq!(camera.exposure.mode, ExposureMode::Fixed);
-    assert_eq!(camera.exposure.ev100, 8.0);
-}
-
-#[test]
-fn camera_exposure_mode_rejects_unknown_value() {
-    let mut world = World::new();
-    world.register_component::<Camera3D>("Camera3D");
-    let mut registry = NodeComponentRegistry::new();
-    register_camera_descriptor(&mut registry);
-
-    let entity = world.spawn();
-    let descriptor = registry.get_by_name("Camera3D").unwrap();
-    let mut table = acacia_binary::Table::new();
-    table.insert(
-        "ExposureMode".into(),
-        acacia_binary::Value::String("Manual".into()),
-    );
-
-    let result =
-        (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table));
-
-    assert!(result.is_err());
-    assert!(world.get_component::<Camera3D>(entity).is_none());
-}
-
-#[test]
 fn environment_effects_author_independent_enabled_by_default_toggles() {
     let descriptor = Camera3D::component_descriptor();
     let defaults = Camera3D::default_component_value();
@@ -748,5 +642,6 @@ fn environment_effects_author_independent_enabled_by_default_toggles() {
     }
 }
 
+mod lens;
 #[cfg(feature = "authoring")]
 mod zones;

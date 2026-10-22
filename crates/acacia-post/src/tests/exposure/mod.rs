@@ -60,7 +60,7 @@ fn a_histogram_reads_its_bins_little_endian() {
     let histogram = LuminanceHistogram::from_bytes(&bytes, 0.5).unwrap();
     assert_eq!(histogram.bins[0], 0);
     assert_eq!(histogram.bins[255], 255);
-    assert_eq!(histogram.count(), (0..256u64).sum());
+    assert_eq!(histogram.count(), (0..256u64).sum::<u64>());
     assert_eq!(histogram.pre_exposure, 0.5);
     assert_eq!(LuminanceHistogram::from_bytes(&bytes[4..], 1.0), None);
     assert_eq!(LuminanceHistogram::from_bytes(&bytes[..1023], 1.0), None);

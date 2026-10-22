@@ -10,14 +10,13 @@ use acacia_render::{
 
 use crate::camera2d::{camera2d_target_size, Camera2D, PixelsPerUnit};
 use crate::camera_selection::{
-    camera2d_job, compare_camera2d_candidates, output_color_scale, render2d_view,
-    ExclusiveCamera2D, Render2DView, RenderCamera2D,
+    camera2d_job, compare_camera2d_candidates, render2d_view, ExclusiveCamera2D, Render2DView,
+    RenderCamera2D,
 };
 use crate::frame_prep::{prepare_sprite_frame, PreparedRender2DView, SpritePreparedFrame};
 use crate::render_feature::{PrepareRenderDraws2D, RenderDrawRegistry2D};
 use crate::view_uniform::{
-    prepare_sprite_view_uniform, prepare_world_sprite_view_uniform, rescale_sprite_view_uniform,
-    sprite_view_data,
+    prepare_sprite_view_uniform, prepare_world_sprite_view_uniform, sprite_view_data,
 };
 
 /// Every active `Camera2D` with a transform that an [`ExclusiveCamera2D`]
@@ -86,7 +85,8 @@ pub(crate) fn camera2d_render_output(
             a: a as f64,
         }),
         clear_depth: clear_mode != CameraClearMode::DontClear,
-        draws_skybox: false,
+        draws_sky: false,
+        environment_effects: acacia_render::camera::EnvironmentEffects::NONE,
         pre_exposure: 1.0,
         target_texture: planned.target_texture,
         view: Some(view),
@@ -115,7 +115,7 @@ pub(crate) fn camera2d_planned_output(camera: &RenderCamera2D) -> PlannedOutput 
 /// what `PreRender` prepared for the active camera.
 pub fn prepare_camera2d_job(world: &mut World, camera: &RenderCamera2D) {
     crate::parallax::prepare_parallax(world, camera.transform.position);
-    prepare_sprite_view_uniform(world, Some(camera), output_color_scale(world));
+    prepare_sprite_view_uniform(world, Some(camera));
     prepare_sprite_frame(world, Some(&Render2DView::Camera2D(*camera)));
     let hooks: Vec<PrepareRenderDraws2D> = world
         .get_resource::<RenderDrawRegistry2D>()
@@ -132,9 +132,8 @@ pub fn prepare_camera2d_job(world: &mut World, camera: &RenderCamera2D) {
 }
 
 /// Prepare what the 2D layer draws in the output being rendered, unless it
-/// was last prepared for the same view; then rescale its colours for this
-/// output and count its sprites among the frame total. Registered as a
-/// [`acacia_render::PrepareRenderOutput`].
+/// was last prepared for the same view, and count its sprites among the
+/// frame total. Registered as a [`acacia_render::PrepareRenderOutput`].
 pub(crate) fn prepare_render2d_output(world: &mut World) {
     let Some(view) = render2d_view(world) else {
         return;
@@ -155,6 +154,7 @@ pub(crate) fn prepare_render2d_output(world: &mut World) {
             Render2DView::World3D {
                 view_projection, ..
             } => {
+                crate::parallax::prepare_parallax(world, glam::Vec2::ZERO);
                 prepare_world_sprite_view_uniform(world, view_projection);
                 prepare_sprite_frame(world, Some(&view));
             }

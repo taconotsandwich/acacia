@@ -33,7 +33,8 @@ fn camera_output(pre_exposure: f32) -> CurrentRenderCameraOutput {
         clear_mode: CameraClearMode::SolidColor,
         clears_color: true,
         clears_depth: true,
-        draws_skybox: false,
+        draws_sky: false,
+        environment_effects: crate::camera::EnvironmentEffects::ALL,
         pre_exposure,
         capture: false,
     }
@@ -174,7 +175,7 @@ fn depth_feature_draws_vertex_colours_as_authored_under_any_exposure() {
 }
 
 #[test]
-fn features_ignore_non_3d_views() {
+fn a_2d_view_draws_overlay_primitives_without_the_3d_depth_pass() {
     let mut world = World::new();
     world.insert_resource(world_view(RenderViewSpace::World2D));
     world.insert_resource(RenderTargetSettings::default());

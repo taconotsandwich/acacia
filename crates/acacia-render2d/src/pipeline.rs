@@ -28,69 +28,7 @@ use bytemuck::{Pod, Zeroable};
 use crate::instance;
 use crate::sprite_asset::AlphaMode;
 
-/// Source for [`sprite.wgsl`] — embedded into the binary at compile time.
-#[cfg(feature = "shader-authoring")]
-pub const SPRITE_SHADER_SRC: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/sprite.wgsl"));
-
-/// Source for [`sprite_lit.wgsl`] — the MRT variant emitting color + normal.
-/// Selected at pipeline build time when `LightPlugin2D` is installed.
-///
-/// This remains a separate static module rather than a preprocessor variant of
-/// the base sprite shader, so each module has an independent baked package.
-#[cfg(feature = "shader-authoring")]
-pub const SPRITE_LIT_SHADER_SRC: &str =
-    include_str!(concat!(env!("OUT_DIR"), "/shaders/sprite_lit.wgsl"));
-
-/// Every authored WGSL module this crate registers for AOT compilation, as
-/// statically enumerable shader variant sets. The lit MRT variant is a separate static module
-/// rather than a define of the base sprite shader (see
-/// [`SPRITE_LIT_SHADER_SRC`]), so both register with no includes: one variant
-/// per atlas alpha mode and target encoding.
-///
-/// `tests/integration/shader_parse.rs` validates every entry through
-/// `acacia_shader::validate_variant_set`; AOT staging enumerates this
-/// registry to learn the crate's full shader surface without scanning
-/// source.
-#[cfg(feature = "shader-authoring")]
-pub const SPRITE_SHADER_VARIANTS: &[ShaderVariantSet] = &[SPRITE_VARIANT];
-
-#[cfg(feature = "shader-authoring")]
-pub const SPRITE_LIT_SHADER_VARIANTS: &[ShaderVariantSet] = &[SPRITE_LIT_VARIANT];
-
-#[cfg(feature = "shader-authoring")]
-pub const RENDER2D_SHADER_VARIANTS: &[ShaderVariantSet] = &[SPRITE_VARIANT, SPRITE_LIT_VARIANT];
-
-#[cfg(feature = "shader-authoring")]
-pub const SPRITE_VARIANT: ShaderVariantSet = ShaderVariantSet {
-    name: SPRITE_SHADER,
-    root_path: "sprite.wgsl",
-    root_source: SPRITE_SHADER_SRC,
-    includes: &[],
-    define_sets: DISPLAY_DEFINE_SETS,
-};
-
-const SPRITE_SHADER: &str = "sprite";
-
-#[cfg(feature = "shader-authoring")]
-pub const SPRITE_LIT_VARIANT: ShaderVariantSet = ShaderVariantSet {
-    name: "sprite_lit",
-    root_path: "sprite_lit.wgsl",
-    root_source: SPRITE_LIT_SHADER_SRC,
-    includes: &[],
-    define_sets: DISPLAY_DEFINE_SETS,
-};
-
-/// Every define set [`sprite_defines`] can produce. `PREMULTIPLIED_ALPHA`
-/// scales RGB by the tint alpha for premultiplied atlases, whose blend does
-/// not apply the source alpha to color; `TARGET_NEEDS_SRGB_ENCODE` encodes
-/// the output for non-sRGB display targets.
-#[cfg(feature = "shader-authoring")]
-const DISPLAY_DEFINE_SETS: &[&[&str]] = &[
-    &[],
-    &["TARGET_NEEDS_SRGB_ENCODE"],
-    &["PREMULTIPLIED_ALPHA"],
-    &["PREMULTIPLIED_ALPHA", "TARGET_NEEDS_SRGB_ENCODE"],
-];
+include!("pipeline/shader_variants.rs");
 
 /// One vertex of the shared unit quad. Layout matches the shader's slot-0
 /// vertex input: `@location(0) corner: vec2<f32>, @location(1) uv: vec2<f32>`.

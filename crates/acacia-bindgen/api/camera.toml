@@ -80,6 +80,7 @@ fields = [
     { name = "clear_mode", type = "CameraClearMode" },
     { name = "render_type", type = "CameraRenderType" },
     { name = "exposure_mode", type = "ExposureMode" },
+    { name = "environment_effects", type = "u8" },
     { name = "has_exposure_mode", type = "u8" },
     { name = "exposure_metering", type = "ExposureMetering" },
     { name = "renderer_id", type = "[u8; 16]" },

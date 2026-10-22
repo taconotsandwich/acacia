@@ -36,6 +36,11 @@ pub(crate) fn draw_terrain_passes(
         gpu.limits().min_uniform_buffer_offset_alignment,
     );
     let camera_xz = camera_xz(world);
+    // Light the forward pass writes to `hdr` takes the exposure of the
+    // camera this job draws for, as mesh lighting does.
+    let pre_exposure = world
+        .get_resource::<acacia_render::camera::CurrentRenderCameraOutput>()
+        .map_or(1.0, |output| output.pre_exposure);
     // Shadow passes cull against the cascade's light-space frustum;
     // camera-space passes cull against the active Base camera. A
     // missing frustum disables culling for headless and test paths.
@@ -109,7 +114,13 @@ pub(crate) fn draw_terrain_passes(
         // "everything off, threshold 0.5, sharpness 4.0" so the
         // GBuffer fragment shader keeps the planar XZ sample path
         // unless the resource flips a flag on.
-        let frame = build_frame_uniform(&terrain, &terrain_data, &storage, render_settings);
+        let frame = build_frame_uniform(
+            &terrain,
+            &terrain_data,
+            &storage,
+            render_settings,
+            pre_exposure,
+        );
         let frame_bytes = bytemuck::bytes_of(&frame);
         let frame_buffer =
             match stream_uniform(context, gpu, &resources.frame_uniforms, index, frame_bytes) {

@@ -244,7 +244,6 @@ impl RenderFeature for RenderFeature2D {
         } else {
             render2d_target_space(&self.target)
         };
-        let color_scale = output_color_scale(world);
         let job = current_camera2d_job(world);
 
         // A Camera2D job clears every target it draws into. When its viewport
@@ -258,15 +257,15 @@ impl RenderFeature for RenderFeature2D {
                     // The lighting pass clears its actual output and keeps
                     // the background separate from the lit sprite buffers.
                     graph.set_clear_color(camera2d_clear_color(
-                        background, format, SpriteTargetSpace::Linear, color_scale,
+                        background, format, SpriteTargetSpace::Linear,
                     ));
                 } else if graph.clears_color(&self.target) {
                     graph.set_clear_color(camera2d_clear_color(
-                        background, format, space, color_scale,
+                        background, format, space,
                     ));
                 } else {
                     fill = Some(camera2d_clear_color(
-                        background, format, space, color_scale,
+                        background, format, space,
                     ));
                 }
             }
@@ -281,7 +280,6 @@ impl RenderFeature for RenderFeature2D {
                             background,
                             format,
                             space,
-                            color_scale,
                         ));
                     }
                 }
@@ -298,13 +296,9 @@ impl RenderFeature for RenderFeature2D {
         .then_some(settings.depth_format);
 
         let target: &str = &self.target;
-        // The sprites drawn among a 3D camera's meshes write into its linear
-        // `hdr`, as authored.
-        let (pass_name, space) = match self.layer {
-            Render2DLayer::World3D => ("world_sprites", SpriteTargetSpace::SceneReferred),
-            Render2DLayer::All | Render2DLayer::Camera2D => {
-                ("render2d_forward", SpriteTargetSpace::Display)
-            }
+        let pass_name = match self.layer {
+            Render2DLayer::World3D => "world_sprites",
+            Render2DLayer::All | Render2DLayer::Camera2D => "render2d_forward",
         };
 
         graph.add_pass(pass_name, move |builder| {

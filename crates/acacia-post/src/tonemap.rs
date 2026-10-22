@@ -1,6 +1,7 @@
 //! Fullscreen tone mapping feature.
 
 use acacia_ecs::World;
+use acacia_gpu::{BufferUsages, StreamedBuffer};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings};
 
@@ -117,15 +118,10 @@ impl RenderFeature for TonemapFeature {
                     return;
                 };
 
-                let params = tonemap_params(contrast);
-                let Ok(params_buffer) =
-                    res.gpu
-                        .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
-                            label: Some("tonemap_params"),
-                            contents: &params.encode(),
-                            usage: acacia_gpu::api::BufferUsages::UNIFORM,
-                        })
-                else {
+                let params = tonemap_params(contrast).encode();
+                let Ok(params_buffer) = params_stream.write(res.gpu, &params, |buffer, bytes| {
+                    ctx.write_buffer(buffer, 0, bytes);
+                }) else {
                     tracing::warn!("tonemap: parameter buffer creation failed");
                     return;
                 };

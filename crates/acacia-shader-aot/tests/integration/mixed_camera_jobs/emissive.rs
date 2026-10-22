@@ -3,7 +3,7 @@
 
 use acacia_gpu::GpuDevice;
 use acacia_material::{AlphaMode, PbrMaterial, MATERIAL_FLAG_TRANSMISSION};
-use acacia_render3d::ExposureSettings;
+use acacia_render3d::Camera3D;
 
 use super::{world_space_pixels, Pixel, NO_EXTRA};
 

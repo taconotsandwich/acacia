@@ -16,9 +16,14 @@ use super::{PipelineConfig, RendererContext};
 /// its meshes, so it sorts before the post effects; `acacia::exposure` meters
 /// that `hdr` once every scene pass drew it, before bloom spreads light over
 /// it; `acacia::render2d`, a `Camera2D`'s layer, draws on `ldr` after tonemap.
-/// Plugin-defined ids that are not authorable (`acacia::*_gpu_cull`,
-/// `acacia::terrain_*`) are intentionally absent: the merge never inserts them,
-/// it only preserves the ones the plugins placed.
+/// `acacia::terrain_gbuffer` writes the terrain into the G-buffer the material
+/// pass writes, so it sorts after `acacia::gbuffer` and before every pass that
+/// reads the G-buffer. It is not authorable, so the merge never inserts it; the
+/// rank places it where the terrain plugin inserts it and where a carried-over
+/// pipeline keeps it. The other plugin-defined ids that are not authorable
+/// (`acacia::*_gpu_cull`, the other `acacia::terrain_*`) are intentionally
+/// absent: the merge never inserts them, it only preserves the ones the plugins
+/// placed.
 ///
 /// `acacia::anti_aliasing` sorts *after* every UI pass for the same reason it
 /// does in [`canonical_2d_feature_rank`]: the UI passes read and write `ldr`,
