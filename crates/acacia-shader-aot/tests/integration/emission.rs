@@ -327,8 +327,9 @@ fn lit_forward_reflection_shapes_material_group() {
     );
 }
 
-/// Named spot-check: the acacia-post `depth_copy` compute set writes a
-/// storage texture; the format and access must survive reflection.
+/// Named spot-check: the acacia-post `depth_copy` compute set reads scene
+/// depth as a depth texture and writes a storage texture; the sample type,
+/// format and access must survive reflection.
 #[test]
 fn depth_copy_reflection_carries_storage_texture_format() {
     let report = emit_corpus(&[EmitTarget::SpirV]).unwrap_or_else(|e| panic!("{e}"));
@@ -340,10 +341,11 @@ fn depth_copy_reflection_carries_storage_texture_format() {
     assert_eq!(
         src.ty,
         BindingType::SampledTexture {
-            sample_type: TextureSampleType::Float,
+            sample_type: TextureSampleType::Depth,
             view_dimension: TextureViewDimension::D2,
             multisampled: false,
-        }
+        },
+        "the source is a `texture_depth_2d`, bound with a depth sample type"
     );
 
     let dst = binding_at(depth_copy, 0, 1);
