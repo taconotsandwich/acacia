@@ -458,6 +458,9 @@ acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 # library this crate's build script produces, which is why it lives here.
 acacia-ui-paint = { path = "../acacia-ui-paint" }
 tempfile = { workspace = true }
+# The frame comparison rewrites its project copy's manifest to enable the host's
+# platform package.
+toml = { workspace = true, features = ["parse", "display"] }
 
 # The readback test's source gate is `#![cfg(all(feature = "...rendering",
 # feature = "...video"))]`; declaring the same pair here is what lets Cargo --
@@ -476,6 +479,14 @@ required-features = [
 # wgpu instances crash the Vulkan loader.
 [[test]]
 name = "render_frame"
+test = false
+
+# The project frame comparison builds a whole project with the CLI and needs a
+# GPU adapter, so gpu.project-frames runs it with its fixtures, and a plain
+# `cargo test` leaves it out.
+[[test]]
+name = "project_frames"
+path = "tests/project_frames/main.rs"
 test = false
 
 [[test]]

@@ -290,6 +290,13 @@ const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-pkg benchmark `resolver_cycles` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
+        package: "acacia-play-child",
+        target: "controlled-play-child",
+        target_kind: "example",
+        target_class: "example",
+        rationale: "acacia-play-child example `controlled-play-child` is excluded from libtest correctness evidence because it is the controlled-clock Play child of the project frame comparison; editor.controlled-play-child-fixture builds it and gpu.project-frames drives it through an editor session's Play and compares its frames with the built player's, while Cargo test does not execute this example main.",
+    },
+    ExclusionRow {
         package: "acacia-render3d",
         target: "frame_preparation",
         target_kind: "bench",
