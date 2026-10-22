@@ -5,13 +5,13 @@ use acacia_navigation_core::NavMesh3D;
 use super::super::*;
 
 const INPUT_CONFIG: &str = r#"
-[input]
+
 log_capacity = 8
 
-[input.maps.Gameplay.actions.Jump]
+[maps.Gameplay.actions.Jump]
 type = "Button"
 
-[[input.maps.Gameplay.actions.Jump.bindings]]
+[[maps.Gameplay.actions.Jump.bindings]]
 path = "Keyboard/Space"
 "#;
 
@@ -239,9 +239,9 @@ fn input_frame_owns_configured_resource_and_fixed_clock_readback() {
         .configure_from_toml(INPUT_CONFIG)
         .unwrap();
     let resource = scope.input_frame().unwrap().resource().unwrap();
-    assert!(resource.interner.lookup("Gameplay/Jump").is_some());
+    assert!(resource.action_maps.action_id("Gameplay/Jump").is_some());
     assert_eq!(
-        resource.tick_rate.to_bits(),
+        scope.input_frame().unwrap().delta_seconds().to_bits(),
         f64::from(1.0_f32 / 60.0).to_bits()
     );
     drop(resource);

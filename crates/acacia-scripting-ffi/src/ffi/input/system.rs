@@ -18,8 +18,8 @@ pub extern "C" fn acacia_input_get_frame_number() -> u64 {
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_input_get_frame_timestamp() -> f64 {
-    with_world(|world| world.resource::<InputResource>().time).unwrap_or(0.0)
+pub extern "C" fn acacia_input_get_frame_delta() -> f64 {
+    with_world(|world| world.resource::<InputResource>().frame_delta).unwrap_or(0.0)
 }
 
 fn has_device(device_type: &str) -> FfiBool {

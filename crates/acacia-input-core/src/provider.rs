@@ -3,6 +3,7 @@ use crate::raw::TextInputEvent;
 use crate::types::{ActionValue, ActionValueType, ControlBindingKind, GamepadModel};
 use acacia_ecs::Resource;
 
+#[derive(Clone)]
 pub struct RawInputEvent {
     pub device_id: DeviceId,
     pub control_path: String,
@@ -38,11 +39,29 @@ impl ControlInfo {
     }
 }
 
+/// A platform account that owns devices, such as a console user. Devices that
+/// report the same platform user join the input user holding one of them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PlatformUserId(core::num::NonZeroU64);
+
+impl PlatformUserId {
+    /// Returns `None` for 0, which means "no platform user".
+    pub fn new(value: u64) -> Option<Self> {
+        core::num::NonZeroU64::new(value).map(Self)
+    }
+
+    /// The nonzero value the provider reported.
+    pub fn value(self) -> u64 {
+        self.0.get()
+    }
+}
+
 #[derive(Clone)]
 pub struct DeviceInfo {
     pub id: DeviceId,
     pub device_type: &'static str,
     pub name: String,
+    pub platform_user: Option<PlatformUserId>,
     pub controls: Vec<ControlInfo>,
 }
 
@@ -123,6 +142,7 @@ fn device_info_matches(a: &DeviceInfo, b: &DeviceInfo) -> bool {
     a.id == b.id
         && a.device_type == b.device_type
         && a.name == b.name
+        && a.platform_user == b.platform_user
         && a.controls.len() == b.controls.len()
         && a.controls
             .iter()
@@ -243,6 +263,7 @@ impl MockProvider {
             id: DeviceId(0),
             device_type: "Keyboard",
             name: "Keyboard".to_string(),
+            platform_user: None,
             controls: vec![
                 ControlInfo::new("Space", ControlBindingKind::Button),
                 ControlInfo::new("Enter", ControlBindingKind::Button),
@@ -258,6 +279,7 @@ impl MockProvider {
             id: DeviceId(1),
             device_type: "Mouse",
             name: "Mouse".to_string(),
+            platform_user: None,
             controls: vec![
                 ControlInfo::new("LeftButton", ControlBindingKind::Button),
                 ControlInfo::new("RightButton", ControlBindingKind::Button),

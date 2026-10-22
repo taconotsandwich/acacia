@@ -132,7 +132,7 @@ pub(crate) fn action_value_to_ffi_parts(value: &acacia_input::ActionValue) -> Ff
 pub fn intent_to_ffi_entry(i: &acacia_input::ActionIntent) -> FfiIntentEntry {
     let value = action_value_to_ffi_parts(&i.value);
     FfiIntentEntry {
-        action_id: i.action_id.0 as u64 + 1,
+        action_id: i.action_id.0,
         phase: action_phase_to_ffi(i.phase),
         value_type: value.value_type,
         value_f0: value.values[0],
@@ -149,15 +149,15 @@ pub fn intent_to_ffi_entry(i: &acacia_input::ActionIntent) -> FfiIntentEntry {
         payload_len: value.payload_len,
         timestamp: i.timestamp,
         frame: i.frame,
-        consumed: i.consumed,
     }
 }
 
 pub fn intent_to_ffi_event(i: &acacia_input::ActionIntent) -> FfiActionEvent {
     let value = action_value_to_ffi_parts(&i.value);
     FfiActionEvent {
-        action_id: i.action_id.0 as u64 + 1,
+        action_id: i.action_id.0,
         phase: action_phase_to_ffi(i.phase),
+        is_actuated: 0,
         value_type: value.value_type,
         value_f0: value.values[0],
         value_f1: value.values[1],

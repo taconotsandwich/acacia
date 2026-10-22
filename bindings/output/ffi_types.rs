@@ -383,6 +383,25 @@ impl FfiActionPhase {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiInputBlocking(pub u8);
+
+impl FfiInputBlocking {
+    pub const NONE: Self = Self(0);
+    pub const BOUND_CONTROLS: Self = Self(1);
+    pub const ALL: Self = Self(2);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiGamepadStick(pub u8);
+
+impl FfiGamepadStick {
+    pub const LEFT: Self = Self(0);
+    pub const RIGHT: Self = Self(1);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiGamepadModel(pub u8);
 
 impl FfiGamepadModel {
@@ -397,6 +416,7 @@ impl FfiGamepadModel {
 pub struct FfiActionEvent {
     pub action_id: u64,
     pub phase: FfiActionPhase,
+    pub is_actuated: u8,
     pub value_type: u8,
     pub value_f0: f32,
     pub value_f1: f32,
@@ -412,6 +432,15 @@ pub struct FfiActionEvent {
     pub payload_len: i32,
     pub timestamp: f64,
     pub frame: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiSchemeChange {
+    pub previous_offset: i32,
+    pub previous_len: i32,
+    pub current_offset: i32,
+    pub current_len: i32,
 }
 
 #[repr(C)]
@@ -434,7 +463,6 @@ pub struct FfiIntentEntry {
     pub payload_len: i32,
     pub timestamp: f64,
     pub frame: u64,
-    pub consumed: u64,
 }
 
 #[repr(C)]
@@ -452,6 +480,16 @@ pub struct FfiControlValue {
     pub custom_schema_hash: u64,
     pub custom_actuated: u8,
     pub payload_len: i32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiFixedActionSample {
+    pub action_id: u64,
+    pub button_flags: u8,
+    pub press_count: u32,
+    pub value: FfiControlValue,
+    pub payload_offset: i32,
 }
 
 #[repr(C)]

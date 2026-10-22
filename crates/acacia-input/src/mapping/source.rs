@@ -1,0 +1,99 @@
+use super::candidates::{BindingInput, ControlValues};
+use super::{ActionMapSet, Binding, BindingSource};
+use crate::devices::SourceAssignment;
+use crate::hash::HashMap;
+use crate::processor::apply_chain;
+use crate::types::ActionValue;
+
+#[derive(Clone)]
+pub(crate) struct BindingSample {
+    pub index: usize,
+    source: BindingSource,
+    frame_delta: f64,
+    devices: Vec<SourceAssignment>,
+    values: HashMap<String, ActionValue>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub(crate) struct BindingSourceKey {
+    pub index: usize,
+    pub devices: Vec<SourceAssignment>,
+}
+
+impl BindingSample {
+    pub fn key(&self) -> BindingSourceKey {
+        BindingSourceKey {
+            index: self.index,
+            devices: self.devices.clone(),
+        }
+    }
+}
+
+pub(super) fn capture_source(
+    index: usize,
+    input: &BindingInput,
+    source: &BindingSource,
+    frame_delta: f64,
+) -> BindingSample {
+    BindingSample {
+        index,
+        source: source.clone(),
+        frame_delta,
+        devices: input.devices.clone(),
+        values: input.captured_values(),
+    }
+}
+
+pub(super) struct SourceEvaluation {
+    pub changed: bool,
+    pub value: ActionValue,
+    pub device: Option<crate::DeviceId>,
+}
+
+pub(super) fn evaluate_sources(
+    maps: &ActionMapSet,
+    active_scheme: Option<&str>,
+    bindings: &[Binding],
+    samples: &[BindingSample],
+    controls: &ControlValues<'_>,
+) -> SourceEvaluation {
+    let scheme = active_scheme.unwrap_or("");
+    let mut result = SourceEvaluation {
+        changed: false,
+        value: ActionValue::None,
+        device: None,
+    };
+    for sample in samples {
+        let Some(binding) = bindings
+            .get(sample.index)
+            .filter(|binding| binding.scheme.is_empty() || binding.scheme == scheme)
+        else {
+            result.changed = true;
+            continue;
+        };
+        if sample.source != binding.source {
+            result.changed = true;
+            continue;
+        }
+        let input = controls.retained_input(&sample.values, &sample.devices);
+        if input.unavailable(&binding.source) {
+            result.changed = true;
+            continue;
+        }
+        result.changed |= input.changed_from_capture();
+        let raw = input.source(&binding.source);
+        let value = maps.normalize_action_value(apply_chain(
+            &binding.processors,
+            maps.normalize_action_value(raw),
+            sample.frame_delta,
+        ));
+        if (value.as_bool() && !result.value.as_bool())
+            || (value.as_bool() == result.value.as_bool()
+                && value.as_f32().abs() > result.value.as_f32().abs())
+        {
+            result.device = input.source_device(controls, value.as_bool());
+            result.value = value;
+        }
+    }
+    result
+}

@@ -1,0 +1,141 @@
+use super::InputResource;
+use crate::provider::InputProvider;
+use crate::users::{InputUser, InputUserError, UserState};
+use crate::{DeviceId, FrameInput};
+
+impl InputResource {
+    pub fn primary_user(&self) -> InputUser {
+        self.users.primary()
+    }
+
+    pub fn primary(&self) -> &UserState {
+        self.users
+            .get(self.primary_user())
+            .expect("primary input user always exists")
+    }
+
+    pub fn primary_mut(&mut self) -> &mut UserState {
+        let primary = self.primary_user();
+        self.users
+            .get_mut(primary)
+            .expect("primary input user always exists")
+    }
+
+    pub fn users(&self) -> impl Iterator<Item = InputUser> + '_ {
+        self.users.iter().map(|(user, _)| user)
+    }
+
+    pub fn user_at(&self, index: u32) -> Option<InputUser> {
+        InputUser::from_index(index).filter(|user| self.users.get(*user).is_some())
+    }
+
+    pub fn user(&self, user: InputUser) -> Result<&UserState, InputUserError> {
+        self.users.get(user).ok_or(InputUserError::InvalidUser)
+    }
+
+    pub fn user_mut(&mut self, user: InputUser) -> Result<&mut UserState, InputUserError> {
+        self.users.get_mut(user).ok_or(InputUserError::InvalidUser)
+    }
+
+    pub fn add_user(&mut self) -> Result<InputUser, InputUserError> {
+        self.users.add()
+    }
+
+    pub fn remove_user(&mut self, user: InputUser) -> Result<(), InputUserError> {
+        let mut removed = self.users.remove(user)?;
+        removed
+            .rebind_operations
+            .finish(crate::rebind::RebindStatus::Canceled);
+        self.pending_rebind_finished
+            .append(&mut removed.rebind_operations.finished);
+        for device in removed.paired_devices() {
+            self.providers.stop_haptics(device);
+        }
+        Ok(())
+    }
+
+    pub fn pair(&mut self, user: InputUser, device: DeviceId) -> Result<(), InputUserError> {
+        self.user(user)?;
+        if !self
+            .providers
+            .devices()
+            .iter()
+            .any(|info| info.id == device)
+        {
+            return Err(InputUserError::DisconnectedDevice);
+        }
+        self.users.pair(user, device)?;
+        self.pair_platform_user_devices();
+        Ok(())
+    }
+
+    pub fn unpair(&mut self, user: InputUser, device: DeviceId) -> Result<(), InputUserError> {
+        self.users.unpair(user, device)
+    }
+
+    pub fn inject_frame_input(
+        &mut self,
+        user: InputUser,
+        frame: FrameInput,
+    ) -> Result<(), InputUserError> {
+        self.user_mut(user)?.inject_frame_input(frame);
+        Ok(())
+    }
+
+    pub fn set_scheme(&mut self, user: InputUser, name: &str) -> Result<(), InputUserError> {
+        self.user(user)?;
+        if !self
+            .action_maps
+            .schemes
+            .iter()
+            .any(|scheme| scheme.name == name)
+        {
+            return Err(InputUserError::UndeclaredScheme);
+        }
+        let frame = self.frame;
+        let state = self.user_mut(user)?;
+        state.scheme_used = true;
+        super::apply_detected_scheme(Some(name.to_owned()), user, state, frame);
+        Ok(())
+    }
+
+    pub(super) fn refresh_user_schemes(&mut self) {
+        let handles = self.users().collect::<Vec<_>>();
+        for handle in handles {
+            let devices = self.scheme_devices(handle);
+            let state = self.users.get_mut(handle).expect("allocated user is valid");
+            let (scheme, _) = super::detect_scheme(
+                &[],
+                &self.action_maps,
+                state.active_scheme.as_deref(),
+                &devices,
+                state.scheme_used,
+            );
+            super::apply_detected_scheme(scheme, handle, state, self.frame);
+        }
+    }
+
+    pub(super) fn scheme_devices(&self, handle: InputUser) -> Vec<crate::provider::DeviceInfo> {
+        let mut devices = self
+            .providers
+            .devices()
+            .iter()
+            .filter(|device| self.users.eligible(handle, device.id))
+            .cloned()
+            .collect::<Vec<_>>();
+        for device in self.physical.virtual_devices() {
+            if self.users.eligible(handle, device.id)
+                && !devices.iter().any(|known| known.id == device.id)
+            {
+                devices.push(device);
+            }
+        }
+        devices
+    }
+}
+
+impl UserState {
+    pub fn last_snapshot(&self) -> Option<&FrameInput> {
+        self.snapshot_history.back()
+    }
+}

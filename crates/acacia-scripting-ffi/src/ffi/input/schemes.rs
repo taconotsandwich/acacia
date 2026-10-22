@@ -1,37 +1,39 @@
 use super::helpers::decode_str;
-use acacia_input::{InputResource, SchemeChangedEvent};
+use super::user_access::{read_user, write_user};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::{FfiSchemeChange, StatusCode};
 
 /// # Safety
-/// `out_ptr` must point to a writable buffer of at least `out_capacity` bytes, or be null.
+/// `out_ptr` must point to a writable buffer of `out_capacity` bytes, or be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_input_active_scheme(out_ptr: *mut u8, out_capacity: i32) -> i32 {
+pub unsafe extern "C" fn acacia_input_active_scheme(
+    user_index: i32,
+    out_ptr: *mut u8,
+    out_capacity: i32,
+) -> i32 {
     if out_capacity < 0 {
         return 0;
     }
-    with_world(|world| {
-        let input = world.resource::<InputResource>();
-        let Some(scheme) = &input.active_scheme else {
+    read_user(user_index, |_input, user| {
+        let Some(scheme) = &user.active_scheme else {
             return 0;
         };
-        let bytes = scheme.as_bytes();
-        let required = bytes.len() as i32;
-        if out_ptr.is_null() || out_capacity == 0 {
-            return required;
+        let Ok(required) = i32::try_from(scheme.len()) else {
+            return 0;
+        };
+        if !out_ptr.is_null() && out_capacity >= required {
+            unsafe { std::ptr::copy_nonoverlapping(scheme.as_ptr(), out_ptr, scheme.len()) };
         }
-        let to_write = (required as usize).min(out_capacity as usize);
-        unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_ptr, to_write) };
         required
     })
     .unwrap_or(0)
 }
 
 /// # Safety
-/// `scheme_ptr` must point to valid UTF-8 bytes of length `scheme_len`, or be null.
+/// `scheme_ptr` must point to `scheme_len` valid UTF-8 bytes, or be null.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_input_set_scheme(
+    user_index: i32,
     scheme_ptr: *const u8,
     scheme_len: i32,
 ) -> StatusCode {
@@ -39,78 +41,103 @@ pub unsafe extern "C" fn acacia_input_set_scheme(
         set_last_error("invalid scheme string");
         return StatusCode::InvalidArgument;
     };
-    match with_world_mut(|world| {
-        let input = world.resource_mut::<InputResource>();
-        if input.active_scheme.as_deref() != Some(scheme) {
-            let old_scheme = input.active_scheme.take();
-            let new_scheme = scheme.to_string();
-            input.pending_scheme_changes.push(SchemeChangedEvent {
-                old_scheme,
-                new_scheme: new_scheme.clone(),
-            });
-            input.action_maps.active_scheme = Some(new_scheme.clone());
-            input.active_scheme = Some(new_scheme);
+    write_user(user_index, |input, user| {
+        match input.set_scheme(user, scheme) {
+            Ok(()) => StatusCode::Ok,
+            Err(error) => {
+                set_last_error(&error.to_string());
+                StatusCode::InvalidArgument
+            }
         }
-        StatusCode::Ok
-    }) {
-        Some(s) => s,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
+    .unwrap_or_else(|status| status)
 }
 
-/// Drains every pending scheme change into `out_ptr`, oldest first. Each change
-/// is its new scheme name: a little-endian `u32` byte length, then the UTF-8
-/// bytes. Returns the byte length all pending changes need, 0 when none are
-/// pending, or -1 on error.
-///
-/// The changes are copied and cleared only when `out_capacity` holds all of
-/// them. Otherwise nothing is written or cleared, so the caller can call again
-/// with a buffer of the returned length.
-///
+/// Returns the number of eligible changes, without consuming on a size query or
+/// an insufficient buffer. A successful copy consumes the complete ordered batch.
 /// # Safety
-/// `out_ptr` must point to a writable buffer of at least `out_capacity` bytes, or be null.
+/// Output pointers must be null or writable for their corresponding capacities.
+/// `out_utf8_required` must be null or point to a writable i32.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_input_drain_scheme_changes(
-    out_ptr: *mut u8,
+    user_index: i32,
+    out_ptr: *mut FfiSchemeChange,
     out_capacity: i32,
+    utf8_ptr: *mut u8,
+    utf8_capacity: i32,
+    out_utf8_required: *mut i32,
 ) -> i32 {
-    if out_capacity < 0 {
+    if out_capacity < 0 || utf8_capacity < 0 {
         return 0;
     }
-    with_world_mut(|world| {
-        let Some(input) = world.get_resource_mut::<InputResource>() else {
-            return 0;
-        };
-        let required: usize = input
+    if !out_utf8_required.is_null() {
+        unsafe {
+            *out_utf8_required = 0;
+        }
+    }
+    write_user(user_index, |input, handle| {
+        let frame = input.frame;
+        let user = input.user_mut(handle).expect("user was validated");
+        let eligible = user
             .pending_scheme_changes
             .iter()
-            .map(|change| SCHEME_LENGTH_BYTES + change.new_scheme.len())
-            .sum();
-        let Ok(required_len) = i32::try_from(required) else {
-            set_last_error("pending scheme changes exceed i32::MAX bytes");
-            return -1;
+            .filter(|change| change.frame < frame);
+        let Ok(count) = i32::try_from(eligible.clone().count()) else {
+            return 0;
         };
-        if required == 0 || out_ptr.is_null() || (out_capacity as usize) < required {
-            return required_len;
+        let Some(required) = eligible
+            .clone()
+            .try_fold(0usize, |sum, change| {
+                sum.checked_add(change.old_scheme.as_ref().map_or(0, String::len))?
+                    .checked_add(change.new_scheme.len())
+            })
+            .and_then(|size| i32::try_from(size).ok())
+        else {
+            return 0;
+        };
+        if !out_utf8_required.is_null() {
+            unsafe {
+                *out_utf8_required = required;
+            }
         }
-
-        let out = unsafe { std::slice::from_raw_parts_mut(out_ptr, required) };
-        let mut offset = 0;
-        for change in input.pending_scheme_changes.drain(..) {
-            let name = change.new_scheme.as_bytes();
-            out[offset..offset + SCHEME_LENGTH_BYTES]
-                .copy_from_slice(&(name.len() as u32).to_le_bytes());
-            offset += SCHEME_LENGTH_BYTES;
-            out[offset..offset + name.len()].copy_from_slice(name);
-            offset += name.len();
+        if count == 0
+            || out_ptr.is_null()
+            || out_capacity < count
+            || utf8_capacity < required
+            || (required > 0 && utf8_ptr.is_null())
+        {
+            return count;
         }
-        required_len
+        let mut cursor = 0usize;
+        for (index, change) in eligible.enumerate() {
+            let old = change.old_scheme.as_deref().unwrap_or("").as_bytes();
+            let new = change.new_scheme.as_bytes();
+            let old_offset = cursor as i32;
+            if !old.is_empty() {
+                unsafe {
+                    std::ptr::copy_nonoverlapping(old.as_ptr(), utf8_ptr.add(cursor), old.len())
+                };
+            }
+            cursor += old.len();
+            let new_offset = cursor as i32;
+            if !new.is_empty() {
+                unsafe {
+                    std::ptr::copy_nonoverlapping(new.as_ptr(), utf8_ptr.add(cursor), new.len())
+                };
+            }
+            cursor += new.len();
+            unsafe {
+                *out_ptr.add(index) = FfiSchemeChange {
+                    previous_offset: old_offset,
+                    previous_len: old.len() as i32,
+                    current_offset: new_offset,
+                    current_len: new.len() as i32,
+                };
+            }
+        }
+        user.pending_scheme_changes
+            .retain(|change| change.frame >= frame);
+        count
     })
     .unwrap_or(0)
 }
-
-/// Bytes of the length prefix before each drained scheme name.
-const SCHEME_LENGTH_BYTES: usize = std::mem::size_of::<u32>();

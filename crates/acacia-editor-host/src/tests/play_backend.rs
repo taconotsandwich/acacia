@@ -135,6 +135,7 @@ impl Pad {
                 id: acacia_input::DeviceId(pad),
                 device_type: "Gamepad",
                 name: format!("Pad {pad}"),
+                platform_user: None,
                 controls: Vec::new(),
             });
     }

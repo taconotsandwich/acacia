@@ -6,6 +6,7 @@ fn mapped_gilrs_controls_are_declared_with_matching_value_kinds() {
         id: DeviceId(100),
         device_type: "Gamepad",
         name: "Gamepad".to_string(),
+        platform_user: None,
         controls: gamepad_controls(),
     };
     let controls = device

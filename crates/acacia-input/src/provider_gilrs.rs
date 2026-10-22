@@ -173,6 +173,7 @@ impl<K: Copy + Eq + Hash> Pads<K> {
             id: device_id,
             device_type: "Gamepad",
             name,
+            platform_user: None,
             controls: gamepad_controls(),
         });
     }

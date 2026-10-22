@@ -15,6 +15,9 @@ use crate::build::BuildContext;
 use crate::error::BuildError as CliError;
 use crate::platform::BuildProfile;
 
+#[path = "content_groups/input_validation.rs"]
+mod input_validation;
+
 const CATALOG_STAGING_SCHEMA: u32 = 1;
 
 /// Catalog type name the node importer stamps on imported `.acacia` outputs.
@@ -84,6 +87,7 @@ pub(super) fn step_pack_content_groups(
     // runtime content. Exclude them from every group, including any project
     // label that explicitly names them.
     let editor_only = editor_only_asset_ids(&registry, &output_index)?;
+    input_validation::validate_input_assets(ctx, &output_index, &editor_only)?;
 
     let default_compression = default_compression_for(ctx.profile, &ctx.manifest.build.release);
     let zstd_level = zstd_level_for(ctx.profile);

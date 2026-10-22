@@ -316,14 +316,14 @@ public class InputValueTests
     [Fact]
     public void InputDevice_ImplicitControlInferenceRejectsUnknownControls()
     {
-        var keyboard = new InputDevice(0, "Keyboard", "Keyboard");
+        var keyboard = new InputDevice(0, "Keyboard", "Keyboard", default);
         InputControl space = keyboard.GetControl("Space");
 
         Assert.Equal("Keyboard/Space", space.Path);
         Assert.Equal(InputValueKind.Button, space.ValueKind);
         Assert.Throws<InvalidOperationException>(() => keyboard.GetControl("Typo"));
 
-        var custom = new InputDevice(7, "VRController", "Controller");
+        var custom = new InputDevice(7, "VRController", "Controller", default);
         InputControl explicitControl = custom.GetControl("Trigger", InputValueKind.Axis);
         Assert.Equal(InputValueKind.Axis, explicitControl.ValueKind);
     }
@@ -331,11 +331,22 @@ public class InputValueTests
     [Fact]
     public void InputControl_ButtonFrameQueriesRejectNonButtonControls()
     {
-        var mouse = new InputDevice(1, "Mouse", "Mouse");
+        var mouse = new InputDevice(1, "Mouse", "Mouse", default);
         InputControl position = mouse.GetControl("Position");
 
         Assert.Throws<InvalidOperationException>(() => position.StartedThisFrame);
         Assert.Throws<InvalidOperationException>(() => position.CanceledThisFrame);
+    }
+
+    [Fact]
+    public void InputDevice_PlatformUserIsNoneUnlessTheProviderReportsOne()
+    {
+        Assert.True(default(PlatformUserId).IsNone);
+        Assert.True(new InputDevice(10, "Gamepad", "Pad", default).PlatformUser.IsNone);
+
+        var device = new InputDevice(11, "Gamepad", "Pad", new PlatformUserId(7));
+        Assert.False(device.PlatformUser.IsNone);
+        Assert.Equal(new PlatformUserId(7), device.PlatformUser);
     }
 
     [Fact]

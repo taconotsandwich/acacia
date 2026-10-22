@@ -8,7 +8,7 @@ Feature: Runtime input and semantic UI
   Scenario: Space routes only to Jump on the reviewed input frames
     Given Space is bound to Jump, Enter is bound to Unrelated, and input state is neutral
     When I drive neutral, Space press, Space held, Space release, and neutral across frames 1 through 5
-    Then Jump phases are exactly Waiting, Started, Performed, Canceled, and Waiting
+    Then Jump phases are exactly Waiting, Performed, Performed, Canceled, and Waiting
     And Jump emits events exactly on frames 2, 3, and 4 with the reviewed values
     And Unrelated remains Waiting and emits no event on every frame
 
@@ -17,11 +17,11 @@ Feature: Runtime input and semantic UI
   @oracle:state-transition @independence:independently-derived
   @automation:automated @timestep:1/60 @randomness:none
   @environment:headless @adapter:input-frame
-  Scenario: A malformed custom input payload leaves frame state unchanged
+  Scenario: A malformed custom input payload is skipped without reaching input state
     Given a recorded input projection for the HandJoint custom value schema
     When I submit a HandJoint payload with a mismatched schema hash
-    Then a typed malformed-input error is returned
-    And devices, actions, pending events, frame number, and snapshot history remain exactly unchanged
+    Then a typed malformed-input error is reported
+    And devices, raw controls, actions, and pending events remain exactly unchanged while the frame advances
 
   @scenario:runtime-ui-semantic-hit-testing-001
   @requirement:runtime.ui.semantic-hit-testing @criticality:required

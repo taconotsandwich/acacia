@@ -610,3 +610,6 @@ fn load_forwards_the_baked_payload_unchanged() {
     assert_eq!(entry.type_name, "MobStatsData");
     assert_eq!(entry.payload, payload);
 }
+
+#[cfg(feature = "acacia-input")]
+mod input_identity;

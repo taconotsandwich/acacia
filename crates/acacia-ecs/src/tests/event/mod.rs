@@ -1,4 +1,5 @@
 use super::*;
+use alloc::vec;
 
 #[derive(Debug, PartialEq)]
 struct Damage(u32);
@@ -80,4 +81,22 @@ fn conflicting_event_borrow_panics_with_type_name() {
 fn unregistered_event_send_panics() {
     let mut events = Events::new();
     events.send(Damage(1));
+}
+
+#[test]
+fn current_frame_publication_does_not_replay_or_change_buffered_delivery() {
+    let mut queue = EventQueue::new();
+    queue.send(Damage(1));
+    queue.send_current(Damage(2));
+    assert_eq!(
+        queue.read().iter().map(|event| event.0).collect::<Vec<_>>(),
+        vec![2]
+    );
+    queue.swap();
+    assert_eq!(
+        queue.read().iter().map(|event| event.0).collect::<Vec<_>>(),
+        vec![1]
+    );
+    queue.swap();
+    assert!(queue.read().is_empty());
 }

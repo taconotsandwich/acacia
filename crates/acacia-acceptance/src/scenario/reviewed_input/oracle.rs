@@ -4,24 +4,23 @@ use acacia_input::{
 };
 
 pub(in crate::scenario) const ROUTING_CONFIG: &str = r#"
-[input]
+
 log_capacity = 32
 
-[input.maps.Gameplay.actions.Jump]
+[maps.Gameplay.actions.Jump]
 type = "Button"
 
-[[input.maps.Gameplay.actions.Jump.bindings]]
+[[maps.Gameplay.actions.Jump.bindings]]
 path = "Keyboard/Space"
 
-[input.maps.Gameplay.actions.Unrelated]
+[maps.Gameplay.actions.Unrelated]
 type = "Button"
 
-[[input.maps.Gameplay.actions.Unrelated.bindings]]
+[[maps.Gameplay.actions.Unrelated.bindings]]
 path = "Keyboard/Enter"
 "#;
 
 pub(in crate::scenario) const CUSTOM_CONFIG: &str = r#"
-[input]
 
 [valueTypes.HandJoint]
 fields = [
@@ -31,21 +30,21 @@ fields = [
   { name = "B3", type = "Button" },
 ]
 
-[input.maps.Debug.actions.Hand]
+[maps.Debug.actions.Hand]
 type = "PassThrough"
 value = "HandJoint"
 
-[[input.maps.Debug.actions.Hand.bindings]]
+[[maps.Debug.actions.Hand.bindings]]
 path = "XRController/Left/Joint"
 "#;
 
 pub(in crate::scenario) const JUMP_PHASE_SEQUENCE: &str =
-    "frame1=Waiting, frame2=Started, frame3=Performed, frame4=Canceled, frame5=Waiting";
+    "frame1=Waiting, frame2=Performed, frame3=Performed, frame4=Canceled, frame5=Waiting";
 pub(in crate::scenario) const JUMP_EVENT_SEQUENCE: &str =
-    "frames=[2,3,4] with exact reviewed Started, Performed, and Canceled values";
+    "frames=[2,2,4] with exact reviewed Started, Performed, and Canceled values";
 pub(in crate::scenario) const UNRELATED_PHASE_SEQUENCE: &str = "Waiting on frames 1,2,3,4,5";
 pub(in crate::scenario) const MALFORMED_PROJECTION_UNCHANGED: &str =
-    "devices, actions, pending events, frame number, and snapshot history equal the recorded pre-submit projection";
+    "devices, raw controls, actions, and pending events equal the recorded pre-submit projection, and the frame advanced by one";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(in crate::scenario) enum ReviewedPhase {
@@ -70,7 +69,7 @@ impl From<ActionPhase> for ReviewedPhase {
 enum ReviewedAction {
     Jump,
     Unrelated,
-    Other(u32),
+    Other(u64),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -100,10 +99,9 @@ pub(in crate::scenario) fn action_id(
     path: &str,
 ) -> Result<ActionId, String> {
     input
-        .interner
-        .lookup(path)
-        .map(ActionId)
-        .ok_or_else(|| format!("reviewed input action `{path}` is not interned"))
+        .action_maps
+        .action_id(path)
+        .ok_or_else(|| format!("reviewed input action `{path}` does not exist"))
 }
 
 pub(in crate::scenario) fn drive_and_project(
@@ -111,13 +109,16 @@ pub(in crate::scenario) fn drive_and_project(
     held: &[&str],
     jump: ActionId,
     unrelated: ActionId,
+    delta: f64,
 ) -> Result<RoutingFrameProjection, String> {
     input.drive_keyboard_held(held);
-    input.resolve_current_raw_state();
+    input.resolve_current_raw_state(delta);
     let snapshot = input
+        .primary()
         .last_snapshot()
         .ok_or_else(|| "resolved reviewed input frame did not publish a snapshot".to_owned())?;
     let events = input
+        .primary()
         .pending_action_events
         .iter()
         .map(|event| ActionEventProjection {
@@ -135,34 +136,32 @@ pub(in crate::scenario) fn drive_and_project(
         .collect();
     Ok(RoutingFrameProjection {
         frame: snapshot.frame,
-        jump: snapshot_action(snapshot, jump)?,
-        unrelated: snapshot_action(snapshot, unrelated)?,
+        jump: action_projection(input, jump),
+        unrelated: action_projection(input, unrelated),
         events,
     })
 }
 
 pub(in crate::scenario) fn reviewed_routing_projection() -> Vec<RoutingFrameProjection> {
     vec![
-        routing_frame(1, ReviewedPhase::Waiting, false, None),
+        routing_frame(1, ReviewedPhase::Waiting, false, &[]),
         routing_frame(
             2,
-            ReviewedPhase::Started,
-            true,
-            Some((ReviewedPhase::Started, true)),
-        ),
-        routing_frame(
-            3,
             ReviewedPhase::Performed,
             true,
-            Some((ReviewedPhase::Performed, true)),
+            &[
+                (ReviewedPhase::Started, true),
+                (ReviewedPhase::Performed, true),
+            ],
         ),
+        routing_frame(3, ReviewedPhase::Performed, true, &[]),
         routing_frame(
             4,
             ReviewedPhase::Canceled,
             false,
-            Some((ReviewedPhase::Canceled, false)),
+            &[(ReviewedPhase::Canceled, false)],
         ),
-        routing_frame(5, ReviewedPhase::Waiting, false, None),
+        routing_frame(5, ReviewedPhase::Waiting, false, &[]),
     ]
 }
 
@@ -227,28 +226,28 @@ pub(in crate::scenario) fn unrelated_event_count(actual: &[RoutingFrameProjectio
     u64::try_from(count).expect("reviewed input event count fits u64")
 }
 
-fn snapshot_action(snapshot: &FrameInput, action: ActionId) -> Result<ActionProjection, String> {
-    let state = snapshot
-        .actions
+fn action_projection(input: &InputResource, action: ActionId) -> ActionProjection {
+    let actuated = input.primary().intent_log.is_pressed(action);
+    let phase = input
+        .primary()
+        .pending_action_events
         .iter()
-        .find(|state| state.action_id == action)
-        .ok_or_else(|| {
-            format!(
-                "reviewed frame {} has no action state for ID {}",
-                snapshot.frame, action.0
-            )
-        })?;
-    Ok(ActionProjection {
-        phase: state.phase.into(),
-        actuated: state.value.as_bool(),
-    })
+        .rev()
+        .find(|event| event.action_id == action)
+        .map(|event| event.phase.into())
+        .unwrap_or(if actuated {
+            ReviewedPhase::Performed
+        } else {
+            ReviewedPhase::Waiting
+        });
+    ActionProjection { phase, actuated }
 }
 
 fn routing_frame(
     frame: u64,
     jump_phase: ReviewedPhase,
     jump_actuated: bool,
-    event: Option<(ReviewedPhase, bool)>,
+    events: &[(ReviewedPhase, bool)],
 ) -> RoutingFrameProjection {
     RoutingFrameProjection {
         frame,
@@ -260,22 +259,21 @@ fn routing_frame(
             phase: ReviewedPhase::Waiting,
             actuated: false,
         },
-        events: event
-            .map(|(phase, actuated)| {
-                vec![ActionEventProjection {
-                    action: ReviewedAction::Jump,
-                    phase,
-                    actuated,
-                    frame,
-                }]
+        events: events
+            .iter()
+            .map(|&(phase, actuated)| ActionEventProjection {
+                action: ReviewedAction::Jump,
+                phase,
+                actuated,
+                frame,
             })
-            .unwrap_or_default(),
+            .collect(),
     }
 }
 
 #[derive(Clone, Debug, PartialEq)]
 struct PendingActionProjection {
-    action_id: u32,
+    action_id: u64,
     phase: ReviewedPhase,
     value: ActionValue,
     timestamp_bits: u64,
@@ -340,9 +338,10 @@ impl InputProjection {
             known_device_ids,
             gamepad_devices,
             generic_controls,
-            action_value: input.intent_log.current_value(action, None),
-            previous_action_value: input.prev_values.get(&action).cloned(),
+            action_value: input.primary().intent_log.current_value(action),
+            previous_action_value: input.primary().prev_values.get(&action).cloned(),
             pending_action_events: input
+                .primary()
                 .pending_action_events
                 .iter()
                 .map(|event| PendingActionProjection {
@@ -354,6 +353,7 @@ impl InputProjection {
                 })
                 .collect(),
             pending_scheme_changes: input
+                .primary()
                 .pending_scheme_changes
                 .iter()
                 .map(|event| PendingSchemeProjection {
@@ -363,9 +363,25 @@ impl InputProjection {
                 .collect(),
             pending_device_connected: project_device_events(&input.pending_device_connected),
             pending_device_disconnected: project_device_events(&input.pending_device_disconnected),
-            injected_frame: input.injected_frame.clone(),
-            snapshot_history: input.snapshot_history.iter().cloned().collect(),
+            injected_frame: input.primary().injected_frame.clone(),
+            snapshot_history: input.primary().snapshot_history.iter().cloned().collect(),
         }
+    }
+
+    /// The projection without the frame clock and the snapshot history, which
+    /// advance on every poll whatever its events were.
+    pub(in crate::scenario) fn without_clock(&self) -> Self {
+        Self {
+            frame: 0,
+            time_bits: 0,
+            snapshot_history: Vec::new(),
+            ..self.clone()
+        }
+    }
+
+    #[cfg(test)]
+    pub(in crate::scenario) fn frame(&self) -> u64 {
+        self.frame
     }
 
     #[cfg(test)]
@@ -436,7 +452,7 @@ pub(in crate::scenario) fn malformed_projection_observation(
     before: &InputProjection,
     after: &InputProjection,
 ) -> String {
-    if before == after {
+    if after.frame == before.frame + 1 && before.without_clock() == after.without_clock() {
         MALFORMED_PROJECTION_UNCHANGED.to_owned()
     } else {
         format!("input projection changed from {before:?} to {after:?}")

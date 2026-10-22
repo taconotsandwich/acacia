@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text;
 
 namespace Acacia.Engine;
@@ -68,6 +69,13 @@ public sealed class GamepadDevice
     {
         return ReadAxis(InputControlPath.Gamepad(axis));
     }
+
+    public Vector2 Stick(GamepadStick stick) => stick switch
+    {
+        GamepadStick.Left => new Vector2(Axis(GamepadAxis.LeftStickX), Axis(GamepadAxis.LeftStickY)),
+        GamepadStick.Right => new Vector2(Axis(GamepadAxis.RightStickX), Axis(GamepadAxis.RightStickY)),
+        _ => throw new ArgumentOutOfRangeException(nameof(stick), stick, "Invalid gamepad stick."),
+    };
 
     private unsafe bool ReadButton(GamepadButton button, Func<int, IntPtr, int, byte> query)
     {

@@ -14,9 +14,11 @@ expression: stable
       }
     },
     {
-      "action_name": "Move",
-      "phase": "Waiting",
-      "value": "None"
+      "action_name": "Jump",
+      "phase": "Performed",
+      "value": {
+        "Bool": true
+      }
     }
   ]
 }

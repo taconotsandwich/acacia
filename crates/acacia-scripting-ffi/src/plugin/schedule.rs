@@ -30,10 +30,9 @@ pub(super) fn install_script_schedule(app: &mut App) {
 
     #[cfg(feature = "acacia-input")]
     {
-        // Declared systems normally precede exclusive ones. Keep this frame's
-        // poll after dispatching the previous frame's notifications.
-        app.schedule
-            .configure_set_order(Phase::EarlyUpdate, "script_network_pump", "input_poll");
+        // InputPlugin orders its poll before this pump, so action callbacks
+        // run after the poll and before Update. Scheme changes still reach
+        // the next frame's dispatch: the drain takes only earlier frames.
         app.schedule.configure_set_order(
             Phase::EarlyUpdate,
             "input_poll",

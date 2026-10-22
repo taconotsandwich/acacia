@@ -437,6 +437,19 @@ public enum ActionPhase : byte
     Canceled = 3,
 }
 
+public enum InputBlocking : byte
+{
+    None = 0,
+    BoundControls = 1,
+    All = 2,
+}
+
+public enum GamepadStick : byte
+{
+    Left = 0,
+    Right = 1,
+}
+
 public enum GamepadModel : byte
 {
     Xbox = 0,
@@ -450,6 +463,7 @@ internal struct ActionEvent
 {
     public ulong ActionId;
     public ActionPhase Phase;
+    public byte IsActuated;
     public byte ValueType;
     public float ValueF0;
     public float ValueF1;
@@ -465,6 +479,15 @@ internal struct ActionEvent
     public int PayloadLen;
     public double Timestamp;
     public ulong Frame;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct SchemeChange
+{
+    public int PreviousOffset;
+    public int PreviousLen;
+    public int CurrentOffset;
+    public int CurrentLen;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -487,7 +510,6 @@ internal struct IntentEntry
     public int PayloadLen;
     public double Timestamp;
     public ulong Frame;
-    public ulong Consumed;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -505,6 +527,16 @@ internal struct ControlValue
     public ulong CustomSchemaHash;
     public byte CustomActuated;
     public int PayloadLen;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FixedActionSample
+{
+    public ulong ActionId;
+    public byte ButtonFlags;
+    public uint PressCount;
+    public ControlValue Value;
+    public int PayloadOffset;
 }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D

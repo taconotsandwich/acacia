@@ -1,7 +1,24 @@
 namespace Acacia.Engine;
 
 /// <summary>A generated or manually declared input action map handle.</summary>
-public readonly record struct InputActionMap(string Name);
+public readonly struct InputActionMap : IEquatable<InputActionMap>
+{
+    private readonly string? _name;
+    public string Name => _name ?? string.Empty;
+    public ulong Id { get; }
+
+    internal InputActionMap(ulong id, string name)
+    {
+        Id = id;
+        _name = name;
+    }
+
+    public bool Equals(InputActionMap other) => Id == other.Id;
+    public override bool Equals(object? obj) => obj is InputActionMap other && Equals(other);
+    public override int GetHashCode() => Id.GetHashCode();
+    public static bool operator ==(InputActionMap left, InputActionMap right) => left.Equals(right);
+    public static bool operator !=(InputActionMap left, InputActionMap right) => !left.Equals(right);
+}
 
 /// <summary>Describes the options for creating an input context.</summary>
 public readonly struct InputContextOptions
@@ -12,14 +29,11 @@ public readonly struct InputContextOptions
     /// <summary>Priority for ordering contexts on the stack. Higher values are evaluated first.</summary>
     public int Priority { get; init; }
 
-    /// <summary>Action maps to activate within this context.</summary>
-    public InputActionMap[] Maps { get; init; } = Array.Empty<InputActionMap>();
+    /// <summary>The action map activated by this context.</summary>
+    public InputActionMap Map { get; init; }
 
-    /// <summary>Whether this context consumes all input, preventing propagation to lower-priority contexts.</summary>
-    public bool ConsumeAll { get; init; }
-
-    /// <summary>Whether this context is modal, blocking input to contexts beneath it.</summary>
-    public bool Modal { get; init; }
+    /// <summary>Controls hidden from lower contexts.</summary>
+    public InputBlocking Blocking { get; init; } = InputBlocking.BoundControls;
 
     public InputContextOptions()
     {
@@ -33,12 +47,14 @@ public readonly struct InputContextOptions
 /// </summary>
 public sealed class InputContext : IDisposable
 {
+    private readonly int _userIndex;
     private readonly uint _contextId;
     private readonly InputSession _session;
     private bool _disposed;
 
-    internal InputContext(uint contextId, InputSession session)
+    internal InputContext(int userIndex, uint contextId, InputSession session)
     {
+        _userIndex = userIndex;
         _contextId = contextId;
         _session = session;
     }
@@ -48,24 +64,10 @@ public sealed class InputContext : IDisposable
     /// <summary>Whether this context is still on the stack.</summary>
     public bool IsValid => !_disposed && _contextId != uint.MaxValue && !_session.HasEnded;
 
-    /// <summary>The consumer bit assigned to this context, used for input consumption tracking.</summary>
-    public int ConsumerBit
-    {
-        get
-        {
-            if (!IsValid)
-                throw new ObjectDisposedException(nameof(InputContext));
-            int bit = NativeMethods.acacia_input_context_consumer_bit(_contextId);
-            if (bit < 0)
-                throw new InvalidOperationException("Input context consumer bit read failed.");
-            return bit;
-        }
-    }
-
     public void Dispose()
     {
         if (IsValid)
-            NativeMethods.acacia_input_pop_context(_contextId);
+            NativeMethods.acacia_input_pop_context(_userIndex, _contextId);
         _disposed = true;
     }
 }

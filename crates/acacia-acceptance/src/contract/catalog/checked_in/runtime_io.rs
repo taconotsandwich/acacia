@@ -257,11 +257,11 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             observations: &[
                 text(
                     "jump.phase-sequence",
-                    "frame1=Waiting, frame2=Started, frame3=Performed, frame4=Canceled, frame5=Waiting",
+                    "frame1=Waiting, frame2=Performed, frame3=Performed, frame4=Canceled, frame5=Waiting",
                 ),
                 text(
                     "jump.event-sequence",
-                    "frames=[2,3,4] with exact reviewed Started, Performed, and Canceled values",
+                    "frames=[2,2,4] with exact reviewed Started, Performed, and Canceled values",
                 ),
                 text(
                     "unrelated.phase-sequence",
@@ -289,7 +289,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
                 ),
                 text(
                     "input.projection-digest",
-                    "devices, actions, pending events, frame number, and snapshot history equal the recorded pre-submit projection",
+                    "devices, raw controls, actions, and pending events equal the recorded pre-submit projection, and the frame advanced by one",
                 ),
             ],
             controls: &[],

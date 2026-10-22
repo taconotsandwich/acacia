@@ -9,15 +9,15 @@ public static class Input
     /// <summary>The current input frame number.</summary>
     public static ulong FrameNumber => NativeMethods.acacia_input_get_frame_number();
 
-    /// <summary>The timestamp of the current input frame.</summary>
+    /// <summary>The elapsed time in the current input frame.</summary>
     public static TimeSpan FrameTime
     {
         get
         {
-            double seconds = NativeMethods.acacia_input_get_frame_timestamp();
+            double seconds = NativeMethods.acacia_input_get_frame_delta();
             InputGuards.RequireFinite(seconds, nameof(FrameTime));
             if (seconds < 0.0)
-                throw new InvalidOperationException("Input frame timestamp must be non-negative.");
+                throw new InvalidOperationException("Input frame delta must be non-negative.");
             return TimeSpan.FromSeconds(seconds);
         }
     }
@@ -45,7 +45,8 @@ public static class Input
 
                 string type = ReadDeviceString(id, NativeMethods.acacia_input_device_type);
                 string name = ReadDeviceString(id, NativeMethods.acacia_input_device_name);
-                devices.Add(new InputDevice(id, type, name));
+                var platformUser = new PlatformUserId(NativeMethods.acacia_input_device_platform_user(id));
+                devices.Add(new InputDevice(id, type, name, platformUser));
             }
             return new ReadOnlyCollection<InputDevice>(devices);
         }
@@ -62,7 +63,7 @@ public static class Input
     public static InputContext PushContext(InputContextOptions options)
     {
         ValidateContextOptions(options);
-        return InputSession.Current.PushContext(options);
+        return InputSession.Current.PushContext(0, options);
     }
 
     /// <summary>Programmatically sets the active control scheme.</summary>
@@ -74,7 +75,7 @@ public static class Input
         {
             fixed (byte* ptr = bytes)
             {
-                StatusCode status = NativeMethods.acacia_input_set_scheme((IntPtr)ptr, bytes.Length);
+                StatusCode status = NativeMethods.acacia_input_set_scheme(0, (IntPtr)ptr, bytes.Length);
                 if (status != StatusCode.Ok)
                     throw new InvalidOperationException(NativeErrors.Describe("Input scheme change failed", status));
             }
@@ -117,8 +118,8 @@ public static class Input
         if (id != 0)
         {
             InputValueKind actualKind = ReadActionValueKind(id);
-            ulong actualTypeId = NativeMethods.acacia_input_action_value_type_id(id);
-            ulong actualSchemaHash = NativeMethods.acacia_input_action_value_schema_hash(id);
+            ulong actualTypeId = NativeMethods.acacia_input_action_value_type_id(0, id);
+            ulong actualSchemaHash = NativeMethods.acacia_input_action_value_schema_hash(0, id);
             ValidateActionType(
                 path,
                 expectedKind,
@@ -152,13 +153,13 @@ public static class Input
         byte[] bytes = InputGuards.StrictUtf8.GetBytes(path);
         fixed (byte* ptr = bytes)
         {
-            return NativeMethods.acacia_input_find_action((IntPtr)ptr, bytes.Length);
+            return NativeMethods.acacia_input_find_action(0, (IntPtr)ptr, bytes.Length);
         }
     }
 
     private static unsafe string ReadActiveScheme()
     {
-        int len = NativeMethods.acacia_input_active_scheme(IntPtr.Zero, 0);
+        int len = NativeMethods.acacia_input_active_scheme(0, IntPtr.Zero, 0);
         if (len < 0)
             throw new InvalidOperationException("Input active scheme read failed.");
         if (len == 0)
@@ -167,7 +168,7 @@ public static class Input
         byte[] bytes = new byte[len];
         fixed (byte* ptr = bytes)
         {
-            int required = NativeMethods.acacia_input_active_scheme((IntPtr)ptr, bytes.Length);
+            int required = NativeMethods.acacia_input_active_scheme(0, (IntPtr)ptr, bytes.Length);
             if (required != bytes.Length)
                 throw new InvalidOperationException("Input active scheme read failed.");
         }
@@ -176,7 +177,7 @@ public static class Input
 
     private static InputValueKind ReadActionValueKind(ulong actionId)
     {
-        byte value = NativeMethods.acacia_input_action_value_kind(actionId);
+        byte value = NativeMethods.acacia_input_action_value_kind(0, actionId);
         return ToInputValueKindStrict(value);
     }
 
@@ -383,9 +384,9 @@ public static class Input
     private static void ValidateContextOptions(InputContextOptions options)
     {
         InputGuards.RequireName(options.Name, nameof(options));
-        ArgumentNullException.ThrowIfNull(options.Maps);
-        foreach (var map in options.Maps)
-            InputGuards.RequireContextMapName(map.Name, nameof(options));
+        InputGuards.RequireName(options.Map.Name, nameof(options));
+        if (!Enum.IsDefined(options.Blocking))
+            throw new ArgumentOutOfRangeException(nameof(options), options.Blocking, "Invalid input blocking mode.");
     }
 
     private static void ValidateActionType(

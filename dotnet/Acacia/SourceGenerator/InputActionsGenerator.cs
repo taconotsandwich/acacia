@@ -72,6 +72,8 @@ namespace Acacia.SourceGenerator
             if (typeName != "InputActionMapAsset") return null;
 
             var actionMaps = new Dictionary<string, List<InputActionInfo>>();
+            var mapKeys = new Dictionary<string, string>();
+            bool readingMap = false;
             var valueTypes = new Dictionary<string, InputValueTypeInfo>();
             string? currentMap = null;
             string? currentAction = null;
@@ -105,6 +107,8 @@ namespace Acacia.SourceGenerator
             foreach (string line in toml.Split('\n'))
             {
                 string trimmed = line.Trim();
+                if (trimmed.StartsWith("["))
+                    readingMap = false;
 
                 if (trimmed.StartsWith("["))
                 {
@@ -127,7 +131,15 @@ namespace Acacia.SourceGenerator
 
                     string inner = trimmed.TrimStart('[').TrimEnd(']').Trim();
                     string[] parts = inner.Split('.');
-                    if (parts.Length == 4 &&
+                    if (parts.Length == 2 && parts[0] == "maps")
+                    {
+                        currentMap = parts[1];
+                        currentAction = null;
+                        readingMap = true;
+                        if (!actionMaps.ContainsKey(currentMap))
+                            actionMaps[currentMap] = new List<InputActionInfo>();
+                    }
+                    else if (parts.Length == 4 &&
                         parts[0] == "maps" &&
                         parts[2] == "actions")
                     {
@@ -164,6 +176,13 @@ namespace Acacia.SourceGenerator
                     continue;
                 }
 
+                if (readingMap && currentMap != null &&
+                    GeneratorToml.TryReadStringAssignment(trimmed, "id", out string? mapKey))
+                {
+                    mapKeys[currentMap] = mapKey!;
+                    continue;
+                }
+
                 if (currentAction != null && currentMap != null)
                 {
                     if (GeneratorToml.TryReadStringAssignment(trimmed, "type", out string? actionType))
@@ -194,6 +213,7 @@ namespace Acacia.SourceGenerator
                 System.IO.Path.GetFileNameWithoutExtension(path),
                 assetNamespace,
                 actionMaps,
+                mapKeys,
                 valueTypes.Values.ToList());
         }
 
@@ -293,9 +313,13 @@ namespace Acacia.SourceGenerator
                 .ToList();
             sb.AppendLine("        public static class Maps");
             sb.AppendLine("        {");
+            sb.AppendLine("            [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]");
+            sb.AppendLine("            private static extern InputActionMap CreateMap(ulong id, string name);");
             foreach (var kvp in maps)
             {
-                sb.AppendLine($"            public static InputActionMap {SanitizeIdentifier(kvp.Key)} {{ get; }} = new InputActionMap(\"{EscapeString(kvp.Key)}\");");
+                string mapKey = asset.MapKeys.TryGetValue(kvp.Key, out string? key) ? key : kvp.Key;
+                ulong mapId = XxHash64.Hash(Encoding.UTF8.GetBytes(mapKey));
+                sb.AppendLine($"            public static InputActionMap {SanitizeIdentifier(kvp.Key)} {{ get; }} = CreateMap(0x{mapId:X16}UL, \"{EscapeString(kvp.Key)}\");");
             }
             sb.AppendLine("        }");
 
@@ -336,6 +360,7 @@ namespace Acacia.SourceGenerator
         /// <summary>The asset's sanitized `namespace` key, or null for the project namespace.</summary>
         public string? Namespace { get; }
         public Dictionary<string, List<InputActionInfo>> Maps { get; }
+        public IReadOnlyDictionary<string, string> MapKeys { get; }
         public IReadOnlyList<InputValueTypeInfo> ValueTypes { get; }
 
         public InputActionMapInfo(
@@ -343,12 +368,14 @@ namespace Acacia.SourceGenerator
             string name,
             string? ns,
             Dictionary<string, List<InputActionInfo>> maps,
+            IReadOnlyDictionary<string, string> mapKeys,
             IReadOnlyList<InputValueTypeInfo> valueTypes)
         {
             Path = path;
             Name = name;
             Namespace = ns;
             Maps = maps;
+            MapKeys = mapKeys;
             ValueTypes = valueTypes;
         }
     }

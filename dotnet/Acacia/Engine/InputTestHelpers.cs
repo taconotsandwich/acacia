@@ -35,4 +35,20 @@ internal static partial class NativeMethods
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial StatusCode acacia_input_test_world_inject_button(ulong actionId, ActionPhase phase);
+
+    /// <summary>
+    /// Declare the control scheme named by <paramref name="namePtr"/> in the
+    /// test world, so scripts can switch to it.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_input_test_world_declare_scheme(IntPtr namePtr, int nameLen);
+
+    /// <summary>
+    /// Advance the test world one input frame with no new input, so the changes
+    /// made this frame become drainable.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_input_test_world_advance_frame();
 }

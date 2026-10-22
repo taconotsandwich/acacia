@@ -1,30 +1,27 @@
 use super::common::{action_id_from_ffi, custom_payload_required, write_custom_payload};
-use acacia_input::InputResource;
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiActionPhase, FfiBool, FfiIntentEntry, StatusCode};
+use super::user_access::read_user;
+use acacia_scripting_core::{FfiActionPhase, FfiBool, FfiIntentEntry};
 
 #[no_mangle]
-pub extern "C" fn acacia_input_get_phase(action_id: u64) -> FfiActionPhase {
+pub extern "C" fn acacia_input_get_phase(user_index: i32, action_id: u64) -> FfiActionPhase {
     let Some(action_id) = action_id_from_ffi(action_id) else {
         return FfiActionPhase::WAITING;
     };
-    with_world(|world| {
-        let input = world.resource::<InputResource>();
-        let rings = &input.intent_log;
-        let val = rings.current_value(action_id, None);
+    read_user(user_index, |input, user| {
+        let rings = &user.intent_log;
+        let val = rings.current_value(action_id);
         if val.as_bool() {
-            if input
+            if user
                 .intent_log
-                .was_pressed_this_frame(action_id, input.frame, None)
+                .was_pressed_this_frame(action_id, input.frame)
             {
                 FfiActionPhase::STARTED
             } else {
                 FfiActionPhase::PERFORMED
             }
-        } else if input
+        } else if user
             .intent_log
-            .was_released_this_frame(action_id, input.frame, None)
+            .was_released_this_frame(action_id, input.frame)
         {
             FfiActionPhase::CANCELED
         } else {
@@ -35,61 +32,64 @@ pub extern "C" fn acacia_input_get_phase(action_id: u64) -> FfiActionPhase {
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_input_was_performed_within(action_id: u64, window_secs: f64) -> FfiBool {
+pub extern "C" fn acacia_input_was_performed_within(
+    user_index: i32,
+    action_id: u64,
+    window_secs: f64,
+) -> FfiBool {
     let Some(action_id) = action_id_from_ffi(action_id) else {
         return FfiBool::FALSE;
     };
-    with_world(|world| {
-        let input = world.resource::<InputResource>();
-        FfiBool::from(input.intent_log.was_performed_within(
-            action_id,
-            input.time,
-            window_secs,
-            None,
-        ))
+    read_user(user_index, |input, user| {
+        FfiBool::from(
+            user.intent_log
+                .was_performed_within(action_id, input.time, window_secs),
+        )
     })
     .unwrap_or(FfiBool::FALSE)
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_input_was_released_within(action_id: u64, window_secs: f64) -> FfiBool {
+pub extern "C" fn acacia_input_was_released_within(
+    user_index: i32,
+    action_id: u64,
+    window_secs: f64,
+) -> FfiBool {
     let Some(action_id) = action_id_from_ffi(action_id) else {
         return FfiBool::FALSE;
     };
-    with_world(|world| {
-        let input = world.resource::<InputResource>();
-        FfiBool::from(input.intent_log.was_released_within(
-            action_id,
-            input.time,
-            window_secs,
-            None,
-        ))
+    read_user(user_index, |input, user| {
+        FfiBool::from(
+            user.intent_log
+                .was_released_within(action_id, input.time, window_secs),
+        )
     })
     .unwrap_or(FfiBool::FALSE)
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_input_phase_duration(action_id: u64) -> f64 {
+pub extern "C" fn acacia_input_phase_duration(user_index: i32, action_id: u64) -> f64 {
     let Some(action_id) = action_id_from_ffi(action_id) else {
         return 0.0;
     };
-    with_world(|world| {
-        let input = world.resource::<InputResource>();
-        input.intent_log.phase_duration(action_id, input.time)
+    read_user(user_index, |input, user| {
+        user.intent_log.phase_duration(action_id, input.time)
     })
     .unwrap_or(0.0)
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_input_press_count(action_id: u64, window_secs: f64) -> u32 {
+pub extern "C" fn acacia_input_press_count(
+    user_index: i32,
+    action_id: u64,
+    window_secs: f64,
+) -> u32 {
     let Some(action_id) = action_id_from_ffi(action_id) else {
         return 0;
     };
-    with_world(|world| {
-        let input = world.resource::<InputResource>();
-        input
-            .intent_log
-            .press_count(action_id, input.time, window_secs, None)
+    read_user(user_index, |input, user| {
+        user.intent_log
+            .press_count(action_id, input.time, window_secs)
     })
     .unwrap_or(0)
 }
@@ -98,6 +98,7 @@ pub extern "C" fn acacia_input_press_count(action_id: u64, window_secs: f64) -> 
 /// `out_ptr` must point to a writable buffer of at least `out_capacity` entries, or be null.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_input_read_history(
+    user_index: i32,
     action_id: u64,
     window_secs: f64,
     out_ptr: *mut FfiIntentEntry,
@@ -109,9 +110,8 @@ pub unsafe extern "C" fn acacia_input_read_history(
     let Some(action_id) = action_id_from_ffi(action_id) else {
         return 0;
     };
-    with_world(|world| {
-        let input = world.resource::<InputResource>();
-        let history = input
+    read_user(user_index, |input, user| {
+        let history = user
             .intent_log
             .read_history(action_id, input.time, window_secs);
         let count = history.len() as i32;
@@ -133,6 +133,7 @@ pub unsafe extern "C" fn acacia_input_read_history(
 /// `out_payload_required` must point to writable storage, or be null.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_input_read_history_with_payloads(
+    user_index: i32,
     action_id: u64,
     window_secs: f64,
     out_ptr: *mut FfiIntentEntry,
@@ -141,6 +142,9 @@ pub unsafe extern "C" fn acacia_input_read_history_with_payloads(
     payload_capacity: i32,
     out_payload_required: *mut i32,
 ) -> i32 {
+    if !out_payload_required.is_null() {
+        unsafe { *out_payload_required = 0 };
+    }
     if out_capacity < 0 || payload_capacity < 0 {
         return 0;
     }
@@ -150,9 +154,8 @@ pub unsafe extern "C" fn acacia_input_read_history_with_payloads(
         }
         return 0;
     };
-    with_world(|world| {
-        let input = world.resource::<InputResource>();
-        let history = input
+    read_user(user_index, |input, user| {
+        let history = user
             .intent_log
             .read_history(action_id, input.time, window_secs);
         let payload_required = custom_payload_required(history.iter().map(|intent| &intent.value));
@@ -184,24 +187,4 @@ pub unsafe extern "C" fn acacia_input_read_history_with_payloads(
         count
     })
     .unwrap_or(0)
-}
-
-#[no_mangle]
-pub extern "C" fn acacia_input_consume(action_id: u64, consumer_bit: u8) -> StatusCode {
-    let Some(action_id) = action_id_from_ffi(action_id) else {
-        set_last_error("invalid action id");
-        return StatusCode::InvalidArgument;
-    };
-    match with_world_mut(|world| {
-        let input = world.resource_mut::<InputResource>();
-        let frame = input.frame;
-        input.intent_log.consume(action_id, frame, consumer_bit);
-        StatusCode::Ok
-    }) {
-        Some(s) => s,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
 }

@@ -26,7 +26,7 @@ pub fn compile_project_renderers(
     let settings_path = project_dir.join("settings/project/render_pipeline.acaciadata");
     let settings = if settings_path.is_file() {
         let settings_table = read_data_table(&settings_path)?;
-        RenderPipelineSettings::from_value_table(&settings_table)
+        RenderPipelineSettings::from_settings_table(&settings_table)
             .map_err(|error| format!("invalid render_pipeline settings: {error}"))?
     } else {
         RenderPipelineSettings::default()

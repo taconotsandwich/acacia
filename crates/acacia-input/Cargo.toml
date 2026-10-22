@@ -12,10 +12,9 @@ default = ["gilrs", "action-maps"]
 # a game reading raw controls needs. It sits in `default` because the runtime
 # graph reaches acacia-input with `default-features = false` -- that edge, not
 # this entry, is the switch (the same shape as `gilrs`).
-action-maps = []
+action-maps = ["dep:toml"]
 authoring = [
     "action-maps",
-    "dep:toml",
     "acacia-app/authoring",
     "acacia-binary/authoring",
 ]

@@ -1,3 +1,21 @@
+fn capture(log: &IntentLog, ids: &[ActionId], frame: u64, time: f64) -> FrameInput {
+    let events = ids
+        .iter()
+        .flat_map(|id| log.read_history(*id, time, f64::INFINITY))
+        .filter(|intent| intent.frame == frame)
+        .map(|intent| crate::plugin::ActionPhaseEvent {
+            device: None,
+            order: 0,
+            action_id: intent.action_id,
+            phase: intent.phase,
+            value: intent.value,
+            timestamp: intent.timestamp,
+            frame: intent.frame,
+        })
+        .collect::<Vec<_>>();
+    super::capture(log, ids, &events, frame, time)
+}
+
 use super::*;
 
 #[test]
@@ -10,7 +28,6 @@ fn capture_started_action() {
         value: ActionValue::Bool(true),
         timestamp: 1.0,
         frame: 10,
-        consumed: 0,
     });
 
     let fi = capture(&log, &[action_id], 10, 1.0);
@@ -22,14 +39,12 @@ fn capture_started_action() {
 }
 
 #[test]
-fn capture_no_entries_produces_waiting_and_default_value() {
+fn capture_no_entries_has_no_phase_changes() {
     let action_id = ActionId(99);
     let log = IntentLog::new(16);
 
     let fi = capture(&log, &[action_id], 1, 0.0);
-    assert_eq!(fi.actions.len(), 1);
-    assert_eq!(fi.actions[0].phase, ActionPhase::Waiting);
-    assert_eq!(fi.actions[0].value, ActionValue::default());
+    assert!(fi.actions.is_empty());
 }
 
 #[test]
@@ -42,7 +57,6 @@ fn capture_performed_action() {
         value: ActionValue::Bool(true),
         timestamp: 1.0,
         frame: 5,
-        consumed: 0,
     });
     log.push(ActionIntent {
         action_id,
@@ -50,7 +64,6 @@ fn capture_performed_action() {
         value: ActionValue::Bool(true),
         timestamp: 2.0,
         frame: 6,
-        consumed: 0,
     });
 
     let fi = capture(&log, &[action_id], 6, 2.0);
@@ -67,7 +80,6 @@ fn capture_canceled_action() {
         value: ActionValue::Bool(true),
         timestamp: 1.0,
         frame: 5,
-        consumed: 0,
     });
     log.push(ActionIntent {
         action_id,
@@ -75,7 +87,6 @@ fn capture_canceled_action() {
         value: ActionValue::Bool(false),
         timestamp: 2.0,
         frame: 6,
-        consumed: 0,
     });
 
     let fi = capture(&log, &[action_id], 6, 2.0);
@@ -86,6 +97,8 @@ fn capture_canceled_action() {
 fn inject_pushes_intents_to_log() {
     let action_id = ActionId(10);
     let fi = FrameInput {
+        delta_actions: Vec::new(),
+        actuated: Vec::new(),
         frame: 3,
         timestamp: 0.5,
         actions: vec![FrameActionState {
@@ -98,13 +111,15 @@ fn inject_pushes_intents_to_log() {
     let mut log = IntentLog::new(16);
     inject(&fi, &mut log);
 
-    assert!(log.was_pressed_this_frame(action_id, 3, None));
+    assert!(log.was_pressed_this_frame(action_id, 3));
 }
 
 #[test]
 fn inject_skips_waiting_phase() {
     let action_id = ActionId(20);
     let fi = FrameInput {
+        delta_actions: Vec::new(),
+        actuated: Vec::new(),
         frame: 1,
         timestamp: 0.1,
         actions: vec![FrameActionState {
@@ -117,8 +132,8 @@ fn inject_skips_waiting_phase() {
     let mut log = IntentLog::new(16);
     inject(&fi, &mut log);
 
-    assert!(!log.is_pressed(action_id, None));
-    assert!(!log.was_pressed_this_frame(action_id, 1, None));
+    assert!(!log.is_pressed(action_id));
+    assert!(!log.was_pressed_this_frame(action_id, 1));
 }
 
 #[test]
@@ -131,7 +146,6 @@ fn round_trip_capture_serialize_inject_query() {
         value: ActionValue::Axis(0.8),
         timestamp: 5.0,
         frame: 100,
-        consumed: 0,
     });
 
     let fi = capture(&log, &[action_id], 100, 5.0);
@@ -141,6 +155,69 @@ fn round_trip_capture_serialize_inject_query() {
     let mut log2 = IntentLog::new(16);
     inject(&fi2, &mut log2);
 
-    assert!(log2.was_pressed_this_frame(action_id, 100, None));
-    assert_eq!(log2.current_value(action_id, None), ActionValue::Axis(0.8));
+    assert!(log2.was_pressed_this_frame(action_id, 100));
+    assert_eq!(log2.current_value(action_id), ActionValue::Axis(0.8));
+}
+
+#[test]
+fn held_button_has_no_phase_entry_after_the_press_frame() {
+    let action = ActionId(1);
+    let mut log = IntentLog::new(16);
+    for phase in [ActionPhase::Started, ActionPhase::Performed] {
+        log.push(ActionIntent {
+            action_id: action,
+            phase,
+            value: ActionValue::Bool(true),
+            timestamp: 0.1,
+            frame: 1,
+        });
+    }
+    let frame = capture(&log, &[action], 2, 0.2);
+    assert!(frame.actions.is_empty());
+    assert!(log.is_pressed(action));
+}
+
+#[test]
+fn injecting_a_held_only_snapshot_retains_its_phase_without_history() {
+    let action = ActionId(71);
+    let frame = FrameInput {
+        delta_actions: Vec::new(),
+        frame: 1,
+        timestamp: 0.125,
+        actions: vec![],
+        actuated: vec![FrameActionState {
+            action_id: action,
+            phase: ActionPhase::Started,
+            value: ActionValue::Bool(true),
+        }],
+    };
+    let mut log = IntentLog::new(16);
+    inject(&frame, &mut log);
+    assert!(log.is_pressed(action));
+    assert_eq!(log.current_phase(action), ActionPhase::Started);
+    assert!(log.read_history(action, 0.125, 1.0).is_empty());
+    let captured = super::capture(&log, &[action], &[], 2, 0.25);
+    assert_eq!(captured.actuated, frame.actuated);
+    assert!(captured.actions.is_empty());
+}
+
+#[test]
+fn injecting_a_canceled_typed_value_restores_neutral_state() {
+    let action = ActionId(72);
+    let frame = FrameInput {
+        delta_actions: Vec::new(),
+        frame: 1,
+        timestamp: 0.125,
+        actuated: vec![],
+        actions: vec![FrameActionState {
+            action_id: action,
+            phase: ActionPhase::Canceled,
+            value: ActionValue::Vector2([0.5, 0.25]),
+        }],
+    };
+    let mut log = IntentLog::new(16);
+    inject(&frame, &mut log);
+    assert!(!log.is_pressed(action));
+    assert_eq!(log.current_value(action), ActionValue::Vector2([0.0, 0.0]));
+    assert_eq!(log.current_phase(action), ActionPhase::Canceled);
 }

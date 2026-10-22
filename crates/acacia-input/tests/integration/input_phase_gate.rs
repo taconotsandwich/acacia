@@ -14,80 +14,70 @@ fn setup_test_input() -> InputResource {
     let toml_str = r#"
 [input]
 log_capacity = 120
-default_scheme = "KeyboardMouse"
 
 [input.schemes]
-KeyboardMouse = { devices = ["Keyboard", "Mouse"] }
-Gamepad = { devices = ["Gamepad"] }
-
-[input.maps.Gameplay.actions.Jump]
-type = "Button"
-
-[[input.maps.Gameplay.actions.Jump.bindings]]
-scheme = "KeyboardMouse"
-path = "Keyboard/Space"
-
-[[input.maps.Gameplay.actions.Jump.bindings]]
-scheme = "Gamepad"
-path = "Gamepad/South"
-
-[input.maps.Gameplay.actions.Move]
-type = "Vector2"
-
-[[input.maps.Gameplay.actions.Move.bindings]]
-scheme = "KeyboardMouse"
-composite = "Wasd"
-
-[[input.maps.Gameplay.actions.Move.bindings]]
-scheme = "Gamepad"
-path = "Gamepad/LeftStick"
-processors = ["Deadzone(0.15)", "Clamp(1.0)"]
+KeyboardMouse = { requires = ["Keyboard", "Mouse"], default = true }
+Gamepad = { requires = ["Gamepad"] }
 "#;
     let config = acacia_input::config::InputConfig::from_toml(toml_str).unwrap();
     let mut input = InputResource::with_config(&config).unwrap();
+    assert!(input.action_maps.maps.is_empty());
+    let asset = acacia_input::config::InputConfig::from_asset_toml(
+        r#"
+[maps.Gameplay.actions.Jump]
+type = "Button"
 
-    input.context_stack.push(InputContextDescriptor {
-        name: "Gameplay".to_string(),
-        priority: 0,
-        maps: vec!["Gameplay".to_string()],
-        consume_all: false,
-        modal: false,
-    });
+[[maps.Gameplay.actions.Jump.bindings]]
+scheme = "KeyboardMouse"
+path = "Keyboard/Space"
+
+[[maps.Gameplay.actions.Jump.bindings]]
+scheme = "Gamepad"
+path = "Gamepad/South"
+
+[maps.Gameplay.actions.Move]
+type = "Vector2"
+
+[[maps.Gameplay.actions.Move.bindings]]
+scheme = "KeyboardMouse"
+composite = "Directions"
+parts = { up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "Keyboard/D" }
+
+[[maps.Gameplay.actions.Move.bindings]]
+scheme = "Gamepad"
+path = "Gamepad/LeftStick"
+processors = ["Deadzone(0.15)", "Clamp(1.0)"]
+"#,
+    )
+    .unwrap();
+    let prepared = input.prepare_asset_maps("fixture", &asset).unwrap();
+    input.apply_prepared_asset_maps(prepared);
+
+    input
+        .set_scheme(input.primary_user(), "KeyboardMouse")
+        .unwrap();
+
+    input
+        .primary_mut()
+        .context_stack
+        .push(InputContextDescriptor {
+            name: "Gameplay".to_string(),
+            priority: 0,
+            map: "Gameplay".to_string(),
+            blocking: acacia_input::InputBlocking::None,
+        })
+        .expect("input context should fit");
 
     input
 }
 
 fn tick(input: &mut InputResource, events: Vec<RawInputEvent>) {
-    input.frame += 1;
-    input.time += 1.0 / 60.0;
-    input.raw_state.begin_frame();
-
-    for event in &events {
-        acacia_input::plugin::process_raw_event(event, &mut input.raw_state, &mut input.interner);
+    let mut provider = MockProvider::with_keyboard_and_mouse();
+    for event in events {
+        provider.enqueue(event);
     }
-
-    let active_maps_owned: Vec<String> = input
-        .context_stack
-        .active_maps()
-        .iter()
-        .map(|s| s.to_string())
-        .collect();
-    let active_map_refs: Vec<&str> = active_maps_owned.iter().map(|s| s.as_str()).collect();
-
-    acacia_input::mapping::resolve_bindings(
-        &input.action_maps,
-        &active_map_refs,
-        &input.raw_state,
-        &input.interner,
-        &mut input.intent_log,
-        &mut input.accessibility,
-        input.time,
-        input.frame,
-        &mut input.prev_values,
-        &mut input.pending_action_events,
-        &mut input.interaction_states,
-        input.tick_rate,
-    );
+    input.set_provider(Box::new(provider));
+    input.poll_tick(1.0 / 60.0).unwrap();
 }
 
 // ---------------------------------------------------------------------------
@@ -97,7 +87,7 @@ fn tick(input: &mut InputResource, events: Vec<RawInputEvent>) {
 #[test]
 fn spacebar_press_was_pressed_this_frame() {
     let mut input = setup_test_input();
-    let jump_id = ActionId(input.interner.lookup("Gameplay/Jump").unwrap());
+    let jump_id = input.action_maps.action_id("Gameplay/Jump").unwrap();
 
     tick(
         &mut input,
@@ -110,8 +100,9 @@ fn spacebar_press_was_pressed_this_frame() {
 
     assert!(
         input
+            .primary()
             .intent_log
-            .was_pressed_this_frame(jump_id, input.frame, None),
+            .was_pressed_this_frame(jump_id, input.frame),
         "Jump should be pressed on the first frame after Keyboard/Space press"
     );
 
@@ -119,8 +110,9 @@ fn spacebar_press_was_pressed_this_frame() {
 
     assert!(
         !input
+            .primary()
             .intent_log
-            .was_pressed_this_frame(jump_id, input.frame, None),
+            .was_pressed_this_frame(jump_id, input.frame),
         "Jump should not appear as newly pressed on the second frame"
     );
 }
@@ -132,7 +124,7 @@ fn spacebar_press_was_pressed_this_frame() {
 #[test]
 fn hold_and_release() {
     let mut input = setup_test_input();
-    let jump_id = ActionId(input.interner.lookup("Gameplay/Jump").unwrap());
+    let jump_id = input.action_maps.action_id("Gameplay/Jump").unwrap();
 
     // Press
     tick(
@@ -150,11 +142,14 @@ fn hold_and_release() {
     }
 
     assert!(
-        input.intent_log.is_pressed(jump_id, None),
+        input.primary().intent_log.is_pressed(jump_id),
         "Jump should still be pressed after holding for 30 frames"
     );
 
-    let duration = input.intent_log.phase_duration(jump_id, input.time);
+    let duration = input
+        .primary()
+        .intent_log
+        .phase_duration(jump_id, input.time);
     assert!(
         duration > 0.4 && duration < 0.6,
         "Expected hold duration ~0.5s, got {duration}"
@@ -172,12 +167,13 @@ fn hold_and_release() {
 
     assert!(
         input
+            .primary()
             .intent_log
-            .was_released_this_frame(jump_id, input.frame, None),
+            .was_released_this_frame(jump_id, input.frame),
         "Jump should register as released on the frame the key is released"
     );
     assert!(
-        !input.intent_log.is_pressed(jump_id, None),
+        !input.primary().intent_log.is_pressed(jump_id),
         "Jump should not be pressed after release"
     );
 }
@@ -189,16 +185,19 @@ fn hold_and_release() {
 #[test]
 fn modal_context_blocks_gameplay() {
     let mut input = setup_test_input();
-    let jump_id = ActionId(input.interner.lookup("Gameplay/Jump").unwrap());
+    let jump_id = input.action_maps.action_id("Gameplay/Jump").unwrap();
 
     // Push a high-priority modal UI context
-    let ui_ctx = input.context_stack.push(InputContextDescriptor {
-        name: "PauseMenu".to_string(),
-        priority: 50,
-        maps: vec!["UI".to_string()],
-        consume_all: true,
-        modal: true,
-    });
+    let ui_ctx = input
+        .primary_mut()
+        .context_stack
+        .push(InputContextDescriptor {
+            name: "PauseMenu".to_string(),
+            priority: 50,
+            map: "UI".to_string(),
+            blocking: acacia_input::InputBlocking::All,
+        })
+        .expect("input context should fit");
 
     // Press space - Gameplay context is blocked by the modal UI context
     tick(
@@ -212,13 +211,14 @@ fn modal_context_blocks_gameplay() {
 
     assert!(
         !input
+            .primary()
             .intent_log
-            .was_pressed_this_frame(jump_id, input.frame, None),
+            .was_pressed_this_frame(jump_id, input.frame),
         "Gameplay Jump should be blocked by modal UI context"
     );
 
     // Pop the modal context
-    input.context_stack.pop(ui_ctx.id);
+    input.primary_mut().context_stack.pop(ui_ctx.id);
 
     // Release and re-press
     tick(
@@ -240,8 +240,9 @@ fn modal_context_blocks_gameplay() {
 
     assert!(
         input
+            .primary()
             .intent_log
-            .was_pressed_this_frame(jump_id, input.frame, None),
+            .was_pressed_this_frame(jump_id, input.frame),
         "Gameplay Jump should resume after modal context is popped"
     );
 }
@@ -253,8 +254,8 @@ fn modal_context_blocks_gameplay() {
 #[test]
 fn frame_input_round_trip() {
     let mut input = setup_test_input();
-    let jump_id = ActionId(input.interner.lookup("Gameplay/Jump").unwrap());
-    let move_id = ActionId(input.interner.lookup("Gameplay/Move").unwrap());
+    let jump_id = input.action_maps.action_id("Gameplay/Jump").unwrap();
+    let move_id = input.action_maps.action_id("Gameplay/Move").unwrap();
 
     tick(
         &mut input,
@@ -266,7 +267,13 @@ fn frame_input_round_trip() {
     );
 
     let action_ids = vec![jump_id, move_id];
-    let snapshot = capture(&input.intent_log, &action_ids, input.frame, input.time);
+    let snapshot = capture(
+        &input.primary().intent_log,
+        &action_ids,
+        &input.primary().pending_action_events,
+        input.frame,
+        input.time,
+    );
 
     let json = serde_json::to_string(&snapshot).unwrap();
     let restored: FrameInput = serde_json::from_str(&json).unwrap();
@@ -276,7 +283,7 @@ fn frame_input_round_trip() {
     inject(&restored, &mut fresh_log);
 
     assert!(
-        fresh_log.is_pressed(jump_id, None),
+        fresh_log.is_pressed(jump_id),
         "Jump should be pressed in the fresh log after injection"
     );
 }
@@ -316,8 +323,11 @@ fn intent_log_snapshot() {
         }],
     );
 
-    let jump_id = ActionId(input.interner.lookup("Gameplay/Jump").unwrap());
-    let history = input.intent_log.read_history(jump_id, input.time, 10.0);
+    let jump_id = input.action_maps.action_id("Gameplay/Jump").unwrap();
+    let history = input
+        .primary()
+        .intent_log
+        .read_history(jump_id, input.time, 10.0);
 
     // Replace the raw action_id integer (non-deterministic, depends on HashMap
     // iteration order during config build) with a stable placeholder so the
@@ -329,7 +339,6 @@ fn intent_log_snapshot() {
         phase: ActionPhase,
         value: ActionValue,
         frame: u64,
-        consumed: u64,
     }
     let stable: Vec<StableIntent> = history
         .into_iter()
@@ -338,7 +347,6 @@ fn intent_log_snapshot() {
             phase: i.phase,
             value: i.value,
             frame: i.frame,
-            consumed: i.consumed,
         })
         .collect();
     insta::assert_debug_snapshot!(stable);
@@ -347,8 +355,8 @@ fn intent_log_snapshot() {
 #[test]
 fn frame_input_snapshot() {
     let mut input = setup_test_input();
-    let jump_id = ActionId(input.interner.lookup("Gameplay/Jump").unwrap());
-    let move_id = ActionId(input.interner.lookup("Gameplay/Move").unwrap());
+    let jump_id = input.action_maps.action_id("Gameplay/Jump").unwrap();
+    let move_id = input.action_maps.action_id("Gameplay/Move").unwrap();
 
     tick(
         &mut input,
@@ -360,7 +368,13 @@ fn frame_input_snapshot() {
     );
 
     let action_ids = vec![jump_id, move_id];
-    let snapshot = capture(&input.intent_log, &action_ids, input.frame, input.time);
+    let snapshot = capture(
+        &input.primary().intent_log,
+        &action_ids,
+        &input.primary().pending_action_events,
+        input.frame,
+        input.time,
+    );
 
     // Replace raw action_id integers with stable string names so the snapshot
     // doesn't depend on HashMap iteration order in config.build().
@@ -414,12 +428,13 @@ fn unbound_action_returns_default() {
 
     assert!(
         !input
+            .primary()
             .intent_log
-            .was_pressed_this_frame(unbound_id, input.frame, None),
+            .was_pressed_this_frame(unbound_id, input.frame),
         "Unbound action should never report pressed"
     );
     assert_eq!(
-        input.intent_log.current_value(unbound_id, None),
+        input.primary().intent_log.current_value(unbound_id),
         ActionValue::default(),
         "Unbound action should return default value"
     );
@@ -429,22 +444,29 @@ fn unbound_action_returns_default() {
 fn duplicate_priority_is_lifo() {
     let mut input = setup_test_input();
 
-    let _ctx1 = input.context_stack.push(InputContextDescriptor {
-        name: "First".to_string(),
-        priority: 10,
-        maps: vec!["Gameplay".to_string()],
-        consume_all: false,
-        modal: false,
-    });
-    let _ctx2 = input.context_stack.push(InputContextDescriptor {
-        name: "Second".to_string(),
-        priority: 10,
-        maps: vec!["Gameplay".to_string()],
-        consume_all: false,
-        modal: false,
-    });
+    let _ctx1 = input
+        .primary_mut()
+        .context_stack
+        .push(InputContextDescriptor {
+            name: "First".to_string(),
+            priority: 10,
+            map: "Gameplay".to_string(),
+            blocking: acacia_input::InputBlocking::None,
+        })
+        .expect("input context should fit");
+    let _ctx2 = input
+        .primary_mut()
+        .context_stack
+        .push(InputContextDescriptor {
+            name: "Second".to_string(),
+            priority: 10,
+            map: "Gameplay".to_string(),
+            blocking: acacia_input::InputBlocking::None,
+        })
+        .expect("input context should fit");
 
     let names: Vec<&str> = input
+        .primary()
         .context_stack
         .iter()
         .map(|c| c.descriptor.name.as_str())
@@ -466,7 +488,7 @@ fn duplicate_priority_is_lifo() {
 #[test]
 fn input_fifo_ordering() {
     let mut input = setup_test_input();
-    let jump_id = ActionId(input.interner.lookup("Gameplay/Jump").unwrap());
+    let jump_id = input.action_maps.action_id("Gameplay/Jump").unwrap();
 
     // Frame 1: press Space -> Started
     tick(
@@ -501,45 +523,24 @@ fn input_fifo_ordering() {
     );
     let frame_repress = input.frame;
 
-    let history = input.intent_log.read_history(jump_id, input.time, 10.0);
-
-    // read_history returns oldest-to-newest (chronological), so index 0 is the
-    // initial press, index 1 is the release, index 2 is the re-press.
-    assert_eq!(
-        history.len(),
-        3,
-        "expected 3 intent entries, got {}",
-        history.len()
-    );
+    let history = input
+        .primary()
+        .intent_log
+        .read_history(jump_id, input.time, 10.0);
 
     assert_eq!(
-        history[0].frame, frame_press,
-        "oldest entry must be the initial press frame"
-    );
-    assert_eq!(
-        history[0].phase,
-        ActionPhase::Started,
-        "initial press must have phase Started"
-    );
-
-    assert_eq!(
-        history[1].frame, frame_release,
-        "second entry must be the release frame"
-    );
-    assert_eq!(
-        history[1].phase,
-        ActionPhase::Canceled,
-        "release must have phase Canceled"
-    );
-
-    assert_eq!(
-        history[2].frame, frame_repress,
-        "newest entry must be the re-press frame"
-    );
-    assert_eq!(
-        history[2].phase,
-        ActionPhase::Started,
-        "re-press must have phase Started"
+        history
+            .iter()
+            .map(|intent| (intent.phase, intent.frame))
+            .collect::<Vec<_>>(),
+        vec![
+            (ActionPhase::Started, frame_press),
+            (ActionPhase::Performed, frame_press),
+            (ActionPhase::Canceled, frame_release),
+            (ActionPhase::Started, frame_repress),
+            (ActionPhase::Performed, frame_repress),
+        ],
+        "phase events retain their order, including performance on each press"
     );
 
     // Frames must be strictly increasing in chronological order.
@@ -550,35 +551,29 @@ fn input_fifo_ordering() {
 }
 
 #[test]
-fn double_consume_is_noop() {
+fn independent_history_readers_each_observe_the_full_press() {
     let mut input = setup_test_input();
-    let jump_id = ActionId(input.interner.lookup("Gameplay/Jump").unwrap());
-
+    let jump = input.action_maps.action_id("Gameplay/Jump").unwrap();
     tick(
         &mut input,
         vec![RawInputEvent {
             device_id: DeviceId(0),
-            control_path: "Keyboard/Space".to_string(),
+            control_path: "Keyboard/Space".into(),
             value: ActionValue::Bool(true),
         }],
     );
-
-    // Consume twice with the same bit -- second call is a no-op
-    input.intent_log.consume(jump_id, input.frame, 0);
-    input.intent_log.consume(jump_id, input.frame, 0);
-
-    // Should be consumed for bit 0
-    assert!(
-        !input
-            .intent_log
-            .was_pressed_this_frame(jump_id, input.frame, Some(0)),
-        "Jump should appear consumed for bit 0"
+    let first = input
+        .primary()
+        .intent_log
+        .read_history(jump, input.time, 1.0);
+    let second = input
+        .primary()
+        .intent_log
+        .read_history(jump, input.time, 1.0);
+    assert_eq!(first, second);
+    assert_eq!(
+        first.iter().map(|intent| intent.phase).collect::<Vec<_>>(),
+        vec![ActionPhase::Started, ActionPhase::Performed]
     );
-    // Should still be visible for bit 1
-    assert!(
-        input
-            .intent_log
-            .was_pressed_this_frame(jump_id, input.frame, Some(1)),
-        "Jump should not be consumed for bit 1"
-    );
+    assert!(input.primary().intent_log.is_pressed(jump));
 }

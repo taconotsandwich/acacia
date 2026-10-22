@@ -26,6 +26,7 @@ impl ScriptedProvider {
                 id: DeviceId(1),
                 device_type: "Keyboard",
                 name: "Scripted".to_string(),
+                platform_user: None,
                 controls: Vec::new(),
             }],
         }
@@ -65,7 +66,7 @@ fn poll_tick_carries_a_provider_event_into_raw_state() {
         true,
     )]])));
 
-    input.poll_tick().expect("raw poll never rejects");
+    input.poll_tick(1.0 / 60.0).expect("raw poll never rejects");
 
     let space = ControlId(input.interner.intern("Keyboard/Space"));
     assert!(input.raw_state.keyboard.is_down(space));
@@ -84,7 +85,7 @@ fn poll_tick_carries_text_composition_lifecycle() {
 
     let mut input = InputResource::new();
     input.add_provider(Box::new(provider));
-    input.poll_tick().expect("raw poll never rejects");
+    input.poll_tick(1.0 / 60.0).expect("raw poll never rejects");
 
     assert_eq!(input.raw_state.keyboard.text_this_frame(), "你");
     assert_eq!(input.raw_state.keyboard.text_events_this_frame().len(), 3);
@@ -100,11 +101,11 @@ fn a_press_reads_down_for_exactly_one_frame_then_stays_held() {
         Vec::new(),
     ])));
 
-    input.poll_tick().unwrap();
+    input.poll_tick(1.0 / 60.0).unwrap();
     let left = ControlId(input.interner.intern("Keyboard/ArrowLeft"));
     assert!(input.raw_state.keyboard.is_down(left));
 
-    input.poll_tick().unwrap();
+    input.poll_tick(1.0 / 60.0).unwrap();
     assert!(
         !input.raw_state.keyboard.is_down(left),
         "is_down is a one-frame edge"
@@ -123,11 +124,11 @@ fn a_release_event_clears_the_held_set() {
         vec![key_event("Keyboard/R", false)],
     ])));
 
-    input.poll_tick().unwrap();
+    input.poll_tick(1.0 / 60.0).unwrap();
     let restart = ControlId(input.interner.intern("Keyboard/R"));
     assert!(input.raw_state.keyboard.is_held(restart));
 
-    input.poll_tick().unwrap();
+    input.poll_tick(1.0 / 60.0).unwrap();
     assert!(!input.raw_state.keyboard.is_held(restart));
     assert!(input.raw_state.keyboard.is_up(restart));
 }
@@ -156,11 +157,11 @@ fn the_frame_clock_advances_once_per_tick() {
     input.add_provider(Box::new(ScriptedProvider::new(Vec::new())));
     assert_eq!(input.frame, 0);
 
-    input.poll_tick().unwrap();
-    input.poll_tick().unwrap();
+    input.poll_tick(1.0 / 60.0).unwrap();
+    input.poll_tick(1.0 / 60.0).unwrap();
 
     assert_eq!(input.frame, 2);
-    assert!((input.time - 2.0 * input.tick_rate).abs() < f64::EPSILON);
+    assert!((input.time - 2.0 * (1.0 / 60.0)).abs() < f64::EPSILON);
 }
 
 #[test]
@@ -176,8 +177,17 @@ fn interning_is_stable_across_calls() {
 #[test]
 fn input_plugin_without_gamepad_keeps_keyboard_mouse_and_touch_polling() {
     let mut app = acacia_app::App::new();
+    app.add_plugins(acacia_app::MinimalPlugins);
     app.add_plugin(crate::InputPlugin);
-    let mut provider = MockProvider::new();
+    let mut devices = MockProvider::with_keyboard_and_mouse().devices().to_vec();
+    devices.push(DeviceInfo {
+        id: DeviceId(2),
+        device_type: "TouchScreen",
+        name: "Test touch".into(),
+        platform_user: None,
+        controls: Vec::new(),
+    });
+    let mut provider = MockProvider::with_devices(devices);
     for (path, value) in [
         ("Keyboard/Space", ActionValue::Bool(true)),
         ("Mouse/LeftButton", ActionValue::Bool(true)),
@@ -188,7 +198,12 @@ fn input_plugin_without_gamepad_keeps_keyboard_mouse_and_touch_polling() {
         ("TouchScreen/Finger0/Phase", ActionValue::Axis(1.0)),
     ] {
         provider.enqueue(RawInputEvent {
-            device_id: DeviceId(1),
+            device_id: match path.split('/').next().unwrap() {
+                "Keyboard" => DeviceId(0),
+                "Mouse" => DeviceId(1),
+                "TouchScreen" => DeviceId(2),
+                _ => unreachable!("fixture uses only the declared layouts"),
+            },
             control_path: path.to_owned(),
             value,
         });

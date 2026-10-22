@@ -10,7 +10,6 @@ expression: stable
             true,
         ),
         frame: 1,
-        consumed: 0,
     },
     StableIntent {
         action_name: "Jump",
@@ -18,8 +17,7 @@ expression: stable
         value: Bool(
             true,
         ),
-        frame: 2,
-        consumed: 0,
+        frame: 1,
     },
     StableIntent {
         action_name: "Jump",
@@ -28,7 +26,6 @@ expression: stable
             false,
         ),
         frame: 3,
-        consumed: 0,
     },
     StableIntent {
         action_name: "Jump",
@@ -37,6 +34,13 @@ expression: stable
             true,
         ),
         frame: 4,
-        consumed: 0,
+    },
+    StableIntent {
+        action_name: "Jump",
+        phase: Performed,
+        value: Bool(
+            true,
+        ),
+        frame: 4,
     },
 ]

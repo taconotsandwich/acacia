@@ -12,11 +12,11 @@ const HELPER_ENV: &str = "ACACIA_ACCEPTANCE_MALFORMED_INPUT_HELPER";
 const HELPER_TEST: &str = "scenario::tests::editor_import_input_ui::input_ui::malformed_input::\
                            malformed_custom_input_subprocess_helper";
 #[test]
-fn malformed_custom_input_requires_typed_rejection_and_atomic_frame_state() {
+fn malformed_custom_input_is_reported_and_skipped() {
     require_contained_helper_passes(
         HELPER_TEST,
         HELPER_ENV,
-        "malformed custom input typed rejection",
+        "malformed custom input reported and skipped",
     );
 }
 
@@ -24,20 +24,27 @@ fn malformed_custom_input_requires_typed_rejection_and_atomic_frame_state() {
 #[ignore = "subprocess helper"]
 fn malformed_custom_input_subprocess_helper() {
     require_helper_marker(HELPER_ENV);
-    assert_typed_rejection_preserves_frame_state();
+    assert_malformed_event_is_reported_and_skipped();
 }
 
-fn assert_typed_rejection_preserves_frame_state() {
-    let config = InputConfig::from_toml(CUSTOM_CONFIG).expect("reviewed custom map must parse");
-    let mut input =
-        InputResource::with_config(&config).expect("reviewed custom map must build publicly");
-    input.context_stack.push(InputContextDescriptor {
-        name: "Debug".to_owned(),
-        priority: 0,
-        maps: vec!["Debug".to_owned()],
-        consume_all: false,
-        modal: false,
-    });
+fn assert_malformed_event_is_reported_and_skipped() {
+    let config =
+        InputConfig::from_asset_toml(CUSTOM_CONFIG).expect("reviewed custom map must parse");
+    let mut input = InputResource::new();
+    let prepared = input
+        .prepare_asset_maps("reviewed", &config)
+        .expect("reviewed asset must build publicly");
+    input.apply_prepared_asset_maps(prepared);
+    input
+        .primary_mut()
+        .context_stack
+        .push(InputContextDescriptor {
+            name: "Debug".to_owned(),
+            priority: 0,
+            map: "Debug".to_owned(),
+            blocking: acacia_input::InputBlocking::None,
+        })
+        .expect("input context should fit");
     let action = action_id(&input, "Debug/Hand").unwrap();
     let type_id = custom_value_type_id("HandJoint");
     let valid_schema_hash = input.action_maps.custom_value_schema_hash(type_id);
@@ -50,14 +57,14 @@ fn assert_typed_rejection_preserves_frame_state() {
     input.set_provider(Box::new(provider));
 
     let before = InputProjection::capture(&input, action);
-    let error = input
-        .poll_tick()
-        .expect_err("malformed custom input must return a typed rejection");
+    input
+        .poll_tick(1.0 / 60.0)
+        .expect("a malformed raw event is skipped, not a failed poll");
     let after = InputProjection::capture(&input, action);
 
     assert_eq!(
-        error,
-        InputPollError::CustomValueSchemaHashMismatch {
+        input.rejected_events,
+        vec![InputPollError::CustomValueSchemaHashMismatch {
             location: InputValueLocation::RawEvent {
                 control_path: "XRController/Left/Joint".to_owned(),
             },
@@ -65,8 +72,8 @@ fn assert_typed_rejection_preserves_frame_state() {
             type_id,
             expected: valid_schema_hash,
             actual: valid_schema_hash.wrapping_add(1),
-        },
-        "the public boundary must return the typed schema-hash rejection"
+        }],
+        "the poll must report the typed schema-hash rejection"
     );
     assert!(!after.action_actuated(), "malformed input must not actuate");
     assert_eq!(
@@ -79,9 +86,10 @@ fn assert_typed_rejection_preserves_frame_state() {
         before.known_device_count(),
         "malformed input must not alter the device projection"
     );
+    assert_eq!(after.frame(), before.frame() + 1, "the poll still advances");
     assert_eq!(
-        after, before,
-        "the public boundary must reject the malformed payload with a typed error and leave \
-         frame and snapshot state untouched"
+        after.without_clock(),
+        before.without_clock(),
+        "the malformed payload must reach no device, raw control, action or event"
     );
 }

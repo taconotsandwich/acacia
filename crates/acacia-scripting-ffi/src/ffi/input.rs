@@ -19,8 +19,8 @@ pub use action_state::{
 mod action_history;
 
 pub use action_history::{
-    acacia_input_consume, acacia_input_get_phase, acacia_input_phase_duration,
-    acacia_input_press_count, acacia_input_read_history, acacia_input_read_history_with_payloads,
+    acacia_input_get_phase, acacia_input_phase_duration, acacia_input_press_count,
+    acacia_input_read_history, acacia_input_read_history_with_payloads,
     acacia_input_was_performed_within, acacia_input_was_released_within,
 };
 
@@ -38,6 +38,10 @@ pub use device_inventory::{
     acacia_input_device_type,
 };
 
+mod platform_users;
+
+pub use platform_users::acacia_input_device_platform_user;
+
 mod schemes;
 
 pub use schemes::{
@@ -47,20 +51,20 @@ pub use schemes::{
 mod system;
 
 pub use system::{
-    acacia_input_get_frame_number, acacia_input_get_frame_timestamp, acacia_input_has_keyboard,
+    acacia_input_get_frame_delta, acacia_input_get_frame_number, acacia_input_has_keyboard,
     acacia_input_has_mouse,
 };
 
 mod contexts;
 
 pub use contexts::{
-    acacia_input_context_consumer_bit, acacia_input_pop_context, acacia_input_pop_session_contexts,
-    acacia_input_push_context,
+    acacia_input_pop_context, acacia_input_pop_session_contexts, acacia_input_push_context,
 };
 
 mod test_world;
 
 pub use test_world::{
+    acacia_input_test_world_advance_frame, acacia_input_test_world_declare_scheme,
     acacia_input_test_world_inject_button, acacia_input_test_world_install,
     acacia_input_test_world_uninstall,
 };
@@ -103,3 +107,14 @@ pub use cursor::acacia_cursor_set_custom;
 #[cfg(test)]
 #[path = "../tests/ffi/input/mod.rs"]
 mod tests;
+
+mod user_access;
+
+mod users;
+pub use users::*;
+
+mod fixed;
+pub use fixed::{
+    acacia_input_fixed_reader_create, acacia_input_fixed_reader_release,
+    acacia_input_fixed_reader_sample,
+};

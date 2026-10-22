@@ -192,7 +192,8 @@ const _: () = {
     assert!(std::mem::size_of::<FfiActionEvent>() == 88);
     assert!(std::mem::offset_of!(FfiActionEvent, action_id) == 0);
     assert!(std::mem::offset_of!(FfiActionEvent, phase) == 8);
-    assert!(std::mem::offset_of!(FfiActionEvent, value_type) == 9);
+    assert!(std::mem::offset_of!(FfiActionEvent, is_actuated) == 9);
+    assert!(std::mem::offset_of!(FfiActionEvent, value_type) == 10);
     assert!(std::mem::offset_of!(FfiActionEvent, value_f0) == 12);
     assert!(std::mem::offset_of!(FfiActionEvent, value_f1) == 16);
     assert!(std::mem::offset_of!(FfiActionEvent, value_f2) == 20);
@@ -207,7 +208,12 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiActionEvent, payload_len) == 64);
     assert!(std::mem::offset_of!(FfiActionEvent, timestamp) == 72);
     assert!(std::mem::offset_of!(FfiActionEvent, frame) == 80);
-    assert!(std::mem::size_of::<FfiIntentEntry>() == 96);
+    assert!(std::mem::size_of::<FfiSchemeChange>() == 16);
+    assert!(std::mem::offset_of!(FfiSchemeChange, previous_offset) == 0);
+    assert!(std::mem::offset_of!(FfiSchemeChange, previous_len) == 4);
+    assert!(std::mem::offset_of!(FfiSchemeChange, current_offset) == 8);
+    assert!(std::mem::offset_of!(FfiSchemeChange, current_len) == 12);
+    assert!(std::mem::size_of::<FfiIntentEntry>() == 88);
     assert!(std::mem::offset_of!(FfiIntentEntry, action_id) == 0);
     assert!(std::mem::offset_of!(FfiIntentEntry, phase) == 8);
     assert!(std::mem::offset_of!(FfiIntentEntry, value_type) == 9);
@@ -225,7 +231,6 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiIntentEntry, payload_len) == 64);
     assert!(std::mem::offset_of!(FfiIntentEntry, timestamp) == 72);
     assert!(std::mem::offset_of!(FfiIntentEntry, frame) == 80);
-    assert!(std::mem::offset_of!(FfiIntentEntry, consumed) == 88);
     assert!(std::mem::size_of::<FfiControlValue>() == 56);
     assert!(std::mem::offset_of!(FfiControlValue, value_type) == 0);
     assert!(std::mem::offset_of!(FfiControlValue, value_f0) == 4);
@@ -239,6 +244,12 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiControlValue, custom_schema_hash) == 40);
     assert!(std::mem::offset_of!(FfiControlValue, custom_actuated) == 48);
     assert!(std::mem::offset_of!(FfiControlValue, payload_len) == 52);
+    assert!(std::mem::size_of::<FfiFixedActionSample>() == 80);
+    assert!(std::mem::offset_of!(FfiFixedActionSample, action_id) == 0);
+    assert!(std::mem::offset_of!(FfiFixedActionSample, button_flags) == 8);
+    assert!(std::mem::offset_of!(FfiFixedActionSample, press_count) == 12);
+    assert!(std::mem::offset_of!(FfiFixedActionSample, value) == 16);
+    assert!(std::mem::offset_of!(FfiFixedActionSample, payload_offset) == 72);
     assert!(std::mem::size_of::<FfiJoint>() == 80);
     assert!(std::mem::offset_of!(FfiJoint, connected_entity) == 0);
     assert!(std::mem::offset_of!(FfiJoint, joint_type) == 8);

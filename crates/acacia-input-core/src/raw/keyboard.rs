@@ -20,6 +20,7 @@ pub struct TextComposition {
     pub selection: Option<(usize, usize)>,
 }
 
+#[derive(Clone)]
 pub struct KeyboardState {
     pub down_this_frame: HashSet<ControlId>,
     pub held: HashSet<ControlId>,

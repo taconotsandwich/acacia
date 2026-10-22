@@ -28,6 +28,10 @@ impl<E: Event> EventQueue<E> {
         self.back.push(event);
     }
 
+    pub(crate) fn send_current(&mut self, event: E) {
+        self.front.push(event);
+    }
+
     /// Read events from the front buffer.
     pub fn read(&self) -> &[E] {
         &self.front

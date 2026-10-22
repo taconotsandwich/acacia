@@ -1,17 +1,3 @@
-#[test]
-fn consume_no_world_returns_error() {
-    clear_world_ptr();
-    assert_eq!(acacia_input_consume(1, 0), StatusCode::InternalError);
-}
-
-#[test]
-fn consume_with_world_succeeds() {
-    let mut world = setup_world_with_input();
-    set_world_ptr(&mut world as *mut World);
-    assert_eq!(acacia_input_consume(1, 0), StatusCode::Ok);
-    clear_world_ptr();
-}
-
 // --- keyboard ---
 
 #[test]
@@ -138,7 +124,7 @@ fn gamepad_axis_negative_index_returns_zero() {
 #[test]
 fn active_scheme_no_world_returns_zero() {
     clear_world_ptr();
-    let len = unsafe { acacia_input_active_scheme(std::ptr::null_mut(), 0) };
+    let len = unsafe { acacia_input_active_scheme(0, std::ptr::null_mut(), 0) };
     assert_eq!(len, 0);
 }
 
@@ -146,7 +132,7 @@ fn active_scheme_no_world_returns_zero() {
 fn active_scheme_with_world_no_scheme_returns_zero() {
     let mut world = setup_world_with_input();
     set_world_ptr(&mut world as *mut World);
-    let len = unsafe { acacia_input_active_scheme(std::ptr::null_mut(), 0) };
+    let len = unsafe { acacia_input_active_scheme(0, std::ptr::null_mut(), 0) };
     assert_eq!(len, 0);
     clear_world_ptr();
 }
@@ -218,6 +204,7 @@ fn device_descriptors_report_custom_value_type_id() {
             id: DeviceId(7),
             device_type: "XRController",
             name: "XR Left".to_string(),
+            platform_user: None,
             controls: vec![acacia_input::provider::ControlInfo::typed(
                 "Joint",
                 acacia_input::ControlBindingKind::None,

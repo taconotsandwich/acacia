@@ -11,15 +11,23 @@ public enum InputControlBindingKind : byte
     Vector2 = 3,
 }
 
+/// <summary>A platform account that owns devices, such as a console user. 0 means none.</summary>
+public readonly record struct PlatformUserId(ulong Value)
+{
+    /// <summary>Whether the provider reported no platform user.</summary>
+    public bool IsNone => Value == 0;
+}
+
 /// <summary>A raw input device visible to managed code.</summary>
 public readonly struct InputDevice
 {
-    internal InputDevice(uint id, string type, string name)
+    internal InputDevice(uint id, string type, string name, PlatformUserId platformUser)
     {
         InputGuards.RequireName(type, nameof(type));
         Id = id;
         Type = type;
         Name = name ?? string.Empty;
+        PlatformUser = platformUser;
     }
 
     /// <summary>The stable provider device ID.</summary>
@@ -30,6 +38,12 @@ public readonly struct InputDevice
 
     /// <summary>The display name reported by the provider.</summary>
     public string Name { get; }
+
+    /// <summary>
+    /// The platform user the provider reports for this device. A device with a platform user
+    /// joins the input user that already holds a device of the same platform user.
+    /// </summary>
+    public PlatformUserId PlatformUser { get; }
 
     /// <summary>The controls reported by the provider for this device.</summary>
     public IReadOnlyList<InputControl> Controls => Input.ReadDeviceControls(this);

@@ -139,26 +139,29 @@ impl AcceptanceWorld {
                 let adapter = self.scope.input_frame()?;
                 adapter.configure_from_toml(oracle::ROUTING_CONFIG)?;
                 let mut input = adapter.resource_mut()?;
-                input.context_stack.push(InputContextDescriptor {
-                    name: "Gameplay".to_owned(),
-                    priority: 0,
-                    maps: vec!["Gameplay".to_owned()],
-                    consume_all: false,
-                    modal: false,
-                });
+                input
+                    .primary_mut()
+                    .context_stack
+                    .push(InputContextDescriptor {
+                        name: "Gameplay".to_owned(),
+                        priority: 0,
+                        map: "Gameplay".to_owned(),
+                        blocking: acacia_input::InputBlocking::None,
+                    })
+                    .expect("input context should fit");
                 let jump = oracle::action_id(&input, "Gameplay/Jump")?;
                 let unrelated = oracle::action_id(&input, "Gameplay/Unrelated")?;
                 if input.frame != 0
-                    || !input.snapshot_history.is_empty()
-                    || !input.pending_action_events.is_empty()
+                    || !input.primary().snapshot_history.is_empty()
+                    || !input.primary().pending_action_events.is_empty()
                     || !input.known_devices.is_empty()
                 {
                     return Err(format!(
                         "reviewed routing input did not begin neutral: frame={}, snapshots={}, \
                          pending_events={}, devices={}",
                         input.frame,
-                        input.snapshot_history.len(),
-                        input.pending_action_events.len(),
+                        input.primary().snapshot_history.len(),
+                        input.primary().pending_action_events.len(),
                         input.known_devices.len()
                     ));
                 }
@@ -168,13 +171,16 @@ impl AcceptanceWorld {
                 let adapter = self.scope.input_frame()?;
                 adapter.configure_from_toml(oracle::CUSTOM_CONFIG)?;
                 let mut input = adapter.resource_mut()?;
-                input.context_stack.push(InputContextDescriptor {
-                    name: "Debug".to_owned(),
-                    priority: 0,
-                    maps: vec!["Debug".to_owned()],
-                    consume_all: false,
-                    modal: false,
-                });
+                input
+                    .primary_mut()
+                    .context_stack
+                    .push(InputContextDescriptor {
+                        name: "Debug".to_owned(),
+                        priority: 0,
+                        map: "Debug".to_owned(),
+                        blocking: acacia_input::InputBlocking::None,
+                    })
+                    .expect("input context should fit");
                 let action = oracle::action_id(&input, "Debug/Hand")?;
                 let type_id = custom_value_type_id("HandJoint");
                 let valid_schema_hash = input.action_maps.custom_value_schema_hash(type_id);
@@ -223,7 +229,11 @@ impl AcceptanceWorld {
                 let mut frames = Vec::with_capacity(5);
                 for held in [&[][..], &["Space"][..], &["Space"][..], &[][..], &[][..]] {
                     frames.push(oracle::drive_and_project(
-                        &mut input, held, jump, unrelated,
+                        &mut input,
+                        held,
+                        jump,
+                        unrelated,
+                        self.scope.input_frame()?.delta_seconds(),
                     )?);
                 }
                 ReviewedInputResult::Routing(frames)
@@ -249,7 +259,10 @@ impl AcceptanceWorld {
                 });
                 let mut input = self.scope.input_frame()?.resource_mut()?;
                 input.set_provider(Box::new(provider));
-                let error = input.poll_tick().err().ok_or_else(|| {
+                input
+                    .poll_tick(self.scope.input_frame()?.delta_seconds())
+                    .map_err(|error| format!("a malformed raw event failed the poll: {error}"))?;
+                let error = input.rejected_events.first().cloned().ok_or_else(|| {
                     "poll_tick accepted the malformed HandJoint schema-hash mismatch".to_owned()
                 })?;
                 let after = oracle::InputProjection::capture(&input, action);

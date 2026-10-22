@@ -1,0 +1,282 @@
+use crate::hash::HashMap;
+use crate::{InputResource, InputUser, MapId};
+
+mod history;
+pub(crate) use history::{FixedActionRecord, FixedFrameRecord};
+pub use history::{FixedActionSample, FixedButtonState, FixedFrameSample};
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum FixedFrameError {
+    #[error("input user is invalid or has been removed")]
+    InvalidUser,
+    #[error("input map is unavailable")]
+    InvalidMap,
+    #[error("fixed input reader is invalid")]
+    InvalidReader,
+    #[error("fixed input reader handles are exhausted")]
+    HandlesExhausted,
+}
+
+struct FrameReader {
+    user: InputUser,
+    map: MapId,
+    cursor: history::FrameCursor,
+}
+
+#[derive(Default)]
+pub(crate) struct FixedReaders {
+    next_id: u64,
+    readers: HashMap<u64, FrameReader>,
+}
+
+pub struct PreparedFixedFrame {
+    pub frame: FixedFrameSample,
+    reader: u64,
+    previous_frame: u64,
+    cursor: history::FrameCursor,
+}
+
+impl InputResource {
+    #[doc(hidden)]
+    pub fn allocate_fixed_reader(
+        &mut self,
+        user: InputUser,
+        map: MapId,
+    ) -> Result<u64, FixedFrameError> {
+        self.user(user).map_err(|_| FixedFrameError::InvalidUser)?;
+        if !self
+            .action_maps
+            .maps
+            .values()
+            .any(|candidate| candidate.map_id == map)
+        {
+            return Err(FixedFrameError::InvalidMap);
+        }
+        let id = self
+            .fixed_readers
+            .next_id
+            .checked_add(1)
+            .ok_or(FixedFrameError::HandlesExhausted)?;
+        self.fixed_readers.next_id = id;
+        self.fixed_readers.readers.insert(
+            id,
+            FrameReader {
+                user,
+                map,
+                cursor: history::FrameCursor {
+                    last_frame: self.frame,
+                },
+            },
+        );
+        Ok(id)
+    }
+
+    #[doc(hidden)]
+    pub fn release_fixed_reader(&mut self, reader: u64) -> bool {
+        self.fixed_readers.readers.remove(&reader).is_some()
+    }
+
+    #[doc(hidden)]
+    pub fn prepare_fixed_frame(
+        &self,
+        reader: u64,
+        tick: u32,
+    ) -> Result<PreparedFixedFrame, FixedFrameError> {
+        let reader_state = self
+            .fixed_readers
+            .readers
+            .get(&reader)
+            .ok_or(FixedFrameError::InvalidReader)?;
+        let user = self
+            .user(reader_state.user)
+            .map_err(|_| FixedFrameError::InvalidUser)?;
+        let map = self
+            .action_maps
+            .maps
+            .values()
+            .find(|map| map.map_id == reader_state.map)
+            .ok_or(FixedFrameError::InvalidMap)?;
+        let mut actions = map
+            .actions
+            .values()
+            .map(|action| action.action_id)
+            .collect::<Vec<_>>();
+        actions.sort_by_key(|action| action.0);
+        let mut cursor = history::FrameCursor {
+            last_frame: reader_state.cursor.last_frame,
+        };
+        let frame = history::sample(&user.fixed_history, &mut cursor, tick, &actions);
+        Ok(PreparedFixedFrame {
+            frame,
+            reader,
+            previous_frame: reader_state.cursor.last_frame,
+            cursor,
+        })
+    }
+
+    #[doc(hidden)]
+    pub fn commit_fixed_frame(
+        &mut self,
+        prepared: PreparedFixedFrame,
+    ) -> Result<(), FixedFrameError> {
+        let reader = self
+            .fixed_readers
+            .readers
+            .get_mut(&prepared.reader)
+            .ok_or(FixedFrameError::InvalidReader)?;
+        if reader.cursor.last_frame != prepared.previous_frame {
+            return Err(FixedFrameError::InvalidReader);
+        }
+        reader.cursor = prepared.cursor;
+        Ok(())
+    }
+}
+
+pub(crate) fn capture_frame(
+    state: &crate::users::UserState,
+    maps: &crate::mapping::ActionMapSet,
+    frame: u64,
+    snapshot: &crate::FrameInput,
+) -> FixedFrameRecord {
+    let active =
+        crate::mapping::context_maps(maps, &state.context_stack, state.active_scheme.as_deref());
+    let mut actions = Vec::new();
+    for map in maps.maps.values() {
+        let active = active.iter().any(|candidate| candidate.name == map.name);
+        for action in map.actions.values() {
+            let previous = state.fixed_history.back().and_then(|record| {
+                record
+                    .actions
+                    .iter()
+                    .find(|entry| entry.action == action.action_id)
+            });
+            let value = state.intent_log.current_value(action.action_id);
+            let value = if matches!(value, crate::ActionValue::None) {
+                typed_neutral(maps, &action.value_type)
+            } else {
+                value
+            };
+            let value = if active {
+                value
+            } else {
+                crate::mapping::neutral_value(&value)
+            };
+            let press_count = if active {
+                snapshot
+                    .actions
+                    .iter()
+                    .filter(|event| {
+                        event.action_id == action.action_id
+                            && event.phase == crate::ActionPhase::Started
+                    })
+                    .count() as u32
+            } else {
+                0
+            };
+            let mut release_count = snapshot
+                .actions
+                .iter()
+                .filter(|event| {
+                    event.action_id == action.action_id
+                        && event.phase == crate::ActionPhase::Canceled
+                })
+                .count() as u32;
+            if !active && previous.is_some_and(|entry| entry.pressed) {
+                release_count = release_count.max(1);
+            }
+            actions.push(FixedActionRecord {
+                action: action.action_id,
+                active,
+                value,
+                pressed: active && state.intent_log.is_pressed(action.action_id),
+                is_delta: snapshot.delta_actions.contains(&action.action_id),
+                press_count,
+                release_count,
+            });
+        }
+    }
+    FixedFrameRecord { frame, actions }
+}
+
+fn typed_neutral(
+    maps: &crate::mapping::ActionMapSet,
+    kind: &crate::ActionValueType,
+) -> crate::ActionValue {
+    use crate::{ActionValue as Value, ActionValueType as Kind};
+    match kind {
+        Kind::None => Value::None,
+        Kind::Button => Value::Bool(false),
+        Kind::Axis => Value::Axis(0.0),
+        Kind::Vector2 => Value::Vector2([0.0; 2]),
+        Kind::Vector3 => Value::Vector3([0.0; 3]),
+        Kind::Quaternion => Value::Quaternion([0.0, 0.0, 0.0, 1.0]),
+        Kind::Pose => Value::Pose {
+            position: [0.0; 3],
+            rotation: [0.0, 0.0, 0.0, 1.0],
+        },
+        Kind::Custom(name) => maps
+            .custom_value_schema(crate::custom_value_type_id(name))
+            .map_or(Value::None, |schema| Value::Custom {
+                type_id: schema.type_id,
+                schema_hash: schema.schema_hash,
+                actuated: false,
+                actuation_amount: 0.0,
+                bytes: vec![0; schema.payload_size as usize],
+            }),
+    }
+}
+
+pub(crate) fn binding_is_delta(binding: &crate::mapping::Binding) -> bool {
+    binding
+        .processors
+        .iter()
+        .any(|processor| matches!(processor, crate::processor::Processor::ScaleByDeltaTime))
+        || match &binding.source {
+            crate::mapping::BindingSource::Simple { path } => delta_path(path),
+            crate::mapping::BindingSource::Composite(composite) => match composite {
+                crate::mapping::CompositeBinding::OneModifier { binding, .. }
+                | crate::mapping::CompositeBinding::TwoModifier { binding, .. } => {
+                    delta_path(binding)
+                }
+                crate::mapping::CompositeBinding::TwoKey { negative, positive } => {
+                    delta_path(negative) || delta_path(positive)
+                }
+                crate::mapping::CompositeBinding::Directions {
+                    up,
+                    down,
+                    left,
+                    right,
+                } => [up, down, left, right]
+                    .into_iter()
+                    .any(|path| delta_path(path)),
+            },
+        }
+}
+
+fn delta_path(path: &str) -> bool {
+    let mut parts = path.splitn(3, '/');
+    match (parts.next(), parts.next(), parts.next()) {
+        (Some("Mouse"), Some(control), nested) => {
+            matches!(nested.unwrap_or(control), "Delta" | "ScrollDelta")
+        }
+        (Some("TouchScreen"), Some(finger), Some("Delta")) => finger
+            .strip_prefix("Finger")
+            .and_then(|index| index.parse::<usize>().ok())
+            .is_some_and(|index| index < crate::raw::touch::MAX_FINGERS),
+        _ => false,
+    }
+}
+
+pub fn prepare_world_frame(
+    world: &acacia_ecs::World,
+    reader: u64,
+) -> Result<PreparedFixedFrame, FixedFrameError> {
+    let tick = world
+        .get_resource::<acacia_ecs::FixedTimestep>()
+        .ok_or(FixedFrameError::InvalidReader)?
+        .tick_count as u32;
+    world
+        .get_resource::<InputResource>()
+        .ok_or(FixedFrameError::InvalidReader)?
+        .prepare_fixed_frame(reader, tick)
+}

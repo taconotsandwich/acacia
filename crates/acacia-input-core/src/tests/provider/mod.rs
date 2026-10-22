@@ -57,6 +57,7 @@ fn haptics_are_routed_only_to_the_provider_that_owns_the_pad() {
                 id,
                 device_type: "Gamepad",
                 name: "Test pad".to_string(),
+                platform_user: None,
                 controls: Vec::new(),
             }]),
             calls,
@@ -75,3 +76,5 @@ fn haptics_are_routed_only_to_the_provider_that_owns_the_pad() {
         ]
     );
 }
+
+include!("platform_users.rs");

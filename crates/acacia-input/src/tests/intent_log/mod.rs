@@ -1,18 +1,17 @@
 use super::*;
 
-fn make_intent(action_id: u32, phase: ActionPhase, timestamp: f64, frame: u64) -> ActionIntent {
+fn make_intent(action_id: u64, phase: ActionPhase, timestamp: f64, frame: u64) -> ActionIntent {
     ActionIntent {
         action_id: ActionId(action_id),
         phase,
         value: ActionValue::Bool(phase == ActionPhase::Started || phase == ActionPhase::Performed),
         timestamp,
         frame,
-        consumed: 0,
     }
 }
 
 fn make_intent_value(
-    action_id: u32,
+    action_id: u64,
     phase: ActionPhase,
     value: ActionValue,
     timestamp: f64,
@@ -24,7 +23,6 @@ fn make_intent_value(
         value,
         timestamp,
         frame,
-        consumed: 0,
     }
 }
 
@@ -112,8 +110,8 @@ mod ring_buffer {
     fn get_mut_allows_mutation() {
         let mut ring = IntentRing::new(8);
         ring.push(make_intent(1, ActionPhase::Started, 0.1, 1));
-        ring.get_mut(0).unwrap().consumed = 0b11;
-        assert_eq!(ring.get(0).unwrap().consumed, 0b11);
+        ring.get_mut(0).unwrap().value = ActionValue::Axis(0.75);
+        assert_eq!(ring.get(0).unwrap().value, ActionValue::Axis(0.75));
     }
 }
 
@@ -124,14 +122,14 @@ mod intent_log {
     fn was_pressed_this_frame_detects_started() {
         let mut log = IntentLog::new(16);
         log.push(make_intent(42, ActionPhase::Started, 1.0, 10));
-        assert!(log.was_pressed_this_frame(ActionId(42), 10, None));
-        assert!(!log.was_pressed_this_frame(ActionId(42), 11, None));
+        assert!(log.was_pressed_this_frame(ActionId(42), 10));
+        assert!(!log.was_pressed_this_frame(ActionId(42), 11));
     }
 
     #[test]
     fn was_pressed_this_frame_false_for_unknown_action() {
         let log = IntentLog::new(16);
-        assert!(!log.was_pressed_this_frame(ActionId(99), 1, None));
+        assert!(!log.was_pressed_this_frame(ActionId(99), 1));
     }
 
     #[test]
@@ -139,22 +137,22 @@ mod intent_log {
         let mut log = IntentLog::new(16);
         log.push(make_intent(1, ActionPhase::Started, 0.1, 1));
         log.push(make_intent(1, ActionPhase::Canceled, 0.5, 1));
-        assert!(log.was_released_this_frame(ActionId(1), 1, None));
-        assert!(!log.was_released_this_frame(ActionId(1), 2, None));
+        assert!(log.was_released_this_frame(ActionId(1), 1));
+        assert!(!log.was_released_this_frame(ActionId(1), 2));
     }
 
     #[test]
     fn is_pressed_true_when_most_recent_is_started() {
         let mut log = IntentLog::new(16);
         log.push(make_intent(5, ActionPhase::Started, 0.1, 1));
-        assert!(log.is_pressed(ActionId(5), None));
+        assert!(log.is_pressed(ActionId(5)));
     }
 
     #[test]
     fn is_pressed_true_when_most_recent_is_performed() {
         let mut log = IntentLog::new(16);
         log.push(make_intent(5, ActionPhase::Performed, 0.2, 1));
-        assert!(log.is_pressed(ActionId(5), None));
+        assert!(log.is_pressed(ActionId(5)));
     }
 
     #[test]
@@ -162,13 +160,13 @@ mod intent_log {
         let mut log = IntentLog::new(16);
         log.push(make_intent(5, ActionPhase::Started, 0.1, 1));
         log.push(make_intent(5, ActionPhase::Canceled, 0.3, 2));
-        assert!(!log.is_pressed(ActionId(5), None));
+        assert!(!log.is_pressed(ActionId(5)));
     }
 
     #[test]
     fn is_pressed_false_when_no_entries() {
         let log = IntentLog::new(16);
-        assert!(!log.is_pressed(ActionId(7), None));
+        assert!(!log.is_pressed(ActionId(7)));
     }
 
     #[test]
@@ -181,56 +179,23 @@ mod intent_log {
             0.1,
             1,
         ));
-        assert_eq!(
-            log.current_value(ActionId(3), None),
-            ActionValue::Axis(0.75)
-        );
+        assert_eq!(log.current_value(ActionId(3)), ActionValue::Axis(0.75));
     }
 
     #[test]
     fn current_value_returns_default_when_no_entries() {
         let log = IntentLog::new(16);
-        assert_eq!(log.current_value(ActionId(1), None), ActionValue::default());
-    }
-
-    #[test]
-    fn consume_sets_bit_on_frame_entries() {
-        let mut log = IntentLog::new(16);
-        log.push(make_intent(1, ActionPhase::Started, 0.1, 5));
-        log.push(make_intent(1, ActionPhase::Performed, 0.2, 5));
-        log.push(make_intent(1, ActionPhase::Performed, 0.3, 6));
-        log.consume(ActionId(1), 5, 0);
-        assert!(!log.was_pressed_this_frame(ActionId(1), 5, Some(0)));
-        assert!(!log.was_pressed_this_frame(ActionId(1), 6, Some(0)));
-    }
-
-    #[test]
-    fn consume_does_not_affect_other_frames() {
-        let mut log = IntentLog::new(16);
-        log.push(make_intent(1, ActionPhase::Started, 0.1, 5));
-        log.push(make_intent(1, ActionPhase::Started, 0.2, 6));
-        log.consume(ActionId(1), 5, 0);
-        assert!(!log.was_pressed_this_frame(ActionId(1), 5, Some(0)));
-        assert!(log.was_pressed_this_frame(ActionId(1), 6, Some(0)));
-    }
-
-    #[test]
-    fn consume_different_bits_are_independent() {
-        let mut log = IntentLog::new(16);
-        log.push(make_intent(1, ActionPhase::Started, 0.1, 1));
-        log.consume(ActionId(1), 1, 0);
-        assert!(!log.was_pressed_this_frame(ActionId(1), 1, Some(0)));
-        assert!(log.was_pressed_this_frame(ActionId(1), 1, Some(1)));
+        assert_eq!(log.current_value(ActionId(1)), ActionValue::default());
     }
 
     #[test]
     fn was_performed_within_time_window() {
         let mut log = IntentLog::new(16);
-        log.push(make_intent(10, ActionPhase::Started, 1.0, 1));
-        log.push(make_intent(10, ActionPhase::Started, 2.0, 2));
-        log.push(make_intent(10, ActionPhase::Started, 3.0, 3));
-        assert!(log.was_performed_within(ActionId(10), 2.5, 1.0, None));
-        assert!(!log.was_performed_within(ActionId(10), 2.5, 0.4, None));
+        log.push(make_intent(10, ActionPhase::Performed, 1.0, 1));
+        log.push(make_intent(10, ActionPhase::Performed, 2.0, 2));
+        log.push(make_intent(10, ActionPhase::Performed, 3.0, 3));
+        assert!(log.was_performed_within(ActionId(10), 2.5, 1.0));
+        assert!(!log.was_performed_within(ActionId(10), 2.5, 0.4));
     }
 
     #[test]
@@ -238,8 +203,8 @@ mod intent_log {
         let mut log = IntentLog::new(16);
         log.push(make_intent(10, ActionPhase::Started, 1.0, 1));
         log.push(make_intent(10, ActionPhase::Canceled, 1.5, 1));
-        assert!(log.was_released_within(ActionId(10), 2.0, 1.0, None));
-        assert!(!log.was_released_within(ActionId(10), 2.0, 0.4, None));
+        assert!(log.was_released_within(ActionId(10), 2.0, 1.0));
+        assert!(!log.was_released_within(ActionId(10), 2.0, 0.4));
     }
 
     #[test]
@@ -250,8 +215,8 @@ mod intent_log {
         log.push(make_intent(7, ActionPhase::Started, 1.0, 2));
         log.push(make_intent(7, ActionPhase::Canceled, 1.1, 2));
         log.push(make_intent(7, ActionPhase::Started, 1.4, 3));
-        assert_eq!(log.press_count(ActionId(7), 1.5, 1.0, None), 3);
-        assert_eq!(log.press_count(ActionId(7), 1.5, 0.3, None), 1);
+        assert_eq!(log.press_count(ActionId(7), 1.5, 1.0), 3);
+        assert_eq!(log.press_count(ActionId(7), 1.5, 0.3), 1);
     }
 
     #[test]

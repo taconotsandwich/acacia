@@ -369,7 +369,7 @@ fn load_player_config(ctx: &BuildContext) -> Result<PlayerConfig, CliError> {
             path.display()
         ))
     })?;
-    PlayerConfig::from_value_table(&table).map_err(|err| {
+    PlayerConfig::from_settings_table(&table).map_err(|err| {
         CliError::Other(format!(
             "failed to load player settings {}: {err}",
             path.display()

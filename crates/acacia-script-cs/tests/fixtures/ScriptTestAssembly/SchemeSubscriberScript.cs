@@ -13,7 +13,7 @@ public partial class SchemeSubscriberScript : AcaciaScript, IAwake, IUpdate, IHa
 
     public void Awake()
     {
-        Input.SchemeChanged += change => Record(change.Scheme.Name switch
+        Input.SchemeChanged += change => Record(change.Current.Name switch
         {
             "gamepad" => 1,
             "touch" => 2,

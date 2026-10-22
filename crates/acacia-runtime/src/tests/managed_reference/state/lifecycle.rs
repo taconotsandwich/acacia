@@ -286,48 +286,43 @@ fn reloaded_script_subscribes_again_from_awake() {
     feature = "acacia-video"
 ))]
 fn jump_input() -> acacia_input::InputResource {
-    use acacia_input::config::{InputConfig, TomlAction, TomlActionMap, TomlBinding};
+    use acacia_binary::Value;
 
-    // Built directly: the runtime reaches acacia-input without its authoring
-    // feature, so the TOML parser is not available here.
-    let jump = TomlAction {
-        action_type: "Button".to_string(),
-        value: None,
-        bindings: vec![TomlBinding {
-            scheme: None,
-            path: Some("Keyboard/Space".to_string()),
-            composite: None,
-            parts: None,
-            processors: Vec::new(),
-            interaction: None,
-        }],
-    };
-    let config = InputConfig {
-        log_capacity: None,
-        default_scheme: None,
-        simulate_touch: None,
-        schemes: Default::default(),
-        maps: [(
-            "Gameplay".to_string(),
-            TomlActionMap {
-                actions: [("Jump".to_string(), jump)].into_iter().collect(),
-            },
-        )]
-        .into_iter()
-        .collect(),
-        accessibility: None,
-        value_types: Default::default(),
-    };
-    let mut input = acacia_input::InputResource::with_config(&config).expect("build jump input");
+    fn table<const N: usize>(entries: [(&str, Value); N]) -> Value {
+        Value::Table(
+            entries
+                .into_iter()
+                .map(|(key, value)| (key.to_string(), value))
+                .collect(),
+        )
+    }
+
+    // Decoded from a value table: the runtime reaches acacia-input without its
+    // authoring feature, so the asset TOML parser is not available here.
+    let binding = table([("path", Value::String("Keyboard/Space".to_string()))]);
+    let jump = table([
+        ("type", Value::String("Button".to_string())),
+        ("bindings", Value::Array(vec![binding])),
+    ]);
+    let gameplay = table([("actions", table([("Jump", jump)]))]);
+    let config: acacia_input::config::InputConfig =
+        acacia_binary::from_value(table([("maps", table([("Gameplay", gameplay)]))]))
+            .expect("decode jump input asset");
+    let mut input = acacia_input::InputResource::new();
+    let prepared = input
+        .prepare_asset_maps("lifecycle-jump", &config)
+        .expect("build jump input");
+    input.apply_prepared_asset_maps(prepared);
     input
+        .primary_mut()
         .context_stack
         .push(acacia_input::InputContextDescriptor {
             name: "Gameplay".to_string(),
             priority: 0,
-            maps: vec!["Gameplay".to_string()],
-            consume_all: false,
-            modal: false,
-        });
+            map: "Gameplay".to_string(),
+            blocking: acacia_input::InputBlocking::None,
+        })
+        .expect("push gameplay context");
     input
 }
 
@@ -342,7 +337,7 @@ fn tap_jump(world: &mut acacia_ecs::World) {
     for held in [&["Space"][..], &[][..]] {
         let input = world.resource_mut::<acacia_input::InputResource>();
         input.drive_keyboard_held(held);
-        input.resolve_current_raw_state();
+        input.resolve_current_raw_state(1.0 / 60.0);
         acacia_script_cs::systems::script_swap_events(world);
     }
 }
@@ -434,6 +429,21 @@ fn scheme_changes_dispatch_next_frame_in_order_before_action_callbacks() {
     app.add_plugins(acacia_app::MinimalPlugins);
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
     let mut input = jump_input();
+    // Project settings declare the schemes. Each needs only the queued
+    // keyboard, so a manual choice stays available and a key press selects
+    // the first.
+    input.action_maps.schemes = [
+        ("keyboard_mouse", true),
+        ("gamepad", false),
+        ("touch", false),
+    ]
+    .into_iter()
+    .map(|(name, default)| acacia_input::mapping::ControlScheme {
+        name: name.to_string(),
+        requires: vec!["Keyboard".to_string()],
+        default,
+    })
+    .collect();
     let queue = acacia_input::injection::InputQueue::install(&mut input);
     app.world.insert_resource(input);
     app.add_plugin(acacia_input::InputPlugin);
@@ -458,14 +468,16 @@ fn scheme_changes_dispatch_next_frame_in_order_before_action_callbacks() {
     pending.queue_key("Space", true);
     queue.queue(&pending, [0.0, 0.0]);
     app.update();
-    // Frame 1's Update changes arrive; frame 2's event callback and poll wait.
-    assert_eq!(script_i32(&app.world, entity, &layout, "Trace"), 12);
+    // The poll precedes the dispatch. Frame 1's Update changes arrive before
+    // this frame's action; frame 2's poll and event-handler changes wait.
+    assert_eq!(script_i32(&app.world, entity, &layout, "Trace"), 124);
 
     app.update();
-    // The event handler's scheme, then the poll's scheme, precede the action.
-    assert_eq!(script_i32(&app.world, entity, &layout, "Trace"), 12134);
+    // Frame 2's changes in the order they were made: the poll's keyboard
+    // switch, then the event handler's.
+    assert_eq!(script_i32(&app.world, entity, &layout, "Trace"), 12431);
     app.update();
-    assert_eq!(script_i32(&app.world, entity, &layout, "Trace"), 12134);
+    assert_eq!(script_i32(&app.world, entity, &layout, "Trace"), 12431);
 
     assert_eq!(
         crate::teardown_managed_play(&mut app.world).expect("shutdown managed play"),

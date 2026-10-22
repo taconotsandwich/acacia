@@ -1,0 +1,138 @@
+#[test]
+fn cached_input_assets_are_revalidated_after_only_project_schemes_change() {
+    for labeled in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let id = AssetId::new();
+        let grouping = if labeled {
+            format!("\n[assets.labels]\ncontrols=[\"{id}\"]\n[assets.content_groups.controls]\nlabels=[\"controls\"]\ncompression=\"none\"\n")
+        } else {
+            String::new()
+        };
+        std::fs::write(root.join("acacia.toml"), format!("[project]\nname=\"input-validation\"\n[engine.packages]\nenabled=[\"acacia-input\"]\n{grouping}")).unwrap();
+        let table: acacia_binary::Table = toml::from_str(
+            r#"
+type = "InputActionMapAsset"
+[maps.Gameplay.actions.Jump]
+type = "Button"
+[[maps.Gameplay.actions.Jump.bindings]]
+scheme = "KeyboardMouse"
+path = "Keyboard/Space"
+"#,
+        )
+        .unwrap();
+        let payload = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(table));
+        let output = publish_import_output(
+            root,
+            &test_target(),
+            PublishedOutput {
+                primary_asset_id: id,
+                asset_id: id,
+                subasset: None,
+                type_name: "InputActionMapAsset",
+                dependencies: &[],
+            },
+            "controls.bin",
+            &payload,
+        );
+        write_project_registry(root, &format!("schema=2\n[[assets]]\nid=\"{id}\"\npath=\"assets/controls.acaciadata\"\nkey=\"project://assets/controls.acaciadata\"\ntype_name=\"InputActionMapAsset\"\n[assets.importer]\nimporter_id=\"acaciadata\"\n[assets.importer.settings]\n"));
+        write_settings_file(
+            root,
+            "settings/project/input.acaciadata",
+            "[input.schemes.KeyboardMouse]\nrequires=[\"Keyboard\",\"Mouse\"]\ndefault=true\n",
+        );
+        let context = BuildContext::new(root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        step_copy_project_settings(&context).unwrap();
+        step_write_runtime_manifest(&context).unwrap();
+        build_and_pack_content_groups(&context).unwrap();
+        write_settings_file(
+            root,
+            "settings/project/input.acaciadata",
+            "[input.schemes.Touch]\nrequires=[\"TouchScreen\"]\ndefault=true\n",
+        );
+        step_copy_project_settings(&context).unwrap();
+        step_write_runtime_manifest(&context).unwrap();
+        let Err(error) = build_and_pack_content_groups(&context) else {
+            panic!("cached input bindings must still name a declared scheme");
+        };
+        let message = error.to_string();
+        assert!(message.contains("KeyboardMouse"), "{message}");
+        assert!(message.contains("assets/controls.acaciadata"), "{message}");
+        assert_eq!(std::fs::read(output).unwrap(), payload);
+    }
+}
+
+#[test]
+fn stale_staged_input_schemes_are_ignored_when_the_current_build_excludes_input_settings() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let id = AssetId::new();
+    let write_manifest = |enabled: &str| {
+        std::fs::write(
+            root.join("acacia.toml"),
+            format!("[project]\nname=\"input-selection\"\n[engine.packages]\nenabled={enabled}\n"),
+        )
+        .unwrap();
+    };
+    write_manifest("[\"acacia-input\"]");
+    let table: acacia_binary::Table = toml::from_str(
+        r#"
+type = "InputActionMapAsset"
+[maps.Gameplay.actions.Jump]
+type = "Button"
+[[maps.Gameplay.actions.Jump.bindings]]
+scheme = "KeyboardMouse"
+path = "Keyboard/Space"
+"#,
+    )
+    .unwrap();
+    let payload = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(table));
+    publish_import_output(
+        root,
+        &test_target(),
+        PublishedOutput {
+            primary_asset_id: id,
+            asset_id: id,
+            subasset: None,
+            type_name: "InputActionMapAsset",
+            dependencies: &[],
+        },
+        "controls.bin",
+        &payload,
+    );
+    write_project_registry(root, &format!("schema=2\n[[assets]]\nid=\"{id}\"\npath=\"assets/controls.acaciadata\"\nkey=\"project://assets/controls.acaciadata\"\ntype_name=\"InputActionMapAsset\"\n[assets.importer]\nimporter_id=\"acaciadata\"\n[assets.importer.settings]\n"));
+    write_settings_file(
+        root,
+        "settings/project/input.acaciadata",
+        "[input.schemes.KeyboardMouse]\nrequires=[\"Keyboard\",\"Mouse\"]\ndefault=true\n",
+    );
+    let initial = BuildContext::new(root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_copy_project_settings(&initial).unwrap();
+    step_write_runtime_manifest(&initial).unwrap();
+    build_and_pack_content_groups(&initial).unwrap();
+    let staged = std::fs::read(
+        initial
+            .build_dir
+            .join("data/settings/project/input.acaciadata"),
+    )
+    .unwrap();
+    write_manifest("[]");
+    let current = BuildContext::new(root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let stale_path = current
+        .build_dir
+        .join("data/settings/project/input.acaciadata");
+    std::fs::create_dir_all(stale_path.parent().unwrap()).unwrap();
+    std::fs::write(&stale_path, &staged).unwrap();
+    step_copy_project_settings(&current).unwrap();
+    step_write_runtime_manifest(&current).unwrap();
+    assert!(stale_path.is_file());
+    assert!(!decode_runtime_manifest(&current)
+        .project_settings
+        .iter()
+        .any(|name| name == "settings/project/input.acaciadata"));
+    let Err(error) = build_and_pack_content_groups(&current) else {
+        panic!("stale staged schemes cannot authorize a cached asset");
+    };
+    let error = error.to_string();
+    assert!(error.contains("KeyboardMouse"), "{error}");
+}

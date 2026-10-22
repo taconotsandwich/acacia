@@ -33,12 +33,12 @@ public partial class ProjectSettingsTests
 
         // First call returns a new default
         var first = ProjectSettings.Get<InputSettings>();
-        Assert.Equal("KeyboardMouse", first.default_scheme);
+        Assert.Equal(120, first.log_capacity);
 
-        LoadDataAsset("settings://input", "type = \"InputSettings\"\ndefault_scheme = \"Gamepad\"");
+        LoadDataAsset("settings://input", "type = \"InputSettings\"\nlog_capacity = 44");
         var result = ProjectSettings.Get<InputSettings>();
         Assert.Equal(AssetId.FromStableName("settings://input"), result.Id);
-        Assert.Equal("Gamepad", result.default_scheme);
+        Assert.Equal(44, result.log_capacity);
     }
 
     [Fact]
@@ -154,7 +154,6 @@ public partial class ProjectSettingsTests
     public void InputSettings_DefaultValues()
     {
         var s = new InputSettings();
-        Assert.Equal("KeyboardMouse", s.default_scheme);
         Assert.Equal(120, s.log_capacity);
     }
 

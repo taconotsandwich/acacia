@@ -1,4 +1,6 @@
 use super::*;
+use crate::control_path::{ControlId, ControlPathInterner};
+use crate::raw::RawDeviceState;
 
 pub fn resolve_control_value(
     path: &str,
@@ -33,20 +35,13 @@ pub fn resolve_control_value(
             }
         },
 
-        "Gamepad" => {
-            let Some(gamepad) = raw_state.gamepads.iter().find(|g| g.connected) else {
-                return ActionValue::default();
-            };
-            let Some(id) = interner.lookup(path) else {
-                return ActionValue::Bool(false);
-            };
-            let axis_value = gamepad.axes.get(&ControlId(id)).copied();
-            if let Some(v) = axis_value {
-                ActionValue::Axis(v)
-            } else {
-                ActionValue::Bool(gamepad.is_held(ControlId(id)))
-            }
-        }
+        "Gamepad" => raw_state
+            .gamepads
+            .iter()
+            .find(|pad| pad.connected)
+            .map_or_else(ActionValue::default, |pad| {
+                resolve_gamepad_control_value(path, pad, interner)
+            }),
 
         "TouchScreen" => {
             let touch = &raw_state.touch;
@@ -89,90 +84,48 @@ fn parse_finger_index(segment: &str) -> Option<usize> {
     segment.strip_prefix("Finger")?.parse().ok()
 }
 
+#[cfg(test)]
 pub(super) fn resolve_composite(
     composite: &CompositeBinding,
     raw_state: &RawDeviceState,
     interner: &ControlPathInterner,
 ) -> ActionValue {
+    resolve_composite_with(composite, |path| {
+        resolve_control_value(path, raw_state, interner)
+    })
+}
+
+pub(super) fn resolve_composite_with(
+    composite: &CompositeBinding,
+    read: impl Fn(&str) -> ActionValue,
+) -> ActionValue {
     match composite {
-        CompositeBinding::Wasd => {
-            let up = bool_value(resolve_control_value("Keyboard/W", raw_state, interner));
-            let down = bool_value(resolve_control_value("Keyboard/S", raw_state, interner));
-            let left = bool_value(resolve_control_value("Keyboard/A", raw_state, interner));
-            let right = bool_value(resolve_control_value("Keyboard/D", raw_state, interner));
-            combine_directions(up, down, left, right)
-        }
-
-        CompositeBinding::ArrowKeys => {
-            let up = bool_value(resolve_control_value(
-                "Keyboard/ArrowUp",
-                raw_state,
-                interner,
-            ));
-            let down = bool_value(resolve_control_value(
-                "Keyboard/ArrowDown",
-                raw_state,
-                interner,
-            ));
-            let left = bool_value(resolve_control_value(
-                "Keyboard/ArrowLeft",
-                raw_state,
-                interner,
-            ));
-            let right = bool_value(resolve_control_value(
-                "Keyboard/ArrowRight",
-                raw_state,
-                interner,
-            ));
-            combine_directions(up, down, left, right)
-        }
-
-        CompositeBinding::DpadButtons => {
-            let up = bool_value(resolve_control_value("Gamepad/DpadUp", raw_state, interner));
-            let down = bool_value(resolve_control_value(
-                "Gamepad/DpadDown",
-                raw_state,
-                interner,
-            ));
-            let left = bool_value(resolve_control_value(
-                "Gamepad/DpadLeft",
-                raw_state,
-                interner,
-            ));
-            let right = bool_value(resolve_control_value(
-                "Gamepad/DpadRight",
-                raw_state,
-                interner,
-            ));
-            combine_directions(up, down, left, right)
-        }
-
         CompositeBinding::TwoKey { negative, positive } => {
-            let neg = bool_value(resolve_control_value(negative, raw_state, interner));
-            let pos = bool_value(resolve_control_value(positive, raw_state, interner));
+            let neg = bool_value(read(negative));
+            let pos = bool_value(read(positive));
             let v = (pos as i32 - neg as i32) as f32;
             ActionValue::Axis(v)
         }
 
-        CompositeBinding::Custom {
+        CompositeBinding::Directions {
             up,
             down,
             left,
             right,
         } => {
-            let u = bool_value(resolve_control_value(up, raw_state, interner));
-            let d = bool_value(resolve_control_value(down, raw_state, interner));
-            let l = bool_value(resolve_control_value(left, raw_state, interner));
-            let r = bool_value(resolve_control_value(right, raw_state, interner));
+            let u = bool_value(read(up));
+            let d = bool_value(read(down));
+            let l = bool_value(read(left));
+            let r = bool_value(read(right));
             combine_directions(u, d, l, r)
         }
 
         CompositeBinding::OneModifier { modifier, binding } => {
-            let mod_held = bool_value(resolve_control_value(modifier, raw_state, interner));
+            let mod_held = bool_value(read(modifier));
             if !mod_held {
                 return ActionValue::default();
             }
-            resolve_control_value(binding, raw_state, interner)
+            read(binding)
         }
 
         CompositeBinding::TwoModifier {
@@ -180,12 +133,12 @@ pub(super) fn resolve_composite(
             modifier2,
             binding,
         } => {
-            let mod1_held = bool_value(resolve_control_value(modifier1, raw_state, interner));
-            let mod2_held = bool_value(resolve_control_value(modifier2, raw_state, interner));
+            let mod1_held = bool_value(read(modifier1));
+            let mod2_held = bool_value(read(modifier2));
             if !mod1_held || !mod2_held {
                 return ActionValue::default();
             }
-            resolve_control_value(binding, raw_state, interner)
+            read(binding)
         }
     }
 }
@@ -204,4 +157,53 @@ fn combine_directions(up: bool, down: bool, left: bool, right: bool) -> ActionVa
     } else {
         ActionValue::Vector2([x, y])
     }
+}
+
+pub(super) fn stick_axes(path: &str) -> Option<[&'static str; 2]> {
+    match path {
+        "Gamepad/LeftStick" => Some(["Gamepad/LeftStickX", "Gamepad/LeftStickY"]),
+        "Gamepad/RightStick" => Some(["Gamepad/RightStickX", "Gamepad/RightStickY"]),
+        _ => None,
+    }
+}
+
+pub(super) fn masked_control_value(
+    path: &str,
+    blocked: &crate::hash::HashSet<String>,
+    read: impl Fn(&str) -> ActionValue,
+) -> ActionValue {
+    if blocked.contains(path) {
+        return ActionValue::None;
+    }
+    if let Some(axes) = stick_axes(path) {
+        return ActionValue::Vector2(axes.map(|axis| {
+            if blocked.contains(axis) {
+                0.0
+            } else {
+                read(axis).as_f32()
+            }
+        }));
+    }
+    read(path)
+}
+
+pub(super) fn resolve_gamepad_control_value(
+    path: &str,
+    gamepad: &crate::raw::GamepadState,
+    interner: &ControlPathInterner,
+) -> ActionValue {
+    if let Some(axes) = stick_axes(path) {
+        return ActionValue::Vector2(axes.map(|axis| {
+            interner
+                .lookup(axis)
+                .map_or(0.0, |id| gamepad.axis(ControlId(id)))
+        }));
+    }
+    let Some(id) = interner.lookup(path).map(ControlId) else {
+        return ActionValue::Bool(false);
+    };
+    gamepad.axes.get(&id).map_or_else(
+        || ActionValue::Bool(gamepad.is_held(id)),
+        |value| ActionValue::Axis(*value),
+    )
 }

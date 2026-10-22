@@ -484,6 +484,7 @@ fn adding_winit_provider_preserves_existing_gamepad_provider() {
         id: DeviceId(50),
         device_type: "Gamepad",
         name: "Pad".to_string(),
+        platform_user: None,
         controls: vec![],
     };
     registry.add(Box::new(MockProvider::with_devices(vec![pad])));

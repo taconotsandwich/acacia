@@ -5,6 +5,20 @@ use crate::control_path::ActionId;
 use crate::intent_log::ActionIntent;
 use crate::types::{AccessibilityMode, ActionPhase};
 
+pub(crate) type AuthoredAccessibility = HashMap<String, AccessibilityMode>;
+
+pub(crate) fn resolve_authored_accessibility(
+    bindings: &AuthoredAccessibility,
+    maps: &crate::mapping::ActionMapSet,
+) -> AccessibilityConfig {
+    AccessibilityConfig {
+        overrides: bindings
+            .iter()
+            .filter_map(|(path, mode)| maps.action_id(path).map(|action| (action, *mode)))
+            .collect(),
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct AccessibilityConfig {
     pub overrides: HashMap<ActionId, AccessibilityMode>,
@@ -18,6 +32,7 @@ pub struct AutoRepeatTimer {
 
 #[derive(Debug)]
 pub struct AccessibilityState {
+    runtime_overrides: HashMap<ActionId, AccessibilityMode>,
     pub config: AccessibilityConfig,
     pub toggle_state: HashMap<ActionId, bool>,
     pub auto_repeat_timers: HashMap<ActionId, AutoRepeatTimer>,
@@ -26,6 +41,7 @@ pub struct AccessibilityState {
 impl AccessibilityState {
     pub fn new(config: AccessibilityConfig) -> Self {
         Self {
+            runtime_overrides: HashMap::default(),
             config,
             toggle_state: HashMap::default(),
             auto_repeat_timers: HashMap::default(),
@@ -33,19 +49,19 @@ impl AccessibilityState {
     }
 
     pub fn get_mode(&self, action_id: ActionId) -> AccessibilityMode {
-        self.config
-            .overrides
+        self.runtime_overrides
             .get(&action_id)
+            .or_else(|| self.config.overrides.get(&action_id))
             .copied()
             .unwrap_or(AccessibilityMode::None)
     }
 
     pub fn set_mode(&mut self, action_id: ActionId, mode: AccessibilityMode) {
-        self.config.overrides.insert(action_id, mode);
+        self.runtime_overrides.insert(action_id, mode);
     }
 
     pub fn reset_mode(&mut self, action_id: ActionId) {
-        self.config.overrides.remove(&action_id);
+        self.runtime_overrides.remove(&action_id);
         self.toggle_state.remove(&action_id);
         self.auto_repeat_timers.remove(&action_id);
     }

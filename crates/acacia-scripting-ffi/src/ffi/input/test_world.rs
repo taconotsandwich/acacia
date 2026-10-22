@@ -1,8 +1,10 @@
 use super::common::action_id_from_ffi;
+use super::helpers::decode_str;
 use acacia_ecs::World;
+use acacia_input::mapping::ControlScheme;
 use acacia_input::{ActionPhase, ActionValue, FrameActionState, FrameInput, InputResource};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::ffi::access::{write_resource, write_world as with_world_mut};
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{FfiActionPhase, StatusCode};
 
@@ -59,7 +61,8 @@ pub extern "C" fn acacia_input_test_world_inject_button(
             return StatusCode::InternalError;
         };
         let frame = input.frame + 1;
-        input.inject_frame_input(FrameInput {
+        input.primary_mut().inject_frame_input(FrameInput {
+            delta_actions: Vec::new(),
             frame,
             timestamp: 0.0,
             actions: vec![FrameActionState {
@@ -67,8 +70,9 @@ pub extern "C" fn acacia_input_test_world_inject_button(
                 phase,
                 value: ActionValue::Bool(pressed),
             }],
+            actuated: Vec::new(),
         });
-        match input.poll_tick() {
+        match input.poll_tick(1.0 / 60.0) {
             Ok(()) => StatusCode::Ok,
             Err(error) => {
                 set_last_error(&format!("input poll failed: {error}"));
@@ -79,5 +83,50 @@ pub extern "C" fn acacia_input_test_world_inject_button(
     status.unwrap_or_else(|| {
         set_last_error("no world pointer set");
         StatusCode::InternalError
+    })
+}
+
+/// Declares the control scheme `name` in the test world, so scripts can switch
+/// to it. The first declared scheme is the default. It requires no device: the
+/// test world has none, and a scheme missing a required device is unavailable,
+/// so the next frame would drop the script's choice.
+///
+/// # Safety
+/// `name_ptr` must point to `name_len` valid UTF-8 bytes, or be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_input_test_world_declare_scheme(
+    name_ptr: *const u8,
+    name_len: i32,
+) -> StatusCode {
+    let Some(name) = (unsafe { decode_str(name_ptr, name_len) }) else {
+        set_last_error("invalid scheme string");
+        return StatusCode::InvalidArgument;
+    };
+    write_resource::<InputResource, _>(|input| {
+        let default = input.action_maps.schemes.is_empty();
+        input.action_maps.schemes.push(ControlScheme {
+            name: name.to_owned(),
+            requires: Vec::new(),
+            default,
+        });
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|status| {
+        set_last_error("input resource is unavailable");
+        status
+    })
+}
+
+/// Advances the test world one input frame with no new input, so the changes
+/// made this frame become drainable.
+#[no_mangle]
+pub extern "C" fn acacia_input_test_world_advance_frame() -> StatusCode {
+    write_resource::<InputResource, _>(|input| {
+        input.resolve_current_raw_state(1.0 / 60.0);
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|status| {
+        set_last_error("input resource is unavailable");
+        status
     })
 }

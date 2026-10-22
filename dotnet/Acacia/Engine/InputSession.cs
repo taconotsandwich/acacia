@@ -21,28 +21,26 @@ internal sealed class InputSession
     /// <summary>Whether <see cref="End"/> already ended this session.</summary>
     internal bool HasEnded { get; private set; }
 
-    internal InputContext PushContext(InputContextOptions options)
+    internal InputContext PushContext(int userIndex, InputContextOptions options)
     {
         byte[] nameBytes = InputGuards.StrictUtf8.GetBytes(options.Name);
-        string mapsJoined = string.Join(",", options.Maps.Select(map => map.Name));
-        byte[] mapsBytes = InputGuards.StrictUtf8.GetBytes(mapsJoined);
+        byte[] mapBytes = InputGuards.StrictUtf8.GetBytes(options.Map.Name);
 
         unsafe
         {
             fixed (byte* namePtr = nameBytes)
-            fixed (byte* mapsPtr = mapsBytes)
+            fixed (byte* mapPtr = mapBytes)
             {
                 uint id = NativeMethods.acacia_input_push_context(
-                    (IntPtr)namePtr, nameBytes.Length,
+                    userIndex, (IntPtr)namePtr, nameBytes.Length,
                     options.Priority,
-                    (IntPtr)mapsPtr, mapsBytes.Length,
-                    options.ConsumeAll ? (byte)1 : (byte)0,
-                    options.Modal ? (byte)1 : (byte)0,
+                    (IntPtr)mapPtr, mapBytes.Length,
+                    (byte)options.Blocking,
                     Generation);
                 if (id == uint.MaxValue)
                     throw new InvalidOperationException(NativeErrors.Describe("Input context push failed"));
                 _pushedContexts = true;
-                return new InputContext(id, this);
+                return new InputContext(userIndex, id, this);
             }
         }
     }

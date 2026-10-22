@@ -1,31 +1,53 @@
 use crate::provider::DeviceInfo;
 
-include!("raw.rs");
 include!("devices.rs");
+include!("raw.rs");
+include!("raw_values.rs");
 include!("schemes.rs");
 include!("retained_changes.rs");
 include!("actions.rs");
 include!("button_edges.rs");
+include!("poll.rs");
+include!("accessibility.rs");
+include!("phases.rs");
+include!("winning_binding.rs");
+include!("history.rs");
 
 pub(super) fn detect_and_update_scheme(events: &[RawInputEvent], input: &mut InputResource) {
-    let detected_scheme = detect_scheme(events, &input.action_maps);
-    apply_detected_scheme(detected_scheme, input);
+    let state = input.primary();
+    let (detected_scheme, scheme_used) = detect_scheme(
+        events,
+        &input.action_maps,
+        state.active_scheme.as_deref(),
+        input.providers.devices(),
+        state.scheme_used,
+    );
+    let handle = input.primary_user();
+    let frame = input.frame;
+    let state = input.primary_mut();
+    state.scheme_used = scheme_used;
+    apply_detected_scheme(detected_scheme, handle, state, frame);
 }
 
 #[test]
 fn input_poll_drains_pending_providers_without_replacing_existing_ones() {
     let mut app = App::new();
+    app.add_resource(acacia_app::Time::new());
     let mut input = InputResource::new();
     input.add_provider(Box::new(MockProvider::with_devices(vec![DeviceInfo {
         id: DeviceId(50),
         device_type: "Gamepad",
         name: "Pad".to_string(),
+        platform_user: None,
         controls: Vec::new(),
     }])));
     app.add_resource(input);
     app.add_resource(PendingInputProviders(vec![Box::new(
         MockProvider::with_keyboard_and_mouse(),
     )]));
+    app.add_event::<InputUnpairedDeviceUse>();
+    app.add_event::<crate::InputRebindFinished>();
+    app.add_event::<crate::ActionEvent>();
     app.add_system(Phase::EarlyUpdate, input_poll);
 
     app.update();
@@ -42,3 +64,46 @@ fn input_poll_drains_pending_providers_without_replacing_existing_ones() {
     assert!(device_types.contains(&"Mouse"));
     assert!(app.world.resource::<PendingInputProviders>().0.is_empty());
 }
+
+include!("inactive_map.rs");
+
+include!("blocking.rs");
+
+include!("defaults.rs");
+
+include!("reload.rs");
+
+include!("project_schemes.rs");
+
+include!("sticks.rs");
+
+include!("directions.rs");
+
+include!("delta_processor.rs");
+
+include!("actuated.rs");
+
+include!("assets_only.rs");
+
+include!("user_sources.rs");
+include!("users.rs");
+
+include!("unpaired.rs");
+
+include!("overrides.rs");
+
+include!("rebinding.rs");
+
+include!("rebinding_aliases.rs");
+
+include!("conflicts.rs");
+
+include!("persistence.rs");
+
+include!("fixed.rs");
+
+include!("action_events.rs");
+
+include!("action_event_sources.rs");
+
+include!("platform_users.rs");

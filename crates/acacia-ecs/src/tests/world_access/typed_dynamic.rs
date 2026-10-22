@@ -1,4 +1,4 @@
-use alloc::sync::Arc;
+use alloc::{borrow::ToOwned, boxed::Box, string::String, sync::Arc};
 use core::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::{World, WorldAccess};

@@ -1,26 +1,41 @@
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum InputBlocking {
+    None = 0,
+    #[default]
+    BoundControls = 1,
+    All = 2,
+}
+
 #[derive(Debug, Clone)]
 pub struct InputContextDescriptor {
     pub name: String,
     pub priority: i32,
-    pub maps: Vec<String>,
-    pub consume_all: bool,
-    pub modal: bool,
+    pub map: String,
+    pub blocking: InputBlocking,
 }
 
 #[derive(Debug, Clone)]
 pub struct InputContext {
     pub id: u32,
     pub descriptor: InputContextDescriptor,
-    pub consumer_bit: u8,
     /// The script session that pushed this context, or `None` for a native push.
     pub session: Option<u64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum InputContextError {
+    #[error("input context requires one nonempty map")]
+    InvalidMap,
+    #[error("input supports at most 64 active contexts")]
+    Capacity,
+    #[error("input context ids are exhausted")]
+    IdExhausted,
 }
 
 pub struct ContextStack {
     contexts: Vec<InputContext>,
     next_id: u32,
-    free_bits: Vec<u8>,
-    next_bit: u8,
 }
 
 impl ContextStack {
@@ -28,12 +43,13 @@ impl ContextStack {
         Self {
             contexts: Vec::new(),
             next_id: 0,
-            free_bits: Vec::new(),
-            next_bit: 0,
         }
     }
 
-    pub fn push(&mut self, descriptor: InputContextDescriptor) -> InputContext {
+    pub fn push(
+        &mut self,
+        descriptor: InputContextDescriptor,
+    ) -> Result<InputContext, InputContextError> {
         self.insert(descriptor, None)
     }
 
@@ -43,101 +59,81 @@ impl ContextStack {
         &mut self,
         descriptor: InputContextDescriptor,
         session: u64,
-    ) -> InputContext {
+    ) -> Result<InputContext, InputContextError> {
         self.insert(descriptor, Some(session))
     }
 
-    fn insert(&mut self, descriptor: InputContextDescriptor, session: Option<u64>) -> InputContext {
+    fn insert(
+        &mut self,
+        descriptor: InputContextDescriptor,
+        session: Option<u64>,
+    ) -> Result<InputContext, InputContextError> {
+        if descriptor.map.is_empty() {
+            return Err(InputContextError::InvalidMap);
+        }
+        if self.contexts.len() >= 64 {
+            return Err(InputContextError::Capacity);
+        }
         let id = self.next_id;
-        self.next_id += 1;
-
-        let consumer_bit = if let Some(bit) = self.free_bits.pop() {
-            bit
-        } else {
-            let bit = self.next_bit;
-            assert!(bit < 64, "consumer bit pool exhausted (max 64 contexts)");
-            self.next_bit += 1;
-            bit
-        };
-
+        self.next_id = self
+            .next_id
+            .checked_add(1)
+            .ok_or(InputContextError::IdExhausted)?;
         let context = InputContext {
             id,
             descriptor,
-            consumer_bit,
             session,
         };
-
         let priority = context.descriptor.priority;
         let pos = self.contexts.partition_point(|c| {
             c.descriptor.priority > priority || (c.descriptor.priority == priority && c.id > id)
         });
         self.contexts.insert(pos, context.clone());
-
-        context
+        Ok(context)
     }
 
     pub fn pop(&mut self, context_id: u32) -> Option<InputContext> {
         let pos = self.contexts.iter().position(|c| c.id == context_id)?;
-        let removed = self.contexts.remove(pos);
-        self.free_bits.push(removed.consumer_bit);
-        Some(removed)
+        Some(self.contexts.remove(pos))
     }
 
     /// Pops every context pushed for `session` and returns how many were popped.
     pub fn pop_session(&mut self, session: u64) -> usize {
         let before = self.contexts.len();
-        let free_bits = &mut self.free_bits;
-        self.contexts.retain(|context| {
-            let owned = context.session == Some(session);
-            if owned {
-                free_bits.push(context.consumer_bit);
-            }
-            !owned
-        });
+        self.contexts
+            .retain(|context| context.session != Some(session));
         before - self.contexts.len()
     }
 
     pub fn is_blocked(&self, context_id: u32) -> bool {
-        let target = match self.contexts.iter().find(|c| c.id == context_id) {
-            Some(c) => c,
-            None => return false,
+        let Some(pos) = self.contexts.iter().position(|c| c.id == context_id) else {
+            return false;
         };
-        let target_priority = target.descriptor.priority;
-        self.contexts
+        self.contexts[..pos]
             .iter()
-            .any(|c| c.descriptor.priority > target_priority && c.descriptor.modal)
+            .any(|c| c.descriptor.blocking == InputBlocking::All)
     }
 
     pub fn active_maps(&self) -> Vec<&str> {
-        self.contexts
-            .iter()
-            .filter(|c| !self.is_blocked(c.id))
-            .flat_map(|c| c.descriptor.maps.iter().map(|m| m.as_str()))
-            .collect()
-    }
-
-    pub(crate) fn active_maps_into(&self, maps: &mut Vec<String>) {
-        maps.clear();
-        for context in self.contexts.iter().filter(|c| !self.is_blocked(c.id)) {
-            maps.extend(context.descriptor.maps.iter().cloned());
+        let mut maps = Vec::new();
+        for context in &self.contexts {
+            let map = context.descriptor.map.as_str();
+            if !maps.contains(&map) {
+                maps.push(map);
+            }
+            if context.descriptor.blocking == InputBlocking::All {
+                break;
+            }
         }
-    }
-
-    pub fn consumer_bit_for(&self, context_id: u32) -> Option<u8> {
-        self.contexts
-            .iter()
-            .find(|c| c.id == context_id)
-            .map(|c| c.consumer_bit)
+        maps
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &InputContext> {
         self.contexts.iter()
     }
-
     pub fn len(&self) -> usize {
         self.contexts.len()
     }
-
     pub fn is_empty(&self) -> bool {
         self.contexts.is_empty()
     }

@@ -2,6 +2,7 @@ use crate::hash::HashSet;
 
 use crate::control_path::ControlId;
 
+#[derive(Clone)]
 pub struct MouseState {
     pub down_this_frame: HashSet<ControlId>,
     pub held: HashSet<ControlId>,

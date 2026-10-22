@@ -74,6 +74,12 @@ impl PlayModeBackend for RuntimePlayBackend {
             let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
             if let Some(clock) = controlled_clock {
                 super::clock::advance(&mut session.app, clock);
+            } else {
+                session
+                    .app
+                    .world
+                    .resource_mut::<acacia_app::Time>()
+                    .update_before_schedule();
             }
             input::apply_pending_input(session)?;
             // Stamp the frame number so captured logs carry it, then tick.

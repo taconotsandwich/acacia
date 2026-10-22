@@ -33,7 +33,7 @@ pub fn compile_project_renderer(project_root: &Path) -> Result<Option<PipelineCo
         return Ok(None);
     }
     let settings_table = read_data_table(&settings_path)?;
-    let settings = RenderPipelineSettings::from_value_table(&settings_table)
+    let settings = RenderPipelineSettings::from_settings_table(&settings_table)
         .map_err(|error| format!("invalid render_pipeline settings: {error}"))?;
 
     let source = if project_is_2d_only(project_root)? {

@@ -6,6 +6,7 @@ use crate::types::ActionValue;
 pub enum Processor {
     Deadzone(f32),
     Scale(f32),
+    ScaleByDeltaTime,
     Clamp(f32),
     Threshold(f32),
     Curve(Vec<[f32; 2]>),
@@ -17,10 +18,11 @@ pub enum Processor {
 }
 
 impl Processor {
-    pub fn apply(&self, value: ActionValue) -> ActionValue {
+    pub fn apply(&self, value: ActionValue, frame_delta: f64) -> ActionValue {
         match self {
             Processor::Deadzone(min) => apply_deadzone(*min, value),
             Processor::Scale(factor) => apply_scale(*factor, value),
+            Processor::ScaleByDeltaTime => apply_scale(frame_delta as f32, value),
             Processor::Clamp(max) => apply_clamp(*max, value),
             Processor::Threshold(threshold) => apply_threshold(*threshold, value),
             Processor::Curve(points) => apply_curve(points, value),
@@ -38,6 +40,7 @@ impl Processor {
         let s = s.trim();
 
         match s {
+            "ScaleByDeltaTime" => return Ok(Processor::ScaleByDeltaTime),
             "Normalize" => return Ok(Processor::Normalize),
             "Invert" => return Ok(Processor::Invert),
             _ => {}
@@ -150,8 +153,10 @@ impl Processor {
     }
 }
 
-pub fn apply_chain(processors: &[Processor], value: ActionValue) -> ActionValue {
-    processors.iter().fold(value, |v, p| p.apply(v))
+pub fn apply_chain(processors: &[Processor], value: ActionValue, frame_delta: f64) -> ActionValue {
+    processors
+        .iter()
+        .fold(value, |v, p| p.apply(v, frame_delta))
 }
 
 fn apply_deadzone(min: f32, value: ActionValue) -> ActionValue {

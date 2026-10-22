@@ -1,14 +1,13 @@
 use super::*;
 use crate::types::ActionValue;
 
-fn make_intent(action_id: u32, phase: ActionPhase) -> ActionIntent {
+fn make_intent(action_id: u64, phase: ActionPhase) -> ActionIntent {
     ActionIntent {
         action_id: ActionId(action_id),
         phase,
         value: ActionValue::Bool(phase == ActionPhase::Started || phase == ActionPhase::Performed),
         timestamp: 1.0,
         frame: 1,
-        consumed: 0,
     }
 }
 

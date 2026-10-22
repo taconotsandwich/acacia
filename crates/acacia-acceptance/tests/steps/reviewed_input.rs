@@ -20,7 +20,7 @@ fn drive_reviewed_frames(world: &mut AcceptanceWorld) {
     );
 }
 
-#[cucumber::then("Jump phases are exactly Waiting, Started, Performed, Canceled, and Waiting")]
+#[cucumber::then("Jump phases are exactly Waiting, Performed, Performed, Canceled, and Waiting")]
 fn jump_phases(world: &mut AcceptanceWorld) {
     crate::steps::require_reviewed_step(
         world.record_reviewed_input_then(ReviewedInputAssertion::JumpPhases),
@@ -55,7 +55,7 @@ fn submit_malformed_custom_value(world: &mut AcceptanceWorld) {
     );
 }
 
-#[cucumber::then("a typed malformed-input error is returned")]
+#[cucumber::then("a typed malformed-input error is reported")]
 fn malformed_error(world: &mut AcceptanceWorld) {
     crate::steps::require_reviewed_step(
         world.record_reviewed_input_then(ReviewedInputAssertion::MalformedError),
@@ -63,7 +63,7 @@ fn malformed_error(world: &mut AcceptanceWorld) {
 }
 
 #[cucumber::then(
-    "devices, actions, pending events, frame number, and snapshot history remain exactly unchanged"
+    "devices, raw controls, actions, and pending events remain exactly unchanged while the frame advances"
 )]
 fn malformed_projection(world: &mut AcceptanceWorld) {
     crate::steps::require_reviewed_step(

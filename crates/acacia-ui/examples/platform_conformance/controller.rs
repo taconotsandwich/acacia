@@ -32,6 +32,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
     map.actions.insert(
         "navigate_up".into(),
         ActionDef {
+            key: "navigate_up".into(),
             name: "navigate_up".into(),
             action_type: ActionType::Button,
             value_type: ActionValueType::Button,
@@ -41,6 +42,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
     map.bindings.insert(
         NAVIGATE_UP,
         vec![Binding {
+            id: None,
             source: BindingSource::Simple {
                 path: "Gamepad/DpadUp".into(),
             },
@@ -50,15 +52,21 @@ fn mapped_navigation(fixture: &mut Fixture) {
         }],
     );
     input.action_maps.maps.insert("ui".into(), map);
-    let context = input.context_stack.push(InputContextDescriptor {
-        name: "secondary_ui".into(),
-        priority: 10,
-        maps: vec!["ui".into()],
-        consume_all: false,
-        modal: false,
-    });
+    let context = input
+        .primary_mut()
+        .context_stack
+        .push(InputContextDescriptor {
+            name: "secondary_ui".into(),
+            priority: 10,
+            map: "ui".into(),
+            blocking: acacia_input::InputBlocking::None,
+        })
+        .expect("input context should fit");
 
-    assert_eq!(poll_and_route(fixture, Some(true)), ActionPhase::Started);
+    assert_eq!(
+        poll_and_route(fixture, Some(true)),
+        Some(ActionPhase::Started)
+    );
     let first = fixture.handle("first");
     assert_eq!(
         fixture.state().focused_node,
@@ -75,7 +83,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
         1
     );
     fixture.frame(&[]);
-    assert_eq!(poll_and_route(fixture, None), ActionPhase::Performed);
+    assert_eq!(poll_and_route(fixture, None), None);
     assert_eq!(
         fixture.state().focused_node,
         Some(fixture.state().resolve(first).unwrap())
@@ -84,7 +92,10 @@ fn mapped_navigation(fixture: &mut Fixture) {
         .actions()
         .iter()
         .any(|record| record.event.kind == UiActionKind::Focus));
-    assert_eq!(poll_and_route(fixture, Some(false)), ActionPhase::Canceled);
+    assert_eq!(
+        poll_and_route(fixture, Some(false)),
+        Some(ActionPhase::Canceled)
+    );
     assert_eq!(
         fixture.state().focused_node,
         Some(fixture.state().resolve(first).unwrap())
@@ -97,18 +108,20 @@ fn mapped_navigation(fixture: &mut Fixture) {
         .app
         .world
         .resource_mut::<InputResource>()
+        .primary_mut()
         .context_stack
         .pop(context.id)
         .unwrap();
     fixture.assert_primary_untouched();
 }
 
-fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> ActionPhase {
+fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> Option<ActionPhase> {
     let input = fixture.app.world.resource_mut::<InputResource>();
     let mut provider = MockProvider::with_devices(vec![DeviceInfo {
         id: GAMEPAD,
         device_type: "Gamepad",
         name: "Synthetic UI controller".into(),
+        platform_user: None,
         controls: vec![ControlInfo::new("DpadUp", ControlBindingKind::Button)],
     }]);
     if let Some(pressed) = pressed {
@@ -119,13 +132,13 @@ fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> ActionPhase {
         });
     }
     input.set_provider(Box::new(provider));
-    input.poll_tick().unwrap();
-    assert_eq!(input.active_scheme.as_deref(), Some("gamepad"));
+    input.poll_tick(1.0 / 60.0).unwrap();
+    assert_eq!(input.primary().active_scheme.as_deref(), Some("gamepad"));
     let action = input
+        .primary()
         .pending_action_events
         .iter()
-        .find(|event| event.action_id == NAVIGATE_UP)
-        .unwrap();
+        .find(|event| event.action_id == NAVIGATE_UP)?;
     let phase = action.phase;
     assert_eq!(
         action.value,
@@ -152,5 +165,5 @@ fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> ActionPhase {
         assert_eq!(moved, Some(state.element_handle("first").unwrap()));
         fixture.app.world.insert_resource(stream);
     }
-    phase
+    Some(phase)
 }

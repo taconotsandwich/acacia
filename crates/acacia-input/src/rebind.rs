@@ -1,9 +1,4 @@
-use std::collections::HashMap;
-
-use serde::{Deserialize, Serialize};
-
-use crate::control_path::ActionId;
-use crate::mapping::BindingSource;
+use crate::control_path::{ActionId, DeviceId};
 use crate::provider::RawInputEvent;
 use crate::types::{ActionValue, ControlBindingKind};
 
@@ -21,6 +16,7 @@ pub enum RebindStatus {
     Completed { path: String },
     Canceled,
     TimedOut,
+    Rejected { path: String },
 }
 
 #[derive(Debug)]
@@ -29,17 +25,19 @@ struct ActiveRebind {
     start_time: f64,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct RebindState {
     active: Option<ActiveRebind>,
+    consumed: Option<(DeviceId, String)>,
 }
 
 impl RebindState {
     pub fn new() -> Self {
-        Self { active: None }
+        Self::default()
     }
 
     pub fn start(&mut self, request: RebindRequest, current_time: f64) {
+        self.consumed = None;
         self.active = Some(ActiveRebind {
             request,
             start_time: current_time,
@@ -48,10 +46,15 @@ impl RebindState {
 
     pub fn cancel(&mut self) {
         self.active = None;
+        self.consumed = None;
     }
 
     pub fn is_active(&self) -> bool {
         self.active.is_some()
+    }
+
+    pub(crate) fn take_consumed(&mut self) -> Option<(DeviceId, String)> {
+        self.consumed.take()
     }
 
     pub fn poll(&mut self, events: &[RawInputEvent], current_time: f64) -> RebindStatus {
@@ -59,7 +62,9 @@ impl RebindState {
             return RebindStatus::Listening;
         };
 
-        if current_time - active.start_time > active.request.timeout_secs {
+        if active.request.timeout_secs != 0.0
+            && current_time - active.start_time > active.request.timeout_secs
+        {
             self.active = None;
             return RebindStatus::TimedOut;
         }
@@ -68,26 +73,25 @@ impl RebindState {
         let expected_type = active.request.expected_type;
 
         for event in events {
-            if let Some(cp) = cancel_path {
-                if event.control_path == cp {
-                    self.active = None;
-                    return RebindStatus::Canceled;
-                }
+            if pointer_motion(&event.control_path) || !actuated_candidate(&event.value) {
+                continue;
             }
 
-            let matches = match expected_type {
-                ControlBindingKind::None => false,
-                ControlBindingKind::Button => matches!(&event.value, ActionValue::Bool(true)),
-                ControlBindingKind::Axis => {
-                    matches!(&event.value, ActionValue::Axis(v) if *v != 0.0)
-                }
-                ControlBindingKind::Vector2 => {
-                    matches!(&event.value, ActionValue::Vector2([x, y]) if *x != 0.0 || *y != 0.0)
-                }
-            };
+            if cancel_path == Some(event.control_path.as_str()) {
+                self.consumed = Some((event.device_id, event.control_path.clone()));
+                self.active = None;
+                return RebindStatus::Canceled;
+            }
 
+            let matches = matches!(
+                (expected_type, &event.value),
+                (ControlBindingKind::Button, ActionValue::Bool(_))
+                    | (ControlBindingKind::Axis, ActionValue::Axis(_))
+                    | (ControlBindingKind::Vector2, ActionValue::Vector2(_))
+            );
             if matches {
                 let path = event.control_path.clone();
+                self.consumed = Some((event.device_id, path.clone()));
                 self.active = None;
                 return RebindStatus::Completed { path };
             }
@@ -97,70 +101,74 @@ impl RebindState {
     }
 }
 
-impl Default for RebindState {
-    fn default() -> Self {
-        Self::new()
+fn actuated_candidate(value: &ActionValue) -> bool {
+    match value {
+        ActionValue::Bool(pressed) => *pressed,
+        ActionValue::Axis(value) => value.is_finite() && value.abs() > 0.5,
+        ActionValue::Vector2([x, y]) => x.is_finite() && y.is_finite() && x.hypot(*y) > 0.5,
+        _ => false,
     }
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct BindingOverrides {
-    pub overrides: HashMap<String, String>,
+fn pointer_motion(path: &str) -> bool {
+    let Some(control) = path.strip_prefix("Mouse/") else {
+        return false;
+    };
+    let control = control.strip_prefix("axis/").unwrap_or(control);
+    [
+        "Position",
+        "PositionX",
+        "PositionY",
+        "Position/X",
+        "Position/Y",
+        "Delta",
+        "DeltaX",
+        "DeltaY",
+        "Delta/X",
+        "Delta/Y",
+        "Scroll",
+        "ScrollX",
+        "ScrollY",
+        "Scroll/X",
+        "Scroll/Y",
+        "ScrollDelta",
+        "ScrollDeltaX",
+        "ScrollDeltaY",
+        "ScrollDelta/X",
+        "ScrollDelta/Y",
+        "scroll_delta",
+        "scroll_delta_x",
+        "scroll_delta_y",
+        "X",
+        "Y",
+    ]
+    .iter()
+    .any(|name| control.eq_ignore_ascii_case(name))
 }
 
-impl BindingOverrides {
-    /// Apply overrides to the given action map set.
-    ///
-    /// Each override key is of the form `"MapName.ActionName"` optionally
-    /// suffixed with `"@SchemeName"` (e.g. `"Gameplay.Jump@keyboard_mouse"`).
-    /// When a scheme suffix is present, only bindings whose `scheme` field
-    /// matches that suffix are patched. When no suffix is present (or when
-    /// the scheme is empty), **all** bindings for the action are patched.
-    pub fn apply(&self, action_maps: &mut crate::mapping::ActionMapSet) {
-        for (action_path, new_path) in &self.overrides {
-            let (action_key, override_scheme) = if let Some(at_pos) = action_path.find('@') {
-                let (key, scheme) = action_path.split_at(at_pos);
-                (key, &scheme[1..])
-            } else {
-                (action_path.as_str(), "")
-            };
+pub(crate) mod controls;
+pub(crate) mod operations;
+pub(crate) mod suppression;
+pub use operations::{InputRebind, InputRebindFinished, InputRebindOptions};
 
-            let parts: Vec<&str> = action_key.splitn(2, '.').collect();
-            if parts.len() != 2 {
-                continue;
-            }
-            let (map_name, action_name) = (parts[0], parts[1]);
-
-            if let Some(map) = action_maps.maps.get_mut(map_name) {
-                if let Some(action_def) = map.actions.get(action_name) {
-                    let action_id = action_def.action_id;
-                    if let Some(bindings) = map.bindings.get_mut(&action_id) {
-                        for binding in bindings.iter_mut() {
-                            let scheme_matches =
-                                override_scheme.is_empty() || binding.scheme == override_scheme;
-                            if scheme_matches {
-                                binding.source = BindingSource::Simple {
-                                    path: new_path.clone(),
-                                };
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    #[cfg(any(feature = "authoring", test))]
-    pub fn load(toml_str: &str) -> Result<BindingOverrides, toml::de::Error> {
-        toml::from_str(toml_str)
-    }
-
-    #[cfg(any(feature = "authoring", test))]
-    pub fn save(&self) -> Result<String, toml::ser::Error> {
-        toml::to_string(self)
-    }
-}
+pub(crate) mod overrides;
+pub(crate) mod parts;
+pub(crate) mod slots;
+pub use overrides::BindingOverrides;
+pub use parts::InputCompositePart;
+pub use slots::{BindingError, InputBindingSlot};
 
 #[cfg(test)]
 #[path = "tests/rebind/mod.rs"]
 mod tests;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum InputConflictPolicy {
+    #[default]
+    Reject,
+    Swap,
+    Allow,
+}
+
+pub(crate) mod codec;
+pub use codec::InputOverrideIssue;

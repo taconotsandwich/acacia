@@ -128,30 +128,49 @@ fn poll_vector2_match() {
     let mut state = RebindState::new();
     state.start(make_request(ControlBindingKind::Vector2, None, 5.0), 0.0);
 
-    let events = vec![make_event("Mouse/delta", ActionValue::Vector2([0.5, 0.0]))];
+    let events = vec![make_event(
+        "Gamepad/LeftStick",
+        ActionValue::Vector2([0.75, 0.0]),
+    )];
     let status = state.poll(&events, 1.0);
     assert_eq!(
         status,
         RebindStatus::Completed {
-            path: "Mouse/delta".to_string()
+            path: "Gamepad/LeftStick".to_string()
         }
     );
 }
 
 #[test]
-fn binding_overrides_load_save_round_trip() {
-    let mut overrides = BindingOverrides::default();
-    overrides
-        .overrides
-        .insert("Gameplay.Jump".to_string(), "Keyboard/X".to_string());
-
-    let toml_str = overrides.save().expect("save");
-    let loaded = BindingOverrides::load(&toml_str).expect("load");
-
-    assert_eq!(
-        loaded.overrides.get("Gameplay.Jump").map(|s| s.as_str()),
-        Some("Keyboard/X")
-    );
+fn binding_overrides_reset_restores_the_authored_path() {
+    let config = crate::config::InputConfig::from_asset_toml(
+        r#"
+[maps.Gameplay.actions.Jump]
+type="Button"
+[[maps.Gameplay.actions.Jump.bindings]]
+path="Keyboard/Space"
+"#,
+    )
+    .unwrap();
+    let mut input = crate::tests::resource_from_asset(&config).unwrap();
+    let action = input.action_maps.maps["Gameplay"].actions["Jump"].action_id;
+    let slot = input
+        .binding_slot(
+            input.primary_user(),
+            action,
+            "",
+            0,
+            InputCompositePart::None,
+        )
+        .unwrap();
+    assert!(!input.binding_is_valid(&InputBindingSlot::default()));
+    input.override_binding(&slot, "Keyboard/Enter").unwrap();
+    assert_eq!(input.binding_path(&slot).unwrap(), "Keyboard/Enter");
+    assert_eq!(input.binding_default_path(&slot).unwrap(), "Keyboard/Space");
+    assert!(input.binding_is_overridden(&slot).unwrap());
+    input.reset_binding(&slot).unwrap();
+    assert_eq!(input.binding_path(&slot).unwrap(), "Keyboard/Space");
+    assert!(!input.binding_is_overridden(&slot).unwrap());
 }
 
 #[test]
@@ -162,6 +181,7 @@ fn binding_overrides_apply_modifies_binding_path() {
     map.actions.insert(
         "Jump".to_string(),
         ActionDef {
+            key: "Jump".to_string(),
             name: "Jump".to_string(),
             action_type: ActionType::Button,
             value_type: ActionValueType::from_action_type(ActionType::Button),
@@ -171,6 +191,7 @@ fn binding_overrides_apply_modifies_binding_path() {
     map.bindings.insert(
         action_id,
         vec![Binding {
+            id: None,
             source: BindingSource::Simple {
                 path: "Keyboard/Space".to_string(),
             },
@@ -184,9 +205,15 @@ fn binding_overrides_apply_modifies_binding_path() {
     map_set.maps.insert("Gameplay".to_string(), map);
 
     let mut overrides = BindingOverrides::default();
-    overrides
-        .overrides
-        .insert("Gameplay.Jump".to_string(), "Keyboard/X".to_string());
+    let key = crate::rebind::slots::BindingSlotKey::from_index(
+        &map_set,
+        action_id,
+        "",
+        0,
+        InputCompositePart::None,
+    )
+    .unwrap();
+    overrides.insert(key, "Jump".into(), "Keyboard/X".into());
 
     overrides.apply(&mut map_set);
 
@@ -196,3 +223,5 @@ fn binding_overrides_apply_modifies_binding_path() {
         _ => panic!("expected Simple binding source"),
     }
 }
+
+include!("filtering.rs");
