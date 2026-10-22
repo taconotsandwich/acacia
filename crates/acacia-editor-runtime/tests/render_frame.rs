@@ -39,15 +39,15 @@ mod player_parity;
 #[path = "render_frame/game_view.rs"]
 mod game_view;
 
-// The Game View showing the sky the play child draws.
+// The Game View showing the water the play child draws.
 #[cfg(all(
-    feature = "editor-package-acacia-environment3d",
     feature = "editor-package-acacia-rendering2d",
     feature = "editor-package-acacia-ui",
+    feature = "editor-package-acacia-water",
     feature = "editor-package-acacia-window"
 ))]
-#[path = "render_frame/game_view_sky.rs"]
-mod game_view_sky;
+#[path = "render_frame/game_view_water.rs"]
+mod game_view_water;
 
 // Frames the play child copies into GPU textures the editor shares.
 #[cfg(all(

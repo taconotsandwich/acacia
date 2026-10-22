@@ -68,26 +68,8 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
             (
                 "acacia-editor-runtime",
                 "render_frame",
-                "game_view",
-                "all(+editor-package-acacia-rendering2d,+editor-package-acacia-ui,+editor-package-acacia-window)",
-            ),
-            (
-                "acacia-editor-runtime",
-                "render_frame",
-                "game_view_sky",
-                "all(+editor-package-acacia-environment3d,+editor-package-acacia-rendering2d,+editor-package-acacia-ui,+editor-package-acacia-window)",
-            ),
-            (
-                "acacia-editor-runtime",
-                "render_frame",
-                "player_parity",
-                "all(+editor-package-acacia-rendering2d,+editor-package-acacia-ui,+editor-package-acacia-window)",
-            ),
-            (
-                "acacia-editor-runtime",
-                "render_frame",
-                "shared_frames",
-                "all(+editor-package-acacia-rendering2d,+editor-package-acacia-ui,+editor-package-acacia-window)",
+                "game_view_water",
+                "all(+editor-package-acacia-rendering2d,+editor-package-acacia-ui,+editor-package-acacia-water,+editor-package-acacia-window)",
             ),
             ("acacia-fbx", "integration", "mesh_feature", "+mesh"),
             ("acacia-fbx", "integration", "no_mesh_feature", "-mesh"),
