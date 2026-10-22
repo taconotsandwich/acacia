@@ -39,6 +39,17 @@ impl ResourceAllocations {
         buffers: &mut BufferStore,
         gpu: &GpuDevice,
     ) -> Result<Self, RenderGraphError> {
+        let sizes: HashMap<_, _> = compiled
+            .resource_lifetimes
+            .keys()
+            .filter_map(|id| match &graph.resources[id.0 as usize].desc {
+                VirtualResourceDesc::Texture { sizing, .. } => Some(
+                    resolve_size(sizing, graph, textures, graph.resources.len())
+                        .map(|size| (*id, size)),
+                ),
+                _ => None,
+            })
+            .collect::<Result<_, _>>()?;
         let mut map = HashMap::new();
 
         for &res_id in compiled.resource_lifetimes.keys() {
@@ -46,11 +57,11 @@ impl ResourceAllocations {
             let physical = match &resource.desc {
                 VirtualResourceDesc::Texture {
                     format,
-                    sizing,
+                    sizing: _,
                     dimension,
                     depth_or_array_layers,
                 } => {
-                    let (width, height) = resolve_size(sizing, graph);
+                    let (width, height) = sizes[&res_id];
                     let usage = accumulate_texture_usage(graph, compiled, res_id);
                     let sampled = pool.acquire(
                         textures,
@@ -238,14 +249,53 @@ impl ResourceAllocations {
     }
 }
 
-fn resolve_size(sizing: &ResourceSizing, graph: &RenderGraph) -> (u32, u32) {
+fn resolve_size(
+    sizing: &ResourceSizing,
+    graph: &RenderGraph,
+    textures: &TextureStore,
+    remaining: usize,
+) -> Result<(u32, u32), RenderGraphError> {
+    let relative = |width: u32, height: u32, scale: f32| {
+        (
+            (width as f32 * scale).max(1.0) as u32,
+            (height as f32 * scale).max(1.0) as u32,
+        )
+    };
     match sizing {
-        ResourceSizing::ViewportRelative(scale) => {
-            let w = (graph.viewport_width as f32 * scale).max(1.0) as u32;
-            let h = (graph.viewport_height as f32 * scale).max(1.0) as u32;
-            (w, h)
+        ResourceSizing::ViewportRelative(scale) => Ok(relative(
+            graph.viewport_width,
+            graph.viewport_height,
+            *scale,
+        )),
+        ResourceSizing::OutputRelative(scale) => {
+            let (_, _, width, height) = graph.native_output_rect();
+            Ok(relative(width, height, *scale))
         }
-        ResourceSizing::Fixed { width, height } => (*width, *height),
+        ResourceSizing::Fixed { width, height } => Ok((*width, *height)),
+        ResourceSizing::Matching {
+            resource: id,
+            scale,
+        } => {
+            if remaining == 0 {
+                return Err(RenderGraphError::CyclicDependency);
+            }
+            let resource = graph.resources.get(id.0 as usize).ok_or_else(|| {
+                RenderGraphError::ResourceNotFound(format!("sizing source {}", id.0))
+            })?;
+            match &resource.desc {
+                VirtualResourceDesc::Texture { sizing, .. } => {
+                    let (width, height) = resolve_size(sizing, graph, textures, remaining - 1)?;
+                    Ok(relative(width, height, *scale))
+                }
+                VirtualResourceDesc::ImportedTexture { handle } => {
+                    let texture = textures.texture(*handle)?;
+                    Ok(relative(texture.width(), texture.height(), *scale))
+                }
+                VirtualResourceDesc::Buffer { .. } => {
+                    Err(RenderGraphError::ResourceNotTexture(resource.name.clone()))
+                }
+            }
+        }
     }
 }
 
@@ -350,3 +400,7 @@ fn accumulate_texture_usage(
 #[cfg(test)]
 #[path = "tests/allocator/mod.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/allocator/output_sizing.rs"]
+mod output_sizing_tests;

@@ -234,6 +234,18 @@ impl RenderGraph {
                             width.hash(&mut hasher);
                             height.hash(&mut hasher);
                         }
+                        crate::resource::ResourceSizing::OutputRelative(scale) => {
+                            2u8.hash(&mut hasher);
+                            scale.to_bits().hash(&mut hasher);
+                        }
+                        crate::resource::ResourceSizing::Matching {
+                            resource: id,
+                            scale,
+                        } => {
+                            3u8.hash(&mut hasher);
+                            id.hash(&mut hasher);
+                            scale.to_bits().hash(&mut hasher);
+                        }
                     }
                     dimension.hash(&mut hasher);
                     depth_or_array_layers.hash(&mut hasher);

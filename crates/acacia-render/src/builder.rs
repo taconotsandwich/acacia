@@ -18,7 +18,7 @@ pub struct PassBuilder<'g> {
 impl<'g> PassBuilder<'g> {
     /// Declare a color attachment output at viewport resolution.
     pub fn write_color(&mut self, name: &str, format: TextureFormat) {
-        self.write_color_impl(name, format, ResourceSizing::ViewportRelative(1.0));
+        self.write_color_sized(name, format, ResourceSizing::ViewportRelative(1.0));
     }
 
     /// Declare a color attachment output at viewport resolution that clears to
@@ -33,7 +33,7 @@ impl<'g> PassBuilder<'g> {
 
     /// Declare a color attachment output scaled relative to the viewport.
     pub fn write_color_scaled(&mut self, name: &str, format: TextureFormat, scale: f32) {
-        self.write_color_impl(name, format, ResourceSizing::ViewportRelative(scale));
+        self.write_color_sized(name, format, ResourceSizing::ViewportRelative(scale));
     }
 
     /// Declare a color attachment output with fixed pixel dimensions.
@@ -44,7 +44,7 @@ impl<'g> PassBuilder<'g> {
         width: u32,
         height: u32,
     ) {
-        self.write_color_impl(name, format, ResourceSizing::Fixed { width, height });
+        self.write_color_sized(name, format, ResourceSizing::Fixed { width, height });
     }
 
     /// Declare a volume texture written by a compute pass.
@@ -68,6 +68,35 @@ impl<'g> PassBuilder<'g> {
         self.graph.passes[self.pass_id.0 as usize]
             .color_outputs
             .push(resource);
+    }
+
+    /// Declare a color output with explicit sizing.
+    pub fn write_color_sized(&mut self, name: &str, format: TextureFormat, sizing: ResourceSizing) {
+        self.write_color_impl(name, format, sizing);
+    }
+
+    /// Declare a color output with the input texture's width and height.
+    pub fn write_color_matching(&mut self, name: &str, format: TextureFormat, reference: &str) {
+        self.write_color_scaled_matching(name, format, reference, 1.0);
+    }
+
+    /// Declare a color output scaled from the input texture's dimensions.
+    pub fn write_color_scaled_matching(
+        &mut self,
+        name: &str,
+        format: TextureFormat,
+        reference: &str,
+        scale: f32,
+    ) {
+        let resource = self.lookup_resource(reference);
+        assert!(
+            matches!(
+                self.graph.resources[resource.0 as usize].desc,
+                VirtualResourceDesc::Texture { .. } | VirtualResourceDesc::ImportedTexture { .. }
+            ),
+            "matching color sizing requires a texture"
+        );
+        self.write_color_sized(name, format, ResourceSizing::Matching { resource, scale });
     }
 
     /// Declare a depth attachment output at viewport resolution.

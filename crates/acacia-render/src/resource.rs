@@ -4,11 +4,18 @@ use acacia_gpu::{BufferUsages, TextureDimension, TextureFormat, TextureHandle};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct VirtualResourceId(pub(crate) u32);
 
-/// How a texture resource is sized relative to the viewport.
+/// How a graph texture is sized.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ResourceSizing {
     /// Fraction of viewport dimensions. 1.0 = full viewport, 0.5 = half-res.
     ViewportRelative(f32),
+    /// Fraction of the native output viewport, independent of render scale.
+    OutputRelative(f32),
+    /// Match another texture's width and height, including imported textures.
+    Matching {
+        resource: VirtualResourceId,
+        scale: f32,
+    },
     /// Absolute pixel dimensions.
     Fixed { width: u32, height: u32 },
 }
