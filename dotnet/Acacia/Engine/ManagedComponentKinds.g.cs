@@ -76,9 +76,14 @@ internal enum ManagedComponentKind : uint
     TextRenderer = 65,
     GpuParticleSystem3D = 66,
     GpuParticleSystem2D = 67,
-    Atmosphere = 70,
-    SkyCubemap = 71,
-    VolumetricClouds = 72,
+    RectLight = 68,
+    DiscLight = 69,
+    ReflectionProbe = 70,
+    Zone3D = 71,
+    Zone2D = 72,
+    Atmosphere = 73,
+    SkyCubemap = 74,
+    VolumetricClouds = 75,
 }
 
 internal enum NativeComponentCategory : uint

@@ -42,8 +42,8 @@ pub(super) fn exists(
                 .get_component::<acacia_environment::SkyCubemap>(entity)
                 .is_some()
         ),
-        72 => gated_component_exists!(
-            72,
+        75 => gated_component_exists!(
+            75,
             feature = "acacia-environment3d",
             acacia_environment::VolumetricClouds,
             world
