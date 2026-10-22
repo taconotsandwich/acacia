@@ -16965,6 +16965,75 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_probe_volume_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_probe_volume_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_probe_volume_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_probe_volume_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_probe_volume_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_probe_volume_get", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_probe_volume_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_probe_volume_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_probe_volume_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_probe_volume_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_probe_volume_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_probe_volume_set", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_probe_volume_data_bytes")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_probe_volume_data_bytes_native(ulong handle, IntPtr out_ptr, int out_len);
+
+    internal static int acacia_probe_volume_data_bytes(ulong handle, IntPtr out_ptr, int out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_probe_volume_data_bytes_native(handle, out_ptr, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_probe_volume_data_bytes_native(handle, out_ptr, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_probe_volume_data_bytes", __ffiStart);
+        }
+    }
+
+#endif
     /// <summary>Begin a named profiling scope.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_profiler_begin_scope")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

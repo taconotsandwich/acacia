@@ -39,7 +39,6 @@ pub(in crate::host) fn dispatch(
         AuthoringRoute::AuthoringNavigationBake => {
             unavailable("a navigation backend (acacia-navigation2d or acacia-navigation3d)")
         }
-        AuthoringRoute::AuthoringLightingBakeProbes => authoring_queries::lighting_bake(request),
         AuthoringRoute::AuthoringShaderGraphCompile => {
             authoring_queries::shader_graph_compile(request)
         }

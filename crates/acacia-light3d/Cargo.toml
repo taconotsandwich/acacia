@@ -28,6 +28,7 @@ acacia-loader = { path = "../acacia-loader" }
 acacia-shader = { path = "../acacia-shader" }
 bytemuck.workspace = true
 glam.workspace = true
+half.workspace = true
 serde.workspace = true
 uuid.workspace = true
 

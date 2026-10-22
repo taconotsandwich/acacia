@@ -930,6 +930,23 @@ internal struct FfiRaycastHit2D
 }
 
 #endif
+public enum ProbeVolumeMode : byte
+{
+    Baked = 0,
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiProbeVolume
+{
+    public ProbeVolumeMode Mode;
+    public float SizeX;
+    public float SizeY;
+    public float SizeZ;
+    public float Spacing;
+    public float BlendDistance;
+    public int Priority;
+}
+
 public enum ReflectionProbeMode : byte
 {
     Baked = 0,

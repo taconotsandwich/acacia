@@ -827,6 +827,26 @@ pub struct FfiRaycastHit2DFfi {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiProbeVolumeMode(pub u8);
+
+impl FfiProbeVolumeMode {
+    pub const BAKED: Self = Self(0);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiProbeVolume {
+    pub mode: FfiProbeVolumeMode,
+    pub size_x: f32,
+    pub size_y: f32,
+    pub size_z: f32,
+    pub spacing: f32,
+    pub blend_distance: f32,
+    pub priority: i32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiReflectionProbeMode(pub u8);
 
 impl FfiReflectionProbeMode {

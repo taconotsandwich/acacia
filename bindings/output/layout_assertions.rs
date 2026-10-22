@@ -479,6 +479,14 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiRaycastHit2DFfi, distance) == 16);
     assert!(std::mem::offset_of!(FfiRaycastHit2DFfi, _padding) == 20);
     assert!(std::mem::offset_of!(FfiRaycastHit2DFfi, entity) == 24);
+    assert!(std::mem::size_of::<FfiProbeVolume>() == 28);
+    assert!(std::mem::offset_of!(FfiProbeVolume, mode) == 0);
+    assert!(std::mem::offset_of!(FfiProbeVolume, size_x) == 4);
+    assert!(std::mem::offset_of!(FfiProbeVolume, size_y) == 8);
+    assert!(std::mem::offset_of!(FfiProbeVolume, size_z) == 12);
+    assert!(std::mem::offset_of!(FfiProbeVolume, spacing) == 16);
+    assert!(std::mem::offset_of!(FfiProbeVolume, blend_distance) == 20);
+    assert!(std::mem::offset_of!(FfiProbeVolume, priority) == 24);
     assert!(std::mem::size_of::<FfiReflectionProbe>() == 48);
     assert!(std::mem::offset_of!(FfiReflectionProbe, mode) == 0);
     assert!(std::mem::offset_of!(FfiReflectionProbe, update) == 1);

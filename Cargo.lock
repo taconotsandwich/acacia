@@ -479,6 +479,7 @@ dependencies = [
  "acacia-engine-identity",
  "acacia-file-lock",
  "acacia-import-cli",
+ "acacia-lightbake",
  "acacia-node",
  "acacia-paths",
  "acacia-pkg",
@@ -1589,7 +1590,29 @@ dependencies = [
  "acacia-wgsl-minify",
  "bytemuck",
  "glam 0.33.7",
+ "half",
  "serde",
+ "uuid",
+]
+
+[[package]]
+name = "acacia-lightbake"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-asset",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-light3d",
+ "acacia-loader",
+ "acacia-material",
+ "acacia-mesh",
+ "acacia-node",
+ "acacia-render3d",
+ "acacia-world-hydrate",
+ "glam 0.33.7",
+ "tempfile",
+ "toml",
  "uuid",
 ]
 

@@ -1,0 +1,236 @@
+//! Turn a loaded world into a bake scene and the probe volumes to bake.
+
+use std::collections::HashMap;
+
+use acacia_core::AssetId;
+use acacia_ecs::{Active, Entity, GlobalTransform3D, World};
+use acacia_light3d::{
+    luminous_intensity, DirectionalLight3D, DiscLight, PointLight3D, ProbeVolume, RectLight,
+    SpotLight3D,
+};
+use acacia_material::{LitMaterial, MaterialStore, PbrMaterial, StylizedMaterial, UnlitMaterial};
+use acacia_render3d::components::{MaterialId, MeshFilter3D, MeshRenderer3D};
+use glam::{Affine3A, Quat, Vec3};
+use uuid::Uuid;
+
+use super::SceneBakeError;
+use crate::{BakeLight, BakeMaterial, BakeScene};
+
+/// One probe volume, placed in the world.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct VolumeToBake {
+    pub node: Uuid,
+    pub volume: ProbeVolume,
+    pub position: Vec3,
+    pub rotation: Quat,
+}
+
+/// The meshes of the active mesh renderers and the active lights. The
+/// environment is black.
+pub(crate) fn gather_scene(
+    world: &World,
+    names: &HashMap<Entity, String>,
+) -> Result<BakeScene, SceneBakeError> {
+    let mut scene = BakeScene::new();
+    let store = world.get_resource::<MaterialStore>();
+    let mut materials = HashMap::new();
+    for (entity, material) in instances::<MeshRenderer3D, _>(world, |renderer| renderer.material) {
+        let Some(filter) = world.get_component::<MeshFilter3D>(entity) else {
+            continue;
+        };
+        if filter.mesh.id() == AssetId::NIL {
+            continue;
+        }
+        let name = || names.get(&entity).cloned().unwrap_or_default();
+        let mesh = filter
+            .mesh
+            .get()
+            .ok_or_else(|| SceneBakeError::MissingMesh { node: name() })?;
+        let scene_error = |error| SceneBakeError::Scene {
+            node: name(),
+            error,
+        };
+        let id = match materials.get(&material) {
+            Some(&id) => id,
+            None => {
+                let id = scene
+                    .add_material(bake_material(store.as_deref(), material))
+                    .map_err(scene_error)?;
+                materials.insert(material, id);
+                id
+            }
+        };
+        let positions: Vec<Vec3> = mesh.positions.iter().map(|&p| Vec3::from(p)).collect();
+        let indices: Vec<u32> = if mesh.indices.is_empty() {
+            (0..positions.len() as u32).collect()
+        } else {
+            mesh.indices.clone()
+        };
+        let transform = global(world, entity);
+        let transform = Affine3A::from_scale_rotation_translation(
+            transform.scale,
+            transform.rotation,
+            transform.position,
+        );
+        scene
+            .add_mesh(&positions, &indices, transform, id)
+            .map_err(scene_error)?;
+    }
+    scene.lights = gather_lights(world);
+    Ok(scene)
+}
+
+/// The active, valid baked probe volumes of loaded nodes, in node order.
+pub(crate) fn gather_volumes(
+    world: &World,
+    nodes: &HashMap<Entity, Uuid>,
+    names: &HashMap<Entity, String>,
+    warnings: &mut Vec<String>,
+) -> Vec<VolumeToBake> {
+    let mut volumes = Vec::new();
+    for (entity, volume) in instances::<ProbeVolume, _>(world, ProbeVolume::clone) {
+        let Some(&node) = nodes.get(&entity) else {
+            continue;
+        };
+        if !volume.is_valid() {
+            let name = names.get(&entity).map_or("", String::as_str);
+            warnings.push(format!(
+                "Skipped probe volume '{name}': its size, spacing or blend distance is invalid."
+            ));
+            continue;
+        }
+        let transform = global(world, entity);
+        volumes.push(VolumeToBake {
+            node,
+            volume,
+            position: transform.position,
+            rotation: transform.rotation,
+        });
+    }
+    volumes.sort_by_key(|volume| volume.node);
+    volumes
+}
+
+/// The active lights, in the renderer's units.
+pub(crate) fn gather_lights(world: &World) -> Vec<BakeLight> {
+    let mut lights = Vec::new();
+    for (entity, light) in instances::<DirectionalLight3D, _>(world, Clone::clone) {
+        lights.push(BakeLight::Directional {
+            direction: global(world, entity).rotation * Vec3::Z,
+            color: light.color,
+            illuminance: light.intensity,
+            angular_diameter: light.angular_diameter.to_radians(),
+        });
+    }
+    for (entity, light) in instances::<PointLight3D, _>(world, Clone::clone) {
+        lights.push(BakeLight::Point {
+            position: global(world, entity).position,
+            color: light.color,
+            intensity: luminous_intensity(light.intensity, -1.0),
+            range: light.range,
+            radius: light.source_radius,
+        });
+    }
+    for (entity, light) in instances::<SpotLight3D, _>(world, Clone::clone) {
+        let transform = global(world, entity);
+        let cos_outer = light.outer_angle.cos();
+        lights.push(BakeLight::Spot {
+            position: transform.position,
+            direction: transform.rotation * Vec3::Z,
+            color: light.color,
+            intensity: luminous_intensity(light.intensity, cos_outer),
+            range: light.range,
+            cos_inner: light.inner_angle.cos(),
+            cos_outer,
+            radius: light.source_radius,
+        });
+    }
+    for (entity, light) in instances::<RectLight, _>(world, Clone::clone) {
+        let transform = global(world, entity);
+        lights.push(BakeLight::Rect {
+            center: transform.position,
+            half_u: transform.rotation * Vec3::X * (light.size.x * 0.5),
+            half_v: transform.rotation * Vec3::Y * (light.size.y * 0.5),
+            color: light.color,
+            luminance: light.luminance(),
+        });
+    }
+    for (entity, light) in instances::<DiscLight, _>(world, Clone::clone) {
+        let transform = global(world, entity);
+        lights.push(BakeLight::Disc {
+            center: transform.position,
+            normal: transform.rotation * Vec3::Z,
+            radius: light.radius,
+            color: light.color,
+            luminance: light.luminance(),
+        });
+    }
+    lights
+}
+
+/// A material as the bake sees it: Lambertian, with the base colour as
+/// albedo (darkened by metalness) and the emissive colour in nits. A
+/// renderer whose material is not loaded bakes as the default material.
+pub(crate) fn bake_material(store: Option<&MaterialStore>, id: MaterialId) -> BakeMaterial {
+    let Some(material) = store.and_then(|store| store.material(id)) else {
+        return pbr(&PbrMaterial::default());
+    };
+    let any = material.as_any();
+    let base = |color: [f32; 4]| BakeMaterial {
+        albedo: rgb(color),
+        emission: Vec3::ZERO,
+        two_sided: material.double_sided(),
+    };
+    if let Some(material) = any.downcast_ref::<PbrMaterial>() {
+        pbr(material)
+    } else if let Some(material) = any.downcast_ref::<LitMaterial>() {
+        base(material.base_color)
+    } else if let Some(material) = any.downcast_ref::<UnlitMaterial>() {
+        base(material.base_color)
+    } else if let Some(material) = any.downcast_ref::<StylizedMaterial>() {
+        base(material.base_color)
+    } else {
+        BakeMaterial {
+            two_sided: material.double_sided(),
+            ..pbr(&PbrMaterial::default())
+        }
+    }
+}
+
+fn pbr(material: &PbrMaterial) -> BakeMaterial {
+    let emission = Vec3::from(material.emissive_color) * material.emissive_strength;
+    BakeMaterial {
+        albedo: rgb(material.base_color) * (1.0 - material.metallic.clamp(0.0, 1.0)),
+        emission: if emission.is_finite() {
+            emission.max(Vec3::ZERO)
+        } else {
+            Vec3::ZERO
+        },
+        two_sided: material.double_sided,
+    }
+}
+
+fn rgb([r, g, b, _]: [f32; 4]) -> Vec3 {
+    let color = Vec3::new(r, g, b);
+    if color.is_finite() {
+        color.clamp(Vec3::ZERO, Vec3::ONE)
+    } else {
+        Vec3::ZERO
+    }
+}
+
+/// Every active instance of `T` with a value read from it, in entity order.
+fn instances<T: 'static, V>(world: &World, read: impl Fn(&T) -> V) -> Vec<(Entity, V)> {
+    let mut found = Vec::new();
+    world.for_each_instance::<T>(Active, |entity, component| {
+        found.push((entity, read(component)));
+    });
+    found.sort_by_key(|(entity, _)| *entity);
+    found
+}
+
+fn global(world: &World, entity: Entity) -> GlobalTransform3D {
+    world
+        .get_component::<GlobalTransform3D>(entity)
+        .map_or_else(GlobalTransform3D::identity, |transform| *transform)
+}

@@ -89,6 +89,7 @@ internal enum ManagedComponentKind : uint
     WaterSurface = 78,
     Buoyancy = 79,
     Terrain2D = 80,
+    ProbeVolume = 81,
 }
 
 internal enum NativeComponentCategory : uint
@@ -363,6 +364,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
         RegisterNativeKind<global::Acacia.Engine.Terrain2D.Terrain2D>(ManagedComponentKind.Terrain2D);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+        RegisterNativeKind<global::Acacia.Engine.Lighting3D.ProbeVolume>(ManagedComponentKind.ProbeVolume);
 #endif
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
@@ -652,6 +656,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
             ManagedComponentKind.Terrain2D => new global::Acacia.Engine.Terrain2D.Terrain2D(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+            ManagedComponentKind.ProbeVolume => new global::Acacia.Engine.Lighting3D.ProbeVolume(entityRef),
 #endif
             _ => null,
         };

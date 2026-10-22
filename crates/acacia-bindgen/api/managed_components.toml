@@ -580,3 +580,10 @@ name = "Terrain2D"
 enableable = true
 csharp_type = "global::Acacia.Engine.Terrain2D.Terrain2D"
 rust_probe = "world.get_component::<acacia_terrain::terrain2d::Terrain2D>(entity).is_some()"
+
+[[managed_components]]
+id = 81
+name = "ProbeVolume"
+enableable = true
+csharp_type = "global::Acacia.Engine.Lighting3D.ProbeVolume"
+rust_probe = "world.get_component::<acacia_light3d::ProbeVolume>(entity).is_some()"

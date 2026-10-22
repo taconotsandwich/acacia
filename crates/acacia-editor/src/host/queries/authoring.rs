@@ -1,9 +1,9 @@
 //! Authoring queries that are pure functions of their request arguments.
 //!
-//! Probe baking and shader-graph compilation read nothing from the editor at
-//! all: every input arrives in the request and the answer is computed by the
-//! engine packages. They therefore live here rather than on the session, and
-//! the snapshot path and the session path call the same functions.
+//! Shader-graph compilation reads nothing from the editor at all: every input
+//! arrives in the request and the answer is computed by the engine packages.
+//! It therefore lives here rather than on the session, and the snapshot path
+//! and the session path call the same function.
 
 use acacia_editor_protocol::routes::AuthoringRoute;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
@@ -19,71 +19,8 @@ pub(in crate::host) fn answer(
         AuthoringRoute::AuthoringNavigationBake
         | AuthoringRoute::AuthoringEditorToolsSetActive
         | AuthoringRoute::ViewportsViewportActiveTool => None,
-        AuthoringRoute::AuthoringLightingBakeProbes => Some(lighting_bake(request)),
         AuthoringRoute::AuthoringShaderGraphCompile => Some(shader_graph_compile(request)),
     }
-}
-
-/// Bake irradiance samples for the requested probe positions.
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-pub(in crate::host) fn lighting_bake(request: &EditorHostRequest) -> EditorHostResponse {
-    use crate::host::{
-        host_vec3, object, parse_bake_directional_lights, parse_bake_point_lights, vec3_value,
-    };
-    use acacia_editor_protocol::EditorHostValue;
-
-    let probes = match request.arguments.get("probes") {
-        Some(EditorHostValue::List(items)) => {
-            let mut probes = Vec::with_capacity(items.len());
-            for item in items {
-                match host_vec3(item) {
-                    Some(probe) => probes.push(probe),
-                    None => {
-                        return EditorHostResponse::error(
-                            EditorHostErrorKind::InvalidArguments,
-                            "each 'probes' entry must be a [x, y, z] position.",
-                        )
-                    }
-                }
-            }
-            probes
-        }
-        _ => {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::InvalidArguments,
-                "Lighting.BakeProbes requires a 'probes' list of [x, y, z] positions.",
-            )
-        }
-    };
-    let ambient = request
-        .arguments
-        .get("ambient")
-        .and_then(host_vec3)
-        .unwrap_or([0.0; 3]);
-    let directionals = match parse_bake_directional_lights(request) {
-        Ok(lights) => lights,
-        Err(response) => return response,
-    };
-    let points = match parse_bake_point_lights(request) {
-        Ok(lights) => lights,
-        Err(response) => return response,
-    };
-    let samples = acacia_light3d::bake_light_probes(ambient, &directionals, &points, &probes);
-    let list = samples
-        .into_iter()
-        .map(|sample| {
-            object([
-                ("position", vec3_value(sample.position)),
-                ("irradiance", vec3_value(sample.irradiance)),
-            ])
-        })
-        .collect::<Vec<_>>();
-    EditorHostResponse::success(Some(EditorHostValue::List(list)))
-}
-
-#[cfg(not(feature = "editor-package-acacia-rendering3d"))]
-pub(in crate::host) fn lighting_bake(_request: &EditorHostRequest) -> EditorHostResponse {
-    unavailable("engine package 'acacia-rendering3d'")
 }
 
 /// Compile a shader graph from the headless authoring API into WGSL.
@@ -181,10 +118,7 @@ pub(in crate::host) fn shader_graph_compile(_request: &EditorHostRequest) -> Edi
     unavailable("engine package 'acacia-graph'")
 }
 
-#[cfg(any(
-    not(feature = "editor-package-acacia-rendering3d"),
-    not(feature = "editor-package-acacia-graph")
-))]
+#[cfg(not(feature = "editor-package-acacia-graph"))]
 fn unavailable(requirement: &str) -> EditorHostResponse {
     EditorHostResponse::error(
         EditorHostErrorKind::MissingRoute,

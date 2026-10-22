@@ -62,11 +62,26 @@ fast-dev-tests:
 fast-cli-command-output:
     env -u CARGO_BUILD_TARGET cargo nextest run --locked -p acacia-cli --no-default-features --test integration -- command_output::
 
+# acacia bake-lighting writes probe volume data beside the scene
+[group("fast"), group("general")]
+[metadata("id=fast.cli-bake-lighting", "timeout=1200", "kind=nextest", "resource=acacia-cli-bin")]
+[env("NEXTEST_PROFILE", "acacia")]
+[env("NEXTEST_USER_CONFIG_FILE", "none")]
+fast-cli-bake-lighting:
+    env -u CARGO_BUILD_TARGET cargo nextest run --locked -p acacia-cli --no-default-features --features lighting --lib --bin acacia -- bake_lighting
+
 # ECS ordinary tests
 [group("fast"), group("general")]
 [metadata("id=fast.ecs-tests", "timeout=900", "kind=libtest")]
 fast-ecs-tests:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-ecs --features dimension-2d
+
+# Lighting baker tests: BVH, lights, SH projection, deterministic path tracing
+# and scene probe-volume bakes
+[group("fast"), group("general")]
+[metadata("id=fast.lightbake-tests", "timeout=900", "kind=libtest")]
+fast-lightbake-tests:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-lightbake --features scene
 
 # Rust scripting sequential executor tests
 [group("fast"), group("general")]

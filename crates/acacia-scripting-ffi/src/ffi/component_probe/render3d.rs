@@ -134,6 +134,14 @@ pub(super) fn exists(
                 .get_component::<acacia_terrain::TerrainStreamingSource>(entity)
                 .is_some()
         ),
+        81 => gated_component_exists!(
+            81,
+            feature = "acacia-rendering3d",
+            acacia_light3d::ProbeVolume,
+            world
+                .get_component::<acacia_light3d::ProbeVolume>(entity)
+                .is_some()
+        ),
         _ => None,
     }
 }

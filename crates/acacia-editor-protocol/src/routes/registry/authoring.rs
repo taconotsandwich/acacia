@@ -22,22 +22,6 @@ route_group! {
         refresh: [],
         notes: ["Errors on malformed geometry (lengths not multiples of 3, out-of-range index) or when no navigation-capable runtime backend is installed."],
     }
-    AUTHORING_LIGHTING_BAKE_PROBES => AuthoringLightingBakeProbes {
-        api: "Acacia.Editor.Authoring.Lighting.BakeProbes",
-        kind: Query,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::AuthoringLightingBakeProbes)),
-        description: "Bake diffuse light-probe irradiance from analytic lights: for each probe position, sum an ambient term, every directional light, and every point light (inverse-square with a smooth range cutoff). A CPU bake that needs no play session, render device or window.",
-        arguments: [
-            ("probes", "list<[f64;3]>", true, "Probe positions to bake, each a [x, y, z] world-space point."),
-            ("ambient", "[f64;3]", false, "Constant ambient irradiance [r, g, b] added to every probe (default [0,0,0])."),
-            ("directionalLights", "list<object>", false, "Directional lights, each { color: [r,g,b], intensity }."),
-            ("pointLights", "list<object>", false, "Point lights, each { position: [x,y,z], color: [r,g,b], intensity, range }."),
-        ],
-        result: "list of { position: [x,y,z], irradiance: [r,g,b] }",
-        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-rendering3d")],
-        refresh: [],
-        notes: ["Errors when 'probes' is missing or an entry is not a 3-number list."],
-    }
     AUTHORING_SHADER_GRAPH_COMPILE => AuthoringShaderGraphCompile {
         api: "Acacia.Editor.Authoring.ShaderGraph.Compile",
         kind: Query,

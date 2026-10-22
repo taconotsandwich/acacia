@@ -1,18 +1,21 @@
 //! The 3D lighting domain: directional, point, and spot lights, the CSM and
-//! local shadow-map data they drive, image-based environment lighting, and the
-//! GPU-free light-probe bake.
+//! local shadow-map data they drive, image-based environment lighting, and
+//! probe volumes with their baked probes.
 //!
 //! Mirror of `acacia-light2d` for the 3D subsystem: the components and their
 //! node descriptors live here, and the renderer (`acacia-render3d`, materials,
 //! post) consumes them.
 
 mod area;
-pub mod bake;
+mod bake_profile;
 pub mod components;
 pub mod ibl_brdf_lut;
 pub mod ibl_irradiance;
 pub mod ibl_prefilter;
 pub mod node_descriptors;
+mod probe_atlas;
+mod probe_volume;
+mod probe_volume_data;
 mod reflection;
 mod reflection_data;
 #[cfg(feature = "shader-authoring")]
@@ -21,7 +24,7 @@ pub mod shadow;
 pub mod units;
 
 pub use area::{DiscLight, RectLight};
-pub use bake::{bake_light_probes, BakeDirectionalLight, BakePointLight, ProbeSample};
+pub use bake_profile::LightingBakeProfile;
 pub use components::{AtmosphereLight, DirectionalLight3D, PointLight3D, SpotLight3D};
 pub use ibl_brdf_lut::{IblBrdfLut, BRDF_LUT_SIZE};
 pub use ibl_irradiance::{IblDiffuseIrradiance, IRRADIANCE_FACE_SIZE};
@@ -30,6 +33,14 @@ pub use node_descriptors::{
     register_directional_light_descriptor, register_point_light_descriptor,
     register_spot_light_descriptor,
 };
+pub use probe_atlas::{
+    GpuProbeVolume, GpuProbeVolumeTable, ProbeVolumeAtlas, ProbeVolumeAtlasEntry,
+    ProbeVolumeAtlasError, ProbeVolumeAtlasGpu, MAX_PROBE_VOLUMES,
+};
+pub use probe_volume::{
+    register_probe_volume_descriptor, ProbeVolume, ProbeVolumeMode, MAX_PROBES_PER_AXIS,
+};
+pub use probe_volume_data::{ProbeVolumeData, ProbeVolumeSample, PROBE_VOLUME_TEXELS_PER_PROBE};
 pub use reflection::{
     ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeUpdate,
 };
@@ -60,6 +71,7 @@ impl Plugin for LightPlugin3D {
         app.world.register_component::<DiscLight>("DiscLight");
         app.world
             .register_component::<ReflectionProbe>("ReflectionProbe");
+        app.world.register_component::<ProbeVolume>("ProbeVolume");
         if app
             .world
             .get_resource::<acacia_loader::AssetServer>()
@@ -70,6 +82,9 @@ impl Plugin for LightPlugin3D {
         app.world
             .resource_mut::<acacia_loader::AssetServer>()
             .register_loader(reflection_data::ReflectionProbeDataLoader);
+        app.world
+            .resource_mut::<acacia_loader::AssetServer>()
+            .register_loader(probe_volume_data::ProbeVolumeDataLoader);
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
             register_directional_light_descriptor(registry);
             register_point_light_descriptor(registry);
@@ -77,6 +92,7 @@ impl Plugin for LightPlugin3D {
             node_descriptors::register_rect_light_descriptor(registry);
             node_descriptors::register_disc_light_descriptor(registry);
             reflection::register_descriptor(registry);
+            register_probe_volume_descriptor(registry);
         }
     }
 }

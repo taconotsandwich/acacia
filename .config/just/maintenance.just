@@ -110,6 +110,7 @@ warnings-runtime:
         -p acacia-input-core \
         -p acacia-light2d \
         -p acacia-light3d \
+        -p acacia-lightbake \
         -p acacia-line \
         -p acacia-loader \
         -p acacia-material \
