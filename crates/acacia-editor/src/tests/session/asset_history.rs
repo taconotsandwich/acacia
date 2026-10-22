@@ -297,3 +297,50 @@ fn session_asset_undo_conflicts_leave_state_unchanged() {
             .any(|asset| asset.path == "assets/custom/conflict.txt")
     );
 }
+
+#[cfg(feature = "editor-package-acacia-timeline")]
+#[test]
+fn session_asset_undo_and_redo_leave_an_externally_edited_source_alone() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let (_, path) = session.create_timeline("Shot", 8.0);
+    let path = path.unwrap();
+    let asset_id = session
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == path)
+        .unwrap()
+        .id
+        .clone();
+    let source = project_dir.join(&path);
+    let before = std::fs::read(&source).unwrap();
+    let added = session.timeline_add_track(&asset_id, "Hero", "TransformPosition");
+    assert_eq!(added.status, EditorCommandStatus::Succeeded);
+    let after = std::fs::read(&source).unwrap();
+
+    std::fs::write(&source, "# edited outside the editor\n").unwrap();
+    let undone = session.undo();
+    assert_eq!(undone.status, EditorCommandStatus::Failed);
+    assert!(
+        undone.message.contains("changed outside the editor"),
+        "{}",
+        undone.message
+    );
+    assert_eq!(
+        std::fs::read_to_string(&source).unwrap(),
+        "# edited outside the editor\n"
+    );
+
+    std::fs::write(&source, &after).unwrap();
+    assert_eq!(session.undo().status, EditorCommandStatus::Succeeded);
+    assert_eq!(std::fs::read(&source).unwrap(), before);
+
+    std::fs::write(&source, "# edited outside the editor\n").unwrap();
+    assert_eq!(session.redo().status, EditorCommandStatus::Failed);
+    assert_eq!(
+        std::fs::read_to_string(&source).unwrap(),
+        "# edited outside the editor\n"
+    );
+}

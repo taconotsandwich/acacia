@@ -54,6 +54,9 @@ impl AssetFilesystemOperation {
         import_service: &ProjectImportService,
     ) -> Result<EditorHistoryReplay, EditorProjectError> {
         self.validate_import_service(import_service)?;
+        for rewrite in &self.rewrites {
+            require_unchanged(&rewrite.file, &rewrite.after_bytes)?;
+        }
         let activation = import_service.prepare_generation_activation(
             &self.after_generation_sha256,
             &self.before_generation_sha256,
@@ -79,6 +82,12 @@ impl AssetFilesystemOperation {
         import_service: &ProjectImportService,
     ) -> Result<EditorHistoryReplay, EditorProjectError> {
         self.validate_import_service(import_service)?;
+        for rewrite in &self.rewrites {
+            require_unchanged(
+                &self.rewrite_undo_path(&rewrite.file),
+                &rewrite.before_bytes,
+            )?;
+        }
         let activation = import_service.prepare_generation_activation(
             &self.before_generation_sha256,
             &self.after_generation_sha256,
@@ -140,6 +149,24 @@ impl AssetFilesystemOperation {
             .find(|file_move| file_move.to == path)
             .map(|file_move| file_move.from.clone())
             .unwrap_or_else(|| path.to_path_buf())
+    }
+}
+
+/// Refuses a replay when `file` no longer holds the bytes this operation left
+/// or found there: writing it would overwrite an edit made outside the
+/// editor.
+fn require_unchanged(file: &std::path::Path, expected: &[u8]) -> Result<(), EditorProjectError> {
+    let current = match std::fs::read(file) {
+        Ok(bytes) => Some(bytes),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error.into()),
+    };
+    if current.as_deref() == Some(expected) {
+        Ok(())
+    } else {
+        Err(EditorProjectError::ExternalAssetChange(
+            file.display().to_string(),
+        ))
     }
 }
 

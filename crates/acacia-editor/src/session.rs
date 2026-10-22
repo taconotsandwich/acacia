@@ -517,6 +517,7 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::NotEditableAnimationClip(_)
         | EditorProjectError::NotEditableDataAsset(_)
         | EditorProjectError::NotEditableAsset(_)
+        | EditorProjectError::ExternalAssetChange(_)
         | EditorProjectError::TimelineTrackNotFound { .. }
         | EditorProjectError::TimelineClipNotFound { .. }
         | EditorProjectError::AssetEncodeFailed(_) => EditorCommandErrorKind::Asset,
