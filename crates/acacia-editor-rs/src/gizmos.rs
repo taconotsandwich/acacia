@@ -45,6 +45,55 @@ impl EditorGizmos {
             json!({"kind": "wireSphere", "center": center, "radius": radius, "color": color_or_white(color)?}),
         )
     }
+    /// A `size` box around `center` turned by `rotation`, a quaternion as
+    /// x, y, z, w.
+    pub fn draw_wire_box(
+        center: [f32; 3],
+        rotation: [f32; 4],
+        size: [f32; 3],
+        color: Option<[f32; 4]>,
+    ) -> Result<(), String> {
+        finite(center)?;
+        non_zero(rotation, "rotation")?;
+        finite(size)?;
+        add(
+            json!({"kind": "wireBox", "center": center, "rotation": rotation, "size": size, "color": color_or_white(color)?}),
+        )
+    }
+    /// A circle of `radius` around `center` in the plane facing `normal`.
+    pub fn draw_wire_disc(
+        center: [f32; 3],
+        normal: [f32; 3],
+        radius: f32,
+        color: Option<[f32; 4]>,
+    ) -> Result<(), String> {
+        finite(center)?;
+        non_zero(normal, "normal")?;
+        finite([radius])?;
+        add(
+            json!({"kind": "wireDisc", "center": center, "normal": normal, "radius": radius, "color": color_or_white(color)?}),
+        )
+    }
+    /// A `size` rectangle around `center` in the local XY plane of
+    /// `rotation`, facing its +Z.
+    pub fn draw_wire_rect(
+        center: [f32; 3],
+        rotation: [f32; 4],
+        size: [f32; 2],
+        color: Option<[f32; 4]>,
+    ) -> Result<(), String> {
+        finite(center)?;
+        non_zero(rotation, "rotation")?;
+        finite(size)?;
+        add(
+            json!({"kind": "wireRect", "center": center, "rotation": rotation, "size": size, "color": color_or_white(color)?}),
+        )
+    }
+    /// A marker of fixed screen size at `position`.
+    pub fn draw_point(position: [f32; 3], color: Option<[f32; 4]>) -> Result<(), String> {
+        finite(position)?;
+        add(json!({"kind": "point", "position": position, "color": color_or_white(color)?}))
+    }
 }
 
 fn finite<const N: usize>(values: [f32; N]) -> Result<(), String> {
@@ -52,6 +101,15 @@ fn finite<const N: usize>(values: [f32; N]) -> Result<(), String> {
         Ok(())
     } else {
         Err("Gizmo geometry and colors must be finite".into())
+    }
+}
+
+fn non_zero<const N: usize>(values: [f32; N], name: &str) -> Result<(), String> {
+    finite(values)?;
+    if values.iter().any(|value| *value != 0.0) {
+        Ok(())
+    } else {
+        Err(format!("A gizmo {name} must not be zero"))
     }
 }
 

@@ -200,6 +200,45 @@ public static class EditorGizmos
 
     public static void DrawWireSphere(Vector3 center, float radius, Color? color = null) =>
         GizmoDrawers.Add(new GizmoShape("wireSphere", GizmoShape.Of(color ?? Color.White), Center: GizmoShape.Of(center), Radius: radius));
+
+    /// <summary>A <paramref name="size"/> box around <paramref name="center"/> turned by <paramref name="rotation"/>.</summary>
+    public static void DrawWireBox(Vector3 center, Quaternion rotation, Vector3 size, Color? color = null) =>
+        GizmoDrawers.Add(new GizmoShape(
+            "wireBox",
+            GizmoShape.Of(color ?? Color.White),
+            Center: GizmoShape.Of(center),
+            Size: GizmoShape.Of(size),
+            Rotation: GizmoShape.Of(NonZero(rotation, nameof(rotation)))));
+
+    /// <summary>A circle of <paramref name="radius"/> around <paramref name="center"/> in the plane facing <paramref name="normal"/>.</summary>
+    public static void DrawWireDisc(Vector3 center, Vector3 normal, float radius, Color? color = null) =>
+        GizmoDrawers.Add(new GizmoShape(
+            "wireDisc",
+            GizmoShape.Of(color ?? Color.White),
+            Center: GizmoShape.Of(center),
+            Radius: radius,
+            Normal: GizmoShape.Of(normal == Vector3.Zero
+                ? throw new ArgumentException("A gizmo normal must not be zero.", nameof(normal))
+                : normal)));
+
+    /// <summary>
+    /// A <paramref name="size"/> rectangle around <paramref name="center"/> in the local XY plane of
+    /// <paramref name="rotation"/>, facing its +Z.
+    /// </summary>
+    public static void DrawWireRect(Vector3 center, Quaternion rotation, Vector2 size, Color? color = null) =>
+        GizmoDrawers.Add(new GizmoShape(
+            "wireRect",
+            GizmoShape.Of(color ?? Color.White),
+            Center: GizmoShape.Of(center),
+            Size: GizmoShape.Of(size),
+            Rotation: GizmoShape.Of(NonZero(rotation, nameof(rotation)))));
+
+    /// <summary>A marker of fixed screen size at <paramref name="position"/>.</summary>
+    public static void DrawPoint(Vector3 position, Color? color = null) =>
+        GizmoDrawers.Add(new GizmoShape("point", GizmoShape.Of(color ?? Color.White), Position: GizmoShape.Of(position)));
+
+    private static Quaternion NonZero(Quaternion rotation, string name) =>
+        rotation == default ? throw new ArgumentException("A gizmo rotation must not be zero.", name) : rotation;
 }
 
 /// <summary>World or play viewport facade.</summary>

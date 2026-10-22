@@ -23,6 +23,8 @@ pub mod editor_shaders;
 pub mod frame_diagnostics;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod game_view_metrics;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub(crate) mod gizmo_geometry;
 #[cfg(feature = "editor-package-acacia-graph")]
 pub mod graph_projection;
 #[cfg(all(

@@ -94,3 +94,41 @@ fn malformed_batches_fail_without_leaking_the_drawing_scope() {
     assert_eq!(result["errors"].as_array().unwrap().len(), 4);
     assert!(EditorGizmos::draw_wire_cube([0.0; 3], [1.0; 3], None).is_err());
 }
+
+struct Lamp;
+
+#[draw_gizmo(Lamp, selected, component_id = "game::Lamp")]
+fn outline(target: GizmoTarget<Lamp>, _: GizmoType) {
+    let (center, rotation) = (target.position(), target.rotation());
+    EditorGizmos::draw_wire_box(center, rotation, [1.0, 2.0, 3.0], None).unwrap();
+    EditorGizmos::draw_wire_disc(center, [0.0, 0.0, 1.0], 0.5, None).unwrap();
+    EditorGizmos::draw_wire_rect(center, rotation, [2.0, 1.0], None).unwrap();
+    EditorGizmos::draw_point(center, Some([0.0, 0.0, 1.0, 1.0])).unwrap();
+    assert!(EditorGizmos::draw_wire_disc(center, [0.0; 3], 0.5, None).is_err());
+    assert!(EditorGizmos::draw_wire_rect(center, [0.0; 4], [1.0; 2], None).is_err());
+    assert!(
+        EditorGizmos::draw_wire_box(center, [f32::NAN, 0.0, 0.0, 1.0], [1.0; 3], None).is_err()
+    );
+}
+
+#[test]
+fn drawers_send_boxes_discs_rects_and_points() {
+    let session = EditorPluginSession::new(|_, _| panic!("gizmos do not need host services"));
+    let request = json!({"component": "game::Lamp", "targets": [
+        {"node": "lamp", "selected": true, "position": [1,2,3], "rotation": [0,0,0,1], "scale": [1,1,1], "fields": {}}
+    ], "runs": [{"typeName": module_path!(), "method": "outline", "targets": [0]}]});
+    let result = session.call("gizmos", &request).unwrap();
+    assert_eq!(result["errors"], json!([]));
+    let white = [1.0, 1.0, 1.0, 1.0];
+    assert_eq!(
+        result["shapes"],
+        json!([
+            {"kind": "wireBox", "center": [1.0,2.0,3.0], "rotation": [0.0,0.0,0.0,1.0], "size": [1.0,2.0,3.0], "color": white},
+            {"kind": "wireDisc", "center": [1.0,2.0,3.0], "normal": [0.0,0.0,1.0], "radius": 0.5, "color": white},
+            {"kind": "wireRect", "center": [1.0,2.0,3.0], "rotation": [0.0,0.0,0.0,1.0], "size": [2.0,1.0], "color": white},
+            {"kind": "point", "position": [1.0,2.0,3.0], "color": [0.0,0.0,1.0,1.0]}
+        ])
+    );
+    assert!(EditorGizmos::draw_point([0.0; 3], None).is_err());
+    session.shutdown();
+}

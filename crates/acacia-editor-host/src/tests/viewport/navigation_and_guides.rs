@@ -450,3 +450,62 @@ fn directional_light_guide_draws_a_marker_and_direction_indicator() {
         "adding a DirectionalLight3D should paint a visible guide marker over the opaque-black base frame"
     );
 }
+
+/// Pixels the authoring guides paint over the black base frame for one
+/// light at the origin.
+fn light_guide_pixels(add_light: impl FnOnce(&mut ViewportRenderer, acacia_core::Entity)) -> usize {
+    let mut r = ViewportRenderer::new(64, 64);
+    let entity = r.app.world.spawn();
+    r.app.world.add_component(entity, at(Vec3::ZERO));
+    add_light(&mut r, entity);
+    r.presentable_frame()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|px| px[0] != 0 || px[1] != 0 || px[2] != 0)
+        .count()
+}
+
+/// An area light's guide outlines the light at its authored size, so a
+/// larger light paints a longer outline.
+#[test]
+fn rect_light_guide_outlines_the_light_at_its_size() {
+    let rect = |size: f32| {
+        light_guide_pixels(|r, entity| {
+            r.app.world.add_component(
+                entity,
+                acacia_light3d::RectLight {
+                    size: glam::Vec2::splat(size),
+                    ..Default::default()
+                },
+            )
+        })
+    };
+    let (small, large) = (rect(0.4), rect(0.8));
+    assert!(small > 0, "a RectLight should paint a guide");
+    assert!(
+        large > small,
+        "a larger RectLight should paint a longer outline ({large} <= {small} pixels)"
+    );
+}
+
+#[test]
+fn disc_light_guide_outlines_the_light_at_its_radius() {
+    let disc = |radius: f32| {
+        light_guide_pixels(|r, entity| {
+            r.app.world.add_component(
+                entity,
+                acacia_light3d::DiscLight {
+                    radius,
+                    ..Default::default()
+                },
+            )
+        })
+    };
+    let (small, large) = (disc(0.2), disc(0.4));
+    assert!(small > 0, "a DiscLight should paint a guide");
+    assert!(
+        large > small,
+        "a larger DiscLight should paint a longer outline ({large} <= {small} pixels)"
+    );
+}

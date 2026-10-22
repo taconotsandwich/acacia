@@ -277,7 +277,7 @@ impl RenderCoordinator {
             return;
         };
         state.extension_gizmos = gizmos;
-        state.viewport.set_extension_gizmos(Vec::new());
+        state.viewport.set_extension_gizmos(Vec::new(), Vec::new());
         request_frames(&mut state.viewport_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
     }
 

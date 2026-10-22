@@ -69,6 +69,38 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal("EditorGizmos draws only inside a [DrawGizmo] method.", error.Message);
     }
 
+    [Fact]
+    public void EditorGizmos_DrawBoxesDiscsRectsAndPoints()
+    {
+        var drawer = new GizmoDrawerEntry("game.Lamp", "Fixture", "Draw", GizmoType.Selected, _ =>
+        {
+            var center = new Vector3(1, 2, 3);
+            EditorGizmos.DrawWireBox(center, Quaternion.Identity, new Vector3(1, 2, 3));
+            EditorGizmos.DrawWireDisc(center, Vector3.UnitZ, 0.5f);
+            EditorGizmos.DrawWireRect(center, Quaternion.Identity, new Vector2(2, 1));
+            EditorGizmos.DrawPoint(center, Color.Blue);
+        });
+        var request = new
+        {
+            component = "game.Lamp",
+            targets = new[] { Target("lamp", selected: true, new[] { 1f, 2f, 3f }, new { }) },
+            runs = new[] { new { typeName = "Fixture", method = "Draw", targets = new[] { 0 } } },
+        };
+        using var result = JsonDocument.Parse(GizmoDrawers.Draw(new[] { drawer }, JsonSerializer.SerializeToUtf8Bytes(request)));
+
+        Assert.Equal(
+            "[" +
+            """{"kind":"wireBox","color":[1,1,1,1],"center":[1,2,3],"size":[1,2,3],"rotation":[0,0,0,1]},""" +
+            """{"kind":"wireDisc","color":[1,1,1,1],"center":[1,2,3],"radius":0.5,"normal":[0,0,1]},""" +
+            """{"kind":"wireRect","color":[1,1,1,1],"center":[1,2,3],"size":[2,1],"rotation":[0,0,0,1]},""" +
+            """{"kind":"point","color":[0,0,1,1],"position":[1,2,3]}""" +
+            "]",
+            result.RootElement.GetProperty("shapes").GetRawText());
+        Assert.Empty(result.RootElement.GetProperty("errors").EnumerateArray());
+        Assert.Equal("normal", Assert.Throws<ArgumentException>(() => EditorGizmos.DrawWireDisc(Vector3.Zero, Vector3.Zero, 1)).ParamName);
+        Assert.Equal("rotation", Assert.Throws<ArgumentException>(() => EditorGizmos.DrawWireRect(Vector3.Zero, default, Vector2.One)).ParamName);
+    }
+
     private static object Target(string node, bool selected, float[] position, object fields) => new
     {
         node,

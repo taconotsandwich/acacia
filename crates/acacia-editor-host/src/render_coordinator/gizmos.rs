@@ -9,14 +9,12 @@ use std::collections::HashSet;
 
 use acacia_editor::state::{EditorPanelSnapshot, Node};
 use acacia_script_manifest::editor::GizmoDrawerDeclaration;
-use glam::{Mat4, Quat, Vec3};
+use glam::{Mat4, Quat, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
+use crate::gizmo_geometry;
 use crate::managed_editor::ExtensionProvider;
-use crate::viewport_contract::GizmoLine;
-
-/// Segments drawn for each circle of a wire sphere.
-const SPHERE_SEGMENTS: usize = 32;
+use crate::viewport_contract::{GizmoLine, GizmoPoint};
 
 /// The drawers of one script type and the nodes they draw for.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -58,7 +56,8 @@ pub struct GizmoBatchResult {
     pub errors: Vec<String>,
 }
 
-/// A shape in world space; `color` is straight RGBA in 0..1.
+/// A shape in world space; `color` is straight RGBA in 0..1 and `rotation`
+/// a quaternion as x, y, z, w.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum GizmoShape {
@@ -67,8 +66,16 @@ pub enum GizmoShape {
         to: [f32; 3],
         color: [f32; 4],
     },
+    /// An axis-aligned box.
     WireCube {
         center: [f32; 3],
+        size: [f32; 3],
+        color: [f32; 4],
+    },
+    /// A box turned by `rotation`.
+    WireBox {
+        center: [f32; 3],
+        rotation: [f32; 4],
         size: [f32; 3],
         color: [f32; 4],
     },
@@ -77,6 +84,22 @@ pub enum GizmoShape {
         radius: f32,
         color: [f32; 4],
     },
+    /// A circle in the plane facing `normal`.
+    WireDisc {
+        center: [f32; 3],
+        normal: [f32; 3],
+        radius: f32,
+        color: [f32; 4],
+    },
+    /// A rectangle in the local XY plane of `rotation`, facing its +Z.
+    WireRect {
+        center: [f32; 3],
+        rotation: [f32; 4],
+        size: [f32; 2],
+        color: [f32; 4],
+    },
+    /// A marker of fixed screen size at `position`.
+    Point { position: [f32; 3], color: [f32; 4] },
 }
 
 /// Runs a batch's drawers in the code that declared them.
@@ -88,11 +111,12 @@ pub trait GizmoDrawing {
     ) -> Result<GizmoBatchResult, String>;
 }
 
-/// One rendered frame's gizmos: the segments to draw and the errors not
-/// reported before.
+/// One rendered frame's gizmos: the segments and points to draw and the
+/// errors not reported before.
 #[derive(Debug, Default, PartialEq)]
 pub struct GizmoFrame {
     pub lines: Vec<GizmoLine>,
+    pub points: Vec<GizmoPoint>,
     pub errors: Vec<String>,
 }
 
@@ -149,7 +173,7 @@ impl ExtensionGizmos {
             match self.drawing.draw(*provider, &batch) {
                 Ok(result) => {
                     for shape in &result.shapes {
-                        push_segments(&mut frame.lines, shape);
+                        push_shape(&mut frame, shape);
                     }
                     frame.errors.extend(result.errors);
                 }
@@ -286,61 +310,82 @@ fn rgba(color: [f32; 4]) -> [u8; 4] {
     color.map(|channel| (channel.clamp(0.0, 1.0) * 255.0).round() as u8)
 }
 
-fn push_segments(lines: &mut Vec<GizmoLine>, shape: &GizmoShape) {
+/// Collects `rgba` segments into `lines`.
+fn segments(lines: &mut Vec<GizmoLine>, rgba: [u8; 4]) -> impl FnMut(Vec3, Vec3) + '_ {
+    move |from, to| {
+        lines.push(GizmoLine {
+            from: from.to_array(),
+            to: to.to_array(),
+            rgba,
+        })
+    }
+}
+
+fn push_shape(frame: &mut GizmoFrame, shape: &GizmoShape) {
+    let lines = &mut frame.lines;
     match *shape {
-        GizmoShape::Line { from, to, color } => lines.push(GizmoLine {
-            from,
-            to,
-            rgba: rgba(color),
-        }),
+        GizmoShape::Line { from, to, color } => {
+            segments(lines, rgba(color))(Vec3::from_array(from), Vec3::from_array(to))
+        }
         GizmoShape::WireCube {
             center,
             size,
             color,
-        } => {
-            let center = Vec3::from_array(center);
-            let half = Vec3::from_array(size) * 0.5;
-            let corner = |index: usize| {
-                center
-                    + half
-                        * Vec3::new(
-                            if index & 1 == 0 { -1.0 } else { 1.0 },
-                            if index & 2 == 0 { -1.0 } else { 1.0 },
-                            if index & 4 == 0 { -1.0 } else { 1.0 },
-                        )
-            };
-            // Each corner joins the corners that differ from it in one axis.
-            for from in 0..8 {
-                for axis in [1, 2, 4] {
-                    if from & axis == 0 {
-                        lines.push(GizmoLine {
-                            from: corner(from).to_array(),
-                            to: corner(from | axis).to_array(),
-                            rgba: rgba(color),
-                        });
-                    }
-                }
-            }
-        }
+        } => gizmo_geometry::wire_box(
+            Vec3::from_array(center),
+            Quat::IDENTITY,
+            Vec3::from_array(size),
+            &mut segments(lines, rgba(color)),
+        ),
+        GizmoShape::WireBox {
+            center,
+            rotation,
+            size,
+            color,
+        } => gizmo_geometry::wire_box(
+            Vec3::from_array(center),
+            Quat::from_array(rotation).normalize(),
+            Vec3::from_array(size),
+            &mut segments(lines, rgba(color)),
+        ),
         GizmoShape::WireSphere {
             center,
             radius,
             color,
-        } => {
-            let center = Vec3::from_array(center);
-            for (u, v) in [(Vec3::X, Vec3::Y), (Vec3::X, Vec3::Z), (Vec3::Y, Vec3::Z)] {
-                let point = |step: usize| {
-                    let angle = step as f32 / SPHERE_SEGMENTS as f32 * std::f32::consts::TAU;
-                    center + (u * angle.cos() + v * angle.sin()) * radius
-                };
-                for step in 0..SPHERE_SEGMENTS {
-                    lines.push(GizmoLine {
-                        from: point(step).to_array(),
-                        to: point(step + 1).to_array(),
-                        rgba: rgba(color),
-                    });
-                }
-            }
-        }
+        } => gizmo_geometry::wire_sphere(
+            Vec3::from_array(center),
+            radius,
+            &mut segments(lines, rgba(color)),
+        ),
+        GizmoShape::WireDisc {
+            center,
+            normal,
+            radius,
+            color,
+        } => gizmo_geometry::wire_disc(
+            Vec3::from_array(center),
+            Vec3::from_array(normal),
+            radius,
+            &mut segments(lines, rgba(color)),
+        ),
+        GizmoShape::WireRect {
+            center,
+            rotation,
+            size,
+            color,
+        } => gizmo_geometry::wire_rect(
+            Vec3::from_array(center),
+            Quat::from_array(rotation).normalize(),
+            Vec2::from_array(size),
+            &mut segments(lines, rgba(color)),
+        ),
+        GizmoShape::Point { position, color } => frame.points.push(GizmoPoint {
+            position,
+            rgba: rgba(color),
+        }),
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/gizmo_shapes.rs"]
+mod shape_tests;

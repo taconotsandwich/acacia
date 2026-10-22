@@ -238,13 +238,12 @@ pub struct ViewportRenderer {
     pending_readback: Option<PendingViewportReadback>,
     completed_readbacks: u64,
     painted_overlay: presentation::PaintedOverlay,
-    /// The segments edit-mode gizmo drawers drew for the current world.
+    /// The segments and points edit-mode gizmo drawers drew for the current
+    /// world.
     extension_gizmos: Vec<crate::viewport_contract::GizmoLine>,
-    /// The shapes the active editor tool drew for the next frames.
-    tool_shapes: Vec<crate::viewport_contract::ToolShape>,
-    /// The imported meshes tools drew, read on first use; `None` when the
-    /// import store has none under that id.
-    tool_meshes: HashMap<acacia_core::AssetId, Option<tool_overlay::ToolMesh>>,
+    extension_gizmo_points: Vec<crate::viewport_contract::GizmoPoint>,
+    /// The world lines the active editor tool drew for the next frames.
+    tool_lines: Vec<crate::viewport_contract::GizmoLine>,
     /// Made on the first frame presented as a texture.
     presentation: Option<texture_presentation::TexturePresentation>,
     scale_factor: f64,
