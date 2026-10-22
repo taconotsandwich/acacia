@@ -32,6 +32,8 @@ mod architecture;
 mod asset_history;
 mod camera_asset_fields;
 mod camera_renderers;
+#[path = "data_collections.rs"]
+mod data_collections;
 #[path = "editing.rs"]
 mod editing;
 #[path = "extensions.rs"]

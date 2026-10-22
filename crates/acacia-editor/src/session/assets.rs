@@ -377,37 +377,75 @@ impl EditorSession {
                 return self.report_project_error("Asset field edit failed", "assets", error);
             }
         };
-        match project::set_project_asset_field_journaled(
+        let edit = project::set_project_asset_field_journaled(
             &service,
             &mut self.workspace.state,
             asset_id,
             field_key,
             value,
-        ) {
-            Ok(operation) => {
-                let refresh_hints = vec![
-                    EditorRefreshHint::World,
-                    EditorRefreshHint::Assets,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ];
-                if operation.has_effect() {
-                    self.workspace.record_asset_operation(operation);
-                    EditorCommandResult::succeeded(
-                        format!("Edited {asset_id}.{field_key}."),
-                        "assets",
-                        refresh_hints,
-                    )
-                } else {
-                    EditorCommandResult::no_op(
-                        format!("Asset {asset_id}.{field_key} already has that value."),
-                        "assets",
-                        refresh_hints,
-                    )
-                }
+        );
+        self.record_asset_edit(
+            edit,
+            format!("Edited {asset_id}.{field_key}."),
+            format!("Asset {asset_id}.{field_key} already has that value."),
+            "Asset field edit failed",
+        )
+    }
+
+    /// Insert, remove or move an element of the array at `field_path` in the
+    /// data asset `asset_id`. The edit is journaled for undo/redo and
+    /// reimports the asset.
+    pub fn edit_asset_array(
+        &mut self,
+        asset_id: &str,
+        field_path: &str,
+        op: crate::state::ComponentArrayOp,
+    ) -> EditorCommandResult {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return self.report_project_error("Asset array edit failed", "assets", error);
             }
-            Err(err) => self.report_project_error("Asset field edit failed", "assets", err),
+        };
+        let edit = project::edit_project_data_array_journaled(
+            &service,
+            &mut self.workspace.state,
+            asset_id,
+            field_path,
+            op,
+        );
+        self.record_asset_edit(
+            edit,
+            format!("Edited {asset_id}.{field_path}."),
+            format!("Asset {asset_id}.{field_path} did not change."),
+            "Asset array edit failed",
+        )
+    }
+
+    /// Journal an asset source edit for undo/redo, or report why it failed.
+    fn record_asset_edit(
+        &mut self,
+        edit: Result<project::AssetFilesystemOperation, project::EditorProjectError>,
+        succeeded: String,
+        unchanged: String,
+        failed: &str,
+    ) -> EditorCommandResult {
+        let operation = match edit {
+            Ok(operation) => operation,
+            Err(err) => return self.report_project_error(failed, "assets", err),
+        };
+        let refresh_hints = vec![
+            EditorRefreshHint::World,
+            EditorRefreshHint::Assets,
+            EditorRefreshHint::Inspector,
+            EditorRefreshHint::Console,
+            EditorRefreshHint::History,
+        ];
+        if operation.has_effect() {
+            self.workspace.record_asset_operation(operation);
+            EditorCommandResult::succeeded(succeeded, "assets", refresh_hints)
+        } else {
+            EditorCommandResult::no_op(unchanged, "assets", refresh_hints)
         }
     }
 
