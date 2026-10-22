@@ -409,11 +409,11 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
     #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     {
         if !scratch.gpu.is_empty() {
-            if let Some(shaders) = world
-                .get_resource::<ShaderVariantCache>()
-                .map(|cache| Arc::clone(cache.library()))
-            {
-                resources.ensure_gpu_pipelines(&gpu, &shaders);
+            if let (Some(cache), Some(state)) = (
+                world.get_resource::<ShaderVariantCache>(),
+                world.get_resource::<GpuParticleState>(),
+            ) {
+                resources.ensure_gpu_pipelines(&gpu, cache.library(), &state);
             }
         }
         resources.set_gpu_draws(&scratch.gpu);

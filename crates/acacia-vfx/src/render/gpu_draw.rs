@@ -6,8 +6,10 @@
 /// emitter's draw state, its particles, alive list and trail history, its
 /// program and its curve texture.
 ///
-/// `render_gpu` builds each pool's draw bind group against a layout from
-/// this same function, so the bind groups bind to these pipelines.
+/// `render_gpu` builds it once, and both each pool's draw bind group and
+/// the draw pipelines take that one layout: a bind group binds only to
+/// pipelines built from the layout it was created from, not to ones built
+/// from an equal copy.
 pub(crate) fn gpu_emitter_bind_group_layout(
     gpu: &GpuDevice,
 ) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
@@ -57,10 +59,13 @@ pub(crate) struct GpuDrawPipelines {
 }
 
 impl GpuDrawPipelines {
+    /// `emitter_bgl` is the `@group(3)` layout every pool's draw bind group
+    /// was created from.
     fn new(
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         inputs: &ParticlePipelineInputs<'_>,
+        emitter_bgl: &acacia_gpu::api::BindGroupLayout,
     ) -> Result<Self, ShaderError> {
         let package = shaders
             .package(&VariantKey::new("vfx_draw_gpu", BTreeSet::new()))?
@@ -69,14 +74,13 @@ impl GpuDrawPipelines {
             label: Some("acacia.particles.gpu.draw_shader"),
             package: &package,
         })?;
-        let emitter_bgl = gpu_emitter_bind_group_layout(gpu)?;
         let layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
             label: Some("acacia.particles.gpu.draw_layout"),
             bind_group_layouts: &[
                 Some(inputs.view_bgl),
                 Some(inputs.texture_bgl),
                 Some(inputs.draw_bgl),
-                Some(&emitter_bgl),
+                Some(emitter_bgl),
             ],
             immediate_size: 0,
         })?;
@@ -193,8 +197,14 @@ fn stage_gpu_draws(world: &World, scratch: &mut VfxInstancePrepScratch, view: &G
 }
 
 impl VfxRenderResources {
-    /// Build the GPU draw pipelines the first time a GPU pool draws.
-    fn ensure_gpu_pipelines(&mut self, gpu: &GpuDevice, shaders: &ShaderLibrary) {
+    /// Build the GPU draw pipelines the first time a GPU pool draws, against
+    /// the `@group(3)` layout `state` creates the pools' bind groups from.
+    fn ensure_gpu_pipelines(
+        &mut self,
+        gpu: &GpuDevice,
+        shaders: &ShaderLibrary,
+        state: &GpuParticleState,
+    ) {
         if !matches!(self.gpu_pipelines, GpuPipelinesState::Unbuilt) {
             return;
         }
@@ -207,7 +217,8 @@ impl VfxRenderResources {
             depth_format: self.depth_format,
             sample_count: self.sample_count,
         };
-        self.gpu_pipelines = match GpuDrawPipelines::new(gpu, shaders, &inputs) {
+        let built = GpuDrawPipelines::new(gpu, shaders, &inputs, state.draw_layout());
+        self.gpu_pipelines = match built {
             Ok(pipelines) => GpuPipelinesState::Built(pipelines),
             Err(error) => {
                 tracing::warn!(%error, "GPU particle draws are unavailable on this device");
