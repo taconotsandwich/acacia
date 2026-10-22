@@ -230,7 +230,7 @@ namespace Acacia.SourceGenerator
                 sb.Append('{');
                 AppendJsonProperty(sb, "name", attribute.Kind);
                 sb.Append(",\"arguments\":");
-                if (attribute.Params.Count == 0)
+                if (attribute.JsonParams.Count == 0)
                 {
                     sb.Append("null");
                 }
@@ -238,12 +238,12 @@ namespace Acacia.SourceGenerator
                 {
                     sb.Append('{');
                     bool first = true;
-                    foreach (var kvp in attribute.Params)
+                    foreach (var kvp in attribute.JsonParams)
                     {
                         if (!first)
                             sb.Append(',');
                         AppendJsonPropertyName(sb, DescriptorAttributeParameterName(kvp.Key));
-                        sb.Append(CSharpLiteralToJson(kvp.Value));
+                        sb.Append(kvp.Value);
                         first = false;
                     }
                     sb.Append('}');
@@ -253,15 +253,15 @@ namespace Acacia.SourceGenerator
             sb.Append(']');
         }
 
-        private static void AppendRequiredDescriptorRefsJson(StringBuilder sb, List<string> requiredComponentNames)
+        private static void AppendRequiredDescriptorRefsJson(StringBuilder sb, List<RequiredComponentInfo> requiredComponents)
         {
             sb.Append('[');
-            for (int i = 0; i < requiredComponentNames.Count; i++)
+            for (int i = 0; i < requiredComponents.Count; i++)
             {
                 if (i > 0)
                     sb.Append(',');
 
-                string key = DefaultDescriptorKeyForComponent(requiredComponentNames[i]);
+                string key = requiredComponents[i].DescriptorKey;
                 sb.Append('{');
                 AppendJsonProperty(sb, "id", DescriptorIdForKey(key));
                 sb.Append(',');

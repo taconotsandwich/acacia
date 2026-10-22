@@ -25,7 +25,7 @@ fn ambiguous_names_do_not_hide_stable_node_aliases() {
 
 #[test]
 fn packaged_fixture_and_capability_preflight_rejects_unsupported_cases() {
-    let info = acacia_runtime::PlayerBootInfo {
+    let info = acacia_runtime::AppBootInfo {
         data_dir: "data".into(),
         startup_world: Some("assets/start.acacia".into()),
         startup_node_bin: None,
@@ -50,6 +50,12 @@ fn packaged_fixture_and_capability_preflight_rejects_unsupported_cases() {
     assert!(boot::preflight(&info, &options, false).is_err());
     options.requires = vec!["snapshots.image".into()];
     assert!(boot::preflight(&info, &options, true).is_err());
+    options.requires.clear();
+    options.gpu_adapter = Some(acacia_test::TestGpuAdapter::Hardware);
+    assert_eq!(
+        boot::preflight(&info, &options, true).unwrap_err().kind,
+        FailureKind::Capability
+    );
 }
 
 #[test]

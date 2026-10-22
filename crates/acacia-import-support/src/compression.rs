@@ -173,6 +173,30 @@ pub fn resize_linear_rgba(
     out
 }
 
+/// Resample straight-alpha linear RGBA like [`resize_linear_rgba`], with each
+/// texel's colour weighted by its alpha: a covered texel keeps its colour
+/// beside transparent ones, and texels nothing covers come out transparent
+/// black.
+fn resize_straight_linear_rgba(
+    linear: &[f32],
+    in_w: u32,
+    in_h: u32,
+    out_w: u32,
+    out_h: u32,
+) -> Vec<f32> {
+    let mut weighted = linear.to_vec();
+    premultiply_linear(&mut weighted);
+    let mut out = resize_linear_rgba(&weighted, in_w, in_h, out_w, out_h);
+    let (pixels, _) = out.as_chunks_mut::<4>();
+    for [red, green, blue, alpha] in pixels {
+        let unweight = if *alpha > 0.0 { alpha.recip() } else { 0.0 };
+        *red *= unweight;
+        *green *= unweight;
+        *blue *= unweight;
+    }
+    out
+}
+
 /// Compress a single mip level of RGBA8 data according to the import target.
 ///
 /// Returns the compressed data and the format identifier for the ATEX header.
@@ -360,6 +384,40 @@ pub fn compression_block_size(format: u32) -> Option<(u32, u32, u32)> {
     }
 }
 
+/// The format a texture whose base level is `width` x `height` is stored in. A
+/// GPU creates a block-compressed texture only when its base extent is whole
+/// blocks, so `format` applies to such an extent and any other extent keeps
+/// its RGBA8 pixels.
+pub fn storable_texture_format(
+    format: TextureFormatOverride,
+    width: u32,
+    height: u32,
+) -> TextureFormatOverride {
+    let whole_blocks = target_format(format)
+        .and_then(|(format_id, _)| compression_block_size(format_id))
+        .is_none_or(|(block_width, block_height, _)| {
+            width.is_multiple_of(block_width) && height.is_multiple_of(block_height)
+        });
+    if whole_blocks {
+        format
+    } else {
+        TextureFormatOverride::Original
+    }
+}
+
+/// The extent [`bake_atex_texture`] keeps for a `width` x `height` source: the
+/// source extent, scaled down so its longest edge fits `max_size`.
+pub fn baked_extent(width: u32, height: u32, max_size: u32) -> (u32, u32) {
+    if width <= max_size && height <= max_size {
+        return (width, height);
+    }
+    let scale = max_size as f64 / width.max(height) as f64;
+    (
+        ((width as f64 * scale).round() as u32).max(1),
+        ((height as f64 * scale).round() as u32).max(1),
+    )
+}
+
 /// Resolve the complete importer compression setting against the exact target.
 pub fn resolve_texture_format(
     target_default: TextureFormatOverride,
@@ -400,7 +458,8 @@ pub struct AtexBakeOptions {
 
 /// Bake decoded RGBA8 pixels into an ATEX container: clamp to `max_size`,
 /// generate a linear-space mip chain, optionally premultiply alpha, compress
-/// each mip per `format`, and serialize the container.
+/// each mip per `format`, and serialize the container. Straight-alpha pixels
+/// resample weighted by their alpha, as premultiplied ones do by construction.
 ///
 /// This is the single source of truth for turning pixels into an ATEX texture,
 /// shared by standalone image importers and embedded-model-texture encoders,
@@ -439,15 +498,19 @@ pub fn bake_atex_texture(
         }
     };
 
+    let resample = if premultiply {
+        resize_linear_rgba
+    } else {
+        resize_straight_linear_rgba
+    };
+
     if width > max_size || height > max_size {
-        let scale = max_size as f64 / width.max(height) as f64;
-        let new_w = ((width as f64 * scale).round() as u32).max(1);
-        let new_h = ((height as f64 * scale).round() as u32).max(1);
+        let (new_w, new_h) = baked_extent(width, height, max_size);
         let mut linear_full = to_linear(&rgba);
         if premultiply {
             premultiply_linear(&mut linear_full);
         }
-        let resized = resize_linear_rgba(&linear_full, width, height, new_w, new_h);
+        let resized = resample(&linear_full, width, height, new_w, new_h);
         rgba = encode_byte(&resized);
         width = new_w;
         height = new_h;
@@ -488,7 +551,7 @@ pub fn bake_atex_texture(
         while mip_w > 1 || mip_h > 1 {
             mip_w = (mip_w / 2).max(1);
             mip_h = (mip_h / 2).max(1);
-            let next = resize_linear_rgba(&current_linear, current_w, current_h, mip_w, mip_h);
+            let next = resample(&current_linear, current_w, current_h, mip_w, mip_h);
             raw_mips.push((encode_byte(&next), mip_w, mip_h));
             current_linear = next;
             current_w = mip_w;

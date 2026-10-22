@@ -57,20 +57,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         ctx.build_dir.join("scripts-native")
     };
 
-    let scripts_dir = ctx.asset_dir.join("scripts/csharp");
-    // Resolve the single ENTRY game csproj. Multiple csprojs (entry + library
-    // ProjectReferences) require `[scripting].entry_assembly` in acacia.toml; a
-    // loud error is raised rather than a silent first-match. Canonicalize the
-    // result so it matches `$(MSBuildProjectFullPath)` in the generated
-    // Directory.Build.props AcaciaEntryAssembly condition.
-    let csproj = match resolve_entry_csproj(
-        &scripts_dir,
-        ctx.manifest.scripting.entry_assembly.as_deref(),
-    ) {
-        Ok(path) => Some(path.canonicalize().unwrap_or(path)),
-        Err(EntryProjectError::NoCsproj(_)) => None,
-        Err(err) => return Err(CliError::Other(err.to_string())),
-    };
+    let csproj = entry_csproj_for_build(ctx)?;
     let package_script_projects = if ctx.target == TargetPlatform::Web {
         ensure_web_has_no_package_script_exports(ctx)?;
         Vec::new()
@@ -289,6 +276,29 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
     })
 }
 
+/// Resolve the single ENTRY game csproj. Multiple csprojs (entry + library
+/// ProjectReferences) require `[scripting].entry_assembly` in acacia.toml; a
+/// loud error is raised rather than a silent first-match. Canonicalize the
+/// result so it matches `$(MSBuildProjectFullPath)` in the generated
+/// Directory.Build.props AcaciaEntryAssembly condition.
+///
+/// With an entry csproj, the project's .NET SDK pin is brought to this
+/// engine's before any `dotnet` runs in the project, as the editor's script
+/// build does, so a project built only from the command line moves too.
+fn entry_csproj_for_build(ctx: &BuildContext) -> Result<Option<PathBuf>, CliError> {
+    let csproj = match resolve_entry_csproj(
+        &ctx.asset_dir.join("scripts/csharp"),
+        ctx.manifest.scripting.entry_assembly.as_deref(),
+    ) {
+        Ok(path) => path.canonicalize().unwrap_or(path),
+        Err(EntryProjectError::NoCsproj(_)) => return Ok(None),
+        Err(err) => return Err(CliError::Other(err.to_string())),
+    };
+    acacia_project::scaffold::write_dotnet_global_json(&ctx.project_dir)
+        .map_err(|err| CliError::Other(err.to_string()))?;
+    Ok(Some(csproj))
+}
+
 pub(super) fn managed_dotnet_rid(target: TargetPlatform) -> Result<&'static str, CliError> {
     target.dotnet_rid().ok_or_else(|| {
         crate::platform::PlatformError::ManagedScriptingUnsupported {
@@ -431,3 +441,7 @@ fn ensure_engine_dll_for_scripts(ctx: &BuildContext) -> Result<(), CliError> {
     }
     build_project(ctx, &csproj, "Debug", "Acacia.Engine", "Acacia.Engine")
 }
+
+#[cfg(test)]
+#[path = "../tests/build/managed_sdk_pin.rs"]
+mod tests;

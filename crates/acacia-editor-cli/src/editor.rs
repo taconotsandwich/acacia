@@ -86,7 +86,7 @@ pub enum EditorAction {
 
 /// Resolve the built-in component manifest for a project or an empty session.
 ///
-/// The Slint shell installs the manifest on its session; the headless
+/// The editor application installs the manifest on its session; the headless
 /// CLI must do the same or the inspector routes (`Inspection.Inspector.*`)
 /// return empty schemas and package subsystem components (terrain,
 /// navigation, particles) are neither inspectable nor attachable over the agent

@@ -198,6 +198,7 @@ pub struct MountedUiInstance {
     pub measure_cache: HashMap<TextMeasureKey, ShapedText>,
     /// Anonymous inline-formatting contexts and their per-DOM-node fragments.
     pub inline_layout: InlineLayoutState,
+    pub(crate) pending_layout_structure: std::collections::BTreeSet<u32>,
     pub stylesheets: Vec<Stylesheet>,
     /// Number of authored inline sheets at the front of `stylesheets`.
     /// External sheets are appended after this prefix as they load.
@@ -224,6 +225,7 @@ pub struct MountedUiInstance {
     /// drawn on a different one reads its viewport-relative lengths and its
     /// authored media conditions again.
     pub last_style_environment: Option<acacia_ui_style::MediaEnvironment>,
+    pub(crate) last_style_time_secs: f64,
     pub render_mode: crate::canvas::RenderMode,
     pub scale_mode: crate::canvas::CanvasScaleMode,
     pub target_window: acacia_window::WindowId,
@@ -239,6 +241,9 @@ pub struct MountedUiInstance {
     pub world_size: [f32; 2],
     pub depth_test: bool,
     pub face_camera: bool,
+    /// The element of another canvas this one is mounted at, and where that
+    /// element was last placed. A mounted canvas reads its viewport here.
+    pub(crate) mount: Option<crate::systems::mount::CanvasMount>,
     /// Active CSS transitions, keyed by DOM node index.
     pub transitions: crate::transition::ActiveTransitions,
     /// Active CSS animations, keyed by DOM node index.
@@ -263,6 +268,7 @@ pub struct MountedUiInstance {
     pub focused_node: Option<u32>,
     pub(crate) logical_focus: Option<keyed_focus::CollectionFocus>,
     pub(crate) pending_selections: Vec<keyed::PendingSelection>,
+    pub(crate) pending_focus: Option<keyed_focus::PendingFocus>,
     /// Whether the focus that is seated is focus the control should advertise.
     /// Focus that arrived by keyboard or from the platform always is; focus a
     /// pointer seated is only when the control takes typed text, because a
@@ -282,20 +288,30 @@ pub struct MountedUiInstance {
     pub(crate) text_fields: HashMap<u32, TextFieldState>,
     /// The clipboard read the focused text input is waiting for, if any.
     pub(crate) pending_paste: Option<crate::canvas_state::UiPendingPaste>,
+    /// The focused field someone has typed into, which keeps that text in
+    /// front of them until focus leaves it.
+    pub(crate) typed_field: Option<crate::systems::TypedField>,
     /// Direct pointers being followed, and the pan or pinch they are driving.
     pub(crate) gestures: GestureState,
     /// The drag this canvas is following: what it carries, and what it is over.
     pub(crate) drag: DragState,
-    /// The scrollbar thumb a pointer is holding, if one is held. A bar is no
-    /// node, so the pointer that took one is remembered here rather than in
-    /// the capture book, which binds pointers to elements.
+    /// The scrollbar a pointer is holding, and what part of it, if one is
+    /// held. A bar is no node, so the pointer that took one is remembered here
+    /// rather than in the capture book, which binds pointers to elements.
     pub(crate) scrollbar_grab: Option<ScrollbarGrab>,
+    /// The box of the one bar drawn hovered, and how, if any is.
+    pub(crate) scrollbar_hover: Option<(u32, crate::systems::scroll::bar::BarHover)>,
     pub(crate) split_grabs: Vec<crate::systems::SplitGrab>,
+    /// What each box the wheel turned remembers between reports: the gesture
+    /// it holds, when it last moved, and the glide or fling it is in.
+    pub(crate) wheel_boxes: crate::systems::scroll::wheel::WheelBoxes,
     /// The tooltip whose anchor the pointer is resting on, and when it
     /// arrived. A tooltip waits before it shows, so the wait is a fact about
     /// the canvas the pointer is over rather than about the tooltip, which is
     /// not open yet and has nowhere to keep it.
     pub(crate) tooltip_hover: Option<TooltipHover>,
+    /// Where the focused field's caret is in its blink.
+    pub(crate) caret_blink: crate::systems::caret::CaretBlink,
     /// Compositor-promoted opacity overrides, keyed by DOM node index.
     pub compositor_opacity: HashMap<u32, f32>,
     /// What each of the document's binding slots last committed, in slot order.
@@ -304,6 +320,10 @@ pub struct MountedUiInstance {
     /// What this mount currently means, derived from the nodes above. Refreshed
     /// by the semantics pass while any node carries `SEMANTICS_DIRTY`.
     semantics: UiSemanticTree,
+    /// Moves on whenever something a script's snapshot reads may have: every
+    /// recorded damage stales the semantic tree, so each derivation counts,
+    /// and so does a binding slot taking a value that damaged nothing.
+    pub(crate) presentation_revision: u64,
 }
 
 impl MountedUiInstance {
@@ -347,6 +367,7 @@ impl MountedUiInstance {
             atlas_placement_revision: 0,
             measure_cache: HashMap::new(),
             inline_layout: InlineLayoutState::default(),
+            pending_layout_structure: Default::default(),
             inline_stylesheet_count: seed.stylesheets.len(),
             stylesheets: seed.stylesheets,
             document_key: document_key.map(str::to_owned),
@@ -358,6 +379,7 @@ impl MountedUiInstance {
             needs_full_rebuild: true,
             last_layout_size: None,
             last_style_environment: None,
+            last_style_time_secs: 0.0,
             render_mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: crate::canvas::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
@@ -371,6 +393,7 @@ impl MountedUiInstance {
             world_size: [1.0, 1.0],
             depth_test: true,
             face_camera: false,
+            mount: None,
             transitions: HashMap::new(),
             animations: HashMap::new(),
             geometry_cache: GeometryCache::new(),
@@ -380,19 +403,32 @@ impl MountedUiInstance {
             focused_node: None,
             logical_focus: None,
             pending_selections: Vec::new(),
+            pending_focus: None,
             focus_visible: false,
             focus_modality: UiFocusModality::default(),
             focus_scopes: Vec::new(),
             text_fields: HashMap::new(),
             pending_paste: None,
+            typed_field: None,
             gestures: GestureState::default(),
             drag: DragState::default(),
             scrollbar_grab: None,
+            scrollbar_hover: None,
             split_grabs: Vec::new(),
+            wheel_boxes: BTreeMap::new(),
             tooltip_hover: None,
+            caret_blink: Default::default(),
             compositor_opacity: HashMap::new(),
             semantics: UiSemanticTree::default(),
+            presentation_revision: 0,
         };
+        // An unwritten visibility slot must never expose its element, even
+        // on the first frame of a new or replacement mount.
+        for binding in &instance.bound_elements {
+            if binding.target == acacia_ui_core::CompiledBindingTarget::Visible {
+                instance.nodes[binding.element as usize].visible = false;
+            }
+        }
         crate::systems::controls::radio::initialize(&mut instance);
         crate::systems::controls::select::initialize(&mut instance);
         crate::systems::controls::panels::initialize(&mut instance);
@@ -534,6 +570,7 @@ impl MountedUiInstance {
             return false;
         }
         self.semantics = self.derive_semantics();
+        self.presentation_revision += 1;
         for node in &mut self.nodes {
             node.dirty.remove(DirtyFlags::SEMANTICS_DIRTY);
         }

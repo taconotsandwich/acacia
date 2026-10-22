@@ -98,6 +98,9 @@ pub struct ProjectManifest {
     pub native_plugins: HashMap<String, NativePluginDep>,
 
     #[serde(default)]
+    pub editor_plugins: HashMap<String, EditorPluginDep>,
+
+    #[serde(default)]
     pub packages: HashMap<String, RawPackageDep>,
 
     #[serde(default)]
@@ -162,6 +165,16 @@ pub struct BundleIosSection {
 pub struct NativePluginDep {
     pub path: String,
     pub importers: bool,
+    #[serde(flatten)]
+    pub cargo: crate::native_plugin_features::NativePluginFeatures,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EditorPluginDep {
+    pub path: String,
+    #[serde(flatten)]
+    pub cargo: crate::native_plugin_features::NativePluginFeatures,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -190,6 +203,18 @@ pub struct ProjectSection {
 
     #[serde(default = "default_version")]
     pub version: String,
+
+    /// Runtime projects exclude authoring dependencies; tools explicitly host them.
+    #[serde(default)]
+    pub kind: ProjectKind,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ProjectKind {
+    #[default]
+    Runtime,
+    Tool,
 }
 
 impl Default for ProjectSection {
@@ -197,6 +222,7 @@ impl Default for ProjectSection {
         Self {
             name: default_project_name(),
             version: default_version(),
+            kind: ProjectKind::Runtime,
         }
     }
 }
@@ -357,6 +383,17 @@ impl Default for PersistenceSection {
             integrity: default_persistence_integrity(),
             secret_key_env: None,
         }
+    }
+}
+
+impl PersistenceSection {
+    /// The environment variable that holds the save data's secret key, when
+    /// the project names one.
+    pub fn secret_key_env_name(&self) -> Option<&str> {
+        self.secret_key_env
+            .as_deref()
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
     }
 }
 

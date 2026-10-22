@@ -11,7 +11,7 @@ use crate::operation::NodeLoadOperation;
 
 /// Runtime-only marker for entities that are valid user-facing Nodes.
 /// Not serialized -- raw ECS entities intentionally lack this component.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, acacia_ecs::Component)]
 pub struct NodeMarker;
 
 /// The dimension kind of a node, fixed at creation.
@@ -27,7 +27,7 @@ pub struct NodeMarker;
 /// distinguish a general node from a half-constructed or corrupted dimensional
 /// node, and a single stray transform write would silently change the answer.
 /// The `repr(u8)` layout matches the FFI dimension code.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, acacia_ecs::Component)]
 #[repr(u8)]
 pub enum NodeDimension {
     General = 0,
@@ -76,7 +76,7 @@ impl NodeDimension {
 
 /// Runtime-only component that tags an entity with the loaded node it belongs to.
 /// Not serialized -- purely a runtime ownership marker.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, acacia_ecs::Component)]
 pub struct LoadedNodeOwner(pub Uuid);
 
 /// Metadata for a loaded node.

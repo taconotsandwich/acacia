@@ -115,6 +115,80 @@ fn visibility_of_one_asset_member_enters_and_leaves_the_complete_instance() {
     }
 }
 
+/// A parent outside the replicated graph flattens the initial pose into
+/// world space. The world pose a parent flipped on y leaves replicates
+/// with its own rotation and flips, not as an x flip and a half turn.
+#[cfg(feature = "dimension-2d")]
+#[test]
+fn a_child_of_an_unreplicated_parent_flipped_on_y_replicates_its_world_pose() {
+    use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+    use acacia_scripting_core::spawn::SpawnPlacement;
+    use glam::Vec2;
+    let mut fixture = fixture();
+    acacia_node::ensure_node_runtime(&mut fixture.world);
+    let parent = fixture.world.spawn();
+    for entity in [parent, fixture.entity] {
+        acacia_node::initialize_node(&mut fixture.world, entity, NodeDimension::D2).unwrap();
+    }
+    fixture.world.add_component(
+        parent,
+        LocalTransform2D {
+            position: Vec2::new(4.0, 2.0),
+            rotation: 0.0,
+            scale: Vec2::new(1.0, -1.0),
+        },
+    );
+    fixture.world.add_component(
+        fixture.entity,
+        LocalTransform2D {
+            position: Vec2::new(1.0, 0.0),
+            rotation: 0.25,
+            scale: Vec2::ONE,
+        },
+    );
+    fixture.world.set_parent(fixture.entity, parent);
+    fixture.world.propagate_transforms_2d();
+    let pose = *fixture
+        .world
+        .get_component::<GlobalTransform2D>(fixture.entity)
+        .unwrap();
+    assert!(pose.scale.x > 0.0 && pose.scale.y < 0.0, "{pose:?}");
+    let peer = ConnectionId(7);
+    let bridge = bridge_with(&[peer]);
+    let mut server = EcsIrServerReplication::new();
+    server
+        .emit(
+            &mut fixture.world,
+            &fixture.catalog,
+            &[peer],
+            &bridge,
+            &ScriptMutationBatch::default(),
+        )
+        .unwrap();
+    let batches = drain_snapshot_batches(&bridge);
+    assert_eq!(batches.len(), 1);
+    let id = fixture
+        .world
+        .resource::<NetworkEntityRegistry>()
+        .id_for(fixture.entity)
+        .unwrap();
+    let node = batches[0]
+        .1
+        .nodes()
+        .iter()
+        .find(|node| node.entity == id)
+        .unwrap();
+    assert_eq!(node.parent, None);
+    assert_eq!(
+        node.local_pose,
+        Some(SpawnPlacement::D2 {
+            position: pose.position.to_array(),
+            rotation: pose.rotation,
+            scale: pose.scale.to_array(),
+        })
+    );
+}
+
 #[test]
 fn initial_spawn_cannot_be_split_at_a_chunk_boundary() {
     let owner =

@@ -1,7 +1,7 @@
 //! `LightRenderFeature2D` — fullscreen ambient + directional lighting pass.
 //!
 //! Reads `sprite_color`, applies all 2D lights from `LightBuffer2D`, and
-//! writes the result to the configured present target. Mirrors the deferred lighting pattern
+//! blends the result over the configured target. Mirrors the deferred lighting pattern
 //! at `crates/acacia-material/src/pbr_features.rs:130-294` but adapted for
 //! the 2D sprite pipeline.
 
@@ -73,16 +73,13 @@ impl RenderFeature for LightRenderFeature2D {
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let format = if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
-            world
-                .get_resource::<acacia_render::FrameTarget>()
-                .map(|target| target.format)
-                .unwrap_or_else(|| {
-                    world
-                        .get_resource::<RenderTargetSettings>()
-                        .map(|settings| *settings)
-                        .unwrap_or_default()
-                        .ldr_format
-                })
+            acacia_render::graph_output_format(graph, world).unwrap_or_else(|| {
+                world
+                    .get_resource::<RenderTargetSettings>()
+                    .map(|settings| *settings)
+                    .unwrap_or_default()
+                    .ldr_format
+            })
         } else {
             world
                 .get_resource::<RenderTargetSettings>()
@@ -312,7 +309,9 @@ fn build_draw_resources(
             entry_point: Some("fs_main"),
             targets: &[Some(acacia_gpu::api::ColorTargetState {
                 format,
-                blend: None,
+                // The sprite color is premultiplied, so the lit sprites go
+                // over what the target already holds.
+                blend: Some(acacia_gpu::api::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
                 write_mask: acacia_gpu::api::ColorWrites::ALL,
             })],
             compilation_options: Default::default(),

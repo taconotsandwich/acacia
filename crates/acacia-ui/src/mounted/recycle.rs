@@ -57,6 +57,9 @@ impl MountedUiInstance {
         {
             self.scrollbar_grab = None;
         }
+        if self.scrollbar_hover.is_some_and(|(node, _)| holds(node)) {
+            crate::systems::scroll::bar::hover(self, None);
+        }
         if self.tooltip_hover.is_some_and(|hover| holds(hover.tooltip)) {
             self.tooltip_hover = None;
         }
@@ -71,10 +74,17 @@ impl MountedUiInstance {
         }
         self.gestures.forget_nodes(holds);
         for node in item.root..item.root + item.length {
-            self.nodes[node as usize] = MountedNode::new();
-            self.nodes[node as usize].visible = false;
+            let previous = std::mem::replace(&mut self.nodes[node as usize], MountedNode::new());
+            let fresh = &mut self.nodes[node as usize];
+            fresh.taffy_node = previous.taffy_node;
+            fresh.computed_style = previous.computed_style;
+            fresh.dirty = acacia_ui_layout::DirtyFlags::STYLE_DIRTY
+                | acacia_ui_layout::DirtyFlags::PAINT_DIRTY
+                | acacia_ui_layout::DirtyFlags::SEMANTICS_DIRTY;
+            fresh.visible = false;
             self.text_fields.remove(&node);
             self.transitions.remove(&node);
+            self.wheel_boxes.remove(&node);
             self.animations.remove(&node);
             self.compositor_opacity.remove(&node);
         }

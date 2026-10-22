@@ -9,13 +9,15 @@ use acacia_gpu::{
 };
 use smallvec::SmallVec;
 
-use crate::allocator::ResourceAllocations;
+use crate::allocator::{PhysicalResource, ResourceAllocations};
 use crate::context::{ComputePassContext, RenderPassContext, RenderResources};
+use crate::depth_resolve::DepthResolveGpu;
 use crate::graph::{
     ComputeExecuteFn, ComputeExecuteWithWorldFn, RenderExecuteFn, RenderExecuteWithWorldFn,
     RenderGraph,
 };
 use crate::pass::{PassId, PassKind};
+use crate::resource::{VirtualResourceDesc, VirtualResourceId};
 
 pub(super) enum PassCallbacks {
     Render {
@@ -31,10 +33,16 @@ pub(super) enum PassCallbacks {
 pub(crate) struct PassJob {
     pass_id: PassId,
     callbacks: PassCallbacks,
+    /// The multisampled depths to resolve before the pass samples them.
+    depth_resolves: SmallVec<[VirtualResourceId; 1]>,
 }
 
 impl PassJob {
-    pub(super) fn take(graph: &mut RenderGraph, pass_id: PassId) -> Self {
+    pub(super) fn take(
+        graph: &mut RenderGraph,
+        pass_id: PassId,
+        depth_resolves: SmallVec<[VirtualResourceId; 1]>,
+    ) -> Self {
         let callbacks = match graph.passes[pass_id.0 as usize].kind {
             PassKind::Render => PassCallbacks::Render {
                 plain: graph.render_callbacks.remove(&pass_id),
@@ -45,7 +53,11 @@ impl PassJob {
                 world: graph.compute_world_callbacks.remove(&pass_id),
             },
         };
-        Self { pass_id, callbacks }
+        Self {
+            pass_id,
+            callbacks,
+            depth_resolves,
+        }
     }
 }
 
@@ -53,6 +65,7 @@ struct ColorAttachmentPlan {
     view_index: usize,
     resolve_index: Option<usize>,
     load: LoadOp<acacia_gpu::Color>,
+    store: StoreOp,
 }
 
 struct DepthAttachmentPlan {
@@ -72,12 +85,26 @@ pub(super) fn record_pass(
     bind_groups: &BindGroupStore,
     samplers: &SamplerCache,
     allocations: &ResourceAllocations,
+    depth_resolve: Option<&DepthResolveGpu>,
     world: &World,
 ) -> CommandBuffer {
     let pass_desc = &graph.passes[job.pass_id.0 as usize];
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
         label: Some(&pass_desc.name),
     });
+    if let Some(depth_resolve) = depth_resolve {
+        for &depth in &job.depth_resolves {
+            resolve_depth(
+                graph,
+                depth,
+                gpu,
+                &mut encoder,
+                textures,
+                allocations,
+                depth_resolve,
+            );
+        }
+    }
     #[cfg(feature = "profiler-tracy")]
     let _cpu_span = acacia_profiler::tracy::scope(&pass_desc.name);
 
@@ -125,6 +152,44 @@ pub(super) fn record_pass(
     encoder.finish()
 }
 
+/// Records the resolve of the multisampled `depth` into the single-sampled
+/// texture the pass samples.
+fn resolve_depth(
+    graph: &RenderGraph,
+    depth: VirtualResourceId,
+    gpu: &GpuDevice,
+    encoder: &mut acacia_gpu::api::CommandEncoder,
+    textures: &TextureStore,
+    allocations: &ResourceAllocations,
+    depth_resolve: &DepthResolveGpu,
+) {
+    let resource = &graph.resources[depth.0 as usize];
+    let (
+        Some(&PhysicalResource::Texture {
+            sampled,
+            attachment: Some(multisampled),
+        }),
+        VirtualResourceDesc::Texture {
+            format,
+            array_layers,
+            ..
+        },
+    ) = (allocations.get(depth), &resource.desc)
+    else {
+        return;
+    };
+    let result = textures.texture(multisampled).and_then(|source| {
+        let target = textures.texture(sampled)?;
+        depth_resolve.record(gpu, encoder, source, target, *format, *array_layers)
+    });
+    if let Err(error) = result {
+        tracing::error!(
+            "resolving multisampled depth \"{}\" failed: {error}",
+            resource.name
+        );
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn record_render_pass(
     graph: &RenderGraph,
@@ -146,11 +211,7 @@ fn record_render_pass(
         let Ok(attachment_texture) = resources.textures.texture(attachment_handle) else {
             continue;
         };
-        let load = if pass_desc.reads.contains(&resource_id) {
-            LoadOp::Load
-        } else {
-            graph.color_clear.map(LoadOp::Clear).unwrap_or(LoadOp::Load)
-        };
+        let load = graph.color_load(pass_id, resource_id);
         let view = attachment_texture.create_view(&TextureViewDescriptor::default());
         let view_index = attachment_views.len();
         attachment_views.push(view);
@@ -163,10 +224,19 @@ fn record_render_pass(
                 attachment_views.push(texture.create_view(&TextureViewDescriptor::default()));
                 Some(index)
             });
+        // Later passes sample the resolve, so a resolved attachment keeps
+        // its samples only for the next pass that draws over them.
+        let store =
+            if resolve_index.is_some() && !graph.next_color_writer_loads(pass_id, resource_id) {
+                StoreOp::Discard
+            } else {
+                StoreOp::Store
+            };
         color_plans.push(ColorAttachmentPlan {
             view_index,
             resolve_index,
             load,
+            store,
         });
     }
 
@@ -179,11 +249,7 @@ fn record_render_pass(
                 resolve_target: plan.resolve_index.map(|index| &attachment_views[index]),
                 ops: Operations {
                     load: plan.load,
-                    store: if plan.resolve_index.is_some() {
-                        StoreOp::Discard
-                    } else {
-                        StoreOp::Store
-                    },
+                    store: plan.store,
                 },
             })
         })

@@ -11,6 +11,7 @@ include!("gaps.rs");
 include!("implicit_tracks.rs");
 include!("rich_tracks.rs");
 include!("overflow.rs");
+include!("rounding.rs");
 
 #[test]
 fn basic_flex_column_layout() {

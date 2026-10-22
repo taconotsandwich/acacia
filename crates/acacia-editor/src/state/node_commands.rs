@@ -2,15 +2,19 @@ use std::collections::HashMap;
 
 use uuid::Uuid;
 
-use super::command_state::{EditorCommand, SelectionState};
-use super::component_tables::normalize_active_components;
+use super::command_state::{EditorCommand, SelectionState, WorldState};
+use super::component_tables::{node_components_active, normalize_active_components};
 use super::console::ConsoleEntry;
 use super::node_graph_state::{next_duplicate_node_name_in, next_sibling_order_in};
+use super::node_instance_overrides::{
+    prune_overrides, remove_override_owner, set_override_owner_removed, set_override_owner_table,
+    v1_override_delta,
+};
 use super::node_placement::{DimensionEdgeFraming, NewNodeParent};
 use super::node_validation::{
     transform_2d_from_transform_3d, validate_node_name, validate_node_transform,
 };
-use super::{EditorState, EditorStateError, Node, NodeDimension};
+use super::{EditorState, EditorStateError, Node, NodeDimension, DISABLED_COMPONENT_KEY};
 
 impl EditorState {
     pub fn create_node(&mut self) {
@@ -29,8 +33,9 @@ impl EditorState {
     /// always lands at the file root (the deterministic headless-protocol
     /// default), [`NewNodeParent::Under`] nests under a specific node, and
     /// [`NewNodeParent::SelectionOrTopLevel`] reproduces the GUI's
-    /// create-under-the-current-selection behavior. Only the selection-aware
-    /// variant consults the editor selection.
+    /// create-under-the-current-selection behavior, moving up to the nearest
+    /// ancestor that accepts the kind. Only the selection-aware variant
+    /// consults the editor selection.
     ///
     /// The dimension creates the node with exactly that kind and routes the
     /// optional transform accordingly: a 3D node keeps the 3D transform, a 2D
@@ -38,7 +43,7 @@ impl EditorState {
     /// any kind -- passing a transform for a general node is a caller error
     /// ([`EditorStateError::GeneralNodeTransform`]). The shared structural guard
     /// (`Self::check_dimension_edge`) validates the parent edge, so an illegal
-    /// placement (e.g. an explicit 3D child under a general parent) is a clean
+    /// placement (e.g. an explicit 3D child under a 2D parent) is a clean
     /// command error rather than a silently broken edge.
     pub fn create_node_with_options(
         &mut self,
@@ -56,30 +61,7 @@ impl EditorState {
         }
 
         let mut after_nodes = self.nodes.clone();
-        let parent_id = match parent {
-            NewNodeParent::Under(parent_id) if !parent_id.is_empty() => {
-                if !self.nodes.iter().any(|node| node.id == parent_id) {
-                    self.console_entries.push(ConsoleEntry::warn(
-                        format!("Parent node '{parent_id}' no longer exists."),
-                        "world nodes",
-                    ));
-                    return Err(EditorStateError::InvalidParentNodeId(parent_id.to_string()));
-                }
-                Some(parent_id.to_string())
-            }
-            // An explicit empty id is treated as "top level" (the same lenient
-            // coercion the wire layer relies on); a deterministic top-level
-            // request is the headless protocol's default.
-            NewNodeParent::Under(_) | NewNodeParent::TopLevel => None,
-            NewNodeParent::SelectionOrTopLevel => match self.parent_for_new_node() {
-                Ok(parent_id) => parent_id,
-                Err(err) => {
-                    self.console_entries
-                        .push(ConsoleEntry::warn(err.to_string(), "world nodes"));
-                    return Err(err);
-                }
-            },
-        };
+        let parent_id = self.resolve_new_node_parent(parent, dimension)?;
         let order = self.next_sibling_order(parent_id.as_deref());
         let node_id = Uuid::new_v4().to_string();
         let node_name = name
@@ -109,7 +91,7 @@ impl EditorState {
                 node.with_transform_2d(transform_2d_from_transform_3d(position, rotation, scale));
         }
         // This is the one rule source that rejects an illegal placement (e.g.
-        // an explicit 3D child under a general parent) as a clean command error.
+        // an explicit 3D child under a 2D parent) as a clean command error.
         self.check_dimension_edge(
             DimensionEdgeFraming::Create,
             node.dimension(),
@@ -389,6 +371,9 @@ impl EditorState {
     }
 
     pub fn set_node_active(&mut self, node_id: &str, active: bool) -> Result<(), EditorStateError> {
+        if self.expansion.contains_key(node_id) {
+            return self.set_instance_node_active(node_id, active);
+        }
         let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
             return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
         };
@@ -404,15 +389,70 @@ impl EditorState {
         let label_name = self.nodes[index].label_for_status();
         let mut after = self.current_world_state();
         after.nodes[index] = next_node;
-        after.viewport_status = format!("Set {label_name} active state to {active}.");
+        self.commit_node_active(&label_name, active, after);
+        Ok(())
+    }
 
+    /// An instance root or member is expanded from its source, so its active
+    /// state is an override on that source node: the `Disabled` marker added,
+    /// or structurally removed, against the source's own state.
+    fn set_instance_node_active(
+        &mut self,
+        node_id: &str,
+        active: bool,
+    ) -> Result<(), EditorStateError> {
+        let node = self
+            .expanded_nodes
+            .iter()
+            .find(|node| node.id == node_id)
+            .ok_or_else(|| EditorStateError::InvalidNodeId(node_id.to_string()))?;
+        if node.active == active {
+            return Ok(());
+        }
+        let label_name = node.label_for_status();
+        let meta = &self.expansion[node_id];
+        let (root, key) = (meta.instance_root_id.clone(), meta.source_node_key.clone());
+        let source_active = node_components_active(&meta.source_baseline_components);
+        let index = self
+            .nodes
+            .iter()
+            .position(|node| node.id == root)
+            .ok_or_else(|| EditorStateError::InvalidNodeId(root.clone()))?;
+        let mut overrides = v1_override_delta(self.nodes[index].overrides.as_ref(), &root)?;
+        remove_override_owner(&mut overrides, &key, "components", DISABLED_COMPONENT_KEY);
+        set_override_owner_removed(
+            &mut overrides,
+            &key,
+            "removed_components",
+            DISABLED_COMPONENT_KEY,
+            active && !source_active,
+        );
+        if source_active && !active {
+            set_override_owner_table(
+                &mut overrides,
+                &key,
+                "components",
+                DISABLED_COMPONENT_KEY,
+                acacia_binary::Table::new(),
+            );
+        }
+        prune_overrides(&mut overrides);
+
+        let mut after = self.current_world_state();
+        after.nodes[index].overrides = (!overrides.is_empty()).then_some(overrides);
+        after.nodes[index].refresh_inspector_fields();
+        self.commit_node_active(&label_name, active, after);
+        Ok(())
+    }
+
+    fn commit_node_active(&mut self, label_name: &str, active: bool, mut after: WorldState) {
+        after.viewport_status = format!("Set {label_name} active state to {active}.");
         self.execute_command(EditorCommand::World {
             transaction_id: crate::EditorTransactionId::new(),
             label: format!("Set {label_name} active state"),
             before: self.current_world_state(),
             after,
         });
-        Ok(())
     }
 }
 

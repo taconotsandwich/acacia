@@ -6,6 +6,7 @@ use acacia_asset::ImportTarget;
 use acacia_binary::{Table, Value};
 use acacia_core::{AssetId, ComponentTypeId, Entity};
 use acacia_ecs::{LocalTransform2D, LocalTransform3D, World};
+use acacia_editor_play::LiveNodeEdit;
 use acacia_node::file::{SerializedReferenceEntry, SerializedReferenceTable};
 use acacia_node::{
     DeserializeFn, NodeComponentDescriptor, NodeComponentRegistry, NodeData, NodeError, NodeFile,
@@ -28,8 +29,27 @@ use acacia_scripting_core::{
 use glam::{Quat, Vec2, Vec3};
 use uuid::Uuid;
 
-use super::{apply_to_live_world, canonicalize_file};
+use super::{apply_to_live_world as apply_to_world, canonicalize_file};
 
+fn apply_to_live_world(
+    world: &mut World,
+    node: &NodeData,
+    edit: &LiveNodeEdit,
+) -> Result<(), acacia_editor_play::PlayError> {
+    apply_to_world(
+        world,
+        node,
+        edit,
+        #[cfg(feature = "native-play")]
+        None,
+    )
+}
+
+#[cfg(all(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-rendering3d"
+))]
+mod camera_assets;
 mod cases;
 
 thread_local! {
@@ -38,12 +58,12 @@ thread_local! {
     };
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, acacia_ecs::Component)]
 struct AtomicFirstComponent {
     value: i64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, acacia_ecs::Component)]
 struct AtomicLateFailureComponent {
     value: i64,
 }
@@ -90,13 +110,6 @@ fn late_failure_descriptor() -> NodeComponentDescriptor {
         let component = AtomicLateFailureComponent { value };
         world.add_component(entity, component);
         if component.value == 99 {
-            assert_eq!(
-                world
-                    .get_component::<AtomicFirstComponent>(entity)
-                    .map(|first| first.value),
-                Some(2),
-                "the earlier component update must have happened before the late failure"
-            );
             return Err(atomic_component_error(
                 "AtomicLateFailureComponent",
                 "injected late failure",

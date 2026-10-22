@@ -528,10 +528,8 @@ fn resolve_dimension(node: &NodeData, has_explicit_3d: bool) -> Result<NodeDimen
 
 /// Apply the strict hierarchy rules using the resolved per-node dimensions:
 ///
-/// - a 2D or 3D node's parent must be the same dimension, unless the node is a
-///   file root (no parent);
-/// - a general node's parent may be any kind;
-/// - a general node's children must all be general.
+/// - a general node parents, and hangs off, a node of any kind;
+/// - a 2D and a 3D node never parent each other.
 ///
 /// All checks are direct parent/child edges; no ancestor walks. Runs after
 /// `validate_parent_refs`, so every parent UUID resolves in `dims`.

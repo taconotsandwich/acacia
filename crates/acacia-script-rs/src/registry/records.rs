@@ -8,7 +8,7 @@ use crate::ctx::{AssetSeam, CommandSeam, ScriptCtx};
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0xD151_56BA;
+pub const SCRIPT_ABI_REVISION: u32 = 0x1A5F_A77E;
 
 pub type CallbackThunk = fn(&mut dyn Any, &mut ScriptCtx<'_>) -> CallbackStatus;
 
@@ -133,11 +133,11 @@ pub enum FieldKind {
 }
 
 /// One authored `#[field]`'s metadata: its authored key, its referenced asset
-/// catalog type when applicable, its element [`FieldKind`], and its arity. The
-/// derive emits a `static [FieldMeta; N]` per declared type in `#[field]`
-/// declaration order; [`ScriptRecord::fields`] or [`DataRecord::fields`]
-/// borrows it.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+/// catalog type when applicable, its element [`FieldKind`], its arity and its
+/// inspector attributes. The derive emits a `static [FieldMeta; N]` per
+/// declared type in `#[field]` declaration order; [`ScriptRecord::fields`] or
+/// [`DataRecord::fields`] borrows it.
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub struct FieldMeta {
     pub replication: acacia_scripting_core::ReplicationPolicy,
     /// The field's authored key (the struct member name).
@@ -156,6 +156,93 @@ pub struct FieldMeta {
     /// kind to an editor type keeps working, gaining one orthogonal question to
     /// ask instead of a doubled match.
     pub list: bool,
+    /// The field's `#[field(..)]` inspector arguments, in the order written.
+    pub attributes: &'static [FieldAttribute],
+}
+
+/// One inspector argument of an authored `#[field]`. Nothing at runtime reads
+/// it; the editor lowers it into the field's descriptor attribute, the same
+/// one the matching C# field attribute gives.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum FieldAttribute {
+    /// `name = ".."`, C# `[InspectorName]`: the label the inspector shows.
+    Name(&'static str),
+    /// `order = n`, C# `[InspectorOrder]`: lower sorts first.
+    Order(i32),
+    /// `tooltip = ".."`, C# `[Tooltip]`.
+    Tooltip(&'static str),
+    /// `range(min, max)`, C# `[Range]`: the slider bounds, finite with
+    /// `min <= max`.
+    Range { min: f32, max: f32 },
+    /// `group = ".."`, C# `[Group]`: this field opens a labelled group.
+    Group(&'static str),
+    /// `end_group`, C# `[EndGroup]`: the open group ends after this field.
+    EndGroup,
+    /// `hide`, C# `[HideInInspector]`: the inspector leaves the field out; it
+    /// still serializes.
+    Hide,
+    /// `file_path` or `file_path = ".."`, C# `[FilePath]`: the field holds a
+    /// file path, picked with this filter (empty for any file).
+    FilePath(&'static str),
+    /// `folder_path`, C# `[DirPath]`: the field holds a folder path.
+    FolderPath,
+    /// `bitmask(".."..)`, C# `[Bitmask]`: the field is a bitmask with these
+    /// bit names; none falls back to the project's layer names.
+    Bitmask(&'static [&'static str]),
+    /// `inspector = T { .. }`, a C# `InspectorAttribute` subclass: the
+    /// attribute type `T` by its [`InspectorAttribute::NAME`], and the fields
+    /// the literal gives, in the order written.
+    Inspector {
+        name: &'static str,
+        arguments: &'static [InspectorArgument],
+    },
+}
+
+/// One argument of a [`FieldAttribute::Inspector`]: a field of the attribute
+/// type and the literal it is given.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct InspectorArgument {
+    pub name: &'static str,
+    pub value: InspectorValue,
+}
+
+/// The literal an [`InspectorArgument`] gives.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum InspectorValue {
+    Bool(bool),
+    Int(i64),
+    Float(f64),
+    Str(&'static str),
+}
+
+/// A field attribute of the project's own, the twin of a C#
+/// `InspectorAttribute` subclass. `#[inspector_attribute]` implements it on a
+/// struct whose fields are the attribute's arguments, and
+/// `#[field(inspector = T { .. })]` puts it on a field.
+pub trait InspectorAttribute {
+    /// The type's derived `<crate>::<TypeIdent>` name. A field's descriptor
+    /// names the attribute `script://Rust/<NAME>`, as a C# one is named
+    /// `script://GameAssembly/<FullName>`.
+    const NAME: &'static str;
+}
+
+impl FieldAttribute {
+    /// The `#[field(..)]` argument this attribute is written as.
+    pub const fn argument(&self) -> &'static str {
+        match self {
+            Self::Name(_) => "name",
+            Self::Order(_) => "order",
+            Self::Tooltip(_) => "tooltip",
+            Self::Range { .. } => "range",
+            Self::Group(_) => "group",
+            Self::EndGroup => "end_group",
+            Self::Hide => "hide",
+            Self::FilePath(_) => "file_path",
+            Self::FolderPath => "folder_path",
+            Self::Bitmask(_) => "bitmask",
+            Self::Inspector { .. } => "inspector",
+        }
+    }
 }
 
 /// [`LayoutClaim::axis`] value: the claim names an entry of the component
@@ -208,6 +295,44 @@ pub struct LayoutClaim {
     pub size: usize,
     /// `align_of` the type in the plugin's compilation graph.
     pub align: usize,
+}
+
+/// How the editor presents a script: where it sits in the Add Component menu,
+/// the documentation page and icon its inspector header shows, and whether a
+/// viewport click on a descendant selects its node first. Nothing at runtime
+/// reads it; the editor lowers it into the script's component descriptor.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ScriptPresentation {
+    /// The authored `menu` path, `Group/Name` (a group may itself hold `/`);
+    /// `None` keeps the type name in the Scripting group.
+    pub menu: Option<&'static str>,
+    /// Lower sorts first within the menu group; ties break by name.
+    pub menu_order: i32,
+    /// The script is left out of the menu. It still attaches, serializes and
+    /// shows in the inspector.
+    pub hide_in_menu: bool,
+    /// The script's documentation page, an absolute `http://` or `https://`
+    /// URL.
+    pub help_url: Option<&'static str>,
+    /// An `EditorIcons` name or a project asset path under `assets/`;
+    /// `None` uses the default script icon.
+    pub icon: Option<&'static str>,
+    /// A viewport click on a node under the script's node selects the
+    /// script's node first; a second click selects the node clicked.
+    pub selection_base: bool,
+}
+
+impl ScriptPresentation {
+    /// The default presentation: the type name in the Scripting group, order
+    /// `0`, no documentation page, the default icon and no selection base.
+    pub const NONE: Self = Self {
+        menu: None,
+        menu_order: 0,
+        hide_in_menu: false,
+        help_url: None,
+        icon: None,
+        selection_base: false,
+    };
 }
 
 /// One script type's complete record. The represented type must be
@@ -290,6 +415,12 @@ pub struct ScriptRecord {
     /// emits one claim per distinct `(axis, name)` on the resource/event axes;
     /// hand-written manifests may also claim component-axis names.
     pub layout_claims: &'static [LayoutClaim],
+    /// Where the script sits in the editor's Add Component menu.
+    pub presentation: ScriptPresentation,
+    /// What the script requires on its entity (`#[script(requires(..))]`):
+    /// each entry returns the name a script or engine component registers its
+    /// column under. Attaching the script adds whichever the entity lacks.
+    pub requires: &'static [fn() -> &'static str],
 }
 
 /// Pointer width on the target. Every ABI struct size is pinned as a multiple

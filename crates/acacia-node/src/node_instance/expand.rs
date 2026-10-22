@@ -386,8 +386,8 @@ fn expand_body(
     // own declared dimension and the strict direct-edge rule against its
     // attachment point. The default
     // attachment is the instance root, whose kind is the source root's resolved
-    // dimension; a dimensional added node under a general root, or a different
-    // dimension than a dimensional root, is rejected. An added node that names
+    // dimension; a 2D added node under a 3D root, or a 3D one under a 2D root,
+    // is rejected. An added node that names
     // its own parent attaches there; that edge is covered by the whole-file
     // `validate_dimensional_hierarchy` pass after expansion.
     let root_dim = source_dims.get(&source_root_id).copied();

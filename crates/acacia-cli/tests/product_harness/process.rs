@@ -152,6 +152,7 @@ impl ProcessGuard {
         self.child.id()
     }
 
+    #[allow(dead_code, reason = "only server_images waits without a deadline")]
     pub(super) fn wait(&mut self) -> ExitStatus {
         self.child
             .wait()

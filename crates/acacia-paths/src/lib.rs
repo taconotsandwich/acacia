@@ -1,4 +1,5 @@
 pub mod bundle;
+pub mod install;
 
 use std::path::{Path, PathBuf};
 
@@ -170,16 +171,30 @@ impl AcaciaPaths {
             .join("dock-layout.toml")
     }
 
-    pub fn editor_play_user_data_dir(&self, project_root: &Path) -> PathBuf {
+    pub fn scene_view_file(&self, project_root: &Path) -> PathBuf {
         self.project_state_dir(project_root)
             .join("editor")
-            .join("play-user-data")
+            .join("scene-view.toml")
     }
 
-    pub fn package_overrides_file(&self, project_root: &Path) -> PathBuf {
+    /// Which viewport overlays the user shows or hides in the project at
+    /// `project_root`.
+    pub fn viewport_overlays_file(&self, project_root: &Path) -> PathBuf {
+        self.project_state_dir(project_root)
+            .join("editor")
+            .join("viewport-overlays.toml")
+    }
+
+    /// The current user's settings for the project at `project_root`, kept
+    /// outside the project.
+    pub fn project_settings_dir(&self, project_root: &Path) -> PathBuf {
         self.settings_dir
             .join("projects")
             .join(project_path_key(project_root))
+    }
+
+    pub fn package_overrides_file(&self, project_root: &Path) -> PathBuf {
+        self.project_settings_dir(project_root)
             .join("package-overrides.toml")
     }
 

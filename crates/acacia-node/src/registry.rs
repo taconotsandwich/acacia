@@ -139,6 +139,7 @@ impl NodeComponentDescriptor {
 
 pub struct NodeComponentRegistry {
     by_name: HashMap<&'static str, NodeComponentDescriptor>,
+    declaration_order: Vec<&'static str>,
     by_type_id: HashMap<ComponentTypeId, &'static str>,
     by_descriptor_id: HashMap<DescriptorId, &'static str>,
     by_descriptor_key: HashMap<DescriptorKey, &'static str>,
@@ -157,6 +158,7 @@ impl NodeComponentRegistry {
     pub fn new() -> Self {
         Self {
             by_name: HashMap::new(),
+            declaration_order: Vec::new(),
             by_type_id: HashMap::new(),
             by_descriptor_id: HashMap::new(),
             by_descriptor_key: HashMap::new(),
@@ -173,18 +175,6 @@ impl NodeComponentRegistry {
                 name,
                 ComponentDimension::Any,
             ),
-        );
-        self.register_custom(descriptor);
-    }
-
-    pub fn register_runtime_with_dimension<T: 'static + NodeRegistrationComponent>(
-        &mut self,
-        name: &'static str,
-        dimension: ComponentDimension,
-    ) {
-        let descriptor = serde_descriptor::<T>(
-            name,
-            component_descriptor(default_descriptor_key_for_component(name), name, dimension),
         );
         self.register_custom(descriptor);
     }
@@ -252,6 +242,8 @@ impl NodeComponentRegistry {
             for members in self.group_members.values_mut() {
                 members.retain(|member| *member != descriptor.name);
             }
+        } else {
+            self.declaration_order.push(descriptor.name);
         }
         for group in &descriptor.component_descriptor.groups {
             let members = self.group_members.entry(group.key.clone()).or_default();
@@ -382,7 +374,9 @@ impl NodeComponentRegistry {
     }
 
     pub fn descriptors(&self) -> impl Iterator<Item = &NodeComponentDescriptor> {
-        self.by_name.values()
+        self.declaration_order
+            .iter()
+            .map(|name| &self.by_name[name])
     }
 }
 
@@ -393,6 +387,47 @@ impl Default for NodeComponentRegistry {
 }
 
 impl Resource for NodeComponentRegistry {}
+
+/// Whether `entity` has the component the descriptor key `key` names or, for
+/// a group, any member of it, as the world's [`NodeComponentRegistry`] knows
+/// them. False without a registry, or when `key` is not a valid key.
+pub fn has_component_by_key(world: &World, entity: Entity, key: &str) -> bool {
+    let Ok(key) = DescriptorKey::new(key) else {
+        return false;
+    };
+    world
+        .get_resource::<NodeComponentRegistry>()
+        .is_some_and(|registry| registry.has_component_or_member(world, entity, &key))
+}
+
+/// Add to `entity` the component the descriptor key `key` names, every field
+/// at its default: the registration decodes an empty field table, the table a
+/// node file carries when it lists the component without fields. Returns the
+/// component's name. A group is refused, because nothing says which of its
+/// members to add.
+pub fn add_default_component(
+    world: &mut World,
+    entity: Entity,
+    key: &str,
+) -> Result<&'static str, NodeError> {
+    let (name, deserialize) = {
+        let unknown = || NodeError::UnknownComponent(key.to_string());
+        let key = DescriptorKey::new(key).map_err(|_| unknown())?;
+        let registry = world
+            .get_resource::<NodeComponentRegistry>()
+            .ok_or(NodeError::ComponentRegistryMissing)?;
+        match registry.get_by_descriptor_key(&key) {
+            Some(descriptor) => (descriptor.name, descriptor.deserialize_fn.clone()),
+            None => return Err(registry.group_error(&key).unwrap_or_else(unknown)),
+        }
+    };
+    deserialize(
+        world,
+        entity,
+        &acacia_binary::Value::Table(acacia_binary::Table::new()),
+    )?;
+    Ok(name)
+}
 
 fn component_descriptor(
     key: DescriptorKey,

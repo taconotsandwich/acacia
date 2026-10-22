@@ -116,7 +116,7 @@ fn skinned_mesh_renderer_authored_default_is_unchanged() {
 #[test]
 fn skinned_mesh_renderer_descriptor_round_trips_as_a_marker() {
     let mut world = World::new();
-    world.register_enableable_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
     let mut registry = NodeComponentRegistry::new();
     register_skinned_mesh_renderer_descriptor(&mut registry);
 
@@ -144,7 +144,7 @@ fn skinned_mesh_renderer_descriptor_round_trips_as_a_marker() {
 #[test]
 fn decal_descriptor_round_trips_runtime_component() {
     let mut world = World::new();
-    world.register_enableable_component::<Decal>("Decal");
+    world.register_component::<Decal>("Decal");
     let mut registry = NodeComponentRegistry::new();
     register_decal_descriptor(&mut registry);
 
@@ -193,7 +193,7 @@ fn decal_descriptor_round_trips_runtime_component() {
 #[test]
 fn decal_channels_reject_bits_beyond_a_byte() {
     let mut world = World::new();
-    world.register_enableable_component::<Decal>("Decal");
+    world.register_component::<Decal>("Decal");
     let mut registry = NodeComponentRegistry::new();
     register_decal_descriptor(&mut registry);
 

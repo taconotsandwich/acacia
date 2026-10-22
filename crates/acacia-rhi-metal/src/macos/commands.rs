@@ -1,8 +1,6 @@
-#[cfg(feature = "submit-validation")]
-use acacia_rhi::collect_access_plan;
 use acacia_rhi::{
-    FrameOperation, GraphicsCapabilities, OrderedSubmission, RhiError, RhiResult,
-    SubmissionCatalog, SubmissionId, SurfaceFrameHandle,
+    collect_access_plan, FrameOperation, GraphicsCapabilities, OrderedSubmission, RhiError,
+    RhiResult, SubmissionCatalog, SubmissionId, SurfaceFrameHandle,
 };
 use objc2_foundation::NSString;
 use objc2_metal::{MTLCommandBuffer, MTLCommandQueue};
@@ -20,8 +18,6 @@ fn validate_submission<'a>(
     {
         let (capabilities, catalog) = validation_context();
         submission.validate(capabilities, catalog)?;
-        // The discarded plan keeps the access walk honest until a backend consumes it.
-        collect_access_plan(submission, catalog)?;
     }
     #[cfg(not(feature = "submit-validation"))]
     let _ = (submission, validation_context);
@@ -37,6 +33,8 @@ impl MetalDevice {
         self.check_lost()?;
         self.reap_completed()?;
         validate_submission(&submission, || (&self.info.capabilities, self))?;
+        let mut plan = collect_access_plan(&submission, self)?;
+        let direct = self.take_direct_writes(&submission, &mut plan);
         let command_buffer = self
             .queue
             .commandBuffer()
@@ -47,18 +45,20 @@ impl MetalDevice {
             command_buffer.setLabel(Some(&NSString::from_str(label)));
         }
         let mut staging = Vec::<NativeBuffer>::new();
-        for command_packet in &submission.packets {
-            for operation in &command_packet.operations {
-                match operation {
-                    FrameOperation::Transfer(packet) => {
-                        self.encode_transfer(&command_buffer, packet, &mut staging)?;
-                    }
-                    FrameOperation::Compute(packet) => {
-                        self.encode_compute(&command_buffer, packet)?;
-                    }
-                    FrameOperation::Render(packet) => {
-                        self.encode_render(&command_buffer, packet)?;
-                    }
+        let operations = submission
+            .packets
+            .iter()
+            .flat_map(|packet| &packet.operations);
+        for (index, operation) in operations.enumerate() {
+            match operation {
+                FrameOperation::Transfer(packet) => {
+                    self.encode_transfer(&command_buffer, packet, index, &direct, &mut staging)?;
+                }
+                FrameOperation::Compute(packet) => {
+                    self.encode_compute(&command_buffer, packet)?;
+                }
+                FrameOperation::Render(packet) => {
+                    self.encode_render(&command_buffer, packet)?;
                 }
             }
         }
@@ -94,12 +94,14 @@ impl MetalDevice {
                 frame.presentation_scheduled = true;
             }
         }
+        self.write_directly(&direct)?;
         {
             let mut submissions = self.submissions.lock();
             debug_assert_eq!(SubmissionId::new(submissions.next_id), Some(id));
             submissions.next_id = submissions.next_id.checked_add(1).unwrap_or(0);
             submissions.latest_submitted = Some(id);
             command_buffer.commit();
+            self.mark_buffers_used(&plan, id);
             submissions.inflight.push_back(InflightSubmission {
                 id,
                 command_buffer,

@@ -106,8 +106,10 @@ fn tightly_packed_upload_rows_are_repacked_for_metal_blits() {
         dimension: TextureDimension::D2,
     };
     let data: Vec<u8> = (0..16).collect();
-    let (packed, aligned) = repack_texture_upload(&data, copy).unwrap();
-    assert_eq!(aligned.bytes_per_row, 256);
-    assert_eq!(&packed[..8], &data[..8]);
-    assert_eq!(&packed[256..264], &data[8..]);
+    let staged = stage_texture_upload(data.len(), copy).unwrap();
+    assert_eq!(staged.copy.bytes_per_row, 256);
+    let mut staging = vec![0; staged.len];
+    staged.write(&data, &mut staging);
+    assert_eq!(&staging[..8], &data[..8]);
+    assert_eq!(&staging[256..264], &data[8..]);
 }

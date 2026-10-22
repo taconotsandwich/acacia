@@ -16,8 +16,9 @@ use acacia_render3d::components::{
 use acacia_render3d::gpu_mesh::GpuMesh;
 use acacia_render3d::visibility::{bounding_sphere, VisibilityBitset3D};
 use acacia_render3d::{
-    Camera3D, CameraOverlayStack, IndirectDrawBuffer, InstanceBuffer, LodCrossfade, LodIndex,
-    MaterialId, MeshGpuStore, MeshVertexOverrideStore, SkinnedMeshGpuStore, SkinnedMeshRenderer3D,
+    Camera3D, CameraOverlayStack, ExclusiveCamera3D, IndirectDrawBuffer, InstanceBuffer,
+    LodCrossfade, LodIndex, MaterialId, MeshGpuStore, MeshVertexOverrideStore, SkinnedMeshGpuStore,
+    SkinnedMeshRenderer3D,
 };
 use glam::{Mat4, Vec2, Vec3};
 
@@ -49,27 +50,67 @@ use draw_preparation::*;
 pub use draw_collection::{collect_draw_lists, prepare_camera_uniforms};
 pub use material_assets::sync_referenced_material_assets;
 
+/// `Render` system for compositions with 3D: renders each Camera3D job, and
+/// the jobs of the camera kind [`acacia_render::InterleavedCameraJobs`]
+/// renders among them, or the pipeline once with the active camera's
+/// settings when there is no Camera3D job.
 pub fn render3d_pipeline_system(world: &mut acacia_ecs::World) {
     acacia_render::drive_render_pipeline(world, |world, frame| {
+        let interleaved = world
+            .get_resource::<acacia_render::InterleavedCameraJobs>()
+            .map(|jobs| *jobs);
         let jobs = camera_render_jobs(world);
-        if jobs.is_empty() {
-            let output = active_camera_settings(world).render_output(None, true, None);
-            frame.render_output(world, output);
-            return;
-        }
+        let default_output = jobs
+            .is_empty()
+            .then(|| active_camera_settings(world).render_output(None, true, None));
+        let others = interleaved
+            .map(|interleaved| (interleaved.cameras)(world))
+            .unwrap_or_default();
+        let jobs = frame_jobs(jobs, others);
+        let planned = jobs.iter().filter_map(|job| match (job, interleaved) {
+            (FrameJob::Camera3D(job), _) => Some(acacia_render::PlannedOutput::from(
+                &job.settings
+                    .render_output(Some(job.entity), job.is_main, None),
+            )),
+            (FrameJob::Interleaved(entity), Some(interleaved)) => {
+                (interleaved.plan)(world, *entity)
+            }
+            (FrameJob::Interleaved(_), None) => None,
+        });
+        frame.plan(
+            world,
+            default_output
+                .iter()
+                .map(acacia_render::PlannedOutput::from)
+                .chain(planned),
+        );
 
+        if let Some(output) = default_output {
+            frame.render_output(world, output);
+        }
         for job in jobs {
-            prepare_camera_render_job(world, &job);
-            let current_view = acacia_render3d::current_render_view_from_camera3d(
-                job.entity,
-                &job.camera,
-                &job.transform,
-            );
-            frame.render_output(
-                world,
-                job.settings
-                    .render_output(Some(job.entity), job.is_main, Some(current_view)),
-            );
+            match (job, interleaved) {
+                (FrameJob::Camera3D(job), _) => {
+                    prepare_camera_render_job(world, &job);
+                    let current_view = acacia_render3d::current_render_view_from_camera3d(
+                        job.entity,
+                        &job.camera,
+                        &job.transform,
+                    );
+                    frame.render_output(
+                        world,
+                        job.settings.render_output(
+                            Some(job.entity),
+                            job.is_main,
+                            Some(current_view),
+                        ),
+                    );
+                }
+                (FrameJob::Interleaved(entity), Some(interleaved)) => {
+                    (interleaved.render)(world, frame, entity);
+                }
+                (FrameJob::Interleaved(_), None) => {}
+            }
         }
     });
 }
@@ -77,6 +118,9 @@ pub fn render3d_pipeline_system(world: &mut acacia_ecs::World) {
 #[cfg(test)]
 #[path = "tests/systems/camera_job_tests/mod.rs"]
 mod camera_job_tests;
+#[cfg(test)]
+#[path = "tests/systems/camera_renderer_tests/mod.rs"]
+mod camera_renderer_tests;
 #[cfg(test)]
 #[path = "tests/systems/mod.rs"]
 mod tests;

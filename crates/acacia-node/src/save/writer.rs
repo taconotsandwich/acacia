@@ -71,6 +71,10 @@ pub fn save_node(
     )
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a save records each component's enable bit"
+)]
 pub(crate) fn save_node_with_root_policy(
     world: &World,
     registry: &NodeComponentRegistry,

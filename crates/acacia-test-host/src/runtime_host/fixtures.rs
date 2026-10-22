@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use acacia_ecs::{IncludeInactive, Name, World};
-use acacia_runtime::PlayerBootInfo;
+use acacia_runtime::AppBootInfo;
 use acacia_script_rs::NodeRef;
 use acacia_test::{FailureKind, TestDescriptor, TestFailure, TestOptions, TestPresentation};
 
@@ -47,7 +47,7 @@ pub(crate) fn aliases(world: &World) -> BTreeMap<String, NodeRef> {
 }
 
 pub(crate) fn preflight(
-    info: &PlayerBootInfo,
+    info: &AppBootInfo,
     options: &TestOptions,
     managed: bool,
 ) -> Result<(), TestFailure> {
@@ -59,9 +59,11 @@ pub(crate) fn preflight(
     }
     let has = |name: &str| info.engine_packages.iter().any(|package| package == name);
     let rendering = cfg!(feature = "rendering") && has("acacia-rendering");
-    if options.presentation == TestPresentation::Offscreen && !rendering {
+    if (options.presentation == TestPresentation::Offscreen || options.gpu_adapter.is_some())
+        && !rendering
+    {
         return Err(unavailable(
-            "offscreen Player requires the rendering package".into(),
+            "GPU-backed Player tests require the rendering package".into(),
         ));
     }
     for requirement in &options.requires {

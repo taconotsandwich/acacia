@@ -77,7 +77,7 @@ fn captures_authoring_mutations_and_undo_from_each_scoped_viewport() {
         let project = tempfile::tempdir().unwrap();
         std::fs::write(
             project.path().join("acacia.toml"),
-            "[engine.packages]\nenabled = [\"acacia-rendering3d\"]\n",
+            "[engine.packages]\nenabled = [\"acacia-rendering3d\", \"acacia-script-rs\"]\n",
         )
         .unwrap();
         EditorSession::create_project(project.path().join("fixture"), None).unwrap();
@@ -92,8 +92,8 @@ fn captures_authoring_mutations_and_undo_from_each_scoped_viewport() {
             .find(|case| case.name == "AuthoringFrames")
             .unwrap();
         let mut backend = RuntimePlayBackend::new();
-        backend.viewport_width = 128;
-        backend.viewport_height = 128;
+        backend.viewport.width = 128;
+        backend.viewport.height = 128;
         let response = backend
             .test_session(TestSessionRequest::Start {
                 project_root: project.path().into(),
@@ -102,6 +102,15 @@ fn captures_authoring_mutations_and_undo_from_each_scoped_viewport() {
                     host: TestHost::Editor,
                     fixture: "fixture".into(),
                     presentation: TestPresentation::Offscreen,
+                    gpu_adapter: match acacia_gpu::test_helpers::gpu_test_adapter_policy() {
+                        acacia_gpu::SoftwareAdapterPolicy::Forbid => {
+                            Some(acacia_test::TestGpuAdapter::Hardware)
+                        }
+                        acacia_gpu::SoftwareAdapterPolicy::Require => {
+                            Some(acacia_test::TestGpuAdapter::Software)
+                        }
+                        acacia_gpu::SoftwareAdapterPolicy::Allow => None,
+                    },
                     ..Default::default()
                 },
                 artifact_root: project.path().join("results"),

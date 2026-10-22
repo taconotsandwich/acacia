@@ -7,12 +7,34 @@ use crate::{
     project_boot::boot_project, RuntimeConfig, StartupFailure, TestAppMode, TestAppOptions,
 };
 
+#[cfg(feature = "application")]
+struct BootService(usize);
+#[cfg(feature = "application")]
+impl acacia_ecs::Resource for BootService {}
+
+#[cfg(feature = "application")]
+#[crate::application::linkme::distributed_slice(crate::application::APPLICATION_PLUGINS)]
+#[linkme(crate = crate::application::linkme)]
+static BOOT_SERVICE: crate::application::ApplicationPlugin =
+    crate::application::ApplicationPlugin {
+        name: "boot-service",
+        install: |app, info| {
+            assert!(info.data_dir.is_absolute());
+            app.add_resource(BootService(0));
+            crate::NativeScriptHost::expose_resource::<BootService>(app)
+        },
+    };
+
 #[script]
 #[derive(Clone, Default)]
 struct PackedBootProbe;
 
 impl Update for PackedBootProbe {
     fn update(&mut self, cx: &mut ScriptCtx<'_>) {
+        #[cfg(feature = "application")]
+        {
+            cx.resource_mut::<BootService>().unwrap().0 += 1;
+        }
         assert_eq!(cx.get::<Name>().unwrap().0, "prepared before attach");
         cx.get_mut::<Name>().unwrap().0 = "production update".to_owned();
     }
@@ -65,6 +87,7 @@ fn packed_player_hook_runs_after_binary_load_and_before_production_script_attach
     let mut app = app();
     let options = TestAppOptions {
         mode: TestAppMode::Run,
+        software_adapter: None,
         user_root: directory.path().join("user"),
     };
     boot_project(
@@ -79,6 +102,8 @@ fn packed_player_hook_runs_after_binary_load_and_before_production_script_attach
                 .unwrap();
             assert_eq!(info.startup_world.as_deref(), Some("worlds/startup.acacia"));
             assert_eq!(info.startup_node_bin.as_deref(), Some("startup.bin"));
+            #[cfg(feature = "application")]
+            assert_eq!(app.world.resource::<BootService>().0, 0);
             let entity = app.world.lookup_by_id(node_id).unwrap();
             assert!(app
                 .world
@@ -94,6 +119,8 @@ fn packed_player_hook_runs_after_binary_load_and_before_production_script_attach
     #[cfg(feature = "acacia-persistence")]
     assert!(options.user_root.join("saves/slot_0.bin").is_file());
     app.run_once();
+    #[cfg(feature = "application")]
+    assert_eq!(app.world.resource::<BootService>().0, 1);
     let entity = app.world.lookup_by_id(node_id).unwrap();
     assert_eq!(
         app.world.get_component::<Name>(entity).unwrap().0,
@@ -109,6 +136,7 @@ fn packed_discovery_keeps_gameplay_scripts_pending_and_hook_failure_is_fatal() {
         let mut app = app();
         let options = TestAppOptions {
             mode: TestAppMode::Discover,
+            software_adapter: None,
             user_root: directory.path().join("user"),
         };
         boot_project(

@@ -107,6 +107,7 @@ public sealed partial class ScriptImplicitWriteBatchTests {
         Assert.Null(fatal);
         Assert.NotNull(replacement);
         Assert.NotSame(owner, replacement);
+        Assert.NotNull(observed);
         Assert.Equal([value], observed);
         Assert.Equal(1, exchange.PatchCount);
         Assert.Equal([FieldA], exchange.PatchedFieldIds.Single());

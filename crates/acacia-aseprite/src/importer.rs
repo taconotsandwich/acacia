@@ -10,7 +10,8 @@ use crate::emit::emit_import;
 use crate::external::{collect_external_inputs, resolve_external_tilesets};
 use crate::{decode_document, AsepriteError, AsepriteImportSettings};
 
-pub const ASEPRITE_IMPORTER_ALGORITHM: &str = "aseprite-native-acaciadata-record-mask-aligned-base";
+pub const ASEPRITE_IMPORTER_ALGORITHM: &str =
+    "aseprite-native-acaciadata-straight-mips-aligned-base";
 
 pub struct AsepriteImporter;
 

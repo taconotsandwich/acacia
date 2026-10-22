@@ -1,14 +1,33 @@
-use crate::session::EditorSession;
-use acacia_editor_protocol::{routes::UndoRoute, EditorHostRequest, EditorHostResponse};
+use crate::session::{EditorCommandResult, EditorSession};
+use acacia_editor_protocol::{
+    routes::UndoRoute, EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+};
 
-use crate::host::{command_response, queries::session as snapshot_queries};
+use crate::host::{command_response, queries::session as snapshot_queries, string_arg, u64_arg};
+
+mod operations;
 
 pub(in crate::host) fn dispatch(
     host: &mut EditorSession,
     route: UndoRoute,
-    _request: &EditorHostRequest,
+    request: &EditorHostRequest,
 ) -> EditorHostResponse {
+    if matches!(
+        route,
+        UndoRoute::UndoEditorUndoExecute
+            | UndoRoute::UndoEditorUndoRecord
+            | UndoRoute::UndoEditorUndoClear
+    ) && (host.play_session_state().is_active() || host.play_backend_active())
+    {
+        return EditorHostResponse::error(
+            EditorHostErrorKind::State,
+            "Editor undo commands are refused while Play is active. Stop Play first.",
+        );
+    }
     match route {
+        UndoRoute::UndoEditorUndoExecute => operations::execute(host, request),
+        UndoRoute::UndoEditorUndoRecord => operations::record(host, request),
+        UndoRoute::UndoEditorUndoClear => command_response(host.clear_undo_history(), None),
         UndoRoute::UndoEditorUndoCanUndo => snapshot_queries::can_undo(&host.snapshot()),
         UndoRoute::UndoEditorUndoCanRedo => snapshot_queries::can_redo(&host.snapshot()),
         UndoRoute::UndoEditorUndoNextUndoLabel => {
@@ -19,5 +38,23 @@ pub(in crate::host) fn dispatch(
         }
         UndoRoute::UndoEditorUndoUndo => command_response(host.undo(), None),
         UndoRoute::UndoEditorUndoRedo => command_response(host.redo(), None),
+        UndoRoute::UndoEditorUndoBeginOperationScope => match string_arg(request, "label") {
+            Ok(label) => {
+                let id = host.begin_operation_scope(&label);
+                command_response(
+                    EditorCommandResult::succeeded(
+                        format!("Undo operation scope '{label}' began."),
+                        "history",
+                        Vec::new(),
+                    ),
+                    Some(EditorHostValue::U64(id)),
+                )
+            }
+            Err(response) => response,
+        },
+        UndoRoute::UndoEditorUndoEndOperationScope => match u64_arg(request, "id") {
+            Ok(id) => command_response(host.end_operation_scope(id), None),
+            Err(response) => response,
+        },
     }
 }

@@ -13,8 +13,12 @@ fn the_linked_rust_plugin_declares_one_of_each_kind() {
     assert_eq!(document.asset_actions.len(), 1);
     assert_eq!(document.asset_preview_providers.len(), 1);
     assert_eq!(document.overlays.len(), 1);
-    assert_eq!(document.inspector_editors.len(), 1);
+    assert_eq!(document.component_editors.len(), 1);
+    assert_eq!(document.field_drawers.len(), 1);
     assert_eq!(document.build_processors.len(), 1);
+    assert_eq!(document.asset_postprocessors.len(), 1);
+    assert_eq!(document.hooks.len(), 1);
+    assert_eq!(document.settings_pages.len(), 1);
     assert_eq!(
         document.loaded_plugin_assemblies,
         vec!["acacia_editor_host_fixture".to_string()]
@@ -45,7 +49,7 @@ fn the_linked_rust_plugin_declares_one_of_each_kind() {
     assert_eq!(creation.component_names(), vec!["FixtureSprite"]);
 
     let tool = document.tools.first().unwrap();
-    assert_eq!(tool.tool, "Move");
+    assert_eq!(tool.icon, "assets/icons/fixture-move.png");
     assert_eq!(tool.dimensions, vec!["2d".to_string()]);
 
     let action = document.asset_actions.first().unwrap();
@@ -55,14 +59,37 @@ fn the_linked_rust_plugin_declares_one_of_each_kind() {
     assert_eq!(provider.id, "fixture.preview.png");
 
     let overlay = document.overlays.first().unwrap();
-    assert_eq!(overlay.mode, "World");
+    assert_eq!(overlay.title, "Fixture Stats");
+    assert!(overlay.default_display);
 
-    let inspector = document.inspector_editors.first().unwrap();
-    assert_eq!(inspector.component_type.stable_id, "FixtureSprite");
-    assert_eq!(inspector.priority, 70);
+    let editor = document.component_editors.first().unwrap();
+    assert_eq!(
+        editor.component_type,
+        "script://GameAssembly/Acacia.Engine.Cameras2D.CameraFollow2D"
+    );
+    assert_eq!(
+        editor.editor_type,
+        "AcaciaEditorHostFixture.FixtureCameraFollowEditor"
+    );
 
     let processor = document.build_processors.first().unwrap();
     assert_eq!(processor.type_name, "Fixture.Build.StripDebugSymbols");
+    assert_eq!(
+        document.asset_postprocessors[0].type_name,
+        "Fixture.Assets.GenerateThumbnails"
+    );
+
+    let hook = document.hooks.first().unwrap();
+    assert_eq!(hook.kind, "codeInitializing");
+    assert_eq!(hook.method, "Initialize");
+
+    let page = document.settings_pages.first().unwrap();
+    assert_eq!(page.path, "Project/Fixture");
+    assert_eq!(page.scope, "user");
+    assert_eq!(
+        page.keywords,
+        vec!["fixture".to_string(), "notes".to_string()]
+    );
 }
 
 #[test]
@@ -87,8 +114,12 @@ fn the_emitted_document_carries_the_managed_field_names() {
         "assetActions",
         "assetPreviewProviders",
         "overlays",
-        "inspectorEditors",
+        "componentEditors",
+        "fieldDrawers",
         "buildProcessors",
+        "assetPostprocessors",
+        "hooks",
+        "settingsPages",
         "loadedPluginAssemblies",
     ] {
         let field = format!("\"{key}\":");

@@ -76,7 +76,12 @@ impl ImportBatchPlan {
         self.claimed_source_keys.iter().flatten()
     }
 
-    #[cfg(all(test, feature = "import-worker-fixtures"))]
+    #[cfg(all(
+        test,
+        feature = "import-worker-fixtures",
+        feature = "acacia-animation2d",
+        feature = "acacia-animation3d"
+    ))]
     pub(super) fn into_dependency_order(mut self) -> Vec<PlannedImport> {
         self.graph
             .topological_order()
@@ -164,6 +169,7 @@ impl ImportPipeline {
         reporter: &mut ImportBatchProgressReporter<'_>,
     ) -> Result<ImportBatchPlan, ImportFailure> {
         let mut source_keys = self.authoritative_selected_source_keys(selected)?;
+        self.retain_sources_with_invalid_outputs(&mut source_keys)?;
         reporter.emit(ImportBatchProgress::PlanExpanded {
             source_paths: expanded_source_paths(&source_keys),
         });

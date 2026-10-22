@@ -151,6 +151,9 @@ fn platform_node(node: &WindowAccessibilityNode) -> Node {
     if node.disabled {
         out.set_disabled();
     }
+    if node.read_only {
+        out.set_read_only();
+    }
     if node.actions.focus {
         out.add_action(Action::Focus);
     }

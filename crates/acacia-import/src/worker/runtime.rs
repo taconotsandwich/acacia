@@ -9,27 +9,30 @@ use acacia_asset::{
     ImportTarget, ImportValidateSettingsRequest, Importer, ImporterCatalog, ImporterCatalogEntry,
     ImporterCatalogError, ImporterImplementation, ImporterRequest, ImporterResponse,
 };
-use acacia_dylib::{DylibError, FunctionRegistry};
+use acacia_dylib::FunctionRegistry;
 use acacia_import_protocol::{
     read_coordinator_frame, write_worker_frame, write_worker_hello, CoordinatorFrame, FrameError,
     ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase, ImporterCompletion,
-    ImporterInvocation, ImporterInvocationOutcome, NativeImporterArtifact, SessionToken,
-    SessionTokenError, WorkerFatal, WorkerFrame, WorkerHello, WorkerInitialization, WorkerReady,
+    ImporterInvocation, ImporterInvocationOutcome, ManagedImporterRuntime, NativeImporterArtifact,
+    SessionToken, SessionTokenError, WorkerFatal, WorkerFrame, WorkerHello, WorkerInitialization,
+    WorkerReady,
 };
 
 use super::builtins::{self, BuiltinImporterRegistry};
-use super::capabilities::{
-    validate_engine_package_capabilities, WorkerEnginePackageCapabilityError,
-};
+use super::capabilities::validate_engine_package_capabilities;
 use super::executable::WORKER_SESSION_TOKEN_ENV;
+use crate::managed_importer::{load_managed_importers, LoadedManagedImporter};
 
+mod builtin_catalog;
 mod coordinator_input;
 mod failure_context;
+mod initialization_error;
 
 use coordinator_input::{CoordinatorInput, CoordinatorInputEvent};
 use failure_context::{
     action_failure, exact_artifact_path, failure_scope, source_failure, target_label,
 };
+pub(super) use initialization_error::WorkerRuntimeInitializationError;
 
 pub fn run_stdio() -> Result<(), WorkerProcessError> {
     let session_token = take_session_token()?;
@@ -254,7 +257,8 @@ impl WorkerRuntime {
     pub(super) fn initialize(
         initialization: &WorkerInitialization,
     ) -> Result<Self, WorkerRuntimeInitializationError> {
-        validate_engine_package_capabilities(initialization.engine_packages())?;
+        let required_packages = builtin_catalog::required_engine_packages(initialization);
+        validate_engine_package_capabilities(&required_packages)?;
         let mut runtime = Self {
             target: initialization.target().clone(),
             engine_identity: initialization.engine_identity().to_string(),
@@ -264,12 +268,16 @@ impl WorkerRuntime {
             _libraries: FunctionRegistry::new(),
         };
         builtins::register_enabled_importers(&mut runtime, |package| {
-            initialization
-                .engine_packages()
+            required_packages
                 .binary_search_by(|candidate| candidate.as_str().cmp(package))
                 .is_ok()
         });
+        runtime.catalog =
+            builtin_catalog::scope_editor_ui_importers(runtime.catalog, initialization);
         runtime.load_native_importers(initialization.native_importers())?;
+        if let Some(managed) = initialization.managed_importers() {
+            runtime.load_managed_importers(managed)?;
+        }
         Ok(runtime)
     }
 
@@ -370,11 +378,50 @@ impl WorkerRuntime {
         Ok(())
     }
 
+    fn load_managed_importers(
+        &mut self,
+        managed: &ManagedImporterRuntime,
+    ) -> Result<(), WorkerRuntimeInitializationError> {
+        let loaded = load_managed_importers(managed)
+            .map_err(|error| WorkerRuntimeInitializationError::ManagedImporters(Box::new(error)))?;
+        for LoadedManagedImporter {
+            assembly_path,
+            assembly_sha256,
+            importer,
+        } in loaded
+        {
+            let importer_id = importer.metadata().id;
+            self.register(
+                importer,
+                ImporterImplementation::Managed { assembly_sha256 },
+            )
+            .map_err(|source| {
+                WorkerRuntimeInitializationError::RegisterManagedImporter {
+                    assembly: assembly_path,
+                    importer_id,
+                    source: Box::new(source),
+                }
+            })?;
+        }
+        Ok(())
+    }
+
     fn validate_request(
         &self,
         entry: &ImporterCatalogEntry,
         request: &ImporterRequest,
     ) -> Result<(), String> {
+        let source_key = match request {
+            ImporterRequest::ValidateSettings(_) => None,
+            ImporterRequest::Analyze(request) => Some(request.source_key()),
+            ImporterRequest::Execute(request) => Some(request.source_key()),
+        };
+        if source_key.is_some_and(|key| !entry.owns_source(std::path::Path::new(key.as_str()))) {
+            return Err(format!(
+                "source is outside the extension and folder scope of importer `{}`",
+                entry.metadata().id
+            ));
+        }
         let settings = match request {
             ImporterRequest::ValidateSettings(request) => &request.settings,
             ImporterRequest::Analyze(request) => request.settings(),
@@ -553,50 +600,6 @@ impl BuiltinImporterRegistry for WorkerRuntime {
         self.register(importer, ImporterImplementation::BuiltIn)
             .expect("built-in importers must form a valid collision-free catalog");
     }
-}
-
-#[derive(Debug, thiserror::Error)]
-pub(super) enum WorkerRuntimeInitializationError {
-    #[error(transparent)]
-    EnginePackageCapability(#[from] WorkerEnginePackageCapabilityError),
-    #[error("native importer artifact `{artifact_key}` path must be absolute: `{path}`")]
-    RelativeArtifactPath { artifact_key: String, path: PathBuf },
-    #[error(
-        "failed to canonicalize native importer artifact `{artifact_key}` at `{path}`: {source}"
-    )]
-    ResolveArtifact {
-        artifact_key: String,
-        path: PathBuf,
-        source: std::io::Error,
-    },
-    #[error(
-        "native importer artifact `{artifact_key}` path `{path}` is not its canonical path `{canonical}`"
-    )]
-    NonCanonicalArtifactPath {
-        artifact_key: String,
-        path: PathBuf,
-        canonical: PathBuf,
-    },
-    #[error("failed to load native importer artifact `{artifact_key}` from `{path}`: {source}")]
-    LoadPlugin {
-        artifact_key: String,
-        path: PathBuf,
-        source: Box<DylibError>,
-    },
-    #[error(
-        "native importer artifact `{artifact_key}` does not export the `_acacia_importers` capability"
-    )]
-    MissingCapability { artifact_key: String },
-    #[error(
-        "failed to register native importer `{importer_id}` from artifact `{artifact_key}`: {source}"
-    )]
-    RegisterImporter {
-        artifact_key: String,
-        importer_id: String,
-        // Boxed for the same reason as `LoadPlugin`: this error travels as the
-        // `Err` half of the runtime's initialization results.
-        source: Box<ImporterCatalogError>,
-    },
 }
 
 #[cfg(test)]

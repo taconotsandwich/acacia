@@ -13,11 +13,15 @@ use std::path::{Path, PathBuf};
 use acacia_paths::AcaciaPaths;
 use serde::{Deserialize, Serialize};
 
-use crate::panels::{self, PanelAvailability};
+use super::controller::ManagedPanelDescriptor;
+use crate::panels::{self, PanelAvailability, PanelRole};
 
 use super::model::{DockNode, DockTree};
 
 const DOCK_LAYOUT_SCHEMA_V1: u32 = 1;
+// Split edits accumulate f32 rounding. Accept sums within 1e-5 of one without
+// changing the saved weights; structural invariants remain exact.
+const WEIGHT_SUM_TOLERANCE: f64 = 1e-5;
 
 /// The restored layout: the docked tree plus the set of panels that were
 /// floating (in their own OS windows) when the layout was last saved. The caller
@@ -75,6 +79,7 @@ pub fn load(
     paths: &AcaciaPaths,
     project_root: &Path,
     availability: &PanelAvailability,
+    managed: &[ManagedPanelDescriptor],
 ) -> std::io::Result<Option<RestoredLayout>> {
     let path = layout_path(paths, project_root);
     let text = match fs::read_to_string(&path) {
@@ -97,7 +102,7 @@ pub fn load(
             ),
         ));
     }
-    validate_layout_file(&file, availability).ok_or_else(|| {
+    validate_layout_file(&file, availability, managed).ok_or_else(|| {
         std::io::Error::new(
             std::io::ErrorKind::InvalidData,
             format!("dock layout {} violates v1 invariants", path.display()),
@@ -109,13 +114,19 @@ pub fn load(
     }))
 }
 
-fn validate_layout_file(file: &LayoutFile, availability: &PanelAvailability) -> Option<()> {
+fn validate_layout_file(
+    file: &LayoutFile,
+    availability: &PanelAvailability,
+    managed: &[ManagedPanelDescriptor],
+) -> Option<()> {
     let mut docked = Vec::new();
-    collect_docked_panels(&file.root, availability, &mut docked)?;
+    collect_docked_panels(&file.root, availability, managed, &mut docked)?;
 
     let mut all = docked.clone();
     for panel in &file.floating {
-        if !availability.contains(panel) || all.iter().any(|seen| seen == panel) {
+        if known_role(panel, availability, managed).is_none()
+            || all.iter().any(|seen| seen == panel)
+        {
             return None;
         }
         all.push(panel.clone());
@@ -126,16 +137,8 @@ fn validate_layout_file(file: &LayoutFile, availability: &PanelAvailability) -> 
             return None;
         }
     }
-    if all.len() != availability.descriptor_ids().count() {
-        return None;
-    }
-
-    let tree = DockTree::new(file.root.clone());
-    let mut normalized = tree.clone();
-    normalized.normalize();
-    if normalized != tree {
-        return None;
-    }
+    // Builtins form the required v1 set; registered extensions are optional
+    // mounts, so closed windows do not make a saved layout incomplete.
 
     Some(())
 }
@@ -143,32 +146,33 @@ fn validate_layout_file(file: &LayoutFile, availability: &PanelAvailability) -> 
 fn collect_docked_panels(
     node: &DockNode,
     availability: &PanelAvailability,
+    managed: &[ManagedPanelDescriptor],
     docked: &mut Vec<String>,
 ) -> Option<()> {
     match node {
-        DockNode::Leaf { tabs, .. } => {
-            if tabs.is_empty() {
+        DockNode::Leaf { tabs, selected } => {
+            if tabs.is_empty() || *selected >= tabs.len() {
                 return None;
             }
             let mut role = None;
             for tab in tabs {
-                if !availability.contains(tab) {
-                    return None;
-                }
-                let descriptor = panels::descriptor(tab)?;
+                let tab_role = known_role(tab, availability, managed)?;
                 if docked.iter().any(|seen| seen == tab) {
                     return None;
                 }
                 match role {
-                    None => role = Some(descriptor.role),
-                    Some(existing) if existing == descriptor.role => {}
+                    None => role = Some(tab_role),
+                    Some(existing) if existing == tab_role => {}
                     Some(_) => return None,
                 }
                 docked.push(tab.clone());
             }
             Some(())
         }
-        DockNode::Split { children, .. } => {
+        DockNode::Split {
+            orientation,
+            children,
+        } => {
             if children.len() < 2 {
                 return None;
             }
@@ -176,11 +180,34 @@ fn collect_docked_panels(
                 if !child.weight.is_finite() || child.weight <= 0.0 {
                     return None;
                 }
-                collect_docked_panels(&child.node, availability, docked)?;
+                if matches!(&child.node, DockNode::Split { orientation: child_orientation, .. }
+                    if child_orientation == orientation)
+                {
+                    return None;
+                }
+                collect_docked_panels(&child.node, availability, managed, docked)?;
+            }
+            let total: f64 = children.iter().map(|child| f64::from(child.weight)).sum();
+            if (total - 1.0).abs() > WEIGHT_SUM_TOLERANCE {
+                return None;
             }
             Some(())
         }
     }
+}
+
+fn known_role(
+    id: &str,
+    availability: &PanelAvailability,
+    managed: &[ManagedPanelDescriptor],
+) -> Option<PanelRole> {
+    if let Some(descriptor) = panels::descriptor(id) {
+        return availability.contains(id).then_some(descriptor.role);
+    }
+    managed
+        .iter()
+        .find(|descriptor| descriptor.id == id)
+        .map(|descriptor| descriptor.role)
 }
 
 #[cfg(test)]

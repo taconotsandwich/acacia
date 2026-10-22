@@ -1,9 +1,12 @@
 use acacia_core::ComponentTypeId;
-use acacia_ecs::{GlobalTransform2D, IncludeInactive, World};
-use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
+use acacia_ecs::{GlobalTransform2D, World};
+use acacia_gpu::{RenderTextureFormat, RenderTextureRegistry};
+use acacia_render2d::{
+    active_render_camera2d, Camera2D, PixelsPerUnit, Rect2, RenderCamera2D, ScreenSize,
+};
 use glam::Vec2;
 
-use super::active_viewport;
+use super::camera_viewport;
 
 #[derive(acacia_ecs::Component)]
 struct DifferentCameraArchetype;
@@ -24,7 +27,7 @@ fn transform(position: Vec2) -> GlobalTransform2D {
 
 fn world() -> World {
     let mut world = World::new();
-    world.register_enableable_component::<Camera2D>("Camera2D");
+    world.register_component::<Camera2D>("Camera2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     world.register_component::<DifferentCameraArchetype>("DifferentCameraArchetype");
     world.insert_resource(ScreenSize {
@@ -40,10 +43,14 @@ fn camera_iteration_order(world: &World) -> Vec<acacia_core::Entity> {
     let transform = ComponentTypeId::of::<GlobalTransform2D>();
     world
         .archetypes()
-        .tables(IncludeInactive)
+        .tables()
         .filter(|table| table.has_component(camera) && table.has_component(transform))
-        .flat_map(|table| table.rows(IncludeInactive).map(|(_, entity)| entity))
+        .flat_map(|table| table.rows().map(|(_, entity)| entity))
         .collect()
+}
+
+fn active_viewport(world: &World) -> Option<Rect2> {
+    active_render_camera2d(world).map(|camera| camera_viewport(world, &camera))
 }
 
 #[test]
@@ -80,5 +87,30 @@ fn viewport_ignores_disabled_high_priority_camera() {
     assert_eq!(
         active_viewport(&world).map(|viewport| viewport.center()),
         Some(Vec2::new(2.0, 3.0))
+    );
+}
+
+#[test]
+fn a_camera_with_a_target_texture_sees_the_targets_extent() {
+    let mut world = world();
+    let mut targets = RenderTextureRegistry::new();
+    let target = targets
+        .create(40, 20, RenderTextureFormat::Default)
+        .expect("a render texture");
+    world.insert_resource(targets);
+    let camera = RenderCamera2D {
+        entity: world.spawn(),
+        camera: Camera2D {
+            target_texture: target.to_bits(),
+            ..Camera2D::default()
+        },
+        transform: transform(Vec2::ZERO),
+    };
+
+    let viewport = camera_viewport(&world, &camera);
+
+    assert_eq!(
+        (viewport.min, viewport.max),
+        (Vec2::new(-2.0, -1.0), Vec2::new(2.0, 1.0))
     );
 }

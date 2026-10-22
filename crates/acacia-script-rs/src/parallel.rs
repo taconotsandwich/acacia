@@ -64,6 +64,9 @@
 //! worker-thread-local queue - the whole pass runs on one worker, so draining it
 //! after the pass yields exactly this pass's toggles.
 //!
+//! The toggle lands at the barrier and fires its `OnEnable` / `OnDisable` there
+//! ([`crate::transitions`]), before the node's structural commands apply.
+//!
 //! One divergence from the exclusive arm follows: because the toggle is invisible
 //! until the barrier, this arm does **not** re-read the enabled bit mid-pass. A
 //! declared script that disables itself keeps ticking for the rest of the pass and
@@ -248,7 +251,8 @@ impl System for DeclaredScriptNode {
         // pre-pass one. Applied unconditionally of `pending`, which may be empty
         // while state writes are not.
         if !self.pending_states.is_empty() {
-            apply_state_writes(world, mem::take(&mut self.pending_states));
+            let seams = self.allowlists.seams();
+            apply_state_writes(world, &seams, mem::take(&mut self.pending_states));
         }
         if self.pending.is_empty() {
             return false;
@@ -272,6 +276,10 @@ impl DeclaredScriptNode {
     /// `cell` wraps the live world; `self.access` is the access the executor is
     /// enforcing (making this node the unique writer of `self.cid` and every
     /// declared write column); `seams` is live.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the script lifecycle owns script enable state"
+    )]
     fn run_update(
         &self,
         cell: WorldAccess<'_>,
@@ -400,6 +408,10 @@ impl DeclaredScriptNode {
     /// # Safety
     ///
     /// Same contract as [`Self::run_update`].
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the script lifecycle owns script enable state"
+    )]
     fn run_tick(&self, cell: WorldAccess<'_>, seams: &ScriptSeams, timing: FrameTiming) {
         let Some(tick) = self.tick_thunk else {
             return;
@@ -452,10 +464,16 @@ impl DeclaredScriptNode {
     }
 
     fn instances(&self, cell: WorldAccess<'_>, policy: ActivityPolicyKind) -> Vec<Entity> {
+        let active_only = policy == ActivityPolicyKind::Active;
         let mut entities = Vec::new();
-        for table in cell.archetypes().tables(policy) {
+        for table in cell.archetypes().tables() {
             if table.has_component(self.cid) {
-                entities.extend(table.rows(policy).map(|(_, entity)| entity));
+                entities.extend(
+                    table
+                        .rows()
+                        .map(|(_, entity)| entity)
+                        .filter(|&entity| !active_only || cell.is_active_in_hierarchy(entity)),
+                );
             }
         }
         entities.sort_by_key(|e| e.index());

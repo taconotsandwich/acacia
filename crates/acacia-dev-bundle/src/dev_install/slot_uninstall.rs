@@ -17,7 +17,7 @@ pub(super) fn uninstall_bundle_slot(layout: &BundleLayout, id: &BundleId) -> Res
     let slot = layout.slot(id);
     slot.validate_paths()?;
     let receipt = read_receipt(&slot)?;
-    validate_owned_payload(&slot.payload_dir, &receipt.token)?;
+    validate_owned_payload(&slot.payload_dir, &receipt)?;
     let active = read_active(layout)?;
     let was_active = active.as_ref() == Some(id);
     let transition = was_active
@@ -32,7 +32,7 @@ pub(super) fn uninstall_bundle_slot(layout: &BundleLayout, id: &BundleId) -> Res
             trash.display()
         )
     })?;
-    if let Err(error) = validate_owned_payload(&trash, &receipt.token) {
+    if let Err(error) = validate_owned_payload(&trash, &receipt) {
         return restore_payload_error(error, &trash, &slot);
     }
     let transaction_states = if let Some(transition) = &transition {
@@ -99,7 +99,7 @@ pub(super) fn uninstall_bundle_slot(layout: &BundleLayout, id: &BundleId) -> Res
             },
         );
     }
-    if let Err(error) = remove_owned_directory(&trash, &receipt.token) {
+    if let Err(error) = remove_owned_directory(&trash, &receipt) {
         eprintln!(
             "warning: uninstalled bundle but could not remove retired payload {}: {error}",
             trash.display()
@@ -139,7 +139,7 @@ fn rollback(error: String, rollback: UninstallRollback<'_>) -> Result<bool, Stri
     } = rollback;
     let mut errors = Vec::new();
     let payload_ready = match fs::rename(trash, &slot.payload_dir) {
-        Ok(()) => match validate_owned_payload(&slot.payload_dir, &receipt.token) {
+        Ok(()) => match validate_owned_payload(&slot.payload_dir, receipt) {
             Ok(()) => true,
             Err(err) => {
                 errors.push(err);

@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 /// Sorting is within the world UI layer, not interleaved with sprite batches.
 #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase", deny_unknown_fields, default)]
+#[component(enableable)]
 pub struct TextRenderer {
     pub text: String,
     pub font: AssetId,
@@ -62,5 +63,3 @@ pub use descriptor::register_text_renderer_descriptor;
 #[cfg(test)]
 #[path = "tests/text_renderer/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for TextRenderer {}

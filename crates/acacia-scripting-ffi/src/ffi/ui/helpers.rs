@@ -31,6 +31,17 @@ pub struct FfiUiCanvas {
     pub face_camera: u8,
 }
 
+/// FFI-safe UICanvasMount data: the canvas `host` (an entity handle, 0 for a
+/// canvas drawn on its own window) and the element of it, by slot and
+/// generation, whose content box the mounted canvas fills.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FfiUiCanvasMount {
+    pub host: u64,
+    pub element_slot: u64,
+    pub element_generation: u32,
+}
+
 pub(crate) fn render_mode_to_u8(mode: acacia_ui::RenderMode) -> u8 {
     match mode {
         acacia_ui::RenderMode::ScreenSpaceOverlay => 0,

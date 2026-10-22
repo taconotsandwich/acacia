@@ -2,12 +2,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use acacia_asset::ImportTarget;
-use acacia_ecs::{GlobalTransform3D, IncludeInactive};
+use acacia_ecs::GlobalTransform3D;
 use acacia_editor::play::PlayUiCanvasSnapshot;
-use acacia_loader::{AssetServer, BinaryCatalog, LocalProvider};
-use acacia_node::{load_node_file_into_world_with_sources, NodeComponentRegistry, NodeFile};
+use acacia_loader::AssetServer;
+use acacia_node::{
+    load_node_file_into_world_with_sources, NodeComponentRegistry, NodeData, NodeFile,
+};
 use acacia_render3d::components::MeshFilter3D;
-use acacia_render3d::Camera3D;
 use glam::Vec3;
 
 use crate::viewport_world::{canonicalize_node_file, canonicalize_project_node_file};
@@ -26,6 +27,16 @@ impl ViewportRenderer {
         target: ImportTarget,
     ) -> Result<(), acacia_asset::AssetRegistryError> {
         let store = Arc::new(acacia_asset::ProjectImportStore::open(&project_root)?);
+        let server = self
+            .app
+            .world
+            .get_resource_mut::<AssetServer>()
+            .ok_or_else(|| {
+                acacia_asset::AssetRegistryError::Import(
+                    "viewport asset server is not registered".into(),
+                )
+            })?;
+        acacia_loader::development::mount_project_imports(server, store.clone(), target.clone())?;
         self.import_store = Some(ViewportImportStore {
             project_root,
             store,
@@ -35,7 +46,9 @@ impl ViewportRenderer {
     }
 
     /// Point the viewport at the project root for resolving project-authored
-    /// node instances. Takes effect on the next `set_world`/`reload_world`.
+    /// node instances, which takes effect on the next
+    /// `set_world`/`reload_world`, and draw the 2D layer where the project's
+    /// player draws it.
     pub fn set_project_root(&mut self, dir: PathBuf) {
         // The editor is the development host, so a `<video src="...">` naming
         // a file the project has not imported yet resolves -- inside the
@@ -50,33 +63,9 @@ impl ViewportRenderer {
         {
             video.allow_filesystem_root(&dir);
         }
+        #[cfg(feature = "editor-package-acacia-rendering2d")]
+        crate::viewport_world::place_camera2d_layer(&mut self.app, &dir);
         self.project_root = Some(dir);
-    }
-
-    /// Mount a built runtime data directory (`.../data` containing
-    /// `catalog.bin`) so 2D sprites, atlases, tile data, and imported textures
-    /// resolve through the same asset server path as the runtime.
-    pub fn mount_asset_data_dir(&mut self, dir: PathBuf) -> Result<(), String> {
-        let catalog_path = dir.join("catalog.bin");
-        if !catalog_path.exists() {
-            return Err(format!(
-                "asset catalog not found at {}",
-                catalog_path.display()
-            ));
-        }
-
-        let bytes = std::fs::read(&catalog_path)
-            .map_err(|err| format!("read {} failed: {err}", catalog_path.display()))?;
-        let catalog = BinaryCatalog::from_bytes(&bytes)
-            .map_err(|err| format!("decode {} failed: {err}", catalog_path.display()))?;
-        let server = self
-            .app
-            .world
-            .get_resource_mut::<AssetServer>()
-            .ok_or("asset server is not registered")?;
-        server.add_catalog(catalog);
-        server.add_provider(LocalProvider::new(dir));
-        Ok(())
     }
 
     /// Execute a console command string against the viewport's preview world and
@@ -105,6 +94,8 @@ impl ViewportRenderer {
         node_file: &NodeFile,
         camera_mode: WorldCameraMode,
     ) -> Result<(), String> {
+        self.refresh_import_store_snapshot()?;
+        self.skipped_runtime_nodes.clear();
         let canonical = {
             let registry = self
                 .app
@@ -139,9 +130,6 @@ impl ViewportRenderer {
             } else {
                 ViewportViewMode::D3
             };
-        }
-        if camera_mode == WorldCameraMode::Editor {
-            self.disable_world_cameras();
         }
         // Freshly spawned entities only carry `LocalTransform3D`/`LocalTransform2D`
         // (the node loader never writes `GlobalTransform3D` directly); without this,
@@ -197,20 +185,22 @@ impl ViewportRenderer {
                 return Ok(());
             }
 
+            let mut errors = Vec::new();
             let mut resolved = Vec::with_capacity(snapshots.len());
             for snapshot in snapshots {
                 let node_id = snapshot.node_id.to_string();
                 let entity = self
                     .entity_to_node
                     .iter()
-                    .find_map(|(entity, mapped)| (mapped == &node_id).then_some(*entity))
-                    .ok_or_else(|| {
-                        format!(
-                            "runtime UICanvas node {} is not present in the Game View renderer",
-                            snapshot.node_id
-                        )
-                    })?;
-                resolved.push((entity, snapshot));
+                    .find_map(|(entity, mapped)| (mapped == &node_id).then_some(*entity));
+                if let Some(entity) = entity {
+                    resolved.push((entity, snapshot));
+                } else if self.skipped_runtime_nodes.insert(snapshot.node_id) {
+                    errors.push(format!(
+                        "runtime UICanvas node {} is not present in the Game View renderer",
+                        snapshot.node_id
+                    ));
+                }
             }
 
             acacia_ui::systems::ui_canvas_sync_system(&mut self.app.world);
@@ -220,20 +210,26 @@ impl ViewportRenderer {
                 .get_resource_mut::<acacia_ui::UiDocumentStore>()
                 .ok_or("Game View renderer has no UiDocumentStore")?;
             for (entity, snapshot) in resolved {
-                let state = store.get_mut(entity).ok_or_else(|| {
-                    format!(
+                let restored = match store.get_mut(entity) {
+                    Some(state) => acacia_ui::snapshot::restore(state, &snapshot.presentation)
+                        .map_err(|error| {
+                            format!(
+                                "runtime UICanvas node {} has an invalid document snapshot: {error}",
+                                snapshot.node_id
+                            )
+                        }),
+                    None => Err(format!(
                         "runtime UICanvas node {} is not mounted in the Game View renderer",
                         snapshot.node_id
-                    )
-                })?;
-                acacia_ui::snapshot::restore(state, &snapshot.presentation).map_err(|error| {
-                    format!(
-                        "runtime UICanvas node {} has an invalid document snapshot: {error}",
-                        snapshot.node_id
-                    )
-                })?;
+                    )),
+                };
+                if let Err(error) = restored {
+                    if self.skipped_runtime_nodes.insert(snapshot.node_id) {
+                        errors.push(error);
+                    }
+                }
             }
-            Ok(())
+            reported(errors)
         }
     }
 
@@ -241,30 +237,47 @@ impl ViewportRenderer {
     /// despawning or reloading authored render components. The live snapshot is
     /// the runtime state; this renderer's loaded world is the authored visual
     /// state. Both must share stable node ids.
+    ///
+    /// A node this world cannot show, such as one the game spawned, is skipped
+    /// and the rest of the snapshot still applies. The error names each node
+    /// the first time a snapshot skips it after the world loads, so applying
+    /// the next snapshot does not report it again.
     pub fn apply_runtime_snapshot(
         &mut self,
-        live: &NodeFile,
+        live: &[NodeData],
         ui_snapshots: &[PlayUiCanvasSnapshot],
     ) -> Result<(), String> {
-        for node in &live.nodes {
-            let entity = self.app.world.lookup_by_id(node.id).ok_or_else(|| {
-                format!(
-                    "runtime node {} ({}) is not loaded in the render world",
-                    node.id, node.name
-                )
-            })?;
-            if !self.world_entities.contains(&entity) {
-                return Err(format!(
-                    "runtime node {} ({}) resolved outside the loaded render world",
-                    node.id, node.name
-                ));
+        let mut errors = Vec::new();
+        for node in live {
+            if let Err(error) = self.apply_runtime_node(node) {
+                if self.skipped_runtime_nodes.insert(node.id) {
+                    errors.push(error);
+                }
             }
-            apply_live_node_transform(&mut self.app.world, entity, node)?;
         }
 
         self.app.world.propagate_transforms_3d();
         self.app.world.propagate_transforms_2d();
-        self.apply_runtime_ui_snapshots(ui_snapshots)
+        if let Err(error) = self.apply_runtime_ui_snapshots(ui_snapshots) {
+            errors.push(error);
+        }
+        reported(errors)
+    }
+
+    fn apply_runtime_node(&mut self, node: &NodeData) -> Result<(), String> {
+        let entity = self.app.world.lookup_by_id(node.id).ok_or_else(|| {
+            format!(
+                "runtime node {} ({}) is not loaded in the render world",
+                node.id, node.name
+            )
+        })?;
+        if !self.world_entities.contains(&entity) {
+            return Err(format!(
+                "runtime node {} ({}) resolved outside the loaded render world",
+                node.id, node.name
+            ));
+        }
+        apply_live_node_transform(&mut self.app.world, entity, node)
     }
 
     fn reload_world_with_camera_mode(
@@ -346,24 +359,6 @@ impl ViewportRenderer {
         }
         found.then(|| (min.to_array(), max.to_array()))
     }
-
-    /// Disable every `Camera3D` except the editor camera, so the editor view is
-    /// the only one rendered (the world's own cameras are for play, not editing).
-    fn disable_world_cameras(&mut self) {
-        let mut others = Vec::new();
-        self.app
-            .world
-            .for_each_instance::<Camera3D>(IncludeInactive, |entity, _| {
-                if entity != self.camera {
-                    others.push(entity);
-                }
-            });
-        for entity in others {
-            self.app
-                .world
-                .set_component_enabled::<Camera3D>(entity, false);
-        }
-    }
 }
 
 /// The eight corners of an axis-aligned box, so a rotated `GlobalTransform3D`
@@ -380,6 +375,14 @@ fn aabb_corners(min: Vec3, max: Vec3) -> [Vec3; 8] {
         Vec3::new(min.x, max.y, max.z),
         Vec3::new(max.x, max.y, max.z),
     ]
+}
+
+fn reported(errors: Vec<String>) -> Result<(), String> {
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors.join("; "))
+    }
 }
 
 /// GPU coverage of the live editor-viewport path for a CANONICAL imported

@@ -1,4 +1,4 @@
-use std::sync::{Arc, Mutex};
+use std::sync::{atomic::AtomicU64, Arc, Mutex};
 
 use acacia_rhi::{
     validation::{
@@ -18,12 +18,15 @@ use super::{
     error::resource_error,
     formats::native_texture_format,
     image, mappings,
+    sharing::SharedImageMemory,
 };
 
 pub(super) struct NativeBuffer {
     pub value: vk::Buffer,
     pub allocation: Option<Allocation>,
     pub descriptor: Arc<BufferDescriptor>,
+    /// The latest submission that used this buffer, or 0 if none has.
+    pub last_submission: AtomicU64,
     owner: Arc<DeviceOwner>,
 }
 
@@ -37,6 +40,8 @@ pub(super) struct NativeTexture {
     // this tracked requirement and owns the transition; presentation must not inject it.
     pub required_final_layout: Option<vk::ImageLayout>,
     pub destroy_image: bool,
+    /// The memory of a texture another process maps, bound outside the allocator.
+    pub shared: Option<SharedImageMemory>,
     pub(super) owner: Arc<DeviceOwner>,
 }
 
@@ -118,6 +123,7 @@ impl VulkanDevice {
             value,
             allocation: None,
             descriptor: Arc::new(descriptor.clone()),
+            last_submission: AtomicU64::new(0),
             owner: Arc::clone(&self.owner),
         };
         native.allocation = Some(Allocation::for_buffer(
@@ -188,6 +194,7 @@ impl VulkanDevice {
             surface_frame: Mutex::new(None),
             required_final_layout: None,
             destroy_image: true,
+            shared: None,
             owner: Arc::clone(&self.owner),
         };
         // SAFETY: value was created by this logical device and remains alive in native.
@@ -394,7 +401,7 @@ impl VulkanDevice {
     }
 }
 
-fn native_format(
+pub(super) fn native_format(
     owner: &DeviceOwner,
     format: TextureFormat,
     object: &'static str,

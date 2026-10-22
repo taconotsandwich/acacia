@@ -59,14 +59,13 @@ pub struct LightPlugin2D;
 impl Plugin for LightPlugin2D {
     fn build(&self, app: &mut App) {
         // Component registration.
+        app.world.register_component::<PointLight2D>("PointLight2D");
         app.world
-            .register_enableable_component::<PointLight2D>("PointLight2D");
+            .register_component::<DirectionalLight2D>("DirectionalLight2D");
         app.world
-            .register_enableable_component::<DirectionalLight2D>("DirectionalLight2D");
+            .register_component::<AmbientLight2D>("AmbientLight2D");
         app.world
-            .register_enableable_component::<AmbientLight2D>("AmbientLight2D");
-        app.world
-            .register_enableable_component::<ShadowCaster2D>("ShadowCaster2D");
+            .register_component::<ShadowCaster2D>("ShadowCaster2D");
 
         // Node-file descriptor registration (no-op when NodeComponentRegistry absent).
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
@@ -112,11 +111,17 @@ impl Plugin for LightPlugin2D {
         // must register before the light pass so the graph topology orders
         // shadow2d -> light2d when light2d reads `shadow_map_2d`.
         if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
-            let output_target = light2d_output_target(pipeline);
-            pipeline.add_feature(Box::new(ShadowRenderFeature2D));
-            pipeline.add_feature(Box::new(LightRenderFeature2D::with_target(output_target)));
+            add_light2d_render_features(pipeline);
         }
     }
+}
+
+/// Append the shadow and light passes to `pipeline`, lighting into `ldr` when
+/// it has a post chain and into the frame otherwise.
+pub fn add_light2d_render_features(pipeline: &mut RenderPipeline) {
+    let output_target = light2d_output_target(pipeline);
+    pipeline.add_feature(Box::new(ShadowRenderFeature2D));
+    pipeline.add_feature(Box::new(LightRenderFeature2D::with_target(output_target)));
 }
 
 fn light2d_output_target(pipeline: &RenderPipeline) -> &'static str {

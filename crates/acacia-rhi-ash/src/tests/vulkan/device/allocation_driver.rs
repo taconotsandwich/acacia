@@ -31,6 +31,7 @@ pub(super) struct State {
     pub destroyed_device: bool,
     pub destroyed_with_blocks: bool,
     pub blocks: HashSet<vk::DeviceMemory>,
+    mapped: HashSet<vk::DeviceMemory>,
     block_limit: Option<u32>,
 }
 
@@ -77,6 +78,7 @@ pub(super) fn install(device: &mut VulkanDevice, block_limit: Option<u32>) {
             destroyed_device: false,
             destroyed_with_blocks: false,
             blocks: HashSet::new(),
+            mapped: HashSet::new(),
             block_limit,
         })
     });
@@ -160,6 +162,10 @@ unsafe extern "system" fn free(
 ) {
     state(|s| {
         s.blocks.remove(&memory);
+        // Freeing mapped memory unmaps it, and VMA frees blocks it keeps mapped.
+        if s.mapped.remove(&memory) {
+            s.unmaps += 1;
+        }
     });
     unsafe { state(|s| s.native.free_memory)(device, memory, callbacks) };
 }
@@ -202,13 +208,19 @@ unsafe extern "system" fn map(
     let result =
         unsafe { state(|s| s.native.map_memory)(device, memory, offset, size, flags, output) };
     if result == vk::Result::SUCCESS {
-        state(|s| s.maps += 1);
+        state(|s| {
+            s.mapped.insert(memory);
+            s.maps += 1;
+        });
     }
     result
 }
 
 unsafe extern "system" fn unmap(device: vk::Device, memory: vk::DeviceMemory) {
-    state(|s| s.unmaps += 1);
+    state(|s| {
+        s.mapped.remove(&memory);
+        s.unmaps += 1;
+    });
     unsafe { state(|s| s.native.unmap_memory)(device, memory) };
 }
 

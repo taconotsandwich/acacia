@@ -19,6 +19,7 @@ use crate::parser::clip_path::*;
 use crate::parser::filter::*;
 use crate::parser::gradient::*;
 use crate::parser::grid_tracks::*;
+use crate::parser::scrollbar::*;
 use crate::parser::shorthand::*;
 use crate::parser::transform::*;
 use crate::parser::values::*;
@@ -66,6 +67,8 @@ mod clip;
 mod mask;
 #[macro_use]
 mod filter;
+#[macro_use]
+mod scrollbar;
 
 properties! {
     [
@@ -90,5 +93,6 @@ properties! {
         rows_clip,
         rows_mask,
         rows_filter,
+        rows_scrollbar,
     ]
 }

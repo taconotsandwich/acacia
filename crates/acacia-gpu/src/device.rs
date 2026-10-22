@@ -1,7 +1,19 @@
+mod buffer_readback;
+mod completion;
 mod initialization;
 
+#[cfg(test)]
+thread_local! {
+    static POLL_CALLS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(crate) fn poll_calls_on_this_thread() -> u64 {
+    POLL_CALLS.with(std::cell::Cell::get)
+}
+
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
-use std::ops::Range;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -9,14 +21,14 @@ use acacia_ecs::Resource;
 #[cfg(any(feature = "editor-backend", test))]
 use acacia_rhi::RhiBackendFactory;
 use acacia_rhi::{
-    AdapterInfo, BufferReadback, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits,
-    MemoryIntent, PollMode, RhiDevice, SharedSurfaceTarget, SubmissionId, SubmissionProgress,
-    TextureFormat, TextureFormatCapabilities, VideoDecodeProfile, WindowSurfaceTarget,
+    AdapterInfo, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, MemoryIntent, PollMode,
+    RhiDevice, SharedSurfaceTarget, SubmissionId, SubmissionProgress, TextureFormat,
+    TextureFormatCapabilities, VideoDecodeProfile, WindowSurfaceTarget,
 };
 
 use crate::api::{
     BindGroup, BindGroupDescriptor, BindGroupLayout, BindGroupLayoutDescriptor, Buffer,
-    BufferDescriptor, BufferInitDescriptor, BufferUsages, CommandBuffer, CommandEncoder,
+    BufferDescriptor, BufferInitDescriptor, CommandBuffer, CommandEncoder,
     CommandEncoderDescriptor, CommandResources, ComputePipeline, ComputePipelineDescriptor,
     PipelineLayout, PipelineLayoutDescriptor, QuerySet, QuerySetDescriptor, RenderPipeline,
     RenderPipelineDescriptor, Sampler, SamplerDescriptor, ShaderModule, ShaderModuleDescriptor,
@@ -30,6 +42,11 @@ use crate::surface::{Surface, SurfaceAlpha, SurfacePresentationRegistry};
 
 pub const BINDLESS_TEXTURE_ARRAY_SIZE: u32 = 64;
 
+/// Identifies a device while it lives. Every object created on a device keeps
+/// it alive, so an id taken alongside a live object names only that device.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct GpuDeviceId(usize);
+
 #[derive(Clone)]
 pub struct GpuDevice {
     raw: Arc<dyn RhiDevice>,
@@ -37,6 +54,7 @@ pub struct GpuDevice {
     backend: LinkedBackend,
     diagnostics: Arc<SelectionDiagnostics>,
     latest_submission: Arc<Mutex<Option<SubmissionId>>>,
+    completion: Arc<completion::SubmissionCompletions>,
     device_lost: Arc<AtomicBool>,
     surface_presentations: SurfacePresentationRegistry,
 }
@@ -44,6 +62,12 @@ pub struct GpuDevice {
 impl Resource for GpuDevice {}
 
 impl GpuDevice {
+    /// The same for every clone of this device.
+    #[must_use]
+    pub fn id(&self) -> GpuDeviceId {
+        GpuDeviceId(Arc::as_ptr(&self.raw).cast::<()>().addr())
+    }
+
     #[must_use]
     pub fn backend(&self) -> &LinkedBackend {
         &self.backend
@@ -59,6 +83,38 @@ impl GpuDevice {
         &self.adapter
     }
 
+    /// The graphics API wgpu drives this device through, or `None` when the
+    /// device runs on a native backend.
+    #[must_use]
+    pub fn wgpu_api(&self) -> Option<&'static str> {
+        #[cfg(any(
+            feature = "wgpu-alternative",
+            not(any(target_os = "macos", target_os = "linux", target_os = "windows"))
+        ))]
+        {
+            acacia_rhi_wgpu::graphics_api(self.raw.as_ref())
+        }
+        #[cfg(not(any(
+            feature = "wgpu-alternative",
+            not(any(target_os = "macos", target_os = "linux", target_os = "windows"))
+        )))]
+        {
+            None
+        }
+    }
+
+    /// How the CPU writes submitted to this device reached their destinations.
+    #[must_use]
+    pub fn transfer_statistics(&self) -> acacia_rhi::TransferStatistics {
+        self.raw.transfer_statistics()
+    }
+
+    /// Whether every submission that used `buffer` has completed. Never waits. A
+    /// backend that does not track buffer use answers `false`.
+    pub fn buffer_idle(&self, buffer: &Buffer) -> Result<bool, GpuError> {
+        self.checked(self.raw.buffer_idle(buffer.raw()))
+    }
+
     /// Returns the Vulkan device wgpu already owns when that is the selected
     /// native backend.
     ///
@@ -69,7 +125,7 @@ impl GpuDevice {
         target_os = "ios",
         all(
             any(target_os = "macos", target_os = "windows", target_os = "linux"),
-            feature = "wgpu"
+            feature = "wgpu-alternative"
         )
     ))]
     pub fn vulkan_interop(&self) -> Option<acacia_rhi_wgpu::VulkanInterop> {
@@ -293,7 +349,7 @@ impl GpuDevice {
                     commands: vec![acacia_rhi::TransferCommand::WriteBuffer {
                         buffer: buffer.raw(),
                         offset,
-                        data: data.to_vec(),
+                        data: Cow::Borrowed(data),
                     }],
                 },
             )],
@@ -317,7 +373,7 @@ impl GpuDevice {
                         destination: destination.to_rhi(),
                         layout: layout.to_rhi(),
                         size,
-                        data: data.to_vec(),
+                        data: Cow::Borrowed(data),
                     }],
                 },
             )],
@@ -362,109 +418,25 @@ impl GpuDevice {
         result
     }
 
-    pub async fn read_buffer(
-        &self,
-        buffer: &Buffer,
-        range: Range<u64>,
-        after: Option<SubmissionId>,
-    ) -> Result<Vec<u8>, GpuError> {
-        if range.start > range.end || range.end > buffer.size() {
-            return Err(GpuError::Command(format!(
-                "buffer readback range {:?} exceeds the {}-byte buffer",
-                range,
-                buffer.size()
-            )));
-        }
-        if range.is_empty() {
-            return Ok(Vec::new());
-        }
-        if buffer.usage().contains(BufferUsages::MAP_READ) {
-            let required = after
-                .or(*self.latest_submission.lock().unwrap())
-                .ok_or_else(|| {
-                    GpuError::Command(
-                        "mapped buffer readback requires submitted GPU work".to_string(),
-                    )
-                })?;
-            let result = self
-                .raw
-                .read_buffer(BufferReadback {
-                    buffer: buffer.raw(),
-                    range,
-                    after: required,
-                })
-                .await;
-            return self.checked(result);
-        }
-        if !buffer.usage().contains(BufferUsages::COPY_SRC) {
-            return Err(GpuError::Command(
-                "buffer readback source lacks COPY_SRC usage or a MAP_READ submission dependency"
-                    .to_string(),
-            ));
-        }
-        if !range.start.is_multiple_of(4) {
-            return Err(GpuError::Command(
-                "buffer readback offset must be four-byte aligned".to_string(),
-            ));
-        }
-        if let Some(required) = after {
-            let latest = *self.latest_submission.lock().unwrap();
-            if latest.is_none_or(|latest| latest.get() < required.get()) {
-                return Err(GpuError::Command(format!(
-                    "buffer readback dependency {} has not been submitted",
-                    required.get()
-                )));
-            }
-        }
-
-        let requested_size = range.end - range.start;
-        let copy_size = requested_size
-            .checked_add(3)
-            .map(|size| size & !3)
-            .ok_or_else(|| GpuError::Command("buffer readback size overflows".to_string()))?;
-        let copy_end = range
-            .start
-            .checked_add(copy_size)
-            .ok_or_else(|| GpuError::Command("buffer readback range overflows".to_string()))?;
-        if copy_end > buffer.size() {
-            return Err(GpuError::Command(
-                "unaligned buffer tail cannot be copied for readback".to_string(),
-            ));
-        }
-        let staging = self.create_buffer(&BufferDescriptor {
-            label: Some("buffer readback staging"),
-            size: copy_size,
-            usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
-        })?;
-        let mut encoder = self.create_command_encoder(&CommandEncoderDescriptor {
-            label: Some("buffer readback copy"),
-        });
-        encoder.copy_buffer_to_buffer(buffer, range.start, &staging, 0, copy_size);
-        let copy_submission = self.submit(encoder.finish())?;
-        let result = self
-            .raw
-            .read_buffer(BufferReadback {
-                buffer: staging.raw(),
-                range: 0..copy_size,
-                after: copy_submission,
-            })
-            .await;
-        let mut data = self.checked(result)?;
-        data.truncate(
-            usize::try_from(requested_size)
-                .map_err(|_| GpuError::Command("buffer readback size exceeds usize".to_string()))?,
-        );
-        Ok(data)
+    pub fn poll(&self) -> Result<SubmissionProgress, GpuError> {
+        #[cfg(test)]
+        POLL_CALLS.with(|calls| calls.set(calls.get() + 1));
+        let progress = self.checked(self.raw.poll(PollMode::Poll))?;
+        self.completion.record(progress.latest_completed);
+        Ok(progress)
     }
 
-    pub fn poll(&self) -> Result<SubmissionProgress, GpuError> {
-        self.checked(self.raw.poll(PollMode::Poll))
+    /// Blocks until `submission` has completed.
+    pub fn wait_for(&self, submission: SubmissionId) -> Result<SubmissionProgress, GpuError> {
+        let progress = self.checked(self.raw.poll(PollMode::WaitFor(submission)))?;
+        self.completion.record(progress.latest_completed);
+        Ok(progress)
     }
 
     pub fn poll_wait(&self) -> Result<SubmissionProgress, GpuError> {
         let latest = *self.latest_submission.lock().unwrap();
         match latest {
-            Some(submission) => self.checked(self.raw.poll(PollMode::WaitFor(submission))),
+            Some(submission) => self.wait_for(submission),
             None => self.poll(),
         }
     }
@@ -550,7 +522,10 @@ impl GpuDevice {
         matched.into_iter().map(|(_, frame)| frame).collect()
     }
 
-    fn submit_packet(&self, packet: acacia_rhi::CommandPacket) -> Result<SubmissionId, GpuError> {
+    fn submit_packet(
+        &self,
+        packet: acacia_rhi::CommandPacket<'_>,
+    ) -> Result<SubmissionId, GpuError> {
         let label = packet.label.clone();
         self.submit_submission(acacia_rhi::OrderedSubmission {
             label,
@@ -560,7 +535,7 @@ impl GpuDevice {
 
     fn submit_submission(
         &self,
-        submission: acacia_rhi::OrderedSubmission,
+        submission: acacia_rhi::OrderedSubmission<'_>,
     ) -> Result<SubmissionId, GpuError> {
         let submission = self.checked(self.raw.submit(submission))?;
         let mut latest = self.latest_submission.lock().unwrap();
@@ -572,7 +547,7 @@ impl GpuDevice {
 
     fn submit_submission_with_present(
         &self,
-        submission: acacia_rhi::OrderedSubmission,
+        submission: acacia_rhi::OrderedSubmission<'_>,
         surface_frames: &[acacia_rhi::SurfaceFrameHandle],
     ) -> Result<SubmissionId, GpuError> {
         let submission = self.checked(self.raw.submit_with_present(submission, surface_frames))?;

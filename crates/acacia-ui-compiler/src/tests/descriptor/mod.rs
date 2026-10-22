@@ -371,7 +371,7 @@ fn a_diagnostic_covers_the_element_it_is_about() {
     assert_eq!(error.line(), 3);
     assert_eq!(
         error.to_string(),
-        "lines 3-5: no selected package declares the element <gizmo>"
+        "ui/test.html: lines 3-5: no selected package declares the element <gizmo>"
     );
     assert_eq!(
         element(&description, "span").range,

@@ -91,7 +91,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiBehaviorState, reserved4) == 21);
     assert!(std::mem::offset_of!(FfiBehaviorState, reserved5) == 22);
     assert!(std::mem::offset_of!(FfiBehaviorState, reserved6) == 23);
-    assert!(std::mem::size_of::<FfiCamera3D>() == 80);
+    assert!(std::mem::size_of::<FfiCamera3D>() == 96);
     assert!(std::mem::offset_of!(FfiCamera3D, fov) == 0);
     assert!(std::mem::offset_of!(FfiCamera3D, aspect) == 4);
     assert!(std::mem::offset_of!(FfiCamera3D, orthographic_size) == 8);
@@ -113,6 +113,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiCamera3D, projection_type) == 76);
     assert!(std::mem::offset_of!(FfiCamera3D, clear_mode) == 77);
     assert!(std::mem::offset_of!(FfiCamera3D, render_type) == 78);
+    assert!(std::mem::offset_of!(FfiCamera3D, renderer_id) == 79);
     assert!(std::mem::size_of::<FfiClothSkinningCoefficient>() == 8);
     assert!(std::mem::offset_of!(FfiClothSkinningCoefficient, max_distance) == 0);
     assert!(std::mem::offset_of!(FfiClothSkinningCoefficient, collision_sphere_distance) == 4);
@@ -521,7 +522,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiTransform2D, position) == 0);
     assert!(std::mem::offset_of!(FfiTransform2D, rotation) == 8);
     assert!(std::mem::offset_of!(FfiTransform2D, scale) == 12);
-    assert!(std::mem::size_of::<FfiCamera2D>() == 64);
+    assert!(std::mem::size_of::<FfiCamera2D>() == 80);
     assert!(std::mem::offset_of!(FfiCamera2D, zoom) == 0);
     assert!(std::mem::offset_of!(FfiCamera2D, background_color_r) == 4);
     assert!(std::mem::offset_of!(FfiCamera2D, background_color_g) == 8);
@@ -535,6 +536,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiCamera2D, culling_mask) == 48);
     assert!(std::mem::offset_of!(FfiCamera2D, priority) == 52);
     assert!(std::mem::offset_of!(FfiCamera2D, clear_mode) == 56);
+    assert!(std::mem::offset_of!(FfiCamera2D, renderer_id) == 57);
     assert!(std::mem::size_of::<FfiScriptTypeId>() == 8);
     assert!(std::mem::offset_of!(FfiScriptTypeId, id) == 0);
     assert!(std::mem::size_of::<FfiGCHandle>() == 8);
@@ -562,6 +564,10 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiFfiUiCanvas, world_size_y) == 80);
     assert!(std::mem::offset_of!(FfiFfiUiCanvas, depth_test) == 84);
     assert!(std::mem::offset_of!(FfiFfiUiCanvas, face_camera) == 85);
+    assert!(std::mem::size_of::<FfiFfiUiCanvasMount>() == 24);
+    assert!(std::mem::offset_of!(FfiFfiUiCanvasMount, host) == 0);
+    assert!(std::mem::offset_of!(FfiFfiUiCanvasMount, element_slot) == 8);
+    assert!(std::mem::offset_of!(FfiFfiUiCanvasMount, element_generation) == 16);
     assert!(std::mem::size_of::<FfiVideoSnapshot>() == 88);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, surface) == 0);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, position) == 8);

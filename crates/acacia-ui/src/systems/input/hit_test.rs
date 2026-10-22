@@ -52,12 +52,15 @@ struct HitTestWalkState {
     reachable: bool,
 }
 
+/// Walk `idx`'s subtree in paint order, handing `hit` every element whose box
+/// holds the context's point where it is drawn and inside every clip above it,
+/// and whether a pointer there may hit that box.
 fn hit_test_node(
     context: &HitTestContext<'_>,
     idx: u32,
     walk_state: HitTestWalkState,
     clips: &mut ClipTree,
-    hovered_node: &mut Option<u32>,
+    hit: &mut impl FnMut(u32, bool),
 ) {
     let node = context.tree.node(idx);
     let style = context.tree.style(idx);
@@ -111,14 +114,13 @@ fn hit_test_node(
         // default, yet a `visibility: visible` descendant (its own computed
         // value) still tests as a hit -- so this gates the node itself while
         // recursion below keeps evaluating children.
-        if node.is_element()
-            && walk_state.reachable
-            && style.pointer_events.hits_box()
-            && style.visibility != Visibility::Hidden
-            && contains_point
-            && clips.contains(node_clip, context.point)
-        {
-            *hovered_node = Some(idx);
+        if node.is_element() && contains_point && clips.contains(node_clip, context.point) {
+            hit(
+                idx,
+                walk_state.reachable
+                    && style.pointer_events.hits_box()
+                    && style.visibility != Visibility::Hidden,
+            );
         }
         (
             crate::systems::coordinates::ChildSpace::from(coordinates),
@@ -166,54 +168,82 @@ fn hit_test_node(
                 reachable,
             },
             clips,
-            hovered_node,
+            hit,
         );
     });
 }
 
 pub fn hit_test_canvas_at(state: &MountedUiInstance, canvas_position: [f32; 2]) -> Option<u32> {
     let mut hovered_node = None;
+    walk_boxes_at(state, canvas_position, |idx, hittable| {
+        if hittable {
+            hovered_node = Some(idx);
+        }
+    });
+    hovered_node
+}
+
+/// Whether `canvas_position` is on one of `state`'s open popups.
+pub(in crate::systems) fn on_open_popup(
+    state: &MountedUiInstance,
+    canvas_position: [f32; 2],
+) -> bool {
+    let view = state.view();
+    let mut walked = hit_test_canvas_at(state, canvas_position);
+    while let Some(node) = walked {
+        if view.is_open_popup(node) {
+            return true;
+        }
+        walked = view.parent(node);
+    }
+    false
+}
+
+/// Whether a release at `canvas_position` lets go inside what `pressed` is
+/// part of, [`super::reduce::click_owner`], on the layout pointers are hit
+/// tested against: its box where it is drawn, cut by every clip above it,
+/// whatever is drawn over it there.
+pub(super) fn release_lands(
+    state: &MountedUiInstance,
+    pressed: u32,
+    canvas_position: [f32; 2],
+) -> bool {
+    let owner = super::reduce::click_owner(state.view(), pressed);
+    let mut holds = false;
+    walk_boxes_at(state, canvas_position, |idx, _| holds |= idx == owner);
+    holds
+}
+
+/// Hand `hit` every box that holds `canvas_position`, bottom first.
+fn walk_boxes_at(
+    state: &MountedUiInstance,
+    canvas_position: [f32; 2],
+    mut hit: impl FnMut(u32, bool),
+) {
     let context = HitTestContext {
         tree: state.view(),
         layout_tree: &state.layout_tree,
         inline_layout: &state.inline_layout,
         point: canvas_position,
     };
+    let root = HitTestWalkState {
+        space: crate::systems::coordinates::ChildSpace::root(),
+        clip: ClipId::ROOT,
+        reachable: true,
+    };
     let mut clips = ClipTree::new();
-    hit_test_node(
-        &context,
-        state.root(),
-        HitTestWalkState {
-            space: crate::systems::coordinates::ChildSpace::root(),
-            clip: ClipId::ROOT,
-            reachable: true,
-        },
-        &mut clips,
-        &mut hovered_node,
-    );
+    hit_test_node(&context, state.root(), root, &mut clips, &mut hit);
     // The open popups, over the document and over each other in the order they
     // opened. Each starts a walk of its own: a popup is placed in canvas
     // coordinates rather than in its parent's, and it is outside every clip its
     // ancestors impose, so neither an origin nor a clip carries into it. The
-    // walk overwrites what it hits, so the last popup to be reached wins, which
-    // is the topmost one.
+    // walk reaches the last popup last, so the topmost one is the last answer.
     for popup in state.popups.iter() {
         if !context.tree.is_displayed(popup.node) {
             continue;
         }
-        hit_test_node(
-            &context,
-            popup.node,
-            HitTestWalkState {
-                space: crate::systems::coordinates::ChildSpace::root(),
-                clip: ClipId::ROOT,
-                reachable: true,
-            },
-            &mut clips,
-            &mut hovered_node,
-        );
+        hit_test_node(&context, popup.node, root, &mut clips, &mut hit);
     }
-    hovered_node
 }
 
 pub fn canvas_position_from_window(
@@ -222,7 +252,7 @@ pub fn canvas_position_from_window(
     window_position: [f32; 2],
 ) -> Option<[f32; 2]> {
     let frame_context = ui_frame_context(world);
-    if state.render_mode == crate::canvas::RenderMode::WorldSpace {
+    if state.render_mode == crate::canvas::RenderMode::WorldSpace && state.mount.is_none() {
         return world_space_canvas_position(
             world,
             state,
@@ -264,59 +294,6 @@ fn local_from_canvas_pixels_state(state: &MountedUiInstance) -> Mat4 {
     ])
 }
 
-fn world_canvas_transform_for_hit(
-    world: &World,
-    state: &MountedUiInstance,
-    view: &UiViewProjection,
-) -> Option<Mat4> {
-    let placement = state.world_placement?;
-    #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
-    let _ = (world, placement);
-    match view.space {
-        UiViewSpace::World3D => {
-            #[cfg(feature = "dimension-3d")]
-            {
-                let transform = world.get_component::<acacia_ecs::GlobalTransform3D>(placement)?;
-                let rotation = if state.face_camera {
-                    view.camera_rotation
-                } else {
-                    transform.rotation
-                };
-                Some(Mat4::from_scale_rotation_translation(
-                    transform.scale,
-                    rotation,
-                    transform.position,
-                ))
-            }
-            #[cfg(not(feature = "dimension-3d"))]
-            {
-                None
-            }
-        }
-        UiViewSpace::World2D => {
-            #[cfg(feature = "dimension-2d")]
-            {
-                let transform =
-                    world.get_component::<acacia_ecs::transform2d::GlobalTransform2D>(placement)?;
-                let rotation = if state.face_camera {
-                    Quat::IDENTITY
-                } else {
-                    Quat::from_rotation_z(transform.rotation)
-                };
-                Some(Mat4::from_scale_rotation_translation(
-                    Vec3::new(transform.scale.x, transform.scale.y, 1.0),
-                    rotation,
-                    Vec3::new(transform.position.x, transform.position.y, 0.0),
-                ))
-            }
-            #[cfg(not(feature = "dimension-2d"))]
-            {
-                None
-            }
-        }
-    }
-}
-
 /// Where each pointer lands on every world-space canvas among `canvases`.
 ///
 /// A world-space canvas is placed in the scene rather than over the window, so
@@ -337,7 +314,9 @@ pub(super) fn world_space_pointer_positions(
         let Some(state) = store.get(entity) else {
             continue;
         };
-        if state.render_mode != crate::canvas::RenderMode::WorldSpace {
+        // A mounted canvas is placed wherever its element is, never in the
+        // scene.
+        if state.render_mode != crate::canvas::RenderMode::WorldSpace || state.mount.is_some() {
             continue;
         }
         positions.insert(
@@ -352,11 +331,44 @@ pub(super) fn world_space_pointer_positions(
                         pointer.position,
                         &frame_context.window_sizes,
                     )
+                    .filter(|_| !pointer.away)
                 })
                 .collect(),
         );
     }
     positions
+}
+
+/// Where each pointer is in `state`'s canvas space, in the order the frame
+/// reports them, or `None` for one that is over nothing there. A world-space
+/// canvas reads the raycast `world_space` answered for it before the store was
+/// borrowed out; a canvas drawn over the window maps the window position.
+pub(super) fn canvas_pointer_positions(
+    state: &MountedUiInstance,
+    frame_context: &UiFrameContext,
+    pointers: &PointerFrames,
+    world_space: Option<&[Option<[f32; 2]>]>,
+) -> Vec<Option<[f32; 2]>> {
+    if state.render_mode == crate::canvas::RenderMode::WorldSpace {
+        return world_space
+            .map(|positions| positions.to_vec())
+            .unwrap_or_default();
+    }
+    let viewport = screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
+    pointers
+        .all()
+        .iter()
+        .map(|pointer| {
+            canvas_pointer_position(
+                state,
+                pointer.position,
+                &frame_context.window_sizes,
+                frame_context.authoring_preview.as_ref(),
+                viewport,
+            )
+            .filter(|_| !pointer.away)
+        })
+        .collect()
 }
 
 pub(super) fn world_space_canvas_position(
@@ -373,7 +385,12 @@ pub(super) fn world_space_canvas_position(
 
     let ndc_x = window_position[0] / viewport_width * 2.0 - 1.0;
     let ndc_y = 1.0 - window_position[1] / viewport_height * 2.0;
-    let canvas_world = world_canvas_transform_for_hit(world, state, &view)?;
+    let canvas_world = acacia_ui_paint::ui_canvas_world_transform(
+        world,
+        state.world_placement?,
+        state.face_camera,
+        &view,
+    )?;
     let canvas_to_world = canvas_world * local_from_canvas_pixels_state(state);
     let world_to_canvas = canvas_to_world.inverse();
 
@@ -422,7 +439,8 @@ pub fn hit_test_canvas_from_window(
 /// caret just off the viewport still reports where it would be.
 ///
 /// A world-space canvas has no such position -- it is presented wherever the
-/// camera happens to look -- and reports `None`.
+/// camera happens to look -- and reports `None`. A mounted canvas is presented
+/// where its element is.
 pub(in crate::systems) fn window_position_from_canvas(
     state: &MountedUiInstance,
     canvas_position: [f32; 2],
@@ -430,6 +448,9 @@ pub(in crate::systems) fn window_position_from_canvas(
     preview: Option<&UiScreenCameraAuthoringPreview>,
     runtime_viewport: Option<[f32; 4]>,
 ) -> Option<[f32; 2]> {
+    if let Some(mount) = &state.mount {
+        return Some(mount.placement?.to_window?.apply(canvas_position));
+    }
     if state.render_mode == crate::canvas::RenderMode::WorldSpace {
         return None;
     }
@@ -493,6 +514,16 @@ pub(in crate::systems) fn canvas_pointer_position(
     preview: Option<&UiScreenCameraAuthoringPreview>,
     runtime_viewport: Option<[f32; 4]>,
 ) -> Option<[f32; 2]> {
+    // A mounted canvas is the content box of its element, wherever that is on
+    // the window, and its popups, which are the window's. A point outside both
+    // is not on it.
+    if let Some(mount) = &state.mount {
+        let placement = mount.placement?;
+        let [x, y] = placement.to_window?.inverse()?.apply(window_position);
+        let [width, height] = placement.size;
+        let inside = (0.0..=width).contains(&x) && (0.0..=height).contains(&y);
+        return (inside || on_open_popup(state, [x, y])).then_some([x, y]);
+    }
     if state.render_mode == crate::canvas::RenderMode::WorldSpace {
         return None;
     }

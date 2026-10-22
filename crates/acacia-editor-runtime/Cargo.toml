@@ -183,6 +183,8 @@ editor-package-acacia-collections = [
     "acacia-editor-host?/editor-package-acacia-collections",
 ]
 editor-package-acacia-editor = [
+    "editor-package-acacia-ui",
+    "dep:acacia-editor-manifest",
     "acacia-runtime/editor-host",
     "acacia-editor?/editor-package-acacia-editor",
     "acacia-editor-manifest?/editor-package-acacia-editor",
@@ -238,7 +240,7 @@ editor-package-acacia-post = [
 editor-package-acacia-rendering = [
     "dep:acacia-gpu",
     "dep:acacia-render",
-    "dep:acacia-rhi-wgpu",
+    "acacia-render/authoring",
     "dep:acacia-shader",
     "dep:acacia-shader-aot",
     "acacia-gpu/editor-backend",
@@ -321,7 +323,7 @@ editor-package-acacia-animation2d = [
 # longer runs project scripts in its own process: play mode belongs to the play
 # child, which links the plugin into its own image. The editor still lists a
 # project's Rust scripts, from the JSON manifests each plugin published, which
-# is what `native_refresh` reads and needs none of this.
+# is read by acacia-editor-manifest and needs none of this.
 native-play = ["dep:acacia-script-rs", "acacia-runtime/scripting-rs"]
 project-tests = ["native-play", "dep:acacia-test", "dep:acacia-test-host", "dep:acacia-editor", "dep:acacia-editor-host", "dep:acacia-editor-manifest", "dep:acacia-editor-protocol", "dep:tempfile", "acacia-runtime/project-tests"]
 import-worker-fixtures = ["acacia-editor?/import-worker-fixtures"]
@@ -363,7 +365,6 @@ acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true
 acacia-post = { path = "../acacia-post", optional = true }
 acacia-project = { path = "../acacia-project" }
 acacia-render = { path = "../acacia-render", optional = true }
-acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", optional = true }
 # `scripting` is the C# managed host the backend calls unconditionally
 # (`managed_play_is_loaded`, `setup_managed_play`, ...). It is named explicitly -
 # rather than relying on another workspace member unifying the default-on
@@ -371,7 +372,13 @@ acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", optional = true }
 # standalone. The standalone runtime's own default feature set is unchanged.
 # The native Rust-script host (`scripting-rs`) arrives only with `native-play`.
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = [
-    "hot-reload",
+    "audio-vorbis",
+    "audio-wav",
+    "audio-flac",
+    "audio-mp3",
+    "audio-opus",
+    "audio-qoa",
+    "audio-convolution",
     "input-maps",
     "platform-accessibility",
     "linux-x11",
@@ -412,14 +419,24 @@ uuid = { workspace = true }
 
 [build-dependencies]
 acacia-engine-packages = { path = "../acacia-engine-packages" }
-# Bakes the wgpu shader library embedded by the render-capable play backend's
-# offscreen render app (`build_render_app`). Mirrors the editor shell's bake so
-# the headless `render_frame` path has the `ShaderVariantCache` the material and
-# UI GPU pipelines require.
+# Bakes the shader library the play backend's offscreen player assembly embeds.
+# Mirrors the editor shell's bake so Play and the headless `render_frame` path
+# have the `ShaderVariantCache` the material and UI GPU pipelines require.
 acacia-shader-aot = { path = "../acacia-shader-aot", optional = true }
 
 [dev-dependencies]
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
+acacia-engine-identity = { path = "../acacia-engine-identity" }
 acacia-editor = { path = "../acacia-editor", default-features = false }
+# The Game View test runs the editor's own Game View over the real play
+# child, so it needs the host's renderers for what the parity fixture draws.
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = [
+    "editor-package-acacia-editor",
+    "editor-package-acacia-rendering2d",
+    "editor-package-acacia-rendering3d",
+    "editor-package-acacia-ui",
+    "editor-package-acacia-window",
+] }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-fbx = { path = "../acacia-fbx", features = ["mesh", "animation"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
@@ -429,7 +446,7 @@ acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 # The video presentation readback test drives the UI paint pipeline directly:
 # it builds the pipelines, uploads a frame's planes, and renders one surface.
-# `acacia-ui` re-exports none of that, and the test needs the baked wgpu shader
+# `acacia-ui` re-exports none of that, and the test needs the baked shader
 # library this crate's build script produces, which is why it lives here.
 acacia-ui-paint = { path = "../acacia-ui-paint" }
 tempfile = { workspace = true }
@@ -452,3 +469,7 @@ required-features = [
 [[test]]
 name = "render_frame"
 test = false
+
+[[test]]
+name = "native_live_fields"
+required-features = ["native-play"]

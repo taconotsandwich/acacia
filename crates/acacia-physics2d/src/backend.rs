@@ -27,8 +27,9 @@ use crate::resources::force_buffer::ForceEntry2D;
 /// handles. The facade forwards to a `Box<dyn PhysicsBackend2D>`; because the
 /// trait is `Send + Sync`, the boxed backend is too, satisfying `Resource`.
 pub trait PhysicsBackend2D: Send + Sync {
-    /// Create or update the body and (optional) collider for an entity from its
-    /// authored physics components.
+    /// Create or update the body for an entity from its authored physics
+    /// components. The entity's own collider follows `collider`: it is built
+    /// when missing and removed when `None`.
     #[allow(clippy::too_many_arguments)]
     fn sync_entity(
         &mut self,

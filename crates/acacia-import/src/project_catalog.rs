@@ -2,8 +2,9 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{ImportRole, ImportTarget};
 use acacia_import_protocol::{
-    ImportFailure, ImportFailureKind, ImportFailurePhase, NativeImporterArtifact,
-    NativeImporterHostRole, WorkerInitialization, WorkerInitializationError,
+    ImportFailure, ImportFailureKind, ImportFailurePhase, ManagedImporterRuntime,
+    NativeImporterArtifact, NativeImporterHostRole, WorkerInitialization,
+    WorkerInitializationError,
 };
 use acacia_project::{
     manifest::{ManifestError, ProjectManifest},
@@ -13,9 +14,7 @@ use acacia_project::{
 use crate::pipeline::failure::project_failure;
 use crate::project_service::ImportPreparationControl;
 use crate::registry::ImporterRegistry;
-#[cfg(feature = "import-worker-fixtures")]
-use crate::worker::validate_worker_executable;
-use crate::worker::{resolve_worker_executable, WorkerStartupError};
+use crate::worker::{resolve_worker_executable, validate_worker_executable, WorkerStartupError};
 
 pub use acacia_project::native_plugins::HostPluginRole;
 
@@ -59,25 +58,12 @@ pub(crate) fn project_importer_registry(
     role: HostPluginRole,
     target: &ImportTarget,
     control: &ImportPreparationControl,
+    managed_importers: Option<&ManagedImporterRuntime>,
 ) -> Result<ImporterRegistry, ImportFailure> {
     project_importer_registry_result(
         project_dir,
         target,
-        build_project_importer_registry(project_dir, role, target, control),
-    )
-}
-
-#[cfg(feature = "import-worker-fixtures")]
-pub(crate) fn project_importer_registry_with_worker(
-    project_dir: &Path,
-    role: HostPluginRole,
-    target: &ImportTarget,
-    executable: &Path,
-) -> Result<ImporterRegistry, ImportFailure> {
-    project_importer_registry_result(
-        project_dir,
-        target,
-        build_project_importer_registry_with_worker(project_dir, role, target, executable),
+        build_project_importer_registry(project_dir, role, target, control, managed_importers),
     )
 }
 
@@ -114,35 +100,20 @@ fn build_project_importer_registry(
     role: HostPluginRole,
     target: &ImportTarget,
     control: &ImportPreparationControl,
+    managed_importers: Option<&ManagedImporterRuntime>,
 ) -> Result<ImporterRegistry, ProjectImporterCatalogError> {
     let initialization = project_worker_initialization(project_dir, role, target, control)?;
-    let executable = resolve_worker_executable()
-        .map_err(|error| ProjectImporterCatalogError::ResolveWorker(error.to_string()))?;
+    let initialization = match managed_importers {
+        Some(runtime) => initialization.with_managed_importers(runtime.clone()),
+        None => initialization,
+    };
+    let executable = match &control.worker {
+        Some(worker) => validate_worker_executable(worker.clone()),
+        None => resolve_worker_executable(),
+    }
+    .map_err(|error| ProjectImporterCatalogError::ResolveWorker(error.to_string()))?;
     ImporterRegistry::start_worker(&executable, &initialization, control.clone())
         .map_err(Into::into)
-}
-
-#[cfg(feature = "import-worker-fixtures")]
-fn build_project_importer_registry_with_worker(
-    project_dir: &Path,
-    role: HostPluginRole,
-    target: &ImportTarget,
-    executable: &Path,
-) -> Result<ImporterRegistry, ProjectImporterCatalogError> {
-    let initialization = project_worker_initialization(
-        project_dir,
-        role,
-        target,
-        &ImportPreparationControl::default(),
-    )?;
-    let executable = validate_worker_executable(executable.to_path_buf())
-        .map_err(|error| ProjectImporterCatalogError::ResolveWorker(error.to_string()))?;
-    ImporterRegistry::start_worker(
-        &executable,
-        &initialization,
-        ImportPreparationControl::default(),
-    )
-    .map_err(Into::into)
 }
 
 fn project_worker_initialization(

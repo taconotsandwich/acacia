@@ -28,7 +28,11 @@ fn facts() -> UiPointerFacts {
 fn push_click(world: &mut World, canvas: Entity, source: UiElementId) {
     let pushed = world.resource_mut::<UiActionStream>().push(
         canvas,
-        crate::UiActionSource { node: 0, element: source },
+        crate::UiActionSource {
+            node: 0,
+            element: source,
+            ..Default::default()
+        },
         WINDOW,
         UiActionKind::Click,
         UiActionModifiers::EMPTY,
@@ -40,10 +44,16 @@ fn push_click(world: &mut World, canvas: Entity, source: UiElementId) {
 /// Report one text action carrying `text`.
 fn push_text(world: &mut World, canvas: Entity, source: UiElementId, text: &str) {
     let stream = world.resource_mut::<UiActionStream>();
-    let text = stream.push_text(text).expect("the frame arena holds the text");
+    let text = stream
+        .push_text(text)
+        .expect("the frame arena holds the text");
     let pushed = stream.push(
         canvas,
-        crate::UiActionSource { node: 0, element: source },
+        crate::UiActionSource {
+            node: 0,
+            element: source,
+            ..Default::default()
+        },
         WINDOW,
         UiActionKind::TextChanged,
         UiActionModifiers::EMPTY,
@@ -58,6 +68,41 @@ fn published(world: &World) -> Vec<UiActionEvent> {
         .read_events::<UiActionEvent>()
         .map(|events| events.to_vec())
         .unwrap_or_default()
+}
+
+#[test]
+fn row_context_survives_retirement_of_the_producing_frame() {
+    let (mut world, canvas) = world(CONTROLS);
+    let source = element(&world, canvas, "go");
+    world.swap_events();
+    ui_action_stream_begin_frame_system(&mut world);
+    let stream = world.resource_mut::<UiActionStream>();
+    let text = stream.push_text("new value").unwrap();
+    assert!(stream.push(
+        canvas,
+        crate::UiActionSource {
+            node: 0,
+            element: source,
+            authored_id: "field-value".to_owned(),
+            collection: Some((
+                source,
+                crate::UiSelectionKey::Text("row-before-recycle".to_owned())
+            )),
+        },
+        WINDOW,
+        UiActionKind::TextChanged,
+        UiActionModifiers::EMPTY,
+        UiActionPayload::new(UiActionPayloadData::Text(text))
+    ));
+    ui_script_action_publish_system(&mut world);
+    let events = published(&world);
+    for _ in 0..UI_RETAINED_ACTION_FRAMES + 1 {
+        early(&mut world);
+    }
+    assert_eq!(events[0].authored_id(), "field-value");
+    assert_eq!(events[0].item_text_key(), Some("row-before-recycle"));
+    assert_eq!(events[0].action.collection_view.get(), Some(source));
+    assert_eq!(events[0].text(), Some("new value"));
 }
 
 /// Run the early half of a frame, so a test can read what a script's `Update`
@@ -268,7 +313,11 @@ fn the_publish_pass_is_quiet_in_a_world_that_never_registered_the_event() {
     world.resource_mut::<UiActionStream>().begin_frame();
     let pushed = world.resource_mut::<UiActionStream>().push(
         Entity::new(1, 1),
-        crate::UiActionSource { node: 0, element: UiElementId::NONE },
+        crate::UiActionSource {
+            node: 0,
+            element: UiElementId::NONE,
+            ..Default::default()
+        },
         WINDOW,
         UiActionKind::Click,
         UiActionModifiers::EMPTY,

@@ -10,6 +10,8 @@ pub mod env;
 pub mod keyframes;
 pub mod media;
 pub mod parser;
+mod style_rules;
+pub use style_rules::StyleRules;
 pub mod property;
 pub mod pseudo;
 pub mod selector;
@@ -25,7 +27,8 @@ pub use authoring::{
     STYLE_AUTHORING_SCHEMA_VERSION,
 };
 pub use cascade::{
-    any_rule_targets, condition_flip_readers, container_flip_readers, StyleContext, StyleResolver,
+    any_rule_targets, condition_flip_readers, container_flip_readers, state_flip_reach,
+    structural_matches, StructuralMatches, StyleContext, StyleResolver,
 };
 pub use computed::ComputedStyle;
 pub use custom::{CustomDependencies, CustomProperties};
@@ -46,7 +49,7 @@ pub use property::registry::{
     UiInterpolation, UiPropertyDescriptor, UiPropertyParseError,
 };
 pub use property::{
-    AlignContent, AlignItems, BackgroundBox, BackgroundImage, BackgroundPosition,
+    AlignContent, AlignItems, Appearance, BackgroundBox, BackgroundImage, BackgroundPosition,
     BackgroundPositionAxis, BackgroundRepeat, BackgroundRepeatStyle, BackgroundSize,
     BackgroundSizeValue, BorderImage, BorderImageSliceValue, BorderImageWidthValue, BoxShadow,
     BoxSizing, ClipPath, Color, ColorOrCurrent, ContainerType, Corners, CssProperty, CubicBezier,
@@ -54,16 +57,18 @@ pub use property::{
     FontStyle, GeneratedContent, Gradient, GradientGeometry, GradientStop, GridAutoFlow, GridLine,
     ImageRendering, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto,
     LineHeight, LinearDirection, MaskMode, ObjectFit, OutlineStyle, Overflow, OverflowAxes,
-    OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position,
-    RadialGradientShape, ScrollbarVisibility, ShapeRadius, Sides, StepPosition, Steps, TextAlign,
-    TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing,
-    TextTransform, TimingFunction, TouchAction, TouchActionPermissions, TrackBreadth,
-    TrackComponent, TrackRepeat, TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents,
+    Position, RadialGradientShape, ScrollbarButtonShape, ScrollbarColor, ScrollbarLength,
+    ScrollbarMotion, ScrollbarStyle, ScrollbarTrackPress, ScrollbarTransition, ScrollbarVisibility,
+    ShapeRadius, Sides, StepPosition, Steps, TextAlign, TextDecorationLine, TextDecorationStyle,
+    TextDecorationThickness, TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction,
+    TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, UserSelect,
+    Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use selector::{
     match_selector_text, parse_selector_list, CanonicalSelector, DomAccess, PseudoElement,
-    SelectorMatch, SelectorMatchError,
+    SelectorMatch, SelectorMatchError, StateReach,
 };
 pub use specified::{
     presentation_declaration, presentation_declarations, ComputedValue, Declaration,

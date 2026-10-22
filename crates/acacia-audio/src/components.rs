@@ -63,16 +63,18 @@ impl AudioSourceSettings {
     }
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, acacia_ecs::Component)]
 #[cfg_attr(
     feature = "dimension-3d",
     derive(acacia_node::NodeComponent),
     node_component(
         key = "acacia.audio.AudioSource3D",
+        icon = acacia_node::EditorIcons::MUSICAL_NOTE,
         category = Audio,
         dimension = Requires3D
     )
 )]
+#[component(enableable)]
 pub struct AudioSource3D {
     #[cfg_attr(
         feature = "dimension-3d",
@@ -95,16 +97,18 @@ impl std::ops::DerefMut for AudioSource3D {
     }
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, acacia_ecs::Component)]
 #[cfg_attr(
     feature = "dimension-2d",
     derive(acacia_node::NodeComponent),
     node_component(
         key = "acacia.audio.AudioSource2D",
+        icon = acacia_node::EditorIcons::MUSICAL_NOTE,
         category = Audio,
         dimension = Requires2D
     )
 )]
+#[component(enableable)]
 pub struct AudioSource2D {
     #[cfg_attr(
         feature = "dimension-2d",
@@ -157,16 +161,18 @@ impl AudioSourceComponent for AudioSource2D {
 /// `acacia-node` is only in the graph on the dimension features, so the derive
 /// that generates this component's registration is spelled on the same
 /// condition as the module that registers it.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, acacia_ecs::Component)]
 #[cfg_attr(
     any(feature = "dimension-2d", feature = "dimension-3d"),
     derive(acacia_node::NodeComponent),
     node_component(
         key = "acacia.audio.AudioListener3D",
+        icon = acacia_node::EditorIcons::SPEAKER_WAVE,
         category = Audio,
         dimension = Requires3D
     )
 )]
+#[component(enableable)]
 pub struct AudioListener3D {
     #[cfg_attr(
         any(feature = "dimension-2d", feature = "dimension-3d"),
@@ -185,16 +191,18 @@ impl Default for AudioListener3D {
 }
 
 /// The volume every voice a 2D listener hears is scaled by.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, acacia_ecs::Component)]
 #[cfg_attr(
     any(feature = "dimension-2d", feature = "dimension-3d"),
     derive(acacia_node::NodeComponent),
     node_component(
         key = "acacia.audio.AudioListener2D",
+        icon = acacia_node::EditorIcons::SPEAKER_WAVE,
         category = Audio,
         dimension = Requires2D
     )
 )]
+#[component(enableable)]
 pub struct AudioListener2D {
     #[cfg_attr(
         any(feature = "dimension-2d", feature = "dimension-3d"),
@@ -212,38 +220,6 @@ impl Default for AudioListener2D {
     }
 }
 
-impl acacia_ecs::Component for AudioSource3D {
-    fn name() -> &'static str {
-        "AudioSource3D"
-    }
-}
-
-impl acacia_ecs::Component for AudioSource2D {
-    fn name() -> &'static str {
-        "AudioSource2D"
-    }
-}
-
-impl acacia_ecs::Component for AudioListener3D {
-    fn name() -> &'static str {
-        "AudioListener3D"
-    }
-}
-
-impl acacia_ecs::Component for AudioListener2D {
-    fn name() -> &'static str {
-        "AudioListener2D"
-    }
-}
-
 #[cfg(test)]
 #[path = "tests/components/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for AudioListener2D {}
-
-impl acacia_ecs::EnableableComponent for AudioListener3D {}
-
-impl acacia_ecs::EnableableComponent for AudioSource2D {}
-
-impl acacia_ecs::EnableableComponent for AudioSource3D {}

@@ -11,8 +11,9 @@ use std::path::Path;
 
 use acacia_editor_play::backend_contract::{minimal_node, minimal_world};
 use acacia_editor_play::{
-    NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog, PlayModeBackend,
-    PlayStepResult, PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
+    PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff,
+    PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
 };
 use acacia_node::{NodeData, NodeFile};
 
@@ -22,6 +23,9 @@ pub struct RecordingBackend {
     pub calls: Vec<String>,
     pub active: bool,
     pub scripts_loaded: bool,
+    /// Refuse every input after recording it, as a session without scripts does.
+    pub refuse_input: bool,
+    pub frame_rate: Option<u32>,
 }
 
 impl RecordingBackend {
@@ -31,8 +35,16 @@ impl RecordingBackend {
 }
 
 impl PlayModeBackend for RecordingBackend {
-    fn set_viewport_size(&mut self, width: u32, height: u32) -> Result<(), PlayError> {
-        self.record(format!("set_viewport_size({width}, {height})"));
+    fn set_viewport(&mut self, viewport: PlayViewport) -> Result<(), PlayError> {
+        let PlayViewport {
+            width,
+            height,
+            scale_factor,
+            focused,
+        } = viewport;
+        self.record(format!(
+            "set_viewport({width}, {height}, scale {scale_factor}, focused {focused})"
+        ));
         Ok(())
     }
 
@@ -77,6 +89,19 @@ impl PlayModeBackend for RecordingBackend {
         }])
     }
 
+    fn snapshot_since(&mut self, query: PlayWorldQuery) -> Result<PlayWorldDiff, PlayError> {
+        Ok(PlayWorldDiff {
+            revision: query.since + 1,
+            nodes: vec![minimal_node()],
+            removed: query.view.inspect.into_iter().collect(),
+            ..PlayWorldDiff::default()
+        })
+    }
+
+    fn camera_status(&self) -> Option<String> {
+        Some(format!("Camera3D | priority {}", self.calls.len()))
+    }
+
     fn input_state(&self) -> Result<PlayInputState, PlayError> {
         Ok(PlayInputState {
             keyboard_text: "typed".to_owned(),
@@ -90,18 +115,24 @@ impl PlayModeBackend for RecordingBackend {
         Ok(())
     }
 
-    fn send_input(&mut self, keys: &[String]) -> Result<(), PlayError> {
-        self.record(format!("send_input({})", keys.join("+")));
-        Ok(())
-    }
-
-    fn send_text(&mut self, text: &str) -> Result<(), PlayError> {
-        self.record(format!("send_text({text})"));
-        Ok(())
-    }
-
-    fn send_pointer(&mut self, x: f32, y: f32, buttons: &[String]) -> Result<(), PlayError> {
-        self.record(format!("send_pointer({x}, {y}, {})", buttons.join("+")));
+    fn send_input(&mut self, input: PlayInput) -> Result<(), PlayError> {
+        self.record(match input {
+            PlayInput::Keys(keys) => format!("send_input({})", keys.join("+")),
+            PlayInput::Text(text) => format!("send_text({text})"),
+            PlayInput::Pointer { x, y, buttons } => {
+                format!("send_pointer({x}, {y}, {})", buttons.join("+"))
+            }
+            PlayInput::Scroll { x, y } => format!("send_scroll({x}, {y})"),
+            PlayInput::Gamepad {
+                pad,
+                control,
+                value,
+            } => format!("send_gamepad({pad}, {control}, {value:?})"),
+            PlayInput::FreeCursor => "free_cursor()".to_owned(),
+        });
+        if self.refuse_input {
+            return Err(PlayError::backend("this session takes no input"));
+        }
         Ok(())
     }
 
@@ -148,9 +179,19 @@ impl PlayModeBackend for RecordingBackend {
         })
     }
 
-    fn apply_node(&mut self, node: &NodeData) -> Result<(), PlayError> {
-        self.record(format!("apply_node({})", node.name));
+    fn apply_node(&mut self, node: &NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {
+        self.record(format!("apply_node({}, {edit:?})", node.name));
         Ok(())
+    }
+
+    fn delete_nodes(&mut self, ids: &[uuid::Uuid]) -> Result<(), PlayError> {
+        self.record(format!("delete_nodes({ids:?})"));
+        Ok(())
+    }
+
+    fn duplicate_nodes(&mut self, ids: &[uuid::Uuid]) -> Result<Vec<uuid::Uuid>, PlayError> {
+        self.record(format!("duplicate_nodes({ids:?})"));
+        Ok(ids.to_vec())
     }
 
     fn reload_scripts(&mut self, project_root: &Path) -> Result<ScriptReloadResult, PlayError> {
@@ -159,6 +200,26 @@ impl PlayModeBackend for RecordingBackend {
             mode: ScriptReloadMode::Patch,
             message: format!("patched from {}", project_root.display()),
         })
+    }
+
+    fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
+        let PresentTarget {
+            ring_path,
+            descriptor,
+            scale,
+        } = present;
+        self.record(format!(
+            "set_present({}, generation {}, {}x{}, scale {scale})",
+            ring_path.display(),
+            descriptor.generation(),
+            descriptor.width(),
+            descriptor.height()
+        ));
+        Ok(())
+    }
+
+    fn target_frame_rate(&self) -> Option<u32> {
+        self.frame_rate
     }
 
     fn is_active(&self) -> bool {
@@ -176,7 +237,7 @@ impl PlayModeBackend for RecordingBackend {
 pub struct DefaultOnlyBackend;
 
 impl PlayModeBackend for DefaultOnlyBackend {
-    fn set_viewport_size(&mut self, _width: u32, _height: u32) -> Result<(), PlayError> {
+    fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
         Ok(())
     }
 

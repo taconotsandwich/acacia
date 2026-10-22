@@ -20,6 +20,7 @@ namespace Acacia.Engine.Cameras3D;
 /// <see cref="All"/>.
 /// </para>
 /// </summary>
+[Icon(EditorIcons.Camera)]
 public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisable, IOnDestroy
 {
     private static readonly List<VirtualCamera3D> s_all = new();

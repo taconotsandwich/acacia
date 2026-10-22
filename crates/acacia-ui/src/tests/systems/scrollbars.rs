@@ -73,7 +73,7 @@ fn a_thumb_sits_where_the_content_it_stands_for_sits() {
     let (mut world, _) = bar_canvas("", HALF_ON_SCREEN);
 
     // A fifth of the 50 pixels of travel.
-    wheel_at(&mut world, [20.0, 20.0], [0.0, 0.5]);
+    wheel_at(&mut world, [20.0, 20.0], [0.0, -10.0]);
     ui_paint_system(&mut world);
 
     let (_, thumbs) = painted_bars(&world);
@@ -81,6 +81,19 @@ fn a_thumb_sits_where_the_content_it_stands_for_sits() {
         thumbs,
         vec![[88.0, 5.0, 12.0, 25.0]],
         "a fifth of the way down the content is a fifth of the way down the track"
+    );
+}
+
+#[test]
+fn a_wheel_over_a_bar_scrolls_the_box_the_bar_belongs_to() {
+    let (mut world, entity) = bar_canvas("", HALF_ON_SCREEN);
+
+    // The track runs down x 88..100, drawn over the box's own content.
+    wheel_at(&mut world, [94.0, 12.0], [0.0, -10.0]);
+    assert_eq!(
+        offset_of(&world, entity, "#viewport"),
+        [0.0, 10.0],
+        "a bar stands for its box, so a wheel over the bar scrolls that box"
     );
 }
 
@@ -95,6 +108,8 @@ fn visibility_says_whether_a_bar_is_drawn_at_all() {
         ("scrollbar-visibility: always;", fits, 4),
         ("scrollbar-visibility: always;", HALF_ON_SCREEN, 4),
         ("scrollbar-visibility: hidden;", HALF_ON_SCREEN, 0),
+        // A box `visibility` hides draws nothing, its bars included.
+        ("visibility: hidden;", HALF_ON_SCREEN, 0),
     ] {
         let (world, _) = bar_canvas(css, content);
         let (tracks, thumbs) = painted_bars(&world);
@@ -141,11 +156,26 @@ fn dragging_a_thumb_puts_the_box_where_the_thumb_now_points() {
     );
 
     // The hold ends with the button, so the pointer moving on moves nothing.
+    pointer_at(&mut world, [94.0, 17.0], &[]);
     pointer_at(&mut world, [94.0, 40.0], &[]);
     assert_eq!(
         offset_of(&world, entity, "#viewport"),
         [0.0, 10.0],
         "a pointer that let go is holding nothing"
+    );
+}
+
+#[test]
+fn a_thumb_let_go_mid_travel_puts_the_box_where_the_release_happened() {
+    let (mut world, entity) = bar_canvas("", HALF_ON_SCREEN);
+
+    pointer_at(&mut world, [94.0, 12.0], &["LeftButton"]);
+    // The travel and the release arrive in one frame.
+    pointer_at(&mut world, [94.0, 17.0], &[]);
+    assert_eq!(
+        offset_of(&world, entity, "#viewport"),
+        [0.0, 10.0],
+        "the thumb follows the pointer to where it let go"
     );
 }
 
@@ -188,6 +218,121 @@ fn a_collapsed_scrollbar_cannot_capture_a_pointer() {
 }
 
 #[test]
+fn a_hidden_scrollbar_cannot_capture_a_pointer() {
+    let (mut world, entity) = bar_canvas("visibility: hidden;", HALF_ON_SCREEN);
+    pointer_at(&mut world, [94.0, 12.0], &["LeftButton"]);
+    pointer_at(&mut world, [94.0, 40.0], &["LeftButton"]);
+    assert!(canvas(&world, entity).scrollbar_grab.is_none());
+    assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 0.0]);
+}
+
+#[test]
+fn a_bar_behind_a_modal_popup_is_out_of_reach_like_everything_behind_it() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+#viewport { position: absolute; left: 0; top: 0; width: 100px; height: 50px; overflow: scroll; }
+#content { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }
+#anchor { position: absolute; left: 120px; top: 0; width: 60px; height: 20px; }
+#dialog { position: absolute; left: 120px; top: 100px; width: 60px; height: 30px; }
+</style></head><body><div id="viewport"><div id="content"></div></div><div id="anchor"></div><div id="dialog"></div></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let dialog = node_index(&world, entity, "#dialog");
+    let anchor = node_index(&world, entity, "#anchor");
+    world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .expect("the canvas is mounted")
+        .open_popup(
+            dialog,
+            UiPopupAnchor::Element(anchor),
+            BELOW,
+            crate::popup::UiPopupBehavior::modal(),
+        );
+    settle_documents(&mut world);
+    ui_popup_placement_system(&mut world);
+
+    // The thumb, taken hold of and dragged.
+    pointer_at(&mut world, [94.0, 12.0], &["LeftButton"]);
+    pointer_at(&mut world, [94.0, 17.0], &["LeftButton"]);
+    assert!(
+        canvas(&world, entity).scrollbar_grab.is_none(),
+        "a modal popup keeps the pointer off every bar behind it"
+    );
+    pointer_at(&mut world, [94.0, 17.0], &[]);
+
+    // The track, pressed.
+    pointer_at(&mut world, [94.0, 40.0], &["LeftButton"]);
+    pointer_at(&mut world, [94.0, 40.0], &[]);
+
+    // The wheel, turned over the bar.
+    wheel_at(&mut world, [94.0, 12.0], [0.0, -10.0]);
+    assert_eq!(
+        offset_of(&world, entity, "#viewport"),
+        [0.0, 0.0],
+        "a bar behind a modal popup is pressed, dragged and wheeled by nothing"
+    );
+}
+
+#[test]
+fn a_menu_open_over_a_bar_takes_the_pointer_from_it() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+#viewport { position: absolute; left: 0; top: 0; width: 100px; height: 50px; overflow: scroll; }
+#content { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }
+#anchor { position: absolute; left: 60px; top: 0; width: 20px; height: 10px; }
+#menu { position: absolute; left: 0; top: 0; width: 60px; height: 30px; }
+#item { width: 60px; height: 30px; }
+</style></head><body><div id="viewport"><div id="content"></div></div><div id="anchor"></div><div id="menu"><div id="item"></div></div></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let menu = node_index(&world, entity, "#menu");
+    let item = node_index(&world, entity, "#item");
+    let anchor = node_index(&world, entity, "#anchor");
+    world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .expect("the canvas is mounted")
+        .open_popup(
+            menu,
+            UiPopupAnchor::Element(anchor),
+            BELOW,
+            crate::popup::UiPopupBehavior::menu(),
+        );
+    settle_documents(&mut world);
+    ui_popup_placement_system(&mut world);
+
+    // The menu covers x 60..120 and y 10..40, over the thumb at x 88..100.
+    pointer_at(&mut world, [94.0, 20.0], &[]);
+    pointer_at(&mut world, [94.0, 20.0], &["LeftButton"]);
+    {
+        let state = canvas(&world, entity);
+        assert!(
+            state.scrollbar_grab.is_none(),
+            "a bar under an open menu is out of reach where the menu covers it"
+        );
+        assert_eq!(
+            state.hovered_node,
+            Some(item),
+            "the pointer is over the menu drawn on top of the bar"
+        );
+        assert!(
+            state.popups.is_open(menu),
+            "a press on the menu is no press away from it"
+        );
+    }
+    pointer_at(&mut world, [94.0, 20.0], &[]);
+    wheel_at(&mut world, [94.0, 20.0], [0.0, -10.0]);
+    assert_eq!(
+        offset_of(&world, entity, "#viewport"),
+        [0.0, 0.0],
+        "a wheel over the menu does not reach the bar beneath it"
+    );
+
+    // Beside the menu the bar is still there to be wheeled.
+    wheel_at(&mut world, [94.0, 45.0], [0.0, -10.0]);
+    assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 10.0]);
+}
+
+#[test]
 fn pressing_the_track_pages_toward_the_press() {
     let (mut world, entity) = bar_canvas("", HALF_ON_SCREEN);
     let viewport = node_index(&world, entity, "#viewport");
@@ -215,7 +360,7 @@ fn pressing_the_track_pages_toward_the_press() {
 
 #[test]
 fn a_pointer_on_a_bar_reaches_nothing_the_bar_is_drawn_over() {
-    let under = r#"<button id="under" style="top: 0; width: 100px; height: 100px;"></button>"#;
+    let under = r#"<div id="under" tab-index="0" style="top: 0; width: 100px; height: 100px;"></div>"#;
     let (mut world, entity) = bar_canvas("", under);
     let under = node_index(&world, entity, "#under");
 
@@ -236,7 +381,7 @@ fn a_pointer_on_a_bar_reaches_nothing_the_bar_is_drawn_over() {
         "a bar is no element, so nothing was pressed"
     );
 
-    // The same button, pressed beside the bar rather than under it. The
+    // The same element, pressed beside the bar rather than under it. The
     // pointer lets go first, because a press is the button going down.
     pointer_at(&mut world, [40.0, 40.0], &[]);
     pointer_at(&mut world, [40.0, 40.0], &["LeftButton"]);
@@ -249,13 +394,13 @@ fn a_pointer_on_a_bar_reaches_nothing_the_bar_is_drawn_over() {
 
 #[test]
 fn a_page_key_scrolls_the_box_the_focus_sits_in() {
-    let button = r#"<button id="under" style="top: 0; width: 60px; height: 100px;"></button>"#;
-    let (mut world, entity) = bar_canvas("", button);
+    let focusable = r#"<div id="under" tab-index="0" style="top: 0; width: 60px; height: 100px;"></div>"#;
+    let (mut world, entity) = bar_canvas("", focusable);
 
     pointer_at(&mut world, [30.0, 20.0], &["LeftButton"]);
     assert!(
         canvas(&world, entity).focused_node.is_some(),
-        "the press should have focused the button inside the box"
+        "the press should have focused the element inside the box"
     );
 
     key_frame(&mut world, [30.0, 20.0], &["PageDown"]);
@@ -302,8 +447,8 @@ fn a_thumb_is_let_go_of_where_the_pointer_let_go_of_it() {
 
 #[test]
 fn arrows_are_left_to_what_moves_the_focus() {
-    let button = r#"<button id="under" style="top: 0; width: 60px; height: 100px;"></button>"#;
-    let (mut world, entity) = bar_canvas("", button);
+    let focusable = r#"<div id="under" tab-index="0" style="top: 0; width: 60px; height: 100px;"></div>"#;
+    let (mut world, entity) = bar_canvas("", focusable);
 
     pointer_at(&mut world, [30.0, 20.0], &["LeftButton"]);
     key_frame(&mut world, [30.0, 20.0], &["ArrowDown"]);

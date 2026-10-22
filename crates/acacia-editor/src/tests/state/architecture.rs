@@ -6,16 +6,16 @@ fn state_models_are_split_from_state_facade() {
     let tool_src = include_str!("../../state/tool.rs");
 
     assert!(
-        state_src.contains("pub use tool::EditorTool;"),
+        state_src.contains("pub use tool::{BuiltinTool, ToolEntry, ToolIcon, ToolId, ToolSet};"),
         "state facade must re-export the focused tool model"
     );
     assert!(
-        !state_src.contains("pub enum EditorTool"),
-        "state facade must not own editor tool variants"
+        !state_src.contains("pub struct ToolSet"),
+        "state facade must not own the tool set"
     );
     assert!(
-        tool_src.contains("pub enum EditorTool"),
-        "tool module must own editor tool variants"
+        tool_src.contains("pub struct ToolSet"),
+        "tool module must own the tool set"
     );
 
     assert!(
@@ -342,12 +342,12 @@ fn component_inspector_rows_are_split_from_inspector_state() {
     let component_inspector_src = include_str!("../../state/component_inspector_state.rs");
 
     assert!(
-        !inspector_state_src.contains("fn component_inspector_fields"),
-        "inspector state must not own component row construction"
+        !inspector_state_src.contains("fn component_inspector_sections"),
+        "inspector state must not own component section construction"
     );
     assert!(
-        component_inspector_src.contains("fn component_inspector_fields"),
-        "component inspector module must own component row construction"
+        component_inspector_src.contains("fn component_inspector_sections"),
+        "component inspector module must own component section construction"
     );
     assert!(
         component_inspector_src.contains("raw_component_rows"),
@@ -426,7 +426,7 @@ fn settings_inspector_rows_are_split_from_inspector_state() {
         "settings inspector module must own project-settings row construction"
     );
     assert!(
-        settings_inspector_src.contains("read_settings_table"),
+        settings_inspector_src.contains("read_settings_file"),
         "settings inspector module must own settings file value reads"
     );
 }

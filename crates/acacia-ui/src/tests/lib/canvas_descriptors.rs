@@ -454,6 +454,7 @@ fn geometry_cache_replay_produces_identical_geometry() {
 
     // Insert some geometry for node 0
     let geo = NodeGeometry {
+        path_vertices: Vec::new(),
         shadows: vec![],
         rects: vec![
             UiRectInstance {
@@ -478,6 +479,7 @@ fn geometry_cache_replay_produces_identical_geometry() {
         text: vec![],
         over_text_rects: vec![],
         outline_rects: vec![],
+        ..Default::default()
     };
     cache.insert(0, geo.clone());
 

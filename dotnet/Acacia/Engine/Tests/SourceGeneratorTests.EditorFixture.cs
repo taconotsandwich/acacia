@@ -1,0 +1,357 @@
+namespace Acacia.Engine.Tests;
+
+public partial class SourceGeneratorTests
+{
+    // The slice of Acacia.Editor the generated table is written against. Its
+    // table records every call, so a test can run the generated Declare and
+    // read back exactly what the assembly declared.
+    private const string FakeEditorSource = """
+        #nullable enable
+        using System;
+        using System.Collections.Generic;
+        using System.Linq;
+        using System.Reflection;
+
+        namespace Acacia.Editor
+        {
+            [AttributeUsage(AttributeTargets.Class, Inherited = false)]
+            public sealed class EditorWindowAttribute : Attribute
+            {
+                public EditorWindowAttribute(string id) { Id = id; }
+                public string Id { get; }
+                public string Title { get; set; } = "";
+                public string Category { get; set; } = "General";
+                public Windows.DockArea Dock { get; set; } = Windows.DockArea.Right;
+                public Windows.EditorWindowInstances Instances { get; set; }
+            }
+
+            [AttributeUsage(AttributeTargets.Method)] public sealed class OnCodeDeinitializingAttribute : Attribute { }
+            [AttributeUsage(AttributeTargets.Method)] public sealed class OnCodeUnloadingAttribute : Attribute { }
+            [AttributeUsage(AttributeTargets.Method)] public sealed class OnCodeLoadedAttribute : Attribute { }
+            [AttributeUsage(AttributeTargets.Method)] public sealed class OnCodeInitializingAttribute : Attribute { }
+            [AttributeUsage(AttributeTargets.Method)] public sealed class OnExitingEditModeAttribute : Attribute { }
+            [AttributeUsage(AttributeTargets.Method)] public sealed class OnExitingPlayModeAttribute : Attribute { }
+            [AttributeUsage(AttributeTargets.Method)] public sealed class OnEnteringEditModeAttribute : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Method)]
+            public sealed class MenuItemAttribute : Attribute
+            {
+                public MenuItemAttribute(string path) { Path = path; }
+                public string Path { get; }
+                public int Order { get; set; }
+                public bool Validate { get; set; }
+                public string? Shortcut { get; set; }
+            }
+
+            [AttributeUsage(AttributeTargets.Method)]
+            public sealed class ShortcutAttribute : Attribute
+            {
+                public ShortcutAttribute(string id, string shortcut) { Id = id; Shortcut = shortcut; }
+                public string Id { get; }
+                public string Shortcut { get; }
+                public Type? Context { get; set; }
+            }
+
+            public enum EditorHook
+            {
+                CodeDeinitializing, CodeUnloading, CodeLoaded, CodeInitializing,
+                ExitingEditMode, ExitingPlayMode, EnteringEditMode,
+            }
+
+            [AttributeUsage(AttributeTargets.Assembly)]
+            public sealed class EditorDeclarationTableAttribute : Attribute
+            {
+                public EditorDeclarationTableAttribute(Type source) { Source = source; }
+                public Type Source { get; }
+            }
+
+            public abstract class EditorDeclarationSource
+            {
+                public abstract void Declare(EditorDeclarationTable table);
+            }
+
+            public sealed class EditorWindowField
+            {
+                public EditorWindowField(string declaringType, string name, string schema)
+                {
+                    DeclaringType = declaringType;
+                    Name = name;
+                }
+
+                public string DeclaringType { get; }
+                public string Name { get; }
+            }
+
+            public sealed class EditorWindowCodec
+            {
+                public EditorWindowCodec(Func<Windows.EditorWindow, byte[]> capture, Action<Windows.EditorWindow, byte[]> restore) { }
+            }
+
+            public sealed class EditorDeclarationTable
+            {
+                public readonly List<string> Entries = new List<string>();
+                public readonly List<Action> Runs = new List<Action>();
+                public readonly List<Func<bool>> Validators = new List<Func<bool>>();
+
+                public void WindowUpdates(string typeName) => Entries.Add($"updates {typeName}");
+
+                public void Hook(EditorHook hook, string typeName, string methodName, int order, Action run)
+                {
+                    Entries.Add($"hook {hook} {typeName} {methodName} {order}");
+                    Runs.Add(run);
+                }
+
+                public void Command(string id, string displayName, string category, string description, Action run)
+                {
+                    Entries.Add($"command {id}|{displayName}|{category}|{description}");
+                    Runs.Add(run);
+                }
+
+                public void MenuItem(string path, string commandId, int order) =>
+                    Entries.Add($"menu {path}|{commandId}|{order}");
+
+                public void MenuValidator(string commandId, Func<bool> validate)
+                {
+                    Entries.Add($"validator {commandId}");
+                    Validators.Add(validate);
+                }
+
+                public void Shortcut(string commandId, string shortcut, Type? context) =>
+                    Entries.Add($"shortcut {commandId}|{shortcut}|{context?.FullName}");
+
+                public void AssetAction(string commandId, string menuPath, string displayName, int order) =>
+                    Entries.Add($"asset {commandId}|{menuPath}|{displayName}|{order}");
+
+                public void NodeCreation(string commandId, string menuPath, string displayName, int order) =>
+                    Entries.Add($"create {commandId}|{menuPath}|{displayName}|{order}");
+
+                public void Window(Type windowType, Func<Acacia.Editor.Windows.EditorWindow>? create, EditorWindowField[] fields, EditorWindowCodec codec, Windows.EditorWindowDescriptor? descriptor = null)
+                {
+                    Entries.Add($"window {windowType.FullName} {(create is null ? "fixed" : "creatable")} [{string.Join(",", Array.ConvertAll(fields, field => field.DeclaringType.Split('.').Last() + "." + field.Name))}]");
+                    if (descriptor is not null)
+                        Entries.Add($"declared {descriptor.Id}|{descriptor.Title}|{descriptor.Category}|{descriptor.DefaultDockArea}|{descriptor.Instances}");
+                }
+
+                public void Overlay<TOverlay>(string id, string title, bool defaultDisplay, Func<TOverlay> create)
+                    where TOverlay : Acacia.Editor.Viewports.EditorOverlay =>
+                    Entries.Add($"overlay {id}|{title}|{defaultDisplay}|{create().GetType().FullName}");
+
+                public void SettingsPage<TPage>(string path, Acacia.Editor.Settings.SettingsScope scope, string[] keywords, Func<TPage> create)
+                    where TPage : Acacia.Editor.Settings.SettingsPage =>
+                    Entries.Add($"settings {path}|{scope}|{string.Join(",", keywords)}|{create().GetType().FullName}");
+
+                public void Tool(Acacia.Editor.Authoring.EditorToolDescriptor tool, Func<Acacia.Editor.Authoring.EditorTool> create) =>
+                    Entries.Add($"tool {tool.Id}|{tool.DisplayName}|{tool.Dimensions}|{tool.Icon}|{tool.Order}|{tool.ComponentTarget ?? "none"} {create().GetType().FullName}");
+
+                public void Importer(Acacia.Editor.Assets.AssetImporterDescriptor descriptor, Func<Acacia.Editor.Assets.AssetImporter> create) =>
+                    Entries.Add($"importer {descriptor.Id} {descriptor.AlgorithmVersion} {descriptor.Package} {string.Join(",", descriptor.Extensions)} {descriptor.Stage} {create().GetType().FullName}");
+
+                public void ComponentEditor(
+                    string componentType,
+                    string editorType,
+                    Func<Acacia.Editor.Inspection.ComponentEditor> create) =>
+                    Entries.Add($"componentEditor {componentType} {editorType} {create().GetType().FullName}");
+
+                public void FieldDrawer(
+                    string attribute,
+                    string drawerType,
+                    Func<Acacia.Editor.Inspection.FieldDrawer> create) =>
+                    Entries.Add($"fieldDrawer {attribute} {drawerType} {create().GetType().FullName}");
+
+                public void BuildProcessor(Type processorType, int order, Func<Acacia.Editor.Build.BuildProcessor> create)
+                {
+                    Entries.Add($"buildProcessor {processorType.FullName} {order}");
+                    Runs.Add(() => create());
+                }
+
+                public void AssetPostprocessor(Type postprocessorType, int order, Func<Acacia.Editor.Assets.AssetPostprocessor> create)
+                {
+                    Entries.Add($"assetPostprocessor {postprocessorType.FullName} {order}");
+                    Runs.Add(() => create());
+                }
+
+                public static Action StaticAction(Type type, string methodName) =>
+                    (Action)Delegate.CreateDelegate(
+                        typeof(Action),
+                        type.GetMethod(methodName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!);
+
+                public void Gizmo<T>(string component, string typeName, string methodName, Acacia.Editor.Viewports.GizmoType type, Action<Acacia.Editor.Viewports.GizmoTarget<T>, Acacia.Editor.Viewports.GizmoType> draw)
+                    where T : class
+                {
+                    Entries.Add($"gizmo {component} {typeName} {methodName} {(int)type}");
+                    Runs.Add(() => draw(new Acacia.Editor.Viewports.GizmoTarget<T>(), type));
+                }
+
+                public static Action<Acacia.Editor.Viewports.GizmoTarget<T>, Acacia.Editor.Viewports.GizmoType> StaticGizmo<T>(Type type, string methodName)
+                    where T : class =>
+                    (Action<Acacia.Editor.Viewports.GizmoTarget<T>, Acacia.Editor.Viewports.GizmoType>)Delegate.CreateDelegate(
+                        typeof(Action<Acacia.Editor.Viewports.GizmoTarget<T>, Acacia.Editor.Viewports.GizmoType>),
+                        type.GetMethod(methodName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!);
+
+                public static Func<bool> StaticPredicate(Type type, string methodName) =>
+                    (Func<bool>)Delegate.CreateDelegate(
+                        typeof(Func<bool>),
+                        type.GetMethod(methodName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!);
+            }
+        }
+
+        namespace Acacia.Editor.Viewports
+        {
+            [Flags] public enum GizmoType { Selected = 1, NotSelected = 2 }
+
+            [AttributeUsage(AttributeTargets.Method)]
+            public sealed class DrawGizmoAttribute : Attribute
+            {
+                public DrawGizmoAttribute(GizmoType type) { Type = type; }
+                public GizmoType Type { get; }
+            }
+
+            public sealed class GizmoTarget<T> where T : class { }
+        }
+
+        namespace Acacia.Editor.Windows
+        {
+            public abstract class EditorWindow
+            {
+                protected virtual void OnUpdate() { }
+            }
+            public enum DockArea { Left, Right, Top, Bottom, Center, Floating }
+            public enum EditorWindowInstances { Single, Multiple }
+            public sealed record EditorWindowDescriptor(string Id, string Title, string Category, DockArea DefaultDockArea, EditorWindowInstances Instances);
+        }
+
+        namespace Acacia.Editor.Viewports
+        {
+            [AttributeUsage(AttributeTargets.Class)]
+            public sealed class OverlayAttribute : Attribute
+            {
+                public OverlayAttribute(string id) { Id = id; }
+                public string Id { get; }
+                public string Title { get; set; } = "";
+                public bool DefaultDisplay { get; set; }
+            }
+
+            public abstract class EditorOverlay { }
+        }
+
+        namespace Acacia.Editor.Settings
+        {
+            public enum SettingsScope { Project, User }
+
+            [AttributeUsage(AttributeTargets.Class)]
+            public sealed class SettingsPageAttribute : Attribute
+            {
+                public SettingsPageAttribute(string path) { Path = path; }
+                public string Path { get; }
+                public SettingsScope Scope { get; set; }
+                public string[] Keywords { get; set; } = new string[0];
+            }
+
+            public abstract class SettingsPage { }
+        }
+
+        namespace Acacia.Editor.Authoring
+        {
+            [Flags]
+            public enum EditorTargetDimensions { None = 0, General = 1, D2 = 2, D3 = 4, All = 7 }
+
+            [AttributeUsage(AttributeTargets.Class)]
+            public sealed class EditorToolAttribute : Attribute
+            {
+                public EditorToolAttribute(string id) { Id = id; }
+                public string Id { get; }
+                public string? Name { get; set; }
+                public string Icon { get; set; } = "";
+                public Type? ComponentTarget { get; set; }
+                public int Order { get; set; }
+                public EditorTargetDimensions Dimensions { get; set; } = EditorTargetDimensions.All;
+            }
+
+            public abstract class EditorTool { }
+
+            public sealed class EditorToolDescriptor
+            {
+                public EditorToolDescriptor(string id, string displayName, EditorTargetDimensions dimensions, string icon, int order, string? componentTarget = null)
+                {
+                    Id = id;
+                    DisplayName = displayName;
+                    Dimensions = dimensions;
+                    Icon = icon;
+                    Order = order;
+                    ComponentTarget = componentTarget;
+                }
+
+                public string Id { get; }
+                public string DisplayName { get; }
+                public EditorTargetDimensions Dimensions { get; }
+                public string Icon { get; }
+                public int Order { get; }
+                public string? ComponentTarget { get; }
+            }
+        }
+
+        namespace Acacia.Editor.Assets
+        {
+            [AttributeUsage(AttributeTargets.Class)]
+            public sealed class AssetImporterAttribute : Attribute
+            {
+                public AssetImporterAttribute(string id) { Id = id; }
+                public string Id { get; }
+                public int Version { get; set; } = 1;
+                public string[] Extensions { get; set; } = Array.Empty<string>();
+            }
+
+            public sealed class AssetImportContext { }
+
+            public abstract class AssetImporter
+            {
+                public abstract void Import(AssetImportContext context);
+            }
+
+            public enum AssetImportStage { Source, Aggregate }
+
+            public sealed record AssetImporterDescriptor(
+                string Id,
+                string AlgorithmVersion,
+                string Package,
+                IReadOnlyList<string> Extensions,
+                AssetImportStage Stage);
+        }
+
+        namespace Acacia.Editor.Inspection
+        {
+            public abstract class ComponentEditor { }
+            public abstract class ComponentEditor<T> : ComponentEditor where T : class { }
+            public abstract class FieldDrawer { }
+
+            [AttributeUsage(AttributeTargets.Class, Inherited = false)]
+            public sealed class CustomFieldDrawerAttribute : Attribute
+            {
+                public CustomFieldDrawerAttribute(Type attributeType) { AttributeType = attributeType; }
+                public Type AttributeType { get; }
+            }
+        }
+
+        namespace Acacia.Editor.Build
+        {
+            public sealed class BuildProfile { }
+            public sealed class BuildReport { }
+
+            public abstract class BuildProcessor
+            {
+                public virtual void OnPreprocessBuild(BuildProfile profile) { }
+                public virtual void OnPostprocessBuild(BuildReport report) { }
+            }
+        }
+
+        namespace Acacia.Editor.Assets
+        {
+            public sealed class AssetChanges { }
+
+            public abstract class AssetPostprocessor
+            {
+                public virtual void OnPostprocessAllAssets(AssetChanges changes) { }
+            }
+        }
+        """;
+}

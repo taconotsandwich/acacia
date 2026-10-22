@@ -60,14 +60,13 @@ pub use acacia_core::ComponentTypeId;
 // declared-access parallel runner projects it out of a `WorldAccess` to
 // resolve component names to ids without forming `&World`.
 pub use acacia_core::ComponentRegistry;
-pub use acacia_core::EnableableComponent;
 pub use acacia_derive::Component;
 pub use archetype::{ArchetypeTable, Archetypes};
 pub use borrow::{Borrow, BorrowMut};
 pub use change_detection::{ChangeCursor, ChangeRead, ChangeReader, ComponentChange};
 pub use column::{ComponentSlot, ComponentSlotMut, SplitBorrow};
 pub use command::{Bundle, Command, CommandQueue, Commands};
-pub use component::Component;
+pub use component::{Component, EnableableComponent};
 pub use disable::{ActivityChange, Disabled};
 pub use dynamic::DynamicComponents;
 pub use event::{Event, EventQueue, Events};
@@ -75,8 +74,8 @@ pub use hierarchy::{Children, Parent};
 pub use multi_instance::MultiInstanceMap;
 pub use query::{
     Access, Active, Activity, ActivityPolicy, ActivityPolicyKind, Added, Changed, Deactivated,
-    IncludeInactive, LogicalAccessKey, QueryIter, QueryIterMut, QueryState, ReadOnlyWorldQuery,
-    With, Without, WorldQuery,
+    IncludeInactive, LogicalAccessKey, QueryIter, QueryIterMut, QueryOne, QueryState,
+    ReadOnlyWorldQuery, With, Without, WorldQuery,
 };
 pub use resource::{Resource, Resources};
 #[cfg(any(feature = "profiler", all(test, feature = "std")))]
@@ -91,7 +90,7 @@ pub mod layers;
 pub use layers::{CollisionFilter, RenderLayers};
 pub use tags::{Name, TagId, TagMatch, TagQuery, TagQueryMode, TagRegistry, Tags};
 #[cfg(feature = "dimension-2d")]
-pub use transform2d::{Affine2D, GlobalTransform2D, LocalTransform2D};
+pub use transform2d::{decompose_affine_2d, Affine2D, GlobalTransform2D, LocalTransform2D};
 #[cfg(feature = "dimension-3d")]
 pub use transform3d::{GlobalTransform3D, LocalTransform3D};
 pub use world::World;

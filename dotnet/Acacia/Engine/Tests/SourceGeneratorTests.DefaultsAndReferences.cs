@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
@@ -510,5 +511,75 @@ public partial class SourceGeneratorTests
         string serializerSource = serializer.SourceText.ToString();
         Assert.DoesNotContain("Numbers", serializerSource);
         Assert.DoesNotContain("Scores", serializerSource);
+    }
+
+    /// <summary>
+    /// Every inspector field attribute reaches the script's descriptor with its
+    /// arguments, as the shared fixture spells it. The Rust twin of this script
+    /// in acacia-editor-manifest's native manifest tests must give the same
+    /// descriptor fields.
+    /// </summary>
+    [Fact]
+    public void GroupAndFilePath_ReachTheDescriptor()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                public partial class Fighter : AcaciaScript
+                {
+                    [InspectorName("Health")]
+                    [InspectorOrder(-2)]
+                    [Tooltip("Hit points at spawn.")]
+                    [Range(0.1f, 12f)]
+                    [Group("Stats")]
+                    public float max_health;
+                    [FilePath("*.png")]
+                    [EndGroup]
+                    public string portrait = "";
+                    [DirPath]
+                    public string save_folder = "";
+                    [Bitmask("Ground", "Water")]
+                    public uint layers;
+                    [HideInInspector]
+                    public int secret;
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        string descriptorSource = Assert.Single(
+                result.GeneratedSources,
+                source => source.HintName == "GeneratedDescriptorManifest.g.cs")
+            .SourceText.ToString();
+        using JsonDocument descriptor = JsonDocument.Parse(
+            ExtractGeneratedConstString(descriptorSource, "DescriptorManifestJsonLiteral"));
+        JsonElement fighter = Assert.Single(
+            descriptor.RootElement.GetProperty("components").EnumerateArray(),
+            component => component.GetProperty("name").GetString() == "Fighter");
+        string[] actual = fighter.GetProperty("fields").EnumerateArray().Select(PresentedField).ToArray();
+
+        using JsonDocument fixture = JsonDocument.Parse(File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Fixtures", "field_attribute_parity.json")));
+        string[] expected = fixture.RootElement.GetProperty("fields").EnumerateArray()
+            .Select(field => JsonSerializer.Serialize(field))
+            .ToArray();
+
+        // Compared as text, so an integer where the fixture has a float, or a
+        // reordered argument, is a mismatch too.
+        Assert.Equal(expected, actual);
+
+        static string PresentedField(JsonElement field) =>
+            "{\"name\":" + JsonSerializer.Serialize(field.GetProperty("name")) +
+            ",\"displayName\":" + JsonSerializer.Serialize(field.GetProperty("displayName")) +
+            ",\"attributes\":" + JsonSerializer.Serialize(field.GetProperty("attributes")) +
+            ",\"visibility\":" + JsonSerializer.Serialize(field.GetProperty("visibility")) + "}";
     }
 }

@@ -69,16 +69,16 @@ impl Plugin for VfxPlugin {
         #[cfg(feature = "particles3d")]
         {
             app.world
-                .register_enableable_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
+                .register_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
             app.world
-                .register_enableable_component::<GpuParticleSystem3D>("GpuParticleSystem3D");
+                .register_component::<GpuParticleSystem3D>("GpuParticleSystem3D");
         }
         #[cfg(feature = "particles2d")]
         {
             app.world
-                .register_enableable_component::<CpuParticleSystem2D>("CpuParticleSystem2D");
+                .register_component::<CpuParticleSystem2D>("CpuParticleSystem2D");
             app.world
-                .register_enableable_component::<GpuParticleSystem2D>("GpuParticleSystem2D");
+                .register_component::<GpuParticleSystem2D>("GpuParticleSystem2D");
         }
 
         // Node serialization descriptors so the systems resolve under their

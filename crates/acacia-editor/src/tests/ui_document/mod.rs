@@ -2,6 +2,7 @@
 //! it, edit it in place, and refuse anything the importer would.
 
 mod authoring;
+mod composition;
 // The round trip writes an element the video package owns, so it is a test
 // of the builds that selected that package: without it there is no such
 // element to author and nothing to round trip.

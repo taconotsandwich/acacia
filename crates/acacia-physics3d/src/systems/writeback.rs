@@ -1,4 +1,4 @@
-use acacia_core::{ComponentTypeId, Entity};
+use acacia_core::Entity;
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D, LocalTransform3D, World};
@@ -93,66 +93,48 @@ pub fn physics_writeback_exclusive(world: &mut World) {
 fn collect_writeback_data(world: &World) -> Vec<(Entity, GlobalTransform3D, LocalTransform3D)> {
     let physics_world = world.resource::<PhysicsWorld3D>();
     let mut out = Vec::new();
-    let rb_tid = ComponentTypeId::of::<Rigidbody3D>();
-    for table in world.archetypes().tables(Active) {
-        if !table.has_component(rb_tid) {
-            continue;
+    world.query_each::<(Entity, &Rigidbody3D), Active, ()>(|(entity, rb)| {
+        if rb.body_type == BodyType3D::Static {
+            return;
         }
-        for (_, entity) in table.rows(Active) {
-            if !world.is_component_enabled::<Rigidbody3D>(entity) {
-                continue;
-            }
-            let Some(rb) = world.get_component::<Rigidbody3D>(entity) else {
-                continue;
-            };
-            if rb.body_type == BodyType3D::Static {
-                continue;
-            }
-            let Some((world_pos, world_rot)) = physics_world.body_pose(entity) else {
-                continue;
-            };
+        let Some((world_pos, world_rot)) = physics_world.body_pose(entity) else {
+            return;
+        };
 
-            let prev_global = world
-                .get_component::<GlobalTransform3D>(entity)
-                .map(|transform| *transform)
-                .unwrap_or_else(GlobalTransform3D::identity);
-            let prev_local = world
-                .get_component::<LocalTransform3D>(entity)
-                .map(|transform| *transform)
-                .unwrap_or_else(LocalTransform3D::identity);
+        let prev_global = world
+            .get_component::<GlobalTransform3D>(entity)
+            .map(|transform| *transform)
+            .unwrap_or_else(GlobalTransform3D::identity);
+        let prev_local = world
+            .get_component::<LocalTransform3D>(entity)
+            .map(|transform| *transform)
+            .unwrap_or_else(LocalTransform3D::identity);
 
-            let new_global = GlobalTransform3D {
-                position: world_pos,
-                rotation: world_rot,
-                scale: prev_global.scale,
-            };
+        let new_global = GlobalTransform3D {
+            position: world_pos,
+            rotation: world_rot,
+            scale: prev_global.scale,
+        };
 
-            let parent_entity = world.get_component::<Parent>(entity).map(|parent| parent.0);
-            let new_local = if let Some(parent_entity) = parent_entity {
-                if let Some((parent_pos, parent_rot)) = physics_world.body_pose(parent_entity) {
-                    let inv_parent_rot = parent_rot.inverse();
-                    LocalTransform3D {
-                        position: inv_parent_rot * (world_pos - parent_pos),
-                        rotation: inv_parent_rot * world_rot,
-                        scale: prev_local.scale,
-                    }
-                } else if let Some(parent_global) = world
-                    .get_component::<GlobalTransform3D>(parent_entity)
-                    .filter(|_| world.is_active_in_hierarchy(parent_entity))
-                {
-                    let (position, rotation) =
-                        local_from_parent_global(&parent_global, world_pos, world_rot);
-                    LocalTransform3D {
-                        position,
-                        rotation,
-                        scale: prev_local.scale,
-                    }
-                } else {
-                    LocalTransform3D {
-                        position: world_pos,
-                        rotation: world_rot,
-                        scale: prev_local.scale,
-                    }
+        let parent_entity = world.get_component::<Parent>(entity).map(|parent| parent.0);
+        let new_local = if let Some(parent_entity) = parent_entity {
+            if let Some((parent_pos, parent_rot)) = physics_world.body_pose(parent_entity) {
+                let inv_parent_rot = parent_rot.inverse();
+                LocalTransform3D {
+                    position: inv_parent_rot * (world_pos - parent_pos),
+                    rotation: inv_parent_rot * world_rot,
+                    scale: prev_local.scale,
+                }
+            } else if let Some(parent_global) = world
+                .get_component::<GlobalTransform3D>(parent_entity)
+                .filter(|_| world.is_active_in_hierarchy(parent_entity))
+            {
+                let (position, rotation) =
+                    local_from_parent_global(&parent_global, world_pos, world_rot);
+                LocalTransform3D {
+                    position,
+                    rotation,
+                    scale: prev_local.scale,
                 }
             } else {
                 LocalTransform3D {
@@ -160,11 +142,17 @@ fn collect_writeback_data(world: &World) -> Vec<(Entity, GlobalTransform3D, Loca
                     rotation: world_rot,
                     scale: prev_local.scale,
                 }
-            };
+            }
+        } else {
+            LocalTransform3D {
+                position: world_pos,
+                rotation: world_rot,
+                scale: prev_local.scale,
+            }
+        };
 
-            out.push((entity, new_global, new_local));
-        }
-    }
+        out.push((entity, new_global, new_local));
+    });
     out
 }
 

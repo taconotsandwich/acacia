@@ -1,4 +1,5 @@
 use super::*;
+use crate::retarget::PipelineTarget;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
 /// ECS resource holding the unlit render pipeline variants and their bind group layouts.
@@ -39,6 +40,8 @@ pub struct UnlitPipelineRes {
     /// same capacity are layout-compatible with it. `None` mirrors
     /// `bindless_pipeline`.
     pub bindless_textures_bgl: Option<acacia_gpu::api::BindGroupLayout>,
+    /// The targets the pipelines above draw into.
+    pub target: PipelineTarget,
 }
 
 impl Resource for UnlitPipelineRes {}
@@ -52,10 +55,54 @@ impl UnlitPipelineRes {
         model_bg_layout: BindGroupLayoutHandle,
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
-        let hdr_format = target_settings.hdr_format;
-        let depth_format = target_settings.depth_format;
-        let sample_count = target_settings.sample_count;
         let material_bg_layout = UnlitMaterial::bind_group_layout(gpu, bind_groups);
+        Self::build(
+            gpu,
+            shaders,
+            bind_groups,
+            camera_bg_layout,
+            model_bg_layout,
+            material_bg_layout,
+            target_settings,
+        )
+    }
+
+    /// These pipelines rebuilt for the targets of `target_settings`. They
+    /// keep their bind group layouts, so the bind groups made for them stay
+    /// valid.
+    pub fn retargeted(
+        &self,
+        gpu: &GpuDevice,
+        shaders: &ShaderLibrary,
+        bind_groups: &BindGroupStore,
+        target_settings: &RenderTargetSettings,
+    ) -> Result<Self, ShaderError> {
+        Self::build(
+            gpu,
+            shaders,
+            bind_groups,
+            self.camera_bg_layout,
+            self.model_bg_layout,
+            self.material_bg_layout,
+            target_settings,
+        )
+    }
+
+    fn build(
+        gpu: &GpuDevice,
+        shaders: &ShaderLibrary,
+        bind_groups: &BindGroupStore,
+        camera_bg_layout: BindGroupLayoutHandle,
+        model_bg_layout: BindGroupLayoutHandle,
+        material_bg_layout: BindGroupLayoutHandle,
+        target_settings: &RenderTargetSettings,
+    ) -> Result<Self, ShaderError> {
+        let target = PipelineTarget::of(target_settings);
+        let PipelineTarget {
+            hdr_format,
+            depth_format,
+            sample_count,
+        } = target;
 
         let shader_package = crate::shader_package::fixed(shaders, "unlit_forward")?;
         let shader_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
@@ -326,6 +373,7 @@ impl UnlitPipelineRes {
             gpu_driven_instance_bgl,
             bindless_pipeline,
             bindless_textures_bgl,
+            target,
         })
     }
 

@@ -35,6 +35,7 @@ fn push_click(stream: &mut UiActionStream, canvas: Entity, node: u32) -> bool {
         crate::UiActionSource {
             node,
             element: UiElementId::NONE,
+            ..Default::default()
         },
         0,
         UiActionKind::Click,
@@ -52,6 +53,7 @@ fn push_text(stream: &mut UiActionStream, canvas: Entity, node: u32, text: &str)
         crate::UiActionSource {
             node,
             element: UiElementId::NONE,
+            ..Default::default()
         },
         0,
         UiActionKind::TextChanged,
@@ -205,7 +207,8 @@ fn a_payload_that_does_not_belong_to_the_kind_is_refused() {
             canvas_entity(),
             crate::UiActionSource {
                 node: 1,
-                element: UiElementId::NONE
+                element: UiElementId::NONE,
+                ..Default::default()
             },
             0,
             UiActionKind::Click,
@@ -233,7 +236,8 @@ fn a_payload_that_breaks_a_field_constraint_is_refused() {
             canvas_entity(),
             crate::UiActionSource {
                 node: 1,
-                element: UiElementId::NONE
+                element: UiElementId::NONE,
+                ..Default::default()
             },
             0,
             UiActionKind::PointerMove,
@@ -247,7 +251,8 @@ fn a_payload_that_breaks_a_field_constraint_is_refused() {
             canvas_entity(),
             crate::UiActionSource {
                 node: 1,
-                element: UiElementId::NONE
+                element: UiElementId::NONE,
+                ..Default::default()
             },
             0,
             UiActionKind::PanStart,
@@ -294,7 +299,8 @@ fn mount_actions_stay_readable_from_a_later_frame() {
         canvas_entity(),
         crate::UiActionSource {
             node: 0,
-            element: UiElementId::NONE
+            element: UiElementId::NONE,
+            ..Default::default()
         },
         0,
         UiActionKind::Mounted,

@@ -5,7 +5,7 @@ use acacia_scripting_core::ffi::{access, world_ptr};
 use super::{BehaviorInstance, BehaviorOwner, BehaviorPlugin, BehaviorRuntimeSet};
 use crate::{BehaviorGraph, BehaviorVm, LayerStatus, LeafResult, VmYield};
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, acacia_ecs::Component)]
 struct LeafSideEffect(u32);
 
 fn begin_tick(entity: Entity, id: super::BehaviorInstanceId) -> VmYield {

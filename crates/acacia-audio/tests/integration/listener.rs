@@ -15,7 +15,7 @@ use super::support::{audio_world, reset_dispatch_state};
 #[test]
 fn listener_get_volume_returns_value() {
     let (mut world, _rx) = audio_world();
-    world.register_enableable_component::<AudioListener3D>("AudioListener3D");
+    world.register_component::<AudioListener3D>("AudioListener3D");
     set_world_ptr(&mut world as *mut World);
 
     let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
@@ -41,7 +41,7 @@ fn listener_get_volume_no_component_returns_nan() {
 #[test]
 fn listener_set_volume_updates_component() {
     let (mut world, _rx) = audio_world();
-    world.register_enableable_component::<AudioListener3D>("AudioListener3D");
+    world.register_component::<AudioListener3D>("AudioListener3D");
     set_world_ptr(&mut world as *mut World);
 
     let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
@@ -60,7 +60,7 @@ fn listener_set_volume_updates_component() {
 fn deferred_listener_volume_reads_through_and_flushes() {
     reset_dispatch_state();
     let (mut world, _rx) = audio_world();
-    world.register_enableable_component::<AudioListener3D>("AudioListener3D");
+    world.register_component::<AudioListener3D>("AudioListener3D");
     set_world_ptr(&mut world as *mut World);
 
     let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();

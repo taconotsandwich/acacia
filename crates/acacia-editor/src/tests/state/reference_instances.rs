@@ -380,17 +380,21 @@ fn direct_reference_script_picker_writes_the_script_table_and_rejects_non_role_p
     let contract = direct_reference_contract();
     let enemy_id = contract.implementers[0].type_id;
     let friendly_id = contract.implementers[1].type_id;
-    let behavior = ScriptBehaviorEntry {
-        full_name: "Game.OwnerScript".to_string(),
-        simple_name: "OwnerScript".to_string(),
-        type_id: xxhash_rust::xxh64::xxh64(b"Game.OwnerScript", 0),
-        callback_mask: 0,
-        dimension: ScriptDimension::General,
-        fields: vec![acacia_api_desc::field_descriptor!(
+    let behavior = {
+        let mut behavior = ScriptBehaviorEntry::managed(
+            "Game.OwnerScript".to_string(),
+            "OwnerScript".to_string(),
+            xxhash_rust::xxh64::xxh64(b"Game.OwnerScript", 0),
+            0,
+            ScriptDimension::General,
+        )
+        .unwrap();
+        behavior.descriptor.fields = vec![acacia_api_desc::field_descriptor!(
             "target",
             "Target",
             FieldType::Reference { contract },
-        )],
+        )];
+        behavior
     };
     let node_id = Uuid::new_v4().to_string();
     let mut node = Node::new(&node_id, "Script Owner");

@@ -1,5 +1,5 @@
-use acacia_core::Entity;
-use acacia_ecs::World;
+use acacia_core::{AssetId, Entity};
+use acacia_ecs::{Resource, World};
 use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, RenderTexture,
     RenderTextureRegistry, SamplerCache, TextureHandle, TexturePool, TextureStore,
@@ -9,9 +9,10 @@ use crate::camera::{
     scene_referred_scale, CameraClearMode, CameraViewport, CurrentRenderCamera,
     CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace,
 };
+use crate::camera_source::CameraSourceKind;
 use crate::frame_target::FrameTarget;
 use crate::graph::RenderGraph;
-use crate::pipeline::RenderPipeline;
+use crate::pipeline::{CameraRenderers, OncePerFrameCover, RenderPipeline};
 use crate::target_settings::RenderTargetSettings;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -28,6 +29,15 @@ pub struct RenderOutputDescriptor {
     pub exposure_multiplier: f32,
     pub target_texture: Option<u64>,
     pub view: Option<CurrentRenderView>,
+    /// The renderer the camera names. `None`, or a renderer with no pipeline in
+    /// [`CameraRenderers`], draws with the pipeline of the camera's `kind`
+    /// there, else with the live [`RenderPipeline`].
+    pub renderer: Option<AssetId>,
+    /// The kind of camera the output renders, `None` for an output with no
+    /// camera.
+    pub kind: Option<CameraSourceKind>,
+    /// The layers the camera sees, all of them for an output with no camera.
+    pub culling_mask: u32,
 }
 
 impl Default for RenderOutputDescriptor {
@@ -43,28 +53,150 @@ impl Default for RenderOutputDescriptor {
             exposure_multiplier: 1.0,
             target_texture: None,
             view: None,
+            renderer: None,
+            kind: None,
+            culling_mask: u32::MAX,
         }
     }
+}
+
+/// Prepares what an output draws, such as the buffers holding what its camera
+/// sees, from the current [`CurrentRenderCamera`] and [`CurrentRenderView`].
+/// Each output's graph is submitted before the next output is prepared, so
+/// outputs can share buffers.
+pub type PrepareRenderOutput = fn(&mut World);
+
+/// The [`PrepareRenderOutput`]s run for every output, before its graph is
+/// built.
+#[derive(Default)]
+pub struct RenderOutputPreparers {
+    preparers: Vec<PrepareRenderOutput>,
+}
+
+impl RenderOutputPreparers {
+    pub fn register(&mut self, prepare: PrepareRenderOutput) {
+        self.preparers.push(prepare);
+    }
+}
+
+impl Resource for RenderOutputPreparers {}
+
+/// The render jobs of a camera kind that draws in the frame of another kind's
+/// render system, which orders them among its own jobs by priority.
+#[derive(Clone, Copy)]
+pub struct InterleavedCameraJobs {
+    /// The kind's cameras and their priorities, in render order.
+    pub cameras: fn(&World) -> Vec<(Entity, i32)>,
+    /// Render one of the cameras `cameras` returned.
+    pub render: fn(&mut World, &mut RenderPipelineFrame<'_>, Entity),
+    /// The output `render` would render for one of the cameras, if any.
+    pub plan: fn(&World, Entity) -> Option<PlannedOutput>,
+}
+
+impl Resource for InterleavedCameraJobs {}
+
+/// An output a frame will render, as its render system plans it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PlannedOutput {
+    pub camera_entity: Option<Entity>,
+    pub target_texture: Option<u64>,
+    pub viewport: CameraViewport,
+    pub renderer: Option<AssetId>,
+    pub kind: Option<CameraSourceKind>,
+}
+
+impl PlannedOutput {
+    /// Whether `output` renders this camera into this target.
+    fn is(&self, output: &RenderOutputDescriptor) -> bool {
+        self.camera_entity == output.camera_entity
+            && self.target_texture == output.target_texture
+            && self.kind == output.kind
+    }
+}
+
+impl From<&RenderOutputDescriptor> for PlannedOutput {
+    fn from(output: &RenderOutputDescriptor) -> Self {
+        Self {
+            camera_entity: output.camera_entity,
+            target_texture: output.target_texture,
+            viewport: output.viewport,
+            renderer: output.renderer,
+            kind: output.kind,
+        }
+    }
+}
+
+/// The outputs of a frame that draw the features that draw once per frame.
+enum OncePerFrame {
+    /// Every output, in a frame whose outputs were not planned.
+    Every,
+    /// The planned outputs.
+    Planned(Vec<PlannedOutput>),
 }
 
 pub struct RenderPipelineFrame<'a> {
     graph: &'a mut RenderGraph,
     frame_target: &'a FrameTarget,
     target_settings: &'a RenderTargetSettings,
+    drawn_targets: Vec<Option<u64>>,
+    once_per_frame: OncePerFrame,
 }
 
 impl RenderPipelineFrame<'_> {
+    /// Plan the outputs the frame will render, given in render order, so the
+    /// features that draw once per frame draw over the frame target once where
+    /// they can. Of the outputs into the frame target whose pipeline has such
+    /// a feature, the last whose features cover the target draws them: its
+    /// viewport covers the target, or they draw into the target itself. When
+    /// none does, as in a split screen, each of them draws them into its own
+    /// view. Unplanned, every output draws them.
+    pub fn plan(&mut self, world: &World, outputs: impl IntoIterator<Item = PlannedOutput>) {
+        let (width, height) = (self.frame_target.width, self.frame_target.height);
+        let candidates: Vec<(PlannedOutput, bool)> = outputs
+            .into_iter()
+            .filter(|output| output.target_texture.is_none())
+            .filter_map(|output| {
+                let cover = with_output_pipeline(
+                    world,
+                    output.renderer,
+                    output.kind,
+                    RenderPipeline::once_per_frame_cover,
+                )?;
+                let viewport = output.viewport.pixel_rect(width.max(1), height.max(1));
+                let covers = cover == OncePerFrameCover::FrameTarget
+                    || viewport_covers_target(viewport, width, height);
+                Some((output, covers))
+            })
+            .collect();
+        let planned = match candidates.iter().rfind(|(_, covers)| *covers) {
+            Some(&(output, _)) => vec![output],
+            None => candidates.into_iter().map(|(output, _)| output).collect(),
+        };
+        self.once_per_frame = OncePerFrame::Planned(planned);
+    }
+
+    /// Whether an output of this frame drew into `target`, a render texture or
+    /// the frame target when `None`.
+    pub fn has_drawn(&self, target: Option<u64>) -> bool {
+        self.drawn_targets.contains(&target)
+    }
+
     pub fn render_output(&mut self, world: &mut World, output: RenderOutputDescriptor) {
         let Some((output_texture, output_width, output_height)) =
             resolve_output_target(world, self.frame_target, output.target_texture)
         else {
             return;
         };
+        if !self.has_drawn(output.target_texture) {
+            self.drawn_targets.push(output.target_texture);
+        }
 
         world.insert_resource(CurrentRenderCamera {
             entity: output.camera_entity,
             is_main: output.is_main_camera,
             target_texture: output.target_texture,
+            kind: output.kind,
+            culling_mask: output.culling_mask,
         });
         match output.view {
             Some(view) => world.insert_resource(view),
@@ -114,11 +246,51 @@ impl RenderPipelineFrame<'_> {
             .unwrap_or(0);
         world.insert_resource(crate::MultiviewSupport(multiview_view_count));
 
-        let pipeline = world.resource::<RenderPipeline>();
-        pipeline.build_graph(self.graph, world);
-        drop(pipeline);
+        let preparers = world
+            .get_resource::<RenderOutputPreparers>()
+            .map(|preparers| preparers.preparers.clone())
+            .unwrap_or_default();
+        for prepare in preparers {
+            prepare(world);
+        }
+
+        let once_per_frame = match &self.once_per_frame {
+            OncePerFrame::Every => true,
+            OncePerFrame::Planned(planned) => planned.iter().any(|planned| planned.is(&output)),
+        };
+        let graph = &mut *self.graph;
+        let world_ref: &World = world;
+        with_output_pipeline(world_ref, output.renderer, output.kind, |pipeline| {
+            pipeline.build_output_graph(graph, world_ref, once_per_frame);
+        });
         self.graph.set_output(self.frame_target.output_resource());
         execute_graph(self.graph, world);
+    }
+}
+
+/// Run `f` with the pipeline an output of `renderer` and `kind` draws with:
+/// the renderer's in [`CameraRenderers`], else the kind's there, else the live
+/// [`RenderPipeline`].
+fn with_output_pipeline<R>(
+    world: &World,
+    renderer: Option<AssetId>,
+    kind: Option<CameraSourceKind>,
+    f: impl FnOnce(&RenderPipeline) -> R,
+) -> R {
+    let renderers = world.get_resource::<CameraRenderers>();
+    let pipeline = renderers.as_deref().and_then(|renderers| {
+        let selected = match renderers.resolve(renderer, kind) {
+            acacia_core::AssetReferenceResolution::Assigned(id)
+            | acacia_core::AssetReferenceResolution::ProjectDefault(id) => Some(id),
+            acacia_core::AssetReferenceResolution::BuiltIn => None,
+        };
+        selected
+            .and_then(|renderer| renderers.pipeline(renderer))
+            .or_else(|| kind.and_then(|kind| renderers.kind_pipeline(kind)))
+    });
+    match pipeline {
+        Some(pipeline) => f(pipeline),
+        None => f(&world.resource::<RenderPipeline>()),
     }
 }
 
@@ -154,7 +326,10 @@ pub fn drive_render_pipeline(
         .map(|settings| *settings)
         .unwrap_or_default();
 
-    if let Err(errors) = world.resource::<RenderPipeline>().validate() {
+    if let Err(errors) = world
+        .resource::<RenderPipeline>()
+        .validate_for_output(frame_target.output_resource())
+    {
         for error in errors {
             tracing::error!("render pipeline validation failed: {error}");
         }
@@ -167,6 +342,8 @@ pub fn drive_render_pipeline(
             graph: &mut graph,
             frame_target: &frame_target,
             target_settings: &target_settings,
+            drawn_targets: Vec::new(),
+            once_per_frame: OncePerFrame::Every,
         };
         render(world, &mut frame);
     }

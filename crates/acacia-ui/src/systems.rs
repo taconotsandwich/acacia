@@ -12,19 +12,24 @@ use crate::mounted::MountedDom;
 mod accessibility;
 pub(crate) mod animation;
 mod canvas_sync;
+pub(crate) mod caret;
 pub(crate) mod controls;
 pub(crate) mod coordinates;
 pub(crate) mod inline_layout;
 mod input;
 pub(crate) use input::{collection_focus_step, SplitGrab};
 mod layout;
+mod motion;
+pub(crate) mod mount;
 mod paint;
 pub(crate) use paint::image_values::ui_object_image_layout;
+mod focus_actions;
 pub(crate) mod popup;
 pub(crate) mod scroll;
 pub(crate) mod selection_actions;
 mod semantics;
 pub(crate) mod style;
+mod surface;
 mod text;
 pub(crate) mod transitions;
 
@@ -89,8 +94,7 @@ pub use animation::ui_animation_system;
 #[cfg(test)]
 use animation::{mount_for_node, tick_animations_for_canvas};
 use canvas_sync::mark_canvas_layout_dirty;
-#[cfg(test)]
-use canvas_sync::resolve_css_href;
+pub(crate) use canvas_sync::resolve_css_href;
 #[cfg(test)]
 use canvas_sync::UiCanvasSyncScratch;
 pub use canvas_sync::{
@@ -106,6 +110,7 @@ pub use input::{
 };
 pub(crate) use input::{
     focus_step, focus_target, push_focus_change, push_scroll, seat_focus, DragState, GestureState,
+    TypedField,
 };
 pub use layout::ui_layout_system;
 use layout::{
@@ -115,6 +120,7 @@ use layout::{
 };
 #[cfg(test)]
 use layout::{canvas_viewport_size, text_direction, text_measure_key, width_bucket};
+pub use motion::ui_motion_frame_system;
 pub use paint::ui_paint_system;
 #[cfg(test)]
 use paint::{build_nine_slice, line_text_offset_x};
@@ -125,6 +131,7 @@ use style::resolve_styles_for_canvas;
 pub use style::{
     ui_css_load_system, ui_css_restyle_system, ui_style_resolution_system, UiMediaPreferences,
 };
+pub use surface::ui_surface_layout_system;
 pub use text::{ui_font_asset_sync_system, ui_text_shaping_system};
 #[cfg(test)]
 use transitions::tick_transitions_for_canvas;
@@ -234,14 +241,7 @@ pub(crate) fn node_window_rect(
     node: u32,
 ) -> Option<[f32; 4]> {
     let layout = state.layout_rect(node)?;
-    let frame_context = ui_frame_context(world);
-    let (placement, (viewport_width, viewport_height)) = canvas_window_placement(
-        state,
-        &frame_context.window_sizes,
-        frame_context.authoring_preview.as_ref(),
-        &frame_context.camera_viewports,
-    )?;
-    let (layout_width, layout_height) = canvas_layout_size(state, viewport_width, viewport_height);
+    let (placement, (layout_width, layout_height)) = canvas_window_frame(world, state)?;
     if layout_width <= 0.0 || layout_height <= 0.0 {
         return None;
     }
@@ -253,6 +253,25 @@ pub(crate) fn node_window_rect(
         layout.width * horizontal,
         layout.height * vertical,
     ])
+}
+
+/// Where a canvas sits on its window, and the size its layout was measured
+/// against: the two things that carry a laid-out box onto the window.
+pub(crate) fn canvas_window_frame(
+    world: &World,
+    state: &crate::mounted::MountedUiInstance,
+) -> Option<([f32; 4], (f32, f32))> {
+    let frame_context = ui_frame_context(world);
+    let (placement, (viewport_width, viewport_height)) = canvas_window_placement(
+        state,
+        &frame_context.window_sizes,
+        frame_context.authoring_preview.as_ref(),
+        &frame_context.camera_viewports,
+    )?;
+    Some((
+        placement,
+        canvas_layout_size(state, viewport_width, viewport_height),
+    ))
 }
 
 // ---------------------------------------------------------------------------
@@ -287,10 +306,26 @@ pub(super) fn push_ui_action(
 
 impl UiActionSource {
     /// The source `node` of `instance` is.
-    pub(super) fn new(instance: &crate::mounted::MountedUiInstance, node: u32) -> Self {
+    pub fn new(instance: &crate::mounted::MountedUiInstance, node: u32) -> Self {
+        let authored = &instance.dom.nodes[node as usize];
+        let collection = instance.projected_item(node).and_then(|(view, item)| {
+            let projection = instance.collections.projection(view)?;
+            let root = projection.items[item].root;
+            Some((
+                instance.identify(instance.collection_views[view].element),
+                instance.nodes[root as usize].item_key.clone()?,
+            ))
+        });
         Self {
             node,
             element: instance.identify(node),
+            authored_id: authored
+                .local_id
+                .as_ref()
+                .or(authored.id.as_ref())
+                .cloned()
+                .unwrap_or_default(),
+            collection,
         }
     }
 }

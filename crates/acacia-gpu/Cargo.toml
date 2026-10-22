@@ -7,17 +7,20 @@ publish = false
 [features]
 default = ["submit-validation"]
 compute = []
-editor-backend = []
-metal = []
+# Editor renderers and their Play children select the same backend set.
+editor-backend = ["wgpu-alternative"]
 submit-validation = [
     "acacia-rhi-metal/submit-validation",
     "acacia-rhi-ash/submit-validation",
     "acacia-rhi-wgpu?/submit-validation",
 ]
-# Swap the portable wrapper in for the target's native backend. Inert on
-# targets that have no native backend of their own -- wgpu is the only choice
-# there and is linked unconditionally.
-wgpu = ["dep:acacia-rhi-wgpu"]
+# Link the portable wrapper next to the target's native backend, so
+# `GraphicsConfig::backend` can choose either at run time; the native backend
+# stays the default. Inert on targets that have no native backend of their own
+# -- wgpu is the only choice there and is linked unconditionally.
+wgpu-alternative = ["dep:acacia-rhi-wgpu"]
+# Also make wgpu the default backend in place of the native one.
+wgpu = ["wgpu-alternative"]
 # W7: workspace-wide `server` feature gate. See
 # the design notes (ServerPlugins exclusion list).
 server = []

@@ -52,18 +52,26 @@ impl DefaultMaterialBindGroups {
 #[derive(Clone, Debug)]
 struct MaterialTextureEntry {
     texture: TextureHandle,
-    source: Arc<Texture>,
+    _source: Arc<Texture>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct MaterialTextureKey {
     id: AssetId,
     color_space: UploadColorSpace,
+    source_identity: usize,
 }
 
 impl MaterialTextureKey {
-    fn new(id: AssetId, color_space: UploadColorSpace) -> Self {
-        Self { id, color_space }
+    fn new(id: AssetId, color_space: UploadColorSpace, source: &Arc<Texture>) -> Self {
+        Self {
+            id,
+            color_space,
+            // The entry retains this Arc, so its address cannot be reused
+            // while the key is cached. Several live instances of one asset
+            // can coexist during hydration or reload, even in one material.
+            source_identity: Arc::as_ptr(source) as usize,
+        }
     }
 }
 
@@ -182,13 +190,8 @@ impl MaterialBindGroupStore {
                 Self::collect_live_pipeline_textures(material_store, authored_store);
             let stale_textures: Vec<MaterialTextureKey> = self
                 .textures
-                .iter()
-                .filter_map(|(key, entry)| {
-                    live_textures
-                        .get(key)
-                        .is_none_or(|source| !Arc::ptr_eq(source, &entry.source))
-                        .then_some(*key)
-                })
+                .keys()
+                .filter_map(|key| (!live_textures.contains(key)).then_some(*key))
                 .collect();
             for key in stale_textures {
                 if let Some(entry) = self.textures.remove(&key) {
@@ -209,9 +212,8 @@ impl MaterialBindGroupStore {
         if !image.is_data_complete() {
             return None;
         }
-        let key = MaterialTextureKey::new(albedo.id(), UploadColorSpace::Srgb);
-        let entry = self.textures.get(&key)?;
-        Arc::ptr_eq(&entry.source, &image).then_some(entry.texture)
+        let key = MaterialTextureKey::new(albedo.id(), UploadColorSpace::Srgb, &image);
+        self.textures.get(&key).map(|entry| entry.texture)
     }
 }
 

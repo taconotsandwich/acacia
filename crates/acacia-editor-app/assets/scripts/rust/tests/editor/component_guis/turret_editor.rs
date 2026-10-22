@@ -1,0 +1,22 @@
+use acacia_editor_rs::{component_editor, ComponentEditor, InspectorGui, InspectorTarget, EditorContext, json, ui::UiActionKind};
+use std::cell::Cell;
+#[derive(Default)]
+struct TurretEditor { changes: Cell<u32> }
+#[component_editor("script://GameAssembly/Game.Turret")]
+impl ComponentEditor for TurretEditor {
+    fn create_inspector_gui(&self, gui: &InspectorGui<Self>) -> Result<(), String> {
+        gui.load("assets/editor/Turret.html")?;
+        gui.on_action("turret-fire", |editor, gui, action| {
+            if action.event.kind == UiActionKind::Click {
+                EditorContext::current()?.invoke("Acacia.Editor.Inspection.Inspector.SetValue", json!({
+                    "node": gui.node(), "componentType": "script://GameAssembly/Game.Turret", "path": "Count", "value": 1
+                }))?;
+                if editor.changes.get() != 1 { return Err("OnChanged did not run on this GUI's cached editor".into()); }
+                let presentation = gui.presentation()?;
+                if let Some(status) = presentation.find_element("turret-status")? { presentation.set_text(status, "fired")?; }
+            }
+            Ok(())
+        })
+    }
+    fn on_changed(&self, _: &mut InspectorTarget, _: &str) -> Result<(), String> { self.changes.set(self.changes.get() + 1); Ok(()) }
+}

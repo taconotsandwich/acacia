@@ -25,10 +25,21 @@ pub struct MountedNode {
     pub pseudo_state: PseudoState,
     /// The style the cascade resolved for this node.
     pub computed_style: ComputedStyle,
+    pub(crate) structural_matches: acacia_ui_style::StructuralMatches,
     /// The layout node this node owns in the canvas's layout tree.
     pub taffy_node: Option<taffy::NodeId>,
     /// How far this node has scrolled its own content.
     pub scroll_offset: [f32; 2],
+    /// Unscrolled content extent, shared by input, paint and readback until
+    /// geometry or clipping changes.
+    pub(crate) scroll_extent: std::sync::OnceLock<[f32; 2]>,
+    /// The bar of this box a pointer is on or is holding, which is drawn
+    /// hovered, and the button of it the pointer is on or holding down.
+    pub(crate) scrollbar_hover: Option<crate::systems::scroll::bar::BarHover>,
+    /// Where each of this box's bars has got to on its way to the look its
+    /// state asks for, by axis, while its `scrollbar-transition` eases any
+    /// part of it. `None` for every box whose bars jump.
+    pub(crate) scrollbar_motion: Option<Box<crate::systems::scroll::bar::BarMotions>>,
     /// Full derived row extent, including rows outside the mounted viewport.
     pub(crate) virtual_extent: Option<f32>,
     /// The box a `@container` rule written under this node reads, as the last
@@ -109,8 +120,12 @@ impl MountedNode {
             dirty: DirtyFlags::all(),
             pseudo_state: PseudoState::empty(),
             computed_style: ComputedStyle::default(),
+            structural_matches: Default::default(),
             taffy_node: None,
             scroll_offset: [0.0, 0.0],
+            scroll_extent: std::sync::OnceLock::new(),
+            scrollbar_hover: None,
+            scrollbar_motion: None,
             virtual_extent: None,
             container: None,
             values: Vec::new(),

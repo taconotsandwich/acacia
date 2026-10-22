@@ -32,9 +32,9 @@ pub use compile::{
     compile_ui_document, compile_ui_source, is_authoring_identity, LOCAL_ID_ATTRIBUTE,
 };
 pub use descriptor::{
-    describe_ui_document, UiAttributeDescription, UiAttributeRole, UiBindingDescription,
-    UiComponentDescription, UiComponentParamDescription, UiComponentSlotDescription,
-    UiDocumentDescription, UiElementDescription, UiPackageDescription,
+    describe_ui_document, describe_ui_source, UiAttributeDescription, UiAttributeRole,
+    UiBindingDescription, UiComponentDescription, UiComponentParamDescription,
+    UiComponentSlotDescription, UiDocumentDescription, UiElementDescription, UiPackageDescription,
 };
 pub use diagnostic::{UiCompileError, UiCompileErrorKind, UiCompileErrors};
 pub use manifest::{assemble_authoring_manifest, AUTHORING_MANIFEST_PATH};

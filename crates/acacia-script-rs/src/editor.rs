@@ -3,16 +3,14 @@
 //! A project's plugin crate declares its editor surface the way it declares
 //! scripts: as plain `'static` data appended to a linkme distributed slice.
 //! [`EDITOR_DECLARATIONS`] is the editor twin of
-//! [`crate::__private::SCRIPT_RECORD_BUILDERS`] - a plugin compiled into the
-//! same cargo graph as the host contributes `'static` entries, and the host
-//! walks the slice once at startup.
+//! [`crate::__private::SCRIPT_RECORD_BUILDERS`]. The image's renderer exports
+//! the declarations as the same document the C# editor emits.
 //!
-//! Nothing here knows about the editor, serde, or JSON. A declaration is
-//! `&'static str`, `i32` and `&'static [_]` fields only, so this module stays
-//! `no_std`, allocates nothing, and keeps a plugin free of any dependency on an
-//! editor crate. The editor host owns the translation: it turns the slice into
-//! the same declaration document the C# editor emits, so a Rust plugin and a
-//! C# plugin reach the editor through one shape and one decoder.
+//! Declarations remain plain data, available without std or editor engine
+//! dependencies. The optional std renderer owns JSON translation. Attributes
+//! also emit executable registrations in [`EDITOR_CALLBACKS`]; these run only
+//! in an editor-only image, through acacia-editor-rs's session context. A game's
+//! Play image supplies metadata, never executable editor callbacks.
 //!
 //! A declaration is one `static` element of the slice. `linkme` is re-exported
 //! below so the plugin needs a dependency on this crate only, and
@@ -33,6 +31,7 @@
 //!         title: "Notes",
 //!         category: "General",
 //!         default_dock_area: "Right",
+//!         instances: EditorWindowInstances::Single,
 //!     }),
 //! };
 //! ```
@@ -42,23 +41,45 @@
 //! compile it, or linkme's duplicate-slice guard rejects the merged binary.
 
 use ::linkme::distributed_slice;
+pub use acacia_script_rs_derive::editor_serializable;
+mod gizmo;
+pub use gizmo::{EditorGizmoCallback, GizmoInput, GizmoTarget, GizmoType, EDITOR_GIZMO_CALLBACKS};
+
+#[cfg(feature = "std")]
+pub mod document;
+
+mod build;
+pub use build::{BuildConfiguration, BuildProfile, BuildProfileId, BuildTarget};
+mod asset_changes;
+pub use asset_changes::{AssetChangeEvent, AssetChangeKind, AssetChanges};
 
 /// The linkme re-export a plugin's `#[linkme(crate = ...)]` names, so declaring
 /// an editor extension needs a dependency on this crate only.
 pub use ::linkme;
+pub use acacia_core::AssetId;
+
+/// The declaration attributes: the code and play-mode hooks, menu items,
+/// shortcuts, gizmo drawers, overlays and settings pages. Each appends to
+/// [`EDITOR_DECLARATIONS`] like a hand-written declaration.
+pub use acacia_script_rs_derive::{
+    asset_postprocessor, build_processor, component_editor, custom_field_drawer, draw_gizmo,
+    editor_tool, editor_window, field_drawer, menu_item, on_code_deinitializing,
+    on_code_initializing, on_code_loaded, on_code_unloading, on_entering_edit_mode,
+    on_exiting_edit_mode, on_exiting_play_mode, overlay, settings_page, shortcut,
+};
 
 /// One editor extension, declared by one plugin.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct EditorDeclaration {
-    /// The declaring plugin's name. A Rust plugin is compiled into the host
-    /// binary and has no assembly file, so this name is what the host reports
+    /// The declaring plugin's name. A Rust plugin has no managed assembly
+    /// file, so this name is what the host reports
     /// in place of the managed side's loaded assembly name.
     pub plugin: &'static str,
     /// What the plugin declares.
     pub kind: EditorDeclarationKind,
 }
 
-/// The eleven kinds of editor extension, one variant per list in the host's
+/// The kinds of editor extension, one variant per list in the host's
 /// startup declaration document.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EditorDeclarationKind {
@@ -80,10 +101,19 @@ pub enum EditorDeclarationKind {
     AssetPreviewProvider(EditorAssetPreviewProvider),
     /// A viewport overlay.
     Overlay(EditorOverlay),
-    /// A custom inspector for a component type.
-    InspectorEditor(EditorInspectorEditor),
+    /// The `ComponentEditor<T>` of a component type.
+    ComponentEditor(EditorComponentEditor),
+    FieldDrawer(EditorFieldDrawer),
     /// A build-pipeline processor.
     BuildProcessor(EditorBuildProcessor),
+    /// An asset-pipeline postprocessor.
+    AssetPostprocessor(EditorAssetPostprocessor),
+    /// A function the editor runs at one code or play-mode lifecycle point.
+    Hook(EditorHook),
+    /// A function that draws gizmos for the nodes carrying one component.
+    GizmoDrawer(EditorGizmoDrawer),
+    /// A page of the settings window.
+    SettingsPage(EditorSettingsPage),
 }
 
 /// A dockable editor window.
@@ -97,6 +127,36 @@ pub struct EditorWindow {
     pub category: &'static str,
     /// One of `Left`, `Right`, `Top`, `Bottom`, `Center`, `Floating`.
     pub default_dock_area: &'static str,
+    /// Whether a request may open another instance of this window type.
+    pub instances: EditorWindowInstances,
+}
+
+/// Compile-time field metadata for generated window state codecs.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorWindowField {
+    pub declaring_type: &'static str,
+    pub name: &'static str,
+    pub schema: &'static str,
+}
+
+/// Data twin of the managed generated codec; executable Rust windows are separate.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorWindowCodec {
+    pub fields: &'static [EditorWindowField],
+}
+
+impl EditorWindowCodec {
+    pub const FORMAT_VERSION: u16 = 1;
+}
+
+/// How many instances of a window type may be open.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum EditorWindowInstances {
+    /// Reuse the one open instance.
+    #[default]
+    Single,
+    /// Allow independent instances of the declared window.
+    Multiple,
 }
 
 /// An invocable editor command.
@@ -128,11 +188,14 @@ pub struct EditorMenuItem {
 pub struct EditorShortcut {
     /// The command this shortcut invokes.
     pub command_id: &'static str,
-    /// The chord, as the editor spells it.
+    /// The chord, as in `Ctrl+Shift+B`.
     pub shortcut: &'static str,
+    /// The window id the shortcut is limited to, or `None` for one that works
+    /// anywhere in the editor.
+    pub context: Option<&'static str>,
 }
 
-/// A component type named by a node creation or an inspector editor.
+/// A component type named by a node creation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct EditorComponentType {
     /// The component's stable id, as the registry knows it.
@@ -160,6 +223,9 @@ pub struct EditorNodeCreation {
     pub order: i32,
     /// How the created node is placed in the scene.
     pub placement: &'static str,
+    /// The command the entry runs in place of creating the node itself, as a
+    /// `Create/...` menu item lowers.
+    pub command_id: Option<&'static str>,
 }
 
 /// A viewport tool.
@@ -169,14 +235,17 @@ pub struct EditorTool {
     pub id: &'static str,
     /// Name shown in the toolbar.
     pub display_name: &'static str,
-    /// The tool behaviour this entry selects.
-    pub tool: &'static str,
     /// The world dimensions the tool applies to.
     pub dimensions: &'static [&'static str],
-    /// Icon shown in the toolbar.
-    pub icon_id: &'static str,
+    /// The toolbar image: a project asset path such as
+    /// `"assets/icons/paint.png"`, as a script icon is given.
+    pub icon: &'static str,
     /// Sort order within the toolbar.
     pub order: i32,
+    /// The descriptor key of the component a selected node must hold for
+    /// the tool to be active, such as `"acacia.render3d.Camera3D"`, or `None`
+    /// for a tool that needs no selection.
+    pub component_target: Option<&'static str>,
 }
 
 /// An action offered on an asset.
@@ -194,6 +263,8 @@ pub struct EditorAssetAction {
     pub icon_id: &'static str,
     /// Sort order within the context menu.
     pub order: i32,
+    /// The command the action runs, as an `Assets/...` menu item lowers.
+    pub command_id: Option<&'static str>,
 }
 
 /// A thumbnail provider for an asset kind.
@@ -214,25 +285,25 @@ pub struct EditorAssetPreviewProvider {
 pub struct EditorOverlay {
     /// Stable overlay id.
     pub id: &'static str,
-    /// Overlay title.
+    /// The title the viewport shows for the overlay.
     pub title: &'static str,
-    /// The overlay's presentation mode.
-    pub mode: &'static str,
-    /// Sort order among overlays.
-    pub order: i32,
+    /// Whether the viewport displays the overlay until the user hides it.
+    pub default_display: bool,
 }
 
-/// A custom inspector for a component type.
+/// The `ComponentEditor<T>` of a component type.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct EditorInspectorEditor {
-    /// Stable inspector id.
-    pub id: &'static str,
-    /// The component type this inspector draws.
-    pub component_type: EditorComponentType,
-    /// Name shown as the inspector's header.
-    pub display_name: &'static str,
-    /// Priority among inspectors claiming the same component type.
-    pub priority: i32,
+pub struct EditorComponentEditor {
+    /// The edited component's descriptor key.
+    pub component_type: &'static str,
+    /// The editor's full type name.
+    pub editor_type: &'static str,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorFieldDrawer {
+    pub attribute: &'static str,
+    pub drawer_type: &'static str,
 }
 
 /// A build-pipeline processor.
@@ -240,6 +311,55 @@ pub struct EditorInspectorEditor {
 pub struct EditorBuildProcessor {
     /// The processor's type name, as the build pipeline reports it.
     pub type_name: &'static str,
+}
+
+/// An asset-pipeline postprocessor declaration.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorAssetPostprocessor {
+    /// The postprocessor's type name.
+    pub type_name: &'static str,
+}
+
+/// A function the editor runs at one code or play-mode lifecycle point.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorHook {
+    /// One of `codeDeinitializing`, `codeUnloading`, `codeLoaded`,
+    /// `codeInitializing`, `exitingEditMode`, `exitingPlayMode`,
+    /// `enteringEditMode`.
+    pub kind: &'static str,
+    /// The declaring module path.
+    pub type_name: &'static str,
+    /// The function name.
+    pub method: &'static str,
+    /// Order among hooks of the same kind; lower runs first.
+    pub order: i32,
+}
+
+/// A function that draws gizmos for the nodes carrying one component, in the
+/// selection states it names. Several may name one component.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorGizmoDrawer {
+    /// The component's stable name, as the nodes' script tables key it.
+    pub component: &'static str,
+    /// The declaring module path.
+    pub type_name: &'static str,
+    /// The function name.
+    pub method: &'static str,
+    /// Whether it draws for a selected node.
+    pub selected: bool,
+    /// Whether it draws for a node that is not selected.
+    pub not_selected: bool,
+}
+
+/// A page of the settings window, listed under its path.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorSettingsPage {
+    /// Slash-separated path the settings window lists the page under.
+    pub path: &'static str,
+    /// One of `project`, `user`: where the page's values are stored.
+    pub scope: &'static str,
+    /// Words the settings search matches besides the path.
+    pub keywords: &'static [&'static str],
 }
 
 /// The distributed slice of editor declarations this binary's Rust plugins
@@ -255,3 +375,19 @@ pub struct EditorBuildProcessor {
 /// order-sensitive.
 #[distributed_slice]
 pub static EDITOR_DECLARATIONS: [EditorDeclaration] = [..];
+
+/// Executable registration emitted beside its declaration by an attribute.
+/// The host never reads function pointers from a game image.
+#[doc(hidden)]
+pub struct EditorCallback {
+    pub plugin: &'static str,
+    pub order: i32,
+    pub kind: &'static str,
+    pub type_name: &'static str,
+    pub method: &'static str,
+    pub invoke: fn(&str) -> Result<alloc::string::String, alloc::string::String>,
+}
+
+#[distributed_slice]
+#[doc(hidden)]
+pub static EDITOR_CALLBACKS: [EditorCallback] = [..];

@@ -10,7 +10,6 @@ public enum EditorInspectableTypeKind
     Asset,
     ProjectSettings,
     EditorWindow,
-    EditorPlugin,
 }
 
 public enum EditorMemberKind

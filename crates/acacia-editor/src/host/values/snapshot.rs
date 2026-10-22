@@ -108,7 +108,7 @@ pub(crate) fn snapshot_value(snapshot: &EditorPanelSnapshot) -> EditorHostValue 
         ),
         ("inspectorLocked", snapshot.inspector_locked.into()),
         ("inspectorDebug", snapshot.inspector_debug.into()),
-        ("activeTool", snapshot.active_tool.id().into()),
+        ("activeTool", snapshot.active_tool.as_str().into()),
         ("viewportStatus", snapshot.viewport_status.clone().into()),
         ("isWorldDirty", snapshot.is_world_dirty.into()),
         (

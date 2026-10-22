@@ -7,7 +7,7 @@ use alloc::vec::Vec;
 
 use acacia_scripting_core::CallbackMask;
 
-use crate::identity::ScriptName;
+use crate::identity::{is_rust_ident, ScriptName};
 use crate::mask::Callback;
 use crate::registry::records::{AccessList, CallbackThunk, ScriptRecord};
 use crate::registry::{RegistryError, ScriptTypeEntry};
@@ -111,6 +111,25 @@ pub(in crate::registry) fn build_entry(
         ],
     )?;
 
+    // A required name is a script's `<crate>::<Type>` or an engine
+    // component's identifier; the attach keys a component by it.
+    let requires = record
+        .requires
+        .iter()
+        .map(|required| required().to_owned())
+        .collect::<Vec<String>>();
+    if let Some(required) = requires
+        .iter()
+        .find(|required| ScriptName::parse(required).is_err() && !is_rust_ident(required))
+    {
+        return Err(RegistryError::MalformedManifest {
+            reason: alloc::format!(
+                "script `{}` requires `{required}`, which is neither a script nor a component name",
+                name.as_str()
+            ),
+        });
+    }
+
     let type_id = name.type_id();
     let mut method_ids = alloc::collections::BTreeSet::new();
     if record.network_type_id == 0
@@ -150,6 +169,8 @@ pub(in crate::registry) fn build_entry(
         fields,
         field_access: record.field_access,
         layout_claims,
+        presentation: record.presentation,
+        requires,
         component_type_id: None,
         resolved_access: None,
     })

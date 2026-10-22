@@ -1,10 +1,9 @@
 use acacia_app::app::App;
 use acacia_app::plugin::Plugin;
-#[cfg(feature = "immediate")]
 use acacia_ecs::Phase;
 
 use crate::camera::CameraViewportProviders;
-use crate::camera_source::CameraSourceProviders;
+use crate::depth_resolve::prepare_depth_resolve_gpu;
 use crate::graph::RenderGraph;
 #[cfg(feature = "immediate")]
 use crate::immediate::{
@@ -19,8 +18,18 @@ pub struct RenderCorePlugin;
 
 impl Plugin for RenderCorePlugin {
     fn build(&self, app: &mut App) {
+        // Registering the settings applies their defaults, which install the
+        // default target settings. Target settings set before this plugin
+        // stay in force.
+        let target_settings = app.world.remove_resource::<RenderTargetSettings>();
         app.register_settings::<RenderPipelineSettings>();
+        if let Some(target_settings) = target_settings {
+            app.add_resource(target_settings);
+        }
         app.add_resource(RenderGraph::new(0, 0));
+        prepare_depth_resolve_gpu(&mut app.world);
+        app.schedule
+            .add_exclusive_system(Phase::EarlyUpdate, prepare_depth_resolve_gpu);
         #[cfg(feature = "immediate")]
         {
             app.add_resource(ImmediateDrawQueue::new());
@@ -40,11 +49,12 @@ impl Plugin for RenderCorePlugin {
         {
             app.add_resource(CameraViewportProviders::new());
         }
-        if app.world.get_resource::<CameraSourceProviders>().is_none() {
-            app.add_resource(CameraSourceProviders::new());
-        }
         if app.world.get_resource::<RenderTargetSettings>().is_none() {
             app.add_resource(RenderTargetSettings::default());
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/plugin/mod.rs"]
+mod tests;

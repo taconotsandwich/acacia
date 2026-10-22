@@ -1,6 +1,6 @@
 use acacia_ui_api::UiPointerId;
 
-use super::dispatch::route_window;
+use super::routing::route_window;
 use super::*;
 
 /// Route this frame's input into the canvases it belongs to.
@@ -55,6 +55,15 @@ pub fn ui_input_system(world: &mut World) {
         .collect();
     capture::release_spent(world, &still_held);
 
+    // Content that moved under a pointer after the frame read what it is over
+    // may stay there while the pointer never moves again, so the next frame
+    // reads what that pointer is over now.
+    if answers.iter().any(|answer| answer.hover_stale) {
+        if let Some(demand) = world.get_resource::<acacia_app::FrameDemand>() {
+            demand.request_frame();
+        }
+    }
+
     for answer in answers {
         text_edit::sync_window_text_input(
             world,
@@ -64,7 +73,24 @@ pub fn ui_input_system(world: &mut World) {
         );
         window::sync_window_cursor(world, answer.window, answer.cursor);
     }
+    request_tooltip_frame(world, now);
     crate::systems::selection_actions::flush_world(world);
+}
+
+/// Ask for the frame the earliest waiting tooltip opens on.
+fn request_tooltip_frame(world: &World, now: f64) {
+    let wait = world.get_resource::<UiDocumentStore>().and_then(|store| {
+        store
+            .iter()
+            .filter_map(|(_, state)| popup::tooltip_wait(state, now))
+            .reduce(f64::min)
+    });
+    let Some(wait) = wait.and_then(|wait| std::time::Duration::try_from_secs_f64(wait).ok()) else {
+        return;
+    };
+    if let Some(demand) = world.get_resource::<acacia_app::FrameDemand>() {
+        demand.request_frame_after(wait);
+    }
 }
 
 /// What one window's routing pass leaves for that window to be told.
@@ -86,4 +112,7 @@ pub(super) struct WindowAnswer {
     /// The canvas a press on it moved focus onto, which is the one that keeps
     /// the window's focus when the frame is settled.
     pub(super) focus_took: Option<acacia_core::Entity>,
+    /// Whether content on it moved under a pointer after the frame read what
+    /// the pointer is over.
+    pub(super) hover_stale: bool,
 }

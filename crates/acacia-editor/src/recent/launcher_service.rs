@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use acacia_project::manifest::ProjectManifest;
 
 use crate::{
+    file_stamp::{read_if_changed, FileStamp},
     project::{self, EditorProjectError},
     state::EditorState,
 };
@@ -87,6 +88,16 @@ impl LauncherService {
             Some(path) => load_recent_projects_from_path(&path),
             None => Vec::new(),
         }
+    }
+
+    /// The recent projects, unless the file still holds what was read under
+    /// `stamp`. Without a recents file there are none, and nothing changes.
+    pub fn recent_projects_if_changed(
+        &self,
+        stamp: &mut Option<FileStamp>,
+    ) -> Option<Vec<RecentProjectEntry>> {
+        let path = self.recents_path()?;
+        read_if_changed(&path, stamp, load_recent_projects_from_path)
     }
 
     pub fn validate_project_path(&self, path: impl AsRef<Path>) -> RecentProjectStatus {

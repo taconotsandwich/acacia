@@ -120,7 +120,7 @@ async fn build_web_app(
     .await?;
     let (app, ()) = run_owned_web_boot(App::new(), |app| {
         app.add_plugins(DefaultPlugins);
-        // `add_2d_render_pipeline` / `add_2d_tail_plugins` only exist under
+        // `add_2d_tail_plugins` only exist under
         // `acacia-rendering2d`; folding the
         // feature check into the flag itself keeps a render2d-off web build (e.g. the
         // stock render3d scaffold) statically on the standard path below regardless
@@ -129,6 +129,7 @@ async fn build_web_app(
         let web_2d_only = cfg!(feature = "acacia-rendering2d") && config.is_2d_only();
         plugins::base::add_platform_plugins_before_gpu(app, &config);
         crate::graphics::install(app, &config).map_err(RuntimeError::Web)?;
+        crate::graphics::log_active_backend(&gpu);
         acacia_gpu::GpuPlugin::insert_device(app, gpu);
         #[cfg(feature = "acacia-compute")]
         if config.has_package("acacia-compute") {
@@ -137,16 +138,12 @@ async fn build_web_app(
         if web_2d_only {
             #[cfg(feature = "acacia-rendering2d")]
             {
-                plugins::render::add_2d_render_pipeline(app);
                 plugins::render::add_post_plugins(app, &config);
+                plugins::packages::apply_runtime_config(app, &config);
+                plugins::tail::add_2d_tail_plugins(app, &config);
             }
         } else {
             plugins::render::add_platform_plugins_after_gpu(app, &config);
-        }
-        plugins::packages::apply_runtime_config(app, &config);
-        if web_2d_only {
-            #[cfg(feature = "acacia-rendering2d")]
-            plugins::tail::add_2d_tail_plugins(app, &config);
         }
         acacia_engine_identity::report_runtime(&config.engine_identity);
         apply_project_name(app, &config);
@@ -199,7 +196,7 @@ async fn build_web_app(
 
         #[cfg(feature = "project-tests")]
         if let Some(boot) = test_boot {
-            let info = crate::PlayerBootInfo {
+            let info = crate::AppBootInfo {
                 data_dir: boot.data_dir,
                 startup_world: config.startup_world.clone(),
                 startup_node_bin: config.startup_node_bin.clone(),

@@ -1,147 +1,81 @@
 use std::time::Duration;
 
 use super::*;
+use acacia_paths::install::{Bundle, Tool, INSTALL_IDENTITY_FILE};
+
 use crate::launch::{
-    bundled_editor_dotnet_dir, launch_plan_with_editor,
-    load_editor_package_manifest_for_executable, resolve_editor_executable_from_launch_paths,
-    resolve_editor_executable_from_launcher_path, wait_for_editor_startup,
-    MACOS_EDITOR_HELPER_EXECUTABLE_RELATIVE_PATH,
+    editor_command, launch_plan_with_editor, load_editor_package_manifest_for_executable,
+    resolve_editor_executable_for, wait_for_editor_startup,
 };
 
-#[test]
-fn resolve_editor_executable_prefers_same_bundle_editor_binary() {
-    // In the unified `.app` the launcher binary itself is the bundle entry
-    // (`Contents/MacOS/acacia`, the CFBundleExecutable), so the editor shell
-    // resolves as its immediate sibling.
-    let temp = tempfile::tempdir().unwrap();
-    let macos_dir = temp.path().join("target/dev-app/acacia.app/Contents/MacOS");
-    let launcher = macos_dir.join("acacia");
-    let editor = macos_dir.join("acacia-editor-shell");
-    fs::create_dir_all(&macos_dir).unwrap();
-    fs::write(&launcher, b"").unwrap();
-    fs::write(&editor, b"").unwrap();
+fn installed(bundle: Bundle) -> Bundle {
+    let resources = bundle.resources_dir();
+    fs::create_dir_all(&resources).unwrap();
+    fs::write(resources.join(INSTALL_IDENTITY_FILE), b"{}").unwrap();
+    bundle
+}
 
-    let resolved = resolve_editor_executable_from_launcher_path(&launcher).unwrap();
-
-    assert_eq!(resolved, editor);
+fn write_empty(path: &Path) {
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, b"").unwrap();
 }
 
 #[test]
-fn resolve_editor_executable_uses_app_bundle_when_current_exe_follows_symlink() {
+fn bundled_launchers_resolve_the_editor_their_bundle_ships() {
     let temp = tempfile::tempdir().unwrap();
-    let app_dir = temp.path().join("acacia.app");
-    let editor = app_dir.join("Contents/MacOS/acacia-editor-shell");
-    fs::create_dir_all(editor.parent().unwrap()).unwrap();
-    fs::write(&editor, b"").unwrap();
+    for bundle in [
+        installed(Bundle::macos(temp.path().join("acacia.app/Contents"))),
+        installed(Bundle::macos(temp.path().join("payload/Contents"))),
+        installed(Bundle::prefix(temp.path().join("acacia-ubuntu"))),
+    ] {
+        write_empty(&bundle.tool(Tool::Launcher));
+        write_empty(&bundle.tool(Tool::Editor));
 
-    let canonical_dir = temp.path().join("target/debug");
-    let canonical_launcher = canonical_dir.join("acacia-launcher");
-    let canonical_editor = canonical_dir.join("acacia-editor-shell");
-    fs::create_dir_all(&canonical_dir).unwrap();
-    fs::write(&canonical_launcher, b"").unwrap();
-    fs::write(&canonical_editor, b"").unwrap();
-
-    assert_eq!(
-        resolve_editor_executable_from_launch_paths(
-            Some(&canonical_launcher),
-            Some(&app_dir),
-            &canonical_launcher,
-        )
-        .unwrap(),
-        editor
-    );
-}
-
-#[test]
-fn resolve_editor_executable_prefers_nested_helper_app() {
-    let temp = tempfile::tempdir().unwrap();
-    let app_dir = temp.path().join("acacia.app");
-    let macos_dir = app_dir.join("Contents/MacOS");
-    let launcher = macos_dir.join("acacia");
-    let sibling_editor = macos_dir.join("acacia-editor-shell");
-    let helper_editor = app_dir.join(MACOS_EDITOR_HELPER_EXECUTABLE_RELATIVE_PATH);
-    fs::create_dir_all(helper_editor.parent().unwrap()).unwrap();
-    fs::create_dir_all(&macos_dir).unwrap();
-    fs::write(&launcher, b"").unwrap();
-    fs::write(&sibling_editor, b"").unwrap();
-    fs::write(&helper_editor, b"").unwrap();
-
-    assert_eq!(
-        resolve_editor_executable_from_launch_paths(None, Some(&app_dir), &launcher).unwrap(),
-        helper_editor
-    );
-    assert_eq!(
-        resolve_editor_executable_from_launcher_path(&launcher).unwrap(),
-        helper_editor
-    );
+        assert_eq!(
+            resolve_editor_executable_for(&bundle.tool(Tool::Launcher)).unwrap(),
+            bundle.tool(Tool::Editor)
+        );
+    }
 }
 
 #[test]
 fn resolve_editor_executable_falls_back_to_sibling_binary() {
     let temp = tempfile::tempdir().unwrap();
     let bin_dir = temp.path().join("target/release");
-    let launcher = bin_dir.join("acacia-launcher");
-    let editor = bin_dir.join("acacia-editor-shell");
-    fs::create_dir_all(&bin_dir).unwrap();
-    fs::write(&launcher, b"").unwrap();
-    fs::write(&editor, b"").unwrap();
+    let launcher = bin_dir.join(Tool::Launcher.file_name());
+    let editor = bin_dir.join(Tool::Editor.file_name());
+    write_empty(&launcher);
+    write_empty(&editor);
 
-    let resolved = resolve_editor_executable_from_launcher_path(&launcher).unwrap();
-
-    assert_eq!(resolved, editor);
+    assert_eq!(resolve_editor_executable_for(&launcher).unwrap(), editor);
 }
 
 #[test]
-fn bundled_editor_dotnet_dir_tracks_macos_and_linux_layouts() {
+fn a_bundle_without_its_editor_names_where_it_looked() {
     let temp = tempfile::tempdir().unwrap();
-    let macos_editor = temp
-        .path()
-        .join("Acacia.app/Contents/MacOS/acacia-editor-shell");
-    let macos_dotnet = temp.path().join("Acacia.app/Contents/lib/dotnet");
-    fs::create_dir_all(macos_editor.parent().unwrap()).unwrap();
-    fs::create_dir_all(&macos_dotnet).unwrap();
-    fs::write(macos_dotnet.join("Acacia.Editor.dll"), b"").unwrap();
-    fs::write(macos_dotnet.join("Acacia.Editor.runtimeconfig.json"), b"{}").unwrap();
+    let bundle = installed(Bundle::macos(temp.path().join("acacia.app/Contents")));
+    write_empty(&bundle.tool(Tool::Launcher));
 
-    assert_eq!(bundled_editor_dotnet_dir(&macos_editor), Some(macos_dotnet));
+    let error = resolve_editor_executable_for(&bundle.tool(Tool::Launcher)).unwrap_err();
 
-    let linux_editor = temp.path().join("acacia-ubuntu/bin/acacia-editor-shell");
-    let linux_dotnet = temp.path().join("acacia-ubuntu/lib/dotnet");
-    fs::create_dir_all(linux_editor.parent().unwrap()).unwrap();
-    fs::create_dir_all(&linux_dotnet).unwrap();
-    fs::write(linux_dotnet.join("Acacia.Editor.dll"), b"").unwrap();
-    fs::write(linux_dotnet.join("Acacia.Editor.runtimeconfig.json"), b"{}").unwrap();
-
-    assert_eq!(bundled_editor_dotnet_dir(&linux_editor), Some(linux_dotnet));
-    assert_eq!(
-        bundled_editor_dotnet_dir(&temp.path().join("target/debug/acacia-editor-shell")),
-        None
+    assert!(matches!(error, LauncherError::EditorNotFound(_)));
+    assert!(
+        error
+            .to_string()
+            .contains(&bundle.tool(Tool::Editor).display().to_string()),
+        "{error}"
     );
-}
-
-#[test]
-fn bundled_editor_dotnet_dir_uses_outer_contents_for_helper_app() {
-    let temp = tempfile::tempdir().unwrap();
-    let outer_app = temp.path().join("Acacia.app");
-    let editor = outer_app
-        .join("Contents/Library/Helpers/Renamed Editor.app/Contents/MacOS/acacia-editor-shell");
-    let outer_dotnet = outer_app.join("Contents/lib/dotnet");
-    fs::create_dir_all(editor.parent().unwrap()).unwrap();
-    fs::write(&editor, b"").unwrap();
-
-    assert!(!outer_dotnet.exists());
-    assert_eq!(bundled_editor_dotnet_dir(&editor), Some(outer_dotnet));
 }
 
 #[test]
 fn editor_package_manifest_uses_outer_contents_for_helper_app() {
     let temp = tempfile::tempdir().unwrap();
-    let outer_app = temp.path().join("Acacia.app");
-    let editor = outer_app
-        .join("Contents/Library/Helpers/Renamed Editor.app/Contents/MacOS/acacia-editor-shell");
-    let expected = write_editor_manifest(&outer_app.join("Contents/Resources"), "test", &[]);
-    fs::create_dir_all(editor.parent().unwrap()).unwrap();
-    fs::write(&editor, b"").unwrap();
+    let bundle = installed(Bundle::macos(temp.path().join("Acacia.app/Contents")));
+    let editor = temp.path().join(
+        "Acacia.app/Contents/Library/Helpers/Renamed Editor.app/Contents/MacOS/acacia-editor-app",
+    );
+    let expected = write_editor_manifest(&bundle.resources_dir(), "test", &[]);
+    write_empty(&editor);
 
     assert_eq!(
         load_editor_package_manifest_for_executable(&editor)
@@ -152,10 +86,24 @@ fn editor_package_manifest_uses_outer_contents_for_helper_app() {
 }
 
 #[test]
+fn a_cargo_built_editor_has_no_package_manifest() {
+    let temp = tempfile::tempdir().unwrap();
+    let bin_dir = temp.path().join("target/release");
+    let editor = bin_dir.join(Tool::Editor.file_name());
+    write_empty(&editor);
+    write_editor_manifest(&bin_dir, "core", &[]);
+
+    assert_eq!(
+        load_editor_package_manifest_for_executable(&editor).unwrap(),
+        None
+    );
+}
+
+#[test]
 fn launch_plan_uses_resolved_editor_and_log_dir() {
     let temp = tempfile::tempdir().unwrap();
     let store = LauncherStore::at(temp.path().join("state"));
-    let editor = temp.path().join("target/release/acacia-editor-shell");
+    let editor = temp.path().join("target/release/acacia-editor-app");
     let project = temp.path().join("project");
     fs::create_dir_all(&project).unwrap();
 
@@ -167,15 +115,43 @@ fn launch_plan_uses_resolved_editor_and_log_dir() {
 }
 
 #[test]
+fn the_editor_starts_on_the_chosen_graphics_backend() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let project = temp.path().join("project");
+    fs::create_dir_all(&project).unwrap();
+    let plan =
+        launch_plan_with_editor(&store, project.clone(), temp.path().join("editor")).unwrap();
+
+    for (backend, value) in [
+        (GraphicsBackend::Native, "native"),
+        (GraphicsBackend::Wgpu, "wgpu"),
+    ] {
+        let command = editor_command(&plan, backend);
+        let envs = command
+            .get_envs()
+            .map(|(key, value)| (key.to_owned(), value.map(ToOwned::to_owned)))
+            .collect::<std::collections::BTreeMap<_, _>>();
+        assert_eq!(
+            envs.get(std::ffi::OsStr::new("ACACIA_GRAPHICS_BACKEND")),
+            Some(&Some(value.into()))
+        );
+        assert_eq!(
+            envs.get(std::ffi::OsStr::new("ACACIA_EDITOR_PROJECT")),
+            Some(&Some(project.clone().into_os_string()))
+        );
+    }
+}
+
+#[test]
 fn launch_plan_rejects_project_unsupported_by_editor_manifest() {
     let temp = tempfile::tempdir().unwrap();
     let store = LauncherStore::at(temp.path().join("state"));
-    let bin_dir = temp.path().join("target/release");
-    let editor = bin_dir.join("acacia-editor-shell");
+    let bundle = installed(Bundle::prefix(temp.path().join("acacia-ubuntu")));
+    let editor = bundle.tool(Tool::Editor);
     let project = temp.path().join("project");
-    fs::create_dir_all(&bin_dir).unwrap();
-    fs::write(&editor, b"").unwrap();
-    write_editor_manifest(&bin_dir, "core", &[]);
+    write_empty(&editor);
+    write_editor_manifest(&bundle.resources_dir(), "core", &[]);
     acacia_project::scaffold::create_project_with_packages(
         &project,
         "project",
@@ -291,6 +267,61 @@ fn active_session_pid_reports_a_running_session_and_prunes_stale_ones() {
     assert_eq!(config.active_sessions.len(), 1);
 }
 
+/// A pid that used to be real but has already exited.
+fn exited_pid() -> u32 {
+    let mut exited = Command::new("true").spawn().unwrap();
+    let pid = exited.id();
+    exited.wait().unwrap();
+    pid
+}
+
+#[test]
+fn load_config_prunes_and_persists_sessions_whose_editor_exited() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let mut config = store.load_config().unwrap();
+    config.active_sessions.push(EditorSession {
+        project_path: temp.path().join("running-project"),
+        pid: std::process::id(),
+    });
+    config.active_sessions.push(EditorSession {
+        project_path: temp.path().join("stale-project"),
+        pid: exited_pid(),
+    });
+    store.save_config(&config).unwrap();
+
+    let reloaded = store.load_config().unwrap();
+
+    assert_eq!(reloaded.active_sessions.len(), 1);
+    assert_eq!(reloaded.active_sessions[0].pid, std::process::id());
+    let state = fs::read_to_string(store.state_path()).unwrap();
+    assert!(state.contains("running-project"), "{state}");
+    assert!(!state.contains("stale-project"), "{state}");
+}
+
+#[test]
+fn refresh_prunes_and_persists_sessions_whose_editor_exited() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let mut config = store.load_config().unwrap();
+    config.project_root = temp.path().join("projects");
+    config.active_sessions.push(EditorSession {
+        project_path: temp.path().join("running-project"),
+        pid: std::process::id(),
+    });
+    config.active_sessions.push(EditorSession {
+        project_path: temp.path().join("stale-project"),
+        pid: exited_pid(),
+    });
+    let mut controller = crate::presentation::LauncherController::new(store.clone(), config, None);
+
+    controller.refresh();
+
+    let state = fs::read_to_string(store.state_path()).unwrap();
+    assert!(state.contains("running-project"), "{state}");
+    assert!(!state.contains("stale-project"), "{state}");
+}
+
 #[test]
 #[ignore = "moves a temporary directory to the operating system Trash"]
 fn system_trash_moves_directory_to_os_trash() {
@@ -302,44 +333,6 @@ fn system_trash_moves_directory_to_os_trash() {
     SystemTrash.move_to_trash(&project).unwrap();
 
     assert!(!project.exists());
-}
-
-/// INVARIANT (finding N13): `AppWindow` must be resizable, mirroring the
-/// editor's `MainWindow`. Fixed `width:`/`height:` bindings pin min == max,
-/// which makes the winit backend report the window as non-resizable and
-/// drops the native maximize control -- `preferred-width`/`preferred-height`
-/// (leaving min != max) plus a `min-width`/`min-height` floor keeps the
-/// window able to grow.
-#[test]
-fn app_window_is_resizable() {
-    let main_src = include_str!("../../../ui/main.slint");
-    let start = main_src
-        .find("export component AppWindow")
-        .expect("AppWindow must exist");
-    let end = main_src[start..]
-        .find("\n\n")
-        .map(|n| start + n)
-        .unwrap_or(main_src.len());
-    let header = &main_src[start..end];
-
-    assert!(
-        header.contains("preferred-width:") && header.contains("preferred-height:"),
-        "the window root must set preferred-width/preferred-height, not a fixed size"
-    );
-    assert!(
-        header.contains("min-width:") && header.contains("min-height:"),
-        "the window root must set a min-width/min-height floor"
-    );
-    assert!(
-        !header.contains("\n    width:") && !header.contains("\n    height:"),
-        "the window root must not ALSO bind a fixed width:/height: (that would re-pin \
-         min == max)"
-    );
-    assert!(
-        !header.contains("max-width:") && !header.contains("max-height:"),
-        "the window root must not cap max-width/max-height (that re-pins min == max and \
-         makes it non-resizable again)"
-    );
 }
 
 /// A process that outlives the watch, so the verdict has to come from the log

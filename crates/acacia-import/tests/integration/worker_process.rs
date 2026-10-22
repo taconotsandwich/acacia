@@ -1,3 +1,4 @@
+#[cfg(feature = "acacia-import-aseprite")]
 use std::path::Path;
 
 use acacia_asset::{ImportTarget, ProjectImportStore};

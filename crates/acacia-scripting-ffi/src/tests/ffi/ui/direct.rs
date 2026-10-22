@@ -358,3 +358,83 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
     assert_eq!(binding.value.data().unwrap(), UiValueData::None);
     clear_world_ptr();
 }
+
+/// A thread entered into no world presents through the proxy bound to it: it
+/// reaches only the canvases forwarded to it, its writes are taken for the
+/// thread holding the world, and what only that world can answer is refused.
+#[test]
+fn a_thread_without_a_world_presents_through_its_bound_proxy() {
+    let mut world = setup();
+    set_world_ptr(&mut world as *mut World);
+    let (canvas, _, _) = mount_test_document(&mut world);
+    clear_world_ptr();
+    let label = world
+        .resource::<acacia_ui::UiDocumentStore>()
+        .get(canvas)
+        .unwrap()
+        .element_handle("label")
+        .unwrap();
+    let unpresented = world.spawn();
+    let mut forwarder = acacia_ui::script::UiPresentationForwarder::default();
+    forwarder.present(canvas);
+    let forward = forwarder.forward(&world).unwrap();
+    let reaches = |entity: acacia_core::Entity| {
+        bool::from(acacia_ui_presentation_canvas_alive(FfiEntity::from(entity)))
+    };
+    assert!(
+        !reaches(canvas),
+        "without a world or a proxy nothing is reached"
+    );
+
+    let proxy = acacia_ui::script::UiPresentationProxy::default();
+    let binding = proxy.bind();
+    proxy.receive(forward);
+    assert!(reaches(canvas));
+    assert!(!reaches(unpresented));
+    let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
+    let text = writer.push_str("proxied").unwrap();
+    let written = call(
+        writer,
+        &[UiPresentationCommand::new(
+            UiPresentationCommandData::TrySetText(UiCommandTargetText {
+                command: UiCommandId::new(1),
+                element: label,
+                text,
+            }),
+        )],
+    );
+    assert!(results(&written)
+        .iter()
+        .all(|result| result.error.get().is_none()));
+    let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
+    let commands = writer
+        .push_list(&[UiPresentationCommand::new(
+            UiPresentationCommandData::TryGetText(UiCommandTarget {
+                command: UiCommandId::new(2),
+                element: label,
+            }),
+        )])
+        .unwrap();
+    let read = writer
+        .finish(&UiPresentationCommands {
+            producing_frame: 0,
+            commands,
+        })
+        .unwrap();
+    let (mut pointer, mut len) = (std::ptr::null_mut(), 0);
+    assert_eq!(
+        unsafe {
+            acacia_ui_presentation_execute(read.as_ptr(), read.len() as i32, &mut pointer, &mut len)
+        },
+        StatusCode::Unsupported,
+        "a live read needs the world"
+    );
+    drop(binding);
+
+    acacia_ui::script::apply_presentation_messages(&world, &proxy.take_recorded());
+    let store = world.resource::<acacia_ui::UiDocumentStore>();
+    assert_eq!(
+        acacia_ui::presentation_text(store.get(canvas).unwrap(), label).unwrap(),
+        "proxied"
+    );
+}

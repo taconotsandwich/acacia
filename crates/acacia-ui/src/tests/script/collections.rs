@@ -162,3 +162,114 @@ fn collection_insertion_above_the_viewport_preserves_the_visible_row() {
         [0.0, 80.0]
     );
 }
+
+#[test]
+fn collection_removal_and_replacement_selection_publish_only_the_committed_selection() {
+    use acacia_ui_api::{UiCollectionChange, UiCollectionChangeData, UiCollectionId};
+    let markup = COLLECTION_MARKUP
+        .replace(
+            "<div id=\"list\"",
+            "<list-view selection-mode=\"single\" id=\"list\"",
+        )
+        .replace("</div></body>", "</list-view></body>");
+    let (mut world, canvas) = world(&markup);
+    let instance = collection_instance(&world, canvas);
+    let collection = UiCollectionId::from_name("rows");
+    let list = element(&world, canvas, "list");
+    queue(&mut world, |commands| {
+        let records = [
+            wire_record(commands, 1, "first"),
+            wire_record(commands, 2, "second"),
+        ];
+        commands.replace_collection(instance, collection, &records);
+        commands.set_selected_key(list, Some(UiCollectionKey::integer(1)));
+    });
+    frame(&mut world);
+    let start = world.resource::<UiActionStream>().next_cursor();
+    let (remove, select) = queue(&mut world, |commands| {
+        let remove = commands.apply_collection_diff(
+            instance,
+            collection,
+            &[UiCollectionChange::new(UiCollectionChangeData::Remove(
+                UiCollectionKey::integer(1),
+            ))],
+        );
+        let select = commands.set_selected_key(list, Some(UiCollectionKey::integer(2)));
+        (remove, select)
+    });
+    frame(&mut world);
+    served(&world, remove);
+    served(&world, select);
+    let stream = world.resource::<UiActionStream>();
+    let selections = stream
+        .iter_with_arena()
+        .filter(|(record, _)| {
+            record.event.sequence >= start && record.event.kind == UiActionKind::SelectionChanged
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(selections.len(), 1);
+    let acacia_ui_api::UiActionPayloadData::Selection(selection) =
+        selections[0].0.event.payload.data().unwrap()
+    else {
+        panic!("selection event");
+    };
+    assert_eq!(
+        arena_slice(selections[0].1, selection.selected_keys).unwrap(),
+        vec![UiCollectionKey::integer(2)]
+    );
+}
+
+#[test]
+fn batched_collection_queries_keep_order_while_topology_settles_once() {
+    use crate::test_support::{take, Work};
+    let (mut world, canvas) = world(COLLECTION_MARKUP);
+    let instance = collection_instance(&world, canvas);
+    let collection = acacia_ui_api::UiCollectionId::from_name("rows");
+    let list = element(&world, canvas, "list");
+    queue(&mut world, |commands| {
+        let records = [
+            wire_record(commands, 1, "retired"),
+            wire_record(commands, 2, "kept"),
+        ];
+        commands.replace_collection(instance, collection, &records);
+    });
+    frame(&mut world);
+    let retired = collection_element(&world, canvas, 1, "label");
+    let kept = collection_element(&world, canvas, 2, "label");
+    take();
+    let (middle, intermediate, stale, final_text) = queue(&mut world, |commands| {
+        let records = [
+            wire_record(commands, 2, "middle"),
+            wire_record(commands, 3, "temporary"),
+        ];
+        commands.replace_collection(instance, collection, &records);
+        let middle = commands.get_text(kept);
+        let intermediate =
+            commands.find_collection_item(list, UiCollectionKey::integer(3), "label");
+        let stale = commands.get_text(retired);
+        let records = [
+            wire_record(commands, 2, "final"),
+            wire_record(commands, 4, "last"),
+        ];
+        commands.replace_collection(instance, collection, &records);
+        (middle, intermediate, stale, commands.get_text(kept))
+    });
+    frame(&mut world);
+    assert_eq!(served_text(&world, middle), "middle");
+    assert_eq!(served_text(&world, final_text), "final");
+    assert_eq!(refused(&world, stale), UiCommandError::StaleGeneration);
+    let UiCommandResultValueData::Element(temporary) = served(&world, intermediate) else {
+        panic!("the intermediate lookup sees its earlier write");
+    };
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(canvas).unwrap();
+    assert_eq!(state.resolve(temporary), Err(crate::UiHandleRefusal::Stale));
+    assert!(state.resolve(kept).is_ok());
+    let work = take();
+    assert_eq!(
+        work.iter()
+            .filter(|work| matches!(work, Work::Structure(_)))
+            .count(),
+        1
+    );
+}

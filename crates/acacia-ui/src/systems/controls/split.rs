@@ -304,7 +304,7 @@ pub(crate) fn append(
     opacity: f32,
     geometry: &mut NodeGeometry,
 ) {
-    if !is_split(view, owner) {
+    if !is_split(view, owner) || view.style(owner).appearance == acacia_ui_style::Appearance::None {
         return;
     }
     let Some([x, y, width, height]) = separator(view, tree, owner, rect) else {

@@ -4,9 +4,9 @@ use uuid::Uuid;
 use super::command_state::{EditorCommand, SelectionState};
 use super::component_tables::component_default_table;
 use super::console::ConsoleEntry;
-use super::node_placement::DimensionEdgeFraming;
+use super::node_placement::{DimensionEdgeFraming, NewNodeParent};
 use super::node_validation::{validate_node_name, validate_node_transform};
-use super::{dimension_label, EditorState, EditorStateError, Node, NodeDimension};
+use super::{EditorState, EditorStateError, Node, NodeDimension};
 
 impl EditorState {
     /// Create a node pre-fitted with `components` as ONE undoable action.
@@ -25,7 +25,14 @@ impl EditorState {
         components: &[&str],
         dimension: NodeDimension,
     ) -> Result<String, EditorStateError> {
-        self.create_node_with_preset_and_field(base_name, components, dimension, None, None)
+        self.create_node_with_preset_and_field(
+            base_name,
+            components,
+            dimension,
+            None,
+            None,
+            NewNodeParent::SelectionOrTopLevel,
+        )
     }
 
     /// Create a MeshFilter3D + MeshRenderer3D node in ONE undoable command,
@@ -50,6 +57,7 @@ impl EditorState {
             NodeDimension::D3,
             Some(("MeshFilter3D", "Mesh", mesh_asset_id)),
             None,
+            NewNodeParent::SelectionOrTopLevel,
         )
     }
 
@@ -65,6 +73,7 @@ impl EditorState {
         &mut self,
         base_name: &str,
         mesh_asset_id: &str,
+        parent: NewNodeParent<'_>,
     ) -> Result<String, EditorStateError> {
         self.create_node_with_preset_and_field(
             base_name,
@@ -72,6 +81,7 @@ impl EditorState {
             NodeDimension::D3,
             Some(("MeshFilter3D", "Mesh", mesh_asset_id)),
             None,
+            parent,
         )
     }
 
@@ -90,6 +100,7 @@ impl EditorState {
             NodeDimension::D3,
             Some(("MeshFilter3D", "Mesh", mesh_asset_id)),
             Some(position),
+            NewNodeParent::TopLevel,
         )
     }
 
@@ -100,6 +111,7 @@ impl EditorState {
         dimension: NodeDimension,
         field_seed: Option<(&str, &str, &str)>,
         position: Option<[f32; 3]>,
+        parent: NewNodeParent<'_>,
     ) -> Result<String, EditorStateError> {
         if self.world_document.is_none() {
             self.console_entries.push(ConsoleEntry::warn(
@@ -118,35 +130,12 @@ impl EditorState {
             })
             .collect::<Result<Vec<_>, _>>()?;
 
-        let mut parent_id = match self.parent_for_new_node() {
-            Ok(parent_id) => parent_id,
-            Err(err) => {
-                self.console_entries
-                    .push(ConsoleEntry::warn(err.to_string(), "world nodes"));
-                return Err(err);
-            }
-        };
-        if let Some(selected_parent) = parent_id.clone() {
-            if self
-                .check_dimension_edge(
-                    DimensionEdgeFraming::Create,
-                    dimension,
-                    Some(&selected_parent),
-                )
-                .is_err()
-            {
-                let parent_dim = self.node_dimension_for_id(&selected_parent);
-                self.console_entries.push(ConsoleEntry::info(
-                    format!(
-                        "Created {} {base_name} at top level: the selected {} node cannot parent it.",
-                        dimension_label(dimension),
-                        dimension_label(parent_dim)
-                    ),
-                    "world nodes",
-                ));
-                parent_id = None;
-            }
-        }
+        let parent_id = self.resolve_new_node_parent(parent, dimension)?;
+        self.check_dimension_edge(
+            DimensionEdgeFraming::Create,
+            dimension,
+            parent_id.as_deref(),
+        )?;
         let order = self.next_sibling_order(parent_id.as_deref());
         let node_id = Uuid::new_v4().to_string();
         let node_name = self.next_node_name(base_name);

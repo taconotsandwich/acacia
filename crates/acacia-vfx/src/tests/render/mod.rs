@@ -209,6 +209,55 @@ fn instance_prep_scratch_reuses_upload_slots_and_capacity() {
     assert_eq!(upload.max_particles, 0);
 }
 
+/// A CPU 3D emitter holding one live particle.
+#[cfg(feature = "particles3d")]
+fn emitter_with_a_particle() -> CpuParticleSystem3D {
+    let effect = CompiledEffect::compile(&crate::test_support::rate_effect(0.0, 10.0));
+    let inputs =
+        crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
+    let mut emitter = CpuParticleSystem3D::default();
+    emitter.emit(1);
+    emitter.simulate_compiled(&effect, 0.1, inputs);
+    emitter
+}
+
+#[cfg(feature = "particles3d")]
+#[test]
+fn staging_keeps_but_does_not_draw_a_disabled_or_inactive_emitter() {
+    let mut world = World::new();
+    world.register_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
+    let spawn = |world: &mut World| {
+        let entity = world.spawn();
+        world.add_component(entity, emitter_with_a_particle());
+        entity
+    };
+    let drawn = spawn(&mut world);
+    let disabled = spawn(&mut world);
+    world.set_component_enabled::<CpuParticleSystem3D>(disabled, false);
+    let inactive = spawn(&mut world);
+    world.set_active(inactive, false);
+    let mut scratch = VfxInstancePrepScratch::default();
+    let mut cache = CompiledEffectCache::default();
+    scratch.begin_frame();
+    let camera = PrepCamera {
+        position: Vec3::ZERO,
+        facing: Vec3::Z,
+    };
+    let position = |_| Vec3::ZERO;
+
+    stage_emitters!(
+        &world, scratch, &mut cache, CpuParticleSystem3D,
+        key: EmitterKey::three_d, sub_key: EmitterKey::three_d_sub,
+        camera: camera, mask: u32::MAX, position: position,
+    );
+
+    for entity in [drawn, disabled, inactive] {
+        assert!(scratch.existing.contains(&EmitterKey::three_d(entity)));
+    }
+    let live: Vec<EmitterKey> = scratch.live.iter().copied().collect();
+    assert_eq!(live, vec![EmitterKey::three_d(drawn)]);
+}
+
 #[test]
 fn register_vfx_render_systems_installs_instance_prep_scratch() {
     let mut app = App::new();
@@ -267,7 +316,7 @@ fn texture_collection_skips_emitters_with_unresolved_effects() {
     // The upload walk must tolerate an emitter whose effect has not loaded
     // yet (or has no asset server at all) and simply ask for nothing.
     let mut world = World::new();
-    world.register_enableable_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
+    world.register_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
     let entity = world.spawn();
     world.add_component(
         entity,

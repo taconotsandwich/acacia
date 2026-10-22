@@ -5,9 +5,13 @@
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     <Nullable>enable</Nullable>
     <LangVersion>9.0</LangVersion>
+    <DefineConstants>$(DefineConstants);ACACIA_EDITOR_ICONS_TOOLING</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" PrivateAssets="all" />
+    <Compile Include="../Engine/EditorIcons.cs" Link="EditorIcons.cs" />
+    <Compile Include="../Editor/Shared/EditorShortcutChord.cs" Link="EditorShortcutChord.cs" />
+    <Compile Include="../Shared/ScriptDimensionContract.cs" Link="ScriptDimensionContract.cs" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
     <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />

@@ -8,6 +8,8 @@
 //! rather than addressing whatever node now sits at that index. A handle from
 //! another canvas falls outside the range and is refused as foreign.
 
+use std::collections::HashMap;
+use std::ops::Range;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use acacia_ui_api::{UiDocumentInstanceId, UiElementId};
@@ -101,10 +103,12 @@ impl MountedUiInstance {
         if u64::from(node) < self.slot_capacity {
             return Some(self.slot_base + u64::from(node));
         }
-        let segment = self.slot_extra.iter().rev().find(|segment| {
-            node >= segment.first_node && u64::from(node - segment.first_node) < segment.capacity
-        })?;
-        Some(segment.base + u64::from(node - segment.first_node))
+        let at = self
+            .slot_extra
+            .partition_point(|segment| segment.first_node <= node);
+        let segment = self.slot_extra.get(at.checked_sub(1)?)?;
+        (u64::from(node - segment.first_node) < segment.capacity)
+            .then(|| segment.base + u64::from(node - segment.first_node))
     }
 
     /// The node `id` names here, or why it names none.
@@ -126,10 +130,24 @@ impl MountedUiInstance {
                 return Some(offset as u32);
             }
         }
-        self.slot_extra.iter().find_map(|segment| {
-            let offset = id.slot.checked_sub(segment.base)?;
-            (offset < segment.capacity).then(|| segment.first_node + offset as u32)
-        })
+        let at = self
+            .slot_extra
+            .partition_point(|segment| segment.base <= id.slot);
+        let segment = self.slot_extra.get(at.checked_sub(1)?)?;
+        let offset = id.slot - segment.base;
+        (offset < segment.capacity).then(|| segment.first_node + offset as u32)
+    }
+
+    /// Every slot range a handle on this mount can fall in: its own, then the
+    /// ones projections took. Slots are handed out in ascending order and a
+    /// projection's range is taken after the mount's, so these ascend too.
+    pub(crate) fn slot_ranges(&self) -> impl Iterator<Item = Range<u64>> + '_ {
+        let own = self.slot_base..self.slot_base + self.slot_capacity;
+        core::iter::once(own).chain(
+            self.slot_extra
+                .iter()
+                .map(|segment| segment.base..segment.base + segment.capacity),
+        )
     }
 
     /// Reserve slots for every node index up to `node_count`.
@@ -138,6 +156,11 @@ impl MountedUiInstance {
     /// so the mount takes a further range for them. Ranges are never handed
     /// back. Recycled copies reuse slots with a new generation, so old handles
     /// cannot address the next record occupying them.
+    ///
+    /// Rows are added one copy at a time, so the last range grows in place
+    /// while no other mount has taken the slots after it. Once one has, the
+    /// next range is taken at least as large as every range before it, so a
+    /// mount holds few ranges however its growth interleaves with others'.
     pub(crate) fn reserve_slots(&mut self, node_count: usize) {
         let covered = self
             .slot_extra
@@ -149,7 +172,18 @@ impl MountedUiInstance {
         if node_count <= covered {
             return;
         }
-        let capacity = node_count - covered;
+        let needed = node_count - covered;
+        if let Some(last) = self.slot_extra.last_mut() {
+            let end = last.base + last.capacity;
+            if NEXT_SLOT
+                .compare_exchange(end, end + needed, Ordering::Relaxed, Ordering::Relaxed)
+                .is_ok()
+            {
+                last.capacity += needed;
+                return;
+            }
+        }
+        let capacity = needed.max(covered - self.slot_capacity);
         let base = NEXT_SLOT.fetch_add(capacity, Ordering::Relaxed);
         self.slot_extra.push(SlotSegment {
             first_node: covered as u32,
@@ -199,6 +233,26 @@ impl MountedUiInstance {
                     || node.id.as_deref() == Some(authored_id)
             })
             .map(|index| index as u32)
+    }
+
+    /// Every authored id the document addresses, with the handle
+    /// [`Self::element_handle`] answers for it.
+    ///
+    /// The first node naming an id wins, by its `data-acacia-id` or its `id`,
+    /// exactly as a lookup finds it.
+    pub(crate) fn authored_handles(&self) -> HashMap<String, UiElementId> {
+        let mut handles = HashMap::new();
+        for (index, node) in self.dom.nodes[..self.authored_children.len()]
+            .iter()
+            .enumerate()
+        {
+            for name in [&node.local_id, &node.id].into_iter().flatten() {
+                if !handles.contains_key(name.as_str()) {
+                    handles.insert(name.clone(), self.identify(index as u32));
+                }
+            }
+        }
+        handles
     }
 
     pub(crate) fn find_local_node(&self, origin: u32, authored_id: &str) -> Option<u32> {

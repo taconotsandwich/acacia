@@ -201,4 +201,5 @@ fn active_filter_reads_row_local_inherited_state() {
 mod activity;
 mod components;
 mod filters;
+mod lookup;
 mod raw;

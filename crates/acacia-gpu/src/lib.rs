@@ -9,6 +9,7 @@ pub mod compute_buffer;
 pub mod compute_shader;
 pub mod device;
 pub mod error;
+pub mod frame_slots;
 pub mod frame_upload_batch;
 pub mod handle;
 pub mod pipeline_cache;
@@ -20,19 +21,24 @@ pub mod runtime_texture;
 pub mod sampler_cache;
 mod selection;
 pub mod shader_module_store;
+mod shared_texture;
 pub(crate) mod slot_map;
 pub mod surface;
 #[doc(hidden)]
 pub mod test_helpers;
+pub mod texture_exchange;
 pub mod texture_pool;
 pub mod texture_store;
 pub mod timestamp_query;
 
+#[cfg(target_os = "macos")]
+pub use acacia_rhi::MachSendRight;
 pub use acacia_rhi::{
     AdapterInfo, AdapterSelection, AddressSpace, BackendId, DeviceClass, DevicePreference, Fact,
     FactQuality, GraphicsCapabilities, MemoryHeapInfo, MemoryPropertyFlags, PhysicalDeviceId,
-    PowerClass, QueueCapabilities, QueueInfo, SoftwareAdapterPolicy, SubmissionId,
-    TimestampResults, VideoDecodeProfile,
+    PowerClass, QueueCapabilities, QueueInfo, SharedMemoryHandle, SharedTextureMemory,
+    SoftwareAdapterPolicy, SubmissionId, SurfaceIssue, TimestampResults, TransferStatistics,
+    VideoDecodeProfile,
 };
 
 #[cfg(any(
@@ -40,7 +46,7 @@ pub use acacia_rhi::{
     target_os = "ios",
     all(
         any(target_os = "macos", target_os = "windows", target_os = "linux"),
-        feature = "wgpu"
+        feature = "wgpu-alternative"
     )
 ))]
 pub use acacia_rhi_wgpu::VulkanInterop;
@@ -71,8 +77,9 @@ pub use compute_shader::{
     ComputeStorageBufferLayout, ComputeTextureLayout, ComputeTextureSampleType,
     ComputeUniformField, ComputeUniformLayout, PendingDispatch,
 };
-pub use device::{GpuDevice, BINDLESS_TEXTURE_ARRAY_SIZE};
+pub use device::{GpuDevice, GpuDeviceId, BINDLESS_TEXTURE_ARRAY_SIZE};
 pub use error::GpuError;
+pub use frame_slots::FrameSlots;
 pub use frame_upload_batch::FrameUploadBatch;
 pub use handle::{
     BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle, Handle,
@@ -84,7 +91,7 @@ pub use pipeline_cache::{
 #[cfg(feature = "compute")]
 pub use plugin::GpuComputePlugin;
 pub use plugin::GpuPlugin;
-pub use readback::read_texture_rgba8;
+pub use readback::{read_texture_rgba8, read_texture_rgba8_into};
 #[cfg(feature = "compute")]
 pub use readback::{ReadbackHandle, ReadbackRegistry, ReadbackRequest, ReadbackStatus};
 pub use render_texture::{
@@ -96,11 +103,15 @@ pub use runtime_texture::{
 };
 pub use sampler_cache::SamplerCache;
 pub use selection::{
-    linked_backend, BackendRequirements, GraphicsConfig, LinkedBackend, SelectionAttempt,
-    SelectionDiagnostics, SelectionFailure, SelectionOutcome,
+    linked_backend, BackendRequirements, GraphicsBackendPreference, GraphicsConfig, LinkedBackend,
+    SelectionAttempt, SelectionDiagnostics, SelectionFailure, SelectionOutcome,
 };
 pub use shader_module_store::ShaderModuleStore;
 pub use surface::{Surface, SurfaceAlpha, SurfaceFrame};
+pub use texture_exchange::{
+    texture_exchange, texture_exchange_over, ExchangeFrame, ExchangeSlot, TextureConsumer,
+    TextureExchangeDescriptor, TextureProducer, MAX_TEXTURE_EXCHANGE_SLOTS,
+};
 pub use texture_pool::TexturePool;
 pub use texture_store::{TextureDescriptor, TextureStore};
 pub use timestamp_query::TimestampQueryPool;

@@ -1,7 +1,5 @@
 use acacia_app::{ProfilerConfigRes, ProfilerStateRes};
 #[cfg(feature = "editor-package-acacia-rendering2d")]
-use acacia_gpu::TextureHandle;
-#[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_gpu::TextureStore;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_loader::AssetServer;
@@ -11,10 +9,24 @@ use super::ViewportRenderer;
 use crate::viewport_contract::ViewportDebugStats;
 use acacia_ecs::IncludeInactive;
 
+#[cfg(feature = "editor-package-acacia-rendering2d")]
+#[path = "profiler/outputs.rs"]
+mod outputs;
+
+#[cfg(feature = "editor-package-acacia-rendering2d")]
+pub(super) fn install_output_counters(app: &mut acacia_app::App) {
+    outputs::install(app);
+}
+
 /// How many recent frames the profiler panel's timeline graph displays. The
 /// underlying ring buffer keeps far more (`ProfilerConfig::ring_buffer_capacity`);
 /// this only bounds how many bars the snapshot ships to the UI each tick.
 const MAX_PROFILER_SUMMARIES: usize = 240;
+
+#[cfg(test)]
+thread_local! {
+    static DEBUG_STATS_WALKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
 
 impl ViewportRenderer {
     /// Build a profiler snapshot from the live engine's ring buffer.
@@ -33,7 +45,15 @@ impl ViewportRenderer {
         }
     }
 
+    /// How many times [`Self::debug_stats`] walked a world on this thread.
+    #[cfg(test)]
+    pub(crate) fn debug_stats_walks() -> usize {
+        DEBUG_STATS_WALKS.with(std::cell::Cell::get)
+    }
+
     pub fn debug_stats(&self) -> ViewportDebugStats {
+        #[cfg(test)]
+        DEBUG_STATS_WALKS.with(|walks| walks.set(walks.get() + 1));
         let world = &self.app.world;
         #[cfg(feature = "editor-package-acacia-rendering2d")]
         let server = world.get_resource::<AssetServer>();
@@ -79,10 +99,6 @@ impl ViewportRenderer {
                 .is_some();
             #[cfg(feature = "editor-package-acacia-tilemap")]
             {
-                stats.prepared_tilemaps = world
-                    .get_resource::<acacia_tilemap::TilemapPreparedFrame>()
-                    .map(|frame| frame.len())
-                    .unwrap_or_default();
                 stats.tilemap_render_resources = world
                     .get_resource::<acacia_tilemap::TilemapRenderResources>()
                     .is_some();
@@ -91,13 +107,7 @@ impl ViewportRenderer {
         #[cfg(feature = "editor-package-acacia-rendering2d")]
         {
             if let Some(frame) = world.get_resource::<acacia_render2d::SpritePreparedFrame>() {
-                stats.prepared_sprites = frame.sprites.len();
-                stats.prepared_atlases = frame.atlases.len();
-                stats.prepared_placeholder_atlases = frame
-                    .atlases
-                    .iter()
-                    .filter(|atlas| atlas.texture == TextureHandle::PLACEHOLDER)
-                    .count();
+                stats.prepared_sprites = frame.frame_sprites;
                 stats.prepared_alpha_max = frame
                     .sprites
                     .iter()
@@ -108,42 +118,9 @@ impl ViewportRenderer {
                     stats.first_sprite_x = sprite.instance.affine2_row0[2];
                     stats.first_sprite_y = sprite.instance.affine2_row1[2];
                 }
-                if let Some(textures) = world.get_resource::<TextureStore>() {
-                    stats.prepared_viewable_atlases = frame
-                        .atlases
-                        .iter()
-                        .filter(|atlas| textures.view(atlas.texture).is_ok())
-                        .count();
-                }
             }
-            #[cfg(feature = "editor-package-acacia-tilemap")]
-            {
-                if let Some(frame) = world.get_resource::<acacia_tilemap::TilemapPreparedFrame>() {
-                    stats.prepared_tile_cells = frame
-                        .tilemaps
-                        .iter()
-                        .map(|tilemap| tilemap.visible_cell_count())
-                        .sum();
-                    stats.prepared_nonzero_tiles = frame
-                        .tilemaps
-                        .iter()
-                        .flat_map(|tilemap| tilemap.tile_buffer.iter())
-                        .filter(|tile| tile[1] != 0)
-                        .count();
-                    stats.prepared_tile_atlases = frame
-                        .tilemaps
-                        .iter()
-                        .filter(|tilemap| tilemap.atlas_texture.is_some())
-                        .count();
-                    if let Some(textures) = world.get_resource::<TextureStore>() {
-                        stats.prepared_tile_viewable_atlases = frame
-                            .tilemaps
-                            .iter()
-                            .filter_map(|tilemap| tilemap.atlas_texture)
-                            .filter(|texture| textures.view(*texture).is_ok())
-                            .count();
-                    }
-                }
+            if let Some(counters) = world.get_resource::<outputs::OutputCounters>() {
+                counters.apply(&mut stats);
             }
 
             world.for_each_instance::<acacia_render2d::SpriteRenderer>(
@@ -200,6 +177,55 @@ impl ViewportRenderer {
         stats
     }
 
+    /// The fields of [`Self::debug_stats`] that
+    /// [`viewport_needs_startup_render`](crate::render_coordinator::viewport_needs_startup_render)
+    /// reads, each collected only while the ones before it leave the answer
+    /// open. Every visible surface asks each tick, and the full walk visits
+    /// every sprite and tile of its world.
+    pub fn startup_stats(&self) -> ViewportDebugStats {
+        let status = self.viewport_asset_status();
+        #[cfg_attr(not(feature = "editor-package-acacia-rendering2d"), allow(unused_mut))]
+        let mut stats = ViewportDebugStats {
+            asset_preload_sprites: status.sprites,
+            asset_preload_tilesets: status.tilesets,
+            asset_loading: status.loading,
+            asset_failed: status.failed,
+            asset_missing: status.missing,
+            ..Default::default()
+        };
+        let settled = stats.asset_loading > 0
+            || stats.asset_failed > 0
+            || stats.asset_missing > 0
+            || (stats.asset_preload_sprites == 0 && stats.asset_preload_tilesets == 0);
+        if settled {
+            return stats;
+        }
+        #[cfg(feature = "editor-package-acacia-rendering2d")]
+        {
+            let world = &self.app.world;
+            if let Some(counters) = world.get_resource::<outputs::OutputCounters>() {
+                stats.prepared_viewable_atlases = counters.prepared_viewable_atlases;
+                #[cfg(feature = "editor-package-acacia-tilemap")]
+                {
+                    stats.prepared_tile_viewable_atlases = counters.prepared_tile_viewable_atlases;
+                }
+            }
+            if stats.prepared_viewable_atlases > 0 || stats.prepared_tile_viewable_atlases > 0 {
+                return stats;
+            }
+            if stats.asset_preload_sprites > 0 {
+                stats.collected_sprites = acacia_render2d::collect_sprites(world).sprites.len();
+            }
+            #[cfg(feature = "editor-package-acacia-tilemap")]
+            if stats.asset_preload_tilesets > 0 {
+                world.for_each_instance::<acacia_tilemap::Tilemap2D>(IncludeInactive, |_, _| {
+                    stats.tilemaps += 1;
+                });
+            }
+        }
+        stats
+    }
+
     /// Enable or disable per-frame profiler collection (the panel's "Profiling"
     /// toggle). When off, `profiler_finalize` skips collection and the ring buffer
     /// freezes at its last captured frame.
@@ -209,6 +235,13 @@ impl ViewportRenderer {
         }
     }
 
+    pub fn profiling_enabled(&self) -> bool {
+        self.app
+            .world
+            .get_resource::<ProfilerConfigRes>()
+            .is_some_and(|config| config.0.enabled)
+    }
+
     /// Export the captured frames as a Chrome/Perfetto trace JSON string.
     pub fn export_trace(&self) -> String {
         match self.app.world.get_resource::<ProfilerStateRes>() {
@@ -216,4 +249,41 @@ impl ViewportRenderer {
             None => String::new(),
         }
     }
+}
+
+/// The atlases of the prepared sprite frame that the texture store can bind.
+#[cfg(feature = "editor-package-acacia-rendering2d")]
+fn viewable_sprite_atlases(world: &acacia_ecs::World) -> usize {
+    let (Some(frame), Some(textures)) = (
+        world.get_resource::<acacia_render2d::SpritePreparedFrame>(),
+        world.get_resource::<TextureStore>(),
+    ) else {
+        return 0;
+    };
+    frame
+        .atlases
+        .iter()
+        .filter(|atlas| textures.view(atlas.texture).is_ok())
+        .count()
+}
+
+/// The tilemap atlases of the prepared tile frame that the texture store can
+/// bind.
+#[cfg(all(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-tilemap"
+))]
+fn viewable_tile_atlases(world: &acacia_ecs::World) -> usize {
+    let (Some(frame), Some(textures)) = (
+        world.get_resource::<acacia_tilemap::TilemapPreparedFrame>(),
+        world.get_resource::<TextureStore>(),
+    ) else {
+        return 0;
+    };
+    frame
+        .tilemaps
+        .iter()
+        .filter_map(|tilemap| tilemap.atlas_texture)
+        .filter(|texture| textures.view(*texture).is_ok())
+        .count()
 }

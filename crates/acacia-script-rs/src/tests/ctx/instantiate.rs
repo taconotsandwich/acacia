@@ -4,8 +4,8 @@ use acacia_scripting_core::StatusCode;
 use crate::test_prelude::*;
 
 use super::*;
-use acacia_ecs::IncludeInactive;
 
+#[derive(acacia_ecs::Component)]
 struct UnclonablePrototypeComponent;
 
 #[test]
@@ -56,7 +56,7 @@ fn instantiate_rejects_unclonable_prototype_before_reserving_entity() {
     let proto = world.spawn();
     world.add_component(proto, UnclonablePrototypeComponent);
     let self_entity = world.spawn();
-    let before_entities = world.entities(IncludeInactive).collect::<Vec<_>>();
+    let before_entities = world.entities().collect::<Vec<_>>();
     let _ = script_commands::take_commands();
 
     let seams = ScriptSeams::default();
@@ -74,10 +74,7 @@ fn instantiate_rejects_unclonable_prototype_before_reserving_entity() {
 
     assert_eq!(result, Err(StatusCode::InvalidArgument));
     assert!(script_commands::take_commands().is_empty());
-    assert_eq!(
-        world.entities(IncludeInactive).collect::<Vec<_>>(),
-        before_entities
-    );
+    assert_eq!(world.entities().collect::<Vec<_>>(), before_entities);
     let error = acacia_scripting_core::error_buffer::peek_last_error();
     assert!(error.contains("UnclonablePrototypeComponent"));
     assert!(error.contains("World::register_clonable_component"));
@@ -89,7 +86,7 @@ fn instantiate_rejects_dead_prototype_before_reserving_entity() {
     let proto = world.spawn();
     assert!(world.despawn(proto));
     let self_entity = world.spawn();
-    let before_entities = world.entities(IncludeInactive).collect::<Vec<_>>();
+    let before_entities = world.entities().collect::<Vec<_>>();
     let _ = script_commands::take_commands();
 
     let seams = ScriptSeams::default();
@@ -107,10 +104,7 @@ fn instantiate_rejects_dead_prototype_before_reserving_entity() {
 
     assert_eq!(result, Err(StatusCode::EntityDead));
     assert!(script_commands::take_commands().is_empty());
-    assert_eq!(
-        world.entities(IncludeInactive).collect::<Vec<_>>(),
-        before_entities
-    );
+    assert_eq!(world.entities().collect::<Vec<_>>(), before_entities);
     let error = acacia_scripting_core::error_buffer::peek_last_error();
     assert!(error.contains("cannot clone dead source entity"));
 }

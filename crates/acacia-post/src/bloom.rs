@@ -346,6 +346,9 @@ fn bloom_pipelines(
         PostPipelineKey {
             supports_f16,
             target_format: hdr_format,
+            // Bloom writes only its own targets, which no pass tests the
+            // depth into.
+            sample_count: 1,
         },
         || BloomPipelines::build(res.gpu, shader_package, hdr_format),
     )

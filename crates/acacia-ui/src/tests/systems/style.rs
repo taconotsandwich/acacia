@@ -89,22 +89,44 @@ fn transition_system_reuses_empty_node_scratch() {
 fn resolve_css_href_joins_relative_to_document_dir() {
     assert_eq!(
         resolve_css_href("ui/menu.html", "theme.css"),
-        "ui/theme.css"
+        Some("ui/theme.css".into())
     );
     assert_eq!(
         resolve_css_href("ui/menu.html", "styles/theme.css"),
-        "ui/styles/theme.css"
+        Some("ui/styles/theme.css".into())
     );
-    assert_eq!(resolve_css_href("menu.html", "theme.css"), "theme.css");
+    assert_eq!(
+        resolve_css_href("menu.html", "theme.css"),
+        Some("theme.css".into())
+    );
+    assert_eq!(
+        resolve_css_href("project://assets/ui/windows/main.html", "../theme.css"),
+        Some("project://assets/ui/theme.css".into())
+    );
+    assert_eq!(
+        resolve_css_href("package://editor/ui/main.html", "../theme.css"),
+        Some("package://editor/theme.css".into())
+    );
+    assert_eq!(
+        resolve_css_href("project://assets/ui/main.html", "../../outside.css"),
+        None
+    );
+    assert_eq!(
+        resolve_css_href("package://editor/ui/main.html", "../../outside.css"),
+        None
+    );
 }
 
 #[test]
 fn resolve_css_href_passes_absolute_hrefs_through() {
     assert_eq!(
         resolve_css_href("ui/menu.html", "assets://theme.css"),
-        "assets://theme.css"
+        Some("assets://theme.css".into())
     );
-    assert_eq!(resolve_css_href("ui/menu.html", "/theme.css"), "theme.css");
+    assert_eq!(
+        resolve_css_href("ui/menu.html", "/theme.css"),
+        Some("theme.css".into())
+    );
 }
 
 #[test]

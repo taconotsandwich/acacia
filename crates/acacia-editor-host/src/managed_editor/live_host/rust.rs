@@ -1,0 +1,118 @@
+use super::*;
+use acacia_editor_protocol::EditorHostValue;
+use acacia_editor_rs::native::{GuiTarget, HostRequest, PresentationOperation};
+
+/// # Safety
+/// The caller supplies the readable request and separate writable response
+/// ranges, under the same two-phase exchange contract as the managed bridge.
+pub(crate) unsafe extern "C" fn dispatch(
+    request: *const u8,
+    length: i32,
+    output: *mut u8,
+    capacity: i32,
+) -> i32 {
+    RESPONSE.with(|response| {
+        // SAFETY: exchange validates lengths and null pointers before using
+        // the caller's ranges, catches panics and retains the owned response.
+        unsafe { response.exchange::<HostRequest>(request, length, output, capacity, execute) }
+    })
+}
+
+fn execute(request: HostRequest) -> EditorHostResponse {
+    let context = HOST.with(|host| host.borrow().clone());
+    let Some((services, metrics)) = context.and_then(|context| {
+        context
+            .services
+            .upgrade()
+            .map(|services| (services, context.metrics.get()))
+    }) else {
+        return EditorHostResponse::error(
+            EditorHostErrorKind::MissingRoute,
+            "The editor host is not available on this thread.",
+        );
+    };
+    let result = match request {
+        HostRequest::Editor { api, arguments } => {
+            let arguments = match serde_json::from_value(arguments) {
+                Ok(arguments) => arguments,
+                Err(error) => {
+                    return EditorHostResponse::error(
+                        EditorHostErrorKind::InvalidArguments,
+                        error.to_string(),
+                    )
+                }
+            };
+            return services.dispatch(
+                &EditorHost,
+                metrics,
+                &acacia_editor_protocol::EditorHostRequest { api, arguments },
+            );
+        }
+        HostRequest::ClaimToken => {
+            // Managed instances use positive Int64 tokens. Reserve the other
+            // half for Rust so delayed mounts cannot match another provider.
+            static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1 << 63);
+            NEXT.try_update(
+                std::sync::atomic::Ordering::Relaxed,
+                std::sync::atomic::Ordering::Relaxed,
+                |id| id.checked_add(1),
+            )
+            .map(serde_json::Value::from)
+            .map_err(|_| "Window token space exhausted".into())
+        }
+        HostRequest::Presentation {
+            owner,
+            instance,
+            canvas,
+            operation,
+        } => presentation(&services, &owner, instance, canvas, operation),
+    };
+    match result {
+        Ok(value) => EditorHostResponse::success(Some(EditorHostValue::from_json(value))),
+        Err(error) => EditorHostResponse::error(EditorHostErrorKind::State, error),
+    }
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
+fn presentation(
+    services: &EditorServices,
+    owner: &GuiTarget,
+    instance: u64,
+    canvas: u64,
+    operation: PresentationOperation,
+) -> Result<serde_json::Value, String> {
+    let owns = services.call_rust_editor(
+        "guiOwns",
+        serde_json::json!({"owner": owner, "instance": instance, "canvas": canvas}),
+    )?;
+    if owns != true {
+        return Err("The Rust editor GUI no longer owns this presentation".into());
+    }
+    let proxy = acacia_ui::script::UiPresentationProxy::bound()
+        .ok_or("No editor presentation proxy is bound")?;
+    let entity = acacia_core::Entity::new(canvas as u32, (canvas >> 32) as u32);
+    if !proxy.presents(entity) {
+        return Err("The editor UI canvas is no longer mounted".into());
+    }
+    match operation {
+        PresentationOperation::Execute { message } => proxy
+            .execute(&message)
+            .map(|bytes| serde_json::json!(bytes))
+            .map_err(|error| error.to_string()),
+        PresentationOperation::ReadActions { cursor } => proxy
+            .read_actions(acacia_ui::UiActionCursor::new(cursor), Some(entity))
+            .map(|bytes| serde_json::json!(bytes))
+            .map_err(|error| error.to_string()),
+    }
+}
+
+#[cfg(not(feature = "editor-package-acacia-ui"))]
+fn presentation(
+    _: &EditorServices,
+    _: &GuiTarget,
+    _: u64,
+    _: u64,
+    _: PresentationOperation,
+) -> Result<serde_json::Value, String> {
+    Err("Editor UI presentation is not enabled".into())
+}

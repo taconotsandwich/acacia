@@ -6,6 +6,7 @@ mod compute;
 mod device;
 mod device_rhi;
 mod device_setup;
+mod direct_writes;
 mod error;
 mod factory;
 mod features;
@@ -18,6 +19,9 @@ mod limits;
 mod live_device;
 mod mappings;
 mod memory;
+#[cfg(test)]
+#[path = "tests/vulkan/memory_fixtures/mod.rs"]
+mod memory_fixtures;
 mod pass_state;
 mod pipeline_mappings;
 mod pipeline_validation;
@@ -34,6 +38,8 @@ mod resources;
 pub(crate) mod shader_interfaces;
 pub(crate) mod shader_reflection;
 mod shaders;
+mod sharing;
+mod staging;
 mod submission;
 mod submission_lifetime;
 #[cfg(test)]

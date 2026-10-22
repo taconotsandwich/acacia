@@ -1,6 +1,11 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use acacia_core::AssetId;
 use acacia_ecs::{Resource, World};
 
-use crate::feature::{FeatureInfo, PipelineSlot, RenderFeature};
+use crate::camera_source::CameraSourceKind;
+use crate::feature::{FeatureInfo, PipelineSlot, RenderFeature, RenderingPath};
 use crate::graph::RenderGraph;
 
 /// Validation error when a feature's dependencies are not satisfied.
@@ -38,14 +43,27 @@ impl std::fmt::Display for PipelineValidationError {
     }
 }
 
-struct FeatureEntry {
-    feature: Box<dyn RenderFeature>,
+/// A feature is shared, not copied, between a pipeline and its clones, so a
+/// camera renderer composed from the plugin baseline keeps the plugin
+/// instances it does not reconfigure.
+#[derive(Clone)]
+pub(crate) struct FeatureEntry {
+    feature: Arc<dyn RenderFeature>,
     enabled: bool,
 }
 
+impl FeatureEntry {
+    pub(crate) fn id(&self) -> &'static str {
+        self.feature.id()
+    }
+}
+
 /// Ordered list of rendering features. ECS Resource.
+#[derive(Clone)]
 pub struct RenderPipeline {
     features: Vec<FeatureEntry>,
+    /// The rendering path the pipeline is shaped for, if any.
+    path: Option<RenderingPath>,
 }
 
 impl std::fmt::Debug for RenderPipeline {
@@ -58,10 +76,20 @@ impl std::fmt::Debug for RenderPipeline {
 
 impl Resource for RenderPipeline {}
 
+/// What the features of an output that draw once per frame draw over.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum OncePerFrameCover {
+    /// The output's view, which the frame composites into its viewport.
+    View,
+    /// The whole frame target, which they draw into themselves.
+    FrameTarget,
+}
+
 impl RenderPipeline {
     pub fn new() -> Self {
         Self {
             features: Vec::new(),
+            path: None,
         }
     }
 
@@ -72,17 +100,20 @@ impl RenderPipeline {
 
     /// Append a feature with an explicit enabled state.
     pub fn add_feature_enabled(&mut self, feature: Box<dyn RenderFeature>, enabled: bool) {
-        self.features.push(FeatureEntry { feature, enabled });
+        self.features.push(FeatureEntry {
+            feature: feature.into(),
+            enabled,
+        });
     }
 
-    /// Consume the pipeline, yielding every feature with its enabled
-    /// state in registration order. Lets config application carry
-    /// plugin-registered features over into a freshly built pipeline.
-    pub fn into_features(self) -> Vec<(Box<dyn RenderFeature>, bool)> {
+    /// The features, in order, each with its enabled state.
+    pub(crate) fn into_entries(self) -> Vec<FeatureEntry> {
         self.features
-            .into_iter()
-            .map(|entry| (entry.feature, entry.enabled))
-            .collect()
+    }
+
+    /// Insert a feature with its enabled state at a specific position.
+    pub(crate) fn insert_entry(&mut self, index: usize, entry: FeatureEntry) {
+        self.features.insert(index, entry);
     }
 
     /// Insert a feature at a specific position.
@@ -90,7 +121,7 @@ impl RenderPipeline {
         self.features.insert(
             index,
             FeatureEntry {
-                feature,
+                feature: feature.into(),
                 enabled: true,
             },
         );
@@ -106,17 +137,10 @@ impl RenderPipeline {
         }
     }
 
-    /// Remove a feature by its stable ID and hand back its boxed instance.
-    /// Unlike [`Self::remove_feature`], this returns the feature so a caller can
-    /// reinsert the exact same instance elsewhere (preserving state the type
-    /// carries) instead of reconstructing it. Returns `None` when absent.
-    pub fn take_feature(&mut self, id: &str) -> Option<Box<dyn RenderFeature>> {
-        let pos = self.features.iter().position(|e| e.feature.id() == id)?;
-        Some(self.features.remove(pos).feature)
-    }
-
-    /// Toggle a feature on or off at runtime without removing it.
-    /// Returns true when a matching feature was found.
+    /// Toggle a feature on or off at runtime without removing it. A shaped
+    /// pipeline draws it as its path says, whatever its state (see
+    /// [`RenderPipeline::shape_for`]). Returns true when a matching feature
+    /// was found.
     pub fn set_feature_enabled(&mut self, id: &str, enabled: bool) -> bool {
         if let Some(entry) = self.features.iter_mut().find(|e| e.feature.id() == id) {
             entry.enabled = enabled;
@@ -124,6 +148,31 @@ impl RenderPipeline {
         } else {
             false
         }
+    }
+
+    /// Shape this pipeline for `path`, or for no path. A pipeline shaped for
+    /// a path draws none of the features that do not draw on it, and every
+    /// feature it cannot draw without, enabled or not; it draws the others
+    /// when they are enabled. Shaping keeps each feature's enabled state, so
+    /// what the pipeline draws follows from those states and `path` alone,
+    /// whatever it was shaped for before. Returns the ids of the enabled
+    /// features `path` draws without.
+    pub fn shape_for(&mut self, path: Option<RenderingPath>) -> Vec<&'static str> {
+        self.path = path;
+        self.features
+            .iter()
+            .filter(|entry| entry.enabled && !self.draws(entry))
+            .map(|entry| entry.feature.id())
+            .collect()
+    }
+
+    /// Whether the pipeline, as shaped, draws with `entry`.
+    fn draws(&self, entry: &FeatureEntry) -> bool {
+        let Some(path) = self.path else {
+            return entry.enabled;
+        };
+        entry.feature.rendering_paths().contains(path)
+            && (entry.enabled || entry.feature.required_by().contains(path))
     }
 
     /// Move a feature from one position to another (editor drag-and-drop).
@@ -135,11 +184,19 @@ impl RenderPipeline {
         self.features.insert(to, entry);
     }
 
-    /// Check that every feature's requires() slots are satisfied by earlier
-    /// features' produces() slots.
+    /// Check feature dependencies against the standard imported frame target
+    /// and the outputs of earlier features.
     pub fn validate(&self) -> Result<(), Vec<PipelineValidationError>> {
+        self.validate_for_output(crate::FRAME_TARGET_GRAPH_OUTPUT)
+    }
+
+    /// Validate against the actual color target imported by the frame driver.
+    pub fn validate_for_output(&self, output: &str) -> Result<(), Vec<PipelineValidationError>> {
         let mut seen_ids: Vec<&'static str> = Vec::new();
-        let mut available: Vec<PipelineSlot> = vec![PipelineSlot::Buffer("light_buffer".into())];
+        let mut available = vec![
+            PipelineSlot::Buffer("light_buffer".into()),
+            PipelineSlot::Color(output.into()),
+        ];
         let mut errors = Vec::new();
 
         for entry in &self.features {
@@ -152,7 +209,7 @@ impl RenderPipeline {
                 seen_ids.push(feature_id);
             }
 
-            if !entry.enabled || !entry.feature.is_active() {
+            if !self.draws(entry) || !entry.feature.is_active() {
                 continue;
             }
 
@@ -177,11 +234,47 @@ impl RenderPipeline {
 
     /// Iterate active features and call build() on each.
     pub fn build_graph(&self, graph: &mut RenderGraph, world: &World) {
-        for entry in &self.features {
-            if entry.enabled && entry.feature.is_active() {
+        self.build_output_graph(graph, world, true);
+    }
+
+    /// Build the graph of one output of a frame: every active feature, and
+    /// those that draw once per frame only when `once_per_frame`.
+    pub(crate) fn build_output_graph(
+        &self,
+        graph: &mut RenderGraph,
+        world: &World,
+        once_per_frame: bool,
+    ) {
+        for entry in self.active_features() {
+            if once_per_frame || !entry.feature.draws_once_per_frame() {
                 entry.feature.build(graph, world);
             }
         }
+    }
+
+    /// What the active features that draw once per frame draw over, if there
+    /// are any: the whole frame target when each draws into it, else the
+    /// output's view.
+    pub(crate) fn once_per_frame_cover(&self) -> Option<OncePerFrameCover> {
+        let frame_target = PipelineSlot::Color(crate::FRAME_TARGET_GRAPH_OUTPUT.into());
+        let mut features = self
+            .active_features()
+            .filter(|entry| entry.feature.draws_once_per_frame())
+            .peekable();
+        features.peek()?;
+        Some(
+            if features.all(|entry| entry.feature.produces().contains(&frame_target)) {
+                OncePerFrameCover::FrameTarget
+            } else {
+                OncePerFrameCover::View
+            },
+        )
+    }
+
+    fn active_features(&self) -> impl Iterator<Item = &FeatureEntry> {
+        self.features
+            .iter()
+            .filter(|entry| self.draws(entry) && entry.feature.is_active())
     }
 
     /// Returns read-only metadata about all features for the editor UI.
@@ -192,7 +285,7 @@ impl RenderPipeline {
                 id: entry.feature.id(),
                 name: entry.feature.name().to_string(),
                 description: entry.feature.description().to_string(),
-                enabled: entry.enabled,
+                enabled: self.draws(entry),
                 requires: entry.feature.requires(),
                 produces: entry.feature.produces(),
             })
@@ -218,6 +311,62 @@ impl RenderPipeline {
 impl Default for RenderPipeline {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// The pipeline of every baked renderer a camera may name, other than the one
+/// the live [`RenderPipeline`] was composed from, and of every camera kind
+/// that cannot draw through the live pipeline. A camera whose renderer has no
+/// pipeline here draws with its kind's, else with the live pipeline, so script
+/// edits to the default renderer reach it. ECS Resource.
+#[derive(Default)]
+pub struct CameraRenderers {
+    pipelines: HashMap<AssetId, RenderPipeline>,
+    kinds: HashMap<CameraSourceKind, RenderPipeline>,
+    defaults: HashMap<CameraSourceKind, AssetId>,
+}
+
+impl Resource for CameraRenderers {}
+
+impl CameraRenderers {
+    pub fn set_default(&mut self, kind: CameraSourceKind, renderer: AssetId) {
+        self.defaults.insert(kind, renderer);
+    }
+
+    pub fn resolve(
+        &self,
+        renderer: Option<AssetId>,
+        kind: Option<CameraSourceKind>,
+    ) -> acacia_core::AssetReferenceResolution {
+        let default = kind.and_then(|kind| self.defaults.get(&kind).copied());
+        acacia_core::resolve_asset_reference(renderer, default, |id| {
+            self.pipelines.contains_key(&id) || Some(id) == default
+        })
+    }
+
+    pub fn insert(&mut self, renderer: AssetId, pipeline: RenderPipeline) {
+        self.pipelines.insert(renderer, pipeline);
+    }
+
+    pub fn pipeline(&self, renderer: AssetId) -> Option<&RenderPipeline> {
+        self.pipelines.get(&renderer)
+    }
+
+    pub fn insert_kind(&mut self, kind: CameraSourceKind, pipeline: RenderPipeline) {
+        self.kinds.insert(kind, pipeline);
+    }
+
+    pub fn kind_pipeline(&self, kind: CameraSourceKind) -> Option<&RenderPipeline> {
+        self.kinds.get(&kind)
+    }
+
+    pub fn kind_pipeline_mut(&mut self, kind: CameraSourceKind) -> Option<&mut RenderPipeline> {
+        self.kinds.get_mut(&kind)
+    }
+
+    /// Every renderer's and every kind's pipeline, in no particular order.
+    pub fn pipelines(&self) -> impl Iterator<Item = &RenderPipeline> {
+        self.pipelines.values().chain(self.kinds.values())
     }
 }
 

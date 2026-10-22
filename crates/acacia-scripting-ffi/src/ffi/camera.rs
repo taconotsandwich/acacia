@@ -31,6 +31,8 @@ pub struct FfiCamera3D {
     pub projection_type: FfiProjectionType,
     pub clear_mode: FfiCameraClearMode,
     pub render_type: FfiCameraRenderType,
+    /// The renderer asset's id as big-endian UUID bytes; all zero names none.
+    pub renderer_id: [u8; 16],
 }
 
 /// FFI-safe projection type enum.
@@ -176,6 +178,7 @@ fn ffi_camera_from_parts(
         projection_type,
         clear_mode: clear_mode_to_ffi(cam.clear_mode),
         render_type: render_type_to_ffi(cam.render_type),
+        renderer_id: *cam.renderer.0.uuid().as_bytes(),
     }
 }
 
@@ -291,6 +294,9 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
         },
         culling_mask: ffi.culling_mask,
         target_texture: ffi.target_texture,
+        renderer: acacia_render::Renderer3DId(acacia_core::AssetId::from_uuid(
+            uuid::Uuid::from_bytes(ffi.renderer_id),
+        )),
     })
 }
 

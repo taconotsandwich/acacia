@@ -122,7 +122,7 @@ editor-package-acacia-particles3d = [
     "acacia-vfx/particles3d",
 ]
 editor-package-acacia-collections = []
-editor-package-acacia-editor = []
+editor-package-acacia-editor = ["editor-package-acacia-ui"]
 editor-package-acacia-window = ["editor-package-acacia-rendering"]
 editor-package-acacia-http = []
 editor-package-acacia-graph = ["editor-package-acacia-ui"]
@@ -196,4 +196,12 @@ acacia-terrain = { path = "../acacia-terrain", default-features = false, optiona
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
+acacia-script-manifest = { path = "../acacia-script-manifest" }
+serde.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+# The field attribute parity test declares a real `#[script]` and renders its
+# manifest, so it checks the derive and the descriptor lowering together.
+acacia-script-rs = { path = "../acacia-script-rs" }
+tempfile.workspace = true

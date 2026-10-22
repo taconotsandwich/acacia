@@ -391,19 +391,19 @@ expression: value
             "type": "string"
           },
           {
-            "description": "Image width in pixels (default 640).",
+            "description": "Image width in pixels (default 640, or the Game View's width in Play).",
             "name": "width",
             "required": false,
             "type": "u64"
           },
           {
-            "description": "Image height in pixels (default 360).",
+            "description": "Image height in pixels (default 360, or the Game View's height in Play).",
             "name": "height",
             "required": false,
             "type": "u64"
           }
         ],
-        "description": "Render the current world document to an image file offscreen (a headless screenshot) so an agent can see what it is building without a window. Requires a runtime backend with a GPU adapter; the active camera drives the view and clear color.",
+        "description": "Render the current world document to an image file offscreen (a headless screenshot) so an agent can see what it is building without a window. In Play, a session that draws its own frames answers with the frame the Game View shows, at the Game View's size. Requires a runtime backend with a GPU adapter; the active camera drives the view and clear color.",
         "kind": "command+value",
         "notes": [
           "Errors when no runtime backend is installed or no GPU adapter is available."

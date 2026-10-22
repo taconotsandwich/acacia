@@ -101,7 +101,7 @@ fn render3d_pipeline_system_noop_without_gpu() {
 #[test]
 fn active_camera_viewport_uses_highest_priority_camera() {
     let mut world = World::new();
-    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
     let low = world.spawn();
@@ -151,7 +151,7 @@ fn active_camera_viewport_uses_highest_priority_camera() {
 #[test]
 fn active_camera_output_carries_render_texture_handle() {
     let mut world = World::new();
-    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
     let camera = world.spawn();
@@ -171,7 +171,7 @@ fn active_camera_output_carries_render_texture_handle() {
 #[test]
 fn camera_render_jobs_are_sorted_by_priority() {
     let mut world = World::new();
-    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
     for priority in [5, -1, 10] {
@@ -196,7 +196,7 @@ fn camera_render_jobs_are_sorted_by_priority() {
 #[test]
 fn camera_render_jobs_render_overlay_stack_after_base() {
     let mut world = World::new();
-    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
     let base = world.spawn();
@@ -241,7 +241,7 @@ fn camera_render_jobs_render_overlay_stack_after_base() {
 #[test]
 fn camera_render_jobs_skip_unstacked_overlay_camera() {
     let mut world = World::new();
-    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
     let overlay = world.spawn();
@@ -262,7 +262,7 @@ fn camera_render_jobs_skip_unstacked_overlay_camera() {
 #[test]
 fn active_camera_output_uses_solid_clear_color() {
     let mut world = World::new();
-    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
     let camera = world.spawn();
@@ -293,7 +293,7 @@ fn active_camera_output_uses_solid_clear_color() {
 #[test]
 fn active_camera_output_draws_skybox_only_for_skybox_clear() {
     let mut world = World::new();
-    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
     let camera = world.spawn();
@@ -318,7 +318,7 @@ fn active_camera_output_draws_skybox_only_for_skybox_clear() {
 #[test]
 fn active_camera_output_honors_depth_only_and_dont_clear() {
     let mut world = World::new();
-    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
     let depth_only = world.spawn();
@@ -363,6 +363,8 @@ fn camera_output_viewport_uses_physical_target_size() {
         draws_skybox: false,
         exposure_multiplier: 1.0,
         target_texture: None,
+        renderer: None,
+        culling_mask: u32::MAX,
     };
 
     let output = settings.render_output(None, true, None);
@@ -567,4 +569,53 @@ fn resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks() {
         fallback.index_count, 7,
         "not-yet-loaded LOD mesh must fall back to the primary mesh"
     );
+}
+
+#[test]
+fn camera_collection_skips_disabled_renderers() {
+    use super::camera_collection::{active_entities, BillboardRows, MeshRows, SkinnedMeshRows};
+
+    let mut world = World::new();
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<BillboardRenderer>("BillboardRenderer");
+    let mut spawn_mesh = |skinned: bool| {
+        let entity = world.spawn();
+        world.add_component(entity, GlobalTransform3D::identity());
+        world.add_component(
+            entity,
+            MeshFilter3D {
+                mesh: loaded_mesh_handle(3),
+                lod_meshes: Vec::new(),
+            },
+        );
+        world.add_component(entity, MeshRenderer3D::default());
+        if skinned {
+            world.add_component(entity, SkinnedMeshRenderer3D::default());
+        }
+        entity
+    };
+    let mesh = spawn_mesh(false);
+    let disabled_mesh = spawn_mesh(false);
+    let skinned = spawn_mesh(true);
+    let disabled_skin = spawn_mesh(true);
+    let billboard = world.spawn();
+    let disabled_billboard = world.spawn();
+    for entity in [billboard, disabled_billboard] {
+        world.add_component(entity, GlobalTransform3D::identity());
+        world.add_component(entity, BillboardRenderer::default());
+    }
+    world.set_component_enabled::<MeshRenderer3D>(disabled_mesh, false);
+    world.set_component_enabled::<SkinnedMeshRenderer3D>(disabled_skin, false);
+    world.set_component_enabled::<BillboardRenderer>(disabled_billboard, false);
+
+    // A disabled skin leaves the mesh to draw unskinned.
+    assert_eq!(
+        active_entities::<MeshRows>(&world),
+        vec![mesh, disabled_skin]
+    );
+    assert_eq!(active_entities::<SkinnedMeshRows>(&world), vec![skinned]);
+    assert_eq!(active_entities::<BillboardRows>(&world), vec![billboard]);
 }

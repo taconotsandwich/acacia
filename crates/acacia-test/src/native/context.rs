@@ -37,7 +37,14 @@ impl TestContext {
         canvas: impl Into<String>,
         authored_id: impl Into<String>,
     ) -> super::TestUiElement {
-        super::TestUiElement::new(canvas.into(), authored_id.into(), self.commands.clone())
+        super::TestUiElement::new(
+            crate::UiTestTarget::fixture(canvas, authored_id),
+            self.commands.clone(),
+        )
+    }
+
+    pub fn ui_window(&self, window: impl Into<crate::TestWindow>) -> super::TestUiWindow {
+        super::TestUiWindow::new(window.into(), self.commands.clone())
     }
 
     pub(crate) fn drain_commands(&mut self) -> Vec<TestCommand> {

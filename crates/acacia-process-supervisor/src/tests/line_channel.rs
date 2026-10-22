@@ -31,6 +31,24 @@ fn close_after_shutdown_exchange_sends_no_extra_frame_and_preserves_exit_status(
 
 #[test]
 #[cfg(unix)]
+fn a_spawned_child_speaks_over_one_socket_that_ends_when_this_side_closes() {
+    let mut command = Command::new("/bin/sh");
+    command.arg("-c").arg(
+        "IFS= read -r request; \
+         if test -S /dev/stdin && test -S /dev/stdout; then printf 'socket\\n'; \
+         else printf 'not a socket\\n'; fi; \
+         if IFS= read -r extra; then exit 19; fi; exit 0",
+    );
+    let mut channel = LineChannel::spawn(&mut command, Duration::from_secs(2)).unwrap();
+    assert_eq!(
+        channel.exchange("kind\n".to_owned()).unwrap(),
+        ("socket\n".to_owned(), true)
+    );
+    assert!(channel.close(None).unwrap().unwrap().success());
+}
+
+#[test]
+#[cfg(unix)]
 fn final_partial_frame_is_returned_for_the_callers_protocol_validation() {
     let mut command = Command::new("/bin/sh");
     command
@@ -42,6 +60,43 @@ fn final_partial_frame_is_returned_for_the_callers_protocol_validation() {
         ("partial".to_owned(), false)
     );
     assert!(channel.close(None).unwrap().unwrap().success());
+}
+
+#[test]
+#[cfg(unix)]
+fn one_way_frames_get_no_answer_and_leave_the_next_exchange_paired() {
+    let mut command = Command::new("/bin/sh");
+    command.arg("-c").arg(
+        "IFS= read -r first; IFS= read -r second; IFS= read -r request; \
+         printf '%s+%s+%s\\n' \"$first\" \"$second\" \"$request\"; \
+         IFS= read -r last; printf '%s\\n' \"$last\"; exit 0",
+    );
+    let mut channel = LineChannel::spawn(&mut command, Duration::from_secs(2)).unwrap();
+    channel.send_oneway("first\n".to_owned()).unwrap();
+    channel.send_oneway("second\n".to_owned()).unwrap();
+    assert_eq!(
+        channel.exchange("request\n".to_owned()).unwrap(),
+        ("first+second+request\n".to_owned(), true)
+    );
+    assert_eq!(
+        channel.exchange("last\n".to_owned()).unwrap(),
+        ("last\n".to_owned(), true)
+    );
+    assert!(channel.close(None).unwrap().unwrap().success());
+}
+
+#[test]
+#[cfg(unix)]
+fn a_one_way_frame_never_waits_on_the_child() {
+    let mut command = Command::new("/bin/sh");
+    command.arg("-c").arg("exec sleep 30");
+    let mut channel = LineChannel::spawn(&mut command, Duration::from_secs(20)).unwrap();
+    let start = std::time::Instant::now();
+    channel.send_oneway("x".repeat(1024 * 1024) + "\n").unwrap();
+    channel.send_oneway("again\n".to_owned()).unwrap();
+    assert!(start.elapsed() < Duration::from_secs(1));
+    channel.abort().unwrap();
+    assert!(channel.send_oneway("late\n".to_owned()).is_err());
 }
 
 #[test]

@@ -193,6 +193,26 @@ fn manifest_types_2d_asset_ref_fields() {
     }
 }
 
+/// A camera's renderer reference is typed by the camera's family, so the
+/// reference picker lists only the renderer assets that camera can draw with.
+#[test]
+fn manifest_types_camera_renderer_fields() {
+    use acacia_api_desc::FieldType;
+
+    let manifest = build_builtin_manifest();
+    for (camera, asset_type) in [
+        ("Camera2D", "AcaciaRendererAsset2D"),
+        ("Camera3D", "AcaciaRendererAsset3D"),
+    ] {
+        match &field(component(&manifest, camera), "Renderer").ty {
+            FieldType::AssetRef {
+                asset_type: Some(reference),
+            } => assert_eq!(reference.key.as_str(), asset_type, "{camera}.Renderer"),
+            other => panic!("{camera}.Renderer should be a typed AssetRef, got {other:?}"),
+        }
+    }
+}
+
 /// Sanity-check the harvested defaults for the two preset-backing 2D
 /// components. A fresh `SpriteRenderer` must arrive visible with a unit
 /// tint and a centered pivot (not all-zero / invisible), and a fresh
@@ -590,5 +610,22 @@ fn integer_defaults_harvest_as_integers() {
         value.0.as_i64().is_some(),
         "integer default should harvest as a JSON integer, got {:?}",
         value.0
+    );
+}
+
+/// The inspector offers the enable check only on a component whose type
+/// declares enablement, and it learns that from the manifest.
+#[test]
+fn manifest_marks_the_components_that_declare_enablement() {
+    let manifest = build_builtin_manifest();
+    for name in ["Camera3D", "MeshRenderer3D", "PointLight3D"] {
+        assert!(
+            component(&manifest, name).enableable,
+            "{name} declares enablement"
+        );
+    }
+    assert!(
+        !component(&manifest, "MeshFilter3D").enableable,
+        "MeshFilter3D has no enable state"
     );
 }

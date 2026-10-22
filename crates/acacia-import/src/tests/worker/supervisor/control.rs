@@ -48,6 +48,7 @@ fn build_control_interrupts_a_worker_that_never_sends_hello() {
         let control = ImportPreparationControl {
             deadline: Some(deadline),
             canceled,
+            worker: None,
         };
         let result = WorkerSupervisor::start(
             &executable,
@@ -87,6 +88,7 @@ fn build_cancellation_interrupts_an_importer_ignoring_cooperative_cancel() {
     let control = ImportPreparationControl {
         deadline: Some(Instant::now() + Duration::from_secs(30)),
         canceled: Arc::clone(&canceled),
+        worker: None,
     };
     let registry = Arc::new(
         ImporterRegistry::start_worker_with_config(
@@ -122,6 +124,7 @@ fn importer_requests_share_the_original_build_deadline() {
         ImportPreparationControl {
             deadline: Some(deadline),
             canceled: Arc::new(AtomicBool::new(false)),
+            worker: None,
         },
     )
     .unwrap();
@@ -156,6 +159,7 @@ fn cancellation_before_checkout_retires_the_already_started_worker() {
         ImportPreparationControl {
             deadline: None,
             canceled: Arc::clone(&canceled),
+            worker: None,
         },
     )
     .unwrap();

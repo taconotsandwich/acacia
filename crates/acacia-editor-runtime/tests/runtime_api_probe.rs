@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_editor::host::EditorHost;
 use acacia_editor::session::EditorSession;
-use acacia_editor_play::PlayModeBackend;
+use acacia_editor_play::{PlayInput, PlayModeBackend, PlayViewport};
 use acacia_editor_protocol::EditorHostRequest;
 use acacia_editor_runtime::RuntimePlayBackend;
 
@@ -155,7 +155,13 @@ fn runtime_window_input_and_asset_server_apis() {
 
     let world = session.to_node_file().unwrap();
     let mut backend = RuntimePlayBackend::new();
-    backend.set_viewport_size(640, 360).unwrap();
+    backend
+        .set_viewport(PlayViewport {
+            width: 640,
+            height: 360,
+            ..PlayViewport::default()
+        })
+        .unwrap();
     let enter = backend.enter(&world, &project).unwrap();
     assert!(
         enter
@@ -166,9 +172,15 @@ fn runtime_window_input_and_asset_server_apis() {
         enter.logs
     );
 
-    backend.send_input(&["Space".to_string()]).unwrap();
     backend
-        .send_pointer(12.5, 42.0, &["LeftButton".to_string()])
+        .send_input(PlayInput::Keys(vec!["Space".to_string()]))
+        .unwrap();
+    backend
+        .send_input(PlayInput::Pointer {
+            x: 12.5,
+            y: 42.0,
+            buttons: vec!["LeftButton".to_string()],
+        })
         .unwrap();
     backend.step(1).unwrap();
     let snapshot = backend.snapshot().unwrap();

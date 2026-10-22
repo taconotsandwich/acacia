@@ -47,7 +47,7 @@ clippy-dev:
     @cargo clippy --no-deps -p acacia-dev --all-targets
 
 clippy-editor:
-    @cargo clippy --no-deps -p acacia-editor -p acacia-editor-runtime -p acacia-editor-mcp --all-targets
+    @cargo clippy --no-deps -p acacia-editor -p acacia-editor-host -p acacia-editor-runtime -p acacia-editor-mcp --all-targets -- -D warnings
 
 warnings-runtime:
     @cargo clippy \
@@ -83,6 +83,7 @@ warnings-runtime:
         -p acacia-editor-manifest \
         -p acacia-editor-play \
         -p acacia-editor-protocol \
+        -p acacia-editor-rs \
         -p acacia-editor-test-support \
         -p acacia-engine-identity \
         -p acacia-engine-packages \
@@ -274,18 +275,21 @@ warnings-editor:
         -p acacia-editor-host \
         -p acacia-editor-mcp \
         -p acacia-editor-runtime \
-        -p acacia-editor-shell \
+        -p acacia-editor-app \
         -p acacia-editor-theme \
+        -p acacia-editor-ui \
         -p acacia-launcher \
+        -p acacia-launcher-app \
+        -p acacia-launcher-ui \
         -p acacia-play-child \
         --all-targets --locked \
         --features acacia-editor-runtime/editor-package-acacia-rendering \
         --features acacia-editor-runtime/editor-package-acacia-video \
-        --features acacia-editor-shell/editor-package-acacia-editor \
-        --features acacia-editor-shell/editor-package-acacia-rendering \
-        --features acacia-editor-shell/editor-package-acacia-rendering2d \
-        --features acacia-editor-shell/editor-package-acacia-rendering3d \
-        --features acacia-editor-shell/editor-package-acacia-ui \
+        --features acacia-editor-runtime/native-play \
+        --features acacia-editor-app/editor-package-acacia-editor \
+        --features acacia-editor-app/editor-package-acacia-rendering2d \
+        --features acacia-editor-app/editor-package-acacia-rendering3d \
+        --features acacia-editor-app/editor-package-acacia-ui \
         --features acacia-editor/editor-package-acacia-animation3d \
         --features acacia-editor/editor-package-acacia-navigation3d \
         --features acacia-editor/editor-package-acacia-rendering3d \

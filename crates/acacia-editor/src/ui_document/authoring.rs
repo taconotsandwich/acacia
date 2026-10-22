@@ -6,13 +6,14 @@
 //! a document the import will compile. Reading a document is the compiler's
 //! source parse; accepting an edit is the compiler's compile.
 
+use std::path::Path;
 #[cfg(feature = "editor-package-acacia-ui")]
 use std::sync::OnceLock;
 
 use acacia_ui_api::UiAuthoringManifest;
+use acacia_ui_compiler::source::resolve_ui_source;
 use acacia_ui_compiler::{
-    compile_ui_document, describe_ui_document, parse_ui_source, UiDocumentDescription,
-    UiSourceDocument,
+    compile_ui_source, describe_ui_source, parse_ui_source, UiDocumentDescription, UiSourceDocument,
 };
 
 use super::UiDocumentError;
@@ -26,9 +27,7 @@ pub fn ui_source(markup: &str) -> UiSourceDocument {
     parse_ui_source(markup)
 }
 
-/// What the editor's diagnostics call the document being edited. The editor
-/// edits one open document at a time and reports against the author's lines,
-/// so the name is the kind, not a path.
+/// Label for markup with no file location. Such markup cannot resolve imports.
 const EDITED_DOCUMENT: &str = "ui document";
 
 /// Everything the compiler knows about `markup`: what it holds, what each
@@ -36,10 +35,13 @@ const EDITED_DOCUMENT: &str = "ui document";
 ///
 /// A document that does not compile is still described, so an inspector shows
 /// the author what they wrote while the diagnostics say what to fix.
-pub fn describe(markup: &str) -> Result<UiDocumentDescription, UiDocumentError> {
-    Ok(describe_ui_document(
-        EDITED_DOCUMENT,
-        markup,
+pub fn describe(
+    path: Option<&Path>,
+    markup: &str,
+) -> Result<UiDocumentDescription, UiDocumentError> {
+    Ok(describe_ui_source(
+        &document_name(path),
+        resolved_source(path, markup)?,
         authoring_manifest()?,
     ))
 }
@@ -48,10 +50,26 @@ pub fn describe(markup: &str) -> Result<UiDocumentDescription, UiDocumentError> 
 ///
 /// Every rewrite the editor performs is checked this way, so no edit can leave
 /// a document the project cannot import.
-pub fn check(markup: &str) -> Result<(), UiDocumentError> {
-    compile_ui_document(EDITED_DOCUMENT, markup, authoring_manifest()?)
-        .map(|_| ())
-        .map_err(UiDocumentError::Compile)
+pub fn check(path: Option<&Path>, markup: &str) -> Result<(), UiDocumentError> {
+    compile_ui_source(
+        &document_name(path),
+        &resolved_source(path, markup)?,
+        authoring_manifest()?,
+    )
+    .map(|_| ())
+    .map_err(UiDocumentError::Compile)
+}
+
+fn document_name(path: Option<&Path>) -> std::borrow::Cow<'_, str> {
+    path.map(Path::to_string_lossy)
+        .unwrap_or(EDITED_DOCUMENT.into())
+}
+
+fn resolved_source(path: Option<&Path>, markup: &str) -> Result<UiSourceDocument, UiDocumentError> {
+    match path {
+        Some(path) => resolve_ui_source(path, markup).map_err(UiDocumentError::Compile),
+        None => Ok(parse_ui_source(markup)),
+    }
 }
 
 /// The manifest this editor build authors against.

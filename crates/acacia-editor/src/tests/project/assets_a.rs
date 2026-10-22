@@ -28,6 +28,9 @@ fn player_build_args_maps_options_to_cli_flags() {
             profile: "release".to_string(),
             target: Some("linux".to_string()),
             headless: true,
+            output_path: Some("artifacts/player".into()),
+            startup_node_asset: Some("assets/start.acacia".into()),
+            aot: Some(true),
         },
     );
     assert_eq!(
@@ -41,6 +44,12 @@ fn player_build_args_maps_options_to_cli_flags() {
             "--target",
             "linux",
             "--server",
+            "--output-path",
+            "artifacts/player",
+            "--startup-node-asset",
+            "assets/start.acacia",
+            "--aot",
+            "true",
         ],
     );
 }
@@ -55,7 +64,7 @@ fn player_build_spawns_the_resolved_cli_not_the_running_exe() {
     );
     assert!(
         !build_src.contains("std::env::current_exe()"),
-        "spawning current_exe re-launches acacia-editor-shell in every shipped layout"
+        "spawning current_exe re-launches acacia-editor-app in every shipped layout"
     );
 }
 
@@ -284,7 +293,10 @@ fn behavior_manifest_general_dimension_attaches_anywhere() {
         ]
     }"#;
     let behaviors = load_behavior_manifest_json(json).unwrap();
-    assert_eq!(behaviors[0].dimension, ScriptDimension::General);
+    assert_eq!(
+        behaviors[0].descriptor.dimension,
+        ScriptDimension::General.component_dimension()
+    );
     assert_eq!(behaviors[0].attach_rule(), ScriptAttachRule::Anywhere);
 }
 
@@ -300,7 +312,10 @@ fn behavior_manifest_2d_dimension_requires_2d() {
         ]
     }"#;
     let behaviors = load_behavior_manifest_json(json).unwrap();
-    assert_eq!(behaviors[0].dimension, ScriptDimension::D2);
+    assert_eq!(
+        behaviors[0].descriptor.dimension,
+        ScriptDimension::D2.component_dimension()
+    );
     assert_eq!(behaviors[0].attach_rule(), ScriptAttachRule::Requires2D);
 }
 
@@ -316,7 +331,10 @@ fn behavior_manifest_3d_dimension_requires_3d() {
         ]
     }"#;
     let behaviors = load_behavior_manifest_json(json).unwrap();
-    assert_eq!(behaviors[0].dimension, ScriptDimension::D3);
+    assert_eq!(
+        behaviors[0].descriptor.dimension,
+        ScriptDimension::D3.component_dimension()
+    );
     assert_eq!(behaviors[0].attach_rule(), ScriptAttachRule::Requires3D);
 }
 
@@ -395,43 +413,74 @@ fn behavior_manifest_rejects_subzero_schema_version() {
     ));
 }
 
+/// One native behaviour manifest entry as `acacia-editor-manifest` writes it:
+/// a Rust script with its whole descriptor, carrying `fields` (descriptor
+/// field JSON) inline.
+fn native_behavior_json(
+    full_name: &str,
+    name: &str,
+    type_id: u64,
+    callback_mask: u16,
+    fields: serde_json::Value,
+) -> serde_json::Value {
+    let mut descriptor = serde_json::to_value(acacia_api_desc::component_descriptor!(
+        DescriptorKey::new(format!("script://Rust/{full_name}")).unwrap(),
+        name,
+        name,
+        acacia_api_desc::ComponentCategory::Scripting,
+        acacia_api_desc::ComponentClassification::authoring(),
+        acacia_api_desc::ComponentDimension::Any,
+    ))
+    .unwrap();
+    descriptor["fields"] = fields;
+    serde_json::json!({
+        "fullName": full_name,
+        "name": name,
+        "typeId": type_id,
+        "callbackMask": callback_mask,
+        "descriptor": descriptor,
+    })
+}
+
 #[test]
 fn native_manifest_parses_scripts_with_reference_fields() {
-    // The native (Rust) manifest carries each script's `#[field]`s inline - there
+    // The native (Rust) manifest carries each script's descriptor inline - there
     // is no sibling descriptor manifest to join. A parsed behaviour must arrive as
-    // an ordinary, language-agnostic `ScriptBehaviorEntry`: general dimension (so
-    // it attaches anywhere), with a typed field per `#[field]`, including the v1
+    // an ordinary, language-agnostic `ScriptBehaviorEntry`: any dimension (so it
+    // attaches anywhere), with a typed field per `#[field]`, including the v1
     // reference fields (`NodeRef` -> `EntityRef`, `AssetRef` -> `AssetRef`) whose
     // honest default is the empty UUID string. That is exactly what lets a Rust
     // script ride the existing attach / seed / field-editor / write-back path.
-    let json = r#"{
+    let json = serde_json::json!({
         "schemaVersion": 1,
-        "behaviors": [
-            {
-                "fullName": "my_game::Spinner",
-                "name": "Spinner",
-                "typeId": 42,
-                "callbackMask": 1,
-                "dimension": "general",
-                "fields": [
-                    {"name": "speed", "displayName": "speed", "ty": {"kind": "u32"}, "defaultValue": 0, "visibility": {"serializable": true, "editorVisible": true, "scriptVisible": true}},
-                    {"name": "target", "displayName": "target", "ty": {"kind": "entityRef"}, "defaultValue": "", "visibility": {"serializable": true, "editorVisible": true, "scriptVisible": true}},
-                    {"name": "texture", "displayName": "texture", "ty": {"kind": "assetRef"}, "defaultValue": "", "visibility": {"serializable": true, "editorVisible": true, "scriptVisible": true}}
-                ]
-            }
-        ]
-    }"#;
-    let behaviors = parse_native_script_behaviors(json).unwrap();
+        "behaviors": [native_behavior_json(
+            "my_game::Spinner",
+            "Spinner",
+            42,
+            1,
+            serde_json::json!([
+                {"name": "speed", "displayName": "speed", "ty": {"kind": "u32"}, "defaultValue": 0, "visibility": {"serializable": true, "editorVisible": true, "scriptVisible": true}},
+                {"name": "target", "displayName": "target", "ty": {"kind": "entityRef"}, "defaultValue": "", "visibility": {"serializable": true, "editorVisible": true, "scriptVisible": true}},
+                {"name": "texture", "displayName": "texture", "ty": {"kind": "assetRef"}, "defaultValue": "", "visibility": {"serializable": true, "editorVisible": true, "scriptVisible": true}}
+            ]),
+        )],
+    })
+    .to_string();
+    let behaviors = parse_native_script_behaviors(&json).unwrap();
     assert_eq!(behaviors.len(), 1);
     let spinner = &behaviors[0];
     assert_eq!(spinner.full_name, "my_game::Spinner");
     assert_eq!(spinner.simple_name, "Spinner");
     assert_eq!(spinner.type_id, 42);
     assert_eq!(spinner.callback_mask, 1);
-    assert_eq!(spinner.dimension, ScriptDimension::General);
+    assert_eq!(
+        spinner.descriptor.dimension,
+        acacia_api_desc::ComponentDimension::Any
+    );
     assert_eq!(spinner.attach_rule(), ScriptAttachRule::Anywhere);
 
     let field_types: Vec<(&str, &FieldType)> = spinner
+        .descriptor
         .fields
         .iter()
         .map(|field| (field.name.as_str(), &field.ty))
@@ -447,24 +496,23 @@ fn native_manifest_parses_scripts_with_reference_fields() {
     // The reference fields default to the empty UUID string, so attaching seeds an
     // authored-but-unset picker rather than an omitted key.
     assert_eq!(
-        spinner.fields[1].default_value,
+        spinner.descriptor.fields[1].default_value,
         Some(DescriptorValue::new(""))
     );
     assert_eq!(
-        spinner.fields[2].default_value,
+        spinner.descriptor.fields[2].default_value,
         Some(DescriptorValue::new(""))
     );
 }
 
 #[test]
 fn native_manifest_rejects_unsupported_schema_version() {
-    let json = r#"{
+    let json = serde_json::json!({
         "schemaVersion": 99,
-        "behaviors": [
-            { "fullName": "my_game::Spinner", "name": "Spinner", "typeId": 1, "callbackMask": 0, "dimension": "general" }
-        ]
-    }"#;
-    let error = parse_native_script_behaviors(json).unwrap_err();
+        "behaviors": [native_behavior_json("my_game::Spinner", "Spinner", 1, 0, serde_json::json!([]))],
+    })
+    .to_string();
+    let error = parse_native_script_behaviors(&json).unwrap_err();
     assert!(
         error.contains("schema version"),
         "unexpected error: {error}"
@@ -473,14 +521,25 @@ fn native_manifest_rejects_unsupported_schema_version() {
 
 #[test]
 fn native_manifest_rejects_unknown_dimension() {
-    let json = r#"{
-        "schemaVersion": 1,
-        "behaviors": [
-            { "fullName": "my_game::Spinner", "name": "Spinner", "typeId": 1, "callbackMask": 0, "dimension": "isometric" }
-        ]
-    }"#;
-    let error = parse_native_script_behaviors(json).unwrap_err();
-    assert!(error.contains("dimension"), "unexpected error: {error}");
+    let mut behavior =
+        native_behavior_json("my_game::Spinner", "Spinner", 1, 0, serde_json::json!([]));
+    behavior["descriptor"]["dimension"] = "isometric".into();
+    let json = serde_json::json!({ "schemaVersion": 1, "behaviors": [behavior] }).to_string();
+    let error = parse_native_script_behaviors(&json).unwrap_err();
+    assert!(error.contains("isometric"), "unexpected error: {error}");
+}
+
+#[test]
+fn native_manifest_rejects_a_descriptor_whose_id_is_not_its_key() {
+    let mut behavior =
+        native_behavior_json("my_game::Spinner", "Spinner", 1, 0, serde_json::json!([]));
+    behavior["descriptor"]["key"] = "script://Rust/my_game::Other".into();
+    let json = serde_json::json!({ "schemaVersion": 1, "behaviors": [behavior] }).to_string();
+    let error = parse_native_script_behaviors(&json).unwrap_err();
+    assert!(
+        error.contains("my_game::Spinner has an invalid descriptor"),
+        "unexpected error: {error}"
+    );
 }
 
 #[test]
@@ -515,21 +574,19 @@ fn open_rust_only_project_lists_native_behaviors_and_keeps_picker_available() {
     std::fs::create_dir_all(&scripts_dir).unwrap();
     std::fs::write(
         scripts_dir.join(NATIVE_BEHAVIOR_MANIFEST_FILE),
-        r#"{
+        serde_json::json!({
             "schemaVersion": 1,
-            "behaviors": [
-                {
-                    "fullName": "rusty_project::Spinner",
-                    "name": "Spinner",
-                    "typeId": 7,
-                    "callbackMask": 1,
-                    "dimension": "general",
-                    "fields": [
-                        {"name": "speed", "displayName": "speed", "ty": {"kind": "u32"}, "defaultValue": 0, "visibility": {"serializable": true, "editorVisible": true, "scriptVisible": true}}
-                    ]
-                }
-            ]
-        }"#,
+            "behaviors": [native_behavior_json(
+                "rusty_project::Spinner",
+                "Spinner",
+                7,
+                1,
+                serde_json::json!([
+                    {"name": "speed", "displayName": "speed", "ty": {"kind": "u32"}, "defaultValue": 0, "visibility": {"serializable": true, "editorVisible": true, "scriptVisible": true}}
+                ]),
+            )],
+        })
+        .to_string(),
     )
     .unwrap();
 
@@ -546,5 +603,5 @@ fn open_rust_only_project_lists_native_behaviors_and_keeps_picker_available() {
         .map(|behavior| behavior.full_name.as_str())
         .collect();
     assert_eq!(names, vec!["rusty_project::Spinner"]);
-    assert_eq!(snapshot.script_behaviors[0].fields.len(), 1);
+    assert_eq!(snapshot.script_behaviors[0].descriptor.fields.len(), 1);
 }

@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use acacia_paths::install::InstallLayout;
 use acacia_project::scaffold::ScaffoldOptions;
 
 use crate::error::CliError;
@@ -31,8 +32,8 @@ pub fn cmd_new(name: &str, force: bool, template: &str, no_git: bool) -> Result<
 ///
 /// Resolution order for engine DLL:
 /// 1. `ACACIA_ENGINE_DIR` environment variable
-/// 2. Workspace debug build when running from a source checkout
-/// 3. Relative to executable: `<exe_dir>/../lib/dotnet/`
+/// 2. The install's own `lib/dotnet` when the CLI runs from one, otherwise
+///    the workspace debug build of the source checkout it was built from
 ///
 /// Source generator is searched in the same directories plus an `analyzers/` subdirectory.
 pub(crate) fn resolve_engine_paths() -> Option<acacia_project::scaffold::EnginePaths> {
@@ -44,26 +45,19 @@ pub(crate) fn resolve_engine_paths() -> Option<acacia_project::scaffold::EngineP
         candidates.push(PathBuf::from(dir));
     }
 
+    let layout = InstallLayout::current();
     let workspace_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .and_then(|p| p.parent())
         .map(|p| p.to_path_buf());
-    if let Some(ws) = workspace_path {
+    if let Some(bundle) = layout.as_ref().and_then(InstallLayout::bundle) {
+        candidates.push(bundle.dotnet_dir());
+    } else if let Some(ws) = workspace_path {
         candidates.push(ws.join("target/dotnet/bin/Acacia.Engine/Debug/net10.0"));
         // `acacia build` builds the source generator in Release, so that output
         // is the current one; Debug stays for a hand-built generator.
         candidates.push(ws.join("target/dotnet/bin/Acacia.SourceGenerator/Release/netstandard2.0"));
         candidates.push(ws.join("target/dotnet/bin/Acacia.SourceGenerator/Debug/netstandard2.0"));
-    }
-
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe
-            .parent()
-            .and_then(|p| p.parent())
-            .map(|p| p.join("lib/dotnet"))
-        {
-            candidates.push(dir);
-        }
     }
 
     let mut engine_dll: Option<PathBuf> = None;

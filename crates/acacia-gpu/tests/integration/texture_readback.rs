@@ -9,9 +9,9 @@
 
 use acacia_gpu::api::TextureViewDescriptor;
 use acacia_gpu::{
-    read_texture_rgba8, test_helpers::try_init_gpu, Extent3d, GpuError, RuntimeTextureFormat,
-    Tex2DRegistry, TexelCopyBufferLayout, TextureDescriptor, TextureDimension, TextureFormat,
-    TextureStore, TextureUsages,
+    read_texture_rgba8, read_texture_rgba8_into, test_helpers::try_init_gpu, Extent3d, GpuError,
+    RuntimeTextureFormat, Tex2DRegistry, TexelCopyBufferLayout, TextureDescriptor,
+    TextureDimension, TextureFormat, TextureStore, TextureUsages,
 };
 
 #[test]
@@ -95,6 +95,80 @@ fn read_texture_rgba8_strips_row_padding() {
         result, pattern,
         "readback bytes must exactly match the written pattern (no row padding)"
     );
+}
+
+#[test]
+fn read_texture_rgba8_into_places_rows_at_the_destination_stride() {
+    let Some(gpu) = try_init_gpu() else { return };
+    const WIDTH: u32 = 70;
+    const HEIGHT: u32 = 3;
+    const ROW_BYTES: usize = WIDTH as usize * 4;
+
+    let pattern: Vec<u8> = (0..ROW_BYTES * HEIGHT as usize)
+        .map(|i| (i % 251) as u8)
+        .collect();
+    let mut textures = TextureStore::new();
+    let handle = textures.create(
+        &gpu,
+        &TextureDescriptor {
+            label: "strided_readback_pattern",
+            size: Extent3d {
+                width: WIDTH,
+                height: HEIGHT,
+                depth_or_array_layers: 1,
+            },
+            format: TextureFormat::Rgba8Unorm,
+            usage: TextureUsages::COPY_SRC | TextureUsages::COPY_DST,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: TextureDimension::D2,
+        },
+    );
+    textures
+        .write(
+            &gpu,
+            handle,
+            &pattern,
+            TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(WIDTH * 4),
+                rows_per_image: Some(HEIGHT),
+            },
+            Extent3d {
+                width: WIDTH,
+                height: HEIGHT,
+                depth_or_array_layers: 1,
+            },
+        )
+        .expect("write strided readback pattern");
+    let texture = textures.texture(handle).unwrap();
+
+    // 512 is the staging row pitch, so the rows land in one copy; 300 is not.
+    for stride in [512, 300] {
+        let mut out = vec![0xab; stride * HEIGHT as usize];
+        pollster::block_on(read_texture_rgba8_into(
+            &gpu, texture, WIDTH, HEIGHT, &mut out, stride,
+        ))
+        .expect("read texture into a strided destination");
+        for (row, expected) in pattern.as_chunks::<ROW_BYTES>().0.iter().enumerate() {
+            let start = row * stride;
+            assert_eq!(&out[start..start + ROW_BYTES], expected, "stride {stride}");
+        }
+        if stride == 300 {
+            for row in 0..HEIGHT as usize {
+                let gap = row * stride + ROW_BYTES..(row + 1) * stride;
+                assert!(out[gap].iter().all(|&byte| byte == 0xab), "row {row}");
+            }
+        }
+    }
+
+    let mut short = vec![0; ROW_BYTES * HEIGHT as usize - 1];
+    assert!(matches!(
+        pollster::block_on(read_texture_rgba8_into(
+            &gpu, texture, WIDTH, HEIGHT, &mut short, ROW_BYTES,
+        )),
+        Err(GpuError::Command(_))
+    ));
 }
 
 /// The `RGBA8Srgb` runtime-texture format (used by UI video surfaces so a

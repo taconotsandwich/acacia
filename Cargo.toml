@@ -86,8 +86,10 @@ members = [
     "crates/acacia-editor-mcp",
     "crates/acacia-editor-runtime",
     "crates/acacia-editor-host",
-    "crates/acacia-editor-shell",
+    "crates/acacia-editor-rs",
+    "crates/acacia-editor-app",
     "crates/acacia-launcher",
+    "crates/acacia-launcher-app",
     "crates/acacia-dev",
     "crates/acacia-module-files",
     "crates/acacia-dev-bundle",
@@ -239,13 +241,14 @@ semver = { version = "=1.0.28", features = ["serde"] }
 toml_edit = "=0.25.15"
 dirs = "=6.0.0"
 tempfile = "=3.27.0"
+memmap2 = "=0.9.11"
 object = { version = "=0.40.0", default-features = false, features = ["read_core", "pe", "std"] }
 which = { version = "=8.0.6", default-features = false, features = ["real-sys"] }
 ignore = "=0.4.33"
 libc = { version = "=0.2.189", default-features = false }
 tracing = { version = "=0.1.44", features = ["release_max_level_info"] }
 # No env-filter here: the RUST_LOG matcher drags regex-automata/regex-syntax
-# into every consumer. Crates that want it opt in (acacia-editor-shell's edge,
+# into every consumer. Crates that want it opt in (acacia-editor-app's edge,
 # acacia-runtime's `env-filter` feature); release game builds leave it off.
 tracing-subscriber = { version = "=0.3.23" }
 glob = "=0.3.4"
@@ -266,6 +269,9 @@ taffy = { version = "=0.14.0", default-features = false, features = [
     "detailed_layout_info",
 ] }
 cosmic-text = "=0.19.0"
+# The scaler Cosmic Text rasterizes with, pinned to the version it resolves
+# to, so a glyph drawn here is drawn by the same scaler its own cache uses.
+swash = "=0.2.9"
 unicode-segmentation = "=1.13.3"
 # The same UAX #14 implementation Cosmic Text breaks lines with, pinned to the
 # version it resolves to, so a tailoring computed here agrees with the breaker

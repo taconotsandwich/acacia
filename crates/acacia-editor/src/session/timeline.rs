@@ -1,3 +1,6 @@
+#[path = "timeline/interaction.rs"]
+mod interaction;
+
 use super::{project, EditorCommandResult, EditorProjectError, EditorRefreshHint, EditorSession};
 
 impl EditorSession {

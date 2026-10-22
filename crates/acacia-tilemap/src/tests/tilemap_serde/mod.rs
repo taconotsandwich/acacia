@@ -4,7 +4,7 @@ use acacia_ecs::World;
 #[test]
 fn descriptor_round_trips() {
     let mut world = World::new();
-    world.register_enableable_component::<Tilemap2D>("Tilemap2D");
+    world.register_component::<Tilemap2D>("Tilemap2D");
     let mut registry = NodeComponentRegistry::new();
     register_tilemap_descriptor(&mut registry);
 
@@ -49,7 +49,7 @@ fn projection_round_trips_orthogonal_and_isometric() {
     // tilemap.
     for variant in [Projection::Orthogonal, Projection::Isometric] {
         let mut world = World::new();
-        world.register_enableable_component::<Tilemap2D>("Tilemap2D");
+        world.register_component::<Tilemap2D>("Tilemap2D");
         let mut registry = NodeComponentRegistry::new();
         register_tilemap_descriptor(&mut registry);
 
@@ -91,7 +91,7 @@ fn projection_round_trips_orthogonal_and_isometric() {
 #[test]
 fn projection_is_required() {
     let mut world = World::new();
-    world.register_enableable_component::<Tilemap2D>("Tilemap2D");
+    world.register_component::<Tilemap2D>("Tilemap2D");
     let mut registry = NodeComponentRegistry::new();
     register_tilemap_descriptor(&mut registry);
 
@@ -118,7 +118,7 @@ fn projection_is_required() {
 #[test]
 fn projection_rejects_unknown_variant() {
     let mut world = World::new();
-    world.register_enableable_component::<Tilemap2D>("Tilemap2D");
+    world.register_component::<Tilemap2D>("Tilemap2D");
     let mut registry = NodeComponentRegistry::new();
     register_tilemap_descriptor(&mut registry);
 
@@ -148,7 +148,7 @@ fn projection_rejects_unknown_variant() {
 #[test]
 fn deserialize_with_missing_optional_fields_defaults_to_zero() {
     let mut world = World::new();
-    world.register_enableable_component::<Tilemap2D>("Tilemap2D");
+    world.register_component::<Tilemap2D>("Tilemap2D");
     let mut registry = NodeComponentRegistry::new();
     register_tilemap_descriptor(&mut registry);
 
@@ -182,7 +182,7 @@ fn deserialize_with_missing_optional_fields_defaults_to_zero() {
 #[test]
 fn deserialize_rejects_non_table_value() {
     let mut world = World::new();
-    world.register_enableable_component::<Tilemap2D>("Tilemap2D");
+    world.register_component::<Tilemap2D>("Tilemap2D");
     let mut registry = NodeComponentRegistry::new();
     register_tilemap_descriptor(&mut registry);
 
@@ -200,7 +200,7 @@ fn deserialize_from_canonical_toml_text() {
     // regressions where the documented on-disk format and the
     // descriptor's field names drift apart.
     let mut world = World::new();
-    world.register_enableable_component::<Tilemap2D>("Tilemap2D");
+    world.register_component::<Tilemap2D>("Tilemap2D");
     let mut registry = NodeComponentRegistry::new();
     register_tilemap_descriptor(&mut registry);
 

@@ -2,11 +2,12 @@ use super::*;
 
 use crate::dynamic_source::{
     UiDynamicFrame, UiDynamicFramePayload, UiDynamicImageSources, UiDynamicSourceFormat,
-    UiDynamicSourceRefusal,
+    UiDynamicSourceRefusal, UiDynamicTextureFrame,
 };
 
 impl UiGpuBuffers {
-    /// Take one frame for `id`, uploading it into that source's own texture.
+    /// Take one frame for `id`, uploading it into that source's own texture,
+    /// or sampling a texture frame where its producer rendered it.
     ///
     /// The pixels are the owner's: nothing is copied on the way in beyond the
     /// device write itself. Whether the frame is admissible at all is decided
@@ -33,6 +34,9 @@ impl UiGpuBuffers {
                 .submit_planar_frame(gpu, pipeline_res, id, &frame, planes)
                 .map_err(UiDynamicSourceRefusal::Gpu);
         }
+        if let UiDynamicFramePayload::Texture(texture) = frame.payload {
+            return self.submit_texture_frame(gpu, pipeline_res, id, frame.revision, texture);
+        }
         let UiDynamicFramePayload::Rgba8(pixels) = frame.payload else {
             unreachable!()
         };
@@ -42,15 +46,18 @@ impl UiGpuBuffers {
         if resident.is_some_and(|entry| {
             entry.revision == Some(frame.revision)
                 && entry.planar.is_none()
+                && entry.sampled.is_none()
                 && entry.texture.width() == frame.width
                 && entry.texture.height() == frame.height
         }) {
             return Ok(());
         }
+        // A texture source's texture is its producer's, never written here.
         let needs_texture = resident.is_none_or(|entry| {
             entry.texture.width() != frame.width
                 || entry.texture.height() != frame.height
                 || entry.planar.is_some()
+                || entry.sampled.is_some()
         });
         if needs_texture {
             let entry = self
@@ -87,6 +94,81 @@ impl UiGpuBuffers {
         Ok(())
     }
 
+    /// Sample a frame in the texture its producer rendered it into. Nothing is
+    /// uploaded; only a new revision builds new bind groups.
+    fn submit_texture_frame(
+        &mut self,
+        gpu: &acacia_gpu::GpuDevice,
+        pipeline_res: &UiPipelineRes,
+        id: UiDynamicSourceId,
+        revision: u64,
+        texture: UiDynamicTextureFrame<'_>,
+    ) -> Result<(), UiDynamicSourceRefusal> {
+        let frame = texture.frame;
+        if frame.device != gpu.id() {
+            return Err(UiDynamicSourceRefusal::ForeignDevice);
+        }
+        let key = UiImageSource::Dynamic(id);
+        if self
+            .sources
+            .get(&key)
+            .is_some_and(|entry| entry.revision == Some(revision) && entry.sampled.is_some())
+        {
+            return Ok(());
+        }
+        let bind_groups = super::images::image_source_bind_groups(
+            gpu,
+            pipeline_res,
+            &frame.view,
+            "ui_texture_source_bg",
+        )
+        .map_err(UiDynamicSourceRefusal::Gpu)?;
+        self.sources.insert(
+            key,
+            ImageTextureEntry {
+                texture: frame.texture.clone(),
+                view: frame.view.clone(),
+                bind_groups,
+                revision: Some(revision),
+                planar: None,
+                sampled: Some(SampledTexture {
+                    consumer: texture.consumer.clone(),
+                    generation: frame.generation,
+                }),
+            },
+        );
+        Ok(())
+    }
+
+    /// Hand every texture source's frame back to its producer as sampled by
+    /// the device's latest submission.
+    ///
+    /// Called before a frame's upload. Each window's draw of the frame before
+    /// sampled these entries and was submitted since, so the latest submission
+    /// is the one known to come after all of them.
+    pub(crate) fn report_sampled_textures(
+        &self,
+        gpu: &acacia_gpu::GpuDevice,
+    ) -> Result<(), acacia_gpu::GpuError> {
+        let mut lent = self
+            .sources
+            .values()
+            .filter_map(|entry| entry.sampled.as_ref())
+            .peekable();
+        if lent.peek().is_none() {
+            return Ok(());
+        }
+        let Some(submission) = gpu.poll()?.latest_submitted else {
+            return Ok(());
+        };
+        for texture in lent {
+            texture
+                .consumer
+                .mark_sampled(texture.generation, submission);
+        }
+        Ok(())
+    }
+
     fn create_dynamic_entry(
         &self,
         gpu: &acacia_gpu::GpuDevice,
@@ -97,8 +179,8 @@ impl UiGpuBuffers {
     ) -> Result<ImageTextureEntry, acacia_gpu::GpuError> {
         let texture_format = match format {
             UiDynamicSourceFormat::Rgba8 => acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
-            UiDynamicSourceFormat::Yuv420Planar => {
-                unreachable!("planar frames use their plane allocation")
+            UiDynamicSourceFormat::Yuv420Planar | UiDynamicSourceFormat::Texture => {
+                unreachable!("only packed frames are uploaded into a texture of their own")
             }
         };
         let texture = gpu.create_texture(&acacia_gpu::api::TextureDescriptor {
@@ -132,6 +214,7 @@ impl UiGpuBuffers {
             bind_groups,
             revision: None,
             planar: None,
+            sampled: None,
         })
     }
 

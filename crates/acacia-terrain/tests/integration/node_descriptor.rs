@@ -11,7 +11,7 @@
 use std::collections::BTreeSet;
 
 use acacia_core::AssetId;
-use acacia_ecs::{IncludeInactive, World};
+use acacia_ecs::World;
 use acacia_node::NodeComponentRegistry;
 use acacia_terrain::{register_terrain_descriptor, StreamingConfig, Terrain3D};
 use glam::{UVec2, Vec2};
@@ -61,7 +61,7 @@ fn parse_terrain_component_table(toml_text: &str) -> acacia_binary::Value {
 
 fn fresh_world_and_registry() -> (World, NodeComponentRegistry) {
     let mut world = World::new();
-    world.register_enableable_component::<Terrain3D>("Terrain3D");
+    world.register_component::<Terrain3D>("Terrain3D");
     let mut registry = NodeComponentRegistry::new();
     register_terrain_descriptor(&mut registry);
     (world, registry)
@@ -116,7 +116,7 @@ MipStreaming = false
     // the descriptor's job is done by the deserialize call above; this
     // is just a smoke check that we haven't left the world in a state
     // that breaks downstream systems.
-    let _ = world.archetypes().tables(IncludeInactive).count();
+    let _ = world.archetypes().tables().count();
 
     let terrain = world
         .get_component::<Terrain3D>(entity)

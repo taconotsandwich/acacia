@@ -136,3 +136,78 @@ pub(super) fn resolve_object_image_layout(
     instance.tile_spacing = [0.0, 0.0];
     instance.repeat_mode = [0, 0];
 }
+
+/// Narrow an authored quad onto the picture a planar source's transform puts
+/// in it.
+///
+/// A planar frame's owner fits it itself, folding the fit into the transform
+/// from quad coordinate to plane coordinate, and the shader drops whatever
+/// lands outside the plane. The picture's box is therefore where that
+/// transform reaches the plane's edges. Stating it on the tile fields, with
+/// the UVs spanning the same quad coordinates, draws the same picture and
+/// gives [`snap_to_pixels`] a box to round, so a letterboxed video lands on
+/// whole pixels like a letterboxed image. A plane turned other than by
+/// quarter turns has no box along the quad's axes and leaves the quad as it
+/// was.
+pub(super) fn resolve_sampled_picture(instance: &mut UiImageGpuInstance, transform: [f32; 6]) {
+    let [m0, m1, m2, m3, m4, m5] = transform;
+    // The scale and offset of the plane axis each quad axis drives.
+    let axes = if m1 == 0.0 && m2 == 0.0 {
+        [(m0, m4), (m3, m5)]
+    } else if m0 == 0.0 && m3 == 0.0 {
+        [(m1, m5), (m2, m4)]
+    } else {
+        return;
+    };
+    for (axis, (scale, offset)) in axes.into_iter().enumerate() {
+        let span = instance.uv_max[axis] - instance.uv_min[axis];
+        if scale == 0.0 || span <= 0.0 {
+            continue;
+        }
+        let near = -offset / scale;
+        let far = (1.0 - offset) / scale;
+        let (low, high) = (near.min(far), near.max(far));
+        let local = |uv: f32| {
+            instance.tile_origin[axis]
+                + instance.tile_size[axis] * (uv - instance.uv_min[axis]) / span
+        };
+        let (start, end) = (local(low), local(high));
+        instance.tile_origin[axis] = start;
+        instance.tile_size[axis] = end - start;
+        instance.uv_min[axis] = low;
+        instance.uv_max[axis] = high;
+    }
+}
+
+/// Round a fitted image's box onto whole pixels of the attachment it is
+/// drawn into, on each axis it does not repeat along.
+///
+/// The shader keeps a pixel by where its centre falls against the box, and
+/// the two triangles of a quad each interpolate that centre for themselves.
+/// An edge exactly on a centre -- a 100 px image centred in 101 px -- is kept
+/// by one triangle and dropped by the other, so the edge comes out ragged. On
+/// whole pixels no edge is on a centre. Those are the attachment's, not the
+/// layout's: at a scale factor of 1.25 a whole layout pixel can still end on
+/// a centre. `to_pixels` maps the instance onto them, through the batch's
+/// transform and then the grid of the window, rectangle or layer surface the
+/// batch lands in. A turn or a skew crosses the pixels at an angle, leaving
+/// no whole pixel to land on, so a box under one stays where the fit put it.
+pub(super) fn snap_to_pixels(instance: &mut UiImageGpuInstance, to_pixels: [f32; 6]) {
+    let [a, b, c, d, tx, ty] = to_pixels;
+    if b != 0.0 || c != 0.0 {
+        return;
+    }
+    for (axis, scale, offset) in [(0, a, tx), (1, d, ty)] {
+        if instance.repeat_mode[axis] != 0 || scale == 0.0 || !scale.is_finite() {
+            continue;
+        }
+        // Halves round up on both edges, so a box keeps its width wherever
+        // it starts.
+        let whole = |local: f32| ((local * scale + offset + 0.5).floor() - offset) / scale;
+        let start = instance.position[axis] + instance.tile_origin[axis];
+        let near = whole(start);
+        let far = whole(start + instance.tile_size[axis]);
+        instance.tile_origin[axis] = near - instance.position[axis];
+        instance.tile_size[axis] = far - near;
+    }
+}

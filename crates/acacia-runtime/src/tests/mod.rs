@@ -91,6 +91,8 @@ mod execution_lifecycle;
 mod managed_reference;
 #[cfg(feature = "native-plugin-dylib")]
 mod native_plugins;
+#[cfg(all(feature = "internal-window", not(feature = "server")))]
+mod offscreen_screen;
 #[cfg(feature = "scripting")]
 mod pending_attach;
 #[cfg(feature = "scripting")]

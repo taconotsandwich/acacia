@@ -1,4 +1,5 @@
 use super::*;
+use crate::WindowInputFrames;
 use crate::{WindowMouseButton, WindowPointerId, PRIMARY_WINDOW_ID};
 use acacia_input::injection::PendingInput;
 
@@ -16,7 +17,10 @@ fn same_frame_click_and_key_tap_reach_window_consumers() {
     pending.queue_scroll([1.0, 2.0]);
     pending.queue_scroll([-0.5, 3.0]);
     let mut frames = WindowInputFrames::default();
-    report_frame(&mut frames, pending.events());
+    frames.begin_frame();
+    for event in window_events(crate::PRIMARY_WINDOW_ID, pending.events()) {
+        frames.ingest(&event);
+    }
 
     let frame = frames.get(PRIMARY_WINDOW_ID).unwrap();
     let pointer = frame.pointer(WindowPointerId::MOUSE).unwrap();
@@ -32,7 +36,10 @@ fn same_frame_click_and_key_tap_reach_window_consumers() {
     assert_eq!(frame.wheel(), [0.5, 5.0]);
 
     pending.finish_frame();
-    report_frame(&mut frames, pending.events());
+    frames.begin_frame();
+    for event in window_events(crate::PRIMARY_WINDOW_ID, pending.events()) {
+        frames.ingest(&event);
+    }
     let frame = frames.get(PRIMARY_WINDOW_ID).unwrap();
     assert!(frame.key_transitions().is_empty());
     assert!(frame.committed_text().is_empty());

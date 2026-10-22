@@ -1,6 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::LazyLock;
 
+mod structure;
+pub use structure::{structural_matches, StructuralMatches};
+
 use acacia_ui_api::UiPropertyId;
 
 use crate::computed::ComputedStyle;
@@ -9,7 +12,8 @@ use crate::media::container::QueryContainers;
 use crate::media::MediaEnvironment;
 use crate::parser::{StyleRule, Stylesheet};
 use crate::property::*;
-use crate::selector::{DomAccess, PseudoElement};
+use crate::pseudo::PseudoState;
+use crate::selector::{DomAccess, PseudoElement, StateReach};
 use crate::specified::{Declaration, DeclarationTarget, SpecifiedValue, StyleDiagnostic};
 use crate::units;
 
@@ -251,28 +255,28 @@ impl StyleResolver {
         matched: &mut Vec<MatchedDeclaration<'a>>,
         order: &mut usize,
     ) {
-        for rule in &stylesheet.rules {
+        for (rule_index, selector_index) in stylesheet.rules.candidates(dom, node_index) {
+            let rule = &stylesheet.rules[rule_index];
             // A rule written under a condition reaches the cascade only while
             // that condition holds, so a block that is not in force matches
             // nothing rather than losing to something later.
             if !rule.applies_in(scope.media) || !rule.applies_to(scope.containers, node_index) {
                 continue;
             }
-            for selector in &rule.selectors {
-                let matched_here = selector
-                    .matches_pseudo(dom, node_index, slot)
-                    .then(|| selector.specificity());
-                if let Some(spec) = matched_here {
-                    for declaration in &rule.declarations {
-                        matched.push(MatchedDeclaration {
-                            value: &declaration.value,
-                            important: declaration.important,
-                            specificity: spec,
-                            source_order: *order,
-                            origin,
-                        });
-                        *order += 1;
-                    }
+            let selector = &rule.selectors[selector_index];
+            let matched_here = selector
+                .matches_pseudo(dom, node_index, slot)
+                .then(|| selector.specificity());
+            if let Some(spec) = matched_here {
+                for declaration in &rule.declarations {
+                    matched.push(MatchedDeclaration {
+                        value: &declaration.value,
+                        important: declaration.important,
+                        specificity: spec,
+                        source_order: *order,
+                        origin,
+                    });
+                    *order += 1;
                 }
             }
         }
@@ -408,6 +412,31 @@ pub fn any_rule_targets(stylesheets: &[Stylesheet], slot: PseudoElement) -> bool
                 .any(|selector| selector.pseudo_element() == Some(slot))
         })
     })
+}
+
+/// How far flipping the interaction states in `changed` on `node` carries
+/// into the document's winning declarations.
+///
+/// `:hover` holds on every element the pointer is inside, so a pointer that
+/// crosses from one panel to another flips it on each element it left or
+/// entered, the panels themselves included. Restyling each of those with
+/// everything inside it would restyle most of the document for a change a
+/// few rules read: only a rule that reads a flipped state, of an element its
+/// other conditions hold on, can answer differently, and only as far as its
+/// combinators carry.
+pub fn state_flip_reach(
+    dom: &dyn DomAccess,
+    stylesheets: &[Stylesheet],
+    node: u32,
+    changed: PseudoState,
+) -> StateReach {
+    std::iter::once(&*UA_STYLESHEET)
+        .chain(stylesheets)
+        .flat_map(|sheet| &sheet.rules)
+        .flat_map(|rule| &rule.selectors)
+        .map(|selector| selector.state_reach(dom, node, changed))
+        .max()
+        .unwrap_or(StateReach::Nowhere)
 }
 
 /// Read one winning declaration and give its longhand what it says, keeping

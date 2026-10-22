@@ -6,6 +6,23 @@ namespace Acacia.Testing.Tests;
 
 public sealed class InputCommandTests
 {
+    [Fact]
+    public void RawInputRetainsTheSelectedWindowWithoutScopingGamepads()
+    {
+        TestContext context = TestExecutionTests.Context();
+        context.Input.Window = 7;
+        context.Input.Press(Key.Space);
+        context.Input.Release(Key.Space);
+        context.Input.TypeText("panel");
+        context.Input.MovePointer(12, 34);
+        context.Input.PressMouse(MouseButton.Left);
+        context.Input.ReleaseMouse(MouseButton.Left);
+        context.Input.Scroll(0, 2);
+        Assert.All(context.DrainCommands(), command => Assert.Equal(7UL, command.GetProperty("window").GetUInt64()));
+        context.Input.SetGamepadButton(0, 0, true);
+        Assert.False(context.DrainCommands().Single().TryGetProperty("window", out _));
+    }
+
     [Theory]
     [InlineData(MouseButton.Left, "LeftButton")]
     [InlineData(MouseButton.Right, "RightButton")]

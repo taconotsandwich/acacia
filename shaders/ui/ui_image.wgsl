@@ -51,12 +51,16 @@ fn transfer_to_linear(c: vec3<f32>, tf: vec4<f32>) -> vec3<f32> {
     return select(linear_hi, linear_lo, c < vec3<f32>(k * b));
 }
 
-fn sample_image(coordinate: vec2<f32>) -> vec4<f32> {
+fn sample_image(coordinate: vec2<f32>, coordinate_dx: vec2<f32>, coordinate_dy: vec2<f32>) -> vec4<f32> {
     let uv = video.sample_transform * vec3<f32>(coordinate, 1.0);
     if any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) { discard; }
-    let yuv = vec4<f32>(textureSample(y_plane, plane_sampler, uv).r,
-        textureSample(cb_plane, plane_sampler, uv).r,
-        textureSample(cr_plane, plane_sampler, uv).r, 1.0);
+    // A derivative moves with the transform's linear part only.
+    let to_plane = mat2x2<f32>(video.sample_transform[0], video.sample_transform[1]);
+    let uv_dx = to_plane * coordinate_dx;
+    let uv_dy = to_plane * coordinate_dy;
+    let yuv = vec4<f32>(textureSampleGrad(y_plane, plane_sampler, uv, uv_dx, uv_dy).r,
+        textureSampleGrad(cb_plane, plane_sampler, uv, uv_dx, uv_dy).r,
+        textureSampleGrad(cr_plane, plane_sampler, uv, uv_dx, uv_dy).r, 1.0);
     let encoded = clamp((video.yuv_conversion_matrix * yuv).rgb, vec3<f32>(0.0), vec3<f32>(1.0));
     let linear = clamp(video.gamut_conversion_matrix * transfer_to_linear(encoded, video.src_transfer_function),
         vec3<f32>(0.0), vec3<f32>(1.0));
@@ -65,7 +69,9 @@ fn sample_image(coordinate: vec2<f32>) -> vec4<f32> {
 #else
 @group(1) @binding(0) var image_texture: texture_2d<f32>;
 @group(1) @binding(1) var image_sampler: sampler;
-fn sample_image(uv: vec2<f32>) -> vec4<f32> { return textureSample(image_texture, image_sampler, uv); }
+fn sample_image(uv: vec2<f32>, uv_dx: vec2<f32>, uv_dy: vec2<f32>) -> vec4<f32> {
+    return textureSampleGrad(image_texture, image_sampler, uv, uv_dx, uv_dy);
+}
 #endif
 
 fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
@@ -148,6 +154,19 @@ fn tile_coordinate(
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let inst = instances[in.instance_id];
+    // The mip level follows the image's scale on screen, so its derivatives
+    // come from the image coordinate before the tile wrap below, and before
+    // any pixel is discarded. The wrapped coordinate jumps at every tile edge
+    // and is a sentinel outside the tile, so derivatives taken from it chose
+    // the smallest mip next to each edge and drew a line of the image's
+    // average colour along it.
+    let unwrapped_uv = mix(
+        inst.uv_min,
+        inst.uv_max,
+        (in.local_position - inst.tile_origin) / inst.tile_size,
+    );
+    let uv_dx = dpdx(unwrapped_uv);
+    let uv_dy = dpdy(unwrapped_uv);
     let tile_uv = vec2<f32>(
         tile_coordinate(
             in.local_position.x,
@@ -168,6 +187,6 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         discard;
     }
     let uv = mix(inst.uv_min, inst.uv_max, tile_uv);
-    let tex_color = sample_image(uv);
+    let tex_color = sample_image(uv, uv_dx, uv_dy);
     return encode_target(tex_color * inst.color);
 }

@@ -22,6 +22,8 @@ pub enum ImporterCatalogError {
     MalformedExtension { id: String, extension: String },
     #[error("importer `{id}` declares extension `{extension}` more than once")]
     DuplicateDeclaredExtension { id: String, extension: String },
+    #[error("importer `{id}` restricts unowned extension `{extension}` to editor folders")]
+    InvalidEditorOnlyExtension { id: String, extension: String },
     #[error("importer id `{id}` is already registered")]
     DuplicateImporterId { id: String },
     #[error(

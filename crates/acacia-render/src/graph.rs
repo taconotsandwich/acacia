@@ -4,7 +4,7 @@ use std::sync::Arc;
 use acacia_ecs::{Resource, World};
 #[cfg(test)]
 use acacia_gpu::{BufferUsages, TextureFormat};
-use acacia_gpu::{Color, TextureHandle};
+use acacia_gpu::{Color, LoadOp, TextureHandle};
 
 use crate::builder::PassBuilder;
 use crate::compile::CompiledGraph;
@@ -278,6 +278,53 @@ impl RenderGraph {
         self.color_clear
     }
 
+    /// How `pass` starts its color output `resource`: it loads what an
+    /// earlier writer left there when it reads it, else applies its clear.
+    pub(crate) fn color_load(&self, pass: PassId, resource: VirtualResourceId) -> LoadOp<Color> {
+        let desc = &self.passes[pass.0 as usize];
+        if desc.reads.contains(&resource) {
+            return LoadOp::Load;
+        }
+        desc.color_clear(resource)
+            .or(self.color_clear)
+            .map_or(LoadOp::Load, LoadOp::Clear)
+    }
+
+    /// Whether the pass drawing into `resource` after `pass` loads what
+    /// `pass` leaves there. A multisampled attachment that `pass` resolves
+    /// must then keep its samples instead of discarding them.
+    pub(crate) fn next_color_writer_loads(
+        &self,
+        pass: PassId,
+        resource: VirtualResourceId,
+    ) -> bool {
+        self.color_writers(resource)
+            .skip_while(|&writer| writer != pass)
+            .nth(1)
+            .is_some_and(|next| matches!(self.color_load(next, resource), LoadOp::Load))
+    }
+
+    /// Whether any pass drawing into `resource` loads it instead of
+    /// clearing it.
+    pub(crate) fn loads_color(&self, resource: VirtualResourceId) -> bool {
+        self.color_writers(resource)
+            .any(|writer| matches!(self.color_load(writer, resource), LoadOp::Load))
+    }
+
+    /// The passes drawing into `resource` as a color attachment, in the
+    /// order they run.
+    fn color_writers(&self, resource: VirtualResourceId) -> impl Iterator<Item = PassId> + '_ {
+        self.resources[resource.0 as usize]
+            .writers
+            .iter()
+            .copied()
+            .filter(move |writer| {
+                self.passes[writer.0 as usize]
+                    .color_outputs
+                    .contains(&resource)
+            })
+    }
+
     /// Configure whether depth attachments clear when first written.
     pub fn set_depth_clear(&mut self, clear: bool) {
         self.clear_depth = clear;
@@ -309,6 +356,15 @@ impl RenderGraph {
     /// Virtual resource registered under `name`.
     pub fn resource_id(&self, name: &str) -> Option<VirtualResourceId> {
         self.resource_names.get(name).copied()
+    }
+
+    /// Texture imported under `name`, if that resource is an import.
+    pub fn imported_texture(&self, name: &str) -> Option<TextureHandle> {
+        let id = self.resource_names.get(name)?;
+        match self.resources.get(id.0 as usize)?.desc {
+            VirtualResourceDesc::ImportedTexture { handle } => Some(handle),
+            _ => None,
+        }
     }
 
     fn try_add_pass_with_kind(

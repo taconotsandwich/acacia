@@ -45,7 +45,7 @@ fn tilemaps_and_sprites_sort_in_the_same_layer_namespace() {
     // A sprite with `sort_layer=0, order=5` sorts identically to a
     // tilemap with the same values — both share the same key encoding.
     let tilemap_key = encode_tilemap_sort_key(0, 5, 1);
-    let sprite_key = acacia_render2d::sort_key::encode(0, false, 5, 1, 0);
+    let sprite_key = acacia_render2d::sort_key::encode(0, false, 5, 0.0, 1, 0);
     assert_eq!(tilemap_key, sprite_key);
 }
 

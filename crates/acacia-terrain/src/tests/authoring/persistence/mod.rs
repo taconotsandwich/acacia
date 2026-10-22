@@ -8,7 +8,7 @@ use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_loader::Handle;
 
 fn register(world: &mut World) {
-    world.register_enableable_component::<Terrain3D>("Terrain3D");
+    world.register_component::<Terrain3D>("Terrain3D");
     world.register_component::<TerrainTile>("TerrainTile");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");

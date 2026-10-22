@@ -91,19 +91,17 @@ fn include_rect(
 /// for that declarative mirror, the same way [`graph_wire_segment`] mirrors the
 /// wire overlay.
 #[derive(Debug, Clone, Copy, PartialEq)]
-#[cfg_attr(not(test), allow(dead_code))]
-pub(crate) struct MinimapTransform {
-    pub(crate) region: GraphRect,
-    pub(crate) scale: f32,
-    pub(crate) offset: [f32; 2],
+pub struct MinimapTransform {
+    pub region: GraphRect,
+    pub scale: f32,
+    pub offset: [f32; 2],
 }
 
 /// The surface-space region a minimap frames: the union of the graph's content
 /// bounds and the current viewport rect, so both the whole graph and where the
 /// user is currently looking stay visible. A zero-size `content` rect is the
 /// empty-graph sentinel and drops out, leaving the viewport rect to fill the box.
-#[cfg_attr(not(test), allow(dead_code))]
-pub(crate) fn minimap_fit_region(content: GraphRect, viewport: GraphRect) -> GraphRect {
+pub fn minimap_fit_region(content: GraphRect, viewport: GraphRect) -> GraphRect {
     if content.width <= 0.0 || content.height <= 0.0 {
         return viewport;
     }
@@ -122,8 +120,7 @@ pub(crate) fn minimap_fit_region(content: GraphRect, viewport: GraphRect) -> Gra
 /// Fit `region` into a `box_size` (`[width, height]`) minimap. See
 /// [`MinimapTransform`]. A degenerate region yields a zero scale (the caller draws
 /// nothing meaningful) rather than a division by zero.
-#[cfg_attr(not(test), allow(dead_code))]
-pub(crate) fn minimap_transform(region: GraphRect, box_size: [f32; 2]) -> MinimapTransform {
+pub fn minimap_transform(region: GraphRect, box_size: [f32; 2]) -> MinimapTransform {
     let scale = if region.width <= 0.0 || region.height <= 0.0 {
         0.0
     } else {

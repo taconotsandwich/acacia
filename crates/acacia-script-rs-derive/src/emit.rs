@@ -9,7 +9,7 @@
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 
-use crate::parse::{DataInput, FieldSpec, ScriptInput};
+use crate::parse::{DataInput, FieldAttr, FieldSpec, Presentation, ScriptInput};
 
 /// Expand a `#[script]` application: the struct (unchanged, `#[field]` stripped)
 /// plus a hidden `const _` block that records the type into the plugin's script
@@ -62,6 +62,8 @@ pub fn script(input: &ScriptInput) -> TokenStream {
     let (claims_static, claims_assign) = layout_claims(input);
     let defaults_build = field_defaults(&field_keys, &field_idents, &field_types, ident);
     let execution_order = input.execution_order;
+    let presentation = presentation(&input.presentation);
+    let (requires_static, requires_assign) = requires(&input.requires);
 
     let (probe_traits, slots) = callback_slots(ident);
 
@@ -73,7 +75,11 @@ pub fn script(input: &ScriptInput) -> TokenStream {
         // is what lets `ScriptCtx::get::<ThisScript>()` resolve the script's
         // host-issued component id by name - the same path engine components take.
         // The name is identical to the one the host registers the column under.
+        // Every script can be disabled; the host gives its column the enable
+        // track through dynamic enablement.
         impl ::acacia_script_rs::__private::Component for #ident {
+            const ENABLEABLE: bool = true;
+
             fn name() -> &'static ::core::primitive::str {
                 #name
             }
@@ -105,6 +111,8 @@ pub fn script(input: &ScriptInput) -> TokenStream {
 
             #claims_static
 
+            #requires_static
+
             // Assemble the record at runtime: the probes below only resolve at a
             // concrete type, which `const` context cannot express - and the
             // concrete type, which `const` context cannot express.
@@ -123,6 +131,8 @@ pub fn script(input: &ScriptInput) -> TokenStream {
                 __acacia_record.behavior = (&::acacia_script_rs::__private::Probe::<#ident>(
                     ::core::marker::PhantomData)).behavior_slot();
                 __acacia_record.execution_order = #execution_order;
+                __acacia_record.presentation = #presentation;
+                #requires_assign
                 __acacia_record.network_type_id =
                     ::acacia_script_rs::ScriptTypeId::from_name(#network_name).0;
                 let (__acacia_rpc_methods, __acacia_rpc_thunk) =
@@ -171,8 +181,6 @@ pub fn data(input: &DataInput) -> TokenStream {
             const TYPE_NAME: &'static ::core::primitive::str = #catalog_id;
         }
 
-        impl ::acacia_script_rs::__private::EnableableComponent for #ident {}
-
         #deserialize_impl
 
         const _: () = {
@@ -201,6 +209,58 @@ pub fn data(input: &DataInput) -> TokenStream {
                 __acacia_build;
         };
     }
+}
+
+/// The record's `presentation`: where `#[script(menu = ..., menu_order = ...,
+/// hide_in_menu)]` places the script in the editor's Add Component menu, the
+/// `help_url` and `icon` its inspector header shows, and whether it is a
+/// `selection_base`.
+fn presentation(presentation: &Presentation) -> TokenStream {
+    let optional = |text: &Option<syn::LitStr>| match text {
+        Some(text) => quote!(::core::option::Option::Some(#text)),
+        None => quote!(::core::option::Option::None),
+    };
+    let menu = optional(&presentation.menu);
+    let help_url = optional(&presentation.help_url);
+    let icon = match &presentation.icon {
+        Some(icon) => quote!(::core::option::Option::Some(#icon)),
+        None => quote!(::core::option::Option::Some(
+            ::acacia_script_rs::EditorIcons::SCRIPT
+        )),
+    };
+    let order = presentation.menu_order;
+    let hidden = presentation.hide_in_menu;
+    let selection_base = presentation.selection_base;
+    quote! {
+        ::acacia_script_rs::__private::ScriptPresentation {
+            menu: #menu,
+            menu_order: #order,
+            hide_in_menu: #hidden,
+            help_url: #help_url,
+            icon: #icon,
+            selection_base: #selection_base,
+        }
+    }
+}
+
+/// The record's `requires`: one name thunk per type `#[script(requires(..))]`
+/// lists, each the `Component` name that type registers its column under, so
+/// a Rust script and an engine component resolve the same way. Nothing is
+/// emitted when the script requires nothing.
+fn requires(required: &[syn::Path]) -> (TokenStream, TokenStream) {
+    if required.is_empty() {
+        return (TokenStream::new(), TokenStream::new());
+    }
+    let count = required.len();
+    let statics = quote! {
+        static __ACACIA_REQUIRES: [fn() -> &'static ::core::primitive::str; #count] = [
+            #( <#required as ::acacia_script_rs::__private::Component>::name, )*
+        ];
+    };
+    let assign = quote! {
+        __acacia_record.requires = &__ACACIA_REQUIRES;
+    };
+    (statics, assign)
 }
 
 /// A declared type's identity name derived from `CARGO_CRATE_NAME` and its
@@ -313,7 +373,8 @@ fn bound_assertions(
 }
 
 /// Emit one `FieldMeta` per authored field, in declaration order. The metadata
-/// uses the field type's element kind and independent list flag.
+/// uses the field type's element kind and independent list flag, and carries
+/// the field's `#[field(..)]` inspector arguments in the order written.
 fn field_metadata(
     field_keys: &[String],
     field_types: &[&syn::Type],
@@ -329,6 +390,10 @@ fn field_metadata(
             quote!(::acacia_script_rs::__private::ReplicationPolicy::NONE)
         }
     });
+    let attributes = fields.iter().map(|field| {
+        let attributes = field.attributes.iter().map(field_attribute);
+        quote!(&[ #(#attributes),* ])
+    });
     quote! {
         static __ACACIA_FIELDS:
             [::acacia_script_rs::__private::FieldMeta; #field_count] = [
@@ -339,9 +404,44 @@ fn field_metadata(
                     <#field_types as ::acacia_script_rs::__private::FieldValue>::IS_LIST,
                     <#field_types as ::acacia_script_rs::__private::FieldValue>::ASSET_TYPE,
                     #policies,
+                    #attributes,
                 )
             ),*
         ];
+    }
+}
+
+/// The `FieldAttribute` constant one `#[field(..)]` argument records.
+fn field_attribute(attribute: &FieldAttr) -> TokenStream {
+    let path = quote!(::acacia_script_rs::__private::FieldAttribute);
+    match attribute {
+        FieldAttr::Name(name) => quote!(#path::Name(#name)),
+        FieldAttr::Order(order) => quote!(#path::Order(#order)),
+        FieldAttr::Tooltip(text) => quote!(#path::Tooltip(#text)),
+        FieldAttr::Range { min, max } => {
+            let (min, max) = (float(*min), float(*max));
+            quote!(#path::Range { min: #min, max: #max })
+        }
+        FieldAttr::Group(label) => quote!(#path::Group(#label)),
+        FieldAttr::EndGroup => quote!(#path::EndGroup),
+        FieldAttr::Hide => quote!(#path::Hide),
+        FieldAttr::FilePath(filter) => {
+            let filter = filter.as_ref().map_or_else(String::new, syn::LitStr::value);
+            quote!(#path::FilePath(#filter))
+        }
+        FieldAttr::FolderPath => quote!(#path::FolderPath),
+        FieldAttr::Bitmask(names) => quote!(#path::Bitmask(&[ #(#names),* ])),
+        FieldAttr::Inspector(inspector) => crate::inspector_attribute::field_attribute(inspector),
+    }
+}
+
+/// An `f32` as a suffixed literal, negated when the value is below zero.
+fn float(value: f32) -> TokenStream {
+    let literal = proc_macro2::Literal::f32_suffixed(value.abs());
+    if value.is_sign_negative() {
+        quote!(-#literal)
+    } else {
+        quote!(#literal)
     }
 }
 

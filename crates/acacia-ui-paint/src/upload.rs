@@ -18,20 +18,26 @@ use crate::batch::{UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawLi
 use crate::dynamic_source::{UiDynamicFramePumps, UiDynamicFrameSink, UiDynamicImageSources};
 use crate::gpu_buffers::UiGpuBuffers;
 use crate::gradient::UiGradientRamps;
-use crate::instance::{UiGradientGpuInstance, UiImageGpuInstance, UiImageSource};
+use crate::instance::{
+    UiGradientGpuInstance, UiImageGpuInstance, UiImageSource, UiRectInstance, UiTextInstance,
+};
 use crate::layer::ui_layer_view_end;
-use crate::pipeline::UiPipelineRes;
+use crate::pipeline::{UiPipelineRes, UiPipelines};
+use crate::UiPixelGrid;
 
 mod assets;
 mod background;
 mod fit;
 mod gradients;
 mod instances;
+mod pixels;
 pub mod resolvers;
+mod text;
 
 use assets::{resolve_dynamic_ui_images_into, resolve_referenced_ui_images_into};
 use gradients::gradient_gpu_instances_into;
 use instances::resolved_ui_image_instances_into;
+use pixels::{batch_pixel_grids_into, canvas_grid};
 use resolvers::{ResolvedUiImage, UiImageResolvers};
 
 /// Register the loader that turns a catalog image into the pixels the UI
@@ -45,8 +51,12 @@ struct UiGpuUploadScratch {
     image_sources: Vec<UiImageSource>,
     image_source_seen: HashSet<UiImageSource>,
     resolved_images: HashMap<UiImageSource, ResolvedUiImage>,
+    sample_transforms: HashMap<UiImageSource, [f32; 6]>,
+    pixel_grids: Vec<UiPixelGrid>,
     screen_view_matrices: Vec<(usize, [f32; 2])>,
     resolved_image_instances: Vec<UiImageGpuInstance>,
+    resolved_text_instances: Vec<UiTextInstance>,
+    resolved_rect_instances: Vec<UiRectInstance>,
     gradient_instances: Vec<UiGradientGpuInstance>,
 }
 
@@ -64,35 +74,57 @@ struct UiImageUploadInput<'a> {
 // GPU upload: push draw list + glyph atlas to GPU
 // ---------------------------------------------------------------------------
 
-fn ui_pipeline_target_format(
-    world: &World,
-    settings: &acacia_render::RenderTargetSettings,
-) -> Option<acacia_gpu::api::TextureFormat> {
-    let Some(pipeline) = world.get_resource::<acacia_render::RenderPipeline>() else {
-        return Some(settings.ldr_format);
-    };
-    let Some(feature) = pipeline
-        .feature_info()
-        .into_iter()
-        .find(|feature| feature.id == "acacia::ui_overlay")
-    else {
-        return Some(settings.ldr_format);
-    };
-    let Some(target) = feature.produces.iter().find_map(|slot| match slot {
-        acacia_render::PipelineSlot::Color(name) => Some(name.as_str()),
-        acacia_render::PipelineSlot::Depth(_) | acacia_render::PipelineSlot::Buffer(_) => None,
-    }) else {
-        return Some(settings.ldr_format);
-    };
+/// The ids of the features that draw UI with [`UiPipelines`].
+const UI_FEATURE_IDS: [&str; 3] = [
+    "acacia::ui_overlay",
+    "acacia::ui_world_space",
+    "acacia::ui_screen_camera",
+];
 
-    match target {
-        "ldr" => Some(settings.ldr_format),
-        "hdr" => Some(settings.hdr_format),
-        acacia_render::FRAME_TARGET_GRAPH_OUTPUT => world
-            .get_resource::<acacia_render::FrameTarget>()
-            .map(|target| target.format),
-        _ => None,
+/// The color formats the UI features of every pipeline the frame may draw
+/// with write into: the live pipeline and each camera renderer. The frame
+/// target's is left out while there is none to name it, and `None` when it
+/// was the only one.
+fn ui_pipeline_target_formats(
+    world: &World,
+    ldr_format: acacia_gpu::api::TextureFormat,
+) -> Option<Vec<acacia_gpu::api::TextureFormat>> {
+    let live = world.get_resource::<acacia_render::RenderPipeline>();
+    let renderers = world.get_resource::<acacia_render::CameraRenderers>();
+    let pipelines = live.as_deref().into_iter().chain(
+        renderers
+            .as_deref()
+            .into_iter()
+            .flat_map(|renderers| renderers.pipelines()),
+    );
+    let has_frame_target = world.get_resource::<acacia_render::FrameTarget>().is_some();
+    let mut formats = Vec::new();
+    let mut unnamed = false;
+    for feature in pipelines.flat_map(|pipeline| pipeline.feature_info()) {
+        if !UI_FEATURE_IDS.contains(&feature.id) {
+            continue;
+        }
+        for slot in &feature.produces {
+            let acacia_render::PipelineSlot::Color(target) = slot else {
+                continue;
+            };
+            if target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT && !has_frame_target {
+                unnamed = true;
+                continue;
+            }
+            let format = crate::feature::ui_target_format(world, target);
+            if !formats.contains(&format) {
+                formats.push(format);
+            }
+        }
     }
+    if formats.is_empty() {
+        if unnamed {
+            return None;
+        }
+        formats.push(ldr_format);
+    }
+    Some(formats)
 }
 
 pub fn ui_gpu_upload_system(world: &mut World) {
@@ -100,15 +132,13 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         .get_resource::<acacia_render::RenderTargetSettings>()
         .map(|settings| *settings)
         .unwrap_or_default();
-    let Some(target_format) = ui_pipeline_target_format(world, &target_settings) else {
+    let Some(target_formats) = ui_pipeline_target_formats(world, target_settings.ldr_format) else {
         return;
     };
     let depth_format = target_settings.depth_format;
     let needs_pipeline = world
-        .get_resource::<UiPipelineRes>()
-        .is_none_or(|pipeline| {
-            pipeline.target_format != target_format || pipeline.depth_format != depth_format
-        });
+        .get_resource::<UiPipelines>()
+        .is_none_or(|pipelines| !pipelines.draw_into(&target_formats, depth_format));
 
     if needs_pipeline {
         let pipeline_result = {
@@ -121,10 +151,10 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             else {
                 return;
             };
-            UiPipelineRes::new(&gpu, &shaders, target_format, depth_format)
+            UiPipelines::new(&gpu, &shaders, &target_formats, depth_format)
         };
         match pipeline_result {
-            Ok(pipeline_res) => world.insert_resource(pipeline_res),
+            Ok(pipelines) => world.insert_resource(pipelines),
             Err(error) => {
                 tracing::error!(%error, "failed to initialize UI pipeline");
                 return;
@@ -156,7 +186,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     };
     let asset_server = resources.borrow::<AssetServer>();
     let image_resolvers = resources.borrow::<UiImageResolvers>();
-    let Some(pipeline_res) = resources.borrow::<UiPipelineRes>() else {
+    let Some(pipelines) = resources.borrow::<UiPipelines>() else {
         return;
     };
     let Some(mut atlas) = resources.borrow_mut::<GlyphAtlas>() else {
@@ -181,9 +211,14 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     };
     let draw_list = &*draw_list;
     let gpu = &gpu;
-    let pipeline_res = &*pipeline_res;
+    let pipeline_res = pipelines.bindings();
     let atlas = &mut *atlas;
     let gpu_buffers = &mut *gpu_buffers;
+    // First, so a texture source whose element unmounted still hands its last
+    // frame back to the producer.
+    if let Err(error) = gpu_buffers.report_sampled_textures(gpu) {
+        tracing::warn!(%error, "failed to report sampled UI textures");
+    }
     // An element that unmounted took its source out of the registry; this is
     // where its texture and bind group go with it.
     if let Some(dynamic_sources) = dynamic_sources.as_deref() {
@@ -191,6 +226,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     }
 
     let upload_result = (|| -> Result<(), acacia_gpu::GpuError> {
+        gpu_buffers.begin_frame(gpu)?;
         gpu_buffers.rebind_for_pipeline(gpu, pipeline_res)?;
         // Packages offer their own frames here, after the pipeline exists and
         // after retired sources lost their textures, so a frame never lands in
@@ -239,19 +275,31 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             gpu_buffers,
             &upload_scratch.image_sources,
             &mut upload_scratch.resolved_images,
+            &mut upload_scratch.sample_transforms,
+        );
+        batch_pixel_grids_into(
+            world,
+            draw_list,
+            &layer_plans,
+            &mut upload_scratch.pixel_grids,
         );
         resolved_ui_image_instances_into(
             draw_list,
             &upload_scratch.resolved_images,
+            &upload_scratch.sample_transforms,
+            &upload_scratch.pixel_grids,
             &mut upload_scratch.resolved_image_instances,
         );
+        pixels::place_text_grids(world, &mut upload_scratch.pixel_grids);
+        text::resolve_text_instances_into(world, draw_list, upload_scratch);
         let image_instances = &upload_scratch.resolved_image_instances;
         for (view_index, [width, height]) in &upload_scratch.screen_view_matrices {
             gpu_buffers.upload_orthographic_view_matrix_at(gpu, *view_index, *width, *height)?;
         }
         gpu_buffers.upload_shadow_instances(gpu, &draw_list.shadow_instances)?;
-        gpu_buffers.upload_rect_instances(gpu, &draw_list.rect_instances)?;
-        gpu_buffers.upload_text_instances(gpu, &draw_list.text_instances)?;
+        gpu_buffers.upload_rect_instances(gpu, &upload_scratch.resolved_rect_instances)?;
+        gpu_buffers.upload_path_vertices(gpu, pipeline_res, &draw_list.path_vertices)?;
+        gpu_buffers.upload_text_instances(gpu, &upload_scratch.resolved_text_instances)?;
         gpu_buffers.upload_image_instances(gpu, image_instances)?;
         gradient_gpu_instances_into(
             &draw_list.gradient_instances,
@@ -338,20 +386,33 @@ pub(crate) fn ui_frame_layer_plans(world: &World) -> Vec<crate::layer::UiLayerPl
     let Some(draw_list) = world.get_resource::<UiDrawList>() else {
         return Vec::new();
     };
-    let mut entries = Vec::new();
+    // A screen canvas is drawn onto its window or its rectangle, and its
+    // layers onto the same pixels. An axis-aligned world canvas has the
+    // camera's projected grid; other world planes retain canvas units.
+    let on_screen = |entry: &UiCanvasDrawEntry| {
+        let grid = canvas_grid(world, entry).unwrap_or(UiPixelGrid::CANVAS);
+        (entry.clone(), grid)
+    };
+    let mut canvases = Vec::new();
     if let Some(list) = world.get_resource::<UiOverlayDrawList>() {
-        entries.extend_from_slice(&list.entries);
+        canvases.extend(list.entries.iter().map(on_screen));
     }
     if let Some(list) = world.get_resource::<UiScreenCameraDrawList>() {
-        entries.extend_from_slice(&list.entries);
+        canvases.extend(list.entries.iter().map(on_screen));
     }
     if let Some(list) = world.get_resource::<UiWorldSpaceDrawList>() {
-        entries.extend_from_slice(&list.entries);
+        let in_world = |entry: &UiCanvasDrawEntry| {
+            (
+                entry.clone(),
+                crate::renderer::world_ui_pixel_grid(world, entry).unwrap_or(UiPixelGrid::CANVAS),
+            )
+        };
+        canvases.extend(list.entries.iter().map(in_world));
     }
     let limit = world
         .get_resource::<acacia_gpu::GpuDevice>()
         .map_or(u32::MAX, |gpu| gpu.limits().max_texture_dimension_2d);
-    crate::layer::ui_layer_plans(&draw_list, &entries, first_view_slot, limit)
+    crate::layer::ui_layer_plans(&draw_list, &canvases, first_view_slot, limit)
 }
 
 /// One past the last view matrix any of `entries` owns.

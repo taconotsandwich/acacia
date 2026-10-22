@@ -1,5 +1,6 @@
 use super::*;
 use crate::material::ForwardPipelineLayouts;
+use crate::retarget::PipelineTarget;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
 /// ECS resource holding stylized render pipeline variants.
@@ -18,6 +19,9 @@ pub struct StylizedPipelineRes {
     /// Crossfade-enabled variant of [`Self::blend_pipeline`].
     pub blend_pipeline_crossfade: acacia_gpu::api::RenderPipeline,
     pub material_bg_layout: BindGroupLayoutHandle,
+    /// The targets the pipelines above draw into.
+    pub target: PipelineTarget,
+    layouts: ForwardPipelineLayouts,
 }
 
 impl Resource for StylizedPipelineRes {}
@@ -31,6 +35,44 @@ impl StylizedPipelineRes {
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
         let material_bg_layout = StylizedMaterial::bind_group_layout(gpu, bind_groups);
+        Self::build(
+            gpu,
+            shaders,
+            bind_groups,
+            layouts,
+            material_bg_layout,
+            target_settings,
+        )
+    }
+
+    /// These pipelines rebuilt for the targets of `target_settings`. They
+    /// keep their bind group layouts, so the bind groups made for them stay
+    /// valid.
+    pub fn retargeted(
+        &self,
+        gpu: &GpuDevice,
+        shaders: &ShaderLibrary,
+        bind_groups: &BindGroupStore,
+        target_settings: &RenderTargetSettings,
+    ) -> Result<Self, ShaderError> {
+        Self::build(
+            gpu,
+            shaders,
+            bind_groups,
+            self.layouts,
+            self.material_bg_layout,
+            target_settings,
+        )
+    }
+
+    fn build(
+        gpu: &GpuDevice,
+        shaders: &ShaderLibrary,
+        bind_groups: &BindGroupStore,
+        layouts: ForwardPipelineLayouts,
+        material_bg_layout: BindGroupLayoutHandle,
+        target_settings: &RenderTargetSettings,
+    ) -> Result<Self, ShaderError> {
         let shader_package = crate::shader_package::fixed(shaders, "stylized_forward")?;
         let shader_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
             label: Some("stylized_shader"),
@@ -137,6 +179,8 @@ impl StylizedPipelineRes {
                 false,
             )?,
             material_bg_layout,
+            target: PipelineTarget::of(target_settings),
+            layouts,
         })
     }
 

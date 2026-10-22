@@ -68,6 +68,36 @@ pub struct ScriptJson {
     pub fields: Vec<FieldJson>,
     /// The declared-access layout claims, sorted by axis then name.
     pub layout_claims: Vec<LayoutClaimJson>,
+    /// The authored Add Component menu path, `Group/Name`; absent keeps the
+    /// type name in the Scripting group.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub menu: Option<String>,
+    /// The authored order within the menu group: lower first.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub menu_order: i32,
+    /// Whether the script is left out of the Add Component menu.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    pub hide_in_menu: bool,
+    /// The authored documentation page, an absolute `http://` or `https://`
+    /// URL.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub help_url: Option<String>,
+    /// An `EditorIcons` name or project asset path under `assets/`;
+    /// absent uses the default script icon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    /// Whether a viewport click on a node under the script's node selects
+    /// the script's node first.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    pub selection_base: bool,
+    /// The names of the scripts and engine components the script requires on
+    /// its entity, in declaration order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub requires: Vec<String>,
+}
+
+fn is_zero(value: &i32) -> bool {
+    *value == 0
 }
 
 /// One registered data-asset type.
@@ -105,6 +135,21 @@ pub struct FieldJson {
     /// The field's `Default`-rendered value, or `None` when the record shipped
     /// no defaults blob.
     pub default: Option<serde_json::Value>,
+    /// The field's inspector attributes, in the order written.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attributes: Vec<FieldAttributeJson>,
+}
+
+/// One inspector attribute of an authored `#[field]`, in the shape a C#
+/// script's descriptor carries the matching field attribute: its descriptor
+/// name and its arguments.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FieldAttributeJson {
+    /// The attribute's descriptor name, such as `Range` or `Tooltip`.
+    pub name: String,
+    /// The attribute's arguments by name; null when it takes none.
+    #[serde(default, skip_serializing_if = "serde_json::Value::is_null")]
+    pub arguments: serde_json::Value,
 }
 
 /// One declared-access layout claim.

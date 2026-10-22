@@ -176,7 +176,7 @@ public enum CameraRenderType : byte
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiCamera3D
+internal unsafe struct FfiCamera3D
 {
     public float Fov;
     public float Aspect;
@@ -199,6 +199,7 @@ internal struct FfiCamera3D
     public ProjectionType ProjectionType;
     public CameraClearMode ClearMode;
     public CameraRenderType RenderType;
+    public fixed byte RendererId[16];
 }
 
 #endif
@@ -956,7 +957,7 @@ internal struct FfiTransform2D
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiCamera2D
+internal unsafe struct FfiCamera2D
 {
     public float Zoom;
     public float BackgroundColorR;
@@ -971,6 +972,7 @@ internal struct FfiCamera2D
     public uint CullingMask;
     public int Priority;
     public byte ClearMode;
+    public fixed byte RendererId[16];
 }
 
 #endif
@@ -1079,6 +1081,16 @@ internal unsafe struct FfiUiCanvas
     public float WorldSizeY;
     public byte DepthTest;
     public byte FaceCamera;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiUiCanvasMount
+{
+    public ulong Host;
+    public ulong ElementSlot;
+    public uint ElementGeneration;
 }
 
 #endif

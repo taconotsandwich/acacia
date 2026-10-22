@@ -21,6 +21,7 @@ pub(crate) mod filter;
 pub(crate) mod gradient;
 pub(crate) mod grid_tracks;
 mod keyframes;
+pub(crate) mod scrollbar;
 pub(crate) mod shorthand;
 pub(crate) mod transform;
 pub(crate) mod values;
@@ -163,7 +164,7 @@ impl StyleRule {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Stylesheet {
-    pub rules: Vec<StyleRule>,
+    pub rules: crate::StyleRules,
     /// The `@keyframes` rules the sheet declares, in authored order. They head
     /// no style rules and match no element: an element runs one by naming it in
     /// `animation-name`.
@@ -204,7 +205,13 @@ pub fn parse_stylesheet_with_diagnostics(css: &str) -> (Stylesheet, Vec<CssDiagn
     diagnostics.append(&mut rule_parser.diagnostics);
     diagnostics.sort_by_key(|d| (d.location.line, d.location.column));
     let keyframes = std::mem::take(&mut rule_parser.keyframes);
-    (Stylesheet { rules, keyframes }, diagnostics)
+    (
+        Stylesheet {
+            rules: rules.into(),
+            keyframes,
+        },
+        diagnostics,
+    )
 }
 
 pub fn parse_inline_style(style: &str) -> Vec<Declaration> {

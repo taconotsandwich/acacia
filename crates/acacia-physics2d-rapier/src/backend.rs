@@ -175,6 +175,26 @@ impl RapierBackend2D {
         }
     }
 
+    /// Build `shape` and attach it to `body_handle` as `entity`'s own
+    /// collider. No-op when the shape cannot be built.
+    fn insert_own_collider(
+        &mut self,
+        entity: Entity,
+        body_handle: RigidBodyHandle,
+        shape: &Collider2D,
+        props: Option<&ColliderProps2D>,
+    ) {
+        if let Some(rapier_col) = build_rapier_collider(shape, props) {
+            let ch = self.collider_set.insert_with_parent(
+                rapier_col,
+                body_handle,
+                &mut self.rigid_body_set,
+            );
+            self.entity_to_collider.insert(entity, ch);
+            self.collider_to_entity.insert(ch, entity);
+        }
+    }
+
     /// Return every entity currently tracked as a child collider in this
     /// world (i.e., has a `ColliderHandle` but no `RigidBodyHandle`).
     pub fn tracked_child_collider_entities(&self) -> Vec<Entity> {

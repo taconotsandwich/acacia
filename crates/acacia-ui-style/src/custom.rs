@@ -74,6 +74,30 @@ impl CustomProperties {
         changed.dedup();
         changed
     }
+
+    /// Carry changed inherited names through a node that does not read them.
+    /// Locally declared names are excluded by the caller, so their resolved
+    /// values stay intact without running the cascade again.
+    pub fn inherit_changes(current: &Arc<Self>, parent: &Arc<Self>, changed: &[&str]) -> Arc<Self> {
+        let mut values = current.values.clone();
+        for &name in changed {
+            match parent.values.get(name) {
+                Some(value) => {
+                    values.insert(name.to_owned(), value.clone());
+                }
+                None => {
+                    values.remove(name);
+                }
+            }
+        }
+        if values == current.values {
+            current.clone()
+        } else if values == parent.values {
+            parent.clone()
+        } else {
+            Arc::new(Self { values })
+        }
+    }
 }
 
 /// What one element's own declarations did with custom properties.

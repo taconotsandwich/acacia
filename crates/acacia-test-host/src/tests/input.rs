@@ -7,9 +7,10 @@ fn invalid_commands_leave_queued_controls_unchanged() {
     world.insert_resource(InputResource::new());
     let mut pending = PendingInput::default();
     queue(
-        &world,
+        &mut world,
         &mut pending,
         &TestCommand::Press {
+            window: 0,
             key: "Space".into(),
         },
     )
@@ -17,12 +18,15 @@ fn invalid_commands_leave_queued_controls_unchanged() {
     let original = pending.clone();
     for command in [
         TestCommand::Press {
+            window: 0,
             key: "Unknown".into(),
         },
         TestCommand::PressMouse {
+            window: 0,
             button: "Unknown".into(),
         },
         TestCommand::MovePointer {
+            window: 0,
             x: f32::NAN,
             y: 0.0,
         },
@@ -47,7 +51,7 @@ fn invalid_commands_leave_queued_controls_unchanged() {
             value: f32::INFINITY,
         },
     ] {
-        assert!(queue(&world, &mut pending, &command).is_err());
+        assert!(queue(&mut world, &mut pending, &command).is_err());
         assert_eq!(pending, original);
     }
 }
@@ -61,12 +65,18 @@ fn accepted_commands_use_normal_polling_and_release_controls_on_cleanup() {
     let mut pending = PendingInput::default();
     for command in [
         TestCommand::Press {
+            window: 0,
             key: "Space".into(),
         },
         TestCommand::TypeText {
+            window: 0,
             text: "hello".into(),
         },
-        TestCommand::MovePointer { x: 10.0, y: 20.0 },
+        TestCommand::MovePointer {
+            window: 0,
+            x: 10.0,
+            y: 20.0,
+        },
         TestCommand::SetGamepadButton {
             device: 7,
             button: 0,
@@ -77,14 +87,17 @@ fn accepted_commands_use_normal_polling_and_release_controls_on_cleanup() {
             axis: 0,
             value: 0.75,
         },
-        TestCommand::Scroll { x: 0.0, y: 2.0 },
+        TestCommand::Scroll {
+            window: 0,
+            x: 0.0,
+            y: 2.0,
+        },
     ] {
-        queue(&world, &mut pending, &command).unwrap();
+        queue(&mut world, &mut pending, &command).unwrap();
     }
-    pending
-        .apply_to(world.resource_mut::<InputResource>(), &provider)
-        .unwrap();
+    pending.apply_to(world.resource_mut::<InputResource>(), &provider);
     pending.finish_frame();
+    world.resource_mut::<InputResource>().poll_tick().unwrap();
     let input = world.resource::<InputResource>();
     let space = ControlId(input.interner.lookup("Keyboard/Space").unwrap());
     let south = ControlId(input.interner.lookup("Gamepad/South").unwrap());
@@ -96,10 +109,10 @@ fn accepted_commands_use_normal_polling_and_release_controls_on_cleanup() {
     assert!(input.raw_state.gamepads[0].is_held(south));
     assert_eq!(input.raw_state.gamepads[0].axis(axis), 0.75);
     drop(input);
-    queue(&world, &mut pending, &TestCommand::ReleaseAll).unwrap();
-    pending
-        .apply_to(world.resource_mut::<InputResource>(), &provider)
-        .unwrap();
+    queue(&mut world, &mut pending, &TestCommand::ReleaseAll).unwrap();
+    pending.apply_to(world.resource_mut::<InputResource>(), &provider);
+    pending.finish_frame();
+    world.resource_mut::<InputResource>().poll_tick().unwrap();
     let input = world.resource::<InputResource>();
     assert!(input.raw_state.keyboard.is_up(space));
     assert!(input.raw_state.gamepads[0].is_up(south));

@@ -1,4 +1,4 @@
-use std::{any::Any, future::Future, ops::Range, pin::Pin, sync::Arc};
+use std::{any::Any, cell::RefCell, future::Future, ops::Range, pin::Pin, rc::Rc, sync::Arc};
 
 use crate::{
     AdapterInfo, BackendId, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
@@ -11,6 +11,9 @@ use crate::{
 };
 
 pub type RhiFuture<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
+
+/// Called once with the bytes of a mapped buffer range.
+pub type BufferVisit<'a> = Box<dyn FnMut(&[u8]) + 'a>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeviceDescriptor {
@@ -121,19 +124,50 @@ pub trait RhiDevice: Send + Sync {
     /// until every earlier submission that used it has completed.
     fn destroy(&self, object: ObjectHandle) -> RhiResult<()>;
 
-    fn submit(&self, submission: OrderedSubmission) -> RhiResult<SubmissionId>;
+    fn submit(&self, submission: OrderedSubmission<'_>) -> RhiResult<SubmissionId>;
     /// Submit commands and, when supported by the backend, schedule acquired
     /// surface frames on the same native queue submission.
     fn submit_with_present(
         &self,
-        submission: OrderedSubmission,
+        submission: OrderedSubmission<'_>,
         surface_frames: &[crate::SurfaceFrameHandle],
     ) -> RhiResult<SubmissionId> {
         let _ = surface_frames;
         self.submit(submission)
     }
     fn poll(&self, mode: PollMode) -> RhiResult<SubmissionProgress>;
-    fn read_buffer(&self, request: BufferReadback) -> RhiFuture<'_, RhiResult<Vec<u8>>>;
+
+    /// Maps `request.range` once its submission has completed and calls `visit` once with the
+    /// mapped bytes. `visit` may run while the backend holds its own locks, so it must not call
+    /// back into this device.
+    fn map_buffer<'a>(
+        &'a self,
+        request: BufferReadback,
+        visit: BufferVisit<'a>,
+    ) -> RhiFuture<'a, RhiResult<()>>;
+
+    /// Copies `request.range` out once its submission has completed. The mapping starts before
+    /// this returns, as a backend may look the buffer up when `map_buffer` is called.
+    fn read_buffer(&self, request: BufferReadback) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
+        let bytes = Rc::new(RefCell::new(Vec::new()));
+        let sink = Rc::clone(&bytes);
+        let mapped = self.map_buffer(
+            request,
+            Box::new(move |mapped: &[u8]| sink.borrow_mut().extend_from_slice(mapped)),
+        );
+        Box::pin(async move {
+            mapped.await?;
+            Ok(bytes.take())
+        })
+    }
+
+    /// How the CPU writes submitted so far reached their destinations.
+    fn transfer_statistics(&self) -> crate::TransferStatistics;
+
+    /// Whether every submission that used `buffer` has completed. Never waits, but retires
+    /// submissions that have completed since the last poll. A backend that does not track
+    /// buffer use answers `false`.
+    fn buffer_idle(&self, buffer: BufferHandle) -> RhiResult<bool>;
 
     /// Polls timestamp results without waiting for the GPU. `None` means not ready.
     /// Retain the query set and do not reuse its slots until the result is consumed.
@@ -143,6 +177,33 @@ pub trait RhiDevice: Send + Sync {
     ) -> RhiResult<Option<crate::TimestampResults>> {
         Err(crate::RhiError::Unsupported {
             operation: "timestamp readback",
+        })
+    }
+
+    /// Creates a texture whose memory another process can import, and exports that memory.
+    ///
+    /// The descriptor must pass [`crate::validate_shared_texture_descriptor`]. Between
+    /// submissions the texture rests in a state every device sharing it expects, so each process
+    /// orders only its own use of it. A backend that cannot share textures answers
+    /// [`crate::RhiError::Unsupported`].
+    fn create_shared_texture(
+        &self,
+        _descriptor: &TextureDescriptor,
+    ) -> RhiResult<(TextureHandle, crate::SharedTextureMemory)> {
+        Err(crate::RhiError::Unsupported {
+            operation: "shared textures",
+        })
+    }
+
+    /// Imports memory another device exported with [`RhiDevice::create_shared_texture`] for the
+    /// same descriptor. Fails when the memory came from another adapter or driver.
+    fn import_shared_texture(
+        &self,
+        _descriptor: &TextureDescriptor,
+        _memory: crate::SharedTextureMemory,
+    ) -> RhiResult<TextureHandle> {
+        Err(crate::RhiError::Unsupported {
+            operation: "shared textures",
         })
     }
 

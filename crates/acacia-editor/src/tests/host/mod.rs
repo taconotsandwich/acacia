@@ -65,10 +65,17 @@ impl EditorFixture {
     }
 }
 
+#[path = "active_tool.rs"]
+mod active_tool;
+#[path = "asset_bytes.rs"]
+mod asset_bytes;
 #[path = "descriptors.rs"]
 mod descriptors;
 #[path = "import_diagnostics.rs"]
 mod import_diagnostics;
+#[path = "inspection_values.rs"]
+mod inspection_values;
+mod instance_scripts;
 #[path = "live_transforms.rs"]
 mod live_transforms;
 #[path = "node_assets.rs"]
@@ -89,10 +96,13 @@ mod references;
 mod routing_architecture;
 #[path = "scripts.rs"]
 mod scripts;
+mod section_enable;
 #[path = "snapshots_console.rs"]
 mod snapshots_console;
 #[path = "transforms.rs"]
 mod transforms;
+#[path = "undo_scope.rs"]
+mod undo_scope;
 #[path = "world_assets_ui.rs"]
 mod world_assets_ui;
 
@@ -114,10 +124,9 @@ impl LogPlayBackend {
 }
 
 impl PlayModeBackend for LogPlayBackend {
-    fn set_viewport_size(
+    fn set_viewport(
         &mut self,
-        _width: u32,
-        _height: u32,
+        _viewport: crate::play::PlayViewport,
     ) -> Result<(), crate::play::PlayError> {
         Ok(())
     }
@@ -597,14 +606,14 @@ fn script_attach_host() -> (EditorFixture, String) {
     let mut state = EditorState::default();
     state.set_nodes(vec![node]);
     state.set_script_behavior_manifest(
-        vec![crate::state::ScriptBehaviorEntry {
-            full_name: "Game.SampleBehaviour".to_string(),
-            simple_name: "SampleBehaviour".to_string(),
-            type_id: 1,
-            callback_mask: 0,
-            dimension: crate::state::ScriptDimension::General,
-            fields: Vec::new(),
-        }],
+        vec![crate::state::ScriptBehaviorEntry::managed(
+            "Game.SampleBehaviour".to_string(),
+            "SampleBehaviour".to_string(),
+            1,
+            0,
+            crate::state::ScriptDimension::General,
+        )
+        .unwrap()],
         None,
     );
     (

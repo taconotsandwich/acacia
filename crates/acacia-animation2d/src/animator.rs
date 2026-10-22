@@ -23,12 +23,14 @@ use crate::clip::AnimationClip2D;
 /// the descriptor, the encoder and the decoder all come from the field list
 /// below. This module only compiles on the `render` feature, and `acacia-node`
 /// is an unconditional dependency, so the derive needs no condition of its own.
-#[derive(Debug, Clone, acacia_node::NodeComponent)]
+#[derive(Debug, Clone, acacia_node::NodeComponent, Component)]
 #[node_component(
     key = "acacia.animation.Animator2D",
+    icon = acacia_node::EditorIcons::FILM,
     category = Rendering,
     dimension = Requires2D
 )]
+#[component(enableable)]
 pub struct Animator2D {
     #[node_component(rename = "Clip")]
     animation: Handle<AnimationClip2D>,
@@ -46,12 +48,6 @@ pub struct Animator2D {
     playing: bool,
     #[node_component(skip)]
     finished_pulse: bool,
-}
-
-impl Component for Animator2D {
-    fn name() -> &'static str {
-        "Animator2D"
-    }
 }
 
 impl Animator2D {
@@ -219,5 +215,3 @@ pub fn animator2d_tick_system(
 #[cfg(test)]
 #[path = "tests/animator/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for Animator2D {}

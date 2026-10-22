@@ -249,7 +249,7 @@ fn scan_settings_dir_does_not_read_legacy_directory() {
 #[cfg(feature = "std")]
 fn scan_settings_dir_finds_files() {
     let dir = tempfile::tempdir().unwrap();
-    let settings_dir = SettingsScope::Project.directory(dir.path());
+    let settings_dir = SettingsScope::Project.directory(dir.path(), None).unwrap();
     std::fs::create_dir_all(&settings_dir).unwrap();
 
     std::fs::write(
@@ -274,7 +274,7 @@ fn scan_settings_dir_finds_files() {
 #[cfg(feature = "std")]
 fn scan_settings_dir_rejects_invalid_binary_without_partial_results() {
     let dir = tempfile::tempdir().unwrap();
-    let settings_dir = SettingsScope::Project.directory(dir.path());
+    let settings_dir = SettingsScope::Project.directory(dir.path(), None).unwrap();
     std::fs::create_dir_all(&settings_dir).unwrap();
 
     std::fs::write(
@@ -298,7 +298,7 @@ fn scan_settings_dir_rejects_invalid_binary_without_partial_results() {
 #[cfg(feature = "std")]
 fn scan_settings_dir_rejects_empty_setting_stems() {
     let dir = tempfile::tempdir().unwrap();
-    let settings_dir = SettingsScope::Project.directory(dir.path());
+    let settings_dir = SettingsScope::Project.directory(dir.path(), None).unwrap();
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(
         settings_dir.join("   .acaciadata"),
@@ -315,7 +315,7 @@ fn scan_settings_dir_rejects_empty_setting_stems() {
 #[cfg(feature = "std")]
 fn scan_settings_dir_keeps_a_stem_of_non_ascii_whitespace() {
     let dir = tempfile::tempdir().unwrap();
-    let settings_dir = SettingsScope::Project.directory(dir.path());
+    let settings_dir = SettingsScope::Project.directory(dir.path(), None).unwrap();
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(
         settings_dir.join("\u{a0}.acaciadata"),
@@ -337,7 +337,7 @@ fn scan_settings_dir_rejects_non_utf8_setting_stems() {
     use std::os::unix::ffi::OsStringExt;
 
     let dir = tempfile::tempdir().unwrap();
-    let settings_dir = SettingsScope::Project.directory(dir.path());
+    let settings_dir = SettingsScope::Project.directory(dir.path(), None).unwrap();
     std::fs::create_dir_all(&settings_dir).unwrap();
     let path = settings_dir.join(OsString::from_vec(
         [vec![0xff], b".acaciadata".to_vec()].concat(),
@@ -353,7 +353,7 @@ fn scan_settings_dir_rejects_non_utf8_setting_stems() {
 #[cfg(feature = "std")]
 fn load_all_settings_reports_invalid_binary() {
     let dir = tempfile::tempdir().unwrap();
-    let settings_dir = SettingsScope::Project.directory(dir.path());
+    let settings_dir = SettingsScope::Project.directory(dir.path(), None).unwrap();
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(settings_dir.join("broken.acaciadata"), "not = [valid").unwrap();
     let mut world = acacia_ecs::World::new();
@@ -382,7 +382,7 @@ fn load_all_settings_rejects_data_without_a_registry() {
 #[cfg(feature = "std")]
 fn load_all_settings_reports_provider_errors() {
     let dir = tempfile::tempdir().unwrap();
-    let settings_dir = SettingsScope::Project.directory(dir.path());
+    let settings_dir = SettingsScope::Project.directory(dir.path(), None).unwrap();
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(
         settings_dir.join("rejecting.acaciadata"),
@@ -469,8 +469,11 @@ fn settings_batch_treats_a_non_ascii_space_key_as_unregistered() {
 #[cfg(feature = "std")]
 fn scan_settings_dir_excludes_user_scope() {
     let dir = tempfile::tempdir().unwrap();
-    let user_dir = SettingsScope::User.directory(dir.path());
-    let player_dir = SettingsScope::Player.directory(dir.path());
+    let user_dir = dir
+        .path()
+        .join("settings")
+        .join(SettingsScope::User.directory_name());
+    let player_dir = SettingsScope::Player.directory(dir.path(), None).unwrap();
     std::fs::create_dir_all(&user_dir).unwrap();
     std::fs::create_dir_all(&player_dir).unwrap();
     std::fs::write(
@@ -490,11 +493,41 @@ fn scan_settings_dir_excludes_user_scope() {
     assert_eq!(result[0].key, "player");
 }
 
+/// User settings are the current user's: they resolve to the user's
+/// settings directory for the project, the one the editor saves them in,
+/// and without user directories to nowhere, never into the project.
+#[test]
+#[cfg(feature = "std")]
+fn user_scope_never_resolves_inside_the_project() {
+    let project = tempfile::tempdir().unwrap();
+    let user = tempfile::tempdir().unwrap();
+    let paths = acacia_paths::AcaciaPaths::from_root(user.path());
+
+    let file = SettingsScope::User
+        .file(project.path(), Some(&paths), "grid")
+        .unwrap();
+    assert_eq!(
+        file,
+        paths
+            .project_settings_dir(project.path())
+            .join("grid.acaciadata")
+    );
+    assert!(!file.starts_with(project.path()));
+    assert_eq!(SettingsScope::User.directory(project.path(), None), None);
+    assert_eq!(SettingsScope::User.file(project.path(), None, "grid"), None);
+    for scope in SettingsScope::RUNTIME {
+        assert!(scope
+            .directory(project.path(), Some(&paths))
+            .unwrap()
+            .starts_with(project.path()));
+    }
+}
+
 #[test]
 #[cfg(feature = "std")]
 fn load_all_settings_applies_matching_files() {
     let dir = tempfile::tempdir().unwrap();
-    let settings_dir = SettingsScope::Project.directory(dir.path());
+    let settings_dir = SettingsScope::Project.directory(dir.path(), None).unwrap();
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(
         settings_dir.join("test.acaciadata"),
@@ -539,7 +572,7 @@ fn scoped_tables_reject_a_provider_in_the_wrong_scope() {
 #[cfg(feature = "std")]
 fn load_all_settings_keeps_defaults_when_no_file() {
     let dir = tempfile::tempdir().unwrap();
-    let settings_dir = SettingsScope::Project.directory(dir.path());
+    let settings_dir = SettingsScope::Project.directory(dir.path(), None).unwrap();
     std::fs::create_dir_all(&settings_dir).unwrap();
 
     let mut world = acacia_ecs::World::new();
@@ -559,7 +592,7 @@ fn load_all_settings_keeps_defaults_when_no_file() {
 #[cfg(feature = "std")]
 fn load_all_settings_rejects_unknown_files() {
     let dir = tempfile::tempdir().unwrap();
-    let settings_dir = SettingsScope::Project.directory(dir.path());
+    let settings_dir = SettingsScope::Project.directory(dir.path(), None).unwrap();
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(
         settings_dir.join("unknown.acaciadata"),

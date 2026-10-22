@@ -63,6 +63,8 @@
 
 extern crate alloc;
 
+pub use acacia_api_desc::EditorIcons;
+
 #[cfg(all(test, not(feature = "std")))]
 extern crate std;
 
@@ -81,11 +83,16 @@ pub mod ctx;
 pub mod diagnostics;
 pub mod field_access;
 pub mod identity;
+#[cfg(any(feature = "std", feature = "plugin"))]
+mod inspector_keys;
 pub mod lifecycle;
 pub mod mask;
 pub mod parallel;
 pub mod reference;
 pub mod registry;
+#[cfg(feature = "std")]
+#[doc(hidden)]
+pub use inspector_keys::inspector_attribute_key;
 #[cfg(feature = "replication")]
 pub mod replication;
 pub mod runners;
@@ -119,6 +126,10 @@ mod fields;
 // The single panic-isolating callback-dispatch primitive shared by attach, the
 // stage runners, and teardown. Crate-internal plumbing, no stability guarantee.
 mod invoke;
+
+// `OnEnable` / `OnDisable` at the barrier that lands a script toggle.
+// Crate-internal plumbing, no stability guarantee.
+mod transitions;
 
 // The two lifetime-free handles the `ScriptCtx` is built out of: a stored
 // borrow, and a parked component write guard. Crate-internal plumbing, no
@@ -165,10 +176,10 @@ pub mod __private;
 pub mod rpc;
 
 // The author-facing macros. `#[script]` marks and registers a Rust script;
-// `#[data]` does the same for a data-asset type. All generated paths go through
-// `__private`.
+// `#[data]` does the same for a data-asset type; `#[inspector_attribute]`
+// declares a field attribute. All generated paths go through `__private`.
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs_derive::{data, script};
+pub use acacia_script_rs_derive::{data, inspector_attribute, script};
 
 pub use access::{
     event_name, read_component, read_event_stream, read_resource, resolve_script_access,
@@ -205,7 +216,8 @@ pub use parallel::{install_declared_script_nodes, DeclaredScriptNode};
 pub use reference::NodeRef;
 pub use registry::records::{
     AccessList, AccessName, CallbackStatus, CallbackThunk, ConstructThunk, DataRecord,
-    DeserializeStatus, DeserializeThunk, FieldKind, FieldMeta, LayoutClaim, OptCallbackThunk,
+    DeserializeStatus, DeserializeThunk, FieldAttribute, FieldKind, FieldMeta, InspectorArgument,
+    InspectorAttribute, InspectorValue, LayoutClaim, OptCallbackThunk, ScriptPresentation,
     ScriptRecord, CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_COUNT,
     CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE,
     SCRIPT_ABI_REVISION,
@@ -234,6 +246,7 @@ pub use storage::{register_script_components, ScriptStorageError};
 pub use teardown::{
     detach_native_script, install_native_script_teardown_observer, run_native_despawn_teardown,
 };
+pub use transitions::install_native_script_activity_observer;
 
 // Re-exported so downstream scripts refer to the one shared identity type,
 // never a second copy.

@@ -1,0 +1,182 @@
+using System.Numerics;
+using Acacia.Editor.Authoring;
+using Acacia.Editor.Viewports;
+using Acacia.Engine.Cameras3D;
+using Acacia.Engine.Mathematics;
+using Xunit;
+
+namespace Acacia.Editor.Tests;
+
+public sealed partial class EditorApiSurfaceTests
+{
+    [Fact]
+    public void NativeEditorHost_MapsActiveToolValueAndArguments()
+    {
+        var transport = new RecordingTransport { ResponseJson = HostSuccessString("move") };
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            var viewport = new Viewport(new ViewportId("world"));
+            Assert.Equal(ViewportTool.Move, viewport.ActiveTool);
+            viewport.ActiveTool = ViewportTool.Scale;
+        }
+
+        Assert.Equal(2, transport.RequestJsons.Count);
+        using var get = System.Text.Json.JsonDocument.Parse(transport.RequestJsons[0]);
+        using var set = System.Text.Json.JsonDocument.Parse(transport.RequestJsons[1]);
+        Assert.Equal("world", get.RootElement.GetProperty("arguments").GetProperty("id").GetString());
+        Assert.False(get.RootElement.GetProperty("arguments").TryGetProperty("value", out _));
+        Assert.Equal("scale", set.RootElement.GetProperty("arguments").GetProperty("value").GetString());
+    }
+
+    [Fact]
+    public void StartupSession_DeclaresToolsFromTheGeneratedTable()
+    {
+        using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
+            new[] { typeof(DeclaredTool).Assembly.Location });
+
+        var tool = Assert.Single(session.Declarations.Tools, tool => tool.Id == DeclaredTool.Id);
+        Assert.Equal("Declared", tool.DisplayName);
+        Assert.Equal(new[] { "3d" }, tool.Dimensions);
+        Assert.Equal("assets/icons/declared.png", tool.Icon);
+        Assert.Equal(4, tool.Order);
+        Assert.Equal("acacia.render3d.Camera3D", tool.ComponentTarget);
+    }
+
+    [Fact]
+    public void EditorTools_SetActive_RoutesTheToolId()
+    {
+        var host = new RecordingHost();
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            EditorTools.SetActive<DeclaredTool>();
+            EditorTools.SetActive(ViewportTool.Move);
+            Assert.Throws<ArgumentException>(() => EditorTools.SetActive<UndeclaredTool>());
+        }
+
+        Assert.Equal(
+            new object?[] { DeclaredTool.Id, "move" },
+            host.Calls
+                .Where(call => call.Api == EditorRoutes.AUTHORING_EDITOR_TOOLS_SET_ACTIVE)
+                .Select(call => call.Arguments["tool"]));
+    }
+
+    [Fact]
+    public void EditorToolHost_RunsOnlyTheActiveToolsCallbacks()
+    {
+        var log = new List<string>();
+        var tools = new EditorToolHost();
+        tools.Enable(new[]
+        {
+            Entry("a", () => new LoggingTool("a", log)),
+            Entry("b", () => new LoggingTool("b", log) { Available = false }),
+            Entry("throws", () => new LoggingTool("throws", log) { ThrowOnActivated = true }),
+            Entry("broken", () => throw new InvalidOperationException("broken tool")),
+        });
+        var down = new ToolPointerEvent(
+            ToolPointerPhase.Down,
+            ToolModifiers.Shift,
+            Vector2.One,
+            new Ray3D(Vector3.Zero, Vector3.UnitZ));
+
+        Assert.Equal(ToolResponse.Ignored, tools.Pointer(down));
+        Assert.True(tools.Activate("a"));
+        Assert.Equal(ToolResponse.Captured, tools.Pointer(down));
+        Assert.Equal(ToolResponse.Handled, tools.Key("Space", true, ToolModifiers.None));
+        Assert.Equal(ToolResponse.Ignored, tools.Key("NotAKey", true, ToolModifiers.None));
+        Assert.Equal(ToolResponse.Ignored, tools.Key("1", true, ToolModifiers.None));
+        Assert.Equal(new[] { 0f, 0f, 0f, 1f, 2f, 3f, 1f, 0f, 0f, 1f }, tools.Draw());
+
+        Assert.False(tools.Activate("b"));
+        Assert.Equal(ToolResponse.Ignored, tools.Pointer(down));
+        Assert.Empty(tools.Draw());
+        Assert.Throws<InvalidOperationException>(() => tools.Activate("broken"));
+        Assert.Throws<InvalidOperationException>(() => tools.Activate("throws"));
+        Assert.Equal(ToolResponse.Ignored, tools.Pointer(down));
+        Assert.True(tools.Activate("a"));
+        Assert.True(tools.Activate(string.Empty));
+        Assert.True(tools.Activate("a"));
+        tools.Disable();
+        Assert.Throws<InvalidOperationException>(() => tools.Activate("a"));
+
+        Assert.Equal(
+            new[]
+            {
+                "a:enable", "b:enable", "throws:enable",
+                "a:available", "a:activated", "a:Down:Shift", "a:key:Space:True", "a:draw", "a:deactivated",
+                "b:available",
+                "throws:available", "throws:activated",
+                "a:available", "a:activated", "a:deactivated",
+                "a:available", "a:activated", "a:deactivated",
+                "a:disable", "b:disable", "throws:disable",
+            },
+            log);
+    }
+
+    private static EditorToolEntry Entry(string id, Func<EditorTool> create) =>
+        new(new EditorToolDescriptor(id, id, EditorTargetDimensions.All, "assets/icons/tool.png", 0), create);
+
+    private sealed class LoggingTool : EditorTool
+    {
+        private readonly string name;
+        private readonly List<string> log;
+
+        public LoggingTool(string name, List<string> log)
+        {
+            this.name = name;
+            this.log = log;
+        }
+
+        public bool Available { get; init; } = true;
+
+        public bool ThrowOnActivated { get; init; }
+
+        public override bool IsAvailable()
+        {
+            log.Add(name + ":available");
+            return Available;
+        }
+
+        protected override void OnEnable() => log.Add(name + ":enable");
+
+        protected override void OnActivated()
+        {
+            log.Add(name + ":activated");
+            if (ThrowOnActivated)
+            {
+                throw new InvalidOperationException("activation failed");
+            }
+        }
+
+        protected override ToolResponse OnPointer(in ToolPointerEvent e)
+        {
+            log.Add($"{name}:{e.Phase}:{e.Modifiers}");
+            return ToolResponse.Captured;
+        }
+
+        protected override ToolResponse OnKey(in ToolKeyEvent e)
+        {
+            log.Add($"{name}:key:{e.Key}:{e.Pressed}");
+            return ToolResponse.Handled;
+        }
+
+        protected override void OnDraw(ToolDrawContext draw)
+        {
+            log.Add(name + ":draw");
+            draw.Line(Vector3.Zero, new Vector3(1f, 2f, 3f), Color.Red);
+        }
+
+        protected override void OnWillBeDeactivated() => log.Add(name + ":deactivated");
+
+        protected override void OnDisable() => log.Add(name + ":disable");
+    }
+}
+
+[EditorTool(Id, Name = "Declared", Icon = "assets/icons/declared.png", ComponentTarget = typeof(Camera3D), Order = 4, Dimensions = EditorTargetDimensions.D3)]
+public sealed class DeclaredTool : EditorTool
+{
+    public const string Id = "acacia.tests.tool.declared";
+}
+
+public sealed class UndeclaredTool : EditorTool
+{
+}

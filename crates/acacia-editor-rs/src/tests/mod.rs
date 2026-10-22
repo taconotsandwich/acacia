@@ -1,0 +1,211 @@
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Mutex,
+};
+
+use acacia_script_rs::editor::{on_code_initializing, on_code_loaded, on_exiting_edit_mode};
+
+use crate::{EditorContext, EditorEventKind, EditorPluginSession};
+
+static CALLS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+static TEST_GATE: Mutex<()> = Mutex::new(());
+static FAIL_HOOK: AtomicBool = AtomicBool::new(false);
+
+#[on_code_loaded(order = -2)]
+fn first() {
+    if FAIL_HOOK.load(Ordering::Relaxed) {
+        panic!("expected hook failure");
+    }
+    CALLS.lock().unwrap().push("first".into());
+}
+
+#[on_code_loaded(order = -1)]
+fn loaded() {
+    CALLS.lock().unwrap().push("loaded".into());
+}
+
+#[on_code_initializing]
+fn initializing() {
+    let editor = EditorContext::current().unwrap();
+    editor
+        .events
+        .subscribe(EditorEventKind::SelectionChanged, |_| {
+            CALLS.lock().unwrap().push("selection".into());
+        })
+        .unwrap();
+    let value = editor.invoke("test", serde_json::Value::Null).unwrap();
+    CALLS.lock().unwrap().push(value.as_str().unwrap().into());
+}
+
+#[on_exiting_edit_mode]
+fn exiting_edit_mode() {
+    CALLS.lock().unwrap().push("exitingEditMode".into());
+}
+
+#[test]
+fn code_hooks_execute_in_a_context_and_play_hooks_run() {
+    let _gate = TEST_GATE.lock().unwrap();
+    CALLS.lock().unwrap().clear();
+    let session = EditorPluginSession::new(|_, _| Ok("service".into()));
+    assert!(session.run_hooks("codeLoaded").is_empty());
+    assert!(session.run_hooks("codeInitializing").is_empty());
+    assert!(session.run_hooks("exitingEditMode").is_empty());
+    assert_eq!(
+        *CALLS.lock().unwrap(),
+        ["first", "loaded", "service", "exitingEditMode"]
+    );
+    assert!(EditorContext::current().is_err());
+}
+
+#[test]
+fn a_failing_hook_does_not_suppress_later_hooks() {
+    let _gate = TEST_GATE.lock().unwrap();
+    CALLS.lock().unwrap().clear();
+    FAIL_HOOK.store(true, Ordering::Relaxed);
+    let session = EditorPluginSession::new(|_, _| Ok("service".into()));
+    let failures = session.run_hooks("codeLoaded");
+    FAIL_HOOK.store(false, Ordering::Relaxed);
+    assert_eq!(failures.len(), 1);
+    assert!(failures[0].contains("expected hook failure"));
+    assert_eq!(*CALLS.lock().unwrap(), ["loaded"]);
+    assert!(EditorContext::current().is_err());
+}
+
+#[test]
+fn events_reach_subscribers_once_and_unloaded_sessions_never_run() {
+    let _gate = TEST_GATE.lock().unwrap();
+    CALLS.lock().unwrap().clear();
+    let old = EditorPluginSession::new(|_, _| Ok("old".into()));
+    assert!(old.run_hooks("codeInitializing").is_empty());
+    let selection =
+        serde_json::json!({"kind": "selectionChanged", "previous": [], "current": ["node"]});
+    assert_eq!(
+        old.call("event", &selection).unwrap(),
+        serde_json::json!([])
+    );
+    old.shutdown();
+    assert!(old.call("event", &selection).is_err());
+    let new = EditorPluginSession::new(|_, _| Ok("new".into()));
+    assert!(new.run_hooks("codeInitializing").is_empty());
+    new.call("event", &selection).unwrap();
+    assert_eq!(
+        *CALLS.lock().unwrap(),
+        ["old", "selection", "new", "selection"]
+    );
+}
+
+#[test]
+fn subscriptions_keep_order_allow_removal_and_release_handlers_on_unload() {
+    use std::{cell::RefCell, rc::Rc};
+    let events = crate::EditorEvents::new();
+    let calls = Rc::new(RefCell::new(Vec::new()));
+    let first_calls = Rc::clone(&calls);
+    let first = events
+        .subscribe(EditorEventKind::UndoChanged, move |_| {
+            first_calls.borrow_mut().push(1)
+        })
+        .unwrap();
+    events
+        .subscribe(EditorEventKind::UndoChanged, |_| {
+            panic!("expected event failure")
+        })
+        .unwrap();
+    let last_calls = Rc::clone(&calls);
+    events
+        .subscribe(EditorEventKind::UndoChanged, move |_| {
+            last_calls.borrow_mut().push(3)
+        })
+        .unwrap();
+    let event = crate::EditorEvent {
+        kind: EditorEventKind::UndoChanged,
+        data: serde_json::Value::Null,
+    };
+    assert_eq!(events.raise(&event).len(), 1);
+    assert_eq!(*calls.borrow(), [1, 3]);
+    events.unsubscribe(first);
+    calls.borrow_mut().clear();
+    events.raise(&event);
+    assert_eq!(*calls.borrow(), [3]);
+    assert!(events.clear().is_empty());
+    assert_eq!(Rc::strong_count(&calls), 1);
+    assert!(events
+        .subscribe(EditorEventKind::UndoChanged, |_| {})
+        .is_err());
+}
+
+#[test]
+fn unloading_during_an_event_stops_the_remaining_old_handlers() {
+    use std::{cell::RefCell, rc::Rc};
+    let events = crate::EditorEvents::new();
+    let calls = Rc::new(RefCell::new(Vec::new()));
+    let closing = events.clone();
+    let first = Rc::clone(&calls);
+    events
+        .subscribe(EditorEventKind::UndoChanged, move |_| {
+            first.borrow_mut().push(1);
+            assert!(closing.clear().is_empty());
+        })
+        .unwrap();
+    let last = Rc::clone(&calls);
+    events
+        .subscribe(EditorEventKind::UndoChanged, move |_| {
+            last.borrow_mut().push(2)
+        })
+        .unwrap();
+    let event = crate::EditorEvent {
+        kind: EditorEventKind::UndoChanged,
+        data: serde_json::Value::Null,
+    };
+    assert!(events.raise(&event).is_empty());
+    assert_eq!(*calls.borrow(), [1]);
+}
+
+#[test]
+fn nested_contexts_restore_after_panics_and_are_unavailable_on_other_threads() {
+    use std::rc::Rc;
+    let outer = EditorContext::new(Rc::new(|_| Ok("outer".into())));
+    let inner = EditorContext::new(Rc::new(|_| Ok("inner".into())));
+    assert!(EditorContext::current().is_err());
+    outer.with(|| {
+        assert_eq!(
+            EditorContext::current()
+                .unwrap()
+                .invoke("test", serde_json::Value::Null)
+                .unwrap(),
+            "outer"
+        );
+        let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            inner.with(|| {
+                assert_eq!(
+                    EditorContext::current()
+                        .unwrap()
+                        .invoke("test", serde_json::Value::Null)
+                        .unwrap(),
+                    "inner"
+                );
+                assert!(outer.invoke("test", serde_json::Value::Null).is_err());
+                panic!("expected nested callback failure");
+            })
+        }));
+        assert!(failed.is_err());
+        assert_eq!(
+            EditorContext::current()
+                .unwrap()
+                .invoke("test", serde_json::Value::Null)
+                .unwrap(),
+            "outer"
+        );
+        assert!(std::thread::spawn(|| EditorContext::current().is_err())
+            .join()
+            .unwrap());
+    });
+    assert!(EditorContext::current().is_err());
+    assert!(outer.invoke("test", serde_json::Value::Null).is_err());
+}
+mod commands;
+mod gizmos;
+mod input;
+mod processors;
+mod tools;
+mod windows;
+mod windows_edges;

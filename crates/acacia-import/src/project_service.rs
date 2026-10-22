@@ -31,6 +31,7 @@ pub use transaction::ProjectImportTransaction;
 
 mod preparation;
 pub use preparation::ImportPreparationControl;
+mod reload;
 
 #[derive(Clone)]
 pub struct ProjectImportService {
@@ -54,7 +55,7 @@ struct ProjectImportServiceInner {
     target: ImportTarget,
     role: HostPluginRole,
     registry_validation_mode: RegistryValidationMode,
-    factory: ImporterRegistryFactory,
+    factory: Mutex<ImporterRegistryFactory>,
     reload: Mutex<()>,
     pipeline: Mutex<Option<ImportPipeline>>,
     catalog: RwLock<CatalogState>,
@@ -90,12 +91,15 @@ impl ProjectImportService {
         executable: &Path,
         registry_validation_mode: RegistryValidationMode,
     ) -> Result<Self, ImportFailure> {
-        Self::build(
-            project_root.as_ref(),
+        Self::open_with_registry_validation_mode(
+            project_root,
             role,
-            target.clone(),
-            ImporterRegistryFactory::ProjectWithWorker(executable.to_path_buf()),
+            target,
             registry_validation_mode,
+            ImportPreparationControl {
+                worker: Some(executable.to_path_buf()),
+                ..ImportPreparationControl::default()
+            },
         )
     }
 
@@ -134,7 +138,7 @@ impl ProjectImportService {
             initialization.target().clone(),
             ImporterRegistryFactory::Fixture {
                 executable: executable.to_path_buf(),
-                initialization: initialization.clone(),
+                initialization: Box::new(initialization.clone()),
                 config,
             },
             registry_validation_mode,
@@ -165,7 +169,7 @@ impl ProjectImportService {
                 target,
                 role,
                 registry_validation_mode,
-                factory,
+                factory: Mutex::new(factory),
                 reload: Mutex::new(()),
                 pipeline: Mutex::new(Some(pipeline)),
                 catalog: RwLock::new(CatalogState::Available(catalog)),
@@ -205,7 +209,7 @@ impl ProjectImportService {
         let store = ProjectImportStore::open(&self.inner.project_root)
             .map_err(|error| self.catalog_failure(ImportFailureKind::StoreRejected, error))?;
         catalog
-            .validate_registry_tolerating_unbound(store.registry())
+            .validate_registry_for_target(store.registry(), &self.inner.target, true)
             .map_err(|error| self.catalog_failure(ImportFailureKind::StoreRejected, error))
     }
 
@@ -214,6 +218,14 @@ impl ProjectImportService {
     }
 
     pub fn has_importer_for_file(&self, path: &Path) -> Result<bool, ImportFailure> {
+        let path = if path.is_absolute() {
+            match path.strip_prefix(&self.inner.asset_dir) {
+                Ok(relative) => relative,
+                Err(_) => return Ok(false),
+            }
+        } else {
+            path
+        };
         Ok(self
             .available_catalog()?
             .default_binding_for_source(path)
@@ -241,13 +253,14 @@ impl ProjectImportService {
     /// does not make the store unreadable. Every other defect still errors.
     pub fn validate_registry(&self, registry: &AssetRegistry) -> Result<(), ImportFailure> {
         let catalog = self.available_catalog()?;
-        match self.inner.registry_validation_mode {
-            RegistryValidationMode::Strict => catalog.validate_registry(registry),
-            RegistryValidationMode::TolerateUnbound => catalog
-                .validate_registry_tolerating_unbound(registry)
-                .map(|_| ()),
-        }
-        .map_err(|error| self.catalog_failure(ImportFailureKind::StoreRejected, error))
+        catalog
+            .validate_registry_for_target(
+                registry,
+                &self.inner.target,
+                self.inner.registry_validation_mode == RegistryValidationMode::TolerateUnbound,
+            )
+            .map(|_| ())
+            .map_err(|error| self.catalog_failure(ImportFailureKind::StoreRejected, error))
     }
 
     pub fn prepare_generation_activation(
@@ -391,79 +404,6 @@ impl ProjectImportService {
     pub fn stale_assets(&self) -> Result<Vec<AssetId>, ImportFailure> {
         let mut transaction = self.begin()?;
         transaction.stale_assets()
-    }
-
-    pub fn reload_importers(&self) -> Result<(), ImportFailure> {
-        let _reload = self
-            .inner
-            .reload
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        self.make_unavailable(self.catalog_failure(
-            ImportFailureKind::ImporterUnavailable,
-            "project importer catalog is reloading",
-        ));
-        let action_cache = match self
-            .inner
-            .factory
-            .action_cache(&self.inner.project_root, &self.inner.target)
-        {
-            Ok(action_cache) => action_cache,
-            Err(error) => {
-                self.make_unavailable(error.clone());
-                return Err(error);
-            }
-        };
-        let registry = match self.inner.factory.create(
-            &self.inner.project_root,
-            self.inner.role,
-            &self.inner.target,
-        ) {
-            Ok(registry) => registry,
-            Err(error) => {
-                self.make_unavailable(error.clone());
-                return Err(error);
-            }
-        };
-        let store = match ProjectImportStore::begin_write(&self.inner.project_root) {
-            Ok(store) => store,
-            Err(error) => {
-                let failure = self.catalog_failure(ImportFailureKind::StoreRejected, error);
-                self.make_unavailable(failure.clone());
-                return Err(failure);
-            }
-        };
-        let validation = match self.inner.registry_validation_mode {
-            RegistryValidationMode::Strict => registry.validate_registry(store.registry()),
-            RegistryValidationMode::TolerateUnbound => registry
-                .catalog()
-                .validate_registry_tolerating_unbound(store.registry())
-                .map(|_| ()),
-        };
-        if let Err(error) = validation {
-            let failure = self.catalog_failure(ImportFailureKind::StoreRejected, error);
-            drop(store);
-            self.make_unavailable(failure.clone());
-            return Err(failure);
-        }
-        drop(store);
-        let catalog = registry.catalog().clone();
-        let pipeline = ImportPipeline::with_importer_registry_and_validation_mode(
-            &self.inner.project_root,
-            registry,
-            action_cache,
-            self.inner.registry_validation_mode,
-        );
-        let mut coordinator = self.recover_pipeline_for_reload();
-        let mut state = self.recover_catalog_for_reload();
-        *coordinator = Some(pipeline);
-        *state = CatalogState::Available(catalog);
-        drop(state);
-        drop(coordinator);
-        self.inner.pipeline.clear_poison();
-        self.inner.catalog.clear_poison();
-        self.inner.reload.clear_poison();
-        Ok(())
     }
 
     fn available_catalog(&self) -> Result<ImporterCatalog, ImportFailure> {

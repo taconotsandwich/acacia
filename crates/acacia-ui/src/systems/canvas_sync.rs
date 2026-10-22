@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use acacia_ecs::{Active, Resource, World};
@@ -8,21 +8,29 @@ use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
 use acacia_window::WindowId;
 
 use crate::action_stream::UiActionStream;
-use crate::canvas::UICanvas;
+use crate::canvas::{UICanvas, UICanvasMount};
 use crate::canvas_state::UiDocumentAssets;
 use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
 use crate::packages::UiPackageRegistry;
 
+use super::mount::CanvasMount;
 use super::{push_ui_action, UiActionSource};
+
+mod mount_cycles;
+
+type CanvasHosts = HashMap<acacia_core::Entity, (WindowId, Option<acacia_core::Entity>)>;
 
 #[derive(Default)]
 pub(super) struct UiCanvasSyncScratch {
     pub(super) active_entities: HashSet<acacia_core::Entity>,
     pub(super) stale_entities: Vec<acacia_core::Entity>,
+    /// Every active canvas's own window and the host it is mounted in, for
+    /// the walk to the window a mounted canvas is drawn on.
+    hosts: CanvasHosts,
+    reported_cycles: BTreeSet<Vec<acacia_core::Entity>>,
     /// Which canvases have already been told about a document that will not
-    /// arrive. Unlike the two above this is not cleared each frame: a canvas
-    /// is visited every frame, and the same refusal sixty times a second is
-    /// noise rather than diagnosis.
+    /// arrive. This survives frames: a canvas is visited every frame, and
+    /// the same refusal sixty times a second is noise rather than diagnosis.
     reported_failures: HashSet<(acacia_core::Entity, acacia_core::AssetId)>,
 }
 
@@ -117,10 +125,24 @@ fn report_unloadable_document(
     let path = server
         .and_then(|server| server.id_to_path(id))
         .unwrap_or_else(|| id.to_string());
-    tracing::error!(
+    tracing::debug!(
         target: "acacia_ui::mount",
         "UI canvas {entity:?} stays unmounted: its document `{path}` {refusal}"
     );
+}
+
+/// The window `canvas` is drawn on: its own, or for a mounted canvas the one
+/// its outermost host is drawn on. Cyclic mount edges have already been refused.
+fn drawn_window(hosts: &CanvasHosts, canvas: acacia_core::Entity) -> Option<WindowId> {
+    let (mut window, mut host) = *hosts.get(&canvas)?;
+    for _ in 0..hosts.len() {
+        let Some(&(host_window, next)) = host.and_then(|host| hosts.get(&host)) else {
+            break;
+        };
+        window = host_window;
+        host = next;
+    }
+    Some(window)
 }
 
 pub fn ui_canvas_sync_system(world: &mut World) {
@@ -148,135 +170,173 @@ pub fn ui_canvas_sync_system(world: &mut World) {
     let scratch = &mut *scratch;
     scratch.active_entities.clear();
     scratch.stale_entities.clear();
+    scratch.hosts.clear();
+    world.query_each::<(acacia_core::Entity, &UICanvas, Option<&UICanvasMount>), Active, ()>(
+        |(entity, canvas, mount)| {
+            scratch.hosts.insert(
+                entity,
+                (canvas.target_window, mount.map(|mount| mount.host)),
+            );
+        },
+    );
+    let refused = mount_cycles::refuse(&mut scratch.hosts, &mut scratch.reported_cycles);
 
-    world.query_each::<(acacia_core::Entity, &UICanvas), Active, ()>(|(entity, canvas)| {
-        scratch.active_entities.insert(entity);
-        report_unloadable_document(
-            &mut scratch.reported_failures,
-            server.as_deref(),
-            entity,
-            canvas,
-        );
-
-        if let Some(state) = store.get_mut(entity) {
-            let old_mode = state.render_mode;
-            let old_scale_mode = state.scale_mode;
-            let old_target_window = state.target_window;
-            let old_reference_resolution = state.reference_resolution;
-            let old_screen_match_mode = state.screen_match_mode;
-            let old_match_width_or_height = state.match_width_or_height;
-            let old_pixels_per_unit = state.pixels_per_unit;
-            let old_world_size = state.world_size;
-            let old_world_placement = state.world_placement;
-            state.render_mode = canvas.mode;
-            state.scale_mode = canvas.scale_mode;
-            state.target_window = canvas.target_window;
-            state.sort_order = canvas.sort_order;
-            state.target_camera = canvas.target_camera;
-            state.world_placement = canvas.world_placement;
-            state.reference_resolution = canvas.reference_resolution;
-            state.screen_match_mode = canvas.screen_match_mode;
-            state.match_width_or_height = canvas.match_width_or_height;
-            state.pixels_per_unit = canvas.pixels_per_unit;
-            state.world_size = canvas.world_size;
-            state.depth_test = canvas.depth_test;
-            state.face_camera = canvas.face_camera;
-            if old_mode != state.render_mode
-                || old_scale_mode != state.scale_mode
-                || old_target_window != state.target_window
-                || old_reference_resolution != state.reference_resolution
-                || old_screen_match_mode != state.screen_match_mode
-                || old_match_width_or_height != state.match_width_or_height
-                || old_pixels_per_unit != state.pixels_per_unit
-                || old_world_size != state.world_size
-                || old_world_placement != state.world_placement
-            {
-                mark_canvas_layout_dirty(state);
-            }
-
-            // Hot reload: the bound document asset changed on disk this frame.
-            // Rebuild the canvas state from the reloaded content, keeping the
-            // just-synced canvas component settings above. This is a no-op when
-            // the reloaded document is byte-identical, so unchanged reloads
-            // preserve the shaped-text and geometry caches
-            // (see `replace_canvas_state_document`).
-            if !reloaded_assets.is_empty() && reloaded_assets.contains(&canvas.document.id()) {
-                if let Some(document) = canvas.document.get() {
-                    let document_key = server.as_deref().map_or_else(
-                        || state.document_key.clone(),
-                        |server| {
-                            server
-                                .id_to_path(canvas.document.id())
-                                .or_else(|| state.document_key.clone())
-                        },
-                    );
-                    replace_canvas_state_document_with_key(
-                        state,
-                        &document,
-                        document_key.as_deref(),
-                    );
-                }
-            }
-            return;
-        }
-
-        // If the handle hasn't been loaded yet, try to populate it from the
-        // pre-loaded UiDocumentAssets cache.
-        let cached_document = if canvas.document.get().is_none() {
-            assets
+    world.query_each::<(acacia_core::Entity, &UICanvas, Option<&UICanvasMount>), Active, ()>(
+        |(entity, canvas, mount)| {
+            let target_window =
+                drawn_window(&scratch.hosts, entity).unwrap_or(canvas.target_window);
+            let mount = mount.copied().filter(|_| !refused.contains(&entity));
+            scratch.active_entities.insert(entity);
+            let cached = assets
                 .as_deref()
-                .and_then(|assets| assets.get(canvas.document.id()).cloned())
-        } else {
-            None
-        };
-
-        if let Some(doc) = cached_document.as_ref() {
-            if canvas.document.state() == acacia_loader::HandleState::NotLoaded {
-                canvas.document.set_loading();
-                canvas.document.set_loaded(doc.as_ref().clone());
-            }
-        }
-
-        let loaded_document = canvas.document.get();
-        let document = loaded_document.as_deref().or(cached_document.as_deref());
-        if let Some(doc) = document {
-            // A document names the engine packages its elements need. This
-            // runtime either has them or it does not mount the document at
-            // all: half of a document is not a document.
-            if let Some(refusal) = document_package_refusal(packages.as_deref(), doc) {
-                tracing::error!(
-                    target: "acacia_ui::mount",
-                    "refused to mount UI document: {refusal}"
+                .and_then(|assets| assets.get(canvas.document.id()));
+            if cached.is_none()
+                && matches!(
+                    canvas.document.state(),
+                    HandleState::Failed | HandleState::Missing
+                )
+            {
+                report_unloadable_document(
+                    &mut scratch.reported_failures,
+                    server.as_deref(),
+                    entity,
+                    canvas,
                 );
+                scratch.stale_entities.push(entity);
                 return;
             }
-            // The document's own catalog key anchors relative `<link>` hrefs.
-            let document_key = server
-                .as_deref()
-                .and_then(|server| server.id_to_path(canvas.document.id()));
-            let state = build_canvas_state_from_doc(
-                doc,
-                document_key.as_deref(),
-                UICanvasBuildConfig::from_canvas(canvas),
-            );
-            // The instance is the only thing that knows which identities are
-            // live, so the generation it was born with is what the action
-            // reports.
-            let source = UiActionSource::new(&state, state.root());
-            push_ui_action(
-                stream.as_deref_mut(),
-                entity,
-                source,
-                state.target_window,
-                UiActionKind::Mounted,
-                UiActionModifiers::EMPTY,
-                UiActionPayloadData::Mount(UiActionMount {
-                    mounted_generation: state.generation(),
-                }),
-            );
-            store.insert(entity, state);
-        }
-    });
+            scratch
+                .reported_failures
+                .remove(&(entity, canvas.document.id()));
+
+            if let Some(state) = store.get_mut(entity) {
+                let old_mode = state.render_mode;
+                let old_scale_mode = state.scale_mode;
+                let old_target_window = state.target_window;
+                let old_reference_resolution = state.reference_resolution;
+                let old_screen_match_mode = state.screen_match_mode;
+                let old_match_width_or_height = state.match_width_or_height;
+                let old_pixels_per_unit = state.pixels_per_unit;
+                let old_world_size = state.world_size;
+                let old_world_placement = state.world_placement;
+                state.render_mode = canvas.mode;
+                state.scale_mode = canvas.scale_mode;
+                state.target_window = target_window;
+                state.sort_order = canvas.sort_order;
+                state.target_camera = canvas.target_camera;
+                state.world_placement = canvas.world_placement;
+                state.reference_resolution = canvas.reference_resolution;
+                state.screen_match_mode = canvas.screen_match_mode;
+                state.match_width_or_height = canvas.match_width_or_height;
+                state.pixels_per_unit = canvas.pixels_per_unit;
+                state.world_size = canvas.world_size;
+                state.depth_test = canvas.depth_test;
+                state.face_camera = canvas.face_camera;
+                if old_mode != state.render_mode
+                    || old_scale_mode != state.scale_mode
+                    || old_target_window != state.target_window
+                    || old_reference_resolution != state.reference_resolution
+                    || old_screen_match_mode != state.screen_match_mode
+                    || old_match_width_or_height != state.match_width_or_height
+                    || old_pixels_per_unit != state.pixels_per_unit
+                    || old_world_size != state.world_size
+                    || old_world_placement != state.world_placement
+                {
+                    mark_canvas_layout_dirty(state);
+                }
+                if state.mount.map(|current| current.target) != mount {
+                    state.mount = mount.map(CanvasMount::new);
+                    mark_canvas_layout_dirty(state);
+                }
+
+                // Hot reload: the bound document asset changed on disk this frame.
+                // Rebuild the canvas state from the reloaded content, keeping the
+                // just-synced canvas component settings above. This is a no-op when
+                // the reloaded document is byte-identical, so unchanged reloads
+                // preserve the shaped-text and geometry caches
+                // (see `replace_canvas_state_document`).
+                if !reloaded_assets.is_empty() && reloaded_assets.contains(&canvas.document.id()) {
+                    if let Some(document) = canvas.document.get() {
+                        let document_key = server.as_deref().map_or_else(
+                            || state.document_key.clone(),
+                            |server| {
+                                server
+                                    .id_to_path(canvas.document.id())
+                                    .or_else(|| state.document_key.clone())
+                            },
+                        );
+                        replace_canvas_state_document_with_key(
+                            state,
+                            &document,
+                            document_key.as_deref(),
+                        );
+                    }
+                }
+                return;
+            }
+
+            // If the handle hasn't been loaded yet, try to populate it from the
+            // pre-loaded UiDocumentAssets cache.
+            let cached_document = if canvas.document.get().is_none() {
+                assets
+                    .as_deref()
+                    .and_then(|assets| assets.get(canvas.document.id()).cloned())
+            } else {
+                None
+            };
+
+            if let Some(doc) = cached_document.as_ref() {
+                if canvas.document.state() == acacia_loader::HandleState::NotLoaded {
+                    canvas.document.set_loading();
+                    canvas.document.set_loaded(doc.as_ref().clone());
+                }
+            }
+
+            let loaded_document = canvas.document.get();
+            let document = loaded_document.as_deref().or(cached_document.as_deref());
+            if let Some(doc) = document {
+                // A document names the engine packages its elements need. This
+                // runtime either has them or it does not mount the document at
+                // all: half of a document is not a document.
+                if let Some(refusal) = document_package_refusal(packages.as_deref(), doc) {
+                    tracing::error!(
+                        target: "acacia_ui::mount",
+                        "refused to mount UI document: {refusal}"
+                    );
+                    return;
+                }
+                // The document's own catalog key anchors relative `<link>` hrefs.
+                let document_key = server
+                    .as_deref()
+                    .and_then(|server| server.id_to_path(canvas.document.id()));
+                let mut state = build_canvas_state_from_doc(
+                    doc,
+                    document_key.as_deref(),
+                    UICanvasBuildConfig {
+                        target_window,
+                        ..UICanvasBuildConfig::from_canvas(canvas)
+                    },
+                );
+                state.mount = mount.map(CanvasMount::new);
+                // The instance is the only thing that knows which identities are
+                // live, so the generation it was born with is what the action
+                // reports.
+                let source = UiActionSource::new(&state, state.root());
+                push_ui_action(
+                    stream.as_deref_mut(),
+                    entity,
+                    source,
+                    state.target_window,
+                    UiActionKind::Mounted,
+                    UiActionModifiers::EMPTY,
+                    UiActionPayloadData::Mount(UiActionMount {
+                        mounted_generation: state.generation(),
+                    }),
+                );
+                store.insert(entity, state);
+            }
+        },
+    );
 
     // A canvas that is gone is owed nothing more. Dropping its record bounds
     // the set by the number of live canvases rather than by how many a long
@@ -286,13 +346,13 @@ pub fn ui_canvas_sync_system(world: &mut World) {
         .reported_failures
         .retain(|(entity, _)| active.contains(entity));
 
-    scratch
-        .stale_entities
-        .extend(store.iter().map(|(&entity, _)| entity));
+    scratch.stale_entities.extend(
+        store
+            .iter()
+            .map(|(&entity, _)| entity)
+            .filter(|entity| !scratch.active_entities.contains(entity)),
+    );
     for entity in scratch.stale_entities.drain(..) {
-        if scratch.active_entities.contains(&entity) {
-            continue;
-        }
         if let Some(state) = store.remove(entity) {
             // The instance is dropped after this action is published, which is
             // what retires the identities it handed out: nothing else holds
@@ -352,11 +412,7 @@ fn document_package_refusal(
 }
 
 pub(super) fn mark_canvas_layout_dirty(state: &mut MountedUiInstance) {
-    state.mark_all_dirty(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
-    state.shaped_text.clear();
-    state.shaped_text_keys.clear();
-    state.shaped_text_atlas_keys.clear();
-    state.geometry_cache.clear();
+    state.mark_all_dirty(DirtyFlags::LAYOUT_DIRTY);
 }
 
 /// Mount `doc` on a canvas built to `config`.
@@ -464,6 +520,7 @@ pub(super) fn replace_canvas_state_document_with_key(
     // previous mount handed out is refused as stale rather than resolving onto
     // whatever node now sits at that index.
     replacement.adopt_identity_of(state);
+    replacement.mount = state.mount;
     *state = replacement;
 }
 
@@ -493,7 +550,14 @@ fn resolve_document_css_keys(
     let mut seen = HashSet::new();
     let mut keys = Vec::new();
     for href in doc.stylesheet_links() {
-        let key = resolve_css_href(base, href);
+        let Some(key) = resolve_css_href(base, href) else {
+            tracing::warn!(
+                document = base,
+                href,
+                "UI stylesheet link escapes its asset root"
+            );
+            continue;
+        };
         if seen.insert(key.clone()) {
             keys.push(key);
         }
@@ -505,14 +569,36 @@ fn resolve_document_css_keys(
 /// key. Hrefs that are already absolute (`assets://`, `project://`, or a
 /// leading `/`) are used as-is; otherwise the href is joined onto the
 /// directory portion of the document key.
-pub(super) fn resolve_css_href(document_key: &str, href: &str) -> String {
-    if href.starts_with("assets://") || href.starts_with("project://") || href.starts_with('/') {
-        return href.trim_start_matches('/').to_string();
+pub(crate) fn resolve_css_href(document_key: &str, href: &str) -> Option<String> {
+    if href.contains("://") || href.starts_with('/') {
+        return Some(href.trim_start_matches('/').to_string());
     }
     // Drop any `#fragment` and keep only the directory of the document key.
     let base_path = document_key.split('#').next().unwrap_or(document_key);
-    match base_path.rsplit_once('/') {
-        Some((dir, _)) => format!("{dir}/{href}"),
-        None => href.to_string(),
+    let (scheme, path) = base_path.split_once("://").unwrap_or(("", base_path));
+    let mut parts = path.rsplit_once('/').map_or(Vec::new(), |(dir, _)| {
+        dir.split('/')
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+    });
+    let minimum_depth =
+        usize::from(matches!(scheme, "project" | "package") || parts.first() == Some(&"assets"));
+    for part in href.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                if parts.len() <= minimum_depth {
+                    return None;
+                }
+                parts.pop();
+            }
+            part => parts.push(part),
+        }
     }
+    let path = parts.join("/");
+    Some(if scheme.is_empty() {
+        path
+    } else {
+        format!("{scheme}://{path}")
+    })
 }

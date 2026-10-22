@@ -1,12 +1,15 @@
 //! Asset browser queries answered from a published snapshot.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use acacia_core::AssetId;
 use acacia_editor_protocol::routes::AssetsRoute;
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine as _;
 
 use crate::asset_tree::{
     asset_parent_folder, immediate_child_folder, is_user_visible_path, join_asset_folder,
@@ -17,6 +20,7 @@ use crate::host::{
     asset_value, importer_descriptor_value, object, object_field, object_list_string_field,
     object_string_field, read_editor_import_manifest, string_arg,
 };
+use crate::project::{read_project_asset_bytes, EditorProjectError};
 use crate::state::EditorPanelSnapshot;
 
 pub(in crate::host) fn answer(
@@ -30,6 +34,7 @@ pub(in crate::host) fn answer(
         AssetsRoute::AssetsEditorAssetsGetAsset => asset_by_id_route(snapshot, request),
         AssetsRoute::AssetsEditorAssetsGetAssetAtPath => asset_at_path(snapshot, request),
         AssetsRoute::AssetsEditorAssetsGetPath => asset_path(snapshot, request),
+        AssetsRoute::AssetsEditorAssetsReadBytes => asset_bytes(snapshot, request),
         AssetsRoute::AssetsEditorAssetsSearch => search_assets(snapshot, request),
         AssetsRoute::AssetsEditorAssetsGetPreview => asset_preview(snapshot, request),
         AssetsRoute::AssetsEditorAssetsGetDependencies => asset_dependencies(snapshot, request),
@@ -297,6 +302,23 @@ pub(in crate::host) fn asset_path(
         return missing_asset_response(&id);
     };
     EditorHostResponse::success(Some(asset.path.clone().into()))
+}
+
+/// The source file of an asset, read from the snapshot's project, as a
+/// standard base64 string.
+pub(in crate::host) fn asset_bytes(
+    snapshot: &EditorPanelSnapshot,
+    request: &EditorHostRequest,
+) -> EditorHostResponse {
+    let id = match string_arg(request, "id") {
+        Ok(id) => id,
+        Err(response) => return response,
+    };
+    match read_project_asset_bytes(Path::new(&snapshot.project_path), &id) {
+        Ok(bytes) => EditorHostResponse::success(Some(BASE64.encode(bytes).into())),
+        Err(EditorProjectError::AssetNotFound(_)) => missing_asset_response(&id),
+        Err(error) => EditorHostResponse::error(EditorHostErrorKind::Project, error.to_string()),
+    }
 }
 
 fn missing_asset_response(id: &str) -> EditorHostResponse {

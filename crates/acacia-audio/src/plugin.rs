@@ -129,16 +129,16 @@ impl Plugin for AudioPluginWithoutOutput {
 fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
     #[cfg(feature = "dimension-3d")]
     app.world
-        .register_enableable_component::<AudioSource3D>("AudioSource3D");
+        .register_component::<AudioSource3D>("AudioSource3D");
     #[cfg(feature = "dimension-3d")]
     app.world
-        .register_enableable_component::<AudioListener3D>("AudioListener3D");
+        .register_component::<AudioListener3D>("AudioListener3D");
     #[cfg(feature = "dimension-2d")]
     app.world
-        .register_enableable_component::<AudioSource2D>("AudioSource2D");
+        .register_component::<AudioSource2D>("AudioSource2D");
     #[cfg(feature = "dimension-2d")]
     app.world
-        .register_enableable_component::<AudioListener2D>("AudioListener2D");
+        .register_component::<AudioListener2D>("AudioListener2D");
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     register_audio_node_components(app);
 

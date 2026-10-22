@@ -7,13 +7,17 @@
 //! responsible for harvesting it. It spins up a headless [`App`], lets the
 //! engine plugins populate a [`NodeComponentRegistry`] at build time, and
 //! snapshots the resulting [`ComponentDescriptor`]s into a [`DescriptorManifest`]
-//! both the Slint shell and the headless CLI inject into their `EditorHost`.
+//! both the editor application and the headless CLI inject into their `EditorHost`.
 //!
 //! No `run()`/`run_once()` is invoked -- plugin `build` is the only phase that
 //! touches the registry, and every plugin used here is headless-safe (no GPU,
 //! window, or audio-device access). The plugin order matters: `NodePlugin` must
 //! come first because it creates the registry and the downstream plugins only
 //! register their descriptors when the registry already exists.
+
+pub mod native_manifest;
+mod native_refresh;
+pub use native_refresh::{refresh_native_script_manifest, NativeScriptManifestRefresh};
 
 mod settings;
 pub use settings::{project_settings_metadata, ProjectSettingsMetadata};
@@ -142,6 +146,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
         .descriptors()
         .map(|descriptor| {
             let mut component = descriptor.component_descriptor.clone();
+            component.enableable = app.world.component_is_enableable(descriptor.type_id);
             // The registry's `default_fn` is the authoritative source of a
             // native component's real defaults (e.g. MeshRenderer3D's
             // `CastsShadows = true`). The cloned `ComponentDescriptor` only carries

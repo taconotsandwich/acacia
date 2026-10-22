@@ -43,6 +43,9 @@ pub fn ui_paint_system(world: &mut World) {
         super::super::text::refresh_document_glyph_uvs(&mut store, &atlas);
     }
 
+    // A placed mounted canvas is drawn by its host, at its element, so it is
+    // out of the store while the canvases are walked.
+    let mut mounts = super::mount::Mounts::take(&mut store);
     let mut overlay_builder = DrawListBuilder::new();
     // Every canvas is drawn through a view of its own, built from the size it
     // was measured against. Canvases on different windows are measured against
@@ -50,6 +53,12 @@ pub fn ui_paint_system(world: &mut World) {
     let mut next_view_index = 0u32;
 
     for (entity, state) in store.iter_mut() {
+        // A mounted canvas is never drawn as an entry of its own over a whole
+        // window: it belongs inside its host's paint, at its element, and one
+        // that has no place there is drawn nowhere.
+        if state.mount.is_some() {
+            continue;
+        }
         overlay_builder.begin_canvas(acacia_ui_paint::UiDrawEntryId {
             entity: *entity,
             view_index: next_view_index,
@@ -60,65 +69,7 @@ pub fn ui_paint_system(world: &mut World) {
             overlay_builder.push_layer(0.0, acacia_ui_paint::UiLayerEffect::None);
         }
 
-        let root = state.root();
-        let focused_node = state.focused_node;
-        // What the focused field is doing is what a caret, a highlight and a
-        // preedit are drawn from; no other field has any of the three on
-        // screen.
-        let focused_field = focused_node.and_then(|node| state.text_fields.get(&node));
-        paint_node_cached(
-            MountedDom {
-                dom: &state.dom,
-                nodes: &state.nodes,
-                visual_order: &state.visual_order,
-                popups: &state.popups,
-                text_fields: &state.text_fields,
-            },
-            &state.layout_tree,
-            &state.inline_layout,
-            &state.shaped_text,
-            &state.shaped_text_keys,
-            &mut state.geometry_cache,
-            &state.compositor_opacity,
-            focused_node,
-            focused_field,
-            &state.generated,
-            root,
-            ChildSpace::root(),
-            &mut overlay_builder,
-        );
-        // The open popups, over the document and over each other in the order
-        // they opened. Each is drawn from a clean clip and a canvas-space
-        // origin: the layer decided where the box is, and a popup is not
-        // confined by the boxes it was written among.
-        for popup in state.popups.iter() {
-            let view = MountedDom {
-                dom: &state.dom,
-                nodes: &state.nodes,
-                visual_order: &state.visual_order,
-                text_fields: &state.text_fields,
-                popups: &state.popups,
-            };
-            if !view.is_displayed(popup.node) {
-                continue;
-            }
-            overlay_builder.clip_to_root();
-            paint_node_cached(
-                view,
-                &state.layout_tree,
-                &state.inline_layout,
-                &state.shaped_text,
-                &state.shaped_text_keys,
-                &mut state.geometry_cache,
-                &state.compositor_opacity,
-                focused_node,
-                focused_field,
-                &state.generated,
-                popup.node,
-                ChildSpace::root(),
-                &mut overlay_builder,
-            );
-        }
+        super::mount::paint_canvas(*entity, state, &mut mounts, &mut overlay_builder);
         overlay_builder.flush();
         // Editor-only: append the selection outline into this canvas's batch
         // range so the GPU renderer replays it under the same per-mode transform
@@ -214,6 +165,8 @@ pub fn ui_paint_system(world: &mut World) {
             node.dirty.remove(DirtyFlags::PAINT_DIRTY);
         }
     }
+
+    mounts.restore(&mut store);
 
     if let Some(list) = world_list.as_deref_mut() {
         super::world_text::append_world_text(

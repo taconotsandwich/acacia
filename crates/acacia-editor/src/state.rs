@@ -17,8 +17,8 @@ use acacia_node::{NodeFile, NODE_FILE_FORMAT};
 use acacia_node::{NodeHeader, NodeSettings, TransformData3D};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-const MAX_NODE_NAME_LEN: usize = 256;
-const DISABLED_COMPONENT_KEY: &str = "acacia.core.Disabled";
+const MAX_NODE_NAME_LEN: usize = acacia_node::name::MAX_BYTES;
+pub(crate) const DISABLED_COMPONENT_KEY: &str = "acacia.core.Disabled";
 
 #[path = "state/asset_model.rs"]
 mod asset_model;
@@ -46,12 +46,16 @@ mod document_state;
 mod error;
 #[path = "state/field_display.rs"]
 mod field_display;
+#[path = "state/field_hints.rs"]
+mod field_hints;
 #[path = "state/field_kinds.rs"]
 mod field_kinds;
 #[path = "state/field_path.rs"]
 mod field_path;
 #[path = "state/field_values.rs"]
 mod field_values;
+#[path = "state/held_world_command.rs"]
+mod held_world_command;
 #[path = "state/import_diagnostics.rs"]
 mod import_diagnostics;
 #[path = "state/inspector.rs"]
@@ -92,16 +96,24 @@ mod node_transform_overrides;
 mod node_transforms;
 #[path = "state/node_validation.rs"]
 mod node_validation;
+#[path = "state/operation_scopes.rs"]
+mod operation_scopes;
 #[path = "state/reference_field_commands.rs"]
 mod reference_field_commands;
+#[path = "state/requirements.rs"]
+mod requirements;
+#[path = "state/revised.rs"]
+mod revised;
 #[path = "state/script_commands.rs"]
 mod script_commands;
 #[path = "state/script_field_commands.rs"]
 mod script_field_commands;
+mod script_field_defaults;
 #[path = "state/script_inspector_state.rs"]
 mod script_inspector_state;
 #[path = "state/script_model.rs"]
 mod script_model;
+mod script_override_commands;
 mod section_enable;
 #[path = "state/selection.rs"]
 mod selection;
@@ -128,19 +140,23 @@ pub use console::{
     console_entries_with_diagnostics, ConsoleEntry, ConsoleLevel, EditorDiagnostic,
     EditorDiagnosticCode, EditorDiagnosticScope, EditorDiagnosticSeverity,
 };
+pub(crate) use diagnostics::component_descriptor_matches_name;
 pub use diagnostics::editor_diagnostics_for_nodes;
 pub use dimensions::{
     component_attaches_to, component_dimension_label, dimension_label, transform_section_title,
     NodeDimension,
 };
 pub use error::EditorStateError;
+pub(crate) use field_display::raw_number_field;
 pub use field_display::{format_component_field, format_component_value};
+pub(crate) use field_hints::{field_label, foldout_key, ordered, place_in_foldouts};
+pub use field_hints::{FieldHints, FieldRange};
 pub(crate) use field_kinds::editor_kind_for_field;
 #[cfg(test)]
 pub(crate) use field_kinds::LAYER_COUNT;
 pub use field_kinds::{
     asset_type_for_field, editor_kind_for_descriptor_field, flags_attribute_names,
-    format_layer_mask_summary, resolve_layer_names,
+    format_layer_mask_summary, inspector_attribute_keys, resolve_layer_names,
 };
 pub(crate) use field_kinds::{reference_picker_display, reference_type_option_values};
 pub use field_path::ComponentArrayOp;
@@ -150,6 +166,8 @@ use field_path::{
     set_field_path_value, FieldPathSeg,
 };
 pub(crate) use field_values::parse_component_field_value;
+pub(crate) use held_world_command::{HeldScriptChange, HeldWorldCommand};
+pub(crate) use inspector::collapsed_foldouts;
 pub use inspector::{
     is_transform_group, DropPosition, InspectorField, InspectorSection, SectionKind,
 };
@@ -162,12 +180,14 @@ pub use reference_field_commands::{
     SerializedReferenceEditorMetadata, SerializedReferenceFieldValue,
     SerializedReferenceTypeDefaults,
 };
+use revised::Revised;
+pub(crate) use script_model::MANAGED_SCRIPT_KEY_PREFIX;
 pub use script_model::{
     script_attaches_to, ScriptAttachRule, ScriptBehaviorEntry, ScriptDimension,
 };
 pub use snapshot::{ComponentReferenceValues, EditorDirtyState, EditorPanelSnapshot};
 pub use snapshot_handle::{PublishedSnapshot, SnapshotHandle};
-pub use tool::EditorTool;
+pub use tool::{BuiltinTool, ToolEntry, ToolIcon, ToolId, ToolSet};
 pub use views::{
     AnimationKeyView, AnimationLaneView, AnimationPanelView, TimelineClipView, TimelinePanelView,
     TimelineSampleEdit, TimelineSampleValue, TimelineTrackView,
@@ -181,7 +201,7 @@ pub struct EditorState {
     /// Authored world nodes. NodeAsset instances are stored as a single node
     /// carrying `instance` + `overrides`; their descendants live in the node_asset.
     /// This is the list that is saved and snapshotted for undo.
-    nodes: Vec<Node>,
+    nodes: Revised<Vec<Node>>,
     /// Derived view with node instances expanded (root + descendants merged
     /// with overrides). Rebuilt from `nodes` on every mutation. The
     /// inspector and hierarchy read this; identical to `nodes` when no
@@ -191,9 +211,9 @@ pub struct EditorState {
     expansion: HashMap<String, ExpansionMeta>,
     /// Cache of resolved node_asset `NodeFile`s, keyed by their `instance` path.
     node_asset_sources: HashMap<String, NodeFile>,
-    saved_nodes: Vec<Node>,
-    assets: Vec<AssetEntry>,
-    saved_assets: Vec<AssetEntry>,
+    saved_nodes: Revised<Vec<Node>>,
+    assets: Revised<Vec<AssetEntry>>,
+    saved_assets: Revised<Vec<AssetEntry>>,
     /// The attach list every consumer reads: the two halves below merged and
     /// sorted, recomputed whenever either half is replaced.
     script_behaviors: Vec<ScriptBehaviorEntry>,
@@ -212,6 +232,10 @@ pub struct EditorState {
     /// primary). Collapses to the active on any single-selection change.
     selected_node_ids: Vec<String>,
     selected_asset_id: String,
+    /// The nodes only the running game holds that a selection named while
+    /// Play runs. The selection and the Inspector lock may name them until
+    /// Play ends.
+    running_node_ids: HashSet<String>,
     inspector_locked_target: Option<SelectionState>,
     /// When set, the Inspector targets the project's settings (schema-driven rows
     /// from [`Self::settings_categories`]) instead of a node or asset. This is a
@@ -223,9 +247,17 @@ pub struct EditorState {
     /// settings provider. editor-core renders one inspector section per category
     /// when the project-settings target is active. Empty by default.
     settings_categories: Vec<crate::settings_fields::SettingsCategory>,
+    /// The settings pages the loaded plugins declare, in path order.
+    settings_pages: Vec<crate::settings_fields::SettingsPage>,
+    /// The path of the settings page the user opened; at most one is open.
+    settings_page: Option<String>,
+    /// The current user's editor directories. User-scope settings are stored
+    /// under them, outside the project; `None` leaves user settings unstored.
+    user_paths: Option<acacia_paths::AcaciaPaths>,
     inspector_debug: bool,
     asset_browser_folder: String,
-    active_tool: EditorTool,
+    tools: ToolSet,
+    active_tool: ToolId,
     viewport_status: String,
     history: CommandHistory,
     component_manifest: Option<DescriptorManifest>,
@@ -249,13 +281,13 @@ impl Default for EditorState {
             project_name: "No Project".to_string(),
             project_path: String::new(),
             world_document: None,
-            nodes: Vec::new(),
+            nodes: Revised::default(),
             expanded_nodes: Vec::new(),
             expansion: HashMap::new(),
             node_asset_sources: HashMap::new(),
-            saved_nodes: Vec::new(),
-            assets: Vec::new(),
-            saved_assets: Vec::new(),
+            saved_nodes: Revised::default(),
+            assets: Revised::default(),
+            saved_assets: Revised::default(),
             script_behaviors: Vec::new(),
             managed_script_behaviors: Vec::new(),
             native_script_behaviors: Vec::new(),
@@ -267,12 +299,17 @@ impl Default for EditorState {
             selected_node_id: String::new(),
             selected_node_ids: Vec::new(),
             selected_asset_id: String::new(),
+            running_node_ids: HashSet::new(),
             inspector_locked_target: None,
             project_settings_target: false,
             settings_categories: Vec::new(),
+            settings_pages: Vec::new(),
+            settings_page: None,
+            user_paths: None,
             inspector_debug: false,
             asset_browser_folder: String::new(),
-            active_tool: EditorTool::Select,
+            tools: ToolSet::default(),
+            active_tool: BuiltinTool::Select.into(),
             viewport_status: "No world loaded.".to_string(),
             history: CommandHistory::default(),
             component_manifest: None,
@@ -296,4 +333,4 @@ impl EditorState {
 
 #[cfg(test)]
 #[path = "tests/state/mod.rs"]
-mod tests;
+pub(crate) mod tests;

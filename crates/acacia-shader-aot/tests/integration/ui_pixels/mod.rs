@@ -18,11 +18,17 @@ mod canvas_scale;
 mod colors;
 mod gallery;
 mod glyph_alpha;
+mod glyph_snapping;
 mod gradients;
+mod image_mips;
 mod modes;
 mod resize;
+mod retained_collections;
 mod shadows;
 mod small_images;
+mod streaming;
+mod target_formats;
+mod texture_sources;
 mod world_entries;
 mod world_text;
 pub use modes::CanvasMode;
@@ -154,10 +160,14 @@ fn configured_world(
     configure(&mut world);
     acacia_ui_paint::ui_gpu_upload_system(&mut world);
     assert!(world
-        .get_resource::<acacia_ui_paint::UiPipelineRes>()
+        .get_resource::<acacia_ui_paint::UiPipelines>()
         .is_some());
     if !world.resource::<UiDrawList>().batches.is_empty() {
-        assert!(world.resource::<UiGpuBuffers>().view_buffer.is_some());
+        assert!(world
+            .resource::<UiGpuBuffers>()
+            .frame()
+            .view_buffer
+            .is_some());
     }
     (world, feature)
 }

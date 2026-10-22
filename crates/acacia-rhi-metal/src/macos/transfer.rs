@@ -1,8 +1,9 @@
 use std::{ptr, sync::Arc};
 
 use acacia_rhi::{
-    BufferUsages, Extent3d, MemoryIntent, RhiError, RhiResult, TextureAspect, TextureCopyView,
-    TextureDimension, TextureFormat, TransferCommand, TransferPacket,
+    BufferUsages, CommandPosition, CommandSite, DirectWrite, Extent3d, MemoryIntent, RhiError,
+    RhiResult, TextureAspect, TextureCopyView, TextureDimension, TextureFormat, TransferCommand,
+    TransferPacket,
 };
 use objc2::runtime::ProtocolObject;
 use objc2_foundation::{NSRange, NSString};
@@ -18,13 +19,30 @@ const MAX_REUSABLE_STAGING_BUFFERS: usize = 16;
 const MAX_REUSABLE_STAGING_BUFFER_SIZE: u64 = 16 * 1024 * 1024;
 
 impl MetalDevice {
+    /// Encodes the transfer packet at `operation`, leaving out the writes in `direct`.
     pub(crate) fn encode_transfer(
         &self,
         command_buffer: &ProtocolObject<dyn MTLCommandBuffer>,
         packet: &TransferPacket,
+        operation: usize,
+        direct: &[DirectWrite<'_>],
         staging: &mut Vec<NativeBuffer>,
     ) -> RhiResult<()> {
-        let packed_buffer_size = packed_buffer_upload_size(&packet.commands)?;
+        // The host applies these writes itself, so they encode nothing and take no staging.
+        let commands: Vec<_> = packet
+            .commands
+            .iter()
+            .enumerate()
+            .filter(|(command, _)| {
+                let position = CommandPosition {
+                    operation,
+                    site: CommandSite::Command(*command),
+                };
+                !direct.iter().any(|write| write.position == position)
+            })
+            .map(|(_, command)| command)
+            .collect();
+        let packed_buffer_size = packed_buffer_upload_size(commands.iter().copied())?;
         let packed_buffer = (packed_buffer_size != 0)
             .then(|| {
                 self.acquire_staging_buffer(packed_buffer_size, "RHI packed write-buffer staging")
@@ -39,7 +57,7 @@ impl MetalDevice {
         if let Some(label) = packet.label.as_deref() {
             encoder.setLabel(Some(&NSString::from_str(label)));
         }
-        for command in &packet.commands {
+        for command in commands {
             self.encode_transfer_command(
                 &encoder,
                 command,
@@ -75,6 +93,7 @@ impl MetalDevice {
             } => {
                 let destination = self.buffers.lock().get(*buffer)?.clone();
                 if !data.is_empty() {
+                    self.transfers.staged_buffer_write(data.len() as u64);
                     let source = packed_buffer.expect("non-empty writes reserve packed staging");
                     let source_offset = align_staging_offset(*packed_buffer_offset)?;
                     let end = source_offset.checked_add(data.len()).ok_or_else(|| {
@@ -112,9 +131,13 @@ impl MetalDevice {
             } => {
                 let texture = self.textures.lock().get(destination.texture)?.clone();
                 let copy = texture_copy_layout(&texture.descriptor, *destination, *layout, *size)?;
-                let (upload, copy) = repack_texture_upload(data, copy)?;
-                let source = self.make_staging_buffer(&upload, "RHI write-texture staging")?;
-                encode_buffer_to_texture(encoder, &source.value, &texture, copy)?;
+                let staged = stage_texture_upload(data.len(), copy)?;
+                let source =
+                    self.make_staging_buffer(staged.len, "RHI write-texture staging", |staging| {
+                        staged.write(data, staging)
+                    })?;
+                self.transfers.staged_texture_write(data.len() as u64);
+                encode_buffer_to_texture(encoder, &source.value, &texture, staged.copy)?;
                 staging.push(source);
             }
             TransferCommand::CopyBufferToBuffer {
@@ -222,21 +245,27 @@ impl MetalDevice {
         Ok(())
     }
 
-    pub(crate) fn make_staging_buffer(&self, data: &[u8], label: &str) -> RhiResult<NativeBuffer> {
-        if data.is_empty() {
+    /// A staging buffer of `len` bytes that `fill` writes straight into the
+    /// shared memory Metal blits from.
+    fn make_staging_buffer(
+        &self,
+        len: usize,
+        label: &str,
+        fill: impl FnOnce(&mut [u8]),
+    ) -> RhiResult<NativeBuffer> {
+        if len == 0 {
             return Err(RhiError::InvalidDescriptor {
                 object: "staging buffer",
                 reason: "staging data must not be empty".to_string(),
             });
         }
-        let buffer = self.acquire_staging_buffer(data.len(), label)?;
-        unsafe {
-            ptr::copy_nonoverlapping(
-                data.as_ptr(),
-                buffer.value.contents().as_ptr().cast::<u8>(),
-                data.len(),
-            );
-        }
+        let buffer = self.acquire_staging_buffer(len, label)?;
+        // SAFETY: the buffer is shared storage at least `len` bytes long, and
+        // no command reads it until the caller encodes a blit from it.
+        let contents = unsafe {
+            std::slice::from_raw_parts_mut(buffer.value.contents().as_ptr().cast::<u8>(), len)
+        };
+        fill(contents);
         Ok(buffer)
     }
 
@@ -264,6 +293,7 @@ impl MetalDevice {
                 .ok_or_else(|| RhiError::ResourceExhausted {
                     reason: format!("Metal could not allocate {size} staging bytes"),
                 })?;
+            self.transfers.staging_allocation(size);
             NativeBuffer {
                 value,
                 descriptor: Arc::new(acacia_rhi::BufferDescriptor {
@@ -272,6 +302,7 @@ impl MetalDevice {
                     usage: BufferUsages::COPY_SRC,
                     memory: MemoryIntent::CpuWriteOften,
                 }),
+                last_submission: None,
             }
         };
         buffer.value.setLabel(Some(&NSString::from_str(label)));
@@ -297,7 +328,9 @@ impl MetalDevice {
     }
 }
 
-fn packed_buffer_upload_size(commands: &[TransferCommand]) -> RhiResult<usize> {
+fn packed_buffer_upload_size<'a>(
+    commands: impl IntoIterator<Item = &'a TransferCommand<'a>>,
+) -> RhiResult<usize> {
     let mut size = 0_usize;
     for command in commands {
         let TransferCommand::WriteBuffer { data, .. } = command else {

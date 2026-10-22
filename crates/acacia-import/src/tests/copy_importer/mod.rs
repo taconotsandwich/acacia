@@ -86,3 +86,28 @@ fn stylesheet_sources_are_discovered_and_load_as_runtime_stylesheets() {
     assert_eq!(loaded.state(), acacia_loader::HandleState::Loaded);
     assert_eq!(loaded.get().unwrap().stylesheet.rules.len(), 1);
 }
+
+#[cfg(feature = "acacia-ui")]
+#[test]
+fn linked_stylesheets_are_imported_with_the_runtime_loader_type() {
+    let asset_dir = temp();
+    let cache_dir = temp();
+    let source = asset_dir.join("editor.css");
+    let css = b"body { color: white; }";
+    fs::write(&source, css).unwrap();
+    assert!(CopyImporter
+        .metadata()
+        .extensions
+        .iter()
+        .any(|extension| extension == "css"));
+    let ctx = make_ctx(&cache_dir, &source);
+    let result = CopyImporter.execute(&ctx, &mut ()).unwrap();
+    assert_eq!(
+        result.outputs[0].type_name,
+        "acacia.uicore.cascadingstylesheets"
+    );
+    assert_eq!(result.outputs[0].asset_id, ctx.asset_id());
+    assert_eq!(fs::read(ctx.output_path(ctx.asset_id())).unwrap(), css);
+    fs::write(&source, [0xff, 0xfe]).unwrap();
+    assert!(CopyImporter.execute(&ctx, &mut ()).is_err());
+}

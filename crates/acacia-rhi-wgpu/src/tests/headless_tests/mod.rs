@@ -12,12 +12,12 @@ use acacia_rhi::{
     BufferBindingType, BufferDescriptor, BufferReadback, BufferUsages, CommandPacket,
     ComputeCommand, ComputePassPacket, ComputePipelineDescriptor, DeviceClass, DeviceDescriptor,
     FrameOperation, GraphicsFeatures, GraphicsLimitRequirements, GraphicsRequirements,
-    MemoryIntent, OrderedSubmission, RhiBackendFactory, RhiDevice, ShaderAbiCore, ShaderAbiEntry,
-    ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage, ShaderStages,
-    TransferCommand, TransferPacket,
+    MemoryIntent, ObjectHandle, OrderedSubmission, RhiBackendFactory, RhiDevice, ShaderAbiCore,
+    ShaderAbiEntry, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage,
+    ShaderStages, TransferCommand, TransferPacket,
 };
 
-use crate::{encode_wgpu_backend_abi, WgpuBackendAbi, WgpuBackendFactory};
+use crate::{encode_wgpu_backend_abi, graphics_api, WgpuBackendAbi, WgpuBackendFactory};
 
 pub(crate) fn reserve_native_device() -> Option<std::sync::MutexGuard<'static, ()>> {
     // Concurrent fresh Metal devices can exhaust native resources and leave
@@ -134,6 +134,50 @@ fn compute_copy_oracle_rejects_layout_and_dispatch_mutations() {
             expected: 74,
             actual: 21,
         })
+    );
+}
+
+#[test]
+fn buffers_are_never_reported_idle() {
+    let _device_reservation = reserve_native_device();
+    let device = if gpu_is_required() {
+        required_test_device()
+    } else {
+        let Some(device) = optional_test_device() else {
+            return;
+        };
+        device
+    };
+    let buffer = device
+        .create_buffer(&BufferDescriptor {
+            label: Some("untracked buffer".to_string()),
+            size: 16,
+            usage: BufferUsages::COPY_DST,
+            memory: MemoryIntent::CpuWriteOften,
+        })
+        .unwrap();
+    assert!(!device.buffer_idle(buffer).unwrap());
+    device.destroy(ObjectHandle::Buffer(buffer)).unwrap();
+    assert!(device.buffer_idle(buffer).is_err());
+}
+
+/// A wgpu device names the API wgpu opened it on, one of the primary
+/// backends the factory enumerates.
+#[test]
+fn a_wgpu_device_names_the_api_it_runs_on() {
+    let _device_reservation = reserve_native_device();
+    let device = if gpu_is_required() {
+        required_test_device()
+    } else {
+        let Some(device) = optional_test_device() else {
+            return;
+        };
+        device
+    };
+    let api = graphics_api(device.as_ref());
+    assert!(
+        matches!(api, Some("Vulkan" | "Metal" | "Direct3D 12")),
+        "{api:?}"
     );
 }
 
@@ -304,12 +348,12 @@ fn execute_data_path(device: &Arc<dyn RhiDevice>, workgroups: u32) -> Vec<u32> {
                             TransferCommand::WriteBuffer {
                                 buffer: compute_buffer,
                                 offset: 0,
-                                data: words_as_bytes(&COMPUTE_WORDS),
+                                data: words_as_bytes(&COMPUTE_WORDS).into(),
                             },
                             TransferCommand::WriteBuffer {
                                 buffer: staging_buffer,
                                 offset: 0,
-                                data: words_as_bytes(&STAGING_WORDS),
+                                data: words_as_bytes(&STAGING_WORDS).into(),
                             },
                         ],
                     }),

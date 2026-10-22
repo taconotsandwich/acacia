@@ -148,10 +148,7 @@ fn editor_camera2d_preserves_world_height_across_resize() {
 
     assert_eq!(first_transform.position, Vec2::new(2.0, 3.0));
     assert_eq!(resized_transform.position, first_transform.position);
-    assert!(r
-        .app
-        .world
-        .is_component_enabled::<acacia_render2d::Camera2D>(r.editor_camera_2d));
+    assert!(r.editor_2d_view_active());
     assert!((first.zoom - 2.0).abs() < 1.0e-4);
     assert!((resized.zoom - 4.0).abs() < 1.0e-4);
 
@@ -183,9 +180,7 @@ fn disabled_runtime_camera2d_still_keeps_viewport_2d() {
     r.configure_editor_camera_2d();
 
     assert!(
-        r.app
-            .world
-            .is_component_enabled::<acacia_render2d::Camera2D>(r.editor_camera_2d),
+        r.editor_2d_view_active(),
         "Viewport should use its editor 2D camera even when the authored Camera2D is disabled"
     );
     assert!(
@@ -333,4 +328,53 @@ fn screen_space_overlay_guide_uses_active_camera_preview_rect() {
         r.screen_canvas_authoring_rect(&canvas),
         r.viewport_authoring_frame_rect()
     );
+}
+
+fn authored_camera3d(id: Uuid, priority: i64, enabled: bool) -> NodeData {
+    let mut camera = acacia_binary::Table::new();
+    camera.insert("Priority".into(), acacia_binary::Value::Integer(priority));
+    acacia_node::set_component_table_enabled(&mut camera, enabled);
+    let mut node = node_3d(id, [0.0, 0.0, 0.0]);
+    node.components
+        .insert("Camera3D".into(), acacia_binary::Value::Table(camera));
+    node
+}
+
+/// The editor view renders from its own camera, so a world loaded for it
+/// keeps every authored camera's enable state: the Game View camera status
+/// and the screen camera preview read that state.
+#[test]
+fn editor_world_keeps_the_authored_camera3d_enable_state() {
+    let enabled = Uuid::new_v4();
+    let disabled = Uuid::new_v4();
+    let mut r = ViewportRenderer::new(1280, 720);
+    r.set_world(&test_world(vec![
+        authored_camera3d(enabled, 3, true),
+        authored_camera3d(disabled, 9, false),
+    ]))
+    .unwrap();
+    let enabled = r.app.world.lookup_by_id(enabled).unwrap();
+
+    assert_eq!(r.active_camera3d().map(|(entity, _)| entity), Some(enabled));
+    let status = r.runtime_camera_status();
+    assert!(status.contains("Camera3D | priority 3"), "{status}");
+    #[cfg(feature = "editor-package-acacia-ui")]
+    assert_eq!(
+        r.screen_camera_authoring_preview_rect()
+            .map(|(entity, _)| entity),
+        Some(enabled)
+    );
+}
+
+#[test]
+fn editor_2d_view_follows_the_editor_camera_enable() {
+    let mut r = ViewportRenderer::new(1280, 720);
+    r.app
+        .world
+        .set_component_enabled::<acacia_render2d::Camera2D>(r.editor_camera_2d, true);
+    assert!(r.editor_2d_view_active());
+
+    r.disable_editor_camera_2d();
+
+    assert!(!r.editor_2d_view_active());
 }

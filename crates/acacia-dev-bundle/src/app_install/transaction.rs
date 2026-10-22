@@ -3,28 +3,30 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use acacia_paths::install::Tool;
+
 use crate::{
-    dev_install::{path_entry_exists, sibling_transaction_path, transaction_token},
+    dev_install::{
+        create_symlink, path_entry_exists, read_link_state, sibling_transaction_path,
+        transaction_token, LinkState,
+    },
     install_copy::copy_path_following_file_links,
 };
 
 use super::layout::{Layout, Receipt};
 
+/// Install `source` and return the command link it now owns.
 pub(super) fn install(
     source: &Path,
     layout: &Layout,
     sign: impl FnOnce(&Path) -> Result<(), String>,
-) -> Result<(), String> {
+) -> Result<Option<PathBuf>, String> {
     layout.installed()?;
-    let launcher = if layout.platform.is_macos() {
-        "Contents/MacOS/acacia"
-    } else {
-        "bin/acacia-launcher"
-    };
-    if !source.join(launcher).is_file() {
+    let launcher = layout.bundle_at(source).tool(Tool::Launcher);
+    if !launcher.is_file() {
         return Err(format!(
             "application bundle is missing {}",
-            source.join(launcher).display()
+            launcher.display()
         ));
     }
     let mut transaction = Transaction::new(layout)?;
@@ -34,20 +36,49 @@ pub(super) fn install(
     copy_path_following_file_links(source, &staged)?;
     sign(&staged)?;
     let desktop = layout.desktop_contents();
-    let receipt = Receipt::for_directory(&staged, desktop.clone())?;
-    transaction.replace(&layout.payload, Some(staged));
-    if let (Some(path), Some(contents)) = (&layout.desktop, desktop) {
-        transaction.write(path, &contents)?;
+    transaction.replace(&layout.payload, Some(staged.clone()));
+    if let (Some(path), Some(contents)) = (&layout.desktop, &desktop) {
+        transaction.write(path, contents)?;
     }
+    let command = link_command(layout, &mut transaction)?;
+    let receipt = Receipt::for_directory(&staged, desktop, command.clone())?;
     transaction.write(&layout.receipt, &receipt.text())?;
     layout.installed()?;
-    transaction.commit()
+    transaction.commit()?;
+    Ok(command)
+}
+
+/// Link the installed CLI for the user's shell unless something else holds
+/// the path; a link that already points at it is kept as this install's.
+fn link_command(layout: &Layout, transaction: &mut Transaction) -> Result<Option<PathBuf>, String> {
+    let Some(path) = &layout.command else {
+        return Ok(None);
+    };
+    let target = layout.command_target();
+    match read_link_state(path)? {
+        LinkState::Missing => {
+            let parent = path.parent().unwrap();
+            fs::create_dir_all(parent)
+                .map_err(|err| format!("create {}: {err}", parent.display()))?;
+            transaction.link(path, &target);
+        }
+        LinkState::Symlink(actual) if actual == target => {}
+        _ => {
+            eprintln!(
+                "left {} as it is; link it to {} to run the installed CLI",
+                path.display(),
+                target.display()
+            );
+            return Ok(None);
+        }
+    }
+    Ok(Some(path.clone()))
 }
 
 pub(super) fn uninstall(layout: &Layout) -> Result<bool, String> {
-    if layout.installed()?.is_none() {
+    let Some(receipt) = layout.installed()? else {
         return Ok(false);
-    }
+    };
     let mut transaction = Transaction::new(layout)?;
     transaction.replace(&layout.payload, None);
     if let Some(path) = &layout.desktop {
@@ -55,16 +86,38 @@ pub(super) fn uninstall(layout: &Layout) -> Result<bool, String> {
             transaction.replace(path, None);
         }
     }
+    if let Some(path) = &receipt.command {
+        let target = layout.command_target();
+        match read_link_state(path)? {
+            LinkState::Symlink(actual) if actual == target => transaction.unlink(path, &target),
+            LinkState::Missing => {}
+            _ => eprintln!(
+                "left {} as it is; it no longer links to this install",
+                path.display()
+            ),
+        }
+    }
     transaction.replace(&layout.receipt, None);
     transaction.commit()?;
     Ok(true)
 }
 
+enum Action {
+    /// Move the staged entry into place, or only remove the destination;
+    /// what was there is kept as a backup until commit.
+    Replace(Option<PathBuf>),
+    /// Create a link to the target. Creation fails if anything is at the
+    /// destination, so nothing is ever replaced.
+    Link(PathBuf),
+    /// Remove the destination while it is a link to the target.
+    Unlink(PathBuf),
+}
+
 struct Change {
     destination: PathBuf,
-    staged: Option<PathBuf>,
+    action: Action,
     backup: Option<PathBuf>,
-    installed: bool,
+    applied: bool,
 }
 
 pub(super) struct Transaction {
@@ -87,13 +140,25 @@ impl Transaction {
         })
     }
 
-    fn replace(&mut self, destination: &Path, staged: Option<PathBuf>) {
+    fn push(&mut self, destination: &Path, action: Action) {
         self.changes.push(Change {
             destination: destination.to_path_buf(),
-            staged,
+            action,
             backup: None,
-            installed: false,
+            applied: false,
         });
+    }
+
+    fn replace(&mut self, destination: &Path, staged: Option<PathBuf>) {
+        self.push(destination, Action::Replace(staged));
+    }
+
+    fn link(&mut self, destination: &Path, target: &Path) {
+        self.push(destination, Action::Link(target.to_path_buf()));
+    }
+
+    fn unlink(&mut self, destination: &Path, target: &Path) {
+        self.push(destination, Action::Unlink(target.to_path_buf()));
     }
 
     fn write(&mut self, destination: &Path, contents: &str) -> Result<(), String> {
@@ -133,17 +198,37 @@ impl Transaction {
     }
 
     fn apply(&mut self, index: usize) -> Result<(), String> {
+        let backup = self.directory.join(format!("backup-{index}"));
         let change = &mut self.changes[index];
-        if path_entry_exists(&change.destination)? {
-            let backup = self.directory.join(format!("backup-{index}"));
-            fs::rename(&change.destination, &backup)
-                .map_err(|err| format!("back up {}: {err}", change.destination.display()))?;
-            change.backup = Some(backup);
-        }
-        if let Some(staged) = &change.staged {
-            fs::rename(staged, &change.destination)
-                .map_err(|err| format!("install {}: {err}", change.destination.display()))?;
-            change.installed = true;
+        let destination = &change.destination;
+        match &change.action {
+            Action::Replace(staged) => {
+                if path_entry_exists(destination)? {
+                    fs::rename(destination, &backup)
+                        .map_err(|err| format!("back up {}: {err}", destination.display()))?;
+                    change.backup = Some(backup);
+                }
+                if let Some(staged) = staged {
+                    fs::rename(staged, destination)
+                        .map_err(|err| format!("install {}: {err}", destination.display()))?;
+                    change.applied = true;
+                }
+            }
+            Action::Link(target) => {
+                create_symlink(target, destination)?;
+                change.applied = true;
+            }
+            Action::Unlink(target) => {
+                if read_link_state(destination)? != LinkState::Symlink(target.clone()) {
+                    return Err(format!(
+                        "refusing to remove {}; it changed during the operation",
+                        destination.display()
+                    ));
+                }
+                fs::remove_file(destination)
+                    .map_err(|err| format!("remove {}: {err}", destination.display()))?;
+                change.applied = true;
+            }
         }
         Ok(())
     }
@@ -151,11 +236,14 @@ impl Transaction {
     fn rollback(&mut self) -> Vec<String> {
         let mut errors = Vec::new();
         for change in self.changes.iter().rev() {
-            if change.installed {
-                if let Err(error) = remove_entry(&change.destination) {
-                    errors.push(error);
-                    continue;
-                }
+            let undo = match &change.action {
+                _ if !change.applied => Ok(()),
+                Action::Unlink(target) => create_symlink(target, &change.destination),
+                Action::Replace(_) | Action::Link(_) => remove_entry(&change.destination),
+            };
+            if let Err(error) = undo {
+                errors.push(error);
+                continue;
             }
             if let Some(backup) = &change.backup {
                 if let Err(error) = fs::rename(backup, &change.destination) {

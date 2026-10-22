@@ -1,5 +1,5 @@
-error: #[field] takes no arguments
- --> tests/fixtures/scripting/fail/field_arguments.rs:6:7
+error: unknown `#[field]` argument `rename`; expected `name = ".."`, `order = n`, `tooltip = ".."`, `range(min, max)`, `group = ".."`, `end_group`, `hide`, `file_path`, `file_path = ".."`, `folder_path`, `bitmask("..", ..)` or `inspector = Attribute { .. }`
+ --> tests/fixtures/scripting/fail/field_arguments.rs:6:13
   |
 6 |     #[field(rename = "speed")]
-  |       ^^^^^^^^^^^^^^^^^^^^^^^
+  |             ^^^^^^

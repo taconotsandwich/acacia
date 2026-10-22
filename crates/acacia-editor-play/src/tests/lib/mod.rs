@@ -4,9 +4,12 @@ use std::fmt::Debug;
 
 mod backend_contract_suite;
 mod backend_equivalence;
+mod frame_handles;
+mod frame_ring;
 mod ipc;
 mod ipc_backend;
 mod play_child;
+mod world_diff;
 
 #[derive(Clone, Copy)]
 struct StateExpectation {
@@ -162,7 +165,7 @@ fn pause_toggle_round_trips_only_between_playing_and_paused() {
 struct DefaultOnlyBackend;
 
 impl PlayModeBackend for DefaultOnlyBackend {
-    fn set_viewport_size(&mut self, _width: u32, _height: u32) -> Result<(), PlayError> {
+    fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
         Ok(())
     }
 
@@ -244,8 +247,6 @@ fn default_backend_optional_capabilities_report_specific_errors() {
     let mut backend = DefaultOnlyBackend;
     let world = empty_world();
     let node = empty_node();
-    let keys = vec!["Space".to_owned()];
-    let buttons = vec!["LeftButton".to_owned()];
 
     assert_backend_error(
         backend.input_state(),
@@ -256,16 +257,8 @@ fn default_backend_optional_capabilities_report_specific_errors() {
         "this play backend does not support command injection",
     );
     assert_backend_error(
-        backend.send_input(&keys),
+        backend.send_input(PlayInput::Keys(vec!["Space".to_owned()])),
         "this play backend does not support input injection",
-    );
-    assert_backend_error(
-        backend.send_text("hello"),
-        "this play backend does not support text input injection",
-    );
-    assert_backend_error(
-        backend.send_pointer(12.0, 24.0, &buttons),
-        "this play backend does not support pointer injection",
     );
     assert_backend_error(
         backend.render_frame(
@@ -282,11 +275,20 @@ fn default_backend_optional_capabilities_report_specific_errors() {
         "this play backend does not support navmesh baking",
     );
     assert_backend_error(
-        backend.apply_node(&node),
+        backend.apply_node(&node, &LiveNodeEdit::Active),
         "this play backend does not support live node edits",
     );
     assert_backend_error(
         backend.reload_scripts(Path::new("/project")),
         "this play backend does not support script reload",
     );
+    assert_backend_error(
+        backend.set_run_mode(PlayRunMode::Running),
+        "this play backend has no loop of its own",
+    );
+    assert_backend_error(
+        backend.poll(None),
+        "this play backend has no loop of its own",
+    );
+    assert_eq!(backend.target_frame_rate(), None);
 }

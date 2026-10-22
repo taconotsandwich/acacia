@@ -6,7 +6,9 @@ use std::{
     },
 };
 
-use acacia_rhi::{table::Table, AdapterInfo, GraphicsFeatures, ObjectKind, RhiError, RhiResult};
+use acacia_rhi::{
+    table::Table, AdapterInfo, GraphicsFeatures, ObjectKind, RhiError, RhiResult, TransferCounters,
+};
 use ash::vk;
 
 use super::{
@@ -20,6 +22,7 @@ use super::{
     queries::NativeQuerySet,
     resources::{NativeBuffer, NativeSampler, NativeTexture, NativeTextureView},
     shaders::{NativeShader, ShaderEnvironment},
+    staging::StagingPool,
     submission::SubmissionState,
     surface_types::{NativeSurface, SurfaceFrameTable},
 };
@@ -42,10 +45,14 @@ pub(crate) struct VulkanDevice {
     pub(super) buffers: Mutex<Table<Arc<NativeBuffer>>>,
     pub(super) samplers: Mutex<Table<Arc<NativeSampler>>>,
     pub(super) query_sets: Mutex<Table<Arc<NativeQuerySet>>>,
+    pub(super) staging: StagingPool,
     adapter: AdapterInfo,
     enabled_features: GraphicsFeatures,
     timestamp_valid_bits: u32,
     pub(super) shader_environment: ShaderEnvironment,
+    /// Fence waits begun, so a test can tell when a thread has blocked on the GPU.
+    #[cfg(test)]
+    pub(super) fence_waits: std::sync::atomic::AtomicUsize,
     // This field is last, and every native child also retains it. The logical
     // device therefore cannot be destroyed before any child or allocation.
     pub(super) owner: Arc<DeviceOwner>,
@@ -60,6 +67,7 @@ pub(super) struct DeviceOwner {
     physical_limits: vk::PhysicalDeviceLimits,
     max_sampler_allocation_count: u32,
     live_sampler_allocations: AtomicU32,
+    pub(super) transfers: TransferCounters,
     independent_blend: bool,
     depth_bias_clamp: bool,
     sampler_anisotropy: bool,
@@ -72,6 +80,8 @@ pub(super) struct DeviceOwner {
     // loader without paying a proc-address lookup per command.
     dynamic_rendering: Option<ash::khr::dynamic_rendering::Device>,
     draw_indirect_count: Option<ash::khr::draw_indirect_count::Device>,
+    #[cfg(unix)]
+    external_memory_fd: Option<ash::khr::external_memory_fd::Device>,
     instance: Arc<VulkanInstance>,
 }
 
@@ -238,6 +248,10 @@ impl VulkanDevice {
         let draw_indirect_count = extension_names
             .contains(&ash::khr::draw_indirect_count::NAME)
             .then(|| ash::khr::draw_indirect_count::Device::new(instance.raw(), &device));
+        #[cfg(unix)]
+        let external_memory_fd = extension_names
+            .contains(&ash::khr::external_memory_fd::NAME)
+            .then(|| ash::khr::external_memory_fd::Device::new(instance.raw(), &device));
 
         let owner = Arc::new(DeviceOwner {
             device,
@@ -248,6 +262,7 @@ impl VulkanDevice {
             physical_limits: properties.limits,
             max_sampler_allocation_count: properties.limits.max_sampler_allocation_count,
             live_sampler_allocations: AtomicU32::new(0),
+            transfers: TransferCounters::default(),
             independent_blend: physical_features.independent_blend != vk::FALSE,
             depth_bias_clamp: physical_features.depth_bias_clamp != vk::FALSE,
             sampler_anisotropy,
@@ -258,6 +273,8 @@ impl VulkanDevice {
             swapchain_mutable_format_enabled,
             dynamic_rendering,
             draw_indirect_count,
+            #[cfg(unix)]
+            external_memory_fd,
             instance,
         });
 
@@ -277,11 +294,14 @@ impl VulkanDevice {
             buffers: Mutex::new(Table::new(ObjectKind::Buffer, 1)),
             samplers: Mutex::new(Table::new(ObjectKind::Sampler, 4)),
             query_sets: Mutex::new(Table::new(ObjectKind::QuerySet, 10)),
+            staging: StagingPool::default(),
             adapter: project_adapter_info(adapter, selected_features),
             enabled_features: selected_features,
             timestamp_valid_bits: queue_properties[queue_family_index as usize]
                 .timestamp_valid_bits,
             shader_environment,
+            #[cfg(test)]
+            fence_waits: Default::default(),
             owner,
         })
     }
@@ -401,6 +421,11 @@ impl DeviceOwner {
 
     pub(super) fn draw_indirect_count(&self) -> Option<&ash::khr::draw_indirect_count::Device> {
         self.draw_indirect_count.as_ref()
+    }
+
+    #[cfg(unix)]
+    pub(super) fn external_memory_fd(&self) -> Option<&ash::khr::external_memory_fd::Device> {
+        self.external_memory_fd.as_ref()
     }
 
     pub(super) fn independent_blend(&self) -> bool {

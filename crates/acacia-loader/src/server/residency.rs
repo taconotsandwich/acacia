@@ -10,6 +10,7 @@ impl AssetServer {
         if let Some(handle) = self.handles.get(&asset_id) {
             // erased_set_missing transitions from any state to Missing.
             handle.erased_set_missing();
+            self.report_failure_once(asset_id, None);
             self.push_event_sync(AssetEvent::Removed { id: asset_id });
         }
     }
@@ -28,6 +29,8 @@ impl AssetServer {
         let removed = self.handles.remove(&asset_id);
         if removed {
             self.load_records.remove(&asset_id);
+            self.discovered_dependencies.remove(&asset_id);
+            self.reported_failures.lock().expect("asset diagnostics lock poisoned").remove(&asset_id);
             self.priorities.remove(&asset_id);
             self.push_event_sync(AssetEvent::Removed { id: asset_id });
         }

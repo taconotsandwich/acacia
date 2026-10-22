@@ -78,8 +78,8 @@ pub fn source_world_with_queue_capacity(capacity: usize) -> (World, Receiver<Aud
         ..AudioConfig::default()
     };
     let (mut world, rx) = world_with_audio_state(&config);
-    world.register_enableable_component::<AudioSource3D>("AudioSource3D");
-    world.register_enableable_component::<AudioSource2D>("AudioSource2D");
+    world.register_component::<AudioSource3D>("AudioSource3D");
+    world.register_component::<AudioSource2D>("AudioSource2D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     (world, rx)

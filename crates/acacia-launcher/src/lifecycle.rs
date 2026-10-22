@@ -78,10 +78,13 @@ fn remove_project_records(config: &mut LauncherConfig, path: &Path) {
         .retain(|session| session.project_path != path);
 }
 
-pub(super) fn clean_inactive_sessions(config: &mut LauncherConfig) {
+/// Drop the sessions whose editor has exited, and say whether there were any.
+pub(super) fn clean_inactive_sessions(config: &mut LauncherConfig) -> bool {
+    let before = config.active_sessions.len();
     config
         .active_sessions
         .retain(|session| process_is_running(session.pid));
+    config.active_sessions.len() != before
 }
 
 #[cfg(unix)]

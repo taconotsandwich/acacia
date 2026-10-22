@@ -63,6 +63,24 @@ fn write_color_fixed_creates_resource() {
 }
 
 #[test]
+fn write_color_with_clear_records_the_clear_for_that_output_only() {
+    let mut graph = test_graph();
+    graph.add_pass("test", |builder| {
+        builder.write_color_with_clear(
+            "sprite_color",
+            acacia_gpu::TextureFormat::Rgba16Float,
+            acacia_gpu::Color::TRANSPARENT,
+        );
+        builder.write_color("frame", acacia_gpu::TextureFormat::Rgba8Unorm);
+    });
+    assert_eq!(
+        graph.passes[0].color_clear(VirtualResourceId(0)),
+        Some(acacia_gpu::Color::TRANSPARENT)
+    );
+    assert_eq!(graph.passes[0].color_clear(VirtualResourceId(1)), None);
+}
+
+#[test]
 fn read_links_resource_to_pass() {
     let mut graph = test_graph();
     graph.add_pass("writer", |builder| {

@@ -1,13 +1,16 @@
 use proc_macro::TokenStream;
 use quote::quote;
-use syn::{parse_macro_input, DeriveInput};
+use syn::{parse_macro_input, DeriveInput, LitStr};
 
 mod node_component;
 
 /// Derive the `Component` trait for a struct or enum.
 ///
-/// Generates an implementation of `acacia_ecs::component::Component` that
-/// returns the type name as its `name()`.
+/// Generates an implementation of `acacia_ecs::component::Component` whose
+/// `name()` is the type name, or the string given by
+/// `#[component(name = "...")]`. `#[component(enableable)]` declares the type
+/// enableable: it sets `Component::ENABLEABLE` and implements
+/// `acacia_ecs::EnableableComponent`.
 ///
 /// # Example
 ///
@@ -15,29 +18,80 @@ mod node_component;
 /// use acacia_ecs::Component;
 ///
 /// #[derive(Component)]
+/// #[component(enableable)]
 /// struct Health {
 ///     pub hp: u32,
 /// }
 ///
 /// assert_eq!(Health::name(), "Health");
+/// assert!(Health::ENABLEABLE);
 /// ```
-#[proc_macro_derive(Component)]
+#[proc_macro_derive(Component, attributes(component))]
 pub fn derive_component(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     let ident = &input.ident;
-    let name_str = ident.to_string();
+    let declaration = match ComponentDeclaration::parse(&input) {
+        Ok(declaration) => declaration,
+        Err(error) => return error.to_compile_error().into(),
+    };
+    let name_str = declaration.name.unwrap_or_else(|| ident.to_string());
 
     let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
 
+    let enableable = declaration.enableable;
+    let enable_const = enableable.then(|| quote! { const ENABLEABLE: bool = true; });
+    let capability = enableable.then(|| {
+        quote! {
+            impl #impl_generics acacia_ecs::component::EnableableComponent
+                for #ident #ty_generics #where_clause {}
+        }
+    });
     let expanded = quote! {
         impl #impl_generics acacia_ecs::component::Component for #ident #ty_generics #where_clause {
+            #enable_const
+
             fn name() -> &'static str {
                 #name_str
             }
         }
+
+        #capability
     };
 
     TokenStream::from(expanded)
+}
+
+/// What `#[component(...)]` declares on a derived component.
+#[derive(Default)]
+struct ComponentDeclaration {
+    name: Option<String>,
+    enableable: bool,
+}
+
+impl ComponentDeclaration {
+    fn parse(input: &DeriveInput) -> syn::Result<Self> {
+        let mut declaration = Self::default();
+        for attr in input
+            .attrs
+            .iter()
+            .filter(|attr| attr.path().is_ident("component"))
+        {
+            attr.parse_nested_meta(|meta| {
+                if meta.path.is_ident("enableable") {
+                    declaration.enableable = true;
+                    Ok(())
+                } else if meta.path.is_ident("name") {
+                    declaration.name = Some(meta.value()?.parse::<LitStr>()?.value());
+                    Ok(())
+                } else {
+                    Err(meta.error(
+                        "unsupported #[component] attribute; expected `enableable` or `name`",
+                    ))
+                }
+            })?;
+        }
+        Ok(declaration)
+    }
 }
 
 /// Derive `acacia_node::NodeComponent` for an authored component struct.

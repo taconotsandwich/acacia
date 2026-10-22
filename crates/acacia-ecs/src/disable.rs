@@ -41,7 +41,7 @@ impl World {
     /// Recompute every entity's inherited activity from the authored
     /// `Disabled` markers currently present in the world.
     pub fn propagate_active_hierarchy(&mut self) {
-        let entities: Vec<Entity> = self.all_entities().collect();
+        let entities: Vec<Entity> = self.entities().collect();
         let mut inherited_inactive = HashSet::new();
         for entity in &entities {
             if self.get::<Disabled>(*entity).is_some() {

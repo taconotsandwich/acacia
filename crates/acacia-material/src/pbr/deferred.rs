@@ -1,4 +1,5 @@
 use super::*;
+use crate::retarget::PipelineTarget;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
 /// ECS resource holding the deferred lighting fullscreen pipeline.
@@ -29,6 +30,8 @@ pub struct DeferredLightingPipelineRes {
     /// Empty shadow slot for the IBL-only variant.
     pub empty_bg_layout: acacia_gpu::api::BindGroupLayout,
     pub empty_bg: acacia_gpu::api::BindGroup,
+    /// The targets the pipelines above draw into.
+    pub target: PipelineTarget,
 }
 
 impl Resource for DeferredLightingPipelineRes {}
@@ -41,6 +44,7 @@ impl DeferredLightingPipelineRes {
     ) -> Result<Self, ShaderError> {
         let hdr_format = target_settings.hdr_format;
         let depth_format = target_settings.depth_format;
+        let sample_count = target_settings.sample_count;
         // The `HAS_SHADOWS` lighting variants sample a `texture_depth_cube_array`
         // with a comparison sampler. On devices that lack those downlevel
         // capabilities (iOS Simulator, some low-end GPUs) the shadow shader
@@ -362,6 +366,7 @@ impl DeferredLightingPipelineRes {
             &shader_module,
             hdr_format,
             depth_format,
+            sample_count,
         )?;
         let ibl_pipeline = Self::create_pipeline(
             gpu,
@@ -370,6 +375,7 @@ impl DeferredLightingPipelineRes {
             &ibl_shader_module,
             hdr_format,
             depth_format,
+            sample_count,
         )?;
 
         // The two `HAS_SHADOWS` variants (shadow + shadow_ibl) are only built
@@ -435,6 +441,7 @@ impl DeferredLightingPipelineRes {
                 &shadow_shader_module,
                 hdr_format,
                 depth_format,
+                sample_count,
             )?;
             let shadow_ibl_pipeline = Self::create_pipeline(
                 gpu,
@@ -443,6 +450,7 @@ impl DeferredLightingPipelineRes {
                 &shadow_ibl_shader_module,
                 hdr_format,
                 depth_format,
+                sample_count,
             )?;
             (Some(shadow_pipeline), Some(shadow_ibl_pipeline))
         } else {
@@ -460,6 +468,7 @@ impl DeferredLightingPipelineRes {
             ibl_bg_layout,
             empty_bg_layout,
             empty_bg,
+            target: PipelineTarget::of(target_settings),
         })
     }
 
@@ -470,6 +479,7 @@ impl DeferredLightingPipelineRes {
         shader_module: &acacia_gpu::api::ShaderModule,
         hdr_format: acacia_gpu::api::TextureFormat,
         depth_format: acacia_gpu::api::TextureFormat,
+        sample_count: u32,
     ) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
         gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
             label: Some(label),
@@ -495,7 +505,13 @@ impl DeferredLightingPipelineRes {
                 ..Default::default()
             },
             depth_stencil: Some(lighting_depth_stencil(depth_format)),
-            multisample: acacia_gpu::api::MultisampleState::default(),
+            // The pass draws into `hdr` at the sample count of the depth the
+            // gbuffer pass writes. Each pixel is shaded once, from the
+            // resolved gbuffer, into the samples its geometry covers.
+            multisample: acacia_gpu::api::MultisampleState {
+                count: sample_count,
+                ..Default::default()
+            },
             multiview_mask: None,
             cache: None,
         })

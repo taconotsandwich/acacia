@@ -6,12 +6,19 @@ fn authored_2d_runtime_config() -> RuntimeConfig {
     let pipeline = acacia_render::PipelineConfig {
         asset_type: Some("AcaciaRendererAsset2D".to_string()),
         rendering_path: None,
-        y_sort_scale: Some(100.0),
         isometric_angle: Some(30.0),
         features: Vec::new(),
     };
+    let id = acacia_core::AssetId::from_stable_name("runtime-2d-renderer");
     RuntimeConfig {
-        renderer_pipeline: Some(pipeline.to_binary().expect("2D renderer payload encodes")),
+        renderers: acacia_loader::RendererManifest {
+            renderers: vec![acacia_loader::BakedRenderer {
+                id,
+                pipeline: pipeline.to_binary().expect("2D renderer payload encodes"),
+            }],
+            default_camera3d: None,
+            default_camera2d: Some(id),
+        },
         ..runtime_2d_config()
     }
 }
@@ -49,44 +56,6 @@ fn isometric_angle_from_authored_renderer_is_applied_after_sprite_plugin() {
         "axis.y mismatch: {} vs {expected_sin}",
         proj.axis.y
     );
-}
-
-#[cfg(feature = "acacia-rendering2d")]
-#[test]
-fn y_sort_scale_from_authored_renderer_is_applied_after_sprite_plugin() {
-    let config = authored_2d_runtime_config();
-    let mut app = app_with_runtime_2d_plugins(&config);
-    apply_project_renderer_merge(&mut app.world, &config)
-        .expect("authored 2D renderer merge succeeds");
-
-    let scale = app
-        .world
-        .get_resource::<acacia_render2d::YSortScale>()
-        .expect("YSortScale resource should be present");
-    assert_eq!(scale.0, 100.0);
-}
-
-#[cfg(feature = "acacia-rendering2d")]
-#[test]
-fn authored_renderer_merge_overwrites_sprite_plugin_y_sort_scale_default() {
-    let config = authored_2d_runtime_config();
-    let mut app = app_with_runtime_2d_plugins(&config);
-
-    let default_scale = app
-        .world
-        .get_resource::<acacia_render2d::YSortScale>()
-        .expect("SpritePlugin should default the YSortScale resource");
-    assert_eq!(default_scale.0, 1.0);
-    drop(default_scale);
-
-    apply_project_renderer_merge(&mut app.world, &config)
-        .expect("authored 2D renderer merge succeeds");
-
-    let authored_scale = app
-        .world
-        .get_resource::<acacia_render2d::YSortScale>()
-        .expect("authored renderer should preserve the YSortScale resource");
-    assert_eq!(authored_scale.0, 100.0);
 }
 
 #[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
@@ -167,7 +136,6 @@ fn runtime_2d_only_tail_targets_graph_output() {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     plugins::base::add_platform_plugins_before_gpu(&mut app, &config);
-    plugins::render::add_2d_render_pipeline(&mut app);
     plugins::packages::apply_runtime_config(&mut app, &config);
     plugins::tail::add_2d_tail_plugins(&mut app, &config);
 
@@ -227,7 +195,7 @@ fn runtime_render_package_plugins_are_split_from_render_pipeline() {
         "runtime render entrypoint must delegate package render composition"
     );
     assert!(
-        render_src.contains("add_2d_render_pipeline"),
+        render_src.contains("add_core_render_pipeline"),
         "runtime render entrypoint must still own the shared 2D render pipeline helper"
     );
     for marker in [
@@ -245,6 +213,49 @@ fn runtime_render_package_plugins_are_split_from_render_pipeline() {
             "runtime render package module must own package render plugin `{marker}`"
         );
     }
+}
+
+#[test]
+fn runtime_2d_render_pipeline_draws_every_camera2d() {
+    let render_src = include_str!("../plugins/render.rs");
+
+    assert!(
+        render_src.contains("acacia_render2d::render2d_pipeline_system"),
+        "a 2D composition must render each active Camera2D as its own job"
+    );
+}
+
+#[cfg(all(
+    feature = "acacia-rendering2d",
+    feature = "acacia-rendering3d",
+    not(feature = "server")
+))]
+#[test]
+fn a_mixed_composition_renders_camera2d_jobs_among_camera3d_jobs() {
+    use acacia_render::{CameraRenderers, CameraSourceKind, InterleavedCameraJobs};
+
+    let renders_camera2d_jobs = |packages: &[&str]| {
+        let app = app_with_runtime_2d_plugins(&runtime_config_with_packages(packages));
+        let chain = app
+            .world
+            .get_resource::<CameraRenderers>()
+            .is_some_and(|renderers| {
+                renderers
+                    .kind_pipeline(CameraSourceKind::Camera2D)
+                    .is_some()
+            });
+        let jobs = app.world.get_resource::<InterleavedCameraJobs>().is_some();
+        (jobs, chain)
+    };
+
+    assert_eq!(
+        renders_camera2d_jobs(&["acacia-rendering2d", "acacia-rendering3d"]),
+        (true, true)
+    );
+    assert_eq!(
+        renders_camera2d_jobs(&["acacia-rendering2d"]),
+        (false, false)
+    );
 }
 
 #[test]

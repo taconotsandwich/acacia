@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ecs::Active;
+use acacia_ecs::{Active, Entity};
 
 #[cfg(test)]
 #[path = "../tests/gpu_driven_unlit/live/mod.rs"]
@@ -367,40 +367,33 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
     let material_bind_groups = world.resource::<MaterialBindGroupStore>();
     let vertex_overrides = world.get_resource::<MeshVertexOverrideStore>();
 
-    let mut inputs: Vec<UnlitBatchInput> = Vec::new();
-    let mut entity_indices: Vec<u32> = Vec::new();
+    let mut draws: Vec<(u32, UnlitBatchInput)> = Vec::new();
     let mut any_unlit = false;
-
-    let entities: Vec<_> = world.entities(Active).collect();
-    for entity in entities {
-        let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
-            continue;
-        };
-        if !world.is_component_enabled::<MeshRenderer3D>(entity)
-            || !world
-                .has_component_by_id(entity, acacia_core::ComponentTypeId::of::<MeshFilter3D>())
-            || !world.has_component_by_id(
-                entity,
-                acacia_core::ComponentTypeId::of::<GlobalTransform3D>(),
-            )
-            || !visibility.test(entity.index())
-        {
-            continue;
+    world.query_each::<(
+        Entity,
+        &MeshRenderer3D,
+        &MeshFilter3D,
+        &GlobalTransform3D,
+        Option<&acacia_render3d::SkinnedMeshRenderer3D>,
+        Option<&LodIndex>,
+    ), Active, ()>(|(entity, renderer, mesh_filter, transform, skinned, lod)| {
+        if !visibility.test(entity.index()) {
+            return;
         }
         let Some(material) = material_store.material(renderer.material) else {
-            continue;
+            return;
         };
         // Only unlit draws participate in the unlit routing.
         if material.pipeline_kind() != MaterialPipelineKind::Unlit {
-            continue;
+            return;
         }
         // Opaque + cutoff route through this (forward) unlit pass; blend goes to
         // the transparent pass and is never GPU-driven here.
         let Some(unlit) = material.as_any().downcast_ref::<UnlitMaterial>() else {
-            continue;
+            return;
         };
         if !is_gpu_driven_alpha_mode(unlit) {
-            continue;
+            return;
         }
         any_unlit = true;
 
@@ -408,17 +401,9 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
             if !is_bindless_material_compatible(unlit) {
                 return None;
             }
-            let transform = world.get_component::<GlobalTransform3D>(entity)?;
-            let mesh_filter = world.get_component::<MeshFilter3D>(entity)?;
             // Skinned entities draw with a per-entity vertex override; never
             // batch them.
-            if world
-                .get_component::<acacia_render3d::SkinnedMeshRenderer3D>(entity)
-                .filter(|_| {
-                    world.is_component_enabled::<acacia_render3d::SkinnedMeshRenderer3D>(entity)
-                })
-                .is_some()
-            {
+            if skinned.is_some() {
                 return None;
             }
             if vertex_overrides
@@ -441,16 +426,13 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
                 None => (None, 0u32),
             };
 
-            let level = world
-                .get_component::<LodIndex>(entity)
-                .map(|l| l.0)
-                .unwrap_or(0);
-            let gpu_mesh = cached_lod_gpu_mesh(&mesh_filter, level, &mesh_gpu_store)?;
+            let level = lod.map(|l| l.0).unwrap_or(0);
+            let gpu_mesh = cached_lod_gpu_mesh(mesh_filter, level, &mesh_gpu_store)?;
             if gpu_mesh.vertex_format != VertexFormat::PositionNormalUv {
                 return None;
             }
             let mesh = mesh_filter.mesh.get()?;
-            let (center, radius) = bounding_sphere(&mesh.bounds, &transform);
+            let (center, radius) = bounding_sphere(&mesh.bounds, transform);
             let model = Mat4::from_scale_rotation_translation(
                 transform.scale,
                 transform.rotation,
@@ -491,10 +473,13 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
         // ineligible ones stay in `draw_lists.unlit` untouched for the legacy
         // loop. Either way the entity is a visible non-transparent unlit draw.
         if let Some(input) = eligible {
-            inputs.push(input);
-            entity_indices.push(entity.index());
+            draws.push((entity.index(), input));
         }
-    }
+    });
 
+    // Batch in entity order, so a frame's batches do not depend on archetype
+    // layout.
+    draws.sort_by_key(|(index, _)| *index);
+    let (entity_indices, inputs) = draws.into_iter().unzip();
     (inputs, entity_indices, any_unlit)
 }

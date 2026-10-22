@@ -2,10 +2,11 @@ use super::*;
 
 #[test]
 fn enter_loads_world_and_reports_logs() {
+    let project = physics_project();
     let world = falling_body_world(10.0);
     let mut backend = RuntimePlayBackend::new();
 
-    let result = backend.enter(&world, Path::new(".")).unwrap();
+    let result = backend.enter(&world, project.path()).unwrap();
     assert!(backend.is_active());
     assert_eq!(result.frame, 0);
     assert!(result.logs.iter().any(|log| log.message.contains("loaded")));
@@ -13,6 +14,37 @@ fn enter_loads_world_and_reports_logs() {
     // The freshly loaded world reads back at the authored height.
     let readback = backend.snapshot().unwrap();
     assert!((body_y(&readback) - 10.0).abs() < 1e-4);
+}
+
+#[test]
+fn enter_reports_the_player_settings_target_frame_rate() {
+    let world = falling_body_world(10.0);
+    let unpaced = tempfile::tempdir().unwrap();
+    write_test_manifest(unpaced.path(), &["acacia-physics3d"], "");
+    let mut backend = RuntimePlayBackend::new();
+    backend.enter(&world, unpaced.path()).unwrap();
+    assert_eq!(
+        backend.target_frame_rate(),
+        None,
+        "no authored rate, no pace"
+    );
+    backend.exit().unwrap();
+
+    let paced = tempfile::tempdir().unwrap();
+    write_test_manifest(paced.path(), &["acacia-physics3d"], "");
+    write_test_setting(
+        paced.path(),
+        "settings/player/player.acaciadata",
+        "target_frame_rate = 30\n",
+    );
+    backend.enter(&world, paced.path()).unwrap();
+    assert_eq!(backend.target_frame_rate(), Some(30));
+    backend.exit().unwrap();
+    assert_eq!(
+        backend.target_frame_rate(),
+        None,
+        "a closed session has no pace"
+    );
 }
 
 /// The bytes an import writes for `markup`. Play mounts the compiled document
@@ -202,7 +234,7 @@ fn enter_loads_multi_root_world() {
 #[test]
 fn enter_hydrates_authored_classification_settings_at_play_start() {
     use acacia_ecs::layers::{PhysicsLayerNames, RenderLayerNames};
-    let project = tempfile::tempdir().unwrap();
+    let project = physics_project();
     let settings_dir = project.path().join("settings/project");
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(
@@ -319,7 +351,7 @@ fn enter_without_settings_dir_keeps_default_layers() {
 
     // No settings/project/ at all: play still starts and the world keeps the
     // default layer names (the hydration call is a no-op for a missing dir).
-    let project = tempfile::tempdir().unwrap();
+    let project = physics_project();
     let world = falling_body_world(10.0);
     let mut backend = RuntimePlayBackend::new();
     backend.enter(&world, project.path()).unwrap();

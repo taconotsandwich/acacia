@@ -151,6 +151,7 @@ impl std::error::Error for TileDataLenMismatch {}
 
 /// Tilemap2D layer component. One entity per visual layer.
 #[derive(Debug, Clone, Component)]
+#[component(enableable)]
 pub struct Tilemap2D {
     tileset: Handle<Tileset>,
     /// Handle to the binary tile grid asset. Until hydration, `tiles` may be
@@ -419,5 +420,3 @@ fn cell_count(size: UVec2) -> usize {
 #[cfg(test)]
 #[path = "tests/tilemap/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for Tilemap2D {}

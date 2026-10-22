@@ -1,0 +1,108 @@
+use super::*;
+use crate::{
+    editor_services::EditorServiceInputs, render_coordinator::VisibleRenderers,
+    session_thread::SessionThread, viewport_contract::ViewportRenderer,
+};
+use acacia_editor_protocol::{routes::api, EditorHostRequest};
+
+fn invoke(api: &str) -> EditorHostResponse {
+    let request = acacia_editor_protocol::encode_request(&EditorHostRequest::new(api)).unwrap();
+    let length = unsafe {
+        dispatch(
+            request.as_ptr(),
+            request.len() as i32,
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    assert!(length > 0);
+    let mut output = vec![0; length as usize];
+    assert_eq!(
+        unsafe { dispatch(std::ptr::null(), 0, output.as_mut_ptr(), length) },
+        length
+    );
+    acacia_editor_protocol::decode_response(std::str::from_utf8(&output).unwrap()).unwrap()
+}
+
+#[test]
+fn callbacks_reach_the_live_session_only_on_its_owner_thread() {
+    let thread = SessionThread::spawn_services(|| {
+        let (_, logs) = acacia_console::LogCollector::channel();
+        EditorServices::new(EditorServiceInputs {
+            session: Rc::new(RefCell::new(acacia_editor::session::EditorSession::new())),
+            managed_editor: Rc::default(),
+            dock: acacia_editor::dock::controller::DockState::new(),
+            renderers: VisibleRenderers {
+                viewport: ViewportRenderer::new(1, 1),
+                asset_preview: ViewportRenderer::new(1, 1),
+                game_view: ViewportRenderer::new(1, 1),
+            },
+            thumbnail_renderer: ViewportRenderer::new(1, 1),
+            logs,
+        })
+    })
+    .unwrap();
+    let handle = thread.handle();
+    assert!(!invoke(api::SCRIPTING_LOCK_SCRIPT_RELOAD).is_success());
+    let response = handle
+        .with_services(|_| invoke(api::SCRIPTING_LOCK_SCRIPT_RELOAD))
+        .unwrap();
+    assert!(response.is_success(), "{response:?}");
+    let response = handle.dispatch(EditorHostRequest::new(api::SCRIPTING_SCRIPT_RELOAD_STATE));
+    let acacia_editor_protocol::EditorHostValue::Object(fields) = response.value.unwrap() else {
+        panic!("reload state must be an object")
+    };
+    assert_eq!(fields["locked"].as_bool(), Some(true));
+    let (detached, restored) = handle
+        .with_services(|_| {
+            let detached = {
+                let _detached = DetachedHostScope::enter();
+                invoke(api::SCRIPTING_SCRIPT_RELOAD_STATE)
+            };
+            (detached, invoke(api::SCRIPTING_SCRIPT_RELOAD_STATE))
+        })
+        .unwrap();
+    assert!(!detached.is_success(), "{detached:?}");
+    assert!(restored.is_success(), "{restored:?}");
+    assert!(!invoke(api::SCRIPTING_UNLOCK_SCRIPT_RELOAD).is_success());
+    thread.stop().unwrap();
+    assert!(!invoke(api::SCRIPTING_UNLOCK_SCRIPT_RELOAD).is_success());
+}
+
+#[test]
+fn reports_from_the_editor_code_reach_the_editor_console() {
+    use tracing_subscriber::layer::SubscriberExt;
+
+    let (sender, logs) = acacia_console::LogCollector::channel();
+    let subscriber =
+        tracing_subscriber::registry().with(acacia_console::ConsoleTracingLayer::new(sender));
+    tracing::subscriber::with_default(subscriber, || {
+        let warning = "The previous editor code is still loaded after a reload.";
+        unsafe { report(REPORT_WARNING, warning.as_ptr(), warning.len() as i32) };
+        let error = "Acacia editor hook failed";
+        unsafe { report(REPORT_ERROR, error.as_ptr(), error.len() as i32) };
+    });
+    let mut session = acacia_editor::session::EditorSession::new();
+    crate::logs::LogService::new(logs).drain_into(&mut session, 10);
+
+    let entries: Vec<_> = session
+        .snapshot()
+        .console_entries
+        .into_iter()
+        .filter(|entry| entry.source == "editor extensions")
+        .map(|entry| (entry.level, entry.message))
+        .collect();
+    assert_eq!(
+        entries,
+        [
+            (
+                acacia_editor::state::ConsoleLevel::Warn,
+                "The previous editor code is still loaded after a reload.".to_owned()
+            ),
+            (
+                acacia_editor::state::ConsoleLevel::Error,
+                "Acacia editor hook failed".to_owned()
+            ),
+        ]
+    );
+}

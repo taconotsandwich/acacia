@@ -13,12 +13,12 @@ use acacia_editor_protocol::{
 };
 
 use super::args::{component_type_arg, node_targets_arg, property_path_arg};
-use super::registry::inspector_editor_descriptor_value;
 use super::schema::{
     attached_component_descriptors, component_descriptor, component_schema_value,
     inspector_context_value, missing_component_manifest_response, property_reference_value,
     property_value_for_field,
 };
+use super::script_values::{script_of, script_value};
 use super::scripts::node_scripts_value;
 use crate::host::{object, string_arg};
 use crate::state::{EditorPanelSnapshot, EditorStateError};
@@ -38,9 +38,6 @@ pub(in crate::host) fn answer(
         }
         InspectionRoute::InspectionInspectorGetAttachableScripts => {
             attachable_scripts(snapshot, request)
-        }
-        InspectionRoute::InspectionInspectorEditorRegistryGetRegisteredEditors => {
-            registered_editors(snapshot)
         }
         InspectionRoute::InspectionInspectorGetValue => inspector_get_value(snapshot, request),
         _ => return None,
@@ -83,22 +80,6 @@ pub(in crate::host) fn inspect(
         fields.insert(
             "scripts".to_string(),
             node_scripts_value(snapshot, &targets),
-        );
-        // Surface any registered custom inspector editors (OnInspectorGUI) so
-        // the UI can render one in place of the generated fields for a
-        // matching component. Each editor carries its target
-        // `componentType.stableId`; the per-component schema this route
-        // returns carries the same id, so the UI matches them up.
-        fields.insert(
-            "customEditors".to_string(),
-            EditorHostValue::List(
-                snapshot
-                    .inspector_editors
-                    .iter()
-                    .cloned()
-                    .map(inspector_editor_descriptor_value)
-                    .collect(),
-            ),
         );
     }
     EditorHostResponse::success(Some(context))
@@ -171,17 +152,6 @@ pub(in crate::host) fn attachable_scripts(
     )))
 }
 
-pub(in crate::host) fn registered_editors(snapshot: &EditorPanelSnapshot) -> EditorHostResponse {
-    EditorHostResponse::success(Some(EditorHostValue::List(
-        snapshot
-            .inspector_editors
-            .iter()
-            .cloned()
-            .map(inspector_editor_descriptor_value)
-            .collect(),
-    )))
-}
-
 fn missing_node_response(node_id: &str) -> EditorHostResponse {
     EditorHostResponse::error(
         EditorHostErrorKind::State,
@@ -210,6 +180,9 @@ pub(in crate::host) fn inspector_get_value(
         Ok(path) => path,
         Err(response) => return response,
     };
+    if let Some(script) = script_of(snapshot, &component) {
+        return script_value(snapshot, &entity, script, &path);
+    }
     if !snapshot.component_manifest_available {
         return missing_component_manifest_response();
     }

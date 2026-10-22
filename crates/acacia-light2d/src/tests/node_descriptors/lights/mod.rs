@@ -243,7 +243,7 @@ fn point_authored_default_is_unchanged() {
 #[test]
 fn ambient_descriptor_round_trips() {
     let mut world = World::new();
-    world.register_enableable_component::<AmbientLight2D>("AmbientLight2D");
+    world.register_component::<AmbientLight2D>("AmbientLight2D");
     let mut registry = NodeComponentRegistry::new();
     register_ambient_light2d_descriptor(&mut registry);
 
@@ -271,7 +271,7 @@ fn ambient_descriptor_round_trips() {
 #[test]
 fn directional_descriptor_round_trips() {
     let mut world = World::new();
-    world.register_enableable_component::<DirectionalLight2D>("DirectionalLight2D");
+    world.register_component::<DirectionalLight2D>("DirectionalLight2D");
     let mut registry = NodeComponentRegistry::new();
     register_directional_light2d_descriptor(&mut registry);
 
@@ -301,7 +301,7 @@ fn directional_descriptor_round_trips() {
 #[test]
 fn point_descriptor_round_trips() {
     let mut world = World::new();
-    world.register_enableable_component::<PointLight2D>("PointLight2D");
+    world.register_component::<PointLight2D>("PointLight2D");
     let mut registry = NodeComponentRegistry::new();
     register_point_light2d_descriptor(&mut registry);
 
@@ -335,7 +335,7 @@ fn point_descriptor_round_trips() {
 #[test]
 fn absent_group_keys_decode_to_their_own_defaults() {
     let mut world = World::new();
-    world.register_enableable_component::<DirectionalLight2D>("DirectionalLight2D");
+    world.register_component::<DirectionalLight2D>("DirectionalLight2D");
     let mut registry = NodeComponentRegistry::new();
     register_directional_light2d_descriptor(&mut registry);
 
@@ -351,7 +351,7 @@ fn absent_group_keys_decode_to_their_own_defaults() {
 #[test]
 fn point_light_rejects_invalid_intensity() {
     let mut world = World::new();
-    world.register_enableable_component::<PointLight2D>("PointLight2D");
+    world.register_component::<PointLight2D>("PointLight2D");
     let mut registry = NodeComponentRegistry::new();
     register_point_light2d_descriptor(&mut registry);
 

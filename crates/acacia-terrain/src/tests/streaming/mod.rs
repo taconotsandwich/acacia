@@ -30,7 +30,7 @@ fn terrain_with(grid: UVec2, tile_world_size: f32, config: StreamingConfig) -> T
 }
 
 fn register(world: &mut World) {
-    world.register_enableable_component::<Terrain3D>("Terrain3D");
+    world.register_component::<Terrain3D>("Terrain3D");
     world.register_component::<TerrainTile>("TerrainTile");
     world.register_component::<Children>("Children");
     world.register_component::<acacia_ecs::hierarchy::Parent>("Parent");
@@ -128,6 +128,24 @@ fn force_all_active(world: &mut World, terrain_entity: Entity) {
         tile.tile_data = Some(handle);
         world.add_component(child, tile);
     }
+}
+
+#[test]
+fn collects_only_an_enabled_terrain_on_an_active_entity() {
+    let mut world = World::new();
+    register(&mut world);
+    let spawn = |world: &mut World| {
+        let entity = world.spawn();
+        world.add_component(entity, terrain_with(UVec2::ONE, 1.0, config_at(10.0, 1.0)));
+        entity
+    };
+    let collected = spawn(&mut world);
+    let disabled = spawn(&mut world);
+    world.set_component_enabled::<Terrain3D>(disabled, false);
+    let inactive = spawn(&mut world);
+    world.set_active(inactive, false);
+
+    assert_eq!(collect_terrain_entities(&world), vec![collected]);
 }
 
 #[path = "transitions.rs"]

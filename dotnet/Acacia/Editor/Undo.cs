@@ -206,12 +206,20 @@ public sealed record CustomEditorOperation(
     public override EditorOperationKind Kind => EditorOperationKind.Custom;
 }
 
+/// <summary>
+/// An open undo operation scope. Every journaled edit until it ends lands in
+/// one undo step under <see cref="Label"/>; disposing it ends it.
+/// </summary>
 public sealed class OperationScope : IDisposable
 {
-    internal OperationScope(string label)
+    internal OperationScope(ulong id, string label)
     {
+        Id = id;
         Label = label;
     }
+
+    /// <summary>The id the editor gave the scope when it began.</summary>
+    public ulong Id { get; }
 
     public string Label { get; }
 
@@ -221,8 +229,6 @@ public sealed class OperationScope : IDisposable
 /// <summary>Undo facade. Persistent editor changes should enter through this operation model.</summary>
 public static class EditorUndo
 {
-    public static event Action? Changed;
-
     public static bool CanUndo => EditorApi.Invoke<bool>(EditorRoutes.UNDO_EDITOR_UNDO_CAN_UNDO);
 
     public static bool CanRedo => EditorApi.Invoke<bool>(EditorRoutes.UNDO_EDITOR_UNDO_CAN_REDO);
@@ -231,11 +237,23 @@ public static class EditorUndo
 
     public static string? NextRedoLabel => EditorApi.Invoke<string?>(EditorRoutes.UNDO_EDITOR_UNDO_NEXT_REDO_LABEL);
 
+    /// <summary>
+    /// Open an undo operation scope: every journaled edit until its matching
+    /// end lands in one undo step under <paramref name="label"/>. Scopes nest,
+    /// and only the outermost one makes the step. Undo and redo are refused
+    /// while a scope is open.
+    /// </summary>
     public static OperationScope BeginOperationScope(string label) =>
-        EditorApi.Invoke<OperationScope>(EditorRoutes.UNDO_EDITOR_UNDO_BEGIN_OPERATION_SCOPE, EditorApi.Arg("label", label));
+        new(
+            EditorApi.Invoke<ulong>(EditorRoutes.UNDO_EDITOR_UNDO_BEGIN_OPERATION_SCOPE, EditorApi.Arg("label", label)),
+            label);
 
+    /// <summary>
+    /// End <paramref name="scope"/>, which must be the innermost open scope.
+    /// Ending a scope twice is an error.
+    /// </summary>
     public static void EndOperationScope(OperationScope scope) =>
-        EditorApi.Invoke(EditorRoutes.UNDO_EDITOR_UNDO_END_OPERATION_SCOPE, EditorApi.Arg("scope", scope));
+        EditorApi.Invoke(EditorRoutes.UNDO_EDITOR_UNDO_END_OPERATION_SCOPE, EditorApi.Arg("id", scope?.Id));
 
     public static void Execute(EditorOperation operation) =>
         EditorApi.Invoke(EditorRoutes.UNDO_EDITOR_UNDO_EXECUTE, EditorApi.Arg("operation", operation));
@@ -251,6 +269,4 @@ public static class EditorUndo
 
     public static void Clear() =>
         EditorApi.Invoke(EditorRoutes.UNDO_EDITOR_UNDO_CLEAR);
-
-    internal static void RaiseChanged() => Changed?.Invoke();
 }

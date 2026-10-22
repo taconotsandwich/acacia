@@ -71,6 +71,10 @@ impl ScriptDomain {
 }
 
 impl EditorSession {
+    pub fn script_auto_refresh_enabled(&self) -> bool {
+        crate::editor_preferences::auto_refresh(&self.workspace.state)
+    }
+
     pub fn script_reload_state(&self) -> ScriptReloadState {
         self.scripts.reload_state()
     }
@@ -171,13 +175,15 @@ impl EditorSession {
                 // the successful build, but it is reported so the user can act.
                 let mut hints = vec![EditorRefreshHint::Console];
                 if let Ok(service) = self.project_import_service() {
-                    if project::refresh_project_assets_after_script_build(
+                    match project::refresh_project_assets_after_script_build(
                         &service,
                         &mut self.workspace.state,
-                    )
-                    .is_ok()
-                    {
-                        hints.push(EditorRefreshHint::Assets);
+                    ) {
+                        Ok(()) => hints.push(EditorRefreshHint::Assets),
+                        Err(error) => self.workspace.state.report_error(
+                            format!("Asset refresh after script build failed: {error}"),
+                            "assets",
+                        ),
                     }
                 }
                 let result =
@@ -270,11 +276,13 @@ impl EditorSession {
     }
 
     pub fn attach_script_to_selected_node(&mut self, script_name: &str) -> EditorCommandResult {
-        let result = self
-            .workspace
-            .state
-            .attach_script_to_selected_node(script_name);
-        self.script_command_result(result, format!("Attached script {script_name}."))
+        self.commit_through_component_editors(None, |session| {
+            let result = session
+                .workspace
+                .state
+                .attach_script_to_selected_node(script_name);
+            session.script_command_result(result, format!("Attached script {script_name}."))
+        })
     }
 
     pub fn attach_script_to_node(
@@ -282,11 +290,13 @@ impl EditorSession {
         node_id: &str,
         script_name: &str,
     ) -> EditorCommandResult {
-        let result = self
-            .workspace
-            .state
-            .attach_script_to_node(node_id, script_name);
-        self.script_command_result(result, format!("Attached script {script_name}."))
+        self.commit_through_component_editors(None, |session| {
+            let result = session
+                .workspace
+                .state
+                .attach_script_to_node(node_id, script_name);
+            session.script_command_result(result, format!("Attached script {script_name}."))
+        })
     }
 
     pub fn detach_script_from_node(

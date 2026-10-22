@@ -101,8 +101,6 @@ public sealed class WorldDocument
 /// <summary>Global world-node selection facade.</summary>
 public static class Selection
 {
-    public static event Action<SelectionChangedEvent>? Changed;
-
     public static IReadOnlyList<NodeRef> Nodes => EditorApi.Invoke<IReadOnlyList<NodeRef>>(EditorRoutes.WORLD_SELECTION_NODES);
 
     public static NodeRef? Active => EditorApi.Invoke<NodeRef?>(EditorRoutes.WORLD_SELECTION_ACTIVE);
@@ -114,8 +112,6 @@ public static class Selection
         EditorApi.Invoke(EditorRoutes.WORLD_SELECTION_SET, EditorApi.Arg("nodes", nodes));
 
     public static void Clear() => EditorApi.Invoke(EditorRoutes.WORLD_SELECTION_CLEAR);
-
-    internal static void RaiseChanged(SelectionChangedEvent changed) => Changed?.Invoke(changed);
 }
 
 /// <summary>World-node authoring facade. Persistent mutations are undoable editor operations.</summary>

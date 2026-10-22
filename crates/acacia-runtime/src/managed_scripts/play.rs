@@ -136,6 +136,9 @@ pub fn setup_managed_play(
         app.world.insert_resource(dispatcher);
         app.world.insert_resource(data_dispatcher);
 
+        cache_play_data(&mut app.world)
+            .map_err(acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed)?;
+
         let attach = attach_pending_managed_scripts_report(&mut app.world);
         if attach.failed > 0 {
             let detail = if attach.failed_details.is_empty() {
@@ -221,3 +224,11 @@ pub(super) fn reset_managed_play_for_tests() {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "../tests/managed_scripts/play/mod.rs"]
 mod tests;
+
+#[cfg(not(target_arch = "wasm32"))]
+fn cache_play_data(world: &mut acacia_ecs::World) -> Result<(), String> {
+    if world.get_resource::<acacia_loader::AssetServer>().is_some() {
+        acacia_script_cs::ffi::data_asset::pre_cache_acaciadata(world, None)?;
+    }
+    Ok(())
+}

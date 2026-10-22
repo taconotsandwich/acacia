@@ -20,6 +20,37 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 }
 
 #[test]
+fn native_slider_secondary_buttons_do_not_change_the_value() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#s { width: 100px; height: 10px; }
+</style></head><body><slider id="s" value="0.5"></slider></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let slider = node_index(&world, entity, "#s");
+    for button in ["RightButton", "MiddleButton"] {
+        pointer_frame(&mut world, [75.0, 5.0], &[button]);
+        pointer_frame(&mut world, [95.0, 5.0], &[button]);
+        pointer_frame(&mut world, [95.0, 5.0], &[]);
+        assert_eq!(
+            canvas(&world, entity).value_at(slider, "value"),
+            Some("0.5")
+        );
+    }
+    pointer_frame(&mut world, [75.0, 5.0], &["LeftButton"]);
+    assert_eq!(
+        canvas(&world, entity).value_at(slider, "value"),
+        Some("0.75")
+    );
+    pointer_frame(&mut world, [75.0, 5.0], &["LeftButton", "RightButton"]);
+    pointer_frame(&mut world, [75.0, 5.0], &["RightButton"]);
+    pointer_frame(&mut world, [95.0, 5.0], &["RightButton"]);
+    assert_eq!(
+        canvas(&world, entity).value_at(slider, "value"),
+        Some("0.75")
+    );
+}
+
+#[test]
 fn native_slider_drag_clamps_to_range() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
@@ -51,6 +82,40 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         (clamped - 20.0).abs() < 1e-3,
         "dragging past the end should clamp to max 20, got {clamped}"
     );
+}
+
+/// A held slider follows its pointer on the press and on every move, as
+/// Slint's follows its touch area's press and `moved`. A pointer that rests
+/// leaves a value written meanwhile alone, so a held slider and whatever
+/// writes its value do not take turns at it every frame.
+#[test]
+fn native_slider_held_still_keeps_a_value_written_meanwhile() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#s { width: 100px; height: 10px; }
+</style></head><body><slider id="s"></slider></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let s = node_index(&world, entity, "#s");
+    pointer_frame(&mut world, [75.0, 5.0], &["LeftButton"]);
+    assert_eq!(canvas(&world, entity).value_at(s, "value"), Some("0.75"));
+
+    crate::systems::controls::set_control_value(
+        world
+            .resource_mut::<UiDocumentStore>()
+            .get_mut(entity)
+            .unwrap(),
+        s,
+        0.25,
+    );
+    assert_eq!(canvas(&world, entity).value_at(s, "value"), Some("0.25"));
+    pointer_frame(&mut world, [75.0, 5.0], &["LeftButton"]);
+    assert_eq!(
+        canvas(&world, entity).value_at(s, "value"),
+        Some("0.25"),
+        "a pointer at rest moves nothing"
+    );
+    pointer_frame(&mut world, [95.0, 5.0], &["LeftButton"]);
+    assert_eq!(canvas(&world, entity).value_at(s, "value"), Some("0.95"));
 }
 
 #[test]
@@ -111,7 +176,7 @@ fn native_slider_keys_step_the_value() {
 }
 
 #[test]
-fn native_slider_click_focuses_and_click_elsewhere_blurs() {
+fn native_slider_click_focuses_and_click_elsewhere_keeps_it() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; }
@@ -128,12 +193,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     );
     pointer_frame(&mut world, [50.0, 5.0], &[]);
 
-    // A fresh press outside the slider blurs it.
+    // A press on what takes no focus leaves it where it was, as Slint's does.
     pointer_frame(&mut world, [120.0, 5.0], &["LeftButton"]);
     assert_eq!(
         canvas(&world, entity).focused_node,
-        None,
-        "clicking outside the slider should blur it"
+        Some(s),
+        "clicking outside the slider should keep its focus"
     );
 }
 
@@ -163,7 +228,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 }
 
 #[test]
-fn native_text_input_focus_type_edit_and_blur() {
+fn native_text_input_focus_type_and_edit() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 160px; height: 28px; }
@@ -204,12 +269,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         Some("h")
     );
 
-    // Clicking outside the input blurs it.
+    // Clicking on what takes no focus keeps the input's.
     pointer_frame(&mut world, [180.0, 14.0], &["LeftButton"]);
     assert_eq!(
         canvas(&world, entity).focused_node,
-        None,
-        "clicking outside the input should blur it"
+        Some(f),
+        "clicking outside the input should keep its focus"
     );
 }
 

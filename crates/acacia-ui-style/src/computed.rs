@@ -3,16 +3,16 @@ use std::sync::Arc;
 use crate::custom::{CustomDependencies, CustomProperties};
 use crate::dimension::Angle;
 use crate::property::{
-    AlignContent, AlignItems, BackgroundBox, BackgroundImage, BackgroundPosition, BackgroundRepeat,
-    BackgroundSize, BorderImage, BoxShadow, BoxSizing, ClipPath, Color, ColorOrCurrent,
-    ContainerType, Corners, Cursor, Direction, Display, FillMode, FilterList, FlexDirection,
-    FlexWrap, FontStyle, GeneratedContent, GridAutoFlow, GridLine, ImageRendering, IterationCount,
-    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, MaskMode, ObjectFit,
-    OutlineStyle, Overflow, OverflowAxes, OverflowWrap, Overscroll, PlayState, PlaybackDirection,
-    PointerEvents, Position, ScrollbarVisibility, Sides, TextAlign, TextDecorationLine,
-    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing, TextTransform,
-    TimingFunction, TouchAction, TrackBreadth, TrackComponent, TrackSize, UserSelect, Visibility,
-    WhiteSpace, WordBreak, ZIndex,
+    AlignContent, AlignItems, Appearance, BackgroundBox, BackgroundImage, BackgroundPosition,
+    BackgroundRepeat, BackgroundSize, BorderImage, BoxShadow, BoxSizing, ClipPath, Color,
+    ColorOrCurrent, ContainerType, Corners, Cursor, Direction, Display, FillMode, FilterList,
+    FlexDirection, FlexWrap, FontStyle, GeneratedContent, GridAutoFlow, GridLine, ImageRendering,
+    IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, MaskMode,
+    ObjectFit, OutlineStyle, Overflow, OverflowAxes, OverflowWrap, Overscroll, PlaceholderColor,
+    PlayState, PlaybackDirection, PointerEvents, Position, ScrollbarStyle, ScrollbarVisibility,
+    Sides, TextAlign, TextDecorationLine, TextDecorationStyle, TextDecorationThickness,
+    TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction, TrackBreadth,
+    TrackComponent, TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transform::{Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -83,6 +83,9 @@ pub struct ComputedStyle {
     pub text_decoration_style: TextDecorationStyle,
     pub direction: Direction,
     pub text_transform: TextTransform,
+    /// The colour a text field paints its placeholder in. Inherited, so one
+    /// rule at the top of a screen styles the hint of every field under it.
+    pub placeholder_color: PlaceholderColor,
     /// CSS `overflow-x` and `overflow-y` as authored. What the box actually
     /// does is [`ComputedStyle::overflow`], which applies the CSS rule that
     /// pairs the two axes.
@@ -98,6 +101,10 @@ pub struct ComputedStyle {
     /// it scrolls. Inherited, so one answer at the top of a screen covers
     /// every list beneath it, and read only where the bars are derived.
     pub scrollbar_visibility: ScrollbarVisibility,
+    /// The engine's `scrollbar-*` lengths and colours: how this box draws the
+    /// bars it shows. Inherited, as `scrollbar_visibility` is, and read only
+    /// where the bars are painted and pointed at.
+    pub scrollbar: ScrollbarStyle,
     /// CSS `container-type`: what a `@container` rule may ask this box about.
     /// A box that answers nothing is not a query container, and the queries
     /// written under it read the nearest box above it that is one.
@@ -111,6 +118,9 @@ pub struct ComputedStyle {
     /// down the tree, so a box inside one that lets nothing through is out of
     /// reach whatever it says for itself.
     pub pointer_events: PointerEvents,
+    /// CSS `appearance`: whether native controls paint their default parts.
+    /// Not inherited, so an authored container does not restyle nested controls.
+    pub appearance: Appearance,
     /// CSS `user-select`. Inherited, so refusing selection over a panel
     /// refuses it over everything the panel holds, and the element the pointer
     /// pressed states the whole answer.
@@ -333,14 +343,17 @@ impl Default for ComputedStyle {
             text_decoration_style: TextDecorationStyle::Solid,
             direction: Direction::Auto,
             text_transform: TextTransform::None,
+            placeholder_color: PlaceholderColor::Auto,
             overflow_x: Overflow::Visible,
             overflow_y: Overflow::Visible,
             overscroll_behavior_x: Overscroll::Auto,
             overscroll_behavior_y: Overscroll::Auto,
             scrollbar_visibility: ScrollbarVisibility::Auto,
+            scrollbar: ScrollbarStyle::default(),
             container_type: ContainerType::Normal,
             container_name: None,
             pointer_events: PointerEvents::Auto,
+            appearance: Appearance::Auto,
             user_select: UserSelect::Auto,
             visibility: Visibility::Visible,
             cursor: Cursor::Auto,

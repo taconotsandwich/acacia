@@ -74,6 +74,8 @@ mod packages;
 mod particle_validation;
 #[path = "build/player_testing.rs"]
 mod player_testing;
+#[path = "build/profile_options.rs"]
+mod profile_options;
 pub use player_testing::{build_packaged_project_tests, TestPlayerBuild, TestPlayerBuildOptions};
 #[path = "build/progress.rs"]
 mod progress;
@@ -176,6 +178,12 @@ fn dotnet_sdk(ctx: &BuildContext) -> Result<acacia_scripting_build::DotnetSdk, C
 
 #[derive(Clone, Debug, Default)]
 pub struct BuildOptions {
+    /// Product bundlers can select runtime-only plugin features without rewriting
+    /// the authored project. Importer features must be declared in the manifest.
+    pub native_plugin_features: std::collections::BTreeMap<
+        String,
+        acacia_project::native_plugin_features::NativePluginFeatures,
+    >,
     /// Optional informational bundle-size report. Normal builds do not scan
     /// bundle bytes.
     pub size_report: Option<SizeReportOptions>,
@@ -183,6 +191,17 @@ pub struct BuildOptions {
     pub managed_mode: Option<ManagedRuntimeRequest>,
     /// Named `[build.host.<name>]` profile selected by `--host`.
     pub host: Option<String>,
+    /// Import worker for the project's assets. A product bundler that builds
+    /// its own worker names it; `None` uses the one beside the running host.
+    pub import_worker: Option<PathBuf>,
+    /// Where the finished bundle goes in place of the build directory's
+    /// `bundle/`, for a product bundler that keeps app bundles out of the
+    /// source tree.
+    pub bundle_dir: Option<PathBuf>,
+    /// Override the project-relative startup node for this build only.
+    pub startup_node_asset: Option<String>,
+    /// Requested AOT state; fixed targets must agree with their runtime.
+    pub aot: Option<bool>,
 }
 
 pub fn cmd_build(
@@ -201,6 +220,17 @@ pub fn cmd_build_with_options(
     role: ImportRole,
     options: BuildOptions,
 ) -> Result<(), CliError> {
+    build_project(project_dir, profile, target, role, options).map(|_| ())
+}
+
+/// Build the normal authored project and return its bundle output directory.
+pub fn build_project(
+    project_dir: &Path,
+    profile: BuildProfile,
+    target: TargetPlatform,
+    role: ImportRole,
+    options: BuildOptions,
+) -> Result<PathBuf, CliError> {
     if role == ImportRole::Editor {
         return Err(CliError::Other(
             "editor import role cannot produce a player build".to_string(),
@@ -212,6 +242,8 @@ pub fn cmd_build_with_options(
             target.package_token()
         )));
     }
+
+    import_lifetime::check_import_store_available(project_dir)?;
 
     let ctx = match role {
         ImportRole::Client => {
@@ -225,11 +257,24 @@ pub fn cmd_build_with_options(
         )?,
         ImportRole::Editor => unreachable!("editor role was rejected above"),
     };
-    build_context(ctx, options).map(|_| ())
+    build_context(ctx, options)
 }
 
 fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf, CliError> {
-    validate_host_build_config(&ctx, options.managed_mode.is_some())?;
+    ctx.import_worker = options.import_worker.clone();
+    let managed_mode = profile_options::apply(&mut ctx, &options)?;
+    for (key, features) in &options.native_plugin_features {
+        let plugin = ctx.manifest.native_plugins.get_mut(key).ok_or_else(|| {
+            CliError::Other(format!(
+                "native plugin feature selection names undeclared plugin '{key}'"
+            ))
+        })?;
+        if plugin.importers {
+            return Err(CliError::Other(format!("plugin '{key}' provides importers; select its features in acacia.toml so asset imports and runtime builds use the same graph")));
+        }
+        plugin.cargo = features.clone();
+    }
+    validate_host_build_config(&ctx, managed_mode.is_some())?;
     window_config::validate_window_build_config(
         ctx.target,
         !ctx.is_server()
@@ -252,7 +297,7 @@ fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf
     // device, and dev-profile builds where the runtime is fixed. The manifest
     // `[scripting].runtime` value is deliberately NOT validated here — it keeps
     // its existing behavior of being ignored where inapplicable.
-    if let Some(mode) = options.managed_mode {
+    if let Some(mode) = managed_mode {
         validate_managed_mode_override(ctx.target, ctx.profile, mode)
             .map_err(|err| CliError::Other(err.to_string()))?;
         ctx.managed_mode_override = Some(mode);

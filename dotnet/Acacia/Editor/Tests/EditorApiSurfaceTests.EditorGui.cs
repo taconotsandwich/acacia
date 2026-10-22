@@ -1,0 +1,129 @@
+using Acacia.Editor.Windows;
+using Acacia.Engine;
+using Acacia.Engine.UI;
+using Xunit;
+
+namespace Acacia.Editor.Tests;
+
+public sealed partial class EditorApiSurfaceTests
+{
+    private const string GuiWindowId = "acacia.tests.gui-window";
+
+    [Fact]
+    public void EditorWindow_CreateGUI_LoadsTheDocumentItsOpenWindowPresents()
+    {
+        var transport = new RecordingTransport();
+        var host = new NativeEditorHost(transport);
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            RegisterGuiWindow();
+            Assert.Empty(host.Windows.GetOpenWindowContents());
+
+            EditorWindows.Open<GuiWindow>();
+
+            var content = Assert.Single(host.Windows.GetOpenWindowContents(), entry => entry.Key == GuiWindowId).Value;
+            Assert.Equal("Editor/Palette.html", content.Document);
+            Assert.Equal(0ul, content.Repaints);
+            Assert.NotEqual(0ul, content.Instance);
+            EditorWindowRegistry.Close(GuiWindowId);
+            Assert.Empty(host.Windows.GetOpenWindowContents());
+        }
+
+        Assert.Empty(transport.RequestJsons);
+    }
+
+    [Fact]
+    public void EditorGui_RequestRepaint_CountsForItsOpenWindowInTheManagedHost()
+    {
+        var transport = new RecordingTransport();
+        var host = new NativeEditorHost(transport);
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            RegisterGuiWindow();
+            EditorWindows.Open<GuiWindow>();
+            var window = GuiWindow.Last!;
+
+            window.Gui!.RequestRepaint();
+            window.Repaint();
+
+            Assert.Equal(2ul, host.Windows.GetOpenWindowContents()[GuiWindowId].Repaints);
+            window.Close();
+            window.Repaint();
+            Assert.Empty(host.Windows.GetOpenWindowContents());
+        }
+
+        Assert.Empty(transport.RequestJsons);
+    }
+
+    [Fact]
+    public void EditorGui_Actions_ReachTheHandlersOfTheirAuthoredIdInOrder()
+    {
+        var host = new NativeEditorHost(new RecordingTransport());
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            RegisterGuiWindow();
+            EditorWindows.Open<GuiWindow>();
+            var window = GuiWindow.Last!;
+            window.Gui!.OnAction("apply", action => window.Handled.Add("second:" + action.Kind));
+
+            Assert.True(host.Windows.DispatchAction(GuiWindowId, Click("apply")));
+            Assert.True(host.Windows.DispatchAction(GuiWindowId, Click("unhandled")));
+            Assert.False(host.Windows.DispatchAction("acacia.tests.closed", Click("apply")));
+
+            Assert.Equal(new[] { "first:Click", "second:Click" }, window.Handled);
+        }
+    }
+
+    [Fact]
+    public void EditorGui_Load_AcceptsOnlyProjectRelativeDocuments()
+    {
+        var gui = new EditorGui(() => { });
+
+        foreach (var path in new[] { "", " ", "/Editor/Palette.html", "Editor/../Palette.html", "Editor\\Palette.html", "Editor//Palette.html", "./Editor/Palette.html" })
+        {
+            Assert.ThrowsAny<ArgumentException>(() => gui.Load(path));
+        }
+
+        Assert.Null(gui.DocumentPath);
+        gui.Load("Editor/Tools/Palette.html");
+        Assert.Equal("Editor/Tools/Palette.html", gui.DocumentPath);
+        Assert.Throws<ArgumentException>(() => gui.OnAction(" ", _ => { }));
+        Assert.Throws<ArgumentNullException>(() => gui.OnAction("apply", null!));
+    }
+
+    private static void RegisterGuiWindow() =>
+        EditorWindowRegistry.Register(
+            new EditorWindowDescriptor(GuiWindowId, "Gui Window", "Tests", DockArea.Right),
+            () => new GuiWindow());
+
+    private static UiActionEvent Click(string authoredId) =>
+        new(
+            Frame: 1,
+            Sequence: 1,
+            Window: 0,
+            Source: new UiElementId(1, 1),
+            Kind: UiActionKind.Click,
+            Modifiers: UiActionModifiers.None,
+            Payload: new UiActionPayload.Mount(1),
+            AuthoredId: authoredId,
+            CollectionView: null,
+            CollectionKey: null);
+
+    private sealed class GuiWindow : EditorWindow
+    {
+        public GuiWindow() => Last = this;
+
+        [ThreadStatic] public static GuiWindow? Last;
+
+        public EditorGui? Gui { get; private set; }
+
+        public List<string> Handled { get; } = new();
+
+        protected override void CreateGUI(EditorGui gui)
+        {
+            Gui = gui;
+            gui.Load("Editor/Palette.html");
+            gui.OnAction("apply", action => Handled.Add("first:" + action.Kind));
+        }
+    }
+}

@@ -188,11 +188,122 @@ fn exact_dotnet_global_json_is_accepted_without_replacement() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("global.json");
         std::fs::write(&path, expected).unwrap();
+        let written_long_ago = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+        std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(written_long_ago)
+            .unwrap();
 
         write_dotnet_global_json(dir.path()).unwrap();
 
-        assert_eq!(std::fs::read(path).unwrap(), expected);
+        assert_eq!(std::fs::read(&path).unwrap(), expected);
+        assert_eq!(
+            std::fs::metadata(&path).unwrap().modified().unwrap(),
+            written_long_ago,
+            "a current pin must not be rewritten"
+        );
     }
+}
+
+/// A pin another engine scaffolded: Acacia's shape and policy, `version`.
+fn engine_dotnet_sdk_pin(version: &str) -> String {
+    format!(r#"{{"sdk":{{"version":"{version}","rollForward":"disable","allowPrerelease":false}}}}"#)
+}
+
+fn global_json_dir_entries(dir: &std::path::Path) -> Vec<String> {
+    std::fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect()
+}
+
+#[test]
+fn older_engine_dotnet_sdk_pin_moves_to_the_current_pin() {
+    // 9.0.900 is older by number though newer by text.
+    for older in ["10.0.400", "9.0.900"] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("global.json");
+        std::fs::write(&path, engine_dotnet_sdk_pin(older)).unwrap();
+
+        write_dotnet_global_json(dir.path()).unwrap();
+
+        assert_eq!(
+            std::fs::read(&path).unwrap(),
+            include_bytes!("../../../../../global.json"),
+            "{older}"
+        );
+        assert_eq!(
+            global_json_dir_entries(dir.path()),
+            ["global.json"],
+            "the rewrite must not leave a temporary file behind"
+        );
+    }
+}
+
+#[test]
+fn newer_engine_dotnet_sdk_pin_is_rejected_and_preserved() {
+    for newer in ["10.0.999", "99.0.100"] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("global.json");
+        let pin = engine_dotnet_sdk_pin(newer);
+        std::fs::write(&path, &pin).unwrap();
+
+        let error = write_dotnet_global_json(dir.path()).expect_err(newer);
+
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), pin, "{newer}");
+        assert_eq!(global_json_dir_entries(dir.path()), ["global.json"]);
+        let message = error.to_string();
+        assert!(message.contains(newer), "{message}");
+        assert!(message.contains("10.0.401"), "{message}");
+        assert!(message.contains("pinned by a newer engine"), "{message}");
+    }
+}
+
+#[test]
+fn older_engine_dotnet_sdk_pin_with_an_extra_key_is_rejected_and_preserved() {
+    for (case, custom) in [
+        (
+            "extra SDK key",
+            r#"{"sdk":{"version":"10.0.400","rollForward":"disable","allowPrerelease":false,"paths":[]}}"#,
+        ),
+        (
+            "extra root key",
+            r#"{"sdk":{"version":"10.0.400","rollForward":"disable","allowPrerelease":false},"msbuild-sdks":{}}"#,
+        ),
+    ] {
+        assert_dotnet_global_json_rejected_and_preserved(case, custom);
+    }
+}
+
+#[test]
+fn older_dotnet_sdk_pin_with_another_policy_is_rejected_and_preserved() {
+    for (case, custom) in [
+        (
+            "roll-forward policy",
+            r#"{"sdk":{"version":"10.0.400","rollForward":"latestPatch","allowPrerelease":false}}"#,
+        ),
+        (
+            "prerelease policy",
+            r#"{"sdk":{"version":"10.0.400","rollForward":"disable","allowPrerelease":true}}"#,
+        ),
+    ] {
+        assert_dotnet_global_json_rejected_and_preserved(case, custom);
+    }
+}
+
+fn assert_dotnet_global_json_rejected_and_preserved(case: &str, custom: &str) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("global.json");
+    std::fs::write(&path, custom).unwrap();
+
+    let error = write_dotnet_global_json(dir.path()).expect_err(case);
+
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), custom, "{case}");
+    let message = error.to_string();
+    assert!(message.contains("10.0.401"), "{case}");
+    assert!(message.contains("\"rollForward\": \"disable\""), "{case}");
 }
 
 #[test]
@@ -201,10 +312,6 @@ fn mismatched_dotnet_global_json_is_rejected_and_preserved() {
         (
             "missing policy",
             r#"{"sdk":{"version":"user-selected"}}"#,
-        ),
-        (
-            "conflicting version",
-            r#"{"sdk":{"version":"10.0.301","rollForward":"disable","allowPrerelease":false}}"#,
         ),
         (
             "conflicting roll-forward policy",
@@ -225,16 +332,7 @@ fn mismatched_dotnet_global_json_is_rejected_and_preserved() {
     ];
 
     for (case, custom) in cases {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("global.json");
-        std::fs::write(&path, custom).unwrap();
-
-        let error = write_dotnet_global_json(dir.path()).expect_err(case);
-
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), custom, "{case}");
-        let message = error.to_string();
-        assert!(message.contains("10.0.401"), "{case}");
-        assert!(message.contains("\"rollForward\": \"disable\""), "{case}");
+        assert_dotnet_global_json_rejected_and_preserved(case, custom);
     }
 }
 

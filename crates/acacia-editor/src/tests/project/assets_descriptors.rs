@@ -46,9 +46,9 @@ fn parses_script_field_descriptors_keyed_by_full_name() {
     .replace("$MOVER_ID", &mover_id.to_string())
     .replace("$TRANSFORM_ID", &transform_id.to_string())
     .replace("$TARGET_TYPE_ID", &target_type_id.to_string());
-    let by_name = parse_script_field_descriptors(&json);
+    let by_name = parse_script_descriptors(&json);
     assert_eq!(by_name.len(), 1, "only the script:// entry is harvested");
-    let fields = by_name.get("Game.Mover").expect("Game.Mover fields");
+    let fields = &by_name.get("Game.Mover").expect("Game.Mover descriptor").fields;
     assert_eq!(fields.len(), 3);
     assert_eq!(fields[0].name, "speed");
     assert_eq!(fields[0].ty, FieldType::F32);

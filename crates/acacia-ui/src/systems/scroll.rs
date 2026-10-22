@@ -13,12 +13,13 @@
 //! layout put them in, and gathered through every descendant that does not cut
 //! its own overflow off. The offset never leaves `0..=content - viewport`.
 //!
-//! A movement is stated in logical pixels. A wheel reports lines, so it is
-//! normalized by [`LINE`] first; a pan reports the pixels the contact
-//! travelled, and dragging the content one way scrolls it the other. Whichever
-//! it was, the movement is routed to the nearest box holding the pointer that
-//! scrolls the axis and still has room along it. `overscroll-behavior` decides
-//! whether a box the movement has exhausted lets it carry on to the box above.
+//! A movement is stated as the logical pixels the content travels: a wheel
+//! arrives in them already, and a pan reports the pixels the contact dragged
+//! the content. Either way the offset moves against the travel. A pan is routed
+//! to the nearest box holding the pointer that scrolls the axis and still has
+//! room along it, and [`wheel`] decides which box a wheel moves and how.
+//! `overscroll-behavior` decides whether a box the movement has exhausted lets
+//! it carry on to the box above.
 
 use acacia_ui_controls::StepOp;
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
@@ -30,18 +31,26 @@ use crate::mounted::{MountedDom, MountedUiInstance};
 pub(crate) mod anchor;
 pub(crate) mod bar;
 pub(crate) mod into_view;
+pub(crate) mod wheel;
 
 pub(crate) use bar::ScrollbarGrab;
 pub(crate) use into_view::into_view;
 
-/// How far one wheel line carries.
-///
-/// A wheel reports lines and a pan reports pixels, so a wheel is turned into
-/// pixels here and the two are the same movement afterwards.
+/// One line of content: how much of what was on screen a page keeps.
 pub(crate) const LINE: f32 = 20.0;
 
 /// The two axes, in the order every `[f32; 2]` here is written in.
 pub(crate) const AXES: [usize; 2] = [0, 1];
+
+#[cfg(test)]
+thread_local! {
+    static EXTENT_VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(crate) fn take_extent_visits() -> usize {
+    EXTENT_VISITS.with(|visits| visits.replace(0))
+}
 
 /// Everything an answer about scrolling is read out of: the tree, where layout
 /// put it, and what the mounted nodes hold.
@@ -65,6 +74,12 @@ impl MountedUiInstance {
             layout_tree: &self.layout_tree,
             inline_layout: &self.inline_layout,
         }
+    }
+}
+
+pub(crate) fn invalidate_extents(state: &mut MountedUiInstance) {
+    for node in &mut state.nodes {
+        node.scroll_extent.take();
     }
 }
 
@@ -123,7 +138,9 @@ pub(crate) fn area(view: ScrollView<'_>, node: u32) -> Option<ScrollArea> {
     let viewport = box_of(view, node)?;
     Some(ScrollArea {
         viewport: [viewport[2], viewport[3]],
-        content: content_extent(view, node, [viewport[2], viewport[3]]),
+        content: *view.dom.nodes[node as usize]
+            .scroll_extent
+            .get_or_init(|| content_extent(view, node, [viewport[2], viewport[3]])),
         offset: view.dom.nodes[node as usize].scroll_offset,
         axes: view.dom.style(node).overflow(),
     })
@@ -152,32 +169,24 @@ pub(crate) fn scroll_to(
     }
     // Cached geometry is stored in canvas coordinates. Scrolling moves the
     // descendants without changing layout, so repaint exactly this subtree.
+    // The boxes a reader is told about move with it, so the semantics pass
+    // hears of this the way it hears of any other damage.
     let mut stack = vec![node];
     while let Some(idx) = stack.pop() {
-        state.nodes[idx as usize]
-            .dirty
-            .insert(DirtyFlags::PAINT_DIRTY);
+        state.nodes[idx as usize].mark(DirtyFlags::PAINT_DIRTY);
         stack.extend_from_slice(state.view().children(idx));
     }
     Some(moved)
 }
 
-/// Move the box a wheel over `from` turns, and report what moved by how much.
+/// Move the box holding `from` that a movement of the content reaches, and
+/// report what moved by how much.
 ///
-/// The delta is in lines, which is what a wheel reports.
-pub(crate) fn wheel(
-    state: &mut MountedUiInstance,
-    from: u32,
-    lines: [f32; 2],
-) -> Vec<(u32, [f32; 2])> {
-    carry(state, from, [lines[0] * LINE, lines[1] * LINE])
-}
-
-/// Move the box a pan over `from` drags, and report what moved by how much.
-///
-/// The delta is the pixels the contact travelled. Dragging the content down
-/// brings what is above it into view, so the offset moves against the drag.
-pub(crate) fn pan(
+/// `travel` is how far the content is carried, in logical pixels: the pixels a
+/// contact dragged it.
+/// Carrying the content down brings what is above it into view, so the offset
+/// moves against the travel.
+pub(crate) fn travel(
     state: &mut MountedUiInstance,
     from: u32,
     travel: [f32; 2],
@@ -327,6 +336,8 @@ fn content_extent(view: ScrollView<'_>, node: u32, viewport: [f32; 2]) -> [f32; 
     let mut extent = viewport;
     let mut stack: Vec<(u32, [f32; 2], [bool; 2])> = vec![(node, [0.0, 0.0], [true, true])];
     while let Some((parent, origin, open)) = stack.pop() {
+        #[cfg(test)]
+        EXTENT_VISITS.with(|visits| visits.set(visits.get() + 1));
         if open[1] {
             if let Some(height) = view.dom.nodes[parent as usize].virtual_extent {
                 extent[1] = extent[1].max(origin[1] + height);

@@ -10,9 +10,13 @@ use acacia_asset::{hash_file, Sha256Digest};
 use crate::manifest::ProjectManifest;
 
 mod cargo_graph;
+pub mod editor_image;
+mod engine_source;
+mod image_manifest;
 pub mod play_image;
 mod runtime_build;
 
+pub use engine_source::EngineSource;
 pub use runtime_build::build_runtime_plugins;
 
 #[derive(Clone, Debug)]
@@ -24,9 +28,14 @@ pub struct ResolvedNativePlugin {
     pub workspace_root: PathBuf,
     pub cargo_manifest: toml::Value,
     pub carries_rust_scripts: bool,
+    pub features: crate::native_plugin_features::NativePluginFeatures,
 }
 
 impl ResolvedNativePlugin {
+    pub fn configure_build(&self, command: &mut Command, server: bool) {
+        configure_native_plugin_build(command, &self.cargo_manifest, &self.features, server);
+    }
+
     pub fn declares_test_feature(&self) -> bool {
         self.cargo_manifest
             .get("features")
@@ -59,27 +68,23 @@ pub enum HostPluginRole {
     Server,
 }
 
-pub fn configure_native_plugin_server_build(
+pub fn configure_native_plugin_build(
     command: &mut Command,
     cargo_manifest: &toml::Value,
+    features: &crate::native_plugin_features::NativePluginFeatures,
     server: bool,
 ) {
     command.env_remove("ACACIA_SERVER");
-    if !server {
-        return;
+    if server {
+        command.env("ACACIA_SERVER", "1");
     }
 
-    command.env("ACACIA_SERVER", "1");
-    if cargo_manifest
-        .get("features")
-        .and_then(toml::Value::as_table)
-        .is_some_and(|features| features.contains_key("server"))
-    {
-        command
-            .arg("--no-default-features")
-            .arg("--features")
-            .arg("server");
-    }
+    let server_feature = server
+        && cargo_manifest
+            .get("features")
+            .and_then(toml::Value::as_table)
+            .is_some_and(|features| features.contains_key("server"));
+    features.selected(server_feature, false).configure(command);
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -94,6 +99,8 @@ pub struct HostPluginArtifact {
 pub enum NativePluginError {
     #[error(transparent)]
     Process(#[from] acacia_process_supervisor::ProcessRunError),
+    #[error("select engine Rust toolchain: {0}")]
+    Toolchain(String),
     #[error("native plugin '{plugin}': failed to resolve script dependencies: {message}")]
     ScriptDependencies { plugin: String, message: String },
     #[error(
@@ -250,8 +257,14 @@ pub fn resolve_native_plugins_for_target(
     let project_dir = resolve_project_dir(project_dir)?;
     let mut plugins = resolve_native_plugins_at(&project_dir, manifest, true)?;
     for plugin in &mut plugins {
-        let (scripts, workspace_root) =
-            cargo_graph::resolve(plugin, target, server, deadline, should_cancel)?;
+        let (scripts, workspace_root) = cargo_graph::resolve(
+            &project_dir,
+            plugin,
+            target,
+            server,
+            deadline,
+            should_cancel,
+        )?;
         plugin.carries_rust_scripts = scripts;
         plugin.workspace_root = workspace_root.into_std_path_buf();
     }
@@ -321,6 +334,7 @@ fn resolve_native_plugins_at(
                 crate_dir,
                 cargo_manifest,
                 carries_rust_scripts: false,
+                features: dependency.cargo.clone(),
             })
         })
         .collect()
@@ -378,22 +392,7 @@ pub fn prepare_host_importer_artifacts(
         )?;
 
         let target_dir = plugin_cache_dir.join("target");
-        let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
-        let mut command = Command::new(cargo);
-        command
-            .arg("build")
-            .arg("--manifest-path")
-            .arg(plugin.crate_dir.join("Cargo.toml"))
-            .arg("--target")
-            .arg(&host_target)
-            .arg("--target-dir")
-            .arg(&target_dir)
-            .current_dir(&plugin.crate_dir);
-        configure_native_plugin_server_build(
-            &mut command,
-            &plugin.cargo_manifest,
-            role == HostPluginRole::Server,
-        );
+        let mut command = importer_command(&project_dir, &plugin, &host_target, &target_dir, role)?;
         let output = acacia_process_supervisor::run_captured(
             &mut command,
             "build native importer",
@@ -599,3 +598,31 @@ fn validate_host_target(host_target: &str) -> Result<(), NativePluginError> {
 #[cfg(test)]
 #[path = "tests/native_plugins/mod.rs"]
 mod tests;
+
+fn importer_command(
+    project_dir: &Path,
+    plugin: &ResolvedNativePlugin,
+    host_target: &str,
+    target_dir: &Path,
+    role: HostPluginRole,
+) -> Result<Command, NativePluginError> {
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
+    let mut command = Command::new(cargo);
+    command
+        .arg("build")
+        .arg("--manifest-path")
+        .arg(plugin.crate_dir.join("Cargo.toml"))
+        .arg("--target")
+        .arg(host_target)
+        .arg("--target-dir")
+        .arg(target_dir)
+        .current_dir(&plugin.crate_dir);
+    plugin.configure_build(&mut command, role == HostPluginRole::Server);
+    acacia_engine_identity::toolchain::configure(&mut command, &project_dir.join("engine"))
+        .map_err(NativePluginError::Toolchain)?;
+    Ok(command)
+}
+
+#[cfg(test)]
+#[path = "tests/native_plugins/toolchain.rs"]
+mod toolchain_tests;

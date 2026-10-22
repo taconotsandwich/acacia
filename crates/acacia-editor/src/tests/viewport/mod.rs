@@ -113,3 +113,95 @@ fn reserved_texture_route_carries_the_texture_store_identity() {
     };
     assert_eq!(texture_id.get(), 0x0000_0007_0000_002a);
 }
+
+#[test]
+fn builtin_tool_ids_round_trip_and_declared_tools_are_listed() {
+    use crate::state::{BuiltinTool, EditorState, ToolEntry, ToolIcon, ToolId};
+
+    for tool in BuiltinTool::ALL {
+        assert_eq!(BuiltinTool::from_id(tool.id()), Some(tool));
+        assert_eq!(ToolId::from(tool).builtin(), Some(tool));
+    }
+    assert_eq!(BuiltinTool::from_id("acme.paint"), None);
+
+    let project = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(project.path().join("assets/icons")).unwrap();
+    std::fs::write(project.path().join("assets/icons/paint.png"), b"png").unwrap();
+    let mut state = EditorState::default();
+    state.set_project("Game", project.path().to_string_lossy(), "");
+    state.replace_declared_tools(vec![
+        ToolEntry::declared("acme.paint", "Paint", "assets/icons/paint.png", 15),
+        ToolEntry::declared("acme.erase", "Erase", "assets/icons/erase.png", 40),
+        ToolEntry::declared("move", "Other Move", "assets/icons/paint.png", 5),
+    ]);
+
+    let snapshot = state.snapshot();
+    let listed: Vec<&str> = snapshot
+        .tools
+        .entries()
+        .iter()
+        .map(|entry| entry.id.as_str())
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            "select",
+            "move",
+            "acme.paint",
+            "rotate",
+            "scale",
+            "acme.erase"
+        ],
+        "declared tools join the built-ins by order; one reusing a built-in id is refused"
+    );
+    let paint = snapshot.tools.get("acme.paint").unwrap();
+    assert_eq!(paint.display_name, "Paint");
+    assert_eq!(paint.icon, ToolIcon::Asset("assets/icons/paint.png".into()));
+    assert_eq!(
+        snapshot.tools.get("acme.erase").unwrap().icon,
+        ToolIcon::Default,
+        "an icon the project does not have falls back to the default icon"
+    );
+    assert_eq!(
+        snapshot.tools.get("move").unwrap().icon,
+        ToolIcon::Builtin("move"),
+        "built-in tools keep their built-in icon ids"
+    );
+    let warnings: Vec<&str> = snapshot
+        .console_entries
+        .iter()
+        .map(|entry| entry.message.as_str())
+        .collect();
+    assert!(
+        warnings
+            .iter()
+            .any(|message| message.contains("'move'") && message.contains("built-in tool")),
+        "{warnings:?}"
+    );
+    assert!(
+        warnings
+            .iter()
+            .any(|message| message.contains("assets/icons/erase.png")),
+        "{warnings:?}"
+    );
+
+    state.activate_tool("acme.paint").unwrap();
+    assert_eq!(state.snapshot().active_tool.as_str(), "acme.paint");
+    assert_eq!(state.snapshot().active_tool.builtin(), None);
+    assert!(state.activate_tool("acme.unknown").is_err());
+    assert_eq!(state.snapshot().active_tool.as_str(), "acme.paint");
+
+    state.replace_declared_tools(Vec::new());
+    assert_eq!(
+        state.snapshot().active_tool,
+        ToolId::from(BuiltinTool::Select),
+        "a reload that drops the active tool falls back to Select"
+    );
+    state.undo();
+    state.redo();
+    assert_eq!(
+        state.snapshot().active_tool,
+        ToolId::from(BuiltinTool::Select),
+        "history never reactivates a tool the set no longer has"
+    );
+}

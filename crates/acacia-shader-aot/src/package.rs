@@ -38,6 +38,27 @@ impl ShaderBackend {
             Self::Ash => "ash",
         }
     }
+
+    /// The backend `acacia-gpu` links for `target_os` when its `wgpu` feature
+    /// is off, matching the player's rule in acacia-build. A build script
+    /// passes `CARGO_CFG_TARGET_OS`, since it runs on the host.
+    pub fn native_for_target_os(target_os: &str) -> Self {
+        match target_os {
+            "macos" => Self::Metal,
+            "linux" | "windows" => Self::Ash,
+            _ => Self::Wgpu,
+        }
+    }
+
+    /// The backends a tool built for `target_os` links: wgpu next to the
+    /// native backend, matching the tool rule in acacia-build, so its user can
+    /// pick either at launch.
+    pub fn tool_backends_for_target_os(target_os: &str) -> Vec<Self> {
+        match Self::native_for_target_os(target_os) {
+            Self::Wgpu => vec![Self::Wgpu],
+            native => vec![native, Self::Wgpu],
+        }
+    }
 }
 
 impl fmt::Display for ShaderBackend {

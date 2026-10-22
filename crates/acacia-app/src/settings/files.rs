@@ -39,7 +39,9 @@ impl SettingsScan {
     }
 }
 
-/// Physical scope of a project-owned settings file.
+/// Physical scope of a project's settings file: project and player settings
+/// belong to the project and live in it, user settings belong to the current
+/// user and live with the user, outside it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SettingsScope {
     Project,
@@ -61,13 +63,35 @@ impl SettingsScope {
 
 #[cfg(feature = "std")]
 impl SettingsScope {
-    pub fn directory(self, project_path: &Path) -> PathBuf {
-        project_path.join("settings").join(self.directory_name())
+    /// The directory holding this scope's settings of the project at
+    /// `project_path`, or of a build whose data is there. Project and player
+    /// settings are under its `settings` directory. User settings are in the
+    /// settings directory the current user's directories `user` keep for the
+    /// project, never in the project, where they would be committed and
+    /// shipped; without `user` they have none.
+    pub fn directory(
+        self,
+        project_path: &Path,
+        user: Option<&acacia_paths::AcaciaPaths>,
+    ) -> Option<PathBuf> {
+        match self {
+            Self::Project | Self::Player => {
+                Some(project_path.join("settings").join(self.directory_name()))
+            }
+            Self::User => user.map(|paths| paths.project_settings_dir(project_path)),
+        }
     }
 
-    pub fn file(self, project_path: &Path, key: &str) -> PathBuf {
-        self.directory(project_path)
-            .join(format!("{key}.acaciadata"))
+    /// The file holding this scope's `key` settings, in
+    /// [`Self::directory`].
+    pub fn file(
+        self,
+        project_path: &Path,
+        user: Option<&acacia_paths::AcaciaPaths>,
+        key: &str,
+    ) -> Option<PathBuf> {
+        self.directory(project_path, user)
+            .map(|directory| directory.join(format!("{key}.acaciadata")))
     }
 }
 
@@ -130,7 +154,9 @@ fn scan_settings_dir_with(
     let mut entries = Vec::new();
     let mut errors = Vec::new();
     for scope in SettingsScope::RUNTIME {
-        let settings_dir = scope.directory(project_path);
+        let Some(settings_dir) = scope.directory(project_path, None) else {
+            continue;
+        };
         let read_dir = match std::fs::read_dir(&settings_dir) {
             Ok(directory) => directory,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,

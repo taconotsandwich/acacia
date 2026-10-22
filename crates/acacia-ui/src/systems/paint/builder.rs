@@ -18,6 +18,7 @@ pub(super) struct DrawListBuilder {
     current_batch_kind: Option<BatchKind>,
     shadow_batch_start: u32,
     rect_batch_start: u32,
+    path_batch_start: u32,
     text_batch_start: u32,
     image_batch_start: u32,
     gradient_batch_start: u32,
@@ -40,6 +41,17 @@ pub(super) struct DrawListBuilder {
     /// this list's order, so the batch ranges built while walking still name
     /// the instances they named.
     gradient_sources: Vec<UiGradientQuad>,
+    /// What maps the canvas being walked into the canvas its batches are
+    /// drawn in, while the walk is inside a canvas mounted at an element.
+    /// Everything stated in canvas space -- a transform, a clip, the box a
+    /// layer grows to hold -- goes through it on the way in.
+    base: Option<acacia_ui_style::Transform>,
+}
+
+/// What [`DrawListBuilder::enter_mount`] replaced, for the matching
+/// [`DrawListBuilder::leave_mount`] to put back.
+pub(super) struct MountScope {
+    base: Option<acacia_ui_style::Transform>,
 }
 
 impl DrawListBuilder {
@@ -54,6 +66,7 @@ impl DrawListBuilder {
             current_batch_kind: None,
             shadow_batch_start: 0,
             rect_batch_start: 0,
+            path_batch_start: 0,
             text_batch_start: 0,
             image_batch_start: 0,
             gradient_batch_start: 0,
@@ -63,7 +76,31 @@ impl DrawListBuilder {
             current_view_slot: 0,
             canvas_transforms: Vec::new(),
             gradient_sources: Vec::new(),
+            base: None,
         }
+    }
+
+    /// Walk a canvas mounted inside the one being built, whose own canvas
+    /// space reaches this one through `to_host`.
+    ///
+    /// Its batches join this canvas's: they are drawn under its view, in its
+    /// layers and inside the clips it has open, so the mounted canvas is in
+    /// its host's paint order at the element it is mounted at.
+    pub(super) fn enter_mount(&mut self, to_host: acacia_ui_style::Transform) -> MountScope {
+        let scope = MountScope { base: self.base };
+        self.base = Some(self.base.map_or(to_host, |base| to_host.then(base)));
+        scope
+    }
+
+    /// Return to the canvas the matching [`Self::enter_mount`] left.
+    pub(super) fn leave_mount(&mut self, scope: MountScope) {
+        self.base = scope.base;
+    }
+
+    /// What maps the canvas being walked into the one its batches are drawn
+    /// in, or `None` outside every mounted canvas.
+    pub(super) fn base(&self) -> Option<acacia_ui_style::Transform> {
+        self.base
     }
 
     /// Begin the batches of one canvas, whose view slots are numbered from its
@@ -96,6 +133,15 @@ impl DrawListBuilder {
     /// instances: they stay in the space they were tessellated in, and the
     /// transform reaches the GPU as the view matrix the batch samples.
     pub(super) fn set_transform(&mut self, transform: Option<[f32; 6]>) {
+        let transform = match (transform, self.base) {
+            (transform, None) => transform,
+            (None, Some(base)) => Some(base.matrix()),
+            (Some(matrix), Some(base)) => Some(
+                acacia_ui_style::Transform::from_matrix(matrix)
+                    .then(base)
+                    .matrix(),
+            ),
+        };
         if transform == self.current_transform {
             return;
         }
@@ -129,6 +175,10 @@ impl DrawListBuilder {
     /// and pops it exactly as it does a rectangle; what a shaped clip costs to
     /// draw is settled where the batch is drawn, not here.
     pub(super) fn push_clip_shape(&mut self, shape: ClipShape) {
+        let shape = match self.base {
+            Some(base) => super::mount::map_clip(shape, base),
+            None => shape,
+        };
         let clip = self.draw_list.clips.push_shape(self.current_clip, shape);
         self.open_clips.push(clip);
         self.enter_clip(clip);
@@ -184,6 +234,12 @@ impl DrawListBuilder {
     /// the box that emitted them, and it is the walk that knows what maps that
     /// space into the canvas -- which is the space a surface is sized in.
     pub(super) fn grow_layers(&mut self, rect: [f32; 4]) {
+        self.grow_drawn(self.base.map_or(rect, |base| base.map_rect(rect)));
+    }
+
+    /// The same, for a rectangle already in the space the batches are drawn
+    /// in.
+    fn grow_drawn(&mut self, rect: [f32; 4]) {
         for layer in &self.open_layers {
             self.draw_list.layers.grow(*layer, rect);
         }
@@ -219,9 +275,16 @@ impl DrawListBuilder {
             acacia_ui_style::Transform::from_matrix(matrix).map_rect(bounds)
         });
         // An isolated effect must retain the halo outside the element's box.
-        self.grow_layers(bounds);
+        // The bounds were mapped through the batch's whole transform, mount
+        // included, so they are already where the halo is drawn.
+        self.grow_drawn(bounds);
         self.ensure_batch(BatchKind::Shadow);
         self.draw_list.shadow_instances.push(shadow);
+    }
+
+    pub(super) fn push_path_vertex(&mut self, vertex: acacia_ui_paint::UiPathVertex) {
+        self.ensure_batch(BatchKind::Path);
+        self.draw_list.path_vertices.push(vertex);
     }
 
     pub(super) fn push_rect(&mut self, rect: UiRectInstance) {
@@ -237,6 +300,24 @@ impl DrawListBuilder {
     pub(super) fn push_text(&mut self, text: UiTextInstance) {
         self.ensure_batch(BatchKind::Text);
         self.draw_list.text_instances.push(text);
+    }
+
+    pub(super) fn push_line_text(&mut self, text: UiTextInstance, baseline: Option<f32>) {
+        if let Some(baseline) = baseline {
+            self.draw_list
+                .text_baselines
+                .insert(self.draw_list.text_instances.len(), baseline);
+        }
+        self.push_text(text);
+    }
+
+    pub(super) fn push_line_rect(&mut self, rect: UiRectInstance, baseline: Option<f32>) {
+        if let Some(baseline) = baseline {
+            self.draw_list
+                .rect_baselines
+                .insert(self.draw_list.rect_instances.len(), baseline);
+        }
+        self.push_rect(rect);
     }
 
     pub(super) fn push_image(&mut self, image: UiImageInstance) {
@@ -327,6 +408,12 @@ impl DrawListBuilder {
                 let start = self.shadow_batch_start;
                 self.shadow_batch_start = end;
                 (start, count, None, sampler)
+            }
+            BatchKind::Path => {
+                let end = self.draw_list.path_vertices.len() as u32;
+                let start = self.path_batch_start;
+                self.path_batch_start = end;
+                (start, end - start, None, sampler)
             }
             BatchKind::Rect => {
                 let end = self.draw_list.rect_instances.len() as u32;

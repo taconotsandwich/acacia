@@ -25,9 +25,9 @@ use acacia_editor_protocol::routes::ROUTE_GROUPS;
 
 use crate::editor::{component_manifest_for_project, session_with_manifest, SessionDriver};
 
-/// The floor the table has to clear for this differential to mean anything. The
-/// registry binds 153 routes to the host today; a change that empties the sample
-/// table has to fail here rather than pass by comparing nothing.
+/// The floor the table has to clear for this differential to mean anything.
+/// A change that empties the sample table has to fail here rather than pass
+/// by comparing nothing.
 const MINIMUM_ROUTES: usize = 150;
 
 mod project_workflow;

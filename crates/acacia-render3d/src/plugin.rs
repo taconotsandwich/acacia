@@ -6,7 +6,6 @@ use acacia_gpu::BufferStore;
 use acacia_light3d::LightPlugin3D;
 use acacia_node::NodeComponentRegistry;
 use acacia_render::camera::CameraViewportProviders;
-use acacia_render::camera_source::CameraSourceProviders;
 use acacia_render::frame_target::FrameTarget;
 use acacia_render::plugin::RenderCorePlugin;
 use std::collections::HashSet;
@@ -15,7 +14,6 @@ use crate::camera3d::{
     camera3d_viewports_into, is_camera3d_target, Camera3D, CameraOverlayStack, Projection,
 };
 use crate::camera_serde::register_camera_descriptor;
-use crate::camera_source3d::camera3d_sources_into;
 use crate::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshFilter3D, MeshRenderer3D};
 use crate::decal::Decal;
 use crate::gpu_mesh::MeshGpuStore;
@@ -54,20 +52,19 @@ pub struct RenderPlugin3D;
 
 impl Plugin for RenderPlugin3D {
     fn build(&self, app: &mut App) {
-        // Idempotency guard. `App::add_plugin` does not deduplicate, and the
-        // editor's offscreen render backend builds one app through two paths
-        // that both add this plugin: `build_render_app` (the base stack) and,
-        // when the project manifest selects the rendering package,
-        // `apply_engine_packages`. Resource installs below already guard
-        // themselves, but a second `build` would push every PreRender system
-        // into its set again and cull, LOD-select, and extract instances twice
-        // per frame. `MeshGpuEvictionTick` is private to this plugin, so its
-        // presence means the plugin has already run.
+        // Idempotency guard. `App::add_plugin` does not deduplicate, so an
+        // app assembled from more than one plugin list can add this plugin
+        // twice. Resource installs below already guard themselves, but a
+        // second `build` would push every PreRender system into its set again
+        // and cull, LOD-select, and extract instances twice per frame.
+        // `MeshGpuEvictionTick` is private to this plugin, so its presence
+        // means the plugin has already run.
         if app.world.get_resource::<MeshGpuEvictionTick>().is_some() {
             return;
         }
 
         app.add_plugin(RenderCorePlugin);
+        acacia_render::render_texture_asset::register_render_texture_assets::<crate::Camera3D>(app);
         install_render3d_domain(app);
         app.schedule.add_system_to_set(
             Phase::PreRender,
@@ -139,22 +136,18 @@ fn install_render3d_domain(app: &mut App) {
         app.add_resource(LodConfig::default());
     }
 
-    app.world
-        .register_enableable_component::<Camera3D>("Camera3D");
+    app.world.register_component::<Camera3D>("Camera3D");
     app.world.register_component::<MeshFilter3D>("MeshFilter3D");
     app.world
-        .register_enableable_component::<MeshRenderer3D>("MeshRenderer3D");
+        .register_component::<MeshRenderer3D>("MeshRenderer3D");
     app.world
-        .register_enableable_component::<BillboardRenderer>("BillboardRenderer");
+        .register_component::<BillboardRenderer>("BillboardRenderer");
     app.world
-        .register_enableable_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
-    app.world.register_enableable_component::<Decal>("Decal");
+        .register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    app.world.register_component::<Decal>("Decal");
     app.world.register_component::<LodIndex>("LodIndex");
     app.world.register_component::<LodCrossfade>("LodCrossfade");
 
-    app.world
-        .resource_mut::<CameraSourceProviders>()
-        .register(camera3d_sources_into);
     let viewport_providers = app.world.resource_mut::<CameraViewportProviders>();
     viewport_providers.register_viewport_provider(camera3d_viewports_into);
     viewport_providers.register_target_validator(is_camera3d_target);

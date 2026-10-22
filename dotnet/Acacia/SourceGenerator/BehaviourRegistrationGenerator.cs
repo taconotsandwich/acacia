@@ -255,6 +255,7 @@ namespace Acacia.SourceGenerator
                 List<BehaviourInfo> behaviours = DedupBehaviours(input.Left);
 
                 ReportReferenceViolations(spc, behaviours);
+                ReportClassAttributeViolations(spc, behaviours);
                 var reportedReplicationViolations = new HashSet<string>(StringComparer.Ordinal);
                 foreach (BehaviourInfo behaviour in behaviours)
                 {
@@ -329,6 +330,8 @@ namespace Acacia.SourceGenerator
                     spc.ReportDiagnostic(Diagnostic.Create(OutsideRootGameAssemblyRule, Location.None, unwoven));
                 }
             });
+
+            RegisterEditorDeclarations(context);
 
             IncrementalValuesProvider<InterfaceViolation?> violationProvider =
                 context.SyntaxProvider.CreateSyntaxProvider(

@@ -9,6 +9,15 @@ impl RenderFeature for GBufferFeature {
         "acacia::gbuffer"
     }
 
+    // The deferred path shades what this pass writes, and needs it.
+    fn rendering_paths(&self) -> RenderingPaths {
+        RenderingPaths::only(RenderingPath::Deferred)
+    }
+
+    fn required_by(&self) -> RenderingPaths {
+        RenderingPaths::only(RenderingPath::Deferred)
+    }
+
     fn name(&self) -> &str {
         "GBuffer"
     }

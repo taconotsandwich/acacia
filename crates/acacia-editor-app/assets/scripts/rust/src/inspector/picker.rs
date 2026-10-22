@@ -1,0 +1,517 @@
+use acacia_editor::{
+    presentation::{
+        asset_structure::AssetStructurePanel,
+        inspector::{InspectorPanel, InspectorRow},
+        options, TreeView,
+    },
+    session::{InspectorFieldEdit, InspectorNodeAction},
+    state::EditorPanelSnapshot,
+};
+use acacia_editor_host::session_thread::SessionHandle;
+use acacia_ui::script::{
+    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands,
+    UiPresentationSnapshot,
+};
+use acacia_ui_api::{
+    UiActionKind, UiDocumentInstanceId, UiElementId, UiLengthPercentage, UiStyleValue,
+    UiStyleValueData,
+};
+
+use crate::{
+    actions,
+    component_icons::{self, IconImages, IconView},
+    elements::Elements,
+    presentation::{flag, text},
+};
+use acacia_script_rs::EditorIcons;
+
+#[derive(Clone)]
+#[allow(clippy::large_enum_variant)]
+enum Target {
+    Field(InspectorRow),
+    Components,
+}
+
+#[derive(Clone)]
+pub(super) struct Picker {
+    target: Target,
+    target_stamp: String,
+    view: TreeView,
+    pub anchor: Option<UiElementId>,
+    /// The width of the field that opened the picker, measured the frame after
+    /// the click; the popup opens once it is known and follows it after.
+    pub width: Option<f32>,
+    /// The popup size last applied.
+    fitted: Option<[f32; 2]>,
+}
+
+struct OptionRow {
+    key: String,
+    label: String,
+    kind: String,
+    path: String,
+    icon: &'static str,
+    icon_path: String,
+    /// "current" for the field's value, "none" or "none-current" for the
+    /// leading None leaf, "checked" for a set layer bit, "folder" for a
+    /// folder branch; "group" for an Add Component group header and
+    /// "grouped" for a component listed under one.
+    state: &'static str,
+    depth: i32,
+    /// Whether a folder branch is expanded; `None` for a leaf.
+    folder: Option<bool>,
+}
+
+impl Picker {
+    pub fn components(stamp: String, anchor: Option<UiElementId>) -> Self {
+        Self {
+            target: Target::Components,
+            target_stamp: stamp,
+            view: TreeView::default(),
+            anchor,
+            width: None,
+            fitted: None,
+        }
+    }
+
+    pub fn field(row: InspectorRow, target_stamp: String, anchor: UiElementId) -> Self {
+        Self {
+            target: Target::Field(row),
+            target_stamp,
+            view: TreeView::default(),
+            anchor: Some(anchor),
+            width: None,
+            fitted: None,
+        }
+    }
+
+    pub fn matches(&self, snapshot: &EditorPanelSnapshot) -> bool {
+        let panel =
+            InspectorPanel::from_snapshot(snapshot, &AssetStructurePanel::from_snapshot(snapshot));
+        self.target_stamp == panel.target.stamp
+            && match &self.target {
+                Target::Components => panel.target.target_type == "node",
+                Target::Field(field) => panel
+                    .rows
+                    .iter()
+                    .any(|row| row.stamp == field.stamp && row.editable),
+            }
+    }
+
+    pub fn components_open(&self) -> bool {
+        matches!(self.target, Target::Components)
+    }
+
+    /// What the field popup lists, as Slint picks its popup: a combo's
+    /// choices, the layer checklist, or the assets or nodes a reference takes.
+    fn class(&self) -> &'static str {
+        match &self.target {
+            Target::Components => "components",
+            Target::Field(row) => match row.editor_kind.as_str() {
+                "asset" => "assets",
+                "node" => "nodes",
+                "flags" => "flags",
+                _ => "choices",
+            },
+        }
+    }
+
+    /// Reads the width of the field that opened the picker as the snapshot
+    /// carries it, the frame after the field is laid out. Returns whether it
+    /// changed.
+    pub fn measure(&mut self, snapshot: &UiPresentationSnapshot) -> bool {
+        if self.components_open() {
+            return false;
+        }
+        let width = self
+            .anchor
+            .and_then(|anchor| snapshot.element(anchor))
+            .and_then(|record| record.rect.get())
+            .map(|rect| rect.width.get());
+        let changed = width.is_some() && width != self.width;
+        if changed {
+            self.width = width;
+        }
+        changed
+    }
+
+    /// The field popup's size, as Slint sizes each popup against its field:
+    /// a reference list is 320x400 at least, the layer checklist 200 wide and
+    /// a combo list 120 wide, each with rows of 26 and 24 pixels.
+    pub fn popup_size(&self) -> Option<[f32; 2]> {
+        let width = self.width?;
+        let Target::Field(row) = &self.target else {
+            return None;
+        };
+        let count = row.variants.len() as f32;
+        Some(match self.class() {
+            "assets" | "nodes" => [width.max(320.0), 400.0],
+            "flags" => [width.max(200.0), (count * 26.0 + 12.0).min(360.0)],
+            _ => [width.max(120.0), (count * 24.0 + 2.0).min(260.0)],
+        })
+    }
+
+    /// Sizes a field popup to the field it opens from and marks that field
+    /// open, as Slint's field popups clear the field's hover border.
+    pub fn fit(&mut self, commands: &mut UiPresentationCommands, popup: UiElementId) {
+        let (Some(size), Some(anchor)) = (self.popup_size(), self.anchor) else {
+            return;
+        };
+        self.fitted = Some(size);
+        for (name, value) in [("width", size[0]), ("height", size[1])] {
+            commands.set_style(
+                popup,
+                acacia_ui::longhand_id(name).unwrap(),
+                UiStyleValue::new(UiStyleValueData::LengthPercentage(UiLengthPercentage::px(
+                    value,
+                ))),
+            );
+        }
+        commands.set_class(anchor, "picker-open", true);
+    }
+
+    /// Fits an open field popup again once its field changed width.
+    pub fn refit(&mut self, commands: &mut UiPresentationCommands, popup: UiElementId) {
+        if self.popup_size() != self.fitted {
+            self.fit(commands, popup);
+        }
+    }
+
+    pub fn searchable(&self) -> bool {
+        matches!(self.class(), "assets" | "nodes")
+    }
+
+    pub fn can_build(&self, snapshot: &EditorPanelSnapshot) -> bool {
+        matches!(self.target, Target::Components)
+            && self.matches(snapshot)
+            && options::component_options(snapshot, &self.view.filter).is_empty()
+            && options::component_picker_needs_build(snapshot)
+    }
+
+    fn refresh_field(&mut self, snapshot: &EditorPanelSnapshot) -> bool {
+        let panel =
+            InspectorPanel::from_snapshot(snapshot, &AssetStructurePanel::from_snapshot(snapshot));
+        if panel.target.stamp != self.target_stamp {
+            return false;
+        }
+        let Target::Field(previous) = &self.target else {
+            return false;
+        };
+        let Some(row) = panel.rows.into_iter().find(|row| {
+            row.component == previous.component
+                && row.field_key == previous.field_key
+                && row.group == previous.group
+                && row.name == previous.name
+                && row.editor_kind == previous.editor_kind
+                && row.editable
+        }) else {
+            return false;
+        };
+        self.target = Target::Field(row);
+        true
+    }
+
+    fn options(&self, snapshot: &EditorPanelSnapshot) -> Vec<OptionRow> {
+        match &self.target {
+            Target::Components => {
+                let rows = options::component_options(snapshot, &self.view.filter);
+                let grouped = rows
+                    .first()
+                    .is_some_and(|row| row.kind == options::COMPONENT_GROUP_KIND);
+                rows.into_iter()
+                    .map(|row| {
+                        let group = row.kind == options::COMPONENT_GROUP_KIND;
+                        OptionRow {
+                            key: format!("{}\n{}", row.kind, row.value),
+                            label: row.name,
+                            icon: if group {
+                                ""
+                            } else {
+                                component_icons::token(&row.icon, EditorIcons::DOCUMENT)
+                            },
+                            icon_path: row.icon,
+                            kind: row.kind,
+                            path: row.path,
+                            state: match (group, grouped) {
+                                (true, _) => "group",
+                                (false, true) => "grouped",
+                                (false, false) => "",
+                            },
+                            depth: 0,
+                            folder: None,
+                        }
+                    })
+                    .collect()
+            }
+            Target::Field(row) if matches!(row.editor_kind.as_str(), "asset" | "node") => {
+                options::reference_options(
+                    snapshot,
+                    &row.editor_kind,
+                    &row.asset_type,
+                    &self.view.filter,
+                    &self.view.collapsed,
+                )
+                .into_iter()
+                .map(|option| {
+                    let none = !option.is_folder && option.value.is_empty();
+                    let current = !option.is_folder && option.value == row.raw_value;
+                    OptionRow {
+                        key: if option.is_folder {
+                            format!("folder\n{}", option.value)
+                        } else {
+                            format!("value\n{}", option.value)
+                        },
+                        icon: if option.is_folder {
+                            "folder"
+                        } else if none {
+                            ""
+                        } else if !option.path.is_empty() || !option.kind.is_empty() {
+                            "document"
+                        } else {
+                            "info"
+                        },
+                        icon_path: String::new(),
+                        state: match (none, current) {
+                            _ if option.is_folder => "folder",
+                            (true, true) => "none-current",
+                            (true, false) => "none",
+                            (false, true) => "current",
+                            (false, false) => "",
+                        },
+                        label: option.label,
+                        kind: option.kind,
+                        path: option.path,
+                        depth: option.depth,
+                        folder: option.is_folder.then_some(option.expanded),
+                    }
+                })
+                .collect()
+            }
+            Target::Field(row) => {
+                let flags = row.editor_kind == "flags";
+                row.variants
+                    .iter()
+                    .enumerate()
+                    .map(|(index, label)| {
+                        let value = row.option_values.get(index).unwrap_or(label);
+                        let checked = if flags {
+                            acacia_editor::presentation::inspector::layer_mask_bit_set(
+                                &row.raw_value,
+                                index as i32,
+                            )
+                        } else {
+                            row.selected_index == index as i32
+                        };
+                        OptionRow {
+                            key: if flags {
+                                format!("bit\n{index}")
+                            } else {
+                                format!("value\n{value}")
+                            },
+                            label: label.clone(),
+                            kind: String::new(),
+                            path: String::new(),
+                            icon: "",
+                            icon_path: String::new(),
+                            state: match (checked, flags) {
+                                (false, _) => "",
+                                (true, true) => "checked",
+                                (true, false) => "current",
+                            },
+                            depth: 0,
+                            folder: None,
+                        }
+                    })
+                    .collect()
+            }
+        }
+    }
+}
+
+pub(super) fn publish(
+    picker: Option<&Picker>,
+    commands: &mut UiPresentationCommands,
+    document: UiDocumentInstanceId,
+    snapshot: &EditorPanelSnapshot,
+    collections: &mut UiCollectionRows,
+    icons: &mut IconImages,
+    elements: &Elements,
+) {
+    let Some(picker) = picker else {
+        icons.clear(commands);
+        return;
+    };
+    let component = matches!(picker.target, Target::Components);
+    let searchable = picker.searchable();
+    text(commands, document, "picker-class", picker.class());
+    flag(commands, document, "picker-searchable", searchable);
+    text(
+        commands,
+        document,
+        "picker-placeholder",
+        if picker.class() == "nodes" {
+            "Search nodes"
+        } else {
+            "Search assets"
+        },
+    );
+    flag(
+        commands,
+        document,
+        "picker-placeholder-visible",
+        searchable && picker.view.filter.is_empty(),
+    );
+    text(commands, document, "picker-filter", &picker.view.filter);
+    let options = picker.options(snapshot);
+    flag(commands, document, "picker-empty", options.is_empty());
+    flag(
+        commands,
+        document,
+        "picker-has-options",
+        !options.is_empty(),
+    );
+    flag(
+        commands,
+        document,
+        "picker-can-build",
+        picker.can_build(snapshot),
+    );
+    let empty_message = if component {
+        options::component_picker_message(snapshot)
+    } else {
+        "No matching options".into()
+    };
+    text(
+        commands,
+        document,
+        "picker-message-tone",
+        if empty_message == "No attachable components" {
+            ""
+        } else {
+            "error"
+        },
+    );
+    text(commands, document, "picker-empty-message", &empty_message);
+    let rows = options
+        .iter()
+        .map(|option| {
+            UiCollectionRow::new(&option.key)
+                .text("name", &option.label)
+                .text("kind", &option.kind)
+                .text("path", &option.path)
+                .text("icon", option.icon)
+                .text("state", option.state)
+                .text("depth", format!("depth-{}", option.depth.clamp(0, 16)))
+                .flag("folder", option.folder.is_some())
+                .flag("expanded", option.folder == Some(true))
+                .flag("collapsed", option.folder == Some(false))
+        })
+        .collect();
+    let refresh = collections.publish(
+        commands,
+        document,
+        if component {
+            "component-options"
+        } else {
+            "field-options"
+        },
+        rows,
+    );
+    icons.publish(
+        commands,
+        IconView {
+            view: if component {
+                elements.get("component-options")
+            } else {
+                None
+            },
+            image: "component-option-icon-image",
+            container: "component-option-icon",
+        },
+        options
+            .iter()
+            .map(|option| (option.key.as_str(), option.icon_path.as_str())),
+        &snapshot.assets,
+        refresh,
+    );
+}
+
+pub(super) fn handle(
+    picker: &mut Option<Picker>,
+    event: &UiActionEvent,
+    session: &SessionHandle,
+) -> Option<Result<(), String>> {
+    let current = picker.as_mut()?;
+    let id = event.authored_id();
+    if (id == "component-cancel" && event.kind() == UiActionKind::Command)
+        || (matches!(id, "field-picker-popup" | "component-picker-popup")
+            && event.kind() == UiActionKind::PopupClosed)
+    {
+        *picker = None;
+        return Some(Ok(()));
+    }
+    if matches!(id, "picker-filter" | "component-filter")
+        && event.kind() == UiActionKind::TextChanged
+    {
+        current.view.filter = event.text()?.to_owned();
+        return Some(Ok(()));
+    }
+    if !matches!(id, "field-option" | "component-option") || event.kind() != UiActionKind::Command {
+        return None;
+    }
+    let key = event.item_text_key()?;
+    let snapshot = session.read().snapshot;
+    if !current.matches(&snapshot) {
+        *picker = None;
+        return Some(Err(
+            "The picker target changed; the selection was discarded.".into(),
+        ));
+    }
+    if !current.options(&snapshot).iter().any(|row| row.key == key) {
+        return Some(Err("The option is no longer available.".into()));
+    }
+    let (kind, value) = key.split_once('\n')?;
+    if kind == "folder" {
+        current.view.toggle(value);
+        return Some(Ok(()));
+    }
+    if kind == options::COMPONENT_GROUP_KIND {
+        return Some(Ok(()));
+    }
+    let kind = kind.to_owned();
+    let value = value.to_owned();
+    let target = current.target.clone();
+    let target_stamp = current.target_stamp.clone();
+    let keep_open = matches!(&target, Target::Field(row) if row.editor_kind == "flags");
+    let result = session
+        .command(move |session| match target {
+            Target::Components => session.act_on_inspector_node(
+                &target_stamp,
+                if kind == "Script" {
+                    InspectorNodeAction::AttachScript(&value)
+                } else {
+                    InspectorNodeAction::AttachComponent(&value)
+                },
+            ),
+            Target::Field(row) if row.editor_kind == "flags" => {
+                let bit = value
+                    .parse::<u8>()
+                    .expect("the option came from the flags list");
+                let checked = !acacia_editor::presentation::inspector::layer_mask_bit_set(
+                    &row.raw_value,
+                    i32::from(bit),
+                );
+                session
+                    .edit_inspector_field(&row.stamp, InspectorFieldEdit::LayerBit { bit, checked })
+            }
+            Target::Field(row) => {
+                session.edit_inspector_field(&row.stamp, InspectorFieldEdit::Value(&value))
+            }
+        })
+        .map(actions::result)
+        .unwrap_or_else(|| Err("Editor session has stopped.".into()));
+    if !keep_open || result.is_err() || !current.refresh_field(&session.read().snapshot) {
+        *picker = None;
+    }
+    Some(result)
+}

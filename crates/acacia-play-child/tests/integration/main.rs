@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 use acacia_editor_play::{PlayChild, PlayModeBackend};
 use acacia_project::{manifest::ProjectManifest, native_plugins::build_runtime_plugins};
 
+mod native_snapshots;
+
 const WORLD: &str = r#"
 [node_file]
 id = "11000000-0000-0000-0000-000000000000"
@@ -115,11 +117,35 @@ fn multiple_scripts_rebuild_and_project_switch_run_the_selected_code() {
     let world = acacia_node::parse_node_file(WORLD).unwrap();
     let mut backend = PlayChild::new();
     backend.enter(&world, &first).unwrap();
-    backend.step(2).unwrap();
+    assert!(
+        backend
+            .snapshot()
+            .unwrap()
+            .nodes
+            .iter()
+            .find(|node| node.name.as_ref() == "First")
+            .unwrap()
+            .scripts
+            .contains_key("script_first::Countdown"),
+        "native scripts must remain visible in the live Inspector snapshot"
+    );
+    backend.step(1).unwrap();
+    let snapshot = backend.snapshot().unwrap();
+    let first_node = snapshot
+        .nodes
+        .iter()
+        .find(|node| node.name.as_ref() == "First")
+        .unwrap();
+    assert_eq!(
+        first_node.scripts["script_first::Countdown"]["ticks"].as_integer(),
+        Some(1)
+    );
+    backend.step(1).unwrap();
     assert!(!has(&backend, "First"));
     assert!(has(&backend, "Second"));
     backend.exit().unwrap();
     assert!(!backend.is_active());
+    native_snapshots::member_fields_reach_the_live_inspector(&first);
 
     std::fs::write(first.join("script_first/src/lib.rs"), script_source(1)).unwrap();
     build(&first);

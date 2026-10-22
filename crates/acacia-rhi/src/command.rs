@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use crate::{
     BindGroupHandle, BufferHandle, Color, ComputePipelineHandle, IndexFormat, Origin3d,
     QuerySetHandle, RenderPipelineHandle, TextureAspect, TextureHandle, TextureViewHandle,
@@ -193,18 +195,22 @@ pub struct ComputePassPacket {
     pub commands: Vec<ComputeCommand>,
 }
 
+/// A transfer a submission makes. The bytes a write uploads are borrowed for
+/// as long as the submission is, and the backend copies them into staging
+/// while it records the write, so a submission can upload bytes it does not
+/// own without copying them first.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TransferCommand {
+pub enum TransferCommand<'a> {
     WriteBuffer {
         buffer: BufferHandle,
         offset: u64,
-        data: Vec<u8>,
+        data: Cow<'a, [u8]>,
     },
     WriteTexture {
         destination: TextureCopyView,
         layout: BufferDataLayout,
         size: crate::Extent3d,
-        data: Vec<u8>,
+        data: Cow<'a, [u8]>,
     },
     CopyBufferToBuffer {
         source: BufferHandle,
@@ -247,14 +253,14 @@ pub enum TransferCommand {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TransferPacket {
+pub struct TransferPacket<'a> {
     pub label: Option<String>,
-    pub commands: Vec<TransferCommand>,
+    pub commands: Vec<TransferCommand<'a>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum FrameOperation {
-    Transfer(TransferPacket),
+pub enum FrameOperation<'a> {
+    Transfer(TransferPacket<'a>),
     Compute(ComputePassPacket),
     Render(RenderPassPacket),
 }
@@ -264,16 +270,16 @@ pub enum FrameOperation {
 /// Packet boundaries are retained through submission so a backend may encode
 /// independent packets concurrently without changing their queue order.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct CommandPacket {
+pub struct CommandPacket<'a> {
     pub label: Option<String>,
-    pub operations: Vec<FrameOperation>,
+    pub operations: Vec<FrameOperation<'a>>,
 }
 
 /// One queue submission containing command packets in deterministic order.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct OrderedSubmission {
+pub struct OrderedSubmission<'a> {
     pub label: Option<String>,
-    pub packets: Vec<CommandPacket>,
+    pub packets: Vec<CommandPacket<'a>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

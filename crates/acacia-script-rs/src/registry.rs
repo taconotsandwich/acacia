@@ -46,7 +46,8 @@ use crate::access::{AccessAxis, EventAccessRegistry, ResourceAccessRegistry};
 use crate::identity::ScriptName;
 use crate::mask::Callback;
 use crate::registry::records::{
-    CallbackThunk, ConstructThunk, DeserializeThunk, FieldKind, RegisterColumnFn, ScriptRecord,
+    CallbackThunk, ConstructThunk, DeserializeThunk, FieldKind, RegisterColumnFn,
+    ScriptPresentation, ScriptRecord,
 };
 
 mod data_registry;
@@ -84,6 +85,10 @@ pub struct ScriptFieldInfo {
     /// native behaviour manifest so a freshly-added script shows its real
     /// defaults instead of zeroes.
     pub default: Option<AuthoredValue>,
+    /// The field's inspector attributes, in the order written, validated at
+    /// registration: a range is finite with its minimum at most its maximum,
+    /// and no argument repeats.
+    pub attributes: &'static [crate::registry::records::FieldAttribute],
 }
 
 /// A registered script's layout claim on one declared access name: the
@@ -210,6 +215,8 @@ pub struct ScriptTypeEntry {
     fields: Vec<ScriptFieldInfo>,
     field_access: Option<crate::field_access::ScriptFieldAccess>,
     layout_claims: Vec<DeclaredLayoutClaim>,
+    presentation: ScriptPresentation,
+    requires: Vec<String>,
     component_type_id: Option<ComponentTypeId>,
     resolved_access: Option<Access>,
 }
@@ -239,6 +246,17 @@ impl ScriptTypeEntry {
     /// stays deterministic either way.
     pub fn execution_order(&self) -> i32 {
         self.execution_order
+    }
+
+    /// Where the script sits in the editor's Add Component menu.
+    pub fn presentation(&self) -> ScriptPresentation {
+        self.presentation
+    }
+
+    /// The names of the scripts and engine components the script requires on
+    /// its entity, in declaration order.
+    pub fn requires(&self) -> &[String] {
+        &self.requires
     }
 
     /// `size_of` the script type (blob-column stride).

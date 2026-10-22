@@ -181,7 +181,10 @@ impl MountedUiInstance {
         self.nodes[idx as usize]
             .dirty
             .insert(DirtyFlags::SEMANTICS_DIRTY);
-        if name == "indeterminate" {
+        if name == "indeterminate"
+            || (self.dom().nodes[idx as usize].tag == "vector-path"
+                && matches!(name, "d" | "stroke-width"))
+        {
             self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
         }
         // These five are the values a selector asks about, so writing one is a
@@ -236,9 +239,8 @@ impl MountedUiInstance {
             && !crate::systems::controls::is_text_input(self.view(), element)
             && !crate::systems::controls::select::is_select(self.view(), element)
         {
-            // Only the first write needs an anonymous formatting context.
-            // Rebuild derived layout, never the immutable document topology.
-            self.rebuild_layout_scaffold();
+            self.queue_layout_subtree(element);
+            crate::systems::inline_layout::stage_context(self, element);
         }
         Ok(true)
     }

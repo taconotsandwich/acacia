@@ -263,6 +263,7 @@ fn create_timeline_asset_exposes_timeline_inspector_section() {
 }
 
 #[test]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 fn animation_clip2d_asset_exposes_engine_clip_section_not_data_hint() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
@@ -333,6 +334,7 @@ fn animation_clip2d_asset_exposes_engine_clip_section_not_data_hint() {
 }
 
 #[test]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 fn animation_clip3d_asset_exposes_engine_clip_section() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
@@ -493,6 +495,7 @@ fn selected_timeline_view_ignores_animation_clip3d() {
 }
 
 #[test]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 fn selected_animation_view_opens_empty_animation_clip3d() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");

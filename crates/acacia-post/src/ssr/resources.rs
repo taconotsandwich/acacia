@@ -30,25 +30,19 @@ impl SsrShaderPackages {
     }
 }
 
-/// Build-once GPU pipelines for the SSR compute and SSR-composite render passes.
+/// Build-once GPU pipeline for the SSR compute pass.
 ///
-/// Both pipelines (with their shader modules and bind group layouts) are created
-/// on the first frame and reused thereafter; per-frame work is limited to the
+/// The pipeline (with its shader module and bind group layout) is created on
+/// the first frame and reused thereafter; per-frame work is limited to the
 /// uniform buffer, sampler, and bind groups. The SSR kernel selects its
 /// `f16`/`f32` variant from the device, so the bundle is keyed on that variant.
 struct SsrPipelines {
     ssr_layout: BindGroupLayout,
     ssr_pipeline: ComputePipeline,
-    composite_layout: BindGroupLayout,
-    composite_pipeline: RenderPipeline,
 }
 
 impl SsrPipelines {
-    fn build(
-        gpu: &GpuDevice,
-        trace_package: &ShaderArtifactPackage,
-        composite_package: &ShaderArtifactPackage,
-    ) -> Result<Self, GpuError> {
+    fn build(gpu: &GpuDevice, trace_package: &ShaderArtifactPackage) -> Result<Self, GpuError> {
         let ssr_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: Some("ssr_bgl"),
             entries: &[
@@ -170,7 +164,30 @@ impl SsrPipelines {
             cache: None,
         })?;
 
-        let composite_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
+        Ok(Self {
+            ssr_layout,
+            ssr_pipeline,
+        })
+    }
+}
+
+/// Build-once GPU pipeline for the SSR-composite render pass, which blends
+/// the resolved SSR over "hdr". It draws at the format and sample count of
+/// the "hdr" attachment, which is multisampled when a pass that tests the
+/// depth writes it too, so the bundle is keyed on both.
+struct SsrCompositePipeline {
+    layout: BindGroupLayout,
+    pipeline: RenderPipeline,
+}
+
+impl SsrCompositePipeline {
+    fn build(
+        gpu: &GpuDevice,
+        package: &ShaderArtifactPackage,
+        format: TextureFormat,
+        sample_count: u32,
+    ) -> Result<Self, GpuError> {
+        let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: Some("ssr_composite_bgl"),
             entries: &[
                 // binding 0: ssr_result texture
@@ -194,28 +211,27 @@ impl SsrPipelines {
             ],
         })?;
 
-        let composite_pipeline_layout =
-            gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
-                label: Some("ssr_composite_layout"),
-                bind_group_layouts: &[Some(&composite_layout)],
-                immediate_size: 0,
-            })?;
+        let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
+            label: Some("ssr_composite_layout"),
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        })?;
 
-        let composite_module = gpu.create_shader_module(&ShaderModuleDescriptor {
+        let module = gpu.create_shader_module(&ShaderModuleDescriptor {
             label: Some("ssr_composite_shader"),
-            package: composite_package,
+            package,
         })?;
         let targets = [Some(ColorTargetState {
-            format: TextureFormat::Rgba16Float,
+            format,
             blend: Some(BlendState::ALPHA_BLENDING),
             write_mask: ColorWrites::ALL,
         })];
 
-        let composite_pipeline = gpu.create_render_pipeline(&RenderPipelineDescriptor {
+        let pipeline = gpu.create_render_pipeline(&RenderPipelineDescriptor {
             label: Some("ssr_composite_pipeline"),
-            layout: Some(&composite_pipeline_layout),
+            layout: Some(&pipeline_layout),
             vertex: VertexState {
-                module: &composite_module,
+                module: &module,
                 entry_point: Some("vs_main"),
                 buffers: &[],
                 compilation_options: PipelineCompilationOptions::default(),
@@ -225,9 +241,12 @@ impl SsrPipelines {
                 ..Default::default()
             },
             depth_stencil: None,
-            multisample: MultisampleState::default(),
+            multisample: MultisampleState {
+                count: sample_count,
+                ..Default::default()
+            },
             fragment: Some(FragmentState {
-                module: &composite_module,
+                module: &module,
                 entry_point: Some("fs_main"),
                 targets: &targets,
                 compilation_options: PipelineCompilationOptions::default(),
@@ -236,12 +255,7 @@ impl SsrPipelines {
             cache: None,
         })?;
 
-        Ok(Self {
-            ssr_layout,
-            ssr_pipeline,
-            composite_layout,
-            composite_pipeline,
-        })
+        Ok(Self { layout, pipeline })
     }
 }
 

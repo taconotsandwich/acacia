@@ -1,3 +1,4 @@
+use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D, Resource, World};
 use acacia_gpu::{
@@ -14,11 +15,11 @@ use acacia_light3d::shadow::{
 use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
 use acacia_mesh::SurfaceVertex;
 use acacia_render::context::RenderResources;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_render::MultiviewSupport;
-use acacia_render3d::Camera3D;
 use acacia_render3d::{dispatch_indirect_draws, IndirectDrawBuffer, RenderPassDispatcher};
+use acacia_render3d::{Camera3D, ExclusiveCamera3D};
 use glam::{Mat4, Vec3, Vec4};
 
 use crate::draw::DrawLists;

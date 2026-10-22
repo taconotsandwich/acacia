@@ -387,14 +387,6 @@ fn project_assets_report_import_lifecycle_state() {
     assert_eq!(repaired.lifecycle_state, AssetLifecycleState::Imported);
 
     std::fs::write(&asset_path, "node_asset-changed").unwrap();
-    let mut reopened = EditorState::default();
-    let (_, reopened_service) = open_project_into_state(&mut reopened, &project_dir).unwrap();
-    let fast_loaded =
-        get_project_asset_by_path(&reopened_service, &reopened, "assets/custom/player.txt")
-            .unwrap()
-            .unwrap();
-    assert_eq!(fast_loaded.lifecycle_state, AssetLifecycleState::Imported);
-
     refresh_project_assets(&service, &mut state).unwrap();
     let stale = state
         .snapshot()
@@ -404,6 +396,17 @@ fn project_assets_report_import_lifecycle_state() {
         .unwrap()
         .clone();
     assert_eq!(stale.lifecycle_state, AssetLifecycleState::ImportStale);
+
+    let mut reopened = EditorState::default();
+    let (_, reopened_service) = open_project_into_state(&mut reopened, &project_dir).unwrap();
+    let refreshed_on_open =
+        get_project_asset_by_path(&reopened_service, &reopened, "assets/custom/player.txt")
+            .unwrap()
+            .unwrap();
+    assert_eq!(
+        refreshed_on_open.lifecycle_state,
+        AssetLifecycleState::Imported
+    );
 
     std::fs::remove_file(asset_path).unwrap();
     refresh_project_assets(&service, &mut state).unwrap();

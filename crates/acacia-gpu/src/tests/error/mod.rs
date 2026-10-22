@@ -32,3 +32,28 @@ fn shader_compilation_display() {
     let msg = format!("{err}");
     assert!(msg.contains("syntax error at line 5"));
 }
+
+#[test]
+fn surface_issue_names_what_a_surface_reported() {
+    use acacia_rhi::{RhiError, SurfaceIssue};
+
+    for issue in [
+        SurfaceIssue::Outdated,
+        SurfaceIssue::Lost,
+        SurfaceIssue::Timeout,
+        SurfaceIssue::OutOfMemory,
+    ] {
+        assert_eq!(
+            GpuError::Rhi(RhiError::Surface(issue)).surface_issue(),
+            Some(issue)
+        );
+    }
+    let lost_device = GpuError::Rhi(RhiError::DeviceLost {
+        reason: "reset".to_string(),
+    });
+    assert_eq!(lost_device.surface_issue(), None);
+    assert_eq!(
+        GpuError::Command("closed".to_string()).surface_issue(),
+        None
+    );
+}

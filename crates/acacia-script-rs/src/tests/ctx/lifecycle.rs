@@ -205,9 +205,22 @@ fn set_enabled_toggles_disabled_marker() {
 
 // ---- Structural commands: set_script_enabled (self-targeting) --------------
 
+/// Apply the callback barrier.
+fn land(world: &mut World) {
+    crate::transitions::land_pending_enables(
+        world,
+        &ScriptSeams::default(),
+        crate::invoke::FrameTiming::default(),
+    );
+}
+
 /// Apply the callback barrier and read the ECS bit.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test checks script enable state the lifecycle owns"
+)]
 fn script_enabled(world: &mut World, entity: Entity, cid: ComponentTypeId) -> bool {
-    crate::lifecycle::flush_pending_enables(world);
+    land(world);
     world.is_instance_enabled_by_id(entity, cid, 0)
 }
 
@@ -272,9 +285,13 @@ fn set_script_enabled_outside_a_dispatch_panics() {
 }
 
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test checks script enable state the lifecycle owns"
+)]
 fn component_toggle_waits_for_the_barrier_and_only_changes_its_target() {
     let mut world = World::new();
-    world.register_enableable_component::<EnginePosition>("EnginePosition");
+    world.register_component::<EnginePosition>("EnginePosition");
     let entity = world.spawn();
     let other = world.spawn();
     world.add_component(entity, EnginePosition::default());
@@ -294,7 +311,7 @@ fn component_toggle_waits_for_the_barrier_and_only_changes_its_target() {
         assert!(!ctx.set_component_enabled::<Health>(other, false));
         assert!(world.is_component_enabled::<EnginePosition>(other));
     }
-    crate::lifecycle::flush_pending_enables(&mut world);
+    land(&mut world);
     assert!(!world.is_component_enabled::<EnginePosition>(other));
     assert!(world.is_component_enabled::<EnginePosition>(entity));
     assert!(world.is_active_in_hierarchy(other));

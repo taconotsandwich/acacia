@@ -2,7 +2,7 @@ use std::path::Path;
 
 use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore, ProjectImportWrite};
 use acacia_core::AssetId;
-use acacia_import::{HostPluginRole, ImportFailure, ProjectImportService, RegistryValidationMode};
+use acacia_import::{HostPluginRole, ProjectImportService, RegistryValidationMode};
 
 use super::super::EditorProjectError;
 
@@ -14,17 +14,13 @@ pub(crate) fn project_import_service_for_project(
     // `HostPluginRole` only decides whether importer plugins are built for a
     // dedicated server, and the editor is not one. Every non-server role loads
     // the same importer set.
-    Ok(project_import_service_for_project_target(
-        project_dir,
-        HostPluginRole::Client,
-        &target,
-    )?)
+    project_import_service_for_project_target(project_dir, HostPluginRole::Client, &target)
 }
 
 /// What opening a project had to do about the editor's own import target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum EditorTargetHeal {
-    /// The store already held the editor's manifest, so the open read it as is.
+    /// The store holds current editor outputs, so the open reads them as is.
     AlreadyImported,
     /// The store held no manifest for any target. Importing one is the first
     /// import this project has ever had, not a gap worth remarking on.
@@ -37,17 +33,20 @@ pub(crate) enum EditorTargetHeal {
     /// imported before but never on this machine. The manifests are real and
     /// not one of the objects they name is here yet.
     FirstImportOnThisMachine { imported: usize },
+    /// The editor target exists, but its inputs, importer, or output objects
+    /// changed since the last import.
+    RefreshedStale { imported: usize },
 }
 
-/// Import the editor's own target once, when the store has no manifest for it.
+/// Prepare current imported outputs for the editor's own target.
 ///
 /// A project imported by `acacia import` carries a manifest for the shipping
 /// role it was asked for and nothing for the editor's target. The editor reads
 /// only its own target, so on such a project every imported asset resolves to
 /// nothing: the hierarchy expands into stubs and the viewport comes up empty.
 /// Producing the missing manifest on open is what makes a CLI-imported project
-/// openable at all. A project that already has the manifest pays one store
-/// read.
+/// openable at all. Existing manifests are checked through the import service
+/// so source changes, importer upgrades, and missing objects refresh on open.
 ///
 /// A store read from the tracked baseline heals too, manifest or not. The
 /// baseline is the asset-id map plus the manifests describing it and nothing
@@ -56,13 +55,14 @@ pub(crate) enum EditorTargetHeal {
 /// manifest for the editor's target whose every output is missing, and taking
 /// that manifest as proof of an import left the open to fail later on the first
 /// object it tried to read.
-pub(crate) fn import_editor_target_if_absent(
+pub(crate) fn prepare_editor_target(
     service: &ProjectImportService,
     project_dir: &Path,
 ) -> Result<EditorTargetHeal, EditorProjectError> {
     let store = ProjectImportStore::open(project_dir)?;
     let from_baseline = store.is_baseline();
-    if !from_baseline && store.manifest(service.target()).is_some() {
+    let had_editor_target = !from_baseline && store.manifest(service.target()).is_some();
+    if had_editor_target && service.stale_assets()?.is_empty() {
         return Ok(EditorTargetHeal::AlreadyImported);
     }
     let had_other_targets = store.has_manifests();
@@ -72,7 +72,9 @@ pub(crate) fn import_editor_target_if_absent(
         .iter()
         .filter(|outcome| !outcome.is_skipped())
         .count();
-    Ok(if from_baseline {
+    Ok(if had_editor_target {
+        EditorTargetHeal::RefreshedStale { imported }
+    } else if from_baseline {
         EditorTargetHeal::FirstImportOnThisMachine { imported }
     } else if had_other_targets {
         EditorTargetHeal::ImportedForOtherTargetsOnly { imported }
@@ -94,28 +96,21 @@ pub(crate) fn project_import_service_for_project_target(
     project_dir: &Path,
     role: HostPluginRole,
     target: &ImportTarget,
-) -> Result<ProjectImportService, ImportFailure> {
-    #[cfg(not(any(test, feature = "import-worker-fixtures")))]
-    {
-        ProjectImportService::open_with_registry_validation_mode(
-            project_dir,
-            role,
-            target,
-            RegistryValidationMode::TolerateUnbound,
-            acacia_import::ImportPreparationControl::default(),
-        )
-    }
+) -> Result<ProjectImportService, EditorProjectError> {
+    let control = acacia_import::ImportPreparationControl::default();
     #[cfg(any(test, feature = "import-worker-fixtures"))]
-    {
-        let executable = fixture_worker_executable();
-        ProjectImportService::open_with_worker_and_registry_validation_mode(
-            project_dir,
-            role,
-            target,
-            &executable,
-            RegistryValidationMode::TolerateUnbound,
-        )
-    }
+    let control = acacia_import::ImportPreparationControl {
+        worker: Some(fixture_worker_executable()),
+        ..control
+    };
+    Ok(ProjectImportService::open_with_managed_importers(
+        project_dir,
+        role,
+        target,
+        RegistryValidationMode::TolerateUnbound,
+        control,
+        super::super::managed_importers::managed_importer_runtime(project_dir)?,
+    )?)
 }
 
 /// Locate the prebuilt import fixture worker.

@@ -6,7 +6,7 @@ use smallvec::SmallVec;
 use crate::hierarchy::{Children, Parent};
 use crate::world::World;
 
-use super::{combine_2d, GlobalTransform2D, LocalTransform2D};
+use super::{combine_2d, decompose_affine_2d, GlobalTransform2D, LocalTransform2D};
 
 fn setup_world() -> World {
     let mut world = World::new();
@@ -274,4 +274,138 @@ fn serde_round_trip_global_transform_2d() {
     let toml_str = toml::to_string(&gt).unwrap();
     let deserialized: GlobalTransform2D = toml::from_str(&toml_str).unwrap();
     assert_eq!(gt, deserialized);
+}
+
+fn transform_approx_eq(a: GlobalTransform2D, b: GlobalTransform2D) -> bool {
+    vec2_approx_eq(a.position, b.position)
+        && approx_eq(a.rotation, b.rotation)
+        && vec2_approx_eq(a.scale, b.scale)
+}
+
+/// Propagate a child rotated 0.5 under a parent rotated 0.3 with
+/// `parent_scale`, and check the child draws the composed affine and reads
+/// back with `rotation` and `scale`.
+fn assert_child_under_parent_scale(parent_scale: Vec2, rotation: f32, scale: Vec2) {
+    let mut world = setup_world();
+    let parent_local = LocalTransform2D {
+        position: Vec2::new(1.0, 2.0),
+        rotation: 0.3,
+        scale: parent_scale,
+    };
+    let child_local = LocalTransform2D {
+        position: Vec2::new(2.0, 1.0),
+        rotation: 0.5,
+        scale: Vec2::ONE,
+    };
+    let parent = world.spawn();
+    world.add_component(parent, parent_local);
+    let child = world.spawn();
+    world.add_component(child, child_local);
+    world.add_component(child, Parent(parent));
+    world.add_component(parent, Children(SmallVec::from_slice(&[child])));
+
+    world.propagate_transforms_2d();
+
+    let global = *world
+        .get_component::<GlobalTransform2D>(child)
+        .expect("Child should have GlobalTransform2D");
+    let composed = parent_local.affine() * child_local.affine();
+    assert!(
+        global.affine().abs_diff_eq(composed, 1e-5),
+        "{global:?} does not draw the composed affine"
+    );
+    let expected = GlobalTransform2D {
+        position: composed.translation,
+        rotation,
+        scale,
+    };
+    assert!(
+        transform_approx_eq(global, expected),
+        "expected {expected:?}, got {global:?}"
+    );
+}
+
+#[test]
+fn a_parent_flipped_on_x_flips_its_child() {
+    // The mirror turns the child's rotation of 0.5 into -0.5.
+    assert_child_under_parent_scale(Vec2::new(-1.0, 1.0), -0.2, Vec2::new(-1.0, 1.0));
+}
+
+#[test]
+fn a_parent_flipped_on_y_keeps_the_flip_on_its_childs_y_axis() {
+    assert_child_under_parent_scale(Vec2::new(1.0, -1.0), -0.2, Vec2::new(1.0, -1.0));
+}
+
+#[test]
+fn composing_keeps_each_flip_on_the_axis_that_carries_it() {
+    let cases = [
+        // A flip on both axes stays two flips, not a half turn.
+        (Vec2::new(-1.0, -1.0), Vec2::ONE, 0.8, Vec2::new(-1.0, -1.0)),
+        // A flipped child under an unflipped parent.
+        (Vec2::ONE, Vec2::new(1.0, -1.0), 0.8, Vec2::new(1.0, -1.0)),
+        (Vec2::ONE, Vec2::new(-2.0, 1.0), 0.8, Vec2::new(-2.0, 1.0)),
+        // Two flips on y cancel.
+        (Vec2::new(1.0, -1.0), Vec2::new(1.0, -1.0), -0.2, Vec2::ONE),
+    ];
+    for (parent_scale, child_scale, rotation, scale) in cases {
+        let parent = GlobalTransform2D {
+            position: Vec2::ZERO,
+            rotation: 0.3,
+            scale: parent_scale,
+        };
+        let child = LocalTransform2D {
+            position: Vec2::ZERO,
+            rotation: 0.5,
+            scale: child_scale,
+        };
+        let global = combine_2d(&parent, &child);
+        assert!(
+            global
+                .affine()
+                .abs_diff_eq(parent.affine() * child.affine(), 1e-5),
+            "{global:?} does not draw {parent:?} composed with {child:?}"
+        );
+        let expected = GlobalTransform2D {
+            position: Vec2::ZERO,
+            rotation,
+            scale,
+        };
+        assert!(
+            transform_approx_eq(global, expected),
+            "{parent:?} composed with {child:?}: expected {expected:?}, got {global:?}"
+        );
+    }
+}
+
+#[test]
+fn decomposing_a_flipped_transform_round_trips() {
+    for scale in [
+        Vec2::new(-1.0, 1.0),
+        Vec2::new(1.0, -1.0),
+        Vec2::new(-1.0, -1.0),
+        Vec2::new(-2.0, 0.5),
+        Vec2::new(0.5, -2.0),
+    ] {
+        let global = GlobalTransform2D {
+            position: Vec2::new(1.0, 2.0),
+            rotation: 0.3,
+            scale,
+        };
+        let round_trip = global.combined_with_local(&LocalTransform2D::identity());
+        assert!(
+            transform_approx_eq(round_trip, global),
+            "expected {global:?}, got {round_trip:?}"
+        );
+        let (scale, rotation, position) =
+            decompose_affine_2d(global.affine(), global.scale.y < 0.0);
+        let decomposed = GlobalTransform2D {
+            position,
+            rotation,
+            scale,
+        };
+        assert!(
+            transform_approx_eq(decomposed, global),
+            "expected {global:?}, got {decomposed:?}"
+        );
+    }
 }

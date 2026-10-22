@@ -20,8 +20,10 @@ use std::rc::Rc;
 use acacia_node::{NodeData, NodeFile};
 
 use crate::{
-    NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayModeBackend, PlayStepResult,
-    PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError, PlayInput, PlayInputState,
+    PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
+    PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult,
+    SharedFrameSlots,
 };
 
 /// The step a fresh backend is recorded as, so a transcript shows where one
@@ -128,9 +130,9 @@ impl<B: std::fmt::Debug> std::fmt::Debug for Recording<B> {
 }
 
 impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
-    fn set_viewport_size(&mut self, width: u32, height: u32) -> Result<(), PlayError> {
-        let result = self.backend.set_viewport_size(width, height);
-        self.note(format!("set_viewport_size({width}x{height})"), ack(&result));
+    fn set_viewport(&mut self, viewport: PlayViewport) -> Result<(), PlayError> {
+        let result = self.backend.set_viewport(viewport);
+        self.note(format!("set_viewport({viewport:?})"), ack(&result));
         result
     }
 
@@ -168,6 +170,27 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         result
     }
 
+    fn snapshot_since(&mut self, query: PlayWorldQuery) -> Result<PlayWorldDiff, PlayError> {
+        let result = self.backend.snapshot_since(query);
+        self.note(
+            format!("snapshot_since({})", query.since),
+            world_diff(&result),
+        );
+        result
+    }
+
+    fn camera_status(&self) -> Option<String> {
+        let status = self.backend.camera_status();
+        self.note("camera_status()".to_owned(), format!("{status:?}"));
+        status
+    }
+
+    fn cursor(&self) -> PlayCursor {
+        let cursor = self.backend.cursor();
+        self.note("cursor()".to_owned(), format!("{cursor:?}"));
+        cursor
+    }
+
     fn input_state(&self) -> Result<PlayInputState, PlayError> {
         let result = self.backend.input_state();
         self.note("input_state()".to_owned(), payload(&result));
@@ -183,24 +206,10 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         result
     }
 
-    fn send_input(&mut self, keys: &[String]) -> Result<(), PlayError> {
-        let result = self.backend.send_input(keys);
-        self.note(format!("send_input({})", keys.join("+")), ack(&result));
-        result
-    }
-
-    fn send_text(&mut self, text: &str) -> Result<(), PlayError> {
-        let result = self.backend.send_text(text);
-        self.note(format!("send_text({text})"), ack(&result));
-        result
-    }
-
-    fn send_pointer(&mut self, x: f32, y: f32, buttons: &[String]) -> Result<(), PlayError> {
-        let result = self.backend.send_pointer(x, y, buttons);
-        self.note(
-            format!("send_pointer({x},{y} {})", buttons.join("+")),
-            ack(&result),
-        );
+    fn send_input(&mut self, input: PlayInput) -> Result<(), PlayError> {
+        let call = format!("send_input({input:?})");
+        let result = self.backend.send_input(input);
+        self.note(call, ack(&result));
         result
     }
 
@@ -240,9 +249,21 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         result
     }
 
-    fn apply_node(&mut self, node: &NodeData) -> Result<(), PlayError> {
-        let result = self.backend.apply_node(node);
+    fn apply_node(&mut self, node: &NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {
+        let result = self.backend.apply_node(node, edit);
         self.note(format!("apply_node({})", node.name), ack(&result));
+        result
+    }
+
+    fn delete_nodes(&mut self, ids: &[uuid::Uuid]) -> Result<(), PlayError> {
+        let result = self.backend.delete_nodes(ids);
+        self.note(format!("delete_nodes({ids:?})"), ack(&result));
+        result
+    }
+
+    fn duplicate_nodes(&mut self, ids: &[uuid::Uuid]) -> Result<Vec<uuid::Uuid>, PlayError> {
+        let result = self.backend.duplicate_nodes(ids);
+        self.note(format!("duplicate_nodes({ids:?})"), payload(&result));
         result
     }
 
@@ -250,6 +271,55 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         let result = self.backend.reload_scripts(project_root);
         self.note("reload_scripts()".to_owned(), payload(&result));
         result
+    }
+
+    fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
+        let call = format!(
+            "set_present({}x{} @ {})",
+            present.descriptor.width(),
+            present.descriptor.height(),
+            present.scale
+        );
+        let result = self.backend.set_present(present);
+        self.note(call, ack(&result));
+        result
+    }
+
+    fn share_frame_slots(&mut self, slots: SharedFrameSlots) -> Result<(), PlayError> {
+        let call = format!(
+            "share_frame_slots({} slots @ generation {})",
+            slots.memories.len(),
+            slots.descriptor.generation()
+        );
+        let result = self.backend.share_frame_slots(slots);
+        self.note(call, ack(&result));
+        result
+    }
+
+    fn set_run_mode(&mut self, mode: PlayRunMode) -> Result<(), PlayError> {
+        let result = self.backend.set_run_mode(mode);
+        self.note(format!("set_run_mode({mode:?})"), ack(&result));
+        result
+    }
+
+    fn poll(&mut self, world: Option<PlayWorldQuery>) -> Result<PlayProgress, PlayError> {
+        let result = self.backend.poll(world);
+        let outcome = match &result {
+            Ok(progress) => format!("frame {}", progress.frame),
+            Err(error) => failure(error),
+        };
+        let call = match world {
+            Some(query) => format!("poll(since {})", query.since),
+            None => "poll()".to_owned(),
+        };
+        self.note(call, outcome);
+        result
+    }
+
+    fn target_frame_rate(&self) -> Option<u32> {
+        let rate = self.backend.target_frame_rate();
+        self.note("target_frame_rate()".to_owned(), format!("{rate:?}"));
+        rate
     }
 
     fn is_active(&self) -> bool {
@@ -298,6 +368,25 @@ fn read_back(result: &Result<NodeFile, PlayError>) -> String {
     }
 }
 
+/// A world diff, as its revision and the names of the nodes it carries. Two
+/// backends agree on which nodes changed, not on how each one stores them.
+fn world_diff(result: &Result<PlayWorldDiff, PlayError>) -> String {
+    match result {
+        Ok(diff) => format!(
+            "revision {} reset {} with nodes [{}] and {} removed",
+            diff.revision,
+            diff.reset,
+            diff.nodes
+                .iter()
+                .map(|node| node.name.as_ref())
+                .collect::<Vec<_>>()
+                .join(", "),
+            diff.removed.len()
+        ),
+        Err(error) => failure(error),
+    }
+}
+
 /// A call whose successful answer is compared as a whole.
 fn payload<T: std::fmt::Debug>(result: &Result<T, PlayError>) -> String {
     match result {
@@ -313,6 +402,7 @@ fn failure(error: &PlayError) -> String {
         PlayError::AlreadyActive => "already-active",
         PlayError::NativePluginNotBuilt { .. } => "native-plugin-not-built",
         PlayError::NativeScriptsNotBuilt { .. } => "native-scripts-not-built",
+        PlayError::FramesNotShared(_) => "frames-not-shared",
         PlayError::Backend(_) => "backend",
     };
     format!("error {kind}: {error}")

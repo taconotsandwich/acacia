@@ -33,7 +33,7 @@ public sealed class CpuParticleSystem2D : ParticleSystem2D
 
     /// <summary>Copy live particles, in world space, into <paramref name="destination"/>.</summary>
     /// <returns>
-    /// How many were copied: the smaller of <see cref="ParticleCount"/> and the
+    /// How many were copied: the smaller of <see cref="ParticleSystem2D.ParticleCount"/> and the
     /// destination's length.
     /// </returns>
     public int GetParticles(Span<Particle2D> destination)

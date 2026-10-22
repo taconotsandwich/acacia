@@ -44,14 +44,11 @@ impl RenderFeature for TerrainShadowFeature {
             // validation ("not a color format") the moment this pass
             // actually executes against a real adapter.
             b.read_depth(resources::SHADOW_ATLAS);
-            b.set_execute_with_world(|ctx, world, _res| {
+            b.set_execute_with_world(|ctx, world, res| {
                 let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
                     return;
                 };
-                let Some(gpu) = world.get_resource::<GpuDevice>() else {
-                    return;
-                };
-                draw_terrain_shadow(ctx, world, &resources, &gpu);
+                draw_terrain_shadow(ctx, world, &resources, res.gpu);
             });
         });
     }
@@ -170,33 +167,21 @@ impl RenderFeature for TerrainDebugLodFeature {
         else {
             return;
         };
-        if !settings.lod_overlay {
+        if !settings.lod_overlay || !graph.has_resource(FRAME_TARGET_GRAPH_OUTPUT) {
             return;
         }
-        let debug_format = world
-            .get_resource::<acacia_render::FrameTarget>()
-            .map(|ft| ft.format)
-            .unwrap_or_else(|| {
-                world
-                    .get_resource::<RenderTargetSettings>()
-                    .map(|settings| *settings)
-                    .map(|s| s.ldr_format)
-                    .unwrap_or(TextureFormat::Rgba8UnormSrgb)
-            });
         graph.add_pass(TERRAIN_DEBUG_LOD_PASS, |b| {
-            b.write_color(resources::OUTPUT, debug_format);
-            b.set_execute_with_world(|ctx, world, _res| {
+            // Over what the camera drew into its output before.
+            b.write_to(FRAME_TARGET_GRAPH_OUTPUT);
+            b.set_execute_with_world(|ctx, world, res| {
                 let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
-                    return;
-                };
-                let Some(gpu) = world.get_resource::<GpuDevice>() else {
                     return;
                 };
                 draw_terrain_passes(
                     ctx,
                     world,
                     &resources,
-                    &gpu,
+                    res.gpu,
                     TerrainPassKind::Debug,
                     None,
                     None,

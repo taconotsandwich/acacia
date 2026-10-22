@@ -348,3 +348,202 @@ fn every_mounted_instance_publishes_its_own_document_entry() {
     assert!(published.element(here).is_some());
     assert!(published.element(there).is_some());
 }
+
+#[test]
+fn a_declared_record_element_is_published_under_the_mount_that_projected_it() {
+    let (mut world, canvas) = world(COLLECTION_MARKUP);
+    let second = add_canvas(&mut world, COLLECTION_MARKUP, 1);
+    let instance = collection_instance(&world, canvas);
+    queue(&mut world, |commands| {
+        let records = [
+            wire_record(commands, 1, "first"),
+            wire_record(commands, 2, "second"),
+        ];
+        commands.replace_collection(
+            instance,
+            acacia_ui_api::UiCollectionId::from_name("rows"),
+            &records,
+        )
+    });
+    frame(&mut world);
+
+    // A record's elements sit in a slot range the mount took after its own,
+    // so a mount answers for more than one range of declarations.
+    let label = collection_element(&world, canvas, 2, "label");
+    let list = element(&world, canvas, "list");
+    let there = element(&world, second, "list");
+    queue(&mut world, |commands| {
+        for held in [label, list, there] {
+            commands.declare_access(held);
+        }
+    });
+    frame(&mut world);
+
+    let published = snapshot(&world);
+    let of = |canvas: Entity| {
+        published
+            .documents()
+            .iter()
+            .find(|document| document.canvas == canvas)
+            .expect("every mount publishes a document")
+            .elements
+            .iter()
+            .map(|record| record.element)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(of(canvas), [list, label], "in slot order, ranges in the order taken");
+    assert_eq!(of(second), [there]);
+    let UiValueData::Text(text) = published
+        .element(label)
+        .expect("the record's label is declared")
+        .value
+        .data()
+        .expect("a published value decodes")
+    else {
+        panic!("a label's value is its text");
+    };
+    assert_eq!(arena_str(published.arena(), text), Some("second"));
+}
+
+#[test]
+fn a_frame_that_changed_nothing_keeps_the_published_documents() {
+    let (mut world, canvas) = world(CONTROLS);
+    let caption = element(&world, canvas, "caption");
+    queue(&mut world, |commands| commands.declare_access(caption));
+    frame(&mut world);
+    let published = snapshot(&world).documents().as_ptr();
+    let first = snapshot(&world).frame();
+
+    frame(&mut world);
+    let again = snapshot(&world);
+    assert_eq!(
+        again.documents().as_ptr(),
+        published,
+        "a frame that applied no command and restyled, laid out and scrolled \
+         nothing hands a script the documents it already holds rather than a \
+         fresh copy of them"
+    );
+    assert_eq!(again.frame(), first + 1, "the frame still publishes its number");
+    assert!(again.element(caption).is_some());
+}
+
+/// One box as wide as the window, so resizing the window moves it.
+const WIDE: &str = concat!(
+    r#"<html><head><style>"#,
+    r#"html, body { margin: 0; padding: 0; width: 100%; height: 100%; }"#,
+    r#"#wide { width: 100%; height: 10px; }"#,
+    r#"</style></head><body><div id="wide"></div></body></html>"#,
+);
+
+#[test]
+fn a_box_a_resize_moved_is_republished_without_a_command() {
+    let (mut world, canvas) = world(WIDE);
+    let wide = element(&world, canvas, "wide");
+    queue(&mut world, |commands| commands.declare_access(wide));
+    frame(&mut world);
+    let width = |world: &World| {
+        snapshot(world)
+            .element(wide)
+            .and_then(|record| record.rect.get())
+            .expect("a laid-out declared element has a box")
+            .width
+            .get()
+    };
+    assert_eq!(width(&world), 200.0);
+
+    world.resource_mut::<WindowState>().width = 120;
+    frame(&mut world);
+    assert_eq!(
+        width(&world),
+        120.0,
+        "a layout no command asked for still moves the box a script reads"
+    );
+}
+
+#[test]
+fn a_scroll_no_command_asked_for_is_republished() {
+    let (mut world, canvas) = world(SCROLLER);
+    let view = element(&world, canvas, "view");
+    queue(&mut world, |commands| commands.declare_access(view));
+    frame(&mut world);
+
+    // The way a wheel or the host moves a box: on the mount, with nothing in
+    // the script's queue.
+    let moved = crate::presentation::try_presentation_set_scroll_offset(
+        world
+            .resource_mut::<UiDocumentStore>()
+            .get_mut(canvas)
+            .expect("the canvas is mounted"),
+        None,
+        canvas,
+        view,
+        [0.0, 30.0],
+    );
+    assert_eq!(moved, Ok(true));
+    frame(&mut world);
+
+    let published = snapshot(&world);
+    let record = published.element(view).expect("the element is declared");
+    assert_eq!(
+        record.scroll_y, 30.0,
+        "a scroll repaints and lays nothing out, and is still news to a reader"
+    );
+}
+
+#[test]
+fn a_selection_and_a_binding_the_host_wrote_are_republished_without_a_command() {
+    let (mut world, canvas) = world(concat!(
+        r#"<html><body>"#,
+        r#"<div id="tags" selection-mode="multiple"></div>"#,
+        r#"<label id="score" data-bind-text="score">0</label>"#,
+        r#"</body></html>"#,
+    ));
+    let tags = element(&world, canvas, "tags");
+    let score = element(&world, canvas, "score");
+    queue(&mut world, |commands| {
+        commands.declare_access(tags);
+        commands.declare_access(score)
+    });
+    frame(&mut world);
+
+    let write = |world: &mut World, write: &dyn Fn(&mut crate::MountedUiInstance)| {
+        let store = world.resource_mut::<UiDocumentStore>();
+        write(store.get_mut(canvas).expect("the canvas is mounted"));
+        frame(world);
+    };
+
+    // A slot committed with the text its label already shows changes no
+    // element, and still holds something a reader is told.
+    write(&mut world, &|state| {
+        assert_eq!(
+            crate::presentation::set_presentation_binding(
+                state,
+                UiBindingId::from_name("score"),
+                crate::presentation::UiBindingValue::Text("0".to_owned()),
+            ),
+            Ok(false),
+            "the label already shows what the slot was told"
+        );
+    });
+    {
+        let published = snapshot(&world);
+        let record = published.element(score).expect("the element is declared");
+        assert_eq!(
+            published.bindings(record).len(),
+            1,
+            "the slot now holds a value, so the label reads it back"
+        );
+    }
+
+    // An element with no children restyles nothing when its selection changes.
+    write(&mut world, &|state| {
+        let keys = [crate::UiSelectionKey::Integer(3)];
+        assert_eq!(
+            crate::presentation::set_presentation_selected_keys(state, tags, &keys),
+            Ok(true)
+        );
+    });
+    let published = snapshot(&world);
+    let record = published.element(tags).expect("the element is declared");
+    assert_eq!(published.selected_keys(record).len(), 1);
+}

@@ -51,6 +51,9 @@ impl AcaciaApp {
         if !self.create_native_window(event_loop, PRIMARY_WINDOW_ID, &descriptor) {
             event_loop.exit();
         } else {
+            // What the app asked of its windows while it was set up, before
+            // there was a window, is carried out on the window it asked of.
+            self.process_window_commands(event_loop, 0);
             self.request_frame();
         }
 
@@ -137,6 +140,18 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             (self.accessibility.get_mut(&id), self.windows.get(&id))
         {
             adapter.process_event(native, &event);
+        }
+
+        if matches!(
+            event,
+            WindowEvent::Moved(_) | WindowEvent::ScaleFactorChanged { .. }
+        ) {
+            let origin = self
+                .windows
+                .get(&id)
+                .and_then(|window| window.inner_position().ok())
+                .map(|point| [point.x, point.y]);
+            self.update_window_state(id, |state| state.desktop_origin = origin);
         }
 
         match event {
@@ -250,6 +265,17 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     ws.close_requested = true;
                 });
                 self.push_window_event(id, WindowEventKind::CloseRequested);
+                if self
+                    .app
+                    .world
+                    .get_resource_mut::<acacia_window::WindowCloseRequests>()
+                    .is_some_and(|requests| requests.request(id))
+                {
+                    if let Some(window) = self.windows.get(&id) {
+                        window.request_redraw();
+                    }
+                    return;
+                }
                 if id == PRIMARY_WINDOW_ID {
                     event_loop.exit();
                 } else {
@@ -268,6 +294,9 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     }
                     ios_scene::snapshot().window_focused(focused)
                 };
+                if !focused {
+                    self.keyboard_modifiers.remove(&id);
+                }
                 tracing::trace!(target: "acacia_winit::frame", ?id, focused, "window focus");
                 self.report_window_focus(id, focused);
             }
@@ -278,15 +307,18 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             }
 
             WindowEvent::KeyboardInput { event, .. } => {
-                if event.state == ElementState::Pressed {
-                    #[cfg(not(any(target_arch = "wasm32", target_os = "ios", target_os = "android")))]
-                    let text = {
-                        use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
-                        event.text_with_all_modifiers()
-                    };
-                    #[cfg(any(target_arch = "wasm32", target_os = "ios", target_os = "android"))]
-                    let text = event.text.as_deref();
-                    if let Some(text) = text {
+                let modifiers = self
+                    .keyboard_modifiers
+                    .get(&id)
+                    .copied()
+                    .unwrap_or_default();
+                // `event.text` follows the logical key, so named keys such as
+                // Home carry none, but Ctrl+A still reports "a": command
+                // chords must not reach text fields.
+                if event.state == ElementState::Pressed
+                    && !is_command_chord(modifiers, ALTGR_REPORTS_CTRL_ALT)
+                {
+                    if let Some(text) = event.text.as_deref() {
                         self.push_committed_text(id, text);
                     }
                 }
@@ -304,6 +336,10 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                         self.request_web_redraw();
                     }
                 }
+            }
+
+            WindowEvent::ModifiersChanged(modifiers) => {
+                self.keyboard_modifiers.insert(id, modifiers.state());
             }
 
             // Composition belongs to the window the platform reported it for.
@@ -369,20 +405,14 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 self.request_web_redraw();
             }
 
-            WindowEvent::MouseWheel { delta, .. } => {
-                let (delta_x, delta_y) = match delta {
-                    winit::event::MouseScrollDelta::LineDelta(x, y) => (x, y),
-                    winit::event::MouseScrollDelta::PixelDelta(pos) => (pos.x as f32, pos.y as f32),
-                };
-                self.push_window_event(
-                    id,
-                    WindowEventKind::PointerWheel {
-                        pointer: WindowPointerId::MOUSE,
-                        kind: WindowPointerKind::Mouse,
-                        delta_x,
-                        delta_y,
-                    },
-                );
+            WindowEvent::MouseWheel { delta, phase, .. } => {
+                self.push_window_event(id, wheel_window_event(delta, phase));
+                #[cfg(target_arch = "wasm32")]
+                self.request_web_redraw();
+            }
+
+            WindowEvent::CursorLeft { .. } => {
+                self.push_window_event(id, pointer_left_window_event());
                 #[cfg(target_arch = "wasm32")]
                 self.request_web_redraw();
             }
@@ -419,23 +449,40 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 }
             }
 
-            WindowEvent::RedrawRequested if id == PRIMARY_WINDOW_ID => {
-                self.redraw(event_loop);
-            }
-
             WindowEvent::RedrawRequested => {
-                self.render_secondary_window(id);
+                #[cfg(not(target_arch = "wasm32"))]
+                self.surface_work.entry(id).or_default().request();
+                self.redraw(event_loop);
             }
 
             _ => {}
         }
     }
 
-    fn user_event(&mut self, event_loop: &ActiveEventLoop, event: AcaciaEvent) {
+    fn user_event(&mut self, _event_loop: &ActiveEventLoop, event: AcaciaEvent) {
         match event {
-            AcaciaEvent::Redraw => self.redraw(event_loop),
+            // Natively a wake only has to end the loop's wait: `about_to_wait`
+            // draws once the window's pending events are in. Drawing here would
+            // let a wake that lands during every frame keep the loop draining
+            // its user events, and input, resizes and redraws would starve.
+            #[cfg(not(target_arch = "wasm32"))]
+            AcaciaEvent::Redraw => {}
+            #[cfg(target_arch = "wasm32")]
+            AcaciaEvent::Redraw => self.redraw(_event_loop),
             #[cfg(target_os = "ios")]
-            AcaciaEvent::IosSceneChanged => self.sync_ios_scene(event_loop),
+            AcaciaEvent::IosSceneChanged => self.sync_ios_scene(_event_loop),
+            #[cfg(target_os = "macos")]
+            AcaciaEvent::Menu(event) => self.activate_native_menu(event),
+            #[cfg(target_os = "macos")]
+            AcaciaEvent::ContextMenuClosed(window, request) => {
+                self.close_native_context(window, request)
+            }
+            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+            AcaciaEvent::Clipboard(id, result) => {
+                if self.windows.contains_key(&id) {
+                    self.push_window_event(id, WindowEventKind::Clipboard(result));
+                }
+            }
             #[cfg(not(target_arch = "wasm32"))]
             AcaciaEvent::SurfaceReady(id) => {
                 if let Some(work) = self.surface_work.get_mut(&id) {
@@ -459,6 +506,9 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             return;
         }
         if !self.has_frame_work() {
+            #[cfg(not(target_arch = "wasm32"))]
+            _event_loop.set_control_flow(self.native_idle_control_flow());
+            #[cfg(target_arch = "wasm32")]
             _event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
             return;
         }
@@ -494,7 +544,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     winit::event_loop::ControlFlow::Poll
                 }
             } else {
-                winit::event_loop::ControlFlow::Wait
+                self.native_idle_control_flow()
             };
             _event_loop.set_control_flow(flow);
         }
@@ -526,6 +576,8 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
     }
 
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+        self.clipboard.take();
         self.app.shutdown();
 
         #[cfg(target_arch = "wasm32")]

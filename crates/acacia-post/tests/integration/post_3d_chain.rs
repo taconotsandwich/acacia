@@ -136,7 +136,6 @@ fn authored_3d_ui_chain() -> PipelineConfig {
     PipelineConfig {
         asset_type: Some("AcaciaRendererAsset3D".to_string()),
         rendering_path: None,
-        y_sort_scale: None,
         isometric_angle: None,
         features: [
             "acacia::ui_world_space",

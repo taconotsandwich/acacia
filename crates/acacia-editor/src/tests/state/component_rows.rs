@@ -169,3 +169,83 @@ fn component_rows_carry_type_appropriate_editor_metadata() {
     assert!(position.component.is_empty());
     assert_eq!(position.field_key, "position");
 }
+
+/// A component without editor-visible fields is a section of its own with no
+/// rows: the Y Sort marker and an unknown component stored as an empty table
+/// each show a header and nothing under it.
+#[test]
+fn a_fieldless_component_is_a_section_without_rows() {
+    use crate::state::{NodeDimension, SectionKind};
+
+    let mut state = EditorState::default();
+    attach_world_document(&mut state);
+    state.set_component_manifest(acacia_editor_manifest::build_builtin_manifest().unwrap());
+    let node_id = Uuid::new_v4().to_string();
+    let mut node = Node::new_with_dimension(&node_id, "Sorted", NodeDimension::D2)
+        .with_transform_2d(Default::default());
+    for component in ["YSort", "Unknown"] {
+        node.components.insert(
+            component.to_string(),
+            acacia_binary::Value::Table(acacia_binary::Table::new()),
+        );
+    }
+    state.set_nodes(vec![node]);
+    state.select_node(&node_id);
+
+    let snapshot = state.snapshot();
+    for (component, title) in [("YSort", "Y Sort"), ("Unknown", "Unknown")] {
+        let section = snapshot
+            .inspector_sections
+            .iter()
+            .find(|section| section.component == component)
+            .unwrap_or_else(|| panic!("missing {component} section"));
+        assert_eq!(
+            (section.title.as_str(), section.kind, section.is_removable),
+            (title, SectionKind::Component, true)
+        );
+        assert!(
+            section.fields.is_empty(),
+            "{component}: {:?}",
+            section.fields
+        );
+        assert!(!snapshot
+            .inspector_fields
+            .iter()
+            .any(|field| field.component == component));
+    }
+}
+
+/// A camera's Renderer row is an asset reference typed by the camera's family,
+/// so the picker lists only the renderer assets that camera can draw with.
+#[test]
+fn camera_renderer_rows_pick_their_family_renderer() {
+    let manifest = acacia_editor_manifest::build_builtin_manifest().unwrap();
+    for (camera, asset_type) in [
+        ("Camera2D", "AcaciaRendererAsset2D"),
+        ("Camera3D", "AcaciaRendererAsset3D"),
+    ] {
+        let mut state = EditorState::default();
+        attach_world_document(&mut state);
+        state.set_component_manifest(manifest.clone());
+        let node_id = Uuid::new_v4().to_string();
+        let mut node = Node::new(&node_id, camera);
+        node.components.insert(
+            camera.to_string(),
+            acacia_binary::Value::Table(acacia_binary::Table::new()),
+        );
+        state.set_nodes(vec![node]);
+        state.select_node(&node_id);
+
+        let fields = state.snapshot().inspector_fields;
+        let renderer = fields
+            .iter()
+            .find(|field| field.component == camera && field.field_key == "Renderer")
+            .unwrap_or_else(|| panic!("{camera} has no Renderer row"));
+        assert_eq!(renderer.editor_kind, "asset", "{camera}.Renderer");
+        assert_eq!(
+            renderer.asset_type.as_deref(),
+            Some(asset_type),
+            "{camera}.Renderer"
+        );
+    }
+}

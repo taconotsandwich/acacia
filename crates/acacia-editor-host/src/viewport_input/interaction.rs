@@ -1,0 +1,143 @@
+use super::{selected_transform, DragMode, ViewportInput};
+use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SINGLE_FRAME_REQUEST};
+use acacia_editor::session::{EditorCommandResult, EditorSession};
+use acacia_editor::state::ConsoleEntry;
+
+pub struct ViewportPointer<'a> {
+    pub button: &'a str,
+    pub pressed: bool,
+    pub cancelled: bool,
+    pub alt: bool,
+    pub additive: bool,
+    pub position: [f32; 2],
+    pub buffer_position: [f32; 2],
+}
+
+impl ViewportInput {
+    pub fn pointer_event(
+        &mut self,
+        session: &mut EditorSession,
+        render: &RenderCoordinator,
+        event: ViewportPointer<'_>,
+    ) -> Option<EditorCommandResult> {
+        if event.cancelled {
+            return self.cancel_interaction(session, render);
+        }
+        let [x, y] = event.position;
+        let [bx, by] = event.buffer_position;
+        if event.pressed {
+            let mut result = None;
+            if event.button == "left" && !event.alt && !session.play_session_state().is_active() {
+                let start = selected_transform(&session.snapshot());
+                let grabbed = start.as_ref().is_some_and(|(_, transform)| {
+                    render.begin_gizmo_drag(bx as f64, by as f64, *transform)
+                });
+                if grabbed {
+                    self.begin_gizmo_drag(start, (x, y));
+                    render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+                    return None;
+                }
+                let picked = render.pick_viewport_node(bx, by);
+                result = Some(session.select_viewport_pick(picked.as_deref(), event.additive));
+            }
+            self.begin_camera_drag(event.button, event.alt);
+            result
+        } else {
+            let start = self.end_drag();
+            render.end_gizmo_drag();
+            render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+            start.map(|(id, transform)| {
+                session.commit_node_transform(
+                    &id,
+                    transform.position,
+                    transform.rotation,
+                    transform.scale,
+                )
+            })
+        }
+    }
+
+    pub fn cancel_interaction(
+        &mut self,
+        session: &mut EditorSession,
+        render: &RenderCoordinator,
+    ) -> Option<EditorCommandResult> {
+        let start = self.cancel_drag();
+        render.end_gizmo_drag();
+        render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+        start.map(|(id, transform)| {
+            session.set_node_transform_preview(
+                &id,
+                transform.position,
+                transform.rotation,
+                transform.scale,
+            )
+        })
+    }
+
+    pub fn move_pointer(
+        &mut self,
+        session: &mut EditorSession,
+        render: &RenderCoordinator,
+        position: [f32; 2],
+        buffer_position: [f32; 2],
+    ) -> Option<EditorCommandResult> {
+        let [bx, by] = buffer_position;
+        if self.drag_mode() == Some(DragMode::Gizmo) {
+            let (transform, id) = render.update_gizmo_drag(bx as f64, by as f64);
+            return transform.zip(id).map(|(transform, id)| {
+                session.set_node_transform_preview(
+                    &id,
+                    transform.position,
+                    transform.rotation,
+                    transform.scale,
+                )
+            });
+        }
+        if let Some((mode, dx, dy)) = self.camera_motion(position[0], position[1]) {
+            match mode {
+                DragMode::Orbit => render.orbit_viewport(dx, dy),
+                DragMode::Pan => render.pan_viewport(dx, dy),
+                DragMode::Look => render.look_viewport(dx, dy),
+                DragMode::Gizmo => {}
+            }
+            render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+        }
+        None
+    }
+}
+
+/// Frame the selected node: by the bounds one of its component editors
+/// gives, else by its own, else by its dimensional ancestor; with nothing
+/// selected, frame the origin.
+pub fn frame_selection(session: &mut EditorSession, render: &RenderCoordinator) {
+    if !frame_by_component_editor(session, render) && !render.frame_viewport_selection() {
+        let selected = render.selected_viewport_node_id();
+        let ancestor = selected
+            .as_deref()
+            .and_then(|id| session.frameable_node_id(id));
+        let framed_ancestor = ancestor
+            .as_deref()
+            .is_some_and(|id| render.frame_viewport_node(id));
+        if !framed_ancestor && selected.is_some() {
+            session.push_console_entry(ConsoleEntry::info(
+                "Nothing to frame: the selected general node has no transform and no dimensional ancestor to fall back to.",
+                "viewport",
+            ));
+        } else if !framed_ancestor {
+            render.frame_viewport_origin();
+        }
+    }
+    render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+}
+
+/// Frame the selected node by the bounds the first of its component editors
+/// with frame bounds gives, when one does.
+fn frame_by_component_editor(session: &mut EditorSession, render: &RenderCoordinator) -> bool {
+    let Some(node_id) = render.selected_viewport_node_id() else {
+        return false;
+    };
+    session
+        .component_editor_frame_bounds(&node_id)
+        .is_some_and(|bounds| render.frame_viewport_node_bounds(&node_id, bounds))
+}

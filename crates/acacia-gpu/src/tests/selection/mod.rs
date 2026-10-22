@@ -278,3 +278,90 @@ fn optional_features_are_selected_before_requirement_prefiltering() {
         None
     );
 }
+
+#[test]
+fn the_default_backend_is_native_unless_the_wgpu_feature_swaps_it_in() {
+    let expected = if cfg!(any(
+        feature = "wgpu",
+        not(any(
+            target_os = "macos",
+            target_os = "linux",
+            target_os = "windows"
+        ))
+    )) {
+        GraphicsBackendPreference::Wgpu
+    } else {
+        GraphicsBackendPreference::Native
+    };
+    assert_eq!(GraphicsConfig::default().backend, expected);
+}
+
+// The native backend is linked on every desktop target, whichever wgpu
+// feature is on, so asking for it never lands on wgpu.
+#[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
+#[test]
+fn native_preference_selects_the_target_backend() {
+    let expected = if cfg!(target_os = "macos") {
+        "metal"
+    } else {
+        "ash"
+    };
+    let backend = linked_backend(GraphicsBackendPreference::Native).unwrap();
+    assert_eq!(backend.name, expected);
+}
+
+#[cfg(any(
+    feature = "wgpu-alternative",
+    not(any(target_os = "macos", target_os = "linux", target_os = "windows"))
+))]
+#[test]
+fn wgpu_preference_selects_wgpu_where_it_is_linked() {
+    let backend = linked_backend(GraphicsBackendPreference::Wgpu).unwrap();
+    assert_eq!(backend.name, "wgpu");
+}
+
+#[cfg(all(
+    any(target_os = "macos", target_os = "linux", target_os = "windows"),
+    not(feature = "wgpu-alternative")
+))]
+#[test]
+fn an_unlinked_backend_is_an_error_rather_than_a_fallback() {
+    let error = linked_backend(GraphicsBackendPreference::Wgpu).unwrap_err();
+    assert!(matches!(
+        error,
+        GpuError::UnlinkedBackend(GraphicsBackendPreference::Wgpu)
+    ));
+    assert_eq!(
+        error.to_string(),
+        "graphics backend 'wgpu' is not linked into this build"
+    );
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+#[test]
+fn native_preference_is_an_error_where_the_target_has_no_native_backend() {
+    let error = linked_backend(GraphicsBackendPreference::Native).unwrap_err();
+    assert!(matches!(
+        error,
+        GpuError::UnlinkedBackend(GraphicsBackendPreference::Native)
+    ));
+}
+
+#[cfg(all(
+    any(target_os = "macos", target_os = "linux", target_os = "windows"),
+    not(feature = "wgpu-alternative")
+))]
+#[test]
+fn a_device_for_an_unlinked_backend_fails_before_any_adapter_is_tried() {
+    let config = GraphicsConfig {
+        backend: GraphicsBackendPreference::Wgpu,
+        ..GraphicsConfig::default()
+    };
+    let Err(error) = crate::GpuDevice::new_with_config(&config) else {
+        panic!("an unlinked backend must not open a device");
+    };
+    assert!(matches!(
+        error,
+        GpuError::UnlinkedBackend(GraphicsBackendPreference::Wgpu)
+    ));
+}

@@ -266,7 +266,7 @@ pub(crate) fn parse_color<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Color, (
                     let a = if input.try_parse(|i| i.expect_comma()).is_ok()
                         || input.try_parse(|i| i.expect_delim('/').map(|_| ())).is_ok()
                     {
-                        input.expect_number().unwrap_or(1.0)
+                        parse_alpha_value(input)
                     } else {
                         1.0
                     };
@@ -292,7 +292,7 @@ pub(crate) fn parse_color<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Color, (
                     let a = if input.try_parse(|i| i.expect_comma()).is_ok()
                         || input.try_parse(|i| i.expect_delim('/').map(|_| ())).is_ok()
                     {
-                        input.expect_number().unwrap_or(1.0)
+                        parse_alpha_value(input)
                     } else {
                         1.0
                     };
@@ -303,6 +303,15 @@ pub(crate) fn parse_color<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Color, (
         }
         _ => Err(()),
     }
+}
+
+/// A colour's alpha after its `,` or `/`: a number, or a percentage of
+/// opaque, as CSS Color 4 allows both.
+fn parse_alpha_value(input: &mut Parser<'_, '_>) -> f32 {
+    input
+        .try_parse(|i| i.expect_percentage())
+        .or_else(|_| input.expect_number())
+        .unwrap_or(1.0)
 }
 
 /// Convert HSL to RGB.
@@ -464,6 +473,42 @@ pub(crate) fn parse_outline_offset<'i, 't>(input: &mut Parser<'i, 't>) -> Result
         LengthPercentage::Px(px) => Ok(px),
         LengthPercentage::Percent(_) => Err(()),
     }
+}
+
+/// The engine's `scrollbar-*` lengths: `auto | <length [0,inf]>`.
+///
+/// A bar is no box, so a percentage has nothing to resolve against and is
+/// refused.
+pub(crate) fn parse_scrollbar_length<'i, 't>(
+    input: &mut Parser<'i, 't>,
+) -> Result<ScrollbarLength, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
+        return Ok(ScrollbarLength::Auto);
+    }
+    match parse_length_percentage(input)? {
+        LengthPercentage::Px(px) if px >= 0.0 => Ok(ScrollbarLength::Px(px)),
+        _ => Err(()),
+    }
+}
+
+/// The engine's `scrollbar-*` colours: `auto | <color>`.
+pub(crate) fn parse_scrollbar_color<'i, 't>(
+    input: &mut Parser<'i, 't>,
+) -> Result<ScrollbarColor, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
+        return Ok(ScrollbarColor::Auto);
+    }
+    parse_color(input).map(ScrollbarColor::Color)
+}
+
+/// `placeholder-color`: `auto | <color>`.
+pub(crate) fn parse_placeholder_color<'i, 't>(
+    input: &mut Parser<'i, 't>,
+) -> Result<PlaceholderColor, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
+        return Ok(PlaceholderColor::Auto);
+    }
+    parse_color(input).map(PlaceholderColor::Color)
 }
 
 /// CSS `outline-style`: `none | solid | dotted | dashed`.

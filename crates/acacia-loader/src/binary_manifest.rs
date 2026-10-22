@@ -9,6 +9,7 @@ use crate::error::AssetError;
 use acacia_binary::binary_io::{read_opt_str, read_str, read_str_vec, read_u16, read_u32};
 #[cfg(any(feature = "authoring", test))]
 use acacia_binary::binary_io::{write_opt_str, write_str, write_str_vec, write_u16, write_u32};
+use acacia_core::AssetId;
 use acacia_engine_identity::EngineBuildIdentity;
 use alloc::borrow::ToOwned;
 use alloc::format;
@@ -20,8 +21,8 @@ use alloc::vec::Vec;
 // ---------------------------------------------------------------------------
 
 const MAGIC: [u8; 4] = *b"ARUN";
-// The engine identity is required in every manifest.
-const RUNTIME_MANIFEST_VERSION: u32 = 4;
+// Version 5 bakes every camera renderer by id, with a default per camera kind.
+const RUNTIME_MANIFEST_VERSION: u32 = 5;
 
 // ---------------------------------------------------------------------------
 // Enums
@@ -113,12 +114,39 @@ pub struct RuntimeManifest {
     /// Sorted `(key, value)` native plugin pairs. The authoring encoder writes
     /// them in the given order, so its caller owns deterministic sorting.
     pub native_plugins: Vec<(String, String)>,
-    /// The project's selected camera renderer, compiled to a binary
-    /// `acacia_render::PipelineConfig` payload at build time. `None` when the
-    /// project configures no renderer, in which case the runtime keeps the
-    /// plugin-assembled default pipeline. The runtime decodes and merges this
-    /// at boot; there is no C#-at-boot renderer resolution.
-    pub renderer_pipeline: Option<Vec<u8>>,
+    pub renderers: RendererManifest,
+}
+
+/// The camera renderers a build compiled. The runtime decodes and merges them
+/// at boot; there is no C#-at-boot renderer resolution.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RendererManifest {
+    /// Sorted by id. The authoring encoder writes them in the given order, so
+    /// its caller owns deterministic sorting.
+    pub renderers: Vec<BakedRenderer>,
+    /// The renderer a Camera3D that names none draws with. `None` keeps the
+    /// plugin-assembled default pipeline.
+    pub default_camera3d: Option<AssetId>,
+    /// The renderer a Camera2D that names none draws with.
+    pub default_camera2d: Option<AssetId>,
+}
+
+/// One renderer asset, compiled to a binary `acacia_render::PipelineConfig`
+/// payload at build time.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BakedRenderer {
+    pub id: AssetId,
+    pub pipeline: Vec<u8>,
+}
+
+impl RendererManifest {
+    /// The baked pipeline payload of renderer `id`.
+    pub fn pipeline(&self, id: AssetId) -> Option<&[u8]> {
+        self.renderers
+            .iter()
+            .find(|renderer| renderer.id == id)
+            .map(|renderer| renderer.pipeline.as_slice())
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -154,45 +182,98 @@ pub fn encode(manifest: &RuntimeManifest) -> Vec<u8> {
     write_str(&mut buf, manifest.engine_identity.version());
     write_str(&mut buf, manifest.engine_identity.commit());
     buf.push(u8::from(manifest.engine_identity.is_dirty()));
-    write_opt_bytes(&mut buf, manifest.renderer_pipeline.as_deref());
+    encode_renderers(&mut buf, &manifest.renderers);
 
     buf
 }
 
-/// Write an optional length-prefixed byte blob: a presence bool, then a `u32`
-/// length and the raw bytes when present. Mirrors [`write_opt_str`] for `[u8]`.
+/// Write the renderer count, each renderer's id and length-prefixed pipeline
+/// payload, then the optional Camera3D and Camera2D defaults.
 #[cfg(any(feature = "authoring", test))]
-fn write_opt_bytes(buf: &mut Vec<u8>, value: Option<&[u8]>) {
-    match value {
-        Some(bytes) => {
+fn encode_renderers(buf: &mut Vec<u8>, renderers: &RendererManifest) {
+    write_u16(buf, renderers.renderers.len() as u16);
+    for renderer in &renderers.renderers {
+        buf.extend_from_slice(renderer.id.uuid().as_bytes());
+        write_u32(buf, renderer.pipeline.len() as u32);
+        buf.extend_from_slice(&renderer.pipeline);
+    }
+    write_opt_asset_id(buf, renderers.default_camera3d);
+    write_opt_asset_id(buf, renderers.default_camera2d);
+}
+
+#[cfg(any(feature = "authoring", test))]
+fn write_opt_asset_id(buf: &mut Vec<u8>, id: Option<AssetId>) {
+    match id {
+        Some(id) => {
             buf.push(1);
-            write_u32(buf, bytes.len() as u32);
-            buf.extend_from_slice(bytes);
+            buf.extend_from_slice(id.uuid().as_bytes());
         }
         None => buf.push(0),
     }
 }
 
-/// Read the optional payload written by [`write_opt_bytes`], bounds-checked.
-fn read_opt_bytes(bytes: &[u8], pos: &mut usize) -> Result<Option<Vec<u8>>, AssetError> {
+/// Read the renderers written by [`encode_renderers`]. A default must name a
+/// baked renderer.
+fn decode_renderers(bytes: &[u8], pos: &mut usize) -> Result<RendererManifest, AssetError> {
+    let count = read_u16(bytes, pos)? as usize;
+    let mut renderers = Vec::with_capacity(count);
+    for _ in 0..count {
+        let id = read_asset_id(bytes, pos)?;
+        let len = read_u32(bytes, pos)? as usize;
+        let pipeline = take(bytes, pos, len).ok_or_else(|| {
+            AssetError::Deserialize(
+                "binary manifest: renderer pipeline payload length exceeds buffer".to_string(),
+            )
+        })?;
+        renderers.push(BakedRenderer {
+            id,
+            pipeline: pipeline.to_vec(),
+        });
+    }
+    let manifest = RendererManifest {
+        renderers,
+        default_camera3d: read_opt_asset_id(bytes, pos)?,
+        default_camera2d: read_opt_asset_id(bytes, pos)?,
+    };
+    for (kind, default) in [
+        ("Camera3D", manifest.default_camera3d),
+        ("Camera2D", manifest.default_camera2d),
+    ] {
+        if let Some(id) = default.filter(|id| manifest.pipeline(*id).is_none()) {
+            return Err(AssetError::Deserialize(format!(
+                "binary manifest: default {kind} renderer {id} is not baked"
+            )));
+        }
+    }
+    Ok(manifest)
+}
+
+fn read_opt_asset_id(bytes: &[u8], pos: &mut usize) -> Result<Option<AssetId>, AssetError> {
     match read_tag(bytes, pos)? {
         0 => Ok(None),
-        1 => {
-            let len = read_u32(bytes, pos)? as usize;
-            let end = pos.checked_add(len).filter(|end| *end <= bytes.len());
-            let Some(end) = end else {
-                return Err(AssetError::Deserialize(
-                    "binary manifest: renderer pipeline payload length exceeds buffer".to_string(),
-                ));
-            };
-            let payload = bytes[*pos..end].to_vec();
-            *pos = end;
-            Ok(Some(payload))
-        }
+        1 => read_asset_id(bytes, pos).map(Some),
         tag => Err(AssetError::Deserialize(format!(
-            "binary manifest: invalid renderer pipeline presence tag {tag}"
+            "binary manifest: invalid default renderer presence tag {tag}"
         ))),
     }
+}
+
+fn read_asset_id(bytes: &[u8], pos: &mut usize) -> Result<AssetId, AssetError> {
+    let raw = take(bytes, pos, 16).ok_or_else(|| {
+        AssetError::Deserialize(
+            "binary manifest: unexpected end of buffer reading renderer id".to_string(),
+        )
+    })?;
+    let raw: [u8; 16] = raw.try_into().expect("take returns exactly 16 bytes");
+    Ok(AssetId::from_uuid(uuid::Uuid::from_bytes(raw)))
+}
+
+/// Take the next `len` bytes, or `None` when fewer remain.
+fn take<'a>(bytes: &'a [u8], pos: &mut usize, len: usize) -> Option<&'a [u8]> {
+    let end = pos.checked_add(len).filter(|end| *end <= bytes.len())?;
+    let taken = &bytes[*pos..end];
+    *pos = end;
+    Some(taken)
 }
 
 #[cfg(any(feature = "authoring", test))]
@@ -224,9 +305,10 @@ pub fn from_bytes(bytes: &[u8]) -> Result<RuntimeManifest, AssetError> {
 
     let version = read_u32(bytes, &mut pos)?;
     if version != RUNTIME_MANIFEST_VERSION {
-        return Err(AssetError::Deserialize(format!(
-            "binary manifest: unsupported version {version}; expected {RUNTIME_MANIFEST_VERSION}"
-        )));
+        return Err(AssetError::UnsupportedManifestVersion {
+            found: version,
+            expected: RUNTIME_MANIFEST_VERSION,
+        });
     }
 
     let project_name = read_str(bytes, &mut pos)?.to_owned();
@@ -262,7 +344,7 @@ pub fn from_bytes(bytes: &[u8]) -> Result<RuntimeManifest, AssetError> {
     };
     let engine_identity = EngineBuildIdentity::new(engine_version, engine_commit, engine_dirty)
         .map_err(|error| AssetError::Deserialize(format!("binary manifest: {error}")))?;
-    let renderer_pipeline = read_opt_bytes(bytes, &mut pos)?;
+    let renderers = decode_renderers(bytes, &mut pos)?;
 
     if pos != bytes.len() {
         return Err(AssetError::Deserialize(format!(
@@ -285,7 +367,7 @@ pub fn from_bytes(bytes: &[u8]) -> Result<RuntimeManifest, AssetError> {
         persistence_secret_key_env,
         embedded_native_plugins,
         native_plugins,
-        renderer_pipeline,
+        renderers,
     })
 }
 

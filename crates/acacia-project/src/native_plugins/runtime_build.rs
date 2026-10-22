@@ -6,10 +6,7 @@ use std::process::{Command, Output};
 
 use crate::manifest::ProjectManifest;
 
-use super::{
-    configure_native_plugin_server_build, open_build_lock, resolve_native_plugins,
-    resolve_project_dir, NativePluginError,
-};
+use super::{open_build_lock, resolve_native_plugins, resolve_project_dir, NativePluginError};
 
 /// Build native extensions and one executable linking the project's Rust scripts.
 /// Cancellation stops the active build; published images remain available until
@@ -62,25 +59,7 @@ pub fn build_runtime_plugins(
         )
         .map_err(|error| process_failure(&plugin.key, error))?;
 
-        let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
-        let mut command = Command::new(cargo);
-        // The target directory is pinned rather than left to cargo's default:
-        // an inherited `CARGO_TARGET_DIR`, or a `build.target-dir` in a cargo
-        // config above the crate, would otherwise divert the library away from
-        // the one path the play backend looks in, and play would keep reporting
-        // an unbuilt plugin after a successful build. An inherited
-        // `CARGO_BUILD_TARGET` diverts it exactly the same way - it moves the
-        // output under a target triple - so the host build documented above is
-        // restored by clearing it rather than by passing `--target`.
-        command
-            .arg("build")
-            .arg("--target-dir")
-            .arg(plugin.crate_dir.join("target"))
-            .env_remove("CARGO_BUILD_TARGET")
-            .current_dir(&plugin.crate_dir);
-        // Play mode runs the client half of a project, so the plugin must be
-        // compiled without the server role's environment and features.
-        configure_native_plugin_server_build(&mut command, &plugin.cargo_manifest, false);
+        let command = plugin_command(&project_dir, &plugin)?;
         let output = run_cancellable_cargo_build(&plugin.key, command, should_cancel)?;
         if !output.status.success() {
             return Err(NativePluginError::BuildFailed {
@@ -201,3 +180,35 @@ fn play_image_failure(error: super::play_image::PlayImageBuildError) -> NativePl
         },
     }
 }
+
+fn plugin_command(
+    project_dir: &Path,
+    plugin: &super::ResolvedNativePlugin,
+) -> Result<Command, NativePluginError> {
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
+    let mut command = Command::new(cargo);
+    // The target directory is pinned rather than left to cargo's default:
+    // an inherited `CARGO_TARGET_DIR`, or a `build.target-dir` in a cargo
+    // config above the crate, would otherwise divert the library away from
+    // the one path the play backend looks in, and play would keep reporting
+    // an unbuilt plugin after a successful build. An inherited
+    // `CARGO_BUILD_TARGET` diverts it exactly the same way - it moves the
+    // output under a target triple - so the host build documented above is
+    // restored by clearing it rather than by passing `--target`.
+    command
+        .arg("build")
+        .arg("--target-dir")
+        .arg(plugin.crate_dir.join("target"))
+        .env_remove("CARGO_BUILD_TARGET")
+        .current_dir(&plugin.crate_dir);
+    // Play mode runs the client half of a project, so the plugin must be
+    // compiled without the server role's environment and features.
+    plugin.configure_build(&mut command, false);
+    acacia_engine_identity::toolchain::configure(&mut command, &project_dir.join("engine"))
+        .map_err(NativePluginError::Toolchain)?;
+    Ok(command)
+}
+
+#[cfg(test)]
+#[path = "../tests/native_plugins/runtime_build/toolchain.rs"]
+mod toolchain_tests;

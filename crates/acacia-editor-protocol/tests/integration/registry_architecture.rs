@@ -5,13 +5,14 @@ use acacia_editor_protocol::routes::route_ids;
 const RUST_PRODUCTION_ROOTS: &[&str] = &[
     "crates/acacia-editor/src",
     "crates/acacia-editor-host/src",
-    "crates/acacia-editor-shell/src",
+    "crates/acacia-editor-app/src",
     "crates/acacia-editor-mcp/src",
     "crates/acacia-editor-cli/src",
     "crates/acacia-editor-protocol/src",
 ];
 
 const MANAGED_ASSEMBLY_IDENTITIES: &[&str] = &[
+    "Acacia.Editor.csproj",
     "Acacia.Editor.dll",
     "Acacia.Editor.runtimeconfig.json",
     "Acacia.Editor.EditorPluginBootstrap, Acacia.Editor",
@@ -78,26 +79,15 @@ fn every_registered_api_has_exactly_one_canonical_literal() {
 }
 
 #[test]
-fn generated_managed_route_file_is_the_only_csharp_route_literal_source() {
+fn generated_managed_route_file_matches_bindgen_output() {
     let workspace = workspace_root();
     let generated = workspace.join("dotnet/Acacia/Editor/EditorRoutes.g.cs");
     let source = fs::read_to_string(generated).unwrap();
-    let routes = route_ids().collect::<Vec<_>>();
-
-    assert_eq!(
-        source.matches("internal const string ").count(),
-        routes.len()
+    assert!(
+        source == acacia_bindgen::emit_editor_routes::emit(),
+        "regenerate EditorRoutes.g.cs with cargo run -p acacia-bindgen -- \
+         --editor-routes-out dotnet/Acacia/Editor/EditorRoutes.g.cs"
     );
-    for route in routes {
-        assert!(
-            source.contains(&format!(
-                "internal const string {} = \"{}\";",
-                route.constant, route.api
-            )),
-            "generated managed route file is missing {}",
-            route.constant
-        );
-    }
 }
 
 #[test]

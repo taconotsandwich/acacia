@@ -1,7 +1,7 @@
 use super::schema::{property_schema_value, property_value_for_field};
 use crate::{
     host::{bool_arg, command_response, object, optional_string_arg, string_arg},
-    session::EditorSession,
+    session::{EditorSession, InspectorNodeAction},
     state::{EditorPanelSnapshot, Node},
 };
 use acacia_editor_protocol::{
@@ -39,7 +39,8 @@ impl EditorSession {
             Ok(script) => script,
             Err(response) => return response,
         };
-        command_response(self.attach_script_to_node(&entity, &script), None)
+        let action = InspectorNodeAction::AttachScript(&script);
+        command_response(self.act_on_node(&entity, action), None)
     }
 
     pub(super) fn inspector_detach_script_route(
@@ -54,7 +55,8 @@ impl EditorSession {
             Ok(script) => script,
             Err(response) => return response,
         };
-        command_response(self.detach_script_from_node(&entity, &script), None)
+        let action = InspectorNodeAction::DetachScript(&script);
+        command_response(self.act_on_node(&entity, action), None)
     }
 
     pub(super) fn inspector_set_section_enabled_route(
@@ -66,17 +68,22 @@ impl EditorSession {
             Err(response) => return response,
         };
         let section = match string_arg(request, "section") {
-            Ok(script) => script,
+            Ok(section) if section.starts_with("script:") => section,
+            Ok(component) => match self.inspector_component_name(&component) {
+                Ok(name) => name,
+                Err(response) => return response,
+            },
             Err(response) => return response,
         };
         let enabled = match bool_arg(request, "enabled") {
             Ok(enabled) => enabled,
             Err(response) => return response,
         };
-        command_response(
-            self.set_section_enabled_on_node(&entity, &section, enabled),
-            None,
-        )
+        let action = InspectorNodeAction::SetSectionEnabled {
+            section: &section,
+            enabled,
+        };
+        command_response(self.act_on_node(&entity, action), None)
     }
 }
 
@@ -127,9 +134,7 @@ fn script_state_value(
     let properties = behavior
         .map(|behavior| {
             behavior
-                .fields
-                .iter()
-                .filter(|field| field.visibility.editor_visible)
+                .editor_visible_fields()
                 .map(|field| {
                     let value = property_value_for_field(
                         &field.ty,

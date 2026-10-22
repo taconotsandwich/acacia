@@ -1,0 +1,137 @@
+<html><head><link rel="ui-component" href="tooltip.html"><style>
+.profiler-toolbar { display: flex; flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; padding: 0 8px; gap: 8px; background-color: #111111; }
+.profiler-toolbar .flat-button { height: 22px; padding: 0 6px; flex-shrink: 0; cursor: pointer; }
+.profiler-toolbar .flat-button:active { background-color: #2b2b2b; }
+.profiler-chart { position: relative; height: 54px; flex-shrink: 0; border-radius: 2px; background-color: #000000; }
+#profiler-frames { display: flex; flex-direction: row; height: 100%; padding: 2px; }
+.profiler-frame { position: relative; flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; height: 50px; padding: 0; background-color: transparent; }
+.profiler-frame:hover { background-color: transparent; }
+.profiler-bar { position: absolute; left: 0; bottom: 0; width: 100%; height: 0; background-color: #ffffff; pointer-events: none; }
+.profiler-bar.h1 { height: 1px; }
+.profiler-bar.h2 { height: 2px; }
+.profiler-bar.h3 { height: 3px; }
+.profiler-bar.h4 { height: 4px; }
+.profiler-bar.h5 { height: 5px; }
+.profiler-bar.h6 { height: 6px; }
+.profiler-bar.h7 { height: 7px; }
+.profiler-bar.h8 { height: 8px; }
+.profiler-bar.h9 { height: 9px; }
+.profiler-bar.h10 { height: 10px; }
+.profiler-bar.h11 { height: 11px; }
+.profiler-bar.h12 { height: 12px; }
+.profiler-bar.h13 { height: 13px; }
+.profiler-bar.h14 { height: 14px; }
+.profiler-bar.h15 { height: 15px; }
+.profiler-bar.h16 { height: 16px; }
+.profiler-bar.h17 { height: 17px; }
+.profiler-bar.h18 { height: 18px; }
+.profiler-bar.h19 { height: 19px; }
+.profiler-bar.h20 { height: 20px; }
+.profiler-bar.h21 { height: 21px; }
+.profiler-bar.h22 { height: 22px; }
+.profiler-bar.h23 { height: 23px; }
+.profiler-bar.h24 { height: 24px; }
+.profiler-bar.h25 { height: 25px; }
+.profiler-bar.h26 { height: 26px; }
+.profiler-bar.h27 { height: 27px; }
+.profiler-bar.h28 { height: 28px; }
+.profiler-bar.h29 { height: 29px; }
+.profiler-bar.h30 { height: 30px; }
+.profiler-bar.h31 { height: 31px; }
+.profiler-bar.h32 { height: 32px; }
+.profiler-bar.h33 { height: 33px; }
+.profiler-bar.h34 { height: 34px; }
+.profiler-bar.h35 { height: 35px; }
+.profiler-bar.h36 { height: 36px; }
+.profiler-bar.h37 { height: 37px; }
+.profiler-bar.h38 { height: 38px; }
+.profiler-bar.h39 { height: 39px; }
+.profiler-bar.h40 { height: 40px; }
+.profiler-bar.h41 { height: 41px; }
+.profiler-bar.h42 { height: 42px; }
+.profiler-bar.h43 { height: 43px; }
+.profiler-bar.h44 { height: 44px; }
+.profiler-bar.h45 { height: 45px; }
+.profiler-bar.h46 { height: 46px; }
+.profiler-bar.h47 { height: 47px; }
+.profiler-bar.h48 { height: 48px; }
+.profiler-bar.h49 { height: 49px; }
+.profiler-bar.h50 { height: 50px; }
+.profiler-frame.over-budget .profiler-bar { background-color: #ff6b6b; }
+.profiler-frame.selected .profiler-bar { background-color: #eeeeee; }
+.profiler-empty { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; align-content: center; color: #9a9a9a; pointer-events: none; }
+.profiler-scroll { flex-grow: 1; min-height: 0; overflow-x: auto; overflow-y: hidden; }
+.profiler-columns { display: flex; flex-direction: row; width: 100%; min-width: 636px; height: 100%; padding: 2px; gap: 4px; }
+.profiler-column { display: flex; flex-direction: column; flex-grow: 1; flex-shrink: 1; flex-basis: 120px; min-width: 120px; }
+.profiler-column.profiler-phases { width: 220px; flex-grow: 0; flex-shrink: 0; flex-basis: auto; }
+.profiler-column.profiler-systems { min-width: 160px; flex-grow: 3; flex-basis: 160px; }
+.profiler-column.uncaptured { flex-basis: 132px; }
+.profiler-column list-view { flex-grow: 1; min-height: 0; }
+.profiler-heading { height: 20px; flex-shrink: 0; padding-left: 4px; align-content: center; color: #9a9a9a; font-size: 11px; font-weight: 700; }
+.profiler-caption { height: 20px; flex-shrink: 0; padding-left: 4px; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #9a9a9a; font-size: 10px; }
+.profiler-row { display: flex; flex-direction: row; align-items: center; height: 20px; padding: 0 4px; gap: 6px; font-size: 11px; }
+.profiler-row label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.profiler-name { flex-grow: 1; min-width: 0; }
+.profiler-phase-name { width: 84px; flex-shrink: 0; }
+.profiler-phase-track { position: relative; flex-grow: 1; min-width: 0; height: 20px; }
+.profiler-phase-fill { position: absolute; left: 0; top: 5px; width: 0; height: 10px; background-color: #ffffff; }
+.profiler-scope { width: 76px; flex-shrink: 0; color: #9a9a9a; }
+.profiler-duration { display: flex; flex-direction: row; justify-content: flex-end; width: 56px; flex-shrink: 0; color: #9a9a9a; }
+.profiler-duration label { flex-shrink: 0; }
+</style></head><body>
+<ui-template name="profiler-frame">
+  <button id="profiler-frame" class="profiler-frame" data-item-key="$key" data-action="profiler-frame" data-bind-class="$item.class" focusable="false">
+    <div id="profiler-bar" class="profiler-bar" data-bind-class="$item.height"></div>
+  </button>
+</ui-template>
+<ui-template name="profiler-phase">
+  <div class="profiler-row" data-item-key="$key">
+    <label class="profiler-phase-name" data-bind-text="$item.name"></label>
+    <div id="profiler-phase-track" class="profiler-phase-track"><div id="profiler-phase-fill" class="profiler-phase-fill"></div></div>
+    <div class="profiler-duration"><label data-bind-text="$item.duration"></label></div>
+  </div>
+</ui-template>
+<ui-template name="profiler-system">
+  <div class="profiler-row" data-item-key="$key">
+    <label class="profiler-name" data-bind-text="$item.name"></label>
+    <label class="profiler-scope" data-bind-text="$item.scope"></label>
+    <div class="profiler-duration"><label id="profiler-duration" data-bind-text="$item.duration"></label></div>
+  </div>
+</ui-template>
+<ui-template name="profiler-span">
+  <div id="profiler-span" class="profiler-row" data-item-key="$key">
+    <label class="profiler-name" data-bind-text="$item.name"></label>
+    <div class="profiler-duration"><label data-bind-text="$item.duration"></label></div>
+  </div>
+</ui-template>
+<ui-template name="profiler-gpu">
+  <div class="profiler-row" data-item-key="$key">
+    <label class="profiler-name" data-bind-text="$item.name"></label>
+    <div class="profiler-duration"><label data-bind-text="$item.duration"></label></div>
+  </div>
+</ui-template>
+<!-- Slint's ProfilerPanel: the recording controls, a sparkline of recent
+     frames, and the selected frame's phases, systems, spans and GPU passes. -->
+<ui-component name="profiler-panel">
+  <div id="profiler-panel" class="panel" focusable="true" tab-index="-1">
+    <div class="panel-scope preview-scope"><label>Profiler</label><label id="profiler-status" data-bind-text="profiler-status"></label></div>
+    <div class="profiler-toolbar">
+      <toggle id="profiler-enabled" class="flat-toggle" data-bind-checked="profiler-enabled" focusable="false" accessibility-label="Record profiling samples"><img src="project://assets/ui/icons/video-camera.png"><ui-use component="tooltip" text="Record profiling samples"></ui-use></toggle>
+      <toggle id="profiler-live" class="flat-toggle" data-bind-checked="profiler-live" focusable="false" accessibility-label="Follow live frames"><img src="project://assets/ui/icons/signal.png"><ui-use component="tooltip" text="Follow live frames"></ui-use></toggle>
+      <button id="profiler-export" class="flat-button" data-action="profiler-export" focusable="false" accessibility-label="Export profiler trace"><img src="project://assets/ui/icons/arrow-down-tray.png"><ui-use component="tooltip" text="Export profiler trace"></ui-use></button>
+    </div>
+    <div class="profiler-chart">
+      <div id="profiler-frames" data-items="profiler-frames" data-item-template="profiler-frame"></div>
+      <label class="profiler-empty" data-bind-visible="profiler-empty">No frames captured. Enable Profiling and run or render a frame.</label>
+    </div>
+    <div class="profiler-scroll">
+      <div class="profiler-columns">
+        <div class="profiler-column profiler-phases"><label class="profiler-heading">Phases</label><list-view id="profiler-phases" data-items="profiler-phases" data-item-template="profiler-phase" item-height="20" overscan="3"></list-view></div>
+        <div class="profiler-column profiler-systems"><label class="profiler-heading">Systems</label><list-view id="profiler-systems" data-items="profiler-systems" data-item-template="profiler-system" item-height="20" overscan="3"></list-view></div>
+        <div class="profiler-column"><label class="profiler-heading">Spans</label><list-view id="profiler-spans" data-items="profiler-spans" data-item-template="profiler-span" item-height="20" overscan="3"></list-view><label class="profiler-caption" data-bind-visible="profiler-no-spans">No spans recorded</label></div>
+        <div class="profiler-column" data-bind-class="profiler-gpu-class"><label class="profiler-heading">GPU</label><list-view id="profiler-gpu" data-items="profiler-gpu" data-item-template="profiler-gpu" item-height="20" overscan="3"></list-view><label class="profiler-caption" data-bind-visible="profiler-no-gpu">No GPU timing captured</label></div>
+      </div>
+    </div>
+  </div>
+</ui-component>
+</body></html>

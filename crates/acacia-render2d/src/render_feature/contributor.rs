@@ -1,16 +1,18 @@
 use acacia_ecs::World;
-use acacia_gpu::api::RenderPass;
+use acacia_gpu::api::{RenderPass, TextureFormat};
 use acacia_gpu::{GpuDevice, TextureStore};
+
+use crate::camera_selection::RenderCamera2D;
 
 /// One draw submitted by a package that extends the shared 2D painter stream.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RenderDraw2D {
-    pub sort_key: u64,
+    pub sort_key: u128,
     pub item_index: usize,
 }
 
 impl RenderDraw2D {
-    pub const fn new(sort_key: u64, item_index: usize) -> Self {
+    pub const fn new(sort_key: u128, item_index: usize) -> Self {
         Self {
             sort_key,
             item_index,
@@ -18,9 +20,30 @@ impl RenderDraw2D {
     }
 }
 
+/// The colour target of the pass a contributed draw is submitted into.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RenderPassTarget2D {
+    /// The format the draw's pipeline must write, which differs from the
+    /// frame target's when the camera renders into a target texture.
+    pub color_format: TextureFormat,
+    /// The target's sample count, which the draw's pipeline must match.
+    pub sample_count: u32,
+    /// The pass also writes the sprite normal target 2D lighting reads.
+    pub lit: bool,
+}
+
 pub type CollectRenderDraws2D = fn(&World, &mut Vec<RenderDraw2D>);
-pub type SubmitRenderDraw2D =
-    for<'pass> fn(&World, &mut RenderPass<'pass>, &GpuDevice, &TextureStore, usize, bool);
+pub type SubmitRenderDraw2D = for<'pass> fn(
+    &World,
+    &mut RenderPass<'pass>,
+    &GpuDevice,
+    &TextureStore,
+    usize,
+    RenderPassTarget2D,
+);
+/// Re-prepares a contributor's draws for one camera's render job, when a frame
+/// renders more than one `Camera2D`.
+pub type PrepareRenderDraws2D = fn(&mut World, &RenderCamera2D);
 
 /// Static callbacks through which an optional engine package contributes
 /// painter-ordered draws to the single `acacia::render2d` pass.
@@ -29,6 +52,7 @@ pub struct RenderDrawContributor2D {
     id: &'static str,
     collect: CollectRenderDraws2D,
     submit: SubmitRenderDraw2D,
+    prepare: Option<PrepareRenderDraws2D>,
 }
 
 impl RenderDrawContributor2D {
@@ -41,11 +65,25 @@ impl RenderDrawContributor2D {
             id,
             collect,
             submit,
+            prepare: None,
+        }
+    }
+
+    /// Prepare this contributor's draws again for each camera job, so a camera
+    /// other than the active one draws what it sees.
+    pub const fn with_prepare(self, prepare: PrepareRenderDraws2D) -> Self {
+        Self {
+            prepare: Some(prepare),
+            ..self
         }
     }
 
     pub const fn id(&self) -> &'static str {
         self.id
+    }
+
+    pub(crate) fn prepare(&self) -> Option<PrepareRenderDraws2D> {
+        self.prepare
     }
 
     pub(crate) fn collect(&self, world: &World, output: &mut Vec<RenderDraw2D>) {
@@ -59,9 +97,9 @@ impl RenderDrawContributor2D {
         gpu: &GpuDevice,
         textures: &TextureStore,
         item_index: usize,
-        lit: bool,
+        target: RenderPassTarget2D,
     ) {
-        (self.submit)(world, pass, gpu, textures, item_index, lit);
+        (self.submit)(world, pass, gpu, textures, item_index, target);
     }
 }
 

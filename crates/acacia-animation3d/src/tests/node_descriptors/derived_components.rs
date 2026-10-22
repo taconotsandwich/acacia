@@ -145,7 +145,7 @@ fn assert_morph_weights_error(weights: Value, expected_message: &str) {
 #[test]
 fn animator3d_round_trips_the_complete_on_disk_table() {
     let mut world = World::new();
-    world.register_enableable_component::<Animator3D>("Animator3D");
+    world.register_component::<Animator3D>("Animator3D");
     let registry = migrated_registry();
     let descriptor = registry.get_by_name("Animator3D").unwrap();
     let graph = AssetId::new();
@@ -283,7 +283,7 @@ fn morph_weights_round_trip_empty_and_populated_arrays() {
 #[test]
 fn migrated_components_decode_and_reencode_the_spec_defaults() {
     let mut world = World::new();
-    world.register_enableable_component::<Animator3D>("Animator3D");
+    world.register_component::<Animator3D>("Animator3D");
     world.register_component::<PoseOutput>("PoseOutput");
     world.register_component::<SkinningData>("SkinningData");
     world.register_component::<MorphWeights>("MorphWeights");
@@ -358,7 +358,7 @@ fn migrated_components_decode_and_reencode_the_spec_defaults() {
 #[test]
 fn animator3d_keeps_numeric_and_range_input_edges() {
     let mut world = World::new();
-    world.register_enableable_component::<Animator3D>("Animator3D");
+    world.register_component::<Animator3D>("Animator3D");
     let registry = migrated_registry();
     let descriptor = registry.get_by_name("Animator3D").unwrap();
 

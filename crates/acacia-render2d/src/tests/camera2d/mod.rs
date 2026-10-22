@@ -25,67 +25,6 @@ fn default_constants_match_spec() {
 }
 
 #[test]
-fn camera2d_sources_into_collects_enabled_camera_sources() {
-    let mut world = acacia_ecs::World::new();
-    world.register_enableable_component::<Camera2D>("Camera2D");
-    let disabled = world.spawn();
-    let enabled = world.spawn();
-    world.add_component(
-        disabled,
-        Camera2D {
-            ..Default::default()
-        },
-    );
-    world.add_component(
-        enabled,
-        Camera2D {
-            priority: 12,
-            culling_mask: 7,
-            target_texture: 99,
-            viewport: [0.25, 0.0, 0.5, 1.0],
-            clear_mode: CameraClearMode::DepthOnly as u8,
-            ..Default::default()
-        },
-    );
-
-    world.set_component_enabled::<Camera2D>(disabled, false);
-    let mut sources = Vec::new();
-    camera2d_sources_into(&world, &mut sources);
-
-    assert_eq!(sources.len(), 1);
-    assert_eq!(sources[0].entity, enabled);
-    assert_eq!(sources[0].kind, CameraSourceKind::Camera2D);
-    assert_eq!(sources[0].priority, 12);
-    assert_eq!(sources[0].clear_mode, CameraClearMode::DepthOnly);
-    assert_eq!(sources[0].culling_mask, 7);
-    assert_eq!(sources[0].target_texture, Some(99));
-}
-
-#[test]
-fn collect_camera_sources_uses_registered_camera2d_provider() {
-    let mut world = acacia_ecs::World::new();
-    world.register_enableable_component::<Camera2D>("Camera2D");
-    world.insert_resource(acacia_render::CameraSourceProviders::new());
-    world
-        .resource_mut::<acacia_render::CameraSourceProviders>()
-        .register(camera2d_sources_into);
-    let entity = world.spawn();
-    world.add_component(
-        entity,
-        Camera2D {
-            priority: 4,
-            ..Default::default()
-        },
-    );
-    let sources = acacia_render::collect_camera_sources(&world);
-
-    assert_eq!(sources.len(), 1);
-    assert_eq!(sources[0].entity, entity);
-    assert_eq!(sources[0].kind, CameraSourceKind::Camera2D);
-    assert_eq!(sources[0].priority, 4);
-}
-
-#[test]
 fn viewport_rect_matches_spec_formula() {
     // zoom=2, ppu=100, screen=(800,600), camera at (10,20).
     // half_w = 800 / (2*100*2) = 2.0

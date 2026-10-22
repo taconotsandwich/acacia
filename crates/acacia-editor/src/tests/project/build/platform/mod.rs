@@ -1,70 +1,95 @@
+use std::path::Path;
+
+use acacia_paths::install::{Bundle, INSTALL_IDENTITY_FILE};
+
 use super::*;
 
+fn write_file(path: &Path) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, b"").unwrap();
+}
+
+fn installed(bundle: Bundle) -> Bundle {
+    write_file(&bundle.resources_dir().join(INSTALL_IDENTITY_FILE));
+    bundle
+}
+
+fn not_on_path() -> Option<PathBuf> {
+    panic!("a bundled editor must not look on PATH")
+}
+
 #[test]
-fn resolve_sibling_on_macos_bundle_picks_the_cli() {
+fn a_helper_editor_runs_its_outer_bundle_cli() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("Acacia.app/Contents/MacOS");
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("acacia"), b"launcher").unwrap();
-    std::fs::write(dir.join("acacia-cli"), b"cli").unwrap();
+    let bundle = installed(Bundle::macos(temp.path().join("acacia.app/Contents")));
+    write_file(&bundle.tool(Tool::Cli));
+    let layout = InstallLayout::of_executable(&bundle.tool(Tool::Editor));
 
     assert_eq!(
-        resolve_sibling_cli_for_platform(&dir, CliPlatform::MacOs),
-        Some(dir.join("acacia-cli"))
+        resolve_acacia_binary_in(layout.as_ref(), not_on_path).unwrap(),
+        bundle.tool(Tool::Cli)
     );
 }
 
 #[test]
-fn resolve_sibling_on_macos_dev_build_picks_acacia() {
+fn a_prefix_editor_runs_the_cli_in_bin() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("target/debug");
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("acacia"), b"cli").unwrap();
-    std::fs::write(dir.join("acacia-cli"), b"bundle cli").unwrap();
+    let bundle = installed(Bundle::prefix(temp.path().join("acacia-ubuntu")));
+    write_file(&bundle.tool(Tool::Cli));
+    let layout = InstallLayout::of_executable(&bundle.tool(Tool::Editor));
 
     assert_eq!(
-        resolve_sibling_cli_for_platform(&dir, CliPlatform::MacOs),
-        Some(dir.join("acacia"))
+        resolve_acacia_binary_in(layout.as_ref(), not_on_path).unwrap(),
+        temp.path()
+            .join("acacia-ubuntu/bin")
+            .join(Tool::Cli.file_name())
     );
 }
 
 #[test]
-fn resolve_sibling_on_macos_requires_an_app_ancestor() {
+fn a_bundle_without_its_cli_never_falls_back_to_path() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("Acacia/Contents/MacOS");
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("acacia"), b"cli").unwrap();
-    std::fs::write(dir.join("acacia-cli"), b"bundle cli").unwrap();
+    let bundle = installed(Bundle::macos(temp.path().join("acacia.app/Contents")));
+    let layout = InstallLayout::Bundle(bundle.clone());
 
-    assert_eq!(
-        resolve_sibling_cli_for_platform(&dir, CliPlatform::MacOs),
-        Some(dir.join("acacia"))
+    let error = resolve_acacia_binary_in(Some(&layout), not_on_path).unwrap_err();
+
+    assert!(matches!(error, PlatformBuildError::CliNotFound(_)));
+    assert!(
+        error
+            .to_string()
+            .contains(&bundle.tool(Tool::Cli).display().to_string()),
+        "{error}"
     );
 }
 
 #[test]
-fn resolve_sibling_on_linux_bin_picks_acacia() {
+fn cargo_output_prefers_the_cli_beside_the_editor() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("bin");
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("acacia"), b"cli").unwrap();
+    let layout = InstallLayout::Flat(temp.path().join("target/debug"));
+    write_file(&layout.tool(Tool::Cli));
 
     assert_eq!(
-        resolve_sibling_cli_for_platform(&dir, CliPlatform::Other),
-        Some(dir.join("acacia"))
+        resolve_acacia_binary_in(Some(&layout), not_on_path).unwrap(),
+        layout.tool(Tool::Cli)
     );
 }
 
 #[test]
-fn resolve_sibling_declines_when_cli_is_absent() {
+fn cargo_output_without_a_cli_looks_on_path() {
     let temp = tempfile::tempdir().unwrap();
+    let layout = InstallLayout::Flat(temp.path().join("target/debug"));
+    let on_path = temp.path().join("bin/acacia");
 
     assert_eq!(
-        resolve_sibling_cli_for_platform(temp.path(), CliPlatform::MacOs),
-        None
+        resolve_acacia_binary_in(Some(&layout), || Some(on_path.clone())).unwrap(),
+        on_path
     );
-    assert_eq!(
-        resolve_sibling_cli_for_platform(temp.path(), CliPlatform::Other),
-        None
+    let error = resolve_acacia_binary_in(Some(&layout), || None).unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains(&layout.tool(Tool::Cli).display().to_string()),
+        "{error}"
     );
 }

@@ -4,6 +4,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use acacia_paths::install::InstallLayout;
 use serde::Deserialize;
 
 use super::ProjectError;
@@ -98,10 +99,9 @@ fn load_catalog() -> Result<TemplateCatalog, ProjectError> {
         return load_catalog_from_root(PathBuf::from(root));
     }
 
-    for root in sample_root_candidates() {
-        if root.is_dir() {
-            return load_catalog_from_root(root);
-        }
+    let root = sample_root();
+    if root.is_dir() {
+        return load_catalog_from_root(root);
     }
 
     Err(ProjectError::Other(format!(
@@ -260,32 +260,21 @@ fn validate_sample_directories(
     Ok(())
 }
 
-fn sample_root_candidates() -> Vec<PathBuf> {
-    let mut candidates = Vec::new();
-    if let Ok(exe) = env::current_exe() {
-        if let Some(exe_dir) = exe.parent() {
-            push_candidate(&mut candidates, exe_dir.join("resources/samples"));
-            push_candidate(&mut candidates, exe_dir.join("../resources/samples"));
-            push_candidate(&mut candidates, exe_dir.join("../Resources/samples"));
-            push_candidate(&mut candidates, exe_dir.join("../../Resources/samples"));
-            push_candidate(&mut candidates, exe_dir.join("../samples"));
-        }
+/// An install reads the samples it ships; cargo output reads the workspace's.
+fn sample_root() -> PathBuf {
+    if let Some(bundle) = InstallLayout::current()
+        .as_ref()
+        .and_then(InstallLayout::bundle)
+    {
+        return bundle.resources_dir().join("samples");
     }
-
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let workspace_root = manifest_dir
         .parent()
         .and_then(Path::parent)
         .map(Path::to_path_buf)
         .unwrap_or(manifest_dir);
-    push_candidate(&mut candidates, workspace_root.join("samples"));
-    candidates
-}
-
-fn push_candidate(candidates: &mut Vec<PathBuf>, path: PathBuf) {
-    if !candidates.iter().any(|candidate| candidate == &path) {
-        candidates.push(path);
-    }
+    workspace_root.join("samples")
 }
 
 #[cfg(test)]

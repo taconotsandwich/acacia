@@ -7,6 +7,7 @@ pub(super) fn exists(
 
     match kind {
         35 => gated_component_exists!(
+            35,
             feature = "acacia-physics2d",
             acacia_physics2d::Rigidbody2D,
             world
@@ -14,6 +15,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         42 => gated_component_exists!(
+            42,
             feature = "acacia-physics2d",
             acacia_physics2d::CharacterController2D,
             world
@@ -21,6 +23,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         43 => gated_component_exists!(
+            43,
             feature = "acacia-physics2d",
             acacia_physics2d::Collider2D,
             matches!(
@@ -31,6 +34,7 @@ pub(super) fn exists(
             )
         ),
         44 => gated_component_exists!(
+            44,
             feature = "acacia-physics2d",
             acacia_physics2d::Collider2D,
             matches!(
@@ -41,6 +45,7 @@ pub(super) fn exists(
             )
         ),
         45 => gated_component_exists!(
+            45,
             feature = "acacia-physics2d",
             acacia_physics2d::Collider2D,
             matches!(
@@ -51,6 +56,7 @@ pub(super) fn exists(
             )
         ),
         46 => gated_component_exists!(
+            46,
             feature = "acacia-physics2d",
             acacia_physics2d::Collider2D,
             matches!(
@@ -61,6 +67,7 @@ pub(super) fn exists(
             )
         ),
         47 => gated_component_exists!(
+            47,
             feature = "acacia-physics2d",
             acacia_physics2d::Collider2D,
             matches!(
@@ -71,6 +78,7 @@ pub(super) fn exists(
             )
         ),
         48 => gated_component_exists!(
+            48,
             feature = "acacia-physics2d",
             acacia_physics2d::Joint2D,
             matches!(
@@ -84,6 +92,7 @@ pub(super) fn exists(
             )
         ),
         49 => gated_component_exists!(
+            49,
             feature = "acacia-physics2d",
             acacia_physics2d::Joint2D,
             matches!(
@@ -97,6 +106,7 @@ pub(super) fn exists(
             )
         ),
         50 => gated_component_exists!(
+            50,
             feature = "acacia-physics2d",
             acacia_physics2d::Joint2D,
             matches!(
@@ -110,6 +120,7 @@ pub(super) fn exists(
             )
         ),
         51 => gated_component_exists!(
+            51,
             feature = "acacia-physics2d",
             acacia_physics2d::Joint2D,
             matches!(
@@ -123,6 +134,7 @@ pub(super) fn exists(
             )
         ),
         52 => gated_component_exists!(
+            52,
             feature = "acacia-physics2d",
             acacia_physics2d::Joint2D,
             matches!(

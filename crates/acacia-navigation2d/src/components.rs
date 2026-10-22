@@ -10,6 +10,7 @@ use crate::path::NavPath2D;
 /// Marks 2D node geometry as input for navmesh baking. The runtime maps XY
 /// coordinates into the navigation query plane as XZ.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
+#[component(enableable)]
 pub struct NavMeshSurface2D {
     /// Which agent types this surface contributes to. Empty means all.
     pub agent_type_ids: SmallVec<[u32; 2]>,
@@ -32,6 +33,7 @@ impl Default for NavMeshSurface2D {
 /// 2D path-following agent. Public APIs use XY coordinates; internally the
 /// query maps them to the navigation XZ plane.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
+#[component(enableable)]
 pub struct NavMeshAgent2D {
     pub agent_type_id: u32,
     pub speed: f32,
@@ -172,6 +174,7 @@ impl Default for ObstacleShape2D {
 
 /// Dynamic 2D obstacle that maps XY into the navigation XZ plane.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
+#[component(enableable)]
 pub struct NavMeshObstacle2D {
     pub shape: ObstacleShape2D,
     pub carve: bool,
@@ -187,9 +190,3 @@ impl Default for NavMeshObstacle2D {
         }
     }
 }
-
-impl acacia_ecs::EnableableComponent for NavMeshAgent2D {}
-
-impl acacia_ecs::EnableableComponent for NavMeshObstacle2D {}
-
-impl acacia_ecs::EnableableComponent for NavMeshSurface2D {}

@@ -3,8 +3,7 @@ use acacia_ecs::{Active, GlobalTransform3D};
 use acacia_render::ScreenSize;
 use acacia_render3d::Camera3D;
 
-#[cfg(feature = "editor-package-acacia-ui")]
-use super::drawing::draw_screen_rect;
+use super::drawing::OverlayMarks;
 use super::ViewportRenderer;
 
 const EDITOR_GUIDE_CAMERA: [u8; 4] = [86, 166, 255, 190];
@@ -17,14 +16,14 @@ const EDITOR_GUIDE_CANVAS_SELECTED: [u8; 4] = [110, 255, 218, 255];
 const EDITOR_GUIDE_SCREEN_CANVAS: [u8; 4] = [54, 230, 190, 130];
 
 impl ViewportRenderer {
-    pub(super) fn draw_authoring_guides(&self, frame: &mut [u8]) {
-        self.draw_camera_guides(frame);
-        self.draw_light_guides(frame);
+    pub(super) fn draw_authoring_guides(&self, marks: &mut OverlayMarks) {
+        self.draw_camera_guides(marks);
+        self.draw_light_guides(marks);
         #[cfg(feature = "editor-package-acacia-ui")]
-        self.draw_canvas_guides(frame);
+        self.draw_canvas_guides(marks);
     }
 
-    fn draw_camera_guides(&self, frame: &mut [u8]) {
+    fn draw_camera_guides(&self, marks: &mut OverlayMarks) {
         let selected = self.selected_entity();
         #[cfg(feature = "editor-package-acacia-rendering2d")]
         if let Some(rect) = self.editor_2d_view_rect() {
@@ -52,14 +51,12 @@ impl ViewportRenderer {
                     } else {
                         EDITOR_GUIDE_CAMERA
                     };
-                    self.draw_world_rect_2d(frame, rect, camera_rect, color);
+                    self.draw_world_rect_2d(marks, rect, camera_rect, color);
                 });
             return;
         }
 
-        let Some(view_proj) = self.editor_view_projection_3d() else {
-            return;
-        };
+        let view_proj = self.editor_view_projection_3d();
         self.app
             .world
             .for_each_instance::<Camera3D>(Active, |entity, camera| {
@@ -75,12 +72,12 @@ impl ViewportRenderer {
                 } else {
                     EDITOR_GUIDE_CAMERA
                 };
-                self.draw_camera3d_frustum(frame, camera, &transform, view_proj, color);
+                self.draw_camera3d_frustum(marks, camera, &transform, view_proj, color);
             });
     }
 
     #[cfg(feature = "editor-package-acacia-ui")]
-    fn draw_canvas_guides(&self, frame: &mut [u8]) {
+    fn draw_canvas_guides(&self, marks: &mut OverlayMarks) {
         let selected = self.selected_entity();
         self.app
             .world
@@ -99,7 +96,7 @@ impl ViewportRenderer {
                                 self.canvas_world_placement_transform_2d(canvas)
                             {
                                 self.draw_canvas2d_rect(
-                                    frame,
+                                    marks,
                                     rect,
                                     &transform,
                                     canvas.world_size,
@@ -108,15 +105,12 @@ impl ViewportRenderer {
                             }
                             return;
                         }
-                        if let (Some(view_proj), Some(transform)) = (
-                            self.editor_view_projection_3d(),
-                            self.canvas_world_placement_transform_3d(canvas),
-                        ) {
+                        if let Some(transform) = self.canvas_world_placement_transform_3d(canvas) {
                             self.draw_canvas3d_rect(
-                                frame,
+                                marks,
                                 &transform,
                                 canvas.world_size,
-                                view_proj,
+                                self.editor_view_projection_3d(),
                                 color,
                             );
                         }
@@ -129,7 +123,7 @@ impl ViewportRenderer {
                             EDITOR_GUIDE_SCREEN_CANVAS
                         };
                         if let Some([x, y, w, h]) = self.screen_canvas_authoring_rect(canvas) {
-                            draw_screen_rect(frame, self.width, self.height, [x, y, w, h], color);
+                            marks.screen_rect([x, y, w, h], color);
                         }
                     }
                 }

@@ -1,6 +1,6 @@
 use acacia_core::ComponentTypeId;
 
-use alloc::vec::Vec;
+use smallvec::SmallVec;
 
 use super::access::Access;
 use super::policy::ActivityPolicyKind;
@@ -8,6 +8,9 @@ use crate::archetype::{ActivityBits, ArchetypeTable};
 use crate::borrow::{Borrow, BorrowMut};
 use crate::change_detection::{ChangeCursor, ComponentChangeTrackers};
 use crate::component::Component;
+
+/// The components a query requires, inline for the usual short query.
+pub type RequiredComponents = SmallVec<[ComponentTypeId; 8]>;
 
 /// Trait for types that can be fetched from archetype tables during a query.
 pub trait WorldQuery {
@@ -25,7 +28,7 @@ pub trait WorldQuery {
 
     /// Record the components a row must have enabled for
     /// [`Active`](super::Active) to visit it.
-    fn required_components(out: &mut Vec<ComponentTypeId>);
+    fn required_components(out: &mut RequiredComponents);
 
     /// Acquire column access for a specific archetype table.
     fn init_guard(
@@ -75,7 +78,7 @@ impl<T: Component> WorldQuery for &T {
         table.has_component(ComponentTypeId::of::<T>())
     }
 
-    fn required_components(out: &mut Vec<ComponentTypeId>) {
+    fn required_components(out: &mut RequiredComponents) {
         out.push(ComponentTypeId::of::<T>());
     }
 
@@ -162,7 +165,7 @@ impl<T: Component> WorldQuery for &mut T {
         table.has_component(ComponentTypeId::of::<T>())
     }
 
-    fn required_components(out: &mut Vec<ComponentTypeId>) {
+    fn required_components(out: &mut RequiredComponents) {
         out.push(ComponentTypeId::of::<T>());
     }
 
@@ -268,7 +271,7 @@ impl<T: Component> WorldQuery for Option<&T> {
         true
     }
 
-    fn required_components(_out: &mut Vec<ComponentTypeId>) {}
+    fn required_components(_out: &mut RequiredComponents) {}
 
     fn init_guard(
         table: &ArchetypeTable,
@@ -339,7 +342,7 @@ impl<T: Component> WorldQuery for Option<&mut T> {
         true
     }
 
-    fn required_components(_out: &mut Vec<ComponentTypeId>) {}
+    fn required_components(_out: &mut RequiredComponents) {}
 
     fn init_guard(
         table: &ArchetypeTable,
@@ -402,7 +405,7 @@ impl WorldQuery for acacia_core::Entity {
         true
     }
 
-    fn required_components(_out: &mut Vec<ComponentTypeId>) {}
+    fn required_components(_out: &mut RequiredComponents) {}
 
     fn init_guard(
         table: &ArchetypeTable,
@@ -470,7 +473,7 @@ macro_rules! impl_world_query_tuple {
                 true
             }
 
-            fn required_components(_out: &mut Vec<ComponentTypeId>) {}
+            fn required_components(_out: &mut RequiredComponents) {}
 
             fn init_guard(
                 _table: &ArchetypeTable,
@@ -510,7 +513,7 @@ macro_rules! impl_world_query_tuple {
                 $($name::matches_archetype(table))&&+
             }
 
-            fn required_components(out: &mut Vec<ComponentTypeId>) {
+            fn required_components(out: &mut RequiredComponents) {
                 $($name::required_components(out);)+
             }
 

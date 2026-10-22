@@ -1,0 +1,31 @@
+use acacia_editor_rs::{overlay, EditorOverlay, EditorGui, EditorContext, json, ui::UiActionKind};
+#[derive(Default)]
+struct Stats;
+#[overlay(id = "fixture.stats", title = "Stats", default_display = true)]
+impl EditorOverlay for Stats {
+    fn visible(&self) -> bool {
+        EditorContext::current().and_then(|context| context.invoke("Acacia.Editor.World.Selection.Nodes", json!({})))
+            .ok().and_then(|value| value.as_array().map(|nodes| !nodes.is_empty())).unwrap_or(false)
+    }
+    fn create_panel_content(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+        gui.load("assets/editor/Stats.html")?;
+        gui.on_action("stats-apply", |_, gui, action| {
+            if action.event.kind == UiActionKind::Click {
+                let presentation = gui.presentation()?;
+                if let Some(status) = presentation.find_element("stats-status")? {
+                    presentation.set_text(status, "applied")?;
+                }
+            }
+            Ok(())
+        })
+    }
+}
+
+#[derive(Default)]
+struct Broken;
+#[overlay(id = "fixture.broken", title = "Broken", default_display = true)]
+impl EditorOverlay for Broken {
+    fn create_panel_content(&mut self, _: &EditorGui<Self>) -> Result<(), String> {
+        Err("fixture overlay GUI failed".into())
+    }
+}

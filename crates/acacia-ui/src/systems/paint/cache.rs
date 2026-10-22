@@ -1,6 +1,7 @@
 use super::*;
 
-use crate::systems::coordinates::NodeCoordinates;
+use crate::systems::controls::field_scroll;
+use crate::systems::coordinates::{field_text_rect, NodeCoordinates};
 
 /// What the node at `idx` presents as its own content.
 ///
@@ -122,6 +123,7 @@ fn emit_cached_node_geometry(
     opacity: f32,
     text_color: Option<Color>,
     selected: Option<&SelectedRun>,
+    scroll: f32,
 ) -> NodeGeometry {
     let node = view.node(idx);
     let replaced = replaced_image(view, idx);
@@ -178,11 +180,12 @@ fn emit_cached_node_geometry(
             replaced,
             selected,
         );
+        super::path::append_path(&mut geometry, view, idx, absolute_layout, opacity);
         if let (true, Some(shaped), Some(node)) =
             (own_text, shaped, view.nodes[idx as usize].taffy_node)
         {
-            let content =
-                crate::systems::coordinates::content_rect(layout_tree, node, *absolute_layout);
+            let content = field_text_rect(view, layout_tree, idx, node, *absolute_layout);
+            let content = field_scroll::scrolled(&content, scroll);
             super::geometry::append_shaped_text(
                 &mut geometry,
                 view.style(idx),
@@ -216,9 +219,11 @@ pub(super) fn paint_node_cached(
     compositor_opacity: &HashMap<u32, f32>,
     focused_node: Option<u32>,
     focused_field: Option<&TextFieldState>,
+    caret_shown: bool,
     generated: &GeneratedBoxes,
     idx: u32,
     space: ChildSpace,
+    mounts: &mut super::mount::Mounts,
     builder: &mut DrawListBuilder,
 ) {
     let node = view.node(idx);
@@ -303,9 +308,11 @@ pub(super) fn paint_node_cached(
         });
     let text_input_paint = crate::systems::controls::TextInputPaintState {
         shaped: control_shaped,
+        display_shaped: shaped_text.get(&idx).or(control_shaped),
         text: control_text,
         focused: focused_node == Some(idx),
         caret: control_caret,
+        caret_shown,
         selection: control_selection,
         composition_range,
     };
@@ -339,6 +346,13 @@ pub(super) fn paint_node_cached(
             NodeGeometry::default()
         } else {
             let emitted_at = promoted.map_or(style.opacity, |_| 1.0);
+            let text_layout = view.nodes[idx as usize]
+                .taffy_node
+                .map_or(absolute_layout, |node| {
+                    field_text_rect(view, layout_tree, idx, node, absolute_layout)
+                });
+            // A focused field scrolls its text, caret and selection together.
+            let scroll = field_scroll::paint_scroll(view, idx, &text_layout, &text_input_paint);
             let mut geometry = emit_cached_node_geometry(
                 view,
                 layout_tree,
@@ -349,18 +363,14 @@ pub(super) fn paint_node_cached(
                 emitted_at,
                 placeholder_color,
                 selected_run.as_ref(),
+                scroll,
             );
-            let text_layout = view.nodes[idx as usize]
-                .taffy_node
-                .map_or(absolute_layout, |node| {
-                    crate::systems::coordinates::content_rect(layout_tree, node, absolute_layout)
-                });
             crate::systems::controls::append_control_parts(
                 &mut geometry,
                 view,
                 idx,
                 &absolute_layout,
-                &text_layout,
+                &field_scroll::scrolled(&text_layout, scroll),
                 text_input_paint,
                 emitted_at,
             );
@@ -434,6 +444,10 @@ pub(super) fn paint_node_cached(
     // subtree comes to the union of the boxes it drew.
     builder.grow_layers(coordinates.canvas_border_box());
 
+    if let Some(bounds) = painted.and_then(|geometry| super::path::bounds(&geometry.path_vertices))
+    {
+        builder.grow_layers(coordinates.transform.map_rect(bounds));
+    }
     let shape = clip_path_shape(style, border_box);
     let shape_pushed = shape.is_some();
     if let Some(shape) = shape {
@@ -496,12 +510,21 @@ pub(super) fn paint_node_cached(
             compositor_opacity,
             focused_node,
             focused_field,
+            caret_shown,
             generated,
             child_idx,
             ChildSpace::from(coordinates),
+            mounts,
             builder,
         );
     });
+
+    // A canvas mounted at this element is drawn over what the element holds
+    // and under its `::after` box, in its content box.
+    if !hidden {
+        let taffy_node = view.nodes[idx as usize].taffy_node;
+        super::mount::paint_at(mounts, idx, layout_tree, taffy_node, coordinates, builder);
+    }
 
     builder.set_transform(node_transform);
     paint_generated_box(
@@ -517,7 +540,7 @@ pub(super) fn paint_node_cached(
     // say about is the whole of it. They sit inside the border box, which is
     // the rectangle the box clips to, so they are drawn inside its own clip.
     let layout = coordinates.border_box;
-    crate::systems::scroll::bar::for_each_rect(
+    crate::systems::scroll::bar::paint(
         crate::systems::scroll::ScrollView {
             dom: view,
             layout_tree,
@@ -525,7 +548,10 @@ pub(super) fn paint_node_cached(
         },
         idx,
         [layout.x, layout.y, layout.width, layout.height],
-        |rect| builder.push_rect(rect),
+        |part| match part {
+            crate::systems::scroll::bar::BarPaint::Rect(rect) => builder.push_rect(rect),
+            crate::systems::scroll::bar::BarPaint::Path(vertex) => builder.push_path_vertex(vertex),
+        },
     );
 
     if clip_pushed {
@@ -537,77 +563,4 @@ pub(super) fn paint_node_cached(
     for _ in 0..opened {
         builder.pop_layer();
     }
-}
-
-/// Draw one derived box of `owner`, when the document derives one there.
-///
-/// Nothing about a derived box is cached: the geometry cache is keyed by node
-/// index and a derived box has none, so it is emitted every time its owner is
-/// drawn. It draws only itself -- a derived box holds no children.
-fn paint_generated_box(
-    generated: &GeneratedBoxes,
-    layout_tree: &LayoutTree,
-    owner: u32,
-    slot: PseudoElement,
-    coordinates: NodeCoordinates,
-    builder: &mut DrawListBuilder,
-) {
-    let Some(generated_box) = generated.get(owner, slot) else {
-        return;
-    };
-    let style = &generated_box.computed_style;
-    if style.display == Display::None || style.visibility == Visibility::Hidden {
-        return;
-    }
-    let layout = layout_tree.layout(generated_box.taffy_node);
-    let [origin_x, origin_y] = coordinates.child_origin;
-    let absolute = acacia_ui_layout::LayoutResult {
-        x: origin_x + layout.x,
-        y: origin_y + layout.y,
-        width: layout.width,
-        height: layout.height,
-    };
-    // A derived box is drawn in its owner's space, so it reaches the canvas
-    // through its owner's transform, and a layer above it grows to hold it
-    // exactly as it does for an authored box.
-    builder.grow_layers(coordinates.transform.map_rect([
-        absolute.x,
-        absolute.y,
-        absolute.width,
-        absolute.height,
-    ]));
-    let geometry = emit_node_geometry_with_opacity(
-        style,
-        &absolute,
-        None,
-        style.opacity,
-        TextPositioning::Flow,
-        None,
-        ReplacedImage::None,
-        None,
-    );
-    // A derived box draws its own outline outside itself, in the clip it is
-    // drawn in, exactly as its owner does.
-    replay_outline_with_opacity(&geometry, builder, 1.0);
-    replay_geometry_with_opacity(&geometry, builder, 1.0);
-
-    // The box's own text, in the box's content box: a derived box holds text
-    // rather than a text child, so there is no child taffy could have put
-    // inside the padding.
-    let Some(shaped) = generated_box.shaped.as_ref() else {
-        return;
-    };
-    let (inset_x, inset_y) = layout_tree.content_origin(generated_box.taffy_node);
-    let (content_width, content_height) = layout_tree.content_box(generated_box.taffy_node);
-    let content = acacia_ui_layout::LayoutResult {
-        x: absolute.x + inset_x,
-        y: absolute.y + inset_y,
-        width: content_width,
-        height: content_height,
-    };
-    replay_geometry_with_opacity(
-        &emit_own_text_geometry(style, &content, shaped, style.opacity),
-        builder,
-        1.0,
-    );
 }

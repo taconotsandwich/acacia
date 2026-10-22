@@ -7,8 +7,8 @@
 # Offsets, sizes, and alignments are read back from the compiler, so this
 # file changes whenever the bytes on the wire change.
 
-schema_version 2
-types 158
+schema_version 4
+types 159
 
 primitive u8 size=1 align=1 lifetime=inline
 
@@ -634,7 +634,7 @@ enum UiActionKind size=4 align=4 repr=u32 lifetime=inline
   variant PopupOpened = 34
   variant PopupClosed = 35
 
-record UiActionEvent size=168 align=8 lifetime=arena
+record UiActionEvent size=232 align=8 lifetime=arena
   field frame: u64 offset=0 size=8 align=8 lifetime=inline
   field sequence: u64 offset=8 size=8 align=8 lifetime=inline
   field window: u64 offset=16 size=8 align=8 lifetime=inline
@@ -642,6 +642,9 @@ record UiActionEvent size=168 align=8 lifetime=arena
   field kind: UiActionKind offset=40 size=4 align=4 lifetime=inline
   field modifiers: UiActionModifiers offset=44 size=4 align=4 lifetime=inline
   field payload: UiActionPayload offset=48 size=120 align=8 lifetime=arena
+  field authored_id: UiStringRef offset=168 size=8 align=4 lifetime=arena
+  field collection_view: UiOptionElementId offset=176 size=24 align=8 lifetime=inline
+  field collection_key: UiOptionCollectionKey offset=200 size=32 align=8 lifetime=arena
 
 record UiActionCursorOverrun size=16 align=8 lifetime=inline
   field oldest_available: UiActionCursor offset=0 size=8 align=8 lifetime=inline
@@ -762,6 +765,12 @@ record UiCommandTargetScroll size=32 align=8 lifetime=inline
   field block: UiScrollAlignment offset=24 size=4 align=4 lifetime=inline
   field inline: UiScrollAlignment offset=28 size=4 align=4 lifetime=inline
 
+record UiCommandScrollOffset size=32 align=8 lifetime=inline
+  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
+  field x: f32 offset=24 size=4 align=4 constraint=finite lifetime=inline
+  field y: f32 offset=28 size=4 align=4 constraint=finite lifetime=inline
+
 record UiCommandPopupAnchor size=48 align=8 lifetime=inline
   field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
   field popup: UiElementId offset=8 size=16 align=8 lifetime=inline
@@ -861,6 +870,8 @@ enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
   variant TryGetTreeExpanded = 39
   variant TrySetTreeExpanded = 40
   variant TryFocusCollectionItem = 41
+  variant TrySetScrollOffset = 42
+  variant TryGetFocusWithin = 43
 
 union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandKind payload_offset=8 payload_size=144 lifetime=arena
   variant TryGetText = 0 payload=UiCommandTarget
@@ -905,6 +916,8 @@ union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandK
   variant TryGetTreeExpanded = 39 payload=UiCommandTreeKey
   variant TrySetTreeExpanded = 40 payload=UiCommandTreeKeyFlag
   variant TryFocusCollectionItem = 41 payload=UiCommandCollectionFocus
+  variant TrySetScrollOffset = 42 payload=UiCommandScrollOffset
+  variant TryGetFocusWithin = 43 payload=UiCommandTarget
 
 enum UiCommandError size=4 align=4 repr=u32 lifetime=inline
   variant UnknownElement = 0
@@ -953,6 +966,7 @@ record UiElementSnapshot size=152 align=8 lifetime=arena
   field mounted_generation: u32 offset=16 size=4 align=4 lifetime=inline
   field enabled: u32 offset=20 size=4 align=4 constraint=boolean lifetime=inline
   field visible: u32 offset=24 size=4 align=4 constraint=boolean lifetime=inline
+  field focus_within: u32 offset=28 size=4 align=4 constraint=boolean lifetime=inline
   field value: UiValue offset=32 size=32 align=8 lifetime=arena
   field selected_index: UiOptionI64 offset=64 size=16 align=8 lifetime=inline
   field selected_keys: UiSliceRef element=UiCollectionKey offset=80 size=8 align=4 lifetime=arena

@@ -21,8 +21,10 @@ public partial class Node
     /// A general node has no world pose, so <see cref="ReparentMode.KeepWorldPose"/>
     /// is ignored for one and the reparent is performed plainly. A dimensional node
     /// restores its world pose with the math of its own dimension. The native
-    /// <c>set_parent</c> guard rejects edges that violate the strict hierarchy rules
-    /// (e.g. a 2D node under a 3D parent) with <see cref="StatusCode.DimensionMismatch"/>.
+    /// <c>set_parent</c> guard rejects a 2D node under a 3D parent and a 3D node under
+    /// a 2D parent with <see cref="StatusCode.DimensionMismatch"/>. Under a general
+    /// parent a dimensional node is a transform root, so its world pose becomes its
+    /// local pose.
     /// Keeping the world pose needs the new parent's world pose, so a parent that has
     /// none yet (a node spawned earlier in the same callback) throws without reparenting;
     /// <see cref="ReparentMode.KeepLocalPose"/> works for such a parent.
@@ -302,6 +304,20 @@ public partial class Node
     internal void EnsureAlive()
     {
         EntityGuards.EnsureAlive(Inner);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="entity"/> is a general node. A general node has no
+    /// world pose, so a 2D or 3D child of one is a transform root.
+    /// </summary>
+    internal static bool IsGeneralNode(Entity entity)
+    {
+        unsafe
+        {
+            byte code;
+            return NativeMethods.acacia_node_get_dimension(entity, (IntPtr)(&code)) == StatusCode.Ok
+                && (NodeDimension)code == NodeDimension.General;
+        }
     }
 
     private static NodeDimension ReadDimension(Entity entity)

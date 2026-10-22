@@ -16,6 +16,7 @@ ACACIA012 | Acacia.Usage | Error | Reference contract has a struct implementatio
 ACACIA013 | Acacia.Usage | Error | Unsupported reference contract or implementation
 ACACIA014 | Acacia.Usage | Error | Invalid reference field initializer
 ACACIA015 | Acacia.Usage | Error | Replicated field must use native ECS storage
+ACACIA016 | Acacia.Usage | Error | Invalid script class attribute
 ACACIA_TWEEN_001 | Acacia.Usage | Error | TweenBinding selector must target a float or Vector4 field
 ACAPERSIST001 | Acacia.Persistence | Error | Unsupported persistence field type
 ACAPERSIST002 | Acacia.Persistence | Error | Persistence type must be accessible to generated codecs
@@ -36,3 +37,5 @@ ACACIA401 | Acacia.Morphs | Error | Invalid morph binding descriptor
 ACACIA402 | Acacia.Morphs | Error | Duplicate morph binding managed type
 ACACIA501 | Acacia.Audio | Error | Invalid audio mixer configuration
 ACACIA601 | Acacia.Testing | Error | Invalid project test declaration
+ACACIA701 | Acacia.Editor | Error | Invalid editor declaration
+ACACIA702 | Acacia.Editor | Error | Unsupported editor window state

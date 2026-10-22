@@ -30,6 +30,16 @@ pub(crate) fn data_dir_candidates(
 ) -> Vec<std::path::PathBuf> {
     let mut candidates = Vec::new();
     if let Some(parent) = exe.and_then(std::path::Path::parent) {
+        if parent.file_name() == Some(std::ffi::OsStr::new("bin")) {
+            if let Some((prefix, name)) = parent
+                .parent()
+                .zip(exe.and_then(std::path::Path::file_name))
+            {
+                // Installed tools can share bin/ while each keeps its authored
+                // application payload in share/<executable>/.
+                candidates.push(prefix.join("share").join(name).join("data"));
+            }
+        }
         // Desktop / dev layout and iOS app bundle: assets sit beside the
         // executable. On iOS the bundle is flat: the executable and `data`
         // both live at the `<App>.app` root.

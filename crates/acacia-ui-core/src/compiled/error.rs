@@ -68,6 +68,6 @@ pub enum CompiledUiDocumentError {
     InstanceOutOfRange { id: u32 },
     #[error("compiled ui document: component instance {id} does not nest inside an earlier one")]
     InstanceNotNested { id: u32 },
-    #[error("compiled ui document: {lines} source lines for {nodes} nodes")]
-    SourceLineCountMismatch { nodes: usize, lines: usize },
+    #[error("compiled ui document: {locations} source locations for {nodes} nodes")]
+    SourceLocationCountMismatch { nodes: usize, locations: usize },
 }

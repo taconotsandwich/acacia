@@ -1,0 +1,154 @@
+use acacia_editor::state::EditorPanelSnapshot;
+use acacia_editor_host::session_thread::SessionHandle;
+use acacia_ui::script::{UiActionEvent, UiPresentationSnapshot};
+use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiElementId, UiPointerButton};
+use acacia_window::{WindowId, WindowInputFrames};
+
+use crate::{collection_elements::CollectionElements, elements::Elements};
+
+mod editing;
+mod presentation;
+
+const GUTTER: f32 = 240.0;
+
+#[derive(Clone)]
+struct Capture {
+    source: UiElementId,
+    window: u64,
+}
+
+#[derive(Clone, Default)]
+pub struct Animation {
+    document: Option<(acacia_ui_api::UiDocumentInstanceId, u32)>,
+    items: CollectionElements,
+    bounds: [f32; 4],
+    context: String,
+    capture: Option<Capture>,
+    editing: editing::Editing,
+}
+
+impl Animation {
+    pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
+        self.items.poll(snapshot)
+    }
+
+    pub fn cancel(&mut self, session: &SessionHandle) -> bool {
+        let active = self.capture.take().is_some();
+        self.editing.cancel(&session.read().snapshot) || active
+    }
+
+    pub fn observe(
+        &mut self,
+        snapshot: &UiPresentationSnapshot,
+        frames: &WindowInputFrames,
+        elements: &Elements,
+        visible: bool,
+        session: &SessionHandle,
+    ) -> bool {
+        let bounds = elements
+            .get("animation-ruler")
+            .and_then(|element| snapshot.element(element))
+            .filter(|element| visible && element.visible.get())
+            .and_then(|element| element.rect.get())
+            .map(|rect| [rect.x, rect.y, rect.width.get(), rect.height.get()])
+            .unwrap_or_default();
+        let changed = self.bounds != bounds;
+        self.bounds = bounds;
+        if !visible || self.context != session.read().snapshot.animation_selection.context {
+            return self.cancel(session) || changed;
+        }
+        let cancelled = self.capture.as_ref().is_some_and(|capture| {
+            changed
+                || snapshot
+                    .element(capture.source)
+                    .is_none_or(|element| !element.visible.get())
+                // The drag outlives its window's focus, as Slint's press does:
+                // the platform still reports the release to this window.
+                || frames.get(WindowId(capture.window)).is_none_or(|frame| {
+                    frame
+                        .key_transitions()
+                        .iter()
+                        .any(|edge| edge.pressed && edge.control_path == "Keyboard/Escape")
+                })
+        });
+        if cancelled {
+            self.capture = None;
+        }
+        changed || cancelled
+    }
+
+    pub fn handle(
+        &mut self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), String>> {
+        if !event.authored_id().starts_with("animation-") {
+            return None;
+        }
+        if matches!(
+            event.kind(),
+            UiActionKind::PointerCancel | UiActionKind::Unmounted
+        ) {
+            self.capture = None;
+            return Some(Ok(()));
+        }
+        let snapshot = session.read().snapshot;
+        if self.bounds[2] <= 0.0 || self.context != snapshot.animation_selection.context {
+            self.cancel(session);
+            return Some(Ok(()));
+        }
+        if let Some(result) = self.editing.handle(event, session) {
+            return Some(result);
+        }
+        if event.authored_id() == "animation-key" && event.kind() == UiActionKind::Command {
+            let index = event.item_text_key()?.parse().ok()?;
+            session.with_session(move |session| session.select_animation_key(index))?;
+            return Some(Ok(()));
+        }
+        let UiActionPayloadData::Pointer(pointer) = event.payload()? else {
+            return None;
+        };
+        if event.kind() == UiActionKind::PointerDown
+            && pointer.button == UiPointerButton::Primary
+            && matches!(
+                event.authored_id(),
+                "animation-scrub" | "animation-lane-scrub"
+            )
+        {
+            self.capture = Some(Capture {
+                source: event.source(),
+                window: event.window(),
+            });
+            self.scrub(session, &snapshot, pointer.window_x);
+            return Some(Ok(()));
+        }
+        let capture = self.capture.as_ref()?;
+        if capture.source != event.source() || capture.window != event.window() {
+            return None;
+        }
+        match event.kind() {
+            UiActionKind::PointerMove => {
+                self.scrub(session, &snapshot, pointer.window_x);
+                Some(Ok(()))
+            }
+            UiActionKind::PointerUp if pointer.button == UiPointerButton::Primary => {
+                self.capture = None;
+                Some(Ok(()))
+            }
+            _ => None,
+        }
+    }
+
+    fn scale(&self, snapshot: &EditorPanelSnapshot) -> f32 {
+        let duration = snapshot
+            .animation_panel
+            .as_ref()
+            .map_or(0.001, |view| view.duration.max(0.001));
+        (self.bounds[2] - GUTTER).max(1.0) / duration
+    }
+
+    fn scrub(&self, session: &SessionHandle, snapshot: &EditorPanelSnapshot, x: f32) {
+        let time = (x - self.bounds[0] - GUTTER) / self.scale(snapshot);
+        session.with_session(move |session| session.scrub_animation(time));
+    }
+}

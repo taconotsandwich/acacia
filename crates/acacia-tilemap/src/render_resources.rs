@@ -5,10 +5,11 @@
 //! `PreRender`, after `acacia-render2d::SpriteRenderResources` — the tilemap
 //! pipeline's group 0 is that resource's layout, because tilemap draws bind the
 //! sprite renderer's `SpriteViewBuffer` there. Re-creates the pipeline if the
-//! target color format or sample count changes (e.g. MSAA toggle, swapchain
-//! reconfigure), or if the sprite renderer replaced that layout.
+//! target color format changes (e.g. swapchain reconfigure), or if the sprite
+//! renderer replaced that layout.
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 use acacia_app::App;
 use acacia_ecs::{Phase, Resource};
@@ -29,12 +30,17 @@ pub struct TilemapRenderResources {
     pub view_bgl: acacia_gpu::api::BindGroupLayout,
     pub info_tiles_bgl: acacia_gpu::api::BindGroupLayout,
     pub atlas_bgl: acacia_gpu::api::BindGroupLayout,
+    /// The pipeline for a single-sampled [`Self::color_format`] target.
     pub pipeline: acacia_gpu::api::RenderPipeline,
     /// Linear-filtering sampler bound at group 2 binding 1 of every atlas
     /// bind group. Per-tileset filter mode selection lands later.
     pub sampler: acacia_gpu::api::Sampler,
     pub color_format: acacia_gpu::api::TextureFormat,
-    pub sample_count: u32,
+    /// Pipelines for the other targets cameras render into, by colour format
+    /// and sample count, built on first use. A failed build is kept as `None`.
+    other_targets: Mutex<
+        HashMap<(acacia_gpu::api::TextureFormat, u32), Option<acacia_gpu::api::RenderPipeline>>,
+    >,
 }
 
 impl Resource for TilemapRenderResources {}
@@ -46,7 +52,7 @@ impl TilemapRenderResources {
         settings: &RenderTargetSettings,
         view_bgl: &acacia_gpu::api::BindGroupLayout,
     ) -> Result<Self, ShaderError> {
-        Self::with_color_format(gpu, shaders, settings, settings.hdr_format, view_bgl)
+        Self::with_color_format(gpu, shaders, settings.hdr_format, view_bgl)
     }
 
     /// `view_bgl` is the sprite renderer's group-0 layout, not a fresh one:
@@ -57,7 +63,6 @@ impl TilemapRenderResources {
     pub fn with_color_format(
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
-        settings: &RenderTargetSettings,
         color_format: acacia_gpu::api::TextureFormat,
         view_bgl: &acacia_gpu::api::BindGroupLayout,
     ) -> Result<Self, ShaderError> {
@@ -65,7 +70,6 @@ impl TilemapRenderResources {
         let view_bgl = view_bgl.clone();
         let info_tiles_bgl = info_tiles_bind_group_layout(gpu)?;
         let atlas_bgl = atlas_bind_group_layout(gpu)?;
-        let sample_count = settings.sample_count();
         let pipeline = create_tilemap_pipeline(
             gpu,
             &shader,
@@ -74,7 +78,7 @@ impl TilemapRenderResources {
             &atlas_bgl,
             TilemapPipelineDescriptor {
                 color_format,
-                sample_count,
+                sample_count: 1,
             },
         )?;
         let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
@@ -93,25 +97,68 @@ impl TilemapRenderResources {
             pipeline,
             sampler,
             color_format,
-            sample_count,
+            other_targets: Mutex::new(HashMap::new()),
         })
     }
 
-    /// True iff the cached pipeline matches `target_format`, the sample count
-    /// derived from `settings`, and the sprite renderer's current group-0
-    /// layout. The lazy-init system uses this to detect a stale cache after a
-    /// runtime `RenderTargetSettings` change, or after a
-    /// `SpriteRenderResources` rebuild replaced the layout the tilemap draws
+    /// The pipeline that writes a `color_format` target of `sample_count`
+    /// samples, or `None` when one cannot be built for that target.
+    pub fn pipeline_for(
+        &self,
+        gpu: &GpuDevice,
+        shaders: Option<&ShaderLibrary>,
+        color_format: acacia_gpu::api::TextureFormat,
+        sample_count: u32,
+    ) -> Option<acacia_gpu::api::RenderPipeline> {
+        if color_format == self.color_format && sample_count == 1 {
+            return Some(self.pipeline.clone());
+        }
+        let mut other_targets = self
+            .other_targets
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(pipeline) = other_targets.get(&(color_format, sample_count)) {
+            return pipeline.clone();
+        }
+        let pipeline = compile_tilemap_shader(gpu, shaders?, color_format)
+            .and_then(|shader| {
+                create_tilemap_pipeline(
+                    gpu,
+                    &shader,
+                    &self.view_bgl,
+                    &self.info_tiles_bgl,
+                    &self.atlas_bgl,
+                    TilemapPipelineDescriptor {
+                        color_format,
+                        sample_count,
+                    },
+                )
+                .map_err(ShaderError::from)
+            })
+            .inspect_err(|error| {
+                tracing::error!(
+                    %error,
+                    ?color_format,
+                    sample_count,
+                    "failed to build a tilemap pipeline"
+                );
+            })
+            .ok();
+        other_targets.insert((color_format, sample_count), pipeline.clone());
+        pipeline
+    }
+
+    /// True iff the cached pipeline matches `target_format` and the sprite
+    /// renderer's current group-0 layout. The lazy-init system uses this to
+    /// detect a stale cache after the frame target's format changed, or after
+    /// a `SpriteRenderResources` rebuild replaced the layout the tilemap draws
     /// bind against.
     pub fn matches(
         &self,
         target_format: acacia_gpu::api::TextureFormat,
-        settings: &RenderTargetSettings,
         view_bgl: &acacia_gpu::api::BindGroupLayout,
     ) -> bool {
-        self.color_format == target_format
-            && self.sample_count == settings.sample_count()
-            && self.view_bgl == *view_bgl
+        self.color_format == target_format && self.view_bgl == *view_bgl
     }
 }
 
@@ -139,7 +186,7 @@ pub fn prepare_tilemap_render_resources_system(world: &mut acacia_ecs::world::Wo
     };
 
     if let Some(existing) = world.get_resource::<TilemapRenderResources>() {
-        if existing.matches(target_format, &settings, &view_bgl) {
+        if existing.matches(target_format, &view_bgl) {
             return;
         }
     }
@@ -153,13 +200,8 @@ pub fn prepare_tilemap_render_resources_system(world: &mut acacia_ecs::world::Wo
     else {
         return;
     };
-    let result = TilemapRenderResources::with_color_format(
-        &gpu,
-        &shaders,
-        &settings,
-        target_format,
-        &view_bgl,
-    );
+    let result =
+        TilemapRenderResources::with_color_format(&gpu, &shaders, target_format, &view_bgl);
     drop(gpu);
     match result {
         Ok(resources) => {

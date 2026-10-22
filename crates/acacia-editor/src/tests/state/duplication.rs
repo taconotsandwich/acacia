@@ -14,7 +14,7 @@ fn selection_tool_and_asset_refresh_do_not_dirty_world() {
     )]);
 
     state.select_node(&root_id);
-    state.activate_tool("move");
+    state.activate_tool("move").unwrap();
     state.set_assets(vec![AssetEntry::new(
         "asset-2",
         "player.cs",

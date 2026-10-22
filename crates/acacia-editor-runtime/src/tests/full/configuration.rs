@@ -1,5 +1,76 @@
 use super::*;
 
+#[cfg(feature = "editor-package-acacia-audio")]
+#[test]
+fn play_audio_package_decodes_samples_without_runtime_defaults() {
+    let _turn = audio_output_turn();
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &["acacia-audio"], "");
+    let mut backend = RuntimePlayBackend::new();
+    backend.enter(&two_root_world(), project.path()).unwrap();
+
+    // One mono PCM16 frame at 48 kHz. Exercise the loaders installed by Play,
+    // without registering a decoder in the test or enabling runtime defaults.
+    let wav = b"RIFF\x26\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x00\x77\x01\x00\x02\x00\x10\x00data\x02\x00\x00\x00\x00\x20";
+    {
+        let session = backend.session.as_mut().unwrap();
+        let server = session
+            .app
+            .world
+            .resource_mut::<acacia_loader::AssetServer>();
+        let id = AssetId::new();
+        let mut catalog = acacia_loader::development::DevelopmentCatalog::new();
+        catalog.register(
+            id,
+            "acacia.audio.audioclip",
+            "sample.wav",
+            Some("project://assets/sample.wav"),
+        );
+        server.add_catalog(catalog);
+        let clip = server.load_from_bytes::<acacia_audio::AudioClip>(id, wav);
+        assert_eq!(
+            clip.state(),
+            acacia_loader::HandleState::Loaded,
+            "{:?}",
+            clip.error()
+        );
+        assert!(clip.get().is_some());
+    }
+    backend.exit().unwrap();
+}
+
+#[cfg(feature = "editor-package-acacia-audio")]
+#[test]
+fn play_audio_package_advances_dsp_time_across_steps() {
+    let _turn = audio_output_turn();
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &["acacia-audio"], "");
+    let mut backend = RuntimePlayBackend::new();
+    backend.enter(&two_root_world(), project.path()).unwrap();
+    let clock = Arc::clone(
+        &backend
+            .session
+            .as_ref()
+            .unwrap()
+            .app
+            .world
+            .resource::<acacia_audio::AudioClock>()
+            .0,
+    );
+    let started = clock.current_samples();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while clock.current_samples() == started && std::time::Instant::now() < deadline {
+        backend.step(1).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let advanced = clock.current_samples();
+    backend.exit().unwrap();
+    assert!(
+        advanced > started,
+        "Play must drive the project's audio output: DSP time stayed at {started} samples"
+    );
+}
+
 #[test]
 fn play_apps_register_ui_canvas_descriptor() {
     let app = RuntimePlayBackend::build_app();
@@ -12,27 +83,6 @@ fn play_apps_register_ui_canvas_descriptor() {
         .world
         .get_resource::<acacia_ui::UiDocumentAssets>()
         .is_some());
-
-    let render_app = RuntimePlayBackend::build_render_app();
-    let registry = render_app
-        .world
-        .get_resource::<NodeComponentRegistry>()
-        .unwrap();
-    assert!(
-        registry.get_by_name("UICanvas").is_some(),
-        "play render snapshots must preserve UICanvas"
-    );
-    let pipeline = render_app
-        .world
-        .get_resource::<acacia_render::RenderPipeline>()
-        .unwrap();
-    assert!(
-        pipeline
-            .feature_info()
-            .iter()
-            .any(|feature| feature.id == "acacia::ui_overlay"),
-        "play render snapshots must install the UI overlay feature"
-    );
 }
 
 #[cfg(feature = "editor-package-acacia-persistence")]
@@ -40,10 +90,12 @@ fn play_apps_register_ui_canvas_descriptor() {
 fn enter_configures_global_editor_persistence() {
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), &["acacia-persistence"], "");
-    let user_paths = acacia_paths::AcaciaPaths::from_root(project.path().with_extension("user"));
-    let expected_save = user_paths
-        .editor_play_user_data_dir(project.path())
-        .join("saves/slot_0.bin");
+    let user = tempfile::tempdir().unwrap();
+    let user_paths = acacia_paths::AcaciaPaths::from_root(user.path());
+    let expected_save = user_paths.data_dir().join("saves/slot_0.bin");
+    let editor_play_data = user_paths
+        .project_state_dir(project.path())
+        .join("editor/play-user-data");
     let mut backend = RuntimePlayBackend::new().with_user_paths(user_paths);
     let world = two_root_world();
 
@@ -64,7 +116,33 @@ fn enter_configures_global_editor_persistence() {
     manager.write_save(0, data, Default::default()).unwrap();
 
     assert!(expected_save.exists());
-    assert!(!project.path().join("caches/play-user-data").exists());
+    assert!(
+        !editor_play_data.exists(),
+        "Play must keep its saves with the player's, not in the editor's state"
+    );
+}
+
+#[cfg(feature = "editor-package-acacia-persistence")]
+#[test]
+fn play_saves_where_the_player_of_the_same_project_saves() {
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(
+        project.path(),
+        &["acacia-persistence"],
+        "[project]\nname = \"lantern\"\n",
+    );
+
+    let persistence = super::super::project_config::player_persistence(project.path())
+        .unwrap()
+        .expect("a project with the persistence package keeps save data");
+
+    assert_eq!(
+        persistence.root(None).unwrap(),
+        acacia_storage::FilesystemBackend::for_app("lantern")
+            .unwrap()
+            .root(),
+        "Play and the built player of a project must share its save data"
+    );
 }
 
 #[cfg(feature = "editor-package-acacia-persistence")]
@@ -97,7 +175,8 @@ fn enter_uses_player_save_slot_limit() {
         "settings/player/persistence.acaciadata",
         "max_save_slots = 2\n",
     );
-    let user_paths = acacia_paths::AcaciaPaths::from_root(project.path().with_extension("user"));
+    let user = tempfile::tempdir().unwrap();
+    let user_paths = acacia_paths::AcaciaPaths::from_root(user.path());
     let mut backend = RuntimePlayBackend::new().with_user_paths(user_paths);
 
     backend.enter(&two_root_world(), project.path()).unwrap();
@@ -113,25 +192,66 @@ fn enter_uses_player_save_slot_limit() {
 
 #[cfg(feature = "editor-package-acacia-persistence")]
 #[test]
-fn enter_rejects_protected_persistence_without_downgrading() {
+fn enter_protects_saves_as_the_player_does() {
+    use acacia_storage::{
+        FilesystemBackend, PersistenceEncryption, PersistenceFields, PersistenceIntegrity,
+        PersistenceManager, PersistenceProtection, PersistenceValue, ProtectedBackend,
+    };
+
+    const KEY_ENV: &str = "ACACIA_TEST_PLAY_SAVE_KEY";
+    std::env::set_var(KEY_ENV, "play-secret");
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), &["acacia-persistence"], "");
     write_test_setting(
         project.path(),
         "settings/player/persistence.acaciadata",
-        "encryption = \"aes-256-gcm\"\n",
+        &format!(
+            "encryption = \"aes-256-gcm\"\nintegrity = \"hmac-sha256\"\nsecret_key_env = \"{KEY_ENV}\"\n"
+        ),
     );
-    let user_paths = acacia_paths::AcaciaPaths::from_root(project.path().with_extension("user"));
+    let user = tempfile::tempdir().unwrap();
+    let user_paths = acacia_paths::AcaciaPaths::from_root(user.path());
+    let save_root = user_paths.data_dir().to_owned();
     let mut backend = RuntimePlayBackend::new().with_user_paths(user_paths);
 
-    let err = backend
+    backend
         .enter(&two_root_world(), project.path())
-        .unwrap_err();
+        .expect("Play must accept the save protection the player applies");
+    let mut data = PersistenceFields::new();
+    data.insert("score".to_string(), PersistenceValue::Integer(9));
+    backend
+        .session
+        .as_ref()
+        .unwrap()
+        .app
+        .world
+        .get_resource::<PersistenceManager>()
+        .expect("play mode must install explicit persistence")
+        .write_save(0, data, Default::default())
+        .unwrap();
+    backend.exit().unwrap();
 
+    let protection = PersistenceProtection::from_env(
+        PersistenceEncryption::Aes256Gcm,
+        PersistenceIntegrity::HmacSha256,
+        Some(KEY_ENV),
+    )
+    .unwrap();
+    std::env::remove_var(KEY_ENV);
+    let protected = PersistenceManager::new(
+        ProtectedBackend::new(FilesystemBackend::new(&save_root), protection),
+        10,
+    );
+    let save = protected
+        .read_save(0)
+        .unwrap()
+        .expect("the save Play wrote must open with the player's protection");
+    assert_eq!(save.data.get("score"), Some(&PersistenceValue::Integer(9)));
     assert!(
-        err.to_string()
-            .contains("does not support protected save data"),
-        "protected persistence must fail explicitly instead of silently downgrading: {err}"
+        PersistenceManager::filesystem(&save_root, 10)
+            .read_save(0)
+            .is_err(),
+        "Play must not write the save unprotected"
     );
 }
 

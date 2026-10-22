@@ -191,3 +191,34 @@ fn settings_target_survives_inspector_refresh() {
     assert_eq!(snapshot.inspector_target_type, "project-settings");
     assert_eq!(snapshot.inspector_sections.len(), 2);
 }
+
+/// With no user directories a user setting has nowhere to go: the edit fails
+/// rather than writing it into the project.
+#[test]
+fn user_settings_without_user_directories_are_not_saved_in_the_project() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut state = EditorState::default();
+    state.set_project("Sample", temp.path().to_string_lossy().to_string(), "ready");
+    state.set_settings_categories(vec![SettingsCategory::new(
+        "grid",
+        "Grid",
+        SettingsSchema {
+            sections: vec![SettingsSection {
+                title: "Grid".to_string(),
+                fields: vec![settings_field("size", "Size", SettingsFieldType::Int)],
+            }],
+        },
+    )
+    .with_scope(SettingsScope::User)]);
+    let error = crate::project::set_project_setting_journaled(&mut state, "grid/size", "4")
+        .err()
+        .unwrap();
+    let crate::project::EditorProjectError::UserSettingsUnavailable(key) = &error else {
+        panic!("{error}");
+    };
+    assert_eq!(key, "grid");
+    assert!(
+        std::fs::read_dir(temp.path()).unwrap().next().is_none(),
+        "nothing is written into the project"
+    );
+}

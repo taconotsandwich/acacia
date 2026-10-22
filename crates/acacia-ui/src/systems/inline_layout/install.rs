@@ -13,12 +13,78 @@ use crate::mounted::MountedUiInstance;
 use super::format::FormattedContext;
 use super::geometry::{inline_parent_origin, translate_shape};
 
+pub(crate) struct InstalledContext {
+    revision: u64,
+    placement: [u32; 3],
+    nodes: Vec<u32>,
+    shapes: Vec<u32>,
+}
+
+fn placement(layout: LayoutResult) -> [u32; 3] {
+    [layout.x, layout.y, layout.width].map(f32::to_bits)
+}
+
+pub(super) fn is_current(
+    state: &MountedUiInstance,
+    root: u32,
+    revision: u64,
+    layout: LayoutResult,
+) -> bool {
+    state
+        .inline_layout
+        .installed
+        .get(&root)
+        .is_some_and(|installed| {
+            installed.revision == revision && installed.placement == placement(layout)
+        })
+}
+
+pub(super) fn discard_context(state: &mut MountedUiInstance, root: u32) {
+    let Some(installed) = state.inline_layout.installed.remove(&root) else {
+        return;
+    };
+    for node in installed.nodes {
+        state.inline_layout.node_boxes.remove(&node);
+        state.inline_layout.fragments.remove(&node);
+        state.nodes[node as usize].mark(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
+    }
+    for node in installed.shapes {
+        state.shaped_text.remove(&node);
+        state.shaped_text_keys.remove(&node);
+        state.shaped_text_atlas_keys.remove(&node);
+        state.nodes[node as usize].mark(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
+    }
+}
+
 pub(super) fn install_context(
     state: &mut MountedUiInstance,
     root: u32,
+    revision: u64,
     context_layout: LayoutResult,
     mut formatted: FormattedContext,
 ) {
+    discard_context(state, root);
+    let mut nodes: Vec<_> = formatted
+        .node_boxes
+        .keys()
+        .chain(formatted.shapes.keys())
+        .chain(formatted.fragments.keys())
+        .copied()
+        .collect();
+    nodes.sort_unstable();
+    nodes.dedup();
+    for &node in &nodes {
+        state.nodes[node as usize].mark(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
+    }
+    state.inline_layout.installed.insert(
+        root,
+        InstalledContext {
+            revision,
+            placement: placement(context_layout),
+            nodes,
+            shapes: formatted.shapes.keys().copied().collect(),
+        },
+    );
     let context_offset = [context_layout.x, context_layout.y];
     for rect in formatted.node_boxes.values_mut() {
         rect.x += context_offset[0];
@@ -70,21 +136,6 @@ pub(super) fn install_context(
                 })
                 .collect(),
         );
-    }
-
-    let managed_text: Vec<u32> = state
-        .inline_layout
-        .managed_by
-        .iter()
-        .filter_map(|(node, owner)| {
-            (*owner == root && state.text_at(*node).is_some()).then_some(*node)
-        })
-        .chain(std::iter::once(root))
-        .collect();
-    for node in managed_text {
-        state.shaped_text.remove(&node);
-        state.shaped_text_keys.remove(&node);
-        state.shaped_text_atlas_keys.remove(&node);
     }
 
     // The context root is the block container these lines belong to, so it is

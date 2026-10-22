@@ -96,8 +96,10 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
     );
 }
 
+/// A component whose edit fails mid-way is put back, and the edit touches no
+/// other part of the live node.
 #[test]
-fn live_apply_restores_native_state_after_late_component_failure() {
+fn live_apply_restores_a_failed_component_and_leaves_the_rest_of_the_node() {
     let mut world = World::new();
     let entity = world.spawn();
     let node_id = world.assign_id(entity);
@@ -120,6 +122,7 @@ fn live_apply_restores_native_state_after_late_component_failure() {
     };
     world.add_component(entity, original_3d);
     world.add_component(entity, original_2d);
+    world.add_component(entity, AtomicFirstComponent { value: 1 });
     world.add_component(entity, AtomicLateFailureComponent { value: 3 });
     world.set_active(entity, false);
 
@@ -144,7 +147,12 @@ fn live_apply_restores_native_state_after_late_component_failure() {
     node.components
         .insert("AtomicLateFailure".to_string(), Value::Integer(99));
 
-    let error = apply_to_live_world(&mut world, &node).unwrap_err();
+    let error = apply_to_live_world(
+        &mut world,
+        &node,
+        &LiveNodeEdit::ComponentFields("AtomicLateFailure".to_string()),
+    )
+    .unwrap_err();
 
     assert!(error.to_string().contains("injected late failure"));
     assert!(!world.is_active_in_hierarchy(entity));
@@ -156,9 +164,10 @@ fn live_apply_restores_native_state_after_late_component_failure() {
         *world.get_component::<LocalTransform2D>(entity).unwrap(),
         original_2d
     );
-    assert!(world
-        .get_component::<AtomicFirstComponent>(entity)
-        .is_none());
+    assert_eq!(
+        *world.get_component::<AtomicFirstComponent>(entity).unwrap(),
+        AtomicFirstComponent { value: 1 }
+    );
     assert_eq!(
         *world
             .get_component::<AtomicLateFailureComponent>(entity)
@@ -172,7 +181,7 @@ fn live_apply_replaces_fixed_dynamic_and_enabled_script_state() {
     let (mut world, entity, node_id, type_id, entry) = setup_live_script_world(true);
     let node = live_node(node_id, desired_live_script(7.5, "updated", false));
 
-    apply_to_live_world(&mut world, &node).unwrap();
+    apply_to_live_world(&mut world, &node, &LiveNodeEdit::Scripts).unwrap();
 
     let store = world.resource::<ManagedScriptStore>();
     let script = store.get(entity, type_id).unwrap();
@@ -212,7 +221,7 @@ fn live_apply_invalidates_storage_before_enabled_lifecycle_dispatch() {
     world.insert_resource(dispatcher);
     let node = live_node(node_id, desired_live_script(8.0, "epoch", false));
 
-    apply_to_live_world(&mut world, &node).unwrap();
+    apply_to_live_world(&mut world, &node, &LiveNodeEdit::Scripts).unwrap();
 
     let final_epoch = world.resource::<ScriptStorageEpoch>().get();
     let captured = LIVE_APPLY_DISPATCH_EPOCHS.with(|captured| captured.borrow().clone());
@@ -230,7 +239,7 @@ fn live_apply_stages_missing_disabled_script_attachment() {
     let (mut world, entity, node_id, _, _) = setup_live_script_world(false);
     let node = live_node(node_id, desired_live_script(3.0, "pending", false));
 
-    apply_to_live_world(&mut world, &node).unwrap();
+    apply_to_live_world(&mut world, &node, &LiveNodeEdit::Scripts).unwrap();
 
     let pending = world.get_component::<PendingScriptFields>(entity).unwrap();
     assert_eq!(pending.is_enabled("Game.LiveScript"), Some(false));
@@ -243,7 +252,7 @@ fn live_apply_removes_script_after_registration_disappears() {
     world.insert_resource(ScriptTypeMap::new());
     let node = live_node(node_id, Table::new());
 
-    apply_to_live_world(&mut world, &node).unwrap();
+    apply_to_live_world(&mut world, &node, &LiveNodeEdit::Scripts).unwrap();
 
     assert!(!world
         .resource::<ManagedScriptStore>()
@@ -261,7 +270,7 @@ fn live_apply_rejects_invalid_references_before_mutating_script_storage() {
         )
         .unwrap();
 
-    let error = apply_to_live_world(&mut world, &node).unwrap_err();
+    let error = apply_to_live_world(&mut world, &node, &LiveNodeEdit::Scripts).unwrap_err();
 
     assert!(error.to_string().contains("unknown concrete type ID"));
     let store = world.resource::<ManagedScriptStore>();

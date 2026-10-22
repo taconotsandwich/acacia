@@ -91,17 +91,44 @@ fn node_3d(id: Uuid, position: [f32; 3]) -> NodeData {
     }
 }
 
+/// Whether `entity`'s mesh renderer is drawn: present, enabled and on an
+/// active entity.
+fn draws_mesh(r: &ViewportRenderer, entity: Entity) -> bool {
+    r.app
+        .world
+        .query_one::<&MeshRenderer3D, acacia_ecs::Active, ()>(entity)
+        .is_some()
+}
+
 mod asset_hydration;
+mod authoring_overlay;
 mod canvas_picking;
 mod capture;
 #[cfg(feature = "editor-package-acacia-tilemap")]
 mod cell_geometry;
 mod display_and_camera;
+#[cfg(all(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-ui"
+))]
+mod first_frame;
 mod gizmo;
+#[cfg(all(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-ui"
+))]
+mod import_catalog;
 mod navigation_and_guides;
 mod runtime_transforms;
 mod runtime_ui;
+#[cfg(all(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-ui"
+))]
+mod scene_view_2d;
+mod scene_view_picking;
 mod sprite_picking;
+mod texture_presentation;
 #[cfg(feature = "editor-package-acacia-tilemap")]
 mod tile_picking;
 mod ui_selection;

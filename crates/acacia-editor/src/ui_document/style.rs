@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use std::{collections::HashMap, ops::Range};
 
 use acacia_ui_compiler::UiSourceDocument;
@@ -273,6 +275,7 @@ pub fn set_stylesheet_property(
 }
 
 pub fn set_inline_style_property(
+    path: Option<&Path>,
     markup: &str,
     element_id: &str,
     property: &str,
@@ -291,7 +294,7 @@ pub fn set_inline_style_property(
     // Splice the new `style` attribute in place so the surrounding markup —
     // doctype, comments, and untouched `<style>` blocks — survives verbatim.
     Ok(html_spans::set_attribute(
-        markup, element_id, "style", &next,
+        path, markup, element_id, "style", &next,
     )?)
 }
 

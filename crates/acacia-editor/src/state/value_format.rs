@@ -6,8 +6,9 @@ use glam::{EulerRot, Quat};
 use super::EditorStateError;
 
 /// Read and parse `settings/<scope>/<key>.acaciadata` from `project_dir`, or
-/// `None` if no project is open, the file is absent, or it fails to parse. The
-/// inspector falls back to empty values in that case.
+/// `None` if no project is open, the scope keeps no settings in the project,
+/// the file is absent, or it fails to parse. The inspector falls back to
+/// empty values in that case.
 pub(super) fn read_settings_table(
     project_dir: &Path,
     scope: SettingsScope,
@@ -16,7 +17,12 @@ pub(super) fn read_settings_table(
     if project_dir.as_os_str().is_empty() {
         return None;
     }
-    let path = scope.file(project_dir, key);
+    read_settings_file(&scope.file(project_dir, None, key)?)
+}
+
+/// Read and parse the settings file at `path`, or `None` if it is absent or
+/// fails to parse.
+pub(super) fn read_settings_file(path: &Path) -> Option<acacia_binary::Table> {
     let text = std::fs::read_to_string(path).ok()?;
     toml::from_str::<acacia_binary::Table>(&text).ok()
 }

@@ -24,7 +24,7 @@ fn named_lock_and_storage_roots_reject_symlinks() {
     fs::write(&foreign_lock, b"keep").unwrap();
     std::os::unix::fs::symlink(&foreign_lock, &layout.lock_path).unwrap();
 
-    let lock_error = bundle_inventory(&layout).unwrap_err();
+    let lock_error = bundle_inventory(&layout, temp.path()).unwrap_err();
 
     assert!(lock_error.contains("lock is not a regular file"));
     assert_eq!(fs::read(&foreign_lock).unwrap(), b"keep");
@@ -34,7 +34,7 @@ fn named_lock_and_storage_roots_reject_symlinks() {
     fs::create_dir(&foreign_root).unwrap();
     std::os::unix::fs::symlink(&foreign_root, &layout.bundles_root).unwrap();
 
-    let root_error = bundle_inventory(&layout).unwrap_err();
+    let root_error = bundle_inventory(&layout, temp.path()).unwrap_err();
 
     assert!(root_error.contains("managed install path must be a regular directory"));
     assert!(foreign_root.is_dir());
@@ -46,7 +46,15 @@ fn active_removal_refuses_a_foreign_replacement_link() {
     let layout = BundleLayout::resolve(Some(&temp.path().join("prefix")), None).unwrap();
     let slot = layout.slot(&BundleId::parse("dev").unwrap());
     let source = stage(temp.path());
-    install_bundle_slot(&source, "core", InstallPlatform::Ubuntu, &layout, &slot).unwrap();
+    install_bundle_slot(
+        &source,
+        "core",
+        InstallPlatform::Ubuntu,
+        &layout,
+        &slot,
+        |_| Ok(()),
+    )
+    .unwrap();
     activate_bundle(&layout, &slot.id, InstallPlatform::Ubuntu).unwrap();
     let command = layout.bin_dir.join("acacia");
     fs::remove_file(&command).unwrap();

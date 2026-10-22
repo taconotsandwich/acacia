@@ -40,7 +40,7 @@ impl DocumentBuilder<'_> {
         let Some(fills) = self.collect_fills(source, index, &definition, range) else {
             return;
         };
-        let instance = self.push_instance(&name, range.start);
+        let instance = self.push_instance(&name, range);
         let mut stack = self.expansion.stack.clone();
         stack.push(name);
         self.open_frame(Expansion {
@@ -58,13 +58,18 @@ impl DocumentBuilder<'_> {
     }
 
     /// Record the instance this expansion mounts under.
-    fn push_instance(&mut self, name: &str, line: u32) -> CompiledInstanceId {
+    fn push_instance(&mut self, name: &str, range: UiSourceRange) -> CompiledInstanceId {
         let component = self.strings.intern(name);
         let id = CompiledInstanceId::new(self.instances.len() as u32);
         self.instances.push(CompiledComponentInstance {
             component,
             parent: self.expansion.instance,
-            line,
+            source: acacia_ui_core::compiled::CompiledSourceLocation {
+                document: self
+                    .strings
+                    .intern(&self.documents[range.document as usize]),
+                line: range.start,
+            },
         });
         id
     }

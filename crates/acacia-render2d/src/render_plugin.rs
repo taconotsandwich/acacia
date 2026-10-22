@@ -5,10 +5,17 @@
 //! pipeline can opt out by bundling only `SpritePlugin`.
 
 use acacia_app::{App, Plugin};
-use acacia_render::config::RenderFeatureConstructorRegistry;
-use acacia_render::RenderPipeline;
+use acacia_render::config::{insert_feature_in_canonical_order, RenderFeatureConstructorRegistry};
+use acacia_render::{
+    CameraRenderers, CameraSourceKind, InterleavedCameraJobs, RenderOutputPreparers,
+    RenderPipeline, FRAME_TARGET_GRAPH_OUTPUT,
+};
 
 use crate::atlas_upload::register_atlas_upload_system;
+use crate::camera_jobs::{
+    interleaved_camera2d_jobs, plan_interleaved_camera2d, prepare_render2d_output,
+    render_interleaved_camera2d,
+};
 use crate::frame_prep::register_frame_prep_system;
 use crate::render_feature::{RenderDrawRegistry2D, RenderFeature2D, SPRITE_COLOR_TARGET};
 use crate::render_resources::register_lazy_init_system;
@@ -45,11 +52,42 @@ impl Plugin for RenderPlugin2D {
     }
 }
 
+/// Renders each `Camera2D` as its own job in a composition whose live pipeline
+/// belongs to `Camera3D`, ordered among the `Camera3D` jobs. That pipeline ends
+/// in the 3D post chain, which would overwrite what earlier cameras drew, so a
+/// `Camera2D` job draws through a chain that paints its sprites into the frame.
+pub struct InterleavedCamera2DPlugin;
+
+impl Plugin for InterleavedCamera2DPlugin {
+    fn build(&self, app: &mut App) {
+        let light2d_active = light2d_active(&app.world);
+        let mut chain = RenderPipeline::new();
+        #[cfg(feature = "lighting-2d")]
+        if light2d_active {
+            acacia_light2d::add_light2d_render_features(&mut chain);
+        }
+        insert_render2d_feature(&mut chain, light2d_active);
+        if app.world.get_resource::<CameraRenderers>().is_none() {
+            app.add_resource(CameraRenderers::default());
+        }
+        app.world
+            .resource_mut::<CameraRenderers>()
+            .insert_kind(CameraSourceKind::Camera2D, chain);
+        app.add_resource(InterleavedCameraJobs {
+            cameras: interleaved_camera2d_jobs,
+            render: render_interleaved_camera2d,
+            plan: plan_interleaved_camera2d,
+        });
+    }
+}
+
 /// Register the constructor for the one authored feature `acacia-rendering2d` owns
 /// (`acacia::render2d`) into `registry`.
 pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstructorRegistry) {
+    // An authored 2D renderer configures the `Camera2D` layer; in a 3D chain
+    // the sprites the 3D cameras see draw in their own feature.
     registry.register("acacia::render2d", |_settings, _context| {
-        Ok(Box::new(RenderFeature2D::with_target("ldr")))
+        Ok(Box::new(RenderFeature2D::camera2d_layer("ldr")))
     });
 }
 
@@ -61,6 +99,12 @@ fn register_sprite_render_prep(app: &mut App) {
     register_view_uniform_system(app);
     register_atlas_upload_system(app);
     register_frame_prep_system(app);
+    if app.world.get_resource::<RenderOutputPreparers>().is_none() {
+        app.add_resource(RenderOutputPreparers::default());
+    }
+    app.world
+        .resource_mut::<RenderOutputPreparers>()
+        .register(prepare_render2d_output);
 }
 
 #[cfg(feature = "lighting-2d")]
@@ -76,6 +120,20 @@ fn light2d_active(_world: &acacia_ecs::World) -> bool {
 }
 
 fn insert_render2d_feature(pipeline: &mut RenderPipeline, light2d_active: bool) {
+    // In a 3D chain the sprites a 3D camera sees draw into `hdr` among its
+    // meshes, and a `Camera2D`'s layer draws over the tone-mapped image.
+    let has_3d =
+        pipeline.has_feature("acacia::opaque_unlit") || pipeline.has_feature("acacia::gbuffer");
+    if has_3d {
+        insert_feature_in_canonical_order(pipeline, Box::new(RenderFeature2D::world_sprites()));
+    }
+    let layer = |target: &'static str| {
+        Box::new(if has_3d {
+            RenderFeature2D::camera2d_layer(target)
+        } else {
+            RenderFeature2D::with_target(target)
+        })
+    };
     let lit_target = if light2d_active {
         Some(SPRITE_COLOR_TARGET)
     } else {
@@ -84,39 +142,24 @@ fn insert_render2d_feature(pipeline: &mut RenderPipeline, light2d_active: bool) 
     if let (Some(target), Some(light2d_index)) =
         (lit_target, pipeline.feature_index("acacia::light2d"))
     {
-        pipeline.insert_feature(
-            light2d_index,
-            Box::new(RenderFeature2D::with_target(target)),
-        );
+        pipeline.insert_feature(light2d_index, layer(target));
         return;
     }
     // A pure-2D pipeline hosting the shared post chain has no other producer of
-    // the `hdr` slot tonemap consumes, so the painter pass fills it. With a 3D
-    // pass producing `hdr` the sprites belong after tonemap, on `ldr`.
-    if lit_target.is_none() {
-        if let Some(tonemap_index) = pure_2d_post_chain_index(pipeline) {
-            pipeline.insert_feature(tonemap_index, Box::new(RenderFeature2D::with_target("hdr")));
+    // the `hdr` slot tonemap consumes, so the painter pass fills it.
+    if lit_target.is_none() && !has_3d {
+        if let Some(tonemap_index) = pipeline.feature_index("acacia::tonemap") {
+            pipeline.insert_feature(tonemap_index, layer("hdr"));
             return;
         }
     }
     if let Some(composite_index) = pipeline.feature_index("acacia::composite") {
-        pipeline.insert_feature(
-            composite_index,
-            Box::new(RenderFeature2D::with_target(lit_target.unwrap_or("ldr"))),
-        );
+        let target = lit_target.unwrap_or("ldr");
+        pipeline.insert_feature(composite_index, layer(target));
     } else {
-        let feature = lit_target
-            .map(RenderFeature2D::with_target)
-            .unwrap_or_default();
-        pipeline.add_feature(Box::new(feature));
+        let target = lit_target.unwrap_or(FRAME_TARGET_GRAPH_OUTPUT);
+        pipeline.add_feature(layer(target));
     }
-}
-
-fn pure_2d_post_chain_index(pipeline: &RenderPipeline) -> Option<usize> {
-    if pipeline.has_feature("acacia::opaque_unlit") || pipeline.has_feature("acacia::gbuffer") {
-        return None;
-    }
-    pipeline.feature_index("acacia::tonemap")
 }
 
 #[cfg(test)]

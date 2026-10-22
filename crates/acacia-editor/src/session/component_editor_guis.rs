@@ -1,0 +1,147 @@
+//! The inspector GUI of a `ComponentEditor<T>` or a `FieldDrawer`. While the
+//! Inspector shows one node, each of its scripts whose type has an editor is
+//! a section the editor builds a GUI for: a document shown in place of the
+//! section's default rows, with those rows before or after it, or the rows
+//! alone. Each field of its scripts that carries an attribute a drawer draws
+//! is a section too, whose GUI shows in place of the field's row. The host
+//! has the editors and drawers build them as sections come and go, outside
+//! the session, since editor code calls back into it.
+
+use super::EditorSession;
+use crate::state::{field_label, inspector_attribute_keys, ordered};
+
+/// A section of the Inspector for a component type with an editor, or for
+/// one field of it drawn by a field drawer.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ComponentEditorSection {
+    /// The one node the Inspector shows.
+    pub node_id: String,
+    /// The component's descriptor key.
+    pub component_type: String,
+    /// The field a drawer draws, or `None` for the component editor's
+    /// section.
+    pub field: Option<DrawnField>,
+}
+
+/// A field of a component that a `FieldDrawer` draws.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DrawnField {
+    /// The field's path in the component, a top-level field name.
+    pub path: String,
+    /// The label its default row shows.
+    pub label: String,
+    /// The descriptor key of the attribute the drawer draws.
+    pub attribute: String,
+    /// That attribute's arguments, as the field's descriptor carries them.
+    pub arguments: serde_json::Value,
+}
+
+impl ComponentEditorSection {
+    /// What names the section's GUI to the editor code and the frontend.
+    pub fn id(&self) -> String {
+        match &self.field {
+            None => format!("component-editor:{}|{}", self.node_id, self.component_type),
+            Some(field) => format!(
+                "field-drawer:{}|{}|{}",
+                self.node_id, self.component_type, field.path
+            ),
+        }
+    }
+}
+
+/// Where a component editor's GUI puts its section's default rows.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DefaultFields {
+    BeforeDocument,
+    AfterDocument,
+}
+
+/// The GUI a component editor built for its section.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ComponentEditorGui {
+    pub section: ComponentEditorSection,
+    /// The project-relative document it shows, or `None` for the default
+    /// rows alone.
+    pub document: Option<String>,
+    /// Where it put the default rows, or `None` when it left them out.
+    pub default_fields: Option<DefaultFields>,
+    /// Which build of the GUI this is: a new build shows on a new canvas.
+    pub instance: u64,
+}
+
+impl ComponentEditorGui {
+    /// The default rows alone, as a section without an editor shows them.
+    pub fn default_rows(section: ComponentEditorSection) -> Self {
+        Self {
+            section,
+            document: None,
+            default_fields: Some(DefaultFields::AfterDocument),
+            instance: 0,
+        }
+    }
+}
+
+impl EditorSession {
+    /// The sections the Inspector shows for component types with an editor,
+    /// and for the fields of its scripts that a field drawer draws, by
+    /// descriptor key and then field path. None while it shows several nodes
+    /// (the default rows refuse a multi-object edit), an asset or nothing.
+    pub fn component_editor_sections(&self) -> Vec<ComponentEditorSection> {
+        let editors = self.extensions.component_editors();
+        let state = &self.workspace.state;
+        let Some(node) = state.inspected_node() else {
+            return Vec::new();
+        };
+        let mut sections = Vec::new();
+        for script in node.scripts.keys() {
+            let Some(behavior) = state.find_script_behavior(script) else {
+                continue;
+            };
+            let component_type = behavior.descriptor.key.as_str().to_owned();
+            let section = |field| ComponentEditorSection {
+                node_id: node.id.clone(),
+                component_type: component_type.clone(),
+                field,
+            };
+            if editors.has_editor(&component_type) {
+                sections.push(section(None));
+            }
+            for field in ordered(behavior.editor_visible_fields()) {
+                let Some(attribute) = inspector_attribute_keys(field)
+                    .find(|attribute| editors.has_field_drawer(attribute))
+                else {
+                    continue;
+                };
+                let arguments = field
+                    .attributes
+                    .iter()
+                    .find(|candidate| candidate.name == attribute)
+                    .map(|candidate| candidate.arguments.clone())
+                    .unwrap_or_default();
+                sections.push(section(Some(DrawnField {
+                    path: field.name.clone(),
+                    label: field_label(field).to_string(),
+                    attribute: attribute.to_string(),
+                    arguments,
+                })));
+            }
+        }
+        fn order(section: &ComponentEditorSection) -> (&str, Option<&str>) {
+            let path = section.field.as_ref().map(|field| field.path.as_str());
+            (&section.component_type, path)
+        }
+        sections.sort_by(|a, b| order(a).cmp(&order(b)));
+        sections
+    }
+
+    /// The GUIs the editors built for the sections they were last asked
+    /// for.
+    pub fn component_editor_guis(&self) -> &[ComponentEditorGui] {
+        self.extensions.component_editors().guis()
+    }
+
+    /// Keep the GUIs the editors built for the current sections.
+    pub fn set_component_editor_guis(&mut self, guis: Vec<ComponentEditorGui>) {
+        self.extensions.component_editors_mut().set_guis(guis);
+    }
+}

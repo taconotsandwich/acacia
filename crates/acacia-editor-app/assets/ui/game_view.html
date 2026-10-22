@@ -1,0 +1,85 @@
+<html><head><link rel="ui-component" href="tooltip.html"><link rel="ui-component" href="transport.html"><style>
+.game-toolbar { display: flex; flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; padding: 2px 8px 1px 8px; gap: 6px; border-width: 0 0 1px 0; border-color: #343434; background-color: #111111; }
+.game-combo { display: flex; flex-direction: row; align-items: center; width: 168px; height: 22px; flex-shrink: 0; padding: 0 5px 0 2px; gap: 6px; border-width: 1px; border-color: #343434; border-radius: 2px; background-color: #0c0c0c; color: #eeeeee; font-size: 11px; text-align: left; cursor: pointer; pointer-events: box-only; }
+.game-combo label { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+.game-combo img { position: relative; top: -1px; width: 12px; height: 12px; flex-shrink: 0; pointer-events: none; }
+.game-combo:hover { border-color: #ffffff; background-color: #0c0c0c; }
+.game-combo:active { background-color: #2b2b2b; }
+.game-combo.picker-open { border-color: #343434; }
+.game-combo.picker-open .tooltip { visibility: hidden; }
+.game-toolbar .game-scale { width: 84px; height: 22px; flex-shrink: 0; }
+.game-toolbar .game-scale-label { width: 42px; height: 22px; padding: 0; font-size: 11px; }
+.game-separator { align-self: flex-start; width: 1px; height: 16px; flex-shrink: 0; background-color: #343434; }
+#game-cursor-hint { flex-shrink: 0; height: 22px; align-content: center; white-space: nowrap; color: #9a9a9a; font-size: 11px; pointer-events: none; }
+.game-status { position: relative; flex-grow: 1; min-width: 0; height: 22px; }
+#game-camera-status { position: absolute; left: 0; top: 0; width: 100%; height: 100%; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; color: #9a9a9a; font-size: 11px; pointer-events: none; }
+.game-stage { position: relative; display: flex; flex-direction: row; align-items: center; justify-content: center; flex-grow: 1; min-height: 0; overflow: hidden; background-color: #000000; }
+.game-frame { position: absolute; left: 0; top: 0; width: 100%; height: 100%; min-width: 0; min-height: 0; flex-shrink: 0; overflow: hidden; }
+.game-frame-border { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-width: 1px; border-color: #505050; pointer-events: none; }
+#game-empty { position: absolute; left: 8px; right: 8px; top: 0; bottom: 0; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; color: #9a9a9a; font-size: 12px; pointer-events: none; }
+.game-stats { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-direction: row; align-items: center; max-width: 460px; height: 30px; padding: 0 7px; border-width: 1px; border-color: #343434; background-color: #000000cc; font-size: 11px; pointer-events: none; }
+.game-stats label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.game-stats label:first-child { flex-grow: 1; }
+.game-stats label:last-child { flex-shrink: 0; color: #9a9a9a; text-align: right; }
+.game-profile-popup { position: relative; padding: 0; border-width: 1px; border-color: #505050; background-color: #070707; overflow: hidden; }
+#game-profile-options { position: absolute; left: -1px; top: -1px; right: -1px; bottom: -1px; display: flex; flex-direction: column; overflow-y: auto; }
+.game-option { display: flex; flex-direction: row; align-items: center; width: 100%; height: 24px; flex-shrink: 0; padding: 0 8px 0 3px; background-color: transparent; color: #eeeeee; font-size: 11px; text-align: left; cursor: pointer; pointer-events: box-only; }
+.game-option label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+.game-option.current { background-color: #202020; font-weight: 700; }
+.game-option:hover { background-color: #181818; }
+.game-option:active { background-color: #2b2b2b; }
+.game-option:disabled { color: #838383; cursor: default; }
+.game-custom { width: 300px; padding: 8px; display: flex; flex-direction: column; gap: 6px; border-width: 1px; border-color: #505050; background-color: #111111; font-size: 11px; }
+.game-custom-row { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 22px; }
+.game-custom-row > label { width: 58px; flex-shrink: 0; }
+.game-custom-row input { flex-grow: 1; min-width: 0; height: 22px; background-color: #0c0c0c; border-width: 1px; border-color: #343434; }
+.game-custom-error { color: #f08080; min-height: 28px; }
+</style></head><body>
+<ui-template name="game-profile-option">
+  <button id="game-profile-option" class="game-option" data-action="game-profile-option" data-item-key="$key" data-bind-class="$item.state" data-bind-enabled="$item.enabled" focusable="false"><label data-bind-text="$item.label"></label></button>
+</ui-template>
+<!-- Slint's GameViewPanel: the preview profile combo, the camera stats
+     toggle, the hint that shows while the game holds the cursor, and the
+     camera status over a black stage, which centres the frame at the
+     profile's aspect. The script sizes the frame. -->
+<ui-component name="game-view-panel">
+  <div id="game-panel" class="panel" focusable="true" tab-index="-1">
+    <div class="game-toolbar">
+      <button id="game-profile" class="game-combo" data-action="game-profile" focusable="false"><label id="game-profile-value" data-bind-text="game-profile-label"></label><img src="project://assets/ui/icons/chevron-down.png"><ui-use component="tooltip" text="Choose Game View preview profile"></ui-use></button>
+      <button id="game-scale-fit" class="flat-button game-scale-label" data-action="game-scale-fit" focusable="false" accessibility-label="Fit Game View"><label data-bind-text="game-scale-label"></label><ui-use component="tooltip" text="Scale in physical pixels. Click to fit; middle-drag or Shift+wheel to pan."></ui-use></button>
+      <slider id="game-scale" class="flat-slider game-scale" min="0" max="1" data-bind-value="game-scale" accessibility-label="Game View scale"><div class="slider-track"><div id="game-scale-fill" class="slider-fill"></div><div id="game-scale-knob" class="slider-knob"></div></div></slider>
+      <div class="game-separator"></div>
+      <toggle id="game-stats" class="flat-toggle" data-bind-checked="game-stats" focusable="false" accessibility-label="Show camera stats"><img src="project://assets/ui/icons/chart-bar.png"><ui-use component="tooltip" text="Show camera stats"></ui-use></toggle>
+      <label id="game-cursor-hint" data-bind-visible="game-cursor-hint">Shift+Esc releases the cursor</label>
+      <div class="game-status"><label id="game-camera-status" data-bind-text="game-camera-status"></label><ui-use component="bound-tooltip" text="game-camera-status" align="end"></ui-use></div>
+    </div>
+    <div id="game-stage" class="game-stage">
+      <div id="game-input" class="game-frame" tab-index="0" data-bind-key-claims="game-key-claims" accessibility-label="Game View">
+        <div class="game-frame-border"></div>
+        <img id="game-surface">
+        <label id="game-empty" data-bind-visible="game-empty-shown" data-bind-text="game-empty"></label>
+        <div id="game-stats-overlay" class="game-stats" data-bind-visible="game-stats"><label data-bind-text="game-stats-status"></label><label data-bind-text="game-stats-input"></label></div>
+      </div>
+      <ui-use component="transport-pill" id="game-transport"></ui-use>
+    </div>
+  </div>
+</ui-component>
+<!-- The combo's option list: under the field, at least 120px wide, and as
+     tall as its options up to 260px; the script sizes and opens it. -->
+<ui-component name="game-profile-popup">
+  <context-menu id="game-profile-popup" class="game-profile-popup" popup-placement="bottom" popup-alignment="start" popup-offset="4" popup-flip="false">
+    <div id="game-profile-options" data-items="game-profiles" data-item-template="game-profile-option"></div>
+  </context-menu>
+</ui-component>
+<ui-component name="game-custom-popup">
+  <context-menu id="game-custom-popup" class="game-custom" popup-placement="bottom" popup-alignment="start" popup-offset="4">
+    <label>Custom Game View size</label>
+    <div class="game-custom-row"><label>Label</label><input id="game-custom-label" data-bind-value="game-custom-label" accessibility-label="Custom size label"></div>
+    <div class="game-custom-row"><toggle id="game-custom-aspect" data-bind-checked="game-custom-aspect" accessibility-label="Use aspect ratio"></toggle><span data-bind-text="game-custom-kind"></span></div>
+    <div class="game-custom-row"><label>Width</label><input id="game-custom-width" data-bind-value="game-custom-width" accessibility-label="Custom width or aspect numerator"></div>
+    <div class="game-custom-row"><label>Height</label><input id="game-custom-height" data-bind-value="game-custom-height" accessibility-label="Custom height or aspect denominator"></div>
+    <label id="game-custom-error" class="game-custom-error" data-bind-text="game-custom-error"></label>
+    <div class="game-custom-row"><button id="game-custom-save" class="flat-button" data-action="game-custom-save">Save</button><button id="game-custom-cancel" class="flat-button" data-action="game-custom-cancel">Cancel</button></div>
+  </context-menu>
+</ui-component>
+</body></html>

@@ -13,14 +13,14 @@ impl crate::component::Component for Position {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, crate::Component)]
 struct Velocity {
     x: f32,
     y: f32,
     z: f32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, crate::Component)]
 struct Health {
     hp: u32,
 }

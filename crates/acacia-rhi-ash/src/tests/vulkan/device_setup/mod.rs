@@ -266,6 +266,24 @@ fn device_extensions_follow_availability_features_and_api_version() {
 }
 
 #[test]
+#[cfg(unix)]
+fn external_memory_fd_is_enabled_whenever_the_device_offers_it() {
+    let available = [extension(ash::khr::external_memory_fd::NAME)];
+    assert_eq!(
+        device_extensions(
+            GraphicsFeatures::empty(),
+            vk::API_VERSION_1_1,
+            &available,
+            false,
+        ),
+        vec![ash::khr::external_memory_fd::NAME]
+    );
+    assert!(
+        device_extensions(GraphicsFeatures::empty(), vk::API_VERSION_1_1, &[], false).is_empty()
+    );
+}
+
+#[test]
 fn mutable_swapchain_formats_require_vulkan12_and_extension_availability() {
     let available = [
         extension(ash::khr::swapchain::NAME),

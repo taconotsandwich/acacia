@@ -1,0 +1,213 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Acacia.Editor.Assets;
+using Acacia.Editor.Build;
+using Acacia.Editor.Diagnostics;
+using Acacia.Editor.World;
+
+namespace Acacia.Editor;
+
+/// <summary>
+/// The <see cref="EditorEvents"/> subscriptions of one editor session. The
+/// session closes it before its load context unloads, which drops every
+/// handler, so none runs after a reload or keeps the old code loaded.
+/// </summary>
+internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer = null)
+{
+    private static readonly JsonSerializerOptions DiagnosticJson = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        RespectRequiredConstructorParameters = true,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    private readonly List<(EditorEventKind Kind, Delegate Handler)> subscriptions = new();
+    private bool closed;
+
+    internal int Count => subscriptions.Count;
+
+    public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
+    {
+        try
+        {
+            response = request.Api switch
+            {
+                EditorRoutes.EDITOR_EVENTS_SUBSCRIBE => Subscribe(request),
+                EditorRoutes.EDITOR_EVENTS_UNSUBSCRIBE => Unsubscribe(request),
+                _ => EditorHostResponse.Success(),
+            };
+        }
+        catch (ArgumentException ex)
+        {
+            response = EditorHostResponse.Failure(EditorHostErrorKind.InvalidArguments, ex.Message);
+            return true;
+        }
+        catch (InvalidOperationException ex)
+        {
+            response = EditorHostResponse.Failure(EditorHostErrorKind.HostFailure, ex.Message);
+            return true;
+        }
+
+        return request.Api is EditorRoutes.EDITOR_EVENTS_SUBSCRIBE or EditorRoutes.EDITOR_EVENTS_UNSUBSCRIBE;
+    }
+
+    /// <summary>Drop every subscription and refuse new ones.</summary>
+    public void Close()
+    {
+        closed = true;
+        subscriptions.Clear();
+    }
+
+    /// <summary>
+    /// Run the handlers for one event the native editor sent, in the order
+    /// they subscribed. A failing handler is reported and the rest still run.
+    /// </summary>
+    public void Raise(string eventJson)
+    {
+        var (kind, argument) = Decode(eventJson);
+        var handlers = subscriptions
+            .Where(subscription => subscription.Kind == kind)
+            .Select(subscription => subscription.Handler)
+            .ToArray();
+        observer?.Invoke(kind);
+        foreach (var handler in handlers)
+        {
+            try
+            {
+                switch (handler)
+                {
+                    case Action action:
+                        action();
+                        break;
+                    case Action<PlayModeState> playMode:
+                        playMode((PlayModeState)argument!);
+                        break;
+                    case Action<SelectionChangedEvent> selection:
+                        selection((SelectionChangedEvent)argument!);
+                        break;
+                    case Action<string> world:
+                        world((string)argument!);
+                        break;
+                    case Action<BuildProfile> started:
+                        started((BuildProfile)argument!);
+                        break;
+                    case Action<BuildReport> finished:
+                        finished((BuildReport)argument!);
+                        break;
+                    case Action<AssetChanges> assets:
+                        assets((AssetChanges)argument!);
+                        break;
+                    case Action<ConsoleLogEntry> entry:
+                        entry((ConsoleLogEntry)argument!);
+                        break;
+                    case Action<ProfilerFrame> frame:
+                        frame((ProfilerFrame)argument!);
+                        break;
+                }
+            }
+            catch (Exception error)
+            {
+                EditorReports.Error(
+                    $"Acacia editor event handler {handler.Method.DeclaringType?.FullName}.{handler.Method.Name} for {kind} failed: {error}");
+            }
+        }
+    }
+
+    private EditorHostResponse Subscribe(EditorHostRequest request)
+    {
+        var (kind, handler) = Subscription(request);
+        if (closed)
+        {
+            throw new InvalidOperationException(
+                "The editor code that subscribed to EditorEvents has unloaded. Subscribe from an [OnCodeInitializing] hook.");
+        }
+
+        subscriptions.Add((kind, handler));
+        return EditorHostResponse.Success();
+    }
+
+    // Removes the latest equal subscription, as a multicast delegate does.
+    private EditorHostResponse Unsubscribe(EditorHostRequest request)
+    {
+        var (kind, handler) = Subscription(request);
+        var index = subscriptions.FindLastIndex(subscription =>
+            subscription.Kind == kind && subscription.Handler.Equals(handler));
+        if (index >= 0)
+        {
+            subscriptions.RemoveAt(index);
+        }
+
+        return EditorHostResponse.Success();
+    }
+
+    private static (EditorEventKind Kind, Delegate Handler) Subscription(EditorHostRequest request)
+    {
+        var kind = RequiredArgument<EditorEventKind>(request, "kind");
+        var handler = RequiredArgument<Delegate>(request, "handler");
+        var expected = kind switch
+        {
+            EditorEventKind.PlayModeChanged => typeof(Action<PlayModeState>),
+            EditorEventKind.SelectionChanged => typeof(Action<SelectionChangedEvent>),
+            EditorEventKind.WorldChanged => typeof(Action<string>),
+            EditorEventKind.UndoChanged => typeof(Action),
+            EditorEventKind.BuildStarted => typeof(Action<BuildProfile>),
+            EditorEventKind.BuildFinished => typeof(Action<BuildReport>),
+            EditorEventKind.AssetsChanged => typeof(Action<AssetChanges>),
+            EditorEventKind.HierarchyChanged => typeof(Action),
+            EditorEventKind.ConsoleEntryReceived => typeof(Action<ConsoleLogEntry>),
+            EditorEventKind.ProfilerFrameReceived => typeof(Action<ProfilerFrame>),
+            _ => throw new ArgumentException($"Unknown editor event kind {kind}."),
+        };
+        if (handler.GetType() != expected)
+        {
+            throw new ArgumentException(
+                $"A {kind} handler must be {expected.Name}, not {handler.GetType().Name}.");
+        }
+
+        return (kind, handler);
+    }
+
+    private static (EditorEventKind Kind, object? Argument) Decode(string eventJson)
+    {
+        using var document = JsonDocument.Parse(eventJson);
+        var root = document.RootElement;
+        var kind = root.GetProperty("kind").GetString();
+        return kind switch
+        {
+            "playModeChanged" => (
+                EditorEventKind.PlayModeChanged,
+                Enum.Parse<PlayModeState>(root.GetProperty("state").GetString() ?? string.Empty)),
+            "selectionChanged" => (
+                EditorEventKind.SelectionChanged,
+                new SelectionChangedEvent(Nodes(root.GetProperty("previous")), Nodes(root.GetProperty("current")))),
+            "worldChanged" => (EditorEventKind.WorldChanged, root.GetProperty("path").GetString() ?? string.Empty),
+            "hierarchyChanged" => (EditorEventKind.HierarchyChanged, null),
+            "undoChanged" => (EditorEventKind.UndoChanged, null),
+            "buildStarted" => (EditorEventKind.BuildStarted, PlayerBuildJson.Profile(root.GetProperty("build"))),
+            "buildFinished" => (EditorEventKind.BuildFinished, PlayerBuildJson.Report(root)),
+            "assetsChanged" => (EditorEventKind.AssetsChanged, AssetChangesJson.Changes(root.GetProperty("changes"))),
+            "consoleEntryReceived" => (EditorEventKind.ConsoleEntryReceived, Diagnostic<ConsoleLogEntry>(root.GetProperty("entry"))),
+            "profilerFrameReceived" => (EditorEventKind.ProfilerFrameReceived, Diagnostic<ProfilerFrame>(root.GetProperty("frame"))),
+            _ => throw new ArgumentException($"Unknown editor event '{kind}'."),
+        };
+    }
+
+    private static T Diagnostic<T>(JsonElement value) where T : class =>
+        value.Deserialize<T>(DiagnosticJson)
+        ?? throw new ArgumentException($"An editor event requires a {typeof(T).Name} payload.");
+
+    private static IReadOnlyList<NodeRef> Nodes(JsonElement array) =>
+        array.EnumerateArray().Select(node => new NodeRef(node.GetString() ?? string.Empty)).ToArray();
+
+    private static T RequiredArgument<T>(EditorHostRequest request, string name)
+    {
+        if (request.Arguments.TryGetValue(name, out var value) && value is T typed)
+        {
+            return typed;
+        }
+
+        throw new ArgumentException(
+            $"Editor host route '{request.Api}' requires argument '{name}' of type {typeof(T).FullName}.");
+    }
+}

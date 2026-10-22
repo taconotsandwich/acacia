@@ -55,6 +55,10 @@ pub(super) fn document_images() {
     assert_eq!(named(&tree, "Mountain").role, crate::UiSemanticRole::Image);
 }
 
+pub(super) fn vector_paths() {
+    vector_path::authored_path_repaints_after_attribute_changes_and_keeps_canvas_state();
+}
+
 pub(super) fn accessibility() {
     an_author_states_the_meaning_the_engine_cannot_derive();
     control_state_and_value_are_the_mounted_state_input_drives();
@@ -63,15 +67,20 @@ pub(super) fn accessibility() {
 }
 
 pub(super) fn controls() {
+    authored_control_appearance_keeps_toggle_input_and_checked_children();
+    authored_control_appearance_keeps_slider_drag_and_keys_inside_its_content_track();
+    authored_control_appearance_preserves_text_caret_and_selection();
+    restoring_native_appearance_repaints_control_decoration();
     native_toggle_click_flips_checked_state();
     native_disabled_toggle_ignores_click();
     native_slider_click_on_track_sets_value();
     native_slider_keys_step_the_value();
-    native_text_input_focus_type_edit_and_blur();
+    native_text_input_focus_type_and_edit();
     numeric_input_validates_drafts_steps_and_clamps_through_the_numeric_surface();
     password_concealment_keeps_source_caret_and_semantic_value_separate();
     search_clears_by_escape_or_its_derived_button_and_undo_restores_text();
     a_read_only_field_copies_but_neither_cuts_nor_takes_typing();
+    digit_only_fields_filter_typing_and_pending_paste_after_a_binding_change();
     textarea_enter_edits_and_control_enter_submits_the_multiline_value();
     empty_input_paints_its_placeholder_without_entering_the_document();
     native_button_click_still_dispatches_click_event();
@@ -101,7 +110,8 @@ pub(super) fn focus() {
             r##"<html><head><style>html, body {{ margin: 0; }} button {{ width: 80px; height: 24px; }}</style></head><body><button id="a" navigation-{direction}="#b"></button><button id="b"></button></body></html>"##
         );
         let (mut world, entity) = navigation_world(&markup);
-        click_at(&mut world, [10.0, 10.0]);
+        // A press takes no focus to a button, as in Slint; Tab brings it to #a.
+        tab_key(&mut world);
         tap_key(&mut world, &[], key);
         assert_eq!(
             focused(&world, entity),
@@ -168,7 +178,7 @@ pub(super) fn bindings() {
     let mut state = resolved(
         r#"<html><body>
 <label id="text" data-bind-text="text"></label>
-<input id="input" data-bind-value="input">
+<input id="input" data-bind-value="input" data-bind-readonly="readonly">
 <toggle id="toggle" data-bind-checked="checked" data-bind-enabled="enabled"></toggle>
 <div id="panel" data-bind-visible="visible" data-bind-class="class"></div>
 <img id="image" data-bind-image="image">
@@ -180,6 +190,7 @@ pub(super) fn bindings() {
     for (name, value) in [
         ("text", UiBindingValue::Text("Bound".into())),
         ("input", UiBindingValue::Text("Edited".into())),
+        ("readonly", UiBindingValue::Boolean(true)),
         ("checked", UiBindingValue::Boolean(true)),
         ("enabled", UiBindingValue::Boolean(false)),
         ("visible", UiBindingValue::Boolean(false)),
@@ -211,6 +222,7 @@ pub(super) fn bindings() {
         Some("Edited")
     );
     assert!(state.is_checked(node("toggle")));
+    assert_eq!(state.value_at(node("input"), "readonly"), Some("true"));
     assert!(state.is_disabled(node("toggle")));
     assert!(!state.is_visible_at(node("panel")));
     assert!(state
@@ -230,6 +242,8 @@ pub(super) fn bindings() {
         [UiSelectionKey::Integer(5)]
     );
     select_options::select_presentation_and_binding_writes_resolve_both_facets_and_refuse_unknown_keys();
+    read_only_binding_preserves_copy_and_applies_to_pending_paste();
+    digit_only_fields_filter_typing_and_pending_paste_after_a_binding_change();
 }
 
 pub(super) fn widgets() {

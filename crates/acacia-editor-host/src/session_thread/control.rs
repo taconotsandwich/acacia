@@ -1,0 +1,46 @@
+use super::*;
+use crate::control::{dispatch::QueuedRequest, ControlGuard};
+use std::{path::PathBuf, time::Duration};
+
+impl SessionHandle {
+    /// Serve the canonical editor protocol against this running session.
+    pub fn start_control(&self, path: PathBuf) -> std::io::Result<ControlGuard> {
+        let handle = self.clone();
+        crate::control::spawn(path, move |line, stop| {
+            crate::control::dispatch::dispatch_request(
+                line,
+                stop,
+                Duration::from_secs(10),
+                |request| handle.post_control(request),
+            )
+        })
+    }
+
+    fn post_control(&self, request: QueuedRequest) -> Result<(), String> {
+        let (reply, _) = mpsc::channel();
+        self.commands
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .send(SessionMessage::Run(
+                Box::new(move |state| {
+                    request.execute(|line| {
+                        let response = match acacia_editor_protocol::decode_request(line) {
+                            Ok(request) => state.dispatch(request),
+                            Err(error) => EditorHostResponse::error(
+                                EditorHostErrorKind::InvalidArguments,
+                                format!("Invalid editor host request JSON: {error}"),
+                            ),
+                        };
+                        acacia_editor_protocol::encode_response_or_fallback(&response)
+                    });
+                    EditorHostResponse::success(None)
+                }),
+                reply,
+            ))
+            .map_err(|_| SESSION_THREAD_CLOSED.to_owned())
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/session_thread/control.rs"]
+mod tests;

@@ -96,24 +96,21 @@ fn vp_zoom_scales_viewport() {
 }
 
 #[test]
-fn view_uniform_key_tracks_matrix_changes() {
+fn view_uniform_key_tracks_matrix_and_colour_scale_changes() {
     let cam = make_camera();
     let screen = ScreenSize {
         width: 800,
         height: 600,
     };
     let ppu = PixelsPerUnit(100.0);
-    let first = ViewUniform {
-        view_projection: build_view_projection(&cam, Vec2::ZERO, &screen, &ppu).to_cols_array_2d(),
-    };
-    let same = ViewUniform {
-        view_projection: build_view_projection(&cam, Vec2::ZERO, &screen, &ppu).to_cols_array_2d(),
-    };
-    let moved = ViewUniform {
-        view_projection: build_view_projection(&cam, Vec2::new(1.0, 0.0), &screen, &ppu)
-            .to_cols_array_2d(),
-    };
+    let at = |position| build_view_projection(&cam, position, &screen, &ppu).to_cols_array_2d();
+    let first = ViewUniform::new(at(Vec2::ZERO), 1.0);
+    let same = ViewUniform::new(at(Vec2::ZERO), 1.0);
+    let moved = ViewUniform::new(at(Vec2::new(1.0, 0.0)), 1.0);
+    // Another 3D camera's exposure, from the same view.
+    let rescaled = ViewUniform::new(at(Vec2::ZERO), 2.0);
 
     assert_eq!(view_uniform_key(&first), view_uniform_key(&same));
     assert_ne!(view_uniform_key(&first), view_uniform_key(&moved));
+    assert_ne!(view_uniform_key(&first), view_uniform_key(&rescaled));
 }

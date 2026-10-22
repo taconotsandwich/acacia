@@ -1,7 +1,14 @@
 use super::*;
+use acacia_ui::script::{UiPresentationProxy, UiProxyError};
 
 /// Execute one canonical presentation batch. The returned allocation belongs
 /// to the caller until `acacia_ui_presentation_result_release` is called.
+///
+/// The batch runs against the world entered on this thread. A thread that
+/// enters no world but has a presentation proxy bound answers it through the
+/// proxy instead: lookups from the facts the owning thread forwarded, writes
+/// recorded for the owning thread to apply, and a batch that reads the live
+/// presentation refused with `Unsupported`.
 ///
 /// # Safety
 /// Input bytes and both writable outputs must be valid for this call.
@@ -24,26 +31,32 @@ pub unsafe extern "C" fn acacia_ui_presentation_execute(
         return StatusCode::InvalidArgument;
     }
     let input = unsafe { std::slice::from_raw_parts(input, input_len as usize) };
-    with_world(
-        |world| match acacia_ui::execute_presentation_message(world, input) {
-            Ok(message) => {
-                let message = message.into_boxed_slice();
-                unsafe {
-                    *out_len = message.len() as i32;
-                    *out_message = Box::into_raw(message) as *mut u8;
-                }
-                StatusCode::Ok
-            }
-            Err(error) => {
-                set_last_error(&format!("invalid UI command message: {error}"));
-                StatusCode::InvalidArgument
-            }
-        },
-    )
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        StatusCode::InternalError
+    let answer = with_world(|world| {
+        acacia_ui::execute_presentation_message(world, input).map_err(UiProxyError::Message)
     })
+    .or_else(|| UiPresentationProxy::bound().map(|proxy| proxy.execute(input)));
+    match answer {
+        Some(Ok(message)) => {
+            let message = message.into_boxed_slice();
+            unsafe {
+                *out_len = message.len() as i32;
+                *out_message = Box::into_raw(message) as *mut u8;
+            }
+            StatusCode::Ok
+        }
+        Some(Err(error @ UiProxyError::Message(_))) => {
+            set_last_error(&error.to_string());
+            StatusCode::InvalidArgument
+        }
+        Some(Err(error @ UiProxyError::NeedsWorld(_))) => {
+            set_last_error(&error.to_string());
+            StatusCode::Unsupported
+        }
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
 }
 
 /// Release one result returned by `acacia_ui_presentation_execute`.

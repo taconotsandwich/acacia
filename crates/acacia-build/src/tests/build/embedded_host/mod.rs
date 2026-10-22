@@ -55,7 +55,31 @@ fn plugin() -> EmbeddedNativePlugin {
         crate_dir: PathBuf::from("/tmp/ticker"),
         server_feature: true,
         tests_feature: true,
+        features: Default::default(),
     }
+}
+
+#[test]
+fn embedded_host_preserves_selected_plugin_features() {
+    let mut selected = plugin();
+    selected.features.default_features = false;
+    selected.features.features = vec!["editor-package-acacia-ui".to_owned()];
+    let text = render_host_cargo_toml(
+        Path::new("/engine/crates/acacia-runtime"),
+        &[selected],
+        &[],
+        &BuildReleaseSection::default(),
+        BuildHostKind::Std,
+        false,
+        TargetPlatform::Linux,
+    );
+    let manifest: toml::Value = toml::from_str(&text).unwrap();
+    let dependency = &manifest["dependencies"]["project_plugin_0"];
+    assert_eq!(dependency["default-features"].as_bool(), Some(false));
+    assert_eq!(
+        dependency["features"].as_array().unwrap(),
+        &[toml::Value::from("editor-package-acacia-ui")]
+    );
 }
 
 #[test]
@@ -163,7 +187,7 @@ fn windowed_main_calls_run_native() {
         TargetPlatform::MacOS,
     );
     assert!(rs.contains("extern crate project_plugin_0;"));
-    assert!(rs.contains("run_native()"));
+    assert!(rs.contains("run_native(acacia_runtime::AppBoot::default())"));
     assert!(!rs.contains("run_headless_once()"));
     assert!(!rs.contains("_ACACIA_EMBEDDED_PLUGIN_ANCHORS"));
 }
@@ -177,7 +201,7 @@ fn headless_main_calls_run_headless_once() {
         TargetPlatform::MacOS,
     );
     assert!(rs.contains("run_headless_once()"));
-    assert!(!rs.contains("run_native()"));
+    assert!(!rs.contains("run_native("));
 }
 
 #[test]
@@ -190,7 +214,7 @@ fn server_main_runs_the_dedicated_server_loop() {
     );
     assert!(rs.contains("run_server()"));
     assert!(!rs.contains("run_headless_once()"));
-    assert!(!rs.contains("run_native()"));
+    assert!(!rs.contains("run_native("));
 }
 
 #[test]
@@ -206,8 +230,10 @@ fn cargo_toml_pins_plugin_and_runtime_paths() {
     );
     assert!(toml.contains("name = \"acacia-runtime\""));
     assert!(toml.contains("path = \"/engine/crates/acacia-runtime\""));
-    assert!(toml
-        .contains("project_plugin_0 = { path = \"/tmp/ticker\", package = \"ticker-package\" }"));
+    let parsed: toml::Value = toml::from_str(&toml).unwrap();
+    let dependency = &parsed["dependencies"]["project_plugin_0"];
+    assert_eq!(dependency["path"].as_str(), Some("/tmp/ticker"));
+    assert_eq!(dependency["package"].as_str(), Some("ticker-package"));
     assert!(!toml.contains("acacia-script-rs ="));
     assert!(toml.contains("\"scripting-rs\""));
     assert!(toml.contains("[profile.release]"));
@@ -285,9 +311,13 @@ fn server_plugin_dependency_is_exact() {
         true,
         TargetPlatform::MacOS,
     );
-    assert!(toml.contains(
-        "project_plugin_0 = { path = \"/tmp/ticker\", package = \"ticker-package\", default-features = false, features = [\"server\"] }"
-    ));
+    let parsed: toml::Value = toml::from_str(&toml).unwrap();
+    let dependency = &parsed["dependencies"]["project_plugin_0"];
+    assert_eq!(dependency["default-features"].as_bool(), Some(false));
+    assert_eq!(
+        dependency["features"].as_array().unwrap(),
+        &[toml::Value::from("server")]
+    );
 }
 
 #[test]

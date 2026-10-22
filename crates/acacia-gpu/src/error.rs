@@ -7,6 +7,9 @@ pub enum GpuError {
     #[error("graphics backend is invalid: {0}")]
     InvalidBackend(String),
 
+    #[error("graphics backend '{0}' is not linked into this build")]
+    UnlinkedBackend(crate::selection::GraphicsBackendPreference),
+
     #[error("graphics operation failed: {0}")]
     Rhi(#[from] acacia_rhi::RhiError),
 
@@ -32,6 +35,18 @@ pub enum GpuError {
 
     #[error("gpu adapter policy error: {0}")]
     AdapterPolicy(String),
+}
+
+impl GpuError {
+    /// What a surface reported when an operation on it failed, such as a
+    /// frame that could not be acquired.
+    #[must_use]
+    pub fn surface_issue(&self) -> Option<acacia_rhi::SurfaceIssue> {
+        match self {
+            Self::Rhi(acacia_rhi::RhiError::Surface(issue)) => Some(*issue),
+            _ => None,
+        }
+    }
 }
 
 #[cfg(test)]

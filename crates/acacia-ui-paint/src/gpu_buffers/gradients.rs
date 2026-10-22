@@ -59,6 +59,7 @@ impl UiGpuBuffers {
                     bind_groups,
                     revision: None,
                     planar: None,
+                    sampled: None,
                 },
             );
         }

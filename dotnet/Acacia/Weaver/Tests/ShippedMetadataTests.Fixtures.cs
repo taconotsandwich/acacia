@@ -46,6 +46,7 @@ public sealed partial class ShippedMetadataTests
                     name,
                     displayName = name,
                     category = "scripting",
+                    dimension = "any",
                     classification = new
                     {
                         authoring = true,
@@ -351,6 +352,7 @@ public sealed partial class ShippedMetadataTests
                     ["name"] = name,
                     ["displayName"] = name,
                     ["category"] = "scripting",
+                    ["dimension"] = "any",
                     ["classification"] = new JsonObject
                     {
                         ["authoring"] = true,

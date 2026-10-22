@@ -31,7 +31,6 @@ fn authored_2d_post_chain() -> PipelineConfig {
     PipelineConfig {
         asset_type: Some("AcaciaRendererAsset2D".to_string()),
         rendering_path: None,
-        y_sort_scale: None,
         isometric_angle: None,
         features: [
             "acacia::render2d",

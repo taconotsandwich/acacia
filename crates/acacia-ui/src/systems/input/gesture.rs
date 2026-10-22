@@ -57,6 +57,7 @@ struct Contact {
     node: u32,
     /// Where it landed, in logical window units.
     origin: [f32; 2],
+    disclosure: bool,
     /// Where it is now, in logical window units.
     position: [f32; 2],
     /// What the element it landed on, and every ancestor above it, permit.
@@ -191,23 +192,6 @@ pub(super) fn release_to_drag(state: &mut MountedUiInstance, pointer: UiPointerI
     state.gestures.commit(pointer, ContactRole::Spent);
 }
 
-/// Cancel the gestures a window can no longer deliver input for.
-pub(super) fn cancel(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
-    frame: &RoutedFrame<'_>,
-) {
-    let mut gestures = std::mem::take(&mut state.gestures);
-    finish_pinch(
-        state,
-        stream.as_deref_mut(),
-        frame,
-        &mut gestures,
-        UiActionKind::PinchCancel,
-    );
-    finish_pan(state, stream, frame, &mut gestures, UiActionKind::PanCancel);
-}
-
 /// Recognize this frame's gestures on one canvas, publishing what they mean.
 ///
 /// The pan's element and the pixels it travelled come back, because a pan over
@@ -252,6 +236,10 @@ fn open_contacts(state: &MountedUiInstance, frame: &RoutedFrame<'_>, gestures: &
             .contacts
             .retain(|contact| contact.pointer != pointer.pointer);
         gestures.contacts.push(Contact {
+            disclosure: frame
+                .position(pointer.pointer)
+                .and_then(|point| super::tree::disclosure(state, node, point))
+                .is_some(),
             pointer: pointer.pointer,
             kind: pointer.pointer_type,
             node,
@@ -512,7 +500,11 @@ fn finish_pan(
 }
 
 /// Stop following the contacts the window no longer reports, publishing a tap
-/// for each one that lifted where it landed without driving anything else.
+/// for each one that lifted near where it landed without driving anything
+/// else.
+///
+/// A tap lands the way a click does, as Slint's touch area takes both: the
+/// contact lifts inside the control it pressed, whatever is over it there now.
 fn close_contacts(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionStream>,
@@ -530,7 +522,9 @@ fn close_contacts(
     for contact in lifted {
         if contact.role != ContactRole::Undecided
             || length(contact.travel()) > TAP_SLOP
-            || frame.target(contact.pointer) != Some(contact.node)
+            || !frame
+                .position(contact.pointer)
+                .is_some_and(|point| release_lands(state, contact.node, point))
             || !node_accepts_input(state, contact.node)
         {
             continue;
@@ -554,6 +548,8 @@ fn close_contacts(
             frame.window,
             frame.modifiers,
             contact.node,
+            frame.position(contact.pointer),
+            contact.disclosure,
         );
     }
 }

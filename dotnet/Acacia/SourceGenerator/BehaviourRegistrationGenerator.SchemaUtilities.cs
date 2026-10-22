@@ -67,22 +67,6 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        private static string CSharpLiteralToJson(string literal)
-        {
-            string value = literal.Trim();
-            if (value.StartsWith("\"", StringComparison.Ordinal))
-                return value;
-            if (value == "true" || value == "false" || value == "null")
-                return value;
-            if (value.StartsWith("(byte)", StringComparison.Ordinal))
-                value = value.Substring("(byte)".Length);
-            if (value.EndsWith("f", StringComparison.OrdinalIgnoreCase)
-                || value.EndsWith("d", StringComparison.OrdinalIgnoreCase)
-                || value.EndsWith("L", StringComparison.Ordinal))
-                value = value.Substring(0, value.Length - 1);
-            return value;
-        }
-
         private static void AppendJsonProperty(StringBuilder sb, string name, string value)
         {
             AppendJsonPropertyName(sb, name);

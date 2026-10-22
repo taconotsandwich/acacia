@@ -91,15 +91,23 @@ pub(crate) struct RuntimeConfig {
     /// for hot-reload) by `load_native_plugins`.
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) native_plugins: std::collections::HashMap<String, String>,
-    /// The project's selected camera renderer, compiled at build time to a
-    /// binary `acacia_render::PipelineConfig` payload. `None` keeps the
-    /// plugin-assembled default pipeline. Applied once at boot by
-    /// `apply_project_renderer_merge`; only render-capable builds read it.
+    /// The project's camera renderers, compiled at build time to binary
+    /// `acacia_render::PipelineConfig` payloads, with a default per camera
+    /// kind. Applied once at boot by `apply_project_renderer_merge`; only
+    /// render-capable builds read it.
     #[cfg_attr(
         any(not(feature = "acacia-rendering"), feature = "server"),
         allow(dead_code)
     )]
-    pub(crate) renderer_pipeline: Option<Vec<u8>>,
+    pub(crate) renderers: acacia_loader::RendererManifest,
+    /// Where the player's frames go. A packed player opens its window; a host
+    /// running the player's assembly offscreen reads the frames back itself
+    /// and reports the screen it presents them on in place of the window.
+    #[cfg_attr(
+        any(not(feature = "internal-window"), feature = "server"),
+        allow(dead_code)
+    )]
+    pub(crate) output: crate::PlayerOutput,
 }
 
 impl RuntimeGraphicsConfig {
@@ -127,34 +135,13 @@ impl Default for RuntimeConfig {
             persistence_secret_key_env: None,
             embedded_native_plugins: Vec::new(),
             native_plugins: std::collections::HashMap::new(),
-            renderer_pipeline: None,
+            renderers: acacia_loader::RendererManifest::default(),
+            output: crate::PlayerOutput::Window,
         }
     }
 }
 
 impl RuntimeConfig {
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn default_3d() -> Self {
-        Self {
-            engine_packages: vec![
-                "acacia-core".to_string(),
-                "acacia-input".to_string(),
-                "acacia-rendering".to_string(),
-                "acacia-window".to_string(),
-                "acacia-rendering3d".to_string(),
-                "acacia-post".to_string(),
-                "acacia-ui".to_string(),
-                "acacia-physics3d".to_string(),
-                "acacia-audio".to_string(),
-                "acacia-animation3d".to_string(),
-                "acacia-tweening".to_string(),
-                "acacia-cameras".to_string(),
-                "acacia-persistence".to_string(),
-            ],
-            ..Self::default()
-        }
-    }
-
     pub(crate) fn has_package(&self, id: &str) -> bool {
         self.engine_packages.iter().any(|package| package == id)
     }
@@ -225,7 +212,8 @@ impl RuntimeConfig {
             persistence_secret_key_env: manifest.persistence_secret_key_env,
             embedded_native_plugins: manifest.embedded_native_plugins,
             native_plugins: manifest.native_plugins.into_iter().collect(),
-            renderer_pipeline: manifest.renderer_pipeline,
+            renderers: manifest.renderers,
+            output: crate::PlayerOutput::Window,
         }
     }
 

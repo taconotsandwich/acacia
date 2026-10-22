@@ -42,8 +42,47 @@ fn compile_macho(dir: &Path, name: &str) -> PathBuf {
     binary
 }
 
-/// Stage a full macOS `.app` with the existing helpers (which materialize
-/// binaries as symlinks), then package it ad-hoc. Proves the packaging step:
+/// Stage a full macOS `.app` with the existing helpers, which materialize
+/// binaries as symlinks.
+#[cfg(target_os = "macos")]
+fn stage_signable_app(root: &Path) -> PathBuf {
+    use super::super::stage::{stage_macos_acacia_bundle, AcaciaBundleStage};
+
+    let bin_dir = root.join("target/release");
+    std::fs::create_dir_all(&bin_dir).unwrap();
+    let launcher_bin = compile_macho(&bin_dir, "acacia-launcher-app");
+    let editor_bin = compile_macho(&bin_dir, "acacia-editor-app");
+    let play_child_bin = compile_macho(&bin_dir, "acacia-play-child");
+    let cli_bin = compile_macho(&bin_dir, "acacia");
+    let import_worker_bin = compile_macho(&bin_dir, "acacia-import-worker");
+    std::fs::create_dir_all(root.join("samples")).unwrap();
+    std::fs::write(root.join("samples/readme.txt"), b"template\n").unwrap();
+    let manifest_path = root.join("editor-package-build.json");
+    std::fs::write(&manifest_path, b"{}").unwrap();
+    let app_dir = super::super::macos_app_dir(root);
+    stage_macos_acacia_bundle(
+        &app_dir,
+        AcaciaBundleStage {
+            identity: &acacia_engine_identity::compiled(),
+            root,
+            launcher_bin: &launcher_bin,
+            editor_bin: &editor_bin,
+            editor_payload: &crate::dev_bundle::project::fixture_payload(root),
+            launcher_payload: &crate::dev_bundle::project::fixture_payload(root),
+            play_child_bin: &play_child_bin,
+            cli_bin: &cli_bin,
+            import_worker_bin: &import_worker_bin,
+            dotnet_config: "Debug",
+            manifest_path: &manifest_path,
+            artifacts: &[],
+        },
+    )
+    .unwrap();
+    app_dir
+}
+
+/// Stage a full macOS `.app`, then package it ad-hoc. Proves the packaging
+/// step:
 ///   - deep-copies the staged tree into real files (no symlinks survive), so
 ///     the shippable `.app` is signable and archivable;
 ///   - signs the nested editor helper before the outer app such that
@@ -54,43 +93,15 @@ fn compile_macho(dir: &Path, name: &str) -> PathBuf {
 fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
     use std::process::Command;
 
-    use super::super::stage::{stage_macos_acacia_bundle, AcaciaBundleStage};
-
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
-    let bin_dir = root.join("target/release");
-    std::fs::create_dir_all(&bin_dir).unwrap();
-    let launcher_bin = compile_macho(&bin_dir, "acacia-launcher");
-    let editor_bin = compile_macho(&bin_dir, "acacia-editor-shell");
-    let cli_bin = compile_macho(&bin_dir, "acacia");
-    let import_worker_bin = compile_macho(&bin_dir, "acacia-import-worker");
-    std::fs::create_dir_all(root.join("samples")).unwrap();
-    std::fs::write(root.join("samples/readme.txt"), b"template\n").unwrap();
-    let manifest_path = root.join("editor-package-build.json");
-    std::fs::write(&manifest_path, b"{}").unwrap();
-    let app_dir = root.join("target/dev-app/acacia.app");
-    stage_macos_acacia_bundle(
-        &app_dir,
-        AcaciaBundleStage {
-            identity: &acacia_engine_identity::compiled(),
-            root,
-            launcher_bin: &launcher_bin,
-            editor_bin: &editor_bin,
-            cli_bin: &cli_bin,
-            import_worker_bin: &import_worker_bin,
-            dotnet_config: "Debug",
-            manifest_path: &manifest_path,
-            artifacts: &[],
-        },
-    )
-    .unwrap();
-    // The staged entry is a symlink, the invariant the packaging step must
-    // resolve.
+    let app_dir = stage_signable_app(root);
+    // Authored applications keep their installed executable beside their assets.
     assert!(
-        std::fs::symlink_metadata(app_dir.join("Contents/MacOS/acacia"))
+        std::fs::symlink_metadata(app_dir.join("Contents/MacOS/acacia-launcher-app"))
             .unwrap()
             .file_type()
-            .is_symlink()
+            .is_file()
     );
 
     let options = MacosPackageOptions {
@@ -100,12 +111,12 @@ fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
     let dmg = package_macos_app(root, &app_dir, &options).unwrap();
 
     // The shippable, signed `.app` holds real files, not symlinks.
-    let signed_app = root.join("target/dev-package/macos/acacia.app");
+    let signed_app = root.join("target/dev-package/macos.noindex/acacia.app");
     for entry in [
+        "Contents/MacOS/acacia-launcher-app",
+        "Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-editor-app",
+        "Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-play-child",
         "Contents/MacOS/acacia",
-        "Contents/MacOS/acacia-launcher",
-        "Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-editor-shell",
-        "Contents/MacOS/acacia-cli",
         "Contents/MacOS/acacia-import-worker",
     ] {
         let meta = std::fs::symlink_metadata(signed_app.join(entry)).unwrap();
@@ -137,7 +148,7 @@ fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
     // signature.
     let display = Command::new("codesign")
         .args(["--display", "--entitlements", "-", "--verbose=2"])
-        .arg(signed_app.join("Contents/MacOS/acacia"))
+        .arg(signed_app.join("Contents/MacOS/acacia-launcher-app"))
         .output()
         .expect("run codesign --display");
     let entitlements = String::from_utf8_lossy(&display.stdout);
@@ -161,6 +172,66 @@ fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
         .status()
         .expect("run hdiutil verify");
     assert!(dmg_verify.success(), "hdiutil verify failed");
+}
+
+/// A dev install copies the staged `.app`, whose binaries are symlinks, into
+/// real files and seals the copy. Signing it inside out with the dev
+/// identifiers leaves a bundle that `codesign --verify --deep --strict`
+/// accepts, ownership marker included, while the staged bundle keeps its
+/// symlinks.
+#[cfg(target_os = "macos")]
+#[test]
+fn an_installed_copy_of_the_staged_app_seals_and_verifies_ad_hoc() {
+    use std::process::Command;
+
+    use super::super::sign::DevSigner;
+
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let app_dir = stage_signable_app(root);
+    let payload = root.join("slot/payload");
+    std::fs::create_dir_all(payload.parent().unwrap()).unwrap();
+    crate::install_copy::copy_path_following_file_links(&app_dir, &payload).unwrap();
+    std::fs::write(
+        payload.join("Contents/Resources/.acacia-dev-bundle-owner"),
+        b"token\n",
+    )
+    .unwrap();
+
+    DevSigner::new(root, "-".to_string())
+        .unwrap()
+        .seal_app(&payload)
+        .unwrap();
+
+    let verify = Command::new("codesign")
+        .args(["--verify", "--deep", "--strict", "--verbose=2"])
+        .arg(&payload)
+        .status()
+        .expect("run codesign --verify");
+    assert!(verify.success(), "codesign --verify --deep --strict failed");
+    for (code, identifier) in [
+        (payload.clone(), "dev.acacia"),
+        (macos_editor_helper_app_path(&payload), "dev.acacia.editor"),
+        (payload.join("Contents/MacOS/acacia"), "dev.acacia.cli"),
+    ] {
+        let display = Command::new("codesign")
+            .args(["--display", "--verbose=2"])
+            .arg(&code)
+            .output()
+            .expect("run codesign --display");
+        let details = String::from_utf8_lossy(&display.stderr);
+        assert!(
+            details.contains(&format!("Identifier={identifier}\n")),
+            "{} must be signed as {identifier}: {details}",
+            code.display()
+        );
+    }
+    assert!(
+        std::fs::symlink_metadata(app_dir.join("Contents/MacOS/acacia"))
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
 }
 
 /// Linux/CLI packaging is platform-neutral (tar), so it runs on the macOS

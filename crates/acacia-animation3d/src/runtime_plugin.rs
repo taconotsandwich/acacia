@@ -28,9 +28,7 @@ impl Plugin for AnimationRuntimePlugin {
     fn build(&self, app: &mut App) {
         app.world.register_component::<SkeletonRef>("SkeletonRef");
         app.world.register_component::<SkinRef>("SkinRef");
-        let animator_type = app
-            .world
-            .register_enableable_component::<Animator3D>("Animator3D");
+        let animator_type = app.world.register_component::<Animator3D>("Animator3D");
         app.world.register_component::<PoseOutput>("PoseOutput");
         app.world
             .register_component::<TransformAnimationTarget3D>("TransformAnimationTarget3D");

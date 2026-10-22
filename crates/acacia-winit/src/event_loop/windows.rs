@@ -56,7 +56,18 @@ impl AcaciaApp {
                     attrs.with_inner_size(LogicalSize::new(descriptor.width, descriptor.height))
                 }
             } else {
-                attrs.with_inner_size(LogicalSize::new(descriptor.width, descriptor.height))
+                // A window whose state already names a desktop origin opens there.
+                let origin = self
+                    .app
+                    .world
+                    .get_resource::<Windows>()
+                    .and_then(|windows| windows.get(id)?.desktop_origin);
+                let attrs =
+                    attrs.with_inner_size(LogicalSize::new(descriptor.width, descriptor.height));
+                match origin {
+                    Some([x, y]) => attrs.with_position(PhysicalPosition::new(x, y)),
+                    None => attrs,
+                }
             };
         }
         #[cfg(target_arch = "wasm32")]
@@ -163,6 +174,7 @@ impl AcaciaApp {
                     size.height.max(1),
                     extra_usage,
                     SurfaceAlpha::from_transparency(descriptor.transparent),
+                    self.surface_color_space(),
                 ) {
                     Ok(surface) => {
                         self.surfaces.insert(id, surface);
@@ -187,11 +199,18 @@ impl AcaciaApp {
             .map(|metrics| metrics.scale_factor)
             .unwrap_or_else(|| window.scale_factor());
         self.native_window_ids.insert(window.id(), id);
+        let desktop_origin = window.inner_position().ok().map(|point| [point.x, point.y]);
+        #[cfg(not(target_arch = "wasm32"))]
+        self.app
+            .world
+            .resource_mut::<acacia_window::NativeWindowHandles>()
+            .insert(id, window.clone());
         self.windows.insert(id, window);
         self.update_window_state(id, |state| {
             state.width = size.width.max(1);
             state.height = size.height.max(1);
             state.scale_factor = scale_factor;
+            state.desktop_origin = desktop_origin;
             state.title = descriptor.title.clone();
             state.fullscreen = descriptor.fullscreen;
             state.resizable = descriptor.resizable;
@@ -209,9 +228,24 @@ impl AcaciaApp {
     }
 
     fn remove_native_window(&mut self, id: AcaciaWindowId) {
+        if let Some(handles) = self
+            .app
+            .world
+            .get_resource_mut::<acacia_window::NativeWindowHandles>()
+        {
+            handles.remove(id);
+        }
+        if let Some(menus) = self
+            .app
+            .world
+            .get_resource_mut::<acacia_window::WindowMenus>()
+        {
+            menus.remove(id);
+        }
         self.surfaces.remove(&id);
         self.surface_work.remove(&id);
         self.candidate_areas.remove(&id);
+        self.keyboard_modifiers.remove(&id);
         // A window that is gone takes its meaning with it, so the ids it used
         // are not held against whatever window is opened next.
         #[cfg(feature = "accessibility")]
@@ -226,6 +260,13 @@ impl AcaciaApp {
     }
 
     fn remove_window_state(&mut self, id: AcaciaWindowId) {
+        if let Some(requests) = self
+            .app
+            .world
+            .get_resource_mut::<acacia_window::WindowCloseRequests>()
+        {
+            requests.forget(id);
+        }
         if let Some(windows) = self.app.world.get_resource_mut::<Windows>() {
             windows.remove(id);
         }
@@ -254,6 +295,20 @@ impl AcaciaApp {
         }
         let _ = id;
         TextureUsages::empty()
+    }
+
+    /// The color space window surfaces blend in, from the player settings. The
+    /// web keeps linear: its primary surface is created with the GPU device,
+    /// before project settings load.
+    fn surface_color_space(&self) -> ColorSpace {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.player_config().color_space
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            ColorSpace::Linear
+        }
     }
 
     /// Rebuild the render surface for an existing window if it isn't already
@@ -294,6 +349,7 @@ impl AcaciaApp {
                 size.height.max(1),
                 extra_usage,
                 alpha,
+                self.surface_color_space(),
             ) {
                 Ok(surface) => {
                     self.surfaces.insert(id, surface);
@@ -304,21 +360,22 @@ impl AcaciaApp {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn frame_target_size(&self) -> PhysicalSize<u32> {
+    fn frame_target_size(&self, id: AcaciaWindowId) -> PhysicalSize<u32> {
         self.windows
-            .get(&PRIMARY_WINDOW_ID)
+            .get(&id)
             .map(|window| native_surface_size(window))
             .unwrap_or_default()
     }
 
     #[cfg(target_arch = "wasm32")]
-    fn frame_target_size(&self) -> PhysicalSize<u32> {
+    fn frame_target_size(&self, id: AcaciaWindowId) -> PhysicalSize<u32> {
         self.canvas
             .as_ref()
+            .filter(|_| id == PRIMARY_WINDOW_ID)
             .map(|canvas| PhysicalSize::new(canvas.width().max(1), canvas.height().max(1)))
             .unwrap_or_else(|| {
                 self.windows
-                    .get(&PRIMARY_WINDOW_ID)
+                    .get(&id)
                     .map(|window| window.inner_size())
                     .unwrap_or_default()
             })

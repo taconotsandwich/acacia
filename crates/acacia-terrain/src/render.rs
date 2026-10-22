@@ -34,13 +34,14 @@
 //! The wiring (pass registration, resource discovery, closure
 //! construction) is covered by the `#[test]` module below.
 
-use acacia_core::{ComponentTypeId, Entity};
-use acacia_ecs::{Active, World};
+use acacia_core::Entity;
+use acacia_ecs::{Active, With, World};
 use acacia_gpu::api::TextureFormat;
 use acacia_gpu::GpuDevice;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
+use acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
 use acacia_render3d::Frustum;
 use glam::{Mat4, Vec2};
 
@@ -49,7 +50,9 @@ use crate::components::Terrain3D;
 use crate::data::TerrainData;
 use crate::debug::{TerrainDebugSettings, TerrainRenderSettings};
 use crate::gpu_storage::TerrainGpuStorage;
-use crate::pipeline::{LayerParams, LayerParamsUniform, RingUniform, TerrainFrameUniform};
+use crate::pipeline::{
+    GBufferTargets, LayerParams, LayerParamsUniform, RingUniform, TerrainFrameUniform,
+};
 use crate::render_resources::TerrainRenderResources;
 use crate::view_buffer::{active_camera_frustum, active_camera_world_position};
 
@@ -57,7 +60,7 @@ use crate::view_buffer::{active_camera_frustum, active_camera_world_position};
 /// Centralised here so a rename never drifts between the
 /// gbuffer / shadow / debug passes.
 pub mod resources {
-    /// Albedo color attachment (RGBA8 sRGB).
+    /// Albedo color attachment (RGBA8).
     pub const ALBEDO: &str = "albedo";
     /// World-space normal attachment (RGBA16F).
     pub const NORMAL: &str = "normal";
@@ -68,8 +71,6 @@ pub mod resources {
     /// Shadow atlas depth target the `TerrainShadowFeature` writes
     /// into. Optional; absent when no light casts shadows.
     pub const SHADOW_ATLAS: &str = "shadow_atlas";
-    /// Swapchain LDR output the debug overlay composites onto.
-    pub const OUTPUT: &str = "output";
 }
 
 /// Pass name -> debug labels and metrics use this string verbatim.
@@ -86,6 +87,10 @@ pub struct TerrainGBufferFeature;
 impl RenderFeature for TerrainGBufferFeature {
     fn id(&self) -> &'static str {
         "acacia::terrain_gbuffer"
+    }
+    // Terrain draws into the G-buffer, which only the deferred path writes.
+    fn rendering_paths(&self) -> RenderingPaths {
+        RenderingPaths::only(RenderingPath::Deferred)
     }
     fn name(&self) -> &str {
         "Terrain GBuffer"
@@ -108,18 +113,18 @@ impl RenderFeature for TerrainGBufferFeature {
             .map(|settings| *settings)
             .map(|s| s.depth_format)
             .unwrap_or(TextureFormat::Depth32Float);
-        // GBuffer color formats are fixed by the spec; see
-        // `GBufferTargets::default`.
-        let albedo_format = TextureFormat::Rgba8UnormSrgb;
-        let normal_format = TextureFormat::Rgba16Float;
-        let mr_format = TextureFormat::Rg8Unorm;
+        // The color formats the GBuffer pipeline is built for.
+        let targets = GBufferTargets::default();
 
         let depth_already_present = graph.has_resource(resources::DEPTH);
 
         graph.add_pass(TERRAIN_GBUFFER_PASS, |b| {
-            b.write_color(resources::ALBEDO, albedo_format);
-            b.write_color(resources::NORMAL, normal_format);
-            b.write_color(resources::METALLIC_ROUGHNESS, mr_format);
+            b.write_color(resources::ALBEDO, targets.albedo_format);
+            b.write_color(resources::NORMAL, targets.normal_format);
+            b.write_color(
+                resources::METALLIC_ROUGHNESS,
+                targets.metallic_roughness_format,
+            );
             // Compose with `acacia-material::GBufferFeature`: read
             // the existing depth target if it has already been
             // written, otherwise create it. Either way, terrain
@@ -130,18 +135,15 @@ impl RenderFeature for TerrainGBufferFeature {
             } else {
                 b.write_depth(resources::DEPTH, depth_format);
             }
-            b.set_execute_with_world(|ctx, world, _res| {
+            b.set_execute_with_world(|ctx, world, res| {
                 let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
-                    return;
-                };
-                let Some(gpu) = world.get_resource::<GpuDevice>() else {
                     return;
                 };
                 draw_terrain_passes(
                     ctx,
                     world,
                     &resources,
-                    &gpu,
+                    res.gpu,
                     TerrainPassKind::GBuffer,
                     None,
                     None,
@@ -204,19 +206,7 @@ fn draw_terrain_passes(
 ) {
     // Collect terrain entities up-front so we never iterate
     // archetypes while holding refs into them.
-    let terrain_tid = ComponentTypeId::of::<Terrain3D>();
-    let storage_tid = ComponentTypeId::of::<TerrainGpuStorage>();
-    let mut terrains: Vec<Entity> = Vec::new();
-    for table in world.archetypes().tables(Active) {
-        if table.has_component(terrain_tid) && table.has_component(storage_tid) {
-            terrains.extend(
-                table
-                    .rows(Active)
-                    .map(|(_, entity)| entity)
-                    .filter(|entity| world.is_component_enabled::<Terrain3D>(*entity)),
-            );
-        }
-    }
+    let terrains = terrain_draw_entities(world);
     if terrains.is_empty() {
         return;
     }
@@ -581,6 +571,16 @@ fn draw_terrain_passes(
                 .draw_indexed(0..grid_mesh.index_count, 0, 0..1);
         }
     }
+}
+
+/// Terrains the passes draw: an enabled `Terrain3D` with GPU storage on an
+/// entity active in the hierarchy.
+fn terrain_draw_entities(world: &World) -> Vec<Entity> {
+    let mut terrains = Vec::new();
+    world.query_each::<Entity, Active, (With<Terrain3D>, With<TerrainGpuStorage>)>(|entity| {
+        terrains.push(entity);
+    });
+    terrains
 }
 
 mod features;

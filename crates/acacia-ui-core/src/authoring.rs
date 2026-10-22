@@ -146,6 +146,7 @@ const CONTROL_ATTRIBUTES: &[&str] = &[
     "label",
     "disabled",
     "readonly",
+    "digits-only",
     "placeholder",
     "min",
     "max",
@@ -189,12 +190,12 @@ const ACCESSIBILITY_ATTRIBUTES: &[&str] = &[
 ];
 
 /// Attributes the focus model reads: whether an element takes focus at all,
-/// where it sits in the authored order, which element a scope starts focus on,
-/// and which subtrees are scopes of their own. A scope written `modal` keeps
-/// focus inside itself until it goes away. The four directions name where an
-/// arrow key goes from an element, replacing what the geometry would answer.
+/// which keys it handles, its tab order, a scope's initial focus, and which
+/// subtrees are scopes. A modal scope keeps focus inside itself until it
+/// goes away. The four directions replace geometric arrow navigation.
 const FOCUS_ATTRIBUTES: &[&str] = &[
     "focusable",
+    "key-claims",
     "tab-index",
     "default-focus",
     "focus-scope",
@@ -287,6 +288,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (BOX_ELEMENTS, STRUCTURE_SCENARIO),
         (TEXT_ELEMENTS, TEXT_SCENARIO),
         (&["img"][..], IMAGE_SCENARIO),
+        (&["vector-path"][..], IMAGE_SCENARIO),
         (CONTROL_ELEMENTS, CONTROL_SCENARIO),
         (POPUP_ELEMENTS, POPUP_SCENARIO),
         (COMPONENT_ELEMENTS, COMPONENT_SCENARIO),
@@ -312,6 +314,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (STRUCTURE_ATTRIBUTES, STRUCTURE_SCENARIO),
         (DOCUMENT_ATTRIBUTES, STRUCTURE_SCENARIO),
         (IMAGE_ATTRIBUTES, IMAGE_SCENARIO),
+        (&["d", "stroke-width"][..], IMAGE_SCENARIO),
         (CONTROL_ATTRIBUTES, CONTROL_SCENARIO),
         (ACTION_ATTRIBUTES, ACTION_SCENARIO),
         (POPUP_ATTRIBUTES, POPUP_SCENARIO),

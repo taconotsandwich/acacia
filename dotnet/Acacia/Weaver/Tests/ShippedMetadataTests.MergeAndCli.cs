@@ -13,9 +13,40 @@ public sealed partial class ShippedMetadataTests
     public void Merge_rejects_malformed_descriptor_classification_refs_and_field_types()
     {
         AssertDescriptorRejected(
+            "DescriptorMissingDimension.Script",
+            component => component.Remove("dimension"),
+            "missing or unknown properties");
+        foreach (string dimension in new[] { "general", "requires2D", "requires3D" })
+        {
+            AssertDescriptorRejected(
+                "DescriptorDimension.Script",
+                component => component["dimension"] = dimension,
+                "dimension inconsistent");
+        }
+        AssertDescriptorRejected(
             "DescriptorClassification.Script",
             component => component["classification"]!["authoring"] = "yes",
             "invalid classification");
+        AssertDescriptorRejected(
+            "DescriptorHiddenAuthoring.Script",
+            component => component["classification"]!["hidden"] = true,
+            "invalid classification");
+        AssertDescriptorRejected(
+            "DescriptorCategory.Script",
+            component => component["category"] = "rendering",
+            "invalid menu placement");
+        AssertDescriptorRejected(
+            "DescriptorEmptyGroup.Script",
+            component => component["category"] = new JsonObject { ["custom"] = " " },
+            "invalid menu placement");
+        AssertDescriptorRejected(
+            "DescriptorMenuOrder.Script",
+            component => component["menuOrder"] = "first",
+            "invalid menu placement");
+        AssertDescriptorRejected(
+            "DescriptorMenuPath.Script",
+            component => component["menuPath"] = "Gameplay/Health",
+            "missing or unknown properties");
         AssertDescriptorRejected(
             "DescriptorRequired.Script",
             component => component["required"]!.AsArray().Add(new JsonObject
@@ -45,6 +76,73 @@ public sealed partial class ShippedMetadataTests
                 ShippedMetadataCompiler.Merge([assembly]));
             Assert.Contains(expected, error.Message, StringComparison.Ordinal);
         }
+    }
+
+    /// <summary>
+    /// [AddComponentMenu] and [HideInAddComponentMenu] reach the descriptor
+    /// as a custom category, a display name of its own, a menu order and the
+    /// hidden classification, and the merge takes all of them.
+    /// </summary>
+    [Fact]
+    public void Merge_accepts_a_script_menu_placement()
+    {
+        const string fullName = "DescriptorPlacement.Script";
+        JsonObject descriptor = ValidDescriptorManifest(fullName);
+        JsonObject component = descriptor["components"]![0]!.AsObject();
+        component["displayName"] = "Health";
+        component["category"] = new JsonObject { ["custom"] = "Gameplay/Combat" };
+        component["menuOrder"] = -10;
+        component["classification"]!["authoring"] = false;
+        component["classification"]!["hidden"] = true;
+        ShippedAssemblyMetadata assembly = ShippedMetadataCompiler.Extract(CreateAssembly(
+            fullName.Replace('.', '_'),
+            ScriptManifest(fullName, 1),
+            descriptorManifest: descriptor.ToJsonString()));
+
+        ShippedMetadataCompiler.Merge([assembly]);
+    }
+
+    [Fact]
+    public void Merge_accepts_a_script_help_url_and_icon_and_rejects_a_blank_one()
+    {
+        const string fullName = "DescriptorLinks.Script";
+        JsonObject descriptor = ValidDescriptorManifest(fullName);
+        JsonObject component = descriptor["components"]![0]!.AsObject();
+        component["helpUrl"] = "https://docs.example.com/script";
+        component["icon"] = "assets/icons/script.png";
+        ShippedMetadataCompiler.Merge([ShippedMetadataCompiler.Extract(CreateAssembly(
+            fullName.Replace('.', '_'),
+            ScriptManifest(fullName, 1),
+            descriptorManifest: descriptor.ToJsonString()))]);
+
+        component["icon"] = " ";
+        WeaverException error = Assert.Throws<WeaverException>(() =>
+            ShippedMetadataCompiler.Merge([ShippedMetadataCompiler.Extract(CreateAssembly(
+                fullName.Replace('.', '_') + "_Blank",
+                ScriptManifest(fullName, 1),
+                descriptorManifest: descriptor.ToJsonString()))]));
+        Assert.Contains("has an invalid icon", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Merge_accepts_a_script_selection_base_and_rejects_a_non_boolean_one()
+    {
+        const string fullName = "DescriptorSelection.Script";
+        JsonObject descriptor = ValidDescriptorManifest(fullName);
+        JsonObject component = descriptor["components"]![0]!.AsObject();
+        component["selectionBase"] = true;
+        ShippedMetadataCompiler.Merge([ShippedMetadataCompiler.Extract(CreateAssembly(
+            fullName.Replace('.', '_'),
+            ScriptManifest(fullName, 1),
+            descriptorManifest: descriptor.ToJsonString()))]);
+
+        component["selectionBase"] = "yes";
+        WeaverException error = Assert.Throws<WeaverException>(() =>
+            ShippedMetadataCompiler.Merge([ShippedMetadataCompiler.Extract(CreateAssembly(
+                fullName.Replace('.', '_') + "_Text",
+                ScriptManifest(fullName, 1),
+                descriptorManifest: descriptor.ToJsonString()))]));
+        Assert.Contains("has an invalid selectionBase", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

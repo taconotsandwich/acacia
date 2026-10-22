@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use taffy::TraversePartialTree as _;
 
 use crate::dirty::DirtyFlags;
@@ -25,6 +27,9 @@ pub enum LayoutError {
 pub struct LayoutTree {
     inner: taffy::TaffyTree<UiNodeData>,
     root: Option<taffy::NodeId>,
+    /// Each laid-out box with its edges on whole pixels of the root's space,
+    /// as [`round_in_root_space`] puts them.
+    rounded: HashMap<taffy::NodeId, taffy::Layout>,
 }
 
 // SAFETY: taffy 0.8 packed the length types into `CompactLength`, a tagged
@@ -48,9 +53,15 @@ unsafe impl Sync for LayoutTree {}
 
 impl LayoutTree {
     pub fn new() -> Self {
+        let mut inner = taffy::TaffyTree::new();
+        // Taffy rounds a box's offset from its parent on its own but its size
+        // in the root's space, so boxes under a parent at a fraction of a
+        // pixel round apart; the tree rounds both in the root's space instead.
+        inner.disable_rounding();
         Self {
-            inner: taffy::TaffyTree::new(),
+            inner,
             root: None,
+            rounded: HashMap::new(),
         }
     }
 
@@ -114,6 +125,7 @@ impl LayoutTree {
         if self.root == Some(node) {
             self.root = None;
         }
+        self.rounded.remove(&node);
         self.inner.remove(node).expect("remove should not fail");
     }
 
@@ -195,6 +207,7 @@ impl LayoutTree {
                     },
                 )
                 .expect("compute_layout should not fail");
+            round_in_root_space(&self.inner, root, [0.0, 0.0], &mut self.rounded);
         }
     }
 
@@ -204,7 +217,7 @@ impl LayoutTree {
     }
 
     pub fn layout(&self, node: taffy::NodeId) -> LayoutResult {
-        let layout = self.inner.layout(node).expect("node should exist");
+        let layout = self.final_layout(node);
         LayoutResult {
             x: layout.location.x,
             y: layout.location.y,
@@ -220,7 +233,7 @@ impl LayoutTree {
     /// child is sized against — a padded box that fits a 400px child is not a
     /// 400px container.
     pub fn content_box(&self, node: taffy::NodeId) -> (f32, f32) {
-        let layout = self.inner.layout(node).expect("node should exist");
+        let layout = self.final_layout(node);
         let horizontal =
             layout.border.left + layout.border.right + layout.padding.left + layout.padding.right;
         let vertical =
@@ -239,11 +252,20 @@ impl LayoutTree {
     /// the text its `content` names -- is not, so it is what puts its own
     /// content inside its padding.
     pub fn content_origin(&self, node: taffy::NodeId) -> (f32, f32) {
-        let layout = self.inner.layout(node).expect("node should exist");
+        let layout = self.final_layout(node);
         (
             layout.border.left + layout.padding.left,
             layout.border.top + layout.padding.top,
         )
+    }
+
+    /// The box the last layout gave `node`, rounded; one the root has never
+    /// reached keeps taffy's own, unrounded.
+    fn final_layout(&self, node: taffy::NodeId) -> &taffy::Layout {
+        match self.rounded.get(&node) {
+            Some(layout) => layout,
+            None => self.inner.layout(node).expect("node should exist"),
+        }
     }
 
     pub fn root(&self) -> Option<taffy::NodeId> {
@@ -266,5 +288,52 @@ impl LayoutTree {
 impl Default for LayoutTree {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// Rounds `node` and the boxes under it onto whole pixels of the root's space,
+/// given where its parent's unrounded box starts in that space.
+///
+/// Each edge goes to the pixel nearest where it is in the root's space, so two
+/// boxes that meet at one edge meet at one pixel, however far into a pixel
+/// their parents start. A location stays relative to the parent, as the
+/// difference of the two rounded corners, so adding them up along a chain
+/// lands on the rounded corner itself. Border and padding round the same way
+/// taffy rounds them.
+fn round_in_root_space(
+    tree: &taffy::TaffyTree<UiNodeData>,
+    node: taffy::NodeId,
+    parent: [f32; 2],
+    rounded: &mut HashMap<taffy::NodeId, taffy::Layout>,
+) {
+    let exact = *tree.unrounded_layout(node);
+    let x = parent[0] + exact.location.x;
+    let y = parent[1] + exact.location.y;
+    let (right, bottom) = (x + exact.size.width, y + exact.size.height);
+    let span = |from: f32, to: f32| to.round() - from.round();
+    let edges = |sides: taffy::Rect<f32>| taffy::Rect {
+        left: span(x, x + sides.left),
+        right: span(right - sides.right, right),
+        top: span(y, y + sides.top),
+        bottom: span(bottom - sides.bottom, bottom),
+    };
+    let mut layout = exact;
+    layout.location = taffy::Point {
+        x: span(parent[0], x),
+        y: span(parent[1], y),
+    };
+    layout.size = taffy::Size {
+        width: span(x, right),
+        height: span(y, bottom),
+    };
+    layout.border = edges(exact.border);
+    layout.padding = edges(exact.padding);
+    layout.scrollbar_size = taffy::Size {
+        width: exact.scrollbar_size.width.round(),
+        height: exact.scrollbar_size.height.round(),
+    };
+    rounded.insert(node, layout);
+    for child in tree.child_ids(node) {
+        round_in_root_space(tree, child, [x, y], rounded);
     }
 }

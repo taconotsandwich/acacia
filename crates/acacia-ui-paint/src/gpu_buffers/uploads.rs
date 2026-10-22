@@ -2,7 +2,7 @@ use super::*;
 
 impl UiGpuBuffers {
     pub fn view_dynamic_offset(&self, index: usize) -> u32 {
-        (index as u64 * u64::from(self.view_stride)) as u32
+        (index as u64 * u64::from(self.frame().view_stride)) as u32
     }
 
     /// Where composite `index` sits in the composite buffer.
@@ -12,7 +12,7 @@ impl UiGpuBuffers {
     /// graph -- so the offset is baked into that group and still has to respect
     /// the device's uniform alignment, which is what the stride is.
     pub fn composite_offset(&self, index: usize) -> u64 {
-        index as u64 * u64::from(self.composite_stride)
+        index as u64 * u64::from(self.frame().composite_stride)
     }
 
     /// Write one composite's uniform ahead of the pass that draws it.
@@ -22,7 +22,7 @@ impl UiGpuBuffers {
         index: usize,
         uniform: &UiCompositeUniform,
     ) {
-        let Some(buffer) = &self.composite_buffer else {
+        let Some(buffer) = &self.frame().composite_buffer else {
             return;
         };
         pass.write_buffer_before(
@@ -50,8 +50,9 @@ impl UiGpuBuffers {
         view: &acacia_gpu::api::TextureView,
         mask: Option<&acacia_gpu::api::TextureView>,
     ) -> Option<acacia_gpu::api::BindGroup> {
-        let buffer = self.composite_buffer.as_ref()?;
-        if index >= self.composite_capacity {
+        let frame = self.frame();
+        let buffer = frame.composite_buffer.as_ref()?;
+        if index >= frame.composite_capacity {
             return None;
         }
         gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
@@ -87,7 +88,7 @@ impl UiGpuBuffers {
 
     /// Where clip shape `index` sits in the mask buffer.
     pub fn clip_mask_offset(&self, index: u32) -> u32 {
-        index.saturating_mul(self.clip_mask_stride)
+        index.saturating_mul(self.frame().clip_mask_stride)
     }
 
     /// Write every shape the frame's clips are cut with.
@@ -100,7 +101,9 @@ impl UiGpuBuffers {
         gpu: &acacia_gpu::GpuDevice,
         clips: &ClipTree,
     ) -> Result<(), acacia_gpu::GpuError> {
-        let (Some(buffer), Some(point_buffer)) = (&self.clip_mask_buffer, &self.clip_point_buffer)
+        let frame = self.frame();
+        let (Some(buffer), Some(point_buffer)) =
+            (&frame.clip_mask_buffer, &frame.clip_point_buffer)
         else {
             return Ok(());
         };
@@ -122,7 +125,7 @@ impl UiGpuBuffers {
             bytes.extend_from_slice(bytemuck::bytes_of(mask));
         }
         bytes.extend_from_slice(bytemuck::cast_slice(&points));
-        let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
+        let mut cache = frame.upload_cache.lock().expect("ui upload cache poisoned");
         if !cache_bytes_changed(&mut cache.clip_mask_bytes, &bytes) {
             return Ok(());
         }
@@ -145,11 +148,12 @@ impl UiGpuBuffers {
         index: usize,
         matrix: &[f32; 16],
     ) -> Result<(), acacia_gpu::GpuError> {
-        let Some(buf) = &self.view_buffer else {
+        let frame = self.frame();
+        let Some(buf) = &frame.view_buffer else {
             return Ok(());
         };
         let key = view_matrix_key(matrix);
-        let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
+        let mut cache = frame.upload_cache.lock().expect("ui upload cache poisoned");
         if cache.view_matrices.get(&index) == Some(&key) {
             return Ok(());
         }
@@ -192,14 +196,16 @@ impl UiGpuBuffers {
         index: usize,
         matrix: &[f32; 16],
     ) {
-        let Some(buffer) = &self.view_buffer else {
+        let frame = self.frame();
+        let Some(buffer) = &frame.view_buffer else {
             return;
         };
         // Pass-local projections overwrite the same slots as canvas uploads.
         // A later frame may assign this slot back to a canvas, so its cached
         // upload no longer describes the buffer. Do not cache the recorded
         // value either: the encoder has not necessarily been submitted yet.
-        self.upload_cache
+        frame
+            .upload_cache
             .lock()
             .expect("ui upload cache poisoned")
             .view_matrices
@@ -229,14 +235,15 @@ impl UiGpuBuffers {
         gpu: &acacia_gpu::GpuDevice,
         instances: &[UiRectInstance],
     ) -> Result<(), acacia_gpu::GpuError> {
-        let Some(buf) = &self.rect_buffer else {
+        let frame = self.frame();
+        let Some(buf) = &frame.rect_buffer else {
             return Ok(());
         };
         if instances.is_empty() {
             return Ok(());
         }
         let bytes = bytemuck::cast_slice(instances);
-        let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
+        let mut cache = frame.upload_cache.lock().expect("ui upload cache poisoned");
         if cache.rect_bytes.as_slice() == bytes {
             return Ok(());
         }
@@ -250,14 +257,15 @@ impl UiGpuBuffers {
         gpu: &acacia_gpu::GpuDevice,
         instances: &[UiShadowInstance],
     ) -> Result<(), acacia_gpu::GpuError> {
-        let Some(buf) = &self.shadow_buffer else {
+        let frame = self.frame();
+        let Some(buf) = &frame.shadow_buffer else {
             return Ok(());
         };
         if instances.is_empty() {
             return Ok(());
         }
         let bytes = bytemuck::cast_slice(instances);
-        let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
+        let mut cache = frame.upload_cache.lock().expect("ui upload cache poisoned");
         if cache.shadow_bytes.as_slice() == bytes {
             return Ok(());
         }
@@ -271,14 +279,15 @@ impl UiGpuBuffers {
         gpu: &acacia_gpu::GpuDevice,
         instances: &[UiTextInstance],
     ) -> Result<(), acacia_gpu::GpuError> {
-        let Some(buf) = &self.text_buffer else {
+        let frame = self.frame();
+        let Some(buf) = &frame.text_buffer else {
             return Ok(());
         };
         if instances.is_empty() {
             return Ok(());
         }
         let bytes = bytemuck::cast_slice(instances);
-        let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
+        let mut cache = frame.upload_cache.lock().expect("ui upload cache poisoned");
         if cache.text_bytes.as_slice() == bytes {
             return Ok(());
         }
@@ -292,14 +301,15 @@ impl UiGpuBuffers {
         gpu: &acacia_gpu::GpuDevice,
         instances: &[UiImageGpuInstance],
     ) -> Result<(), acacia_gpu::GpuError> {
-        let Some(buf) = &self.image_buffer else {
+        let frame = self.frame();
+        let Some(buf) = &frame.image_buffer else {
             return Ok(());
         };
         if instances.is_empty() {
             return Ok(());
         }
         let bytes = bytemuck::cast_slice(instances);
-        let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
+        let mut cache = frame.upload_cache.lock().expect("ui upload cache poisoned");
         if cache.image_bytes.as_slice() == bytes {
             return Ok(());
         }
@@ -313,14 +323,15 @@ impl UiGpuBuffers {
         gpu: &acacia_gpu::GpuDevice,
         instances: &[UiGradientGpuInstance],
     ) -> Result<(), acacia_gpu::GpuError> {
-        let Some(buf) = &self.gradient_buffer else {
+        let frame = self.frame();
+        let Some(buf) = &frame.gradient_buffer else {
             return Ok(());
         };
         if instances.is_empty() {
             return Ok(());
         }
         let bytes = bytemuck::cast_slice(instances);
-        let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
+        let mut cache = frame.upload_cache.lock().expect("ui upload cache poisoned");
         if cache.gradient_bytes.as_slice() == bytes {
             return Ok(());
         }

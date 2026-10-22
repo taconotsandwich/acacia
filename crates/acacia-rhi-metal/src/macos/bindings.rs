@@ -246,6 +246,9 @@ fn sizes_data(
         .sized_bindings
         .iter()
         .map(|sized| {
+            if !abi.extension.binds(sized.group, sized.binding) {
+                return Ok(0);
+            }
             let group = required_group(groups, sized.group);
             match &group.entry(sized.binding).resource {
                 NativeBindingResource::Buffer { size, .. } => {

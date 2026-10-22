@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
-using Acacia.Editor.Build;
 using Acacia.Editor.Inspection;
 using Acacia.Engine;
 
@@ -15,10 +14,10 @@ internal interface IEditorHostTransport
 internal sealed class NativeEditorHost : IEditorHost
 {
     private readonly IEditorHostTransport transport;
+    private readonly ManagedEditorEventHost events;
     private readonly ManagedEditorDeclarationHost editorDeclarations = new();
     private readonly ManagedEditorWindowHost editorWindows = new();
-    private readonly ManagedInspectorEditorRegistry inspectorEditors = new();
-    private readonly ManagedBuildProcessorRegistry buildProcessors = new();
+    private readonly ManagedEditorOverlayHost editorOverlays = new();
     private readonly NativeEditorHostEntityMap entities = new();
     private readonly bool presentWindows;
 
@@ -26,12 +25,20 @@ internal sealed class NativeEditorHost : IEditorHost
     {
         this.transport = transport ?? throw new ArgumentNullException(nameof(transport));
         this.presentWindows = presentWindows;
+        events = new ManagedEditorEventHost(editorWindows.OnEditorEvent);
     }
+
+    internal ManagedEditorWindowHost Windows => editorWindows;
+    /// <summary>The overlays this session registered and the instances its open viewports hold.</summary>
+    internal ManagedEditorOverlayHost Overlays => editorOverlays;
+
+    internal ManagedEditorEventHost Events => events;
 
     public EditorHostResponse Dispatch(EditorHostRequest request)
     {
         if (!presentWindows && request.Api is
-            EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_OPEN or
+            EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN or
+            EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN_NEW or
             EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE or
             EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT or
             EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE or
@@ -42,6 +49,12 @@ internal sealed class NativeEditorHost : IEditorHost
             return EditorHostResponse.Failure(EditorHostErrorKind.MissingRoute,
                 $"{request.Api} requires an editor shell capability unavailable in the authoring test host.");
         }
+
+        if (events.TryDispatch(request, out var eventResponse))
+        {
+            return eventResponse;
+        }
+
         if (editorDeclarations.TryDispatch(request, out var declarationResponse))
         {
             return declarationResponse;
@@ -52,47 +65,12 @@ internal sealed class NativeEditorHost : IEditorHost
             return editorWindowResponse;
         }
 
-        if (inspectorEditors.TryDispatch(request, out var inspectorEditorResponse))
+        if (editorOverlays.TryDispatch(request, out var editorOverlayResponse))
         {
-            return inspectorEditorResponse;
-        }
-
-        if (buildProcessors.TryDispatch(request, out var buildProcessorResponse))
-        {
-            return buildProcessorResponse;
-        }
-
-        if (request.Api == EditorRoutes.BUILD_BUILD_PIPELINE_BUILD)
-        {
-            return DispatchBuild(request);
+            return editorOverlayResponse;
         }
 
         return DispatchNative(request);
-    }
-
-    private EditorHostResponse DispatchBuild(EditorHostRequest request)
-    {
-        var profile = request.Arguments.TryGetValue("profile", out var rawProfile)
-            && rawProfile is BuildProfile typedProfile
-                ? typedProfile
-                : null;
-        if (profile is not null)
-        {
-            var preprocess = buildProcessors.RunPreprocess(profile);
-            if (preprocess.Error is not null)
-            {
-                return preprocess;
-            }
-        }
-
-        var response = DispatchNative(request);
-        if (response.Error is not null || response.Value is not BuildReport report)
-        {
-            return response;
-        }
-
-        var postprocess = buildProcessors.RunPostprocess(report);
-        return postprocess.Error is not null ? postprocess : response;
     }
 
     private EditorHostResponse DispatchNative(EditorHostRequest request)
@@ -122,107 +100,6 @@ internal sealed class NativeEditorHost : IEditorHost
         return NativeEditorHostWire.DeserializeResponse(responseJson, request.ExpectedResultType, entities);
     }
 
-}
-
-internal sealed class ManagedInspectorEditorRegistry
-{
-    private readonly Dictionary<string, RegisteredInspectorEditor> editors = new(StringComparer.Ordinal);
-
-    public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
-    {
-        try
-        {
-            if (request.Api == EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_REGISTER)
-            {
-                response = Register(request);
-            }
-            else if (request.Api == EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_GET_REGISTERED_EDITORS)
-            {
-                response = EditorHostResponse.Success(
-                    editors
-                        .Values
-                        .Select(editor => editor.Descriptor)
-                        .OrderByDescending(descriptor => descriptor.Priority)
-                        .ThenBy(descriptor => descriptor.Id, StringComparer.Ordinal)
-                        .ToArray());
-            }
-            else if (request.Api == EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_INVOKE)
-            {
-                response = Invoke(request);
-            }
-            else
-            {
-                response = EditorHostResponse.Success();
-            }
-        }
-        catch (ArgumentException ex)
-        {
-            response = EditorHostResponse.Failure(EditorHostErrorKind.InvalidArguments, ex.Message);
-            return true;
-        }
-
-        return request.Api == EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_REGISTER
-            || request.Api == EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_GET_REGISTERED_EDITORS
-            || request.Api == EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_INVOKE;
-    }
-
-    private EditorHostResponse Register(EditorHostRequest request)
-    {
-        var descriptor = RequiredArgument<InspectorEditorDescriptor>(request, "descriptor");
-        var factory = RequiredArgument<Delegate>(request, "factory");
-        if (string.IsNullOrWhiteSpace(descriptor.Id))
-        {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.InvalidArguments,
-                "Inspector editor descriptor id cannot be empty.");
-        }
-
-        editors[descriptor.Id] = new RegisteredInspectorEditor(descriptor, factory);
-        return EditorHostResponse.Success();
-    }
-
-    private EditorHostResponse Invoke(EditorHostRequest request)
-    {
-        var id = RequiredArgument<string>(request, "id");
-        var context = RequiredArgument<InspectorContext>(request, "context");
-        if (!editors.TryGetValue(id, out var registration))
-        {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.MissingRoute,
-                $"No inspector editor is registered with id '{id}'.");
-        }
-
-        var editor = CreateEditor(registration);
-        if (editor.CanEdit(context))
-        {
-            editor.OnInspectorGUI(context);
-        }
-
-        return EditorHostResponse.Success();
-    }
-
-    private static InspectorEditor CreateEditor(RegisteredInspectorEditor registration)
-    {
-        var value = registration.Factory.Method.Invoke(
-            registration.Factory.Target,
-            Array.Empty<object>());
-        return value as InspectorEditor
-            ?? throw new InvalidOperationException(
-                $"Inspector editor factory for '{registration.Descriptor.Id}' returned {value?.GetType().FullName ?? "null"}.");
-    }
-
-    private static T RequiredArgument<T>(EditorHostRequest request, string name)
-    {
-        if (request.Arguments.TryGetValue(name, out var value) && value is T typed)
-        {
-            return typed;
-        }
-
-        throw new ArgumentException(
-            $"Editor host route '{request.Api}' requires argument '{name}' of type {typeof(T).FullName}.");
-    }
-
-    private sealed record RegisteredInspectorEditor(InspectorEditorDescriptor Descriptor, Delegate Factory);
 }
 
 internal sealed class NativeEditorHostEntityMap

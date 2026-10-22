@@ -1,6 +1,12 @@
-use std::{env, path::Path, process::Command};
+use std::{
+    env,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
-use super::{file_ops::write_text_file, process::run_status};
+use acacia_paths::install::{Bundle, Tool};
+
+use super::{file_ops::write_text_file, process::run_status, stage::macos_editor_helper_app_path};
 
 /// The environment variable that overrides dev-signing identity selection.
 /// An explicit `-` or empty value opts out; any other value is used verbatim
@@ -105,6 +111,80 @@ fn dev_signing_identity() -> Option<String> {
     resolved
 }
 
+/// The stable dev signing identifier of each tool, which macOS keys TCC grants
+/// on. The launcher's and the editor's are their app bundles' identifiers.
+pub(super) fn dev_identifier(tool: Tool) -> &'static str {
+    match tool {
+        Tool::Launcher => "dev.acacia",
+        Tool::Editor => "dev.acacia.editor",
+        Tool::PlayChild => "dev.acacia.play-child",
+        Tool::Cli => "dev.acacia.cli",
+        Tool::ImportWorker => "dev.acacia.import-worker",
+    }
+}
+
+/// Signs dev code with one identity and the dev entitlements.
+pub(super) struct DevSigner<'a> {
+    root: &'a Path,
+    identity: String,
+    entitlements: PathBuf,
+}
+
+impl<'a> DevSigner<'a> {
+    pub(super) fn new(root: &'a Path, identity: String) -> Result<Self, String> {
+        let entitlements = super::app_stage_dir(root).join("dev.entitlements");
+        write_text_file(&entitlements, DEV_ENTITLEMENTS)?;
+        Ok(Self {
+            root,
+            identity,
+            entitlements,
+        })
+    }
+
+    /// The signer for the resolved dev identity, or `None` when none resolves.
+    fn resolve(root: &'a Path) -> Result<Option<Self>, String> {
+        dev_signing_identity()
+            .map(|identity| Self::new(root, identity))
+            .transpose()
+    }
+
+    fn sign(&self, path: &Path, identifier: &str) -> Result<(), String> {
+        run_status(
+            self.root,
+            "codesign",
+            &[
+                "--force".to_string(),
+                "--sign".to_string(),
+                self.identity.clone(),
+                "--identifier".to_string(),
+                identifier.to_string(),
+                "--entitlements".to_string(),
+                self.entitlements.display().to_string(),
+                "--timestamp=none".to_string(),
+                path.display().to_string(),
+            ],
+        )
+    }
+
+    /// Seal a real-file copy of the dev `.app` inside out, then verify that
+    /// every bundle seal holds.
+    pub(super) fn seal_app(&self, app: &Path) -> Result<(), String> {
+        for (code, identifier) in dev_app_signing_plan(app) {
+            self.sign(&code, identifier)?;
+        }
+        run_status(
+            self.root,
+            "codesign",
+            &[
+                "--verify".to_string(),
+                "--deep".to_string(),
+                "--strict".to_string(),
+                app.display().to_string(),
+            ],
+        )
+    }
+}
+
 /// Re-sign the staged dev binaries in place with a stable identity so macOS
 /// keeps TCC grants (and `lldb` attach) across rebuilds.
 ///
@@ -112,36 +192,61 @@ fn dev_signing_identity() -> Option<String> {
 /// The binaries are the real cargo outputs the staged `.app` symlinks point at,
 /// so signing them gives the whole bundle a stable per-identifier cdhash — the
 /// bundle directory itself cannot be signed while its `Contents/MacOS` entries
-/// are symlinks, and is deliberately left alone.
+/// are symlinks, and is deliberately left alone. A dev install seals its
+/// real-file copy instead ([`seal_dev_app`]).
 pub(super) fn sign_dev_binaries(root: &Path, binaries: &[(&Path, &str)]) -> Result<(), String> {
-    let Some(identity) = dev_signing_identity() else {
+    let Some(signer) = DevSigner::resolve(root)? else {
         return Ok(());
     };
-    let entitlements = root.join("target/dev-app/dev.entitlements");
-    write_text_file(&entitlements, DEV_ENTITLEMENTS)?;
     let identifiers: Vec<&str> = binaries.iter().map(|(_, identifier)| *identifier).collect();
     println!(
-        "dev signing: {} with identity {identity}",
-        identifiers.join(", ")
+        "dev signing: {} with identity {}",
+        identifiers.join(", "),
+        signer.identity
     );
     for (path, identifier) in binaries {
-        run_status(
-            root,
-            "codesign",
-            &[
-                "--force".to_string(),
-                "--sign".to_string(),
-                identity.clone(),
-                "--identifier".to_string(),
-                (*identifier).to_string(),
-                "--entitlements".to_string(),
-                entitlements.display().to_string(),
-                "--timestamp=none".to_string(),
-                path.display().to_string(),
-            ],
-        )?;
+        signer.sign(path, identifier)?;
     }
     Ok(())
+}
+
+/// The codesign calls that seal an installed dev `.app`, nested code before
+/// the bundle that holds it: the helper's play child, the editor helper, the
+/// outer app's other tools, then the outer app. Signing a bundle signs its
+/// main executable, so the launcher and the editor need no call of their own.
+pub(super) fn dev_app_signing_plan(app: &Path) -> Vec<(PathBuf, &'static str)> {
+    let bundle = Bundle::macos(app.join("Contents"));
+    vec![
+        (
+            bundle.tool(Tool::PlayChild),
+            dev_identifier(Tool::PlayChild),
+        ),
+        (
+            macos_editor_helper_app_path(app),
+            dev_identifier(Tool::Editor),
+        ),
+        (bundle.tool(Tool::Cli), dev_identifier(Tool::Cli)),
+        (
+            bundle.tool(Tool::ImportWorker),
+            dev_identifier(Tool::ImportWorker),
+        ),
+        (app.to_path_buf(), dev_identifier(Tool::Launcher)),
+    ]
+}
+
+/// Seal an installed copy of the dev `.app` with the dev identity, so its
+/// bundle signatures cover the real files the copy holds rather than the
+/// staged symlinks. A no-op when no identity resolves.
+pub(crate) fn seal_dev_app(root: &Path, app: &Path) -> Result<(), String> {
+    let Some(signer) = DevSigner::resolve(root)? else {
+        return Ok(());
+    };
+    println!(
+        "dev signing: sealing {} with identity {}",
+        app.display(),
+        signer.identity
+    );
+    signer.seal_app(app)
 }
 
 #[cfg(test)]

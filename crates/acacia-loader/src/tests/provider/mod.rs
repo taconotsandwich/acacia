@@ -99,9 +99,12 @@ fn memory_provider_missing_returns_not_found() {
 }
 
 #[test]
-fn memory_provider_can_serve_any_group() {
-    let provider = MemoryProvider::new();
-    assert!(provider.can_serve(&test_group()));
+fn memory_provider_claims_only_the_assets_inserted_into_it() {
+    let held = AssetId::new();
+    let mut provider = MemoryProvider::new();
+    provider.insert(held, b"data".to_vec());
+    assert!(provider.can_serve(&test_group(), &test_entry(held)));
+    assert!(!provider.can_serve(&test_group(), &test_entry(AssetId::new())));
 }
 
 #[test]
@@ -121,6 +124,23 @@ fn local_provider_fetch_returns_group_payload() {
     let provider = LocalProvider::new(&root);
     let result = provider.fetch(&group, &entry).expect("should fetch");
     assert_eq!(result, b"payload");
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn local_provider_claims_only_the_group_files_under_its_root() {
+    let root = unique_temp_dir("local-claims");
+    std::fs::create_dir_all(&root).unwrap();
+    let id = AssetId::new();
+    let (body, group, entry) = packed_group_for(id, b"payload", Compression::None);
+    let provider = LocalProvider::new(&root);
+    assert!(
+        !AssetProvider::can_serve(&provider, &group, &entry),
+        "the provider claimed a group file its root does not hold"
+    );
+    std::fs::write(root.join("test.bin"), body).unwrap();
+    assert!(AssetProvider::can_serve(&provider, &group, &entry));
 
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -241,7 +261,11 @@ fn http_provider_group_url() {
 #[test]
 fn http_provider_can_serve_any_group() {
     let provider = HttpProvider::new("https://cdn.example.com");
-    assert!(AssetProvider::can_serve(&provider, &test_group()));
+    assert!(AssetProvider::can_serve(
+        &provider,
+        &test_group(),
+        &test_entry(AssetId::new())
+    ));
 }
 
 #[cfg(all(feature = "http", feature = "async-loading"))]

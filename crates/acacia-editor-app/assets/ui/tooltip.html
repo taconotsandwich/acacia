@@ -1,0 +1,42 @@
+<html><head><style>
+.tooltip { pointer-events: none; padding: 0; font-weight: 400; }
+.tooltip .tooltip-bubble { position: relative; box-sizing: border-box; display: flex; flex-direction: row; align-items: center; height: 24px; max-width: 260px; padding: 0 7px; border-width: 1px; border-color: #505050; border-radius: 2px; background-color: #050505ee; }
+.tooltip .tooltip-size { visibility: hidden; min-width: 0; padding: 0; overflow: hidden; white-space: nowrap; font-size: 11px; }
+.tooltip .tooltip-text { position: absolute; left: 5px; right: 5px; top: 0; bottom: 0; padding: 0; line-height: 22px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; color: #eeeeee; font-size: 11px; }
+.tooltip .tooltip-caret { position: absolute; top: -8px; left: 50%; margin-left: -6px; box-sizing: border-box; width: 12px; height: 7px; border-width: 0 0 1px 0; border-color: #505050; }
+.tooltip .tooltip-caret-cut { position: absolute; left: 0; top: -1px; width: 12px; height: 7px; overflow: hidden; }
+.tooltip .tooltip-caret-fill { position: absolute; left: 0; top: 2px; box-sizing: border-box; width: 12px; height: 12px; border-width: 1.19px; border-color: #505050; background-color: #050505ee; transform: scale(0.7847, 0.9155) rotate(45deg); }
+.tooltip.above .tooltip-caret { top: 23px; border-width: 1px 0 0 0; }
+.tooltip.above .tooltip-caret-cut { top: 0; }
+.tooltip.above .tooltip-caret-fill { top: -7px; }
+</style></head><body>
+<!-- Slint's TooltipBubble: written inside the control it explains, shown at
+     once while the pointer rests on it, sized by its words up to 260px, and
+     pointing back at the control with a caret. `side`, `align` and `offset`
+     place it the way that control's Slint site does; the `above` variant opens
+     it over the control. `anchor` names the control instead, for one that
+     cannot hold it, such as a toggle whose box is drawn from being empty.
+     `delay` holds it back for that many milliseconds of hover, as a Slint site
+     with its own dwell timer does. `bound-tooltip` takes a binding for its
+     words. -->
+<ui-component name="tooltip">
+  <ui-param name="text"></ui-param>
+  <ui-param name="side" default="bottom"></ui-param>
+  <ui-param name="align" default="center"></ui-param>
+  <ui-param name="offset" default="5"></ui-param>
+  <ui-param name="variant" default=""></ui-param>
+  <ui-param name="anchor" default=""></ui-param>
+  <ui-param name="delay" default="0"></ui-param>
+  <tooltip class="tooltip $variant" tooltip-delay="$delay" popup-anchor="$anchor" popup-placement="$side" popup-alignment="$align" popup-offset="$offset" popup-flip="false" dismiss-on-click-away="false" dismiss-on-escape="false"><div class="tooltip-bubble"><label class="tooltip-size">$text</label><label class="tooltip-text">$text</label><div class="tooltip-caret" popup-arrow><div class="tooltip-caret-cut"><div class="tooltip-caret-fill"></div></div></div></div></tooltip>
+</ui-component>
+<ui-component name="bound-tooltip">
+  <ui-param name="text"></ui-param>
+  <ui-param name="side" default="bottom"></ui-param>
+  <ui-param name="align" default="center"></ui-param>
+  <ui-param name="offset" default="5"></ui-param>
+  <ui-param name="variant" default=""></ui-param>
+  <ui-param name="anchor" default=""></ui-param>
+  <ui-param name="delay" default="0"></ui-param>
+  <tooltip class="tooltip $variant" tooltip-delay="$delay" popup-anchor="$anchor" popup-placement="$side" popup-alignment="$align" popup-offset="$offset" popup-flip="false" dismiss-on-click-away="false" dismiss-on-escape="false"><div class="tooltip-bubble"><label class="tooltip-size" data-bind-text="$text"></label><label class="tooltip-text" data-bind-text="$text"></label><div class="tooltip-caret" popup-arrow><div class="tooltip-caret-cut"><div class="tooltip-caret-fill"></div></div></div></div></tooltip>
+</ui-component>
+</body></html>

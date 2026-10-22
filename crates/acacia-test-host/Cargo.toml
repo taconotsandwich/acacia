@@ -6,7 +6,7 @@ publish = false
 
 [features]
 default = ["native"]
-native = ["acacia-test/native"]
+native = ["acacia-test/native", "dep:acacia-scripting-core", "acacia-runtime?/scripting-rs"]
 application = ["dep:acacia-runtime"]
 web = ["managed", "acacia-runtime/web", "acacia-runtime/acacia-window", "window", "rendering", "dep:wasm-bindgen", "dep:wasm-bindgen-futures"]
 managed = ["application", "acacia-runtime/scripting"]

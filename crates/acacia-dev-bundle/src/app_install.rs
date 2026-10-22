@@ -59,7 +59,7 @@ pub(crate) fn install(args: Vec<String>, reinstall: bool) -> Result<(), String> 
     }
     let output = build_bundle(vec!["--release".to_string()])?;
     let root = crate::dev_bundle::workspace_root()?;
-    transaction::install(&output.bundle_path, &layout, |staged| {
+    let command = transaction::install(&output.bundle_path, &layout, |staged| {
         if platform.is_macos() {
             crate::dev_bundle::package::sign_macos_app(
                 &root,
@@ -73,6 +73,9 @@ pub(crate) fn install(args: Vec<String>, reinstall: bool) -> Result<(), String> 
         Ok(())
     })?;
     println!("installed Acacia at {}", layout.payload.display());
+    if let Some(command) = command {
+        println!("linked {} to its CLI", command.display());
+    }
     Ok(())
 }
 
@@ -82,8 +85,11 @@ pub(crate) fn uninstall(args: Vec<String>) -> Result<(), String> {
     if options.help {
         println!("Usage: just bundle uninstall [--prefix <absolute-path>]");
         println!();
-        println!("Remove the normal Acacia application and its desktop entry.");
-        println!("Development slots, command links, projects, and preferences are preserved.");
+        println!("Remove the normal Acacia application, its desktop entry, and the");
+        println!("~/.local/bin/acacia link it made, while that link still points into it.");
+        println!(
+            "Development slots, their command links, projects, and preferences are preserved."
+        );
         return Ok(());
     }
     let platform = TargetPlatform::parse(host_target_platform()?)?;
@@ -107,6 +113,7 @@ fn print_install_help(command: &str) {
     println!();
     println!("Build and install the full release application for this host.");
     println!("macOS: /Applications/acacia.app. Linux: ~/.local/share/acacia/application.");
+    println!("Its CLI is linked as ~/.local/bin/acacia unless something else is already there.");
     println!(
         "Linux also gets an application-menu entry. Development slots and links are preserved."
     );

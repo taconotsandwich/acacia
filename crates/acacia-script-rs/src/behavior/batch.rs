@@ -2,7 +2,7 @@ use super::pump::{BehaviorPhase, BehaviorTick};
 use super::store::{BehaviorTask, Behaviors};
 use crate::{NativeScriptRegistry, TimeResource};
 use acacia_core::__private::sync::Mutex;
-use acacia_ecs::{ComponentTypeId, Entity, IncludeInactive, Resource, World, WorldAccess};
+use acacia_ecs::{ComponentTypeId, Entity, Resource, World, WorldAccess};
 use alloc::{collections::BTreeMap, vec::Vec};
 type Tasks = Vec<(Entity, BehaviorTask)>;
 
@@ -38,9 +38,9 @@ pub(super) fn prepare(world: &mut World, registry: &NativeScriptRegistry, phase:
     let tick = batch.tick;
     let entities: Vec<_> = world
         .archetypes()
-        .tables(IncludeInactive)
+        .tables()
         .filter(|table| table.has_component(ComponentTypeId::of::<Behaviors>()))
-        .flat_map(|table| table.rows(IncludeInactive).map(|(_, entity)| entity))
+        .flat_map(|table| table.rows().map(|(_, entity)| entity))
         .collect();
     let cell = WorldAccess::from_shared(world);
     let mut tasks: Tasks = entities

@@ -1,6 +1,6 @@
 use acacia_ecs::{GlobalTransform2D, World};
 use acacia_render::feature::RenderFeature;
-use acacia_render::{CurrentRenderCamera, CurrentRenderView, RenderViewSpace};
+use acacia_render::{CameraSourceKind, CurrentRenderCamera, CurrentRenderView, RenderViewSpace};
 use acacia_ui_paint::batch::{
     UiCanvasDrawEntry, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
@@ -40,6 +40,8 @@ pub fn prepare(
                 entity: Some(camera),
                 is_main: true,
                 target_texture: None,
+                kind: Some(CameraSourceKind::Camera3D),
+                culling_mask: u32::MAX,
             });
             world.insert_resource(UiScreenCameraDrawList {
                 entries: vec![entry],

@@ -20,7 +20,7 @@ fn make_camera() -> Camera3D {
 
 fn setup() -> World {
     let mut world = World::new();
-    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world
 }
@@ -120,4 +120,119 @@ fn excludes_disabled_overlay_in_stack() {
         jobs.iter().map(|job| job.entity).collect::<Vec<_>>(),
         vec![base]
     );
+}
+
+/// Only an exclusive camera renders; the cameras it excludes keep their own
+/// enable state, and none of them takes over when it is disabled.
+#[test]
+fn renders_only_the_exclusive_camera() {
+    let mut world = setup();
+
+    let named = world.spawn();
+    world.add_component(
+        named,
+        Camera3D {
+            priority: 1,
+            ..make_camera()
+        },
+    );
+    world.add_component(named, GlobalTransform3D::identity());
+
+    let authored = world.spawn();
+    world.add_component(
+        authored,
+        Camera3D {
+            priority: 5,
+            clear_mode: CameraClearMode::DontClear,
+            ..make_camera()
+        },
+    );
+    world.add_component(authored, GlobalTransform3D::identity());
+    world.insert_resource(ExclusiveCamera3D(named));
+
+    let jobs = camera_render_jobs(&world);
+    assert_eq!(
+        jobs.iter().map(|job| job.entity).collect::<Vec<_>>(),
+        vec![named]
+    );
+    assert!(jobs[0].is_main);
+
+    world.set_component_enabled::<Camera3D>(named, false);
+    assert!(camera_render_jobs(&world).is_empty());
+    assert!(matches!(
+        active_camera_settings(&world).clear_mode,
+        CameraClearMode::SolidColor
+    ));
+}
+
+/// Another camera kind's jobs render among the Camera3D jobs by priority:
+/// before a base camera of higher priority, and after one of equal priority
+/// and its overlays.
+#[test]
+fn other_kind_jobs_render_among_camera3d_jobs_by_priority() {
+    let mut world = setup();
+    let mut spawn = |priority, render_type| {
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            Camera3D {
+                priority,
+                render_type,
+                ..make_camera()
+            },
+        );
+        world.add_component(entity, GlobalTransform3D::identity());
+        entity
+    };
+    let low = spawn(0, CameraRenderType::Base);
+    let overlay = spawn(100, CameraRenderType::Overlay);
+    let high = spawn(2, CameraRenderType::Base);
+    let mut stack = CameraOverlayStack::default();
+    stack.add_overlay(low, overlay);
+    world.insert_resource(stack);
+    let [before, tied, between, after] = [(); 4].map(|()| world.spawn());
+
+    let jobs = frame_jobs(
+        camera_render_jobs(&world),
+        vec![(before, -1), (tied, 0), (between, 1), (after, 5)],
+    );
+
+    let order: Vec<(Entity, bool)> = jobs
+        .iter()
+        .map(|job| match job {
+            FrameJob::Camera3D(job) => (job.entity, job.is_main),
+            FrameJob::Interleaved(entity) => (*entity, false),
+        })
+        .collect();
+    assert_eq!(
+        order,
+        vec![
+            (before, false),
+            (low, false),
+            (overlay, false),
+            (tied, false),
+            (between, false),
+            (high, true),
+            (after, false),
+        ]
+    );
+}
+
+/// With no Camera3D job every other-kind job still renders, in its order.
+#[test]
+fn other_kind_jobs_render_without_camera3d_jobs() {
+    let mut world = setup();
+    let [first, second] = [(); 2].map(|()| world.spawn());
+
+    let jobs = frame_jobs(Vec::new(), vec![(first, 1), (second, 3)]);
+
+    let order: Vec<Entity> = jobs
+        .iter()
+        .filter_map(|job| match job {
+            FrameJob::Interleaved(entity) => Some(*entity),
+            FrameJob::Camera3D(_) => None,
+        })
+        .collect();
+    assert_eq!(jobs.len(), 2);
+    assert_eq!(order, vec![first, second]);
 }

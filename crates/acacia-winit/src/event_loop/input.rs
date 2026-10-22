@@ -4,8 +4,12 @@ use acacia_input_core::control_path::DeviceId;
 use acacia_input_core::provider::{ControlInfo, DeviceInfo, InputProvider, RawInputEvent};
 use acacia_input_core::raw::{touch::MAX_FINGERS, TextInputEvent};
 use acacia_input_core::types::{ActionValue, ControlBindingKind};
-use acacia_window::{WindowEventKind, WindowMouseButton, WindowPointerId, WindowPointerKind};
-use winit::keyboard::KeyCode;
+use acacia_window::{
+    WindowEventKind, WindowMouseButton, WindowPointerId, WindowPointerKind, WindowWheelPhase,
+    WindowWheelUnit,
+};
+use winit::event::{MouseScrollDelta, TouchPhase};
+use winit::keyboard::{KeyCode, ModifiersState};
 
 const KEYBOARD_CONTROLS: &[(KeyCode, &str, &str)] = &[
     (KeyCode::Space, "Space", "Space"),
@@ -349,6 +353,48 @@ pub(super) fn touch_window_events(
     }
 }
 
+/// Translate one winit wheel report into the window event the frame retains.
+///
+/// A line delta counts in lines and a pixel delta in physical pixels. The sign
+/// is winit's: a positive delta moves the content right and down. So is the
+/// phase: a notched wheel and the web report every movement as moved, while a
+/// trackpad on macOS or Wayland opens and closes its gesture.
+pub(super) fn wheel_window_event(delta: MouseScrollDelta, phase: TouchPhase) -> WindowEventKind {
+    let (unit, delta_x, delta_y) = match delta {
+        MouseScrollDelta::LineDelta(x, y) => (WindowWheelUnit::Lines, x, y),
+        MouseScrollDelta::PixelDelta(position) => (
+            WindowWheelUnit::Pixels,
+            position.x as f32,
+            position.y as f32,
+        ),
+    };
+    WindowEventKind::PointerWheel {
+        pointer: WindowPointerId::MOUSE,
+        kind: WindowPointerKind::Mouse,
+        unit,
+        phase: match phase {
+            TouchPhase::Started => WindowWheelPhase::Started,
+            TouchPhase::Moved => WindowWheelPhase::Moved,
+            TouchPhase::Ended => WindowWheelPhase::Ended,
+            TouchPhase::Cancelled => WindowWheelPhase::Cancelled,
+        },
+        delta_x,
+        delta_y,
+    }
+}
+
+/// The window event for the cursor leaving a window.
+///
+/// A native window keeps following a cursor that leaves holding a button until
+/// it lets go. An HTML canvas reports no move or release once the cursor is
+/// outside it, so on the web leaving ends the press.
+pub(super) fn pointer_left_window_event() -> WindowEventKind {
+    WindowEventKind::PointerLeft {
+        pointer: WindowPointerId::MOUSE,
+        ends_press: cfg!(target_arch = "wasm32"),
+    }
+}
+
 /// Resolve the finger slot for a platform contact `id`, keeping the assignment
 /// stable for the contact's lifetime. A new contact (`can_allocate`) claims the
 /// lowest free slot; an existing contact returns its prior slot; a move or
@@ -371,6 +417,18 @@ pub(super) fn allocate_touch_slot<T: PartialEq + Copy>(
     None
 }
 
+/// Whether the platform reports AltGr as Ctrl+Alt. Windows does, and so do
+/// browsers running on it; elsewhere AltGr is a separate level.
+pub(super) const ALTGR_REPORTS_CTRL_ALT: bool =
+    cfg!(any(target_os = "windows", target_arch = "wasm32"));
+
+/// Whether a key press held with `modifiers` is a command chord rather than
+/// typing. Ctrl+Alt still types where it stands for AltGr.
+pub(super) fn is_command_chord(modifiers: ModifiersState, altgr_reports_ctrl_alt: bool) -> bool {
+    let altgr = altgr_reports_ctrl_alt && modifiers.alt_key();
+    modifiers.super_key() || (modifiers.control_key() && !altgr)
+}
+
 pub(super) fn is_text_input(text: &str) -> bool {
     !text.is_empty() && text.chars().all(|ch| !ch.is_control())
 }
@@ -382,6 +440,21 @@ pub(super) fn keycode_to_control_name(key: KeyCode) -> &'static str {
         .unwrap_or("Unknown")
 }
 
+/// The W3C code of the key a `Keyboard/<name>` shortcut names, which a
+/// native menu writes its accelerator in: `Alpha1` is `Digit1`, and
+/// `LeftBracket` is `BracketLeft`.
+#[cfg(any(target_os = "macos", test))]
+pub(super) fn shortcut_key_code(key: &str) -> Option<&'static str> {
+    let name = key.strip_prefix("Keyboard/")?;
+    KEYBOARD_CONTROLS
+        .iter()
+        .find_map(|(_, code, control)| (*control == name).then_some(*code))
+}
+
 #[cfg(test)]
 #[path = "../tests/event_loop/input/keyboard_modifier_tests/mod.rs"]
 mod keyboard_modifier_tests;
+
+#[cfg(test)]
+#[path = "../tests/event_loop/input/shortcut_key_codes.rs"]
+mod shortcut_key_codes;

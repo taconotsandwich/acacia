@@ -108,16 +108,19 @@ pub(super) fn append_world_text(
                 if glyph.width <= 0.0 || glyph.height <= 0.0 {
                     continue;
                 }
-                builder.push_text(UiTextInstance {
-                    position: [
-                        glyph.x + glyph.raster_offset[0],
-                        glyph.y + glyph.raster_offset[1],
-                    ],
-                    size: [glyph.width, glyph.height],
-                    uv_min: glyph.uv_min,
-                    uv_max: glyph.uv_max,
-                    color: text.color,
-                });
+                builder.push_line_text(
+                    UiTextInstance {
+                        position: [
+                            glyph.x + glyph.raster_offset[0],
+                            glyph.y + glyph.raster_offset[1],
+                        ],
+                        size: [glyph.width, glyph.height],
+                        uv_min: glyph.uv_min,
+                        uv_max: glyph.uv_max,
+                        color: text.color,
+                    },
+                    Some(line.y),
+                );
             }
         }
         builder.flush();

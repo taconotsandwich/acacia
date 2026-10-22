@@ -5,10 +5,13 @@ edition = "2021"
 publish = false
 
 [dependencies]
+acacia-build = { path = "../acacia-build" }
+acacia-project = { path = "../acacia-project" }
 acacia-engine-identity = { path = "../acacia-engine-identity", features = ["capture"] }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-fs = { path = "../acacia-fs" }
+acacia-paths = { path = "../acacia-paths" }
 clap = { workspace = true }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 serde_json.workspace = true

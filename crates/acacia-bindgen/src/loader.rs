@@ -69,6 +69,15 @@ pub enum LoadError {
         first: String,
         second: String,
     },
+    #[error(
+        "managed components {enableable} and {not_enableable} share the C# base {base}, \
+         which carries the enable flag, but only {enableable} is enableable"
+    )]
+    ManagedComponentBaseEnablement {
+        base: String,
+        enableable: String,
+        not_enableable: String,
+    },
     #[error("undefined type reference: {0}")]
     UndefinedType(String),
     #[error("invalid web length multiplier {multiplier} for {function}.{parameter}")]
@@ -146,6 +155,7 @@ impl ApiModel {
             model.merge(file);
         }
         model.validate_type_references()?;
+        model.validate_managed_component_enablement()?;
         Ok(model)
     }
 
@@ -169,6 +179,31 @@ impl ApiModel {
                 f
             }));
         self.managed_components.extend(file.managed_components);
+    }
+
+    /// C# puts a managed component's `Enabled` property on its first base when
+    /// it has one, so every component sharing that base has to agree on it.
+    fn validate_managed_component_enablement(&self) -> Result<(), LoadError> {
+        let mut bases: HashMap<&str, &ManagedComponentDesc> = HashMap::new();
+        for component in &self.managed_components {
+            let Some(base) = component.csharp_bases.first() else {
+                continue;
+            };
+            let first = *bases.entry(base.as_str()).or_insert(component);
+            if first.enableable != component.enableable {
+                let (enableable, not_enableable) = if first.enableable {
+                    (first, component)
+                } else {
+                    (component, first)
+                };
+                return Err(LoadError::ManagedComponentBaseEnablement {
+                    base: base.clone(),
+                    enableable: enableable.name.clone(),
+                    not_enableable: not_enableable.name.clone(),
+                });
+            }
+        }
+        Ok(())
     }
 
     fn validate_type_references(&self) -> Result<(), LoadError> {

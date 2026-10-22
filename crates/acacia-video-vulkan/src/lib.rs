@@ -3,6 +3,9 @@
 //! The backend parses AV1 OBUs itself because Vulkan Video accepts decoded
 //! slice metadata rather than parsing a compressed elementary stream. It uses
 //! the Vulkan logical device already owned by Acacia's renderer.
+//!
+//! macOS has no Vulkan driver that decodes video; VideoToolbox decodes there.
+#![cfg(not(target_os = "macos"))]
 
 mod av1;
 mod backend;

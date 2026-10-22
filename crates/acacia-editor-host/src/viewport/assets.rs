@@ -1,9 +1,15 @@
 use acacia_core::AssetId;
 use acacia_ecs::{IncludeInactive, World};
 use acacia_loader::AssetServer;
-#[cfg(feature = "editor-package-acacia-rendering2d")]
+#[cfg(any(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-ui"
+))]
 use acacia_loader::HandleState;
-#[cfg(feature = "editor-package-acacia-rendering2d")]
+#[cfg(any(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-ui"
+))]
 use std::collections::HashSet;
 
 use super::ViewportImportStore;
@@ -14,6 +20,7 @@ pub(super) struct ViewportAssetStatus {
     pub anim_clips: usize,
     pub tilesets: usize,
     pub tile_data: usize,
+    pub ui_documents: usize,
     pub loading: usize,
     pub failed: usize,
     pub missing: usize,
@@ -27,6 +34,12 @@ pub(super) fn read_imported_output(
 }
 
 pub(super) fn preload_viewport_asset_handles(world: &World) {
+    #[cfg(feature = "editor-package-acacia-ui")]
+    if let Some(server) = world.get_resource::<AssetServer>() {
+        for id in collect_ui_document_refs(world) {
+            server.load::<acacia_ui::CompiledUiDocument>(id);
+        }
+    }
     #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     let _ = world;
     #[cfg(feature = "editor-package-acacia-rendering2d")]
@@ -57,6 +70,33 @@ pub(super) fn preload_viewport_asset_handles(world: &World) {
 }
 
 pub(super) fn viewport_asset_status(world: &World) -> ViewportAssetStatus {
+    let status = viewport_2d_asset_status(world);
+    #[cfg(not(feature = "editor-package-acacia-ui"))]
+    return status;
+    #[cfg(feature = "editor-package-acacia-ui")]
+    {
+        let mut status = status;
+        let documents = collect_ui_document_refs(world);
+        status.ui_documents = documents.len();
+        if let Some(server) = world.get_resource::<AssetServer>() {
+            count_asset_states::<acacia_ui::CompiledUiDocument>(&server, &documents, &mut status);
+        } else {
+            status.missing += documents.len();
+        }
+        status
+    }
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
+fn collect_ui_document_refs(world: &World) -> HashSet<AssetId> {
+    let mut documents = HashSet::new();
+    world.for_each_instance::<acacia_ui::UICanvas>(IncludeInactive, |_, canvas| {
+        push_asset_id(&mut documents, canvas.document.id());
+    });
+    documents
+}
+
+fn viewport_2d_asset_status(world: &World) -> ViewportAssetStatus {
     #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     {
         let _ = world;
@@ -130,14 +170,20 @@ fn collect_viewport_asset_refs(world: &World) -> ViewportAssetRefs {
     refs
 }
 
-#[cfg(feature = "editor-package-acacia-rendering2d")]
+#[cfg(any(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-ui"
+))]
 fn push_asset_id(ids: &mut HashSet<AssetId>, id: AssetId) {
     if id != AssetId::NIL {
         ids.insert(id);
     }
 }
 
-#[cfg(feature = "editor-package-acacia-rendering2d")]
+#[cfg(any(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-ui"
+))]
 fn count_asset_states<T: acacia_core::Asset>(
     server: &AssetServer,
     ids: &HashSet<AssetId>,

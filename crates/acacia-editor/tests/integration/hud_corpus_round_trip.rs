@@ -162,8 +162,8 @@ fn hud_corpus_round_trip() {
     // authoring does; a file that already carries them (browser-quest's does) is
     // returned unchanged.
     let (corpus, stamped) =
-        add_missing_authoring_ids(&source).expect("corpus is a valid authoring document");
-    check(&corpus).expect("stamped corpus compiles");
+        add_missing_authoring_ids(None, &source).expect("corpus is a valid authoring document");
+    check(None, &corpus).expect("stamped corpus compiles");
     {
         // Precondition: the corpus is non-trivial and its ids are already unique.
         let ids = id_set(&outline(&corpus));
@@ -206,13 +206,19 @@ fn hud_corpus_round_trip() {
             0 => {
                 op_kind = "set_attribute";
                 let name = ATTR_NAMES[rng.below(ATTR_NAMES.len())];
-                set_attribute(&state, &target, name, &format!("v{}", rng.below(1000)))
-                    .map(|next| (next, IdDelta::Unchanged))
+                set_attribute(
+                    None,
+                    &state,
+                    &target,
+                    name,
+                    &format!("v{}", rng.below(1000)),
+                )
+                .map(|next| (next, IdDelta::Unchanged))
             }
             1 => {
                 op_kind = "remove_attribute";
                 let name = ATTR_NAMES[rng.below(ATTR_NAMES.len())];
-                remove_attribute(&state, &target, name).map(|next| (next, IdDelta::Unchanged))
+                remove_attribute(None, &state, &target, name).map(|next| (next, IdDelta::Unchanged))
             }
             2 => {
                 op_kind = "set_text";
@@ -224,7 +230,7 @@ fn hud_corpus_round_trip() {
                 } else {
                     leaves[rng.below(leaves.len())].clone()
                 };
-                set_text(&state, &leaf, &format!("text {}", rng.below(1000)))
+                set_text(None, &state, &leaf, &format!("text {}", rng.below(1000)))
                     .map(|next| (next, IdDelta::Unchanged))
             }
             3 => {
@@ -248,13 +254,13 @@ fn hud_corpus_round_trip() {
                         ]),
                     )
                 };
-                insert_element(&state, &target, pick_position(&mut rng), &fragment)
+                insert_element(None, &state, &target, pick_position(&mut rng), &fragment)
                     .map(|next| (next, IdDelta::Added(added)))
             }
             4 => {
                 op_kind = "delete_element";
                 let removed = subtree_ids(&rows, &target);
-                delete_element(&state, &target).map(|next| (next, IdDelta::Removed(removed)))
+                delete_element(None, &state, &target).map(|next| (next, IdDelta::Removed(removed)))
             }
             5 => {
                 op_kind = "move_element";
@@ -263,20 +269,20 @@ fn hud_corpus_round_trip() {
                     continue;
                 }
                 let other = ids[rng.below(ids.len())].clone();
-                move_element(&state, &target, &other, pick_position(&mut rng))
+                move_element(None, &state, &target, &other, pick_position(&mut rng))
                     .map(|next| (next, IdDelta::Unchanged))
             }
             _ => {
                 op_kind = "duplicate_element";
                 let size = subtree_ids(&rows, &target).len();
-                duplicate_element(&state, &target)
+                duplicate_element(None, &state, &target)
                     .map(|(next, new_root)| (next, IdDelta::Duplicated { new_root, size }))
             }
         };
 
         match outcome {
             Ok((next, delta)) => {
-                check(&next).unwrap_or_else(|err| {
+                check(None, &next).unwrap_or_else(|err| {
                     panic!("op {op_kind} on '{target}': accepted splice no longer compiles: {err}")
                 });
                 let after_rows = outline(&next);
@@ -327,7 +333,7 @@ fn hud_corpus_round_trip() {
         }
     }
 
-    check(&state).expect("final document compiles");
+    check(None, &state).expect("final document compiles");
 
     let mut refusal_summary = std::collections::BTreeMap::new();
     for kind in &refusals {

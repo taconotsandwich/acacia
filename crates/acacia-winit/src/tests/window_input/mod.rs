@@ -2,7 +2,7 @@ use super::*;
 
 use acacia_window::{
     WindowEvent, WindowEventKind, WindowId, WindowInputFrames, WindowMouseButton,
-    WindowPointerKind, PRIMARY_WINDOW_ID,
+    WindowPointerKind, WindowWheelPhase, WindowWheelUnit, PRIMARY_WINDOW_ID,
 };
 
 const SECONDARY: WindowId = WindowId(1);
@@ -38,6 +38,8 @@ fn wheel(id: WindowId, delta_x: f32, delta_y: f32) -> WindowEvent {
         kind: WindowEventKind::PointerWheel {
             pointer: WindowPointerId::MOUSE,
             kind: WindowPointerKind::Mouse,
+            unit: WindowWheelUnit::Lines,
+            phase: WindowWheelPhase::Moved,
             delta_x,
             delta_y,
         },
@@ -80,9 +82,18 @@ fn frames_with(events: &[WindowEvent]) -> WindowInputFrames {
 /// Fold backend events into per-window frames, then adapt one window's text the
 /// way the frame boundary does for the primary window.
 fn adapt_text(window: WindowId, events: &[WindowEvent]) -> Vec<TextInputEvent> {
+    adapt_text_requested(window, true, events)
+}
+
+/// [`adapt_text`] for a window whose text-input request is `text_input_enabled`.
+fn adapt_text_requested(
+    window: WindowId,
+    text_input_enabled: bool,
+    events: &[WindowEvent],
+) -> Vec<TextInputEvent> {
     let mut adapted = Vec::new();
     if let Some(frame) = frames_with(events).get(window) {
-        adapt_gameplay_text(frame, |event| adapted.push(event));
+        adapt_gameplay_text(frame, text_input_enabled, |event| adapted.push(event));
     }
     adapted
 }
@@ -147,6 +158,25 @@ fn a_press_and_release_inside_one_frame_stays_two_edges_in_order() {
 }
 
 #[test]
+fn a_held_key_reaches_gameplay_as_one_press() {
+    // The platform's auto-repeat reports the held key going down again;
+    // gameplay reads edges, and a repeat is none.
+    let adapted = adapt(
+        PRIMARY_WINDOW_ID,
+        &[
+            key(PRIMARY_WINDOW_ID, "Keyboard/KeyA", true),
+            key(PRIMARY_WINDOW_ID, "Keyboard/KeyA", true),
+            key(PRIMARY_WINDOW_ID, "Keyboard/KeyA", true),
+        ],
+    );
+
+    assert_eq!(
+        adapted,
+        vec![("Keyboard/KeyA".to_string(), ActionValue::Bool(true))]
+    );
+}
+
+#[test]
 fn wheel_reaches_gameplay_as_one_accumulated_scroll_delta() {
     let adapted = adapt(
         PRIMARY_WINDOW_ID,
@@ -196,7 +226,7 @@ fn only_the_primary_windows_facts_reach_gameplay() {
 }
 
 #[test]
-fn focus_loss_releases_gameplay_input_held_by_the_window() {
+fn focus_loss_releases_held_keys_and_leaves_the_pointer_press_to_its_release() {
     let mut frames = WindowInputFrames::default();
     frames.begin_frame();
     frames.ingest(&key(PRIMARY_WINDOW_ID, "Keyboard/KeyW", true));
@@ -208,17 +238,26 @@ fn focus_loss_releases_gameplay_input_held_by_the_window() {
         kind: WindowEventKind::Focused(false),
     });
 
-    let mut adapted = Vec::new();
-    adapt_gameplay_input(
-        frames.get(PRIMARY_WINDOW_ID).expect("primary frame"),
-        |event| adapted.push((event.control_path, event.value)),
-    );
+    let adapted = |frames: &WindowInputFrames| {
+        let mut adapted = Vec::new();
+        adapt_gameplay_input(
+            frames.get(PRIMARY_WINDOW_ID).expect("primary frame"),
+            |event| adapted.push((event.control_path, event.value)),
+        );
+        adapted
+    };
     assert_eq!(
-        adapted,
-        vec![
-            ("Mouse/LeftButton".to_string(), ActionValue::Bool(false)),
-            ("Keyboard/KeyW".to_string(), ActionValue::Bool(false)),
-        ]
+        adapted(&frames),
+        vec![("Keyboard/KeyW".to_string(), ActionValue::Bool(false))]
+    );
+
+    // The platform keeps following the pointer that pressed in the window and
+    // reports its release there.
+    frames.begin_frame();
+    frames.ingest(&button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, false));
+    assert_eq!(
+        adapted(&frames),
+        vec![("Mouse/LeftButton".to_string(), ActionValue::Bool(false))]
     );
 }
 
@@ -301,6 +340,35 @@ fn text_reported_for_another_window_never_reaches_gameplay() {
 }
 
 #[test]
+fn text_committed_before_the_window_asks_for_text_stays_in_its_frame_but_not_gameplay() {
+    // A press focuses a field, and the window asks for text only from the next
+    // frame; the keys typed in between are still the window's text.
+    let events = [
+        button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true),
+        text(
+            PRIMARY_WINDOW_ID,
+            WindowTextEvent::Committed("7".to_owned()),
+        ),
+    ];
+    let frames = frames_with(&events);
+    assert_eq!(
+        frames
+            .get(PRIMARY_WINDOW_ID)
+            .map(|frame| frame.committed_text()),
+        Some("7"),
+        "the UI reads the text after the press that focused its field"
+    );
+    assert!(
+        adapt_text_requested(PRIMARY_WINDOW_ID, false, &events).is_empty(),
+        "gameplay hears no text while the window asks for none"
+    );
+    assert_eq!(
+        adapt_text_requested(PRIMARY_WINDOW_ID, true, &events),
+        vec![TextInputEvent::Commit("7".to_owned())]
+    );
+}
+
+#[test]
 fn losing_focus_closes_the_composition_for_gameplay_too() {
     let adapted = adapt_text(
         PRIMARY_WINDOW_ID,
@@ -358,5 +426,81 @@ fn a_window_that_asked_for_no_text_input_captures_none() {
     assert_eq!(
         text_capture_for(true, false, Some(CARET)),
         WindowTextCapture::default()
+    );
+}
+
+/// A backend whose update does what a press on a text field does to the
+/// window: the UI asks for text input there and for the text cursor.
+#[derive(Default)]
+struct PressOnField {
+    commands: acacia_window::WindowCommands,
+    text_input_enabled: bool,
+    ime_allowed: bool,
+    cursor: acacia_window::WindowCursorIcon,
+    steps: Vec<&'static str>,
+}
+
+impl PressOnField {
+    /// Whether the window still holds work only another frame would carry
+    /// out.
+    fn has_frame_work(&self) -> bool {
+        !self.commands.queue.is_empty()
+    }
+}
+
+impl FrameSteps for PressOnField {
+    type Drawn = ();
+
+    fn update(&mut self) -> bool {
+        self.steps.push("update");
+        self.commands
+            .set_text_input_enabled_for(PRIMARY_WINDOW_ID, true);
+        self.commands
+            .set_cursor_icon_for(PRIMARY_WINDOW_ID, acacia_window::WindowCursorIcon::Text);
+        true
+    }
+
+    fn draw(&mut self) {
+        self.steps.push("draw");
+    }
+
+    fn present(&mut self, (): ()) -> bool {
+        self.steps.push("present");
+        true
+    }
+
+    fn apply_window_work(&mut self) {
+        self.steps.push("window work");
+        for command in self.commands.queue.drain(..) {
+            match command {
+                acacia_window::WindowCommand::SetTextInputEnabled { enabled, .. } => {
+                    self.text_input_enabled = enabled;
+                }
+                acacia_window::WindowCommand::SetCursorIcon { icon, .. } => self.cursor = icon,
+                _ => {}
+            }
+        }
+        self.ime_allowed = text_capture_for(true, self.text_input_enabled, None).ime_allowed;
+    }
+}
+
+#[test]
+fn window_commands_apply_without_a_second_frame() {
+    let mut window = PressOnField::default();
+    assert!(run_frame_steps(&mut window, true));
+    assert!(
+        window.ime_allowed,
+        "the field the press focused has the platform capturing text after one frame"
+    );
+    assert_eq!(
+        window.cursor,
+        acacia_window::WindowCursorIcon::Text,
+        "and the window shows the cursor the press asked for"
+    );
+    assert!(!window.has_frame_work(), "nothing waits for a second frame");
+    assert_eq!(
+        window.steps,
+        ["update", "draw", "present", "window work"],
+        "the window work comes after present, so no resize lands between layout and render"
     );
 }

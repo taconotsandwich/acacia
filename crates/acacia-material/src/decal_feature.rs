@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use acacia_ecs::{Active, GlobalTransform3D, RenderLayers, World};
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_ecs::{Active, Entity, GlobalTransform3D, RenderLayers, World};
+use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{CurrentRenderCamera, RenderTargetSettings};
 use acacia_render3d::{Camera3D, Decal, DecalChannels, MaterialId};
@@ -68,6 +68,11 @@ struct PreparedDecal {
 impl RenderFeature for DecalFeature {
     fn id(&self) -> &'static str {
         "acacia::decals"
+    }
+
+    // Decals draw into the G-buffer, which only the deferred path writes.
+    fn rendering_paths(&self) -> RenderingPaths {
+        RenderingPaths::only(RenderingPath::Deferred)
     }
 
     fn name(&self) -> &str {
@@ -259,50 +264,37 @@ fn collect_decal_render_items(world: &World) -> Vec<DecalRenderItem> {
     let camera_culling_mask = world
         .get_resource::<CurrentRenderCamera>()
         .and_then(|current| current.entity)
-        .filter(|&entity| {
-            world.is_active_in_hierarchy(entity) && world.is_component_enabled::<Camera3D>(entity)
-        })
-        .and_then(|entity| world.get_component::<Camera3D>(entity))
-        .map(|camera| camera.culling_mask)
+        .and_then(|entity| world.query_one::<&Camera3D, Active, ()>(entity))
+        .map(|camera| camera.get().culling_mask)
         .unwrap_or(u32::MAX);
 
-    for entity in world.entities(Active) {
-        let Some(decal) = world.get_component::<Decal>(entity) else {
-            continue;
-        };
-        if !world.is_component_enabled::<Decal>(entity) {
-            continue;
-        }
-        if decal.layer_mask == 0 {
-            continue;
-        }
-        let entity_layers = world
-            .get_component::<RenderLayers>(entity)
-            .map(|layers| *layers)
-            .unwrap_or_default();
-        if !entity_layers.intersects(decal.layer_mask)
-            || !entity_layers.intersects(camera_culling_mask)
-        {
-            continue;
-        }
-        let channel_bits = decal.channels.bits();
-        if channel_bits == DecalChannels::NONE.bits() {
-            continue;
-        }
-        let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
-            continue;
-        };
-        let Some(uniforms) = decal_uniforms(world, &decal, &transform) else {
-            continue;
-        };
+    world.query_each::<(Entity, &Decal, Option<&RenderLayers>, &GlobalTransform3D), Active, ()>(
+        |(entity, decal, layers, transform)| {
+            if decal.layer_mask == 0 {
+                return;
+            }
+            let entity_layers = layers.copied().unwrap_or_default();
+            if !entity_layers.intersects(decal.layer_mask)
+                || !entity_layers.intersects(camera_culling_mask)
+            {
+                return;
+            }
+            let channel_bits = decal.channels.bits();
+            if channel_bits == DecalChannels::NONE.bits() {
+                return;
+            }
+            let Some(uniforms) = decal_uniforms(world, decal, transform) else {
+                return;
+            };
 
-        items.push(DecalRenderItem {
-            entity_index: entity.index(),
-            priority: decal.priority,
-            channel_bits,
-            uniforms,
-        });
-    }
+            items.push(DecalRenderItem {
+                entity_index: entity.index(),
+                priority: decal.priority,
+                channel_bits,
+                uniforms,
+            });
+        },
+    );
 
     items.sort_by_key(|item| (item.priority, item.entity_index));
     items
@@ -462,8 +454,10 @@ fn create_decal_pipeline(
                 Some(acacia_gpu::api::ColorTargetState {
                     format: acacia_gpu::api::TextureFormat::Rgba8Unorm,
                     blend: Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
+                    // The color only: the surface's albedo alpha stays as it
+                    // wrote it.
                     write_mask: if channels.contains(DecalChannels::ALBEDO) {
-                        acacia_gpu::api::ColorWrites::ALL
+                        acacia_gpu::api::ColorWrites::COLOR
                     } else {
                         acacia_gpu::api::ColorWrites::empty()
                     },
@@ -471,8 +465,10 @@ fn create_decal_pipeline(
                 Some(acacia_gpu::api::ColorTargetState {
                     format: acacia_gpu::api::TextureFormat::Rgba16Float,
                     blend: Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
+                    // The normal only: alpha holds the surface's occlusion,
+                    // which the decal leaves as the surface wrote it.
                     write_mask: if channels.contains(DecalChannels::NORMAL) {
-                        acacia_gpu::api::ColorWrites::ALL
+                        acacia_gpu::api::ColorWrites::COLOR
                     } else {
                         acacia_gpu::api::ColorWrites::empty()
                     },

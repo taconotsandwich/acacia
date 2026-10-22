@@ -5,7 +5,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use super::metadata::BUNDLE_OWNER_FILE;
+use super::metadata::BundleReceipt;
 
 pub(crate) fn transaction_token() -> String {
     let timestamp = SystemTime::now()
@@ -37,13 +37,16 @@ pub(crate) fn sibling_transaction_path(
     Ok(candidate)
 }
 
-pub(super) fn write_owner(path: &Path, token: &str) -> Result<(), String> {
-    let marker = path.join(BUNDLE_OWNER_FILE);
-    fs::write(&marker, format!("{token}\n"))
+pub(super) fn write_owner(path: &Path, owner: &BundleReceipt) -> Result<(), String> {
+    let marker = owner.shape.owner_marker(path);
+    if let Some(parent) = marker.parent() {
+        fs::create_dir_all(parent).map_err(|err| format!("create {}: {err}", parent.display()))?;
+    }
+    fs::write(&marker, format!("{}\n", owner.token))
         .map_err(|err| format!("write ownership marker {}: {err}", marker.display()))
 }
 
-pub(super) fn validate_owned_payload(payload: &Path, expected_token: &str) -> Result<(), String> {
+pub(super) fn validate_owned_payload(payload: &Path, owner: &BundleReceipt) -> Result<(), String> {
     let metadata = fs::symlink_metadata(payload)
         .map_err(|err| format!("inspect recorded bundle {}: {err}", payload.display()))?;
     if !metadata.is_dir() || metadata.file_type().is_symlink() {
@@ -52,7 +55,7 @@ pub(super) fn validate_owned_payload(payload: &Path, expected_token: &str) -> Re
             payload.display()
         ));
     }
-    let marker = payload.join(BUNDLE_OWNER_FILE);
+    let marker = owner.shape.owner_marker(payload);
     let marker_metadata = fs::symlink_metadata(&marker)
         .map_err(|err| format!("inspect ownership marker {}: {err}", marker.display()))?;
     if !marker_metadata.is_file() || marker_metadata.file_type().is_symlink() {
@@ -63,7 +66,7 @@ pub(super) fn validate_owned_payload(payload: &Path, expected_token: &str) -> Re
     }
     let token = fs::read_to_string(&marker)
         .map_err(|err| format!("read ownership marker {}: {err}", marker.display()))?;
-    if token.trim_end() != expected_token {
+    if token.trim_end() != owner.token {
         return Err(format!(
             "refusing to alter unowned bundle payload {}; ownership receipt does not match",
             payload.display()
@@ -72,8 +75,8 @@ pub(super) fn validate_owned_payload(payload: &Path, expected_token: &str) -> Re
     Ok(())
 }
 
-pub(super) fn remove_owned_directory(path: &Path, token: &str) -> Result<(), String> {
-    validate_owned_payload(path, token)?;
+pub(super) fn remove_owned_directory(path: &Path, owner: &BundleReceipt) -> Result<(), String> {
+    validate_owned_payload(path, owner)?;
     fs::remove_dir_all(path).map_err(|err| format!("remove bundle {}: {err}", path.display()))
 }
 

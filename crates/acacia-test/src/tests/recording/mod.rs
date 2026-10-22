@@ -53,15 +53,21 @@ fn recording_import_rejects_invalid_input_values_and_preserves_same_frame_order(
         commands: Vec::new(),
     };
     for command in [
-        TestCommand::Press { key: String::new() },
+        TestCommand::Press {
+            window: 0,
+            key: String::new(),
+        },
         TestCommand::ReleaseMouse {
+            window: 0,
             button: String::new(),
         },
         TestCommand::MovePointer {
+            window: 0,
             x: f32::NAN,
             y: 0.0,
         },
         TestCommand::Scroll {
+            window: 0,
             x: 0.0,
             y: f32::INFINITY,
         },
@@ -78,6 +84,7 @@ fn recording_import_rejects_invalid_input_values_and_preserves_same_frame_order(
         RecordedInput {
             frame: 0,
             command: TestCommand::Press {
+                window: 0,
                 key: "Space".into(),
             },
         },

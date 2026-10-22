@@ -137,6 +137,7 @@ impl ColorModifier {
 // ==== CpuParticleSystem2D ====
 #[cfg(feature = "particles2d")]
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
+#[component(enableable)]
 #[serde(from = "CpuParticleSystem2DAuthored")]
 /// (has private fields)
 pub struct CpuParticleSystem2D {
@@ -212,12 +213,11 @@ impl CpuParticleSystem2D {
 }
 #[cfg(feature = "particles2d")]
 impl Default for CpuParticleSystem2D {}
-#[cfg(feature = "particles2d")]
-impl acacia_ecs::EnableableComponent for CpuParticleSystem2D {}
 
 // ==== CpuParticleSystem3D ====
 #[cfg(feature = "particles3d")]
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
+#[component(enableable)]
 #[serde(from = "CpuParticleSystem3DAuthored")]
 /// (has private fields)
 pub struct CpuParticleSystem3D {
@@ -293,8 +293,6 @@ impl CpuParticleSystem3D {
 }
 #[cfg(feature = "particles3d")]
 impl Default for CpuParticleSystem3D {}
-#[cfg(feature = "particles3d")]
-impl acacia_ecs::EnableableComponent for CpuParticleSystem3D {}
 
 // ==== CullingConfig ====
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -526,6 +524,7 @@ impl ForceModifier {
 // ==== GpuParticleSystem2D ====
 #[cfg(feature = "particles2d")]
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
+#[component(enableable)]
 #[serde(from = "GpuParticleSystem2DAuthored")]
 /// (has private fields)
 pub struct GpuParticleSystem2D {
@@ -591,12 +590,11 @@ impl GpuParticleSystem2D {
 }
 #[cfg(feature = "particles2d")]
 impl Default for GpuParticleSystem2D {}
-#[cfg(feature = "particles2d")]
-impl acacia_ecs::EnableableComponent for GpuParticleSystem2D {}
 
 // ==== GpuParticleSystem3D ====
 #[cfg(feature = "particles3d")]
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
+#[component(enableable)]
 #[serde(from = "GpuParticleSystem3DAuthored")]
 /// (has private fields)
 pub struct GpuParticleSystem3D {
@@ -662,8 +660,6 @@ impl GpuParticleSystem3D {
 }
 #[cfg(feature = "particles3d")]
 impl Default for GpuParticleSystem3D {}
-#[cfg(feature = "particles3d")]
-impl acacia_ecs::EnableableComponent for GpuParticleSystem3D {}
 
 // ==== Gradient ====
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

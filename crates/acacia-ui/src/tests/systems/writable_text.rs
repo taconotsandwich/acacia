@@ -65,6 +65,56 @@ fn writable_text_slots_paint_like_authored_runs_without_changing_topology() {
 }
 
 #[test]
+fn a_first_write_into_an_empty_element_leaves_the_rest_of_the_document_alone() {
+    let (mut world, entity) = input_canvas(
+        "<style>html,body{width:100%;height:100%;margin:0} body{display:flex;flex-direction:column}</style>\
+         <div style=\"display:flex\"><span id=\"label\"></span><span>Mesh</span></div><div>Untouched</div>",
+        640,
+        480,
+    );
+    placeholder_frame(&mut world);
+    let label = node_index(&world, entity, "#label");
+    let shapes = canvas(&world, entity).shaped_text.len();
+    assert!(shapes > 0);
+    let state = world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .unwrap();
+    let target = state.element_handle("label").unwrap();
+    crate::set_presentation_text(state, target, "Camera").unwrap();
+
+    // The label's formatting context is added where it stands. Every shape is
+    // kept, the label is the one node left to restyle, and only it and the
+    // boxes it sits in are left to lay out again.
+    assert!(state.inline_layout.contexts.contains_key(&label));
+    assert_eq!(state.shaped_text.len(), shapes);
+    let waiting = |flag| {
+        (0..state.node_count() as u32)
+            .filter(|&node| state.nodes[node as usize].dirty.contains(flag))
+            .collect::<Vec<_>>()
+    };
+    let mut boxes = vec![label];
+    while let Some(parent) = state.view().parent(boxes[boxes.len() - 1]) {
+        boxes.push(parent);
+    }
+    boxes.sort_unstable();
+    assert_eq!(waiting(DirtyFlags::STYLE_DIRTY), [label]);
+    assert_eq!(waiting(DirtyFlags::LAYOUT_DIRTY), boxes);
+
+    // What it lays out to is what a scaffold rebuilt around it lays out to.
+    placeholder_frame(&mut world);
+    let placed = quads(&world);
+    assert!(!placed.is_empty());
+    world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .unwrap()
+        .rebuild_layout_scaffold();
+    placeholder_frame(&mut world);
+    assert_eq!(quads(&world), placed);
+}
+
+#[test]
 fn writable_text_slots_survive_font_and_dpi_invalidation() {
     let (mut world, entity) = input_canvas_scaled(
         "<div id=\"label\" style=\"font-size:20px\"></div>",

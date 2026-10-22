@@ -1,0 +1,93 @@
+use super::*;
+
+#[test]
+fn explicit_missing_and_relative_data_paths_fail_before_preparation() {
+    let directory = tempfile::tempdir().unwrap();
+    for path in [
+        PathBuf::from("relative/data"),
+        directory.path().join("missing"),
+    ] {
+        let mut prepared = false;
+        let result = build_app(AppBoot::at(&path).prepare(|_, _| {
+            prepared = true;
+            Ok(())
+        }));
+        let error = result.err().expect("invalid data must fail startup");
+        assert!(
+            error
+                .to_string()
+                .contains("application data directory must be absolute")
+                || error
+                    .to_string()
+                    .contains("runtime data directory is incomplete")
+        );
+        assert!(!prepared);
+    }
+}
+
+#[cfg(not(feature = "native-plugin-embedded"))]
+fn fixture() -> tempfile::TempDir {
+    let directory = tempfile::tempdir().unwrap();
+    std::fs::write(
+        directory.path().join("runtime.bin"),
+        crate::project_boot::encode_minimal_runtime_manifest(),
+    )
+    .unwrap();
+    std::fs::write(
+        directory.path().join("catalog.bin"),
+        acacia_loader::BinaryCatalog::encode(&[], &[]),
+    )
+    .unwrap();
+    directory
+}
+
+#[cfg(not(feature = "native-plugin-embedded"))]
+#[test]
+fn production_boot_prepares_and_shuts_down_application_services() {
+    let directory = fixture();
+    let prepared = std::rc::Rc::new(std::cell::Cell::new(false));
+    let preparation = std::rc::Rc::clone(&prepared);
+    let shutdowns = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let cleanup = std::sync::Arc::clone(&shutdowns);
+    let mut app = build_app(AppBoot::at(directory.path()).prepare(|app, info| {
+        assert_eq!(info.data_dir, directory.path());
+        assert!(app
+            .world
+            .get_resource::<acacia_loader::AssetServer>()
+            .is_some());
+        preparation.set(true);
+        app.add_shutdown_hook("application-service", move |_| {
+            cleanup.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(())
+        });
+        Ok(())
+    }))
+    .unwrap();
+    assert!(prepared.get());
+    assert_eq!(shutdowns.load(std::sync::atomic::Ordering::SeqCst), 0);
+    app.shutdown().unwrap();
+    assert_eq!(shutdowns.load(std::sync::atomic::Ordering::SeqCst), 1);
+}
+
+#[cfg(not(feature = "native-plugin-embedded"))]
+#[test]
+fn failed_preparation_cleans_up_registered_services() {
+    let directory = fixture();
+    let shutdowns = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let cleanup = std::sync::Arc::clone(&shutdowns);
+    let result = build_app(AppBoot::at(directory.path()).prepare(|app, _| {
+        app.add_shutdown_hook("application-service", move |_| {
+            cleanup.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Err("cleanup failed".to_owned())
+        });
+        Err("service setup failed".to_owned())
+    }));
+    let error = result.err().expect("preparation must fail startup");
+    assert!(matches!(
+        error,
+        AppPreparationError::StartupAndShutdown { .. }
+    ));
+    assert!(error.to_string().contains("service setup failed"));
+    assert!(error.to_string().contains("cleanup failed"));
+    assert_eq!(shutdowns.load(std::sync::atomic::Ordering::SeqCst), 1);
+}

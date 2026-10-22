@@ -14,19 +14,15 @@ use acacia_app::WebCanvasResizePolicy;
 #[cfg(test)]
 use acacia_app::WebRenderScaleMode;
 use acacia_app::{
-    App, ApplicationFocus, CursorLockMode, FrameDemand, FrameExecution, FrameWork, FullscreenMode,
-    PlayerConfig, ShutdownFailure, Time,
+    App, ApplicationFocus, ColorSpace, CursorLockMode, FrameDemand, FrameExecution, FrameWork,
+    FullscreenMode, PlayerConfig, ShutdownFailure, Time,
 };
 use acacia_ecs::{FixedTimestep, World};
-use acacia_gpu::api::{
-    CommandEncoderDescriptor, RenderPassColorAttachment, RenderPassDescriptor,
-    TextureViewDescriptor,
-};
 use acacia_gpu::device::GpuDevice;
-use acacia_gpu::surface::{Surface, SurfaceAlpha};
-use acacia_gpu::{Color, Extent3d, LoadOp, Operations, StoreOp, TextureStore, TextureUsages};
+use acacia_gpu::surface::{Surface, SurfaceAlpha, SurfaceFrame};
+use acacia_gpu::{Extent3d, TextureStore, TextureUsages};
 use acacia_input_core::control_path::DeviceId;
-use acacia_input_core::cursor::{CursorLockMode as InputCursorLockMode, CursorState};
+use acacia_input_core::cursor::CursorState;
 use acacia_input_core::pointer::PointerOperation;
 use acacia_input_core::provider::{PendingInputProviders, RawInputEvent};
 #[cfg(any(not(target_arch = "wasm32"), test))]
@@ -83,6 +79,12 @@ enum AcaciaEvent {
     Redraw,
     #[cfg(target_os = "ios")]
     IosSceneChanged,
+    #[cfg(target_os = "macos")]
+    Menu(muda::MenuEvent),
+    #[cfg(target_os = "macos")]
+    ContextMenuClosed(AcaciaWindowId, acacia_window::WindowContextMenuId),
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    Clipboard(AcaciaWindowId, WindowClipboardResult),
     #[cfg(not(target_arch = "wasm32"))]
     SurfaceReady(AcaciaWindowId),
     /// A platform accessibility client woke up, or asked something of a window.
@@ -99,13 +101,17 @@ impl From<AccessKitEvent> for AcaciaEvent {
 
 mod frame_timing;
 mod surface_work;
-use surface_work::SurfaceWork;
+use surface_work::{SurfaceRecovery, SurfaceWork};
+mod clipboard;
 mod input;
 #[cfg(any(target_os = "ios", test))]
 mod ios_scene;
+mod menu;
 #[cfg(target_arch = "wasm32")]
 mod web;
 
+#[cfg(not(target_arch = "wasm32"))]
+use frame_timing::idle_control_flow;
 #[cfg(test)]
 use frame_timing::web_render_scale_from_values;
 #[cfg(test)]
@@ -115,7 +121,11 @@ use frame_timing::{native_frame_due, native_frame_interval};
 pub use input::WinitInputProvider;
 #[cfg(any(not(target_arch = "wasm32"), test))]
 use input::{allocate_touch_slot, emit_touch_control_events, touch_window_events, TouchKind};
-use input::{is_text_input, keycode_to_control_name, SharedInputQueue, WinitInputQueue};
+use input::{
+    is_command_chord, is_text_input, keycode_to_control_name, SharedInputQueue, WinitInputQueue,
+    ALTGR_REPORTS_CTRL_ALT,
+};
+use input::{pointer_left_window_event, wheel_window_event};
 #[cfg(target_arch = "wasm32")]
 use web::{set_web_runtime_error, sync_canvas_backing_metrics, WebFramePump, WebInputBridge};
 
@@ -225,6 +235,10 @@ struct AcaciaApp {
     scene_state: ios_scene::SceneState,
     #[cfg(target_os = "ios")]
     scene_key_window: Option<AcaciaWindowId>,
+    #[cfg(target_os = "macos")]
+    native_menu: menu::NativeMenu,
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    clipboard: Option<clipboard::DesktopClipboard>,
     windows: BTreeMap<AcaciaWindowId, Arc<Window>>,
     native_window_ids: HashMap<WinitWindowId, AcaciaWindowId>,
     surfaces: BTreeMap<AcaciaWindowId, Surface>,
@@ -241,6 +255,7 @@ struct AcaciaApp {
     /// standing request survives focus loss, which withdraws the candidate
     /// window from the platform without forgetting where it belongs.
     candidate_areas: BTreeMap<AcaciaWindowId, WindowCandidateArea>,
+    keyboard_modifiers: BTreeMap<AcaciaWindowId, winit::keyboard::ModifiersState>,
     /// Each window's platform accessibility adapter. A window gets one before
     /// it is first shown, which is the only moment AccessKit accepts it, and
     /// only where the platform has an adapter to give.

@@ -1,16 +1,15 @@
 use super::*;
 
-fn plugin_source(marker: &Path, generation: &str, with_removed: bool, fail: bool) -> String {
+/// A command and a window registered from `[OnCodeInitializing]`, a static
+/// `[MenuItem]` command the declaration table carries before any code runs,
+/// and an `[OnCodeDeinitializing]` hook that records each generation that
+/// stopped.
+fn plugin_source(marker: &Path, generation: &str, with_removed: bool) -> String {
     let disabled =
         serde_json::to_string(marker.with_extension("disabled").to_str().unwrap()).unwrap();
     let marker = serde_json::to_string(marker.to_str().unwrap()).unwrap();
     let removed = if with_removed {
-        "editor.Commands.Register(new CommandDescriptor(\"fixture.reload.removed\", \"Remove Me\", \"Fixture\", \"\"), _ => { });"
-    } else {
-        ""
-    };
-    let failure = if fail {
-        "throw new System.InvalidOperationException(\"fixture load failed\");"
+        "EditorCommands.Register(new CommandDescriptor(\"fixture.reload.removed\", \"Remove Me\", \"Fixture\", \"\"), _ => { });"
     } else {
         ""
     };
@@ -18,20 +17,23 @@ fn plugin_source(marker: &Path, generation: &str, with_removed: bool, fail: bool
         r#"
 using Acacia.Editor;
 using Acacia.Editor.Windows;
-public sealed class ReloadFixture : EditorPlugin {{
-    public override void OnEnable(EditorPluginContext editor) {{
-        editor.Commands.Register(
+public static class ReloadFixture {{
+    [OnCodeInitializing]
+    private static void Initialize() {{
+        EditorCommands.Register(
             new CommandDescriptor("fixture.reload.keep", "{generation}", "Fixture", ""),
             _ => System.IO.File.WriteAllText({marker}, "{generation}"));
-        editor.Windows.Register(
+        EditorWindowRegistry.Register(
             new EditorWindowDescriptor("fixture.reload.window", "{generation}", "Fixture", DockArea.Right),
             () => new ReloadWindow());
         {removed}
-        {failure}
     }}
-    public override void OnDisable(EditorPluginContext editor) {{
+    [OnCodeDeinitializing]
+    private static void Deinitialize() {{
         System.IO.File.AppendAllText({disabled}, "{generation}\n");
     }}
+    [MenuItem("Fixture/Reload")]
+    private static void Menu() {{ }}
 }}
 public sealed class ReloadWindow : EditorWindow {{ }}
 "#
@@ -46,26 +48,36 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
     let dotnet = managed_editor_dir();
     let fixture = tempfile::tempdir().unwrap();
     let marker = fixture.path().join("invocation.txt");
-    let source = plugin_source(&marker, "Before rebuild", true, false);
+    let source = plugin_source(&marker, "Before rebuild", true);
     let assembly = build_fixture_assembly(&dotnet, fixture.path(), &source);
     let producer = CoreClrDeclarationProducer;
     let first = producer
-        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .startup_declarations(Some(&assembly), None, &|_| Ok(()))
         .unwrap();
     assert!(first
         .commands
         .iter()
         .any(|entry| entry.id == "fixture.reload.removed"));
-    execute_command("fixture.reload.keep").unwrap();
+    let services =
+        crate::startup::tests::services_for_session(acacia_editor::session::EditorSession::new());
+    services
+        .install_extensions(LoadedEditorDeclarations::from_provider(
+            first,
+            ExtensionProvider::CoreClr,
+        ))
+        .unwrap();
+    services
+        .execute_extension_command("fixture.reload.keep")
+        .unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "Before rebuild");
 
     write(
         &fixture.path().join("FixturePlugin.cs"),
-        &plugin_source(&marker, "After rebuild", false, false),
+        &plugin_source(&marker, "After rebuild", false),
     );
     dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
     let next = producer
-        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .startup_declarations(Some(&assembly), None, &|_| Ok(()))
         .unwrap();
     assert!(!next
         .commands
@@ -79,23 +91,34 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
             .title,
         "After rebuild"
     );
-    execute_command("fixture.reload.keep").unwrap();
+    services
+        .install_extensions(LoadedEditorDeclarations::from_provider(
+            next,
+            ExtensionProvider::CoreClr,
+        ))
+        .unwrap();
+    services
+        .execute_extension_command("fixture.reload.keep")
+        .unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "After rebuild");
 
+    // The candidate is checked against the Rust declarations before any of
+    // its code runs; a conflict in what its table declares keeps the running
+    // generation.
     write(
         &fixture.path().join("FixturePlugin.cs"),
-        &plugin_source(&marker, "Conflicting candidate", false, false),
+        &plugin_source(&marker, "Conflicting candidate", false),
     );
     dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
     let error = producer
-        .startup_declarations(Some(&assembly), &|candidate| {
+        .startup_declarations(Some(&assembly), None, &|candidate| {
             let mut composed = candidate.clone();
             let mut rust = ManagedEditorDeclarations::default();
             rust.commands.push(
                 candidate
                     .commands
                     .iter()
-                    .find(|command| command.id == "fixture.reload.keep")
+                    .find(|command| command.id == "menu:Fixture/Reload")
                     .unwrap()
                     .clone(),
             );
@@ -106,50 +129,43 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
     assert!(error.to_string().contains("managed editor"));
     assert!(error.to_string().contains("Rust editor"));
     std::fs::remove_file(&marker).unwrap();
-    execute_command("fixture.reload.keep").unwrap();
+    services
+        .execute_extension_command("fixture.reload.keep")
+        .unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "After rebuild");
 
+    // A value the window registry refuses fails that registration inside the
+    // hook. The reload itself goes ahead without the window.
     write(
         &fixture.path().join("FixturePlugin.cs"),
-        &plugin_source(&marker, "Failed candidate", true, true),
-    );
-    dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
-    assert!(producer
-        .startup_declarations(Some(&assembly), &|_| Ok(()))
-        .is_err());
-    std::fs::remove_file(&marker).unwrap();
-    execute_command("fixture.reload.keep").unwrap();
-    assert_eq!(std::fs::read_to_string(&marker).unwrap(), "After rebuild");
-
-    write(
-        &fixture.path().join("FixturePlugin.cs"),
-        &plugin_source(&marker, "Invalid declaration", false, false)
+        &plugin_source(&marker, "Invalid declaration", false)
             .replace("DockArea.Right", "(DockArea)999"),
     );
     dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
-    assert!(producer
-        .startup_declarations(Some(&assembly), &|_| Ok(()))
-        .is_err());
-    std::fs::remove_file(&marker).unwrap();
-    execute_command("fixture.reload.keep").unwrap();
-    assert_eq!(std::fs::read_to_string(&marker).unwrap(), "After rebuild");
-
-    write(
-        &fixture.path().join("FixturePlugin.cs"),
-        &plugin_source(&marker, "Null declaration", false, false).replace(
-            "\"fixture.reload.window\", \"Null declaration\"",
-            "\"fixture.reload.window\", null!",
-        ),
+    let invalid = producer
+        .startup_declarations(Some(&assembly), None, &|_| Ok(()))
+        .unwrap();
+    assert!(!invalid
+        .windows
+        .iter()
+        .any(|entry| entry.id == "fixture.reload.window"));
+    services
+        .install_extensions(LoadedEditorDeclarations::from_provider(
+            invalid,
+            ExtensionProvider::CoreClr,
+        ))
+        .unwrap();
+    services
+        .execute_extension_command("fixture.reload.keep")
+        .unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&marker).unwrap(),
+        "Invalid declaration"
     );
-    dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
-    assert!(producer
-        .startup_declarations(Some(&assembly), &|_| Ok(()))
-        .is_err());
-    std::fs::remove_file(&marker).unwrap();
-    execute_command("fixture.reload.keep").unwrap();
-    assert_eq!(std::fs::read_to_string(&marker).unwrap(), "After rebuild");
 
-    let without_plugin = producer.startup_declarations(None, &|_| Ok(())).unwrap();
+    let without_plugin = producer
+        .startup_declarations(None, None, &|_| Ok(()))
+        .unwrap();
     assert!(!without_plugin
         .commands
         .iter()
@@ -158,10 +174,20 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
         .windows
         .iter()
         .any(|entry| entry.id == "fixture.reload.window"));
-    assert!(execute_command("fixture.reload.keep").is_err());
+    services
+        .install_extensions(LoadedEditorDeclarations::from_provider(
+            without_plugin,
+            ExtensionProvider::CoreClr,
+        ))
+        .unwrap();
+    assert!(services
+        .execute_extension_command("fixture.reload.keep")
+        .unwrap_err()
+        .contains("not registered"));
+    // Only generations that started stop; the rejected candidate never ran.
     assert_eq!(
         std::fs::read_to_string(marker.with_extension("disabled")).unwrap(),
-        "Before rebuild\nConflicting candidate\nFailed candidate\nInvalid declaration\nNull declaration\nAfter rebuild\n",
+        "Before rebuild\nAfter rebuild\nInvalid declaration\n",
     );
 }
 
@@ -196,7 +222,7 @@ fn rejected_managed_rebuild_preserves_uninvoked_private_dependency() {
         ),
     );
     let plugin = fixture.path().join("FixturePlugin.cs");
-    let source = plugin_source(&marker, "Private dependency", false, false)
+    let source = plugin_source(&marker, "Private dependency", false)
         .replace(", \"Private dependency\"));", ", Helper.Value()));");
     write(&plugin, &source);
     dotnet_build(&project, fixture.path(), &[]);
@@ -205,7 +231,7 @@ fn rejected_managed_rebuild_preserves_uninvoked_private_dependency() {
         .join(format!("bin/Debug/net10.0/{FIXTURE_ASSEMBLY}.dll"));
     let producer = CoreClrDeclarationProducer;
     producer
-        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .startup_declarations(Some(&assembly), None, &|_| Ok(()))
         .unwrap();
     assert!(!marker.exists());
 
@@ -215,13 +241,17 @@ fn rejected_managed_rebuild_preserves_uninvoked_private_dependency() {
     );
     write(
         &plugin,
-        &plugin_source(&marker, "Rejected dependency", false, true),
+        &plugin_source(&marker, "Rejected dependency", false),
     );
     dotnet_build(&project, fixture.path(), &[]);
     assert!(producer
-        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .startup_declarations(Some(&assembly), None, &|_| {
+            Err(ManagedEditorLoadError::Project("rejected".into()))
+        })
         .is_err());
     execute_command("fixture.reload.keep").unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "original helper");
-    producer.startup_declarations(None, &|_| Ok(())).unwrap();
+    producer
+        .startup_declarations(None, None, &|_| Ok(()))
+        .unwrap();
 }

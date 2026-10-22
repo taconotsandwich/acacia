@@ -132,9 +132,7 @@ fn node_for(
             if !state.disabled && crate::systems::controls::field_variant::is_numeric(view, index) {
                 actions.set_value = true;
             }
-            if control_kind(view, index) == Some(ControlKind::TextInput)
-                && matches!(view.value(index, "readonly"), Some(value) if value != "false")
-            {
+            if state.read_only {
                 actions.set_value = false;
                 actions.set_text = false;
             }
@@ -308,6 +306,8 @@ fn state_of(instance: &MountedUiInstance, index: u32, role: UiSemanticRole) -> U
     let two_state = matches!(role, UiSemanticRole::CheckBox | UiSemanticRole::Radio);
     UiSemanticState {
         disabled: is_within_disabled_control(view, index) || view.is_disabled(index),
+        read_only: control_kind(view, index) == Some(ControlKind::TextInput)
+            && crate::systems::controls::text_field_policy(instance, index).read_only,
         selected: view.is_selected(index),
         orientation: matches!(role, UiSemanticRole::Splitter | UiSemanticRole::TabList).then(
             || {

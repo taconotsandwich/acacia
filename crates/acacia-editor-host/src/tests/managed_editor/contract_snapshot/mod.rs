@@ -1,14 +1,14 @@
 use super::*;
 
 /// Every field `ManagedEditorDeclarations` serializes, in the order the struct
-/// declares them: the eleven declaration kinds the editor's startup surface is
+/// declares them: the declaration kinds the editor's startup surface is
 /// made of, then the roster of plugins that contributed at least one of them.
 ///
 /// The snapshots in this module pin exactly that document, so this list is the
 /// surface the contract claims to cover. `the_pinned_document_covers_every_field`
 /// fails the moment the struct and the list disagree, so a renamed, dropped,
 /// added or reordered field cannot slip past the snapshots unnoticed.
-const DOCUMENT_FIELDS: [&str; 12] = [
+const DOCUMENT_FIELDS: [&str; 17] = [
     "windows",
     "commands",
     "menuItems",
@@ -18,8 +18,13 @@ const DOCUMENT_FIELDS: [&str; 12] = [
     "assetActions",
     "assetPreviewProviders",
     "overlays",
-    "inspectorEditors",
+    "componentEditors",
+    "fieldDrawers",
     "buildProcessors",
+    "assetPostprocessors",
+    "hooks",
+    "gizmos",
+    "settingsPages",
     "loadedPluginAssemblies",
 ];
 
@@ -69,11 +74,34 @@ fn sorted_document(document: &ManagedEditorDeclarations) -> ManagedEditorDeclara
         .overlays
         .sort_by(|left, right| left.id.cmp(&right.id));
     document
-        .inspector_editors
-        .sort_by(|left, right| left.id.cmp(&right.id));
+        .component_editors
+        .sort_by(|left, right| left.component_type.cmp(&right.component_type));
+    document
+        .field_drawers
+        .sort_by(|left, right| left.attribute.cmp(&right.attribute));
     document
         .build_processors
         .sort_by(|left, right| left.type_name.cmp(&right.type_name));
+    document
+        .asset_postprocessors
+        .sort_by(|left, right| left.type_name.cmp(&right.type_name));
+    document.hooks.sort_by(|left, right| {
+        (&left.kind, &left.type_name, &left.method).cmp(&(
+            &right.kind,
+            &right.type_name,
+            &right.method,
+        ))
+    });
+    document.gizmos.sort_by(|left, right| {
+        (&left.component, &left.type_name, &left.method).cmp(&(
+            &right.component,
+            &right.type_name,
+            &right.method,
+        ))
+    });
+    document
+        .settings_pages
+        .sort_by(|left, right| left.path.cmp(&right.path));
     document.loaded_plugin_assemblies.sort();
     document
 }

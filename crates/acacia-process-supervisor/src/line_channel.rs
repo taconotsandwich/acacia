@@ -1,5 +1,7 @@
 use std::io::{Read, Write};
 use std::net::{Shutdown, TcpStream};
+#[cfg(unix)]
+use std::os::unix::net::UnixStream;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -25,7 +27,7 @@ pub struct LineChannel {
     transport: Transport,
     child: Option<Child>,
     containment: Option<ProcessContainment>,
-    socket: Option<TcpStream>,
+    socket: Option<Socket>,
     timeout: Duration,
     deadline: Option<Instant>,
     cancellation: Option<Arc<AtomicBool>>,
@@ -34,6 +36,52 @@ pub struct LineChannel {
 }
 
 impl LineChannel {
+    /// Start `command` and speak to it over its standard input and output.
+    ///
+    /// On Unix both are one end of a socket pair, which belongs to this
+    /// channel and the child alone: it has no path and no listener, and the
+    /// child reads end of input as soon as this side closes or exits.
+    #[cfg(unix)]
+    pub fn spawn(command: &mut Command, timeout: Duration) -> Result<Self, String> {
+        let local = |error: std::io::Error| format!("process channel socket: {error}");
+        let (ours, theirs) = UnixStream::pair().map_err(local)?;
+        let theirs_out = theirs.try_clone().map_err(local)?;
+        command
+            .stdin(Stdio::from(std::os::fd::OwnedFd::from(theirs)))
+            .stdout(Stdio::from(std::os::fd::OwnedFd::from(theirs_out)));
+        let spawned = ProcessContainment::spawn(command);
+        // The command keeps the child's ends until they are replaced, and this
+        // side must hold none of them, or it never reads the child's close.
+        command.stdin(Stdio::null()).stdout(Stdio::null());
+        let (mut process, containment) = spawned.map_err(|error| {
+            format!(
+                "process {:?} could not be started: {error}",
+                command.get_program()
+            )
+        })?;
+        let ends = ours
+            .try_clone()
+            .and_then(|answers| ours.try_clone().map(|requests| (answers, requests)));
+        let (answers, requests) = match ends {
+            Ok(ends) => ends,
+            Err(error) => {
+                let cleanup = abort_spawn(&mut process, &containment);
+                return Err(format!("{}; cleanup: {cleanup:?}", local(error)));
+            }
+        };
+        let mut channel = Self::new(
+            Box::new(answers),
+            Box::new(requests),
+            Some(process),
+            Some(containment),
+            timeout,
+        );
+        channel.socket = Some(Socket::Unix(ours));
+        Ok(channel)
+    }
+
+    /// Start `command` and speak to it over its standard input and output.
+    #[cfg(not(unix))]
     pub fn spawn(command: &mut Command, timeout: Duration) -> Result<Self, String> {
         command.stdin(Stdio::piped()).stdout(Stdio::piped());
         let (mut process, containment) = ProcessContainment::spawn(command).map_err(|error| {
@@ -73,7 +121,7 @@ impl LineChannel {
             .try_clone()
             .map_err(|error| format!("clone request socket: {error}"))?;
         let mut channel = Self::over_transport(answers, requests, timeout);
-        channel.socket = Some(socket);
+        channel.socket = Some(Socket::Tcp(socket));
         Ok(channel)
     }
 
@@ -133,6 +181,20 @@ impl LineChannel {
         }
     }
 
+    // A frame the far end never answers. It returns once the frame is queued;
+    // the worker writes it behind every frame queued before it.
+    pub fn send_oneway(&mut self, frame: String) -> Result<(), String> {
+        if let Some(failure) = &self.failure {
+            return Err(failure.clone());
+        }
+        self.transport.send(frame, false).map_err(|error| {
+            self.retire(
+                format!("sending a one-way message to the child failed: {error}"),
+                true,
+            )
+        })
+    }
+
     pub fn exchange(&mut self, frame: String) -> Result<(String, bool), String> {
         if let Some(failure) = &self.failure {
             return Err(failure.clone());
@@ -146,7 +208,7 @@ impl LineChannel {
         if let Some(reason) = self.interrupted(deadline) {
             return Err(self.retire(reason, false));
         }
-        if let Err(error) = self.transport.send(frame) {
+        if let Err(error) = self.transport.send(frame, true) {
             return Err(self.retire(
                 format!("sending a process request to the child failed: {error}"),
                 true,
@@ -256,7 +318,7 @@ impl LineChannel {
         let deadline = Instant::now() + EXIT_GRACE;
         let mut errors = Vec::new();
         if let Some(socket) = self.socket.take() {
-            if let Err(error) = socket.shutdown(Shutdown::Both) {
+            if let Err(error) = socket.shutdown() {
                 if error.kind() != std::io::ErrorKind::NotConnected {
                     errors.push(format!("shut down process socket: {error}"));
                 }
@@ -325,6 +387,24 @@ impl LineChannel {
         };
         self.cleanup = Some(outcome.clone());
         outcome
+    }
+}
+
+/// The socket under a channel, shut down when the channel ends so a reader
+/// blocked on it wakes at once.
+enum Socket {
+    Tcp(TcpStream),
+    #[cfg(unix)]
+    Unix(UnixStream),
+}
+
+impl Socket {
+    fn shutdown(&self) -> std::io::Result<()> {
+        match self {
+            Self::Tcp(socket) => socket.shutdown(Shutdown::Both),
+            #[cfg(unix)]
+            Self::Unix(socket) => socket.shutdown(Shutdown::Both),
+        }
     }
 }
 

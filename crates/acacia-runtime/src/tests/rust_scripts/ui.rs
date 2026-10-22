@@ -8,6 +8,7 @@
 //! makes a player without the UI package refuse a UI script rather than run it
 //! against nothing.
 
+#[cfg(feature = "acacia-ui")]
 use std::any::TypeId;
 
 use crate::rust_scripts::wiring;

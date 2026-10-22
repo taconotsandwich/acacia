@@ -2,6 +2,10 @@ use alloc::vec;
 
 use super::*;
 
+fn renderer(byte: u8) -> AssetId {
+    AssetId::from_uuid(uuid::Uuid::from_bytes([byte; 16]))
+}
+
 fn full_manifest() -> RuntimeManifest {
     RuntimeManifest {
         engine_identity: acacia_engine_identity::compiled(),
@@ -23,7 +27,20 @@ fn full_manifest() -> RuntimeManifest {
             ("audio".to_string(), "plugins/audio.dylib".to_string()),
             ("net".to_string(), "plugins/net.dylib".to_string()),
         ],
-        renderer_pipeline: Some(vec![1, 2, 3, 4, 250, 0, 128]),
+        renderers: RendererManifest {
+            renderers: vec![
+                BakedRenderer {
+                    id: renderer(1),
+                    pipeline: vec![1, 2, 3, 4, 250, 0, 128],
+                },
+                BakedRenderer {
+                    id: renderer(2),
+                    pipeline: vec![9],
+                },
+            ],
+            default_camera3d: Some(renderer(1)),
+            default_camera2d: Some(renderer(2)),
+        },
     }
 }
 
@@ -45,7 +62,7 @@ fn minimal_manifest() -> RuntimeManifest {
         persistence_secret_key_env: None,
         embedded_native_plugins: Vec::new(),
         native_plugins: Vec::new(),
-        renderer_pipeline: None,
+        renderers: RendererManifest::default(),
     }
 }
 
@@ -84,27 +101,41 @@ fn engine_identity_round_trips_clean_and_dirty_builds() {
 
 #[test]
 fn rejects_invalid_engine_identity_and_unstamped_manifest_format() {
+    // The empty renderer section closes the manifest: a renderer count and
+    // two absent defaults, after the engine dirty byte.
     let original = encode(&minimal_manifest());
     let mut invalid_commit = original.clone();
-    let last_commit_byte = invalid_commit.len() - 3;
+    let last_commit_byte = invalid_commit.len() - 6;
     invalid_commit[last_commit_byte] = b'!';
     assert!(from_bytes(&invalid_commit)
         .unwrap_err()
         .to_string()
         .contains("engine commit"));
     let mut invalid_dirty = original.clone();
-    let dirty_byte = invalid_dirty.len() - 2;
+    let dirty_byte = invalid_dirty.len() - 5;
     invalid_dirty[dirty_byte] = 2;
     assert!(from_bytes(&invalid_dirty)
         .unwrap_err()
         .to_string()
         .contains("engine dirty tag"));
-    let mut old_format = original;
-    old_format[4..8].copy_from_slice(&3u32.to_le_bytes());
-    assert!(from_bytes(&old_format)
-        .unwrap_err()
-        .to_string()
-        .contains("unsupported version"));
+}
+
+#[test]
+fn older_manifest_version_is_a_typed_error() {
+    let mut bytes = encode(&minimal_manifest());
+    bytes[4..8].copy_from_slice(&4u32.to_le_bytes());
+    let err = from_bytes(&bytes).expect_err("a version 4 manifest must not decode");
+    assert!(
+        matches!(
+            err,
+            AssetError::UnsupportedManifestVersion {
+                found: 4,
+                expected: 5
+            }
+        ),
+        "{err:?}"
+    );
+    assert!(err.to_string().contains("rebuild the project"), "{err}");
 }
 
 #[test]
@@ -125,20 +156,40 @@ fn require_and_efficiency_variants_round_trip() {
 }
 
 #[test]
-fn renderer_pipeline_payload_round_trips() {
+fn baked_renderers_are_found_by_id() {
+    let decoded = from_bytes(&encode(&full_manifest())).expect("from_bytes failed");
+    assert_eq!(decoded.renderers.pipeline(renderer(2)), Some(&[9u8][..]));
+    assert_eq!(
+        decoded.renderers.pipeline(renderer(1)),
+        Some(&[1u8, 2, 3, 4, 250, 0, 128][..])
+    );
+    assert_eq!(decoded.renderers.pipeline(renderer(3)), None);
+    assert_eq!(decoded.renderers.default_camera3d, Some(renderer(1)));
+    assert_eq!(decoded.renderers.default_camera2d, Some(renderer(2)));
+}
+
+#[test]
+fn default_renderer_that_is_not_baked_returns_error() {
     let mut manifest = minimal_manifest();
-    manifest.renderer_pipeline = Some(vec![0, 255, 42, 7]);
-    let decoded = from_bytes(&encode(&manifest)).expect("from_bytes failed");
-    assert_eq!(decoded.renderer_pipeline, Some(vec![0, 255, 42, 7]));
+    manifest.renderers.default_camera2d = Some(renderer(7));
+    let err = from_bytes(&encode(&manifest)).expect_err("an unbaked default should fail");
+    assert!(
+        err.to_string().contains("default Camera2D renderer"),
+        "{err}"
+    );
 }
 
 #[test]
 fn truncated_renderer_pipeline_payload_returns_error() {
     let mut manifest = minimal_manifest();
-    manifest.renderer_pipeline = Some(vec![9, 9, 9, 9]);
+    manifest.renderers.renderers.push(BakedRenderer {
+        id: renderer(4),
+        pipeline: vec![9, 9, 9, 9],
+    });
     let mut bytes = encode(&manifest);
-    // Drop two payload bytes so the declared length overruns the buffer.
-    bytes.truncate(bytes.len() - 2);
+    // Drop the two absent defaults and two payload bytes, so the declared
+    // length overruns the buffer.
+    bytes.truncate(bytes.len() - 4);
     let err = from_bytes(&bytes).expect_err("truncated payload should fail");
     assert!(err.to_string().contains("renderer pipeline payload length"));
 }

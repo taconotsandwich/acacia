@@ -1535,6 +1535,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_script_set_execution_order();
         fn acacia_script_set_lifecycle_descriptor();
         fn acacia_script_set_required_components();
+        fn acacia_script_set_required_native_components();
         #[cfg(feature = "acacia-lighting2d")]
         fn acacia_shadow_caster2d_clear();
         #[cfg(feature = "acacia-lighting2d")]
@@ -1777,11 +1778,17 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_canvas_get();
         #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_canvas_mount_get();
+        #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_canvas_mount_set();
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_canvas_remove();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_canvas_set();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_presentation_actions_read();
+        #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_presentation_canvas_alive();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_presentation_execute();
         #[cfg(feature = "acacia-ui")]
@@ -3431,6 +3438,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_script_set_execution_order as *const () as usize);
     black_box(acacia_script_set_lifecycle_descriptor as *const () as usize);
     black_box(acacia_script_set_required_components as *const () as usize);
+    black_box(acacia_script_set_required_native_components as *const () as usize);
     #[cfg(feature = "acacia-lighting2d")]
     black_box(acacia_shadow_caster2d_clear as *const () as usize);
     #[cfg(feature = "acacia-lighting2d")]
@@ -3673,11 +3681,17 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_canvas_get as *const () as usize);
     #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_canvas_mount_get as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_canvas_mount_set as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_canvas_remove as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_canvas_set as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_presentation_actions_read as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_presentation_canvas_alive as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_presentation_execute as *const () as usize);
     #[cfg(feature = "acacia-ui")]

@@ -270,6 +270,116 @@ fn two_dimensional_world_placement_survives_parenting() {
     assert_eq!(global.scale, glam::Vec2::ONE);
 }
 
+/// Under a parent flipped on y, the root's local carries the flip on its
+/// own y axis, so the root keeps the world pose it was given rather than
+/// an x flip and a half turn, whether a world placement gives the pose or
+/// the spawn keeps the asset's own.
+#[cfg(feature = "dimension-2d")]
+#[test]
+fn two_dimensional_world_pose_survives_a_parent_flipped_on_y() {
+    use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+    use acacia_scripting_core::spawn::SpawnPlacement;
+    use glam::Vec2;
+    let pose = acacia_node::TransformData2D {
+        position: [120.0, 70.0],
+        rotation: 0.3,
+        scale: [1.0, 1.0],
+    };
+    let placed = SpawnPlacement::D2 {
+        position: pose.position,
+        rotation: pose.rotation,
+        scale: pose.scale,
+    };
+    for (placement, keep_world_pose) in [(Some(placed), false), (None, true)] {
+        let mut world = world();
+        let parent = acacia_node::create_node(&mut world, NodeDimension::D2);
+        world.add_component(
+            parent,
+            LocalTransform2D {
+                position: Vec2::new(100.0, 50.0),
+                rotation: 0.0,
+                scale: Vec2::new(2.0, -2.0),
+            },
+        );
+        let mut file = file();
+        for node in &mut file.nodes {
+            node.dimension = Some("2d".into());
+            node.transform_2d = Some(pose.clone());
+        }
+        let root = enqueue(
+            &mut world,
+            file,
+            SpawnOptions {
+                parent: Some(parent),
+                placement,
+                keep_world_pose,
+            },
+        );
+        assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
+        let local = *world.get_component::<LocalTransform2D>(root).unwrap();
+        assert!(
+            local.position.abs_diff_eq(Vec2::new(10.0, -10.0), 1e-4)
+                && (local.rotation + 0.3).abs() < 1e-5
+                && local.scale.abs_diff_eq(Vec2::new(0.5, -0.5), 1e-5),
+            "{local:?}"
+        );
+        let global = *world.get_component::<GlobalTransform2D>(root).unwrap();
+        assert!(
+            global.position.abs_diff_eq(Vec2::new(120.0, 70.0), 1e-4)
+                && (global.rotation - 0.3).abs() < 1e-5
+                && global.scale.abs_diff_eq(Vec2::ONE, 1e-5),
+            "{global:?}"
+        );
+    }
+}
+
+/// A general parent has no world pose, so a 2D root spawned under it is a
+/// transform root: a world placement, or the asset's own pose when the spawn
+/// keeps the world pose, becomes its local unchanged.
+#[cfg(feature = "dimension-2d")]
+#[test]
+fn two_dimensional_spawn_under_a_general_parent_is_a_transform_root() {
+    use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+    use acacia_scripting_core::spawn::SpawnPlacement;
+    let pose = acacia_node::TransformData2D {
+        position: [120.0, 70.0],
+        rotation: 0.0,
+        scale: [1.0, 1.0],
+    };
+    let placed = SpawnPlacement::D2 {
+        position: pose.position,
+        rotation: pose.rotation,
+        scale: pose.scale,
+    };
+    for (placement, keep_world_pose) in [(Some(placed), false), (None, true)] {
+        let mut world = world();
+        let parent = acacia_node::create_node(&mut world, NodeDimension::General);
+        let mut file = file();
+        for node in &mut file.nodes {
+            node.dimension = Some("2d".into());
+            node.transform_2d = Some(pose.clone());
+        }
+        let root = enqueue(
+            &mut world,
+            file,
+            SpawnOptions {
+                parent: Some(parent),
+                placement,
+                keep_world_pose,
+            },
+        );
+        assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
+        assert_eq!(
+            world.get_component::<acacia_ecs::Parent>(root).unwrap().0,
+            parent
+        );
+        let local = world.get_component::<LocalTransform2D>(root).unwrap();
+        assert_eq!(local.position, glam::Vec2::new(120.0, 70.0));
+        let global = world.get_component::<GlobalTransform2D>(root).unwrap();
+        assert_eq!(global.position, glam::Vec2::new(120.0, 70.0));
+    }
+}
+
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn invalid_3d_placement_is_rejected_before_reserving_entities() {
@@ -298,6 +408,35 @@ fn invalid_3d_placement_is_rejected_before_reserving_entities() {
         assert_eq!(result, Err(StatusCode::InvalidArgument));
         assert_eq!(scope.world().alive_count(), 0);
     }
+}
+
+#[cfg(not(feature = "dimension-3d"))]
+#[test]
+fn three_dimensional_placement_requires_the_3d_package() {
+    use acacia_scripting_core::error_buffer::peek_last_error;
+    use acacia_scripting_core::spawn::SpawnPlacement;
+    let mut world = world();
+    let mut scope = DeferredWorldScope::enter(&mut world);
+    let result = enqueue_node_file(
+        scope.world(),
+        AssetId::new(),
+        file(),
+        SpawnOptions {
+            placement: Some(SpawnPlacement::D3 {
+                position: [0.0; 3],
+                rotation: [0.0, 0.0, 0.0, 1.0],
+                scale: [1.0; 3],
+            }),
+            ..Default::default()
+        },
+    );
+    assert_eq!(result, Err(StatusCode::DimensionMismatch));
+    assert_eq!(scope.world().alive_count(), 0);
+    let error = peek_last_error();
+    assert!(
+        error.contains("requires the 3D engine package"),
+        "the rejection must name the missing 3D package, got: {error}"
+    );
 }
 
 #[cfg(feature = "dimension-3d")]

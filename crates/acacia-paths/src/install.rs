@@ -1,0 +1,211 @@
+//! Where an Acacia install keeps its executables, managed runtime and
+//! resources.
+//!
+//! Three shapes exist. A macOS app bundle keeps the launcher, the CLI and the
+//! import worker in `Contents/MacOS` and the editor and play child in a nested
+//! helper app. A prefix tree keeps every executable in `bin/` beside
+//! `lib/dotnet` and `resources/`. Loose cargo output keeps every executable in
+//! one directory and has no managed runtime or resources of its own.
+//!
+//! Every tool finds the others through this one table, and the stager writes
+//! the bundles from it, so a lookup cannot drift from what was staged.
+
+use std::env::consts::EXE_SUFFIX;
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+
+use crate::bundle::outer_macos_contents_dir_from_helper_executable;
+
+/// File every staged install writes into its resources directory.
+///
+/// Its presence is what tells an install apart from a directory that only has
+/// the same shape, such as `~/.cargo/bin`, a `bin/` of command links, or
+/// `/usr/bin`.
+pub const INSTALL_IDENTITY_FILE: &str = "engine-build.json";
+
+/// The editor's helper app, relative to the outer bundle's `Contents`.
+pub const MACOS_EDITOR_HELPER_APP: &str = "Library/Helpers/Acacia Editor.app";
+
+/// An executable that ships with the engine.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tool {
+    Launcher,
+    Editor,
+    Cli,
+    ImportWorker,
+    PlayChild,
+}
+
+impl Tool {
+    pub const ALL: [Tool; 5] = [
+        Tool::Launcher,
+        Tool::Editor,
+        Tool::Cli,
+        Tool::ImportWorker,
+        Tool::PlayChild,
+    ];
+
+    /// The executable's name in every layout.
+    pub fn file_name(self) -> String {
+        let base = match self {
+            Tool::Launcher => "acacia-launcher-app",
+            Tool::Editor => "acacia-editor-app",
+            Tool::Cli => "acacia",
+            Tool::ImportWorker => "acacia-import-worker",
+            Tool::PlayChild => "acacia-play-child",
+        };
+        format!("{base}{EXE_SUFFIX}")
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum BundleKind {
+    MacOs,
+    Prefix,
+}
+
+/// A staged install: a macOS app bundle or a prefix tree.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Bundle {
+    kind: BundleKind,
+    root: PathBuf,
+}
+
+impl Bundle {
+    /// A macOS app bundle, rooted at its `Contents` directory.
+    pub fn macos(contents: PathBuf) -> Self {
+        Self {
+            kind: BundleKind::MacOs,
+            root: contents,
+        }
+    }
+
+    /// A prefix tree holding `bin/`, `lib/dotnet` and `resources/`.
+    pub fn prefix(root: PathBuf) -> Self {
+        Self {
+            kind: BundleKind::Prefix,
+            root,
+        }
+    }
+
+    pub fn tool(&self, tool: Tool) -> PathBuf {
+        match self.kind {
+            BundleKind::MacOs => match tool {
+                Tool::Launcher | Tool::Cli | Tool::ImportWorker => {
+                    self.root.join("MacOS").join(tool.file_name())
+                }
+                Tool::Editor | Tool::PlayChild => {
+                    self.helper_executable_dir().join(tool.file_name())
+                }
+            },
+            BundleKind::Prefix => self.root.join("bin").join(tool.file_name()),
+        }
+    }
+
+    /// The managed engine and editor assemblies.
+    pub fn dotnet_dir(&self) -> PathBuf {
+        self.root.join("lib/dotnet")
+    }
+
+    /// The engine-wide resources: samples, the package manifest and the
+    /// install identity. On macOS this is the outer bundle's, not the editor
+    /// helper's own.
+    pub fn resources_dir(&self) -> PathBuf {
+        match self.kind {
+            BundleKind::MacOs => self.root.join("Resources"),
+            BundleKind::Prefix => self.root.join("resources"),
+        }
+    }
+
+    fn helper_executable_dir(&self) -> PathBuf {
+        self.root
+            .join(MACOS_EDITOR_HELPER_APP)
+            .join("Contents/MacOS")
+    }
+
+    fn is_installed(&self) -> bool {
+        self.resources_dir().join(INSTALL_IDENTITY_FILE).is_file()
+    }
+
+    /// The install `executable` sits in, judged by its path alone.
+    fn containing(executable: &Path) -> Option<Self> {
+        let helper = outer_macos_contents_dir_from_helper_executable(executable)
+            .map(|contents| Self::macos(contents.to_path_buf()));
+        let app = parent_named(executable, "MacOS")
+            .and_then(|macos| parent_named(macos, "Contents"))
+            .map(|contents| Self::macos(contents.to_path_buf()));
+        let prefix = parent_named(executable, "bin")
+            .and_then(Path::parent)
+            .map(|root| Self::prefix(root.to_path_buf()));
+        [helper, app, prefix]
+            .into_iter()
+            .flatten()
+            .find(Self::is_installed)
+    }
+}
+
+/// How the engine's executables are laid out around one of them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum InstallLayout {
+    Bundle(Bundle),
+    /// Loose cargo output: every tool sits in this directory.
+    Flat(PathBuf),
+}
+
+impl InstallLayout {
+    /// The layout around the running executable.
+    pub fn current() -> Option<Self> {
+        let executable = std::env::current_exe().ok()?;
+        Self::of_executable(&executable)
+    }
+
+    /// The layout around `executable`.
+    ///
+    /// The path it was launched by is tried before its canonical path. A
+    /// bundle may link its CLI to cargo output, and a command link in `bin/`
+    /// may point into a bundle; each tool must be judged by where it was
+    /// started from first. Pass the launch path, not a canonical one: a tool
+    /// spawned from [`InstallLayout::tool`] is then judged by the same bundle.
+    pub fn of_executable(executable: &Path) -> Option<Self> {
+        let launch_dir = executable.parent()?;
+        if let Some(bundle) = Bundle::containing(executable) {
+            return Some(Self::Bundle(bundle));
+        }
+        let canonical = executable.canonicalize().ok();
+        if let Some(bundle) = canonical.as_deref().and_then(Bundle::containing) {
+            return Some(Self::Bundle(bundle));
+        }
+        let linked = executable
+            .symlink_metadata()
+            .is_ok_and(|metadata| metadata.file_type().is_symlink());
+        let dir = canonical
+            .as_deref()
+            .and_then(Path::parent)
+            .filter(|_| linked)
+            .unwrap_or(launch_dir);
+        Some(Self::Flat(dir.to_path_buf()))
+    }
+
+    pub fn tool(&self, tool: Tool) -> PathBuf {
+        match self {
+            Self::Bundle(bundle) => bundle.tool(tool),
+            Self::Flat(dir) => dir.join(tool.file_name()),
+        }
+    }
+
+    pub fn bundle(&self) -> Option<&Bundle> {
+        match self {
+            Self::Bundle(bundle) => Some(bundle),
+            Self::Flat(_) => None,
+        }
+    }
+}
+
+fn parent_named<'a>(path: &'a Path, name: &str) -> Option<&'a Path> {
+    path.parent()
+        .filter(|parent| parent.file_name() == Some(OsStr::new(name)))
+}
+
+#[cfg(test)]
+#[path = "tests/install/mod.rs"]
+mod tests;

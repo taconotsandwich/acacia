@@ -46,6 +46,7 @@ pub enum ForceMode2D {
 /// Acacia 2D rigid body component. Spec section 3 plus three extension fields
 /// (`world`, `interpolation`) — see plan deviations §5 and §7.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Component)]
+#[component(enableable)]
 pub struct Rigidbody2D {
     pub body_type: BodyType2D,
     pub gravity_scale: f32,
@@ -95,5 +96,3 @@ pub struct PrevGlobalTransform2D {
 #[cfg(test)]
 #[path = "../tests/components/rigidbody/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for Rigidbody2D {}

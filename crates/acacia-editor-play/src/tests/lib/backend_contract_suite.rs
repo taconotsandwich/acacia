@@ -3,10 +3,10 @@ use std::path::Path;
 use acacia_node::NodeFile;
 
 use crate::backend_contract;
-use crate::{PlayError, PlayLog, PlayModeBackend, PlayStepResult};
-
-const DEFAULT_VIEWPORT_WIDTH: u32 = 1280;
-const DEFAULT_VIEWPORT_HEIGHT: u32 = 720;
+use crate::{
+    PlayError, PlayLog, PlayModeBackend, PlayStepResult, PlayViewport, PlayWorldDiff,
+    PlayWorldQuery, PlayWorldTracker,
+};
 
 /// A backend that implements only the required trait methods and leaves every
 /// defaulted one alone, so the defaulted bodies are what the suite observes.
@@ -14,7 +14,7 @@ const DEFAULT_VIEWPORT_HEIGHT: u32 = 720;
 struct DefaultOnlyBackend;
 
 impl PlayModeBackend for DefaultOnlyBackend {
-    fn set_viewport_size(&mut self, _width: u32, _height: u32) -> Result<(), PlayError> {
+    fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
         Ok(())
     }
 
@@ -56,10 +56,10 @@ impl PlayModeBackend for DefaultOnlyBackend {
 /// this and an out-of-process backend through the same suite: what makes it the
 /// right comparison is that it owns its session here, in this process, the way
 /// the engine backend the play child holds owns one over there.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub(super) struct StatefulFakeBackend {
     session: Option<FakeSession>,
-    viewport: (u32, u32),
+    viewport: PlayViewport,
 }
 
 #[derive(Debug)]
@@ -67,20 +67,16 @@ struct FakeSession {
     world: NodeFile,
     frame: u64,
     scripts_loaded: bool,
-}
-
-impl Default for StatefulFakeBackend {
-    fn default() -> Self {
-        Self {
-            session: None,
-            viewport: (DEFAULT_VIEWPORT_WIDTH, DEFAULT_VIEWPORT_HEIGHT),
-        }
-    }
+    sent: PlayWorldTracker,
 }
 
 impl PlayModeBackend for StatefulFakeBackend {
-    fn set_viewport_size(&mut self, width: u32, height: u32) -> Result<(), PlayError> {
-        self.viewport = (width.max(1), height.max(1));
+    fn set_viewport(&mut self, viewport: PlayViewport) -> Result<(), PlayError> {
+        self.viewport = PlayViewport {
+            width: viewport.width.max(1),
+            height: viewport.height.max(1),
+            ..viewport
+        };
         Ok(())
     }
 
@@ -92,12 +88,13 @@ impl PlayModeBackend for StatefulFakeBackend {
         if self.session.is_some() {
             return Err(PlayError::AlreadyActive);
         }
-        let (width, height) = self.viewport;
+        let PlayViewport { width, height, .. } = self.viewport;
         let scripts_loaded = world.nodes.iter().any(|node| !node.scripts.is_empty());
         self.session = Some(FakeSession {
             world: world.clone(),
             frame: 0,
             scripts_loaded,
+            sent: PlayWorldTracker::default(),
         });
         Ok(PlayStepResult {
             frame: 0,
@@ -130,6 +127,11 @@ impl PlayModeBackend for StatefulFakeBackend {
             .ok_or(PlayError::NotActive)
     }
 
+    fn snapshot_since(&mut self, query: PlayWorldQuery) -> Result<PlayWorldDiff, PlayError> {
+        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+        Ok(session.sent.diff(query, session.world.nodes.clone(), None))
+    }
+
     fn is_active(&self) -> bool {
         self.session.is_some()
     }
@@ -149,7 +151,7 @@ fn backend_contract_holds_for_a_stateful_backend() {
 #[test]
 fn backend_contract_inactive_clauses_hold_for_a_default_only_backend() {
     backend_contract::inactive_backend_is_stopped(&mut DefaultOnlyBackend);
-    backend_contract::viewport_size_is_accepted_before_enter(&mut DefaultOnlyBackend);
+    backend_contract::viewport_is_accepted_before_enter(&mut DefaultOnlyBackend);
 }
 
 #[test]

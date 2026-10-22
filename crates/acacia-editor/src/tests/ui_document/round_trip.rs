@@ -238,7 +238,7 @@ fn the_bound_values_and_the_package_element_survive_the_trip() {
 
 #[test]
 fn an_edit_to_the_component_body_reaches_every_expansion() {
-    let edited = insert_element(DOCUMENT, "reading", InsertPosition::After, NOTE)
+    let edited = insert_element(None, DOCUMENT, "reading", InsertPosition::After, NOTE)
         .expect("a label may stand beside the one it follows");
 
     let document = shipped(&edited);
@@ -257,7 +257,8 @@ fn an_edit_to_the_component_body_reaches_every_expansion() {
 
 #[test]
 fn an_edit_at_a_use_site_reaches_only_the_expansion_holding_it() {
-    let edited = set_text(DOCUMENT, "footer", "done").expect("a leaf label's text is writable");
+    let edited =
+        set_text(None, DOCUMENT, "footer", "done").expect("a leaf label's text is writable");
 
     assert_eq!(
         edited,
@@ -275,9 +276,10 @@ fn an_edit_at_a_use_site_reaches_only_the_expansion_holding_it() {
 
 #[test]
 fn an_edit_and_its_inverse_return_the_document_and_its_bytes() {
-    let inserted = insert_element(DOCUMENT, "reading", InsertPosition::After, NOTE)
+    let inserted = insert_element(None, DOCUMENT, "reading", InsertPosition::After, NOTE)
         .expect("a label may stand beside the one it follows");
-    let restored = delete_element(&inserted, "note").expect("what was inserted can be removed");
+    let restored =
+        delete_element(None, &inserted, "note").expect("what was inserted can be removed");
 
     assert_eq!(
         restored, DOCUMENT,

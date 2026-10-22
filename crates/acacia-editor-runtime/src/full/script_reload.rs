@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_ecs::{IncludeInactive, World};
+use acacia_ecs::World;
 use acacia_editor_play::{PlayError, ScriptReloadMode, ScriptReloadResult};
 use acacia_node::{
     component_fields_without_metadata, component_table_enabled, save_world_node, NodeFile,
@@ -31,7 +31,11 @@ pub(super) fn reload_scripts(session: &mut PlaySession) -> Result<ScriptReloadRe
         ));
     }
 
-    let report = match acacia_runtime::reload_managed_play(&mut session.app) {
+    // The reloaded scripts start over and ask for their cursor again, so
+    // what the old ones asked of the game's window does not outlive them.
+    #[cfg(feature = "editor-package-acacia-window")]
+    super::cursor::reset(&mut session.app.world);
+    let report = match session.app.reload_managed() {
         Ok(report) => report,
         Err(error) => {
             if !acacia_runtime::managed_play_is_loaded(&session.app.world) {
@@ -71,7 +75,7 @@ pub(super) fn reload_scripts(session: &mut PlaySession) -> Result<ScriptReloadRe
 
 fn reload_snapshot_entities(world: &World, session_entities: &[Entity]) -> Vec<Entity> {
     let mut entities = session_entities.to_vec();
-    for entity in world.entities(IncludeInactive) {
+    for entity in world.entities() {
         if world.get_entity_id(entity).is_some() && !entities.contains(&entity) {
             entities.push(entity);
         }
@@ -104,6 +108,9 @@ fn stage_reload_pending_script_fields(
 
         let mut scripts = Vec::with_capacity(node.scripts.len());
         for (script_name, value) in &node.scripts {
+            if acacia_node::is_native_script_name(script_name) {
+                continue;
+            }
             let (bytes, enabled) = match value.as_table() {
                 Some(script_table) => {
                     let fields = component_fields_without_metadata(script_table);

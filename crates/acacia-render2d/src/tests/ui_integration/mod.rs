@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn camera2d_provider_sanitizes_viewport() {
     let mut world = acacia_ecs::World::new();
-    world.register_enableable_component::<Camera2D>("Camera2D");
+    world.register_component::<Camera2D>("Camera2D");
     let camera = world.spawn();
     world.add_component(
         camera,
@@ -30,7 +30,7 @@ fn camera2d_provider_sanitizes_viewport() {
 #[test]
 fn camera2d_target_validator_matches_camera_component() {
     let mut world = acacia_ecs::World::new();
-    world.register_enableable_component::<Camera2D>("Camera2D");
+    world.register_component::<Camera2D>("Camera2D");
     let camera = world.spawn();
     let plain = world.spawn();
     world.add_component(camera, Camera2D::default());

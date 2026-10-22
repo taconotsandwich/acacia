@@ -4,7 +4,16 @@ use crate::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
     overlay_get_camera_2d, take_commands,
 };
+use acacia_core::AssetId;
 use acacia_ecs::world::World;
+
+/// The renderer the live camera starts with, and the one scripts write.
+const LIVE_RENDERER: [u8; 16] = [0x11; 16];
+const SCRIPT_RENDERER: [u8; 16] = [0x22; 16];
+
+fn asset(bytes: [u8; 16]) -> AssetId {
+    AssetId::from_uuid(uuid::Uuid::from_bytes(bytes))
+}
 
 /// Layout-compatible stand-in for `acacia_render2d::Camera2D`. The FFI looks
 /// the component up by the registered name "Camera2D" and reinterprets it as
@@ -13,7 +22,7 @@ use acacia_ecs::world::World;
 /// The layout is pinned by `CameraLayout2D` and the workspace layout
 /// assertions; a mismatch here would scramble fields exactly as in prod.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, acacia_ecs::Component)]
 struct TestCamera2D {
     zoom: f32,
     background_color: [f32; 4],
@@ -22,6 +31,7 @@ struct TestCamera2D {
     culling_mask: u32,
     priority: i32,
     clear_mode: u8,
+    renderer: AssetId,
 }
 
 /// Reset all thread-local dispatch state and build a world with a single
@@ -45,6 +55,7 @@ fn setup() -> (World, FfiEntity) {
             culling_mask: u32::MAX,
             priority: 2,
             clear_mode: 1,
+            renderer: asset(LIVE_RENDERER),
         },
     );
     (world, FfiEntity::from(entity))
@@ -65,6 +76,7 @@ fn camera(zoom: f32, priority: i32) -> FfiCamera2D {
         culling_mask: u32::MAX,
         priority,
         clear_mode: 1,
+        renderer_id: SCRIPT_RENDERER,
     }
 }
 
@@ -83,6 +95,7 @@ fn get_cam(entity: FfiEntity) -> FfiCamera2D {
         culling_mask: 0,
         priority: -1,
         clear_mode: 0,
+        renderer_id: [0; 16],
     };
     let status = unsafe { acacia_camera2d_get(entity, &mut out) };
     assert_eq!(status, StatusCode::Ok);
@@ -247,4 +260,25 @@ fn non_deferred_camera_2d_writes_are_immediate() {
     );
 
     clear_world_ptr();
+}
+
+/// The renderer a camera names crosses the boundary as its asset id: a read
+/// returns the live one, a deferred write is read back by its own script and
+/// reaches the component at the flush.
+#[test]
+fn camera_2d_renderer_crosses_the_boundary() {
+    let (mut world, entity) = setup();
+    set_world_ptr(&mut world as *mut World);
+    assert_eq!(get_cam(entity).renderer_id, LIVE_RENDERER);
+
+    enter_deferred();
+    begin_script_overlay();
+    assert_eq!(set_cam(entity, camera(1.0, 0)), StatusCode::Ok);
+    assert_eq!(get_cam(entity).renderer_id, SCRIPT_RENDERER);
+    end_script_overlay();
+
+    clear_world_ptr();
+    exit_deferred();
+    flush_core_commands(&mut world);
+    assert_eq!(live_camera(&world, entity).renderer, asset(SCRIPT_RENDERER));
 }

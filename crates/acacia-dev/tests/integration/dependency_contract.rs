@@ -103,7 +103,7 @@ fn runtime_facing_crates_exclude_the_editor() {
     let metadata = metadata();
     let nodes = node_index(metadata);
     let names = name_index(metadata);
-    let forbidden_editor_crates = ["acacia-editor", "acacia-editor-host", "acacia-editor-shell"];
+    let forbidden_editor_crates = ["acacia-editor", "acacia-editor-host", "acacia-editor-app"];
     for crate_name in [
         "acacia",
         "acacia-runtime",
@@ -152,24 +152,24 @@ fn runtime_facing_crates_exclude_the_editor() {
 }
 
 #[test]
-fn nothing_depends_on_the_editor_shell() {
+fn nothing_depends_on_the_editor_app() {
     let metadata = metadata();
     let nodes = node_index(metadata);
     let names = name_index(metadata);
     let mut offenders = Vec::new();
     for id in &metadata.workspace_members {
         let name = names.get(id).cloned().unwrap_or_default();
-        if name == "acacia-editor-shell" {
+        if name == "acacia-editor-app" {
             continue;
         }
         let closure = non_dev_closure(id, &nodes, &names);
-        if let Some(path) = closure.get("acacia-editor-shell") {
+        if let Some(path) = closure.get("acacia-editor-app") {
             offenders.push(format!("{name} (via {})", path.join(" -> ")));
         }
     }
     assert!(
         offenders.is_empty(),
-        "acacia-editor-shell must be a leaf that nothing depends on, found: {}",
+        "acacia-editor-app must be a leaf that nothing depends on, found: {}",
         offenders.join(", ")
     );
 }
@@ -187,7 +187,7 @@ fn editor_host_is_frontend_neutral() {
                     | "skia-safe"
                     | "skia-bindings"
                     | "femtovg"
-                    | "acacia-editor-shell"
+                    | "acacia-editor-app"
             )
     }
 
@@ -361,7 +361,7 @@ fn editor_host_is_frontend_neutral() {
     let closure = non_dev_closure(&root, &nodes, &names);
 
     // Cargo's workspace-wide resolve unions features, so this closure pins Slint's renderer
-    // stack and acacia-editor-shell. It deliberately excludes winit and acacia-winit here:
+    // stack and acacia-editor-app. It deliberately excludes winit and acacia-winit here:
     // workspace-unified shared-runtime features can inject both when the host requests neither.
     let offenders: BTreeMap<String, Vec<String>> = closure
         .into_iter()
@@ -372,7 +372,7 @@ fn editor_host_is_frontend_neutral() {
         .collect();
     assert!(
         offenders.is_empty(),
-        "acacia-editor-host must stay frontend-neutral and free of acacia-editor-shell, found: {}",
+        "acacia-editor-host must stay frontend-neutral and free of acacia-editor-app, found: {}",
         describe(&offenders)
     );
 }

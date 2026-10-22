@@ -131,7 +131,8 @@ pub struct ClothSphereCollider {
 /// Main cloth simulation component.
 ///
 /// Contains all simulation state and parameters for a single cloth instance.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, Component)]
+#[component(name = "Cloth", enableable)]
 pub struct ClothData {
     /// Mesh the cloth's particles and constraints are generated from.
     /// [`AssetId::NIL`] (the default) means the cloth has no authored geometry:
@@ -233,12 +234,6 @@ pub struct ClothData {
     pub resolved_sphere_sources: Vec<ClothSphereCollider>,
 }
 
-impl Component for ClothData {
-    fn name() -> &'static str {
-        "Cloth"
-    }
-}
-
 impl Default for ClothData {
     fn default() -> Self {
         Self {
@@ -273,5 +268,3 @@ impl Default for ClothData {
 #[cfg(test)]
 #[path = "tests/cloth_data/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for ClothData {}

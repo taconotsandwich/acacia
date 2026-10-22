@@ -351,6 +351,34 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Assets],
         notes: ["Errors when the asset is not an editable material, the field is unknown, or the value is invalid. Journaled for undo/redo and reimports the asset."],
     }
+    ASSETS_EDITOR_ASSETS_READ_BYTES => AssetsEditorAssetsReadBytes {
+        api: "Acacia.Editor.Assets.EditorAssets.ReadBytes",
+        kind: Query,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsReadBytes)),
+        description: "Read the whole source file an asset was imported from.",
+        arguments: [
+            ("id", "string AssetId", true, "Asset id."),
+        ],
+        result: "string base64 bytes",
+        requirements: [crate::routes::RouteRequirement::OpenProject],
+        refresh: [],
+        notes: ["Errors when the asset or its source file is missing."],
+    }
+    ASSETS_EDITOR_ASSETS_WRITE_BYTES => AssetsEditorAssetsWriteBytes {
+        api: "Acacia.Editor.Assets.EditorAssets.WriteBytes",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsWriteBytes)),
+        description: "Write the whole of a project file under assets/, creating it when missing, and import it as one undo step. Returns the asset id.",
+        arguments: [
+            ("path", "string", true, "Project-relative path under assets/."),
+            ("bytes", "string base64 bytes", true, "The file's new contents."),
+            ("undoLabel", "string", true, "Label of the undo step."),
+        ],
+        result: "string AssetId",
+        requirements: [crate::routes::RouteRequirement::OpenProject],
+        refresh: [crate::routes::RefreshTarget::Assets],
+        notes: ["Journaled: undo restores the old bytes, or moves a file the write created into the editor trash. Writing the bytes an imported file already holds records no undo step. Errors when no importer accepts the file; the file is then left as it was."],
+    }
     ASSETS_NODE_ASSETS_SET_NODE_FIELD => AssetsNodeAssetsSetNodeField {
         api: "Acacia.Editor.Assets.NodeAssets.SetNodeField",
         kind: Command,

@@ -1,3 +1,4 @@
+use acacia_api_desc::ComponentDescriptor;
 use acacia_api_manifest::DescriptorManifest;
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, TransformData2D, TransformData3D};
 use uuid::Uuid;
@@ -58,7 +59,7 @@ impl EditorState {
     }
 
     pub fn set_nodes(&mut self, nodes: Vec<Node>) {
-        self.nodes = nodes;
+        *self.nodes = nodes;
         self.saved_nodes = self.nodes.clone();
         self.history.clear();
         self.rebuild_expanded();
@@ -171,7 +172,8 @@ impl EditorState {
         self.viewport_status = "No world document loaded.".to_string();
     }
 
-    pub fn set_component_manifest(&mut self, manifest: DescriptorManifest) {
+    pub fn set_component_manifest(&mut self, mut manifest: DescriptorManifest) {
+        self.drop_missing_icons(manifest.components.iter_mut(), "components");
         self.component_manifest = Some(manifest);
         // Canonical (descriptor-id keyed) component decoding on expanded node
         // instances depends on the manifest, so a manifest arriving after the
@@ -191,9 +193,15 @@ impl EditorState {
     /// untouched, so rebuilding a project's C# scripts never drops its Rust ones.
     pub fn set_script_behavior_manifest(
         &mut self,
-        behaviors: Vec<ScriptBehaviorEntry>,
+        mut behaviors: Vec<ScriptBehaviorEntry>,
         discovery_error: Option<String>,
     ) {
+        self.drop_missing_icons(
+            behaviors
+                .iter_mut()
+                .map(|behavior| &mut behavior.descriptor),
+            "scripting",
+        );
         self.managed_script_behaviors = behaviors;
         self.script_behavior_discovery_error = discovery_error;
         self.install_script_behaviors();
@@ -202,9 +210,45 @@ impl EditorState {
     /// Replace the native (Rust) half of the attach list, read from the native
     /// behaviour manifest. The mirror of [`Self::set_script_behavior_manifest`]:
     /// the managed half and the C# discovery error are untouched.
-    pub fn set_native_script_behaviors(&mut self, behaviors: Vec<ScriptBehaviorEntry>) {
+    pub fn set_native_script_behaviors(&mut self, mut behaviors: Vec<ScriptBehaviorEntry>) {
+        self.drop_missing_icons(
+            behaviors
+                .iter_mut()
+                .map(|behavior| &mut behavior.descriptor),
+            "scripting",
+        );
         self.native_script_behaviors = behaviors;
         self.install_script_behaviors();
+    }
+
+    /// Clear each descriptor icon that names no file in the open project, with
+    /// a console warning, so the inspector shows the default icon rather than
+    /// a broken one. The descriptor already checked the path's shape; whether
+    /// the asset exists is only known here, where the project is.
+    fn drop_missing_icons<'a>(
+        &mut self,
+        descriptors: impl Iterator<Item = &'a mut ComponentDescriptor>,
+        source: &str,
+    ) {
+        let root = std::path::Path::new(&self.project_path);
+        for descriptor in descriptors {
+            let Some(icon) = &descriptor.icon else {
+                continue;
+            };
+            if acacia_api_desc::EditorIcons::name(icon).is_some()
+                || (!self.project_path.is_empty() && root.join(icon).is_file())
+            {
+                continue;
+            }
+            self.console_entries.push(ConsoleEntry::warn(
+                format!(
+                    "{}: icon '{icon}' is not in the project, so the default icon is shown",
+                    descriptor.key
+                ),
+                source,
+            ));
+            descriptor.icon = None;
+        }
     }
 
     /// Recompute the merged attach list after one half changed.
@@ -215,8 +259,8 @@ impl EditorState {
     fn install_script_behaviors(&mut self) {
         match canonicalized_authored_nodes(&self.nodes, &self.project_path) {
             Ok(nodes) => {
-                if nodes != self.nodes {
-                    self.nodes = nodes;
+                if nodes != *self.nodes {
+                    *self.nodes = nodes;
                     self.history.clear();
                 }
             }
@@ -277,7 +321,7 @@ impl EditorState {
         let mut cursor = 0;
         while cursor < ids.len() {
             let parent = ids[cursor].clone();
-            for node in &self.nodes {
+            for node in self.nodes.iter() {
                 if node.parent_id.as_deref() == Some(parent.as_str())
                     && !ids.iter().any(|id| id == &node.id)
                 {
@@ -288,7 +332,7 @@ impl EditorState {
         }
 
         let mut nodes = Vec::with_capacity(ids.len());
-        for node in &self.nodes {
+        for node in self.nodes.iter() {
             if !ids.iter().any(|id| id == &node.id) {
                 continue;
             }
@@ -338,7 +382,7 @@ impl EditorState {
     }
 
     pub fn set_assets(&mut self, assets: Vec<AssetEntry>) {
-        self.assets = assets;
+        *self.assets = assets;
         self.prune_asset_import_diagnostics();
         self.saved_assets = self.assets.clone();
         self.node_asset_sources.clear();
@@ -372,7 +416,7 @@ impl EditorState {
     /// and the next registry reload re-syncs. No unsafe (crashing or
     /// disk-corrupting) case exists, so no special handling is needed here.
     pub fn set_assets_preserving_history(&mut self, assets: Vec<AssetEntry>) {
-        self.assets = assets;
+        *self.assets = assets;
         self.prune_asset_import_diagnostics();
         self.saved_assets = self.assets.clone();
         self.node_asset_sources.clear();
@@ -391,7 +435,7 @@ impl EditorState {
         label: impl Into<String>,
         assets: Vec<AssetEntry>,
     ) -> Option<crate::EditorTransactionId> {
-        if self.assets == assets {
+        if *self.assets == assets {
             return None;
         }
 
@@ -431,7 +475,7 @@ impl EditorState {
         assets: Vec<AssetEntry>,
     ) {
         let mut after = self.current_asset_state();
-        after.assets = assets;
+        *after.assets = assets;
         if !after.selection.asset_id.is_empty()
             && !after
                 .assets

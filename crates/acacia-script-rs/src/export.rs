@@ -49,6 +49,7 @@ use crate::callbacks::{
 };
 use crate::ctx::ScriptCtx;
 pub use crate::field_access::{CaptureScriptFields, ScriptFieldAccess, ScriptFieldValues};
+pub use crate::inspector_keys::field_drawer_identity;
 use crate::mask::Callback;
 
 // Re-export the third-party crate and ABI types the generated code names, so a
@@ -57,7 +58,8 @@ use crate::mask::Callback;
 // macro, so linkme's own generated code resolves through this re-export too.
 pub use crate::registry::records::{
     AccessList, AccessName, CallbackStatus, CallbackThunk, ConstructThunk, DataRecord,
-    DeserializeStatus, DeserializeThunk, FieldKind, FieldMeta, LayoutClaim, OptCallbackThunk,
+    DeserializeStatus, DeserializeThunk, FieldAttribute, FieldKind, FieldMeta, InspectorArgument,
+    InspectorAttribute, InspectorValue, LayoutClaim, OptCallbackThunk, ScriptPresentation,
     ScriptRecord, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE,
     SCRIPT_ABI_REVISION,
 };
@@ -142,10 +144,11 @@ pub static DATA_RECORD_BUILDERS: [fn() -> DataRecord] = [..];
 /// thunk applies the script's real `Default`, then deserialization overlays only
 /// explicit values.
 ///
-/// The record's `execution_order`, published field defaults, and layout claims
-/// start at their neutral values (`0`, none, none); the `#[script]` derive
-/// assigns all three onto the returned record after this call, so hand-built
-/// records (tests, field-less scripts) need not mention them.
+/// The record's `execution_order`, published field defaults, layout claims,
+/// menu presentation and requirements start at their neutral values (`0`,
+/// none, none, the default place, none); the `#[script]` derive assigns them
+/// onto the returned record after this call, so hand-built records (tests,
+/// field-less scripts) need not mention them.
 pub fn make_record<T: Default + Clone + Send + Sync + 'static>(
     name: &'static str,
     deserialize: DeserializeThunk,
@@ -193,6 +196,8 @@ pub fn make_record<T: Default + Clone + Send + Sync + 'static>(
         field_access: None,
         field_defaults: &[],
         layout_claims: &[],
+        presentation: ScriptPresentation::NONE,
+        requires: &[],
     }
 }
 
@@ -258,16 +263,17 @@ pub const fn layout_claim<T>(name: &'static str, axis: usize) -> LayoutClaim {
     }
 }
 
-/// Wrap a `'static` field key, its [`FieldKind`], list-ness, and optional asset
-/// target as a [`FieldMeta`] (a `const` the generated per-type static array is
-/// built from). For a `Vec<T>` field, the kind and asset target are `T`'s and
-/// `list` is `true`.
+/// Wrap a `'static` field key, its [`FieldKind`], list-ness, optional asset
+/// target and inspector attributes as a [`FieldMeta`] (a `const` the generated
+/// per-type static array is built from). For a `Vec<T>` field, the kind and
+/// asset target are `T`'s and `list` is `true`.
 pub const fn field_meta(
     name: &'static str,
     kind: FieldKind,
     list: bool,
     asset_type: Option<&'static str>,
     replication: ReplicationPolicy,
+    attributes: &'static [FieldAttribute],
 ) -> FieldMeta {
     FieldMeta {
         replication,
@@ -275,6 +281,7 @@ pub const fn field_meta(
         asset_type,
         kind,
         list,
+        attributes,
     }
 }
 

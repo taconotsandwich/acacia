@@ -20,6 +20,15 @@ impl RenderFeature for DeferredLightingFeature {
         "acacia::deferred_lighting"
     }
 
+    // The deferred path shades its opaque geometry here, and needs it.
+    fn rendering_paths(&self) -> RenderingPaths {
+        RenderingPaths::only(RenderingPath::Deferred)
+    }
+
+    fn required_by(&self) -> RenderingPaths {
+        RenderingPaths::only(RenderingPath::Deferred)
+    }
+
     fn name(&self) -> &str {
         "Deferred Lighting"
     }

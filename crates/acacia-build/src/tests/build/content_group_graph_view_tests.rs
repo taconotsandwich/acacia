@@ -316,3 +316,25 @@ fn compiled_ui_document(markup: &str) -> Vec<u8> {
         .unwrap_or_else(|errors| panic!("fixture markup must compile:\n{errors}"))
         .to_bytes()
 }
+
+#[test]
+fn incompatible_runtime_ui_payload_is_rejected_before_packing() {
+    use super::content_group_assets::validate_ui_payload;
+    let bytes = compiled_ui_document("<html><body><button>Save</button></body></html>");
+    validate_ui_payload(
+        "assets/ui/editor.html",
+        "acacia.uicore.compileduidocument",
+        &bytes,
+    )
+    .unwrap();
+    let error = validate_ui_payload(
+        "assets/ui/editor.html",
+        "acacia.uicore.compileduidocument",
+        &bytes[..bytes.len() - 1],
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("assets/ui/editor.html"), "{error}");
+    assert!(error.contains("acacia-import-worker"), "{error}");
+    validate_ui_payload("assets/data.bin", "acacia.loader.binary", b"opaque bytes").unwrap();
+}

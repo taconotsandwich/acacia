@@ -1,6 +1,5 @@
 use crate::ffi::world_ptr::with_world;
 use crate::types::FfiEntity;
-use acacia_ecs::IncludeInactive;
 
 fn entity_to_ffi(e: acacia_core::Entity) -> FfiEntity {
     FfiEntity((e.generation() as u64) << 32 | e.index() as u64)
@@ -30,7 +29,7 @@ pub unsafe extern "C" fn acacia_find_entity_by_name(
     };
 
     with_world(|world| {
-        for entity in world.entities(IncludeInactive) {
+        for entity in world.entities() {
             if let Some(n) = world.get_component::<acacia_ecs::tags::Name>(entity) {
                 if n.0 == name {
                     return entity_to_ffi(entity);

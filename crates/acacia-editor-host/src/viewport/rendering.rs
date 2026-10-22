@@ -1,14 +1,12 @@
 use acacia_ecs::GlobalTransform3D;
-use acacia_editor::viewport::{
-    ViewportOverlayPlane, ViewportPresentationSurface, ViewportReadiness, ViewportSurfaceKind,
-    ViewportTextureId,
-};
+use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_gpu::{GpuDevice, TextureStore};
+use acacia_render::frame_target::FrameTarget;
 use acacia_render::CameraClearMode;
 use acacia_render3d::components::MeshRenderer3D;
-use acacia_render3d::{Camera3D, Projection};
+use acacia_render3d::{Camera3D, ExclusiveCamera3D, ExposureSettings, Projection};
 
-use super::camera::{RenderSurface, EDITOR_CAMERA_CLEAR_COLOR};
+use super::camera::{perspective_projection, RenderSurface, EDITOR_CAMERA_CLEAR_COLOR};
 use super::readback::{opaque_black, poll_readback, start_texture_readback};
 use super::{ViewportGpuState, ViewportRenderer};
 
@@ -19,10 +17,28 @@ enum SurfaceUpdate {
     FrozenAfterDeviceLoss,
 }
 
-pub type PreparedViewportFrame<'frame> =
-    (ViewportPresentationSurface, &'frame [u8], Option<Vec<u8>>);
-
 impl ViewportRenderer {
+    /// Render one frame of `surface` into `target`, a texture of this
+    /// renderer's store, without reading it back. The renderer's own target
+    /// is the world's frame target again afterwards.
+    pub fn render_to_target(
+        &mut self,
+        surface: ViewportSurfaceKind,
+        target: FrameTarget,
+    ) -> Result<(), String> {
+        let render_surface = match surface {
+            ViewportSurfaceKind::EditorWorld => RenderSurface::Editor,
+            ViewportSurfaceKind::RuntimeGameView => RenderSurface::Runtime,
+        };
+        let update = self.update_surface(render_surface, target);
+        self.app.world.insert_resource(self.target.clone());
+        match update {
+            SurfaceUpdate::Rendered => Ok(()),
+            SurfaceUpdate::Unavailable => Err("viewport frame could not render".into()),
+            SurfaceUpdate::FrozenAfterDeviceLoss => Err("viewport GPU device was lost".into()),
+        }
+    }
+
     /// Render one frame from the current editor camera and return the last
     /// completed capture pixels as tightly packed RGBA8.
     pub fn render(&mut self) -> Vec<u8> {
@@ -35,7 +51,7 @@ impl ViewportRenderer {
         self.render_capture_with_surface(RenderSurface::Runtime)
     }
 
-    /// Capture a new frame after its observed 2D runtime asset dependencies resolve.
+    /// Capture a new frame after its observed runtime asset dependencies resolve.
     /// Asset loading, rendering, and readback share one timeout. Neither failure nor
     /// timeout returns cached pixels.
     pub fn capture_frame(
@@ -70,7 +86,7 @@ impl ViewportRenderer {
         loop {
             remaining()?;
             let ready_before_render = self.capture_assets_ready()?;
-            match self.update_surface(surface) {
+            match self.update_surface(surface, self.target.clone()) {
                 SurfaceUpdate::Rendered => {}
                 SurfaceUpdate::Unavailable => return Err("viewport frame could not render".into()),
                 SurfaceUpdate::FrozenAfterDeviceLoss => {
@@ -95,16 +111,25 @@ impl ViewportRenderer {
     }
 
     fn capture_assets_ready(&self) -> Result<bool, String> {
+        if self
+            .app
+            .world
+            .get_resource::<acacia_loader::AssetServer>()
+            .is_some_and(|server| server.has_pending_import_refreshes())
+        {
+            return Ok(false);
+        }
         let assets = self.viewport_asset_status();
         if assets.failed != 0 || assets.missing != 0 {
             return Err(format!(
-                "viewport capture has unresolved 2D runtime asset dependencies: \
+                "viewport capture has unresolved runtime asset dependencies: \
                  sprites={}, animation_clips={}, tilesets={}, tile_data={}, \
-                 loading={}, failed={}, missing={}",
+                 ui_documents={}, loading={}, failed={}, missing={}",
                 assets.sprites,
                 assets.anim_clips,
                 assets.tilesets,
                 assets.tile_data,
+                assets.ui_documents,
                 assets.loading,
                 assets.failed,
                 assets.missing,
@@ -113,61 +138,8 @@ impl ViewportRenderer {
         Ok(assets.loading == 0)
     }
 
-    pub fn presentation_frame(
-        &mut self,
-        surface: Option<ViewportSurfaceKind>,
-    ) -> Option<PreparedViewportFrame<'_>> {
-        if let Some(surface) = surface {
-            let surface = match surface {
-                ViewportSurfaceKind::EditorWorld => RenderSurface::Editor,
-                ViewportSurfaceKind::RuntimeGameView => RenderSurface::Runtime,
-            };
-            match self.update_surface(surface) {
-                SurfaceUpdate::Rendered => {
-                    if self.advance_surface_readback() {
-                        self.completed_readbacks += 1;
-                    }
-                }
-                SurfaceUpdate::FrozenAfterDeviceLoss => {}
-                SurfaceUpdate::Unavailable => return None,
-            }
-        } else {
-            self.poll_pending_frame()?;
-        }
-
-        let surface = self.presentation_surface();
-        let overlay =
-            (self.current_surface == RenderSurface::Editor).then(|| self.authoring_overlay_frame());
-        Some((surface, &self.last_frame, overlay))
-    }
-
-    fn presentation_surface(&self) -> ViewportPresentationSurface {
-        let (kind, overlay_plane) = match self.current_surface {
-            RenderSurface::Editor => (
-                ViewportSurfaceKind::EditorWorld,
-                ViewportOverlayPlane::Separate,
-            ),
-            RenderSurface::Runtime => (
-                ViewportSurfaceKind::RuntimeGameView,
-                ViewportOverlayPlane::None,
-            ),
-        };
-        ViewportPresentationSurface::cpu_readback(
-            kind,
-            ViewportTextureId::new(self.target.texture.to_bits()),
-            self.width,
-            self.height,
-            self.scale_factor,
-            ViewportReadiness {
-                readback_pending: self.pending_readback.is_some(),
-                completed_readbacks: self.completed_readbacks,
-            },
-            overlay_plane,
-        )
-    }
-
     fn render_capture_with_surface(&mut self, surface: RenderSurface) -> Vec<u8> {
-        if self.update_surface(surface) == SurfaceUpdate::Rendered
+        if self.update_surface(surface, self.target.clone()) == SurfaceUpdate::Rendered
             && self.advance_surface_readback()
         {
             self.completed_readbacks += 1;
@@ -211,7 +183,7 @@ impl ViewportRenderer {
         completed
     }
 
-    fn update_surface(&mut self, surface: RenderSurface) -> SurfaceUpdate {
+    fn update_surface(&mut self, surface: RenderSurface, target: FrameTarget) -> SurfaceUpdate {
         self.current_surface = surface;
         if self.poisoned {
             return SurfaceUpdate::Unavailable;
@@ -222,31 +194,22 @@ impl ViewportRenderer {
 
         match surface {
             RenderSurface::Editor => {
-                let editor_2d_active = self.prepare_editor_2d_view_for_render();
-                // Push the editor camera's current pose and aspect onto the
-                // camera entity. Its high priority makes the Viewport independent
-                // from authored runtime cameras.
-                let transform = self.editor_camera.global_transform();
-                let aspect = self.width as f32 / self.height.max(1) as f32;
+                self.prepare_editor_2d_view_for_render();
+                // Render from the editor cameras alone: the authored runtime
+                // cameras keep their enable state for the Game View.
                 let clear_color = self.editor_clear_color();
+                let exposure = self.editor_camera_exposure();
                 self.app
                     .world
-                    .set_component_enabled::<Camera3D>(self.camera, !editor_2d_active);
-                if let Some(camera) = self.app.world.get_component_mut::<Camera3D>(self.camera) {
-                    if !editor_2d_active {
-                        if let Projection::Perspective { aspect: a, .. } = &mut camera.projection {
-                            *a = aspect;
-                        }
-                        camera.clear_mode = CameraClearMode::SolidColor;
-                        camera.clear_color = clear_color;
-                    }
-                }
-                if let Some(global) = self
-                    .app
+                    .insert_resource(ExclusiveCamera3D(self.camera));
+                self.render_from_editor_camera_2d_alone(true);
+                self.app
                     .world
-                    .get_component_mut::<GlobalTransform3D>(self.camera)
-                {
-                    *global = transform;
+                    .set_component_enabled::<Camera3D>(self.camera, true);
+                if let Some(camera) = self.app.world.get_component_mut::<Camera3D>(self.camera) {
+                    camera.clear_mode = CameraClearMode::SolidColor;
+                    camera.clear_color = clear_color;
+                    camera.exposure = exposure;
                 }
                 self.set_editor_overlay_renderers(true);
                 self.update_screen_camera_authoring_preview();
@@ -257,6 +220,8 @@ impl ViewportRenderer {
             RenderSurface::Runtime => {
                 self.clear_screen_camera_authoring_preview();
                 self.disable_editor_camera_2d();
+                self.app.world.remove_resource::<ExclusiveCamera3D>();
+                self.render_from_editor_camera_2d_alone(false);
                 self.app
                     .world
                     .set_component_enabled::<Camera3D>(self.camera, false);
@@ -273,7 +238,7 @@ impl ViewportRenderer {
         self.sync_navigation_overlay_state(surface);
 
         // FrameTarget is consumed by render_pipeline_system as a world resource.
-        self.app.world.insert_resource(self.target.clone());
+        self.app.world.insert_resource(target);
         {
             let _span = acacia_profiler::scope::ScopeGuard::new("engine_update");
             if let Err(panic) = self.app.update_guarded() {
@@ -318,29 +283,102 @@ impl ViewportRenderer {
     }
 
     #[cfg(feature = "editor-package-acacia-rendering2d")]
-    fn prepare_editor_2d_view_for_render(&mut self) -> bool {
+    fn prepare_editor_2d_view_for_render(&mut self) {
         if self.editor_2d_view_requested() {
             self.configure_editor_camera_2d();
         } else {
             self.disable_editor_camera_2d();
         }
-        self.editor_2d_view_active()
     }
 
     #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
-    fn prepare_editor_2d_view_for_render(&mut self) -> bool {
-        false
+    fn prepare_editor_2d_view_for_render(&mut self) {
+        self.aim_editor_camera3d();
     }
+
+    /// The pose and projection the scene view draws its 3D world from. While
+    /// the 2D view is active it looks orthographically at the part of the
+    /// z = 0 plane the 2D view shows, so the 3D world lies under the 2D layer
+    /// there; otherwise it looks from the orbit camera, in perspective.
+    /// Picking and the overlay take the same camera.
+    pub(in crate::viewport) fn editor_view_camera3d(&self) -> (GlobalTransform3D, Projection) {
+        let aspect = self.width as f32 / self.height.max(1) as f32;
+        self.editor_2d_view_camera3d().unwrap_or_else(|| {
+            (
+                self.editor_camera.global_transform(),
+                perspective_projection(aspect),
+            )
+        })
+    }
+
+    /// Points the editor's Camera3D the way the scene view looks.
+    pub(in crate::viewport) fn aim_editor_camera3d(&mut self) {
+        let (transform, projection) = self.editor_view_camera3d();
+        if let Some(camera) = self.app.world.get_component_mut::<Camera3D>(self.camera) {
+            camera.projection = projection;
+        }
+        if let Some(global) = self
+            .app
+            .world
+            .get_component_mut::<GlobalTransform3D>(self.camera)
+        {
+            *global = transform;
+        }
+    }
+
+    /// While `alone`, no authored `Camera2D` renders or is the active one, so
+    /// the 3D view draws the sprites its camera sees in the world and the
+    /// 2D view draws from the editor's own `Camera2D`.
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    fn render_from_editor_camera_2d_alone(&mut self, alone: bool) {
+        if alone {
+            self.app
+                .world
+                .insert_resource(acacia_render2d::ExclusiveCamera2D(self.editor_camera_2d));
+        } else {
+            self.app
+                .world
+                .remove_resource::<acacia_render2d::ExclusiveCamera2D>();
+        }
+    }
+
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
+    fn render_from_editor_camera_2d_alone(&mut self, _alone: bool) {}
 
     #[cfg(feature = "editor-package-acacia-rendering2d")]
     fn editor_clear_color(&self) -> [f32; 4] {
-        acacia_render2d::active_camera2d_background(&self.app.world)
-            .unwrap_or(EDITOR_CAMERA_CLEAR_COLOR)
+        self.active_runtime_camera2d()
+            .map_or(EDITOR_CAMERA_CLEAR_COLOR, |(_, camera, _)| {
+                camera.background_color
+            })
     }
 
     #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     fn editor_clear_color(&self) -> [f32; 4] {
         EDITOR_CAMERA_CLEAR_COLOR
+    }
+
+    /// The 2D view of a project whose player tone-maps its 2D layer renders
+    /// as that player's `Camera2D` does, without a photometric exposure, so
+    /// the tone map returns the colours the layer draws.
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    fn editor_camera_exposure(&self) -> ExposureSettings {
+        if self.editor_2d_view_active()
+            && crate::viewport_world::camera2d_layer_tone_mapped(&self.app)
+        {
+            // 2^compensation / (1.2 * 2^ev100) = 1.
+            ExposureSettings {
+                ev100: 0.0,
+                compensation: 1.2_f32.log2(),
+            }
+        } else {
+            ExposureSettings::default()
+        }
+    }
+
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
+    fn editor_camera_exposure(&self) -> ExposureSettings {
+        ExposureSettings::default()
     }
 
     fn set_editor_overlay_renderers(&mut self, visible: bool) {

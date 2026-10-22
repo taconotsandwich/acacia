@@ -17,6 +17,7 @@
 //! states.
 
 pub(crate) mod field;
+pub(crate) mod field_scroll;
 pub(crate) mod field_variant;
 pub(crate) use field::*;
 mod number;
@@ -30,9 +31,9 @@ pub(crate) mod split;
 
 use acacia_ui_layout::{DirtyFlags, LayoutResult};
 use acacia_ui_paint::UiRectInstance;
-use acacia_ui_style::{Color, ComputedStyle, TextAlign};
+use acacia_ui_style::{Appearance, Color, ComputedStyle, TextAlign};
 use acacia_ui_text::{ShapedLine, ShapedText, TextAffinity, TextHit};
-use acacia_ui_text::{TextFieldPolicy, TextFieldState, TextSelection};
+use acacia_ui_text::{TextFieldPolicy, TextFieldState, TextInputFilter, TextSelection};
 
 use crate::geometry_cache::NodeGeometry;
 use crate::mounted::{MountedDom, MountedUiInstance};
@@ -54,9 +55,14 @@ const PLACEHOLDER_ALPHA: f32 = 0.5;
 #[derive(Clone)]
 pub(super) struct TextInputPaintState<'a> {
     pub(super) shaped: Option<&'a ShapedText>,
+    /// The displayed line may be a placeholder while the editable value is
+    /// empty. It still supplies the baseline the painted caret moves with.
+    pub(super) display_shaped: Option<&'a ShapedText>,
     pub(super) text: &'a str,
     pub(super) focused: bool,
     pub(super) caret: usize,
+    /// Whether the caret is in the shown half of its blink.
+    pub(super) caret_shown: bool,
     /// Selected bytes of the displayed text, empty for a plain caret.
     pub(super) selection: std::ops::Range<usize>,
     pub(super) composition_range: Option<std::ops::Range<usize>>,
@@ -120,25 +126,37 @@ pub(crate) fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind
 /// A control the document gives no text slot is read-only for the same reason:
 /// there is nowhere to put a new value. Saying so here is what keeps a cut from
 /// handing text over that the field then fails to remove.
-pub(super) fn text_field_policy(state: &MountedUiInstance, idx: u32) -> TextFieldPolicy {
+pub(crate) fn text_field_policy(state: &MountedUiInstance, idx: u32) -> TextFieldPolicy {
     let view = state.view();
     TextFieldPolicy {
         read_only: state.text_slot_of(idx).is_none()
             || matches!(view.value(idx, "readonly"), Some(value) if value != "false"),
         secret: field_variant::is_password(view, idx),
         multiline: field_variant::is_multiline(view, idx),
-        numeric: field_variant::is_numeric(view, idx),
+        filter: if matches!(view.value(idx, "digits-only"), Some(value) if value != "false") {
+            TextInputFilter::Digits
+        } else if field_variant::is_numeric(view, idx) {
+            TextInputFilter::Decimal
+        } else {
+            TextInputFilter::Unrestricted
+        },
     }
 }
 
 /// Walk from `start` up through ancestors to the nearest enabled interactive
 /// control (self included). A disabled control is skipped so it does not
 /// respond to input; an enabled control ancestor may still handle the event.
+///
+/// A split view holds its panes rather than being made of them, so the walk
+/// stops at one it reaches from inside: what a pane holds is no part of it,
+/// and a press there is no press on its handle.
 pub(super) fn nearest_interactive_control(view: MountedDom<'_>, start: u32) -> Option<u32> {
     let mut current = Some(start);
     while let Some(idx) = current {
-        if control_kind(view, idx).is_some() && !view.is_disabled(idx) {
-            return Some(idx);
+        match control_kind(view, idx) {
+            Some(ControlKind::SplitView) if idx != start => return None,
+            Some(_) if !view.is_disabled(idx) => return Some(idx),
+            _ => {}
         }
         current = view.parent(idx);
     }
@@ -272,6 +290,12 @@ pub(super) fn append_control_parts(
     opacity: f32,
 ) {
     let style = view.style(idx);
+    let kind = control_kind(view, idx);
+    // Authored controls supply their own artwork. Text editing still paints
+    // the selection, composition and caret that make its input state visible.
+    if style.appearance == Appearance::None && kind != Some(ControlKind::TextInput) {
+        return;
+    }
     if let Some(ascending) = view.nodes[idx as usize].table_sort {
         let color = paint_color(
             [style.color.r, style.color.g, style.color.b, style.color.a],
@@ -336,7 +360,7 @@ pub(super) fn append_control_parts(
             }
         }
     }
-    match control_kind(view, idx) {
+    match kind {
         Some(ControlKind::Select) => select::append_parts(geo, view, idx, layout, opacity),
         Some(kind) if kind.is_two_state() && view.is_checked(idx) => {
             let inset = (layout.width.min(layout.height) * 0.3).max(0.0);
@@ -353,6 +377,7 @@ pub(super) fn append_control_parts(
             }
         }
         Some(ControlKind::Slider) => {
+            let layout = text_layout;
             let fraction = slider_fraction(view, idx);
             let fill_width = layout.width * fraction;
             if fill_width > 0.0 && layout.height > 0.0 {
@@ -376,7 +401,24 @@ pub(super) fn append_control_parts(
         Some(ControlKind::TextInput) if text_input.focused => {
             let layout = text_layout;
             let shaped = text_input.shaped;
-            let line = text_input_line(layout, style.text_align, style.font_size, shaped);
+            let baseline_shaped = shaped.or(text_input.display_shaped);
+            let line_height = style.line_height.resolve(style.font_size);
+            let line = text_input_line(layout, style.text_align, line_height, shaped);
+            let mut push_text_rect = |rect: UiRectInstance, top: f32| {
+                let baseline = baseline_shaped
+                    .and_then(|shaped| {
+                        shaped
+                            .lines
+                            .iter()
+                            .min_by(|a, b| (a.top - top).abs().total_cmp(&(b.top - top).abs()))
+                    })
+                    .map(|line| layout.y + line.y);
+                if let Some(baseline) = baseline {
+                    geo.control_rect_baselines
+                        .insert(geo.control_rects.len(), baseline);
+                }
+                geo.control_rects.push(rect);
+            };
             let color = style.color;
             let alpha = if color.a > 0.0 { color.a } else { 1.0 };
             // Selected text reads through a translucent fill drawn before the
@@ -392,38 +434,54 @@ pub(super) fn append_control_parts(
                 .map_or(SELECTION_FILL, |fill| [fill.r, fill.g, fill.b, fill.a]);
             if let Some(shaped) = shaped {
                 for rect in shaped.selection_rects(text_input.text, text_input.selection.clone()) {
-                    geo.control_rects.push(fill_rect(
-                        text_origin_x(layout, style.text_align, shaped, rect.top) + rect.x,
-                        layout.y + rect.top,
-                        rect.width,
-                        rect.height,
-                        paint_color(highlight, opacity),
-                    ));
+                    push_text_rect(
+                        fill_rect(
+                            text_origin_x(layout, style.text_align, shaped, rect.top) + rect.x,
+                            layout.y + rect.top,
+                            rect.width,
+                            rect.height,
+                            paint_color(highlight, opacity),
+                        ),
+                        rect.top,
+                    );
                 }
             }
+            // Slint draws no caret over selected text, and a caret between
+            // blinks is not drawn either. A preedit keeps its caret, which
+            // marks where the input method is composing.
+            let selecting =
+                text_input.composition_range.is_none() && !text_input.selection.is_empty();
             // Uncommitted text is underlined for its whole length, which is how
             // a preedit reads as text the input method still holds.
             if let Some(range) = text_input.composition_range {
                 if let Some(shaped) = shaped {
                     for rect in shaped.selection_rects(text_input.text, range) {
-                        geo.control_rects.push(fill_rect(
-                            text_origin_x(layout, style.text_align, shaped, rect.top) + rect.x,
-                            layout.y + rect.top + rect.height - 2.0,
-                            rect.width.max(CARET_WIDTH),
-                            1.0,
-                            paint_color([color.r, color.g, color.b, alpha * 0.65], opacity),
-                        ));
+                        push_text_rect(
+                            fill_rect(
+                                text_origin_x(layout, style.text_align, shaped, rect.top) + rect.x,
+                                layout.y + rect.top + rect.height - 2.0,
+                                rect.width.max(CARET_WIDTH),
+                                1.0,
+                                paint_color([color.r, color.g, color.b, alpha * 0.65], opacity),
+                            ),
+                            rect.top,
+                        );
                     }
                 }
             }
-            let caret = text_input_caret(&line, shaped, text_input.text, text_input.caret);
-            geo.control_rects.push(fill_rect(
-                caret.x,
-                caret.y,
-                caret.width,
-                caret.height,
-                paint_color([color.r, color.g, color.b, alpha], opacity),
-            ));
+            if text_input.caret_shown && !selecting {
+                let caret = text_input_caret(&line, shaped, text_input.text, text_input.caret);
+                push_text_rect(
+                    fill_rect(
+                        caret.x,
+                        caret.y,
+                        caret.width,
+                        caret.height,
+                        paint_color([color.r, color.g, color.b, alpha], opacity),
+                    ),
+                    caret.y - layout.y,
+                );
+            }
         }
         // A progress bar is no control kind -- nothing presses one -- so its
         // parts are appended beside the kinds rather than among them.

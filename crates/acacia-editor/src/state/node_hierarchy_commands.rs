@@ -1,5 +1,6 @@
 use super::command_state::{EditorCommand, SelectionState};
 use super::console::ConsoleEntry;
+use super::error::DIMENSION_EDGE_RULE;
 use super::inspector::DropPosition;
 use super::node_placement::DimensionEdgeFraming;
 use super::node_validation::validate_node_graph;
@@ -47,9 +48,9 @@ impl EditorState {
         // Reject a forbidden parent/child edge before mutating, through the one
         // shared structural guard. The hierarchy drag-drop path reaches here
         // directly, so it must reject a mixed-kind drop just like `reparent_node`
-        // (a 2D node under a 3D parent, or any dimensional node under a general
-        // parent, produces a tree the engine loader rejects on reload). The moved
-        // subtree is dimensionally uniform; a move to top level is valid.
+        // (a 2D node under a 3D parent produces a tree the engine loader rejects
+        // on reload). Only the moved node's own edge changes; a move to top level
+        // is valid.
         let source_dim = self.nodes[source_index].dimension();
         if let Err(err) = self.check_dimension_edge(
             DimensionEdgeFraming::Reparent {
@@ -64,9 +65,7 @@ impl EditorState {
                 .unwrap_or(source_dim);
             self.console_entries.push(ConsoleEntry::warn(
                 format!(
-                    "Cannot reparent {} node '{}' under {} node '{}': a 2D or 3D node \
-                     needs a same-dimension parent, and a general parent accepts only \
-                     general children.",
+                    "Cannot reparent {} node '{}' under {} node '{}': {DIMENSION_EDGE_RULE}.",
                     dimension_label(source_dim),
                     self.nodes[source_index].label_for_status(),
                     dimension_label(parent_dim),
@@ -161,7 +160,7 @@ impl EditorState {
         }
 
         // Reject a forbidden parent/child edge before mutating, through the one
-        // shared structural guard. The moved subtree is dimensionally uniform, so
+        // shared structural guard. Only the moved node's own edge changes, so
         // checking the moved node against the new parent is sufficient; moving to
         // top level (no parent) is always valid.
         let child_dim = self.nodes[index].dimension();
@@ -175,9 +174,7 @@ impl EditorState {
                 .unwrap_or(child_dim);
             self.console_entries.push(ConsoleEntry::warn(
                 format!(
-                    "Cannot reparent {} node '{}' under {} node '{}': a 2D or 3D node \
-                     needs a same-dimension parent, and a general parent accepts only \
-                     general children.",
+                    "Cannot reparent {} node '{}' under {} node '{}': {DIMENSION_EDGE_RULE}.",
                     dimension_label(child_dim),
                     self.nodes[index].label_for_status(),
                     dimension_label(parent_dim),

@@ -1,3 +1,11 @@
+use acacia_editor::{
+    play::PlayViewport,
+    presentation::{
+        game_view::{GameViewScale, GameViewTransform},
+        GameViewSize,
+    },
+};
+
 const MAX_VIEWPORT_DEVICE_SIZE: u32 = 4096;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,6 +44,11 @@ pub struct RenderBufferMetrics {
 }
 
 impl RenderBufferMetrics {
+    pub fn from_logical(width: f32, height: f32, scale: f32) -> Option<Self> {
+        ViewportSurfaceMetrics::from_logical(width, height, scale)
+            .map(|surface| Self::from_surface(surface, f64::from(scale)))
+    }
+
     pub fn new(device_width: u32, device_height: u32, scale_factor: f64) -> Self {
         Self {
             surface: ViewportSurfaceMetrics {
@@ -56,80 +69,33 @@ impl RenderBufferMetrics {
     pub fn size(self) -> (u32, u32) {
         self.surface.size()
     }
-}
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct GameViewProfile {
-    label: &'static str,
-    pub target: PreviewTargetProfile,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum PreviewTargetProfile {
-    Free,
-    FixedResolution { width: u32, height: u32 },
-    FixedAspect { aspect: f32 },
-}
-
-impl PreviewTargetProfile {
-    pub fn aspect(self) -> f32 {
-        match self {
-            PreviewTargetProfile::Free => 0.0,
-            PreviewTargetProfile::FixedResolution { width, height } => width as f32 / height as f32,
-            PreviewTargetProfile::FixedAspect { aspect } => aspect,
+    /// The play viewport this buffer gives the game: its size in pixels and
+    /// the display scale it is drawn at. Focus stays as `current` has it.
+    pub fn play_viewport(self, current: PlayViewport) -> PlayViewport {
+        let (width, height) = self.size();
+        PlayViewport {
+            width,
+            height,
+            scale_factor: self.scale_factor,
+            ..current
         }
     }
 }
 
-const GAME_VIEW_PROFILES: &[GameViewProfile] = &[
-    GameViewProfile {
-        label: "Free",
-        target: PreviewTargetProfile::Free,
-    },
-    GameViewProfile {
-        label: "16:9",
-        target: PreviewTargetProfile::FixedAspect { aspect: 16.0 / 9.0 },
-    },
-    GameViewProfile {
-        label: "4:3",
-        target: PreviewTargetProfile::FixedAspect { aspect: 4.0 / 3.0 },
-    },
-    GameViewProfile {
-        label: "960 x 448",
-        target: PreviewTargetProfile::FixedResolution {
-            width: 960,
-            height: 448,
-        },
-    },
-    GameViewProfile {
-        label: "Android Portrait",
-        target: PreviewTargetProfile::FixedAspect { aspect: 9.0 / 20.0 },
-    },
-    GameViewProfile {
-        label: "Android Landscape",
-        target: PreviewTargetProfile::FixedAspect { aspect: 20.0 / 9.0 },
-    },
-    GameViewProfile {
-        label: "iOS Portrait",
-        target: PreviewTargetProfile::FixedAspect { aspect: 9.0 / 19.5 },
-    },
-    GameViewProfile {
-        label: "iOS Landscape",
-        target: PreviewTargetProfile::FixedAspect { aspect: 19.5 / 9.0 },
-    },
-];
-
-pub fn game_view_profile_labels() -> Vec<String> {
-    GAME_VIEW_PROFILES
-        .iter()
-        .map(|profile| profile.label.to_string())
-        .collect()
-}
-
-pub fn game_view_profile(index: i32) -> Option<GameViewProfile> {
-    usize::try_from(index)
-        .ok()
-        .and_then(|i| GAME_VIEW_PROFILES.get(i).copied())
+/// Select a measured native surface before applying the Game View's size, so
+/// floating windows retain their own display scale through fallback.
+pub fn game_view_surface_metrics(
+    visible: Option<RenderBufferMetrics>,
+    fallback: Option<RenderBufferMetrics>,
+    size: GameViewSize,
+) -> Option<RenderBufferMetrics> {
+    let measured = visible.or(fallback);
+    game_view_render_metrics(
+        measured.map(|metrics| metrics.surface),
+        size,
+        measured.map_or(1.0, |metrics| metrics.scale_factor as f32),
+    )
 }
 
 /// Map a pointer position in panel-logical pixels to render-buffer pixel
@@ -138,7 +104,7 @@ pub fn game_view_profile(index: i32) -> Option<GameViewProfile> {
 /// centered; inverting that also undoes the HiDPI logical-to-device scale that
 /// `ViewportSurfaceMetrics::from_logical` applies to the buffer. For the world
 /// viewport the buffer tracks the panel size, so this reduces to multiplying
-/// by the window scale factor; for Game View profiles it also removes the
+/// by the window scale factor; for the player's size it also removes the
 /// letterbox offsets.
 pub fn panel_point_to_buffer_px(
     panel_logical_width: f32,
@@ -149,82 +115,54 @@ pub fn panel_point_to_buffer_px(
     x: f32,
     y: f32,
 ) -> (f32, f32) {
-    let buffer_w = buffer_width.max(1) as f32;
-    let buffer_h = buffer_height.max(1) as f32;
     let scale = scale_factor.max(1.0e-3);
     let panel_w = (panel_logical_width * scale).max(1.0);
     let panel_h = (panel_logical_height * scale).max(1.0);
-    let fit = (panel_w / buffer_w).min(panel_h / buffer_h);
-    let offset_x = (panel_w - buffer_w * fit) / 2.0;
-    let offset_y = (panel_h - buffer_h * fit) / 2.0;
-    ((x * scale - offset_x) / fit, (y * scale - offset_y) / fit)
+    let transform = GameViewTransform::new(
+        [panel_w, panel_h],
+        (buffer_width, buffer_height),
+        GameViewScale::Fit,
+        [0.0; 2],
+    );
+    let [x, y] = transform.point([x * scale, y * scale]);
+    (x, y)
 }
 
-fn target_profile_render_metrics(
+fn target_render_metrics(
     visible_surface: Option<ViewportSurfaceMetrics>,
-    target: PreviewTargetProfile,
+    size: GameViewSize,
     display_scale: f32,
 ) -> Option<RenderBufferMetrics> {
-    match target {
-        PreviewTargetProfile::Free => visible_surface
-            .map(|surface| RenderBufferMetrics::from_surface(surface, f64::from(display_scale))),
-        PreviewTargetProfile::FixedResolution { width, height } => {
-            Some(RenderBufferMetrics::new(width, height, 1.0))
-        }
-        PreviewTargetProfile::FixedAspect { aspect } => {
-            let surface = visible_surface?;
-            let width = surface.device_width.max(1) as f32;
-            let height = surface.device_height.max(1) as f32;
-            let current_aspect = width / height;
-            let (device_width, device_height) = if current_aspect > aspect {
-                (
-                    (height * aspect).round().max(1.0) as u32,
-                    surface.device_height,
-                )
-            } else {
-                (
-                    surface.device_width,
-                    (width / aspect).round().max(1.0) as u32,
-                )
-            };
-            Some(RenderBufferMetrics::from_surface(
-                ViewportSurfaceMetrics {
-                    device_width: device_width.clamp(1, MAX_VIEWPORT_DEVICE_SIZE),
-                    device_height: device_height.clamp(1, MAX_VIEWPORT_DEVICE_SIZE),
-                },
-                f64::from(display_scale),
-            ))
-        }
-    }
+    visible_surface.map(|surface| {
+        let (width, height) = size.resolve(surface.size(), display_scale);
+        RenderBufferMetrics::new(width, height, f64::from(display_scale))
+    })
 }
 
 pub fn game_view_render_metrics(
     visible_surface: Option<ViewportSurfaceMetrics>,
-    profile_index: i32,
+    size: GameViewSize,
     display_scale: f32,
 ) -> Option<RenderBufferMetrics> {
-    let target = game_view_profile(profile_index)
-        .map(|profile| profile.target)
-        .unwrap_or(PreviewTargetProfile::Free);
-    target_profile_render_metrics(visible_surface, target, display_scale)
+    target_render_metrics(visible_surface, size, display_scale)
 }
 
 pub fn game_view_render_metrics_with_fallback(
     visible_surface: Option<ViewportSurfaceMetrics>,
     fallback_surface: Option<ViewportSurfaceMetrics>,
-    profile_index: i32,
+    size: GameViewSize,
     display_scale: f32,
 ) -> Option<RenderBufferMetrics> {
-    game_view_render_metrics(
-        visible_surface.or(fallback_surface),
-        profile_index,
-        display_scale,
-    )
+    game_view_render_metrics(visible_surface.or(fallback_surface), size, display_scale)
 }
 
 pub fn viewport_render_metrics(
     visible_surface: Option<ViewportSurfaceMetrics>,
     display_scale: f32,
 ) -> Option<RenderBufferMetrics> {
-    target_profile_render_metrics(visible_surface, PreviewTargetProfile::Free, display_scale)
+    target_render_metrics(visible_surface, GameViewSize::Free, display_scale)
 }
+
+#[cfg(test)]
+#[path = "tests/game_view_sizes.rs"]
+mod size_tests;

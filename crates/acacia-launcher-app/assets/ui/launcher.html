@@ -1,0 +1,67 @@
+<html>
+<head><link rel="ui-component" href="tooltip.html"><link rel="stylesheet" href="launcher.css"></head>
+<body>
+  <ui-template name="project-card">
+    <button id="project-card" class="project-card" data-bind-class="$item.class" data-item-key="$key" data-action="project-select" focusable="false">
+      <div id="card-body" class="card-body" data-bind-class="$item.validity">
+        <div class="card-bar"></div>
+        <label class="card-name" data-bind-text="$item.name"></label>
+        <label class="card-path" data-bind-text="$item.path"></label>
+        <label class="card-status" data-bind-text="$item.status"></label>
+      </div>
+    </button>
+  </ui-template>
+  <ui-template name="package-card">
+    <div class="package-card" data-bind-class="$item.class" data-item-key="$key">
+      <div class="package-bar"></div>
+      <div class="package-labels">
+        <label class="package-name" data-bind-text="$item.name"></label>
+        <label class="package-description" data-bind-text="$item.description" data-bind-visible="$item.package"></label>
+        <label class="package-state" data-bind-text="$item.state" data-bind-visible="$item.package"></label>
+      </div>
+      <button id="package-toggle" class="flat-button package-toggle" data-bind-class="$item.toggle" data-action="package" data-bind-enabled="$item.editable" data-bind-visible="$item.action-visible" focusable="false"><img class="add-icon" src="project://assets/ui/icons/plus-circle.png"><img class="remove-icon" src="project://assets/ui/icons/minus-circle.png"><label data-bind-text="$item.action"></label></button>
+      <ui-use component="bound-tooltip" text="$item.tooltip" anchor="package-toggle"></ui-use>
+    </div>
+  </ui-template>
+  <ui-template name="template-chip">
+    <button id="template-chip" class="chip" data-bind-class="$item.class" data-item-key="$key" data-action="template" data-bind-text="$item.label" focusable="false"></button>
+  </ui-template>
+  <div id="launcher">
+    <div class="bar"><label class="title stretch">Local projects</label><button id="new-project" class="flat-button prominent" data-action="new-project" focusable="false"><img src="project://assets/ui/icons/plus.png"><label>New Project</label></button><button id="refresh" class="flat-button icon" data-action="refresh" aria-label="Refresh project list" focusable="false"><img src="project://assets/ui/icons/arrow-path.png"><ui-use component="tooltip" text="Refresh project list"></ui-use></button></div>
+    <div class="workspace">
+      <div class="sidebar">
+        <div class="bar cover"><label class="title header-title">Projects</label><label class="dim stretch" data-bind-text="project-root"></label></div>
+        <list-view id="projects" class="cover" data-items="projects" data-item-template="project-card" item-height="48" overscan="3" data-bind-visible="has-projects"></list-view>
+        <div class="empty-projects cover" data-bind-visible="no-projects"><label class="title">No projects yet</label><label class="dim" data-bind-text="empty-projects"></label><button class="flat-button prominent" data-action="new-project" focusable="false"><img src="project://assets/ui/icons/plus.png"><label>New Project</label></button><label class="empty-caption" data-bind-text="project-root"></label></div>
+      </div>
+      <div class="details">
+        <div class="bar"><label class="title header-title" data-bind-text="detail-title"></label><label class="dim stretch" data-bind-text="detail-path"></label></div>
+        <div class="bar soft">
+          <label id="detail-status" class="dim stretch" data-bind-class="detail-tone" data-bind-text="detail-status"></label>
+          <button id="cancel-create" class="flat-button" data-action="cancel-create" data-bind-visible="create-mode" focusable="false"><label>Cancel</label></button>
+          <button id="create-project" class="flat-button prominent" data-action="create-project" data-bind-enabled="can-create" data-bind-visible="create-mode" focusable="false"><label>Create Project</label></button>
+          <div class="row" data-bind-visible="show-selection-actions"><button id="open-editor" class="flat-button prominent" data-action="open-editor" data-bind-enabled="can-open" focusable="false"><img src="project://assets/ui/icons/arrow-top-right-on-square.png"><label>Open Editor</label></button><button id="reveal" class="flat-button icon" data-action="reveal" focusable="false"><img src="project://assets/ui/icons/folder.png"><ui-use component="tooltip" text="Reveal in Finder"></ui-use></button><button id="delete-project" class="flat-button icon destructive" data-action="delete-project" focusable="false"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Delete project"></ui-use></button></div>
+        </div>
+        <div class="browse" data-bind-visible="browse-mode">
+          <label class="detail-body" data-bind-text="detail-body"></label>
+          <div class="fields">
+            <div class="form-row"><div class="label-field"><label class="field-caption">Project root</label><div class="field-box"><input id="root-input" data-bind-value="root-input" placeholder="~/Documents/Acacia"></div></div><button id="browse-root" class="flat-button icon" data-action="browse-root" data-bind-enabled="can-browse" focusable="false"><img src="project://assets/ui/icons/folder-open.png"><ui-use component="tooltip" text="Browse for folder"></ui-use></button><button id="apply-root" class="flat-button prominent" data-action="apply-root" focusable="false"><label>Apply Root</label></button><div class="label-field graphics-field"><label class="field-caption">Graphics</label><select id="graphics-backend" class="field-box" data-bind-selected-key="graphics-backend"><option id="graphics-native" value="native" data-bind-text="graphics-native"></option><option id="graphics-wgpu" value="wgpu">wgpu</option></select></div></div>
+            <div class="form-row"><div class="label-field"><label class="field-caption">External project</label><div class="field-box"><input id="external-path" data-bind-value="external-path" placeholder="/path/to/project"></div></div><button id="browse-external" class="flat-button icon" data-action="browse-external" data-bind-enabled="can-browse" focusable="false"><img src="project://assets/ui/icons/folder-open.png"><ui-use component="tooltip" text="Browse for folder"></ui-use></button><button id="add-existing" class="flat-button" data-action="add-existing" focusable="false"><img src="project://assets/ui/icons/folder-plus.png"><label>Add Existing</label></button></div>
+          </div>
+        </div>
+        <div class="create" data-bind-visible="create-mode">
+          <div class="create-form">
+            <div class="form-row"><div class="label-field"><label class="field-caption">Project name</label><div id="name-box" class="field-box" data-bind-class="name-box"><input id="project-name" data-bind-value="project-name" placeholder="project-name"></div></div><div class="label-field"><label class="field-caption">Project root</label><div class="field-box"><input id="create-root-input" data-bind-value="root-input" placeholder="~/Documents/Acacia"></div></div><button class="flat-button icon" data-action="browse-root" data-bind-enabled="can-browse" focusable="false"><img src="project://assets/ui/icons/folder-open.png"><ui-use component="tooltip" text="Browse for folder"></ui-use></button><button class="flat-button prominent" data-action="apply-root" focusable="false"><label>Apply Root</label></button></div>
+            <label id="create-caption" class="create-caption" data-bind-class="caption-tone" data-bind-text="create-caption"></label>
+          </div>
+          <div class="rule"></div>
+          <div class="bar"><label class="title header-title">Engine Packages</label><label class="dim stretch">acacia.toml</label></div>
+          <div class="bar soft"><label class="dim">Template:</label><div id="templates" class="chips" data-items="templates" data-item-template="template-chip"></div><div class="filter-box"><input id="package-filter" data-bind-value="package-filter" placeholder="Filter packages"></div></div>
+          <div id="packages" data-items="packages" data-item-template="package-card"></div>
+        </div>
+      </div>
+    </div>
+    <div class="status"><label class="stretch" data-bind-text="status"></label><label data-bind-text="selected-name"></label></div>
+  </div>
+</body>
+</html>

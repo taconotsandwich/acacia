@@ -1,19 +1,34 @@
 use std::path::Path;
+use std::sync::{Arc, Mutex};
 
-use acacia_node::NodeFile;
+use acacia_api_desc::{
+    ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
+};
+use acacia_api_manifest::DescriptorManifest;
+use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings};
+use uuid::Uuid;
 
 use crate::{
-    play::{PlayError, PlayLog, PlayModeBackend, PlaySessionState, PlayStepResult},
-    state::ConsoleEntry,
+    play::{
+        LiveNodeEdit, PlayCursor, PlayCursorLock, PlayError, PlayLog, PlayModeBackend,
+        PlayProgress, PlayRunMode, PlaySessionState, PlayStepResult, PlayViewport, PlayWorldQuery,
+    },
+    presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel},
+    state::{ConsoleEntry, EditorState, Node, NodeDimension},
 };
 
-use super::EditorSession;
+use super::{EditorSession, InspectorFieldEdit, InspectorNodeAction};
+
+/// The live edits a backend received, as (node name, edited part).
+pub(super) type LiveEdits = Arc<Mutex<Vec<(String, LiveNodeEdit)>>>;
 
 #[derive(Debug)]
-struct LifecycleBackend {
+pub(super) struct LifecycleBackend {
     active: bool,
     world: Option<NodeFile>,
     enter_logs: Vec<PlayLog>,
+    live_edits: LiveEdits,
+    pub(super) applied_nodes: Arc<Mutex<Vec<NodeData>>>,
 }
 
 impl LifecycleBackend {
@@ -22,12 +37,24 @@ impl LifecycleBackend {
             active: false,
             world: None,
             enter_logs: vec![PlayLog::error("runtime error")],
+            live_edits: LiveEdits::default(),
+            applied_nodes: Default::default(),
+        }
+    }
+
+    pub(super) fn recording(live_edits: &LiveEdits) -> Self {
+        Self {
+            active: false,
+            world: None,
+            enter_logs: Vec::new(),
+            live_edits: Arc::clone(live_edits),
+            applied_nodes: Default::default(),
         }
     }
 }
 
 impl PlayModeBackend for LifecycleBackend {
-    fn set_viewport_size(&mut self, _width: u32, _height: u32) -> Result<(), PlayError> {
+    fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
         Ok(())
     }
 
@@ -70,6 +97,15 @@ impl PlayModeBackend for LifecycleBackend {
     fn scripts_loaded(&self) -> bool {
         false
     }
+
+    fn apply_node(&mut self, node: &NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {
+        self.applied_nodes.lock().unwrap().push(node.clone());
+        self.live_edits
+            .lock()
+            .unwrap()
+            .push((node.name.to_string(), edit.clone()));
+        Ok(())
+    }
 }
 
 #[test]
@@ -106,6 +142,230 @@ fn session_owns_play_lifecycle_and_console_preferences() {
     assert!(!session.play_backend_active());
 }
 
+/// The calls a backend received, in order.
+type Calls = Arc<Mutex<Vec<String>>>;
+
+/// A backend that runs the game on a loop of its own, as the play child does.
+#[derive(Debug, Default)]
+struct LoopingBackend {
+    active: bool,
+    world: Option<NodeFile>,
+    calls: Calls,
+    /// What the next poll reports.
+    next_progress: Arc<Mutex<Option<PlayProgress>>>,
+}
+
+impl LoopingBackend {
+    fn record(&self, call: impl Into<String>) {
+        self.calls.lock().unwrap().push(call.into());
+    }
+}
+
+impl PlayModeBackend for LoopingBackend {
+    fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
+        Ok(())
+    }
+
+    fn enter(
+        &mut self,
+        world: &NodeFile,
+        _project_root: &Path,
+    ) -> Result<PlayStepResult, PlayError> {
+        self.record("enter");
+        self.active = true;
+        self.world = Some(world.clone());
+        Ok(PlayStepResult {
+            frame: 0,
+            logs: Vec::new(),
+        })
+    }
+
+    fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
+        self.record(format!("step({frames})"));
+        Ok(PlayStepResult {
+            frame: u64::from(frames),
+            logs: Vec::new(),
+        })
+    }
+
+    fn exit(&mut self) -> Result<(), PlayError> {
+        self.record("exit");
+        self.active = false;
+        Ok(())
+    }
+
+    fn snapshot(&self) -> Result<NodeFile, PlayError> {
+        self.world.clone().ok_or(PlayError::NotActive)
+    }
+
+    fn set_run_mode(&mut self, mode: PlayRunMode) -> Result<(), PlayError> {
+        self.record(format!("set_run_mode({mode:?})"));
+        Ok(())
+    }
+
+    fn poll(&mut self, _world: Option<PlayWorldQuery>) -> Result<PlayProgress, PlayError> {
+        self.record("poll");
+        let progress = self
+            .next_progress
+            .lock()
+            .unwrap()
+            .take()
+            .unwrap_or_default();
+        if progress.runtime_error.is_some() {
+            self.active = false;
+        }
+        Ok(progress)
+    }
+
+    fn is_active(&self) -> bool {
+        self.active
+    }
+
+    fn scripts_loaded(&self) -> bool {
+        false
+    }
+}
+
+/// A backend that ticks the game itself is started while Play runs and
+/// stopped while it is paused, and the session collects what it did rather
+/// than stepping it.
+#[test]
+fn play_runs_on_the_backend_loop_and_polls_it_instead_of_stepping() {
+    let temp = tempfile::tempdir().unwrap();
+    let (mut session, _) =
+        EditorSession::create_project(temp.path().join("loop-project"), None).unwrap();
+    let backend = LoopingBackend::default();
+    let calls = Arc::clone(&backend.calls);
+    let next_progress = Arc::clone(&backend.next_progress);
+    session.install_play_backend(backend).unwrap();
+    let take_calls = || std::mem::take(&mut *calls.lock().unwrap());
+
+    session.enter_play_mode().unwrap();
+    assert_eq!(take_calls(), ["enter", "set_run_mode(Paused)"]);
+
+    session.step_play_mode(1).unwrap();
+    session.step_play_mode(1).unwrap();
+    assert_eq!(
+        take_calls(),
+        ["set_run_mode(Running)", "poll", "poll"],
+        "a running loop is polled, never stepped"
+    );
+
+    session.pause_play_mode().unwrap();
+    session.step_play_mode(2).unwrap();
+    assert_eq!(take_calls(), ["set_run_mode(Paused)", "step(2)"]);
+    assert_eq!(session.play_session_state(), PlaySessionState::Paused);
+
+    session.resume_play_mode().unwrap();
+    assert_eq!(take_calls(), ["set_run_mode(Running)"]);
+
+    *next_progress.lock().unwrap() = Some(PlayProgress {
+        frame: 7,
+        logs: vec![PlayLog::info("before the panic")],
+        runtime_error: Some("script panic on frame 8: boom".to_string()),
+        ..PlayProgress::default()
+    });
+    let error = session.step_play_mode(1).unwrap_err();
+    assert!(error.contains("script panic on frame 8: boom"), "{error}");
+    assert_eq!(session.play_session_state(), PlaySessionState::Failed);
+    assert!(
+        session
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message == "before the panic"),
+        "the logs of the frames before the panic still reach the console"
+    );
+    assert_eq!(take_calls(), ["poll"]);
+}
+
+/// The session reports the frame the game last said it reached, whether its
+/// own loop ran it there or a step did.
+#[test]
+fn play_status_reports_the_frame_the_game_reached() {
+    let temp = tempfile::tempdir().unwrap();
+    let (mut session, _) =
+        EditorSession::create_project(temp.path().join("frame-project"), None).unwrap();
+    let backend = LoopingBackend::default();
+    let next_progress = Arc::clone(&backend.next_progress);
+    session.install_play_backend(backend).unwrap();
+
+    session.enter_play_mode().unwrap();
+    assert_eq!(session.play_status().frame, 0, "Play enters on frame 0");
+    *next_progress.lock().unwrap() = Some(PlayProgress {
+        frame: 5,
+        ..PlayProgress::default()
+    });
+    session.step_play_mode(1).unwrap();
+    assert_eq!(session.play_status().frame, 5, "the frame the loop reached");
+    session.pause_play_mode().unwrap();
+    // This backend answers a step with the frames it was asked for.
+    session.step_play_mode(2).unwrap();
+    assert_eq!(session.play_status().frame, 2, "the frame a step reached");
+    session.exit_play_mode().unwrap();
+    assert_eq!(session.play_status().frame, 0, "no session, no frame");
+}
+
+/// The cursor the game asks for reaches the session with what its own loop
+/// reports, and the shell reads it from the snapshot while a game runs.
+#[test]
+fn play_keeps_the_cursor_the_game_last_asked_for() {
+    let temp = tempfile::tempdir().unwrap();
+    let (mut session, _) =
+        EditorSession::create_project(temp.path().join("cursor-project"), None).unwrap();
+    let backend = LoopingBackend::default();
+    let next_progress = Arc::clone(&backend.next_progress);
+    session.install_play_backend(backend).unwrap();
+    assert_eq!(session.play_cursor(), None, "no game asks for a cursor");
+
+    session.enter_play_mode().unwrap();
+    assert_eq!(
+        session.play_cursor(),
+        Some(PlayCursor::default()),
+        "a game that asked for nothing has the free cursor"
+    );
+    let locked = PlayCursor {
+        visible: false,
+        lock: PlayCursorLock::Locked,
+        ..PlayCursor::FREE
+    };
+    *next_progress.lock().unwrap() = Some(PlayProgress {
+        cursor: Some(locked),
+        ..PlayProgress::default()
+    });
+    session.step_play_mode(1).unwrap();
+    assert_eq!(session.play_cursor(), Some(locked));
+    session.step_play_mode(1).unwrap();
+    assert_eq!(
+        session.play_cursor(),
+        Some(locked),
+        "a poll that reports no change keeps the cursor"
+    );
+    assert_eq!(session.snapshot().play_cursor, Some(locked));
+    session.pause_play_mode().unwrap();
+    assert_eq!(
+        session.play_cursor(),
+        None,
+        "a paused game gives the cursor back"
+    );
+    session.resume_play_mode().unwrap();
+    assert_eq!(session.play_cursor(), Some(locked), "and has it on resume");
+
+    session.exit_play_mode().unwrap();
+    assert_eq!(
+        session.play_cursor(),
+        None,
+        "a game that ended asks for none"
+    );
+    session.enter_play_mode().unwrap();
+    assert_eq!(
+        session.play_cursor(),
+        Some(PlayCursor::default()),
+        "a new session starts from the free cursor"
+    );
+    session.exit_play_mode().unwrap();
+}
+
 #[test]
 fn installing_a_backend_cannot_replace_the_running_backend() {
     let temp = tempfile::tempdir().unwrap();
@@ -123,5 +383,175 @@ fn installing_a_backend_cannot_replace_the_running_backend() {
     assert!(error.contains("while play mode is active"));
     assert!(session.play_backend_active());
     assert!(session.play_session_state().is_active());
+    session.exit_play_mode().unwrap();
+}
+
+#[test]
+fn settings_edits_report_next_play_only_when_changed_during_active_play() {
+    let temp = tempfile::tempdir().unwrap();
+    let (mut session, _) =
+        EditorSession::create_project(temp.path().join("settings-project"), None).unwrap();
+    session.set_settings_categories(super::player_settings_categories());
+    let notices = |session: &EditorSession| {
+        session
+            .snapshot()
+            .console_entries
+            .iter()
+            .filter(|entry| entry.message == "Settings change applies on next play.")
+            .count()
+    };
+    assert!(session
+        .set_project_setting("player/default_width", "1280")
+        .is_success());
+    assert_eq!(notices(&session), 0);
+    session
+        .install_play_backend(LifecycleBackend::with_enter_error_log())
+        .unwrap();
+    session.enter_play_mode().unwrap();
+    assert!(session
+        .set_project_setting("player/default_width", "1600")
+        .is_success());
+    assert_eq!(notices(&session), 1);
+    session.set_project_setting("player/default_width", "1600");
+    session.set_project_setting("player/default_width", "invalid");
+    assert_eq!(notices(&session), 1);
+    session.pause_play_mode().unwrap();
+    assert!(session
+        .set_project_setting("player/default_width", "1920")
+        .is_success());
+    assert_eq!(notices(&session), 2);
+    session.exit_play_mode().unwrap();
+    assert!(session
+        .set_project_setting("player/default_width", "2560")
+        .is_success());
+    assert_eq!(notices(&session), 2);
+}
+
+/// A world with one 3D node, Lamp, that carries an enableable Light.
+pub(super) fn lamp_session() -> EditorSession {
+    EditorSession::from_state(lamp_state())
+}
+
+/// The authored state of [`lamp_session`], Lamp selected.
+pub(super) fn lamp_state() -> EditorState {
+    let mut light = acacia_api_desc::component_descriptor!(
+        DescriptorKey::new("acacia.test.Light").unwrap(),
+        "Light",
+        "Light",
+        ComponentCategory::Custom("test".to_string()),
+        ComponentClassification::authoring(),
+        ComponentDimension::Any,
+    );
+    light.fields.push(acacia_api_desc::field_descriptor!(
+        "weight",
+        "Weight",
+        FieldType::F32
+    ));
+    light.enableable = true;
+    let mut manifest = DescriptorManifest::new();
+    manifest.components.push(light);
+
+    let mut state = EditorState::default();
+    state.set_project("Play", "/tmp/play-live-edits", "Loaded");
+    state.set_world_document(
+        "assets/worlds/main.acacia",
+        &NodeHeader {
+            id: Uuid::new_v4(),
+            name: "main".to_string(),
+            format_version: 1,
+            settings: NodeSettings::default(),
+        },
+    );
+    state.set_component_manifest(manifest);
+    let id = Uuid::new_v4().to_string();
+    let mut lamp = Node::new_with_dimension(&id, "Lamp", NodeDimension::D3);
+    lamp.components.insert(
+        "Light".into(),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
+    );
+    state.set_nodes(vec![lamp]);
+    state.select_node(&id);
+    state
+}
+
+pub(super) fn inspector(session: &EditorSession) -> InspectorPanel {
+    let snapshot = session.snapshot();
+    InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot))
+}
+
+fn field_stamp(session: &EditorSession, component: &str, field: &str) -> String {
+    inspector(session)
+        .rows
+        .into_iter()
+        .find(|row| row.component == component && row.field_key == field)
+        .unwrap_or_else(|| panic!("no {component}.{field} row"))
+        .stamp
+}
+
+/// Edit-during-play hands the game only the part of the node an Inspector
+/// edit changed, so every other part keeps the state play gave it.
+#[test]
+fn inspector_edits_during_play_name_the_part_of_the_node_they_change() {
+    let live_edits = LiveEdits::default();
+    let mut session = lamp_session();
+    session
+        .install_play_backend(LifecycleBackend::recording(&live_edits))
+        .unwrap();
+    session.enter_play_mode().unwrap();
+
+    let weight = field_stamp(&session, "Light", "weight");
+    assert!(session
+        .edit_inspector_field(&weight, InspectorFieldEdit::Value("0.5"))
+        .is_success());
+    let position = field_stamp(&session, "", "position");
+    assert!(session
+        .edit_inspector_field(&position, InspectorFieldEdit::Value("1, 2, 3"))
+        .is_success());
+    let target = inspector(&session).target.stamp;
+    assert!(session
+        .act_on_inspector_node(&target, InspectorNodeAction::SetActive(false))
+        .is_success());
+
+    let lamp = |edit| ("Lamp".to_string(), edit);
+    assert_eq!(
+        *live_edits.lock().unwrap(),
+        [
+            lamp(LiveNodeEdit::ComponentFields("Light".to_string())),
+            lamp(LiveNodeEdit::Transform),
+            lamp(LiveNodeEdit::Active),
+        ]
+    );
+    session.exit_play_mode().unwrap();
+}
+
+/// Turning an Inspector section on or off during play reaches the game as
+/// that component's enable bit alone.
+#[test]
+fn section_enable_edits_during_play_reach_the_running_game() {
+    let live_edits = LiveEdits::default();
+    let mut session = lamp_session();
+    session
+        .install_play_backend(LifecycleBackend::recording(&live_edits))
+        .unwrap();
+    session.enter_play_mode().unwrap();
+
+    let target = inspector(&session).target.stamp;
+    assert!(session
+        .act_on_inspector_node(
+            &target,
+            InspectorNodeAction::SetSectionEnabled {
+                section: "Light",
+                enabled: false,
+            },
+        )
+        .is_success());
+
+    assert_eq!(
+        *live_edits.lock().unwrap(),
+        [(
+            "Lamp".to_string(),
+            LiveNodeEdit::ComponentEnabled("Light".to_string())
+        )]
+    );
     session.exit_play_mode().unwrap();
 }

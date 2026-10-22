@@ -1,7 +1,7 @@
 use super::test_support::*;
 use super::*;
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize, acacia_ecs::Component)]
 struct Data {
     value: f32,
 }
@@ -83,7 +83,7 @@ fn ordinary_components_reject_authored_and_binary_enablement_metadata() {
                     .contains("does not support enablement metadata"),
                 "{error}"
             );
-            assert_eq!(loaded.entities(acacia_ecs::IncludeInactive).count(), 0);
+            assert_eq!(loaded.entities().count(), 0);
         }
     }
 }

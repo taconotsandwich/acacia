@@ -1,0 +1,84 @@
+using Acacia.Editor.Windows;
+using Xunit;
+
+namespace Acacia.Editor.Tests;
+
+public sealed partial class EditorApiSurfaceTests
+{
+    [Theory]
+    [InlineData("Acacia.Editor.Windows.EditorWindow.Unknown")]
+    [InlineData(EditorRoutes.EDITOR_APPLICATION_SESSION)]
+    public void WindowHost_RefusesRoutesItDoesNotOwn(string api)
+    {
+        var host = new ManagedEditorWindowHost();
+        var handled = host.TryDispatch(new EditorHostRequest(api,
+            new Dictionary<string, object?>(), ExpectedResultType: null), out var response);
+        Assert.False(handled);
+        Assert.Null(response.Value);
+        Assert.NotNull(response.Error);
+        Assert.Equal(EditorHostErrorKind.MissingRoute, response.Error.Kind);
+        Assert.Contains(api, response.Error.Message);
+    }
+
+    [Fact]
+    public void WindowUpdates_RequirePositiveIntervalsAndDefaultTo100Milliseconds()
+    {
+        var window = new CallbackWindow();
+        Assert.Equal(TimeSpan.FromMilliseconds(100), window.UpdateInterval);
+        window.UpdateInterval = TimeSpan.FromMilliseconds(25);
+        Assert.Throws<ArgumentOutOfRangeException>(() => window.UpdateInterval = TimeSpan.Zero);
+        Assert.Throws<ArgumentOutOfRangeException>(() => window.UpdateInterval = TimeSpan.FromTicks(-1));
+        Assert.Equal(TimeSpan.FromMilliseconds(25), window.UpdateInterval);
+    }
+
+    [Fact]
+    public void OpenWindows_ReceiveSelectionChangesFromEditorEvents()
+    {
+        var host = new NativeEditorHost(new RecordingTransport());
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            EditorWindowRegistry.Register(
+                new EditorWindowDescriptor("tests.callbacks", "Callbacks", "Tests", DockArea.Right),
+                () => new CallbackWindow());
+            var window = EditorWindows.Open<CallbackWindow>();
+            host.Events.Raise("""{"kind":"selectionChanged","previous":[],"current":["node"]}""");
+            Assert.Equal(new[] { "selection" }, window.Calls);
+            window.Close();
+            host.Events.Raise("""{"kind":"selectionChanged","previous":["node"],"current":[]}""");
+            Assert.Equal(new[] { "selection" }, window.Calls);
+        }
+    }
+
+    [Fact]
+    public void VisibilityAndFocus_ChangeOnceAndIgnoreAnotherWindowsStaleClear()
+    {
+        var host = new NativeEditorHost(new RecordingTransport());
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            EditorWindowRegistry.Register(
+                new EditorWindowDescriptor("tests.callbacks", "Callbacks", "Tests", DockArea.Right),
+                () => new CallbackWindow());
+            var window = EditorWindows.Open<CallbackWindow>();
+            host.Windows.SetVisibility(new[] { "tests.callbacks" });
+            host.Windows.SetVisibility(new[] { "tests.callbacks" });
+            host.Windows.SetFocus(null, "tests.callbacks");
+            host.Windows.SetFocus(null, "tests.callbacks");
+            host.Windows.SetFocus("another-window", null);
+            Assert.Equal(new[] { "visible", "focus" }, window.Calls);
+            host.Windows.SetVisibility(Array.Empty<string>());
+            host.Windows.SetVisibility(Array.Empty<string>());
+            Assert.Equal(new[] { "visible", "focus", "lost", "invisible" }, window.Calls);
+        }
+    }
+
+    private sealed class CallbackWindow : EditorWindow
+    {
+        internal readonly List<string> Calls = new();
+
+        public override void OnSelectionChanged() => Calls.Add("selection");
+        public override void OnFocus() => Calls.Add("focus");
+        public override void OnLostFocus() => Calls.Add("lost");
+        protected override void OnBecameVisible() => Calls.Add("visible");
+        protected override void OnBecameInvisible() => Calls.Add("invisible");
+    }
+}

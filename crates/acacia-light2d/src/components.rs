@@ -20,9 +20,11 @@ use glam::{Vec2, Vec3};
 )]
 #[node_component(
     key = "acacia.render2d.PointLight2D",
+    icon = acacia_node::EditorIcons::LIGHT_BULB,
     category = Rendering,
     dimension = Requires2D
 )]
+#[component(enableable)]
 pub struct PointLight2D {
     #[node_component(rename = "Color", group = crate::node_descriptors::lights::LightColorKeys)]
     pub color: Vec3,
@@ -59,9 +61,11 @@ impl Default for PointLight2D {
 )]
 #[node_component(
     key = "acacia.render2d.DirectionalLight2D",
+    icon = acacia_node::EditorIcons::SUN,
     category = Rendering,
     dimension = Requires2D
 )]
+#[component(enableable)]
 pub struct DirectionalLight2D {
     #[node_component(rename = "Color", group = crate::node_descriptors::lights::LightColorKeys)]
     pub color: Vec3,
@@ -102,9 +106,11 @@ impl Default for DirectionalLight2D {
 )]
 #[node_component(
     key = "acacia.render2d.AmbientLight2D",
+    icon = acacia_node::EditorIcons::SUN,
     category = Rendering,
     dimension = Requires2D
 )]
+#[component(enableable)]
 pub struct AmbientLight2D {
     #[node_component(rename = "Color", group = crate::node_descriptors::lights::LightColorKeys)]
     pub color: Vec3,
@@ -140,9 +146,11 @@ impl Default for AmbientLight2D {
 )]
 #[node_component(
     key = "acacia.render2d.ShadowCaster2D",
+    icon = acacia_node::EditorIcons::MOON,
     category = Rendering,
     dimension = Requires2D
 )]
+#[component(enableable)]
 pub struct ShadowCaster2D {
     #[node_component(
         rename = "Shape",
@@ -190,11 +198,3 @@ pub struct LightViewport2D {
 }
 
 impl Resource for LightViewport2D {}
-
-impl acacia_ecs::EnableableComponent for AmbientLight2D {}
-
-impl acacia_ecs::EnableableComponent for DirectionalLight2D {}
-
-impl acacia_ecs::EnableableComponent for PointLight2D {}
-
-impl acacia_ecs::EnableableComponent for ShadowCaster2D {}

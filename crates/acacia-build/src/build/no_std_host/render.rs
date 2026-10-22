@@ -11,10 +11,22 @@ pub(super) fn cargo_toml(spec: &NoStdHostSpec) -> String {
         .map(|feature| format!("\"{}\"", toml_escape(feature)))
         .collect::<Vec<_>>()
         .join(", ");
-    let plugin = spec.plugins.iter().enumerate().map(|(index, plugin)| {
-        format!("project_plugin_{index} = {{ path = \"{}\", package = \"{}\", default-features = false }}\n",
-            toml_escape(&plugin.crate_dir.display().to_string()), toml_escape(&plugin.package_name))
-    }).collect::<String>();
+    let plugin = spec
+        .plugins
+        .iter()
+        .enumerate()
+        .map(|(index, plugin)| {
+            let mut features = plugin.features.clone();
+            features.default_features = false;
+            let mut dependency = features.dependency_fields();
+            dependency.insert("path".into(), plugin.crate_dir.display().to_string().into());
+            dependency.insert("package".into(), plugin.package_name.clone().into());
+            format!(
+                "project_plugin_{index} = {}\n",
+                toml::Value::Table(dependency)
+            )
+        })
+        .collect::<String>();
     let profiles = host_profile_tables_toml(
         &spec.release,
         acacia_project::manifest::BuildHostKind::NoStd,

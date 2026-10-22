@@ -14,19 +14,19 @@ use acacia_ecs::World;
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, acacia_ecs::Component)]
 struct Health {
     hp: u32,
     max_hp: u32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, acacia_ecs::Component)]
 struct Speed {
     value: f32,
 }
 
 #[cfg(feature = "scripting")]
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, acacia_ecs::Component)]
 struct GenericReferenceOwner {
     #[serde(rename = "Root")]
     root: i64,

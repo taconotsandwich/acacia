@@ -21,7 +21,7 @@ trait GpuPlanExchange {
 }
 
 /// The executor's view of an emitter component, for either dimension.
-trait GpuEmitterComponent: GpuPlanExchange + acacia_ecs::EnableableComponent + 'static {
+trait GpuEmitterComponent: GpuPlanExchange + acacia_ecs::Component {
     type Vec: SimVec;
     const DIMENSION: ParticleDimension;
     fn emitter_core(&self) -> &EmitterCore<Self::Vec>;
@@ -303,27 +303,19 @@ fn collect_dimension<C: GpuEmitterComponent>(
     mask: u32,
     frames: &mut Vec<EmitterFrame>,
 ) {
-    let emitter_tid = ComponentTypeId::of::<C>();
-    let mut entities = Vec::new();
-    for table in world.archetypes().tables(IncludeInactive) {
-        if table.has_component(emitter_tid) {
-            entities.extend(table.rows(IncludeInactive).map(|(_, entity)| entity));
-        }
-    }
-    frames.extend(
-        entities
-            .into_iter()
-            .filter_map(|entity| emitter_frame::<C>(world, cache, entity, mask)),
-    );
+    world.query_each::<(Entity, &C), IncludeInactive, ()>(|(activity, (entity, emitter))| {
+        let drawn = activity.is_active() && emitter_on_camera_layers(world, entity, mask);
+        frames.extend(emitter_frame(world, cache, entity, emitter, drawn));
+    });
 }
 
 fn emitter_frame<C: GpuEmitterComponent>(
     world: &World,
     cache: &mut CompiledEffectCache,
     entity: Entity,
-    mask: u32,
+    emitter: &C,
+    drawn: bool,
 ) -> Option<EmitterFrame> {
-    let emitter = world.get_component::<C>(entity)?;
     if !emitter.on_gpu() {
         return None;
     }
@@ -351,9 +343,6 @@ fn emitter_frame<C: GpuEmitterComponent>(
     } else {
         core.parameters.clone()
     };
-    let drawn = world.is_active_in_hierarchy(entity)
-        && world.is_component_enabled::<C>(entity)
-        && emitter_on_camera_layers(world, entity, mask);
     Some(EmitterFrame {
         id: GpuEmitterId {
             entity,

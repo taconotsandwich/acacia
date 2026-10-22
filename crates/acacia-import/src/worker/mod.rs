@@ -23,9 +23,7 @@ pub(crate) use client::WorkerSupervisor;
 pub(crate) use config::WorkerPoolConfig;
 #[cfg(feature = "import-worker-fixtures")]
 pub use config::{WorkerPoolConfig, WorkerPoolConfigError};
-pub(crate) use executable::resolve_worker_executable;
-#[cfg(feature = "import-worker-fixtures")]
-pub(crate) use executable::validate_worker_executable;
+pub(crate) use executable::{resolve_worker_executable, validate_worker_executable};
 #[cfg(not(feature = "import-worker-fixtures"))]
 pub(crate) use process_error::WorkerStartupError;
 #[cfg(feature = "import-worker-fixtures")]

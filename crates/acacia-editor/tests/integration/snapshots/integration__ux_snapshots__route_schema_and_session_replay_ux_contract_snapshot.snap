@@ -3,8 +3,8 @@ source: crates/acacia-editor/tests/integration/ux_snapshots.rs
 expression: value
 ---
 {
-  "describedRouteCount": 162,
-  "registeredRouteCount": 162,
+  "describedRouteCount": 171,
+  "registeredRouteCount": 171,
   "replay": {
     "entryCount": 7,
     "formatVersion": 1,
@@ -249,7 +249,7 @@ expression: value
     {
       "api": "Acacia.Editor.EditorApplication.PlayStateSnapshot",
       "arguments": [],
-      "kind": "query",
+      "kind": "command+value",
       "refresh": [],
       "requirements": [
         "runtime-backend",
@@ -537,6 +537,51 @@ expression: value
       ]
     },
     {
+      "api": "Acacia.Editor.Authoring.EditorTools.SetActive",
+      "arguments": [
+        {
+          "name": "tool",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "viewport",
+        "history"
+      ],
+      "requirements": [],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Viewports.Viewport.ActiveTool",
+      "arguments": [
+        {
+          "name": "id",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "value",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "viewport",
+        "history"
+      ],
+      "requirements": [],
+      "result": "string: active tool id, or command result when setting",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
       "api": "Acacia.Editor.Build.BuildScripts",
       "arguments": [],
       "kind": "command+value",
@@ -641,6 +686,21 @@ expression: value
         },
         {
           "name": "headless",
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "name": "outputPath",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "startupNodeAsset",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "aot",
           "required": false,
           "type": "bool"
         }
@@ -1629,6 +1689,56 @@ expression: value
       ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.ReadBytes",
+      "arguments": [
+        {
+          "name": "id",
+          "required": true,
+          "type": "string AssetId"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "string base64 bytes",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Assets.EditorAssets.WriteBytes",
+      "arguments": [
+        {
+          "name": "path",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "bytes",
+          "required": true,
+          "type": "string base64 bytes"
+        },
+        {
+          "name": "undoLabel",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "string AssetId",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
       "api": "Acacia.Editor.Assets.NodeAssets.SetNodeField",
       "arguments": [
         {
@@ -1883,6 +1993,57 @@ expression: value
       ]
     },
     {
+      "api": "Acacia.Editor.Undo.EditorUndo.Execute",
+      "arguments": [
+        {
+          "name": "operation",
+          "required": true,
+          "type": "object EditorOperation"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "history"
+      ],
+      "requirements": [],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Undo.EditorUndo.Record",
+      "arguments": [
+        {
+          "name": "operation",
+          "required": true,
+          "type": "object EditorOperation"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "history"
+      ],
+      "requirements": [],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Undo.EditorUndo.Clear",
+      "arguments": [],
+      "kind": "command",
+      "refresh": [
+        "history"
+      ],
+      "requirements": [],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
       "api": "Acacia.Editor.Undo.EditorUndo.CanUndo",
       "arguments": [],
       "kind": "query",
@@ -1949,6 +2110,42 @@ expression: value
         "world",
         "selection",
         "inspector"
+      ],
+      "requirements": [],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Undo.EditorUndo.BeginOperationScope",
+      "arguments": [
+        {
+          "name": "label",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [],
+      "result": "u64 scope id",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Undo.EditorUndo.EndOperationScope",
+      "arguments": [
+        {
+          "name": "id",
+          "required": true,
+          "type": "u64"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "history"
       ],
       "requirements": [],
       "result": "command result",
@@ -2909,31 +3106,28 @@ expression: value
       ]
     },
     {
-      "api": "Acacia.Editor.Inspection.InspectorEditorRegistry.Register",
+      "api": "Acacia.Editor.Settings.SettingsPage.Value",
       "arguments": [
         {
-          "name": "descriptor",
+          "name": "field",
           "required": true,
-          "type": "object { id: string, componentType: string|object, displayName?: string, priority?: i64 }"
+          "type": "string"
+        },
+        {
+          "name": "value",
+          "required": false,
+          "type": "string"
         }
       ],
-      "kind": "command",
+      "kind": "command+value",
       "refresh": [
-        "inspector"
+        "inspector",
+        "history"
       ],
-      "requirements": [],
-      "result": "command result",
-      "surfaces": [
-        "host"
-      ]
-    },
-    {
-      "api": "Acacia.Editor.Inspection.InspectorEditorRegistry.GetRegisteredEditors",
-      "arguments": [],
-      "kind": "query",
-      "refresh": [],
-      "requirements": [],
-      "result": "list<InspectorEditorDescriptor>",
+      "requirements": [
+        "open-project"
+      ],
+      "result": "string",
       "surfaces": [
         "host"
       ]
@@ -3444,6 +3638,40 @@ expression: value
       "result": "list<EditorJobSnapshot>",
       "surfaces": [
         "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Build.BuildPipeline.Build",
+      "arguments": [
+        {
+          "name": "id",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "profile",
+          "required": false,
+          "type": "object"
+        },
+        {
+          "name": "options",
+          "required": false,
+          "type": "object | null"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "project",
+        "jobs",
+        "console"
+      ],
+      "requirements": [
+        "visible-editor",
+        "open-project"
+      ],
+      "result": "BuildReport",
+      "surfaces": [
+        "live"
       ]
     },
     {

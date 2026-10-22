@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use acacia_node::TransformData2D;
 
-use super::{EditorStateError, Node, MAX_NODE_NAME_LEN};
+use super::{EditorStateError, Node};
 
 pub(super) fn normalize_script_name(value: &str) -> Result<String, EditorStateError> {
     let value = value.trim();
@@ -10,8 +10,9 @@ pub(super) fn normalize_script_name(value: &str) -> Result<String, EditorStateEr
         return Err(EditorStateError::InvalidScriptName(value.to_string()));
     }
 
-    for part in value.split('.') {
-        if !is_csharp_identifier(part) {
+    let separator = if value.contains("::") { "::" } else { "." };
+    for part in value.split(separator) {
+        if !is_script_identifier(part) {
             return Err(EditorStateError::InvalidScriptName(value.to_string()));
         }
     }
@@ -25,7 +26,7 @@ pub(super) fn attached_script_key(node: &Node, script_name: &str) -> Option<Stri
         .then(|| script_name.to_string())
 }
 
-fn is_csharp_identifier(value: &str) -> bool {
+fn is_script_identifier(value: &str) -> bool {
     let mut chars = value.chars();
     let Some(first) = chars.next() else {
         return false;
@@ -82,40 +83,10 @@ pub(super) fn validate_node_graph(nodes: &[Node]) -> Result<(), EditorStateError
 }
 
 pub(super) fn validate_node_name(node_id: &str, name: &str) -> Result<(), EditorStateError> {
-    if name.is_empty() {
-        return Ok(());
-    }
-
-    if name == "." || name == ".." {
-        return Err(EditorStateError::InvalidNodeName {
-            node_id: node_id.to_string(),
-            message: "name cannot be '.' or '..'".to_string(),
-        });
-    }
-
-    if name.chars().any(char::is_control) {
-        return Err(EditorStateError::InvalidNodeName {
-            node_id: node_id.to_string(),
-            message: "name cannot contain control characters".to_string(),
-        });
-    }
-
-    const DISALLOWED_NAME_CHARS: [char; 9] = ['/', '\\', ':', '*', '?', '"', '<', '>', '|'];
-    if name.chars().any(|c| DISALLOWED_NAME_CHARS.contains(&c)) {
-        return Err(EditorStateError::InvalidNodeName {
-            node_id: node_id.to_string(),
-            message: "name contains a reserved character".to_string(),
-        });
-    }
-
-    if name.len() > MAX_NODE_NAME_LEN {
-        return Err(EditorStateError::InvalidNodeName {
-            node_id: node_id.to_string(),
-            message: format!("name cannot exceed {MAX_NODE_NAME_LEN} bytes"),
-        });
-    }
-
-    Ok(())
+    acacia_node::name::validate(name).map_err(|message| EditorStateError::InvalidNodeName {
+        node_id: node_id.to_string(),
+        message: message.to_string(),
+    })
 }
 
 /// Project a 3D transform onto the 2D plane for a node being created under a 2D

@@ -12,6 +12,7 @@ pub mod packages;
 pub mod plugin;
 pub mod popup;
 pub mod presentation;
+mod scene_assets;
 pub mod script;
 pub mod semantics;
 pub mod snapshot;
@@ -43,7 +44,10 @@ pub use action_stream::{
     UiActionRecord, UiActionSource, UiActionStream, UI_ACTION_FRAME_ARENA_BYTES,
     UI_RETAINED_ACTION_FRAMES,
 };
-pub use canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
+pub use canvas::{
+    register_canvas_components, set_canvas_mount, CanvasScaleMode, CanvasScreenMatchMode,
+    RenderMode, UICanvas, UICanvasMount, UiCanvasMountRefusal,
+};
 pub use canvas_serde::register_ui_canvas_descriptor;
 pub use canvas_state::{UiDebugHighlight, UiDocumentAssets};
 pub use extension::{
@@ -64,16 +68,16 @@ pub use presentation::{
     action_id_for_node, apply_presentation_bindings, apply_presentation_collection_diff,
     clear_presentation_focus, clear_presentation_style, move_presentation_focus,
     presentation_binding, presentation_checked, presentation_collection, presentation_element_rect,
-    presentation_enabled, presentation_hit_test, presentation_number, presentation_selected_index,
-    presentation_selected_key, presentation_selected_keys, presentation_state, presentation_text,
-    presentation_tree_expanded, presentation_visible, replace_presentation_collection,
-    set_presentation_binding, set_presentation_checked, set_presentation_class,
-    set_presentation_enabled, set_presentation_number, set_presentation_selected_index,
-    set_presentation_selected_key, set_presentation_selected_keys, set_presentation_state,
-    set_presentation_style, set_presentation_text, set_presentation_tree_expanded,
-    set_presentation_visible, try_presentation_close_popup, try_presentation_collection_focus,
-    try_presentation_focus, try_presentation_open_popup, try_presentation_scroll_into_view,
-    UiBindingValue, UiBindingWrite,
+    presentation_enabled, presentation_focus_within, presentation_hit_test, presentation_number,
+    presentation_selected_index, presentation_selected_key, presentation_selected_keys,
+    presentation_state, presentation_text, presentation_tree_expanded, presentation_visible,
+    replace_presentation_collection, set_presentation_binding, set_presentation_checked,
+    set_presentation_class, set_presentation_enabled, set_presentation_number,
+    set_presentation_selected_index, set_presentation_selected_key, set_presentation_selected_keys,
+    set_presentation_state, set_presentation_style, set_presentation_text,
+    set_presentation_tree_expanded, set_presentation_visible, try_presentation_close_popup,
+    try_presentation_collection_focus, try_presentation_focus, try_presentation_open_popup,
+    try_presentation_scroll_into_view, UiBindingValue, UiBindingWrite,
 };
 pub use semantics::{
     UiSemanticActions, UiSemanticNode, UiSemanticRole, UiSemanticState, UiSemanticTree,
@@ -87,5 +91,9 @@ pub use systems::{
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]
 mod tests;
+
+#[cfg(any(test, feature = "test-support"))]
+#[path = "tests/work.rs"]
+pub mod test_support;
 
 pub use script::execute_presentation_message;

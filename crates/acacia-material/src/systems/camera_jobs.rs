@@ -10,6 +10,8 @@ pub(super) struct ActiveCameraSettings {
     pub(super) draws_skybox: bool,
     pub(super) exposure_multiplier: f32,
     pub(super) target_texture: Option<u64>,
+    pub(super) renderer: Option<acacia_core::AssetId>,
+    pub(super) culling_mask: u32,
 }
 
 #[derive(Clone)]
@@ -39,6 +41,9 @@ impl ActiveCameraSettings {
             exposure_multiplier: self.exposure_multiplier,
             target_texture: self.target_texture,
             view,
+            renderer: self.renderer,
+            kind: camera_entity.map(|_| acacia_render::CameraSourceKind::Camera3D),
+            culling_mask: self.culling_mask,
         }
     }
 }
@@ -76,6 +81,8 @@ pub(super) fn camera_settings(camera: &Camera3D) -> ActiveCameraSettings {
         draws_skybox,
         exposure_multiplier: camera.exposure.exposure_multiplier(),
         target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
+        renderer: camera.renderer.asset(),
+        culling_mask: camera.culling_mask,
     }
 }
 
@@ -89,20 +96,29 @@ pub(super) fn overlay_camera_settings(camera: &Camera3D) -> ActiveCameraSettings
         draws_skybox: false,
         exposure_multiplier: camera.exposure.exposure_multiplier(),
         target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
+        renderer: camera.renderer.asset(),
+        culling_mask: camera.culling_mask,
     }
 }
 
 pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraSettings {
+    let exclusive = ExclusiveCamera3D::of(world);
     let mut best: Option<(i32, ActiveCameraSettings)> = None;
-    world.query_each::<(&Camera3D, &GlobalTransform3D), Active, ()>(|(camera, _)| {
-        if camera.render_type == CameraRenderType::Base
-            && best
-                .as_ref()
-                .is_none_or(|(priority, _)| camera.priority > *priority)
-        {
-            best = Some((camera.priority, camera_settings(camera)));
-        }
-    });
+    world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), Active, ()>(
+        |(entity, camera, _)| {
+            if camera.render_type == CameraRenderType::Base
+                && ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
+                && acacia_render::render_texture_asset::render_texture_ready::<Camera3D>(
+                    world, entity,
+                )
+                && best
+                    .as_ref()
+                    .is_none_or(|(priority, _)| camera.priority > *priority)
+            {
+                best = Some((camera.priority, camera_settings(camera)));
+            }
+        },
+    );
 
     best.map(|(_, output)| output)
         .unwrap_or(ActiveCameraSettings {
@@ -113,14 +129,24 @@ pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraS
             draws_skybox: false,
             exposure_multiplier: 1.0,
             target_texture: None,
+            renderer: None,
+            culling_mask: u32::MAX,
         })
 }
 
 pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJob> {
+    let exclusive = ExclusiveCamera3D::of(world);
     let mut base_cameras = Vec::new();
     let mut overlay_cameras = Vec::new();
     world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), Active, ()>(
         |(entity, camera, transform)| {
+            if !ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
+                || !acacia_render::render_texture_asset::render_texture_ready::<Camera3D>(
+                    world, entity,
+                )
+            {
+                return;
+            }
             let job = CameraRenderJob {
                 entity,
                 camera: camera.clone(),
@@ -165,6 +191,36 @@ pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJ
     }
 
     jobs
+}
+
+pub(super) enum FrameJob {
+    Camera3D(Box<CameraRenderJob>),
+    /// A camera of the kind [`acacia_render::InterleavedCameraJobs`] renders.
+    Interleaved(Entity),
+}
+
+/// Order the jobs of another camera kind, given in render order with their
+/// priorities, among the Camera3D jobs: each renders before the first base
+/// camera of higher priority, so a base camera of equal priority and its
+/// overlays render first.
+pub(super) fn frame_jobs(
+    jobs: Vec<CameraRenderJob>,
+    interleaved: Vec<(Entity, i32)>,
+) -> Vec<FrameJob> {
+    let mut interleaved = interleaved.into_iter().peekable();
+    let mut frame = Vec::new();
+    for job in jobs {
+        if job.camera.render_type == CameraRenderType::Base {
+            while let Some((entity, _)) =
+                interleaved.next_if(|(_, priority)| *priority < job.camera.priority)
+            {
+                frame.push(FrameJob::Interleaved(entity));
+            }
+        }
+        frame.push(FrameJob::Camera3D(Box::new(job)));
+    }
+    frame.extend(interleaved.map(|(entity, _)| FrameJob::Interleaved(entity)));
+    frame
 }
 
 pub(super) fn upload_camera_uniforms_for_job(
@@ -216,27 +272,25 @@ pub(super) fn rebuild_visibility_for_camera(world: &mut acacia_ecs::World, job: 
         .unwrap_or_default();
     visibility.clear();
 
-    let entities = world.entities(Active).collect::<Vec<_>>();
-    for entity in entities {
-        let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
-            continue;
-        };
-        let Some(mesh_filter) = world.get_component::<MeshFilter3D>(entity) else {
-            continue;
-        };
-        let entity_layers = world
-            .get_component::<RenderLayers>(entity)
-            .map(|layers| *layers)
-            .unwrap_or_default();
-        if !entity_layers.intersects(job.camera.culling_mask) {
-            continue;
+    world.query_each::<(
+        Entity,
+        &GlobalTransform3D,
+        &MeshFilter3D,
+        Option<&RenderLayers>,
+    ), Active, ()>(|(entity, transform, mesh_filter, layers)| {
+        if !layers
+            .copied()
+            .unwrap_or_default()
+            .intersects(job.camera.culling_mask)
+        {
+            return;
         }
         let Some(mesh) = mesh_filter.mesh.get() else {
-            continue;
+            return;
         };
-        let (center, radius) = bounding_sphere(&mesh.bounds, &transform);
+        let (center, radius) = bounding_sphere(&mesh.bounds, transform);
         visibility.set(entity.index(), frustum.contains_sphere(center, radius));
-    }
+    });
 
     world.insert_resource(visibility);
 }

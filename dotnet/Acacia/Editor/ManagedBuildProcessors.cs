@@ -1,149 +1,151 @@
+using System.Text.Json;
 using Acacia.Editor.Build;
 
 namespace Acacia.Editor;
 
-internal sealed class ManagedBuildProcessorRegistry
+/// <summary>A build processor the generated declaration table lists.</summary>
+internal sealed record EditorBuildProcessorEntry(Type ProcessorType, int Order, Func<BuildProcessor> Create);
+
+/// <summary>
+/// The <see cref="BuildProcessor"/> subclasses of the loaded editor code, in
+/// the order they run: <c>[ExecutionOrder]</c>, then the order the generated
+/// tables list them in, which is assembly reference order and then type full
+/// name.
+/// </summary>
+internal sealed class ManagedBuildProcessors
 {
-    private readonly Dictionary<Type, Delegate> processorsByType = new();
+    private readonly EditorBuildProcessorEntry[] processors;
 
-    public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
+    public ManagedBuildProcessors(IEnumerable<EditorBuildProcessorEntry> entries)
     {
-        try
-        {
-            response = request.Api switch
-            {
-                EditorRoutes.BUILD_BUILD_PIPELINE_REGISTER_PROCESSOR => RegisterProcessor(request),
-                EditorRoutes.BUILD_BUILD_PIPELINE_GET_REGISTERED_PROCESSORS => EditorHostResponse.Success(GetProcessors()),
-                EditorRoutes.BUILD_BUILD_PIPELINE_RUN_PREPROCESS_PROCESSORS =>
-                    RunPreprocess(RequiredArgument<BuildProfile>(request, "profile")),
-                EditorRoutes.BUILD_BUILD_PIPELINE_RUN_POSTPROCESS_PROCESSORS =>
-                    RunPostprocess(RequiredArgument<BuildReport>(request, "report")),
-                _ => EditorHostResponse.Success(),
-            };
-        }
-        catch (ArgumentException ex)
-        {
-            response = EditorHostResponse.Failure(EditorHostErrorKind.InvalidArguments, ex.Message);
-            return true;
-        }
-        catch (InvalidOperationException ex)
-        {
-            response = EditorHostResponse.Failure(EditorHostErrorKind.HostFailure, ex.Message);
-            return true;
-        }
-
-        return request.Api is EditorRoutes.BUILD_BUILD_PIPELINE_REGISTER_PROCESSOR
-            or EditorRoutes.BUILD_BUILD_PIPELINE_GET_REGISTERED_PROCESSORS
-            or EditorRoutes.BUILD_BUILD_PIPELINE_RUN_PREPROCESS_PROCESSORS
-            or EditorRoutes.BUILD_BUILD_PIPELINE_RUN_POSTPROCESS_PROCESSORS;
+        processors = entries.OrderBy(entry => entry.Order).ToArray();
     }
 
-    private EditorHostResponse RegisterProcessor(EditorHostRequest request)
+    public static ManagedBuildProcessors Empty { get; } = new(Array.Empty<EditorBuildProcessorEntry>());
+
+    public IReadOnlyList<Type> Types => processors.Select(entry => entry.ProcessorType).ToArray();
+
+    /// <summary>
+    /// Run one stage the native editor sent: <c>preprocess</c> with the build,
+    /// or <c>postprocess</c> with its report. Returns the failures.
+    /// </summary>
+    public IReadOnlyList<string> Run(string stageJson)
     {
-        var processorType = RequiredArgument<Type>(request, "processorType");
-        var factory = RequiredArgument<Delegate>(request, "factory");
-        if (!typeof(BuildProcessor).IsAssignableFrom(processorType))
+        using var document = JsonDocument.Parse(stageJson);
+        var root = document.RootElement;
+        return root.GetProperty("stage").GetString() switch
         {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.InvalidArguments,
-                $"Build processor type '{processorType.FullName}' does not inherit BuildProcessor.");
-        }
-
-        CreateProcessor(factory, processorType);
-        if (processorsByType.ContainsKey(processorType))
-        {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.InvalidArguments,
-                $"Build processor type '{processorType.FullName}' is already registered.");
-        }
-
-        processorsByType[processorType] = factory;
-        return EditorHostResponse.Success();
+            "preprocess" => Preprocess(PlayerBuildJson.Profile(root.GetProperty("build"))) is { } failure
+                ? new[] { failure }
+                : Array.Empty<string>(),
+            "postprocess" => Postprocess(PlayerBuildJson.Report(root)),
+            var stage => throw new ArgumentException($"Unknown build processor stage '{stage}'."),
+        };
     }
 
-    private IReadOnlyList<Type> GetProcessors() =>
-        processorsByType.Keys
-            .OrderBy(type => type.FullName, StringComparer.Ordinal)
-            .ToArray();
-
-    public EditorHostResponse RunPreprocess(BuildProfile profile)
+    /// <summary>
+    /// Run each <see cref="BuildProcessor.OnPreprocessBuild"/> in order. The
+    /// first one that throws stops the rest and fails the build; the result
+    /// says which and why, and is null when all ran.
+    /// </summary>
+    public string? Preprocess(BuildProfile profile)
     {
-        var failures = new List<string>();
-        foreach (var (processorType, factory) in processorsByType)
+        foreach (var entry in processors)
         {
             try
             {
-                CreateProcessor(factory, processorType).OnPreprocessBuild(profile);
+                entry.Create().OnPreprocessBuild(profile);
             }
-            catch (Exception ex)
+            catch (Exception error)
             {
-                failures.Add($"{processorType.FullName}: {Unwrap(ex).Message}");
+                return $"Build preprocessor {entry.ProcessorType.FullName} failed: {error.Message}";
             }
         }
 
-        return FailureOrSuccess("Managed build preprocessors failed", failures);
+        return null;
     }
 
-    public EditorHostResponse RunPostprocess(BuildReport report)
+    /// <summary>
+    /// Run every <see cref="BuildProcessor.OnPostprocessBuild"/> in order. The
+    /// build is over, so one that throws does not stop the rest; the result
+    /// lists the failures.
+    /// </summary>
+    public IReadOnlyList<string> Postprocess(BuildReport report)
     {
         var failures = new List<string>();
-        foreach (var (processorType, factory) in processorsByType)
+        foreach (var entry in processors)
         {
             try
             {
-                CreateProcessor(factory, processorType).OnPostprocessBuild(report);
+                entry.Create().OnPostprocessBuild(report);
             }
-            catch (Exception ex)
+            catch (Exception error)
             {
-                failures.Add($"{processorType.FullName}: {Unwrap(ex).Message}");
+                failures.Add($"Build postprocessor {entry.ProcessorType.FullName} failed: {error.Message}");
             }
         }
 
-        return FailureOrSuccess("Managed build postprocessors failed", failures);
+        return failures;
     }
+}
 
-    private static BuildProcessor CreateProcessor(Delegate factory, Type processorType)
+/// <summary>
+/// A player build as the native editor describes it: the target's token
+/// (as <c>acacia build --target</c> takes it) and name, and the <c>dev</c> or
+/// <c>release</c> profile; a report adds how it ended, how long it took and
+/// its errors, output path, startup node and AOT choice.
+/// </summary>
+internal static class PlayerBuildJson
+{
+    public static BuildProfile Profile(JsonElement build)
     {
-        var value = factory.Method.Invoke(factory.Target, Array.Empty<object>());
-        if (value is BuildProcessor processor)
-        {
-            return processor;
-        }
-
-        throw new InvalidOperationException(
-            $"Build processor factory for '{processorType.FullName}' returned {value?.GetType().FullName ?? "null"}.");
+        var target = build.GetProperty("target").GetString() ?? string.Empty;
+        var profile = build.GetProperty("profile").GetString() ?? string.Empty;
+        var release = profile == "release";
+        var aot = build.GetProperty("aot");
+        return new BuildProfile(
+            new BuildProfileId($"{target}-{profile}"),
+            build.GetProperty("label").GetString() ?? target,
+            Target(target),
+            release ? BuildConfiguration.Release : BuildConfiguration.Debug,
+            OutputPath: build.GetProperty("outputPath").GetString() ?? string.Empty,
+            StartupNodeAsset: build.GetProperty("startupNodeAsset").GetString() ?? string.Empty,
+            Development: !release,
+            Aot: aot.ValueKind == JsonValueKind.Null ? null : aot.GetBoolean());
     }
 
-    private static EditorHostResponse FailureOrSuccess(string prefix, IReadOnlyList<string> failures) =>
-        failures.Count == 0
-            ? EditorHostResponse.Success()
-            : EditorHostResponse.Failure(
-                EditorHostErrorKind.HostFailure,
-                $"{prefix}: {string.Join("; ", failures)}");
-
-    private static Exception Unwrap(Exception ex)
+    public static BuildReport Report(JsonElement report)
     {
-        while (ex is System.Reflection.TargetInvocationException { InnerException: not null })
+        var profile = Profile(report.GetProperty("build"));
+        var result = report.GetProperty("result").GetString() switch
         {
-            ex = ex.InnerException;
-        }
-
-        return ex;
+            "succeeded" => BuildResultKind.Succeeded,
+            "failed" => BuildResultKind.Failed,
+            "cancelled" => BuildResultKind.Cancelled,
+            var other => throw new ArgumentException($"Unknown build result '{other}'."),
+        };
+        return new BuildReport(
+            profile.Id,
+            result,
+            OutputPath: profile.OutputPath,
+            TimeSpan.FromMilliseconds(report.GetProperty("durationMs").GetInt64()),
+            Array.Empty<string>(),
+            report.GetProperty("errors").EnumerateArray().Select(error => error.GetString() ?? string.Empty).ToArray());
     }
 
-    private static T RequiredArgument<T>(EditorHostRequest request, string name)
+    private static BuildTarget Target(string token) => token switch
     {
-        if (!request.Arguments.TryGetValue(name, out var value))
-        {
-            throw new ArgumentException($"Editor host route '{request.Api}' requires argument '{name}'.");
-        }
-
-        if (value is T typed)
-        {
-            return typed;
-        }
-
-        throw new ArgumentException(
-            $"Editor host route '{request.Api}' expected argument '{name}' to be {typeof(T).FullName}.");
-    }
+        "windows" => BuildTarget.Windows,
+        "macos" => BuildTarget.MacOS,
+        "linux" => BuildTarget.Linux,
+        "steamos" => BuildTarget.SteamOS,
+        "fedora" => BuildTarget.Fedora,
+        "ubuntu" => BuildTarget.Ubuntu,
+        "web" => BuildTarget.Web,
+        "ios" => BuildTarget.Ios,
+        "ios-sim" => BuildTarget.IosSimulator,
+        "android" => BuildTarget.Android,
+        "bare" => BuildTarget.Bare,
+        _ => throw new ArgumentException($"Unknown build target '{token}'."),
+    };
 }

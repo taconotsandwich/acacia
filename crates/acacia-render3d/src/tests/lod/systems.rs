@@ -8,7 +8,7 @@ fn make_lod_world() -> acacia_ecs::World {
     use crate::visibility::VisibilityBitset3D;
 
     let mut world = acacia_ecs::World::new();
-    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world.register_component::<MeshFilter3D>("MeshFilter3D");
     world.register_component::<LodIndex>("LodIndex");

@@ -56,14 +56,14 @@ fn tick_transitions_to_ready_when_assets_loaded() {
 }
 
 #[test]
-fn tick_transitions_to_failed_when_asset_fails() {
+fn tick_transitions_to_ready_when_an_asset_failure_settles() {
     let group = GroupHandle::new(vec![make_loaded_handle(), make_failed_handle()]);
     let op = NodeLoadOperation::new(group, "test.acacia".to_string());
 
     op.tick();
 
-    assert_eq!(op.state(), NodeLoadOpState::Failed);
-    assert!(op.has_failed());
+    assert_eq!(op.state(), NodeLoadOpState::Ready);
+    assert!(!op.has_failed());
 }
 
 #[test]

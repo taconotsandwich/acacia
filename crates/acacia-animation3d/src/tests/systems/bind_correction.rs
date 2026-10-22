@@ -14,7 +14,7 @@ fn sync_one_skin(skin: Handle<Skin>, matrices: Vec<Mat4>) -> Vec<Mat4> {
     let mut world = World::new();
     world.register_component::<SkinRef>("SkinRef");
     world.register_component::<SkinningData>("SkinningData");
-    world.register_enableable_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
     world.insert_resource(AssetServer::new());
 
     let entity = world.spawn();
@@ -66,7 +66,7 @@ fn unchanged_render_skinning_reuses_component_allocations() {
     let mut world = World::new();
     world.register_component::<SkinRef>("SkinRef");
     world.register_component::<SkinningData>("SkinningData");
-    world.register_enableable_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
     world.insert_resource(AssetServer::new());
 
     let entity = world.spawn();

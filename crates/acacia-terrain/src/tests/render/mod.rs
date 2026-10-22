@@ -71,24 +71,34 @@ fn shadow_feature_attaches_when_atlas_is_declared() {
     assert!(graph.pass_count() >= 2);
 }
 
+/// The passes of a graph whose one pass draws the frame target's output,
+/// after the debug LOD feature built into it in `world`.
+fn debug_lod_passes(world: &World) -> usize {
+    let mut graph = RenderGraph::new(1280, 720);
+    graph.add_pass("stub_output_writer", |builder| {
+        builder.write_color(FRAME_TARGET_GRAPH_OUTPUT, TextureFormat::Rgba8UnormSrgb);
+        builder.set_execute(|_, _| {});
+    });
+    TerrainDebugLodFeature.build(&mut graph, world);
+    graph.pass_count()
+}
+
 #[test]
 fn debug_lod_feature_respects_settings() {
-    let mut graph = RenderGraph::new(1280, 720);
-    TerrainDebugLodFeature.build(&mut graph, &World::new());
-    assert!(!graph.has_resource(resources::OUTPUT));
+    assert_eq!(debug_lod_passes(&World::new()), 1);
 
     let mut disabled = World::new();
     disabled.insert_resource(TerrainDebugSettings { lod_overlay: false });
-    let mut graph = RenderGraph::new(1280, 720);
-    TerrainDebugLodFeature.build(&mut graph, &disabled);
-    assert!(!graph.has_resource(resources::OUTPUT));
+    assert_eq!(debug_lod_passes(&disabled), 1);
 
     let mut enabled = World::new();
     enabled.insert_resource(TerrainDebugSettings { lod_overlay: true });
-    enabled.insert_resource(RenderTargetSettings::default());
+    assert_eq!(debug_lod_passes(&enabled), 2);
+
+    // Without an output to draw over, the overlay adds nothing.
     let mut graph = RenderGraph::new(1280, 720);
     TerrainDebugLodFeature.build(&mut graph, &enabled);
-    assert!(graph.has_resource(resources::OUTPUT));
+    assert_eq!(graph.pass_count(), 0);
 }
 
 #[test]
@@ -158,6 +168,28 @@ fn terrain_render_settings_propagate_to_frame_uniform() {
     assert_eq!(frame.triplanar_threshold, 0.25);
     assert_eq!(frame.triplanar_sharpness, 6.0);
     assert_eq!(frame.debug_lod_overlay, 1);
+}
+
+#[test]
+fn draws_only_an_enabled_terrain_on_an_active_entity() {
+    let mut world = World::new();
+    world.register_component::<Terrain3D>("Terrain3D");
+    world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
+    let spawn = |world: &mut World| {
+        let entity = world.spawn();
+        world.add_component(entity, synthetic_terrain());
+        world.add_component(entity, TerrainGpuStorage::new());
+        entity
+    };
+    let drawn = spawn(&mut world);
+    let disabled = spawn(&mut world);
+    world.set_component_enabled::<Terrain3D>(disabled, false);
+    let inactive = spawn(&mut world);
+    world.set_active(inactive, false);
+    let bare = world.spawn();
+    world.add_component(bare, synthetic_terrain());
+
+    assert_eq!(terrain_draw_entities(&world), vec![drawn]);
 }
 
 fn synthetic_terrain() -> Terrain3D {

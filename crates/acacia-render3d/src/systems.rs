@@ -1,11 +1,12 @@
 use acacia_core::Entity;
-use acacia_ecs::system::param::{Query, ResMut};
+use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::Active;
 use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::RenderLayers;
 use acacia_loader::{AssetServer, HandleState};
 
 use crate::camera3d::Camera3D;
+use crate::camera_selection3d::ExclusiveCamera3D;
 use crate::components::MeshFilter3D;
 use crate::visibility::{bounding_sphere, VisibilityBitset3D};
 
@@ -48,11 +49,13 @@ fn sync_mesh_handle(server: &AssetServer, handle: &mut acacia_loader::Handle<aca
 
 /// Frustum culling system. Runs in PreRender after transform propagation.
 ///
-/// Finds the highest-priority enabled camera, extracts its frustum, then tests
+/// Finds the highest-priority enabled camera an [`ExclusiveCamera3D`] admits,
+/// extracts its frustum, then tests
 /// each renderable entity's bounding sphere against the frustum. Results are
 /// written to the `VisibilityBitset3D` resource -- one bit per entity index.
 pub fn frustum_cull_system(
-    cameras: Query<'_, (&Camera3D, &GlobalTransform3D), Active>,
+    cameras: Query<'_, (Entity, &Camera3D, &GlobalTransform3D), Active>,
+    exclusive: Option<Res<'_, ExclusiveCamera3D>>,
     renderables: Query<
         '_,
         (
@@ -66,7 +69,11 @@ pub fn frustum_cull_system(
     mut visibility: ResMut<VisibilityBitset3D>,
 ) {
     visibility.clear();
-    let Some((camera, cam_transform)) = cameras.iter().max_by_key(|(c, _)| c.priority) else {
+    let Some((_, camera, cam_transform)) = cameras
+        .iter()
+        .filter(|(entity, _, _)| ExclusiveCamera3D::admits(exclusive.as_deref(), *entity))
+        .max_by_key(|(_, c, _)| c.priority)
+    else {
         return;
     };
 

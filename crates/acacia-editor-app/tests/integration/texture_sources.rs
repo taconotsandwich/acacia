@@ -1,0 +1,64 @@
+//! The frames the viewports publish are textures the UI samples as they are:
+//! made on the device the UI draws with, in a format it takes, and drawn
+//! again into the textures the UI is done with.
+
+use acacia_editor::viewport::ViewportSurfaceKind;
+use acacia_editor_host::viewport_contract::Presentation;
+use acacia_gpu::MAX_TEXTURE_EXCHANGE_SLOTS;
+use acacia_ui::UiElementId;
+use acacia_ui_paint::{
+    UiDynamicFrame, UiDynamicFramePayload, UiDynamicImageSources, UiDynamicSourceFormat,
+    UiDynamicSourceId, UiDynamicTextureFrame,
+};
+use acacia_window::WindowId;
+
+use super::*;
+
+#[test]
+fn every_presented_frame_is_a_texture_the_ui_samples() {
+    let Some(gpu) = acacia_editor_host::viewport_world::shared_test_gpu() else {
+        eprintln!("skipping viewport texture source test: no GPU adapter available");
+        return;
+    };
+    let source = UiDynamicSourceId::new(WindowId(1), UiElementId::new(1, 1));
+    let mut sources = UiDynamicImageSources::new();
+    sources.register(source, UiDynamicSourceFormat::Texture);
+    for surface in [
+        ViewportSurfaceKind::EditorWorld,
+        ViewportSurfaceKind::RuntimeGameView,
+    ] {
+        let mut renderer = ViewportRenderer::new_with_gpu(WIDTH, HEIGHT, gpu.clone());
+        // The UI draws every frame it is handed before the next one is drawn.
+        for _ in 0..3 * MAX_TEXTURE_EXCHANGE_SLOTS {
+            let Presentation::Published(published) = renderer.present(surface) else {
+                panic!("{surface:?} drew no frame though the UI was done with every texture");
+            };
+            let frame = published
+                .frames
+                .latest()
+                .expect("the presented frame is shown");
+            assert_eq!(frame.device, gpu.id(), "{surface:?} drew on another device");
+            let offered = UiDynamicFrame {
+                width: frame.width,
+                height: frame.height,
+                revision: frame.generation,
+                payload: UiDynamicFramePayload::Texture(UiDynamicTextureFrame {
+                    frame: &frame,
+                    consumer: &published.frames,
+                }),
+            };
+            let admitted = sources.admit(source, &offered);
+            assert!(
+                matches!(admitted, Ok(UiDynamicSourceFormat::Texture)),
+                "the UI refused {surface:?}'s {:?} frame: {admitted:?}",
+                frame.format
+            );
+            let drawn = gpu
+                .poll_wait()
+                .expect("wait for the device")
+                .latest_completed
+                .expect("the frame was drawn");
+            published.frames.mark_sampled(frame.generation, drawn);
+        }
+    }
+}

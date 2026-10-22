@@ -7,7 +7,9 @@ use super::*;
 #[test]
 fn authored_2d_physics_rate_configures_the_canonical_clock() {
     let dir = tempfile::tempdir().unwrap();
-    let settings_dir = acacia_app::SettingsScope::Project.directory(dir.path());
+    let settings_dir = acacia_app::SettingsScope::Project
+        .directory(dir.path(), None)
+        .unwrap();
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(
         settings_dir.join("physics2d.acaciadata"),
@@ -40,7 +42,9 @@ fn authored_2d_physics_rate_configures_the_canonical_clock() {
 #[test]
 fn authored_3d_physics_rate_configures_the_canonical_clock() {
     let dir = tempfile::tempdir().unwrap();
-    let settings_dir = acacia_app::SettingsScope::Project.directory(dir.path());
+    let settings_dir = acacia_app::SettingsScope::Project
+        .directory(dir.path(), None)
+        .unwrap();
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(
         settings_dir.join("physics.acaciadata"),

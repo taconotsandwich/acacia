@@ -28,7 +28,7 @@ use glam::{Quat, Vec3};
 
 fn setup_world_with_physics() -> World {
     let mut world = World::new();
-    world.register_enableable_component::<Rigidbody3D>("Rigidbody3D");
+    world.register_component::<Rigidbody3D>("Rigidbody3D");
     world.insert_resource(PhysicsWorld3D::from_backend(Box::new(
         RapierBackend3D::new(),
     )));

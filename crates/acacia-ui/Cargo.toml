@@ -25,8 +25,10 @@ dimension-3d = [
     "acacia-ui-paint/dimension-3d",
 ]
 server = []
+test-support = []
 
 [dependencies]
+cssparser.workspace = true
 serde = { workspace = true }
 postcard = { workspace = true }
 acacia-binary = { path = "../acacia-binary" }
@@ -34,6 +36,7 @@ acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-app = { path = "../acacia-app" }
+acacia-render = { path = "../acacia-render" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-core = { path = "../acacia-ui-core" }
@@ -48,6 +51,8 @@ glam = { workspace = true }
 taffy = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }
+svgtypes = "0.16"
+lyon_tessellation = "1.0"
 
 [dev-dependencies]
 acacia-input = { path = "../acacia-input", default-features = false, features = ["action-maps"] }

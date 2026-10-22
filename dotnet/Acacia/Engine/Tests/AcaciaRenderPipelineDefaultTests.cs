@@ -27,10 +27,6 @@ public sealed class AcaciaRenderPipelineDefaultTests
         Assert.Equal(nameof(AcaciaRendererAsset2D), default2D["type"]);
         Assert.False(default2D.ContainsKey("rendering_path"));
         Assert.Equal(
-            (double)renderer2D.YSortScale,
-            Assert.IsType<double>(default2D["y_sort_scale"]),
-            5);
-        Assert.Equal(
             (double)renderer2D.IsometricAngle,
             Assert.IsType<double>(default2D["isometric_angle"]),
             5);

@@ -9,7 +9,7 @@ use crate::ui_document::{
 
 #[test]
 fn template_insert_preserves_prolog_comment_and_existing_style() {
-    let (edited, inserted_id) = insert_ui_element_template(RICH, "panel", "button").unwrap();
+    let (edited, inserted_id) = insert_ui_element_template(None, RICH, "panel", "button").unwrap();
 
     assert_eq!(inserted_id, "button");
     // Fidelity-sensitive constructs are untouched.
@@ -21,12 +21,13 @@ fn template_insert_preserves_prolog_comment_and_existing_style() {
     // The new element and its authoring CSS are added.
     assert!(edited.contains("data-acacia-id=\"button\""));
     assert!(edited.contains(".acacia-ui-button"));
-    check(&edited).unwrap();
+    check(None, &edited).unwrap();
 }
 
 #[test]
 fn inserts_button_template_with_explicit_id_and_css() {
-    let (edited, inserted_id) = insert_ui_element_template(MARKUP, "panel", "button").unwrap();
+    let (edited, inserted_id) =
+        insert_ui_element_template(None, MARKUP, "panel", "button").unwrap();
 
     assert_eq!(inserted_id, "button");
     assert!(edited.contains("data-acacia-id=\"button\""));
@@ -45,7 +46,7 @@ fn inserts_button_template_with_explicit_id_and_css() {
 
 #[test]
 fn inserts_image_template_with_background_image_css() {
-    let (edited, inserted_id) = insert_ui_element_template(MARKUP, "panel", "image").unwrap();
+    let (edited, inserted_id) = insert_ui_element_template(None, MARKUP, "panel", "image").unwrap();
 
     assert_eq!(inserted_id, "image");
     assert!(edited.contains("data-acacia-id=\"image\""));
@@ -73,7 +74,7 @@ fn inserts_image_template_with_background_image_css() {
 
 #[test]
 fn inserts_video_template_with_tag_class_and_css() {
-    let (edited, inserted_id) = insert_ui_element_template(MARKUP, "panel", "video").unwrap();
+    let (edited, inserted_id) = insert_ui_element_template(None, MARKUP, "panel", "video").unwrap();
 
     assert_eq!(inserted_id, "video");
     // The runtime `<video>` element tag and its authoring class/CSS.
@@ -90,13 +91,14 @@ fn inserts_video_template_with_tag_class_and_css() {
 
     // A `src` can then be set through the standard attribute-edit path the
     // inspector uses, producing the runtime-resolvable `<video src=...>`.
-    let with_src = edit_ui_element_field(&edited, "video", "attr:src", "clips/intro.gif").unwrap();
+    let with_src =
+        edit_ui_element_field(None, &edited, "video", "attr:src", "clips/intro.gif").unwrap();
     assert!(with_src.contains("src=\"clips/intro.gif\""));
 }
 
 #[test]
 fn inserts_body_level_template_when_parent_is_empty() {
-    let (edited, inserted_id) = insert_ui_element_template(MARKUP, "", "panel").unwrap();
+    let (edited, inserted_id) = insert_ui_element_template(None, MARKUP, "", "panel").unwrap();
 
     assert_eq!(inserted_id, "panel-2");
     let inserted = outline(&edited)
@@ -116,7 +118,7 @@ fn inserts_control_templates_with_runtime_tags_and_css() {
         ("toggle", "toggle", "acacia-ui-toggle"),
         ("slider", "slider", "acacia-ui-slider"),
     ] {
-        let (edited, inserted_id) = insert_ui_element_template(MARKUP, "panel", key).unwrap();
+        let (edited, inserted_id) = insert_ui_element_template(None, MARKUP, "panel", key).unwrap();
 
         assert_eq!(inserted_id, key);
         assert!(edited.contains(&format!("data-acacia-id=\"{key}\"")));
@@ -138,7 +140,7 @@ fn inserts_control_templates_with_runtime_tags_and_css() {
 #[test]
 fn inserts_every_declared_element_as_a_generic_template() {
     for tag in ["section", "article", "nav", "aside", "footer"] {
-        let (edited, inserted_id) = insert_ui_element_template(MARKUP, "panel", tag).unwrap();
+        let (edited, inserted_id) = insert_ui_element_template(None, MARKUP, "panel", tag).unwrap();
 
         assert_eq!(inserted_id, tag);
         assert!(edited.contains(&format!("<{tag} data-acacia-id=\"{tag}\" id=\"{tag}\"")));
@@ -156,7 +158,7 @@ fn inserts_every_declared_element_as_a_generic_template() {
 /// even through a registered descriptor.
 #[test]
 fn refuses_a_template_no_package_declares() {
-    let error = insert_ui_element_template(MARKUP, "panel", "custom-widget")
+    let error = insert_ui_element_template(None, MARKUP, "panel", "custom-widget")
         .unwrap_err()
         .to_string();
     assert!(
@@ -172,10 +174,15 @@ fn refuses_a_template_no_package_declares() {
                 .with_class("shader-preview"),
         )
         .unwrap();
-    let error =
-        insert_ui_element_template_with_registry(MARKUP, "panel", "shader-preview", &registry)
-            .unwrap_err()
-            .to_string();
+    let error = insert_ui_element_template_with_registry(
+        None,
+        MARKUP,
+        "panel",
+        "shader-preview",
+        &registry,
+    )
+    .unwrap_err()
+    .to_string();
     assert!(
         error.contains("no selected package declares the element <figure>"),
         "unexpected diagnostic: {error}"
@@ -194,9 +201,14 @@ fn package_descriptor_registry_supplies_defaults_without_new_dom_types() {
                 .with_css(".shader-preview { width: 180px; height: 96px; }"),
         )
         .unwrap();
-    let (edited, inserted_id) =
-        insert_ui_element_template_with_registry(MARKUP, "panel", "shader-preview", &registry)
-            .unwrap();
+    let (edited, inserted_id) = insert_ui_element_template_with_registry(
+        None,
+        MARKUP,
+        "panel",
+        "shader-preview",
+        &registry,
+    )
+    .unwrap();
 
     assert_eq!(inserted_id, "shader-preview");
     assert!(edited.contains("<section data-acacia-id=\"shader-preview\""));
@@ -207,7 +219,7 @@ fn package_descriptor_registry_supplies_defaults_without_new_dom_types() {
 
 #[test]
 fn rejects_invalid_generic_tag_names_and_descriptor_conflicts() {
-    let error = insert_ui_element_template(MARKUP, "panel", "bad tag")
+    let error = insert_ui_element_template(None, MARKUP, "panel", "bad tag")
         .unwrap_err()
         .to_string();
     assert!(error.contains("name 'bad tag' is invalid"));

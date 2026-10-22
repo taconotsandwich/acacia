@@ -1,5 +1,5 @@
 //! Editor-only projection of an authored Graph model into the flat row models the
-//! native Slint graph surface renders: node/port/wire/group/note geometry, the
+//! editor's graph surface renders: node/port/wire/group/note geometry, the
 //! hit rects behind them, and the per-node property rows.
 //!
 //! The projection is pure with respect to the Graph source: stable ids and
@@ -17,15 +17,13 @@ use acacia_graph::{
 mod bounds;
 mod interaction;
 
-pub use bounds::graph_bounds;
-#[cfg(test)]
-use bounds::{minimap_fit_region, minimap_transform};
-use interaction::graph_wire_segment;
+pub use bounds::{graph_bounds, minimap_fit_region, minimap_transform, MinimapTransform};
 #[cfg(test)]
 use interaction::{cubic_point, graph_wire_at};
 pub use interaction::{
-    graph_drag_snap, graph_elements_in_rect, graph_hit_at, rank_graph_create_options,
-    GraphCreateCandidate, GraphGuide, GraphHit, GraphSnap, GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID,
+    graph_drag_snap, graph_elements_in_rect, graph_hit_at, graph_wire_segment,
+    rank_graph_create_options, GraphCreateCandidate, GraphGuide, GraphHit, GraphSnap,
+    GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID,
 };
 
 const NODE_WIDTH: f32 = 216.0;
@@ -45,7 +43,7 @@ pub struct GraphRect {
     pub height: f32,
 }
 
-/// Geometry and labels the native Slint graph surface paints one node from, and
+/// Geometry and labels the editor's graph surface paints one node from, and
 /// the hit target behind it. These rows never become an alternate authoring
 /// model: their stable ids and coordinates are derived from the `GraphDocument`
 /// on every projection.
@@ -58,8 +56,8 @@ pub struct GraphNodeProjection {
     pub selected: bool,
     /// Half-open range `[port_start, port_start + port_count)` of this node's rows
     /// in the flat `ports` vector. The projection fills `ports` grouped per node in
-    /// ascending-id order, so each node owns a contiguous slice; the Slint side
-    /// renders exactly this node's ports inside its own subtree by indexing that
+    /// ascending-id order, so each node owns a contiguous slice; the graph surface
+    /// lists exactly this node's ports right after the node by indexing that
     /// slice, so a topmost node cleanly occludes an earlier one.
     pub port_start: usize,
     pub port_count: usize,
@@ -117,9 +115,8 @@ pub struct GraphNoteProjection {
     pub selected: bool,
 }
 
-/// Flat data model for one node property row, mirroring `GraphPropertyRow` in
-/// `theme.slint`. Slint models cannot nest, so -- exactly like
-/// `GraphPortProjection`/`GraphPortRow` -- every row carries its own absolute
+/// Flat data model for one node property row. Rows do not nest, so -- exactly
+/// like `GraphPortProjection` -- every row carries its own absolute
 /// surface-space geometry instead of hanging off its node. `classify_property_row`
 /// derives the control kind and value text so the native field controls render and
 /// the by-text setters parse the value strings back.
@@ -181,6 +178,16 @@ impl GraphProjector {
     ) -> Result<GraphProjection, String> {
         let bounds = graph_bounds(graph);
         let origin = [GRAPH_MARGIN - bounds.x, GRAPH_MARGIN - bounds.y];
+        self.project_at_origin(graph, selected, origin)
+    }
+
+    pub fn project_at_origin(
+        &self,
+        graph: &GraphDocument,
+        selected: &HashSet<GraphElementId>,
+        origin: [f32; 2],
+    ) -> Result<GraphProjection, String> {
+        let bounds = graph_bounds(graph);
         let surface_width = (bounds.width + GRAPH_MARGIN * 2.0)
             .clamp(MIN_SURFACE_WIDTH, MAX_SURFACE_EXTENT)
             .ceil() as u32;
@@ -214,7 +221,7 @@ impl GraphProjector {
             let node_selected = selected.contains(&GraphElementId::Node(node.id));
             element_rects.insert(GraphElementId::Node(node.id), layout);
             // Record where this node's rows begin, then collect them, so the node
-            // view carries the contiguous slice range the Slint subtree indexes.
+            // view carries the contiguous slice range the graph surface indexes.
             let port_start = port_views.len();
             collect_port_geometry(
                 node,

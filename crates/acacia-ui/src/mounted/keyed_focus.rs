@@ -1,6 +1,11 @@
 use super::{MountedUiInstance, UiCollectionRecord, UiSelectionKey};
 use acacia_ui_api::UiCommandError;
 
+pub(crate) struct PendingFocus {
+    pub(crate) previous: Option<crate::UiActionSource>,
+    pub(crate) next: Option<crate::UiActionSource>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct CollectionFocus {
     pub(crate) view: usize,
@@ -9,6 +14,22 @@ pub(crate) struct CollectionFocus {
 }
 
 impl MountedUiInstance {
+    pub(super) fn record_collection_focus(&mut self, previous: Option<crate::UiActionSource>) {
+        let next = self
+            .focused_node
+            .map(|node| crate::UiActionSource::new(self, node));
+        if previous.as_ref().map(|source| source.element)
+            == next.as_ref().map(|source| source.element)
+        {
+            return;
+        }
+        if let Some(pending) = &mut self.pending_focus {
+            pending.next = next;
+        } else {
+            self.pending_focus = Some(PendingFocus { previous, next });
+        }
+    }
+
     pub(crate) fn collection_focus_at(&self, node: u32) -> Option<CollectionFocus> {
         let (view, item) = self.projected_item(node)?;
         self.collection_views[view].layout?;
@@ -177,6 +198,10 @@ impl MountedUiInstance {
         if local >= item.length {
             return Err(UiCommandError::UnknownElement);
         }
-        Ok(item.root + local)
+        let target = item.root + local;
+        // A preceding collection write can reveal an inline control whose
+        // cached display is still hidden. Focus must read those writes too.
+        crate::systems::style::settle_pending_styles(self);
+        Ok(target)
     }
 }

@@ -31,15 +31,22 @@ header, button { height:20px; }
             focused(&world, entity),
             Some(node_index(&world, entity, "#b"))
         );
-        click(&mut world, entity, "#heading");
-        tap_key(&mut world, &[], "ArrowRight");
+        // A press takes no focus to a header, as in Slint, so Tab brings it
+        // there: past the chosen tab's content to the foldout's header.
+        tab_key(&mut world);
+        tab_key(&mut world);
+        assert_eq!(
+            focused(&world, entity),
+            Some(node_index(&world, entity, "#heading"))
+        );
         let fold = node_index(&world, entity, "#fold");
-        assert!(controls::panels::expanded(
+        tap_key(&mut world, &[], "ArrowLeft");
+        assert!(!controls::panels::expanded(
             canvas(&world, entity).view(),
             fold
         ));
-        tap_key(&mut world, &[], "ArrowLeft");
-        assert!(!controls::panels::expanded(
+        tap_key(&mut world, &[], "ArrowRight");
+        assert!(controls::panels::expanded(
             canvas(&world, entity).view(),
             fold
         ));
@@ -121,7 +128,12 @@ header, button { height:20px; }
     #[test]
     fn hiding_a_selected_panel_rescues_focus_and_respects_the_callers_visibility_gate() {
         let (mut world, entity) = navigation_world(PAGE);
-        click(&mut world, entity, "#inside-b");
+        tab_key(&mut world);
+        tab_key(&mut world);
+        assert_eq!(
+            focused(&world, entity),
+            Some(node_index(&world, entity, "#inside-b"))
+        );
         let a = node_index(&world, entity, "#a");
         let pa = node_index(&world, entity, "#pa");
         let state = world
@@ -149,6 +161,12 @@ header, button { height:20px; }
         ));
         settle_documents(&mut world);
         assert_eq!(canvas(&world, entity).style(content).display, Display::None);
+        // The press left focus where it was, as Slint's does; Tab brings it to
+        // the header past the chosen tab and its content.
+        for _ in 0..3 {
+            tab_key(&mut world);
+        }
+        assert_eq!(focused(&world, entity), Some(header));
         hold_keys(&mut world, &["Space"]);
         assert!(controls::panels::expanded(
             canvas(&world, entity).view(),
@@ -160,7 +178,11 @@ header, button { height:20px; }
         );
         hold_keys(&mut world, &[]);
         settle_documents(&mut world);
-        click(&mut world, entity, "#inside");
+        tab_key(&mut world);
+        assert_eq!(
+            focused(&world, entity),
+            Some(node_index(&world, entity, "#inside"))
+        );
         let state = world
             .resource_mut::<UiDocumentStore>()
             .get_mut(entity)

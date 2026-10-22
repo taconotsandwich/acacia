@@ -2,6 +2,7 @@ use std::ops::{Deref, DerefMut};
 
 use acacia_app::{App, ShutdownFailure};
 use acacia_core::Entity;
+use acacia_editor_play::PlayWorldTracker;
 use acacia_scripting_ffi::ffi::application::EditorPlayNativePayloadGuard;
 use uuid::Uuid;
 
@@ -21,6 +22,8 @@ pub(super) struct PlaySession {
     pub(super) frame: u64,
     /// `Some` when C# scripts are running; tracks the next unread console id.
     pub(super) scripting: Option<ScriptingState>,
+    /// What the editor was last sent of the running world.
+    pub(super) sent_world: PlayWorldTracker,
     /// Held only for its `Drop`: the staged native-payload directory stays
     /// published in process state for exactly as long as this session runs.
     /// It is declared after `app` so managed teardown still sees the paths.
@@ -35,6 +38,7 @@ pub(super) struct ScriptingState {
 }
 
 type ManagedCleanup = fn(&mut acacia_ecs::World) -> Result<(), String>;
+type ManagedReload = fn(&mut App) -> Result<acacia_runtime::ManagedPlayScriptReloadReport, String>;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) enum OwnedAppFinishError {
@@ -70,6 +74,7 @@ pub(super) struct OwnedApp {
     managed_setup_in_progress: bool,
     managed_runtime_owned: bool,
     managed_cleanup: ManagedCleanup,
+    managed_reload: ManagedReload,
     #[cfg(test)]
     test_managed_cleanup_required: bool,
 }
@@ -91,6 +96,7 @@ impl OwnedApp {
             managed_setup_in_progress: false,
             managed_runtime_owned: false,
             managed_cleanup: teardown_managed_play,
+            managed_reload: acacia_runtime::reload_managed_play,
             #[cfg(test)]
             test_managed_cleanup_required: false,
         }
@@ -142,6 +148,14 @@ impl OwnedApp {
         result
     }
 
+    /// Reload the managed scripts of the live session in place.
+    pub(super) fn reload_managed(
+        &mut self,
+    ) -> Result<acacia_runtime::ManagedPlayScriptReloadReport, String> {
+        let managed_reload = self.managed_reload;
+        managed_reload(self.app_mut())
+    }
+
     #[cfg(test)]
     pub(super) fn managed_cleanup_pending(&self) -> bool {
         self.test_managed_cleanup_required
@@ -174,6 +188,11 @@ impl OwnedApp {
         self.managed_cleanup = managed_cleanup;
         self.managed_runtime_owned = true;
         self.test_managed_cleanup_required = true;
+    }
+
+    #[cfg(test)]
+    pub(super) fn set_managed_reload_for_tests(&mut self, managed_reload: ManagedReload) {
+        self.managed_reload = managed_reload;
     }
 
     #[cfg(test)]

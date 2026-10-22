@@ -23,6 +23,8 @@ impl AssetServer {
             providers: Vec::new(),
             handles: AssetMap::new(),
             load_records: AssetMap::new(),
+            discovered_dependencies: AssetMap::new(),
+            reported_failures: std::sync::Mutex::new(HashSet::new()),
             #[cfg(all(not(target_arch = "wasm32"), feature = "async-loading"))]
             runtime,
             event_tx,
@@ -38,6 +40,12 @@ impl AssetServer {
             pending_completions: std::sync::Mutex::new(Vec::new()),
             eviction_pool: std::sync::Mutex::new(LruPool::new()),
             priorities: AssetMap::new(),
+            #[cfg(feature = "authoring")]
+            project_imports: None,
+            #[cfg(feature = "authoring")]
+            pending_import_refresh: std::sync::Mutex::new(HashSet::new()),
+            #[cfg(feature = "authoring")]
+            active_import_loads: Arc::new(std::sync::Mutex::new(HashSet::new())),
         }
     }
 
@@ -82,11 +90,18 @@ impl AssetServer {
             Ok(())
         }
 
+        #[cfg(feature = "authoring")]
+        fn retry_dep<T: Asset>(server: &AssetServer, id: AssetId) {
+            server.retry::<T>(id);
+        }
+
         self.dep_starters.insert(
             type_name.to_string(),
             DependencyStarter {
                 rust_type_id: type_id,
                 start: start_dep::<L::Asset>,
+                #[cfg(feature = "authoring")]
+                retry: retry_dep::<L::Asset>,
             },
         );
         self.loaders
@@ -171,6 +186,7 @@ impl AssetServer {
     pub fn retry<T: Asset>(&self, id: AssetId) -> Handle<T> {
         let handle = self.load::<T>(id);
         if handle.prepare_retry() {
+            self.reported_failures.lock().expect("asset diagnostics lock poisoned").remove(&id);
             self.eviction_pool
                 .lock()
                 .expect("eviction_pool lock poisoned")
@@ -269,9 +285,9 @@ impl AssetServer {
                     entry.content_group
                 ))
             })?;
-        let provider = self.find_provider(group).ok_or_else(|| {
-            AssetError::Provider(format!(
-                "no provider can serve group {} for asset {id}",
+        let provider = self.find_provider(group, entry).ok_or_else(|| {
+            AssetError::NotFound(format!(
+                "no provider holds asset {id} in group {}",
                 group.file
             ))
         })?;
@@ -336,19 +352,33 @@ impl AssetServer {
             .collect()
     }
 
-    /// Return dependency IDs declared for this asset in the catalog.
+    /// Return catalog dependencies and dependencies discovered while decoding.
     pub fn dependencies_of(&self, id: AssetId) -> Vec<AssetId> {
-        self.catalogs
+        let mut dependencies = self.catalogs
             .resolve_id(id)
-            .map(|entry| {
-                let mut dependencies = entry.dependencies.clone();
-                normalize_asset_ids(&mut dependencies);
-                dependencies
-            })
-            .unwrap_or_default()
+            .map(|entry| entry.dependencies.clone()).unwrap_or_default();
+        if let Some(discovered) = self.discovered_dependencies.get(&id) {
+            dependencies.extend(discovered);
+        }
+        normalize_asset_ids(&mut dependencies);
+        dependencies
     }
 
-    /// Return asset IDs whose catalog metadata declares a dependency on `id`.
+    /// Shared engine diagnostics for a settled reference, including activation
+    /// before the normal event tick. The queued failure remains available.
+    #[doc(hidden)]
+    pub fn report_failure_once(&self, id: AssetId, error: Option<&AssetError>) {
+        if !self.reported_failures.lock().expect("asset diagnostics lock poisoned").insert(id) {
+            return;
+        }
+        let path = self.id_to_path(id).unwrap_or_else(|| id.to_string());
+        match error {
+            Some(error) => tracing::error!("asset '{path}' failed to load: {error}"),
+            None => tracing::error!("asset '{path}' is missing"),
+        }
+    }
+
+    /// Return assets with catalog or decoded dependencies on `id`.
     pub fn dependents_of(&self, id: AssetId) -> Vec<AssetId> {
         let mut dependents: Vec<AssetId> = self
             .catalogs
@@ -357,8 +387,10 @@ impl AssetServer {
             .filter(|entry| entry.dependencies.contains(&id))
             .map(|entry| entry.asset_id)
             .collect();
+        for (parent, dependencies) in self.discovered_dependencies.snapshot() {
+            if dependencies.contains(&id) { dependents.push(parent); }
+        }
         normalize_asset_ids(&mut dependents);
         dependents
     }
-
 }

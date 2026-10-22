@@ -15,9 +15,9 @@ use acacia_editor_protocol::{
 use crate::host::{
     console_command_value, console_entry_value, console_level_rank, job_value,
     launcher_project_info_value, launcher_project_status_value, launcher_settings_value,
-    node_file_to_host_value, nullable_string_response, object, object_bool_field, object_field,
-    object_string_field, script_change_policy_label, script_reload_state_label, session_value,
-    snapshot_value, string_arg,
+    nullable_string_response, object, object_bool_field, object_field, object_string_field,
+    script_change_policy_label, script_reload_state_label, session_value, snapshot_value,
+    string_arg,
 };
 use crate::state::{console_entries_with_diagnostics, EditorPanelSnapshot};
 
@@ -40,7 +40,6 @@ pub(in crate::host) fn answer_application(
     match route {
         ApplicationRoute::EditorApplicationSession => Some(session_summary(snapshot)),
         ApplicationRoute::EditorApplicationPlayModeState => Some(play_mode_state(snapshot)),
-        ApplicationRoute::EditorApplicationPlayStateSnapshot => Some(play_state_snapshot(snapshot)),
         _ => None,
     }
 }
@@ -146,17 +145,6 @@ pub(in crate::host) fn play_mode_state(snapshot: &EditorPanelSnapshot) -> Editor
             .to_string()
             .into(),
     ))
-}
-
-/// The world the running play session most recently produced.
-///
-/// The session publishes it after every play-state transition, so a caller
-/// holding only a snapshot handle sees the same world the session would build.
-pub(in crate::host) fn play_state_snapshot(snapshot: &EditorPanelSnapshot) -> EditorHostResponse {
-    match &snapshot.play_state_snapshot {
-        Ok(world) => EditorHostResponse::success(Some(node_file_to_host_value(world))),
-        Err(message) => EditorHostResponse::error(EditorHostErrorKind::State, message.clone()),
-    }
 }
 
 /// The launcher's recent-project list, as the session last published it.

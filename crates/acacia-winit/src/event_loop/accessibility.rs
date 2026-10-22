@@ -41,7 +41,9 @@ impl AcaciaApp {
             }
             // The client stopped listening. What the window means is still
             // published; nothing is sent again until it asks for a tree.
-            AccessKitWindowEvent::AccessibilityDeactivated => {}
+            AccessKitWindowEvent::AccessibilityDeactivated => return,
         }
+        // The next frame sends the tree or carries out the action.
+        self.request_frame();
     }
 }

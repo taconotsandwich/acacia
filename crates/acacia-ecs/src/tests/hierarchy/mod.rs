@@ -7,7 +7,7 @@ use acacia_core::{ComponentTypeId, RemovalPolicy};
 
 mod transform_clone;
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, crate::Component)]
 struct RequiresParent;
 
 fn setup_world() -> World {
@@ -366,7 +366,7 @@ fn despawn_recursive_dead_entity_noop() {
 
 #[test]
 fn children_beyond_inline_capacity() {
-    #[derive(Debug, Clone, Copy, PartialEq)]
+    #[derive(Debug, Clone, Copy, PartialEq, crate::Component)]
     struct Tag;
 
     let mut world = setup_world();
@@ -407,7 +407,7 @@ fn despawn_recursive_fires_on_remove_hooks_for_all() {
     use crate::world::ComponentHook;
     use acacia_core::ComponentTypeId;
 
-    #[derive(Debug, Clone, Copy, PartialEq)]
+    #[derive(Debug, Clone, Copy, PartialEq, crate::Component)]
     struct Marker(u32);
 
     let mut world = setup_world();
@@ -567,7 +567,7 @@ fn deep_hierarchy_operations_are_stack_safe() {
     assert_eq!(world.alive_count(), 0);
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, crate::Component)]
 struct Tag(u32);
 
 #[test]

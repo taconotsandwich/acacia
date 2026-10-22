@@ -1,19 +1,43 @@
 /// Stable id for Acacia's single painter-ordered 2D world pass.
 pub const RENDER2D_FEATURE_ID: &str = "acacia::render2d";
 
+/// Stable id for the pass that draws the sprites a 3D camera sees among its
+/// meshes.
+pub const WORLD_SPRITES_FEATURE_ID: &str = "acacia::world_sprites";
+
+/// The views a [`RenderFeature2D`] draws.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Render2DLayer {
+    /// Every view, in a chain only 2D cameras render through.
+    All,
+    /// A `Camera2D`'s, over the tone-mapped image of a 3D chain.
+    Camera2D,
+    /// A 3D camera's, among its meshes.
+    World3D,
+}
+
+impl Render2DLayer {
+    fn draws(self, view: &Render2DView) -> bool {
+        match self {
+            Self::All => true,
+            Self::Camera2D => matches!(view, Render2DView::Camera2D(_)),
+            Self::World3D => matches!(view, Render2DView::World3D { .. }),
+        }
+    }
+}
+
 /// The shared 2D render feature. Sprites are native to this crate; optional
 /// packages contribute additional draws through [`RenderDrawRegistry2D`].
 pub struct RenderFeature2D {
     /// Graph resource the pass writes its color attachment into. Defaults to
     /// the swapchain. Use [`Self::with_target`] for an HDR/LDR intermediate.
     pub target: std::borrow::Cow<'static, str>,
+    layer: Render2DLayer,
 }
 
 impl Default for RenderFeature2D {
     fn default() -> Self {
-        Self {
-            target: acacia_render::FRAME_TARGET_GRAPH_OUTPUT.into(),
-        }
+        Self::with_target(acacia_render::FRAME_TARGET_GRAPH_OUTPUT)
     }
 }
 
@@ -22,9 +46,30 @@ impl RenderFeature2D {
         Self::default()
     }
 
+    /// Draws every view into `target`.
     pub fn with_target(target: impl Into<std::borrow::Cow<'static, str>>) -> Self {
         Self {
             target: target.into(),
+            layer: Render2DLayer::All,
+        }
+    }
+
+    /// Draws a `Camera2D`'s view into `target`, in a 3D chain where
+    /// [`Self::world_sprites`] draws the 3D cameras' sprites.
+    pub fn camera2d_layer(target: impl Into<std::borrow::Cow<'static, str>>) -> Self {
+        Self {
+            target: target.into(),
+            layer: Render2DLayer::Camera2D,
+        }
+    }
+
+    /// Draws the sprites a 3D camera sees into `hdr` among its meshes,
+    /// hidden behind nearer ones, so the post effects and the tone map treat
+    /// them as they treat the meshes.
+    pub fn world_sprites() -> Self {
+        Self {
+            target: "hdr".into(),
+            layer: Render2DLayer::World3D,
         }
     }
 }
@@ -47,7 +92,7 @@ fn sprite_matches_batch(
     sprite: &CollectedSprite,
     atlas_asset: AssetId,
     normal_texture: Option<TextureHandle>,
-    sort_key: u64,
+    sort_key: u128,
     lit: bool,
 ) -> bool {
     sprite.sort_key == sort_key
@@ -57,7 +102,7 @@ fn sprite_matches_batch(
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct OrderedRenderDraw2D {
-    sort_key: u64,
+    sort_key: u128,
     kind: OrderedRenderDrawKind2D,
 }
 
@@ -108,14 +153,12 @@ fn collect_sprite_batches(
 
 fn render2d_target_format(
     world: &World,
+    graph: &RenderGraph,
     settings: &RenderTargetSettings,
     target: &str,
 ) -> acacia_gpu::api::TextureFormat {
     if target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
-        return world
-            .get_resource::<acacia_render::FrameTarget>()
-            .map(|target| target.format)
-            .unwrap_or(settings.hdr_format);
+        return acacia_render::graph_output_format(graph, world).unwrap_or(settings.hdr_format);
     }
     if target == "ldr" {
         return settings.ldr_format;
@@ -125,22 +168,37 @@ fn render2d_target_format(
 
 impl RenderFeature for RenderFeature2D {
     fn id(&self) -> &'static str {
-        RENDER2D_FEATURE_ID
+        match self.layer {
+            Render2DLayer::World3D => WORLD_SPRITES_FEATURE_ID,
+            Render2DLayer::All | Render2DLayer::Camera2D => RENDER2D_FEATURE_ID,
+        }
     }
 
     fn name(&self) -> &str {
-        "2D Renderer"
+        match self.layer {
+            Render2DLayer::World3D => "World Sprites",
+            Render2DLayer::All | Render2DLayer::Camera2D => "2D Renderer",
+        }
     }
 
     fn description(&self) -> &str {
-        "Draws sprites and optional package contributions in one painter-ordered pass"
+        match self.layer {
+            Render2DLayer::World3D => "Draws the sprites a 3D camera sees among its meshes",
+            Render2DLayer::All | Render2DLayer::Camera2D => {
+                "Draws sprites and optional package contributions in one painter-ordered pass"
+            }
+        }
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
-        vec![
-            PipelineSlot::Color(self.target.to_string()),
-            PipelineSlot::Color(SPRITE_NORMAL_TARGET.to_string()),
-        ]
+        let target = PipelineSlot::Color(self.target.to_string());
+        match self.layer {
+            Render2DLayer::World3D => vec![target],
+            Render2DLayer::All | Render2DLayer::Camera2D => vec![
+                target,
+                PipelineSlot::Color(SPRITE_NORMAL_TARGET.to_string()),
+            ],
+        }
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
@@ -148,41 +206,180 @@ impl RenderFeature for RenderFeature2D {
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)
             .unwrap_or_default();
-        let format = render2d_target_format(world, &settings, &self.target);
+        let view = render2d_view(world).filter(|view| self.layer.draws(view));
+        if self.layer == Render2DLayer::World3D && view.is_none() {
+            return;
+        }
+        let format = render2d_target_format(world, graph, &settings, &self.target);
+        // 2D lighting composites onto the tone-mapped image, so it cannot
+        // light the sprites drawn among a 3D camera's meshes before that.
+        let lit = self.layer != Render2DLayer::World3D && light2d_active(world);
+        let job = current_camera2d_job(world);
 
-        if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
-            if format.is_srgb() {
-                if let Some(color) = active_camera2d_clear_color(world) {
-                    graph.set_clear_color(color);
+        // A Camera2D job clears every target it draws into. When its viewport
+        // leaves part of the target to other cameras the driver loads the
+        // target instead, and the pass fills the viewport with the colour.
+        let mut fill = None;
+        match job {
+            Some(job) if camera2d_clears_color(&job.camera) => {
+                let background = job.camera.background_color;
+                if graph.color_clear().is_some() {
+                    // A lit camera's lighting pass writes the output the
+                    // graph clears.
+                    let output_format = if lit {
+                        acacia_render::graph_output_format(graph, world)
+                            .unwrap_or(settings.ldr_format)
+                    } else {
+                        format
+                    };
+                    graph.set_clear_color(camera2d_clear_color(background, output_format));
+                } else {
+                    fill = Some(camera2d_clear_color(background, format));
                 }
-            } else if let Some(background) = active_camera2d_background(world) {
-                graph.set_clear_color(acacia_gpu::api::Color {
-                    r: background[0] as f64,
-                    g: background[1] as f64,
-                    b: background[2] as f64,
-                    a: background[3] as f64,
-                });
+            }
+            Some(_) => {}
+            None => {
+                // An output with no camera clears to the background of the
+                // `Camera2D` it draws from.
+                if let Some(Render2DView::Camera2D(camera)) = view {
+                    if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
+                        let background = camera.camera.background_color;
+                        graph.set_clear_color(camera2d_clear_color(background, format));
+                    }
+                }
             }
         }
+        let native = graph.native_output_rect();
+        let job_native = job.map(|_| native);
+        // A 3D camera's sprites are hidden behind what it drew nearer. The
+        // output can be larger than its depth, so only an intermediate
+        // target reads it, at the depth's sample count.
+        let depth_format = (matches!(view, Some(Render2DView::World3D { .. }))
+            && self.target != acacia_render::FRAME_TARGET_GRAPH_OUTPUT
+            && graph.has_resource("depth"))
+        .then_some(settings.depth_format);
 
         let target: &str = &self.target;
-        let lit = light2d_active(world);
+        // The sprites drawn among a 3D camera's meshes write its linear,
+        // scene-referred light, as the meshes do.
+        let (pass_name, space) = match self.layer {
+            Render2DLayer::World3D => ("world_sprites", SpriteTargetSpace::SceneReferred),
+            Render2DLayer::All | Render2DLayer::Camera2D => {
+                ("render2d_forward", SpriteTargetSpace::Display)
+            }
+        };
 
-        graph.add_pass("render2d_forward", move |builder| {
-            builder.write_color(target, format);
+        graph.add_pass(pass_name, move |builder| {
             if lit {
-                builder.write_color(SPRITE_NORMAL_TARGET, crate::pipeline::SPRITE_NORMAL_FORMAT);
+                // The lighting pass lays these over the camera's output, so
+                // they stay transparent where nothing draws.
+                let clear = acacia_gpu::api::Color::TRANSPARENT;
+                builder.write_color_with_clear(target, format, clear);
+                builder.write_color_with_clear(
+                    SPRITE_NORMAL_TARGET,
+                    crate::pipeline::SPRITE_NORMAL_FORMAT,
+                    clear,
+                );
+            } else {
+                builder.write_color(target, format);
+            }
+            if depth_format.is_some() {
+                builder.read_depth("depth");
             }
             let target_name = target.to_owned();
             builder.set_execute_with_world(move |context, world, resources| {
                 use crate::frame_prep::SpritePreparedFrame;
+                use crate::render_resources::SpriteRenderResources;
+                use acacia_shader::ShaderVariantCache;
 
+                let Some(view) = view else {
+                    return;
+                };
+                let attachment = |name: &str| {
+                    let id = resources.resource_names.get(name)?;
+                    let handle = resources.allocations.attachment_handle(*id)?;
+                    resources.textures.texture(handle).ok()
+                };
+                let Some(target_texture) = attachment(&target_name) else {
+                    return;
+                };
+                let (width, height) = (target_texture.width(), target_texture.height());
+                // The target is multisampled when a pass that tests the depth
+                // writes it too, and the draws must match it.
+                let sample_count = target_texture.sample_count();
+                let writes_output = target_name == acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
+                let viewport = match (view, job_native) {
+                    // The driver renders the job into `native`, the part of the
+                    // output its viewport selects; an intermediate target
+                    // holds just that part.
+                    (Render2DView::Camera2D(camera), Some(native)) => {
+                        let output = if writes_output {
+                            Some((width, height))
+                        } else {
+                            attachment(acacia_render::FRAME_TARGET_GRAPH_OUTPUT)
+                                .map(|output| (output.width(), output.height()))
+                        };
+                        let Some((output_width, output_height)) = output else {
+                            return;
+                        };
+                        let Some(rect) = camera2d_pass_rect(
+                            camera
+                                .camera
+                                .viewport()
+                                .pixel_rect(output_width, output_height),
+                            native,
+                            (!writes_output).then_some((width, height)),
+                        ) else {
+                            return;
+                        };
+                        rect
+                    }
+                    (Render2DView::Camera2D(camera), None) => {
+                        camera.camera.viewport().pixel_rect(width, height)
+                    }
+                    (Render2DView::World3D { .. }, _) if writes_output => {
+                        let (x, y, width, height) = native;
+                        acacia_render::CameraViewportPixels {
+                            x,
+                            y,
+                            width,
+                            height,
+                        }
+                    }
+                    (Render2DView::World3D { .. }, _) => acacia_render::CameraViewportPixels {
+                        x: 0,
+                        y: 0,
+                        width,
+                        height,
+                    },
+                };
+
+                let shaders = world.get_resource::<ShaderVariantCache>();
+                let shaders = shaders.as_deref().map(|cache| &**cache.library());
+                let sprites = world.get_resource::<SpriteRenderResources>();
+                let sprite_pipelines = sprites.and_then(|sprites| {
+                    sprites.pipelines(
+                        resources.gpu,
+                        shaders,
+                        format,
+                        sample_count,
+                        depth_format,
+                        space,
+                    )
+                });
+                let pass_target = RenderPassTarget2D {
+                    color_format: format,
+                    sample_count,
+                    lit,
+                };
                 let registry = world.get_resource::<RenderDrawRegistry2D>();
                 let prepared = world.get_resource::<SpritePreparedFrame>();
                 let mut ordered = Vec::new();
                 let mut contributed = Vec::new();
 
-                if let Some(registry) = registry.as_ref() {
+                // Contributors prepare their draws for a `Camera2D`'s screen.
+                let contributes = matches!(view, Render2DView::Camera2D(_));
+                if let Some(registry) = registry.as_ref().filter(|_| contributes) {
                     for (contributor_index, contributor) in registry.iter().enumerate() {
                         contributed.clear();
                         contributor.collect(world, &mut contributed);
@@ -198,7 +395,7 @@ impl RenderFeature for RenderFeature2D {
                 if let Some(prepared) = prepared {
                     collect_sprite_batches(&prepared.sprites, lit, &mut ordered);
                 }
-                if ordered.is_empty() {
+                if ordered.is_empty() && fill.is_none() {
                     return;
                 }
 
@@ -207,24 +404,6 @@ impl RenderFeature for RenderFeature2D {
                 // matching the prior unified tilemap/sprite painter contract.
                 ordered.sort_by_key(|draw| draw.sort_key);
 
-                let Some((_, camera, _)) =
-                    crate::camera_selection::active_camera2d_with_transform(world)
-                else {
-                    return;
-                };
-                let Some(target_id) = resources.resource_names.get(&target_name) else {
-                    return;
-                };
-                let Some(target_handle) = resources.allocations.attachment_handle(*target_id)
-                else {
-                    return;
-                };
-                let Ok(texture) = resources.textures.texture(target_handle) else {
-                    return;
-                };
-                let viewport = camera
-                    .viewport()
-                    .pixel_rect(texture.width(), texture.height());
                 let pass = context.pass();
                 pass.set_viewport(
                     viewport.x as f32,
@@ -235,6 +414,11 @@ impl RenderFeature for RenderFeature2D {
                     1.0,
                 );
                 pass.set_scissor_rect(viewport.x, viewport.y, viewport.width, viewport.height);
+                if let (Some(color), Some(pipelines)) = (fill, sprite_pipelines.as_ref()) {
+                    pass.set_pipeline(pipelines.fill(lit));
+                    pass.set_blend_constant(color);
+                    pass.draw(0..3, 0..1);
+                }
                 for draw in ordered {
                     match draw.kind {
                         OrderedRenderDrawKind2D::Contributor {
@@ -253,19 +437,21 @@ impl RenderFeature for RenderFeature2D {
                                 resources.gpu,
                                 resources.textures,
                                 item_index,
-                                lit,
+                                pass_target,
                             );
                         }
                         OrderedRenderDrawKind2D::SpriteBatch { start, end } => {
-                            submit_sprite_batch(
-                                world,
-                                pass,
-                                resources.gpu,
-                                resources.textures,
-                                start,
-                                end,
-                                lit,
-                            );
+                            if let Some(pipelines) = sprite_pipelines.as_ref() {
+                                submit_sprite_batch(
+                                    world,
+                                    pass,
+                                    resources.gpu,
+                                    resources.textures,
+                                    start..end,
+                                    pipelines,
+                                    lit,
+                                );
+                            }
                         }
                     }
                 }
@@ -279,8 +465,8 @@ fn submit_sprite_batch(
     pass: &mut acacia_gpu::api::RenderPass<'_>,
     gpu: &acacia_gpu::GpuDevice,
     textures: &acacia_gpu::TextureStore,
-    start: usize,
-    end: usize,
+    batch: std::ops::Range<usize>,
+    pipelines: &crate::render_resources::SpritePipelines,
     lit: bool,
 ) {
     use crate::frame_prep::{SpriteInstanceBuffer, SpritePreparedFrame};
@@ -302,7 +488,7 @@ fn submit_sprite_batch(
     let Some(instance_buffer) = instance_buffer_resource.buffer() else {
         return;
     };
-    let Some(first) = prepared.sprites.get(start) else {
+    let Some(first) = prepared.sprites.get(batch.start) else {
         return;
     };
     let Some(prepared_atlas) = prepared
@@ -320,7 +506,7 @@ fn submit_sprite_batch(
         return;
     };
 
-    pass.set_pipeline(resources.pipeline_for_variant(prepared_atlas.alpha_mode, lit));
+    pass.set_pipeline(pipelines.sprite(prepared_atlas.alpha_mode, lit));
     pass.set_vertex_buffer(0, resources.quad_vertex_buffer.slice(..));
     pass.set_vertex_buffer(1, instance_buffer.slice(..));
     pass.set_index_buffer(
@@ -347,7 +533,7 @@ fn submit_sprite_batch(
     #[cfg(not(feature = "lighting-2d"))]
     debug_assert!(!lit);
 
-    pass.draw_indexed(0..6, 0, (start as u32)..(end as u32));
+    pass.draw_indexed(0..6, 0, (batch.start as u32)..(batch.end as u32));
 }
 
 #[cfg(test)]

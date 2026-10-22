@@ -2,7 +2,7 @@ use acacia_node::COMPONENT_METADATA_TABLE;
 
 use super::field_display::scalar_value_string;
 use super::field_values::is_numeric_array;
-use super::InspectorField;
+use super::{FieldHints, InspectorField};
 
 pub(super) fn raw_component_rows(
     component_name: &str,
@@ -14,29 +14,22 @@ pub(super) fn raw_component_rows(
         field
     }
 
-    let mut fields = value
-        .as_table()
-        .map(|table| {
-            table
-                .iter()
-                .filter(|(key, _)| key.as_str() != COMPONENT_METADATA_TABLE)
-                .map(|(key, entry)| {
-                    raw_component_field(component_name, key.as_str(), scalar_value_string(entry))
-                })
-                .collect::<Vec<_>>()
+    // A non-table value should not occur, but it stays visible as one
+    // read-only row rather than being dropped.
+    let Some(table) = value.as_table() else {
+        return vec![raw_component_field(
+            component_name,
+            component_name,
+            scalar_value_string(value),
+        )];
+    };
+    table
+        .iter()
+        .filter(|(key, _)| key.as_str() != COMPONENT_METADATA_TABLE)
+        .map(|(key, entry)| {
+            raw_component_field(component_name, key.as_str(), scalar_value_string(entry))
         })
-        .unwrap_or_default();
-    if fields.is_empty() {
-        let mut header = raw_component_field(component_name, "", String::new());
-        if value.is_table() {
-            header.editor_kind = "none".into();
-        } else {
-            header.name = component_name.into();
-            header.value = scalar_value_string(value);
-        }
-        fields.push(header);
-    }
-    fields
+        .collect()
 }
 
 /// The non-editable header row that opens a script's inspector section. The
@@ -47,6 +40,7 @@ pub(super) fn script_header_row(script_name: &str, value: String) -> InspectorFi
         group: script_name.to_string(),
         name: "Script".to_string(),
         value,
+        raw_value: String::new(),
         editable: false,
         field_key: String::new(),
         component: script_name.to_string(),
@@ -59,6 +53,7 @@ pub(super) fn script_header_row(script_name: &str, value: String) -> InspectorFi
         array_index: -1,
         fixed_size: false,
         asset_type: None,
+        hints: FieldHints::default(),
     }
 }
 
@@ -67,6 +62,7 @@ pub(super) fn script_notice_row(script_name: &str, message: &str) -> InspectorFi
         group: script_name.to_string(),
         name: message.to_string(),
         value: String::new(),
+        raw_value: String::new(),
         editable: false,
         field_key: String::new(),
         component: script_name.to_string(),
@@ -79,6 +75,7 @@ pub(super) fn script_notice_row(script_name: &str, message: &str) -> InspectorFi
         array_index: -1,
         fixed_size: false,
         asset_type: None,
+        hints: FieldHints::default(),
     }
 }
 
@@ -97,6 +94,7 @@ pub(super) fn raw_script_field_rows(
                 group: script_name.to_string(),
                 name: field_name.clone(),
                 value: format_script_field(field_value),
+                raw_value: String::new(),
                 editable,
                 field_key: field_name.clone(),
                 component: script_name.to_string(),
@@ -109,6 +107,7 @@ pub(super) fn raw_script_field_rows(
                 array_index: -1,
                 fixed_size: false,
                 asset_type: None,
+                hints: FieldHints::default(),
             }
         })
         .collect()

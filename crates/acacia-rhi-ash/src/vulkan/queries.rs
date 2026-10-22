@@ -101,7 +101,7 @@ fn read_completed_timestamps(
 pub(super) fn reset_written_queries<'a>(
     device: &VulkanDevice,
     command_buffer: vk::CommandBuffer,
-    commands: impl IntoIterator<Item = &'a TransferCommand>,
+    commands: impl IntoIterator<Item = &'a TransferCommand<'a>>,
     resources: &mut RecordingResources,
 ) -> RhiResult<()> {
     for (handle, index) in written_query_slots(commands) {
@@ -124,7 +124,7 @@ pub(super) fn reset_written_queries<'a>(
 
 // A resolve reads slots an earlier submission may have written, so only writes name a slot here.
 fn written_query_slots<'a>(
-    commands: impl IntoIterator<Item = &'a TransferCommand>,
+    commands: impl IntoIterator<Item = &'a TransferCommand<'a>>,
 ) -> Vec<(QuerySetHandle, u32)> {
     let mut written = Vec::new();
     for command in commands {

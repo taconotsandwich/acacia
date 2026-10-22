@@ -76,9 +76,9 @@ fn time_with_delta(delta_secs: f32) -> Time {
 #[cfg(feature = "particles3d")]
 fn world_3d(effect_id: AssetId, effect: &ParticleEffect) -> World {
     let mut world = World::new();
-    world.register_enableable_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
+    world.register_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<Camera3D>("Camera3D");
     world.register_event::<ParticleDeathEvent>();
     world.register_event::<ParticleCollisionEvent>();
     world.register_event::<crate::events::ParticleSystemFinishedEvent>();
@@ -340,9 +340,9 @@ fn bounding_radius_is_the_distance_to_the_farthest_particle() {
 #[cfg(feature = "particles2d")]
 fn world_2d(effect_id: AssetId, effect: &ParticleEffect, screen: Option<ScreenSize>) -> World {
     let mut world = World::new();
-    world.register_enableable_component::<CpuParticleSystem2D>("CpuParticleSystem2D");
+    world.register_component::<CpuParticleSystem2D>("CpuParticleSystem2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-    world.register_enableable_component::<Camera2D>("Camera2D");
+    world.register_component::<Camera2D>("Camera2D");
     world.register_event::<ParticleDeathEvent>();
     world.register_event::<ParticleCollisionEvent>();
     world.register_event::<crate::events::ParticleSystemFinishedEvent>();
@@ -373,10 +373,11 @@ fn transform_2d(position: Vec2) -> GlobalTransform2D {
 }
 
 #[cfg(feature = "particles2d")]
-fn spawn_camera_2d(world: &mut World, position: Vec2) {
+fn spawn_camera_2d(world: &mut World, position: Vec2) -> Entity {
     let entity = world.spawn();
     world.add_component(entity, Camera2D::default());
     world.add_component(entity, transform_2d(position));
+    entity
 }
 
 #[cfg(feature = "particles2d")]
@@ -440,6 +441,27 @@ fn simulate_2d_off_screen_emitter_freezes_when_effect_opts_out() {
 
     assert_eq!(emitter_2d(&world, on_screen).particle_count(), 25);
     assert_eq!(emitter_2d(&world, off_screen).particle_count(), 0);
+}
+
+#[test]
+#[cfg(feature = "particles2d")]
+fn simulate_2d_culls_against_the_exclusive_camera_only() {
+    let effect_id = AssetId::new();
+    let mut effect = point_effect(RATE, 10.0);
+    effect.culling = CullingConfig {
+        simulate_off_screen: false,
+    };
+
+    let mut world = world_2d(effect_id, &effect, Some(screen_800x600()));
+    spawn_camera_2d(&mut world, Vec2::ZERO);
+    let named = spawn_camera_2d(&mut world, Vec2::new(1000.0, 0.0));
+    world.insert_resource(acacia_render2d::ExclusiveCamera2D(named));
+    let under_named = spawn_emitter_2d(&mut world, effect_id, Vec2::new(1000.0, 0.0));
+    let under_other = spawn_emitter_2d(&mut world, effect_id, Vec2::ZERO);
+    run_simulate_2d(&mut world);
+
+    assert_eq!(emitter_2d(&world, under_named).particle_count(), 25);
+    assert_eq!(emitter_2d(&world, under_other).particle_count(), 0);
 }
 
 #[test]

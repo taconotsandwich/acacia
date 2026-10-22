@@ -20,13 +20,21 @@ public enum ViewportMode
     Play,
 }
 
-public enum ViewportTool
+/// <summary>
+/// A viewport tool, by id: one of the built-in tools below or the id a plugin
+/// declares for its tool.
+/// </summary>
+public readonly record struct ViewportTool(string Id)
 {
-    View,
-    Move,
-    Rotate,
-    Scale,
-    Rect,
+    public static ViewportTool Select => new("select");
+
+    public static ViewportTool Move => new("move");
+
+    public static ViewportTool Rotate => new("rotate");
+
+    public static ViewportTool Scale => new("scale");
+
+    public override string ToString() => Id ?? string.Empty;
 }
 
 public enum TransformSpace
@@ -91,36 +99,77 @@ public sealed record WorldGuiContext(
     Vector2 MousePosition,
     bool IsHotControl);
 
+/// <summary>
+/// Declares an <see cref="EditorOverlay"/> subclass as a viewport overlay. The
+/// generated declaration table lists it, so the editor knows the overlay
+/// without running the assembly's code.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
+public sealed class OverlayAttribute : Attribute
+{
+    public OverlayAttribute(string id) => Id = id;
+
+    /// <summary>The overlay's stable id.</summary>
+    public string Id { get; }
+
+    /// <summary>The title the viewport shows for the overlay; the class name when empty.</summary>
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>Whether the overlay is displayed until the user hides it.</summary>
+    public bool DefaultDisplay { get; set; }
+}
+
 public sealed record EditorOverlayDescriptor(
     string Id,
     string Title,
-    ViewportMode Mode,
-    int Order);
+    bool DefaultDisplay);
 
-/// <summary>Base class for editor viewport overlays.</summary>
+/// <summary>
+/// Base class for editor viewport overlays. Each open viewport creates one
+/// instance of every declared overlay and destroys it when the viewport closes
+/// or the editor code unloads.
+/// </summary>
 public abstract class EditorOverlay
 {
-    public virtual void OnEnable(Viewport viewport)
+    /// <summary>The viewport this instance belongs to.</summary>
+    public Viewport Viewport { get; private set; } = null!;
+
+    /// <summary>
+    /// Whether the overlay shows now. The viewport reads it again when the
+    /// selection or the play state changes and after an editor command runs.
+    /// </summary>
+    protected virtual bool Visible => true;
+
+    /// <summary>Runs once, when <paramref name="viewport"/> creates this instance.</summary>
+    protected virtual void OnCreated(Viewport viewport)
     {
     }
 
-    public virtual void OnDisable(Viewport viewport)
-    {
-    }
-}
-
-/// <summary>Base class for editor gizmo and world-handle tools.</summary>
-public abstract class EditorGizmo
-{
-    public virtual bool CanEdit(NodeRef node) => true;
-
-    public virtual void OnWorldGUI(WorldGuiContext context)
+    /// <summary>
+    /// Runs once, after <see cref="OnCreated"/>, to build what the overlay's
+    /// panel in the viewport shows. The document <paramref name="gui"/> loads
+    /// is drawn inside the panel and takes the pointer only there.
+    /// </summary>
+    protected virtual void CreatePanelContent(EditorGui gui)
     {
     }
 
-    public virtual void OnDrawGizmos(Viewport viewport)
+    /// <summary>Runs once, before the viewport drops this instance.</summary>
+    protected virtual void OnWillBeDestroyed()
     {
     }
+
+    internal bool IsVisible => Visible;
+
+    internal void Create(Viewport viewport)
+    {
+        Viewport = viewport;
+        OnCreated(viewport);
+    }
+
+    internal void BuildPanelContent(EditorGui gui) => CreatePanelContent(gui);
+
+    internal void Destroy() => OnWillBeDestroyed();
 }
 
 public static class EditorOverlayRegistry
@@ -137,48 +186,20 @@ public static class EditorOverlayRegistry
         EditorApi.Invoke<IReadOnlyList<EditorOverlayDescriptor>>(EditorRoutes.VIEWPORTS_EDITOR_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS);
 }
 
+/// <summary>
+/// Shapes a <see cref="DrawGizmoAttribute"/> method draws in the Viewport, in
+/// world space. White unless a color is given.
+/// </summary>
 public static class EditorGizmos
 {
-    public static void Register<TGizmo>(ComponentTypeRef componentType, Func<TGizmo> factory)
-        where TGizmo : EditorGizmo =>
-        EditorApi.Invoke(
-            EditorRoutes.VIEWPORTS_EDITOR_GIZMOS_REGISTER,
-            EditorApi.Arg("gizmoType", typeof(TGizmo)),
-            EditorApi.Arg("componentType", componentType),
-            EditorApi.Arg("factory", factory));
+    public static void DrawLine(Vector3 from, Vector3 to, Color? color = null) =>
+        GizmoDrawers.Add(new GizmoShape("line", GizmoShape.Of(color ?? Color.White), From: GizmoShape.Of(from), To: GizmoShape.Of(to)));
 
-    public static void InvokeWorldGUI(ComponentTypeRef componentType, WorldGuiContext context) =>
-        EditorApi.Invoke(
-            EditorRoutes.VIEWPORTS_EDITOR_GIZMOS_INVOKE_WORLD_GUI,
-            EditorApi.Arg("componentType", componentType),
-            EditorApi.Arg("context", context));
+    public static void DrawWireCube(Vector3 center, Vector3 size, Color? color = null) =>
+        GizmoDrawers.Add(new GizmoShape("wireCube", GizmoShape.Of(color ?? Color.White), Center: GizmoShape.Of(center), Size: GizmoShape.Of(size)));
 
-    public static void InvokeDrawGizmos(ComponentTypeRef componentType, Viewport viewport) =>
-        EditorApi.Invoke(
-            EditorRoutes.VIEWPORTS_EDITOR_GIZMOS_INVOKE_DRAW_GIZMOS,
-            EditorApi.Arg("componentType", componentType),
-            EditorApi.Arg("viewport", viewport));
-
-    public static void DrawLine(Vector3 from, Vector3 to, Color color) =>
-        EditorApi.Invoke(
-            EditorRoutes.VIEWPORTS_EDITOR_GIZMOS_DRAW_LINE,
-            EditorApi.Arg("from", from),
-            EditorApi.Arg("to", to),
-            EditorApi.Arg("color", color));
-
-    public static void DrawWireCube(Vector3 center, Vector3 size, Color color) =>
-        EditorApi.Invoke(
-            EditorRoutes.VIEWPORTS_EDITOR_GIZMOS_DRAW_WIRE_CUBE,
-            EditorApi.Arg("center", center),
-            EditorApi.Arg("size", size),
-            EditorApi.Arg("color", color));
-
-    public static void DrawWireSphere(Vector3 center, float radius, Color color) =>
-        EditorApi.Invoke(
-            EditorRoutes.VIEWPORTS_EDITOR_GIZMOS_DRAW_WIRE_SPHERE,
-            EditorApi.Arg("center", center),
-            EditorApi.Arg("radius", radius),
-            EditorApi.Arg("color", color));
+    public static void DrawWireSphere(Vector3 center, float radius, Color? color = null) =>
+        GizmoDrawers.Add(new GizmoShape("wireSphere", GizmoShape.Of(color ?? Color.White), Center: GizmoShape.Of(center), Radius: radius));
 }
 
 /// <summary>World or play viewport facade.</summary>

@@ -84,8 +84,13 @@ pub fn edit_ui_document_element_field_journaled(
     let before_bytes = std::fs::read(&source_file)?;
     let markup = String::from_utf8(before_bytes.clone())
         .map_err(|_| EditorProjectError::NotEditableUiDocument(asset_id.to_string()))?;
-    let after_markup =
-        crate::ui_document::edit_ui_element_field(&markup, element_id, field, value)?;
+    let after_markup = crate::ui_document::edit_ui_element_field(
+        Some(&source_file),
+        &markup,
+        element_id,
+        field,
+        value,
+    )?;
     let after_bytes = after_markup.into_bytes();
     let label = format!("Edit UI document {asset_id}.{element_id}.{field}");
 
@@ -161,8 +166,12 @@ pub fn insert_ui_document_element_template_journaled(
     let before_bytes = std::fs::read(&source_file)?;
     let markup = String::from_utf8(before_bytes.clone())
         .map_err(|_| EditorProjectError::NotEditableUiDocument(asset_id.to_string()))?;
-    let (after_markup, inserted_id) =
-        crate::ui_document::insert_ui_element_template(&markup, parent_element_id, template_key)?;
+    let (after_markup, inserted_id) = crate::ui_document::insert_ui_element_template(
+        Some(&source_file),
+        &markup,
+        parent_element_id,
+        template_key,
+    )?;
     let after_bytes = after_markup.into_bytes();
     let label = format!("Insert UI document {asset_id}.{inserted_id}");
 
@@ -226,11 +235,22 @@ pub fn move_ui_document_element_journaled(
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let label = format!("Move UI document {asset_id}.{element_id}");
     let report = format!("Moved UI element {element_id}.");
-    rewrite_ui_document_element_journaled(service, state, asset_id, label, report, |markup| {
-        Ok(crate::ui_document::move_ui_element(
-            markup, element_id, target_id, position,
-        )?)
-    })
+    rewrite_ui_document_element_journaled(
+        service,
+        state,
+        asset_id,
+        label,
+        report,
+        |path, markup| {
+            Ok(crate::ui_document::move_ui_element(
+                Some(path),
+                markup,
+                element_id,
+                target_id,
+                position,
+            )?)
+        },
+    )
 }
 
 /// Delete a UIDocument element (and its subtree) and journal the rewrite for
@@ -243,9 +263,20 @@ pub fn delete_ui_document_element_journaled(
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let label = format!("Delete UI document {asset_id}.{element_id}");
     let report = format!("Deleted UI element {element_id}.");
-    rewrite_ui_document_element_journaled(service, state, asset_id, label, report, |markup| {
-        Ok(crate::ui_document::delete_ui_element(markup, element_id)?)
-    })
+    rewrite_ui_document_element_journaled(
+        service,
+        state,
+        asset_id,
+        label,
+        report,
+        |path, markup| {
+            Ok(crate::ui_document::delete_ui_element(
+                Some(path),
+                markup,
+                element_id,
+            )?)
+        },
+    )
 }
 
 /// Duplicate a UIDocument element as its following sibling — with fresh
@@ -261,12 +292,19 @@ pub fn duplicate_ui_document_element_journaled(
     let label = format!("Duplicate UI document {asset_id}.{element_id}");
     let report = format!("Duplicated UI element {element_id}.");
     let mut new_root_id = String::new();
-    let operation =
-        rewrite_ui_document_element_journaled(service, state, asset_id, label, report, |markup| {
-            let (after, id) = crate::ui_document::duplicate_ui_element(markup, element_id)?;
+    let operation = rewrite_ui_document_element_journaled(
+        service,
+        state,
+        asset_id,
+        label,
+        report,
+        |path, markup| {
+            let (after, id) =
+                crate::ui_document::duplicate_ui_element(Some(path), markup, element_id)?;
             new_root_id = id;
             Ok(after)
-        })?;
+        },
+    )?;
     Ok((operation, new_root_id))
 }
 
@@ -282,13 +320,21 @@ pub fn rename_ui_document_element_id_journaled(
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let label = format!("Rename UI document {asset_id}.{element_id} id");
     let report = format!("Renamed UI element {element_id} id.");
-    rewrite_ui_document_element_journaled(service, state, asset_id, label, report, |markup| {
-        Ok(crate::ui_document::rename_ui_element_html_id(
-            markup,
-            element_id,
-            new_html_id,
-        )?)
-    })
+    rewrite_ui_document_element_journaled(
+        service,
+        state,
+        asset_id,
+        label,
+        report,
+        |path, markup| {
+            Ok(crate::ui_document::rename_ui_element_html_id(
+                Some(path),
+                markup,
+                element_id,
+                new_html_id,
+            )?)
+        },
+    )
 }
 
 /// Shared journaled-rewrite core for single-file UIDocument element operations
@@ -303,7 +349,7 @@ fn rewrite_ui_document_element_journaled(
     asset_id: &str,
     label: String,
     report: String,
-    edit: impl FnOnce(&str) -> Result<String, EditorProjectError>,
+    edit: impl FnOnce(&std::path::Path, &str) -> Result<String, EditorProjectError>,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
     let (write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
@@ -325,7 +371,7 @@ fn rewrite_ui_document_element_journaled(
     let before_bytes = std::fs::read(&source_file)?;
     let markup = String::from_utf8(before_bytes.clone())
         .map_err(|_| EditorProjectError::NotEditableUiDocument(asset_id.to_string()))?;
-    let after_bytes = edit(&markup)?.into_bytes();
+    let after_bytes = edit(&source_file, &markup)?.into_bytes();
 
     if after_bytes == before_bytes {
         return Ok(AssetFilesystemOperation {
@@ -397,7 +443,8 @@ pub fn prepare_ui_document_authoring_ids_journaled(
     let before_bytes = std::fs::read(&source_file)?;
     let markup = String::from_utf8(before_bytes.clone())
         .map_err(|_| EditorProjectError::NotEditableUiDocument(asset_id.to_string()))?;
-    let (after_markup, inserted_count) = crate::ui_document::add_missing_authoring_ids(&markup)?;
+    let (after_markup, inserted_count) =
+        crate::ui_document::add_missing_authoring_ids(Some(&source_file), &markup)?;
     let after_bytes = after_markup.into_bytes();
     let label = format!("Prepare UI document {asset_id} authoring ids");
 

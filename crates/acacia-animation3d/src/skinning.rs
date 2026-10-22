@@ -61,6 +61,7 @@ impl AssetLoader for SkinLoader {
 #[derive(Debug, Clone, Component, Serialize, Deserialize, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.animation.SkinningData",
+    icon = acacia_node::EditorIcons::IDENTIFICATION,
     category = Animation,
     classification = hidden_serializable,
     dimension = Requires3D

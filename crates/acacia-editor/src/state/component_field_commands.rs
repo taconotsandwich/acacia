@@ -1,8 +1,12 @@
+use std::path::Path;
+
 use acacia_api_desc::FieldType;
 
+use super::classification_fields::validate_tags;
 use super::command_state::EditorCommand;
 use super::component_tables::ensure_component_table;
 use super::console::ConsoleEntry;
+use super::field_hints::clamp_to_range;
 use super::field_path::{
     array_at_path, default_value_for_type, parse_field_path, resolve_leaf_type,
     set_field_path_value, ComponentArrayOp, FieldPathSeg,
@@ -38,6 +42,35 @@ impl EditorState {
         if let Some(result) = self.edit_classification_field(node_id, component, field, value) {
             return result;
         }
+        self.write_node_component_field(node_id, component, field, Some(value), |leaf_ty| {
+            parse_component_field_value(leaf_ty, value, component, field)
+        })
+    }
+
+    /// Writes a value the caller builds against the field's resolved type, as
+    /// the same single undoable world edit a text edit makes. Arrays and
+    /// tables have no text form, so they take this path; node instances store
+    /// text overrides only and refuse it.
+    pub fn set_node_component_field_with(
+        &mut self,
+        node_id: &str,
+        component: &str,
+        field: &str,
+        build: impl FnOnce(&FieldType) -> Result<acacia_binary::Value, EditorStateError>,
+    ) -> Result<(), EditorStateError> {
+        self.write_node_component_field(node_id, component, field, None, build)
+    }
+
+    /// `text` is the edit's text form, which instance overrides need.
+    fn write_node_component_field(
+        &mut self,
+        node_id: &str,
+        component: &str,
+        field: &str,
+        text: Option<&str>,
+        build: impl FnOnce(&FieldType) -> Result<acacia_binary::Value, EditorStateError>,
+    ) -> Result<(), EditorStateError> {
+        let value = text.unwrap_or_default();
         let segments = parse_field_path(field).ok_or_else(|| {
             invalid_component_input(component, field, value, "malformed field path")
         })?;
@@ -52,6 +85,14 @@ impl EditorState {
         };
 
         if let Some(meta) = self.expansion.get(node_id).cloned() {
+            let Some(text) = text else {
+                return Err(invalid_component_input(
+                    component,
+                    field,
+                    value,
+                    "array and table editing on node instances is not supported yet",
+                ));
+            };
             if nested {
                 return Err(invalid_component_input(
                     component,
@@ -60,7 +101,7 @@ impl EditorState {
                     "nested field editing on node instances is not supported yet",
                 ));
             }
-            return self.set_instance_override_field(&meta, component, field, value);
+            return self.set_instance_override_field(&meta, component, field, text);
         }
 
         let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
@@ -71,7 +112,7 @@ impl EditorState {
             return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
         };
 
-        let leaf_ty = {
+        let parsed = {
             let descriptor = self
                 .find_component_descriptor(component)
                 .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
@@ -84,18 +125,17 @@ impl EditorState {
                     field: root_field.clone(),
                 })?
                 .ty;
-            resolve_leaf_type(root_ty, &segments[1..])
-                .ok_or_else(|| {
-                    invalid_component_input(
-                        component,
-                        field,
-                        value,
-                        "field path does not match the component's shape",
-                    )
-                })?
-                .clone()
+            let leaf_ty = resolve_leaf_type(root_ty, &segments[1..]).ok_or_else(|| {
+                invalid_component_input(
+                    component,
+                    field,
+                    value,
+                    "field path does not match the component's shape",
+                )
+            })?;
+            let parsed = build(leaf_ty)?;
+            clamp_to_range(&descriptor.fields, &segments, parsed)
         };
-        let parsed = parse_component_field_value(&leaf_ty, value, component, field)?;
 
         let mut next_node = self.nodes[index].clone();
         {
@@ -105,6 +145,11 @@ impl EditorState {
             }
             set_field_path_value(table, &segments, parsed)
                 .map_err(|message| invalid_component_input(component, field, value, message))?;
+        }
+        // A whole-array write reaches the tag list too, which only holds
+        // registered tags; slot edits check the same on their own path.
+        if let Some(stored) = next_node.components.get(component) {
+            validate_tags(Path::new(&self.project_path), component, stored)?;
         }
         next_node.refresh_inspector_fields();
 

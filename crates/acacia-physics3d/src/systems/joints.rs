@@ -1,15 +1,22 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Active, FixedTimestep};
+use acacia_ecs::{Active, Deactivated, FixedTimestep, IncludeInactive};
 
 use crate::components::Joint3D;
 use crate::events::JointBrokenEvent3D;
 use crate::resources::{PhysicsConfig3D, PhysicsWorld3D};
 
+/// Insert active joints that are missing from the simulation and take out
+/// joints that were disabled or left the active set. A re-enabled joint is
+/// missing again, so the same pass puts it back.
 pub fn joint_sync(
     query: Query<(Entity, &Joint3D), Active>,
+    deactivated: Query<Entity, IncludeInactive, Deactivated<Joint3D>>,
     mut physics_world: ResMut<PhysicsWorld3D>,
 ) {
+    for (_, entity) in deactivated.iter() {
+        physics_world.remove_joint(entity);
+    }
     for (entity, joint) in query.iter() {
         if joint.broken || physics_world.has_joint(entity) {
             continue;

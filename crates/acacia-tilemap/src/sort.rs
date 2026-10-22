@@ -1,15 +1,16 @@
 //! Sort key encoding for tilemap layers.
 //!
-//! Tilemaps share the same 64-bit sort-key encoding as sprites
+//! Tilemaps share the same sort-key encoding as sprites
 //! (`acacia_render2d::sort_key`). A tilemap layer is always opaque — translucent
 //! tile passes would defeat the single-draw-call advantage of the storage-
-//! buffer pipeline — so the translucency bit is fixed at `0`. The tag field
-//! is reserved for future use and emits `0` for now.
+//! buffer pipeline — so the translucency bit is fixed at `0`. A tilemap does
+//! not Y-sort, so its depth is `0`. The tag field is reserved for future use
+//! and emits `0` for now.
 //!
 //! `sort_layer` and `sort_order` are coherent across sprite and tilemap
 //! draws: an opaque sprite at `(layer=2, order=5)` and an opaque tilemap at
-//! `(layer=2, order=5)` produce the same upper 25 bits of the key (layer,
-//! order, translucency) and therefore tie at the layer/order level. A
+//! `(layer=2, order=5)` produce the same layer, order, depth and
+//! translucency bits and therefore tie at the layer/order level. A
 //! translucent sprite differs only in the translucency bit below the order,
 //! so it draws after tilemaps of its own order and never above a
 //! higher-order tilemap.
@@ -28,8 +29,8 @@ use acacia_render2d::sort_key;
 
 /// Encode a tilemap layer's sort key. Opaque, no tag.
 #[inline]
-pub fn encode_tilemap_sort_key(sort_layer: u8, sort_order: i16, atlas_index: u32) -> u64 {
-    sort_key::encode(sort_layer, false, sort_order, atlas_index, 0)
+pub fn encode_tilemap_sort_key(sort_layer: u8, sort_order: i16, atlas_index: u32) -> u128 {
+    sort_key::encode(sort_layer, false, sort_order, 0.0, atlas_index, 0)
 }
 
 #[cfg(test)]

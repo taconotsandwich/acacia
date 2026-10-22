@@ -19,7 +19,10 @@ fn activation_switches_commands_atomically_between_slots() {
     let layout = BundleLayout::resolve(Some(&temp.path().join("prefix")), None).unwrap();
     let first = layout.slot(&BundleId::parse("first").unwrap());
     let second = layout.slot(&BundleId::parse("second").unwrap());
-    let first_stage = stage(&temp.path().join("first"), &["acacia", "acacia-launcher"]);
+    let first_stage = stage(
+        &temp.path().join("first"),
+        &["acacia", "acacia-launcher-app"],
+    );
     let second_stage = stage(&temp.path().join("second"), &["acacia"]);
     install_bundle_slot(
         &first_stage,
@@ -27,6 +30,7 @@ fn activation_switches_commands_atomically_between_slots() {
         InstallPlatform::Ubuntu,
         &layout,
         &first,
+        |_| Ok(()),
     )
     .unwrap();
     install_bundle_slot(
@@ -35,6 +39,7 @@ fn activation_switches_commands_atomically_between_slots() {
         InstallPlatform::Ubuntu,
         &layout,
         &second,
+        |_| Ok(()),
     )
     .unwrap();
 
@@ -43,7 +48,7 @@ fn activation_switches_commands_atomically_between_slots() {
         fs::read_link(layout.bin_dir.join("acacia")).unwrap(),
         first.payload_dir.join("bin/acacia")
     );
-    assert!(layout.bin_dir.join("acacia-launcher").exists());
+    assert!(layout.bin_dir.join("acacia-launcher-app").exists());
     assert!(activate_bundle(&layout, &second.id, InstallPlatform::Ubuntu).unwrap());
 
     assert_eq!(read_active(&layout).unwrap(), Some(second.id.clone()));
@@ -51,7 +56,7 @@ fn activation_switches_commands_atomically_between_slots() {
         fs::read_link(layout.bin_dir.join("acacia")).unwrap(),
         second.payload_dir.join("bin/acacia")
     );
-    assert!(!layout.bin_dir.join("acacia-launcher").exists());
+    assert!(!layout.bin_dir.join("acacia-launcher-app").exists());
     assert!(!activate_bundle(&layout, &second.id, InstallPlatform::Ubuntu).unwrap());
 }
 
@@ -62,7 +67,15 @@ fn activation_refuses_foreign_command_links() {
     let layout = BundleLayout::resolve(Some(&temp.path().join("prefix")), None).unwrap();
     let slot = layout.slot(&BundleId::parse("dev").unwrap());
     let source = stage(temp.path(), &["acacia"]);
-    install_bundle_slot(&source, "core", InstallPlatform::Ubuntu, &layout, &slot).unwrap();
+    install_bundle_slot(
+        &source,
+        "core",
+        InstallPlatform::Ubuntu,
+        &layout,
+        &slot,
+        |_| Ok(()),
+    )
+    .unwrap();
     fs::create_dir_all(&layout.bin_dir).unwrap();
     std::os::unix::fs::symlink("/foreign/acacia", layout.bin_dir.join("acacia")).unwrap();
 
@@ -82,7 +95,15 @@ fn activation_rejects_a_bundle_for_another_host() {
     let layout = BundleLayout::resolve(Some(&temp.path().join("prefix")), None).unwrap();
     let slot = layout.slot(&BundleId::parse("dev").unwrap());
     let source = stage(temp.path(), &["acacia"]);
-    install_bundle_slot(&source, "core", InstallPlatform::Ubuntu, &layout, &slot).unwrap();
+    install_bundle_slot(
+        &source,
+        "core",
+        InstallPlatform::Ubuntu,
+        &layout,
+        &slot,
+        |_| Ok(()),
+    )
+    .unwrap();
 
     let error = activate_bundle(&layout, &slot.id, InstallPlatform::Fedora).unwrap_err();
 

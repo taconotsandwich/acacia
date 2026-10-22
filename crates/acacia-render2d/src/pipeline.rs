@@ -12,11 +12,12 @@ use std::collections::BTreeSet;
 use acacia_gpu::api::{
     BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent,
     BlendFactor, BlendOperation, BlendState, BufferBindingType, ColorTargetState, ColorWrites,
-    FragmentState, MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor,
-    PrimitiveState, PrimitiveTopology, RenderPipeline, RenderPipelineDescriptor,
-    SamplerBindingType, ShaderModule, ShaderModuleDescriptor, ShaderStages, TextureFormat,
-    TextureSampleType, TextureViewDimension, VertexAttribute, VertexBufferLayout, VertexFormat,
-    VertexState, VertexStepMode,
+    CompareFunction, DepthStencilState, FragmentState, MultisampleState,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, PrimitiveState, PrimitiveTopology,
+    RenderPipeline, RenderPipelineDescriptor, SamplerBindingType, ShaderModule,
+    ShaderModuleDescriptor, ShaderStages, StencilState, TextureFormat, TextureSampleType,
+    TextureViewDimension, VertexAttribute, VertexBufferLayout, VertexFormat, VertexState,
+    VertexStepMode,
 };
 use acacia_gpu::{GpuDevice, GpuError};
 #[cfg(feature = "shader-authoring")]
@@ -43,8 +44,10 @@ pub const SPRITE_LIT_SHADER_SRC: &str =
 /// Every authored WGSL module this crate registers for AOT compilation, as
 /// statically enumerable shader variant sets. The lit MRT variant is a separate static module
 /// rather than a define of the base sprite shader (see
-/// [`SPRITE_LIT_SHADER_SRC`]), so both register with no includes and the same
-/// define sets: one variant per atlas alpha mode and target encoding.
+/// [`SPRITE_LIT_SHADER_SRC`]), so both register with no includes: one variant
+/// per atlas alpha mode and target encoding. The base shader's variants for a
+/// 3D camera's scene-referred target register as a set of their own, which
+/// only a player with both 2D and 3D rendering selects.
 ///
 /// `tests/integration/shader_parse.rs` validates every entry through
 /// `acacia_shader::validate_variant_set`; AOT staging enumerates this
@@ -57,16 +60,37 @@ pub const SPRITE_SHADER_VARIANTS: &[ShaderVariantSet] = &[SPRITE_VARIANT];
 pub const SPRITE_LIT_SHADER_VARIANTS: &[ShaderVariantSet] = &[SPRITE_LIT_VARIANT];
 
 #[cfg(feature = "shader-authoring")]
-pub const RENDER2D_SHADER_VARIANTS: &[ShaderVariantSet] = &[SPRITE_VARIANT, SPRITE_LIT_VARIANT];
+pub const SPRITE_SCENE_REFERRED_SHADER_VARIANTS: &[ShaderVariantSet] =
+    &[SPRITE_SCENE_REFERRED_VARIANT];
+
+#[cfg(feature = "shader-authoring")]
+pub const RENDER2D_SHADER_VARIANTS: &[ShaderVariantSet] = &[
+    SPRITE_VARIANT,
+    SPRITE_SCENE_REFERRED_VARIANT,
+    SPRITE_LIT_VARIANT,
+];
 
 #[cfg(feature = "shader-authoring")]
 pub const SPRITE_VARIANT: ShaderVariantSet = ShaderVariantSet {
-    name: "sprite",
+    name: SPRITE_SHADER,
     root_path: "sprite.wgsl",
     root_source: SPRITE_SHADER_SRC,
     includes: &[],
-    define_sets: SPRITE_DEFINE_SETS,
+    define_sets: DISPLAY_DEFINE_SETS,
 };
+
+/// The base sprite shader drawing into a 3D camera's scene-referred light.
+#[cfg(feature = "shader-authoring")]
+pub const SPRITE_SCENE_REFERRED_VARIANT: ShaderVariantSet = ShaderVariantSet {
+    name: SPRITE_SCENE_REFERRED_SHADER,
+    root_path: "sprite.wgsl",
+    root_source: SPRITE_SHADER_SRC,
+    includes: &[],
+    define_sets: SCENE_REFERRED_DEFINE_SETS,
+};
+
+const SPRITE_SHADER: &str = "sprite";
+const SPRITE_SCENE_REFERRED_SHADER: &str = "sprite_scene_referred";
 
 #[cfg(feature = "shader-authoring")]
 pub const SPRITE_LIT_VARIANT: ShaderVariantSet = ShaderVariantSet {
@@ -74,19 +98,28 @@ pub const SPRITE_LIT_VARIANT: ShaderVariantSet = ShaderVariantSet {
     root_path: "sprite_lit.wgsl",
     root_source: SPRITE_LIT_SHADER_SRC,
     includes: &[],
-    define_sets: SPRITE_DEFINE_SETS,
+    define_sets: DISPLAY_DEFINE_SETS,
 };
 
-/// Every define set [`sprite_defines`] can produce. `PREMULTIPLIED_ALPHA`
-/// scales RGB by the tint alpha for premultiplied atlases, whose blend does not
-/// apply the source alpha to color; `TARGET_NEEDS_SRGB_ENCODE` encodes the
-/// output for non-sRGB targets.
+/// Every define set [`sprite_defines`] can produce for a display target.
+/// `PREMULTIPLIED_ALPHA` scales RGB by the tint alpha for premultiplied
+/// atlases, whose blend does not apply the source alpha to color;
+/// `TARGET_NEEDS_SRGB_ENCODE` encodes the output for non-sRGB targets.
 #[cfg(feature = "shader-authoring")]
-const SPRITE_DEFINE_SETS: &[&[&str]] = &[
+const DISPLAY_DEFINE_SETS: &[&[&str]] = &[
     &[],
     &["TARGET_NEEDS_SRGB_ENCODE"],
     &["PREMULTIPLIED_ALPHA"],
     &["PREMULTIPLIED_ALPHA", "TARGET_NEEDS_SRGB_ENCODE"],
+];
+
+/// Every define set [`sprite_defines`] can produce for a scene-referred
+/// target, where `SCENE_REFERRED_TARGET` writes linear light scaled by the
+/// view's colour scale.
+#[cfg(feature = "shader-authoring")]
+const SCENE_REFERRED_DEFINE_SETS: &[&[&str]] = &[
+    &["SCENE_REFERRED_TARGET"],
+    &["PREMULTIPLIED_ALPHA", "SCENE_REFERRED_TARGET"],
 ];
 
 /// One vertex of the shared unit quad. Layout matches the shader's slot-0
@@ -122,11 +155,36 @@ pub const UNIT_QUAD_VERTICES: [SpriteQuadVertex; 4] = [
 pub const UNIT_QUAD_INDICES: [u16; 6] = [0, 1, 2, 0, 2, 3];
 
 /// View uniform: 4x4 view-projection matrix the shader applies to world
-/// positions before output.
+/// positions before output, and the scale a scene-referred target's sprites
+/// apply to their colour.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct ViewUniform {
     pub view_projection: [[f32; 4]; 4],
+    /// Carries the authored colours into the view's scene-referred light, so
+    /// its tone map's exposure returns them; `1.0` for a 2D view.
+    pub color_scale: f32,
+    pub _padding: [f32; 3],
+}
+
+impl ViewUniform {
+    pub fn new(view_projection: [[f32; 4]; 4], color_scale: f32) -> Self {
+        Self {
+            view_projection,
+            color_scale,
+            _padding: [0.0; 3],
+        }
+    }
+}
+
+/// The light a sprite target holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SpriteTargetSpace {
+    /// The colours the display shows, which a non-sRGB format stores encoded.
+    Display,
+    /// A 3D camera's linear, scene-referred light, which its tone map returns
+    /// to the display.
+    SceneReferred,
 }
 
 /// Vertex buffer layout for [`SpriteQuadVertex`].
@@ -150,20 +208,25 @@ pub fn quad_vertex_buffer_layout() -> VertexBufferLayout<'static> {
     }
 }
 
-/// Resolve the baked sprite package for `color_format` and `alpha_mode` and
-/// create its backend shader module. Premultiplied and straight atlases need
-/// separate modules because only the premultiplied variant scales RGB by the
-/// tint alpha.
+/// Resolve the baked sprite package for `color_format`, `alpha_mode` and the
+/// light the target holds, and create its backend shader module. Premultiplied
+/// and straight atlases need separate modules because only the premultiplied
+/// variant scales RGB by the tint alpha.
 pub fn compile_sprite_shader(
     gpu: &GpuDevice,
     shaders: &ShaderLibrary,
     color_format: TextureFormat,
     alpha_mode: AlphaMode,
+    space: SpriteTargetSpace,
 ) -> Result<ShaderModule, ShaderError> {
+    let name = match space {
+        SpriteTargetSpace::Display => SPRITE_SHADER,
+        SpriteTargetSpace::SceneReferred => SPRITE_SCENE_REFERRED_SHADER,
+    };
     let package = shaders
         .package(&VariantKey::new(
-            "sprite",
-            sprite_defines(color_format, alpha_mode),
+            name,
+            sprite_defines(color_format, alpha_mode, space),
         ))?
         .clone();
     Ok(gpu.create_shader_module(&ShaderModuleDescriptor {
@@ -185,7 +248,7 @@ pub fn compile_sprite_lit_shader(
     let package = shaders
         .package(&VariantKey::new(
             "sprite_lit",
-            sprite_defines(color_format, alpha_mode),
+            sprite_defines(color_format, alpha_mode, SpriteTargetSpace::Display),
         ))?
         .clone();
     Ok(gpu.create_shader_module(&ShaderModuleDescriptor {
@@ -200,7 +263,7 @@ pub fn view_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuErr
         label: Some("acacia.render2d.view_bgl"),
         entries: &[BindGroupLayoutEntry {
             binding: 0,
-            visibility: ShaderStages::VERTEX,
+            visibility: ShaderStages::VERTEX | ShaderStages::FRAGMENT,
             ty: BindingType::Buffer {
                 ty: BufferBindingType::Uniform,
                 has_dynamic_offset: false,
@@ -314,9 +377,12 @@ pub fn blend_state_for(alpha_mode: AlphaMode) -> BlendState {
 pub struct SpritePipelineDescriptor {
     /// Output color format (e.g., `Rgba8UnormSrgb` for the swapchain).
     pub color_format: TextureFormat,
-    /// MSAA sample count (must match the `RenderGraph::sample_count()` of
-    /// the consuming graph).
+    /// MSAA sample count (must match the sample count of the target the
+    /// pipeline draws into).
     pub sample_count: u32,
+    /// The format of the depth a 3D camera drew, which the sprites are
+    /// tested against without writing it. `None` draws without depth.
+    pub depth_format: Option<TextureFormat>,
     /// Alpha mode → blend state choice.
     pub alpha_mode: AlphaMode,
     /// Lit variant flag. When `true` the pipeline binds a normal-map
@@ -412,7 +478,7 @@ pub fn create_sprite_pipeline(
             topology: PrimitiveTopology::TriangleList,
             ..PrimitiveState::default()
         },
-        depth_stencil: None,
+        depth_stencil: sprite_depth_state(desc.depth_format),
         multisample: MultisampleState {
             count: desc.sample_count,
             mask: !0,
@@ -423,10 +489,99 @@ pub fn create_sprite_pipeline(
     })
 }
 
-fn sprite_defines(color_format: TextureFormat, alpha_mode: AlphaMode) -> BTreeSet<String> {
+/// Build the pipeline that fills a camera's viewport with the pass's blend
+/// constant. `shader` is a sprite module built for `color_format`, the lit one
+/// when `lit` is set, which also fills the normal target.
+pub fn create_sprite_fill_pipeline(
+    gpu: &GpuDevice,
+    shader: &ShaderModule,
+    color_format: TextureFormat,
+    sample_count: u32,
+    depth_format: Option<TextureFormat>,
+    lit: bool,
+) -> Result<RenderPipeline, GpuError> {
+    let layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
+        label: Some("acacia.render2d.fill_pipeline_layout"),
+        bind_group_layouts: &[],
+        immediate_size: 0,
+    })?;
+    let constant = BlendComponent {
+        src_factor: BlendFactor::Constant,
+        dst_factor: BlendFactor::Zero,
+        operation: BlendOperation::Add,
+    };
+    let target = |format| ColorTargetState {
+        format,
+        blend: Some(BlendState {
+            color: constant,
+            alpha: constant,
+        }),
+        write_mask: ColorWrites::ALL,
+    };
+    let lit_targets = [
+        Some(target(color_format)),
+        Some(target(SPRITE_NORMAL_FORMAT)),
+    ];
+    let unlit_targets = [Some(target(color_format))];
+    let targets: &[Option<ColorTargetState>] = if lit { &lit_targets } else { &unlit_targets };
+    gpu.create_render_pipeline(&RenderPipelineDescriptor {
+        label: Some(if lit {
+            "acacia.render2d.fill_pipeline_lit"
+        } else {
+            "acacia.render2d.fill_pipeline"
+        }),
+        layout: Some(&layout),
+        vertex: VertexState {
+            module: shader,
+            entry_point: Some("vs_clear"),
+            buffers: &[],
+            compilation_options: PipelineCompilationOptions::default(),
+        },
+        fragment: Some(FragmentState {
+            module: shader,
+            entry_point: Some("fs_clear"),
+            targets,
+            compilation_options: PipelineCompilationOptions::default(),
+        }),
+        primitive: PrimitiveState {
+            topology: PrimitiveTopology::TriangleList,
+            ..PrimitiveState::default()
+        },
+        depth_stencil: sprite_depth_state(depth_format),
+        multisample: MultisampleState {
+            count: sample_count,
+            mask: !0,
+            alpha_to_coverage_enabled: false,
+        },
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+fn sprite_depth_state(depth_format: Option<TextureFormat>) -> Option<DepthStencilState> {
+    depth_format.map(|format| DepthStencilState {
+        format,
+        depth_write_enabled: Some(false),
+        depth_compare: Some(CompareFunction::LessEqual),
+        stencil: StencilState::default(),
+        bias: Default::default(),
+    })
+}
+
+fn sprite_defines(
+    color_format: TextureFormat,
+    alpha_mode: AlphaMode,
+    space: SpriteTargetSpace,
+) -> BTreeSet<String> {
     let mut defines = BTreeSet::new();
-    if !color_format.is_srgb() {
-        defines.insert("TARGET_NEEDS_SRGB_ENCODE".to_string());
+    match space {
+        SpriteTargetSpace::SceneReferred => {
+            defines.insert("SCENE_REFERRED_TARGET".to_string());
+        }
+        SpriteTargetSpace::Display if !color_format.is_srgb() => {
+            defines.insert("TARGET_NEEDS_SRGB_ENCODE".to_string());
+        }
+        SpriteTargetSpace::Display => {}
     }
     if alpha_mode == AlphaMode::Premultiplied {
         defines.insert("PREMULTIPLIED_ALPHA".to_string());

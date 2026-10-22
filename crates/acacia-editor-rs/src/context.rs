@@ -1,0 +1,259 @@
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
+
+use serde_json::Value;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EditorEventKind {
+    PlayModeChanged,
+    SelectionChanged,
+    HierarchyChanged,
+    WorldChanged,
+    UndoChanged,
+    BuildStarted,
+    BuildFinished,
+    AssetsChanged,
+}
+
+pub struct EditorEvent {
+    pub kind: EditorEventKind,
+    pub data: Value,
+}
+
+type Handler = Rc<dyn Fn(&EditorEvent)>;
+
+struct EventState {
+    active: bool,
+    next_id: u64,
+    handlers: Vec<(u64, EditorEventKind, Handler)>,
+}
+
+#[derive(Clone)]
+pub struct EditorEvents(Rc<RefCell<EventState>>);
+
+impl EditorEvents {
+    #[cfg(feature = "plugin")]
+    pub(crate) fn new() -> Self {
+        Self(Rc::new(RefCell::new(EventState {
+            active: true,
+            next_id: 0,
+            handlers: Vec::new(),
+        })))
+    }
+}
+
+impl EditorEvents {
+    pub fn subscribe(
+        &self,
+        kind: EditorEventKind,
+        handler: impl Fn(&EditorEvent) + 'static,
+    ) -> Result<u64, String> {
+        let mut state = self.0.borrow_mut();
+        if !state.active {
+            return Err("The Rust editor session has unloaded".into());
+        }
+        let id = state.next_id;
+        state.next_id = id
+            .checked_add(1)
+            .ok_or("Too many editor event subscriptions")?;
+        state.handlers.push((id, kind, Rc::new(handler)));
+        Ok(id)
+    }
+
+    pub fn unsubscribe(&self, id: u64) {
+        let removed = {
+            let mut state = self.0.borrow_mut();
+            state
+                .handlers
+                .iter()
+                .position(|(candidate, _, _)| *candidate == id)
+                .map(|index| state.handlers.remove(index))
+        };
+        drop(removed);
+    }
+
+    #[cfg(feature = "plugin")]
+    pub(crate) fn raise(&self, event: &EditorEvent) -> Vec<String> {
+        let handlers: Vec<_> = self
+            .0
+            .borrow()
+            .handlers
+            .iter()
+            .filter(|(_, kind, _)| *kind == event.kind)
+            .map(|(_, _, handler)| Rc::clone(handler))
+            .collect();
+        handlers
+            .into_iter()
+            .filter_map(|handler| {
+                let active = self.0.borrow().active;
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    if active {
+                        handler(event);
+                    }
+                    drop(handler);
+                }))
+                .err()
+                .map(|_| "Rust editor event handler panicked".to_owned())
+            })
+            .collect()
+    }
+
+    #[cfg(feature = "plugin")]
+    pub(crate) fn clear(&self) -> Vec<String> {
+        let handlers = {
+            let mut state = self.0.borrow_mut();
+            state.active = false;
+            std::mem::take(&mut state.handlers)
+        };
+        handlers
+            .into_iter()
+            .filter_map(|handler| {
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(handler)))
+                    .err()
+                    .map(|_| "Dropping a Rust editor event handler panicked".to_owned())
+            })
+            .collect()
+    }
+}
+
+pub(crate) type Host = Rc<dyn Fn(crate::native::HostRequest) -> Result<Value, String>>;
+
+#[derive(Clone)]
+pub struct EditorContext {
+    pub events: EditorEvents,
+    host: Host,
+    #[cfg(feature = "plugin")]
+    windows: Rc<RefCell<std::rc::Weak<crate::window::Windows>>>,
+    #[cfg(feature = "plugin")]
+    panels: Rc<RefCell<std::rc::Weak<crate::panels::Panels>>>,
+}
+
+thread_local! {
+    // Destructor-free TLS lets a retired editor image unload before this
+    // thread exits. The active scope owns the pointed-to box.
+    static CURRENT: Cell<*const EditorContext> = const { Cell::new(std::ptr::null()) };
+}
+
+impl EditorContext {
+    pub fn set_section_enabled(
+        &self,
+        node: &str,
+        section: &str,
+        enabled: bool,
+    ) -> Result<(), String> {
+        self.invoke(
+            acacia_editor_protocol::routes::api::INSPECTION_INSPECTOR_SET_SECTION_ENABLED,
+            serde_json::json!({"node": node, "section": section, "enabled": enabled}),
+        )?;
+        Ok(())
+    }
+
+    pub fn current() -> Result<Self, String> {
+        CURRENT
+            .with(|current| {
+                let pointer = current.get();
+                // SAFETY: ContextScope owns this box until it restores the
+                // previous pointer, on this same thread. Null means no scope.
+                unsafe { pointer.as_ref() }.cloned()
+            })
+            .ok_or_else(|| "The editor context is unavailable on this thread".to_owned())
+    }
+
+    pub fn invoke(&self, route: &str, arguments: Value) -> Result<Value, String> {
+        self.check_active()?;
+        #[cfg(feature = "plugin")]
+        if let Some(result) = crate::session::commands::dispatch(route, &arguments) {
+            return result;
+        }
+        #[cfg(feature = "plugin")]
+        if let Some(result) = crate::window::dispatch(route, &arguments) {
+            return result;
+        }
+        self.transport(crate::native::HostRequest::Editor {
+            api: route.into(),
+            arguments,
+        })
+    }
+
+    pub(crate) fn transport(&self, request: crate::native::HostRequest) -> Result<Value, String> {
+        self.check_active()?;
+        (self.host)(request)
+    }
+
+    pub(crate) fn check_active(&self) -> Result<(), String> {
+        let active = Self::current()
+            .ok()
+            .is_some_and(|context| Rc::ptr_eq(&context.events.0, &self.events.0));
+        if !active || !self.events.0.borrow().active {
+            return Err("The editor context is unavailable outside its callback".into());
+        }
+        Ok(())
+    }
+
+    #[cfg(feature = "plugin")]
+    pub(crate) fn new(host: Host) -> Self {
+        Self {
+            events: EditorEvents::new(),
+            host,
+            windows: Default::default(),
+            panels: Default::default(),
+        }
+    }
+
+    #[cfg(feature = "plugin")]
+    pub(crate) fn set_windows(&self, windows: std::rc::Weak<crate::window::Windows>) {
+        *self.windows.borrow_mut() = windows;
+    }
+
+    #[cfg(feature = "plugin")]
+    pub(crate) fn set_panels(&self, panels: std::rc::Weak<crate::panels::Panels>) {
+        *self.panels.borrow_mut() = panels;
+    }
+    #[cfg(feature = "plugin")]
+    pub(crate) fn panels(&self) -> Result<Rc<crate::panels::Panels>, String> {
+        self.check_active()?;
+        self.panels
+            .borrow()
+            .upgrade()
+            .ok_or_else(|| "The Rust panel session is unavailable".into())
+    }
+
+    #[cfg(feature = "plugin")]
+    pub(crate) fn windows(&self) -> Result<Rc<crate::window::Windows>, String> {
+        self.check_active()?;
+        self.windows
+            .borrow()
+            .upgrade()
+            .ok_or_else(|| "The Rust window session is unavailable".into())
+    }
+
+    #[cfg(feature = "plugin")]
+    pub(crate) fn with<R>(&self, callback: impl FnOnce() -> R) -> R {
+        let context = Box::new(self.clone());
+        let previous = CURRENT.with(|current| current.replace(&*context));
+        let _scope = ContextScope {
+            previous,
+            _context: context,
+        };
+        callback()
+    }
+}
+
+#[cfg(feature = "plugin")]
+// Only with() creates this private guard, so nested scopes are always dropped
+// in call-stack order. Callers cannot retain or reorder the guards.
+struct ContextScope {
+    previous: *const EditorContext,
+    _context: Box<EditorContext>,
+}
+
+#[cfg(feature = "plugin")]
+impl Drop for ContextScope {
+    fn drop(&mut self) {
+        // Restore before dropping our box. An outer scope still owns its
+        // previous context; no pointer escapes this thread.
+        CURRENT.with(|current| current.set(self.previous));
+    }
+}

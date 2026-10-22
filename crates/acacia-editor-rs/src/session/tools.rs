@@ -1,0 +1,231 @@
+use std::{cell::RefCell, rc::Rc};
+
+use acacia_script_rs::editor::{EditorDeclarationKind, EDITOR_DECLARATIONS};
+use serde_json::{json, Value};
+
+use super::catch_callback;
+use crate::{
+    tool::EDITOR_TOOL_FACTORIES, EditorTool, ToolDrawContext, ToolKeyEvent, ToolPointerEvent,
+    ToolResponse,
+};
+
+#[derive(Clone)]
+struct Entry {
+    id: &'static str,
+    tool: Rc<RefCell<Box<dyn EditorTool>>>,
+}
+
+#[derive(Default)]
+struct State {
+    enabled: bool,
+    entries: Vec<Entry>,
+    active: Option<Entry>,
+}
+
+#[derive(Default)]
+pub(super) struct Tools(RefCell<State>);
+
+fn call<T>(
+    entry: &Entry,
+    callback: impl FnOnce(&mut dyn EditorTool) -> Result<T, String>,
+) -> Result<T, String> {
+    catch_callback(|| {
+        let mut tool = entry
+            .tool
+            .try_borrow_mut()
+            .map_err(|_| format!("Editor tool '{}' is already in a callback", entry.id))?;
+        callback(tool.as_mut())
+    })
+}
+
+impl Tools {
+    pub(super) fn enable(&self) -> Vec<String> {
+        if std::mem::replace(&mut self.0.borrow_mut().enabled, true) {
+            return Vec::new();
+        }
+        let mut factories: Vec<_> = EDITOR_TOOL_FACTORIES.iter().collect();
+        factories.sort_by_key(|factory| (factory.plugin, factory.type_name, factory.id));
+        let mut failures = Vec::new();
+        for factory in factories {
+            if !self.0.borrow().enabled {
+                break;
+            }
+            let declared = EDITOR_DECLARATIONS.iter().filter(|entry|
+                entry.plugin == factory.plugin && matches!(entry.kind, EditorDeclarationKind::Tool(tool) if tool.id == factory.id)
+            ).count() == 1;
+            if !declared || self.contains(factory.id) {
+                failures.push(format!(
+                    "Editor tool '{}' needs exactly one declaration and factory",
+                    factory.id
+                ));
+                continue;
+            }
+            let created = catch_callback(|| {
+                let mut tool = (factory.create)();
+                tool.on_enable()?;
+                Ok(Entry {
+                    id: factory.id,
+                    tool: Rc::new(RefCell::new(tool)),
+                })
+            });
+            match created {
+                Ok(entry) if self.0.borrow().enabled => self.0.borrow_mut().entries.push(entry),
+                Ok(entry) => {
+                    if let Err(error) = call(&entry, |tool| tool.on_disable()) {
+                        failures.push(format!(
+                            "Editor tool '{}' failed to disable: {error}",
+                            entry.id
+                        ));
+                    }
+                    break;
+                }
+                Err(error) => failures.push(format!(
+                    "Editor tool '{}' failed to enable: {error}",
+                    factory.id
+                )),
+            }
+        }
+        failures
+    }
+
+    pub(super) fn contains(&self, id: &str) -> bool {
+        self.0.borrow().entries.iter().any(|entry| entry.id == id)
+    }
+
+    pub(super) fn available(&self, id: &str) -> Result<bool, String> {
+        call(&self.entry(id)?, |tool| tool.is_available())
+    }
+
+    fn entry(&self, id: &str) -> Result<Entry, String> {
+        self.0
+            .borrow()
+            .entries
+            .iter()
+            .find(|entry| entry.id == id)
+            .cloned()
+            .ok_or_else(|| format!("Editor tool '{id}' is not enabled"))
+    }
+
+    pub(super) fn activate(&self, id: &str) -> Result<bool, String> {
+        let previous = self.0.borrow_mut().active.take();
+        if let Some(previous) = previous {
+            call(&previous, |tool| tool.on_will_be_deactivated())?;
+        }
+        if id.is_empty() {
+            return Ok(true);
+        }
+        let entry = self.entry(id)?;
+        if !call(&entry, |tool| tool.is_available())? {
+            return Ok(false);
+        }
+        if !self.0.borrow().enabled {
+            return Err("The Rust editor tools have unloaded".into());
+        }
+        self.0.borrow_mut().active = Some(entry.clone());
+        if let Err(error) = call(&entry, |tool| tool.on_activated()) {
+            self.clear_if_active(&entry);
+            return Err(error);
+        }
+        Ok(self.is_active(&entry))
+    }
+
+    fn active(&self) -> Option<Entry> {
+        self.0.borrow().active.clone()
+    }
+
+    fn is_active(&self, entry: &Entry) -> bool {
+        self.0
+            .borrow()
+            .active
+            .as_ref()
+            .is_some_and(|active| Rc::ptr_eq(&active.tool, &entry.tool))
+    }
+
+    fn clear_if_active(&self, entry: &Entry) {
+        if self.is_active(entry) {
+            self.0.borrow_mut().active = None;
+        }
+    }
+
+    pub(super) fn pointer(&self, arguments: &Value) -> Result<Value, String> {
+        let Some(entry) = self.active() else {
+            return Ok(json!(ToolResponse::Ignored));
+        };
+        let event: ToolPointerEvent =
+            serde_json::from_value(arguments.clone()).map_err(|error| error.to_string())?;
+        let response = call(&entry, |tool| tool.on_pointer(&event))?;
+        Ok(json!(if self.is_active(&entry) {
+            response
+        } else {
+            ToolResponse::Ignored
+        }))
+    }
+
+    pub(super) fn key(&self, arguments: &Value) -> Result<Value, String> {
+        let Some(entry) = self.active() else {
+            return Ok(json!(ToolResponse::Ignored));
+        };
+        let Ok(key) = serde_json::from_value(arguments["key"].clone()) else {
+            return Ok(json!(ToolResponse::Ignored));
+        };
+        let event = ToolKeyEvent {
+            key,
+            pressed: arguments["pressed"]
+                .as_bool()
+                .ok_or("Missing tool key state")?,
+            modifiers: serde_json::from_value(arguments["modifiers"].clone())
+                .map_err(|error| error.to_string())?,
+        };
+        let response = call(&entry, |tool| tool.on_key(&event))?;
+        Ok(json!(if self.is_active(&entry) {
+            response
+        } else {
+            ToolResponse::Ignored
+        }))
+    }
+
+    pub(super) fn draw(&self) -> Result<Value, String> {
+        let Some(entry) = self.active() else {
+            return Ok(json!([]));
+        };
+        let mut drawing = ToolDrawContext::new();
+        call(&entry, |tool| tool.on_draw(&mut drawing))?;
+        Ok(if self.is_active(&entry) {
+            drawing.finish()
+        } else {
+            json!([])
+        })
+    }
+
+    pub(super) fn disable(&self) -> Vec<String> {
+        let (active, entries) = {
+            let mut state = self.0.borrow_mut();
+            state.enabled = false;
+            (state.active.take(), std::mem::take(&mut state.entries))
+        };
+        let mut failures = Vec::new();
+        if let Some(active) = active {
+            if let Err(error) = call(&active, |tool| tool.on_will_be_deactivated()) {
+                failures.push(format!(
+                    "Editor tool '{}' failed to deactivate: {error}",
+                    active.id
+                ));
+            }
+        }
+        for entry in entries {
+            if let Err(error) = call(&entry, |tool| tool.on_disable()) {
+                failures.push(format!(
+                    "Editor tool '{}' failed to disable: {error}",
+                    entry.id
+                ));
+            }
+            if let Err(error) = catch_callback(|| {
+                drop(entry);
+                Ok(())
+            }) {
+                failures.push(format!("Dropping an editor tool failed: {error}"));
+            }
+        }
+        failures
+    }
+}

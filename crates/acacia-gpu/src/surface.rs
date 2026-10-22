@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::task::{Poll, Waker};
 
+use acacia_app::ColorSpace;
 use acacia_rhi::{
     CompositeAlphaMode, ObjectHandle, PresentMode, SharedSurfaceTarget, SurfaceCapabilities,
     SurfaceConfiguration, SurfaceDescriptor, TextureUsages, WindowSurfaceTarget,
@@ -72,6 +73,7 @@ impl Surface {
             height,
             TextureUsages::empty(),
             SurfaceAlpha::Opaque,
+            ColorSpace::Linear,
         )
     }
 
@@ -82,6 +84,7 @@ impl Surface {
         height: u32,
         extra_usage: TextureUsages,
         alpha: SurfaceAlpha,
+        color_space: ColorSpace,
     ) -> Result<Self, GpuError>
     where
         T: WindowSurfaceTarget + 'static,
@@ -93,6 +96,7 @@ impl Surface {
             height,
             extra_usage,
             alpha,
+            color_space,
         )
     }
 
@@ -103,6 +107,7 @@ impl Surface {
         height: u32,
         extra_usage: TextureUsages,
         alpha: SurfaceAlpha,
+        color_space: ColorSpace,
     ) -> Result<Self, GpuError> {
         let owner = gpu.raw_device().clone();
         let raw = owner.create_surface(SurfaceDescriptor {
@@ -116,14 +121,21 @@ impl Surface {
                 return Err(error.into());
             }
         };
-        let configuration =
-            match surface_configuration(&capabilities, width, height, true, extra_usage, alpha) {
-                Ok(configuration) => configuration,
-                Err(error) => {
-                    let _ = owner.destroy(ObjectHandle::Surface(raw));
-                    return Err(error);
-                }
-            };
+        let configuration = match surface_configuration(
+            &capabilities,
+            width,
+            height,
+            true,
+            extra_usage,
+            alpha,
+            color_space,
+        ) {
+            Ok(configuration) => configuration,
+            Err(error) => {
+                let _ = owner.destroy(ObjectHandle::Surface(raw));
+                return Err(error);
+            }
+        };
         if let Err(error) = owner.configure_surface(raw, &configuration) {
             let _ = owner.destroy(ObjectHandle::Surface(raw));
             return Err(error.into());
@@ -258,6 +270,7 @@ fn surface_configuration(
     vsync: bool,
     extra_usage: TextureUsages,
     alpha: SurfaceAlpha,
+    color_space: ColorSpace,
 ) -> Result<SurfaceConfiguration, GpuError> {
     let usage = TextureUsages::RENDER_ATTACHMENT | extra_usage;
     if !capabilities.usages.contains(usage) {
@@ -265,12 +278,7 @@ fn surface_configuration(
             "requested usage {usage:?} is unavailable"
         )));
     }
-    let format = capabilities
-        .formats
-        .iter()
-        .copied()
-        .find(|format| format.is_srgb())
-        .or_else(|| capabilities.formats.first().copied())
+    let format = surface_format(&capabilities.formats, color_space)
         .ok_or_else(|| GpuError::UnsupportedSurfaceFormat("no format".to_string()))?;
     let alpha_preferences: &[CompositeAlphaMode] = match alpha {
         SurfaceAlpha::Transparent => &[
@@ -295,6 +303,28 @@ fn surface_configuration(
         alpha_mode,
         desired_maximum_frame_latency: capabilities.max_frame_latency.unwrap_or(2).clamp(1, 2),
         view_formats: Vec::new(),
+    })
+}
+
+/// The swapchain format for a surface that blends in `color_space`. Linear
+/// keeps an sRGB format: the GPU decodes to linear before blending and encodes
+/// on write. Gamma takes the same layout without sRGB, so blending works on
+/// encoded values and the shaders encode what they write. A surface that
+/// offers no such format stays sRGB.
+fn surface_format(formats: &[TextureFormat], color_space: ColorSpace) -> Option<TextureFormat> {
+    let linear = formats
+        .iter()
+        .copied()
+        .find(|format| format.is_srgb())
+        .or_else(|| formats.first().copied())?;
+    let gamma = match linear {
+        TextureFormat::Bgra8UnormSrgb => TextureFormat::Bgra8Unorm,
+        TextureFormat::Rgba8UnormSrgb => TextureFormat::Rgba8Unorm,
+        other => other,
+    };
+    Some(match color_space {
+        ColorSpace::Gamma if formats.contains(&gamma) => gamma,
+        _ => linear,
     })
 }
 

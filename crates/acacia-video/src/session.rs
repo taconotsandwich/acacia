@@ -533,7 +533,7 @@ impl PlaybackSession {
     }
 
     /// The decode worker, for the crate's own tests to inspect.
-    #[cfg(test)]
+    #[cfg(all(test, feature = "ui"))]
     pub(crate) fn stream(&self) -> Option<&StreamState> {
         self.stream.as_ref()
     }

@@ -9,12 +9,9 @@ use acacia_editor_protocol::{
     routes::LauncherRoute, EditorHostErrorKind, EditorHostRequest, EditorHostResponse,
 };
 
-const PROCESS_LOCAL_STARTUP_ENVIRONMENT: [&str; 4] = [
-    "ACACIA_EDITOR_SHELL_SERVE",
-    "ACACIA_EDITOR_SHELL_CLOSE_PROBE",
-    "ACACIA_EDITOR_SHELL_SMOKE",
-    "ACACIA_EDITOR_WORLD_FILE",
-];
+const PROCESS_LOCAL_STARTUP_ENVIRONMENT: [&str; 1] = ["ACACIA_EDITOR_WORLD_FILE"];
+
+pub mod workflow;
 
 /// Owns the process policy for opening a project in a separate editor window.
 ///
@@ -25,6 +22,7 @@ const PROCESS_LOCAL_STARTUP_ENVIRONMENT: [&str; 4] = [
 pub struct ProjectWindowCoordinator {
     editor_executable: PathBuf,
     children: RefCell<Vec<Child>>,
+    pub draft: RefCell<crate::new_project::NewProjectDraft>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -44,6 +42,7 @@ impl ProjectWindowCoordinator {
         Self {
             editor_executable,
             children: RefCell::new(Vec::new()),
+            draft: RefCell::default(),
         }
     }
 
@@ -58,7 +57,7 @@ impl ProjectWindowCoordinator {
     /// The supplied session remains loaded with its current project.
     pub fn open(
         &self,
-        session: &EditorSession,
+        session: &mut EditorSession,
         project_root: &Path,
     ) -> Result<LauncherProjectResult, ProjectWindowError> {
         let result = session
@@ -71,7 +70,7 @@ impl ProjectWindowCoordinator {
     /// The supplied session remains loaded with its current project.
     pub fn create(
         &self,
-        session: &EditorSession,
+        session: &mut EditorSession,
         project_root: &Path,
         template_id: Option<String>,
     ) -> Result<LauncherProjectResult, ProjectWindowError> {
@@ -86,7 +85,7 @@ impl ProjectWindowCoordinator {
     pub fn dispatch_host_route(
         &self,
         route: LauncherRoute,
-        session: &EditorSession,
+        session: &mut EditorSession,
         request: &EditorHostRequest,
     ) -> EditorHostResponse {
         let command = match LauncherProjectCommand::parse(route, request) {

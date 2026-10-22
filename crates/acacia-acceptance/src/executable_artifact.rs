@@ -73,7 +73,7 @@ impl ExecutableRole {
                 format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX)
             }
             Self::EditorUiDriver => {
-                format!("acacia-editor-shell{}", std::env::consts::EXE_SUFFIX)
+                format!("hierarchy-driver{}", std::env::consts::EXE_SUFFIX)
             }
             Self::WasmBindgen => format!("wasm-bindgen{}", std::env::consts::EXE_SUFFIX),
             Self::TargetDeviceRunner => {

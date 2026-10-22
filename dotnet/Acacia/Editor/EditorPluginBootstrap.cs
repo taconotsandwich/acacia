@@ -1,13 +1,8 @@
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using Acacia.Editor.Authoring;
-using Acacia.Editor.Build;
-using Acacia.Editor.Inspection;
-using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
-using Acacia.Engine;
 
 namespace Acacia.Editor;
 
@@ -21,6 +16,8 @@ public static partial class EditorPluginBootstrap
     };
 
     private static System.Runtime.InteropServices.GCHandle resultHandle;
+    private static System.Runtime.InteropServices.GCHandle buildFailuresHandle;
+    private static System.Runtime.InteropServices.GCHandle assetFailuresHandle;
     private static EditorPluginStartupSession? startupSession;
     private static EditorPluginStartupSession? pendingSession;
 
@@ -42,23 +39,15 @@ public static partial class EditorPluginBootstrap
 
         try
         {
-            Environment.SetEnvironmentVariable("ACACIA_EDITOR_PLUGIN_LOAD_ERROR", null);
-            Environment.SetEnvironmentVariable("ACACIA_EDITOR_PLUGIN_INVOKE_ERROR", null);
+            startupError = null;
             var pluginPaths = DecodePluginPaths(pluginPathsJsonPtr, pluginPathsJsonLen);
-            var snapshot = PrepareStartupSession(pluginPaths);
-            var json = JsonSerializer.Serialize(snapshot, JsonOptions);
-            var bytes = Encoding.UTF8.GetBytes(json);
-            resultHandle = System.Runtime.InteropServices.GCHandle.Alloc(
-                bytes,
-                System.Runtime.InteropServices.GCHandleType.Pinned);
-            *resultJsonPtr = (byte*)resultHandle.AddrOfPinnedObject();
-            *resultJsonLen = bytes.Length;
+            WriteResult(PrepareStartupSession(pluginPaths), resultJsonPtr, resultJsonLen);
             return 0;
         }
         catch (Exception ex)
         {
             var message = ex.ToString();
-            Environment.SetEnvironmentVariable("ACACIA_EDITOR_PLUGIN_LOAD_ERROR", message);
+            startupError = Encoding.UTF8.GetBytes(message);
             Console.Error.WriteLine("Acacia editor plugin bootstrap failed: " + message);
             return -2;
         }
@@ -75,21 +64,52 @@ public static partial class EditorPluginBootstrap
         }
     }
 
+    /// <summary>
+    /// Retire the running session and start the prepared one, in the reload
+    /// order: the old session's unload side, then the new one's load side.
+    /// The result is the new session's full declaration document, with what
+    /// its <c>[OnCodeInitializing]</c> hooks registered.
+    /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(CommitStartupDeclarations))]
-    public static int CommitStartupDeclarations()
+    public static unsafe int CommitStartupDeclarations(byte** resultJsonPtr, int* resultJsonLen)
     {
-        lock (StartupGate)
+        if (resultJsonPtr is null || resultJsonLen is null)
         {
-            if (pendingSession is null)
+            return -1;
+        }
+
+        *resultJsonPtr = null;
+        *resultJsonLen = 0;
+        try
+        {
+            startupError = null;
+            lock (StartupGate)
             {
-                return -1;
+                if (pendingSession is null)
+                {
+                    return -1;
+                }
+
+                var next = pendingSession;
+                pendingSession = null;
+                FreeResultHandle();
+                var previous = startupSession;
+                startupSession = null;
+                var windows = previous?.Stop();
+                startupSession = next;
+                next.Start(previous is not null && next.SharesProjectWith(previous) ? windows : null);
+                WatchUnload(previous, EditorReports.Warn);
+                WriteResult(next.Declarations, resultJsonPtr, resultJsonLen);
             }
 
-            var previous = startupSession;
-            startupSession = pendingSession;
-            pendingSession = null;
-            previous?.Dispose();
             return 0;
+        }
+        catch (Exception ex)
+        {
+            var message = ex.ToString();
+            startupError = Encoding.UTF8.GetBytes(message);
+            Console.Error.WriteLine("Acacia editor plugin commit failed: " + message);
+            return -2;
         }
     }
 
@@ -97,13 +117,64 @@ public static partial class EditorPluginBootstrap
     public static unsafe int ExecuteStartupCommand(byte* commandIdPtr, int commandIdLen) =>
         InvokeStartupString(commandIdPtr, commandIdLen, commandId => EditorCommands.Execute(commandId));
 
-    [UnmanagedCallersOnly(EntryPoint = nameof(OpenStartupWindow))]
-    public static unsafe int OpenStartupWindow(byte* windowIdPtr, int windowIdLen) =>
-        InvokeStartupString(windowIdPtr, windowIdLen, windowId => EditorWindowRegistry.Open(windowId));
+    [UnmanagedCallersOnly(EntryPoint = nameof(RunStartupHooks))]
+    public static unsafe int RunStartupHooks(byte* hookPtr, int hookLen) =>
+        WithStartupSession(hookPtr, hookLen, (session, hook) =>
+            session.RunPlayModeHooks(Enum.Parse<EditorHook>(hook, ignoreCase: true)));
 
-    [UnmanagedCallersOnly(EntryPoint = nameof(CloseStartupWindow))]
-    public static unsafe int CloseStartupWindow(byte* windowIdPtr, int windowIdLen) =>
-        InvokeStartupString(windowIdPtr, windowIdLen, windowId => EditorWindowRegistry.Close(windowId));
+    [UnmanagedCallersOnly(EntryPoint = nameof(RaiseStartupEvent))]
+    public static unsafe int RaiseStartupEvent(byte* eventJsonPtr, int eventJsonLen) =>
+        WithStartupSession(eventJsonPtr, eventJsonLen, (session, eventJson) => session.RaiseEvent(eventJson));
+
+    /// <summary>
+    /// Run one stage of the loaded session's build processors and write the
+    /// ones that threw as a JSON array. The buffer stays pinned for the
+    /// native caller until the next call.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(RunStartupBuildProcessors))]
+    public static unsafe int RunStartupBuildProcessors(
+        byte* stageJsonPtr,
+        int stageJsonLen,
+        byte** resultJsonPtr,
+        int* resultJsonLen)
+    {
+        IReadOnlyList<string> failures = Array.Empty<string>();
+        var code = WithStartupSession(
+            stageJsonPtr,
+            stageJsonLen,
+            (session, stageJson) => failures = session.RunBuildProcessors(stageJson));
+        if (code == 0)
+        {
+            PinJson(ref buildFailuresHandle, failures, resultJsonPtr, resultJsonLen);
+        }
+
+        return code;
+    }
+
+    /// <summary>
+    /// Run the loaded session's asset postprocessors with the changes of one
+    /// import and write the ones that threw as a JSON array. The buffer stays
+    /// pinned for the native caller until the next call.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(RunStartupAssetPostprocessors))]
+    public static unsafe int RunStartupAssetPostprocessors(
+        byte* changesJsonPtr,
+        int changesJsonLen,
+        byte** resultJsonPtr,
+        int* resultJsonLen)
+    {
+        IReadOnlyList<string> failures = Array.Empty<string>();
+        var code = WithStartupSession(
+            changesJsonPtr,
+            changesJsonLen,
+            (session, changesJson) => failures = session.RunAssetPostprocessors(changesJson));
+        if (code == 0)
+        {
+            PinJson(ref assetFailuresHandle, failures, resultJsonPtr, resultJsonLen);
+        }
+
+        return code;
+    }
 
     [UnmanagedCallersOnly(EntryPoint = nameof(ShutdownStartupSession))]
     public static void ShutdownStartupSession()
@@ -118,17 +189,54 @@ public static partial class EditorPluginBootstrap
     }
 
     internal static EditorStartupDeclarations LoadStartupDeclarationsForTesting(
-        IReadOnlyList<string> pluginPaths)
+        IReadOnlyList<string> pluginPaths,
+        string? projectPath = null)
     {
-        using var session = CreateStartupSessionForTesting(pluginPaths);
+        using var session = CreateStartupSessionForTesting(pluginPaths, projectPath);
         return session.Declarations;
     }
 
     internal static EditorPluginStartupSession CreateStartupSessionForTesting(
-        IReadOnlyList<string> pluginPaths) =>
-        EditorPluginStartupSession.Create(pluginPaths);
+        IReadOnlyList<string> pluginPaths,
+        string? projectPath = null,
+        EditorWindowStateLocation? state = null)
+    {
+        var session = EditorPluginStartupSession.Create(new EditorPluginPaths(pluginPaths, projectPath, state));
+        session.Start(null);
+        return session;
+    }
 
-    private static EditorStartupDeclarations PrepareStartupSession(IReadOnlyList<string> pluginPaths)
+    /// <summary>Reload <paramref name="current"/> as a commit does, without the native host.</summary>
+    internal static EditorPluginStartupSession ReloadForTesting(
+        EditorPluginStartupSession current,
+        IReadOnlyList<string> pluginPaths,
+        string? projectPath = null)
+    {
+        var next = EditorPluginStartupSession.Create(new EditorPluginPaths(pluginPaths, projectPath));
+        var windows = current.Stop();
+        next.Start(next.SharesProjectWith(current) ? windows : null);
+        return next;
+    }
+
+    /// <summary>Reload as a commit does, and watch the old code unload as a commit does.</summary>
+    internal static EditorPluginStartupSession ReloadForTesting(
+        EditorPluginStartupSession current,
+        IReadOnlyList<string> pluginPaths,
+        Action<string> warn,
+        out Task unloadWatch)
+    {
+        var next = ReloadForTesting(current, pluginPaths);
+        unloadWatch = WatchUnload(current, warn);
+        return next;
+    }
+
+    // The reload replaced `previous`; warn if its code stays loaded.
+    private static Task WatchUnload(EditorPluginStartupSession? previous, Action<string> warn) =>
+        previous?.UnloadedContext is { } unloaded
+            ? EditorCodeUnloadWatch.Watch(unloaded, warn)
+            : Task.CompletedTask;
+
+    private static EditorStartupDeclarations PrepareStartupSession(EditorPluginPaths pluginPaths)
     {
         lock (StartupGate)
         {
@@ -142,11 +250,17 @@ public static partial class EditorPluginBootstrap
     private static unsafe int InvokeStartupString(
         byte* valuePtr,
         int valueLen,
-        Action<string> callback)
+        Action<string> callback) =>
+        WithStartupSession(valuePtr, valueLen, (session, value) => session.Invoke(() => callback(value)));
+
+    private static unsafe int WithStartupSession(
+        byte* valuePtr,
+        int valueLen,
+        Action<EditorPluginStartupSession, string> callback)
     {
         try
         {
-            Environment.SetEnvironmentVariable("ACACIA_EDITOR_PLUGIN_INVOKE_ERROR", null);
+            startupError = null;
             var value = DecodeString(valuePtr, valueLen);
             lock (StartupGate)
             {
@@ -155,7 +269,7 @@ public static partial class EditorPluginBootstrap
                     throw new InvalidOperationException("No managed editor startup session is loaded.");
                 }
 
-                startupSession.Invoke(() => callback(value));
+                callback(startupSession, value);
             }
 
             return 0;
@@ -163,39 +277,21 @@ public static partial class EditorPluginBootstrap
         catch (Exception ex)
         {
             var message = ex.ToString();
-            Environment.SetEnvironmentVariable("ACACIA_EDITOR_PLUGIN_INVOKE_ERROR", message);
+            startupError = Encoding.UTF8.GetBytes(message);
             Console.Error.WriteLine("Acacia editor plugin invocation failed: " + message);
             return -2;
         }
     }
 
-    private static EditorStartupDeclarations CreateDeclarations(IReadOnlyList<Assembly> pluginAssemblies) =>
-        new(
-            EditorWindowRegistry.GetRegisteredWindows().Select(ToDto).ToArray(),
-            EditorCommands.GetRegisteredCommands().Select(ToDto).ToArray(),
-            EditorCommands.GetRegisteredMenuItems().Select(ToDto).ToArray(),
-            EditorCommands.GetRegisteredShortcuts().Select(ToDto).ToArray(),
-            EditorCreateMenu.GetNodeEntries().Select(ToDto).ToArray(),
-            EditorTools.GetRegisteredTools().Select(ToDto).ToArray(),
-            AssetActionRegistry.GetRegisteredActions().Select(ToDto).ToArray(),
-            AssetPreviewProviderRegistry.GetRegisteredProviders().Select(ToDto).ToArray(),
-            EditorOverlayRegistry.GetRegisteredOverlays().Select(ToDto).ToArray(),
-            InspectorEditorRegistry.GetRegisteredEditors().Select(ToDto).ToArray(),
-            BuildPipeline.GetRegisteredProcessors().Select(ToTypeDto).ToArray(),
-            pluginAssemblies.Select(assembly => assembly.GetName().Name ?? assembly.FullName ?? string.Empty)
-                .Where(name => !string.IsNullOrWhiteSpace(name))
-                .OrderBy(name => name, StringComparer.Ordinal)
-                .ToArray());
-
-    private static unsafe IReadOnlyList<string> DecodePluginPaths(byte* pluginPathsJsonPtr, int pluginPathsJsonLen)
+    private static unsafe EditorPluginPaths DecodePluginPaths(byte* pluginPathsJsonPtr, int pluginPathsJsonLen)
     {
         if (pluginPathsJsonPtr is null || pluginPathsJsonLen <= 0)
         {
-            return Array.Empty<string>();
+            return EditorPluginPaths.None;
         }
 
         var json = DecodeString(pluginPathsJsonPtr, pluginPathsJsonLen);
-        return JsonSerializer.Deserialize<string[]>(json, JsonOptions) ?? Array.Empty<string>();
+        return JsonSerializer.Deserialize<EditorPluginPaths>(json, JsonOptions) ?? EditorPluginPaths.None;
     }
 
     private static unsafe string DecodeString(byte* valuePtr, int valueLen)
@@ -208,149 +304,6 @@ public static partial class EditorPluginBootstrap
         return Encoding.UTF8.GetString(valuePtr, valueLen);
     }
 
-    private static IEnumerable<Type> DiscoverPluginTypes(IReadOnlyList<Assembly> assemblies)
-    {
-        foreach (var assembly in assemblies)
-        {
-            foreach (var type in LoadTypes(assembly))
-            {
-                if (type is { IsAbstract: false }
-                    && typeof(EditorPlugin).IsAssignableFrom(type)
-                    && type != typeof(EditorPlugin))
-                {
-                    yield return type;
-                }
-            }
-        }
-    }
-
-    private static IEnumerable<Type> LoadTypes(Assembly assembly)
-    {
-        try
-        {
-            return assembly.GetTypes();
-        }
-        catch (ReflectionTypeLoadException ex)
-        {
-            var loaderErrors = ex.LoaderExceptions
-                .Where(error => error is not null)
-                .Select(error => error!.Message)
-                .ToArray();
-            throw new InvalidOperationException(
-                $"Editor plugin assembly '{assembly.FullName}' could not be inspected: {string.Join("; ", loaderErrors)}",
-                ex);
-        }
-    }
-
-    private static EditorPlugin CreatePlugin(Type pluginType)
-    {
-        var plugin = Activator.CreateInstance(pluginType) as EditorPlugin;
-        if (plugin is null)
-        {
-            throw new InvalidOperationException(
-                $"Editor plugin '{pluginType.FullName}' must have a public parameterless constructor.");
-        }
-
-        return plugin;
-    }
-
-    private static EditorWindowDeclaration ToDto(EditorWindowDescriptor descriptor) =>
-        new(
-            descriptor.Id,
-            descriptor.Title,
-            descriptor.Category,
-            descriptor.DefaultDockArea.ToString());
-
-    private static CommandDeclaration ToDto(CommandDescriptor descriptor) =>
-        new(descriptor.Id, descriptor.DisplayName, descriptor.Category, descriptor.Description);
-
-    private static MenuItemDeclaration ToDto(MenuItemDescriptor descriptor) =>
-        new(descriptor.Path, descriptor.CommandId, descriptor.Order);
-
-    private static ShortcutDeclaration ToDto(ShortcutBinding shortcut) =>
-        new(shortcut.CommandId, shortcut.Shortcut);
-
-    private static NodeCreationDeclaration ToDto(NodeCreationDescriptor descriptor) =>
-        new(
-            descriptor.Id,
-            descriptor.MenuPath,
-            descriptor.DisplayName,
-            DimensionKey(descriptor.Dimension),
-            descriptor.Components.Select(ToDto).ToArray(),
-            descriptor.IconId,
-            descriptor.Order,
-            PlacementKey(descriptor.Placement));
-
-    private static EditorToolDeclaration ToDto(EditorToolDescriptor descriptor) =>
-        new(
-            descriptor.Id,
-            descriptor.DisplayName,
-            descriptor.Tool.ToString(),
-            TargetDimensionsKey(descriptor.Dimensions),
-            descriptor.IconId,
-            descriptor.Order);
-
-    private static AssetActionDeclaration ToDto(AssetActionDescriptor descriptor) =>
-        new(
-            descriptor.Id,
-            descriptor.MenuPath,
-            descriptor.DisplayName,
-            descriptor.Extensions,
-            descriptor.IconId,
-            descriptor.Order);
-
-    private static AssetPreviewProviderDeclaration ToDto(AssetPreviewProviderDescriptor descriptor) =>
-        new(descriptor.Id, descriptor.DisplayName, descriptor.Extensions, descriptor.Order);
-
-    private static EditorOverlayDeclaration ToDto(EditorOverlayDescriptor descriptor) =>
-        new(descriptor.Id, descriptor.Title, descriptor.Mode.ToString(), descriptor.Order);
-
-    private static InspectorEditorDeclaration ToDto(InspectorEditorDescriptor descriptor) =>
-        new(descriptor.Id, ToDto(descriptor.ComponentType), descriptor.DisplayName, descriptor.Priority);
-
-    private static ComponentTypeDeclaration ToDto(ComponentTypeRef component) =>
-        new(component.StableId, component.DisplayName);
-
-    private static ManagedTypeDeclaration ToTypeDto(Type type) =>
-        new(type.FullName ?? type.Name);
-
-    private static string DimensionKey(NodeDimension dimension) => dimension switch
-    {
-        NodeDimension.General => "general",
-        NodeDimension.D2 => "2d",
-        NodeDimension.D3 => "3d",
-        _ => throw new ArgumentOutOfRangeException(nameof(dimension), dimension, "unknown node dimension"),
-    };
-
-    private static string PlacementKey(NodeCreationPlacement placement) => placement switch
-    {
-        NodeCreationPlacement.None => "none",
-        NodeCreationPlacement.Transform2D => "transform2d",
-        NodeCreationPlacement.Transform3D => "transform3d",
-        _ => throw new ArgumentOutOfRangeException(nameof(placement), placement, "unknown placement"),
-    };
-
-    private static IReadOnlyList<string> TargetDimensionsKey(EditorTargetDimensions dimensions)
-    {
-        var values = new List<string>();
-        if (dimensions.HasFlag(EditorTargetDimensions.General))
-        {
-            values.Add("general");
-        }
-
-        if (dimensions.HasFlag(EditorTargetDimensions.D2))
-        {
-            values.Add("2d");
-        }
-
-        if (dimensions.HasFlag(EditorTargetDimensions.D3))
-        {
-            values.Add("3d");
-        }
-
-        return values;
-    }
-
     private static void FreeResultHandle()
     {
         if (resultHandle.IsAllocated)
@@ -359,96 +312,40 @@ public static partial class EditorPluginBootstrap
         }
     }
 
-    private sealed class BootstrapTransport : IEditorHostTransport
+    // The document stays pinned for the native caller until the next load,
+    // commit or free.
+    private static unsafe void WriteResult(
+        EditorStartupDeclarations declarations,
+        byte** resultJsonPtr,
+        int* resultJsonLen)
     {
-        public string Dispatch(string requestJson) =>
-            """
-            {"value":null,"error":{"kind":"MissingRoute","message":"Managed editor startup has no native route for this declaration-time API."},"message":"","refreshHints":[]}
-            """;
+        var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(declarations, JsonOptions));
+        resultHandle = System.Runtime.InteropServices.GCHandle.Alloc(
+            bytes,
+            System.Runtime.InteropServices.GCHandleType.Pinned);
+        *resultJsonPtr = (byte*)resultHandle.AddrOfPinnedObject();
+        *resultJsonLen = bytes.Length;
     }
+
+    // Write `value` as JSON pinned in `handle`, which keeps it for the native
+    // caller until the next call of its kind.
+    private static unsafe void PinJson<T>(
+        ref System.Runtime.InteropServices.GCHandle handle,
+        T value,
+        byte** resultJsonPtr,
+        int* resultJsonLen)
+    {
+        if (handle.IsAllocated)
+        {
+            handle.Free();
+        }
+
+        var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(value, JsonOptions));
+        handle = System.Runtime.InteropServices.GCHandle.Alloc(
+            bytes,
+            System.Runtime.InteropServices.GCHandleType.Pinned);
+        *resultJsonPtr = (byte*)handle.AddrOfPinnedObject();
+        *resultJsonLen = bytes.Length;
+    }
+
 }
-
-internal sealed record EditorStartupDeclarations(
-    IReadOnlyList<EditorWindowDeclaration> Windows,
-    IReadOnlyList<CommandDeclaration> Commands,
-    IReadOnlyList<MenuItemDeclaration> MenuItems,
-    IReadOnlyList<ShortcutDeclaration> Shortcuts,
-    IReadOnlyList<NodeCreationDeclaration> NodeCreations,
-    IReadOnlyList<EditorToolDeclaration> Tools,
-    IReadOnlyList<AssetActionDeclaration> AssetActions,
-    IReadOnlyList<AssetPreviewProviderDeclaration> AssetPreviewProviders,
-    IReadOnlyList<EditorOverlayDeclaration> Overlays,
-    IReadOnlyList<InspectorEditorDeclaration> InspectorEditors,
-    IReadOnlyList<ManagedTypeDeclaration> BuildProcessors,
-    IReadOnlyList<string> LoadedPluginAssemblies);
-
-internal sealed record EditorWindowDeclaration(
-    string Id,
-    string Title,
-    string Category,
-    string DefaultDockArea);
-
-internal sealed record CommandDeclaration(
-    string Id,
-    string DisplayName,
-    string Category,
-    string Description);
-
-internal sealed record MenuItemDeclaration(
-    string Path,
-    string CommandId,
-    int Order);
-
-internal sealed record ShortcutDeclaration(
-    string CommandId,
-    string Shortcut);
-
-internal sealed record NodeCreationDeclaration(
-    string Id,
-    string MenuPath,
-    string DisplayName,
-    string Dimension,
-    IReadOnlyList<ComponentTypeDeclaration> Components,
-    string IconId,
-    int Order,
-    string Placement);
-
-internal sealed record EditorToolDeclaration(
-    string Id,
-    string DisplayName,
-    string Tool,
-    IReadOnlyList<string> Dimensions,
-    string IconId,
-    int Order);
-
-internal sealed record AssetActionDeclaration(
-    string Id,
-    string MenuPath,
-    string DisplayName,
-    IReadOnlyList<string> Extensions,
-    string IconId,
-    int Order);
-
-internal sealed record AssetPreviewProviderDeclaration(
-    string Id,
-    string DisplayName,
-    IReadOnlyList<string> Extensions,
-    int Order);
-
-internal sealed record EditorOverlayDeclaration(
-    string Id,
-    string Title,
-    string Mode,
-    int Order);
-
-internal sealed record InspectorEditorDeclaration(
-    string Id,
-    ComponentTypeDeclaration ComponentType,
-    string DisplayName,
-    int Priority);
-
-internal sealed record ComponentTypeDeclaration(
-    string StableId,
-    string DisplayName);
-
-internal sealed record ManagedTypeDeclaration(string TypeName);

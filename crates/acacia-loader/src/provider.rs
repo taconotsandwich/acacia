@@ -1,3 +1,4 @@
+use alloc::sync::Arc;
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 
@@ -7,6 +8,9 @@ use acacia_core::AssetId;
 use crate::catalog::{CatalogEntry, Compression, GroupDescriptor};
 use crate::compress::decompress;
 use crate::error::AssetError;
+
+mod group_reads;
+use group_reads::GroupReads;
 
 fn group_compression_v1(compression: Compression) -> AssetGroupCompressionV1 {
     match compression {
@@ -77,8 +81,11 @@ fn extract_group_entry_bytes(
 
 /// Provides raw bytes for assets. Synchronous in this phase.
 pub trait AssetProvider: Send + Sync + 'static {
-    /// Whether this provider can serve assets from the given group.
-    fn can_serve(&self, group: &GroupDescriptor) -> bool;
+    /// Whether this provider holds the asset `entry` names, in the `group`
+    /// the catalog places it in. The server fetches from the first provider
+    /// that holds it, so a provider that claims what it does not hold hides
+    /// the providers after it that do.
+    fn can_serve(&self, group: &GroupDescriptor, entry: &CatalogEntry) -> bool;
 
     /// Fetch raw bytes for a single asset entry.
     fn fetch(&self, group: &GroupDescriptor, entry: &CatalogEntry) -> Result<Vec<u8>, AssetError>;
@@ -112,8 +119,8 @@ impl Default for MemoryProvider {
 }
 
 impl AssetProvider for MemoryProvider {
-    fn can_serve(&self, _group: &GroupDescriptor) -> bool {
-        true
+    fn can_serve(&self, _group: &GroupDescriptor, entry: &CatalogEntry) -> bool {
+        self.data.contains_key(&entry.asset_id)
     }
 
     fn fetch(&self, _group: &GroupDescriptor, entry: &CatalogEntry) -> Result<Vec<u8>, AssetError> {
@@ -159,7 +166,7 @@ impl Default for PackedMemoryProvider {
 }
 
 impl AssetProvider for PackedMemoryProvider {
-    fn can_serve(&self, group: &GroupDescriptor) -> bool {
+    fn can_serve(&self, group: &GroupDescriptor, _entry: &CatalogEntry) -> bool {
         self.groups.contains_key(&group.file)
     }
 
@@ -178,11 +185,15 @@ impl AssetProvider for PackedMemoryProvider {
 /// Reads asset data from the local filesystem relative to a root directory.
 pub struct LocalProvider {
     root: PathBuf,
+    reads: Arc<GroupReads>,
 }
 
 impl LocalProvider {
     pub fn new(root: impl Into<PathBuf>) -> LocalProvider {
-        LocalProvider { root: root.into() }
+        LocalProvider {
+            root: root.into(),
+            reads: Arc::new(GroupReads::default()),
+        }
     }
 
     pub fn root(&self) -> &Path {
@@ -220,15 +231,28 @@ impl LocalProvider {
 }
 
 impl AssetProvider for LocalProvider {
-    fn can_serve(&self, _group: &GroupDescriptor) -> bool {
-        true
+    /// A group file under the root holds what the catalog places in it.
+    fn can_serve(&self, group: &GroupDescriptor, _entry: &CatalogEntry) -> bool {
+        self.group_path(group).is_ok()
     }
 
     fn fetch(&self, group: &GroupDescriptor, entry: &CatalogEntry) -> Result<Vec<u8>, AssetError> {
         let path = self.group_path(group)?;
-        let data = std::fs::read(&path)?;
-        extract_group_entry_bytes(group, entry, &data, &path.display().to_string())
+        fetch_local_entry(&self.reads, &path, group, entry)
     }
+}
+
+fn fetch_local_entry(
+    reads: &GroupReads,
+    path: &Path,
+    group: &GroupDescriptor,
+    entry: &CatalogEntry,
+) -> Result<Vec<u8>, AssetError> {
+    reads.with_bytes(
+        path,
+        || std::fs::read(path),
+        |data| extract_group_entry_bytes(group, entry, data, &path.display().to_string()),
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -240,8 +264,9 @@ impl AssetProvider for LocalProvider {
 #[cfg(not(target_arch = "wasm32"))]
 #[allow(async_fn_in_trait)]
 pub trait AsyncAssetProvider: Send + Sync + 'static {
-    /// Whether this provider can serve assets from the given group.
-    fn can_serve(&self, group: &GroupDescriptor) -> bool;
+    /// Whether this provider holds the asset `entry` names, in the `group`
+    /// the catalog places it in, as [`AssetProvider::can_serve`] answers.
+    fn can_serve(&self, group: &GroupDescriptor, entry: &CatalogEntry) -> bool;
 
     /// Fetch raw bytes for a single asset entry asynchronously.
     async fn fetch_async(
@@ -313,9 +338,11 @@ impl HttpProvider {
     }
 }
 
+/// A server says what it holds only when it is asked for it, so an HTTP
+/// provider claims every asset and belongs after the providers that can tell.
 #[cfg(all(not(target_arch = "wasm32"), feature = "http"))]
 impl AssetProvider for HttpProvider {
-    fn can_serve(&self, _group: &GroupDescriptor) -> bool {
+    fn can_serve(&self, _group: &GroupDescriptor, _entry: &CatalogEntry) -> bool {
         true
     }
 
@@ -335,7 +362,7 @@ impl AssetProvider for HttpProvider {
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "http"))]
 impl AsyncAssetProvider for HttpProvider {
-    fn can_serve(&self, _group: &GroupDescriptor) -> bool {
+    fn can_serve(&self, _group: &GroupDescriptor, _entry: &CatalogEntry) -> bool {
         true
     }
 
@@ -381,8 +408,8 @@ impl AsyncAssetProvider for HttpProvider {
 /// Async wrapper around `LocalProvider` for consistency.
 #[cfg(not(target_arch = "wasm32"))]
 impl AsyncAssetProvider for LocalProvider {
-    fn can_serve(&self, _group: &GroupDescriptor) -> bool {
-        true
+    fn can_serve(&self, group: &GroupDescriptor, entry: &CatalogEntry) -> bool {
+        AssetProvider::can_serve(self, group, entry)
     }
 
     async fn fetch_async(
@@ -392,10 +419,16 @@ impl AsyncAssetProvider for LocalProvider {
     ) -> Result<Vec<u8>, AssetError> {
         let path = self.group_path(group)?;
         #[cfg(feature = "async-loading")]
-        let data = tokio::fs::read(&path).await?;
+        {
+            let reads = Arc::clone(&self.reads);
+            let group = group.clone();
+            let entry = entry.clone();
+            tokio::task::spawn_blocking(move || fetch_local_entry(&reads, &path, &group, &entry))
+                .await
+                .map_err(|error| AssetError::Provider(format!("group read task failed: {error}")))?
+        }
         #[cfg(not(feature = "async-loading"))]
-        let data = std::fs::read(&path)?;
-        extract_group_entry_bytes(group, entry, &data, &path.display().to_string())
+        fetch_local_entry(&self.reads, &path, group, entry)
     }
 
     async fn fetch_group(&self, group: &GroupDescriptor) -> Result<Vec<u8>, AssetError> {

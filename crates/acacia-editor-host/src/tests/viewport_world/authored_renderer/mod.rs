@@ -93,36 +93,6 @@ fn editor_default_3d_renderer_document_compiles() {
     let (_, service) =
         acacia_editor::project::create_project_into_state(&mut state, &project_dir, None).unwrap();
 
-    let schema = acacia_editor::data_fields::builtin_engine_data_schema("AcaciaRendererAsset3D")
-        .expect("3D renderer schema");
-    let fields = schema
-        .fields
-        .iter()
-        .map(|field| {
-            serde_json::json!({
-                "name": &field.key,
-                "tomlKey": &field.key,
-                "type": &field.ty,
-            })
-        })
-        .collect::<Vec<_>>();
-    let manifest = serde_json::json!({
-        "schemaVersion": 1,
-        "types": [{
-            "fullName": &schema.full_name,
-            "name": &schema.name,
-            "typeId": schema.type_id,
-            "fields": fields,
-        }],
-    });
-    let scripts_dir = project_dir.join("builds/editor/debug/scripts-native");
-    std::fs::create_dir_all(&scripts_dir).unwrap();
-    std::fs::write(
-        scripts_dir.join(acacia_editor::data_fields::DATA_MANIFEST_FILE),
-        serde_json::to_vec(&manifest).unwrap(),
-    )
-    .unwrap();
-
     let (relative_path, _) = acacia_editor::project::create_data_asset(
         &service,
         &mut state,
@@ -139,7 +109,7 @@ fn editor_default_3d_renderer_document_compiles() {
     })
     .expect("editor-authored default renderer compiles");
 
-    assert_eq!(config.rendering_path, Some(0));
+    assert_eq!(config.rendering_path, Some(2));
 }
 
 #[test]

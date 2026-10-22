@@ -1,7 +1,6 @@
 use super::*;
 use crate::bundle::{
-    bundled_macos_contents_dir_from_executable, macos_contents_dir_from_executable,
-    outer_macos_contents_dir_from_helper_executable,
+    macos_contents_dir_from_executable, outer_macos_contents_dir_from_helper_executable,
 };
 
 #[test]
@@ -17,7 +16,7 @@ fn macos_contents_dir_recognizes_flat_app_executable() {
 #[test]
 fn outer_macos_contents_dir_recognizes_nested_helper_executable() {
     let executable = Path::new(
-        "/Applications/Acacia.app/Contents/Library/Helpers/Renamed Editor.app/Contents/MacOS/acacia-editor-shell",
+        "/Applications/Acacia.app/Contents/Library/Helpers/Renamed Editor.app/Contents/MacOS/acacia-editor-app",
     );
 
     assert_eq!(
@@ -31,7 +30,7 @@ fn outer_macos_contents_dir_recognizes_an_installed_bundle_root() {
     // An installed development bundle stages the same tree under a directory
     // named `payload`, which carries no `.app` extension.
     let executable = Path::new(
-        "/home/u/.local/share/acacia/dev-bundles/editor/payload/Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-editor-shell",
+        "/home/u/.local/share/acacia/dev-bundles/editor/payload/Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-editor-app",
     );
 
     assert_eq!(
@@ -50,24 +49,6 @@ fn macos_bundle_helpers_reject_non_bundle_executable() {
     assert_eq!(
         outer_macos_contents_dir_from_helper_executable(executable),
         None
-    );
-    assert_eq!(bundled_macos_contents_dir_from_executable(executable), None);
-}
-
-#[test]
-fn bundled_macos_contents_dir_prefers_outer_bundle_and_falls_back_to_flat_bundle() {
-    let helper_executable = Path::new(
-        "/Applications/Acacia.app/Contents/Library/Helpers/Renamed Editor.app/Contents/MacOS/acacia-editor-shell",
-    );
-    let flat_executable = Path::new("/X/Foo.app/Contents/MacOS/bin");
-
-    assert_eq!(
-        bundled_macos_contents_dir_from_executable(helper_executable),
-        Some(Path::new("/Applications/Acacia.app/Contents"))
-    );
-    assert_eq!(
-        bundled_macos_contents_dir_from_executable(flat_executable),
-        Some(Path::new("/X/Foo.app/Contents"))
     );
 }
 
@@ -154,13 +135,17 @@ fn per_project_user_files_are_outside_the_project() {
     std::fs::create_dir(&project).unwrap();
     let paths = AcaciaPaths::from_root(&user_root);
 
+    let settings = paths.project_settings_dir(&project);
     let overrides = paths.package_overrides_file(&project);
-    let play_data = paths.editor_play_user_data_dir(&project);
+    let state = paths.project_state_dir(&project);
 
     assert!(overrides.starts_with(user_root.join("settings/projects")));
-    assert!(play_data.starts_with(user_root.join("state/projects")));
+    assert!(state.starts_with(user_root.join("state/projects")));
     assert!(!overrides.starts_with(&project));
-    assert!(!play_data.starts_with(&project));
+    assert!(!state.starts_with(&project));
+    assert!(settings.starts_with(user_root.join("settings/projects")));
+    assert!(!settings.starts_with(&project));
+    assert_eq!(overrides.parent(), Some(settings.as_path()));
 }
 
 /// The three machine-local roots are siblings under one ignorable directory,

@@ -142,6 +142,32 @@ fn woven_fixture_emits_complete_weaver_metadata() {
     assert!(field_map
         .get_by_name("ScriptPackageAssembly.ReferencedPackageScript")
         .is_some());
+
+    let descriptors: acacia_api_manifest::DescriptorManifest = serde_json::from_slice(
+        &std::fs::read(metadata_dir.join("descriptor_manifest.json")).unwrap(),
+    )
+    .expect("the generated and woven C# descriptors must satisfy the editor's Rust contract");
+    descriptors.validate().unwrap();
+    use acacia_api_desc::ComponentDimension;
+    for (name, dimension) in [
+        ("AwakeFieldReader", ComponentDimension::Any),
+        ("Descriptor2DScript", ComponentDimension::Requires2D),
+        ("PlayerMover", ComponentDimension::Requires3D),
+    ] {
+        let descriptor = descriptors
+            .components
+            .iter()
+            .find(|descriptor| {
+                descriptor.key.as_str()
+                    == format!("script://GameAssembly/ScriptTestAssembly.{name}")
+            })
+            .unwrap_or_else(|| panic!("missing descriptor for {name}"));
+        assert_eq!(descriptor.dimension, dimension, "{name}");
+        assert!(
+            !descriptor.fields.is_empty(),
+            "{name} must retain editable fields"
+        );
+    }
 }
 
 fn script_layout_fingerprint(world: &World, type_id: ScriptTypeId) -> u64 {
@@ -362,6 +388,7 @@ fn insert_dispatcher(world: &mut World, dispatcher: ScriptDispatcher) {
     world.insert_resource(ScriptStorageEpoch::default());
     world.insert_resource(ManagedScriptStore::new());
     acacia_script_cs::systems::install_script_teardown_observer(world);
+    acacia_script_cs::systems::install_script_activity_observer(world);
 }
 
 fn setup_world_with_managed_dispatcher() -> (MutexGuard<'static, ()>, World) {

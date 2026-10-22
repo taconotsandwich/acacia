@@ -127,7 +127,10 @@ fn projected_content_keeps_its_identity_and_provenance() {
     );
     let instance = compiled.instance(holder).expect("the instance resolves");
     assert_eq!(compiled.string(instance.component), "card");
-    assert_eq!(instance.line, 6, "the instance remembers the use site");
+    assert_eq!(
+        instance.source.line, 6,
+        "the instance remembers the use site"
+    );
 }
 
 #[test]

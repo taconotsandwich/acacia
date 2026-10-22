@@ -8,20 +8,8 @@ use acacia_engine_packages::BundleArtifact;
 
 use super::process::run_prepared_status;
 
-pub(super) fn bundle_cargo_args(
-    release: bool,
-    cargo_features: &[String],
-    artifacts: &[BundleArtifact],
-) -> Vec<String> {
+pub(super) fn bundle_cargo_args(release: bool, artifacts: &[BundleArtifact]) -> Vec<String> {
     let mut args = vec!["build".to_string()];
-    if artifacts.contains(&BundleArtifact::EditorShell) {
-        args.push("-p".to_string());
-        args.push("acacia-editor-shell".to_string());
-    }
-    if artifacts.contains(&BundleArtifact::Launcher) {
-        args.push("-p".to_string());
-        args.push("acacia-launcher".to_string());
-    }
     if artifacts.contains(&BundleArtifact::Cli) {
         args.push("-p".to_string());
         args.push("acacia-cli".to_string());
@@ -31,13 +19,6 @@ pub(super) fn bundle_cargo_args(
         args.push("--release".to_string());
     }
     let mut features = Vec::new();
-    if artifacts.contains(&BundleArtifact::EditorShell) {
-        features.extend(
-            cargo_features
-                .iter()
-                .map(|feature| format!("acacia-editor-shell/{feature}")),
-        );
-    }
     if artifacts.contains(&BundleArtifact::Cli) {
         features.extend(
             cli_features_for_artifacts(artifacts)
@@ -56,13 +37,30 @@ pub(super) fn bundle_cargo_args(
 pub(super) fn build_bundle_bins(
     root: &Path,
     release: bool,
-    cargo_features: &[String],
     import_features: &[String],
     artifacts: &[BundleArtifact],
     identity: &EngineBuildIdentity,
 ) -> Result<(), String> {
-    let args = bundle_cargo_args(release, cargo_features, artifacts);
+    let args = bundle_cargo_args(release, artifacts);
     run_engine_cargo(root, &args, identity)?;
+    if artifacts.contains(&BundleArtifact::EditorApp) {
+        // The child's native-play feature must not be unified into the editor
+        // runtime linked by the shell.
+        let mut child_args = vec![
+            "build".to_string(),
+            "-p".to_string(),
+            "acacia-play-child".to_string(),
+            "--bin".to_string(),
+            "acacia-play-child".to_string(),
+            "--no-default-features".to_string(),
+            "--features".to_string(),
+            "play-backend".to_string(),
+        ];
+        if release {
+            child_args.push("--release".to_string());
+        }
+        run_engine_cargo(root, &child_args, identity)?;
+    }
     if requires_import_worker(artifacts) {
         let worker_args = import_worker_cargo_args(release, import_features);
         run_engine_cargo(root, &worker_args, identity)?;
@@ -101,7 +99,7 @@ pub(super) fn import_worker_cargo_args(release: bool, import_features: &[String]
 }
 
 fn requires_import_worker(artifacts: &[BundleArtifact]) -> bool {
-    artifacts.contains(&BundleArtifact::Cli) || artifacts.contains(&BundleArtifact::EditorShell)
+    artifacts.contains(&BundleArtifact::Cli) || artifacts.contains(&BundleArtifact::EditorApp)
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -120,7 +118,7 @@ impl CliBundleFeatures {
 }
 
 fn cli_features_for_artifacts(artifacts: &[BundleArtifact]) -> CliBundleFeatures {
-    if artifacts.contains(&BundleArtifact::EditorShell)
+    if artifacts.contains(&BundleArtifact::EditorApp)
         || artifacts.contains(&BundleArtifact::Launcher)
         || artifacts.contains(&BundleArtifact::ManagedEditor)
     {
@@ -135,14 +133,6 @@ pub(super) fn cargo_target_dir(root: &Path) -> PathBuf {
         Some(path) if path.is_absolute() => path,
         Some(path) => root.join(path),
         None => root.join("target"),
-    }
-}
-
-pub(super) fn binary_name(base: &str) -> String {
-    if cfg!(windows) {
-        format!("{base}.exe")
-    } else {
-        base.to_string()
     }
 }
 

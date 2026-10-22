@@ -1,5 +1,29 @@
 use super::*;
-use acacia_ecs::Active;
+use acacia_ecs::query::filter::QueryFilter;
+use acacia_ecs::{Active, With, Without, World};
+
+pub(super) type MeshRows = (
+    With<GlobalTransform3D>,
+    With<MeshFilter3D>,
+    With<MeshRenderer3D>,
+    Without<SkinnedMeshRenderer3D>,
+);
+pub(super) type SkinnedMeshRows = (
+    With<GlobalTransform3D>,
+    With<MeshFilter3D>,
+    With<MeshRenderer3D>,
+    With<SkinnedMeshRenderer3D>,
+);
+pub(super) type BillboardRows = (With<GlobalTransform3D>, With<BillboardRenderer>);
+
+/// The entities an `Active` query with filter `F` visits, in index order, so
+/// the draws a frame prepares do not depend on archetype layout.
+pub(super) fn active_entities<F: QueryFilter<Active>>(world: &World) -> Vec<Entity> {
+    let mut entities = Vec::new();
+    world.query_each::<Entity, Active, F>(|entity| entities.push(entity));
+    entities.sort_unstable_by_key(|entity| entity.index());
+    entities
+}
 
 pub(super) fn collect_draw_lists_for_camera(
     world: &mut acacia_ecs::World,
@@ -55,11 +79,9 @@ pub(super) fn collect_draw_lists_for_camera(
         let material_store = world.resource::<MaterialStore>();
         let authored_materials = world.resource::<AuthoredMaterialGpuStore>();
         let vertex_overrides = world.get_resource::<MeshVertexOverrideStore>();
-        let entities = world.entities(Active).collect::<Vec<_>>();
         let frustum = job.camera.frustum(&job.transform);
 
-        for entity in &entities {
-            let entity = *entity;
+        for entity in active_entities::<MeshRows>(world) {
             let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
                 continue;
             };
@@ -69,16 +91,7 @@ pub(super) fn collect_draw_lists_for_camera(
             let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
                 continue;
             };
-            if world
-                .get_component::<SkinnedMeshRenderer3D>(entity)
-                .filter(|_| world.is_component_enabled::<SkinnedMeshRenderer3D>(entity))
-                .is_some()
-            {
-                continue;
-            }
-            if !world.is_component_enabled::<MeshRenderer3D>(entity)
-                || !visibility.test(entity.index())
-            {
+            if !visibility.test(entity.index()) {
                 continue;
             }
 
@@ -208,8 +221,7 @@ pub(super) fn collect_draw_lists_for_camera(
         }
 
         if let Some(store) = skinned_gpu_store.as_mut() {
-            for entity in &entities {
-                let entity = *entity;
+            for entity in active_entities::<SkinnedMeshRows>(world) {
                 let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
                     continue;
                 };
@@ -219,15 +231,11 @@ pub(super) fn collect_draw_lists_for_camera(
                 let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
                     continue;
                 };
-                let Some(skinned_renderer) = world
-                    .get_component::<SkinnedMeshRenderer3D>(entity)
-                    .filter(|_| world.is_component_enabled::<SkinnedMeshRenderer3D>(entity))
+                let Some(skinned_renderer) = world.get_component::<SkinnedMeshRenderer3D>(entity)
                 else {
                     continue;
                 };
-                if !world.is_component_enabled::<MeshRenderer3D>(entity)
-                    || !visibility.test(entity.index())
-                {
+                if !visibility.test(entity.index()) {
                     continue;
                 }
 
@@ -365,17 +373,13 @@ pub(super) fn collect_draw_lists_for_camera(
             store.cleanup_stale(&live_skinned_entities, &mut buffers);
         }
 
-        for entity in &entities {
-            let entity = *entity;
+        for entity in active_entities::<BillboardRows>(world) {
             let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
                 continue;
             };
             let Some(renderer) = world.get_component::<BillboardRenderer>(entity) else {
                 continue;
             };
-            if !world.is_component_enabled::<BillboardRenderer>(entity) {
-                continue;
-            }
             let entity_layers = world
                 .get_component::<RenderLayers>(entity)
                 .map(|layers| *layers)

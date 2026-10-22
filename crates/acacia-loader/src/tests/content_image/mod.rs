@@ -1,7 +1,9 @@
 use alloc::vec;
 
 use super::*;
-use crate::binary_manifest::{GraphicsManifest, GraphicsPreference, SoftwareAdapterPolicy};
+use crate::binary_manifest::{
+    GraphicsManifest, GraphicsPreference, RendererManifest, SoftwareAdapterPolicy,
+};
 
 fn encoded_image() -> Vec<u8> {
     let mut builder = ContentImageBuilder::new(vec![1, 2, 3]);
@@ -32,7 +34,7 @@ fn manifest() -> RuntimeManifest {
         persistence_secret_key_env: None,
         embedded_native_plugins: Vec::new(),
         native_plugins: Vec::new(),
-        renderer_pipeline: None,
+        renderers: RendererManifest::default(),
     }
 }
 

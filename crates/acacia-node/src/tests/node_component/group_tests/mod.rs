@@ -110,7 +110,7 @@ impl DescriptorFieldGroup for Falloff {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, crate::NodeComponent)]
+#[derive(Debug, Clone, PartialEq, crate::NodeComponent, acacia_ecs::Component)]
 #[node_component(
     key = "acacia.test.GroupProbe",
     name = "GroupProbe",

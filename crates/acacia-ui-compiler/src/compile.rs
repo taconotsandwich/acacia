@@ -16,8 +16,9 @@ use acacia_ui_core::compiled::{
     CompiledBinding, CompiledBindingSlot, CompiledCollectionField, CompiledCollectionView,
     CompiledComponentInstance, CompiledInstanceId, CompiledItemBinding, CompiledItemTemplate,
     CompiledKeyframes, CompiledLocalId, CompiledNode, CompiledNodeId, CompiledPackageElement,
-    CompiledPackageRequirement, CompiledSource, CompiledStringId, CompiledStringsBuilder,
-    CompiledStyleRule, CompiledTextSlot, CompiledUiDocument, CompiledUiDocumentParts,
+    CompiledPackageRequirement, CompiledSource, CompiledSourceLocation, CompiledStringId,
+    CompiledStringsBuilder, CompiledStyleRule, CompiledTextSlot, CompiledUiDocument,
+    CompiledUiDocumentParts,
 };
 
 use crate::compile::component::{collect_definitions, ComponentDefinitions};
@@ -56,6 +57,32 @@ pub fn compile_ui_source(
     let components = collect_definitions(source, &mut pending);
     let templates = collect_item_templates(source, &mut pending);
     let mut builder = DocumentBuilder::new(document, manifest);
+    builder.documents = source
+        .documents()
+        .iter()
+        .map(|path| {
+            if path.is_empty() {
+                document.to_owned()
+            } else {
+                path.clone()
+            }
+        })
+        .collect();
+    if !source.imports_resolved {
+        for index in source.elements_by_tag("link") {
+            if source
+                .attribute(index, "rel")
+                .is_some_and(|rel| rel.eq_ignore_ascii_case("ui-component"))
+            {
+                builder.error(
+                    source.range(index).unwrap_or_default(),
+                    UiCompileErrorKind::InvalidSourceImport {
+                        reason: "load linked component files before compiling this document".into(),
+                    },
+                );
+            }
+        }
+    }
     builder.components = components;
     builder.templates = templates;
     builder.pending = pending;
@@ -75,7 +102,8 @@ pub(crate) struct DocumentBuilder<'a> {
     pub(crate) document: String,
     pub(crate) strings: CompiledStringsBuilder,
     pub(crate) nodes: Vec<CompiledNode>,
-    pub(crate) lines: Vec<u32>,
+    pub(crate) source_ranges: Vec<UiSourceRange>,
+    pub(crate) documents: Vec<String>,
     pub(crate) instances: Vec<CompiledComponentInstance>,
     pub(crate) components: ComponentDefinitions,
     /// Every `<ui-template>` the document declares, read before compiling.
@@ -146,7 +174,8 @@ impl<'a> DocumentBuilder<'a> {
             document: document.to_owned(),
             strings: CompiledStringsBuilder::new(),
             nodes: Vec::new(),
-            lines: Vec::new(),
+            source_ranges: Vec::new(),
+            documents: vec![document.to_owned()],
             instances: Vec::new(),
             components: ComponentDefinitions::default(),
             templates: ItemTemplateDefinitions::default(),
@@ -179,7 +208,8 @@ impl<'a> DocumentBuilder<'a> {
     /// found again at every use. The author wrote it once and reads it once:
     /// the same problem over the same source is the same problem.
     pub(crate) fn error(&mut self, range: UiSourceRange, kind: UiCompileErrorKind) {
-        let error = UiCompileError::over(range, kind);
+        let error =
+            UiCompileError::over(range, kind).in_document(&self.documents[range.document as usize]);
         if self.errors.contains(&error) {
             return;
         }
@@ -209,6 +239,16 @@ impl<'a> DocumentBuilder<'a> {
             return Err(UiCompileErrors::new(name, self.errors));
         };
         let document = self.strings.intern(&name);
+        let locations = self
+            .source_ranges
+            .iter()
+            .map(|range| CompiledSourceLocation {
+                document: self
+                    .strings
+                    .intern(&self.documents[range.document as usize]),
+                line: range.start,
+            })
+            .collect();
         let parts = CompiledUiDocumentParts {
             nodes: self.nodes,
             instances: self.instances,
@@ -230,7 +270,7 @@ impl<'a> DocumentBuilder<'a> {
             manifest_digest: self.manifest.digest(),
             source: CompiledSource {
                 document,
-                lines: self.lines,
+                locations,
             },
             strings: self.strings.finish(),
         };

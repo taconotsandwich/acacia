@@ -14,15 +14,20 @@ impl EditorViewport {
         session: Rc<RefCell<EditorSession>>,
         width: u32,
         height: u32,
+        adapter: Option<acacia_test::TestGpuAdapter>,
     ) -> Result<Self, TestFailure> {
-        let mut renderer = ViewportRenderer::new(width, height);
-        if !renderer.gpu_ready() {
-            return Err(TestFailure::new(
-                FailureKind::Capability,
-                "Editor viewport capture requires an available GPU adapter",
-            ));
-        }
         let root = std::path::PathBuf::from(session.borrow().project_path());
+        let mut config =
+            crate::full::project_config::graphics_config(&root).map_err(infrastructure)?;
+        if let Some(adapter) = adapter {
+            config.adapter.software = match adapter {
+                acacia_test::TestGpuAdapter::Hardware => acacia_gpu::SoftwareAdapterPolicy::Forbid,
+                acacia_test::TestGpuAdapter::Software => acacia_gpu::SoftwareAdapterPolicy::Require,
+            };
+        }
+        let gpu = crate::full::app_stack::create_offscreen_gpu(&config)
+            .map_err(|error| TestFailure::new(FailureKind::Capability, error.to_string()))?;
+        let mut renderer = ViewportRenderer::new_with_gpu(width, height, gpu);
         renderer
             .set_project_import_store(root.clone(), acacia_asset::ImportTarget::default())
             .map_err(infrastructure)?;

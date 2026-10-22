@@ -14,10 +14,14 @@ use crate::pipeline::UiPipelineRes;
 
 mod allocation;
 mod dynamic;
+mod frame;
 mod gradients;
 pub(crate) mod images;
+mod path;
 mod planar;
 mod uploads;
+
+pub use frame::UiFrameBuffers;
 
 const INSTANCE_SIZE: usize = 48;
 const IMAGE_INSTANCE_SIZE: usize = std::mem::size_of::<UiImageGpuInstance>();
@@ -139,52 +143,27 @@ pub struct ImageTextureEntry {
     pub bind_groups: [acacia_gpu::api::BindGroup; 2],
     pub revision: Option<u64>,
     pub(crate) planar: Option<planar::PlanarImage>,
+    /// For a texture source: the frame its texture was lent as.
+    pub(crate) sampled: Option<SampledTexture>,
+}
+
+/// A frame a producer lent paint, handed back once a submission that comes
+/// after every draw of it is known.
+pub(crate) struct SampledTexture {
+    consumer: acacia_gpu::TextureConsumer,
+    generation: u64,
 }
 
 pub struct UiGpuBuffers {
-    pub view_buffer: Option<acacia_gpu::api::Buffer>,
-    pub rect_buffer: Option<acacia_gpu::api::Buffer>,
-    pub text_buffer: Option<acacia_gpu::api::Buffer>,
-    pub shadow_buffer: Option<acacia_gpu::api::Buffer>,
-    pub image_buffer: Option<acacia_gpu::api::Buffer>,
-    pub gradient_buffer: Option<acacia_gpu::api::Buffer>,
-    /// The uniforms every isolated layer of the frame is resolved through --
-    /// its composite, and the two halves of the blur that may precede it --
-    /// spaced by the device's uniform offset alignment. A pass binds one slice
-    /// of this, not the whole of it.
-    pub composite_buffer: Option<acacia_gpu::api::Buffer>,
-    /// Every shape the frame's clips are cut with, one to a slot, spaced by the
-    /// device's uniform offset alignment. A shape that a scissor rectangle
-    /// already cuts exactly is not among them.
-    pub clip_mask_buffer: Option<acacia_gpu::api::Buffer>,
-    pub clip_point_buffer: Option<acacia_gpu::api::Buffer>,
+    /// What every frame writes anew, in a copy for each frame the GPU may still
+    /// be drawing when the next one is written.
+    frames: acacia_gpu::FrameSlots<UiFrameBuffers>,
 
     pub atlas_texture: Option<acacia_gpu::api::Texture>,
     pub atlas_view: Option<acacia_gpu::api::TextureView>,
     pub atlas_size: (u32, u32),
 
-    pub rect_bg: Option<acacia_gpu::api::BindGroup>,
-    pub text_bg: Option<acacia_gpu::api::BindGroup>,
     pub text_atlas_bg: Option<acacia_gpu::api::BindGroup>,
-    pub shadow_bg: Option<acacia_gpu::api::BindGroup>,
-    pub image_bg: Option<acacia_gpu::api::BindGroup>,
-    pub gradient_bg: Option<acacia_gpu::api::BindGroup>,
-    /// The view and the shape, both bound dynamically, so one group draws every
-    /// mask of the frame.
-    pub clip_mask_bg: Option<acacia_gpu::api::BindGroup>,
-
-    pub rect_capacity: usize,
-    pub text_capacity: usize,
-    pub shadow_capacity: usize,
-    pub image_capacity: usize,
-    pub gradient_capacity: usize,
-    pub view_capacity: usize,
-    pub view_stride: u32,
-    pub composite_capacity: usize,
-    pub composite_stride: u32,
-    pub clip_mask_capacity: usize,
-    pub clip_point_capacity: usize,
-    pub clip_mask_stride: u32,
 
     /// Every image the UI samples, under the one identity a batch names it by:
     /// a catalog key, or the dynamic source a mounted element owns. Each entry
@@ -193,15 +172,11 @@ pub struct UiGpuBuffers {
     /// change, and a catalog image's is never reallocated at all.
     sources: HashMap<UiImageSource, ImageTextureEntry>,
 
-    /// The layouts the cached bind groups above were created from.
-    /// `UiPipelineRes` is rebuilt whenever the render target format changes,
-    /// and a bind group only works with the layout it was created from, so
-    /// every group is rebuilt when its layout is replaced.
-    bound_view_layout: Option<acacia_gpu::api::BindGroupLayout>,
+    /// The layout the atlas and image groups were created from. `UiPipelines`
+    /// is rebuilt whenever the formats the UI draws into change, and a bind
+    /// group only works with the layout it was created from, so every group is
+    /// rebuilt when its layout is replaced.
     bound_text_layout: Option<acacia_gpu::api::BindGroupLayout>,
-    bound_clip_mask_layout: Option<acacia_gpu::api::BindGroupLayout>,
-
-    upload_cache: Mutex<UiUploadCache>,
 }
 
 #[derive(Default)]

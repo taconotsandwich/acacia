@@ -12,7 +12,12 @@ expression: document
   "assetActions": [],
   "assetPreviewProviders": [],
   "overlays": [],
-  "inspectorEditors": [],
+  "componentEditors": [],
+  "fieldDrawers": [],
   "buildProcessors": [],
+  "assetPostprocessors": [],
+  "hooks": [],
+  "gizmos": [],
+  "settingsPages": [],
   "loadedPluginAssemblies": []
 }

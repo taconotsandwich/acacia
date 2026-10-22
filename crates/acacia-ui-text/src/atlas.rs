@@ -1,6 +1,10 @@
 use acacia_ecs::Resource;
-use cosmic_text::{SwashCache, SwashContent, SwashImage};
+use cosmic_text::{CacheKey, CacheKeyFlags, SwashContent, SwashImage};
 use hashbrown::HashMap;
+use swash::scale::{Render, ScaleContext, Source, StrikeWith};
+use swash::zeno::{Angle, Format, Mask, Origin, Transform, Vector};
+
+mod embolden;
 
 use crate::error::TextError;
 use crate::font_system::FontSystem;
@@ -148,6 +152,77 @@ fn synthetic_missing_glyph(cache_key: cosmic_text::CacheKey) -> RasterizedGlyph 
     }
 }
 
+/// Draws one glyph the way Cosmic Text's own swash cache does -- hinted unless
+/// asked not to be, at its subpixel bin, instanced to its weight on a variable
+/// face, slanted when the face has no slant of its own -- and emboldens it when
+/// bold was asked of a face that is neither bold nor able to be instanced to
+/// it. Shaping adds the same strength once to each nonzero advance.
+fn render_glyph(
+    font_system: &mut cosmic_text::FontSystem,
+    context: &mut ScaleContext,
+    cache_key: CacheKey,
+) -> Option<SwashImage> {
+    let face_weight = font_system.db().face(cache_key.font_id)?.weight;
+    let font = font_system.get_font(cache_key.font_id, cache_key.font_weight)?;
+    let face = font.as_swash();
+    let wght = swash::Tag::from_be_bytes(*b"wght");
+    let axis = face.variations().find_by_tag(wght);
+    let size = f32::from_bits(cache_key.font_size_bits);
+    let mut builder = context
+        .builder(face)
+        .size(size)
+        .hint(!cache_key.flags.contains(CacheKeyFlags::DISABLE_HINTING));
+    if let Some(axis) = axis {
+        let weight = f32::from(cache_key.font_weight.0).clamp(axis.min_value(), axis.max_value());
+        builder = builder.normalized_coords(face.variations().normalized_coords([(wght, weight)]));
+    }
+    let mut scaler = builder.build();
+    let offset = if cache_key.flags.contains(CacheKeyFlags::PIXEL_FONT) {
+        Vector::new(
+            cache_key.x_bin.as_float().round(),
+            cache_key.y_bin.as_float().round(),
+        )
+    } else {
+        Vector::new(cache_key.x_bin.as_float(), cache_key.y_bin.as_float())
+    };
+    let strength =
+        crate::synthesis::bold_strength(face, face_weight.0, cache_key.font_weight.0, size);
+    let slant = cache_key
+        .flags
+        .contains(CacheKeyFlags::FAKE_ITALIC)
+        .then(|| Transform::skew(Angle::from_degrees(14.0), Angle::from_degrees(0.0)));
+    if let Some(image) = Render::new(&[
+        Source::ColorOutline(0),
+        Source::ColorBitmap(StrikeWith::BestFit),
+    ])
+    .format(Format::Alpha)
+    .offset(offset)
+    .transform(slant)
+    .render(&mut scaler, cache_key.glyph_id)
+    {
+        return Some(image);
+    }
+    let mut outline = scaler.scale_outline(cache_key.glyph_id)?;
+    embolden::embolden(&mut outline, strength);
+    if let Some(slant) = slant {
+        outline.transform(&slant);
+    }
+    let mut data = Vec::new();
+    let placement = Mask::new(outline.path())
+        .format(Format::Alpha)
+        .origin(Origin::BottomLeft)
+        .offset(offset)
+        .render_offset(offset)
+        .inspect(|format, width, height| data.resize(format.buffer_size(width, height), 0))
+        .render_into(&mut data, None);
+    Some(SwashImage {
+        source: Source::Outline,
+        content: SwashContent::Mask,
+        placement,
+        data,
+    })
+}
+
 pub struct GlyphAtlas {
     width: u32,
     height: u32,
@@ -155,7 +230,7 @@ pub struct GlyphAtlas {
     cache: HashMap<GlyphKey, AtlasRegion>,
     failures: HashMap<GlyphKey, TextError>,
     packer: ShelfPacker,
-    swash_cache: SwashCache,
+    scale_context: ScaleContext,
     dirty: bool,
     placement_revision: u64,
 }
@@ -173,7 +248,7 @@ impl GlyphAtlas {
             cache: HashMap::new(),
             failures: HashMap::new(),
             packer: ShelfPacker::new(width, height),
-            swash_cache: SwashCache::new(),
+            scale_context: ScaleContext::new(),
             dirty: false,
             placement_revision: 0,
         }
@@ -269,10 +344,9 @@ impl GlyphAtlas {
         key: GlyphKey,
         cache_key: cosmic_text::CacheKey,
     ) -> RasterizedGlyph {
-        if let Some(image) = self
-            .swash_cache
-            .get_image_uncached(font_system.inner_mut(), cache_key)
-            .and_then(|image| normalize_image(image, None))
+        if let Some(image) =
+            render_glyph(font_system.inner_mut(), &mut self.scale_context, cache_key)
+                .and_then(|image| normalize_image(image, None))
         {
             return image;
         }
@@ -284,11 +358,10 @@ impl GlyphAtlas {
         if cache_key.glyph_id != 0 {
             let mut notdef_key = cache_key;
             notdef_key.glyph_id = 0;
-            if let Some(image) = self
-                .swash_cache
-                .get_image_uncached(font_system.inner_mut(), notdef_key)
-                .and_then(|image| normalize_image(image, Some(GlyphFallback::FontNotdef)))
-                .filter(|image| image.width > 0 && image.height > 0)
+            if let Some(image) =
+                render_glyph(font_system.inner_mut(), &mut self.scale_context, notdef_key)
+                    .and_then(|image| normalize_image(image, Some(GlyphFallback::FontNotdef)))
+                    .filter(|image| image.width > 0 && image.height > 0)
             {
                 tracing::warn!(
                     %failure,

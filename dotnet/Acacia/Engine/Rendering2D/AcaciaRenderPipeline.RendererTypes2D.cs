@@ -8,21 +8,10 @@ public sealed class AcaciaRendererAsset2D : AcaciaRendererAsset
 {
     [SerializeField]
     [Group("Renderer")]
-    [InspectorName("Y Sort Scale")]
-    [InspectorOrder(0)]
-    internal float y_sort_scale = 1.0f;
-
-    [SerializeField]
     [InspectorName("Isometric Angle")]
-    [InspectorOrder(1)]
+    [InspectorOrder(0)]
     [Range(0.0f, 90.0f)]
     internal float isometric_angle = 45.0f;
-
-    public float YSortScale
-    {
-        get => y_sort_scale;
-        set => y_sort_scale = value;
-    }
 
     public float IsometricAngle
     {
@@ -40,14 +29,6 @@ public sealed class AcaciaRendererAsset2D : AcaciaRendererAsset
 
     protected override void ValidateRendererSettings(List<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
-        if (!float.IsFinite(y_sort_scale) || y_sort_scale <= 0.0f)
-        {
-            diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-                AcaciaRenderPipelineDiagnosticSeverity.Error,
-                "ACRP110",
-                $"Renderer y_sort_scale must be finite and greater than zero; got {y_sort_scale}."));
-        }
-
         if (!float.IsFinite(isometric_angle) || isometric_angle < 0.0f || isometric_angle > 90.0f)
         {
             diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
@@ -59,7 +40,6 @@ public sealed class AcaciaRendererAsset2D : AcaciaRendererAsset
 
     protected override void AddRendererSpecificConfig(Dictionary<string, object> config)
     {
-        config["y_sort_scale"] = y_sort_scale;
         config["isometric_angle"] = isometric_angle;
     }
 
@@ -69,7 +49,6 @@ public sealed class AcaciaRendererAsset2D : AcaciaRendererAsset
         var config = new Dictionary<string, object>(StringComparer.Ordinal)
         {
             ["type"] = nameof(AcaciaRendererAsset2D),
-            ["y_sort_scale"] = renderer.y_sort_scale,
             ["isometric_angle"] = renderer.isometric_angle,
         };
         var features = new List<object>();

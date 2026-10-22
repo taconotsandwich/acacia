@@ -1,0 +1,116 @@
+#![cfg(feature = "editor-package-acacia-editor")]
+
+extern crate acacia_editor_ui;
+
+use std::time::Duration;
+
+use acacia_app::{App, FrameDemand};
+use acacia_editor_host::session_thread::{SessionHandle, SessionThread};
+use acacia_editor_host::startup::paths;
+use acacia_runtime::application::{ApplicationPlugin, APPLICATION_PLUGINS};
+use acacia_runtime::{AppBootInfo, NativeScriptHost};
+
+mod arguments;
+mod asset_images;
+mod chrome;
+mod control;
+mod native_dialogs;
+mod native_windows;
+mod services;
+mod startup;
+mod surfaces;
+
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "tests/editor_driver.rs"]
+mod test_driver;
+
+/// How often the session thread advances the visible surfaces and background
+/// work on its own: the rate Play runs at in the editor, and the longest a
+/// background result waits before the editor draws it.
+const SESSION_FRAME_INTERVAL: Duration = Duration::from_millis(33);
+
+#[acacia_runtime::application::linkme::distributed_slice(APPLICATION_PLUGINS)]
+#[linkme(crate = acacia_runtime::application::linkme)]
+static EDITOR: ApplicationPlugin = ApplicationPlugin {
+    name: "acacia-editor",
+    install,
+};
+
+fn install(app: &mut App, _: &AppBootInfo) -> Result<(), String> {
+    let startup = startup::EditorStartup::default();
+    if let Err(error) = install_editor(app, startup.clone()) {
+        startup.failed(error.clone());
+        return Err(error);
+    }
+    startup::install(app, startup);
+    Ok(())
+}
+
+fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), String> {
+    let arguments = arguments::EditorArguments::parse(std::env::args_os().skip(1))?;
+    let project = paths::startup_project_path_from(
+        arguments.project,
+        std::env::var_os("ACACIA_EDITOR_PROJECT"),
+        || {
+            paths::resolve_default_project_path_from_executable(
+                std::env::current_exe().ok().as_deref(),
+                &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../../samples/sample-3d-minimal"),
+            )
+        },
+    );
+    // The viewports render on the device the window presents with, so the UI
+    // can sample what they render without the frame leaving the GPU.
+    let gpu = app
+        .world
+        .get_resource::<acacia_gpu::GpuDevice>()
+        .map(|gpu| gpu.clone())
+        .ok_or("the editor needs the application's GPU device")?;
+    let (logs, receiver) = acacia_console::LogCollector::channel();
+    app.add_resource(acacia_runtime::application::subscribe_logs(logs));
+    let thread =
+        SessionThread::spawn_services(move || services::create(&project, receiver, &startup, gpu))
+            .map_err(|error| error.to_string())?;
+    thread
+        .handle()
+        .with_services(|services| services.initialize_extensions(false))
+        .ok_or("Editor session stopped during extension startup")??;
+    // The editor draws only when something changed; the session thread says
+    // when that was.
+    thread.handle().run_frames(
+        SESSION_FRAME_INTERVAL,
+        app.world.resource::<FrameDemand>().waker(),
+    );
+    app.add_resource(thread.handle());
+    app.add_resource(thread);
+    app.add_shutdown_hook("editor session", |world| {
+        if let Some(thread) = world.remove_resource::<SessionThread>() {
+            thread.stop().map_err(|error| error.to_string())?;
+        }
+        Ok(())
+    });
+    control::install(app, arguments.serve)?;
+    chrome::install(app);
+    app.add_resource(acacia_editor_ui::authoring::EditorAuthoring::default());
+    NativeScriptHost::expose_resource::<acacia_editor_ui::authoring::EditorAuthoring>(app)?;
+    app.add_resource(acacia_editor_ui::surfaces::EditorSurfaces::default());
+    app.add_resource(acacia_editor_ui::thumbnails::EditorThumbnails::default());
+    app.add_resource(acacia_editor_ui::workflow::EditorWorkflow::default());
+    app.add_resource(acacia_editor_ui::profiler::EditorProfiler::default());
+    native_windows::install(app);
+    native_dialogs::install(app);
+    surfaces::install(app);
+    asset_images::install(app);
+    NativeScriptHost::expose_resource::<acacia_editor_ui::thumbnails::EditorThumbnails>(app)?;
+    NativeScriptHost::expose_resource::<acacia_editor_ui::dock::EditorDock>(app)?;
+    NativeScriptHost::expose_resource::<SessionHandle>(app)?;
+    NativeScriptHost::expose_resource::<acacia_window::WindowMenus>(app)?;
+    NativeScriptHost::expose_resource::<acacia_window::Windows>(app)?;
+    NativeScriptHost::expose_resource::<acacia_window::WindowCommands>(app)?;
+    NativeScriptHost::expose_resource::<acacia_editor_ui::profiler::EditorProfiler>(app)?;
+    NativeScriptHost::expose_resource::<acacia_editor_ui::platform::EditorPlatform>(app)?;
+    NativeScriptHost::expose_resource::<acacia_editor_ui::surfaces::EditorSurfaces>(app)?;
+    NativeScriptHost::expose_resource::<acacia_window::WindowInputFrames>(app)?;
+    NativeScriptHost::expose_resource::<acacia_editor_ui::workflow::EditorWorkflow>(app)
+}

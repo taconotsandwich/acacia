@@ -36,6 +36,15 @@ pub fn describe_ui_document(
     manifest: &UiAuthoringManifest,
 ) -> UiDocumentDescription {
     let source = parse_ui_source(markup);
+    describe_ui_source(document, source, manifest)
+}
+
+/// Describe a resolved composition, including its imported declarations.
+pub fn describe_ui_source(
+    document: &str,
+    source: UiSourceDocument,
+    manifest: &UiAuthoringManifest,
+) -> UiDocumentDescription {
     let diagnostics = compile_ui_source(document, &source, manifest)
         .err()
         .map(|errors| errors.errors().to_vec())
@@ -92,11 +101,11 @@ impl UiDocumentDescription {
         self.elements.iter().find(|element| element.source == index)
     }
 
-    /// The element carrying the authoring identity `name`.
+    /// The entry document's element carrying the authoring identity `name`.
     pub fn element_by_identity(&self, name: &str) -> Option<&UiElementDescription> {
-        self.elements
-            .iter()
-            .find(|element| element.identity.as_deref() == Some(name))
+        self.elements.iter().find(|element| {
+            element.range.document == 0 && element.identity.as_deref() == Some(name)
+        })
     }
 
     /// Every component the document declares, in authored order.

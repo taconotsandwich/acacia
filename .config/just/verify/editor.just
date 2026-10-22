@@ -42,7 +42,7 @@ editor-cli-session: import-fixture-worker editor-play-child-fixture
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 [env("ACACIA_EDITOR_DOTNET_DIR", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug")]
 editor-declaration-reload: import-fixture-worker editor-play-child-fixture editor-managed-declarations
-    env -u CARGO_BUILD_TARGET -u ACACIA_ENGINE_DIR cargo test --locked -p acacia-editor-shell --bin acacia-editor-shell --features import-worker-fixtures background_work::builds::tests::declaration_reload:: -- --ignored --test-threads=1
+    env -u CARGO_BUILD_TARGET -u ACACIA_ENGINE_DIR cargo test --locked -p acacia-editor-host --lib --features import-worker-fixtures builds::tests::declaration_reload:: -- --ignored --test-threads=1
 
 # editor workflow tests
 [group("editor"), group("unix-desktop")]
@@ -57,6 +57,12 @@ editor-workflows: import-fixture-worker
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 editor-ux-snapshots: import-fixture-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor --features import-worker-fixtures --test integration -- ux_snapshots::
+
+# native script live field edits during Play
+[group("editor"), group("general")]
+[metadata("id=editor.native-live-fields", "timeout=1200", "host=unix-desktop", "kind=libtest")]
+editor-native-live-fields:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --features native-play --test native_live_fields
 
 # project fixture preparation before gameplay entry
 [group("test-framework"), group("unix-desktop")]

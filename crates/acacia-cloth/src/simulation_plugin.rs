@@ -42,8 +42,7 @@ pub struct ClothSimulationPlugin;
 
 impl Plugin for ClothSimulationPlugin {
     fn build(&self, app: &mut App) {
-        app.world
-            .register_enableable_component::<ClothData>("Cloth");
+        app.world.register_component::<ClothData>("Cloth");
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
             register_cloth_descriptor(registry);
         }

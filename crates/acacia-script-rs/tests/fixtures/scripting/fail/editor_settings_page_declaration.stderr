@@ -1,0 +1,29 @@
+error: #[settings_page] on `EmptySegment`: settings path 'Project//Acme' must not contain empty segments
+ --> tests/fixtures/scripting/fail/editor_settings_page_declaration.rs:3:17
+  |
+3 | #[settings_page("Project//Acme")]
+  |                 ^^^^^^^^^^^^^^^
+
+error: #[settings_page] on `PlayerScope`: the scope must be "project" or "user"
+ --> tests/fixtures/scripting/fail/editor_settings_page_declaration.rs:6:41
+  |
+6 | #[settings_page("Project/Acme", scope = "player")]
+  |                                         ^^^^^^^^
+
+error: #[settings_page] on `BlankKeyword`: a keyword must not be empty
+ --> tests/fixtures/scripting/fail/editor_settings_page_declaration.rs:9:55
+  |
+9 | #[settings_page("Project/Notes", keywords = ["notes", " "])]
+  |                                                       ^^^
+
+error: #[settings_page] takes a settings path, then optional `scope = "project" | "user"` and `keywords = ["..", ..]`, as in #[settings_page("Project/Acme", scope = "user", keywords = ["acme"])]
+  --> tests/fixtures/scripting/fail/editor_settings_page_declaration.rs:12:17
+   |
+12 | #[settings_page(scope = "user")]
+   |                 ^^^^^^^^^^^^^^
+
+error: #[settings_page] type `Generic` must not be generic
+  --> tests/fixtures/scripting/fail/editor_settings_page_declaration.rs:16:15
+   |
+16 | struct Generic<T>(T);
+   |               ^^^

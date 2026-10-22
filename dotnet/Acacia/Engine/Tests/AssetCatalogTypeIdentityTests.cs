@@ -7,7 +7,7 @@ namespace Acacia.Engine.Tests;
 /// <summary>
 /// An asset wrapper's catalog id is written twice on the managed side: once as
 /// the <see cref="AssetCatalogTypeAttribute"/> key, which
-/// <c>ComponentDiscovery</c> turns into the editor's AssetRef picker filter, and
+/// the source generator writes as the editor's AssetRef picker filter, and
 /// once as the name <see cref="Assets"/> registers the wrapper under, which is
 /// the string the engine compares a loaded asset's catalog type against. The two
 /// live in different files, so nothing but this test stops one from being
@@ -54,8 +54,8 @@ public class AssetCatalogTypeIdentityTests
     /// Every concrete asset class that stands for an engine asset type.
     /// <see cref="AcaciaData"/> subclasses are the other kind of managed asset
     /// and are not in this set: <c>Assets.RegisterDataAssetType</c> keys a data
-    /// asset on its own type name, and <c>ComponentDiscovery</c> falls back to
-    /// that same name when no attribute is present, so a data asset is already
+    /// asset on its own type name, and the source generator falls back to that
+    /// same name when no attribute is present, so a data asset is already
     /// identified without an engine catalog id.
     /// </summary>
     private static List<Type> CatalogAssetWrappers() => ConcreteAssetTypes()

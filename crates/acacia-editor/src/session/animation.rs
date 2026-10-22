@@ -1,6 +1,61 @@
 use super::{project, EditorCommandResult, EditorProjectError, EditorRefreshHint, EditorSession};
 
 impl EditorSession {
+    pub fn select_animation_key(
+        &mut self,
+        index: usize,
+    ) -> crate::presentation::animation::AnimationSelection {
+        let selection = self.animation_view.select(&self.snapshot(), index);
+        self.publish_snapshot();
+        selection
+    }
+
+    pub fn scrub_animation(
+        &mut self,
+        time: f32,
+    ) -> crate::presentation::animation::AnimationSelection {
+        let selection = self.animation_view.scrub(&self.snapshot(), time);
+        self.publish_snapshot();
+        selection
+    }
+
+    pub fn edit_animation_sample_rate(&mut self, stamp: &str, value: &str) -> EditorCommandResult {
+        let snapshot = self.snapshot();
+        if !snapshot.animation_selection.sample_rate_editable
+            || snapshot.animation_selection.sample_rate_stamp != stamp
+        {
+            return animation_edit_rejected();
+        }
+        let Some(view) = snapshot.animation_panel else {
+            return animation_edit_rejected();
+        };
+        match view.clip_kind.as_str() {
+            "acacia.animation2d.animationclip2d" => {
+                self.animation_clip2d_set_sample_rate(&view.asset_id, value)
+            }
+            "acacia.animation3d.animationclip3d" => {
+                self.animation_clip3d_set_sample_rate(&view.asset_id, value)
+            }
+            _ => animation_edit_rejected(),
+        }
+    }
+
+    pub fn edit_animation_key_duration(&mut self, stamp: &str, value: &str) -> EditorCommandResult {
+        let snapshot = self.snapshot();
+        if !snapshot.animation_selection.key_duration_editable
+            || snapshot.animation_selection.duration_stamp != stamp
+        {
+            return animation_edit_rejected();
+        }
+        let (Some(view), Some(key)) = (
+            snapshot.animation_panel,
+            snapshot.animation_selection.selected,
+        ) else {
+            return animation_edit_rejected();
+        };
+        self.animation_clip2d_set_key_duration(&view.asset_id, key.index, value)
+    }
+
     /// Create an empty animation-clip asset for inspection in the Animation window.
     /// Returns the command result plus the new path.
     pub fn create_animation_clip(
@@ -121,4 +176,13 @@ impl EditorSession {
         });
         self.commit_animation_edit(outcome, "Set animation key duration failed")
     }
+}
+
+fn animation_edit_rejected() -> EditorCommandResult {
+    EditorCommandResult::failed(
+        "Animation selection changed or is read-only; the edit was discarded.",
+        "animation",
+        super::EditorCommandErrorKind::Validation,
+        vec![EditorRefreshHint::Inspector],
+    )
 }

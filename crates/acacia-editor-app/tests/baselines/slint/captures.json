@@ -1,0 +1,43 @@
+{
+  "source_commit": "e49903df71e048487f040c26b458f173161be8fb",
+  "renderer": "slint-software",
+  "width": 1320,
+  "height": 860,
+  "scale_factor": 1,
+  "font": {
+    "family": "JetBrains Mono",
+    "file": "JetBrainsMono-Regular.ttf",
+    "sha256": "a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f"
+  },
+  "review": "manual",
+  "captures": [
+    {
+      "artifact": "build-dialog.png",
+      "sha256": "6ac56a96985e68d82afcfb3ccab1320534fc30491cc1529af7c17b63ffa9976d"
+    },
+    {
+      "artifact": "editor-console.png",
+      "sha256": "3d572da4286d5c7cb2d23c29a96b85e977bb45fb4b7e335749fbf9aae4194669"
+    },
+    {
+      "artifact": "editor-default-layout.png",
+      "sha256": "400ed39255475cc314b80d2ee5118f40ed64b22ef012fe42cd7feb1837c7e1e9"
+    },
+    {
+      "artifact": "editor-material-inspector.png",
+      "sha256": "550118f97cea7cb1528dface5177ca744f2e74c3cb4f0b3be4eb0cd0099e2085"
+    },
+    {
+      "artifact": "editor-play-mode.png",
+      "sha256": "4e20f68054c65091740735668cfce6f91646159be3676270876fb2f67e74349b"
+    },
+    {
+      "artifact": "editor-profiler.png",
+      "sha256": "4839a7dcf7995a0932192cfba50c533b2dd6fd7f782b5372b44b3b21b335d285"
+    },
+    {
+      "artifact": "editor-project-settings-inspector.png",
+      "sha256": "a653888d079c103eb2e14cc54d6e435276801219614c252b6102cff1a01d16a9"
+    }
+  ]
+}

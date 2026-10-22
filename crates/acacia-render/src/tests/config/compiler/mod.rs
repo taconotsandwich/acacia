@@ -20,7 +20,6 @@ feature_assets = ["render", "overlay"]
     .unwrap();
 
     assert_eq!(config.asset_type.as_deref(), Some("AcaciaRendererAsset2D"));
-    assert_eq!(config.y_sort_scale, Some(1.0));
     assert_eq!(config.isometric_angle, Some(45.0));
     assert_eq!(config.features[0].id, "acacia::render2d");
     assert_eq!(config.features[1].id, "acacia::ui_overlay");
@@ -67,7 +66,6 @@ type = "AcaciaRendererAsset2D"
     let config = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap();
 
     assert_eq!(config.rendering_path, None);
-    assert_eq!(config.y_sort_scale, Some(1.0));
     assert_eq!(config.isometric_angle, Some(45.0));
 }
 
@@ -76,13 +74,11 @@ fn compiles_2d_renderer_with_sort_settings() {
     let renderer = table(
         r#"
 type = "AcaciaRendererAsset2D"
-y_sort_scale = 100.0
 isometric_angle = 30.0
 "#,
     );
     let config = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap();
 
-    assert_eq!(config.y_sort_scale, Some(100.0));
     assert_eq!(config.isometric_angle, Some(30.0));
 }
 
@@ -97,8 +93,19 @@ rendering_path = 2
     let config = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap();
 
     assert_eq!(config.rendering_path, Some(2));
-    assert_eq!(config.y_sort_scale, None);
     assert_eq!(config.isometric_angle, None);
+}
+
+#[test]
+fn compiles_3d_renderer_without_rendering_path_to_deferred() {
+    let renderer = table(
+        r#"
+type = "AcaciaRendererAsset3D"
+"#,
+    );
+    let config = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap();
+
+    assert_eq!(config.rendering_path, Some(2));
 }
 
 #[test]
@@ -106,30 +113,20 @@ fn rejects_2d_sort_field_on_3d_renderer() {
     let renderer = table(
         r#"
 type = "AcaciaRendererAsset3D"
-y_sort_scale = 2.0
+isometric_angle = 30.0
 "#,
     );
     let error = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap_err();
 
     assert_eq!(
         error,
-        "renderer field \"y_sort_scale\" is only valid on AcaciaRendererAsset2D"
+        "renderer field \"isometric_angle\" is only valid on AcaciaRendererAsset2D"
     );
 }
 
 #[test]
 fn rejects_invalid_2d_sort_settings_with_exact_errors() {
     for (field, value, expected) in [
-        (
-            "y_sort_scale",
-            Value::Float(0.0),
-            "renderer y_sort_scale must be finite and greater than zero; got 0",
-        ),
-        (
-            "y_sort_scale",
-            Value::Float(f64::NAN),
-            "renderer y_sort_scale must be finite and greater than zero; got NaN",
-        ),
         (
             "isometric_angle",
             Value::Float(-1.0),

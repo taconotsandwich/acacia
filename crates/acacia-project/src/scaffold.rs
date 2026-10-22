@@ -418,7 +418,6 @@ fn create_project_package_driven(
     let scaffold_csharp = resolved_packages.contains("acacia-script-cs");
 
     std::fs::create_dir_all(project_dir.join("settings/project"))?;
-    std::fs::create_dir_all(project_dir.join("settings/user"))?;
     std::fs::create_dir_all(project_dir.join("settings/player"))?;
     if scaffold_csharp {
         std::fs::create_dir_all(project_dir.join("assets/scripts/csharp"))?;
@@ -519,10 +518,6 @@ fn create_project_package_driven(
     std::fs::write(
         project_dir.join("settings/player/persistence.acaciadata"),
         DEFAULT_PERSISTENCE,
-    )?;
-    std::fs::write(
-        project_dir.join("settings/user/editor.acaciadata"),
-        DEFAULT_EDITOR,
     )?;
     std::fs::write(
         project_dir.join("settings/project/tags.acaciadata"),

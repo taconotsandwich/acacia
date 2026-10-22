@@ -24,6 +24,9 @@ pub enum EditorProjectError {
     #[error(transparent)]
     Import(#[from] acacia_import::ImportFailure),
 
+    #[error("managed importers: {0}")]
+    ManagedImporters(String),
+
     #[error(transparent)]
     State(#[from] crate::state::EditorStateError),
 
@@ -159,6 +162,9 @@ pub enum EditorProjectError {
     #[error("invalid value for settings field '{field}': {message}")]
     InvalidSettingsFieldValue { field: String, message: String },
 
+    #[error("user settings '{0}' cannot be saved without a user settings directory")]
+    UserSettingsUnavailable(String),
+
     #[error("script file already exists: {0}")]
     ScriptExists(String),
 
@@ -167,8 +173,17 @@ pub enum EditorProjectError {
     )]
     EnginePathsUnavailable,
 
+    #[error("this install has no managed engine at {0}; rebuild the bundle")]
+    BundledEngineMissing(String),
+
     #[error("dotnet build failed: {0}")]
     DotnetBuildFailed(String),
+
+    #[error("Rust editor build failed: {0}")]
+    RustEditorBuildFailed(String),
+
+    #[error("Rust script build failed: {0}")]
+    RustScriptBuildFailed(String),
 
     #[error("Acacia.SourceGenerator build failed: {0}")]
     SourceGeneratorBuildFailed(String),

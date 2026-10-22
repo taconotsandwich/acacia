@@ -1,6 +1,12 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+
+use acacia_binary::Value;
+use acacia_core::AssetId;
+
 use super::*;
 use crate::graph::RenderGraph;
-use crate::FeatureConfig;
+use crate::{CameraRenderers, FeatureConfig};
 
 struct StubFeature {
     id: &'static str,
@@ -27,7 +33,6 @@ fn pipeline_config(features: Vec<FeatureConfig>) -> PipelineConfig {
     PipelineConfig {
         asset_type: None,
         rendering_path: None,
-        y_sort_scale: None,
         isometric_angle: None,
         features,
     }
@@ -155,4 +160,131 @@ fn ensure_in_is_idempotent_and_preserves_registrations() {
     // A second ensure_in must not clobber the constructor registered above.
     let registry = RenderFeatureConstructorRegistry::ensure_in(&mut world);
     assert!(registry.contains("acacia::tonemap"));
+}
+
+type BuildLog = Arc<Mutex<Vec<(&'static str, usize)>>>;
+
+/// Records, each time it builds, its id and the serial of the instance that
+/// built, so a test can tell a shared instance from a rebuilt one.
+struct ProbeFeature {
+    id: &'static str,
+    serial: usize,
+    log: BuildLog,
+}
+
+impl RenderFeature for ProbeFeature {
+    fn id(&self) -> &'static str {
+        self.id
+    }
+    fn name(&self) -> &str {
+        self.id
+    }
+    fn build(&self, _graph: &mut RenderGraph, _world: &World) {
+        self.log.lock().unwrap().push((self.id, self.serial));
+    }
+}
+
+/// A registry whose constructors number each instance they build from 1, so
+/// the plugin baseline's serial 0 instances stay recognisable.
+fn probe_registry(log: &BuildLog) -> RenderFeatureConstructorRegistry {
+    let serials = Arc::new(AtomicUsize::new(0));
+    let mut registry = RenderFeatureConstructorRegistry::new();
+    for id in ["acacia::bloom", "acacia::tonemap"] {
+        let log = Arc::clone(log);
+        let serials = Arc::clone(&serials);
+        registry.register(id, move |_settings, _context| {
+            Ok(Box::new(ProbeFeature {
+                id,
+                serial: serials.fetch_add(1, Ordering::Relaxed) + 1,
+                log: Arc::clone(&log),
+            }) as Box<dyn RenderFeature>)
+        });
+    }
+    registry
+}
+
+fn bloom_with_intensity(intensity: f64) -> FeatureConfig {
+    let mut settings = Table::new();
+    settings.insert("intensity".to_string(), Value::Float(intensity));
+    FeatureConfig {
+        settings,
+        ..feature_config("acacia::bloom")
+    }
+}
+
+fn built(pipeline: &RenderPipeline, world: &World, log: &BuildLog) -> Vec<(&'static str, usize)> {
+    log.lock().unwrap().clear();
+    pipeline.build_graph(&mut RenderGraph::new(1, 1), world);
+    log.lock().unwrap().clone()
+}
+
+#[test]
+fn each_camera_renderer_rebuilds_the_features_it_configures_and_shares_the_rest() {
+    let log = BuildLog::default();
+    let mut world = World::new();
+    let mut baseline = RenderPipeline::new();
+    for id in ["acacia::bloom", "acacia::tonemap"] {
+        baseline.add_feature(Box::new(ProbeFeature {
+            id,
+            serial: 0,
+            log: Arc::clone(&log),
+        }));
+    }
+    world.insert_resource(baseline);
+    world.insert_resource(probe_registry(&log));
+
+    let soft = AssetId::from_stable_name("soft-bloom-renderer");
+    let strong = AssetId::from_stable_name("strong-bloom-renderer");
+    compose_camera_renderer(
+        &mut world,
+        soft,
+        crate::CameraSourceKind::Camera3D,
+        &pipeline_config(vec![
+            bloom_with_intensity(0.5),
+            feature_config("acacia::tonemap"),
+        ]),
+    )
+    .expect("the soft renderer composes");
+    compose_camera_renderer(
+        &mut world,
+        strong,
+        crate::CameraSourceKind::Camera3D,
+        &pipeline_config(vec![bloom_with_intensity(2.0)]),
+    )
+    .expect("the strong renderer composes");
+
+    let renderers = world.resource::<CameraRenderers>();
+    let soft_build = built(renderers.pipeline(soft).unwrap(), &world, &log);
+    let strong_build = built(renderers.pipeline(strong).unwrap(), &world, &log);
+    drop(renderers);
+    let live_build = built(&world.resource::<RenderPipeline>(), &world, &log);
+
+    // Each renderer that configures bloom gets an instance of its own, so the
+    // caches a bloom instance owns are never shared between them; the tonemap
+    // neither configures stays the plugin instance.
+    assert_eq!(soft_build, [("acacia::bloom", 1), ("acacia::tonemap", 0)]);
+    assert_eq!(strong_build, [("acacia::bloom", 2), ("acacia::tonemap", 0)]);
+    // Composing a camera renderer leaves the live pipeline as it was.
+    assert_eq!(live_build, [("acacia::bloom", 0), ("acacia::tonemap", 0)]);
+}
+
+#[test]
+fn composing_a_camera_renderer_without_a_registry_is_an_error() {
+    let mut world = World::new();
+    world.insert_resource(RenderPipeline::new());
+
+    let renderer = AssetId::from_stable_name("unregistered-renderer");
+    let err = compose_camera_renderer(
+        &mut world,
+        renderer,
+        crate::CameraSourceKind::Camera3D,
+        &pipeline_config(vec![]),
+    )
+    .unwrap_err();
+
+    assert!(
+        err.contains("RenderFeatureConstructorRegistry"),
+        "unexpected error: {err}"
+    );
+    assert!(world.get_resource::<CameraRenderers>().is_none());
 }

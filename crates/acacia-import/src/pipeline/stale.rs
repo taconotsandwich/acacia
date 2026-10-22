@@ -10,6 +10,11 @@ impl ImportPipeline {
         let mut stale = Vec::new();
 
         for entry in self.registry.all_entries() {
+            if self.target.role() != acacia_asset::ImportRole::Editor
+                && entry.key().is_editor_only()
+            {
+                continue;
+            }
             if entry.path().contains('#') {
                 continue;
             }
@@ -17,6 +22,15 @@ impl ImportPipeline {
                 continue;
             };
             let full_path = self.asset_dir.join(source_path);
+            if self.registry_validation_mode == super::RegistryValidationMode::TolerateUnbound
+                && self
+                    .importer_registry
+                    .catalog()
+                    .is_registry_entry_unbound(entry)
+                    .unwrap_or(false)
+            {
+                continue;
+            }
             match full_path.symlink_metadata() {
                 Ok(_) => {}
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,

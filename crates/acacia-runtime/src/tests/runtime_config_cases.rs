@@ -67,7 +67,7 @@ fn minimal_binary_manifest() -> acacia_loader::RuntimeManifest {
         persistence_secret_key_env: None,
         embedded_native_plugins: Vec::new(),
         native_plugins: Vec::new(),
-        renderer_pipeline: None,
+        renderers: acacia_loader::RendererManifest::default(),
     }
 }
 
@@ -84,6 +84,15 @@ fn runtime_config_load_maps_binary_manifest_fields() {
     manifest.graphics.software_adapter = acacia_loader::SoftwareAdapterPolicy::Require;
     manifest.embedded_native_plugins = vec!["physics".to_string()];
     manifest.native_plugins = vec![("audio".to_string(), "plugins/audio.dylib".to_string())];
+    let renderer = acacia_core::AssetId::from_stable_name("mapped-renderer");
+    manifest.renderers = acacia_loader::RendererManifest {
+        renderers: vec![acacia_loader::BakedRenderer {
+            id: renderer,
+            pipeline: vec![1, 2, 3],
+        }],
+        default_camera3d: None,
+        default_camera2d: Some(renderer),
+    };
     std::fs::write(
         data_dir.path().join("runtime.bin"),
         acacia_loader::binary_manifest::encode(&manifest),
@@ -106,4 +115,5 @@ fn runtime_config_load_maps_binary_manifest_fields() {
         config.native_plugins.get("audio").map(String::as_str),
         Some("plugins/audio.dylib")
     );
+    assert_eq!(config.renderers, manifest.renderers);
 }

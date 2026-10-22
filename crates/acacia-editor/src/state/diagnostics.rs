@@ -2,14 +2,11 @@ use acacia_api_desc::ComponentDescriptor;
 
 use super::{EditorDiagnostic, Node, ScriptBehaviorEntry, DISABLED_COMPONENT_KEY};
 
-pub(super) fn component_descriptor_matches_name(
+pub(crate) fn component_descriptor_matches_name(
     descriptor: &ComponentDescriptor,
     name: &str,
 ) -> bool {
-    descriptor.name == name
-        || descriptor.key.as_str() == name
-        || descriptor.id.to_string() == name
-        || (!descriptor.display_name.is_empty() && descriptor.display_name == name)
+    descriptor.name == name || descriptor.key.as_str() == name || descriptor.id.to_string() == name
 }
 
 pub fn editor_diagnostics_for_nodes(
@@ -39,7 +36,13 @@ pub fn editor_diagnostics_for_nodes(
     }
 
     if let Some(reason) = script_behavior_discovery_error {
-        if nodes.iter().any(|node| !node.scripts.is_empty()) {
+        if nodes.iter().any(|node| {
+            node.scripts.keys().any(|script| {
+                !script_behaviors
+                    .iter()
+                    .any(|behavior| &behavior.full_name == script)
+            })
+        }) {
             diagnostics.push(EditorDiagnostic::script_manifest_unavailable(reason));
         }
         return diagnostics;

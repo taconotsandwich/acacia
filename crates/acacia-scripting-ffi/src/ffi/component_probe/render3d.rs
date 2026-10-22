@@ -7,6 +7,7 @@ pub(super) fn exists(
 
     match kind {
         12 => gated_component_exists!(
+            12,
             feature = "acacia-rendering3d",
             acacia_render3d::Camera3D,
             world
@@ -14,6 +15,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         13 => gated_component_exists!(
+            13,
             feature = "acacia-rendering3d",
             acacia_light3d::DirectionalLight3D,
             world
@@ -21,6 +23,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         14 => gated_component_exists!(
+            14,
             feature = "acacia-rendering3d",
             acacia_light3d::PointLight3D,
             world
@@ -28,6 +31,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         15 => gated_component_exists!(
+            15,
             feature = "acacia-rendering3d",
             acacia_light3d::SpotLight3D,
             world
@@ -35,6 +39,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         16 => gated_component_exists!(
+            16,
             feature = "acacia-rendering3d",
             acacia_line::LineRendererData,
             world
@@ -42,6 +47,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         17 => gated_component_exists!(
+            17,
             feature = "acacia-rendering3d",
             acacia_line::TrailRendererData,
             world
@@ -49,6 +55,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         18 => gated_component_exists!(
+            18,
             feature = "acacia-rendering3d",
             acacia_render3d::MeshRenderer3D,
             world
@@ -56,6 +63,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         27 => gated_component_exists!(
+            27,
             feature = "acacia-rendering3d",
             acacia_render3d::MeshFilter3D,
             world
@@ -63,6 +71,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         28 => gated_component_exists!(
+            28,
             feature = "acacia-rendering3d",
             acacia_render3d::Decal,
             world
@@ -70,6 +79,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         29 => gated_component_exists!(
+            29,
             feature = "acacia-rendering3d",
             acacia_render3d::SkinnedMeshRenderer3D,
             world
@@ -77,6 +87,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         30 => gated_component_exists!(
+            30,
             feature = "acacia-rendering3d",
             acacia_render3d::BillboardRenderer,
             world

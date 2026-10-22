@@ -41,6 +41,7 @@ bitflags! {
 ///   `ground_entity`. All `#[serde(skip)]` so they are
 ///   recomputed each tick rather than persisted to the node file.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Component)]
+#[component(enableable)]
 pub struct CharacterController2D {
     pub shape: CharacterShape2D,
     pub skin_width: f32,
@@ -83,5 +84,3 @@ impl Default for CharacterController2D {
 #[cfg(test)]
 #[path = "../tests/components/character/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for CharacterController2D {}

@@ -47,6 +47,7 @@
             }
             world.get_component::<TestDim>(entity).map(|d| d.0)
         });
+        crate::node_guard::tests::install_stand_in_edge_rule();
         world
     }
 
@@ -81,21 +82,21 @@
     }
 
     /// Immediate set_parent: a dimensional child under a general parent is
-    /// rejected (general parents accept only general children).
+    /// wired; it becomes a transform root.
     #[test]
-    fn immediate_set_parent_dimensional_under_general_rejected() {
+    fn immediate_set_parent_dimensional_under_general_allowed() {
         let mut world = setup_marked();
         set_world_ptr(&mut world as *mut World);
 
         let parent = spawn_dim(&mut world, crate::node_guard::DIMENSION_GENERAL);
         let child = spawn_dim(&mut world, crate::node_guard::DIMENSION_3D);
 
-        assert_eq!(
-            acacia_entity_set_parent(child, parent),
-            StatusCode::DimensionMismatch
-        );
+        assert_eq!(acacia_entity_set_parent(child, parent), StatusCode::Ok);
         clear_world_ptr();
-        assert!(parent_of(&world, child).is_none());
+        assert_eq!(
+            parent_of(&world, child),
+            Some(acacia_core::Entity::from(parent))
+        );
     }
 
     /// Immediate set_parent happy paths: same-dimension, and general-under-3D.

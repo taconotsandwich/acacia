@@ -2,6 +2,8 @@
 using System.Numerics;
 using Acacia.Engine.Cameras;
 using Acacia.Engine.Rendering;
+using Acacia.Engine.Rendering2D;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Cameras2D;
 
@@ -200,6 +202,29 @@ public sealed partial class Camera2D : Component2D
             {
                 FfiCamera2D data = ReadNativeCamera();
                 data.Priority = value;
+                WriteNativeCamera(data);
+            }
+        }
+    }
+
+    /// <summary>The 2D renderer this camera draws with, or Empty for the project default.</summary>
+    public AssetRef<AcaciaRendererAsset2D> Renderer
+    {
+        get
+        {
+            unsafe
+            {
+                FfiCamera2D data = ReadNativeCamera();
+                Guid id = UuidConvert.FromBigEndian(data.RendererId);
+                return id == Guid.Empty ? AssetRef<AcaciaRendererAsset2D>.Empty : AssetRef<AcaciaRendererAsset2D>.From(id);
+            }
+        }
+        set
+        {
+            unsafe
+            {
+                FfiCamera2D data = ReadNativeCamera();
+                UuidConvert.ToBigEndian(value.Id.Value, data.RendererId);
                 WriteNativeCamera(data);
             }
         }

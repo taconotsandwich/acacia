@@ -29,7 +29,7 @@ use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, acacia_ecs::Component)]
 struct CustomComponent {
     value: f32,
 }
@@ -217,6 +217,38 @@ fn node_dimension_code_round_trips() {
         assert_eq!(NodeDimension::from_u8(dimension.as_u8()), Some(dimension));
     }
     assert_eq!(NodeDimension::from_u8(3), None);
+}
+
+/// A general node parents, and hangs off, a node of any kind; a 2D and a 3D
+/// node never parent each other. The scripting parent guard answers through
+/// the hook the runtime installs, so it gives the same answer as the rule.
+#[cfg(all(
+    feature = "scripting",
+    feature = "dimension-2d",
+    feature = "dimension-3d"
+))]
+#[test]
+fn scripting_parent_guard_follows_the_node_edge_rule() {
+    use NodeDimension::{General, D2, D3};
+
+    let mut world = World::new();
+    ensure_node_runtime(&mut world);
+    let nodes = [General, D2, D3].map(|kind| (kind, create_node(&mut world, kind)));
+    for (child_kind, child) in nodes {
+        for (parent_kind, parent) in nodes {
+            let expected = !matches!((child_kind, parent_kind), (D2, D3) | (D3, D2));
+            assert_eq!(
+                validate_dimension_edge_kinds(child_kind, parent_kind).is_ok(),
+                expected,
+                "rule: {child_kind:?} under {parent_kind:?}"
+            );
+            assert_eq!(
+                acacia_scripting_core::node_guard::edge_allowed(&world, child, parent),
+                expected,
+                "scripting guard: {child_kind:?} under {parent_kind:?}"
+            );
+        }
+    }
 }
 
 fn temp_node_path(name: &str) -> std::path::PathBuf {

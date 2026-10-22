@@ -81,6 +81,8 @@ pub(crate) fn set_slider_value_from_pointer(
     pointer_x: f32,
 ) -> Option<f32> {
     let rect = absolute_layout_rect(state, idx)?;
+    let node = state.nodes[idx as usize].taffy_node?;
+    let rect = crate::systems::coordinates::content_rect(&state.layout_tree, node, rect);
     let (min, max) = control_range(state.view(), idx);
     let value =
         acacia_ui_controls::value_from_pointer(pointer_x, rect.x, rect.width, 0.0, min, max);

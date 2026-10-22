@@ -3,28 +3,39 @@ use std::path::Path;
 
 use acacia_api_desc::FieldType;
 
-use super::field_display::{format_component_field, format_component_value};
-use super::inspector::InspectorField;
+use super::field_display::{
+    format_component_field, format_component_value, raw_number_field, raw_number_value,
+};
+use super::inspector::{InspectorField, InspectorSection};
 use super::inspector_rows::raw_component_rows;
 use super::reference_field_commands::{
     reference_role_display, reference_role_option_values, reference_role_variants,
     EditorReferenceRole,
 };
+use super::FieldHints;
 use super::{
-    asset_type_for_field, editor_kind_for_descriptor_field, editor_kind_for_field,
-    reference_picker_display, reference_type_option_values, resolve_layer_names, EditorState, Node,
-    DISABLED_COMPONENT_KEY,
+    asset_type_for_field, editor_kind_for_descriptor_field, editor_kind_for_field, field_label,
+    ordered, place_in_foldouts, reference_picker_display, reference_type_option_values,
+    resolve_layer_names, EditorState, Node, DISABLED_COMPONENT_KEY,
 };
 
 impl EditorState {
-    pub(super) fn component_inspector_fields(&self, node: &Node) -> Vec<InspectorField> {
-        let mut fields = Vec::new();
+    /// One Inspector section per attached component, built from that
+    /// component's own rows: a component with no editor-visible field is a
+    /// header with no rows.
+    pub(super) fn component_inspector_sections(&self, node: &Node) -> Vec<InspectorSection> {
+        let mut sections = Vec::new();
         for (component_name, component_value) in &node.components {
             if component_name == DISABLED_COMPONENT_KEY {
                 continue;
             }
             let Some(descriptor) = self.find_component_descriptor(component_name) else {
-                fields.extend(raw_component_rows(component_name, component_value));
+                sections.push(InspectorSection::component(
+                    component_name,
+                    component_name,
+                    raw_component_rows(component_name, component_value),
+                    &self.collapsed_sections,
+                ));
                 continue;
             };
 
@@ -33,7 +44,7 @@ impl EditorState {
             } else {
                 descriptor.display_name.as_str()
             };
-            let section_start = fields.len();
+            let mut fields = Vec::new();
             let stored_table = component_value.as_table();
             let reference_roles = self
                 .component_reference_roles(node, component_name)
@@ -52,10 +63,13 @@ impl EditorState {
                         .unwrap_or_default()
                 })
                 .unwrap_or_default();
-            for field in &descriptor.fields {
-                if !field.visibility.editor_visible {
-                    continue;
-                }
+            let shown = ordered(
+                descriptor
+                    .fields
+                    .iter()
+                    .filter(|field| field.visibility.editor_visible),
+            );
+            for field in shown.iter().copied() {
                 let stored = stored_table.and_then(|table| table.get(&field.name));
                 let value = reference_picker_display(
                     &field.ty,
@@ -66,11 +80,7 @@ impl EditorState {
                 .unwrap_or_else(|| {
                     format_component_field(&field.ty, stored, field.default_value.as_ref())
                 });
-                let name = if field.display_name.is_empty() {
-                    field.name.as_str()
-                } else {
-                    field.display_name.as_str()
-                };
+                let name = field_label(field);
                 let (editor_kind, mut enum_variants, editable) =
                     editor_kind_for_descriptor_field(field);
                 // A layer-mask row carries its 32 resolved layer names in
@@ -101,6 +111,7 @@ impl EditorState {
                             group: group.to_string(),
                             name: name.to_string(),
                             value: count.to_string(),
+                            raw_value: String::new(),
                             editable: true,
                             field_key: field.name.clone(),
                             component: component_name.clone(),
@@ -113,6 +124,7 @@ impl EditorState {
                             array_index: -1,
                             fixed_size: false,
                             asset_type: None,
+                            hints: FieldHints::of(field),
                         });
                     }
                     for (collection_path, count) in collection_counts
@@ -123,6 +135,7 @@ impl EditorState {
                             group: group.to_string(),
                             name: collection_path.clone(),
                             value: count.to_string(),
+                            raw_value: String::new(),
                             editable: true,
                             field_key: collection_path.clone(),
                             component: component_name.clone(),
@@ -135,6 +148,7 @@ impl EditorState {
                             array_index: -1,
                             fixed_size: false,
                             asset_type: None,
+                            hints: FieldHints::of(field),
                         });
                     }
                     for role in roles {
@@ -160,6 +174,7 @@ impl EditorState {
                             group: group.to_string(),
                             name: reference_role_label(role, &field.name, name),
                             value: current_value,
+                            raw_value: String::new(),
                             editable: true,
                             field_key: role.path.clone(),
                             component: component_name.clone(),
@@ -172,6 +187,7 @@ impl EditorState {
                             array_index: reference_role_array_index(&role.path),
                             fixed_size: false,
                             asset_type: None,
+                            hints: FieldHints::of(field),
                         });
                     }
                     if had_roles || matches!(&field.ty, FieldType::Array { .. }) {
@@ -241,6 +257,7 @@ impl EditorState {
                             group: group.to_string(),
                             name: name.to_string(),
                             value: count.to_string(),
+                            raw_value: String::new(),
                             editable: true,
                             field_key: field.name.clone(),
                             component: component_name.clone(),
@@ -253,6 +270,7 @@ impl EditorState {
                             array_index: -1,
                             fixed_size: false,
                             asset_type: None,
+                            hints: FieldHints::of(field),
                         });
                         if let Some(items) = elements {
                             for (index, item) in items.iter().enumerate() {
@@ -260,6 +278,7 @@ impl EditorState {
                                     group: group.to_string(),
                                     name: format!("[{index}]"),
                                     value: format_component_value(element, item),
+                                    raw_value: raw_number_value(element, item),
                                     editable: elem_editable,
                                     field_key: format!("{}[{index}]", field.name),
                                     component: component_name.clone(),
@@ -274,6 +293,7 @@ impl EditorState {
                                     // move/remove structure strip.
                                     fixed_size: false,
                                     asset_type: asset_type_for_field(element),
+                                    hints: FieldHints::of(field),
                                 });
                             }
                         }
@@ -316,6 +336,7 @@ impl EditorState {
                     group: group.to_string(),
                     name: name.to_string(),
                     value,
+                    raw_value: raw_number_field(&field.ty, stored, field.default_value.as_ref()),
                     editable,
                     // The backend routes on the descriptor field NAME, not the
                     // display name shown in `name` above.
@@ -330,10 +351,12 @@ impl EditorState {
                     array_index: -1,
                     fixed_size: false,
                     asset_type: asset_type_for_field(&field.ty),
+                    hints: FieldHints::of(field),
                 });
             }
+            place_in_foldouts(&mut fields, &shown);
             if let Some(meta) = self.expansion.get(&node.id) {
-                for row in &mut fields[section_start..] {
+                for row in &mut fields {
                     let root = if matches!(component_name.as_str(), "Tags" | "acacia.core.Tags") {
                         Some("names")
                     } else if super::classification_fields::collider_component(component_name)
@@ -361,14 +384,14 @@ impl EditorState {
                     }
                 }
             }
-            if fields.len() == section_start {
-                let mut header = InspectorField::new(group, "", "");
-                header.component = component_name.clone();
-                header.editor_kind = "none".into();
-                fields.push(header);
-            }
+            sections.push(InspectorSection::component(
+                group,
+                component_name,
+                fields,
+                &self.collapsed_sections,
+            ));
         }
-        fields
+        sections
     }
 }
 
@@ -441,7 +464,7 @@ fn meta_refs<'a>(
         .unwrap_or(&node.refs)
 }
 
-fn append_table_fields(
+pub(super) fn append_table_fields(
     out: &mut Vec<InspectorField>,
     group: &str,
     component: &str,
@@ -450,10 +473,11 @@ fn append_table_fields(
     stored: Option<&acacia_binary::Value>,
     project: &Path,
 ) {
-    for field in fields
-        .iter()
-        .filter(|field| field.visibility.editor_visible)
-    {
+    for field in ordered(
+        fields
+            .iter()
+            .filter(|field| field.visibility.editor_visible),
+    ) {
         let key = format!("{path}.{}", field.name);
         let value = stored.and_then(|value| value.get(&field.name));
         if let FieldType::Table { fields } = &field.ty {
@@ -466,18 +490,17 @@ fn append_table_fields(
         }
         let mut row = InspectorField::new(
             group,
-            if field.display_name.is_empty() {
-                &field.name
-            } else {
-                &field.display_name
-            },
+            field_label(field),
             format_component_field(&field.ty, value, field.default_value.as_ref()),
         );
+        row.raw_value = raw_number_field(&field.ty, value, field.default_value.as_ref());
         row.component = component.to_string();
         row.field_key = key;
         row.editor_kind = kind.to_string();
         row.enum_variants = variants;
         row.editable = editable;
+        row.hints = FieldHints::of(field);
+        row.asset_type = asset_type_for_field(&field.ty);
         out.push(row);
     }
 }

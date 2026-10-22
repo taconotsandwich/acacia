@@ -69,31 +69,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        }");
             sb.AppendLine();
 
-            // WriteField helper
-            sb.AppendLine("        private static void WriteField(BinaryWriter writer, string name, Action<BinaryWriter> writeValue)");
-            sb.AppendLine("        {");
-            sb.AppendLine("            writer.Write(name);");
-            sb.AppendLine("            using var tmp = new MemoryStream();");
-            sb.AppendLine("            using var tw = new BinaryWriter(tmp);");
-            sb.AppendLine("            writeValue(tw);");
-            sb.AppendLine("            tw.Flush();");
-            sb.AppendLine("            var bytes = tmp.ToArray();");
-            sb.AppendLine("            writer.Write(bytes.Length);");
-            sb.AppendLine("            writer.Write(bytes);");
-            sb.AppendLine("        }");
-            sb.AppendLine();
-
-            // SkipFields helper
-            sb.AppendLine("        private static void SkipFields(BinaryReader reader, int fieldCount)");
-            sb.AppendLine("        {");
-            sb.AppendLine("            for (int i = 0; i < fieldCount; i++)");
-            sb.AppendLine("            {");
-            sb.AppendLine("                reader.ReadString(); // field name");
-            sb.AppendLine("                int len = reader.ReadInt32();");
-            sb.AppendLine("                if (len > 0) reader.ReadBytes(len);");
-            sb.AppendLine("            }");
-            sb.AppendLine("        }");
-            sb.AppendLine();
+            AppendBinaryFieldHelpers(sb);
 
             // Serialize payload method
             sb.AppendLine("        internal static void SerializePayload(AcaciaScript instance, BinaryWriter writer)");

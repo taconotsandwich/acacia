@@ -217,6 +217,16 @@ macro_rules! rows_text_and_font {
             inherit yes,
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
 
+        // The hint a text field paints while it holds no text. It is drawn from
+        // the shape the field already has, so a change repaints alone. `auto`
+        // keeps the engine's muted hint: the field's text colour at half alpha.
+        189, "placeholder-color", PlaceholderColor -> placeholder_color,
+            grammar grammar!(parse_placeholder_color => CssProperty::PlaceholderColor,
+                values ["auto"]),
+            initial "auto",
+            inherit yes,
+            kinds [Keyword, Color], editor control::COLOR, damage PAINT;
+
         }
     };
 }

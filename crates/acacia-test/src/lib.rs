@@ -10,7 +10,8 @@ mod session;
 mod worker;
 
 pub use descriptor::{
-    SourceLocation, TestDescriptor, TestHost, TestLanguage, TestOptions, TestPresentation,
+    SourceLocation, TestDescriptor, TestGpuAdapter, TestHost, TestLanguage, TestOptions,
+    TestPresentation,
 };
 pub use observation::Observation;
 pub use recording::{InputRecording, RecordedInput};
@@ -22,7 +23,9 @@ mod tests;
 
 pub use aliases::fixture_aliases;
 pub use command::{TestCommand, UiTestAction};
+mod ui;
 pub use session::{TestProgress, TestSessionRequest, TestSessionResponse};
+pub use ui::{TestWindow, UiTestCanvas, UiTestItem, UiTestKey, UiTestTarget, WindowTestAction};
 pub use worker::{
     EvidenceFile, EvidenceRequest, EvidenceResponse, ProjectTestWorker, WorkerRequest,
     WorkerRequestEnvelope, WorkerResponse, WorkerResponseEnvelope, EVIDENCE_CHUNK_BYTES,

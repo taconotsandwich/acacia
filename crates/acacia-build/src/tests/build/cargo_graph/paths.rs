@@ -3,7 +3,12 @@ use super::*;
 #[test]
 fn cargo_manifest_arguments_preserve_unicode_spaces_and_spelling() {
     let path = Utf8Path::new("遊戲 workspace/./Cargo.toml");
-    let command = cargo_metadata_command(path, "aarch64-apple-darwin");
+    let command = cargo_metadata_command(
+        &super::super::super::workspace_root(),
+        path,
+        "aarch64-apple-darwin",
+    )
+    .unwrap();
     let args = command.get_args().collect::<Vec<_>>();
     assert!(args
         .windows(2)
@@ -50,11 +55,14 @@ fn cargo_paths_keep_native_backslashes_and_symlink_identity() {
         metadata.packages[0].id
     );
     let command = plugin_metadata_command(
+        &super::super::super::workspace_root(),
         &crate_dir,
         &toml::Value::Table(Default::default()),
+        &Default::default(),
         "aarch64-apple-darwin",
         false,
-    );
+    )
+    .unwrap();
     assert_eq!(command.get_current_dir(), Some(crate_dir.as_std_path()));
     let args = command.get_args().collect::<Vec<_>>();
     assert!(args.windows(2).any(|pair| {

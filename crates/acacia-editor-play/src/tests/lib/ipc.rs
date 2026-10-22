@@ -10,15 +10,17 @@ use acacia_node::NodeFile;
 use crate::backend_contract::{minimal_node, minimal_world, ROOT_NODE_NAME, WORLD_NAME};
 use crate::ipc::{decode, encode, Request, RequestEnvelope, Response, ResponseEnvelope};
 use crate::{
-    NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog, PlayLogLevel, PlayStepResult,
-    PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayCursorIcon, PlayCursorLock,
+    PlayError, PlayGamepadValue, PlayInput, PlayInputState, PlayLog, PlayLogLevel, PlayProgress,
+    PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame, ScriptReloadMode,
+    ScriptReloadResult,
 };
 
 const REQUEST_ID: u64 = 41;
 
 /// Each error the trait can report, as a constructor so a case can build a fresh
 /// instance for the wire and another to compare against.
-const ERROR_CASES: [fn() -> PlayError; 5] = [
+const ERROR_CASES: [fn() -> PlayError; 6] = [
     || PlayError::NotActive,
     || PlayError::AlreadyActive,
     || PlayError::NativePluginNotBuilt {
@@ -31,11 +33,12 @@ const ERROR_CASES: [fn() -> PlayError; 5] = [
         project_root: PathBuf::from("/game"),
         reason: "project Play image is missing".to_owned(),
     },
+    || PlayError::FramesNotShared("the slots are on another adapter".to_owned()),
 ];
 
 /// Every response variant that carries a `Result`, so one loop can drive each
 /// error through each of them.
-const FALLIBLE_RESPONSES: [fn(PlayError) -> Response; 8] = [
+const FALLIBLE_RESPONSES: [fn(PlayError) -> Response; 9] = [
     |error| Response::Ack(Err(error)),
     |error| Response::Step(Err(error)),
     |error| Response::Snapshot(Err(error)),
@@ -44,6 +47,7 @@ const FALLIBLE_RESPONSES: [fn(PlayError) -> Response; 8] = [
     |error| Response::RenderFrame(Err(error)),
     |error| Response::BakeNavmesh(Err(error)),
     |error| Response::ReloadScripts(Err(error)),
+    |error| Response::NodeIds(Err(error)),
 ];
 
 fn assert_single_line(frame: &str) {
@@ -59,18 +63,29 @@ fn assert_single_line(frame: &str) {
 }
 
 fn round_trip_request(request: Request) -> Request {
-    let frame = encode(&RequestEnvelope {
-        id: REQUEST_ID,
-        request,
-    })
-    .expect("a request must encode");
+    let frame = encode(&RequestEnvelope::call(REQUEST_ID, request)).expect("a request must encode");
     assert_single_line(&frame);
     let decoded: RequestEnvelope = decode(&frame).expect("a request frame must decode");
     assert_eq!(
-        decoded.id, REQUEST_ID,
+        decoded.id,
+        Some(REQUEST_ID),
         "the request id must survive framing"
     );
     decoded.request
+}
+
+#[test]
+fn one_way_input_travels_without_an_id() {
+    let input = PlayInput::Text("line one\nline two".to_owned());
+    let frame = encode(&RequestEnvelope::oneway(Request::Input(input.clone())))
+        .expect("a one-way request must encode");
+    assert_single_line(&frame);
+    let decoded: RequestEnvelope = decode(&frame).expect("a one-way frame must decode");
+    assert_eq!(decoded.id, None, "a one-way message must carry no id");
+    match decoded.request {
+        Request::Input(decoded) => assert_eq!(decoded, input),
+        other => panic!("expected an input message, got {other:?}"),
+    }
 }
 
 fn round_trip_response(response: Response) -> Response {
@@ -92,6 +107,9 @@ fn assert_same_error(decoded: &PlayError, expected: &PlayError) {
         | (PlayError::AlreadyActive, PlayError::AlreadyActive) => {}
         (PlayError::Backend(decoded), PlayError::Backend(expected)) => {
             assert_eq!(decoded, expected, "a backend message must survive framing");
+        }
+        (PlayError::FramesNotShared(decoded), PlayError::FramesNotShared(expected)) => {
+            assert_eq!(decoded, expected, "a sharing refusal must survive framing");
         }
         (
             PlayError::NativeScriptsNotBuilt {
@@ -133,6 +151,7 @@ fn error_of(response: Response) -> PlayError {
         | Response::Snapshot(Err(error))
         | Response::UiCanvasSnapshots(Err(error))
         | Response::InputState(Err(error))
+        | Response::NodeIds(Err(error))
         | Response::RenderFrame(Err(error))
         | Response::BakeNavmesh(Err(error))
         | Response::ReloadScripts(Err(error)) => error,
@@ -164,19 +183,28 @@ fn input_state() -> PlayInputState {
 
 #[test]
 fn sizing_and_stepping_requests_round_trip() {
-    match round_trip_request(Request::SetViewportSize {
+    let viewport = PlayViewport {
         width: 1920,
         height: 1080,
-    }) {
-        Request::SetViewportSize { width, height } => {
-            assert_eq!((width, height), (1920, 1080));
-        }
+        scale_factor: 2.0,
+        focused: false,
+    };
+    match round_trip_request(Request::SetViewport { viewport }) {
+        Request::SetViewport { viewport: carried } => assert_eq!(carried, viewport),
         other => panic!("expected a viewport request, got {other:?}"),
     }
 
     match round_trip_request(Request::Step { frames: 12 }) {
         Request::Step { frames } => assert_eq!(frames, 12),
         other => panic!("expected a step request, got {other:?}"),
+    }
+
+    let descriptor = crate::FrameDescriptor::new(7, 64, 48).unwrap();
+    match round_trip_request(Request::ShareFrameSlots { descriptor }) {
+        Request::ShareFrameSlots {
+            descriptor: carried,
+        } => assert_eq!(carried, descriptor),
+        other => panic!("expected a frame slot request, got {other:?}"),
     }
 }
 
@@ -221,9 +249,11 @@ fn world_bearing_requests_round_trip() {
 
     match round_trip_request(Request::ApplyNode {
         node: minimal_node(),
+        edit: LiveNodeEdit::ComponentFields("Light".to_string()),
     }) {
-        Request::ApplyNode { node } => {
+        Request::ApplyNode { node, edit } => {
             assert_eq!(node, minimal_node(), "the node must survive framing");
+            assert_eq!(edit, LiveNodeEdit::ComponentFields("Light".to_string()));
             assert_eq!(&*node.name, ROOT_NODE_NAME);
         }
         other => panic!("expected an apply-node request, got {other:?}"),
@@ -261,33 +291,31 @@ fn injection_requests_round_trip() {
         other => panic!("expected a command request, got {other:?}"),
     }
 
-    match round_trip_request(Request::SendInput {
-        keys: vec!["Space".to_owned(), "ArrowLeft".to_owned()],
-    }) {
-        Request::SendInput { keys } => assert_eq!(keys, ["Space", "ArrowLeft"]),
-        other => panic!("expected an input request, got {other:?}"),
-    }
-
-    match round_trip_request(Request::SendText {
-        text: "line one\nline two".to_owned(),
-    }) {
-        Request::SendText { text } => assert_eq!(
-            text, "line one\nline two",
-            "an embedded newline must not break framing"
-        ),
-        other => panic!("expected a text request, got {other:?}"),
-    }
-
-    match round_trip_request(Request::SendPointer {
-        x: 10.5,
-        y: -4.25,
-        buttons: vec!["LeftButton".to_owned()],
-    }) {
-        Request::SendPointer { x, y, buttons } => {
-            assert_eq!((x, y), (10.5, -4.25));
-            assert_eq!(buttons, ["LeftButton"]);
+    for input in [
+        PlayInput::Keys(vec!["Space".to_owned(), "ArrowLeft".to_owned()]),
+        PlayInput::Text("line one\nline two".to_owned()),
+        PlayInput::Pointer {
+            x: 10.5,
+            y: -4.25,
+            buttons: vec!["LeftButton".to_owned()],
+        },
+        PlayInput::Gamepad {
+            pad: 100,
+            control: "South".to_owned(),
+            value: PlayGamepadValue::Button(true),
+        },
+        PlayInput::Gamepad {
+            pad: 101,
+            control: "LeftStickX".to_owned(),
+            value: PlayGamepadValue::Axis(-0.75),
+        },
+        PlayInput::Scroll { x: 0.0, y: -1.5 },
+        PlayInput::FreeCursor,
+    ] {
+        match round_trip_request(Request::Input(input.clone())) {
+            Request::Input(decoded) => assert_eq!(decoded, input),
+            other => panic!("expected an input request, got {other:?}"),
         }
-        other => panic!("expected a pointer request, got {other:?}"),
     }
 }
 
@@ -438,6 +466,24 @@ fn observation_responses_round_trip() {
     match round_trip_response(Response::InputState(Ok(input_state()))) {
         Response::InputState(Ok(decoded)) => assert_eq!(decoded, input_state()),
         other => panic!("expected an input state, got {other:?}"),
+    }
+
+    let cursor = PlayCursor {
+        visible: false,
+        lock: PlayCursorLock::Confined,
+        icon: PlayCursorIcon::Crosshair,
+    };
+    let progress = PlayProgress {
+        cursor: Some(cursor),
+        ..PlayProgress::default()
+    };
+    match round_trip_response(Response::Progress(Ok(progress))) {
+        Response::Progress(Ok(decoded)) => assert_eq!(
+            decoded.cursor,
+            Some(cursor),
+            "the game's whole cursor, shape and all, reaches the editor"
+        ),
+        other => panic!("expected progress, got {other:?}"),
     }
 }
 

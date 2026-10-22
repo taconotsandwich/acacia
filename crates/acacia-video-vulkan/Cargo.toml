@@ -5,10 +5,15 @@ edition = "2021"
 publish = false
 
 [dependencies]
-acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["wgpu"] }
 acacia-video = { path = "../acacia-video", default-features = false }
 ash = "=0.38.0"
 thiserror.workspace = true
+
+# The decoder reaches the renderer's Vulkan device through wgpu's interop, so
+# it turns wgpu on, but not on macOS: no Vulkan driver decodes video there,
+# and the feature would put every Metal device of the build on wgpu.
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["wgpu"] }
 
 [dev-dependencies]
 # The conformance suite, the committed fixtures, and the rav1d references this

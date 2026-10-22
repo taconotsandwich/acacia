@@ -443,6 +443,26 @@ enabled = []
 }
 
 #[test]
+fn step6_bundle_goes_where_the_build_asks() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path().join("game");
+    std::fs::create_dir(&project_dir).unwrap();
+    let manifest = "[project]\nname = \"my-game\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n";
+    std::fs::write(project_dir.join("acacia.toml"), manifest).unwrap();
+    let mut ctx =
+        BuildContext::new(&project_dir, BuildProfile::Release, TargetPlatform::MacOS).unwrap();
+    ctx.bundle_dir = Some(dir.path().join("apps.noindex"));
+    let linked_dir = ctx.build_dir.join("linked");
+    std::fs::create_dir_all(&linked_dir).unwrap();
+    std::fs::write(linked_dir.join("my-game"), "fake-executable").unwrap();
+
+    let bundle_dir = step_bundle(&ctx, &linked_dir, None).unwrap();
+    assert_eq!(bundle_dir, dir.path().join("apps.noindex"));
+    assert!(bundle_dir.join("my-game.app/Contents/Info.plist").exists());
+    assert!(!ctx.build_dir.join("bundle").exists());
+}
+
+#[test]
 fn step6_bundle_linux_creates_launch_script() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();

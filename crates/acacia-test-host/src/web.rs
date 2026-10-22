@@ -102,7 +102,12 @@ impl WebWorker {
         request: TestSessionRequest,
     ) -> Result<TestSessionResponse, TestFailure> {
         match request {
-            TestSessionRequest::Discover { .. } => {
+            TestSessionRequest::Discover { gpu_adapter, .. } => {
+                if gpu_adapter.is_some() {
+                    return Err(capability(
+                        "browser tests cannot enforce a GPU adapter class",
+                    ));
+                }
                 self.claim_boot()?;
                 let mut tests = Vec::new();
                 let mut runtime = acacia_runtime::build_web_test_app(
@@ -111,6 +116,7 @@ impl WebWorker {
                     &self.scripts_url,
                     TestAppOptions {
                         mode: TestAppMode::Discover,
+                        software_adapter: None,
                         user_root: "/discovery".into(),
                     },
                     |app, _| {
@@ -177,6 +183,11 @@ impl WebWorker {
         update: bool,
     ) -> Result<TestSessionResponse, TestFailure> {
         options.validate().map_err(setup)?;
+        if options.gpu_adapter.is_some() {
+            return Err(capability(
+                "browser tests cannot enforce a GPU adapter class",
+            ));
+        }
         if options.host != TestHost::Player || options.presentation == TestPresentation::Windowed {
             return Err(capability(
                 "browser worker requires Player with Headless or Offscreen presentation",
@@ -196,6 +207,7 @@ impl WebWorker {
             &self.scripts_url,
             TestAppOptions {
                 mode: TestAppMode::Run,
+                software_adapter: None,
                 user_root,
             },
             |app, info| {

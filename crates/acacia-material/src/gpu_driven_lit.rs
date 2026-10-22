@@ -47,7 +47,7 @@
 //! / cutoff can only be reproduced byte-identically via the group-3
 //! `MaterialParams`).
 
-use acacia_ecs::{Active, GlobalTransform3D, Resource, World};
+use acacia_ecs::{Active, Entity, GlobalTransform3D, Resource, World};
 use acacia_gpu::{BufferStore, GpuDevice, TextureStore};
 use acacia_mesh::VertexFormat;
 use acacia_render::feature::RenderFeature;
@@ -463,40 +463,33 @@ fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool
     let mesh_gpu_store = world.resource::<acacia_render3d::MeshGpuStore>();
     let material_bind_groups = world.resource::<MaterialBindGroupStore>();
 
-    let mut inputs: Vec<UnlitBatchInput> = Vec::new();
-    let mut entity_indices: Vec<u32> = Vec::new();
+    let mut draws: Vec<(u32, UnlitBatchInput)> = Vec::new();
     let mut any_lit = false;
-
-    let entities: Vec<_> = world.entities(Active).collect();
-    for entity in entities {
-        let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
-            continue;
-        };
-        if !world.is_component_enabled::<MeshRenderer3D>(entity)
-            || !world
-                .has_component_by_id(entity, acacia_core::ComponentTypeId::of::<MeshFilter3D>())
-            || !world.has_component_by_id(
-                entity,
-                acacia_core::ComponentTypeId::of::<GlobalTransform3D>(),
-            )
-            || !visibility.test(entity.index())
-        {
-            continue;
+    world.query_each::<(
+        Entity,
+        &MeshRenderer3D,
+        &MeshFilter3D,
+        &GlobalTransform3D,
+        Option<&acacia_render3d::SkinnedMeshRenderer3D>,
+        Option<&LodIndex>,
+    ), Active, ()>(|(entity, renderer, mesh_filter, transform, skinned, lod)| {
+        if !visibility.test(entity.index()) {
+            return;
         }
         let Some(material) = material_store.material(renderer.material) else {
-            continue;
+            return;
         };
         // Only lit draws participate in the lit routing.
         if material.pipeline_kind() != MaterialPipelineKind::Lit {
-            continue;
+            return;
         }
         let Some(lit) = material.as_any().downcast_ref::<LitMaterial>() else {
-            continue;
+            return;
         };
         // Opaque + cutoff route through this (forward) lit pass; blend goes to
         // the transparent pass and is never GPU-driven here.
         if !is_gpu_driven_alpha_mode(lit) {
-            continue;
+            return;
         }
         any_lit = true;
 
@@ -504,17 +497,9 @@ fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool
             if !is_bindless_material_compatible(lit) {
                 return None;
             }
-            let transform = world.get_component::<GlobalTransform3D>(entity)?;
-            let mesh_filter = world.get_component::<MeshFilter3D>(entity)?;
             // Skinned entities draw with a per-entity vertex override; never
             // batch them.
-            if world
-                .get_component::<acacia_render3d::SkinnedMeshRenderer3D>(entity)
-                .filter(|_| {
-                    world.is_component_enabled::<acacia_render3d::SkinnedMeshRenderer3D>(entity)
-                })
-                .is_some()
-            {
+            if skinned.is_some() {
                 return None;
             }
             // Resolve the albedo texture. A textured material must be fully
@@ -529,16 +514,13 @@ fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool
                 None => (None, 0u32),
             };
 
-            let level = world
-                .get_component::<LodIndex>(entity)
-                .map(|l| l.0)
-                .unwrap_or(0);
-            let gpu_mesh = cached_lod_gpu_mesh(&mesh_filter, level, &mesh_gpu_store)?;
+            let level = lod.map(|l| l.0).unwrap_or(0);
+            let gpu_mesh = cached_lod_gpu_mesh(mesh_filter, level, &mesh_gpu_store)?;
             if gpu_mesh.vertex_format != VertexFormat::PositionNormalUv {
                 return None;
             }
             let mesh = mesh_filter.mesh.get()?;
-            let (center, radius) = bounding_sphere(&mesh.bounds, &transform);
+            let (center, radius) = bounding_sphere(&mesh.bounds, transform);
             let model = Mat4::from_scale_rotation_translation(
                 transform.scale,
                 transform.rotation,
@@ -573,11 +555,14 @@ fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool
         }();
 
         if let Some(input) = eligible {
-            inputs.push(input);
-            entity_indices.push(entity.index());
+            draws.push((entity.index(), input));
         }
-    }
+    });
 
+    // Batch in entity order, so a frame's batches do not depend on archetype
+    // layout.
+    draws.sort_by_key(|(index, _)| *index);
+    let (entity_indices, inputs) = draws.into_iter().unzip();
     (inputs, entity_indices, any_lit)
 }
 

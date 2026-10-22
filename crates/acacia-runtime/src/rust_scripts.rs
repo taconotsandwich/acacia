@@ -35,11 +35,11 @@ mod wiring {
     use acacia_script_rs::ForeignClaim;
     use acacia_script_rs::{
         attach_pending_native_scripts, install_declared_script_nodes,
-        install_native_script_teardown_observer, native_script_fixed_update_key,
-        native_script_late_update_key, native_script_update_key, register_linked_native,
-        register_script_components, resolve_script_access, run_native_fixed_update,
-        run_native_late_update, run_native_update, EventAccessRegistry, ForeignClaimTable,
-        NativeDataRegistry, NativeScriptRegistry, ResourceAccessRegistry,
+        install_native_script_activity_observer, install_native_script_teardown_observer,
+        native_script_fixed_update_key, native_script_late_update_key, native_script_update_key,
+        register_linked_native, register_script_components, resolve_script_access,
+        run_native_fixed_update, run_native_late_update, run_native_update, EventAccessRegistry,
+        ForeignClaimTable, NativeDataRegistry, NativeScriptRegistry, ResourceAccessRegistry,
         NATIVE_SCRIPT_FIXED_UPDATE_PHASE, NATIVE_SCRIPT_LATE_UPDATE_PHASE,
         NATIVE_SCRIPT_UPDATE_PHASE,
     };
@@ -56,7 +56,8 @@ mod wiring {
     /// Its presence in the world means the native systems are already installed,
     /// so [`wire_native_rust_scripts`] is idempotent. It also *owns* the
     /// `Arc<NativeScriptRegistry>` for the process, keeping it alive for the four
-    /// runner closures and the teardown observer that each hold a clone.
+    /// runner closures and the teardown and activity observers that each hold a
+    /// clone.
     struct NativeScriptRegistryHandle(Arc<NativeScriptRegistry>);
     impl Resource for NativeScriptRegistryHandle {}
 
@@ -151,6 +152,10 @@ mod wiring {
         mut registry: NativeScriptRegistry,
         data_registry: NativeDataRegistry,
     ) -> Result<(), String> {
+        acacia_node::plugin::SceneAssetReferences::register(
+            &mut app.world,
+            crate::scene_assets::collect,
+        );
         let data_handle = Arc::new(data_registry);
 
         // A data-only graph still publishes its registry for editor inspection,
@@ -196,7 +201,12 @@ mod wiring {
         // canonical name and calls the host's accessor. The same table gates
         // declared access below, so a declaration and the runtime reach cannot
         // disagree.
-        registry.set_resource_access(build_resource_access_registry());
+        registry.set_resource_access(
+            app.world
+                .get_resource::<super::ApplicationScriptResources>()
+                .map(|resources| resources.0.clone())
+                .unwrap_or_else(build_resource_access_registry),
+        );
 
         // The same seam for event streams, which the world keys by `TypeId` too:
         // the reader a script polls with is instantiated here, in the host, so a
@@ -236,13 +246,14 @@ mod wiring {
         }
 
         // Share the finished registry (Send + Sync via its fn-pointer thunks) into
-        // the teardown observer and the three lifecycle runners.
+        // the teardown and activity observers and the three lifecycle runners.
         let handle = Arc::new(registry);
         #[cfg(feature = "acacia-networking")]
         app.world.insert_resource(
             acacia_net::replication::script::NativeScriptReplication::new(handle.clone())?,
         );
         install_native_script_teardown_observer(&mut app.world, handle.clone());
+        install_native_script_activity_observer(&mut app.world, handle.clone());
         install_lifecycle_systems(app, &handle);
         acacia_script_rs::behavior::install_behavior_systems(&mut app.schedule, handle.clone());
 
@@ -335,7 +346,13 @@ mod wiring {
     /// so tooling can inspect registered script identities and fields without
     /// holding a world borrow.
     pub(crate) fn native_script_registry(app: &App) -> Option<Arc<NativeScriptRegistry>> {
-        app.world
+        native_script_registry_for_world(&app.world)
+    }
+
+    pub(crate) fn native_script_registry_for_world(
+        world: &acacia_ecs::World,
+    ) -> Option<Arc<NativeScriptRegistry>> {
+        world
             .get_resource::<NativeScriptRegistryHandle>()
             .map(|handle| handle.0.clone())
     }
@@ -501,13 +518,50 @@ mod wiring {
 }
 
 pub(crate) use wiring::{
-    native_data_registry, native_script_registry, route_pending_native_scripts,
-    run_native_boot_attach, wire_native_rust_scripts,
+    native_data_registry, native_script_registry, native_script_registry_for_world,
+    route_pending_native_scripts, run_native_boot_attach, wire_native_rust_scripts,
 };
 
 pub struct NativeScriptHost;
 
+struct ApplicationScriptResources(acacia_script_rs::ResourceAccessRegistry);
+impl acacia_ecs::Resource for ApplicationScriptResources {}
+
 impl NativeScriptHost {
+    /// Expose an application service to scripts in this app. Call before
+    /// `wire`, normally from a linked application plugin. Inserting the service
+    /// value remains the application's responsibility.
+    pub fn expose_resource<R: acacia_ecs::Resource>(
+        app: &mut acacia_app::App,
+    ) -> Result<(), String> {
+        if Self::data_registry(app).is_some() {
+            return Err(
+                "script resources must be exposed before native scripts are wired".to_owned(),
+            );
+        }
+        if app
+            .world
+            .get_resource::<ApplicationScriptResources>()
+            .is_none()
+        {
+            app.add_resource(ApplicationScriptResources(
+                wiring::build_resource_access_registry(),
+            ));
+        }
+        let resources = &mut app.world.resource_mut::<ApplicationScriptResources>().0;
+        let name = acacia_script_rs::resource_name::<R>();
+        if let Some(existing) = resources.resolve(name) {
+            if existing.type_id() != std::any::TypeId::of::<R>() {
+                return Err(format!(
+                    "script resource '{name}' already exposes a different host type"
+                ));
+            }
+            return Ok(());
+        }
+        resources.register::<R>();
+        Ok(())
+    }
+
     /// Wire this binary's linked-in Rust scripts and data types into `app`.
     pub fn wire(app: &mut acacia_app::App) -> Result<(), String> {
         wire_native_rust_scripts(app)

@@ -1,4 +1,5 @@
 use super::*;
+use crate::state::NewNodeParent;
 
 #[test]
 fn session_creates_typed_preset_node_with_create_hints() {
@@ -59,7 +60,7 @@ fn session_create_primitive_mesh_node_creates_asset_and_referencing_node() {
 
     let (result, node_id) = session.create_primitive_mesh_node("cube", "Cube");
 
-    assert_eq!(result.status, EditorCommandStatus::Succeeded);
+    assert_eq!(result.status, EditorCommandStatus::Succeeded, "{result:?}");
     let node_id = node_id.expect("composed create returns the new node id");
     assert_eq!(session.snapshot().nodes.len(), before + 1);
 
@@ -111,8 +112,11 @@ fn session_create_mesh_node_for_existing_asset_references_the_asset_without_auth
     let (_temp, mut session, before) = preset_session_with_temp_dir();
     let before_assets = session.snapshot().assets.len();
 
-    let (result, node_id) =
-        session.create_mesh_node_for_existing_asset("Hero", "already-imported-mesh");
+    let (result, node_id) = session.create_mesh_node_for_existing_asset(
+        "Hero",
+        "already-imported-mesh",
+        NewNodeParent::SelectionOrTopLevel,
+    );
 
     assert_eq!(result.status, EditorCommandStatus::Succeeded);
     let node_id = node_id.expect("fallback create returns the new node id");
@@ -158,4 +162,84 @@ fn session_create_mesh_node_for_existing_asset_at_seeds_the_drop_position() {
         .find(|node| node.id == node_id)
         .unwrap();
     assert_eq!(node.position, [4.0, 5.0, 6.0]);
+}
+
+#[test]
+fn viewport_asset_drop_creates_selects_and_undoes_one_positioned_node() {
+    let (_temp, mut session, _) = preset_session_with_temp_dir();
+    assert!(session.create_node().is_success());
+    session
+        .workspace
+        .state
+        .set_assets(vec![crate::state::AssetEntry::new(
+            "mesh",
+            "Hero",
+            "acacia.mesh.mesh",
+            "assets/hero.mesh",
+        )]);
+    let before = session.snapshot();
+    let result = session.drop_asset_into_world(
+        "mesh",
+        crate::session::WorldAssetTarget::Viewport {
+            position: [4.0, 5.0, 6.0],
+        },
+    );
+    assert!(result.is_success(), "{result:?}");
+    let snapshot = session.snapshot();
+    let node = snapshot
+        .nodes
+        .iter()
+        .find(|node| node.id == snapshot.selected_node_id)
+        .unwrap();
+    assert_eq!(node.position, [4.0, 5.0, 6.0]);
+    assert!(node.parent_id.is_none());
+    assert_eq!(snapshot.assets, before.assets);
+    session.undo();
+    assert_eq!(session.snapshot().nodes, before.nodes);
+    session.redo();
+    assert_eq!(session.snapshot().nodes, snapshot.nodes);
+}
+
+#[test]
+fn mesh_asset_drop_uses_the_hovered_parent_and_rejects_a_missing_parent() {
+    let (_temp, mut session, _) = preset_session_with_temp_dir();
+    let parent = session.snapshot().nodes[0].id.clone();
+    assert!(session.create_node().is_success());
+    assert_ne!(session.snapshot().selected_node_id, parent);
+    session
+        .workspace
+        .state
+        .set_assets(vec![crate::state::AssetEntry::new(
+            "mesh",
+            "Hero",
+            "acacia.mesh.mesh",
+            "assets/hero.mesh",
+        )]);
+    let before = session.snapshot();
+    let result = session.drop_asset_into_world(
+        "mesh",
+        crate::session::WorldAssetTarget::Hierarchy {
+            parent: Some(&parent),
+        },
+    );
+    assert!(result.is_success(), "{result:?}");
+    let snapshot = session.snapshot();
+    let node = snapshot
+        .nodes
+        .iter()
+        .find(|node| node.id == snapshot.selected_node_id)
+        .unwrap();
+    assert_eq!(node.parent_id.as_deref(), Some(parent.as_str()));
+    session.undo();
+    assert_eq!(session.snapshot().nodes, before.nodes);
+    assert_eq!(session.snapshot().selected_node_id, before.selected_node_id);
+    let result = session.drop_asset_into_world(
+        "mesh",
+        crate::session::WorldAssetTarget::Hierarchy {
+            parent: Some("missing"),
+        },
+    );
+    assert!(!result.is_success());
+    assert_eq!(session.snapshot().nodes, before.nodes);
+    assert_eq!(session.snapshot().assets, before.assets);
 }

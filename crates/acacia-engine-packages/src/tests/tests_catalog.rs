@@ -163,8 +163,14 @@ fn editor_profile_tomls_resolve_through_catalog() {
     );
     assert!(editor_core.packages.contains(REQUIRED_ENGINE_PACKAGE));
     assert!(editor_core.packages.contains(EDITOR_CORE_PACKAGE));
-    assert!(!editor_core.packages.contains("acacia-rendering"));
-    assert!(!editor_core.packages.contains("acacia-ui"));
+    // The editor shell is an Acacia UI document, so the editor package brings
+    // UI and the window and rendering it draws through, but no content
+    // renderer.
+    assert!(editor_core.packages.contains("acacia-ui"));
+    assert!(editor_core.packages.contains("acacia-window"));
+    assert!(editor_core.packages.contains("acacia-rendering"));
+    assert!(!editor_core.packages.contains("acacia-rendering2d"));
+    assert!(!editor_core.packages.contains("acacia-rendering3d"));
     assert!(package_spec(EDITOR_CORE_PACKAGE).unwrap().crates.contains(&"acacia-ui-compiler"));
 
     let two_d = resolve_editor_build_profile(&root, "2d").unwrap();
@@ -236,7 +242,7 @@ fn editor_profile_artifacts_follow_resolved_packages() {
     assert!(editor_core_artifacts.contains(&BundleArtifact::Cli));
     assert!(editor_core_artifacts.contains(&BundleArtifact::ManagedEngine));
     assert!(editor_core_artifacts.contains(&BundleArtifact::ManagedEditor));
-    assert!(editor_core_artifacts.contains(&BundleArtifact::EditorShell));
+    assert!(editor_core_artifacts.contains(&BundleArtifact::EditorApp));
     assert!(editor_core_artifacts.contains(&BundleArtifact::Launcher));
 
     let two_d = resolve_editor_build_profile(&root, "2d").unwrap();
@@ -244,7 +250,7 @@ fn editor_profile_artifacts_follow_resolved_packages() {
     assert!(two_d_artifacts.contains(&BundleArtifact::Cli));
     assert!(two_d_artifacts.contains(&BundleArtifact::ManagedEngine));
     assert!(two_d_artifacts.contains(&BundleArtifact::ManagedEditor));
-    assert!(two_d_artifacts.contains(&BundleArtifact::EditorShell));
+    assert!(two_d_artifacts.contains(&BundleArtifact::EditorApp));
     assert!(two_d_artifacts.contains(&BundleArtifact::Launcher));
 }
 
@@ -360,25 +366,6 @@ fn editor_package_build_manifest_parser_accepts_only_v1() {
         parse_editor_package_build_manifest_v1(&inexact.to_string()),
         Err(EditorPackageBuildManifestV1ParseError::InvalidJson(_))
     ));
-}
-
-#[test]
-fn editor_manifest_path_candidates_cover_app_and_plain_binary() {
-    let app_exe = Path::new("/tmp/acacia.app/Contents/MacOS/acacia");
-    let candidates = editor_package_manifest_candidates_from_executable(app_exe);
-    assert_eq!(
-        candidates,
-        vec![
-            PathBuf::from("/tmp/acacia.app/Contents/Resources/editor-package-build.json"),
-            PathBuf::from("/tmp/acacia.app/Contents/MacOS/editor-package-build.json")
-        ]
-    );
-
-    let binary = Path::new("/tmp/target/debug/acacia-editor-shell");
-    assert_eq!(
-        editor_package_manifest_candidates_from_executable(binary),
-        vec![PathBuf::from("/tmp/target/debug/editor-package-build.json")]
-    );
 }
 
 #[test]

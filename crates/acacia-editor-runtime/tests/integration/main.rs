@@ -36,7 +36,7 @@ use frames::{
     decode_first_frame, flat_frame, open_fixture_decoder, poster, ramp_frame, with_odd_width,
     BT601_PRIMARIES, BT709_PRIMARIES, FULL_RANGE, LIMITED_RANGE, NON_SQUARE_PIXELS, TEN_BIT,
 };
-use harness::{channels_match, shader_library, wgpu_gpu, Presenter};
+use harness::{channels_match, native_gpu, shader_library, Presenter};
 use reference::{assert_pixels_match, cpu_reference};
 
 #[derive(Clone, Copy)]
@@ -114,7 +114,7 @@ const SOFTWARE_TOLERANCE: u8 = 3;
 #[ignore = "requires a GPU adapter (run with --ignored)"]
 fn decoded_fixture_matrix_survives_ui_presentation() {
     assert_ten_bit_fixture_is_refused();
-    let Some(gpu) = wgpu_gpu() else {
+    let Some(gpu) = native_gpu() else {
         return;
     };
     let software = gpu.adapter_info().device_class == DeviceClass::Software;
@@ -226,7 +226,7 @@ fn assert_ten_bit_fixture_is_refused() {
 #[test]
 #[ignore = "requires a GPU adapter (run with --ignored)"]
 fn a_flat_frame_presents_the_colour_the_decoder_would_compute() {
-    let Some(gpu) = wgpu_gpu() else {
+    let Some(gpu) = native_gpu() else {
         return;
     };
     let shaders = shader_library();
@@ -290,7 +290,7 @@ fn a_flat_frame_presents_the_colour_the_decoder_would_compute() {
 #[test]
 #[ignore = "requires a GPU adapter (run with --ignored)"]
 fn a_source_outside_the_output_space_presents_what_the_decoder_would_compute() {
-    let Some(gpu) = wgpu_gpu() else {
+    let Some(gpu) = native_gpu() else {
         return;
     };
     let shaders = shader_library();
@@ -360,7 +360,7 @@ fn a_source_outside_the_output_space_presents_what_the_decoder_would_compute() {
 #[test]
 #[ignore = "requires a GPU adapter (run with --ignored)"]
 fn a_rotated_source_presents_turned_by_the_sampler() {
-    let Some(gpu) = wgpu_gpu() else {
+    let Some(gpu) = native_gpu() else {
         return;
     };
     let shaders = shader_library();
@@ -431,7 +431,7 @@ fn a_rotated_source_presents_turned_by_the_sampler() {
 #[test]
 #[ignore = "requires a GPU adapter (run with --ignored)"]
 fn a_stream_that_changes_resolution_presents_every_size() {
-    let Some(gpu) = wgpu_gpu() else {
+    let Some(gpu) = native_gpu() else {
         return;
     };
     let shaders = shader_library();

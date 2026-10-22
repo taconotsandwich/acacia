@@ -294,6 +294,10 @@ fn save_scripts_from_active_managed_script_store() {
 
 #[cfg(feature = "dimension-3d")]
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test checks the enable bit a load restores"
+)]
 fn disabled_component_round_trips_through_binary_nodes() {
     let mut world = setup_world();
     let mut registry = NodeComponentRegistry::new();
@@ -426,5 +430,75 @@ enabled = {enabled}
             let error = crate::parse_node_file(&text).unwrap_err().to_string();
             assert!(error.contains("__acacia"), "{error}");
         }
+    }
+}
+
+/// The engine's own transform and `Disabled` registrations save the node's
+/// transform table and the `Disabled` marker but never a global transform, and
+/// a load saves back to the same file.
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
+#[test]
+fn engine_transforms_and_disabled_marker_round_trip_through_save_and_load() {
+    for dimension in [NodeDimension::D2, NodeDimension::D3] {
+        let mut world = World::new();
+        crate::plugin::ensure_node_runtime(&mut world);
+        let registry = world.remove_resource::<NodeComponentRegistry>().unwrap();
+        let entity = world.spawn();
+        let id = world.assign_id(entity);
+        world.add_component(entity, dimension);
+        match dimension {
+            NodeDimension::D2 => {
+                world.add_component(
+                    entity,
+                    LocalTransform2D {
+                        position: Vec2::new(1.0, 2.0),
+                        rotation: 0.5,
+                        scale: Vec2::new(3.0, 4.0),
+                    },
+                );
+                world.add_component(entity, acacia_ecs::GlobalTransform2D::identity());
+            }
+            NodeDimension::D3 => {
+                world.add_component(
+                    entity,
+                    LocalTransform3D {
+                        position: Vec3::new(1.0, 2.0, 3.0),
+                        rotation: Quat::IDENTITY,
+                        scale: Vec3::splat(2.0),
+                    },
+                );
+                world.add_component(entity, acacia_ecs::GlobalTransform3D::identity());
+            }
+            _ => unreachable!(),
+        }
+        world.add_component(entity, acacia_ecs::Disabled);
+        let file_id = Uuid::new_v4();
+        let saved = save_node(&world, &registry, file_id, "Round trip", &[entity]).unwrap();
+        let disabled_key = registry
+            .get_by_name("acacia.core.Disabled")
+            .unwrap()
+            .descriptor
+            .id
+            .to_string();
+        let node = &saved.nodes[0];
+        assert_eq!(node.components.keys().collect::<Vec<_>>(), [&disabled_key]);
+        assert_eq!(node.transform_2d.is_some(), dimension == NodeDimension::D2);
+        assert_eq!(node.transform_3d.is_some(), dimension == NodeDimension::D3);
+
+        let text = toml::to_string(&saved).unwrap();
+        let mut loaded = World::new();
+        crate::plugin::ensure_node_runtime(&mut loaded);
+        crate::load::load_node_file(
+            &mut loaded,
+            &registry,
+            &crate::parse_node_file(&text).unwrap(),
+        )
+        .unwrap();
+        let restored = loaded.lookup_by_id(id).unwrap();
+        assert!(loaded
+            .get_component::<acacia_ecs::Disabled>(restored)
+            .is_some());
+        let resaved = save_node(&loaded, &registry, file_id, "Round trip", &[restored]).unwrap();
+        assert_eq!(toml::to_string(&resaved).unwrap(), text);
     }
 }

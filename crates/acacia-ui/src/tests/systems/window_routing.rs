@@ -152,17 +152,19 @@ fn window_keys(world: &mut World, window: acacia_window::WindowId, keys: &[&str]
         return;
     };
     let desired: Vec<String> = keys.iter().map(|key| format!("Keyboard/{key}")).collect();
-    let released: Vec<String> = frames
+    let held: Vec<String> = frames
         .get(window)
         .into_iter()
         .flat_map(|frame| frame.keys_held())
-        .filter(|path| !desired.iter().any(|key| key == path))
         .map(str::to_owned)
         .collect();
-    for (control_path, pressed) in released
-        .into_iter()
-        .map(|path| (path, false))
-        .chain(desired.into_iter().map(|path| (path, true)))
+    // A key already down is not reported again: a second press of a held key
+    // is its auto-repeat.
+    let releasing = held.iter().filter(|path| !desired.contains(path));
+    let pressing = desired.iter().filter(|path| !held.contains(path));
+    for (control_path, pressed) in releasing
+        .map(|path| (path.clone(), false))
+        .chain(pressing.map(|path| (path.clone(), true)))
     {
         frames.ingest(&acacia_window::WindowEvent {
             id: window,
@@ -286,13 +288,13 @@ fn a_press_on_one_window_leaves_what_another_window_has_focused_alone() {
     pointer_on(&mut world, PRIMARY_WINDOW_ID, PAST_FIELD, &["LeftButton"]);
     assert_eq!(
         canvas(&world, on_primary).focused_node,
-        None,
-        "a press on empty space dismisses the field on the window it landed on"
+        Some(first),
+        "a press on empty space leaves the field focused, as Slint's does"
     );
     assert_eq!(
         canvas(&world, on_second).focused_node,
         Some(second),
-        "and dismisses nothing on any other window"
+        "and moves nothing on any other window"
     );
 }
 
@@ -335,6 +337,11 @@ fn each_window_is_told_its_own_pointer_shape_and_its_own_text_input() {
     let second = node_index(&world, on_second, "#f");
     click_on(&mut world, SECOND_WINDOW, ON_FIELD);
     assert_eq!(canvas(&world, on_second).focused_node, Some(second));
+    assert_eq!(
+        text_input_asks(&world),
+        vec![(SECOND_WINDOW, true)],
+        "only the window holding the focused field is asked to capture keys for it"
+    );
 
     forget_window_asks(&mut world);
     pointer_on(&mut world, PRIMARY_WINDOW_ID, ON_FIELD, &[]);
@@ -349,8 +356,8 @@ fn each_window_is_told_its_own_pointer_shape_and_its_own_text_input() {
     );
     assert_eq!(
         text_input_asks(&world),
-        vec![(SECOND_WINDOW, true)],
-        "and only the window holding the focused field is asked to capture keys for it"
+        vec![],
+        "and a window already capturing keys is not asked again"
     );
 }
 

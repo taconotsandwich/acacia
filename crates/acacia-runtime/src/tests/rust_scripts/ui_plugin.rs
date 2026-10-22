@@ -67,6 +67,7 @@ fn push_click(app: &mut App) {
         acacia_ui::UiActionSource {
             node: 0,
             element: UiElementId::new(4, 1),
+            ..Default::default()
         },
         WINDOW,
         UiActionKind::Click,

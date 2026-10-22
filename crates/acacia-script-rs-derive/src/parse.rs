@@ -7,6 +7,15 @@ use syn::parse::Parser;
 use syn::punctuated::Punctuated;
 use syn::{Data, DeriveInput, Field, Meta, Path, Token, Type};
 
+mod field_args;
+mod presentation;
+pub(crate) use presentation::project_asset_path_error;
+
+use field_args::parse_field_args;
+pub use field_args::{FieldAttr, InspectorAttr, InspectorLit};
+pub use presentation::Presentation;
+use presentation::PresentationArgs;
+
 /// The declared-access axes, parsed from
 /// `access(read(..), write(..), resource_read(..), resource_write(..),
 /// event_read(..))`. Names are recorded verbatim as they were written
@@ -49,6 +58,17 @@ pub struct FieldSpec {
     pub ident: syn::Ident,
     /// The field's declared type.
     pub ty: Type,
+    /// The `#[field(..)]` inspector arguments, in the order written.
+    pub attributes: Vec<FieldAttr>,
+}
+
+/// The parsed `#[script(...)]` arguments.
+struct ScriptArgs {
+    access: AccessLists,
+    execution_order: i32,
+    network_contract: Option<syn::LitStr>,
+    presentation: Presentation,
+    requires: Vec<Path>,
 }
 
 /// A fully parsed, validated `#[script]` application.
@@ -64,6 +84,12 @@ pub struct ScriptInput {
     /// script type id.
     pub execution_order: i32,
     pub network_contract: Option<syn::LitStr>,
+    /// How the editor presents the script: its Add Component menu placement,
+    /// documentation page and icon.
+    pub presentation: Presentation,
+    /// The scripts and components named in `requires(..)`: attaching the
+    /// script adds whichever the node lacks.
+    pub requires: Vec<Path>,
     /// Members marked `#[field]`: the authored fields the attach router reads
     /// and assigns from node-file data at attach time.
     pub fields: Vec<FieldSpec>,
@@ -72,7 +98,7 @@ pub struct ScriptInput {
 impl ScriptInput {
     /// Parse the `#[script(<attr>)] <item>` application.
     pub fn parse(attr: TokenStream, item: TokenStream) -> syn::Result<Self> {
-        let (access, execution_order, network_contract) = parse_args(attr)?;
+        let args = parse_args(attr)?;
         let parsed = parse_struct(
             item,
             "#[script]",
@@ -82,9 +108,11 @@ impl ScriptInput {
         Ok(Self {
             ident: parsed.ident,
             item: parsed.item,
-            access,
-            execution_order,
-            network_contract,
+            access: args.access,
+            execution_order: args.execution_order,
+            network_contract: args.network_contract,
+            presentation: args.presentation,
+            requires: args.requires,
             fields: parsed.fields,
         })
     }
@@ -184,16 +212,18 @@ fn require_struct_and_strip_fields(
 }
 
 /// Parse `#[script(...)]` arguments.
-fn parse_args(attr: TokenStream) -> syn::Result<(AccessLists, i32, Option<syn::LitStr>)> {
+fn parse_args(attr: TokenStream) -> syn::Result<ScriptArgs> {
     let mut access = AccessLists::default();
     let mut execution_order: Option<i32> = None;
     let mut network_contract = None;
-    if attr.is_empty() {
-        return Ok((access, 0, None));
-    }
+    let mut presentation = PresentationArgs::default();
+    let mut requires: Option<Vec<Path>> = None;
 
     let metas = Punctuated::<Meta, Token![,]>::parse_terminated.parse2(attr)?;
     for meta in metas {
+        if presentation.accept(&meta)? {
+            continue;
+        }
         match meta {
             Meta::NameValue(value) if value.path.is_ident("network_contract") => {
                 let syn::Expr::Lit(syn::ExprLit {
@@ -214,6 +244,12 @@ fn parse_args(attr: TokenStream) -> syn::Result<(AccessLists, i32, Option<syn::L
                 }
                 network_contract = Some(name);
             }
+            Meta::List(list) if list.path.is_ident("requires") => {
+                if requires.is_some() {
+                    return Err(syn::Error::new_spanned(&list.path, "duplicate `requires`"));
+                }
+                requires = Some(parse_requires(&list)?);
+            }
             Meta::List(list) if list.path.is_ident("access") => {
                 access = parse_access(list.tokens)?;
             }
@@ -229,25 +265,60 @@ fn parse_args(attr: TokenStream) -> syn::Result<(AccessLists, i32, Option<syn::L
             other => {
                 return Err(syn::Error::new_spanned(
                     other,
-                    "unknown `#[script]` argument; expected `access(..)` or \
-                     `execution_order(..)`",
+                    "unknown `#[script]` argument; expected `access(..)`, \
+                     `execution_order(..)`, `network_contract`, `menu`, `menu_order`, \
+                     `hide_in_menu`, `help_url`, `icon`, `selection_base` or `requires(..)`",
                 ));
             }
         }
     }
-    Ok((access, execution_order.unwrap_or(0), network_contract))
+    Ok(ScriptArgs {
+        access,
+        execution_order: execution_order.unwrap_or(0),
+        network_contract,
+        presentation: presentation.finish()?,
+        requires: requires.unwrap_or_default(),
+    })
+}
+
+/// Parse `requires(A, path::B, ..)`: one or more distinct script or component
+/// types.
+fn parse_requires(list: &syn::MetaList) -> syn::Result<Vec<Path>> {
+    let paths = Punctuated::<Path, Token![,]>::parse_terminated.parse2(list.tokens.clone())?;
+    if paths.is_empty() {
+        return Err(syn::Error::new_spanned(
+            list,
+            "`requires` names one or more script or component types, e.g. `requires(Armor)`",
+        ));
+    }
+    let mut seen = Vec::<String>::new();
+    for path in &paths {
+        let spelled = path.to_token_stream().to_string();
+        if seen.contains(&spelled) {
+            return Err(syn::Error::new_spanned(
+                path,
+                format!("`requires` names `{spelled}` twice"),
+            ));
+        }
+        seen.push(spelled);
+    }
+    Ok(paths.into_iter().collect())
 }
 
 /// Parse `execution_order(<int>)`: a possibly-negated integer literal that fits
 /// an `i32`.
 fn parse_execution_order(list: &syn::MetaList) -> syn::Result<i32> {
-    let expr: syn::Expr = syn::parse2(list.tokens.clone()).map_err(|_| {
-        syn::Error::new_spanned(
-            &list.path,
-            "`execution_order` takes one integer literal, e.g. `execution_order(-10)`",
-        )
-    })?;
-    let (negated, lit) = match &expr {
+    const USAGE: &str = "`execution_order` takes one integer literal, e.g. `execution_order(-10)`";
+    let expr: syn::Expr =
+        syn::parse2(list.tokens.clone()).map_err(|_| syn::Error::new_spanned(&list.path, USAGE))?;
+    int_literal(&expr, USAGE, "`execution_order`")
+}
+
+/// Read a possibly-negated integer literal that fits an `i32`. `usage` is the
+/// error for any other expression; `name` names the argument when the value
+/// overflows.
+fn int_literal(expr: &syn::Expr, usage: &str, name: &str) -> syn::Result<i32> {
+    let (negated, lit) = match expr {
         syn::Expr::Lit(lit) => (false, lit),
         syn::Expr::Unary(syn::ExprUnary {
             op: syn::UnOp::Neg(_),
@@ -255,30 +326,17 @@ fn parse_execution_order(list: &syn::MetaList) -> syn::Result<i32> {
             ..
         }) => match expr.as_ref() {
             syn::Expr::Lit(lit) => (true, lit),
-            _ => {
-                return Err(syn::Error::new_spanned(
-                    expr,
-                    "`execution_order` takes one integer literal, e.g. `execution_order(-10)`",
-                ))
-            }
+            _ => return Err(syn::Error::new_spanned(expr, usage)),
         },
-        _ => {
-            return Err(syn::Error::new_spanned(
-                &expr,
-                "`execution_order` takes one integer literal, e.g. `execution_order(-10)`",
-            ))
-        }
+        _ => return Err(syn::Error::new_spanned(expr, usage)),
     };
     let syn::Lit::Int(int) = &lit.lit else {
-        return Err(syn::Error::new_spanned(
-            lit,
-            "`execution_order` takes one integer literal, e.g. `execution_order(-10)`",
-        ));
+        return Err(syn::Error::new_spanned(lit, usage));
     };
     let magnitude: i64 = int.base10_parse()?;
     let value = if negated { -magnitude } else { magnitude };
     i32::try_from(value).map_err(|_| {
-        syn::Error::new_spanned(int, "`execution_order` must fit in a 32-bit signed integer")
+        syn::Error::new_spanned(int, format!("{name} must fit in a 32-bit signed integer"))
     })
 }
 
@@ -375,8 +433,9 @@ fn path_to_string(path: &Path) -> syn::Result<String> {
     Ok(out)
 }
 
-/// Strip `#[field]` markers off each field and return the marked fields (name +
-/// type), for the derive to emit the authored-field deserialize impl from.
+/// Strip `#[field]` markers off each field and return the marked fields (name,
+/// type and inspector arguments), for the derive to emit the authored-field
+/// metadata and deserialize impl from.
 fn strip_field_markers<'a>(
     fields: impl Iterator<Item = &'a mut Field>,
 ) -> syn::Result<Vec<FieldSpec>> {
@@ -386,14 +445,10 @@ fn strip_field_markers<'a>(
         let mut replicated = false;
         let mut predict = false;
         let mut interpolate = false;
+        let mut attributes = Vec::new();
         for attr in &field.attrs {
             if attr.path().is_ident("field") {
-                if !matches!(attr.meta, Meta::Path(_)) {
-                    return Err(syn::Error::new_spanned(
-                        &attr.meta,
-                        "#[field] takes no arguments",
-                    ));
-                }
+                parse_field_args(attr, &mut attributes)?;
                 is_field = true;
             }
             if attr.path().is_ident("replicated") {
@@ -450,6 +505,7 @@ fn strip_field_markers<'a>(
                 interpolate,
                 ident,
                 ty: field.ty.clone(),
+                attributes,
             });
         }
     }

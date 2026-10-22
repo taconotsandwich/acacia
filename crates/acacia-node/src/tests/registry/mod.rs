@@ -4,7 +4,7 @@ use alloc::collections::BTreeMap;
 use alloc::sync::Arc;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, acacia_ecs::Component)]
 struct TestHealth {
     hp: u32,
     max_hp: u32,
@@ -67,6 +67,36 @@ fn get_by_name_and_type_id() {
 }
 
 #[test]
+fn descriptors_follow_declaration_order_and_replacement_keeps_its_slot() {
+    const ORDER: [&str; 10] = [
+        "Zulu", "Alpha", "Kilo", "Beta", "Tango", "Delta", "Sierra", "Echo", "Romeo", "Foxtrot",
+    ];
+
+    for _ in 0..2 {
+        let mut registry = NodeComponentRegistry::new();
+        for name in ORDER {
+            registry.register_runtime::<TestHealth>(name);
+        }
+        let names = |registry: &NodeComponentRegistry| {
+            registry
+                .descriptors()
+                .map(|descriptor| descriptor.name)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names(&registry), ORDER);
+
+        registry.register_custom(NodeComponentDescriptor::new(
+            "Kilo",
+            ComponentTypeId::of::<TestHealth>(),
+            Arc::new(|_, _, _| Ok(())),
+            vec!["Required"],
+        ));
+        assert_eq!(names(&registry), ORDER);
+        assert_eq!(registry.requires("Kilo"), &["Required"]);
+    }
+}
+
+#[test]
 fn custom_descriptor() {
     let mut registry = NodeComponentRegistry::new();
     let descriptor = NodeComponentDescriptor {
@@ -94,7 +124,7 @@ fn custom_descriptor() {
     assert!(registry.get_by_name("Custom").is_some());
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default, acacia_ecs::Component)]
 struct TestDefaultComponent {
     value: u32,
 }
@@ -127,7 +157,7 @@ fn register_without_default_has_none() {
     assert!(descriptor.default_fn.is_none());
 }
 
-#[derive(Deserialize, Default)]
+#[derive(Deserialize, Default, acacia_ecs::Component)]
 struct FailingSerialize;
 
 impl Serialize for FailingSerialize {
@@ -232,4 +262,51 @@ fn animator_descriptor_keys_match_the_shared_managed_fixture() {
     for (name, key) in &fixture {
         assert_eq!(default_descriptor_key_for_component(name).as_str(), key);
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, acacia_ecs::Component)]
+#[serde(default)]
+struct TestMotor {
+    speed: u32,
+}
+
+impl Default for TestMotor {
+    fn default() -> Self {
+        Self { speed: 7 }
+    }
+}
+
+#[test]
+fn add_default_component_adds_the_defaults_and_refuses_a_group() {
+    let mut world = World::new();
+    world.register_component::<TestMotor>("TestMotor");
+    let mut registry = NodeComponentRegistry::new();
+    let mut motor = component_descriptor(
+        DescriptorKey::new("acacia.test.Motor").unwrap(),
+        "TestMotor",
+        ComponentDimension::Any,
+    );
+    let group = DescriptorKey::new("acacia.test.Drive").unwrap();
+    motor.groups.push(DescriptorRef::new(group.clone()));
+    registry.register_with_component_descriptor::<TestMotor>("TestMotor", motor);
+    world.insert_resource(registry);
+    let entity = world.spawn();
+
+    assert!(!has_component_by_key(&world, entity, "acacia.test.Drive"));
+    assert!(matches!(
+        add_default_component(&mut world, entity, "acacia.test.Drive"),
+        Err(NodeError::ComponentGroup { .. })
+    ));
+    assert!(matches!(
+        add_default_component(&mut world, entity, "acacia.test.Missing"),
+        Err(NodeError::UnknownComponent(key)) if key == "acacia.test.Missing"
+    ));
+
+    assert_eq!(
+        add_default_component(&mut world, entity, "acacia.test.Motor").unwrap(),
+        "TestMotor"
+    );
+    assert_eq!(world.get_component::<TestMotor>(entity).unwrap().speed, 7);
+    assert!(has_component_by_key(&world, entity, "acacia.test.Motor"));
+    assert!(has_component_by_key(&world, entity, "acacia.test.Drive"));
 }

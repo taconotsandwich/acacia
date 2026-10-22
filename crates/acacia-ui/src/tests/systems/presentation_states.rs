@@ -157,8 +157,9 @@ fn focus_within_is_answered_by_every_element_the_focus_is_inside() {
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #wrap { width: 100px; height: 24px; color: #ff0000; }
 #f { width: 80px; height: 24px; }
+#away { width: 60px; height: 24px; }
 #wrap:focus-within { color: #00ff00; }
-</style></head><body><div id="wrap"><input id="f"></input></div></body></html>"#;
+</style></head><body><div id="wrap"><input id="f"></input></div><div id="away" tab-index="-1"></div></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 100);
     let wrap = node_index(&world, entity, "#wrap");
     assert!(is_red(canvas(&world, entity).style(wrap)));
@@ -170,8 +171,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         "the focus is inside the wrapper"
     );
 
-    pointer_frame(&mut world, [150.0, 60.0], &["LeftButton"]);
-    pointer_frame(&mut world, [150.0, 60.0], &[]);
+    // A press moves focus only to what takes it, as in Slint.
+    pointer_frame(&mut world, [130.0, 12.0], &["LeftButton"]);
+    pointer_frame(&mut world, [130.0, 12.0], &[]);
     assert!(
         is_red(canvas(&world, entity).style(wrap)),
         "focus left the wrapper, so the wrapper restyled"

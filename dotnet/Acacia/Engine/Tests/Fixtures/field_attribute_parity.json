@@ -1,0 +1,49 @@
+{
+  "fields": [
+    {
+      "name": "max_health",
+      "displayName": "Max health",
+      "attributes": [
+        { "name": "InspectorName", "arguments": { "displayName": "Health" } },
+        { "name": "InspectorOrder", "arguments": { "order": -2 } },
+        { "name": "Tooltip", "arguments": { "text": "Hit points at spawn." } },
+        { "name": "Range", "arguments": { "min": 0.1, "max": 12.0 } },
+        { "name": "Group", "arguments": { "label": "Stats" } }
+      ],
+      "visibility": { "serializable": true, "editorVisible": true, "scriptVisible": true }
+    },
+    {
+      "name": "portrait",
+      "displayName": "Portrait",
+      "attributes": [
+        { "name": "FilePath", "arguments": { "filter": "*.png" } },
+        { "name": "EndGroup", "arguments": null }
+      ],
+      "visibility": { "serializable": true, "editorVisible": true, "scriptVisible": true }
+    },
+    {
+      "name": "save_folder",
+      "displayName": "Save folder",
+      "attributes": [
+        { "name": "DirPath", "arguments": null }
+      ],
+      "visibility": { "serializable": true, "editorVisible": true, "scriptVisible": true }
+    },
+    {
+      "name": "layers",
+      "displayName": "Layers",
+      "attributes": [
+        { "name": "Flags", "arguments": { "names": ["Ground", "Water"] } }
+      ],
+      "visibility": { "serializable": true, "editorVisible": true, "scriptVisible": true }
+    },
+    {
+      "name": "secret",
+      "displayName": "Secret",
+      "attributes": [
+        { "name": "HideInInspector", "arguments": null }
+      ],
+      "visibility": { "serializable": true, "editorVisible": false, "scriptVisible": true }
+    }
+  ]
+}

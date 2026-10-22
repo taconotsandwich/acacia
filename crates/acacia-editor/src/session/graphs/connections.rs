@@ -1,95 +1,89 @@
 use super::*;
 
 impl EditorSession {
+    /// Drag targets reuse connection validation and exclude the source node.
+    pub fn graph_ports_can_connect(&self, from: &str, to: &str) -> bool {
+        self.graph_connection_endpoints(from, to)
+            .is_ok_and(|(from, to, _)| from.node != to.node)
+    }
+
+    fn graph_connection_endpoints(
+        &self,
+        from: &str,
+        to: &str,
+    ) -> Result<(GraphEndpoint, GraphEndpoint, bool), GraphAuthoringError> {
+        let from = from
+            .parse::<PortId>()
+            .map_err(|_| GraphAuthoringError::InvalidElementId(from.into()))?;
+        let to = to
+            .parse::<PortId>()
+            .map_err(|_| GraphAuthoringError::InvalidElementId(to.into()))?;
+        let session = self
+            .graph
+            .session
+            .as_ref()
+            .ok_or(GraphAuthoringError::NoOpenGraph)?;
+        let graph = session.source().graph();
+        let (from_node, from_port) = graph
+            .port(from)
+            .ok_or_else(|| GraphAuthoringError::InvalidElementId(from.to_string()))?;
+        let (to_node, to_port) = graph
+            .port(to)
+            .ok_or_else(|| GraphAuthoringError::InvalidElementId(to.to_string()))?;
+        let (output_node, output_port, input_node, input_port) =
+            match (from_port.direction, to_port.direction) {
+                (PortDirection::Output, PortDirection::Input) => {
+                    (from_node, from_port, to_node, to_port)
+                }
+                (PortDirection::Input, PortDirection::Output) => {
+                    (to_node, to_port, from_node, from_port)
+                }
+                _ => {
+                    return Err(GraphAuthoringError::InvalidEdit(
+                        "a connection requires one input and one output port".into(),
+                    ))
+                }
+            };
+        if output_port.data_type != input_port.data_type {
+            return Err(GraphAuthoringError::InvalidEdit(format!(
+                "port types '{}' and '{}' are not compatible",
+                output_port.data_type.key, input_port.data_type.key
+            )));
+        }
+        Ok((
+            GraphEndpoint {
+                node: output_node.id,
+                port: Some(output_port.id),
+            },
+            GraphEndpoint {
+                node: input_node.id,
+                port: Some(input_port.id),
+            },
+            input_port.capacity == PortCapacity::Single,
+        ))
+    }
+
     pub fn connect_graph_ports(
         &mut self,
         from: &str,
         to: &str,
     ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
-        let from = match from.parse::<PortId>() {
-            Ok(port) => port,
-            Err(_) => {
+        let (from, to, replace) = match self.graph_connection_endpoints(from, to) {
+            Ok(connection) => connection,
+            Err(error) => {
                 return (
-                    self.report_graph_error(
-                        "Graph connection failed",
-                        GraphAuthoringError::InvalidElementId(from.to_string()),
-                    ),
+                    self.report_graph_error("Graph connection failed", error),
                     None,
                 )
             }
         };
-        let to = match to.parse::<PortId>() {
-            Ok(port) => port,
-            Err(_) => {
-                return (
-                    self.report_graph_error(
-                        "Graph connection failed",
-                        GraphAuthoringError::InvalidElementId(to.to_string()),
-                    ),
-                    None,
-                )
-            }
-        };
-        let Some(session) = self.graph.session.as_ref() else {
-            return (
-                self.report_graph_error(
-                    "Graph connection failed",
-                    GraphAuthoringError::NoOpenGraph,
-                ),
-                None,
-            );
-        };
-        let graph = session.source().graph();
-        let Some((from_node, from_port)) = graph.port(from) else {
-            return (
-                self.report_graph_error(
-                    "Graph connection failed",
-                    GraphAuthoringError::InvalidElementId(from.to_string()),
-                ),
-                None,
-            );
-        };
-        let Some((to_node, to_port)) = graph.port(to) else {
-            return (
-                self.report_graph_error(
-                    "Graph connection failed",
-                    GraphAuthoringError::InvalidElementId(to.to_string()),
-                ),
-                None,
-            );
-        };
-        let (output_node, output_port, input_node, input_port) =
-            match (from_port.direction, to_port.direction) {
-                (PortDirection::Output, PortDirection::Input) => {
-                    (from_node.id, from_port, to_node.id, to_port)
-                }
-                (PortDirection::Input, PortDirection::Output) => {
-                    (to_node.id, to_port, from_node.id, from_port)
-                }
-                _ => {
-                    return (
-                        self.report_graph_error(
-                            "Graph connection failed",
-                            GraphAuthoringError::InvalidEdit(
-                                "a connection requires one input and one output port".to_string(),
-                            ),
-                        ),
-                        None,
-                    )
-                }
-            };
-        if output_port.data_type != input_port.data_type {
-            return (
-                self.report_graph_error(
-                    "Graph connection failed",
-                    GraphAuthoringError::InvalidEdit(format!(
-                        "port types '{}' and '{}' are not compatible",
-                        output_port.data_type.key, input_port.data_type.key
-                    )),
-                ),
-                None,
-            );
-        }
+        let graph = self
+            .graph
+            .session
+            .as_ref()
+            .expect("validated open graph")
+            .source()
+            .graph();
         let edge_kind = graph
             .edges
             .first()
@@ -105,19 +99,13 @@ impl EditorSession {
         let edge = GraphEdge {
             id: EdgeId::new(),
             kind: edge_kind,
-            from: GraphEndpoint {
-                node: output_node,
-                port: Some(output_port.id),
-            },
-            to: GraphEndpoint {
-                node: input_node,
-                port: Some(input_port.id),
-            },
+            from,
+            to,
             order: None,
             properties: Default::default(),
             extensions: Default::default(),
         };
-        let command = if input_port.capacity == PortCapacity::Single {
+        let command = if replace {
             GraphCommand::ReplaceConnection { edge }
         } else {
             GraphCommand::Connect { edge }

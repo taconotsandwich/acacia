@@ -29,7 +29,7 @@ pub(super) fn collect_groups(
         replicated.dedup();
         return Ok(groups);
     }
-    for entity in world.entities(acacia_ecs::IncludeInactive) {
+    for entity in world.entities() {
         let Some(source) = world.get_component::<NodeInstanceSource>(entity) else {
             continue;
         };
@@ -97,13 +97,10 @@ pub(super) fn snapshot(
         } else {
             world
                 .get_component::<GlobalTransform2D>(entity)
-                .map(|pose| {
-                    let (scale, rotation, position) = pose.affine().to_scale_angle_translation();
-                    LocalTransform2D {
-                        position,
-                        rotation,
-                        scale,
-                    }
+                .map(|pose| LocalTransform2D {
+                    position: pose.position,
+                    rotation: pose.rotation,
+                    scale: pose.scale,
                 })
                 .or_else(|| {
                     world

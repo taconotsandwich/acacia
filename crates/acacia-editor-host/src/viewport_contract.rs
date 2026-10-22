@@ -68,8 +68,60 @@ pub struct ViewportDebugStats {
     pub completed_readbacks: u64,
 }
 
+/// The authoring overlay drawn over an editor frame: premultiplied RGBA8 at
+/// the frame's size. A renderer paints it again only when what it draws
+/// changes, under a new `revision`; frames that repeat it share the pixels.
+#[derive(Clone, Debug)]
+pub struct AuthoringOverlay {
+    pub revision: u64,
+    pub pixels: std::sync::Arc<Vec<u8>>,
+}
+
+/// A world-space segment an editor tool or gizmo drawer paints over the viewport.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GizmoLine {
+    pub from: [f32; 3],
+    pub to: [f32; 3],
+    pub rgba: [u8; 4],
+}
+
+/// The frames a surface publishes for the UI to sample. A build without
+/// rendering publishes none.
+#[cfg(feature = "editor-package-acacia-rendering")]
+pub type PublishedFrames = acacia_gpu::TextureConsumer;
+#[cfg(not(feature = "editor-package-acacia-rendering"))]
+#[derive(Clone)]
+pub enum PublishedFrames {}
+
+/// A surface whose new frame is the latest of `frames`: `kind`, `width` by
+/// `height`, with `overlay` drawn over it.
+#[derive(Clone)]
+pub struct PublishedSurface {
+    pub kind: acacia_editor::viewport::ViewportSurfaceKind,
+    pub width: u32,
+    pub height: u32,
+    pub frames: PublishedFrames,
+    pub overlay: Option<AuthoringOverlay>,
+}
+
+/// What presenting a surface did.
+pub enum Presentation {
+    Published(PublishedSurface),
+    /// Every texture was still shown or sampled, so no frame was rendered.
+    Busy,
+    /// The surface cannot render.
+    Unavailable,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ImportedAssetRefresh {
     pub meshes: usize,
     pub materials: usize,
 }
+
+#[cfg(feature = "editor-package-acacia-rendering3d")]
+pub use crate::viewport::ViewportRenderer;
+#[cfg(not(feature = "editor-package-acacia-rendering3d"))]
+pub use crate::viewport_base::{GizmoTool, ViewportRenderer};
+#[cfg(feature = "editor-package-acacia-rendering3d")]
+pub use acacia_gizmos::GizmoTool;

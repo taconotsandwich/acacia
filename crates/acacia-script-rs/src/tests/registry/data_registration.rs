@@ -73,6 +73,7 @@ static FIELD_METADATA: [FieldMeta; 2] = [
         asset_type: None,
         kind: FieldKind::U32,
         list: false,
+        attributes: &[],
     },
     FieldMeta {
         replication: acacia_scripting_core::ReplicationPolicy::NONE,
@@ -80,6 +81,7 @@ static FIELD_METADATA: [FieldMeta; 2] = [
         asset_type: None,
         kind: FieldKind::String,
         list: false,
+        attributes: &[],
     },
 ];
 
@@ -124,6 +126,7 @@ fn data_records_round_trip_layout_fields_and_defaults() {
                 asset_type: None,
                 list: false,
                 default: Some(AuthoredValue::Integer(11)),
+                attributes: &[],
             },
             ScriptFieldInfo {
                 replication: acacia_scripting_core::ReplicationPolicy::NONE,
@@ -132,6 +135,7 @@ fn data_records_round_trip_layout_fields_and_defaults() {
                 asset_type: None,
                 list: false,
                 default: Some(AuthoredValue::Str("starter".to_owned())),
+                attributes: &[],
             },
         ]
     );

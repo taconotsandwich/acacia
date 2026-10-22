@@ -5,6 +5,7 @@ namespace Acacia.Testing;
 
 public sealed partial class TestInput
 {
+    public ulong Window { get; set; }
     private readonly Action<JsonElement> _enqueue;
     internal TestInput(Action<JsonElement> enqueue, Func<ulong> frame,
         Func<(float FrameDelta, float FixedDelta)> clock, TestWait wait, Action requireOwningThread)
@@ -25,7 +26,7 @@ public sealed partial class TestInput
     private void KeyCommand(string operation, Key key)
     {
         if (!Enum.IsDefined(key)) throw new ArgumentOutOfRangeException(nameof(key));
-        RecordAndEnqueue(TestCommandJson.Create(operation, ("key", key.ToString())));
+        RecordAndEnqueue(TestCommandJson.Create(operation, ("window", Window), ("key", key.ToString())));
     }
 
     private void MouseCommand(string operation, MouseButton button)
@@ -39,12 +40,12 @@ public sealed partial class TestInput
             MouseButton.Forward => "Button5",
             _ => throw new ArgumentOutOfRangeException(nameof(button)),
         };
-        RecordAndEnqueue(TestCommandJson.Create(operation, ("button", control)));
+        RecordAndEnqueue(TestCommandJson.Create(operation, ("window", Window), ("button", control)));
     }
 #endif
-    public void TypeText(string text) => RecordAndEnqueue(TestCommandJson.Create("type_text", ("text", text)));
-    public void MovePointer(float x, float y) => RecordAndEnqueue(TestCommandJson.Create("move_pointer", ("x", x), ("y", y)));
-    public void Scroll(float x, float y) => RecordAndEnqueue(TestCommandJson.Create("scroll", ("x", x), ("y", y)));
+    public void TypeText(string text) => RecordAndEnqueue(TestCommandJson.Create("type_text", ("window", Window), ("text", text)));
+    public void MovePointer(float x, float y) => RecordAndEnqueue(TestCommandJson.Create("move_pointer", ("window", Window), ("x", x), ("y", y)));
+    public void Scroll(float x, float y) => RecordAndEnqueue(TestCommandJson.Create("scroll", ("window", Window), ("x", x), ("y", y)));
     public void ReleaseAll() => RecordAndEnqueue(TestCommandJson.Create("release_all"));
     public void SetGamepadButton(uint device, uint button, bool pressed) =>
         RecordAndEnqueue(TestCommandJson.Create("set_gamepad_button", ("device", device), ("button", button), ("pressed", pressed)));

@@ -71,7 +71,7 @@ pub(super) fn publish_receipt(workspace: &Path, logs: &Path, engine: &str, sourc
         references: Vec::new(),
     };
     output(
-        &workspace,
+        workspace,
         engine,
         &[
             "run",
@@ -84,7 +84,7 @@ pub(super) fn publish_receipt(workspace: &Path, logs: &Path, engine: &str, sourc
             "docker.io/library/registry:3",
         ],
     );
-    let binding = output(&workspace, engine, &["port", &registry.name, "5000/tcp"]);
+    let binding = output(workspace, engine, &["port", &registry.name, "5000/tcp"]);
     let port: u16 = binding
         .trim()
         .strip_prefix("127.0.0.1:")
@@ -111,11 +111,11 @@ pub(super) fn publish_receipt(workspace: &Path, logs: &Path, engine: &str, sourc
         environment.push(("ACACIA_REGISTRY_TLS_VERIFY", "false".into()));
     }
     let source_receipt: serde_json::Value =
-        serde_json::from_slice(&fs::read(&source).unwrap()).unwrap();
+        serde_json::from_slice(&fs::read(source).unwrap()).unwrap();
     let destination = format!("localhost:{port}/acacia-server");
     let published = logs.join("receipt.json");
     run(
-        &workspace,
+        workspace,
         &logs,
         "publish",
         "containers/server/publish-images",

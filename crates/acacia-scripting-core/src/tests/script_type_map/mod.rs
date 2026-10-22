@@ -166,6 +166,7 @@ fn staged_registration_is_atomic_and_abortable() {
     register(&mut map, 2, "Committed");
     map.set_execution_order(make_id(2), 7);
     map.set_required_components(make_id(2), vec![make_id(3)]);
+    map.set_required_native_components(make_id(2), vec!["acacia.audio.AudioListener3D".into()]);
     map.register_field_blob(make_id(2), 32, 8, 28);
     assert_eq!(
         map.registration_info(make_id(2)).unwrap().execution_order,
@@ -177,6 +178,10 @@ fn staged_registration_is_atomic_and_abortable() {
     assert!(map.is_registered(make_id(2)));
     assert_eq!(map.execution_order(make_id(2)), 7);
     assert_eq!(map.required_components(make_id(2)), &[make_id(3)]);
+    assert_eq!(
+        map.required_native_components(make_id(2)),
+        ["acacia.audio.AudioListener3D"]
+    );
     assert_eq!(map.field_blob_size(make_id(2)), 32);
     assert_ne!(map.dispatch_revision(), initial_revision);
 }

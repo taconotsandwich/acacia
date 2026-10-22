@@ -23,8 +23,9 @@ use crate::systems::{
     ui_accessibility_action_system, ui_accessibility_publish_system,
     ui_action_stream_begin_frame_system, ui_animation_system, ui_canvas_sync_system,
     ui_css_load_system, ui_css_restyle_system, ui_font_asset_sync_system, ui_frame_context_system,
-    ui_input_system, ui_layout_system, ui_paint_system, ui_popup_placement_system,
-    ui_popup_state_system, ui_semantics_system, ui_style_resolution_system, ui_text_shaping_system,
+    ui_input_system, ui_layout_system, ui_motion_frame_system, ui_paint_system,
+    ui_popup_placement_system, ui_popup_state_system, ui_semantics_system,
+    ui_style_resolution_system, ui_surface_layout_system, ui_text_shaping_system,
     ui_transition_system, UiFrameContext, UiPointerCapture, UiTransitionScratch,
 };
 use acacia_ui_core::CompiledUiDocumentLoader;
@@ -33,10 +34,10 @@ pub struct UiPlugin;
 
 impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
-        // Idempotency guard, matching `PhysicsPlugin3D`. The editor's offscreen
-        // render backend adds this plugin from `build_render_app` and again
-        // from `apply_engine_packages` when the project declares `acacia-ui`;
-        // a second `build` would push every UI system into its set twice.
+        // Idempotency guard, matching `PhysicsPlugin3D`. `App::add_plugin`
+        // does not deduplicate, so an app assembled from more than one plugin
+        // list can add this plugin twice, and a second `build` would push
+        // every UI system into its set twice.
         // Only the default-target plugin guards -- `UiPluginWithOverlayTarget`
         // is an explicit re-target and must still run.
         if app.world.get_resource::<UiFrameContext>().is_some() {
@@ -64,6 +65,10 @@ impl Plugin for UiPluginWithOverlayTarget {
 }
 
 fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
+    acacia_node::plugin::SceneAssetReferences::register(
+        &mut app.world,
+        crate::scene_assets::collect,
+    );
     app.add_resource(UiDocumentStore::new());
     app.add_resource(UiActionStream::new());
     app.add_resource(UiPointerCapture::new());
@@ -155,10 +160,9 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         server.register_loader(acacia_ui_text::FontLoader);
     }
 
+    crate::canvas::register_canvas_components(&mut app.world);
     app.world
-        .register_enableable_component::<crate::UICanvas>("UICanvas");
-    app.world
-        .register_enableable_component::<crate::TextRenderer>("TextRenderer");
+        .register_component::<crate::TextRenderer>("TextRenderer");
 
     // Input routes in EarlyUpdate: the action stream opens a new frame once, at
     // the start of the input frame, and the semantic actions this frame's input
@@ -218,9 +222,28 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // Last of the frame's passes, so the boxes and values it publishes are the
     // settled ones.
     app.add_exclusive_system(Phase::LateUpdate, ui_script_snapshot_system);
+    // Once nothing else will start, tick or end an animation this frame, a
+    // canvas still moving asks for the frame that moves it further.
+    app.add_exclusive_system(Phase::LateUpdate, ui_motion_frame_system);
     app.add_exclusive_system(Phase::PreRender, ui_frame_context_system);
+    // A frame drawn without an update still paints each canvas laid out for
+    // the surface it is drawn on, the way the canvases of a resized window or
+    // a paused Game View are laid out again before they repaint.
+    app.add_exclusive_system(Phase::PreRender, ui_surface_layout_system);
     app.add_exclusive_system(Phase::PreRender, ui_paint_system);
-    app.add_exclusive_system(Phase::PreRender, ui_gpu_upload_system);
+    // The camera projection and viewport are settled per output, after
+    // PreRender. Upload against that output's physical grid before its graph
+    // is built; the driver submits it before preparing the next output.
+    if app
+        .world
+        .get_resource::<acacia_render::RenderOutputPreparers>()
+        .is_none()
+    {
+        app.add_resource(acacia_render::RenderOutputPreparers::default());
+    }
+    app.world
+        .resource_mut::<acacia_render::RenderOutputPreparers>()
+        .register(ui_gpu_upload_system);
 
     if let Some(registry) = app
         .world

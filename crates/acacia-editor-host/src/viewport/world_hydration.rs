@@ -3,11 +3,9 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use acacia_core::AssetId;
-use acacia_loader::AssetEvent;
+use acacia_loader::{AssetEvent, AssetServer};
 use acacia_render3d::components::MeshFilter3D;
 
-#[cfg(feature = "editor-package-acacia-ui")]
-use crate::viewport_world::hydrate_ui_document_assets;
 use crate::viewport_world::{
     clear_direct_hydrated_material_assets, hydrate_material_assets, hydrate_mesh_assets,
     rehydrate_mesh_assets, remove_mesh_assets,
@@ -22,7 +20,6 @@ use acacia_ecs::IncludeInactive;
 
 impl ViewportRenderer {
     pub(super) fn hydrate_loaded_world_assets(&mut self) -> Result<(), String> {
-        self.refresh_import_store_snapshot()?;
         let import_error = RefCell::new(None);
         clear_direct_hydrated_material_assets(&mut self.app.world);
         preload_viewport_asset_handles(&self.app.world);
@@ -36,13 +33,6 @@ impl ViewportRenderer {
         #[cfg(feature = "editor-package-acacia-animation3d")]
         if let Some(store) = self.import_store.clone() {
             hydrate_animation_assets(&mut self.app.world, |id| {
-                imported_output_or_record_error(&store, id, &import_error)
-            });
-        }
-
-        #[cfg(feature = "editor-package-acacia-ui")]
-        if let Some(store) = self.import_store.clone() {
-            hydrate_ui_document_assets(&mut self.app.world, |id| {
                 imported_output_or_record_error(&store, id, &import_error)
             });
         }
@@ -144,14 +134,26 @@ impl ViewportRenderer {
         Ok(refreshed)
     }
 
-    fn refresh_import_store_snapshot(&mut self) -> Result<(), String> {
+    pub(super) fn refresh_import_store_snapshot(&mut self) -> Result<(), String> {
         let Some(import_store) = self.import_store.as_mut() else {
             return Ok(());
         };
-        import_store.store = Arc::new(
+        let store = Arc::new(
             acacia_asset::ProjectImportStore::open(&import_store.project_root)
                 .map_err(|error| format!("failed to open project import store: {error}"))?,
         );
+        let server = self
+            .app
+            .world
+            .get_resource_mut::<AssetServer>()
+            .ok_or("viewport asset server is not registered")?;
+        acacia_loader::development::mount_project_imports(
+            server,
+            store.clone(),
+            import_store.target.clone(),
+        )
+        .map_err(|error| format!("failed to mount project imports: {error}"))?;
+        import_store.store = store;
         Ok(())
     }
 }

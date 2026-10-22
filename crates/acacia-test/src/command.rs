@@ -12,8 +12,7 @@ pub enum TestCommand {
         source: Option<crate::SourceLocation>,
     },
     Ui {
-        canvas: String,
-        element: String,
+        target: crate::UiTestTarget,
         action: UiTestAction,
         #[serde(default)]
         source: Option<crate::SourceLocation>,
@@ -28,26 +27,46 @@ pub enum TestCommand {
     },
     Press {
         key: String,
+        #[serde(default)]
+        window: u64,
     },
     Release {
         key: String,
+        #[serde(default)]
+        window: u64,
     },
     TypeText {
         text: String,
+        #[serde(default)]
+        window: u64,
     },
     MovePointer {
         x: f32,
         y: f32,
+        #[serde(default)]
+        window: u64,
     },
     PressMouse {
         button: String,
+        #[serde(default)]
+        window: u64,
     },
     ReleaseMouse {
         button: String,
+        #[serde(default)]
+        window: u64,
     },
     Scroll {
         x: f32,
         y: f32,
+        #[serde(default)]
+        window: u64,
+    },
+    Window {
+        window: crate::TestWindow,
+        action: crate::WindowTestAction,
+        #[serde(default)]
+        source: Option<crate::SourceLocation>,
     },
     SetGamepadButton {
         device: u32,
@@ -83,6 +102,12 @@ pub enum TestCommand {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum UiTestAction {
     Click,
+    PointerDown,
+    PointerUp,
+    MovePointer,
+    TypeText { text: String },
+    Key { key: String, pressed: bool },
+    Scroll { x: f32, y: f32 },
     ExpectText { value: String },
     ExpectVisible { value: bool },
     ExpectEnabled { value: bool },

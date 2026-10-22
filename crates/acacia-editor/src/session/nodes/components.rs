@@ -1,3 +1,5 @@
+use acacia_api_desc::FieldType;
+
 use crate::{
     session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession},
     state::{ComponentArrayOp, EditorStateError},
@@ -158,6 +160,26 @@ impl EditorSession {
             .workspace
             .state
             .set_node_component_field(node_id, component, field, value)
+        {
+            Ok(()) => self.component_field_success(component, field),
+            Err(err) => self.component_field_failure(err),
+        }
+    }
+
+    /// Writes a value built against the field's resolved type (an array or a
+    /// table) as one undoable edit; see
+    /// [`crate::state::EditorState::set_node_component_field_with`].
+    pub fn set_node_component_field_with(
+        &mut self,
+        node_id: &str,
+        component: &str,
+        field: &str,
+        build: impl FnOnce(&FieldType) -> Result<acacia_binary::Value, EditorStateError>,
+    ) -> EditorCommandResult {
+        match self
+            .workspace
+            .state
+            .set_node_component_field_with(node_id, component, field, build)
         {
             Ok(()) => self.component_field_success(component, field),
             Err(err) => self.component_field_failure(err),

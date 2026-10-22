@@ -106,7 +106,7 @@ linux-ui	verify viewport resize readback	action.linux-ui.verify-viewport-resize-
 linux-ui	drive KDE window focus keyboard pointer canvas hit testing and text input	action.linux-ui.drive-kde-window-focus-keyboard-pointer-canvas-hit-testing-and-text-input	deferred	-
 linux-ui	inspect UI document style controls and linked CSS edits in KDE	action.linux-ui.inspect-ui-document-style-controls-and-linked-css-edits-in-kde	deferred	-
 linux-ui	select tilemap cells and verify viewport overlays in KDE	action.linux-ui.select-tilemap-cells-and-verify-viewport-overlays-in-kde	deferred	-
-linux-ui	launch editor shell and detect window	action.linux-ui.launch-editor-shell-and-detect-window	deferred	-
+linux-ui	launch editor shell and detect window	action.linux-ui.launch-editor-app-and-detect-window	deferred	-
 linux-ui	dump accessibility tree	action.linux-ui.dump-accessibility-tree	deferred	-
 linux-ui	assert core panels and controls visible	action.linux-ui.assert-core-panels-and-controls-visible	deferred	-
 linux-ui	drive project dialog node selection rename inspector panel switching and play controls	action.linux-ui.drive-project-dialog-node-selection-rename-inspector-panel-switching-and-play-controls	deferred	-
@@ -118,7 +118,7 @@ mac-ui	verify viewport resize readback	action.mac-ui.verify-viewport-resize-read
 mac-ui	drive native focus keyboard pointer canvas hit testing and text input	action.mac-ui.drive-native-focus-keyboard-pointer-canvas-hit-testing-and-text-input	deferred	-
 mac-ui	inspect UI document style controls and linked CSS edits on macOS	action.mac-ui.inspect-ui-document-style-controls-and-linked-css-edits-on-macos	deferred	-
 mac-ui	select tilemap cells and verify viewport overlays on macOS	action.mac-ui.select-tilemap-cells-and-verify-viewport-overlays-on-macos	deferred	-
-mac-ui	launch editor shell and detect native window	action.mac-ui.launch-editor-shell-and-detect-native-window	covered	formal.ui-mac.native-editor-smoke
+mac-ui	launch editor shell and detect native window	action.mac-ui.launch-editor-app-and-detect-native-window	covered	formal.ui-mac.native-editor-smoke
 mac-ui	assert menu event loop focus keyboard and pointer delivery	action.mac-ui.assert-menu-event-loop-focus-keyboard-and-pointer-delivery	deferred	-
 dogfood	open dogfood project	action.dogfood.open-dogfood-project	deferred	-
 dogfood	build scripts and enter play	action.dogfood.build-scripts-and-enter-play	deferred	-

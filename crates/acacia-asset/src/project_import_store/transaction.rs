@@ -399,17 +399,28 @@ impl ProjectImportWrite {
                 Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
                 Err(error) => return Err(error.into()),
             }
-            let file = open_confined_regular_file(
+            let mut file = open_confined_regular_file(
                 &self.layout.project_root,
                 &destination,
                 "project import object",
             )?;
-            let actual = hash_reader(&file)?;
-            if actual != object.output.object_sha256 {
-                return Err(AssetRegistryError::Import(format!(
-                    "object destination {} does not match its SHA-256 digest",
-                    destination.display()
-                )));
+            if hash_reader(&file)? != object.output.object_sha256 {
+                // The cached regular file is corrupt. The coordinator copy has
+                // already been hashed and synced; replace the directory entry
+                // atomically so existing readers never observe a partial repair.
+                drop(file);
+                std::fs::rename(&staged_copy, &destination)?;
+                file = open_confined_regular_file(
+                    &self.layout.project_root,
+                    &destination,
+                    "repaired project import object",
+                )?;
+                if hash_reader(&file)? != object.output.object_sha256 {
+                    return Err(AssetRegistryError::Import(format!(
+                        "repaired object {} does not match its SHA-256 digest",
+                        destination.display()
+                    )));
+                }
             }
             file.sync_all()?;
             sync_directory(prefix)?;
@@ -418,7 +429,11 @@ impl ProjectImportWrite {
             sync_directory(&self.layout.live_root)?;
             Ok(())
         })();
-        let remove_result = std::fs::remove_file(&staged_copy).map_err(AssetRegistryError::from);
+        let remove_result = match std::fs::remove_file(&staged_copy) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(AssetRegistryError::from(error)),
+        };
         let sync_result = sync_directory(&staged_objects);
         result?;
         remove_result?;

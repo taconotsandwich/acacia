@@ -112,28 +112,100 @@ impl WindowMouseButton {
 }
 
 /// One pointer-button edge reported inside the frame, in arrival order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WindowButtonTransition {
     pub button: WindowMouseButton,
     pub pressed: bool,
+    /// Arrival order among this window's pointer-button edges.
+    pub sequence: usize,
+    /// Pointer state at this edge, before a later event can move it elsewhere.
+    pub sample: WindowPointerSample,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct WindowPointerSample {
+    pub position: [f32; 2],
+    pub buttons: WindowMouseButtons,
+    pub pressure: f32,
+    /// Whether the pointer had left the window. Its position is the last one
+    /// reported inside, and it is over nothing there.
+    pub outside: bool,
+}
+
+/// What one wheel report counts in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowWheelUnit {
+    /// Lines, which is what a wheel that clicks through notches reports.
+    Lines,
+    /// Physical window pixels, which is what a trackpad reports.
+    Pixels,
+}
+
+impl WindowWheelUnit {
+    /// How far one line carries content, in logical pixels.
+    pub const LINE: f32 = 60.0;
+}
+
+/// Where one wheel report stands in the gesture that sent it.
+///
+/// A wheel that clicks through notches reports every notch as `Moved`. A
+/// trackpad opens a gesture with `Started`, reports each movement as `Moved`
+/// and closes it with `Ended` when the fingers lift; momentum the platform adds
+/// after the lift arrives as a gesture of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowWheelPhase {
+    Started,
+    Moved,
+    Ended,
+    Cancelled,
+}
+
+/// One wheel report, as the platform sent it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WindowWheel {
+    pub unit: WindowWheelUnit,
+    pub phase: WindowWheelPhase,
+    /// Movement counted in `unit`. A positive delta moves the content right
+    /// and down.
+    pub delta: [f32; 2],
+}
+
+impl WindowWheel {
+    /// How far this report carries content, in logical pixels on a window
+    /// drawn at `scale_factor`.
+    ///
+    /// A line carries [`WindowWheelUnit::LINE`] at any scale, and a pixel is
+    /// the physical pixel it was reported as.
+    pub fn travel(&self, scale_factor: f32) -> [f32; 2] {
+        self.delta.map(|delta| match self.unit {
+            WindowWheelUnit::Lines => delta * WindowWheelUnit::LINE,
+            WindowWheelUnit::Pixels => delta / scale_factor,
+        })
+    }
 }
 
 /// Retained facts for one pointer on one window.
 ///
-/// `position` and `buttons` survive across frames; `transitions`, `wheel`, and
-/// `moved` describe only the current frame and are reset by
-/// [`crate::WindowInputFrame::begin_frame`].
+/// `position`, `buttons` and whether the pointer is outside survive across
+/// frames; `transitions`, the wheel, and `moved` describe only the current
+/// frame and are reset by [`crate::WindowInputFrame::begin_frame`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowPointer {
     id: WindowPointerId,
     kind: WindowPointerKind,
     position: [f32; 2],
-    frame_start_position: [f32; 2],
+    frame_start: WindowPointerSample,
     reported_pressure: Option<f32>,
     buttons: WindowMouseButtons,
     transitions: Vec<WindowButtonTransition>,
-    wheel: [f32; 2],
+    wheels: Vec<WindowWheel>,
     moved: bool,
+    outside: bool,
+    /// The held press left the window. Cleared when the press ends.
+    left_while_held: bool,
+    /// The window lost focus while the press was held. Cleared when the press
+    /// ends.
+    focus_lost_while_held: bool,
 }
 
 impl WindowPointer {
@@ -142,12 +214,15 @@ impl WindowPointer {
             id,
             kind,
             position: [0.0, 0.0],
-            frame_start_position: [0.0, 0.0],
+            frame_start: WindowPointerSample::default(),
             reported_pressure: None,
             buttons: WindowMouseButtons::EMPTY,
             transitions: Vec::new(),
-            wheel: [0.0, 0.0],
+            wheels: Vec::new(),
             moved: false,
+            outside: false,
+            left_while_held: false,
+            focus_lost_while_held: false,
         }
     }
 
@@ -164,10 +239,26 @@ impl WindowPointer {
         self.position
     }
 
+    /// Retained state before this frame received its first event.
+    pub fn frame_start(&self) -> WindowPointerSample {
+        self.frame_start
+    }
+
+    pub fn sample(&self) -> WindowPointerSample {
+        WindowPointerSample {
+            position: self.position,
+            buttons: self.buttons,
+            pressure: self.pressure(),
+            outside: self.outside,
+        }
+    }
+
     /// Record one position report, with the force the device sent alongside it.
+    /// A pointer reported at a position is inside the window again.
     pub(super) fn report_position(&mut self, position: [f32; 2], pressure: Option<f32>) {
         self.position = position;
         self.moved = true;
+        self.outside = false;
         if let Some(pressure) = pressure {
             self.reported_pressure = Some(pressure.clamp(0.0, 1.0));
         }
@@ -178,8 +269,8 @@ impl WindowPointer {
     /// now. A pointer that did not move reports `[0.0, 0.0]`.
     pub fn delta(&self) -> [f32; 2] {
         [
-            self.position[0] - self.frame_start_position[0],
-            self.position[1] - self.frame_start_position[1],
+            self.position[0] - self.frame_start.position[0],
+            self.position[1] - self.frame_start.position[1],
         ]
     }
 
@@ -200,6 +291,12 @@ impl WindowPointer {
     /// Whether the pointer reported a position inside this frame.
     pub fn moved(&self) -> bool {
         self.moved
+    }
+
+    /// Whether the pointer has left the window. It keeps the last position it
+    /// was reported at, over nothing, until it is reported inside again.
+    pub fn is_outside(&self) -> bool {
+        self.outside
     }
 
     pub fn buttons(&self) -> WindowMouseButtons {
@@ -227,25 +324,82 @@ impl WindowPointer {
             .any(|edge| edge.button == button && !edge.pressed)
     }
 
-    /// Wheel movement accumulated over this frame.
-    pub fn wheel(&self) -> [f32; 2] {
-        self.wheel
+    /// Wheel reports received inside this frame, in arrival order, each with
+    /// the gesture phase it was sent in. A report that moves nothing still
+    /// marks its phase.
+    pub fn wheels(&self) -> &[WindowWheel] {
+        &self.wheels
     }
 
-    /// Add one wheel report to this frame's accumulation.
-    pub(super) fn accumulate_wheel(&mut self, delta: [f32; 2]) {
-        self.wheel[0] += delta[0];
-        self.wheel[1] += delta[1];
+    /// Wheel movement over this frame, as it was reported: every report's
+    /// delta added together, whichever unit it counted in.
+    pub fn wheel(&self) -> [f32; 2] {
+        self.wheels.iter().fold([0.0, 0.0], |sum, wheel| {
+            [sum[0] + wheel.delta[0], sum[1] + wheel.delta[1]]
+        })
+    }
+
+    /// How far this frame's wheel movement carries content, in logical pixels
+    /// on a window drawn at `scale_factor`: every report's
+    /// [`WindowWheel::travel`] added together. The sign is the platform's: a
+    /// positive travel moves the content right and down.
+    pub fn wheel_travel(&self, scale_factor: f32) -> [f32; 2] {
+        self.wheels.iter().fold([0.0, 0.0], |sum, wheel| {
+            let travel = wheel.travel(scale_factor);
+            [sum[0] + travel[0], sum[1] + travel[1]]
+        })
+    }
+
+    pub(super) fn push_wheel(&mut self, wheel: WindowWheel) {
+        self.wheels.push(wheel);
     }
 
     pub(super) fn begin_frame(&mut self) {
         self.transitions.clear();
-        self.wheel = [0.0, 0.0];
+        self.wheels.clear();
         self.moved = false;
-        self.frame_start_position = self.position;
+        self.frame_start = self.sample();
     }
 
-    pub(super) fn set_button(&mut self, button: WindowMouseButton, pressed: bool) {
+    /// The pointer left the window.
+    ///
+    /// A pointer holding a button stays the window's until it lets go, so
+    /// leaving means nothing yet -- unless `ends_press` says leaving ended the
+    /// press, or the window lost focus while the press was held, either of
+    /// which releases every button outside. A pointer holding nothing is over
+    /// nothing from here on.
+    pub(super) fn leave(&mut self, ends_press: bool, sequence: &mut usize) {
+        if !ends_press && !self.buttons.is_empty() && !self.focus_lost_while_held {
+            self.left_while_held = true;
+            return;
+        }
+        self.end_press_outside(sequence);
+    }
+
+    /// The window lost focus.
+    ///
+    /// A held press stays held: the platform keeps following a pointer that
+    /// pressed here and reports its release here. It may no longer do so once
+    /// the pointer is outside the window as well, so a press that left the
+    /// window, or leaves it from now on, releases every button outside rather
+    /// than stay down for good.
+    pub(super) fn lose_focus(&mut self, sequence: &mut usize) {
+        if self.buttons.is_empty() {
+            return;
+        }
+        if self.left_while_held {
+            self.end_press_outside(sequence);
+        } else {
+            self.focus_lost_while_held = true;
+        }
+    }
+
+    fn end_press_outside(&mut self, sequence: &mut usize) {
+        self.outside = true;
+        self.release_all(sequence);
+    }
+
+    pub(super) fn set_button(&mut self, button: WindowMouseButton, pressed: bool, sequence: usize) {
         // A platform may repeat a press it already reported; only a real state
         // change is an edge.
         if self.buttons.contains(button) == pressed {
@@ -260,20 +414,23 @@ impl WindowPointer {
             // resting at that position.
             if self.buttons.is_empty() {
                 self.reported_pressure = None;
+                self.left_while_held = false;
+                self.focus_lost_while_held = false;
             }
         }
-        self.transitions
-            .push(WindowButtonTransition { button, pressed });
+        self.transitions.push(WindowButtonTransition {
+            button,
+            pressed,
+            sequence,
+            sample: self.sample(),
+        });
     }
 
-    pub(super) fn release_all(&mut self) {
+    fn release_all(&mut self, sequence: &mut usize) {
         for button in self.buttons.iter() {
-            self.transitions.push(WindowButtonTransition {
-                button,
-                pressed: false,
-            });
+            self.set_button(button, false, *sequence);
+            *sequence += 1;
         }
-        self.buttons.clear();
         self.reported_pressure = None;
     }
 }

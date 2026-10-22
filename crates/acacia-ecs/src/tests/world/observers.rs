@@ -316,7 +316,7 @@ fn clone_observers_not_carried_by_snapshot() {
 
 /// A heap-owning `Clone` component used to prove that `clone_single_entity`
 /// deep-clones (rather than byte-aliasing) columns registered with clone glue.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, crate::Component)]
 struct OwnedData {
     values: Vec<u32>,
 }
@@ -457,25 +457,25 @@ fn clonable_component_deep_clones_on_single_entity_clone() {
 /// Helper types for the hook depth test. We need enough distinct component
 /// types to chain 9+ hooks before any overwrite short-circuit stops the
 /// recursion.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, crate::Component)]
 struct Depth0;
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, crate::Component)]
 struct Depth1;
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, crate::Component)]
 struct Depth2;
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, crate::Component)]
 struct Depth3;
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, crate::Component)]
 struct Depth4;
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, crate::Component)]
 struct Depth5;
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, crate::Component)]
 struct Depth6;
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, crate::Component)]
 struct Depth7;
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, crate::Component)]
 struct Depth8;
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, crate::Component)]
 struct Depth9;
 
 #[test]

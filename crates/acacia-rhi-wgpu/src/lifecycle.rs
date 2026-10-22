@@ -8,8 +8,8 @@ use std::{
 use parking_lot::Mutex;
 
 use acacia_rhi::{
-    BufferReadback, BufferUsages, ObjectHandle, PollMode, RhiError, RhiFuture, RhiResult,
-    SubmissionId, SubmissionProgress,
+    BufferReadback, BufferUsages, BufferVisit, ObjectHandle, PollMode, RhiError, RhiFuture,
+    RhiResult, SubmissionId, SubmissionProgress,
 };
 
 use crate::device::{DeferredObject, DeferredResource, WgpuDevice};
@@ -179,10 +179,11 @@ impl WgpuDevice {
         })
     }
 
-    pub(crate) fn read_buffer_impl(
-        &self,
+    pub(crate) fn map_buffer_impl<'a>(
+        &'a self,
         request: BufferReadback,
-    ) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
+        mut visit: BufferVisit<'a>,
+    ) -> RhiFuture<'a, RhiResult<()>> {
         let prepared = self.prepare_readback(&request);
         Box::pin(async move {
             let (buffer, native_submission, mut lease) = prepared?;
@@ -225,9 +226,9 @@ impl WgpuDevice {
                 code: "buffer_map".into(),
                 message: error.to_string(),
             })?;
-            let bytes = slice.get_mapped_range().to_vec();
+            visit(&slice.get_mapped_range());
             lease.finish();
-            Ok(bytes)
+            Ok(())
         })
     }
 

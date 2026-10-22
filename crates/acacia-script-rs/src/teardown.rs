@@ -41,7 +41,7 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_teardown::with_script_entity_retiring;
 
 use crate::invoke::{invoke_callback, FrameTiming};
-use crate::lifecycle::{states_mut, NativeScriptStates};
+use crate::lifecycle::states_mut;
 use crate::mask::Callback;
 use crate::registry::{NativeScriptRegistry, ScriptTypeEntry};
 
@@ -141,9 +141,8 @@ fn fire_native_entity_teardown(
     let timing = FrameTiming::read(world);
     let seams = registry.seams();
 
-    // Which native script columns this entity actually carries, and whether each
-    // instance is lifecycle-active (gates its `OnDisable`). Owned data, so the
-    // shared world borrows are all released before dispatch.
+    // Which native script columns this entity actually carries. Owned data, so
+    // the shared world borrows are all released before dispatch.
     let mut instances = collect_entity_teardown(world, registry, entity);
     if let Some(component) = component {
         instances.retain(|record| record.cid == component);
@@ -151,9 +150,14 @@ fn fire_native_entity_teardown(
     instances.sort_by_key(|record| record.entry.type_id().0);
 
     // Sub-pass 1 - `OnDisable`, only for lifecycle-active instances, BEFORE any
-    // `OnDestroy` (the managed `disable` list).
+    // `OnDestroy` (the managed `disable` list). The bit is read at dispatch,
+    // since an earlier callback's toggle may have disabled this instance where
+    // it landed, and lowered before the callback, so a toggle the callback
+    // issues lands against the disabled state.
     for record in &instances {
-        if record.lifecycle_active {
+        let states = states_mut(world);
+        if states.is_lifecycle_active(entity, record.cid) {
+            states.set_lifecycle_active(entity, record.cid, false);
             if let Some(thunk) = record.entry.callback(Callback::OnDisable) {
                 invoke_callback(
                     world,
@@ -199,31 +203,22 @@ fn fire_native_entity_teardown(
 struct TeardownRecord<'a> {
     entry: &'a ScriptTypeEntry,
     cid: ComponentTypeId,
-    lifecycle_active: bool,
 }
 
 /// Collect every native script attached to `entity`: for each registered type
-/// with a column the entity carries, its entry, column id, and lifecycle-active
-/// flag (read from [`NativeScriptStates`], `false` if untracked).
+/// with a column the entity carries, its entry and column id.
 fn collect_entity_teardown<'a>(
     world: &World,
     registry: &'a NativeScriptRegistry,
     entity: Entity,
 ) -> Vec<TeardownRecord<'a>> {
-    let states = world.get_resource::<NativeScriptStates>();
     registry
         .iter()
         .filter_map(|entry| {
             let cid = entry.component_type_id()?;
             // Attached iff the entity actually carries this script's column.
             world.get_component_ptr_by_id(entity, cid)?;
-            Some(TeardownRecord {
-                entry,
-                cid,
-                lifecycle_active: states
-                    .as_ref()
-                    .is_some_and(|s| s.is_lifecycle_active(entity, cid)),
-            })
+            Some(TeardownRecord { entry, cid })
         })
         .collect()
 }

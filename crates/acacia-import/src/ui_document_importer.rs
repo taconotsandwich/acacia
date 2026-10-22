@@ -14,12 +14,10 @@ use std::path::Path;
 use acacia_asset::{
     AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
-use acacia_ui_compiler::compile_ui_document;
-use acacia_ui_core::CompiledUiDocument;
+use acacia_ui_compiler::{compile_ui_source, source::load_ui_source};
+use acacia_ui_core::{CompiledUiDocument, COMPILED_UI_DOCUMENT_SCHEMA_VERSION};
 
 use crate::ui_authoring::ui_authoring_manifest;
-
-pub const UI_DOCUMENT_IMPORTER_V1: &str = "v1";
 
 pub struct UIDocumentImporter;
 
@@ -27,7 +25,7 @@ impl Importer for UIDocumentImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "ui-document",
-            UI_DOCUMENT_IMPORTER_V1,
+            format!("source-composition-1/schema-{COMPILED_UI_DOCUMENT_SCHEMA_VERSION}"),
             "acacia-ui",
             ["html"],
             ImportStage::Source,
@@ -40,11 +38,21 @@ impl Importer for UIDocumentImporter {
 
     fn analyze(
         &self,
-        _request: &acacia_asset::ImportAnalyzeRequest,
+        request: &acacia_asset::ImportAnalyzeRequest,
     ) -> Result<acacia_asset::ImportAnalysis, AssetRegistryError> {
-        Ok(acacia_asset::ImportAnalysis::new(
-            self.metadata().algorithm_version,
-        )?)
+        let source = load_ui_source(Path::new(request.source_path()))
+            .map_err(|errors| AssetRegistryError::Import(errors.to_string()))?;
+        Ok(
+            acacia_asset::ImportAnalysis::new(self.metadata().algorithm_version)?
+                .with_source_inputs(
+                    source
+                        .documents()
+                        .iter()
+                        .skip(1)
+                        .map(std::path::PathBuf::from)
+                        .collect(),
+                )?,
+        )
     }
 
     fn execute(
@@ -53,14 +61,13 @@ impl Importer for UIDocumentImporter {
         _progress: &mut dyn acacia_asset::ImportProgressSink,
     ) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(ctx.source_path());
-        let markup = fs::read_to_string(source).map_err(|error| {
-            AssetRegistryError::Import(format!("{}: {error}", source.display()))
-        })?;
+        let authored = load_ui_source(source)
+            .map_err(|errors| AssetRegistryError::Import(errors.to_string()))?;
         let manifest = ui_authoring_manifest().map_err(|error| {
             AssetRegistryError::Import(format!("the authoring manifest does not assemble: {error}"))
         })?;
         let document: CompiledUiDocument =
-            compile_ui_document(&source.to_string_lossy(), &markup, &manifest)
+            compile_ui_source(&source.to_string_lossy(), &authored, &manifest)
                 .map_err(|errors| AssetRegistryError::Import(errors.to_string()))?;
 
         let output_path_str = ctx.output_path(ctx.asset_id());

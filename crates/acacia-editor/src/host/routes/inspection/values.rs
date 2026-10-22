@@ -1,13 +1,20 @@
 use super::{
     args::{component_type_arg, property_path_arg},
     schema::{
-        component_descriptor, missing_component_manifest_response, property_value_to_edit_string,
+        component_descriptor, is_structured_property_value, missing_component_manifest_response,
+        property_value_to_edit_string, property_value_to_field_value,
         property_value_to_reference_type,
     },
+    script_values::script_of,
 };
 use crate::host::{command_response, request_number, string_arg};
-use crate::session::EditorSession;
+use crate::play::LiveNodeEdit;
+use crate::session::{EditorSession, InspectorNodeAction};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
+
+#[path = "values/scripts.rs"]
+mod scripts;
+
 impl EditorSession {
     pub(super) fn inspector_array_edit_route(
         &mut self,
@@ -52,10 +59,29 @@ impl EditorSession {
             }
         };
         // Edits target the request's `node` directly; no selection side effect.
-        command_response(
-            self.mutate_node_component_array(&entity, &component, &path, op),
-            None,
-        )
+        if let Some(script) = self.inspector_script_name(&component) {
+            let named = Some(LiveNodeEdit::Scripts);
+            if self.is_running_only_node(&entity) {
+                let result = self.edit_running_node(&entity, named, |state| {
+                    state.mutate_node_script_array(&entity, &script, &path, op)
+                });
+                return command_response(result, None);
+            }
+            let result = self.acting_on_game(&entity, named, |session| {
+                session.mutate_node_script_array(&entity, &script, &path, op)
+            });
+            return command_response(result, None);
+        }
+        if self.is_running_only_node(&entity) {
+            let result = self.edit_running_node(&entity, None, |state| {
+                state.mutate_node_component_array(&entity, &component, &path, op)
+            });
+            return command_response(result, None);
+        }
+        let result = self.acting_on_game(&entity, None, |session| {
+            session.mutate_node_component_array(&entity, &component, &path, op)
+        });
+        command_response(result, None)
     }
 
     pub(super) fn inspector_set_value_route(
@@ -83,8 +109,15 @@ impl EditorSession {
                 ),
             );
         };
+        if let Some(script) = self.inspector_script_name(&component) {
+            return self.inspector_set_script_value(&entity, &script, &path, requested_value);
+        }
+        let running = self.is_running_only_node(&entity);
         let (descriptor_name, root_ty) = {
             let snapshot = self.snapshot();
+            if let Some(script) = script_of(&snapshot, &component) {
+                return self.set_script_value(&snapshot, &entity, script, &path, requested_value);
+            }
             if !snapshot.component_manifest_available {
                 return missing_component_manifest_response();
             }
@@ -105,13 +138,15 @@ impl EditorSession {
                     format!("Component '{}' has no field '{root}'.", descriptor.name),
                 );
             };
-            let Some(node) = snapshot.nodes.iter().find(|node| node.id == entity) else {
+            let node = snapshot.nodes.iter().find(|node| node.id == entity);
+            if node.is_none() && !running {
                 return EditorHostResponse::error(
                     EditorHostErrorKind::State,
                     format!("Node '{entity}' was not found."),
                 );
-            };
-            if !node.components.contains_key(&descriptor.name) {
+            }
+            if !running && !node.is_some_and(|node| node.components.contains_key(&descriptor.name))
+            {
                 return EditorHostResponse::error(
                     EditorHostErrorKind::State,
                     format!(
@@ -122,6 +157,9 @@ impl EditorSession {
             }
             (descriptor.name.clone(), field.ty.clone())
         };
+        // The game gets the component's fields whether or not the authored
+        // value changed, since the game may have changed it.
+        let named = Some(LiveNodeEdit::ComponentFields(descriptor_name.clone()));
         if root_ty.contains_reference() {
             let selected_type = match property_value_to_reference_type(requested_value) {
                 Ok(selected_type) => selected_type,
@@ -132,15 +170,54 @@ impl EditorSession {
                     )
                 }
             };
-            return command_response(
-                self.set_node_component_reference_type(
+            if running {
+                let result = self.edit_running_node(&entity, named, |state| {
+                    state.set_node_component_reference_type(
+                        &entity,
+                        &descriptor_name,
+                        &path,
+                        selected_type,
+                    )
+                });
+                return command_response(result, None);
+            }
+            let result = self.acting_on_game(&entity, named, |session| {
+                session.set_node_component_reference_type(
                     &entity,
                     &descriptor_name,
                     &path,
                     selected_type,
-                ),
-                None,
-            );
+                )
+            });
+            return command_response(result, None);
+        }
+        // Arrays and tables are written as values. Like ArrayEdit, the edit
+        // targets the request's `node` and leaves the selection alone.
+        if is_structured_property_value(requested_value) {
+            if running {
+                let result = self.edit_running_node(&entity, named, |state| {
+                    state.set_node_component_field_with(
+                        &entity,
+                        &descriptor_name,
+                        &path,
+                        |leaf_ty| {
+                            property_value_to_field_value(
+                                leaf_ty,
+                                requested_value,
+                                &descriptor_name,
+                                &path,
+                            )
+                        },
+                    )
+                });
+                return command_response(result, None);
+            }
+            let result = self.acting_on_game(&entity, named, |session| {
+                session.set_node_component_field_with(&entity, &descriptor_name, &path, |leaf_ty| {
+                    property_value_to_field_value(leaf_ty, requested_value, &descriptor_name, &path)
+                })
+            });
+            return command_response(result, None);
         }
         let edit_value = match property_value_to_edit_string(requested_value) {
             Ok(value) => value,
@@ -148,11 +225,17 @@ impl EditorSession {
                 return EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message)
             }
         };
+        if running {
+            let result = self.edit_running_node(&entity, named, |state| {
+                state.set_node_component_field(&entity, &descriptor_name, &path, &edit_value)
+            });
+            return command_response(result, None);
+        }
         self.select_node(&entity);
-        command_response(
-            self.set_selected_node_component_field(&descriptor_name, &path, &edit_value),
-            None,
-        )
+        let result = self.acting_on_game(&entity, named, |session| {
+            session.set_selected_node_component_field(&descriptor_name, &path, &edit_value)
+        });
+        command_response(result, None)
     }
 
     pub(super) fn inspector_reset_component_route(
@@ -167,7 +250,8 @@ impl EditorSession {
             Ok(component) => component,
             Err(response) => return response,
         };
-        command_response(self.reset_component_on_node(&entity, &component), None)
+        let action = InspectorNodeAction::ResetComponent(&component);
+        command_response(self.act_on_node(&entity, action), None)
     }
 
     pub(super) fn inspector_revert_property_route(
@@ -178,18 +262,25 @@ impl EditorSession {
             Ok(entity) => entity,
             Err(response) => return response,
         };
-        let component = match self.inspector_component_name_arg(request) {
-            Ok(component) => component,
+        let component = match component_type_arg(request) {
+            Ok(component) => match self.inspector_script_name(&component) {
+                Some(script) => script,
+                None => match self.inspector_component_name_arg(request) {
+                    Ok(component) => component,
+                    Err(response) => return response,
+                },
+            },
             Err(response) => return response,
         };
         let path = match property_path_arg(request) {
             Ok(path) => path,
             Err(response) => return response,
         };
-        command_response(
-            self.revert_instance_property(&entity, &component, &path),
-            None,
-        )
+        let action = InspectorNodeAction::RevertProperty {
+            component: &component,
+            field: &path,
+        };
+        command_response(self.act_on_node(&entity, action), None)
     }
 
     pub(super) fn inspector_revert_all_route(
@@ -200,6 +291,9 @@ impl EditorSession {
             Ok(entity) => entity,
             Err(response) => return response,
         };
-        command_response(self.revert_all_instance_overrides(&entity), None)
+        command_response(
+            self.act_on_node(&entity, InspectorNodeAction::RevertAll),
+            None,
+        )
     }
 }

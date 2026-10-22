@@ -97,7 +97,7 @@ impl core::fmt::Display for ScriptName {
 
 /// Returns true if `s` is a non-empty ASCII Rust-identifier-shaped segment:
 /// first char alphabetic or `_`, the rest alphanumeric or `_`.
-fn is_rust_ident(s: &str) -> bool {
+pub(crate) fn is_rust_ident(s: &str) -> bool {
     let mut chars = s.chars();
     match chars.next() {
         Some(c) if c.is_ascii_alphabetic() || c == '_' => {}

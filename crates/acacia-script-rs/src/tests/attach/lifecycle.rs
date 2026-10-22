@@ -473,6 +473,10 @@ impl OnEnable for Recluse {
 }
 
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test checks script enable state the lifecycle owns"
+)]
 fn an_awake_that_disables_itself_suppresses_the_attach_on_enable() {
     RECLUSE_LOG.lock().unwrap().clear();
 

@@ -238,7 +238,8 @@ public sealed partial class Transform3D {
         out System.Numerics.Vector3 scale)
     {
         var parent = NativeMethods.acacia_entity_get_parent(_entity);
-        if (parent.Bits == 0)
+        // A general parent has no world pose: this node is a transform root.
+        if (parent.Bits == 0 || Node.IsGeneralNode(parent))
         {
             position = default;
             rotation = System.Numerics.Quaternion.Identity;

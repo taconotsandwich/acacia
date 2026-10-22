@@ -7,51 +7,100 @@
 //! and how far it has scrolled. That is the whole closed schema, and it is the
 //! same schema every language surface reads.
 
+use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::{
-    UiBindingReadback, UiBool, UiCollectionKey, UiCustomStateEntry, UiElementId, UiElementSnapshot,
-    UiExtent, UiOptionElementId, UiOptionElementRect, UiOptionI64, UiValue,
+    UiBindingReadback, UiBool, UiCollectionKey, UiCustomStateEntry, UiDocumentInstanceId,
+    UiElementId, UiElementSnapshot, UiExtent, UiOptionElementId, UiOptionElementRect, UiOptionI64,
+    UiValue,
 };
+use acacia_window::WindowId;
 
 use super::arena::UiMessageArena;
 use super::snapshot::UiDocumentSnapshot;
 use super::value::{collection_key, wire_value};
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
 use crate::presentation::{
-    presentation_binding, presentation_checked, presentation_element_rect, presentation_enabled,
-    presentation_number, presentation_selected_index, presentation_selected_keys,
-    presentation_text, presentation_visible,
+    focus_paths, presentation_binding, presentation_checked, presentation_element_rect,
+    presentation_enabled, presentation_number, presentation_selected_index,
+    presentation_selected_keys, presentation_text, presentation_visible, FocusPath,
 };
-use crate::systems::scroll;
+use crate::systems::{canvas_window_frame, scroll};
+
+/// What one mount's published document was projected from, besides the
+/// declarations: which mount it is, how far its state had moved, what held
+/// focus, and where on which window its boxes land.
+///
+/// A frame whose mounts all carry the marks the last projection saw, under the
+/// same declarations and with no command retired, would project exactly the
+/// documents already published.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct UiMountMark {
+    canvas: Entity,
+    instance: UiDocumentInstanceId,
+    generation: u32,
+    revision: u64,
+    focused: Option<u32>,
+    mount: Option<crate::UICanvasMount>,
+    window: WindowId,
+    frame: Option<([f32; 4], (f32, f32))>,
+}
+
+/// The mark every mounted instance carries now, in store order.
+pub(super) fn mount_marks(world: &World, store: &UiDocumentStore) -> Vec<UiMountMark> {
+    store
+        .iter()
+        .map(|(&canvas, state)| UiMountMark {
+            canvas,
+            instance: state.document_instance(),
+            generation: state.generation(),
+            revision: state.presentation_revision,
+            focused: state.focused_node,
+            mount: state.mount.map(|mount| mount.target),
+            window: state.target_window,
+            frame: canvas_window_frame(world, state),
+        })
+        .collect()
+}
 
 /// One entry per mounted instance, each carrying the declared elements it owns.
 ///
 /// Declarations are global and instances are disjoint, so every declared
 /// element appears under exactly one instance -- or under none, once the mount
-/// that issued it is gone.
+/// that issued it is gone. The declarations are held in slot order and an
+/// instance answers for a few slot ranges, so each instance reads only the
+/// declarations that fall inside its own ranges.
 pub(super) fn project(
     world: &World,
     store: &UiDocumentStore,
     declared: &[UiElementId],
     out: &mut UiMessageArena,
 ) -> Vec<UiDocumentSnapshot> {
+    let focus = focus_paths(store);
     store
         .iter()
         .map(|(&canvas, state)| {
-            let elements = declared
-                .iter()
+            let elements = state
+                .slot_ranges()
+                .flat_map(|slots| {
+                    let start = declared.partition_point(|element| element.slot < slots.start);
+                    let end = declared.partition_point(|element| element.slot < slots.end);
+                    &declared[start..end]
+                })
                 .filter_map(|&element| {
                     let node = state.resolve(element).ok()?;
-                    Some(project_element(world, state, element, node, out))
+                    Some(project_element(world, state, element, node, &focus, out))
                 })
                 .collect();
             UiDocumentSnapshot {
                 canvas,
                 document_instance: state.document_instance(),
-                focused: state
-                    .focused_node
-                    .map_or_else(UiOptionElementId::none, |node| {
-                        UiOptionElementId::some(state.identify(node))
+                generation: state.generation(),
+                focused: focus
+                    .iter()
+                    .find(|path| path.contains_canvas(canvas))
+                    .map_or_else(UiOptionElementId::none, |path| {
+                        UiOptionElementId::some(path.focused)
                     }),
                 elements,
             }
@@ -65,6 +114,7 @@ fn project_element(
     state: &MountedUiInstance,
     element: UiElementId,
     node: u32,
+    focus: &[FocusPath],
     out: &mut UiMessageArena,
 ) -> UiElementSnapshot {
     let keys: Vec<UiCollectionKey> = presentation_selected_keys(state, element)
@@ -89,6 +139,7 @@ fn project_element(
         mounted_generation: state.generation(),
         enabled: UiBool::new(presentation_enabled(state, element).unwrap_or(false)),
         visible: UiBool::new(presentation_visible(state, element).unwrap_or(false)),
+        focus_within: UiBool::new(focus.iter().any(|path| path.contains(element))),
         value: element_value(state, element, out),
         selected_index: UiOptionI64::from(
             presentation_selected_index(state, element).unwrap_or_default(),

@@ -17992,7 +17992,7 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Set the required component type IDs for a script type.</summary>
+    /// <summary>Set the required script type IDs for a script type.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_set_required_components")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_script_set_required_components_native(ScriptTypeId type_id, IntPtr component_ids, int count);
@@ -18011,6 +18011,28 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_script_set_required_components", __ffiStart);
+        }
+    }
+
+    /// <summary>Set the native components a script type requires, as newline-separated UTF-8 descriptor keys.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_set_required_native_components")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_set_required_native_components_native(ScriptTypeId type_id, IntPtr keys_ptr, int keys_len);
+
+    internal static StatusCode acacia_script_set_required_native_components(ScriptTypeId type_id, IntPtr keys_ptr, int keys_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_set_required_native_components_native(type_id, keys_ptr, keys_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_set_required_native_components_native(type_id, keys_ptr, keys_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_script_set_required_native_components", __ffiStart);
         }
     }
 
@@ -21099,6 +21121,54 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Get the element of another canvas a UICanvas is mounted at; host is 0 when it is drawn on its own window.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_mount_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_canvas_mount_get_native(Entity entity, IntPtr out_data);
+
+    internal static StatusCode acacia_ui_canvas_mount_get(Entity entity, IntPtr out_data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_canvas_mount_get_native(entity, out_data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_canvas_mount_get_native(entity, out_data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_canvas_mount_get", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Mount a UICanvas at an element of another canvas, or draw it on its own window again with host 0.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_mount_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_canvas_mount_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_ui_canvas_mount_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_canvas_mount_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_canvas_mount_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_canvas_mount_set", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Read one UICanvas's retained semantic actions from a cursor as an ActionBatch wire message. Returns the bytes written, -(required length) when the buffer is too small, or -1 on failure.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_presentation_actions_read")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -21118,6 +21188,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_presentation_actions_read", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Whether presentation calls reach a UICanvas from this thread: it is alive in the world entered here, or the presentation proxy bound to a thread without a world presents it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_presentation_canvas_alive")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_ui_presentation_canvas_alive_native(Entity canvas_entity);
+
+    internal static byte acacia_ui_presentation_canvas_alive(Entity canvas_entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_presentation_canvas_alive_native(canvas_entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_presentation_canvas_alive_native(canvas_entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_presentation_canvas_alive", __ffiStart);
         }
     }
 

@@ -7,7 +7,7 @@ use acacia_rhi::{
     table::Table,
     validation::{BoundBufferSizes, DynamicBinding, ShaderBindingRequirement},
     AdapterInfo, BindGroupDescriptor, BindGroupEntry, BindGroupHandle, BindGroupLayoutDescriptor,
-    BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback,
+    BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback, BufferVisit,
     ComputePipelineDescriptor, ComputePipelineHandle, Fact, ObjectHandle, ObjectKind,
     OrderedSubmission, PollMode, QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor,
     RenderPipelineHandle, RhiDevice, RhiError, RhiFuture, RhiResult, SamplerDescriptor,
@@ -184,6 +184,7 @@ pub(crate) struct WgpuDeviceData {
     pub(crate) surface_frames: Mutex<Table<NativeSurfaceFrame>>,
     pub(crate) submissions: Mutex<SubmissionState>,
     pub(crate) completed_submission: Arc<std::sync::atomic::AtomicU64>,
+    pub(crate) transfers: acacia_rhi::TransferCounters,
     pub(crate) deferred: Mutex<Vec<DeferredObject>>,
     pub(crate) active_readbacks: Mutex<HashSet<u64>>,
     pub(crate) timestamp_readbacks:
@@ -235,6 +236,7 @@ impl WgpuDevice {
                 native_indices: VecDeque::new(),
             }),
             completed_submission: Arc::new(std::sync::atomic::AtomicU64::new(0)),
+            transfers: acacia_rhi::TransferCounters::default(),
             deferred: Mutex::new(Vec::new()),
             active_readbacks: Mutex::new(HashSet::new()),
             timestamp_readbacks: Mutex::new(HashMap::new()),
@@ -256,6 +258,20 @@ impl WgpuDevice {
         let _guard = self.api_gate.lock();
         operation()
     }
+}
+
+/// The graphics API wgpu drives `device` through, or `None` when `device` is
+/// not a wgpu device.
+pub fn graphics_api(device: &dyn RhiDevice) -> Option<&'static str> {
+    let device = device.as_any().downcast_ref::<WgpuDevice>()?;
+    Some(match device.adapter.get_info().backend {
+        wgpu::Backend::Noop => "no-op",
+        wgpu::Backend::Vulkan => "Vulkan",
+        wgpu::Backend::Metal => "Metal",
+        wgpu::Backend::Dx12 => "Direct3D 12",
+        wgpu::Backend::Gl => "OpenGL",
+        wgpu::Backend::BrowserWebGpu => "WebGPU",
+    })
 }
 
 impl RhiDevice for WgpuDevice {
@@ -323,8 +339,19 @@ impl RhiDevice for WgpuDevice {
     fn poll(&self, mode: PollMode) -> RhiResult<SubmissionProgress> {
         self.serialized(|| self.poll_impl(mode))
     }
-    fn read_buffer(&self, request: BufferReadback) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
-        self.serialized(|| self.read_buffer_impl(request))
+    fn map_buffer<'a>(
+        &'a self,
+        request: BufferReadback,
+        visit: BufferVisit<'a>,
+    ) -> RhiFuture<'a, RhiResult<()>> {
+        self.serialized(move || self.map_buffer_impl(request, visit))
+    }
+    fn transfer_statistics(&self) -> acacia_rhi::TransferStatistics {
+        self.transfers.snapshot()
+    }
+    fn buffer_idle(&self, buffer: BufferHandle) -> RhiResult<bool> {
+        // wgpu does not report which submissions use a buffer.
+        self.serialized(|| self.buffers.lock().get(buffer).map(|_| false))
     }
     fn read_timestamps(
         &self,

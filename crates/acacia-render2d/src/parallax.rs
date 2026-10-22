@@ -11,7 +11,7 @@
 //! intentional simplification. Compose parallax layers as flat siblings under
 //! the camera, not as a parent of decorations.
 
-use acacia_core::{ComponentTypeId, Entity};
+use acacia_core::Entity;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Component, Resource};
 use glam::Vec2;
@@ -40,8 +40,6 @@ impl Resource for ParallaxOffsetScratch {}
 /// With no Camera2D entity in the world the system early-returns without
 /// touching components.
 pub fn parallax_offset_system(world: &mut World) {
-    let parallax_tid = ComponentTypeId::of::<ParallaxLayer>();
-
     let Some((_, _, camera_transform)) = active_camera2d_with_transform(world) else {
         return;
     };
@@ -51,23 +49,9 @@ pub fn parallax_offset_system(world: &mut World) {
         .get_resource_mut::<ParallaxOffsetScratch>()
         .map_or_else(Vec::new, |scratch| std::mem::take(&mut scratch.targets));
     targets.clear();
-    for table in world.archetypes().tables(Active) {
-        if !table.has_component(parallax_tid) {
-            continue;
-        }
-        for (_, entity) in table.rows(Active) {
-            if !world.is_component_enabled::<ParallaxLayer>(entity) {
-                continue;
-            }
-            let Some(layer) = world
-                .get_component::<ParallaxLayer>(entity)
-                .map(|layer| *layer)
-            else {
-                continue;
-            };
-            targets.push((entity, cam_pos * layer.scroll_factor));
-        }
-    }
+    world.query_each::<(Entity, &ParallaxLayer), Active, ()>(|(entity, layer)| {
+        targets.push((entity, cam_pos * layer.scroll_factor));
+    });
     for (entity, offset) in targets.drain(..) {
         world.add_component(entity, ParallaxOffset(offset));
     }

@@ -445,7 +445,11 @@ pub(super) fn drive_window_pointer(world: &mut World, position: [f32; 2], button
     frames.drive_pointer(PRIMARY_WINDOW_ID, position, buttons);
 }
 
-/// [`drive_window_pointer`] plus wheel movement inside the same frame.
+/// [`drive_window_pointer`] plus wheel movement inside the same frame. The
+/// wheel is a trackpad's pixel delta with the platform's sign: positive moves
+/// the content right and down, which scrolls a box back towards its start. It
+/// is reported as `Cancelled`, which puts a box where it goes at once rather
+/// than gliding there.
 pub(super) fn drive_window_wheel(
     world: &mut World,
     position: [f32; 2],
@@ -455,7 +459,14 @@ pub(super) fn drive_window_wheel(
     let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, position, buttons);
-    frames.drive_wheel(PRIMARY_WINDOW_ID, wheel);
+    frames.drive_wheel(
+        PRIMARY_WINDOW_ID,
+        acacia_window::WindowWheel {
+            unit: acacia_window::WindowWheelUnit::Pixels,
+            phase: acacia_window::WindowWheelPhase::Cancelled,
+            delta: wheel,
+        },
+    );
 }
 
 pub(super) fn node_index(world: &World, entity: acacia_core::Entity, selector: &str) -> u32 {

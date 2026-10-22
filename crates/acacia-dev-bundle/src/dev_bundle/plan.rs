@@ -71,6 +71,12 @@ pub(super) fn prepare_bundle_plan(
     })
 }
 
+/// Whether a selector still names a bundle this checkout can build; a slot
+/// installed from an older checkout may name packages that are gone.
+pub(crate) fn selector_is_current(root: &Path, selector: &str) -> bool {
+    resolve_bundle_selector(&editor_build_profile_root(root), selector).is_ok()
+}
+
 fn resolve_bundle_selector(
     profile_root: &Path,
     selector: &str,

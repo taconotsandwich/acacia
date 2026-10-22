@@ -21,6 +21,7 @@ impl ProjectTestWorker for RuntimePlayBackend {
         let result = pollster::block_on(acacia_test_host::shutdown(self, case));
         self.test_offscreen = false;
         self.test_host = None;
+        self.test_gpu_adapter = None;
         #[cfg(feature = "editor-package-acacia-rendering3d")]
         {
             self.test_editor_viewport = None;

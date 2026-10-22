@@ -1,3 +1,8 @@
+#![expect(
+    clippy::disallowed_methods,
+    reason = "these tests pin the ECS enable state itself"
+)]
+
 use super::*;
 mod capability;
 use crate::component::{Health, Position, Velocity};
@@ -12,9 +17,9 @@ fn position() -> Position {
 
 fn setup() -> World {
     let mut world = World::new();
-    world.register_clonable_enableable_component::<Position>("Position");
-    world.register_clonable_enableable_component::<Velocity>("Velocity");
-    world.register_clonable_enableable_component::<Health>("Health");
+    world.register_clonable_component::<Position>("Position");
+    world.register_clonable_component::<Velocity>("Velocity");
+    world.register_clonable_component::<Health>("Health");
     world
 }
 
@@ -142,4 +147,39 @@ fn cloning_preserves_each_components_enable_state() {
     assert!(!world.is_component_enabled::<Position>(cloned));
     assert!(world.is_component_enabled::<Health>(cloned));
     assert_eq!(world.get::<Position>(cloned).as_deref(), Some(&position()));
+}
+
+#[test]
+fn cloning_copies_every_instance_with_its_enable_state() {
+    let mut world = setup();
+    let source = world.spawn();
+    let position_id = ComponentTypeId::of::<Position>();
+    let instances = [
+        position(),
+        Position {
+            x: 4.0,
+            y: 5.0,
+            z: 6.0,
+        },
+        Position {
+            x: 7.0,
+            y: 8.0,
+            z: 9.0,
+        },
+    ];
+    for instance in instances {
+        world.add_instance(source, instance);
+    }
+    world.set_instance_enabled_by_id(source, position_id, 1, false);
+
+    let cloned = world
+        .clone_entity_recursive(source, None)
+        .expect("the source is alive");
+
+    let mut copied = Vec::new();
+    world.for_each_instance_of::<Position>(cloned, |instance| copied.push(*instance));
+    assert_eq!(copied, instances);
+    assert!(world.is_instance_enabled_by_id(cloned, position_id, 0));
+    assert!(!world.is_instance_enabled_by_id(cloned, position_id, 1));
+    assert!(world.is_instance_enabled_by_id(cloned, position_id, 2));
 }

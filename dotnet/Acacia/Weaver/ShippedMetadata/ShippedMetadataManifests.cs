@@ -46,6 +46,7 @@ public static partial class ShippedMetadataCompiler
     {
         Dictionary<string, CanonicalTypeMetadata> expected = assembly.Canonical.ScriptTypes
             .ToDictionary(type => type.FullName, StringComparer.Ordinal);
+        var descriptorDimensions = new Dictionary<string, string>(StringComparer.Ordinal);
         using (JsonDocument behavior = ParseManifest(
                    assembly.BehaviorManifestJson,
                    assembly.AssemblyIdentity,
@@ -101,6 +102,8 @@ public static partial class ShippedMetadataCompiler
                 }
                 if (!actual.TryAdd(fullName, typeId))
                     throw new WeaverException($"behavior manifest repeats '{fullName}'.");
+                descriptorDimensions.Add(fullName,
+                    Acacia.Tooling.ScriptDimensionContract.DescriptorDimension(dimensionElement.GetString()!));
             }
             if (actual.Count != expected.Count || expected.Any(pair =>
                     !actual.TryGetValue(pair.Key, out ulong typeId) ||
@@ -143,12 +146,13 @@ public static partial class ShippedMetadataCompiler
         {
             if (component.ValueKind != JsonValueKind.Object)
                 throw new WeaverException("descriptor manifest contains a non-object component.");
-            RequireExactProperties(
+            RequireProperties(
                 component,
                 [
                     "id", "key", "name", "displayName", "category", "classification",
-                    "required", "fields",
+                    "dimension", "required", "fields",
                 ],
+                ["menuOrder", "helpUrl", "icon", "selectionBase"],
                 "descriptor component");
             string key = RequireManifestKey(
                 component,
@@ -175,25 +179,30 @@ public static partial class ShippedMetadataCompiler
                 "name",
                 assembly.AssemblyIdentity,
                 "descriptor");
-            string displayName = RequireManifestKey(
+            // An [AddComponentMenu] name may differ from the type's; it only
+            // has to be present.
+            RequireManifestKey(
                 component,
                 "displayName",
                 assembly.AssemblyIdentity,
                 "descriptor");
-            string category = RequireManifestKey(
-                component,
-                "category",
-                assembly.AssemblyIdentity,
-                "descriptor");
             if (!string.Equals(id, DescriptorIdForKey(key), StringComparison.Ordinal) ||
-                !string.Equals(name, SimpleName(ownerName), StringComparison.Ordinal) ||
-                !string.Equals(displayName, name, StringComparison.Ordinal) ||
-                !string.Equals(category, "scripting", StringComparison.Ordinal))
+                !string.Equals(name, SimpleName(ownerName), StringComparison.Ordinal))
             {
                 throw new WeaverException(
                     $"descriptor script owner '{ownerName}' has noncanonical identity metadata.");
             }
+            ValidateDescriptorPlacement(component, ownerName);
+            ValidateDescriptorHelpAndIcon(component, ownerName);
+            ValidateDescriptorSelectionBase(component, ownerName);
             ValidateDescriptorClassification(component, ownerName);
+            JsonElement dimension = component.GetProperty("dimension");
+            if (dimension.ValueKind != JsonValueKind.String ||
+                dimension.GetString() != descriptorDimensions[ownerName])
+            {
+                throw new WeaverException(
+                    $"descriptor script owner '{ownerName}' has a dimension inconsistent with its behavior manifest.");
+            }
             ValidateDescriptorRequirements(component, ownerName);
             if (!component.TryGetProperty("fields", out JsonElement fields) ||
                 fields.ValueKind != JsonValueKind.Array)

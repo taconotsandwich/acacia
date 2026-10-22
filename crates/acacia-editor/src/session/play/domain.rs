@@ -1,11 +1,16 @@
+use std::any::Any;
 use std::path::Path;
+use std::sync::Arc;
 
+use crate::play::frame_ring::FrameRing;
 use crate::play::{
-    NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog, PlayModeBackend,
-    PlaySessionState, PlayStepResult, RenderedFrame, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError, PlayInput, PlayInputState,
+    PlayLog, PlayLogLevel, PlayModeBackend, PlayRunMode, PlaySessionState, PlayViewport,
+    RenderedFrame, ScriptReloadResult,
 };
 
-use super::{overlay_live_transforms, PlayDomain, PlayFrame, PlayStatus};
+use super::frames::{FrameSharing, FrameSlotExporter, PlayFrames};
+use super::{overlay_live_transforms, PlayDomain, PlayStatus};
 
 impl PlayDomain {
     pub(super) fn install_backend<B>(&mut self, backend: B) -> Result<(), String>
@@ -53,6 +58,7 @@ impl PlayDomain {
                 .backend
                 .as_ref()
                 .is_some_and(|backend| backend.scripts_loaded()),
+            frame: self.frame,
         }
     }
 
@@ -95,12 +101,62 @@ impl PlayDomain {
         project_root: &Path,
     ) -> Result<Vec<PlayLog>, PlayError> {
         self.session_state = PlaySessionState::Starting;
-        let outcome = self
+        self.own_loop = None;
+        self.frames = None;
+        self.frame = 0;
+        self.cursor = PlayCursor::default();
+        self.viewport_sent = false;
+        self.reset_world();
+        let backend = self
             .backend
             .as_mut()
-            .expect("backend checked before world serialization")
-            .enter(world, project_root);
-        self.finish_step(outcome, PlaySessionState::Playing)
+            .expect("backend checked before world serialization");
+        // The session learns its ring before it enters, so its first frame
+        // already reaches the Game View. The Game View shows Play only as the
+        // session draws it, so without a ring it stays empty.
+        let mut logs = Vec::new();
+        self.frames = present_frames(
+            &mut self.sharing,
+            backend.as_mut(),
+            self.viewport,
+            &mut logs,
+        );
+        let mut outcome = backend.enter(world, project_root);
+        // A session that cannot use the textures shared with it enters once
+        // more, presenting through memory.
+        if let Err(PlayError::FramesNotShared(reason)) = &outcome {
+            if self.frames.as_ref().is_some_and(PlayFrames::on_gpu) {
+                self.sharing.refuse(reason.clone());
+                self.frames = present_frames(
+                    &mut self.sharing,
+                    backend.as_mut(),
+                    self.viewport,
+                    &mut logs,
+                );
+                outcome = backend.enter(world, project_root);
+            }
+        }
+        let result = match self.finish_step(outcome, PlaySessionState::Playing) {
+            Ok(result) => result,
+            Err(error) => {
+                self.frames = None;
+                return Err(error);
+            }
+        };
+        self.frame = result.frame;
+        logs.extend(self.sharing.take_report());
+        logs.extend(result.logs);
+        // The session mapped its ring as it entered.
+        self.unlink_ring();
+        // A backend with a loop of its own enters paused, and the next step
+        // starts it if Play is still running by then: an error in the enter
+        // logs pauses Play first.
+        let backend = self.backend.as_mut().expect("backend entered above");
+        self.own_loop = backend
+            .set_run_mode(PlayRunMode::Paused)
+            .ok()
+            .map(|()| PlayRunMode::Paused);
+        Ok(logs)
     }
 
     pub(super) fn pause(&mut self) -> Result<(), String> {
@@ -111,7 +167,8 @@ impl PlayDomain {
             return Err("Play mode can only be paused while it is playing.".to_string());
         }
         self.session_state = PlaySessionState::Paused;
-        Ok(())
+        self.sync_loop()
+            .map_err(|error| format!("Pause failed: {error}"))
     }
 
     pub(super) fn resume(&mut self) -> Result<(), String> {
@@ -122,36 +179,213 @@ impl PlayDomain {
             return Err("Play mode can only resume while it is paused.".to_string());
         }
         self.session_state = PlaySessionState::Playing;
+        self.sync_loop()
+            .map_err(|error| format!("Resume failed: {error}"))
+    }
+
+    pub(super) fn viewport(&self) -> PlayViewport {
+        self.viewport
+    }
+
+    /// Send the Game View's size to the session. A session that draws its
+    /// own frames gets a ring of the new size and scale too, and the Game
+    /// View keeps showing the ring before until the session presents into it.
+    pub(super) fn set_viewport(&mut self, viewport: PlayViewport) -> Result<(), String> {
+        self.backend()?;
+        if self.viewport_sent && viewport == self.viewport {
+            return Ok(());
+        }
+        self.viewport = viewport;
+        self.send_viewport(viewport)
+            .map_err(|error| format!("Game view update failed: {error}"))?;
+        self.viewport_sent = true;
         Ok(())
     }
 
-    pub(super) fn set_viewport_size(&mut self, width: u32, height: u32) -> Result<(), String> {
-        let backend = self.backend_mut()?;
-        backend
-            .set_viewport_size(width, height)
-            .map_err(|error| format!("Game view resize failed: {error}"))
+    fn send_viewport(&mut self, viewport: PlayViewport) -> Result<(), PlayError> {
+        let backend = self.backend.as_mut().expect("backend checked above");
+        backend.set_viewport(viewport)?;
+        if self
+            .frames
+            .as_ref()
+            .is_some_and(|frames| !frames.fits(viewport))
+        {
+            self.present_new_ring(viewport)?;
+            // The session mapped the new ring before it answered.
+            self.unlink_ring();
+        }
+        Ok(())
     }
 
-    pub(super) fn step(&mut self, frames: u32) -> Result<Vec<PlayLog>, String> {
-        let Some(backend) = self.backend.as_ref() else {
-            return Err("No play backend is installed.".to_string());
+    /// Hand a session that draws its own frames a new ring of `viewport`'s
+    /// size and scale. Its file stays until the caller knows the session
+    /// maps it.
+    fn present_new_ring(&mut self, viewport: PlayViewport) -> Result<(), PlayError> {
+        let (Some(backend), Some(frames)) = (self.backend.as_mut(), self.frames.as_mut()) else {
+            return Ok(());
         };
-        if !backend.is_active() {
-            return Err("No active play session.".to_string());
+        let ring = self.sharing.present(backend.as_mut(), viewport)?;
+        frames.replace(ring, viewport.scale_factor);
+        Ok(())
+    }
+
+    /// Let the rings sessions present into keep their frames in textures
+    /// `exporter` makes.
+    pub(super) fn set_frame_exporter(&mut self, exporter: Arc<dyn FrameSlotExporter>) {
+        self.sharing.set_exporter(exporter);
+    }
+
+    fn unlink_ring(&mut self) {
+        if let Some(frames) = &mut self.frames {
+            frames.unlink();
+        }
+    }
+
+    /// Whether the session runs on a loop of its own, as the play child does.
+    pub(super) fn has_own_loop(&self) -> bool {
+        self.own_loop.is_some()
+    }
+
+    /// The cursor the game asks its window for, while the game runs. A
+    /// paused game gives the editor its cursor back until it resumes, as
+    /// Unity's paused Game View does.
+    pub(super) fn cursor(&self) -> Option<PlayCursor> {
+        (self.session_state == PlaySessionState::Playing).then_some(self.cursor)
+    }
+
+    /// The size a session that draws its own frames draws them at, while it
+    /// is active.
+    pub(super) fn frame_size(&self) -> Option<(u32, u32)> {
+        self.frames
+            .as_ref()
+            .filter(|_| self.session_state.is_active())
+            .map(PlayFrames::size)
+    }
+
+    /// The ring holding the frame the Game View shows, while a session that
+    /// draws its own frames is active.
+    pub(super) fn frames(&self) -> Option<&FrameRing> {
+        self.frames
+            .as_ref()
+            .filter(|_| self.session_state.is_active())
+            .map(PlayFrames::shown)
+    }
+
+    /// The textures behind the slots of the ring [`Self::frames`] returns,
+    /// when it keeps its frames on the GPU.
+    pub(super) fn frame_textures(&self) -> Option<&(dyn Any + Send + Sync)> {
+        self.frames
+            .as_ref()
+            .filter(|_| self.session_state.is_active())
+            .and_then(PlayFrames::shown_textures)
+    }
+
+    /// Advance the session by `frames` frames, or, while Play runs on the
+    /// backend's own loop, collect what that loop did since the last call.
+    /// The world travels with the step while a panel shows it. The logs come
+    /// back even when the session failed, so the console shows what the game
+    /// said before it stopped.
+    pub(super) fn step(&mut self, frames: u32) -> (Vec<PlayLog>, Result<(), String>) {
+        if self.backend.is_none() {
+            return (Vec::new(), Err("No play backend is installed.".to_string()));
+        }
+        if !self.session_state.is_active() {
+            return (Vec::new(), Err("No active play session.".to_string()));
         }
         let resume_state = match self.session_state {
             PlaySessionState::Paused | PlaySessionState::Stepping => PlaySessionState::Paused,
             PlaySessionState::Playing => PlaySessionState::Playing,
-            _ => return Err("Play mode can only step while it is playing or paused.".to_string()),
+            _ => {
+                let error = "Play mode can only step while it is playing or paused.";
+                return (Vec::new(), Err(error.to_string()));
+            }
         };
+        if let Err(error) = self.sync_loop() {
+            return (Vec::new(), Err(format!("Play failed: {error}")));
+        }
         self.session_state = PlaySessionState::Stepping;
+        let query = self.world_query();
+        let backend = self.backend.as_mut().expect("backend checked above");
+        let (logs, outcome, world, camera_status) = if self.own_loop == Some(PlayRunMode::Running) {
+            match backend.poll(query) {
+                Ok(progress) => {
+                    self.frame = progress.frame;
+                    if let Some(cursor) = progress.cursor {
+                        self.cursor = cursor;
+                    }
+                    let outcome = progress
+                        .runtime_error
+                        .map_or(Ok(()), |error| Err(PlayError::backend(error)));
+                    (
+                        progress.logs,
+                        outcome,
+                        progress.world,
+                        progress.camera_status,
+                    )
+                }
+                Err(error) => (Vec::new(), Err(error), None, None),
+            }
+        } else {
+            match backend.step(frames) {
+                Ok(result) => {
+                    self.frame = result.frame;
+                    // A backend with a loop of its own reports its cursor in
+                    // its polls, as it changes.
+                    if self.own_loop.is_none() {
+                        self.cursor = backend.cursor();
+                    }
+                    let world = query.map(|query| {
+                        backend
+                            .snapshot_since(query)
+                            .map_err(|error| error.to_string())
+                    });
+                    let camera_status = backend.camera_status();
+                    (result.logs, Ok(()), world, camera_status)
+                }
+                Err(error) => (Vec::new(), Err(error), None, None),
+            }
+        };
+        if let Some(frames) = &mut self.frames {
+            frames.settle();
+        }
         let outcome = self
-            .backend
+            .finish_step(outcome, resume_state)
+            .map_err(|error| format!("Play failed: {error}"));
+        let world = if outcome.is_ok() {
+            self.accept_stepped_world(query, world, camera_status)
+                .map(|_| ())
+        } else {
+            Ok(())
+        };
+        // A resize the session refused the textures for says so here.
+        let logs = self.sharing.take_report().into_iter().chain(logs).collect();
+        (logs, outcome.and(world))
+    }
+
+    /// Bring a backend's own loop in line with the session: it runs while
+    /// Play does and holds still otherwise.
+    fn sync_loop(&mut self) -> Result<(), PlayError> {
+        let Some(current) = self.own_loop else {
+            return Ok(());
+        };
+        let wanted = if self.session_state == PlaySessionState::Playing {
+            PlayRunMode::Running
+        } else {
+            PlayRunMode::Paused
+        };
+        if current == wanted {
+            return Ok(());
+        }
+        self.backend
             .as_mut()
-            .expect("backend checked above")
-            .step(frames);
-        self.finish_step(outcome, resume_state)
-            .map_err(|error| format!("Play failed: {error}"))
+            .expect("a backend with a loop of its own is installed")
+            .set_run_mode(wanted)?;
+        self.own_loop = Some(wanted);
+        // What a running loop did after its last poll is still unread.
+        if current == PlayRunMode::Running {
+            self.world_may_change();
+        }
+        Ok(())
     }
 
     pub(super) fn exit(&mut self) -> Result<&'static str, String> {
@@ -162,7 +396,12 @@ impl PlayDomain {
             return Ok("Play mode is already stopped.");
         }
         self.session_state = PlaySessionState::Stopping;
+        self.own_loop = None;
         let outcome = self.backend.as_mut().expect("backend checked above").exit();
+        self.frames = None;
+        self.frame = 0;
+        self.viewport_sent = false;
+        self.reset_world();
         match outcome {
             Ok(()) => {
                 self.session_state = PlaySessionState::Stopped;
@@ -181,26 +420,12 @@ impl PlayDomain {
 
     pub(super) fn snapshot(&self) -> Result<acacia_node::NodeFile, String> {
         let backend = self.backend()?;
-        if !backend.is_active() {
+        if !self.session_state.is_active() {
             return Err("No active play session.".to_string());
         }
         backend
             .snapshot()
             .map_err(|error| format!("Play snapshot failed: {error}"))
-    }
-
-    pub(super) fn frame(&self) -> Result<PlayFrame, String> {
-        let backend = self.backend()?;
-        if !backend.is_active() {
-            return Err("No active play session.".to_string());
-        }
-        let live = backend
-            .snapshot()
-            .map_err(|error| format!("Play snapshot failed: {error}"))?;
-        let ui_canvases = backend
-            .ui_canvas_snapshots()
-            .map_err(|error| format!("Game view UI snapshot failed: {error}"))?;
-        Ok(PlayFrame { live, ui_canvases })
     }
 
     pub(super) fn input_state(&self) -> Result<PlayInputState, String> {
@@ -219,33 +444,28 @@ impl PlayDomain {
         let backend = self.backend_mut()?;
         backend
             .send_command(script, field, value)
-            .map_err(|error| format!("Send command failed: {error}"))
+            .map_err(|error| format!("Send command failed: {error}"))?;
+        self.world_may_change();
+        Ok(())
     }
 
-    pub(super) fn send_input(&mut self, keys: &[String]) -> Result<(), String> {
+    pub(super) fn send_input(&mut self, input: PlayInput) -> Result<(), String> {
         let backend = self.backend_mut()?;
         backend
-            .send_input(keys)
+            .send_input(input)
             .map_err(|error| format!("Send input failed: {error}"))
     }
 
-    pub(super) fn send_text(&mut self, text: &str) -> Result<(), String> {
-        let backend = self.backend_mut()?;
-        backend
-            .send_text(text)
-            .map_err(|error| format!("Game view text input failed: {error}"))
-    }
-
-    pub(super) fn send_pointer(
-        &mut self,
-        x: f32,
-        y: f32,
-        buttons: &[String],
-    ) -> Result<(), String> {
-        let backend = self.backend_mut()?;
-        backend
-            .send_pointer(x, y, buttons)
-            .map_err(|error| format!("Send pointer failed: {error}"))
+    /// Free the game's cursor. The game's window holds the free one from
+    /// now on, in the shape it had, so the editor knows it without waiting
+    /// for the game to say.
+    pub(super) fn free_cursor(&mut self) -> Result<(), String> {
+        self.send_input(PlayInput::FreeCursor)?;
+        self.cursor = PlayCursor {
+            icon: self.cursor.icon,
+            ..PlayCursor::FREE
+        };
+        Ok(())
     }
 
     pub(super) fn require_backend(&self) -> Result<(), String> {
@@ -260,7 +480,9 @@ impl PlayDomain {
         height: u32,
         output: &Path,
     ) -> Result<RenderedFrame, String> {
-        if self.is_runtime_active() {
+        // A session that draws its own frames answers with the frame it drew,
+        // so only one the editor draws needs the live transforms.
+        if self.is_runtime_active() && self.frames.is_none() {
             let backend = self.backend.as_ref().expect("backend checked above");
             if let Ok(live) = backend.snapshot() {
                 overlay_live_transforms(world, &live);
@@ -285,12 +507,18 @@ impl PlayDomain {
             .map_err(|error| format!("Navmesh bake failed: {error}"))
     }
 
-    pub(super) fn apply_node(&mut self, node: &acacia_node::NodeData) -> Result<(), String> {
+    pub(super) fn apply_node(
+        &mut self,
+        node: &acacia_node::NodeData,
+        edit: &LiveNodeEdit,
+    ) -> Result<(), String> {
         self.backend
             .as_mut()
             .expect("active backend checked above")
-            .apply_node(node)
-            .map_err(|error| format!("Live edit skipped: {error}"))
+            .apply_node(node, edit)
+            .map_err(|error| error.to_string())?;
+        self.world_may_change();
+        Ok(())
     }
 
     pub(super) fn active_has_scripts(&self) -> bool {
@@ -313,9 +541,25 @@ impl PlayDomain {
         if !backend.scripts_loaded() {
             return Err("the active play session has no loaded managed scripts".to_string());
         }
-        backend
+        // A reload may restart the session in a new process, which maps the
+        // ring by its path, so it gets a ring whose file stays until the
+        // reload is done.
+        self.present_new_ring(self.viewport)
+            .map_err(|error| error.to_string())?;
+        let result = self
+            .backend
+            .as_mut()
+            .expect("backend checked above")
             .reload_scripts(project_root)
-            .map_err(|error| error.to_string())
+            .map_err(|error| error.to_string());
+        self.unlink_ring();
+        // A reload may restart the session, which then holds neither the
+        // Game View's size nor a record of the world it sent, and the game
+        // asks for its cursor again.
+        self.viewport_sent = false;
+        self.cursor = PlayCursor::default();
+        self.reset_world();
+        result
     }
 
     pub(super) fn stop_for_script_reload(&mut self) -> Result<(), String> {
@@ -324,19 +568,23 @@ impl PlayDomain {
             .as_mut()
             .ok_or_else(|| "no play backend is installed".to_string())?;
         backend.exit().map_err(|error| error.to_string())?;
+        self.own_loop = None;
+        self.frames = None;
+        self.viewport_sent = false;
+        self.reset_world();
         self.session_state = PlaySessionState::Stopped;
         Ok(())
     }
 
-    fn finish_step(
+    fn finish_step<T>(
         &mut self,
-        outcome: Result<PlayStepResult, PlayError>,
+        outcome: Result<T, PlayError>,
         success_state: PlaySessionState,
-    ) -> Result<Vec<PlayLog>, PlayError> {
+    ) -> Result<T, PlayError> {
         match outcome {
             Ok(result) => {
                 self.session_state = success_state;
-                Ok(result.logs)
+                Ok(result)
             }
             Err(error) => {
                 self.session_state = if self.is_runtime_active() {
@@ -355,6 +603,30 @@ impl PlayDomain {
             && self.session_state == PlaySessionState::Playing
         {
             self.session_state = PlaySessionState::Paused;
+            // Only a backend that lost its process fails to take a run
+            // mode, and its next answer reports that loss on its own.
+            let _ = self.sync_loop();
+        }
+    }
+}
+
+/// Present into a new ring of `viewport`'s size, or log why the Game View
+/// cannot show Play.
+fn present_frames(
+    sharing: &mut FrameSharing,
+    backend: &mut (dyn PlayModeBackend + Send),
+    viewport: PlayViewport,
+    logs: &mut Vec<PlayLog>,
+) -> Option<PlayFrames> {
+    match sharing.present(backend, viewport) {
+        Ok(ring) => Some(PlayFrames::new(ring, viewport.scale_factor)),
+        Err(error) => {
+            logs.push(PlayLog::new(
+                PlayLogLevel::Warn,
+                format!("The Game View cannot show Play: {error}"),
+                "play",
+            ));
+            None
         }
     }
 }

@@ -187,6 +187,7 @@ impl EditorSession {
                 ];
                 if operation.has_effect() {
                     self.workspace.record_asset_operation(operation);
+                    self.presentation.select_ui_element(asset_id, &inserted_id);
                     (
                         EditorCommandResult::succeeded(
                             format!("Inserted UI element {inserted_id}."),
@@ -338,6 +339,7 @@ impl EditorSession {
                 ];
                 if operation.has_effect() {
                     self.workspace.record_asset_operation(operation);
+                    self.presentation.select_ui_element(asset_id, &new_id);
                     (
                         EditorCommandResult::succeeded(
                             format!("Duplicated UI element {element_id} as {new_id}."),
@@ -495,3 +497,7 @@ fn insert_position_from_drop(position: DropPosition) -> InsertPosition {
         DropPosition::After => InsertPosition::After,
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/session/ui_documents.rs"]
+mod tests;

@@ -244,12 +244,15 @@ fn server_node_load_policy() -> acacia_node::NodeLoadPolicy {
 }
 
 /// Apply the project's build-time-compiled renderer onto the plugin-assembled
-/// pipeline. The producer (`acacia-build`) resolves the project's selected
-/// camera renderer asset (2D or 3D) plus its feature assets and bakes the
-/// compiled `PipelineConfig` into the runtime manifest; this decodes that
-/// payload and merges its features onto the live `RenderPipeline` through the
+/// pipeline. The producer (`acacia-build`) compiles the project's camera
+/// renderer assets plus their feature assets and bakes each `PipelineConfig`
+/// into the runtime manifest; this decodes the default renderer of the camera
+/// kind the build draws through (Camera2D in a 2D-only build, Camera3D
+/// otherwise) and merges its features onto the live `RenderPipeline` through the
 /// render crate's constructor registry, which each render package populated
-/// during its plugin build. There is no C#-at-boot renderer resolution -- the
+/// during its plugin build. Every other baked renderer of that camera kind is
+/// first composed onto the plugin baseline into `CameraRenderers`, for the
+/// cameras that name it. There is no C#-at-boot renderer resolution -- the
 /// managed roundtrip this replaced is gone.
 ///
 /// Called once during boot on every player -- native C#-script, native
@@ -257,23 +260,99 @@ fn server_node_load_policy() -> acacia_node::NodeLoadPolicy {
 /// when the `acacia-rendering` feature is compiled in: a renderer-less binary has
 /// no pipeline to merge onto. A clean no-op when the project baked no renderer
 /// payload (the plugin default stands). A malformed payload, an unknown feature
-/// id, or a missing registry/pipeline is a hard failure. The error type is the
-/// portable `String` because `RuntimeError::Startup` is absent on wasm.
+/// id, or a missing registry/pipeline is a hard failure. A feature a renderer
+/// turns on that its rendering path draws without is logged once here, and the
+/// renderer draws without it. The error type is the portable `String` because
+/// `RuntimeError::Startup` is absent on wasm.
 #[cfg(feature = "acacia-rendering")]
 pub(crate) fn apply_project_renderer_merge(
     world: &mut acacia_ecs::World,
     config: &RuntimeConfig,
 ) -> Result<(), String> {
-    let Some(payload) = config.renderer_pipeline.as_deref() else {
+    let draws_2d = config.is_2d_only();
+    let default = if draws_2d {
+        config.renderers.default_camera2d
+    } else {
+        config.renderers.default_camera3d
+    };
+    for renderer in &config.renderers.renderers {
+        if Some(renderer.id) == default {
+            continue;
+        }
+        let pipeline = decode_baked_renderer(&renderer.pipeline)?;
+        let kind = if acacia_render::config::is_2d_renderer_config(&pipeline) {
+            acacia_render::CameraSourceKind::Camera2D
+        } else {
+            acacia_render::CameraSourceKind::Camera3D
+        };
+        if acacia_render::config::is_2d_renderer_config(&pipeline) != draws_2d
+            && !world
+                .get_resource::<acacia_render::CameraRenderers>()
+                .is_some_and(|renderers| renderers.kind_pipeline(kind).is_some())
+        {
+            continue;
+        }
+        let dropped =
+            acacia_render::config::compose_camera_renderer(world, renderer.id, kind, &pipeline)?;
+        log_dropped_features(&dropped);
+    }
+    for (kind, renderer) in [
+        (
+            acacia_render::CameraSourceKind::Camera2D,
+            config.renderers.default_camera2d,
+        ),
+        (
+            acacia_render::CameraSourceKind::Camera3D,
+            config.renderers.default_camera3d,
+        ),
+    ] {
+        let Some(renderer) = renderer else {
+            continue;
+        };
+        if config.renderers.pipeline(renderer).is_none() {
+            continue;
+        }
+        if Some(renderer) != default
+            && !world
+                .get_resource::<acacia_render::CameraRenderers>()
+                .is_some_and(|renderers| renderers.pipeline(renderer).is_some())
+        {
+            continue;
+        }
+        if world
+            .get_resource::<acacia_render::CameraRenderers>()
+            .is_none()
+        {
+            world.insert_resource(acacia_render::CameraRenderers::default());
+        }
+        world
+            .resource_mut::<acacia_render::CameraRenderers>()
+            .set_default(kind, renderer);
+    }
+    let Some(payload) = default.and_then(|id| config.renderers.pipeline(id)) else {
         return Ok(());
     };
-    let pipeline = acacia_render::PipelineConfig::from_binary(payload)
-        .map_err(|error| format!("baked renderer pipeline payload is malformed: {error}"))?;
-    acacia_render::config::apply_authored_pipeline(world, &pipeline)?;
+    let pipeline = decode_baked_renderer(payload)?;
+    log_dropped_features(&acacia_render::config::apply_authored_pipeline(
+        world, &pipeline,
+    )?);
     #[cfg(feature = "acacia-rendering2d")]
     acacia_render2d::apply_sort_settings(world, &pipeline);
     tracing::info!("applied build-compiled project renderer (additive startup merge)");
     Ok(())
+}
+
+#[cfg(feature = "acacia-rendering")]
+fn log_dropped_features(dropped: &[String]) {
+    for message in dropped {
+        tracing::error!("project renderer: {message}");
+    }
+}
+
+#[cfg(feature = "acacia-rendering")]
+fn decode_baked_renderer(payload: &[u8]) -> Result<acacia_render::PipelineConfig, String> {
+    acacia_render::PipelineConfig::from_binary(payload)
+        .map_err(|error| format!("baked renderer pipeline payload is malformed: {error}"))
 }
 
 #[cfg(all(test, feature = "server"))]

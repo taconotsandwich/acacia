@@ -40,6 +40,9 @@ include!("select.rs");
 include!("tree.rs");
 include!("parity.rs");
 include!("keyed.rs");
+include!("frame_demand.rs");
+include!("proxy.rs");
+include!("visibility.rs");
 
 /// The window every canvas here is placed on.
 const WINDOW: u64 = PRIMARY_WINDOW_ID.0;
@@ -154,6 +157,7 @@ fn frame(world: &mut World) {
     ui_layout_system(world);
     ui_text_shaping_system(world);
     crate::systems::ui_popup_placement_system(world);
+    crate::systems::ui_semantics_system(world);
     ui_script_snapshot_system(world);
 }
 

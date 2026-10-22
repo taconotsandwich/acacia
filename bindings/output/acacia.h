@@ -100,6 +100,7 @@ typedef struct acacia_g_c_handle acacia_g_c_handle;
 typedef struct acacia_ffi_color acacia_ffi_color;
 typedef struct acacia_node_spawn_options acacia_node_spawn_options;
 typedef struct acacia_ffi_ui_canvas acacia_ffi_ui_canvas;
+typedef struct acacia_ffi_ui_canvas_mount acacia_ffi_ui_canvas_mount;
 typedef struct acacia_ffi_text_renderer acacia_ffi_text_renderer;
 typedef struct acacia_video_snapshot acacia_video_snapshot;
 typedef struct acacia_video_event acacia_video_event;
@@ -659,6 +660,7 @@ struct acacia_camera3_d {
     acacia_projection_type projection_type;
     acacia_camera_clear_mode clear_mode;
     acacia_camera_render_type render_type;
+    uint8_t renderer_id[16];
 };
 
 struct acacia_action_event {
@@ -927,6 +929,7 @@ struct acacia_camera2_d {
     uint32_t culling_mask;
     int32_t priority;
     uint8_t clear_mode;
+    uint8_t renderer_id[16];
 };
 
 struct acacia_component_type_id {
@@ -1030,6 +1033,12 @@ struct acacia_ffi_ui_canvas {
     float world_size_y;
     uint8_t depth_test;
     uint8_t face_camera;
+};
+
+struct acacia_ffi_ui_canvas_mount {
+    uint64_t host;
+    uint64_t element_slot;
+    uint32_t element_generation;
 };
 
 typedef enum acacia_ui_action_kind {
@@ -2020,6 +2029,7 @@ acacia_status_code acacia_script_set_enabled(acacia_entity entity, acacia_script
 acacia_status_code acacia_script_set_execution_order(acacia_script_type_id type_id, int32_t order);
 acacia_status_code acacia_script_set_lifecycle_descriptor(acacia_script_type_id type_id, uint16_t callback_bit, uint8_t access_mode, const uint64_t* read_keys, int32_t read_key_count, const uint64_t* write_keys, int32_t write_key_count);
 acacia_status_code acacia_script_set_required_components(acacia_script_type_id type_id, const uint64_t* component_ids, int32_t count);
+acacia_status_code acacia_script_set_required_native_components(acacia_script_type_id type_id, const uint8_t* keys_ptr, int32_t keys_len);
 acacia_status_code acacia_field_map_load(const uint8_t* path_ptr, int32_t path_len);
 acacia_status_code acacia_script_get_enabled(acacia_entity entity, acacia_script_type_id type_id, uint64_t attachment_identity, uint8_t* out_enabled);
 acacia_status_code acacia_script_register_rpc(acacia_script_type_id script_type, uint64_t method, uint64_t signature, uint8_t direction, uint8_t require_owner, uint8_t predict);
@@ -2152,7 +2162,10 @@ acacia_status_code acacia_ui_canvas_get(acacia_entity entity, acacia_ffi_ui_canv
 acacia_status_code acacia_ui_canvas_set(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_add(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_remove(acacia_entity entity);
+acacia_status_code acacia_ui_canvas_mount_get(acacia_entity entity, acacia_ffi_ui_canvas_mount* out_data);
+acacia_status_code acacia_ui_canvas_mount_set(acacia_entity entity, const acacia_ffi_ui_canvas_mount* data);
 int32_t acacia_ui_presentation_actions_read(acacia_entity canvas_entity, uint64_t cursor, uint8_t* out_message, int32_t out_capacity);
+uint8_t acacia_ui_presentation_canvas_alive(acacia_entity canvas_entity);
 acacia_status_code acacia_ui_presentation_execute(const uint8_t* input, int32_t input_len, uint8_t** out_message, int32_t* out_len);
 void acacia_ui_presentation_result_release(uint8_t* message, int32_t len);
 acacia_status_code acacia_ui_text_renderer_get(acacia_entity entity, acacia_ffi_text_renderer* out_data);

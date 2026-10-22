@@ -75,7 +75,8 @@ public class TimelineFailureModeTests
         player.SetTimeline(Asset(2f, new[] { track }), RootBindings());
         Assert.Null(track.Binder);  // resolver could not find a factory
 
-        var diagnostics = TimelineValidator.Validate(player.Timeline);
+        var timeline = Assert.IsType<TimelineAsset>(player.Timeline);
+        var diagnostics = TimelineValidator.Validate(timeline);
         Assert.Contains(diagnostics, d =>
             d.Severity == TimelineDiagnosticSeverity.Error
             && d.Message.Contains("unbound TrackTypeId"));

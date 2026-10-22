@@ -1,0 +1,22 @@
+[package]
+name = "acacia-launcher-app"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+acacia-launcher-ui = { path = "assets/scripts/rust" }
+acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["application", "scripting-rs", "acacia-ui", "wgpu-alternative"] }
+acacia-app = { path = "../acacia-app" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-window = { path = "../acacia-window" }
+acacia-launcher = { path = "../acacia-launcher" }
+rfd = "=0.17.2"
+tracing = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["linux-x11", "linux-wayland"] }

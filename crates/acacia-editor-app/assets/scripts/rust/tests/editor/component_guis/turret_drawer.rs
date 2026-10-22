@@ -1,0 +1,24 @@
+use acacia_editor_rs::{custom_field_drawer, FieldDrawer, FieldHandle, EditorGui, PropertyValue, ui::UiActionKind};
+
+#[derive(Default)]
+struct RangeSlider;
+#[custom_field_drawer("script://GameAssembly/Game.RangeSliderAttribute")]
+impl FieldDrawer for RangeSlider {
+    fn create_field_gui(&mut self, gui: &EditorGui<Self>, field: &FieldHandle) -> Result<(), String> {
+        if field.path() != "Count" || !field.has_argument("min") || field.get_value()? != (PropertyValue::Int64 { value: 0 }) {
+            return Err("The drawer did not receive its field and arguments".into());
+        }
+        let min = field.argument::<i32>("min")?;
+        let field = field.clone();
+        gui.load("assets/editor/Turret.html")?;
+        gui.on_action("turret-fire", move |_, gui, action| {
+            if action.event.kind == UiActionKind::Click {
+                field.set_value(PropertyValue::Int64 { value: min.into() })?;
+                if field.get_value()? != (PropertyValue::Int64 { value: min.into() }) { return Err("The drawer field value did not change".into()); }
+                let presentation = gui.presentation()?;
+                if let Some(status) = presentation.find_element("turret-status")? { presentation.set_text(status, "fired")?; }
+            }
+            Ok(())
+        })
+    }
+}

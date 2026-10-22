@@ -21,16 +21,20 @@ use acacia_tilemap::{
 };
 use glam::{UVec2, Vec2};
 
-const SIZE: u32 = 64;
+pub(super) const SIZE: u32 = 64;
 
-fn loaded<T: Asset>(value: T) -> Handle<T> {
+pub(super) fn loaded<T: Asset>(value: T) -> Handle<T> {
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(value);
     handle
 }
 
-fn texture(gpu: &GpuDevice, textures: &mut TextureStore, format: TextureFormat) -> TextureHandle {
+pub(super) fn texture(
+    gpu: &GpuDevice,
+    textures: &mut TextureStore,
+    format: TextureFormat,
+) -> TextureHandle {
     textures.create(
         gpu,
         &TextureDescriptor {
@@ -52,23 +56,82 @@ fn texture(gpu: &GpuDevice, textures: &mut TextureStore, format: TextureFormat) 
     )
 }
 
-fn fixture(gpu: &GpuDevice) -> App {
-    let backend = match gpu.backend().id {
+pub(super) fn shader_backend(gpu: &GpuDevice) -> ShaderBackend {
+    match gpu.backend().id {
         acacia_gpu::BackendId::METAL => ShaderBackend::Metal,
         acacia_gpu::BackendId::WGPU => ShaderBackend::Wgpu,
         acacia_gpu::BackendId::VULKAN => ShaderBackend::Ash,
         backend => panic!("unsupported 2D fixture backend: {backend:?}"),
-    };
-    let registries: &[(&str, &[ShaderVariantSet])] = &[
-        (
-            "acacia-render2d",
-            acacia_render2d::pipeline::RENDER2D_SHADER_VARIANTS,
-        ),
-        ("acacia-tilemap", acacia_tilemap::TILEMAP_SHADER_VARIANTS),
-    ];
-    let shaders = Arc::new(build_shader_library(registries, &[backend]).unwrap());
-    let mut textures = TextureStore::new();
-    let atlas_texture = texture(gpu, &mut textures, TextureFormat::Rgba8UnormSrgb);
+    }
+}
+
+/// The shader variants a 2D app with tilemaps draws with.
+pub(super) const RENDER2D_REGISTRIES: &[(&str, &[ShaderVariantSet])] = &[
+    (
+        "acacia-render2d",
+        acacia_render2d::pipeline::RENDER2D_SHADER_VARIANTS,
+    ),
+    ("acacia-tilemap", acacia_tilemap::TILEMAP_SHADER_VARIANTS),
+];
+
+/// A 64x64 2D app with one white 64x64 tile covering world [-32, 32] on both
+/// axes, one world unit to a pixel, and no camera.
+pub(super) fn tilemap_app(gpu: &GpuDevice) -> App {
+    let shaders =
+        Arc::new(build_shader_library(RENDER2D_REGISTRIES, &[shader_backend(gpu)]).unwrap());
+    let mut app = App::new();
+    app.add_resource(gpu.clone());
+    app.add_resource(TextureStore::new());
+    app.add_resource(ShaderVariantCache::new(shaders));
+    app.add_resource(RenderTargetSettings::default());
+    app.add_resource(RenderPipeline::new());
+    app.add_resource(ScreenSize {
+        width: SIZE,
+        height: SIZE,
+    });
+    app.add_resource(PixelsPerUnit(1.0));
+    app.add_plugin(SpritePlugin);
+    app.add_plugin(RenderPlugin2D);
+    app.add_plugin(TilemapRenderPlugin);
+    spawn_white_tile(&mut app, gpu);
+    app
+}
+
+/// Spawn one white 64x64 tile covering world [-32, 32] on both axes.
+pub(super) fn spawn_white_tile(app: &mut App, gpu: &GpuDevice) {
+    let atlas = white_atlas(app, gpu);
+    let tileset = loaded(Tileset {
+        atlas,
+        tile_size: UVec2::splat(SIZE),
+        tiles: vec![TileDef::from_rect(Rect2::new(
+            Vec2::ZERO,
+            Vec2::splat(SIZE as f32),
+        ))],
+    });
+    let mut tilemap = Tilemap2D::empty(
+        tileset,
+        Handle::<TileData>::new(AssetId::new()),
+        UVec2::ONE,
+        0,
+        0,
+    );
+    tilemap.set_tile(0, 0, TileCell::new(0)).unwrap();
+    app.world.register_component::<Tilemap2D>("Tilemap2D");
+    let entity = app.world.spawn();
+    app.world.add_component(entity, tilemap);
+    app.world.add_component(
+        entity,
+        GlobalTransform2D {
+            position: Vec2::splat(-32.0),
+            ..Default::default()
+        },
+    );
+}
+
+/// A loaded white 64x64 atlas.
+pub(super) fn white_atlas(app: &mut App, gpu: &GpuDevice) -> Handle<TextureAtlas> {
+    let textures = app.world.resource_mut::<TextureStore>();
+    let atlas_texture = texture(gpu, textures, TextureFormat::Rgba8UnormSrgb);
     gpu.write_texture(
         acacia_gpu::api::TexelCopyTextureInfo {
             texture: textures.texture(atlas_texture).unwrap(),
@@ -89,44 +152,16 @@ fn fixture(gpu: &GpuDevice) -> App {
         },
     )
     .unwrap();
-    let atlas = loaded(TextureAtlas {
+    loaded(TextureAtlas {
         gpu_texture: Some(atlas_texture),
         width: SIZE,
         height: SIZE,
         ..Default::default()
-    });
-    let tileset = loaded(Tileset {
-        atlas,
-        tile_size: UVec2::splat(SIZE),
-        tiles: vec![TileDef::from_rect(Rect2::new(
-            Vec2::ZERO,
-            Vec2::splat(SIZE as f32),
-        ))],
-    });
-    let mut tilemap = Tilemap2D::empty(
-        tileset,
-        Handle::<TileData>::new(AssetId::new()),
-        UVec2::ONE,
-        0,
-        0,
-    );
-    tilemap.set_tile(0, 0, TileCell::new(0)).unwrap();
-    let mut app = App::new();
-    app.add_resource(gpu.clone());
-    app.add_resource(textures);
-    app.add_resource(ShaderVariantCache::new(shaders));
-    app.add_resource(RenderTargetSettings::default());
-    app.add_resource(RenderPipeline::new());
-    app.add_resource(ScreenSize {
-        width: SIZE,
-        height: SIZE,
-    });
-    app.add_resource(PixelsPerUnit(1.0));
-    app.add_plugin(SpritePlugin);
-    app.add_plugin(RenderPlugin2D);
-    app.add_plugin(TilemapRenderPlugin);
-    app.world
-        .register_enableable_component::<Tilemap2D>("Tilemap2D");
+    })
+}
+
+fn fixture(gpu: &GpuDevice) -> App {
+    let mut app = tilemap_app(gpu);
     let camera = app.world.spawn();
     app.world.add_component(
         camera,
@@ -137,15 +172,6 @@ fn fixture(gpu: &GpuDevice) -> App {
     );
     app.world
         .add_component(camera, GlobalTransform2D::default());
-    let entity = app.world.spawn();
-    app.world.add_component(entity, tilemap);
-    app.world.add_component(
-        entity,
-        GlobalTransform2D {
-            position: Vec2::splat(-32.0),
-            ..Default::default()
-        },
-    );
     app
 }
 

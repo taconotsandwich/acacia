@@ -1,5 +1,9 @@
 use super::*;
-use acacia_ecs::IncludeInactive;
+
+use acacia_render::feature::RenderFeature;
+use acacia_render::RenderPipeline;
+
+use crate::render::TerrainGBufferFeature;
 
 /// ECS system that walks every [`Terrain3D`] entity and ensures it
 /// has a [`TerrainGpuStorage`] with allocated textures matching
@@ -82,9 +86,33 @@ pub fn allocate_terrain_gpu_storage_system(world: &mut World) {
     // map is intentionally reset because a reallocation
     // invalidates every cached slot index.
     for (entity, textures, alloc) in pending {
+        let loaded = world.get_component::<TerrainGpuStorage>(entity).is_none();
         let mut storage = TerrainGpuStorage::new();
         storage.replace_with(textures, alloc);
         world.add_component(entity, storage);
+        if loaded {
+            warn_if_terrain_is_not_drawn(world);
+        }
+    }
+}
+
+/// Warn, as a terrain loads, when the frame draws without the terrain
+/// G-buffer pass: no rendering path but the deferred one draws terrain yet.
+fn warn_if_terrain_is_not_drawn(world: &World) {
+    let id = TerrainGBufferFeature.id();
+    let drawn = world
+        .get_resource::<RenderPipeline>()
+        .is_none_or(|pipeline| {
+            pipeline
+                .feature_info()
+                .iter()
+                .any(|feature| feature.id == id && feature.enabled)
+        });
+    if !drawn {
+        tracing::warn!(
+            "the scene has terrain, which only the deferred rendering path draws so far; the \
+             renderer draws without it"
+        );
     }
 }
 
@@ -122,11 +150,11 @@ pub fn drain_terrain_gpu_release_queue_system(world: &mut World) {
 fn collect_terrains(world: &World) -> Vec<acacia_core::Entity> {
     let tid = ComponentTypeId::of::<Terrain3D>();
     let mut out = Vec::new();
-    for table in world.archetypes().tables(IncludeInactive) {
+    for table in world.archetypes().tables() {
         if !table.has_component(tid) {
             continue;
         }
-        out.extend(table.rows(IncludeInactive).map(|(_, entity)| entity));
+        out.extend(table.rows().map(|(_, entity)| entity));
     }
     out
 }

@@ -98,7 +98,8 @@ impl World {
     /// GlobalTransform3D components.
     ///
     /// Starts from changed local transforms and parent assignments. Clean
-    /// roots and unrelated child links are not visited.
+    /// roots and unrelated child links are not visited. A node whose parent
+    /// carries no 3D transform is a root.
     pub fn propagate_transforms_3d(&mut self) {
         let read = self.change_read(&self.transform_3d_changes);
         let local_tid = ComponentTypeId::of::<LocalTransform3D>();
@@ -130,19 +131,27 @@ impl World {
             else {
                 continue;
             };
-            let global = if let Some(parent) = self
+            let parent = self
                 .get_component_by_id::<Parent>(entity, parent_tid)
-                .map(|parent| parent.0)
-            {
-                let Some(parent_global) = self
+                .map(|parent| parent.0);
+            let global = match parent {
+                None => local.to_global(),
+                Some(parent) => match self
                     .get_component_by_id::<GlobalTransform3D>(parent, global_tid)
                     .map(|value| *value)
-                else {
-                    continue;
-                };
-                combine(&parent_global, &local)
-            } else {
-                local.to_global()
+                {
+                    Some(parent_global) => combine(&parent_global, &local),
+                    // The parent's own transform is not propagated yet.
+                    None if self
+                        .get_component_by_id::<LocalTransform3D>(parent, local_tid)
+                        .is_some() =>
+                    {
+                        continue
+                    }
+                    // A parent without a 3D transform (a general node) leaves
+                    // this node a transform root.
+                    None => local.to_global(),
+                },
             };
 
             propagated.insert(entity);

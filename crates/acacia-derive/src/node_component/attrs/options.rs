@@ -20,6 +20,8 @@ pub(super) struct ContainerOptions {
     pub classification: Vec<Bare<Ident>>,
     #[darling(multiple)]
     pub dimension: Vec<Bare<Ident>>,
+    #[darling(multiple)]
+    pub icon: Vec<PreservedStrExpr>,
 }
 
 #[derive(FromMeta)]

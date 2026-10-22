@@ -87,8 +87,121 @@ fn graph_with_packages(packages: &[&str]) -> ReleaseGraph {
     }
 }
 
+#[test]
+fn tool_projects_admit_authoring_without_weakening_runtime_or_backend_guards() {
+    let mut graph = graph_with_packages(&[
+        "acacia-editor-host",
+        "acacia-project",
+        "notify",
+        "acacia-gpu",
+        "acacia-rhi-ash",
+    ]);
+    graph.packages.insert(
+        "acacia-runtime".into(),
+        BTreeSet::from([
+            "authoring".into(),
+            "hot-reload".into(),
+            "native-plugin-dylib".into(),
+        ]),
+    );
+    validate_release_graph(
+        &graph,
+        TargetPlatform::Linux,
+        BuildHostKind::Std,
+        ProjectKind::Tool,
+    )
+    .unwrap();
+    assert!(validate_release_graph(
+        &graph,
+        TargetPlatform::Linux,
+        BuildHostKind::Std,
+        ProjectKind::Runtime
+    )
+    .is_err());
+    assert!(validate_release_graph(
+        &graph,
+        TargetPlatform::MacOS,
+        BuildHostKind::Std,
+        ProjectKind::Tool
+    )
+    .is_err());
+    assert!(validate_release_graph(
+        &graph,
+        TargetPlatform::Linux,
+        BuildHostKind::NoStd,
+        ProjectKind::Tool
+    )
+    .is_err());
+}
+
+#[test]
+fn project_kind_is_explicit_and_defaults_to_runtime() {
+    let manifest: acacia_project::manifest::ProjectManifest =
+        toml::from_str("[project]\nname = 'application'\n").unwrap();
+    assert_eq!(manifest.project.kind, ProjectKind::Runtime);
+    let manifest: acacia_project::manifest::ProjectManifest =
+        toml::from_str("[project]\nname = 'application'\nkind = 'tool'\n").unwrap();
+    assert_eq!(manifest.project.kind, ProjectKind::Tool);
+    assert!(toml::from_str::<acacia_project::manifest::ProjectManifest>(
+        "[project]\nkind = 'unchecked'\n"
+    )
+    .is_err());
+}
+
+#[test]
+fn tool_offscreen_backends_do_not_change_the_application_backend() {
+    let mut graph = graph_with_packages(&["acacia-gpu", "acacia-rhi-ash", "acacia-rhi-wgpu"]);
+    validate_release_graph(
+        &graph,
+        TargetPlatform::Linux,
+        BuildHostKind::Std,
+        ProjectKind::Tool,
+    )
+    .unwrap();
+    assert!(validate_release_graph(
+        &graph,
+        TargetPlatform::Linux,
+        BuildHostKind::Std,
+        ProjectKind::Runtime
+    )
+    .is_err());
+    graph
+        .packages
+        .get_mut("acacia-gpu")
+        .unwrap()
+        .insert("wgpu".into());
+    assert!(validate_release_graph(
+        &graph,
+        TargetPlatform::Linux,
+        BuildHostKind::Std,
+        ProjectKind::Tool
+    )
+    .is_err());
+}
+
+#[test]
+fn only_tools_may_link_the_wgpu_alternative_next_to_the_native_backend() {
+    for (target, native) in [
+        (TargetPlatform::MacOS, "acacia-rhi-metal"),
+        (TargetPlatform::Linux, "acacia-rhi-ash"),
+    ] {
+        let mut graph = graph_with_packages(&["acacia-gpu", native, "acacia-rhi-wgpu"]);
+        graph
+            .packages
+            .get_mut("acacia-gpu")
+            .unwrap()
+            .insert("wgpu-alternative".into());
+        validate_release_graph(&graph, target, BuildHostKind::Std, ProjectKind::Tool).unwrap();
+        assert!(
+            validate_release_graph(&graph, target, BuildHostKind::Std, ProjectKind::Runtime)
+                .is_err()
+        );
+    }
+}
+
 fn assert_no_std_error(graph: &ReleaseGraph, target: TargetPlatform, finding: &str) {
-    let error = validate_release_graph(graph, target, BuildHostKind::NoStd).unwrap_err();
+    let error = validate_release_graph(graph, target, BuildHostKind::NoStd, ProjectKind::Runtime)
+        .unwrap_err();
     assert!(matches!(
         &error,
         CliError::GeneratedNoStdHostGraphStdWidening {
@@ -141,7 +254,13 @@ fn release_graph_rejects_normal_widening_but_ignores_build_tools() {
         ]),
         ..ReleaseGraph::default()
     };
-    validate_release_graph(&valid, TargetPlatform::MacOS, BuildHostKind::Std).unwrap();
+    validate_release_graph(
+        &valid,
+        TargetPlatform::MacOS,
+        BuildHostKind::Std,
+        ProjectKind::Runtime,
+    )
+    .unwrap();
 
     let widened = ReleaseGraph {
         packages: BTreeMap::from([
@@ -154,7 +273,13 @@ fn release_graph_rejects_normal_widening_but_ignores_build_tools() {
         ]),
         ..ReleaseGraph::default()
     };
-    assert!(validate_release_graph(&widened, TargetPlatform::MacOS, BuildHostKind::Std).is_err());
+    assert!(validate_release_graph(
+        &widened,
+        TargetPlatform::MacOS,
+        BuildHostKind::Std,
+        ProjectKind::Runtime
+    )
+    .is_err());
 }
 
 #[test]
@@ -175,14 +300,26 @@ fn release_graph_allows_the_managed_loader_without_native_plugin_loading() {
         .get_mut("acacia-dylib")
         .unwrap()
         .insert("loader".into());
-    validate_release_graph(&graph, TargetPlatform::Linux, BuildHostKind::Std).unwrap();
+    validate_release_graph(
+        &graph,
+        TargetPlatform::Linux,
+        BuildHostKind::Std,
+        ProjectKind::Runtime,
+    )
+    .unwrap();
 
     graph
         .packages
         .get_mut("acacia-runtime")
         .unwrap()
         .insert("native-plugin-dylib".into());
-    assert!(validate_release_graph(&graph, TargetPlatform::Linux, BuildHostKind::Std).is_err());
+    assert!(validate_release_graph(
+        &graph,
+        TargetPlatform::Linux,
+        BuildHostKind::Std,
+        ProjectKind::Runtime
+    )
+    .is_err());
     graph
         .packages
         .get_mut("acacia-runtime")
@@ -193,7 +330,13 @@ fn release_graph_allows_the_managed_loader_without_native_plugin_loading() {
         .get_mut("acacia-script-cs")
         .unwrap()
         .remove("dotnet");
-    assert!(validate_release_graph(&graph, TargetPlatform::Linux, BuildHostKind::Std).is_err());
+    assert!(validate_release_graph(
+        &graph,
+        TargetPlatform::Linux,
+        BuildHostKind::Std,
+        ProjectKind::Runtime
+    )
+    .is_err());
 }
 
 #[test]
@@ -211,6 +354,7 @@ fn release_graph_requires_the_platform_backend_for_gpu() {
             &graph_with_packages(&["acacia-gpu", expected]),
             target,
             BuildHostKind::Std,
+            ProjectKind::Runtime,
         )
         .unwrap();
 
@@ -220,6 +364,7 @@ fn release_graph_requires_the_platform_backend_for_gpu() {
                     &graph_with_packages(&["acacia-gpu", other]),
                     target,
                     BuildHostKind::Std,
+                    ProjectKind::Runtime
                 )
                 .is_err(),
                 "{target:?} must reject the '{other}' backend"
@@ -229,6 +374,7 @@ fn release_graph_requires_the_platform_backend_for_gpu() {
                     &graph_with_packages(&["acacia-gpu", expected, other]),
                     target,
                     BuildHostKind::Std,
+                    ProjectKind::Runtime
                 )
                 .is_err(),
                 "{target:?} must reject '{other}' alongside '{expected}'"
@@ -240,6 +386,7 @@ fn release_graph_requires_the_platform_backend_for_gpu() {
                 &graph_with_packages(&["acacia-gpu"]),
                 target,
                 BuildHostKind::Std,
+                ProjectKind::Runtime
             )
             .is_err(),
             "{target:?} must reject a GPU graph missing '{expected}'"
@@ -253,6 +400,7 @@ fn release_graph_allows_a_headless_graph_without_any_backend() {
         &graph_with_packages(&[]),
         TargetPlatform::Linux,
         BuildHostKind::Std,
+        ProjectKind::Runtime,
     )
     .unwrap();
 
@@ -261,6 +409,7 @@ fn release_graph_allows_a_headless_graph_without_any_backend() {
         &graph_with_packages(&["acacia-rhi-metal"]),
         TargetPlatform::Linux,
         BuildHostKind::Std,
+        ProjectKind::Runtime
     )
     .is_err());
 }
@@ -309,7 +458,13 @@ fn no_std_graph_allows_libc_for_desktop_shells_only() {
         &[("host", &[], &[]), ("libc", &[], &[])],
     );
 
-    validate_release_graph(&graph, TargetPlatform::Linux, BuildHostKind::NoStd).unwrap();
+    validate_release_graph(
+        &graph,
+        TargetPlatform::Linux,
+        BuildHostKind::NoStd,
+        ProjectKind::Runtime,
+    )
+    .unwrap();
     assert_no_std_error(
         &graph,
         TargetPlatform::Bare,
@@ -339,6 +494,7 @@ fn std_graph_rules_are_unchanged() {
         &no_std_only_findings,
         TargetPlatform::Linux,
         BuildHostKind::Std,
+        ProjectKind::Runtime,
     )
     .unwrap();
 
@@ -350,8 +506,7 @@ fn std_graph_rules_are_unchanged() {
         validate_release_graph(
             &existing_widening,
             TargetPlatform::Linux,
-            BuildHostKind::Std,
-        )
+            BuildHostKind::Std, ProjectKind::Runtime)
         .unwrap_err()
         .to_string(),
         "generated release host graph contains forbidden runtime widening: feature 'acacia-dylib::loader'"

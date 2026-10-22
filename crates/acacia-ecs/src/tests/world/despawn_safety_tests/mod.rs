@@ -9,12 +9,14 @@ use acacia_core::ComponentTypeId;
 use super::World;
 use crate::query::policy::IncludeInactive;
 
+#[derive(crate::Component)]
 struct ColumnA {
     value: u32,
     drops: Arc<AtomicUsize>,
     panic_on_drop: bool,
 }
 
+#[derive(crate::Component)]
 struct ColumnB {
     value: u32,
     drops: Arc<AtomicUsize>,
@@ -77,7 +79,7 @@ fn world_with_columns() -> World {
 fn assert_active_matches_nonempty(world: &World) {
     let expected: Vec<_> = world
         .archetypes()
-        .tables(IncludeInactive)
+        .tables()
         .filter(|table| !table.is_empty())
         .map(|table| table.id())
         .collect();

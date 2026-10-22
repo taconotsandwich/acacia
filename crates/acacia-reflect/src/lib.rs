@@ -21,6 +21,6 @@ mod collections {
 pub mod component;
 
 pub use component::{
-    CloneFn, ComponentInfo, ComponentRegistry, ComponentTypeId, DropFn, EnableableComponent,
-    RemovalPolicy, RequiredComponent, RequiredDefaultFn, TypedComponentTypeId,
+    CloneFn, ComponentInfo, ComponentRegistry, ComponentTypeId, DropFn, RemovalPolicy,
+    RequiredComponent, RequiredDefaultFn, TypedComponentTypeId,
 };

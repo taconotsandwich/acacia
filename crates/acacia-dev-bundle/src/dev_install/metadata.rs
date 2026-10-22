@@ -5,6 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use acacia_paths::install::{Bundle, Tool};
 use serde_json::{json, Map, Value};
 
 use super::{
@@ -14,7 +15,16 @@ use super::{
 };
 
 pub(super) const BUNDLE_OWNER_FILE: &str = ".acacia-dev-bundle-owner";
-pub(super) const COMMANDS: [&str; 3] = ["acacia", "acacia-launcher", "acacia-editor-shell"];
+pub(super) const COMMANDS: [&str; 3] = ["acacia", "acacia-launcher-app", "acacia-editor-app"];
+
+fn command_tool(name: &str) -> Option<Tool> {
+    match name {
+        "acacia" => Some(Tool::Cli),
+        "acacia-launcher-app" => Some(Tool::Launcher),
+        "acacia-editor-app" => Some(Tool::Editor),
+        _ => None,
+    }
+}
 const ACTIVE_SCHEMA_V1: u64 = 1;
 const RECEIPT_SCHEMA_V1: u64 = 1;
 
@@ -39,6 +49,16 @@ impl BundleShape {
             other => Err(format!("invalid development bundle shape '{other}'")),
         }
     }
+
+    /// Where a payload of this shape keeps its ownership marker. An
+    /// application keeps it among its resources, under its seal: codesign
+    /// rejects any file at the root of a bundle.
+    pub(super) fn owner_marker(self, payload: &Path) -> PathBuf {
+        match self {
+            Self::App => payload.join("Contents/Resources").join(BUNDLE_OWNER_FILE),
+            Self::Tree => payload.join(BUNDLE_OWNER_FILE),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -57,12 +77,16 @@ impl BundleReceipt {
         slot: &SlotLocations,
         name: &str,
     ) -> Result<PathBuf, String> {
-        match self.shape {
-            BundleShape::Tree => Ok(slot.payload_dir.join("bin").join(name)),
-            BundleShape::App if name == "acacia" => {
-                Ok(slot.payload_dir.join("Contents/MacOS/acacia-cli"))
+        let tool = command_tool(name);
+        match (self.shape, tool) {
+            (BundleShape::Tree, Some(tool)) => {
+                Ok(Bundle::prefix(slot.payload_dir.clone()).tool(tool))
             }
-            BundleShape::App => Err(format!(
+            (BundleShape::App, Some(Tool::Cli)) => {
+                Ok(Bundle::macos(slot.payload_dir.join("Contents")).tool(Tool::Cli))
+            }
+            (BundleShape::Tree, _) => Err(format!("bundle receipt has invalid command '{name}'")),
+            (BundleShape::App, _) => Err(format!(
                 "application bundle receipt has invalid command '{name}'"
             )),
         }
@@ -131,12 +155,6 @@ fn parse_receipt(text: &str, slot: &SlotLocations) -> Result<BundleReceipt, Stri
         ));
     }
     let selector = string_field(object, "selector", &slot.receipt_path)?.to_string();
-    if !valid_selector(&selector) {
-        return Err(format!(
-            "bundle receipt {} has an invalid selector",
-            slot.receipt_path.display()
-        ));
-    }
     let platform = InstallPlatform::parse(string_field(object, "platform", &slot.receipt_path)?)?;
     let shape = BundleShape::parse(string_field(object, "shape", &slot.receipt_path)?)?;
     if shape == BundleShape::App && !platform.is_macos() {
@@ -302,18 +320,6 @@ fn write_json_atomic(path: &Path, value: &Value, token: &str) -> Result<(), Stri
         let _ = fs::remove_file(&temporary);
         format!("activate metadata {}: {err}", path.display())
     })
-}
-
-fn valid_selector(selector: &str) -> bool {
-    selector.len() <= 128
-        && selector
-            .as_bytes()
-            .first()
-            .is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
-        && selector
-            .bytes()
-            .skip(1)
-            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
 }
 
 fn valid_token(token: &str) -> bool {

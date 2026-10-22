@@ -178,16 +178,7 @@ fn resolve_wasm_bindgen_cli(ctx: &BuildContext) -> Result<PathBuf, CliError> {
         root.display()
     );
     std::fs::create_dir_all(&root)?;
-    let mut command = std::process::Command::new("cargo");
-    command
-        .arg("install")
-        .arg("wasm-bindgen-cli")
-        .arg("--version")
-        .arg(&version)
-        .arg("--root")
-        .arg(&root)
-        .arg("--locked");
-    super::cargo_jobs::append_explicit_jobs(&mut command);
+    let mut command = install_command(&workspace_root(), &root, &version)?;
     let output = ctx.run_command(&mut command, "install wasm-bindgen-cli")?;
     if !output.status.success() {
         return Err(CliError::Other(format!(
@@ -297,3 +288,27 @@ pub(super) fn locked_wasm_bindgen_version_from_str(lock_text: &str) -> Result<St
 #[cfg(test)]
 #[path = "../tests/build/wasm/mod.rs"]
 mod tests;
+
+fn install_command(
+    engine_root: &Path,
+    root: &Path,
+    version: &str,
+) -> Result<std::process::Command, CliError> {
+    let mut command = std::process::Command::new("cargo");
+    command
+        .arg("install")
+        .arg("wasm-bindgen-cli")
+        .arg("--version")
+        .arg(version)
+        .arg("--root")
+        .arg(root)
+        .arg("--locked");
+    super::cargo_jobs::append_explicit_jobs(&mut command);
+    acacia_engine_identity::toolchain::configure(&mut command, engine_root)
+        .map_err(CliError::Other)?;
+    Ok(command)
+}
+
+#[cfg(test)]
+#[path = "../tests/build/wasm/toolchain.rs"]
+mod toolchain_tests;

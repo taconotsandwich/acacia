@@ -129,6 +129,24 @@ fn create_data_asset_rejects_when_no_manifest() {
     feature = "editor-package-acacia-rendering2d"
 ))]
 #[test]
+fn create_data_asset_seeds_the_defaults_of_a_built_in_engine_type() {
+    let (temp, mut state, service) = project_for_create(None);
+    let project_dir = temp.path().join("sample-project");
+
+    let (relative_path, _id) =
+        create_data_asset(&service, &mut state, "AcaciaRendererAsset3D", "Renderer").unwrap();
+
+    let body = std::fs::read_to_string(project_dir.join(&relative_path)).unwrap();
+    assert!(body.starts_with("type = \"AcaciaRendererAsset3D\"\n"));
+    // The engine's default path, deferred, rather than the zero, forward.
+    assert!(body.contains("rendering_path = 2\n"));
+}
+
+#[cfg(any(
+    feature = "editor-package-acacia-animation3d",
+    feature = "editor-package-acacia-rendering2d"
+))]
+#[test]
 fn create_data_asset_rejects_name_collision() {
     let (_temp, mut state, service) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
     create_data_asset(&service, &mut state, "LootData", "Sword").unwrap();
@@ -375,7 +393,7 @@ fn settings_path(dir: &Path, key: &str) -> PathBuf {
     } else {
         SettingsScope::Project
     };
-    scope.file(dir, key)
+    scope.file(dir, None, key).unwrap()
 }
 
 #[test]
@@ -456,4 +474,23 @@ fn set_project_setting_preserves_unrelated_keys() {
     assert!(text.contains("default_width = 1920"));
     // The untouched key survives.
     assert!(text.contains("vsync = true"));
+}
+
+#[test]
+fn player_window_size_reads_the_players_settings_as_the_player_does() {
+    let temp = tempfile::tempdir().unwrap();
+    let player = acacia_app::PlayerConfig::default();
+    let default = (player.default_width, player.default_height);
+    assert_eq!(player_settings_file(Path::new("")), None);
+    assert_eq!(player_window_size(None), default);
+    let path = settings_path(temp.path(), "player");
+    assert_eq!(player_settings_file(temp.path()).as_ref(), Some(&path));
+    assert_eq!(player_window_size(Some(&path)), default);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, "default_width = 640\ndefault_height = 360\n").unwrap();
+    assert_eq!(player_window_size(Some(&path)), (640, 360));
+    std::fs::write(&path, "default_width = 800\n").unwrap();
+    assert_eq!(player_window_size(Some(&path)), (800, default.1));
+    std::fs::write(&path, "default_width = \n").unwrap();
+    assert_eq!(player_window_size(Some(&path)), default);
 }

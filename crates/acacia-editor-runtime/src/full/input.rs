@@ -7,7 +7,7 @@ pub(super) fn queue_test_input(
     session: &mut PlaySession,
     command: &acacia_test::TestCommand,
 ) -> Result<(), PlayError> {
-    acacia_test_host::input::queue(&session.app.world, &mut session.pending_input, command)
+    acacia_test_host::input::queue(&mut session.app.world, &mut session.pending_input, command)
         .map_err(PlayError::backend)
 }
 
@@ -35,14 +35,10 @@ pub(super) fn install_input_resource(app: &mut acacia_app::App) {
     if app.world.get_resource::<InputQueue>().is_some() {
         return;
     }
-    let queue = if let Some(input) = app.world.get_resource_mut::<InputResource>() {
-        InputQueue::install(input)
-    } else {
-        let mut input = InputResource::new();
-        let queue = InputQueue::install(&mut input);
-        app.world.insert_resource(input);
-        queue
-    };
+    if app.world.get_resource::<InputResource>().is_none() {
+        app.add_plugin(acacia_input::InputPlugin);
+    }
+    let queue = InputQueue::install(app.world.resource_mut::<InputResource>());
     app.world.insert_resource(queue);
     if app
         .world
@@ -71,10 +67,7 @@ pub(super) fn apply_pending_input(session: &mut PlaySession) -> Result<(), PlayE
         if let Some(delta) = delta.filter(|delta| delta.is_finite() && *delta > 0.0) {
             input.tick_rate = f64::from(delta);
         }
-        session
-            .pending_input
-            .apply_to(input, &queue)
-            .map_err(|error| PlayError::backend(format!("play input frame failed: {error}")))?;
+        session.pending_input.apply_to(input, &queue);
     }
     #[cfg(feature = "editor-package-acacia-window")]
     report_input_to_window(session);
@@ -82,18 +75,34 @@ pub(super) fn apply_pending_input(session: &mut PlaySession) -> Result<(), PlayE
     Ok(())
 }
 
-/// Feed queued events through the same window facts used by UI routing.
+/// Feed the window's own events, then queued input, through the same window
+/// facts used by UI routing.
 #[cfg(all(
     feature = "editor-package-acacia-input",
     feature = "editor-package-acacia-window"
 ))]
 fn report_input_to_window(session: &mut PlaySession) {
-    if let Some(frames) = session
-        .app
-        .world
-        .get_resource_mut::<acacia_window::WindowInputFrames>()
+    #[cfg(feature = "project-tests")]
+    acacia_test_host::input::report_frame(&mut session.app.world, &session.pending_input);
+    #[cfg(not(feature = "project-tests"))]
     {
-        acacia_window::injection::report_frame(frames, session.pending_input.events());
+        let world = &mut session.app.world;
+        let window_events = world
+            .get_resource_mut::<acacia_window::WindowEvents>()
+            .map(|events| std::mem::take(&mut events.queue))
+            .unwrap_or_default();
+        if let Some(frames) = world.get_resource_mut::<acacia_window::WindowInputFrames>() {
+            frames.begin_frame();
+            for event in window_events
+                .into_iter()
+                .chain(acacia_window::injection::window_events(
+                    acacia_window::PRIMARY_WINDOW_ID,
+                    session.pending_input.events(),
+                ))
+            {
+                frames.ingest(&event);
+            }
+        }
     }
 }
 
@@ -150,20 +159,32 @@ pub(super) fn debug_state(_session: &PlaySession) -> Result<PlayInputState, Play
     ))
 }
 
+/// Hold exactly the known keys of `keys`. A name the game has no key for
+/// keeps none of the others from it, as a built game reads the keys it knows
+/// whatever else the keyboard holds; the error names the unknown ones.
 #[cfg(feature = "editor-package-acacia-input")]
 pub(super) fn queue_keyboard_held(
     session: &mut PlaySession,
     keys: &[String],
 ) -> Result<(), PlayError> {
-    for key in keys {
-        controls::validate_key(key).map_err(PlayError::backend)?;
-    }
     ensure_input_resource(
         session,
         "this play session has no input state (only scripted sessions accept input)",
     )?;
-    session.pending_input.queue_keyboard_held(keys);
-    Ok(())
+    let mut known = Vec::with_capacity(keys.len());
+    let mut unknown = Vec::new();
+    for key in keys {
+        match controls::validate_key(key) {
+            Ok(()) => known.push(key.clone()),
+            Err(error) => unknown.push(error),
+        }
+    }
+    session.pending_input.queue_keyboard_held(&known);
+    if unknown.is_empty() {
+        Ok(())
+    } else {
+        Err(PlayError::backend(unknown.join("; ")))
+    }
 }
 
 #[cfg(not(feature = "editor-package-acacia-input"))]
@@ -229,6 +250,65 @@ pub(super) fn queue_pointer_held(
 ) -> Result<(), PlayError> {
     Err(PlayError::backend(
         "pointer injection is not available in this editor build profile",
+    ))
+}
+
+#[cfg(feature = "editor-package-acacia-input")]
+pub(super) fn queue_scroll(session: &mut PlaySession, delta: [f32; 2]) -> Result<(), PlayError> {
+    controls::validate_scroll(&session.pending_input, delta).map_err(PlayError::backend)?;
+    ensure_input_resource(
+        session,
+        "this play session has no input state (only scripted sessions accept input)",
+    )?;
+    session.pending_input.queue_scroll(delta);
+    Ok(())
+}
+
+#[cfg(not(feature = "editor-package-acacia-input"))]
+pub(super) fn queue_scroll(_session: &mut PlaySession, _delta: [f32; 2]) -> Result<(), PlayError> {
+    Err(PlayError::backend(
+        "scroll injection is not available in this editor build profile",
+    ))
+}
+
+#[cfg(feature = "editor-package-acacia-input")]
+pub(super) fn queue_gamepad(
+    session: &mut PlaySession,
+    pad: u32,
+    control: &str,
+    value: acacia_editor_play::PlayGamepadValue,
+) -> Result<(), PlayError> {
+    use acacia_editor_play::PlayGamepadValue;
+    controls::validate_gamepad_device(pad).map_err(PlayError::backend)?;
+    match value {
+        PlayGamepadValue::Button(_) => controls::validate_gamepad_button(control),
+        PlayGamepadValue::Axis(value) => controls::validate_gamepad_axis(control, value),
+    }
+    .map_err(PlayError::backend)?;
+    ensure_input_resource(
+        session,
+        "this play session has no input state (only scripted sessions accept input)",
+    )?;
+    match value {
+        PlayGamepadValue::Button(pressed) => session
+            .pending_input
+            .queue_gamepad_button(pad, control, pressed),
+        PlayGamepadValue::Axis(value) => session
+            .pending_input
+            .queue_gamepad_axis(pad, control, value),
+    }
+    Ok(())
+}
+
+#[cfg(not(feature = "editor-package-acacia-input"))]
+pub(super) fn queue_gamepad(
+    _session: &mut PlaySession,
+    _pad: u32,
+    _control: &str,
+    _value: acacia_editor_play::PlayGamepadValue,
+) -> Result<(), PlayError> {
+    Err(PlayError::backend(
+        "gamepad injection is not available in this editor build profile",
     ))
 }
 

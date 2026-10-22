@@ -6,11 +6,8 @@ namespace Acacia.Editor.Assets;
 public enum AssetChangeKind
 {
     Imported,
-    Reimported,
-    Renamed,
     Moved,
     Deleted,
-    MetadataChanged,
 }
 
 public sealed record AssetInfo(
@@ -68,7 +65,8 @@ public sealed record AssetRefreshResult(
 public sealed record AssetChangeEvent(
     AssetChangeKind Kind,
     AssetId Asset,
-    string Path);
+    string Path,
+    string? OldPath);
 
 public enum AssetImportStage
 {
@@ -92,8 +90,6 @@ public static class AssetImporterRegistry
 /// <summary>Editor asset database facade.</summary>
 public static class EditorAssets
 {
-    public static event Action<AssetChangeEvent>? Changed;
-
     public static IReadOnlyList<AssetFolderInfo> GetFolders(string path) =>
         EditorApi.Invoke<IReadOnlyList<AssetFolderInfo>>(EditorRoutes.ASSETS_EDITOR_ASSETS_GET_FOLDERS, EditorApi.Arg("path", path));
 
@@ -163,11 +159,20 @@ public static class EditorAssets
             EditorApi.Arg("id", id),
             EditorApi.Arg("labels", labels));
 
+    public static byte[] ReadBytes(AssetId id) =>
+        Convert.FromBase64String(
+            EditorApi.Invoke<string>(EditorRoutes.ASSETS_EDITOR_ASSETS_READ_BYTES, EditorApi.Arg("id", id)));
+
+    public static AssetId WriteBytes(string projectPath, ReadOnlyMemory<byte> bytes, string undoLabel) =>
+        EditorApi.Invoke<AssetId>(
+            EditorRoutes.ASSETS_EDITOR_ASSETS_WRITE_BYTES,
+            EditorApi.Arg("path", projectPath),
+            EditorApi.Arg("bytes", Convert.ToBase64String(bytes.Span)),
+            EditorApi.Arg("undoLabel", undoLabel));
+
     public static void StartAssetEditing() =>
         EditorApi.Invoke(EditorRoutes.ASSETS_EDITOR_ASSETS_START_ASSET_EDITING);
 
     public static void StopAssetEditing() =>
         EditorApi.Invoke(EditorRoutes.ASSETS_EDITOR_ASSETS_STOP_ASSET_EDITING);
-
-    internal static void RaiseChanged(AssetChangeEvent changed) => Changed?.Invoke(changed);
 }

@@ -89,6 +89,7 @@ public sealed partial class WeaverTests
                         name,
                         displayName = name,
                         category = "scripting",
+                        dimension = "any",
                         classification = new
                         {
                             authoring = true,

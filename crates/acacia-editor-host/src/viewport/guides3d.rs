@@ -1,13 +1,10 @@
 use acacia_ecs::{Active, GlobalTransform3D};
 use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
-use acacia_render3d::{Camera3D, Projection};
-use glam::camera::rh::proj::directx::perspective;
-use glam::camera::rh::view::look_at_mat4;
+use acacia_render3d::Camera3D;
 use glam::{Mat4, Vec3};
 
-#[cfg(feature = "editor-package-acacia-ui")]
-use super::drawing::draw_projected_polyline;
-use super::drawing::{draw_line, project_world_point};
+use super::camera::view_projection;
+use super::drawing::{project_world_point, OverlayMarks};
 use super::ViewportRenderer;
 
 const EDITOR_GUIDE_LIGHT_POINT: [u8; 4] = [255, 214, 89, 190];
@@ -25,38 +22,16 @@ const LIGHT_ICON_RADIUS: f32 = 0.35;
 const LIGHT_DIRECTION_LENGTH: f32 = 0.8;
 
 impl ViewportRenderer {
-    pub(super) fn editor_view_projection_3d(&self) -> Option<Mat4> {
-        let width = self.width.max(1) as f32;
-        let height = self.height.max(1) as f32;
-        let aspect = width / height;
-        let camera_transform = self.editor_camera.global_transform();
-        let camera = self.app.world.get_component::<Camera3D>(self.camera);
-        let projection = match camera.as_ref() {
-            Some(camera) => match &camera.projection {
-                Projection::Perspective {
-                    fov_y, near, far, ..
-                } => perspective(*fov_y, aspect, *near, *far),
-                _ => camera.projection_matrix(),
-            },
-            None => perspective(std::f32::consts::FRAC_PI_4, aspect, 0.1, 1000.0),
-        };
-        let view = camera
-            .as_ref()
-            .map(|camera| camera.view_matrix(&camera_transform))
-            .unwrap_or_else(|| {
-                look_at_mat4(
-                    camera_transform.position,
-                    self.editor_camera.target(),
-                    camera_transform.rotation * Vec3::Y,
-                )
-            });
-        Some(projection * view)
+    /// The view-projection the scene view draws its 3D world with.
+    pub(super) fn editor_view_projection_3d(&self) -> Mat4 {
+        let (transform, projection) = self.editor_view_camera3d();
+        view_projection(&transform, projection)
     }
 
     #[cfg(feature = "editor-package-acacia-ui")]
     pub(super) fn draw_canvas3d_rect(
         &self,
-        frame: &mut [u8],
+        marks: &mut OverlayMarks,
         transform: &GlobalTransform3D,
         world_size: [f32; 2],
         view_proj: Mat4,
@@ -79,12 +54,12 @@ impl ViewportRenderer {
                 self.height.max(1) as f32,
             )
         });
-        draw_projected_polyline(frame, self.width, self.height, &points, color);
+        marks.projected_polyline(&points, color);
     }
 
     pub(super) fn draw_camera3d_frustum(
         &self,
-        frame: &mut [u8],
+        marks: &mut OverlayMarks,
         camera: &Camera3D,
         transform: &GlobalTransform3D,
         editor_view_proj: Mat4,
@@ -123,7 +98,7 @@ impl ViewportRenderer {
         ];
         for (a, b) in EDGES {
             if let (Some(a), Some(b)) = (projected[a], projected[b]) {
-                draw_line(frame, self.width, self.height, a, b, color);
+                marks.line(a, b, color);
             }
         }
     }
@@ -133,15 +108,13 @@ impl ViewportRenderer {
     /// where lights are (dogfood E15: adding a light gave zero visual
     /// confirmation). 3D-only -- no 2D light component exists in the engine
     /// today, so this skips entirely while the editor camera is in 2D mode.
-    pub(super) fn draw_light_guides(&self, frame: &mut [u8]) {
+    pub(super) fn draw_light_guides(&self, marks: &mut OverlayMarks) {
         #[cfg(feature = "editor-package-acacia-rendering2d")]
         if self.editor_2d_view_rect().is_some() {
             return;
         }
 
-        let Some(view_proj) = self.editor_view_projection_3d() else {
-            return;
-        };
+        let view_proj = self.editor_view_projection_3d();
         let width = self.width.max(1) as f32;
         let height = self.height.max(1) as f32;
         let selected = self.selected_entity();
@@ -158,7 +131,7 @@ impl ViewportRenderer {
                 } else {
                     EDITOR_GUIDE_LIGHT_POINT
                 };
-                self.draw_light_icon(frame, transform.position, view_proj, width, height, color);
+                self.draw_light_icon(marks, transform.position, view_proj, width, height, color);
             });
 
         self.app
@@ -173,8 +146,8 @@ impl ViewportRenderer {
                 } else {
                     EDITOR_GUIDE_LIGHT_SPOT
                 };
-                self.draw_light_icon(frame, transform.position, view_proj, width, height, color);
-                self.draw_light_direction(frame, &transform, view_proj, width, height, color);
+                self.draw_light_icon(marks, transform.position, view_proj, width, height, color);
+                self.draw_light_direction(marks, &transform, view_proj, width, height, color);
             });
 
         self.app
@@ -189,8 +162,8 @@ impl ViewportRenderer {
                 } else {
                     EDITOR_GUIDE_LIGHT_DIRECTIONAL
                 };
-                self.draw_light_icon(frame, transform.position, view_proj, width, height, color);
-                self.draw_light_direction(frame, &transform, view_proj, width, height, color);
+                self.draw_light_icon(marks, transform.position, view_proj, width, height, color);
+                self.draw_light_direction(marks, &transform, view_proj, width, height, color);
             });
     }
 
@@ -199,7 +172,7 @@ impl ViewportRenderer {
     /// `draw_camera3d_frustum` above.
     fn draw_light_icon(
         &self,
-        frame: &mut [u8],
+        marks: &mut OverlayMarks,
         position: Vec3,
         view_proj: Mat4,
         width: f32,
@@ -231,7 +204,7 @@ impl ViewportRenderer {
         ];
         for (a, b) in EDGES {
             if let (Some(a), Some(b)) = (projected[a], projected[b]) {
-                draw_line(frame, self.width, self.height, a, b, color);
+                marks.line(a, b, color);
             }
         }
     }
@@ -241,7 +214,7 @@ impl ViewportRenderer {
     /// C# `Transform3D.Forward` convention).
     fn draw_light_direction(
         &self,
-        frame: &mut [u8],
+        marks: &mut OverlayMarks,
         transform: &GlobalTransform3D,
         view_proj: Mat4,
         width: f32,
@@ -254,7 +227,7 @@ impl ViewportRenderer {
             project_world_point(transform.position, view_proj, width, height),
             project_world_point(tip, view_proj, width, height),
         ) {
-            draw_line(frame, self.width, self.height, a, b, color);
+            marks.line(a, b, color);
         }
     }
 }

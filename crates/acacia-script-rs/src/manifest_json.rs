@@ -28,14 +28,16 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use acacia_script_manifest::{
-    DataJson, FieldJson, FieldKind as DocumentFieldKind, LayoutClaimJson, ScriptJson,
-    ScriptManifestJson, SCRIPT_MANIFEST_JSON_SCHEMA,
+    DataJson, FieldAttributeJson, FieldJson, FieldKind as DocumentFieldKind, LayoutClaimJson,
+    ScriptJson, ScriptManifestJson, SCRIPT_MANIFEST_JSON_SCHEMA,
 };
 use acacia_scripting_core::field_tlv::AuthoredValue;
 use acacia_scripting_core::{ScriptReferenceField, ScriptReferenceFieldRegistry};
 
 use crate::access::AccessAxis;
-use crate::registry::records::{FieldKind, SCRIPT_ABI_REVISION};
+use crate::registry::records::{
+    FieldAttribute, FieldKind, InspectorArgument, InspectorValue, SCRIPT_ABI_REVISION,
+};
 use crate::registry::{
     DataTypeEntry, DeclaredLayoutClaim, NativeDataRegistry, NativeScriptRegistry, ScriptFieldInfo,
     ScriptTypeEntry,
@@ -178,6 +180,13 @@ fn script_json(entry: &ScriptTypeEntry) -> ScriptJson {
         event_reads: entry.event_reads().to_vec(),
         fields: entry.fields().iter().map(field_json).collect(),
         layout_claims,
+        menu: entry.presentation().menu.map(str::to_owned),
+        menu_order: entry.presentation().menu_order,
+        hide_in_menu: entry.presentation().hide_in_menu,
+        help_url: entry.presentation().help_url.map(str::to_owned),
+        icon: entry.presentation().icon.map(str::to_owned),
+        selection_base: entry.presentation().selection_base,
+        requires: entry.requires().to_vec(),
     }
 }
 
@@ -199,7 +208,68 @@ fn field_json(field: &ScriptFieldInfo) -> FieldJson {
         list: field.list,
         asset_type: field.asset_type.clone(),
         default: field.default.as_ref().map(authored_json),
+        attributes: field.attributes.iter().map(attribute_json).collect(),
     }
+}
+
+/// One field attribute under the name and arguments the matching C# field
+/// attribute has in a C# script's descriptor, so the editor reads both alike.
+/// An inspector attribute keeps its derived `<crate>::<Type>` name, which the
+/// editor turns into its descriptor key, and its fields by name, or `null`
+/// when it gives none, as a C# attribute without arguments has.
+fn attribute_json(attribute: &FieldAttribute) -> FieldAttributeJson {
+    let text = |key: &str, value: &str| serde_json::json!({ key: value });
+    let (name, arguments) = match *attribute {
+        FieldAttribute::Name(name) => ("InspectorName", text("displayName", name)),
+        FieldAttribute::Order(order) => ("InspectorOrder", serde_json::json!({ "order": order })),
+        FieldAttribute::Tooltip(tooltip) => ("Tooltip", text("text", tooltip)),
+        FieldAttribute::Range { min, max } => (
+            "Range",
+            serde_json::json!({ "min": float_json(min), "max": float_json(max) }),
+        ),
+        FieldAttribute::Group(label) => ("Group", text("label", label)),
+        FieldAttribute::EndGroup => ("EndGroup", serde_json::Value::Null),
+        FieldAttribute::Hide => ("HideInInspector", serde_json::Value::Null),
+        FieldAttribute::FilePath(filter) => ("FilePath", text("filter", filter)),
+        FieldAttribute::FolderPath => ("DirPath", serde_json::Value::Null),
+        FieldAttribute::Bitmask(names) => ("Flags", serde_json::json!({ "names": names })),
+        FieldAttribute::Inspector { name, arguments } => (name, inspector_arguments(arguments)),
+    };
+    FieldAttributeJson {
+        name: name.to_owned(),
+        arguments,
+    }
+}
+
+fn inspector_arguments(arguments: &[InspectorArgument]) -> serde_json::Value {
+    if arguments.is_empty() {
+        return serde_json::Value::Null;
+    }
+    let value = |value: InspectorValue| match value {
+        InspectorValue::Bool(value) => serde_json::Value::Bool(value),
+        InspectorValue::Int(value) => serde_json::Value::from(value),
+        InspectorValue::Float(value) => serde_json::Number::from_f64(value)
+            .map_or(serde_json::Value::Null, serde_json::Value::Number),
+        InspectorValue::Str(value) => serde_json::Value::String(value.to_owned()),
+    };
+    serde_json::Value::Object(
+        arguments
+            .iter()
+            .map(|argument| (argument.name.to_owned(), value(argument.value)))
+            .collect(),
+    )
+}
+
+/// An `f32` as the JSON number with its shortest decimal, the one C# writes
+/// for the same float: widening first would turn `0.1` into
+/// `0.10000000149011612`. Registration has already ruled out a non-finite one.
+fn float_json(value: f32) -> serde_json::Value {
+    value
+        .to_string()
+        .parse::<f64>()
+        .ok()
+        .and_then(serde_json::Number::from_f64)
+        .map_or(serde_json::Value::Null, serde_json::Value::Number)
 }
 
 fn claim_json(claim: &DeclaredLayoutClaim) -> LayoutClaimJson {

@@ -45,6 +45,15 @@ impl UiActionEvent {
             canvas: record.canvas,
             action: CanonicalAction {
                 payload,
+                authored_id: copy_str(record.event.authored_id, source, &mut arena),
+                collection_key: record.event.collection_key.get().map_or_else(
+                    acacia_ui_api::UiOptionCollectionKey::none,
+                    |key| {
+                        acacia_ui_api::UiOptionCollectionKey::some(copy_key(
+                            key, source, &mut arena,
+                        ))
+                    },
+                ),
                 ..record.event
             },
             arena,
@@ -97,6 +106,19 @@ impl UiActionEvent {
             UiActionPayloadData::Text(text) => arena_str(self.arena.bytes(), text),
             _ => None,
         }
+    }
+
+    /// Authored control id, independent of a virtual row's current mount.
+    pub fn authored_id(&self) -> &str {
+        arena_str(self.arena(), self.action.authored_id).unwrap_or_default()
+    }
+
+    /// Stable text row key captured with this action.
+    pub fn item_text_key(&self) -> Option<&str> {
+        let key = self.action.collection_key.get()?;
+        (key.kind == acacia_ui_api::UiCollectionKeyKind::Text)
+            .then(|| arena_str(self.arena(), key.text))
+            .flatten()
     }
 }
 

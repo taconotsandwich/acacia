@@ -65,7 +65,7 @@ pub(super) fn read_cargo_dependencies(
 
 /// Optional build-dependencies participate in `[features]` exactly like
 /// optional regular dependencies (`dep:acacia-shader-aot` toggles the
-/// shader-library bake in editor-runtime and editor-shell build scripts), so
+/// shader-library bake in editor-runtime and editor-app build scripts), so
 /// the feature-entry contract needs them in the manifest model. They stay in
 /// their own map: build edges never link into the produced artifact, so the
 /// dependency-attribution walks must not see them.

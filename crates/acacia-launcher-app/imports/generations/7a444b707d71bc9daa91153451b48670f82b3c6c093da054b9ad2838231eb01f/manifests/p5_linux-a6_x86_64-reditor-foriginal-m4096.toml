@@ -1,0 +1,148 @@
+schema = 6
+
+[target]
+platform = "linux"
+architecture = "x86_64"
+role = "editor"
+texture_format = "original"
+max_texture_size = 4096
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "7d8f5477-3612-4b0f-a964-c20a21d937ee"
+source_key = "project://assets/scripts/rust/Cargo.toml"
+content_sha256 = "f932bec4d5814bd932217121d9ae529d1ae31727d48d7310ff376e83bc23a274"
+
+[records.action.settings]
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "editor"
+texture_format = "original"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "copy"
+algorithm_version = "verbatim-typed-fonts-and-stylesheets"
+action_variant = "verbatim-typed-fonts-and-stylesheets"
+package_identity = "acacia-core"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "7d8f5477-3612-4b0f-a964-c20a21d937ee"
+type_name = "acacia.loader.text"
+object_sha256 = "f932bec4d5814bd932217121d9ae529d1ae31727d48d7310ff376e83bc23a274"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "5792c7f3-97dc-473b-a074-d14aa73f691c"
+source_key = "project://assets/ui/launcher.css"
+content_sha256 = "7d6a91d57d8b065a1739ee5bcd7e2b62f58901a71719ea3c2742ded3f13cf6f7"
+
+[records.action.settings]
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "editor"
+texture_format = "original"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "copy"
+algorithm_version = "verbatim-typed-fonts-and-stylesheets"
+action_variant = "verbatim-typed-fonts-and-stylesheets"
+package_identity = "acacia-core"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "5792c7f3-97dc-473b-a074-d14aa73f691c"
+type_name = "acacia.uicore.cascadingstylesheets"
+object_sha256 = "7d6a91d57d8b065a1739ee5bcd7e2b62f58901a71719ea3c2742ded3f13cf6f7"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "b3ccb0d5-62fb-45f7-b8ca-6bc05e9fa09a"
+source_key = "project://assets/ui/launcher.html"
+content_sha256 = "3d5c6c430a4da6e8db23208e741e1e4cba9fe26c8f7ce8023b54872596298ce9"
+
+[records.action.settings]
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "editor"
+texture_format = "original"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "ui-document"
+algorithm_version = "source-composition-1/schema-14"
+action_variant = "source-composition-1/schema-14"
+package_identity = "acacia-ui"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "b3ccb0d5-62fb-45f7-b8ca-6bc05e9fa09a"
+type_name = "acacia.uicore.compileduidocument"
+object_sha256 = "dd13925144c80458731533c9c8452c1d74c10262cdd65f5eb9dbc5ad45afecca"
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "24fe3fbe-7606-4427-b591-d2f4f05285b0"
+source_key = "project://assets/worlds/main.acacia"
+content_sha256 = "7b32d1dc79791bea413e9bb588e1231a99aa5134c99a120049acacaf9da77a2f"
+
+[records.action.settings]
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "editor"
+texture_format = "original"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "node"
+algorithm_version = "binary-node-magic-record-mask"
+action_variant = "binary-node-magic-record-mask"
+package_identity = "acacia-core"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "24fe3fbe-7606-4427-b591-d2f4f05285b0"
+type_name = "acacia.node.nodeasset"
+object_sha256 = "7be4ec43e2dff067d25ac07475b46fce03a15a73f7e9b7b5e5f7544f1b385f5c"

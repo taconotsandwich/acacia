@@ -208,7 +208,8 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
             desc::ComponentCategory::Rendering,
             desc::ComponentClassification::authoring(),
             desc::ComponentDimension::Requires2D,
-        );
+        )
+        .with_icon(desc::EditorIcons::PHOTO);
         cd.fields.push(desc::field_descriptor!(
             "Sprite",
             "Sprite",

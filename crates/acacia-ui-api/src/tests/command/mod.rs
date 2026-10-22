@@ -23,13 +23,13 @@ fn encoded<T: AbiType>(value: &T) -> Vec<u8> {
 
 #[test]
 fn the_command_union_covers_the_method_manifest_without_read_actions() {
-    assert_eq!(UiPresentationCommandKind::ALL.len(), 42);
+    assert_eq!(UiPresentationCommandKind::ALL.len(), 44);
     let names: Vec<&str> = <UiPresentationCommand as AbiUnion>::ABI_VARIANTS
         .iter()
         .map(|variant| variant.name)
         .collect();
     assert_eq!(names.first(), Some(&"TryGetText"));
-    assert_eq!(names.last(), Some(&"TryFocusCollectionItem"));
+    assert_eq!(names.last(), Some(&"TryGetFocusWithin"));
     assert!(!names.contains(&"ReadActions"));
     for (kind, variant) in UiPresentationCommandKind::ALL
         .iter()

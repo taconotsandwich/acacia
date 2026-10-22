@@ -20,8 +20,11 @@ use crate::{
     RuntimeConfig,
 };
 
-pub(crate) fn load_project(app: &mut App) -> Option<(std::path::PathBuf, RuntimeConfig)> {
-    load_discovered_project(app, discover_data_dir())
+pub(crate) fn load_project(
+    app: &mut App,
+    data_dir: Option<std::path::PathBuf>,
+) -> Option<(std::path::PathBuf, RuntimeConfig)> {
+    load_discovered_project(app, data_dir.or_else(discover_data_dir))
 }
 
 fn load_discovered_project(
@@ -61,17 +64,16 @@ fn load_project_from_data_dir(
 }
 
 #[cfg(feature = "project-tests")]
-use crate::{PlayerBootInfo, TestAppMode, TestAppOptions};
+use crate::{TestAppMode, TestAppOptions};
 
-#[cfg(feature = "project-tests")]
-pub(crate) type PlayerBootHook<'a> =
-    Box<dyn FnOnce(&mut App, &PlayerBootInfo) -> Result<(), String> + 'a>;
+use crate::boot::AppBootHook;
+use crate::AppBootInfo;
 
 pub(crate) fn boot_project(
     app: &mut App,
     data_dir: &std::path::Path,
     config: RuntimeConfig,
-    #[cfg(feature = "project-tests")] before_script_attach: Option<PlayerBootHook<'_>>,
+    before_script_attach: Option<AppBootHook<'_>>,
     #[cfg(feature = "project-tests")] options: Option<&TestAppOptions>,
 ) {
     acacia_engine_identity::report_runtime(&config.engine_identity);
@@ -122,7 +124,26 @@ pub(crate) fn boot_project(
         StartupFailure::record(app, err);
         return;
     }
+    if let Err(err) = validate_color_space(app, &config) {
+        StartupFailure::record(app, err);
+        return;
+    }
     crate::plugins::base::start_audio_output(app, &config);
+    let info = AppBootInfo {
+        data_dir: data_dir.to_owned(),
+        startup_world: config.startup_world.clone(),
+        startup_node_bin: config.startup_node_bin.clone(),
+        engine_identity: config.engine_identity.clone(),
+        engine_packages: config.engine_packages.clone(),
+    };
+    #[cfg(feature = "application")]
+    if let Err(error) = crate::application::install(app, &info) {
+        StartupFailure::record(
+            app,
+            format!("failed to install application services: {error}"),
+        );
+        return;
+    }
     #[cfg(feature = "scripting")]
     {
         if let Err(err) = load_managed_scripts(app, data_dir) {
@@ -187,17 +208,14 @@ pub(crate) fn boot_project(
         StartupFailure::record(app, format!("failed to load startup world: {err}"));
         return;
     }
-    #[cfg(feature = "project-tests")]
     if let Some(prepare) = before_script_attach {
-        let info = PlayerBootInfo {
-            data_dir: data_dir.to_owned(),
-            startup_world: config.startup_world.clone(),
-            startup_node_bin: config.startup_node_bin.clone(),
-            engine_identity: config.engine_identity.clone(),
-            engine_packages: config.engine_packages.clone(),
-        };
         if let Err(error) = prepare(app, &info) {
-            StartupFailure::record(app, format!("failed to prepare Player test: {error}"));
+            StartupFailure::record(app, format!("failed to prepare application: {error}"));
+            #[cfg(any(
+                feature = "project-tests",
+                feature = "scripting",
+                feature = "scripting-rs"
+            ))]
             return;
         }
     }
@@ -261,6 +279,29 @@ fn validate_native_plugin_product(config: &RuntimeConfig) -> Result<(), String> 
     Ok(())
 }
 
+/// A gamma window surface stores encoded color. The UI renderer encodes what
+/// it writes to such a surface, but 2D lighting, particles, the 3D passes and
+/// the post effects write linear color, so gamma is refused for a composition
+/// with a 2D, 3D or post renderer.
+fn validate_color_space(app: &App, config: &RuntimeConfig) -> Result<(), String> {
+    let gamma = app
+        .world
+        .get_resource::<acacia_app::PlayerConfig>()
+        .is_some_and(|player| player.color_space == acacia_app::ColorSpace::Gamma);
+    if !gamma {
+        return Ok(());
+    }
+    match ["acacia-rendering2d", "acacia-rendering3d", "acacia-post"]
+        .into_iter()
+        .find(|package| config.has_package(package))
+    {
+        Some(package) => Err(format!(
+            "settings/player/player.acaciadata color_space \"gamma\" needs a composition that draws only UI, but it has {package}"
+        )),
+        None => Ok(()),
+    }
+}
+
 fn validate_data_dir(data_dir: &std::path::Path) -> Result<(), String> {
     for required in ["runtime.bin", "catalog.bin"] {
         let path = data_dir.join(required);
@@ -277,7 +318,8 @@ fn validate_data_dir(data_dir: &std::path::Path) -> Result<(), String> {
 #[cfg(test)]
 pub(crate) fn encode_minimal_runtime_manifest() -> Vec<u8> {
     use acacia_loader::{
-        GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy,
+        GraphicsManifest, GraphicsPreference, RendererManifest, RuntimeManifest,
+        SoftwareAdapterPolicy,
     };
     acacia_loader::binary_manifest::encode(&RuntimeManifest {
         engine_identity: acacia_engine_identity::compiled(),
@@ -296,7 +338,7 @@ pub(crate) fn encode_minimal_runtime_manifest() -> Vec<u8> {
         persistence_secret_key_env: None,
         embedded_native_plugins: Vec::new(),
         native_plugins: Vec::new(),
-        renderer_pipeline: None,
+        renderers: RendererManifest::default(),
     })
 }
 
@@ -309,7 +351,6 @@ pub(crate) fn boot_project_from_data_dir(app: &mut App, data_dir: &std::path::Pa
         app,
         &data_dir,
         config,
-        #[cfg(feature = "project-tests")]
         None,
         #[cfg(feature = "project-tests")]
         None,

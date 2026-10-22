@@ -4,9 +4,9 @@ use acacia_rhi::{
     validation::{BoundBufferSizes, DynamicBinding, ShaderBindingRequirement},
     BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutHandle, BufferDescriptor,
     BufferHandle, ComputePipelineDescriptor, Extent3d, QuerySetDescriptor,
-    RenderPipelineDescriptor, SamplerDescriptor, ShaderAbiEntry, SurfaceConfiguration,
-    SurfaceFrameHandle, SurfaceHandle, TextureAspect, TextureDescriptor, TextureDimension,
-    TextureHandle, TextureViewDescriptor, TextureViewDimension,
+    RenderPipelineDescriptor, SamplerDescriptor, ShaderAbiEntry, SubmissionId,
+    SurfaceConfiguration, SurfaceFrameHandle, SurfaceHandle, TextureAspect, TextureDescriptor,
+    TextureDimension, TextureHandle, TextureViewDescriptor, TextureViewDimension,
 };
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_metal::{
@@ -22,6 +22,8 @@ use crate::abi::MetalEntryPointExtension;
 pub(crate) struct NativeBuffer {
     pub(crate) value: Retained<ProtocolObject<dyn MTLBuffer>>,
     pub(crate) descriptor: Arc<BufferDescriptor>,
+    /// The latest submission that used this buffer.
+    pub(crate) last_submission: Option<SubmissionId>,
 }
 
 #[derive(Clone)]

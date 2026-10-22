@@ -134,6 +134,8 @@ fn damage_classes_match_documented_css_behavior() {
         // and the positions they were given, so it costs no layout either.
         ("mask-image", UiDamage::PAINT),
         ("background-color", UiDamage::PAINT),
+        // A placeholder is painted from the shape its field already has.
+        ("placeholder-color", UiDamage::PAINT),
         ("box-shadow", UiDamage::PAINT),
         ("visibility", UiDamage::PAINT),
         ("z-index", UiDamage::PAINT),
@@ -160,6 +162,19 @@ fn damage_classes_match_documented_css_behavior() {
         // A scrollbar is drawn over the box's own edge, so showing or hiding
         // one repaints and lays nothing out again.
         ("scrollbar-visibility", UiDamage::PAINT),
+        // So is the look of one: its depth, its thumb and its colours.
+        ("scrollbar-size", UiDamage::PAINT),
+        ("scrollbar-hover-thumb-size", UiDamage::PAINT),
+        ("scrollbar-track-inset", UiDamage::PAINT),
+        ("scrollbar-thumb-color", UiDamage::PAINT),
+        ("scrollbar-button-shape", UiDamage::PAINT),
+        ("scrollbar-button-breadth", UiDamage::PAINT),
+        ("scrollbar-hover-button-color", UiDamage::PAINT),
+        // What a press on the bar does is read when the press lands, and a
+        // bar's transition only says how its next change will move.
+        ("scrollbar-button-step", UiDamage::NONE),
+        ("scrollbar-track-press", UiDamage::NONE),
+        ("scrollbar-transition", UiDamage::NONE),
         // Declaring a transition changes nothing on screen by itself.
         ("transition-property", UiDamage::NONE),
         ("transition-duration", UiDamage::NONE),
@@ -213,7 +228,10 @@ fn damage_classes_match_documented_css_behavior() {
             "animation-direction",
             "animation-fill-mode",
             "animation-play-state",
-            "animation-timing-function"
+            "animation-timing-function",
+            "scrollbar-button-step",
+            "scrollbar-track-press",
+            "scrollbar-transition"
         ],
         "a property that rebuilds nothing must be deliberate"
     );
@@ -233,9 +251,10 @@ fn damage_classes_match_documented_css_behavior() {
 /// and for what the box contains at once, so hit testing carries the answer
 /// down the tree instead of the cascade handing each descendant a copy.
 ///
-/// `scrollbar-visibility` inherits for the reason the `scrollbar-*` properties
-/// CSS already has do: an author decides once, at the top of a screen, how
-/// every list under it shows what it can scroll to.
+/// `scrollbar-visibility` and the engine's `scrollbar-*` look inherit for the
+/// reason the `scrollbar-*` properties CSS already has do: an author decides
+/// once, at the top of a screen, how every list under it shows what it can
+/// scroll to.
 #[test]
 fn inheritance_matches_documented_css_behavior() {
     let inherited: Vec<&str> = longhands()
@@ -268,6 +287,30 @@ fn inheritance_matches_documented_css_behavior() {
             "direction",
             "text-transform",
             "font-style",
+            "placeholder-color",
+            "scrollbar-size",
+            "scrollbar-thumb-size",
+            "scrollbar-hover-thumb-size",
+            "scrollbar-thumb-min-length",
+            "scrollbar-track-inset",
+            "scrollbar-thumb-inset",
+            "scrollbar-radius",
+            "scrollbar-thumb-color",
+            "scrollbar-track-color",
+            "scrollbar-hover-track-color",
+            "scrollbar-button-shape",
+            "scrollbar-button-breadth",
+            "scrollbar-button-length",
+            "scrollbar-button-inset",
+            "scrollbar-button-radius",
+            "scrollbar-button-tip-radius",
+            "scrollbar-button-color",
+            "scrollbar-hover-button-color",
+            "scrollbar-active-button-color",
+            "scrollbar-active-button-shrink",
+            "scrollbar-button-step",
+            "scrollbar-track-press",
+            "scrollbar-transition",
         ]
     );
 }

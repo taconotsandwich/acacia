@@ -19,7 +19,7 @@ impl GpuDevice {
         compatible_surface: Option<SharedSurfaceTarget>,
         config: &GraphicsConfig,
     ) -> Result<Self, GpuError> {
-        let backend = BackendProvider::linked()?;
+        let backend = BackendProvider::linked(config.backend)?;
         Self::new_async_with_backend(compatible_surface, config, &backend).await
     }
 
@@ -86,6 +86,8 @@ impl GpuDevice {
     {
         let target = SharedSurfaceTarget::new(target);
         let gpu = Self::new_async_with_config(Some(target.clone()), config).await?;
+        // This surface exists before any project settings load, so it keeps
+        // the linear default.
         let surface = Surface::from_target(
             &gpu,
             target,
@@ -93,6 +95,7 @@ impl GpuDevice {
             height,
             acacia_rhi::TextureUsages::empty(),
             SurfaceAlpha::Opaque,
+            acacia_app::ColorSpace::Linear,
         )?;
         Ok((gpu, surface))
     }
@@ -104,6 +107,7 @@ impl GpuDevice {
             backend: selected.backend,
             diagnostics: Arc::new(selected.diagnostics),
             latest_submission: Arc::new(Mutex::new(None)),
+            completion: Arc::default(),
             device_lost: Arc::new(AtomicBool::new(false)),
             surface_presentations: Arc::new(Mutex::new(HashMap::new())),
         }

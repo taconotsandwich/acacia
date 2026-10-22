@@ -1,0 +1,122 @@
+use super::{BTreeMap, WindowId, WindowMenu, WindowMenus};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct WindowContextMenuId(u64);
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct WindowContextMenuRequest {
+    pub id: WindowContextMenuId,
+    pub window: WindowId,
+    /// Logical pixels from the top-left of the native window's content area.
+    pub position: [f64; 2],
+    pub menu: WindowMenu,
+    pub text_focused: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WindowContextMenuResult {
+    pub id: WindowContextMenuId,
+    /// A chosen command, dismissal, or failure to present the native menu.
+    pub result: Result<Option<String>, String>,
+}
+
+#[derive(Debug, Default)]
+pub(super) struct ContextMenus {
+    next: u64,
+    current: BTreeMap<WindowId, (WindowContextMenuRequest, bool)>,
+    results: BTreeMap<WindowId, Vec<WindowContextMenuResult>>,
+}
+
+impl ContextMenus {
+    pub(super) fn remove(&mut self, window: WindowId) {
+        self.current.remove(&window);
+        self.results.remove(&window);
+    }
+}
+
+impl WindowMenus {
+    /// Queue one immutable menu for the native host. A replacement dismisses
+    /// the previous request; delayed selections cannot invoke the replacement.
+    pub fn open_context(
+        &mut self,
+        window: WindowId,
+        position: [f64; 2],
+        menu: WindowMenu,
+        text_focused: bool,
+    ) -> Option<WindowContextMenuId> {
+        if !self.native || !menu.enabled || !position.iter().all(|value| value.is_finite()) {
+            return None;
+        }
+        let next = self.contexts.next.checked_add(1)?;
+        self.contexts.next = next;
+        let id = WindowContextMenuId(next);
+        let request = WindowContextMenuRequest {
+            id,
+            window,
+            position,
+            menu,
+            text_focused,
+        };
+        if let Some((old, _)) = self.contexts.current.insert(window, (request, true)) {
+            self.contexts
+                .results
+                .entry(window)
+                .or_default()
+                .push(WindowContextMenuResult {
+                    id: old.id,
+                    result: Ok(None),
+                });
+        }
+        Some(id)
+    }
+
+    pub fn take_context_requests(&mut self) -> Vec<WindowContextMenuRequest> {
+        self.contexts
+            .current
+            .values_mut()
+            .filter_map(|(request, pending)| std::mem::take(pending).then(|| request.clone()))
+            .collect()
+    }
+
+    /// Complete only the request that opened this menu and only an enabled
+    /// command in that request. The application still validates its edit target.
+    pub fn finish_context(
+        &mut self,
+        window: WindowId,
+        id: WindowContextMenuId,
+        result: Result<Option<String>, String>,
+    ) -> bool {
+        let Some((request, _)) = self.contexts.current.get(&window) else {
+            return false;
+        };
+        if request.id != id
+            || result
+                .as_ref()
+                .ok()
+                .and_then(|command| command.as_deref())
+                .is_some_and(|command| {
+                    !request
+                        .menu
+                        .item(command)
+                        .is_some_and(|item| item.enabled_for(request.text_focused))
+                })
+        {
+            return false;
+        }
+        self.contexts.current.remove(&window);
+        self.contexts
+            .results
+            .entry(window)
+            .or_default()
+            .push(WindowContextMenuResult { id, result });
+        true
+    }
+
+    pub fn take_context_results(&mut self, window: WindowId) -> Vec<WindowContextMenuResult> {
+        self.contexts.results.remove(&window).unwrap_or_default()
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/menu/context/mod.rs"]
+mod tests;

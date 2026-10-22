@@ -4,6 +4,7 @@ use crate::{
     PRIMARY_WINDOW_ID,
 };
 
+mod leave_and_wheel;
 mod text_and_clipboard;
 
 const SECONDARY: WindowId = WindowId(1);
@@ -71,6 +72,8 @@ fn wheel(id: WindowId, delta_x: f32, delta_y: f32) -> WindowEvent {
         kind: WindowEventKind::PointerWheel {
             pointer: WindowPointerId::MOUSE,
             kind: WindowPointerKind::Mouse,
+            unit: WindowWheelUnit::Lines,
+            phase: WindowWheelPhase::Moved,
             delta_x,
             delta_y,
         },
@@ -225,10 +228,18 @@ fn repeated_press_reports_are_not_edges() {
     let frame = frames.get(PRIMARY_WINDOW_ID).expect("primary frame");
 
     assert_eq!(transitions(frame), vec![("Keyboard/KeyA", true)]);
+    assert!(frame.is_key_held("Keyboard/KeyA"));
     assert_eq!(
         button_edges(frame, WindowPointerId::MOUSE),
         vec![(WindowMouseButton::Right, true)]
     );
+    // The second report of the held key is its auto-repeat: one more press.
+    let presses: Vec<_> = frame
+        .key_presses()
+        .iter()
+        .map(|press| press.control_path.as_str())
+        .collect();
+    assert_eq!(presses, vec!["Keyboard/KeyA", "Keyboard/KeyA"]);
 }
 
 #[test]
@@ -307,7 +318,7 @@ fn pointer_identities_stay_separate_within_one_window() {
 }
 
 #[test]
-fn focus_loss_releases_every_pressed_key_and_pointer_button() {
+fn focus_loss_releases_every_key_and_keeps_every_pointer_press() {
     let mut frames = frames_with(&[
         key(PRIMARY_WINDOW_ID, "Keyboard/KeyW", true),
         key(PRIMARY_WINDOW_ID, "Keyboard/ShiftLeft", true),
@@ -321,7 +332,6 @@ fn focus_loss_releases_every_pressed_key_and_pointer_button() {
 
     assert!(!frame.focused());
     assert!(frame.focus_lost());
-    assert!(frame.buttons().is_empty());
     assert!(!frame.is_key_held("Keyboard/KeyW"));
     assert!(!frame.is_key_held("Keyboard/ShiftLeft"));
     assert_eq!(frame.keys_held().count(), 0);
@@ -332,19 +342,22 @@ fn focus_loss_releases_every_pressed_key_and_pointer_button() {
         transitions(frame),
         vec![("Keyboard/KeyW", false), ("Keyboard/ShiftLeft", false)]
     );
+    // A pointer that pressed here is still followed by the platform, which
+    // reports its release here; losing the keyboard does not end the press.
+    assert!(frame.buttons().contains(WindowMouseButton::Left));
+    assert!(button_edges(frame, WindowPointerId::MOUSE).is_empty());
+    assert!(button_edges(frame, TOUCH).is_empty());
+
+    frames.begin_frame();
+    frames.ingest(&button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, false));
+    let frame = frames.get(PRIMARY_WINDOW_ID).expect("primary frame");
+    assert!(!frame.focus_lost());
+    assert!(transitions(frame).is_empty());
+    assert!(frame.buttons().is_empty());
     assert_eq!(
         button_edges(frame, WindowPointerId::MOUSE),
         vec![(WindowMouseButton::Left, false)]
     );
-    assert_eq!(
-        button_edges(frame, TOUCH),
-        vec![(WindowMouseButton::Left, false)]
-    );
-
-    frames.begin_frame();
-    let frame = frames.get(PRIMARY_WINDOW_ID).expect("primary frame");
-    assert!(!frame.focus_lost());
-    assert!(transitions(frame).is_empty());
 }
 
 #[test]
@@ -521,7 +534,7 @@ fn a_pointer_reports_the_movement_inside_this_frame_only() {
 }
 
 #[test]
-fn losing_focus_drops_the_pressure_a_contact_was_holding() {
+fn a_contact_keeps_its_pressure_through_focus_loss_until_it_lifts() {
     let mut frames = frames_with(&[
         touch_moved(PRIMARY_WINDOW_ID, TOUCH, 20.0, 30.0, 0.75),
         touch_button(PRIMARY_WINDOW_ID, TOUCH, true),
@@ -529,12 +542,18 @@ fn losing_focus_drops_the_pressure_a_contact_was_holding() {
 
     frames.begin_frame();
     frames.ingest(&focus(PRIMARY_WINDOW_ID, false));
+    let touch = |frames: &WindowInputFrames| {
+        frames
+            .get(PRIMARY_WINDOW_ID)
+            .expect("primary frame")
+            .pointer(TOUCH)
+            .expect("touch contact")
+            .clone()
+    };
+    assert_eq!(touch(&frames).pressure(), 0.75);
+    assert!(touch(&frames).is_held(WindowMouseButton::Left));
 
-    let touch = frames
-        .get(PRIMARY_WINDOW_ID)
-        .expect("primary frame")
-        .pointer(TOUCH)
-        .expect("touch contact");
-    assert_eq!(touch.pressure(), 0.0);
-    assert!(touch.buttons().is_empty());
+    frames.ingest(&touch_button(PRIMARY_WINDOW_ID, TOUCH, false));
+    assert_eq!(touch(&frames).pressure(), 0.0);
+    assert!(touch(&frames).buttons().is_empty());
 }

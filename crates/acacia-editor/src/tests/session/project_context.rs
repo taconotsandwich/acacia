@@ -3,7 +3,7 @@ use std::path::Path;
 use acacia_node::NodeFile;
 
 use crate::{
-    play::{PlayError, PlayLog, PlayModeBackend, PlaySessionState, PlayStepResult},
+    play::{PlayError, PlayLog, PlayModeBackend, PlaySessionState, PlayStepResult, PlayViewport},
     state::ConsoleEntry,
 };
 
@@ -47,7 +47,7 @@ impl ReplacementBackend {
 }
 
 impl PlayModeBackend for ReplacementBackend {
-    fn set_viewport_size(&mut self, _width: u32, _height: u32) -> Result<(), PlayError> {
+    fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
         Ok(())
     }
 
@@ -133,12 +133,7 @@ fn replacement_is_transactional_and_preserves_session_dependencies_and_preferenc
         temp.path().join("recents.toml"),
     ));
     session.register_existing_project(&first_root).unwrap();
-    session.register_inspector_editor(InspectorEditorDescriptor {
-        id: "marker-editor".to_string(),
-        component_type: "test.replacement.Marker".to_string(),
-        display_name: "Marker Editor".to_string(),
-        priority: 10,
-    });
+    session.replace_component_editors(["test.replacement.Marker".to_string()], None);
 
     session.set_settings_categories(player_settings_categories());
     session.set_component_manifest_resolver(replacement_manifest);
@@ -183,7 +178,7 @@ fn replacement_is_transactional_and_preserves_session_dependencies_and_preferenc
         second_root.canonicalize().unwrap()
     );
     assert_eq!(session.recent_projects().len(), 1);
-    assert_eq!(session.inspector_editors()[0].id, "marker-editor");
+    assert_eq!(session.component_editors(), ["test.replacement.Marker"]);
 
     session.select_project_settings();
     let snapshot = session.snapshot();
@@ -255,13 +250,7 @@ fn replacement_failure_leaves_the_current_project_untouched() {
     session.activate_tool("rotate");
     session.enqueue_job(EditorJobKind::Custom("keep".to_string()), "keep job");
     session.set_component_manifest(replacement_manifest(&current_root).unwrap());
-    session.register_inspector_editor(InspectorEditorDescriptor {
-        id: "preserved-editor".to_string(),
-        component_type: "test.replacement.Marker".to_string(),
-        display_name: "Preserved Editor".to_string(),
-        priority: 1,
-    });
-    let editors_before = session.inspector_editors();
+    session.replace_component_editors(["test.replacement.Marker".to_string()], None);
     session.set_component_manifest_resolver(failing_manifest);
     let before = session.snapshot();
 
@@ -272,7 +261,7 @@ fn replacement_failure_leaves_the_current_project_untouched() {
         ProjectReplacementError::ComponentManifest(_)
     ));
     assert_eq!(session.snapshot(), before);
-    assert_eq!(session.inspector_editors(), editors_before);
+    assert_eq!(session.component_editors(), ["test.replacement.Marker"]);
 }
 
 #[test]
@@ -322,24 +311,80 @@ fn inactive_failed_play_state_does_not_block_project_replacement() {
 }
 
 #[test]
-fn session_snapshot_publishes_through_the_shared_handle() {
+fn session_snapshot_publishes_only_through_publish_snapshot() {
     let session = EditorSession::default();
     let handle = session.snapshot_handle();
     let seeded = handle.read();
 
     let snapshot = session.snapshot();
 
-    let published = handle.read();
-    assert!(
-        published.version > seeded.version,
-        "building a snapshot must publish it through the handle"
-    );
     assert_eq!(
-        *published.snapshot, snapshot,
+        handle.version(),
+        seeded.version,
+        "building a snapshot to read it publishes nothing"
+    );
+    let published = session.publish_snapshot();
+    assert!(handle.version() > seeded.version);
+    assert_eq!(
+        *published, snapshot,
         "the published snapshot must equal the value snapshot() returns"
     );
-    assert!(std::sync::Arc::ptr_eq(
-        &session.publish_snapshot(),
-        &handle.read().snapshot
-    ));
+    assert!(std::sync::Arc::ptr_eq(&published, &handle.read().snapshot));
+}
+
+#[test]
+fn the_session_rereads_the_recents_only_once_their_stamp_moves() {
+    use std::time::{Duration, SystemTime};
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("recents.toml");
+    // Recents another window wrote, naming one project. Names of one length
+    // keep the file's length, so only its time tells the stamp it changed.
+    let write = |name: &str, modified: SystemTime| {
+        std::fs::write(
+            &path,
+            format!("[[projects]]\nname = \"{name}\"\npath = \"/{name}\"\n"),
+        )
+        .unwrap();
+        let file = std::fs::File::options().write(true).open(&path).unwrap();
+        file.set_modified(modified).unwrap();
+    };
+    let published = |session: &EditorSession| -> Vec<String> {
+        session
+            .publish_snapshot()
+            .recent_projects
+            .iter()
+            .map(|project| project.name.clone())
+            .collect()
+    };
+    let read_at = SystemTime::now() - Duration::from_secs(60);
+    write("First", read_at);
+    let mut session =
+        EditorSession::default().with_launcher(LauncherService::with_recents_path(&path));
+    assert_eq!(published(&session), ["First"]);
+
+    // The same length and time: the stamp vouches for the last read.
+    write("Other", read_at);
+    assert_eq!(published(&session), ["First"], "a publish reads no file");
+    assert!(
+        !session.reread_recent_projects(),
+        "an unchanged stamp does not read the file"
+    );
+    assert_eq!(published(&session), ["First"]);
+
+    write("Other", read_at + Duration::from_secs(30));
+    assert!(
+        session.reread_recent_projects(),
+        "a changed stamp reads the file"
+    );
+    assert_eq!(
+        published(&session),
+        ["Other"],
+        "another window's write shows"
+    );
+
+    session.clear_recent_projects().unwrap();
+    assert!(
+        published(&session).is_empty(),
+        "the session's own write shows"
+    );
 }

@@ -120,8 +120,9 @@ pub(super) fn render_ui_batches(
             }
         }
 
-        let first_vertex = batch.instance_start * 6;
-        let vertex_count = batch.instance_count * 6;
+        let vertices_per_instance = if batch.kind == BatchKind::Path { 1 } else { 6 };
+        let first_vertex = batch.instance_start * vertices_per_instance;
+        let vertex_count = batch.instance_count * vertices_per_instance;
         // A transformed batch samples a view matrix of its own, which is the
         // canvas's view with the batch's transform already folded in. That is
         // the whole of how a transform reaches the GPU: the instances are the
@@ -138,7 +139,7 @@ pub(super) fn render_ui_batches(
 
         match batch.kind {
             BatchKind::Shadow => {
-                let Some(ref bg) = gpu_buffers.shadow_bg else {
+                let Some(ref bg) = gpu_buffers.frame().shadow_bg else {
                     continue;
                 };
                 pass.set_pipeline(batch_pipeline(
@@ -151,8 +152,22 @@ pub(super) fn render_ui_batches(
                 pass.set_bind_group(0, bg, &[view_offset]);
                 pass.draw(first_vertex..first_vertex + vertex_count, 0..1);
             }
+            BatchKind::Path => {
+                let Some(ref group) = gpu_buffers.frame().path.group else {
+                    continue;
+                };
+                pass.set_pipeline(batch_pipeline(
+                    pipeline_res,
+                    BatchKind::Path,
+                    depth_test,
+                    depth_attachment,
+                    stencil,
+                ));
+                pass.set_bind_group(0, group, &[view_offset]);
+                pass.draw(first_vertex..first_vertex + vertex_count, 0..1);
+            }
             BatchKind::Rect => {
-                let Some(ref bg) = gpu_buffers.rect_bg else {
+                let Some(ref bg) = gpu_buffers.frame().rect_bg else {
                     continue;
                 };
                 pass.set_pipeline(batch_pipeline(
@@ -166,7 +181,7 @@ pub(super) fn render_ui_batches(
                 pass.draw(first_vertex..first_vertex + vertex_count, 0..1);
             }
             BatchKind::Text => {
-                let Some(ref bg0) = gpu_buffers.text_bg else {
+                let Some(ref bg0) = gpu_buffers.frame().text_bg else {
                     continue;
                 };
                 let Some(ref bg1) = gpu_buffers.text_atlas_bg else {
@@ -184,7 +199,7 @@ pub(super) fn render_ui_batches(
                 pass.draw(first_vertex..first_vertex + vertex_count, 0..1);
             }
             BatchKind::Image => {
-                let Some(ref bg0) = gpu_buffers.image_bg else {
+                let Some(ref bg0) = gpu_buffers.frame().image_bg else {
                     continue;
                 };
                 let Some(image_source) = batch.image_source.as_ref() else {
@@ -212,7 +227,7 @@ pub(super) fn render_ui_batches(
                 pass.draw(first_vertex..first_vertex + vertex_count, 0..1);
             }
             BatchKind::Gradient => {
-                let Some(ref bg0) = gpu_buffers.gradient_bg else {
+                let Some(ref bg0) = gpu_buffers.frame().gradient_bg else {
                     continue;
                 };
                 // A gradient batch names no source: every gradient in a frame
@@ -457,7 +472,6 @@ pub(super) fn screen_camera_entry_targets_current_camera(
             && (entry.screen_rect.is_some() || current_camera.is_some_and(|camera| camera.is_main)))
 }
 
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn local_from_canvas_pixels(entry: &UiCanvasDrawEntry) -> Mat4 {
     let pixels_per_unit = entry.pixels_per_unit.max(0.0001);
     let world_width = entry.world_size[0].max(0.0001);
@@ -487,54 +501,13 @@ pub(crate) fn world_canvas_matrix(
     world: &World,
     view: &CurrentRenderView,
 ) -> Option<Mat4> {
-    #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
-    {
-        let _ = (entry, world, view);
-        None
-    }
-    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    {
-        let placement = entry.world_placement?;
-        let canvas_world: Mat4 = match view.space {
-            #[cfg(feature = "dimension-3d")]
-            RenderViewSpace::World3D => {
-                let canvas_transform = world.get_component::<GlobalTransform3D>(placement)?;
-                let rotation = if entry.face_camera {
-                    view.camera_rotation
-                } else {
-                    canvas_transform.rotation
-                };
-                Mat4::from_scale_rotation_translation(
-                    canvas_transform.scale,
-                    rotation,
-                    canvas_transform.position,
-                )
-            }
-            #[cfg(not(feature = "dimension-3d"))]
-            RenderViewSpace::World3D => return None,
-            #[cfg(feature = "dimension-2d")]
-            RenderViewSpace::World2D => {
-                let canvas_transform = world.get_component::<GlobalTransform2D>(placement)?;
-                let rotation = if entry.face_camera {
-                    Quat::IDENTITY
-                } else {
-                    Quat::from_rotation_z(canvas_transform.rotation)
-                };
-                Mat4::from_scale_rotation_translation(
-                    Vec3::new(canvas_transform.scale.x, canvas_transform.scale.y, 1.0),
-                    rotation,
-                    Vec3::new(
-                        canvas_transform.position.x,
-                        canvas_transform.position.y,
-                        0.0,
-                    ),
-                )
-            }
-            #[cfg(not(feature = "dimension-2d"))]
-            RenderViewSpace::World2D => return None,
-        };
-        Some(view.view_projection * canvas_world * local_from_canvas_pixels(entry))
-    }
+    let canvas_world = crate::renderer::ui_canvas_world_transform(
+        world,
+        entry.world_placement?,
+        entry.face_camera,
+        &crate::renderer::ui_view_projection(view),
+    )?;
+    Some(view.view_projection * canvas_world * local_from_canvas_pixels(entry))
 }
 
 pub(super) fn projected_canvas_is_stable(

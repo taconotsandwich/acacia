@@ -163,7 +163,7 @@ fn disabled_camera_not_selected() {
     };
 
     let mut world = acacia_ecs::World::new();
-    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     let entity = world.spawn();
     world.add_component(entity, camera);
@@ -222,7 +222,7 @@ fn cull_world() -> (acacia_ecs::World, acacia_core::Entity, acacia_core::Entity)
     use crate::components::MeshFilter3D;
 
     let mut world = acacia_ecs::World::new();
-    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world.register_component::<MeshFilter3D>("MeshFilter3D");
     world.insert_resource(VisibilityBitset3D::new());
@@ -282,6 +282,38 @@ fn cull_without_an_active_camera_leaves_nothing_visible() {
     world.set_active(camera, false);
     run_cull(&mut world);
     assert!(!world
+        .resource::<VisibilityBitset3D>()
+        .test(renderable.index()));
+}
+
+#[test]
+fn cull_reads_the_exclusive_camera_over_a_higher_priority_one() {
+    let (mut world, camera, renderable) = cull_world();
+    // Past the renderable and facing away from it, so it sees nothing.
+    let ahead = world.spawn();
+    world.add_component(
+        ahead,
+        Camera3D {
+            priority: 9,
+            ..make_camera()
+        },
+    );
+    world.add_component(
+        ahead,
+        GlobalTransform3D {
+            position: Vec3::new(0.0, 0.0, 200.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    run_cull(&mut world);
+    assert!(!world
+        .resource::<VisibilityBitset3D>()
+        .test(renderable.index()));
+
+    world.insert_resource(crate::ExclusiveCamera3D(camera));
+    run_cull(&mut world);
+    assert!(world
         .resource::<VisibilityBitset3D>()
         .test(renderable.index()));
 }

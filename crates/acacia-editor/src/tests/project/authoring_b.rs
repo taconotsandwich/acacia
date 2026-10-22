@@ -1,4 +1,5 @@
 #[test]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 fn selected_animation_view_opens_animation_clip2d_frames() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
@@ -57,6 +58,7 @@ fn selected_animation_view_opens_animation_clip2d_frames() {
 }
 
 #[test]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 fn animation_clip2d_sample_rate_edit_rewrites_all_frame_durations() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
@@ -130,6 +132,7 @@ fn animation_clip3d_sample_rate_edit_rewrites_sample_rate() {
 }
 
 #[test]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 fn animation_clip3d_sample_rate_edit_rolls_back_when_reimport_fails() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
@@ -192,6 +195,7 @@ fn animation_clip3d_sample_rate_edit_rolls_back_when_reimport_fails() {
 }
 
 #[test]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 fn animation_clip2d_key_duration_edit_rewrites_frame_table() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
@@ -237,6 +241,7 @@ fn animation_clip2d_key_duration_edit_rewrites_frame_table() {
 }
 
 #[test]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 fn animation_clip2d_timing_edits_reject_invalid_values() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
@@ -287,6 +292,7 @@ fn animation_clip2d_timing_edits_reject_invalid_values() {
 }
 
 #[test]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 fn selected_animation_view_opens_animator2d_bound_clip_from_node_selection() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
@@ -349,6 +355,7 @@ fn selected_animation_view_opens_animator2d_bound_clip_from_node_selection() {
 }
 
 #[test]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 fn selected_animation_view_reports_missing_animator2d_clip_asset() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");

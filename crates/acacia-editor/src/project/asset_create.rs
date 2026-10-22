@@ -1,7 +1,7 @@
 use acacia_core::AssetId;
 use acacia_import::ProjectImportService;
 
-use crate::data_fields::DataTypeSchema;
+use crate::data_fields::{builtin_engine_data_schema, DataTypeSchema};
 use crate::state::EditorState;
 
 use super::paths::open_project_dir_from_state;
@@ -57,11 +57,12 @@ pub fn create_material_asset(
     }
 }
 
-/// Create a data asset at `assets/data/<stem>.acaciadata` for the harvested data
-/// type named by `type_name` (its short or fully qualified name) and import it so
-/// it loads at runtime. The file is a flat TOML document: a `type` header set to
-/// the schema's short name followed by one line per schema field seeded with a
-/// zero/default value that round-trips through the inspector's parser.
+/// Create a data asset at `assets/data/<stem>.acaciadata` for the harvested or
+/// built-in engine data type named by `type_name` (its short or fully qualified
+/// name) and import it so it loads at runtime. The file is a flat TOML document:
+/// a `type` header set to the schema's short name followed by one line per
+/// schema field seeded with the schema's default for it, else a zero value,
+/// that round-trips through the inspector's parser.
 pub fn create_data_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
@@ -72,8 +73,9 @@ pub fn create_data_asset(
     let manifest = load_data_asset_manifest(&project_dir);
     let schema = manifest
         .lookup(type_name)
-        .ok_or_else(|| EditorProjectError::UnknownDataType(type_name.to_string()))?
-        .clone();
+        .cloned()
+        .or_else(|| builtin_engine_data_schema(type_name))
+        .ok_or_else(|| EditorProjectError::UnknownDataType(type_name.to_string()))?;
     let stem = normalize_asset_stem(name)?;
     let relative_path = format!("assets/data/{stem}.acaciadata");
     let data_path = project_dir.join(&relative_path);
@@ -161,7 +163,10 @@ fn default_data_asset_document(schema: &DataTypeSchema) -> String {
         for field in &schema.fields {
             document.push_str(&field.key);
             document.push_str(" = ");
-            document.push_str(&default_field_toml(&field.ty));
+            match &field.default {
+                Some(value) => document.push_str(&value.to_string()),
+                None => document.push_str(&default_field_toml(&field.ty)),
+            }
             document.push('\n');
         }
     }

@@ -183,7 +183,7 @@ pub fn apply_core_commands(
             }
             CoreCommand::SetActive { entity, active } => {
                 if world.is_alive(entity) {
-                    world.set_active(entity, active);
+                    super::activity::set_active(world, entity, active);
                 }
             }
             CoreCommand::CloneRecursiveInto { source, root } => {

@@ -2,6 +2,7 @@ use acacia_api_desc::FieldType;
 
 use super::command_state::EditorCommand;
 use super::console::ConsoleEntry;
+use super::field_hints::clamp_to_range;
 use super::field_path::{
     array_at_path, default_value_for_type, parse_field_path, resolve_leaf_type,
     set_field_path_value, ComponentArrayOp, FieldPathSeg,
@@ -9,7 +10,14 @@ use super::field_path::{
 use super::field_values::{
     invalid_script_field, parse_component_field_value, parse_script_field_value,
 };
-use super::{EditorState, EditorStateError};
+use super::script_field_defaults::{materialize_script_path, normalize_script_table};
+use super::{EditorState, EditorStateError, Node};
+
+/// One parsed edit of a script field.
+pub(super) struct ScriptFieldEdit {
+    pub(super) segments: Vec<FieldPathSeg>,
+    pub(super) value: acacia_binary::Value,
+}
 
 impl EditorState {
     /// Commit an inline edit to a serialized C# script field. Mirrors
@@ -43,6 +51,209 @@ impl EditorState {
         field: &str,
         value: &str,
     ) -> Result<(), EditorStateError> {
+        let node = self.script_edit_node(node_id)?;
+        let table = node
+            .scripts
+            .get(script)
+            .and_then(acacia_binary::Value::as_table)
+            .ok_or_else(|| EditorStateError::UnknownScript {
+                script: script.to_string(),
+            })?;
+        let edit = self.parse_script_field_edit(table, script, field, value)?;
+        self.write_script_field_edit(&node, script, field, edit, value)
+    }
+
+    pub(crate) fn script_field_type(
+        &self,
+        script: &str,
+        field: &str,
+    ) -> Result<FieldType, EditorStateError> {
+        let segments = parse_field_path(field)
+            .ok_or_else(|| invalid_script_field(script, field, "", "malformed field path"))?;
+        let FieldPathSeg::Key(root) = &segments[0] else {
+            return Err(invalid_script_field(
+                script,
+                field,
+                "",
+                "field path must start with a field name",
+            ));
+        };
+        let behavior =
+            self.find_script_behavior(script)
+                .ok_or_else(|| EditorStateError::UnknownScript {
+                    script: script.to_string(),
+                })?;
+        let root = behavior
+            .descriptor
+            .fields
+            .iter()
+            .find(|candidate| candidate.name == *root)
+            .ok_or_else(|| EditorStateError::UnknownScriptField {
+                script: script.to_string(),
+                field: root.clone(),
+            })?;
+        resolve_leaf_type(&root.ty, &segments[1..])
+            .cloned()
+            .ok_or_else(|| {
+                invalid_script_field(
+                    script,
+                    field,
+                    "",
+                    "field path does not match the script's shape",
+                )
+            })
+    }
+
+    pub(crate) fn set_node_script_field_with(
+        &mut self,
+        node_id: &str,
+        script: &str,
+        field: &str,
+        build: impl FnOnce(&FieldType) -> Result<acacia_binary::Value, EditorStateError>,
+    ) -> Result<(), EditorStateError> {
+        let node = self.script_edit_node(node_id)?;
+        if !node
+            .scripts
+            .get(script)
+            .is_some_and(acacia_binary::Value::is_table)
+        {
+            return Err(EditorStateError::UnknownScript {
+                script: script.to_string(),
+            });
+        }
+        let ty = self.script_field_type(script, field)?;
+        let segments = parse_field_path(field).expect("the field type resolved its path");
+        let behavior = self
+            .find_script_behavior(script)
+            .expect("the field type resolved its script");
+        let value = clamp_to_range(&behavior.descriptor.fields, &segments, build(&ty)?);
+        self.write_script_field_edit(
+            &node,
+            script,
+            field,
+            ScriptFieldEdit { segments, value },
+            "",
+        )
+    }
+
+    fn write_script_field_edit(
+        &mut self,
+        node: &Node,
+        script: &str,
+        field: &str,
+        edit: ScriptFieldEdit,
+        value: &str,
+    ) -> Result<(), EditorStateError> {
+        let mut next_node = node.clone();
+        {
+            let table = next_node
+                .scripts
+                .get_mut(script)
+                .and_then(acacia_binary::Value::as_table_mut)
+                .expect("script sub-table existed when the field was read above");
+            if edit.segments.len() > 1 {
+                if let Some(behavior) = self.find_script_behavior(script) {
+                    materialize_script_path(table, &behavior.descriptor.fields, &edit.segments)
+                        .map_err(|message| invalid_script_field(script, field, value, message))?;
+                }
+            }
+            set_field_path_value(table, &edit.segments, edit.value)
+                .map_err(|message| invalid_script_field(script, field, value, message))?;
+        }
+        self.commit_script_field_edit(node, next_node, script, field, "Edit")
+    }
+
+    pub(super) fn script_edit_node(&mut self, node_id: &str) -> Result<Node, EditorStateError> {
+        let nodes = if self.expansion.contains_key(node_id) {
+            &self.expanded_nodes
+        } else {
+            &self.nodes
+        };
+        if let Some(node) = nodes.iter().find(|node| node.id == node_id) {
+            return Ok(node.clone());
+        }
+        self.console_entries.push(ConsoleEntry::warn(
+            format!("Node '{node_id}' no longer exists."),
+            "inspector",
+        ));
+        Err(EditorStateError::InvalidNodeId(node_id.to_string()))
+    }
+
+    pub(super) fn commit_script_field_edit(
+        &mut self,
+        node: &Node,
+        mut next_node: Node,
+        script: &str,
+        field: &str,
+        verb: &str,
+    ) -> Result<(), EditorStateError> {
+        if let (Some(meta), Some(behavior)) = (
+            self.expansion.get(&node.id),
+            self.find_script_behavior(script),
+        ) {
+            if let (Some(table), Some(baseline)) = (
+                next_node
+                    .scripts
+                    .get_mut(script)
+                    .and_then(acacia_binary::Value::as_table_mut),
+                meta.source_baseline_scripts
+                    .get(script)
+                    .and_then(acacia_binary::Value::as_table),
+            ) {
+                normalize_script_table(table, baseline, &behavior.descriptor.fields);
+            }
+        }
+        if node.scripts == next_node.scripts && node.refs == next_node.refs {
+            return Ok(());
+        }
+        next_node.refresh_inspector_fields();
+        let label_name = node.label_for_status();
+        let mut after = self.current_world_state();
+        if self.expansion.contains_key(&node.id) {
+            let (root, overrides) = Self::instance_overrides_holding(
+                &self.nodes,
+                &self.expansion,
+                &node.id,
+                node,
+                &next_node,
+                script,
+            )?;
+            after.nodes[root].overrides = overrides;
+            after.nodes[root].refresh_inspector_fields();
+        } else {
+            let index = self
+                .nodes
+                .iter()
+                .position(|candidate| candidate.id == node.id)
+                .ok_or_else(|| EditorStateError::InvalidNodeId(node.id.clone()))?;
+            after.nodes[index] = next_node;
+        }
+        let status_verb = match verb {
+            "Edit" => "Edited",
+            "Revert" => "Reverted",
+            other => other,
+        };
+        after.viewport_status = format!("{status_verb} {label_name} {script}.");
+
+        self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
+            label: format!("{verb} {label_name} {script}.{field}"),
+            before: self.current_world_state(),
+            after,
+        });
+        Ok(())
+    }
+
+    /// Parse one edit of `field` (a field path) in a script's stored `table`,
+    /// typed from the script's descriptor, or from the stored value when the
+    /// script is not in the manifest.
+    pub(super) fn parse_script_field_edit(
+        &self,
+        table: &acacia_binary::Table,
+        script: &str,
+        field: &str,
+        value: &str,
+    ) -> Result<ScriptFieldEdit, EditorStateError> {
         let segments = parse_field_path(field)
             .ok_or_else(|| invalid_script_field(script, field, value, "malformed field path"))?;
         let nested = segments.len() > 1;
@@ -54,30 +265,15 @@ impl EditorState {
                 "field path must start with a field name",
             ));
         };
-
-        let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
-            self.console_entries.push(ConsoleEntry::warn(
-                format!("Node '{node_id}' no longer exists."),
-                "inspector",
-            ));
-            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
-        };
-
-        let table = self.nodes[index]
-            .scripts
-            .get(script)
-            .and_then(acacia_binary::Value::as_table)
-            .ok_or_else(|| EditorStateError::UnknownScript {
-                script: script.to_string(),
-            })?;
         let existing = (!nested).then(|| table.get(field).cloned()).flatten();
 
-        let descriptor_root_ty = self
-            .find_script_behavior(script)
-            .and_then(|behavior| behavior.fields.iter().find(|f| f.name == root_field))
-            .map(|f| f.ty.clone());
-        let parsed = match &descriptor_root_ty {
-            Some(root_ty) => {
+        let descriptor_root = self.find_script_behavior(script).and_then(|behavior| {
+            let fields = &behavior.descriptor.fields;
+            let root = fields.iter().find(|f| f.name == root_field)?;
+            Some((fields, &root.ty))
+        });
+        let parsed = match descriptor_root {
+            Some((fields, root_ty)) => {
                 let leaf_ty = resolve_leaf_type(root_ty, &segments[1..]).ok_or_else(|| {
                     invalid_script_field(
                         script,
@@ -86,7 +282,8 @@ impl EditorState {
                         "field path does not match the script's shape",
                     )
                 })?;
-                parse_component_field_value(leaf_ty, value, script, field)?
+                let parsed = parse_component_field_value(leaf_ty, value, script, field)?;
+                clamp_to_range(fields, &segments, parsed)
             }
             None => {
                 if nested {
@@ -107,34 +304,10 @@ impl EditorState {
                 parse_script_field_value(existing, value, script, field)?
             }
         };
-        if !nested && Some(&parsed) == existing.as_ref() {
-            return Ok(());
-        }
-
-        let mut next_node = self.nodes[index].clone();
-        {
-            let table = next_node
-                .scripts
-                .get_mut(script)
-                .and_then(acacia_binary::Value::as_table_mut)
-                .expect("script sub-table existed when the field was read above");
-            set_field_path_value(table, &segments, parsed)
-                .map_err(|message| invalid_script_field(script, field, value, message))?;
-        }
-        next_node.refresh_inspector_fields();
-
-        let label_name = self.nodes[index].label_for_status();
-        let mut after = self.current_world_state();
-        after.nodes[index] = next_node;
-        after.viewport_status = format!("Edited {label_name} {script}.");
-
-        self.execute_command(EditorCommand::World {
-            transaction_id: crate::EditorTransactionId::new(),
-            label: format!("Edit {label_name} {script}.{field}"),
-            before: self.current_world_state(),
-            after,
-        });
-        Ok(())
+        Ok(ScriptFieldEdit {
+            segments,
+            value: parsed,
+        })
     }
 
     /// Insert / remove / reorder an element of an array field inside the selected
@@ -192,6 +365,7 @@ impl EditorState {
                 )
             })?;
             let root_ty = &behavior
+                .descriptor
                 .fields
                 .iter()
                 .find(|candidate| candidate.name == root_field)
@@ -223,14 +397,8 @@ impl EditorState {
             );
         }
 
-        let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
-            self.console_entries.push(ConsoleEntry::warn(
-                format!("Node '{node_id}' no longer exists."),
-                "inspector",
-            ));
-            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
-        };
-        if self.nodes[index]
+        let node = self.script_edit_node(node_id)?;
+        if node
             .scripts
             .get(script)
             .and_then(acacia_binary::Value::as_table)
@@ -241,16 +409,18 @@ impl EditorState {
             });
         }
 
-        let mut next_node = self.nodes[index].clone();
+        let mut next_node = node.clone();
         {
             let table = next_node
                 .scripts
                 .get_mut(script)
                 .and_then(acacia_binary::Value::as_table_mut)
                 .expect("script sub-table existed when checked above");
-            if segments.len() == 1 && !table.contains_key(&root_field) {
-                table.insert(root_field.clone(), acacia_binary::Value::Array(Vec::new()));
-            }
+            let behavior = self
+                .find_script_behavior(script)
+                .expect("the array type resolved its script");
+            materialize_script_path(table, &behavior.descriptor.fields, &segments)
+                .map_err(|message| invalid_script_field(script, path, "", message))?;
             let array = array_at_path(table, &segments)
                 .map_err(|message| invalid_script_field(script, path, "", message))?;
             match op {
@@ -280,18 +450,6 @@ impl EditorState {
                 }
             }
         }
-        next_node.refresh_inspector_fields();
-
-        let label_name = self.nodes[index].label_for_status();
-        let mut after = self.current_world_state();
-        after.nodes[index] = next_node;
-        after.viewport_status = format!("Edited {label_name} {script}.");
-        self.execute_command(EditorCommand::World {
-            transaction_id: crate::EditorTransactionId::new(),
-            label: format!("Edit {label_name} {script}.{path}"),
-            before: self.current_world_state(),
-            after,
-        });
-        Ok(())
+        self.commit_script_field_edit(&node, next_node, script, path, "Edit")
     }
 }

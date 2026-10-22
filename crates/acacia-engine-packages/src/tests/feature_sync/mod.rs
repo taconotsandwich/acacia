@@ -75,8 +75,8 @@ fn engine_package_sync_reports_are_clean_without_write() {
         "check mode should not update manifests"
     );
     assert!(
-        reports.iter().any(|report| report.name == "editor-shell"),
-        "sync reports should include editor-shell Cargo features"
+        reports.iter().any(|report| report.name == "editor-app"),
+        "sync reports should include editor-app Cargo features"
     );
     assert!(
         mismatches.is_empty(),
@@ -566,7 +566,7 @@ fn ui_package_uses_window_not_strong_render2d_boundary() {
         ("runtime", ui.runtime_feature_entries),
         ("scripting-ffi", ui.scripting_ffi_feature_entries),
         ("editor-runtime", ui.editor_runtime_feature_entries),
-        ("editor-shell", ui.editor_shell_feature_entries),
+        ("editor-app", ui.editor_app_feature_entries),
     ] {
         for entry in entries {
             assert!(

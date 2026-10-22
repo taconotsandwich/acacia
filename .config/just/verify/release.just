@@ -56,4 +56,4 @@ release-cli-full-build:
 [group("release"), group("unix-desktop")]
 [metadata("id=release.editor-shell-build", "timeout=1800", "host=unix-desktop")]
 release-editor-shell-build:
-    cargo build -p acacia-editor-shell --release
+    cargo build -p acacia-editor-app --release

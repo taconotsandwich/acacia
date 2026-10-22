@@ -197,3 +197,77 @@ fn pick_2d_pivot_override_shifts_hit_region() {
         "corner pivot extends the body up-and-right to cover (0.6, 0.6)"
     );
 }
+
+/// The position of the sprite the 2D pass draws last, which is on top.
+fn drawn_on_top(r: &ViewportRenderer) -> Option<Vec2> {
+    let frame = acacia_render2d::collect_sprites(&r.app.world);
+    frame.sprites.last().map(|sprite| {
+        Vec2::new(
+            sprite.instance.affine2_row0[2],
+            sprite.instance.affine2_row1[2],
+        )
+    })
+}
+
+/// Spawn two overlapping sprites, `front` first so an entity tie-break
+/// would put it underneath, `mark` each, and pick at the origin.
+fn pick_overlapping(
+    front: (Vec2, acacia_render2d::SpriteRenderer),
+    back: (Vec2, acacia_render2d::SpriteRenderer),
+    mark: fn(&mut acacia_ecs::World, Entity),
+) -> (Option<String>, Option<Vec2>) {
+    let mut r = ViewportRenderer::new(256, 256);
+    for (id, (position, renderer)) in [("front", front), ("back", back)] {
+        let entity = spawn_sprite_node(&mut r, id, position, renderer);
+        mark(&mut r.app.world, entity);
+    }
+    r.configure_editor_camera_2d();
+    (r.pick_node_at(128.0, 128.0), drawn_on_top(&r))
+}
+
+fn centered_sprite() -> acacia_render2d::SpriteRenderer {
+    acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
+}
+
+#[test]
+fn pick_2d_overlapping_y_sorted_sprites_picks_the_one_drawn_on_top() {
+    // +Y up: the lower sprite stands in front.
+    let front = Vec2::new(0.0, -0.1);
+    let (picked, on_top) = pick_overlapping(
+        (front, centered_sprite()),
+        (Vec2::new(0.0, 0.1), centered_sprite()),
+        |world, entity| {
+            world.add_component(entity, acacia_render2d::YSort);
+        },
+    );
+    assert_eq!(on_top, Some(front));
+    assert_eq!(picked.as_deref(), Some("front"));
+}
+
+#[test]
+fn pick_2d_overlapping_isometric_sprites_picks_the_one_drawn_on_top() {
+    // The default projection sorts by x + y, so (0, -0.2) is in front.
+    let front = Vec2::new(0.0, -0.2);
+    let (picked, on_top) = pick_overlapping(
+        (front, centered_sprite()),
+        (Vec2::new(0.1, 0.0), centered_sprite()),
+        |world, entity| {
+            world.add_component(entity, acacia_render2d::IsometricSort);
+        },
+    );
+    assert_eq!(on_top, Some(front));
+    assert_eq!(picked.as_deref(), Some("front"));
+}
+
+#[test]
+fn pick_2d_translucent_sprite_over_an_opaque_one_of_its_order_wins() {
+    // A translucent draw lands after the opaque draws of its order.
+    let front = Vec2::new(0.0, 0.05);
+    let (picked, on_top) = pick_overlapping(
+        (front, centered_sprite().with_color([1.0, 1.0, 1.0, 0.5])),
+        (Vec2::ZERO, centered_sprite()),
+        |_, _| {},
+    );
+    assert_eq!(on_top, Some(front));
+    assert_eq!(picked.as_deref(), Some("front"));
+}

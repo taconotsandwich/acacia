@@ -47,7 +47,8 @@ struct LineMeshInputKey {
 
 /// Line renderer component. Renders a camera-facing ribbon mesh from a list of
 /// user-supplied points. Supports width/color gradients and UV texture mapping.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Component)]
+#[component(name = "LineRenderer3D", enableable)]
 pub struct LineRendererData {
     /// Ordered list of polyline points.
     pub points: Vec<Vec3>,
@@ -75,12 +76,6 @@ pub struct LineRendererData {
     pub dirty: bool,
     /// Cached CPU ribbon mesh generated during `PreRender`.
     pub mesh: LineMeshCache,
-}
-
-impl Component for LineRendererData {
-    fn name() -> &'static str {
-        "LineRenderer3D"
-    }
 }
 
 impl Default for LineRendererData {
@@ -239,8 +234,9 @@ fn transform_z_axis(transform: Option<&GlobalTransform3D>) -> Vec3 {
 pub fn line_renderer_rebuild_meshes(
     mut lines: acacia_ecs::Query<(&mut LineRendererData, Option<&GlobalTransform3D>), Active>,
     cameras: acacia_ecs::Query<(Entity, &acacia_render3d::Camera3D, &GlobalTransform3D), Active>,
+    exclusive: Option<acacia_ecs::Res<'_, acacia_render3d::ExclusiveCamera3D>>,
 ) {
-    let camera_position = active_camera_position(cameras);
+    let camera_position = active_camera_position(cameras, exclusive.as_deref());
     for (line, transform) in lines.iter_mut() {
         line.rebuild_mesh(transform, camera_position);
     }
@@ -248,10 +244,12 @@ pub fn line_renderer_rebuild_meshes(
 
 pub(crate) fn active_camera_position(
     cameras: acacia_ecs::Query<(Entity, &acacia_render3d::Camera3D, &GlobalTransform3D), Active>,
+    exclusive: Option<&acacia_render3d::ExclusiveCamera3D>,
 ) -> Vec3 {
     acacia_render3d::select_main_camera3d(
         cameras
             .iter()
+            .filter(|(entity, _, _)| acacia_render3d::ExclusiveCamera3D::admits(exclusive, *entity))
             .map(|(entity, camera, transform)| (entity, camera.clone(), transform.position)),
     )
     .map_or(Vec3::new(0.0, 0.0, 1.0), |(_, _, position)| position)
@@ -260,5 +258,3 @@ pub(crate) fn active_camera_position(
 #[cfg(test)]
 #[path = "tests/line_renderer/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for LineRendererData {}

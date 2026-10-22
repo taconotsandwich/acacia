@@ -114,7 +114,7 @@ impl GpuProbeFailure {
     pub fn from_gpu_error(error: &GpuError) -> Self {
         match error {
             GpuError::NoAdapter(failure) => Self::from_selection_failure(failure),
-            GpuError::InvalidBackend(_) => {
+            GpuError::InvalidBackend(_) | GpuError::UnlinkedBackend(_) => {
                 Self::new(GpuProbeFailureClass::BackendUnavailable, error.to_string())
             }
             GpuError::Rhi(_) => {

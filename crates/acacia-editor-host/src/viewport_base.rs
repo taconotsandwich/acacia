@@ -1,18 +1,23 @@
 //! Render-disabled viewport contract for editor builds without acacia-rendering.
 
+use std::any::Any;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use acacia_asset::ImportTarget;
 use acacia_console::CommandResult;
 use acacia_core::AssetId;
+use acacia_editor::play::frame_ring::FrameRing;
 use acacia_editor::play::PlayUiCanvasSnapshot;
+use acacia_editor::session::FrameSlotExporter;
 use acacia_node::NodeFile;
 use acacia_profiler::ProfilerSnapshot;
 use glam::Vec3;
 
 use crate::viewport_contract::{
-    ImportedAssetRefresh, TransformValues, ViewportDebugStats, ViewportViewMode,
+    GizmoLine, ImportedAssetRefresh, Presentation, TransformValues, ViewportDebugStats,
+    ViewportViewMode,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,6 +34,7 @@ pub struct ViewportRenderer {
     frame: Vec<u8>,
     view_mode: ViewportViewMode,
     selected_node: Option<String>,
+    extension_gizmos: Vec<GizmoLine>,
 }
 
 impl ViewportRenderer {
@@ -42,7 +48,19 @@ impl ViewportRenderer {
             frame: opaque_black(width, height),
             view_mode: ViewportViewMode::D3,
             selected_node: None,
+            extension_gizmos: Vec::new(),
         }
+    }
+
+    /// Kept for the frame a rendering build would draw them over; this build
+    /// draws none.
+    pub fn set_extension_gizmos(&mut self, lines: Vec<GizmoLine>) {
+        self.extension_gizmos = lines;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn extension_gizmos(&self) -> &[GizmoLine] {
+        &self.extension_gizmos
     }
 
     pub fn set_project_import_store(
@@ -54,10 +72,6 @@ impl ViewportRenderer {
     }
 
     pub fn set_project_root(&mut self, _dir: PathBuf) {}
-
-    pub fn mount_asset_data_dir(&mut self, _dir: PathBuf) -> Result<(), String> {
-        Ok(())
-    }
 
     pub fn execute_command(&mut self, _input: &str) -> CommandResult {
         CommandResult::Error(
@@ -91,7 +105,7 @@ impl ViewportRenderer {
 
     pub fn apply_runtime_snapshot(
         &mut self,
-        _live: &NodeFile,
+        _live: &[acacia_node::NodeData],
         ui_snapshots: &[PlayUiCanvasSnapshot],
     ) -> Result<(), String> {
         if ui_snapshots.is_empty() {
@@ -109,9 +123,19 @@ impl ViewportRenderer {
         [0.0, 0.0, 0.0]
     }
 
+    pub fn ray_at(&self, _x: f32, _y: f32) -> ([f32; 3], [f32; 3]) {
+        ([0.0; 3], [0.0; 3])
+    }
+
+    pub fn set_tool_lines(&mut self, _lines: Vec<crate::viewport_contract::GizmoLine>) {}
+
     pub fn set_gizmo_tool(&mut self, _tool: GizmoTool) {}
 
     pub fn set_gizmo_visible(&mut self, _visible: bool) {}
+
+    pub fn navigation_overlay_visible(&self) -> bool {
+        false
+    }
 
     pub fn set_navigation_overlay_visible(&mut self, _visible: bool) {}
 
@@ -136,6 +160,10 @@ impl ViewportRenderer {
     }
 
     pub fn frame_node(&mut self, _node_id: &str) -> bool {
+        false
+    }
+
+    pub fn frame_node_bounds(&mut self, _node_id: &str, _center: Vec3, _extents: Vec3) -> bool {
         false
     }
 
@@ -198,6 +226,37 @@ impl ViewportRenderer {
         Err("viewport capture requires the rendering3d editor package".into())
     }
 
+    pub fn present(
+        &mut self,
+        _surface: acacia_editor::viewport::ViewportSurfaceKind,
+    ) -> Presentation {
+        Presentation::Unavailable
+    }
+
+    pub fn present_ring_frame(
+        &mut self,
+        _ring: &FrameRing,
+        _textures: Option<&(dyn Any + Send + Sync)>,
+    ) -> Presentation {
+        Presentation::Unavailable
+    }
+
+    /// A renderer that draws nothing makes no textures for Play to present
+    /// into.
+    pub fn frame_slot_exporter(&self) -> Option<Arc<dyn FrameSlotExporter>> {
+        None
+    }
+
+    pub fn shows_ring_frame(&self, _ring: &FrameRing) -> bool {
+        false
+    }
+
+    pub fn read_presented_frame(&self) -> Result<(Vec<u8>, u32, u32), String> {
+        Err("viewport capture requires the rendering3d editor package".into())
+    }
+
+    pub fn trim_presentation(&mut self) {}
+
     pub fn render_runtime(&mut self) -> Vec<u8> {
         self.frame.clone()
     }
@@ -227,6 +286,10 @@ impl ViewportRenderer {
 
     pub fn set_profiling_enabled(&mut self, _on: bool) {}
 
+    pub fn profiling_enabled(&self) -> bool {
+        false
+    }
+
     pub fn export_trace(&self) -> String {
         "{\"traceEvents\":[]}".to_string()
     }
@@ -239,6 +302,10 @@ impl ViewportRenderer {
     }
 
     pub fn debug_stats(&self) -> ViewportDebugStats {
+        ViewportDebugStats::default()
+    }
+
+    pub fn startup_stats(&self) -> ViewportDebugStats {
         ViewportDebugStats::default()
     }
 

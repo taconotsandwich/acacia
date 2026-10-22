@@ -3,8 +3,6 @@ use acacia_ecs::{Active, GlobalTransform3D};
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_render::ScreenSize;
 use acacia_render3d::components::MeshFilter3D;
-use acacia_render3d::{Camera3D, Projection};
-use glam::camera::rh::proj::directx::perspective;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use glam::Vec2;
 use glam::Vec3;
@@ -27,18 +25,23 @@ impl ViewportRenderer {
     }
 
     /// Pick the node under viewport pixel `(x, y)` (device-pixel render-buffer
-    /// coordinates, origin top-left) by casting the editor-camera ray against
-    /// every renderable entity's world-space bounds. Returns the authoring node
-    /// id of the nearest hit, or `None` when the ray misses all geometry.
+    /// coordinates, origin top-left) through the camera the view draws from.
+    /// Returns the authoring node id of the hit, or `None` on a miss.
+    ///
+    /// The 2D view draws its 2D layer over the 3D world, so the layer's
+    /// topmost sprite, tilemap or canvas wins there; below it, and in the 3D
+    /// view, the ray through the pixel picks the nearest mesh bounds, world
+    /// canvas or, in the 3D view, sprite quad on the z = 0 plane.
     ///
     /// This is the left-click selection path: the shell maps the returned id
     /// straight to `World.Selection.Set`. No GPU is required: it reads world
     /// transforms and mesh bounds, so it works on the headless/no-adapter path.
     pub fn pick_node_at(&self, x: f32, y: f32) -> Option<String> {
-        // 2D surfaces have no mesh geometry to ray-cast; pick sprites and
-        // tilemaps in screen space against the editor 2D camera instead.
-        if self.editor_2d_view_requested() && self.has_2d_editor_surface() {
-            return self.pick_node_at_2d(x, y);
+        let view_2d = self.editor_2d_view_active();
+        if view_2d {
+            if let Some(node) = self.pick_node_at_2d(x, y) {
+                return Some(node);
+            }
         }
 
         let (origin, dir) = self.camera_ray(x, y);
@@ -99,8 +102,34 @@ impl ViewportRenderer {
                 });
         }
 
+        if !view_2d {
+            if let Some((t, entity)) = self.pick_sprite_on_plane(origin, dir) {
+                if nearest.is_none_or(|(best, _)| t < best) {
+                    nearest = Some((t, entity));
+                }
+            }
+        }
+
         let (_, entity) = nearest?;
         self.entity_to_node.get(&entity).cloned()
+    }
+
+    /// The topmost sprite where the ray crosses the z = 0 plane, with the
+    /// distance along the ray.
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    fn pick_sprite_on_plane(&self, origin: Vec3, dir: Vec3) -> Option<(f32, Entity)> {
+        let t = -origin.z / dir.z;
+        if !t.is_finite() || t < 0.0 {
+            return None;
+        }
+        let point = origin + dir * t;
+        picking2d::topmost_sprite_at(self, point.truncate()).map(|entity| (t, entity))
+    }
+
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
+    fn pick_sprite_on_plane(&self, origin: Vec3, dir: Vec3) -> Option<(f32, Entity)> {
+        let _ = (origin, dir);
+        None
     }
 
     pub fn drop_position_at(&self, x: f32, y: f32) -> [f32; 3] {
@@ -124,7 +153,7 @@ impl ViewportRenderer {
 
     #[cfg(feature = "editor-package-acacia-rendering2d")]
     fn drop_position_at_2d(&self, x: f32, y: f32) -> Option<[f32; 3]> {
-        if !(self.editor_2d_view_requested() && self.has_2d_editor_surface()) {
+        if !self.editor_2d_view_active() {
             return None;
         }
         let camera = self
@@ -155,27 +184,12 @@ impl ViewportRenderer {
     }
 
     /// Build the world-space ray (origin, normalized direction) through viewport
-    /// pixel `(x, y)`, unprojecting through the editor camera's view-projection.
-    fn camera_ray(&self, x: f32, y: f32) -> (Vec3, Vec3) {
-        let width = self.width.max(1) as f32;
-        let height = self.height.max(1) as f32;
-        let aspect = width / height;
-        // Match the projection the renderer uses, substituting the live aspect so
-        // the ray agrees with what is on screen even between aspect updates.
-        let projection = match self.app.world.get_component::<Camera3D>(self.camera) {
-            Some(camera) => match &camera.projection {
-                Projection::Perspective {
-                    fov_y, near, far, ..
-                } => perspective(*fov_y, aspect, *near, *far),
-                _ => camera.projection_matrix(),
-            },
-            None => perspective(std::f32::consts::FRAC_PI_4, aspect, 0.1, 1000.0),
-        };
+    /// pixel `(x, y)` of the camera the view draws its 3D world from.
+    pub(super) fn camera_ray(&self, x: f32, y: f32) -> (Vec3, Vec3) {
         camera_ray_through_pixel(
-            &self.editor_camera.global_transform(),
-            projection,
-            width,
-            height,
+            self.editor_view_projection_3d(),
+            self.width.max(1) as f32,
+            self.height.max(1) as f32,
             x,
             y,
         )

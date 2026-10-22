@@ -38,92 +38,12 @@ internal sealed partial class ManagedEditorDeclarationHost
             .ThenBy(provider => provider.Id, StringComparer.Ordinal)
             .ToArray();
 
-    private EditorHostResponse RegisterOverlay(EditorHostRequest request)
-    {
-        var overlayType = RequiredArgument<Type>(request, "overlayType");
-        var descriptor = RequiredArgument<EditorOverlayDescriptor>(request, "descriptor");
-        var factory = RequiredArgument<Delegate>(request, "factory");
-        if (!typeof(EditorOverlay).IsAssignableFrom(overlayType))
-        {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.InvalidArguments,
-                $"Overlay type '{overlayType.FullName}' does not inherit EditorOverlay.");
-        }
-
-        ValidateOverlayDescriptor(descriptor);
-        if (overlays.ContainsKey(descriptor.Id))
-        {
-            return Duplicate("editor overlay", descriptor.Id);
-        }
-
-        overlays[descriptor.Id] = new OverlayRegistration(overlayType, descriptor, factory);
-        return EditorHostResponse.Success();
-    }
-
-    private IReadOnlyList<EditorOverlayDescriptor> Overlays() =>
-        overlays.Values
-            .Select(registration => registration.Descriptor)
-            .OrderBy(overlay => overlay.Order)
-            .ThenBy(overlay => overlay.Id, StringComparer.Ordinal)
-            .ToArray();
-
-    private EditorHostResponse RegisterGizmo(EditorHostRequest request)
-    {
-        var gizmoType = RequiredArgument<Type>(request, "gizmoType");
-        var componentType = RequiredArgument<ComponentTypeRef>(request, "componentType");
-        var factory = RequiredArgument<Delegate>(request, "factory");
-        if (!typeof(EditorGizmo).IsAssignableFrom(gizmoType))
-        {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.InvalidArguments,
-                $"Gizmo type '{gizmoType.FullName}' does not inherit EditorGizmo.");
-        }
-
-        ValidateComponent(componentType, "gizmo component type");
-        if (gizmosByComponent.ContainsKey(componentType.StableId))
-        {
-            return Duplicate("editor gizmo component", componentType.StableId);
-        }
-
-        gizmosByComponent[componentType.StableId] = new GizmoRegistration(gizmoType, componentType, factory);
-        return EditorHostResponse.Success();
-    }
-
-    private EditorHostResponse InvokeGizmoWorldGui(EditorHostRequest request)
-    {
-        var componentType = RequiredArgument<ComponentTypeRef>(request, "componentType");
-        var context = RequiredArgument<WorldGuiContext>(request, "context");
-        if (!gizmosByComponent.TryGetValue(componentType.StableId, out var registration))
-        {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.MissingRoute,
-                $"No editor gizmo is registered for component '{componentType.StableId}'.");
-        }
-
-        CreateGizmo(registration.Factory, componentType.StableId).OnWorldGUI(context);
-        return EditorHostResponse.Success();
-    }
-
-    private EditorHostResponse InvokeGizmoDraw(EditorHostRequest request)
-    {
-        var componentType = RequiredArgument<ComponentTypeRef>(request, "componentType");
-        var viewport = RequiredArgument<Viewport>(request, "viewport");
-        if (!gizmosByComponent.TryGetValue(componentType.StableId, out var registration))
-        {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.MissingRoute,
-                $"No editor gizmo is registered for component '{componentType.StableId}'.");
-        }
-
-        CreateGizmo(registration.Factory, componentType.StableId).OnDrawGizmos(viewport);
-        return EditorHostResponse.Success();
-    }
-
     private static void ValidateCommand(CommandDescriptor descriptor)
     {
         RequireId(descriptor.Id, "command id");
         RequireText(descriptor.DisplayName, "command display name");
         RequireText(descriptor.Category, "command category");
+        RequireNotNull(descriptor.Description, "command description");
     }
 
     private static void ValidateMenuItem(MenuItemDescriptor descriptor)
@@ -136,6 +56,15 @@ internal sealed partial class ManagedEditorDeclarationHost
     {
         RequireId(shortcut.CommandId, "shortcut command id");
         RequireText(shortcut.Shortcut, "shortcut");
+        string? error = Acacia.Shared.EditorShortcutChord.Error(shortcut.Shortcut);
+        if (error is not null)
+        {
+            throw new ArgumentException($"Invalid shortcut '{shortcut.Shortcut}': {error}.");
+        }
+        if (shortcut.Context is not null)
+        {
+            RequireId(shortcut.Context, "shortcut context window id");
+        }
     }
 
     private static void ValidateCreateDescriptor(NodeCreationDescriptor descriptor)
@@ -153,9 +82,60 @@ internal sealed partial class ManagedEditorDeclarationHost
     {
         RequireId(descriptor.Id, "editor tool id");
         RequireText(descriptor.DisplayName, "editor tool display name");
-        ValidateEnum(descriptor.Tool, "editor tool kind");
+        if (BuiltinToolIds.Contains(descriptor.Id))
+        {
+            throw new ArgumentException(
+                $"Editor tool id '{descriptor.Id}' is a built-in tool id; built-in tools are not declared.");
+        }
+
         ValidateDimensions(descriptor.Dimensions);
-        ValidateIcon(descriptor.IconId);
+        ValidateProjectAssetPath(descriptor.Icon, "editor tool icon");
+        if (descriptor.ComponentTarget is not null)
+        {
+            RequireText(descriptor.ComponentTarget, "editor tool component target");
+        }
+    }
+
+    private static readonly string[] BuiltinToolIds =
+    {
+        ViewportTool.Select.Id,
+        ViewportTool.Move.Id,
+        ViewportTool.Rotate.Id,
+        ViewportTool.Scale.Id,
+    };
+
+    /// <summary>
+    /// Requires <paramref name="path"/> to be a project asset path
+    /// (<c>assets/</c> then one or more segments, forward slashes, no
+    /// <c>.</c> or <c>..</c>), as a script icon is given. Whether the asset
+    /// exists is checked when the editor loads the declarations.
+    /// </summary>
+    private static void ValidateProjectAssetPath(string path, string label)
+    {
+        RequireText(path, label);
+        string? reason = null;
+        if (path.Any(c => (char.IsWhiteSpace(c) && c != ' ') || char.IsControl(c)) || path.Trim() != path)
+        {
+            reason = "it has padding or control characters";
+        }
+        else if (path.Contains('\\'))
+        {
+            reason = "it must use forward slashes";
+        }
+        else if (!path.StartsWith("assets/", StringComparison.Ordinal))
+        {
+            reason = "it must start with assets/";
+        }
+        else if (path.Substring("assets/".Length).Split('/')
+            .Any(segment => segment.Length == 0 || segment == "." || segment == ".."))
+        {
+            reason = "it must name a file without empty, . or .. segments";
+        }
+
+        if (reason != null)
+        {
+            throw new ArgumentException($"{label} '{path}' is not a project asset path: {reason}.");
+        }
     }
 
     private static void ValidateAssetActionDescriptor(AssetActionDescriptor descriptor)
@@ -172,13 +152,6 @@ internal sealed partial class ManagedEditorDeclarationHost
         RequireId(descriptor.Id, "asset preview provider id");
         RequireText(descriptor.DisplayName, "asset preview provider display name");
         ValidateExtensions(descriptor.Extensions);
-    }
-
-    private static void ValidateOverlayDescriptor(EditorOverlayDescriptor descriptor)
-    {
-        RequireId(descriptor.Id, "editor overlay id");
-        RequireText(descriptor.Title, "editor overlay title");
-        ValidateEnum(descriptor.Mode, "editor overlay mode");
     }
 
     private static void ValidatePlacement(NodeCreationDescriptor descriptor)
@@ -199,6 +172,7 @@ internal sealed partial class ManagedEditorDeclarationHost
         foreach (var component in components)
         {
             ValidateComponent(component, "node creation component");
+            RequireNotNull(component.DisplayName, "node creation component display name");
         }
     }
 
@@ -257,7 +231,7 @@ internal sealed partial class ManagedEditorDeclarationHost
         }
     }
 
-    private static void RequireId(string value, string label)
+    internal static void RequireId(string value, string label)
     {
         if (string.IsNullOrWhiteSpace(value))
         {
@@ -270,7 +244,18 @@ internal sealed partial class ManagedEditorDeclarationHost
         }
     }
 
-    private static void RequireText(string value, string label)
+    // Hooks register after the old code has stopped, so a value the
+    // declaration document cannot carry is refused here, where it fails only
+    // the registration that made it.
+    private static void RequireNotNull(string? value, string label)
+    {
+        if (value is null)
+        {
+            throw new ArgumentException($"{label} must not be null.");
+        }
+    }
+
+    internal static void RequireText(string value, string label)
     {
         if (string.IsNullOrWhiteSpace(value))
         {
@@ -296,14 +281,6 @@ internal sealed partial class ManagedEditorDeclarationHost
         return value as AssetPreviewProvider
             ?? throw new InvalidOperationException(
                 $"Asset preview provider factory returned {value?.GetType().FullName ?? "null"}.");
-    }
-
-    private static EditorGizmo CreateGizmo(Delegate factory, string id)
-    {
-        var value = factory.Method.Invoke(factory.Target, Array.Empty<object>());
-        return value as EditorGizmo
-            ?? throw new InvalidOperationException(
-                $"Editor gizmo factory for '{id}' returned {value?.GetType().FullName ?? "null"}.");
     }
 
     private static void InvokeAction<T>(Delegate action, T value, string label)
@@ -349,16 +326,6 @@ internal sealed partial class ManagedEditorDeclarationHost
     private sealed record AssetPreviewProviderRegistration(
         Type ProviderType,
         AssetPreviewProviderDescriptor Descriptor,
-        Delegate Factory);
-
-    private sealed record OverlayRegistration(
-        Type OverlayType,
-        EditorOverlayDescriptor Descriptor,
-        Delegate Factory);
-
-    private sealed record GizmoRegistration(
-        Type GizmoType,
-        ComponentTypeRef ComponentType,
         Delegate Factory);
 
     private static class EmptyArguments

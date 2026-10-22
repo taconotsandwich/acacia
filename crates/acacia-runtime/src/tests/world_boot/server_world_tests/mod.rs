@@ -32,16 +32,24 @@ scale = [1.0, 1.0]
     )
 }
 
-#[test]
-fn mixed_world_keeps_simulation_components_and_strips_presentation() {
-    let (node_id, bytes) = node_binary(
+fn mixed_node_binary() -> (Uuid, Vec<u8>) {
+    let disabled = acacia_api_desc::DescriptorKey::new("acacia.core.Disabled")
+        .unwrap()
+        .descriptor_id();
+    node_binary(&format!(
         r#"
-[node.components."acacia.core.Disabled"]
+[node.components."{disabled}"]
+fields = {{}}
 
 [node.components.Camera2D]
 Zoom = 1.0
 "#,
-    );
+    ))
+}
+
+#[test]
+fn mixed_world_keeps_simulation_components_and_strips_presentation() {
+    let (node_id, bytes) = mixed_node_binary();
     let mut app = App::new();
     app.add_plugin(acacia_node::NodePlugin);
 
@@ -68,14 +76,7 @@ fn stable_presentation_descriptor_ids_are_stripped() {
 
 #[test]
 fn additive_node_loads_use_the_server_presentation_policy() {
-    let (node_id, bytes) = node_binary(
-        r#"
-[node.components."acacia.core.Disabled"]
-
-[node.components.Camera2D]
-Zoom = 1.0
-"#,
-    );
+    let (node_id, bytes) = mixed_node_binary();
     let mut app = App::new();
     app.add_plugin(acacia_node::NodePlugin);
     install_server_node_load_policy(&mut app);
@@ -101,12 +102,11 @@ fn presentation_filter_matches_canonical_descriptor_keys() {
 
 #[test]
 fn unknown_authoritative_components_remain_fatal() {
-    let (_, bytes) = node_binary(
-        r#"
-[node.components.ServerSimulationState]
-value = 1
-"#,
-    );
+    let unknown = acacia_api_desc::DescriptorKey::new("test.ServerSimulationState")
+        .unwrap()
+        .descriptor_id()
+        .to_string();
+    let (_, bytes) = node_binary(&format!("[node.components.\"{unknown}\"]\nfields = {{}}\n"));
     let mut app = App::new();
     app.add_plugin(acacia_node::NodePlugin);
 
@@ -115,6 +115,6 @@ value = 1
     assert!(matches!(
         error,
         RuntimeError::Node(acacia_node::NodeError::UnknownComponent(component))
-            if component == "ServerSimulationState"
+            if component == unknown
     ));
 }

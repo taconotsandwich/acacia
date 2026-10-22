@@ -84,6 +84,18 @@ enum Commands {
         /// (iOS/Android) targets and the dev profile, whose runtime is fixed.
         #[arg(long)]
         managed_mode: Option<String>,
+
+        /// Destination directory for the player bundle, relative to the project.
+        #[arg(long)]
+        output_path: Option<PathBuf>,
+
+        /// Project-relative startup node override for this build.
+        #[arg(long)]
+        startup_node_asset: Option<String>,
+
+        /// Requested AOT state; must match targets whose runtime is fixed.
+        #[arg(long, num_args = 1, conflicts_with = "managed_mode")]
+        aot: Option<bool>,
     },
 
     /// Build and run an Acacia project.
@@ -372,6 +384,9 @@ fn main() {
             size_report,
             size_reference,
             managed_mode,
+            output_path,
+            startup_node_asset,
+            aot,
         } => {
             if let (Some(dlc_path), Some(base_path)) = (dlc, validate_against) {
                 match validate_dlc(&dlc_path, &base_path) {
@@ -433,7 +448,11 @@ fn main() {
                         reference_bytes: size_reference,
                     }),
                     managed_mode,
+                    bundle_dir: output_path,
+                    startup_node_asset,
+                    aot,
                     host,
+                    ..Default::default()
                 };
                 cmd_build_with_options(&project, profile, target, role, build_options)
                     .map_err(Into::into)

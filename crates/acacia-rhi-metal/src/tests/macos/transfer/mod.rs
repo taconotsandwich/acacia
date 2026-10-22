@@ -7,7 +7,7 @@ fn packed_buffer_upload_size_aligns_each_write_and_ignores_other_commands() {
         TransferCommand::WriteBuffer {
             buffer: BufferHandle::PLACEHOLDER,
             offset: 0,
-            data: vec![1; 5],
+            data: vec![1; 5].into(),
         },
         TransferCommand::ClearBuffer {
             buffer: BufferHandle::PLACEHOLDER,
@@ -17,7 +17,7 @@ fn packed_buffer_upload_size_aligns_each_write_and_ignores_other_commands() {
         TransferCommand::WriteBuffer {
             buffer: BufferHandle::PLACEHOLDER,
             offset: 8,
-            data: vec![2; 4],
+            data: vec![2; 4].into(),
         },
     ];
 

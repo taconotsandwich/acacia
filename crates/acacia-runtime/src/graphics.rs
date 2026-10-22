@@ -1,12 +1,15 @@
+use std::ffi::OsStr;
 use std::sync::Arc;
 
 use acacia_app::App;
 
 use crate::RuntimeConfig;
 
+const GRAPHICS_BACKEND_ENV: &str = "ACACIA_GRAPHICS_BACKEND";
+
 pub(crate) fn install(app: &mut App, config: &RuntimeConfig) -> Result<(), String> {
-    let gpu_config = config.graphics.to_gpu_config();
-    let linked_backend = linked_backend()?;
+    let gpu_config = gpu_config(config, std::env::var_os(GRAPHICS_BACKEND_ENV).as_deref())?;
+    let linked_backend = linked_backend(gpu_config.backend)?;
     let library =
         acacia_shader::ShaderLibrary::decode(include_bytes!(env!("ACACIA_SHADER_LIBRARY_PATH")))
             .map_err(|error| error.to_string())?;
@@ -16,8 +19,77 @@ pub(crate) fn install(app: &mut App, config: &RuntimeConfig) -> Result<(), Strin
     Ok(())
 }
 
-fn linked_backend() -> Result<acacia_gpu::LinkedBackend, String> {
-    acacia_gpu::linked_backend().map_err(|error| error.to_string())
+/// Draw with a device the host has already opened, and the shader library
+/// baked for it, in place of opening one from the project's graphics settings.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn install_device(
+    app: &mut App,
+    device: acacia_gpu::GpuDevice,
+    shaders: Arc<acacia_shader::ShaderLibrary>,
+) -> Result<(), String> {
+    validate_library_backend(&shaders, device.backend())?;
+    app.add_plugin(acacia_shader::ShaderPlugin::new(shaders));
+    acacia_gpu::GpuPlugin::insert_device(app, device);
+    Ok(())
+}
+
+/// Logs which backend the opened graphics device runs on, and never the
+/// adapter it opened.
+pub(crate) fn log_active_backend(gpu: &acacia_gpu::GpuDevice) {
+    log_backend(gpu.backend(), gpu.wgpu_api());
+}
+
+fn log_backend(backend: &acacia_gpu::LinkedBackend, wgpu_api: Option<&str>) {
+    let kind = match wgpu_api {
+        Some(api) => format!("wgpu on {api}"),
+        None if backend.id == acacia_gpu::BackendId::METAL => "native Metal".to_owned(),
+        None if backend.id == acacia_gpu::BackendId::VULKAN => "native Vulkan".to_owned(),
+        None => backend.name.clone(),
+    };
+    tracing::info!("graphics backend: {kind}");
+}
+
+/// The backend `ACACIA_GRAPHICS_BACKEND` names, when it names one. The
+/// launcher sets it for the editor it starts, and every process the editor
+/// starts inherits it, so a host opening its own device opens it on the
+/// editor's backend.
+pub fn graphics_backend_override() -> Result<Option<acacia_gpu::GraphicsBackendPreference>, String>
+{
+    parse_backend(std::env::var_os(GRAPHICS_BACKEND_ENV).as_deref())
+}
+
+/// The project's graphics settings with the backend `ACACIA_GRAPHICS_BACKEND`
+/// names, when it names one.
+fn gpu_config(
+    config: &RuntimeConfig,
+    backend: Option<&OsStr>,
+) -> Result<acacia_gpu::GraphicsConfig, String> {
+    let mut gpu_config = config.graphics.to_gpu_config();
+    if let Some(backend) = parse_backend(backend)? {
+        gpu_config.backend = backend;
+    }
+    Ok(gpu_config)
+}
+
+fn parse_backend(
+    value: Option<&OsStr>,
+) -> Result<Option<acacia_gpu::GraphicsBackendPreference>, String> {
+    let Some(value) = value else {
+        return Ok(None);
+    };
+    match value.to_str() {
+        Some("native") => Ok(Some(acacia_gpu::GraphicsBackendPreference::Native)),
+        Some("wgpu") => Ok(Some(acacia_gpu::GraphicsBackendPreference::Wgpu)),
+        _ => Err(format!(
+            "{GRAPHICS_BACKEND_ENV} must be 'native' or 'wgpu', found {value:?}"
+        )),
+    }
+}
+
+fn linked_backend(
+    preference: acacia_gpu::GraphicsBackendPreference,
+) -> Result<acacia_gpu::LinkedBackend, String> {
+    acacia_gpu::linked_backend(preference).map_err(|error| error.to_string())
 }
 
 fn validate_library_backend(
@@ -25,14 +97,14 @@ fn validate_library_backend(
     backend: &acacia_gpu::LinkedBackend,
 ) -> Result<(), String> {
     for (key, package) in library.iter() {
-        let artifacts = package.artifacts();
-        if artifacts.len() != 1 || artifacts[0].artifact.backend != backend.id {
-            let packaged = artifacts
+        if package.artifact(backend.id).is_none() {
+            let packaged = package
+                .artifacts()
                 .iter()
                 .map(|artifact| artifact.artifact.backend.get())
                 .collect::<Vec<_>>();
             return Err(format!(
-                "baked shader '{}' variant {:?} must contain exactly the linked {} artifact, found backend ids {packaged:?}",
+                "baked shader '{}' variant {:?} has no {} artifact, found backend ids {packaged:?}",
                 key.shader, key.defines, backend.name,
             ));
         }

@@ -47,6 +47,23 @@ pub fn decode<T: DeserializeOwned>(
     expected_type_name: &str,
     bytes: &[u8],
 ) -> Result<T, crate::BinaryError> {
+    let (value, remaining) = decode_prefix(expected_type_name, bytes)?;
+    if !remaining.is_empty() {
+        return Err(crate::BinaryError::Deserialize(format!(
+            "typed payload: {} trailing byte(s) after complete payload",
+            remaining.len()
+        )));
+    }
+    Ok(value)
+}
+
+/// Read a payload header after validating its envelope, leaving the body unread.
+/// A versioned consumer can reject an unsupported schema before decoding a body
+/// whose layout it does not understand. Complete payloads must use [`decode`].
+pub fn decode_prefix<'a, T: DeserializeOwned>(
+    expected_type_name: &str,
+    bytes: &'a [u8],
+) -> Result<(T, &'a [u8]), crate::BinaryError> {
     if bytes.len() < 4 || bytes[0..4] != MAGIC {
         return Err(crate::BinaryError::Deserialize(
             "typed payload: bad magic".to_string(),
@@ -68,16 +85,9 @@ pub fn decode<T: DeserializeOwned>(
         )));
     }
 
-    let (value, remaining) = postcard::take_from_bytes(&bytes[pos..]).map_err(|error| {
+    postcard::take_from_bytes(&bytes[pos..]).map_err(|error| {
         crate::BinaryError::Deserialize(format!("typed payload: postcard decode failed: {error}"))
-    })?;
-    if !remaining.is_empty() {
-        return Err(crate::BinaryError::Deserialize(format!(
-            "typed payload: {} trailing byte(s) after complete payload",
-            remaining.len()
-        )));
-    }
-    Ok(value)
+    })
 }
 
 #[cfg(test)]

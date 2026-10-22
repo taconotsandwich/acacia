@@ -100,23 +100,30 @@ fn blend(tag: u8, a: &[u8], b: &[u8], alpha: f64, output: &mut [u8]) {
         } else {
             b
         };
-        for (bytes, value) in output.chunks_exact_mut(4).zip(value.to_array()) {
-            bytes.copy_from_slice(&value.to_le_bytes());
+        for (bytes, value) in output
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .zip(value.to_array())
+        {
+            *bytes = value.to_le_bytes();
         }
     } else {
         for ((a, b), output) in a
-            .chunks_exact(4)
-            .zip(b.chunks_exact(4))
-            .zip(output.chunks_exact_mut(4))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(b.as_chunks::<4>().0)
+            .zip(output.as_chunks_mut::<4>().0)
         {
-            let a = f32::from_le_bytes(a.try_into().unwrap());
-            let b = f32::from_le_bytes(b.try_into().unwrap());
+            let a = f32::from_le_bytes(*a);
+            let b = f32::from_le_bytes(*b);
             let value = if a.is_finite() && b.is_finite() {
                 crate::interpolation::Interpolate::lerp_value(&a, &b, alpha as f32)
             } else {
                 b
             };
-            output.copy_from_slice(&value.to_le_bytes());
+            *output = value.to_le_bytes();
         }
     }
 }

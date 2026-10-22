@@ -6,6 +6,14 @@
 use acacia_window::WindowTextEvent;
 use acacia_window::{WindowCandidateArea, WindowCommand, WindowCommands};
 
+/// A field with a box under it that takes focus from a press: a press moves
+/// focus off a field only to what takes it, as in Slint.
+const FIELD_AND_BOX_DOC: &str = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#f { width: 240px; height: 28px; color: #ff0000; }
+#away { position: absolute; left: 0; top: 40px; width: 240px; height: 40px; }
+</style></head><body><input id="f" type="text"></input><div id="away" tab-index="-1"></div></body></html>"#;
+
 /// Open or refine the composition on the focused field.
 fn preedit(world: &mut World, text: &str, selection: Option<(usize, usize)>) {
     text_event_frame(
@@ -153,13 +161,14 @@ fn a_composition_displays_in_place_of_the_text_it_replaces() {
 
 #[test]
 fn focus_leaving_a_field_drops_the_preedit_it_never_committed() {
-    let (mut world, entity, input) = field_holding(SELECTION_DOC, "ab");
+    let (mut world, entity, input) = field_holding(FIELD_AND_BOX_DOC, "ab");
+    let away = node_index(&world, entity, "#away");
     preedit(&mut world, "にほ", None);
 
     pointer_frame(&mut world, [20.0, 60.0], &["LeftButton"]);
     {
         let state = canvas(&world, entity);
-        assert!(state.focused_node.is_none());
+        assert_eq!(state.focused_node, Some(away));
         assert!(
             state.composition().is_none(),
             "a field that is no longer being typed into holds no preedit"
@@ -263,7 +272,7 @@ fn the_candidate_window_stands_at_the_caret_the_field_paints() {
 
 #[test]
 fn a_window_is_told_where_to_compose_only_when_that_changes() {
-    let (mut world, _entity, _input) = field_holding(SELECTION_DOC, "abc");
+    let (mut world, _entity, _input) = field_holding(FIELD_AND_BOX_DOC, "abc");
     paint_then_route(&mut world);
     assert!(candidate_areas(&world).last().copied().flatten().is_some());
 
@@ -279,6 +288,39 @@ fn a_window_is_told_where_to_compose_only_when_that_changes() {
         candidate_areas(&world).last(),
         Some(&None),
         "a field that is gone hands the position back rather than leaving a stale caret"
+    );
+}
+
+/// The press that focuses a field turns its window's text input on in that
+/// same frame, so whatever runs after input reads a window taking text; the
+/// press that takes focus away turns it off as soon. The platform is told
+/// once, by the command the frame queued.
+#[test]
+fn press_on_field_enables_text_input_before_update() {
+    let (mut world, _entity) = input_canvas(FIELD_AND_BOX_DOC, 300, 100);
+    drive_window_pointer(&mut world, IN_FIELD, &["LeftButton"]);
+    ui_input_system(&mut world);
+    assert!(
+        world.resource::<WindowState>().text_input_enabled,
+        "the frame the field takes focus in reads the window taking text"
+    );
+    let told: Vec<bool> = world
+        .resource::<WindowCommands>()
+        .queue
+        .iter()
+        .filter_map(|command| match command {
+            WindowCommand::SetTextInputEnabled { enabled, .. } => Some(*enabled),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(told, [true], "the platform is told once");
+
+    pointer_frame(&mut world, IN_FIELD, &[]);
+    drive_window_pointer(&mut world, [20.0, 60.0], &["LeftButton"]);
+    ui_input_system(&mut world);
+    assert!(
+        !world.resource::<WindowState>().text_input_enabled,
+        "the frame focus leaves the field in reads the window taking no text"
     );
 }
 

@@ -1,13 +1,20 @@
 use super::*;
 use acacia_core::AssetId;
 use acacia_ecs::transform2d::GlobalTransform2D;
-use acacia_ecs::World;
+use acacia_ecs::{RenderLayers, World};
+use acacia_gpu::{RenderTextureFormat, RenderTextureRegistry};
 use acacia_loader::Handle;
 
 use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
+use crate::camera_selection::{Render2DView, RenderCamera2D};
 use crate::rect2::Rect2;
 use crate::renderer::SpriteRenderer;
+use crate::sort::{IsometricSort, YSort};
 use crate::sprite_asset::{AlphaMode, AtlasSpriteEntry, FilterMode, Sprite, TextureAtlas};
+
+mod affine;
+mod culling;
+mod sort_order;
 
 fn loaded_atlas() -> Handle<TextureAtlas> {
     let atlas = TextureAtlas {
@@ -59,9 +66,9 @@ fn make_global(pos: Vec2) -> GlobalTransform2D {
 
 fn world_with_camera(view: (u32, u32)) -> World {
     let mut world = World::new();
-    world.register_enableable_component::<Camera2D>("Camera2D");
+    world.register_component::<Camera2D>("Camera2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-    world.register_enableable_component::<SpriteRenderer>("SpriteRenderer");
+    world.register_component::<SpriteRenderer>("SpriteRenderer");
     world.register_component::<YSort>("YSort");
     world.register_component::<IsometricSort>("IsometricSort");
     world.register_component::<ParallaxOffset>("ParallaxOffset");
@@ -80,7 +87,7 @@ fn world_with_camera(view: (u32, u32)) -> World {
 #[test]
 fn collect_is_empty_without_camera() {
     let mut world = World::new();
-    world.register_enableable_component::<SpriteRenderer>("SpriteRenderer");
+    world.register_component::<SpriteRenderer>("SpriteRenderer");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     let frame = collect_sprites(&world);
     assert!(frame.sprites.is_empty());
@@ -155,6 +162,113 @@ fn collect_culls_sprite_off_screen() {
 }
 
 #[test]
+fn collect_culls_against_the_camera_it_is_given() {
+    let mut world = world_with_camera((800, 600));
+    let atlas = loaded_atlas();
+    let sprite = loaded_sprite(atlas);
+    let e = world.spawn();
+    world.add_component(e, SpriteRenderer::new(sprite));
+    world.add_component(e, make_global(Vec2::new(1_000.0, 0.0)));
+    let camera = RenderCamera2D {
+        entity: world.spawn(),
+        camera: Camera2D::default(),
+        transform: make_global(Vec2::new(1_000.0, 0.0)),
+    };
+
+    let mut frame = CollectedFrame::default();
+    collect_sprites_into(
+        &world,
+        Some(&Render2DView::Camera2D(camera)),
+        &mut frame,
+        &mut SpriteCollectScratch::default(),
+    );
+
+    assert_eq!(frame.sprites.len(), 1);
+    assert!(collect_sprites(&world).sprites.is_empty());
+}
+
+#[test]
+fn collect_draws_only_the_layers_in_the_cameras_culling_mask() {
+    let mut world = world_with_camera((800, 600));
+    world.register_component::<RenderLayers>("RenderLayers");
+    let sprite = loaded_sprite(loaded_atlas());
+    // No `RenderLayers` puts a sprite on the default layer.
+    let default_layer = world.spawn();
+    world.add_component(default_layer, SpriteRenderer::new(sprite.clone()));
+    world.add_component(default_layer, make_global(Vec2::ZERO));
+    let layer_three = world.spawn();
+    world.add_component(layer_three, SpriteRenderer::new(sprite));
+    world.add_component(layer_three, make_global(Vec2::new(1.0, 0.0)));
+    world.add_component(layer_three, RenderLayers(1 << 3));
+
+    for (mask, expected) in [
+        (u32::MAX, vec![0.0, 1.0]),
+        (RenderLayers::DEFAULT.0, vec![0.0]),
+        (1 << 3, vec![1.0]),
+        (1 << 4, vec![]),
+    ] {
+        let camera = RenderCamera2D {
+            entity: world.spawn(),
+            camera: Camera2D {
+                culling_mask: mask,
+                ..Camera2D::default()
+            },
+            transform: make_global(Vec2::ZERO),
+        };
+        let mut frame = CollectedFrame::default();
+        collect_sprites_into(
+            &world,
+            Some(&Render2DView::Camera2D(camera)),
+            &mut frame,
+            &mut SpriteCollectScratch::default(),
+        );
+
+        // `affine2_row0[2]` is the translation x, which tells the sprites apart.
+        let mut drawn: Vec<f32> = frame
+            .sprites
+            .iter()
+            .map(|sprite| sprite.instance.affine2_row0[2])
+            .collect();
+        drawn.sort_by(f32::total_cmp);
+        assert_eq!(drawn, expected, "mask {mask:#x}");
+    }
+}
+
+#[test]
+fn collect_culls_against_the_cameras_target_texture() {
+    let mut world = world_with_camera((800, 600));
+    let mut targets = RenderTextureRegistry::new();
+    let target = targets
+        .create(100, 100, RenderTextureFormat::Default)
+        .expect("a render texture");
+    world.insert_resource(targets);
+    // Inside the 800x600 screen's view, outside the 100x100 target's.
+    let e = world.spawn();
+    world.add_component(e, SpriteRenderer::new(loaded_sprite(loaded_atlas())));
+    world.add_component(e, make_global(Vec2::new(3.0, 0.0)));
+
+    for (target_texture, expected) in [(0, 1), (target.to_bits(), 0)] {
+        let camera = RenderCamera2D {
+            entity: world.spawn(),
+            camera: Camera2D {
+                target_texture,
+                ..Camera2D::default()
+            },
+            transform: make_global(Vec2::ZERO),
+        };
+        let mut frame = CollectedFrame::default();
+        collect_sprites_into(
+            &world,
+            Some(&Render2DView::Camera2D(camera)),
+            &mut frame,
+            &mut SpriteCollectScratch::default(),
+        );
+
+        assert_eq!(frame.sprites.len(), expected, "target {target_texture:#x}");
+    }
+}
+
+#[test]
 fn collect_invisible_renderer_is_excluded() {
     let mut world = world_with_camera((800, 600));
     let atlas = loaded_atlas();
@@ -166,6 +280,28 @@ fn collect_invisible_renderer_is_excluded() {
 
     let frame = collect_sprites(&world);
     assert!(frame.sprites.is_empty());
+}
+
+#[test]
+fn collect_skips_a_disabled_renderer_or_inactive_entity() {
+    let mut world = world_with_camera((800, 600));
+    let sprite = loaded_sprite(loaded_atlas());
+    let mut spawn = |x: f32| {
+        let e = world.spawn();
+        world.add_component(e, SpriteRenderer::new(sprite.clone()));
+        world.add_component(e, make_global(Vec2::new(x, 0.0)));
+        e
+    };
+    spawn(0.0);
+    let disabled = spawn(1.0);
+    let inactive = spawn(-1.0);
+    world.set_component_enabled::<SpriteRenderer>(disabled, false);
+    world.set_active(inactive, false);
+
+    // `affine2_row0[2]` is the translation x, which tells the sprites apart.
+    let frame = collect_sprites(&world);
+    assert_eq!(frame.sprites.len(), 1);
+    assert_eq!(frame.sprites[0].instance.affine2_row0[2], 0.0);
 }
 
 #[test]
@@ -221,42 +357,9 @@ fn collect_applies_ysort_marker() {
 
     let frame = collect_sprites(&world);
     // Bottom of screen (y = -1) renders in front (later in sort order)
-    // because YSort derives `order = -position.y * scale` and higher
-    // `order` → later in the sort key.
+    // because YSort sorts by `-position.y` and a larger depth sorts later.
     assert_eq!(frame.sprites.len(), 2);
     assert!(frame.sprites[0].sort_key < frame.sprites[1].sort_key);
-}
-
-#[test]
-fn ysort_scale_resource_resolves_sub_unit_depth() {
-    // Two YSort entities 0.5 world units apart: at the default scale of
-    // 1.0 their orders quantize to the same i16, so the resolved order
-    // must differ only once a project-configured YSortScale spreads the
-    // depth across the i16 range.
-    let order_gap = |world: &World| {
-        let frame = collect_sprites(world);
-        assert_eq!(frame.sprites.len(), 2);
-        let a = crate::sort_key::decode_order(frame.sprites[0].sort_key);
-        let b = crate::sort_key::decode_order(frame.sprites[1].sort_key);
-        (a, b)
-    };
-
-    let mut world = world_with_camera((800, 600));
-    let atlas = loaded_atlas();
-    let sprite = loaded_sprite(atlas);
-    for y in [0.2, 0.7] {
-        let e = world.spawn();
-        world.add_component(e, SpriteRenderer::new(sprite.clone()));
-        world.add_component(e, make_global(Vec2::new(0.0, y)));
-        world.add_component(e, YSort);
-    }
-
-    let (a, b) = order_gap(&world);
-    assert_eq!(a, b, "depths 0.5 apart should collapse at scale 1.0");
-
-    world.insert_resource(crate::sort::YSortScale(100.0));
-    let (a, b) = order_gap(&world);
-    assert_ne!(a, b, "YSortScale(100) should resolve 0.5-unit depth");
 }
 
 /// Stand-in for a downstream package's animation component (the real one is
@@ -414,227 +517,4 @@ fn collect_breaks_sort_key_ties_by_entity() {
         frame.sprites[1].instance.affine2_row0[2], 1.0,
         "second sprite should be the second-spawned entity (b, at x=+1.0)"
     );
-}
-
-// -- compose_affine math (no GPU) -------------------------------------
-
-fn approx(a: f32, b: f32) -> bool {
-    (a - b).abs() < 1e-5
-}
-
-fn approx_row(actual: [f32; 3], expected: [f32; 3]) {
-    assert!(
-        approx(actual[0], expected[0])
-            && approx(actual[1], expected[1])
-            && approx(actual[2], expected[2]),
-        "row {actual:?} does not match expected {expected:?}"
-    );
-}
-
-#[test]
-fn affine_pure_translation_matches_simple_case() {
-    // Identity rotation + scale = 1 reduces the affine to a pure
-    // translate + sprite-size scale, matching the pre-TRS form so
-    // existing scenes that don't set rotation/scale don't regress.
-    let (r0, r1) = compose_affine(Vec2::new(2.0, 3.0), 0.0, Vec2::ONE, Vec2::new(0.5, 0.25));
-    approx_row(r0, [0.5, 0.0, 2.0]);
-    approx_row(r1, [0.0, 0.25, 3.0]);
-}
-
-#[test]
-fn affine_zero_scale_produces_degenerate_matrix_preserving_translation() {
-    // Pathological entity scale of (0, 0) collapses the rotated/scaled
-    // submatrix to zero but still preserves the translation column.
-    // Degeneracy is well-defined here so callers can pass scale.zero()
-    // without producing NaN.
-    let (r0, r1) = compose_affine(Vec2::new(5.0, -7.0), 0.0, Vec2::ZERO, Vec2::new(1.0, 1.0));
-    approx_row(r0, [0.0, 0.0, 5.0]);
-    approx_row(r1, [0.0, 0.0, -7.0]);
-}
-
-#[test]
-fn affine_matches_explicit_formula_across_rotations() {
-    // Lock in the documented `[cos·sx, -sin·sy, tx; sin·sx, cos·sy, ty]`
-    // form across multiple rotations. Any sign flip, transposition, or
-    // operand swap inside `compose_affine` breaks at least one row of
-    // at least one case. Pairs with the GPU smoke test in
-    // `tests/draw_smoke.rs` which validates the same convention through
-    // an actual draw (independent reproduction of the same math).
-    let cases = [
-        (Vec2::ZERO, 0.0, Vec2::ONE, Vec2::ONE),
-        (
-            Vec2::new(1.5, -2.5),
-            std::f32::consts::FRAC_PI_4,
-            Vec2::ONE,
-            Vec2::ONE,
-        ),
-        (
-            Vec2::ZERO,
-            std::f32::consts::FRAC_PI_2,
-            Vec2::new(2.0, 0.5),
-            Vec2::ONE,
-        ),
-        (
-            Vec2::new(-3.0, 4.0),
-            -std::f32::consts::FRAC_PI_2,
-            Vec2::ONE,
-            Vec2::new(0.5, 0.25),
-        ),
-        (Vec2::ZERO, std::f32::consts::PI, Vec2::ONE, Vec2::ONE),
-    ];
-    for (pos, rot, entity_scale, size) in cases {
-        let (r0, r1) = compose_affine(pos, rot, entity_scale, size);
-        let cos_r = rot.cos();
-        let sin_r = rot.sin();
-        let sx = entity_scale.x * size.x;
-        let sy = entity_scale.y * size.y;
-        approx_row(r0, [cos_r * sx, -sin_r * sy, pos.x]);
-        approx_row(r1, [sin_r * sx, cos_r * sy, pos.y]);
-    }
-}
-
-#[test]
-fn affine_with_identity_rotation_and_scale_matches_legacy_form() {
-    // Regression-proof: prior to the TRS rewrite the affine was
-    //   row0 = [sprite_size_world.x, 0.0, position.x]
-    //   row1 = [0.0, sprite_size_world.y, position.y]
-    // For rotation=0, scale=ONE the new `compose_affine` must agree
-    // exactly. If a future refactor flips a sign or swaps an axis,
-    // this test fails before any existing scene visually regresses.
-    for &(pos, size) in &[
-        (Vec2::new(0.0, 0.0), Vec2::new(1.0, 1.0)),
-        (Vec2::new(-3.5, 7.25), Vec2::new(0.5, 0.25)),
-        (Vec2::new(100.0, 0.0), Vec2::new(2.0, 0.5)),
-    ] {
-        let (r0, r1) = compose_affine(pos, 0.0, Vec2::ONE, size);
-        let legacy_row0 = [size.x, 0.0, pos.x];
-        let legacy_row1 = [0.0, size.y, pos.y];
-        approx_row(r0, legacy_row0);
-        approx_row(r1, legacy_row1);
-    }
-}
-
-#[test]
-fn affine_rotation_around_non_centered_pivot() {
-    // Lock in the pivot math: pivot is subtracted in the shader, so the
-    // entity rotates around its (renderer-side) pivot point regardless
-    // of where in the quad's [0,1]² the pivot lives. Manually walk a
-    // bottom-left-pivoted (0, 0) corner through a 90° CCW rotation.
-    let (r0, r1) = compose_affine(
-        Vec2::new(10.0, 20.0),
-        std::f32::consts::FRAC_PI_2,
-        Vec2::ONE,
-        Vec2::ONE,
-    );
-    // Corner (0, 0) with pivot (0, 0) → pivoted (0, 0) → world = (tx, ty).
-    let wx = r0[0] * 0.0 + r0[1] * 0.0 + r0[2];
-    let wy = r1[0] * 0.0 + r1[1] * 0.0 + r1[2];
-    assert!(approx(wx, 10.0) && approx(wy, 20.0));
-    // Corner (1, 0) with pivot (0, 0) → pivoted (1, 0) → world.
-    //   row0 = [0, -1, 10]; world.x = 0*1 + -1*0 + 10 = 10
-    //   row1 = [1,  0, 20]; world.y = 1*1 +  0*0 + 20 = 21
-    let wx = r0[0] * 1.0 + r0[1] * 0.0 + r0[2];
-    let wy = r1[0] * 1.0 + r1[1] * 0.0 + r1[2];
-    assert!(approx(wx, 10.0), "expected 10, got {wx}");
-    assert!(approx(wy, 21.0), "expected 21, got {wy}");
-}
-
-#[test]
-fn affine_scale_multiplies_sprite_size() {
-    // Entity scale composes with sprite_size_world before the matrix
-    // build, so a 2× scale stretches the quad to 2 × sprite size.
-    let (r0, r1) = compose_affine(Vec2::ZERO, 0.0, Vec2::new(2.0, 3.0), Vec2::new(0.5, 0.5));
-    approx_row(r0, [1.0, 0.0, 0.0]);
-    approx_row(r1, [0.0, 1.5, 0.0]);
-}
-
-#[test]
-fn affine_90_deg_rotation_maps_corner_correctly() {
-    // CCW rotation by π/2 sends the local-right edge (corner.x = 1,
-    // y = 0 in shader space) to world up. Pre-pivot subtraction in the
-    // shader turns this into a vector `(0.5, -0.5)` after pivot
-    // (0.5, 0.5); applying the matrix should map that vector to
-    // `(0.5, 0.5)` in world space (since cos(π/2) = 0, sin(π/2) = 1).
-    let (r0, r1) = compose_affine(
-        Vec2::ZERO,
-        std::f32::consts::FRAC_PI_2,
-        Vec2::ONE,
-        Vec2::ONE,
-    );
-    // Apply matrix manually to pivoted corner (0.5, -0.5):
-    //   world.x = r0[0] * 0.5 + r0[1] * -0.5 = 0 * 0.5 + (-1) * -0.5 = 0.5
-    //   world.y = r1[0] * 0.5 + r1[1] * -0.5 = 1 * 0.5 + 0 * -0.5 = 0.5
-    let world_x = r0[0] * 0.5 + r0[1] * -0.5 + r0[2];
-    let world_y = r1[0] * 0.5 + r1[1] * -0.5 + r1[2];
-    assert!(approx(world_x, 0.5), "expected world_x=0.5, got {world_x}");
-    assert!(approx(world_y, 0.5), "expected world_y=0.5, got {world_y}");
-}
-
-#[test]
-fn affine_180_deg_rotation_negates_axes() {
-    // cos(π) = -1, sin(π) = 0. With scale = 1 the matrix becomes
-    // [-1 0 tx; 0 -1 ty], which negates both axes around the pivot —
-    // the same as a vertical+horizontal mirror.
-    let (r0, r1) = compose_affine(
-        Vec2::new(4.0, 8.0),
-        std::f32::consts::PI,
-        Vec2::ONE,
-        Vec2::ONE,
-    );
-    approx_row(r0, [-1.0, 0.0, 4.0]);
-    approx_row(r1, [0.0, -1.0, 8.0]);
-}
-
-#[test]
-fn iso_projection_resource_used_for_sort_key() {
-    // Confirm that a custom IsometricProjection resource changes which
-    // entity sorts "in front". With 30-degree projection:
-    //   entity A at (10, 0): depth = cos(30°) * 10 ≈ 8.66
-    //   entity B at (0, 10): depth = sin(30°) * 10 ≈ 5.0
-    // Entity B has smaller depth → smaller sort key → renders first
-    // (further from viewer). The sort key encodes -depth * scale so a
-    // larger depth means a more negative order_override → smaller sort key.
-    // We verify using the math directly so the test does not require GPU
-    // resources (consistent with the other unit tests in this module).
-    let iso = crate::sort::IsometricProjection::from_angle_degrees(30.0);
-    let depth_a = iso.project(Vec2::new(10.0, 0.0));
-    let depth_b = iso.project(Vec2::new(0.0, 10.0));
-    assert!(
-        (depth_a - 30_f32.to_radians().cos() * 10.0).abs() < 1e-5,
-        "depth_a mismatch: {depth_a}"
-    );
-    assert!(
-        (depth_b - 30_f32.to_radians().sin() * 10.0).abs() < 1e-5,
-        "depth_b mismatch: {depth_b}"
-    );
-    // A larger depth means the entity is rendered later (in front).
-    assert!(
-        depth_a > depth_b,
-        "entity at (10,0) should project deeper than (0,10) at 30°"
-    );
-    // Verify the sort-key polarity: higher depth → more negative order
-    // override → sorts earlier in the ascending sort key list → drawn on
-    // top because the encode packs order in the key's sign.
-    let order_a = clamp_to_i16(-depth_a * crate::sort::YSortScale::default().0);
-    let order_b = clamp_to_i16(-depth_b * crate::sort::YSortScale::default().0);
-    assert!(
-        order_a < order_b,
-        "entity A (deeper) should have a more-negative order ({order_a}) than B ({order_b})"
-    );
-}
-
-#[test]
-fn affine_rotation_plus_scale_compose() {
-    // Combined transform: scale (2, 0.5), then rotate 90° CCW, translate (3, 4).
-    // Matrix should be:
-    //   [ cos·sx -sin·sy tx ] = [ 0   -0.5  3 ]
-    //   [ sin·sx  cos·sy ty ]   [ 2    0    4 ]
-    let (r0, r1) = compose_affine(
-        Vec2::new(3.0, 4.0),
-        std::f32::consts::FRAC_PI_2,
-        Vec2::new(2.0, 0.5),
-        Vec2::ONE,
-    );
-    approx_row(r0, [0.0, -0.5, 3.0]);
-    approx_row(r1, [2.0, 0.0, 4.0]);
 }

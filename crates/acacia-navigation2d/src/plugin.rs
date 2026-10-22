@@ -3,7 +3,8 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_navigation_core::{
-    install_navigation_runtime, NAV_AGENT_UPDATE_SET, NAV_OBSTACLE_CARVE_SET, NAV_RVO_STEP_SET,
+    install_navigation_runtime, RvoAgentRegistry, NAV_AGENT_UPDATE_SET, NAV_OBSTACLE_CARVE_SET,
+    NAV_RVO_STEP_SET,
 };
 use acacia_node::NodeComponentRegistry;
 
@@ -22,11 +23,11 @@ pub struct NavigationPlugin2D;
 
 pub fn register_navigation2d_components(app: &mut App) {
     app.world
-        .register_enableable_component::<NavMeshSurface2D>("NavMeshSurface2D");
+        .register_component::<NavMeshSurface2D>("NavMeshSurface2D");
     app.world
-        .register_enableable_component::<NavMeshAgent2D>("NavMeshAgent2D");
+        .register_component::<NavMeshAgent2D>("NavMeshAgent2D");
     app.world
-        .register_enableable_component::<NavMeshObstacle2D>("NavMeshObstacle2D");
+        .register_component::<NavMeshObstacle2D>("NavMeshObstacle2D");
 }
 
 pub fn register_navigation2d_node_descriptors(registry: &mut NodeComponentRegistry) {
@@ -63,6 +64,7 @@ impl Plugin for NavigationPlugin2D {
             tracing::warn!("{error}");
         }
         install_navigation_runtime(app);
+        app.add_resource(RvoAgentRegistry::<NavMeshAgent2D>::default());
 
         app.schedule.add_system_to_set(
             Phase::FixedUpdate,

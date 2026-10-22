@@ -9,9 +9,9 @@ use acacia_engine_packages::{
     ResolvedEnginePackages,
 };
 use acacia_file_lock::FileLock;
-use acacia_project::manifest::{BuildFeaturesSection, TracingLevel};
+use acacia_project::manifest::{BuildFeaturesSection, ProjectKind, TracingLevel};
 
-use crate::platform::{BuildProfile, TargetPlatform};
+use crate::platform::{BuildProfile, GraphicsBackend, TargetPlatform};
 
 use super::{
     cargo_jobs::append_explicit_jobs,
@@ -105,77 +105,15 @@ pub(super) fn step_compile_runtime(
     remove_runtime_build_receipt(&ctx.build_dir)?;
     let cargo_package = runtime_cargo_package(ctx.target)?;
     let cargo_subcommand = runtime_cargo_subcommand(ctx.target)?;
-    let mut command = std::process::Command::new("cargo");
-    acacia_engine_identity::capture::configure(&mut command, &ctx.engine_identity)
-        .map_err(CliError::Other)?;
-    command
-        .arg(cargo_subcommand)
-        .arg("--locked")
-        .arg("--manifest-path")
-        .arg(workspace_root().join("Cargo.toml"))
-        .arg("-p")
-        .arg(cargo_package)
-        // Engine-package selection owns the runtime's capability surface at the
-        // game-compile boundary: strip the crate's own defaults (the always-on
-        // `scripting` host) and re-add only the features the resolved packages
-        // ask for. When the project enables the `acacia-script-cs` package, its
-        // `scripting` feature is in the explicit list below, so a default build
-        // is unchanged; opting the package out drops the scripting host.
-        .arg("--no-default-features")
-        .args(runtime_cargo_target_args(ctx.target)?);
-    if uses_host_default_layout {
-        // The host artifact path above assumes Cargo's host-default layout, so
-        // an inherited CARGO_BUILD_TARGET must not fork the build into
-        // `target/<triple>/<profile>` behind its back.
-        command.env_remove("CARGO_BUILD_TARGET");
-    } else {
-        command.arg("--target").arg(&target_triple);
-    }
-    command
-        .arg("--profile")
-        .arg(ctx.profile.cargo_profile())
-        .arg("--target-dir")
-        .arg(&target_dir);
-    append_explicit_jobs(&mut command);
-    let mut features =
-        runtime_cargo_features_for_build(&ctx.engine_packages, ctx.is_server(), ctx.target);
-    features.extend(dynamic_plugin_cargo_features(
-        !ctx.native_plugin_outputs.is_empty(),
-        ctx.profile,
-        ctx.manifest.build.features.hot_reload,
-    ));
-    features.extend(build_features_cargo_features(
-        &ctx.manifest.build.features,
-        ctx.profile,
-        ctx.target,
-    ));
-    if ctx.uses_audio_worklet() {
-        features.push("audio-web-worklet".to_string());
-    }
-    if let Some(feature) = node_reference_cargo_feature(
-        ctx.manifest.build.features.node_references,
+    let (mut command, cargo_features) = runtime_command(
+        ctx,
+        &workspace_root(),
+        &target_triple,
+        &target_dir,
+        uses_host_default_layout,
+        shader_library,
         node_capabilities,
-        ctx.profile,
-    )? {
-        features.push(feature);
-    }
-    features.extend(content_compression_cargo_features(ctx)?);
-    let cargo_features = runtime_cargo_feature_arg(ctx.target, &features)?;
-    if let Some(features) = cargo_features.as_deref() {
-        command.arg("--features").arg(features);
-    }
-    if let Some(shader_library) = shader_library {
-        command.env("ACACIA_SHADER_LIBRARY_PATH", shader_library);
-    }
-    configure_runtime_build_env(ctx.target, &target_triple, &mut command)?;
-    // Release cargo profile knobs from the project's `[build.release]`,
-    // injected as `CARGO_PROFILE_RELEASE_*` overrides: a configured project
-    // reshapes the profile without touching the engine workspace manifest,
-    // and default knobs (equal to the manifest values) change nothing.
-    apply_runtime_build_config(ctx, &mut command);
-    if ctx.profile == BuildProfile::Release {
-        super::release_paths::apply(&ctx.project_dir, &ctx.resolved_target.triple, &mut command);
-    }
+    )?;
 
     let status = command
         .status()
@@ -347,6 +285,19 @@ pub(super) fn runtime_cargo_features_for_build(
         features.push("web".to_string());
     }
     features
+}
+
+/// The `acacia-runtime` feature that links wgpu next to the target's native
+/// backend, for a project that links more than the player's one backend.
+pub(super) fn graphics_backend_cargo_feature(
+    target: TargetPlatform,
+    kind: ProjectKind,
+) -> Option<&'static str> {
+    let wgpu_is_extra = target.graphics_backend() != GraphicsBackend::Wgpu
+        && target
+            .linked_graphics_backends(kind)
+            .contains(&GraphicsBackend::Wgpu);
+    wgpu_is_extra.then_some("wgpu-alternative")
 }
 
 /// `[build.features]` knob-derived cargo features for the game runtime graph,
@@ -559,3 +510,98 @@ pub(super) fn runtime_cargo_target_args(
         TargetPlatform::Bare => return Err(CliError::BareHostPending),
     })
 }
+
+fn runtime_command(
+    ctx: &BuildContext,
+    engine_root: &Path,
+    target_triple: &str,
+    target_dir: &Path,
+    uses_host_default_layout: bool,
+    shader_library: Option<&Path>,
+    node_capabilities: &PackedNodeCapabilities,
+) -> Result<(std::process::Command, Option<String>), CliError> {
+    let cargo_package = runtime_cargo_package(ctx.target)?;
+    let cargo_subcommand = runtime_cargo_subcommand(ctx.target)?;
+    let mut command = std::process::Command::new("cargo");
+    acacia_engine_identity::capture::configure(&mut command, &ctx.engine_identity)
+        .map_err(CliError::Other)?;
+    command
+        .arg(cargo_subcommand)
+        .arg("--locked")
+        .arg("--manifest-path")
+        .arg(engine_root.join("Cargo.toml"))
+        .arg("-p")
+        .arg(cargo_package)
+        // Engine-package selection owns the runtime's capability surface at the
+        // game-compile boundary: strip the crate's own defaults (the always-on
+        // `scripting` host) and re-add only the features the resolved packages
+        // ask for. When the project enables the `acacia-script-cs` package, its
+        // `scripting` feature is in the explicit list below, so a default build
+        // is unchanged; opting the package out drops the scripting host.
+        .arg("--no-default-features")
+        .args(runtime_cargo_target_args(ctx.target)?);
+    if uses_host_default_layout {
+        // The host artifact path above assumes Cargo's host-default layout, so
+        // an inherited CARGO_BUILD_TARGET must not fork the build into
+        // `target/<triple>/<profile>` behind its back.
+        command.env_remove("CARGO_BUILD_TARGET");
+    } else {
+        command.arg("--target").arg(target_triple);
+    }
+    command
+        .arg("--profile")
+        .arg(ctx.profile.cargo_profile())
+        .arg("--target-dir")
+        .arg(target_dir);
+    append_explicit_jobs(&mut command);
+    let mut features =
+        runtime_cargo_features_for_build(&ctx.engine_packages, ctx.is_server(), ctx.target);
+    features.extend(dynamic_plugin_cargo_features(
+        !ctx.native_plugin_outputs.is_empty(),
+        ctx.profile,
+        ctx.manifest.build.features.hot_reload,
+    ));
+    features.extend(build_features_cargo_features(
+        &ctx.manifest.build.features,
+        ctx.profile,
+        ctx.target,
+    ));
+    features.extend(
+        graphics_backend_cargo_feature(ctx.target, ctx.manifest.project.kind).map(str::to_string),
+    );
+    if ctx.uses_audio_worklet() {
+        features.push("audio-web-worklet".to_string());
+    }
+    if let Some(feature) = node_reference_cargo_feature(
+        ctx.manifest.build.features.node_references,
+        node_capabilities,
+        ctx.profile,
+    )? {
+        features.push(feature);
+    }
+    features.extend(content_compression_cargo_features(ctx)?);
+    let cargo_features = runtime_cargo_feature_arg(ctx.target, &features)?;
+    if let Some(features) = cargo_features.as_deref() {
+        command.arg("--features").arg(features);
+    }
+    if let Some(shader_library) = shader_library {
+        command.env("ACACIA_SHADER_LIBRARY_PATH", shader_library);
+    }
+    configure_runtime_build_env(ctx.target, target_triple, &mut command)?;
+    // Release cargo profile knobs from the project's `[build.release]`,
+    // injected as `CARGO_PROFILE_RELEASE_*` overrides: a configured project
+    // reshapes the profile without touching the engine workspace manifest,
+    // and default knobs (equal to the manifest values) change nothing.
+    apply_runtime_build_config(ctx, &mut command);
+    if ctx.profile == BuildProfile::Release {
+        super::release_paths::apply(&ctx.project_dir, &ctx.resolved_target.triple, &mut command);
+    }
+
+    acacia_engine_identity::toolchain::configure(&mut command, engine_root)
+        .map_err(CliError::Other)?;
+    Ok((command, cargo_features))
+}
+
+#[cfg(test)]
+#[path = "../tests/build/runtime/toolchain.rs"]
+mod toolchain_tests;

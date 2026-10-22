@@ -13,12 +13,12 @@ pub use query::{
 
 pub use manifest::{
     UiCommandBinding, UiCommandBindingUpdates, UiCommandBindingValue, UiCommandCollectionChanges,
-    UiCommandCollectionRecords, UiCommandHitTest, UiCommandPopupAnchor, UiCommandTarget,
-    UiCommandTargetClass, UiCommandTargetFlag, UiCommandTargetIndex, UiCommandTargetKey,
-    UiCommandTargetKeys, UiCommandTargetNumber, UiCommandTargetProperty, UiCommandTargetScroll,
-    UiCommandTargetState, UiCommandTargetStateFlag, UiCommandTargetStyle, UiCommandTargetText,
-    UiCommandWindow, UiCommandWindowDirection, UiPresentationCommand, UiPresentationCommandData,
-    UiPresentationCommandKind,
+    UiCommandCollectionRecords, UiCommandHitTest, UiCommandPopupAnchor, UiCommandScrollOffset,
+    UiCommandTarget, UiCommandTargetClass, UiCommandTargetFlag, UiCommandTargetIndex,
+    UiCommandTargetKey, UiCommandTargetKeys, UiCommandTargetNumber, UiCommandTargetProperty,
+    UiCommandTargetScroll, UiCommandTargetState, UiCommandTargetStateFlag, UiCommandTargetStyle,
+    UiCommandTargetText, UiCommandWindow, UiCommandWindowDirection, UiPresentationCommand,
+    UiPresentationCommandData, UiPresentationCommandKind,
 };
 
 use crate::abi::{AbiError, AbiPayload8, UiBool};

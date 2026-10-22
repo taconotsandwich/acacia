@@ -16,16 +16,19 @@ pub mod pipeline;
 pub mod requirements;
 pub mod resource;
 pub mod shader;
+pub mod sharing;
 pub mod surface;
 #[doc(hidden)]
 pub mod table;
 pub mod timestamps;
+pub mod transfers;
 #[doc(hidden)]
 pub mod validation;
 
 pub use access::{
-    collect_access_plan, AccessPlan, BufferAccess, BufferRange, BufferUse, CommandPosition,
-    CommandSite, SubmissionCatalog, TextureAccess, TextureSubresourceRange, TextureUse,
+    collect_access_plan, take_direct_writes, AccessPlan, BufferAccess, BufferRange, BufferUse,
+    CommandPosition, CommandSite, DirectWrite, SubmissionCatalog, TextureAccess,
+    TextureSubresourceRange, TextureUse,
 };
 pub use adapter::{
     first_graphics_feature_name, AdapterInfo, AdapterSelection, AddressSpace, BackendId,
@@ -35,8 +38,8 @@ pub use adapter::{
     GRAPHICS_FEATURE_NAMES,
 };
 pub use backend::{
-    AdapterRequest, BufferReadback, DeviceDescriptor, OpenedDevice, PollMode, RhiBackendFactory,
-    RhiDevice, RhiFuture, SubmissionId, SubmissionProgress,
+    AdapterRequest, BufferReadback, BufferVisit, DeviceDescriptor, OpenedDevice, PollMode,
+    RhiBackendFactory, RhiDevice, RhiFuture, SubmissionId, SubmissionProgress,
 };
 pub use binding::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
@@ -78,8 +81,14 @@ pub use shader::{
     ArtifactFormatId, ShaderAbi, ShaderAbiCore, ShaderAbiEntry, ShaderAbiValidationError,
     ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage,
 };
+#[cfg(target_os = "macos")]
+pub use sharing::MachSendRight;
+pub use sharing::{validate_shared_texture_descriptor, SharedMemoryHandle, SharedTextureMemory};
 pub use surface::{
     CompositeAlphaMode, PresentMode, SharedSurfaceTarget, SurfaceCapabilities,
     SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameInfo, WindowSurfaceTarget,
 };
 pub use timestamps::{TimestampReadback, TimestampResults};
+#[doc(hidden)]
+pub use transfers::TransferCounters;
+pub use transfers::TransferStatistics;

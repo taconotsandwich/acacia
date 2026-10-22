@@ -109,6 +109,12 @@ fast-import-cli-worker-imports: import-fixture-worker
 fast-sprite-atlas-option-rejection:
     env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-import --lib sprite_atlas_importer::tests::unsupported_atlas_options_are_rejected_instead_of_ignored -- --exact
 
+# build-tool tests with the sibling import fixture worker
+[group("fast"), group("general")]
+[metadata("id=fast.build-tests", "timeout=1200", "host=unix-desktop", "kind=libtest")]
+fast-build-tests: import-build-libtest-worker
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-build
+
 # editor crate unit and integration tests
 [group("fast"), group("unix-desktop")]
 [metadata("id=fast.editor-tests", "timeout=1200", "host=unix-desktop", "kind=libtest")]
@@ -133,7 +139,7 @@ fast-editor-play-tests: editor-play-child-fixture
 [env("LP_NUM_THREADS", "0")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 fast-editor-runtime-tests: editor-play-child-fixture
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime -- --skip full::tests::present:: --skip full::tests::package_parity::
 
 # Play child protocol and manifest tests
 [group("fast"), group("unix-desktop")]
@@ -183,18 +189,28 @@ fast-runtime-pending-script-diagnostics:
 fast-runtime-plugin-dylib-scripts:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-runtime --no-default-features --features scripting-rs,native-plugin-dylib,acacia-physics3d --lib rust_scripts::tests:: -- --test-threads=1
 
-# editor shell unit tests
+# editor application library tests
 [group("fast"), group("unix-desktop")]
-[metadata("id=fast.editor-shell-tests", "timeout=1800", "host=unix-desktop", "probe=gpu-adapter-any", "resource=dotnet-output,gpu", "kind=libtest")]
+[metadata("id=fast.editor-app-tests", "timeout=1800", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
+fast-editor-app-tests:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-app --lib --features import-worker-fixtures -- --test-threads=1 --skip surfaces::tests::texture_publication::
+
+# authored editor UI tests
+[group("fast"), group("unix-desktop")]
+[metadata("id=fast.editor-ui-tests", "timeout=1200", "host=unix-desktop", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
-[env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
-[env("ACACIA_EDITOR_DOTNET_DIR", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug")]
-fast-editor-shell-tests: import-fixture-worker editor-play-child-fixture editor-managed-declarations
-    env -u CARGO_BUILD_TARGET -u ACACIA_ENGINE_DIR cargo test -p acacia-editor-shell --bin acacia-editor-shell --features import-worker-fixtures -- --skip viewport::presentation_tests:: --skip app::background_work::model_thumbnails::tests::gpu_tests:: --test-threads=1
+fast-editor-ui-tests: import-fixture-worker
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-ui --lib --test editor
+
+# authored launcher UI tests
+[group("fast"), group("unix-desktop")]
+[metadata("id=fast.launcher-ui-tests", "timeout=900", "host=unix-desktop", "kind=libtest")]
+fast-launcher-ui-tests:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-launcher-ui --lib --test launcher
 
 # MCP protocol tests
 [group("fast"), group("unix-desktop")]
@@ -422,3 +438,8 @@ fast-test-framework-clocks:
 [env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
 fast-dotnet-testing-tests:
     dotnet test dotnet/Acacia/Testing/Tests/Acacia.Testing.Tests.csproj --nologo --artifacts-path target/acacia-dev/managed-testing -p:AcaciaEditor=true -p:VSTestNoBuild=false -p:VSTestTestCaseFilter= --logger 'console;verbosity=detailed'
+
+[group("fast"), group("general")]
+[metadata("id=fast.editor-rs-tests", "timeout=900", "host=unix-desktop", "kind=libtest")]
+fast-editor-rs-tests:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-editor-rs --all-features

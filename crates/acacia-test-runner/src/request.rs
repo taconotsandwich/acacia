@@ -1,5 +1,5 @@
 use crate::{TestRuntime, TestTarget};
-use acacia_test::{TestDescriptor, TestHost, TestPresentation};
+use acacia_test::{TestDescriptor, TestGpuAdapter, TestHost, TestPresentation};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
@@ -23,6 +23,8 @@ pub struct TestRunRequest {
     #[serde(default)]
     pub presentation: Option<TestPresentation>,
     #[serde(default)]
+    pub gpu_adapter: Option<TestGpuAdapter>,
+    #[serde(default)]
     pub artifact_root: Option<PathBuf>,
     #[serde(default)]
     pub contracts: Option<PathBuf>,
@@ -42,6 +44,7 @@ impl TestRunRequest {
             runtime: TestRuntime::Default,
             device: None,
             presentation: None,
+            gpu_adapter: None,
             artifact_root: None,
             contracts: None,
             update_baselines: false,

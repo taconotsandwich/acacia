@@ -1,35 +1,67 @@
-//! The editor plays through the play child, so no editor product may reach the
-//! script runtime through its own dependency closure. The child is the image
-//! that links a project's scripts and loads its plugins; the editor only reads
-//! the document that image publishes. This test is what keeps that division
-//! from eroding one convenient import at a time.
+//! The editor plays through the play child, so no editor product may build a
+//! project's scripts into its own process. The child is the image that links a
+//! project's scripts and loads its plugins; the editor only reads the document
+//! that image publishes. This test is what keeps that division from eroding
+//! one convenient import at a time.
+//!
+//! The editor app is itself an authored application whose UI runs as a Rust
+//! script, so it links the script runtime for that UI. The edge it must never
+//! grow is the editor runtime's: `native-play` links the script runtime into
+//! the editor runtime for in-process play. The headless CLI has no authored UI
+//! and must not reach the script runtime at all.
 
 use std::{env, path::Path, process::Command};
 
 use cargo_metadata::MetadataCommand;
 
-/// The crate no editor product may link.
+/// The script runtime a project's scripts link against.
 const SCRIPT_RUNTIME: &str = "acacia-script-rs";
 
-/// The editor products whose closures the contract covers: the shell is the
-/// editor the user runs, the CLI the headless one.
-const EDITOR_PRODUCTS: [&str; 2] = ["acacia-editor-shell", "acacia-editor-cli"];
+/// The crate whose edge to the script runtime is in-process play.
+const EDITOR_RUNTIME: &str = "acacia-editor-runtime";
 
-/// The image that is meant to link the script runtime, used as this test's
-/// positive control.
+/// The editor the user runs.
+const EDITOR_APP: &str = "acacia-editor-app";
+
+/// The headless editor.
+const EDITOR_CLI: &str = "acacia-editor-cli";
+
+/// The image that is meant to link the script runtime and play in process,
+/// used as this test's positive control.
 const PLAY_CHILD: &str = "acacia-play-child";
 
 #[test]
-fn editor_products_do_not_link_the_script_runtime() {
-    let metadata = MetadataCommand::new()
-        .exec()
-        .expect("cargo metadata should describe the workspace");
-    let root = metadata.workspace_root.as_std_path();
+fn the_editor_app_does_not_play_projects_in_process() {
+    let root = workspace_root();
+
+    // The control runs first: the play child turns native play on, so its
+    // editor runtime must show up depending on the script runtime, or this
+    // test cannot see the edge in any tree.
+    let control = script_runtime_dependents(&root, PLAY_CHILD);
+    assert!(
+        control.iter().any(|name| name == EDITOR_RUNTIME),
+        "{PLAY_CHILD} enables native play, so {EDITOR_RUNTIME} must depend on \
+         {SCRIPT_RUNTIME} in its tree; reading it as clean means this test cannot see \
+         the edge:\n{control:?}"
+    );
+
+    let dependents = script_runtime_dependents(&root, EDITOR_APP);
+    assert!(
+        !dependents.iter().any(|name| name == EDITOR_RUNTIME),
+        "{EDITOR_APP} must not enable {EDITOR_RUNTIME}'s native play: the editor drives \
+         play over IPC, while {PLAY_CHILD} is the image that links a project's scripts. \
+         {SCRIPT_RUNTIME} dependents: {dependents:?}"
+    );
+}
+
+#[test]
+fn the_headless_editor_does_not_link_the_script_runtime() {
+    let root = workspace_root();
 
     // The control runs first. A tree this test cannot parse would report every
-    // closure as clean, so the assertions below mean nothing until a tree that
+    // closure as clean, so the assertion below means nothing until a tree that
     // does name the script runtime is shown to name it.
-    let control = dependency_tree(root, PLAY_CHILD);
+    let control = dependency_tree(&root, PLAY_CHILD);
     let named = lines_naming(&control, SCRIPT_RUNTIME);
     assert!(
         !named.is_empty(),
@@ -37,16 +69,22 @@ fn editor_products_do_not_link_the_script_runtime() {
          reading it as clean means this test cannot see the crate in any tree:\n{control}"
     );
 
-    for product in EDITOR_PRODUCTS {
-        let tree = dependency_tree(root, product);
-        let offenders = lines_naming(&tree, SCRIPT_RUNTIME);
-        assert!(
-            offenders.is_empty(),
-            "{product} must not reach {SCRIPT_RUNTIME}: the editor drives play over IPC and \
-             reads the script manifest document, while {PLAY_CHILD} is the image that links the \
-             script runtime. Found {offenders:?}"
-        );
-    }
+    let tree = dependency_tree(&root, EDITOR_CLI);
+    let offenders = lines_naming(&tree, SCRIPT_RUNTIME);
+    assert!(
+        offenders.is_empty(),
+        "{EDITOR_CLI} must not reach {SCRIPT_RUNTIME}: it has no authored UI and reads the \
+         script manifest document, while {PLAY_CHILD} is the image that links the script \
+         runtime. Found {offenders:?}"
+    );
+}
+
+fn workspace_root() -> std::path::PathBuf {
+    MetadataCommand::new()
+        .exec()
+        .expect("cargo metadata should describe the workspace")
+        .workspace_root
+        .into_std_path_buf()
 }
 
 /// The normal-dependency tree of one package, one dependency per line.
@@ -58,10 +96,25 @@ fn editor_products_do_not_link_the_script_runtime() {
 /// resolves for the selected package alone, which is the graph the product is
 /// actually built with.
 fn dependency_tree(root: &Path, package: &str) -> String {
+    cargo_tree(root, package, &["--prefix", "none"])
+}
+
+/// The packages in one package's normal-dependency graph that depend directly
+/// on the script runtime.
+fn script_runtime_dependents(root: &Path, package: &str) -> Vec<String> {
+    cargo_tree(root, package, &["-i", SCRIPT_RUNTIME, "--prefix", "depth"])
+        .lines()
+        .filter_map(|line| line.strip_prefix('1')?.split_whitespace().next())
+        .map(str::to_owned)
+        .collect()
+}
+
+fn cargo_tree(root: &Path, package: &str, args: &[&str]) -> String {
     let cargo = env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
     let output = Command::new(&cargo)
         .current_dir(root)
-        .args(["tree", "-p", package, "-e", "normal", "--prefix", "none"])
+        .args(["tree", "-p", package, "-e", "normal"])
+        .args(args)
         .output()
         .unwrap_or_else(|err| panic!("{cargo} tree -p {package} should run: {err}"));
     assert!(

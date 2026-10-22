@@ -92,6 +92,7 @@ pub enum CssProperty {
     Direction(Direction),
     TextTransform(TextTransform),
     FontStyle(FontStyle),
+    PlaceholderColor(PlaceholderColor),
     /// `overflow-x` and `overflow-y`: what the box does with the content that
     /// overflows it along each axis. The pair is read together, so an axis
     /// written `visible` beside a contained one scrolls instead of spilling.
@@ -106,6 +107,33 @@ pub enum CssProperty {
     /// an axis. Read where the bars are derived, which is the only place a
     /// scrollbar exists at all.
     ScrollbarVisibility(ScrollbarVisibility),
+    /// The engine's `scrollbar-*` lengths and colours: how a box that scrolls
+    /// draws its bars. Read where the bars are painted and pointed at.
+    ScrollbarSize(ScrollbarLength),
+    ScrollbarThumbSize(ScrollbarLength),
+    ScrollbarHoverThumbSize(ScrollbarLength),
+    ScrollbarThumbMinLength(ScrollbarLength),
+    ScrollbarTrackInset(ScrollbarLength),
+    ScrollbarThumbInset(ScrollbarLength),
+    ScrollbarRadius(ScrollbarLength),
+    ScrollbarThumbColor(ScrollbarColor),
+    ScrollbarTrackColor(ScrollbarColor),
+    ScrollbarHoverTrackColor(ScrollbarColor),
+    /// The buttons a bar draws at either end of its strip, how a press beside
+    /// its thumb acts, and which of its parts ease to a new value.
+    ScrollbarButtonShape(ScrollbarButtonShape),
+    ScrollbarButtonBreadth(ScrollbarLength),
+    ScrollbarButtonLength(ScrollbarLength),
+    ScrollbarButtonInset(ScrollbarLength),
+    ScrollbarButtonRadius(ScrollbarLength),
+    ScrollbarButtonTipRadius(ScrollbarLength),
+    ScrollbarButtonColor(ScrollbarColor),
+    ScrollbarHoverButtonColor(ScrollbarColor),
+    ScrollbarActiveButtonColor(ScrollbarColor),
+    ScrollbarActiveButtonShrink(ScrollbarLength),
+    ScrollbarButtonStep(ScrollbarLength),
+    ScrollbarTrackPress(ScrollbarTrackPress),
+    ScrollbarTransition(ScrollbarTransition),
     /// `container-type`: what a `@container` rule may ask this box about.
     ContainerType(ContainerType),
     /// `container-name`: the name a `@container` rule may call this box by.
@@ -113,6 +141,7 @@ pub enum CssProperty {
     /// that name no container at all.
     ContainerName(Option<String>),
     PointerEvents(PointerEvents),
+    Appearance(Appearance),
     UserSelect(UserSelect),
     Visibility(Visibility),
     Cursor(Cursor),

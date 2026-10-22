@@ -76,6 +76,7 @@ fn development_provider_reads_cache_file() {
         labels: vec![],
     };
 
+    assert!(provider.can_serve(&group, &entry));
     let data = provider.fetch(&group, &entry).expect("should read");
     assert_eq!(data, b"test data");
 
@@ -103,6 +104,10 @@ fn development_provider_missing_file_returns_error() {
         labels: vec![],
     };
 
+    assert!(
+        !provider.can_serve(&group, &entry),
+        "the provider claimed a cache file it does not have"
+    );
     let result = provider.fetch(&group, &entry);
     assert!(result.is_err());
 }

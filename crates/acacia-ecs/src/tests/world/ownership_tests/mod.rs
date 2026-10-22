@@ -11,22 +11,26 @@ use acacia_core::{ComponentTypeId, DropFn, RemovalPolicy};
 use super::{ComponentHook, World};
 use crate::query::policy::IncludeInactive;
 
+#[derive(crate::Component)]
 struct TrackedValue {
     value: u32,
     drops: Arc<AtomicUsize>,
     panic_on_drop: bool,
 }
 
+#[derive(crate::Component)]
 struct ReplacementMarker;
 
+#[derive(crate::Component)]
 struct TrackedA(Arc<AtomicUsize>);
 
+#[derive(crate::Component)]
 struct TrackedB(Arc<AtomicUsize>);
 
-#[derive(Default)]
+#[derive(Default, crate::Component)]
 struct TypedRequired;
 
-#[derive(Default)]
+#[derive(Default, crate::Component)]
 struct TypedDependent;
 
 impl Drop for TrackedA {

@@ -18,7 +18,8 @@ fn cloth_descriptor() -> desc::ComponentDescriptor {
         desc::ComponentCategory::Custom("cloth".to_string()),
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Requires3D,
-    );
+    )
+    .with_icon(desc::EditorIcons::SWATCH);
     descriptor.fields = vec![
         // The geometry source comes first: without it the component has nothing
         // to simulate. Declaring it as an `AssetRef` is what makes the node

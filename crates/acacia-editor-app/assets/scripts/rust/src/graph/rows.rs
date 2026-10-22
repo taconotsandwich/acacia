@@ -1,0 +1,105 @@
+use acacia_editor_host::graph_projection::{GraphProjection, GraphPropertyProjection, GraphRect};
+use acacia_graph::PortDirection;
+use acacia_ui::script::UiCollectionRow;
+
+pub(super) struct Item {
+    pub key: String,
+    pub row: UiCollectionRow,
+    pub rect: GraphRect,
+    pub selected: bool,
+    pub output: bool,
+    pub port: Option<([u8; 3], bool)>,
+    pub swatch: Option<[u8; 4]>,
+}
+
+pub(super) fn items(projection: &GraphProjection, zoom: f32) -> Vec<Item> {
+    let mut items = Vec::new();
+    for node in &projection.nodes {
+        let key = format!("node:{}", node.id);
+        items.push(Item {
+            row: row(&key, &node.title, &node.kind, "node", None, ""),
+            key,
+            rect: node.rect,
+            selected: node.selected,
+            output: false,
+            port: None,
+            swatch: None,
+        });
+        for port in &projection.ports[node.port_start..node.port_start + node.port_count] {
+            let key = format!("port:{}", port.id);
+            // Slint's port cell keeps its top-left and never draws smaller
+            // than 10 screen pixels; its label takes no presses.
+            items.push(Item {
+                row: row(
+                    &key,
+                    &port.label,
+                    "",
+                    "port",
+                    None,
+                    &format!("{} : {}", port.label, port.type_label),
+                ),
+                key,
+                rect: GraphRect {
+                    width: port.rect.width.max(10.0 / zoom),
+                    height: port.rect.height.max(10.0 / zoom),
+                    ..port.rect
+                },
+                selected: port.selected,
+                output: port.direction == PortDirection::Output,
+                port: Some((port.tint, port.connected)),
+                swatch: None,
+            });
+        }
+        for property in &projection.properties[node.prop_start..node.prop_start + node.prop_count] {
+            let key = format!("property:{}:{}", property.node, property.property);
+            items.push(Item {
+                row: row(&key, &property.label, "", "property", Some(property), ""),
+                key,
+                rect: GraphRect {
+                    x: property.x,
+                    y: property.y,
+                    width: property.width,
+                    height: 30.0,
+                },
+                selected: false,
+                output: false,
+                port: None,
+                swatch: property.is_color.then_some(property.swatch),
+            });
+        }
+    }
+    items
+}
+
+fn row(
+    key: &str,
+    title: &str,
+    kind: &str,
+    category: &str,
+    property: Option<&GraphPropertyProjection>,
+    tooltip: &str,
+) -> UiCollectionRow {
+    let control = property.map_or("", |property| property.control_kind);
+    let count = property.map_or(0, |property| property.component_count);
+    UiCollectionRow::new(key)
+        .text("title", title)
+        .text("kind", kind)
+        .text("tooltip", tooltip)
+        .flag("graph-node", category == "node")
+        .flag("graph-port", category == "port")
+        .flag("graph-property", category == "property")
+        .flag("scalar", control == "text")
+        .flag("slider", control == "slider")
+        .flag("toggle", control == "bool")
+        .flag("enum", control == "enum")
+        .flag("vector", count >= 2)
+        .flag("z-visible", count >= 3)
+        .flag("w-visible", count >= 4)
+        .flag("color", property.is_some_and(|property| property.is_color))
+        .flag("checked", property.is_some_and(|property| property.checked))
+        .text("value", property.map_or("", |property| &property.value))
+        .text("x", property.map_or("", |property| &property.value_x))
+        .text("y", property.map_or("", |property| &property.value_y))
+        .text("z", property.map_or("", |property| &property.value_z))
+        .text("w", property.map_or("", |property| &property.value_w))
+}

@@ -9,14 +9,14 @@ pub(crate) fn editor_build_profile_contract_report(
     for profile in profiles {
         let plan = resolve_editor_build_plan(&profile_root, &profile.id)?;
         let expected_features = editor_cargo_features_for_packages(&plan.packages);
-        let shell_features = generated_cargo_features_for_context(CargoFeatureContext::EditorShell)
+        let shell_features = generated_cargo_features_for_context(CargoFeatureContext::EditorApp)
             .into_iter()
             .map(|feature| feature.name)
             .collect::<BTreeSet<_>>();
         for feature in &expected_features {
             if !shell_features.contains(feature) {
                 mismatches.push(format!(
-                    "profile {} selects undeclared editor-shell feature {feature}",
+                    "profile {} selects undeclared editor-app feature {feature}",
                     profile.id
                 ));
             }
@@ -94,7 +94,7 @@ pub(crate) fn managed_define_contract_report(
     for path in [
         "crates/acacia-dev/src/engine_packages.rs",
         "crates/acacia-launcher/src/lib.rs",
-        "crates/acacia-editor-shell/src/app/startup_packages.rs",
+        "crates/acacia-editor-host/src/project_packages.rs",
         "dotnet/Acacia/Engine/Acacia.Engine.csproj",
         "dotnet/Acacia/Editor/Acacia.Editor.csproj",
     ] {

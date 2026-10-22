@@ -35,11 +35,21 @@ pub enum CompiledBindingTarget {
     Image,
     /// The element's bound class name.
     Class,
+    /// Whether a text field accepts edits while retaining focus and selection.
+    ReadOnly,
+    /// Whether a text field restricts its draft to ASCII digits.
+    DigitsOnly,
+    /// SVG stroke geometry of a vector-path element.
+    PathData,
+    /// Width of a vector-path stroke, in local pixels.
+    StrokeWidth,
+    /// Keys the focused element handles itself; `*` claims every key.
+    KeyClaims,
 }
 
 impl CompiledBindingTarget {
     /// Every target, in declaration order.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 16] = [
         Self::Text,
         Self::Value,
         Self::Checked,
@@ -51,6 +61,11 @@ impl CompiledBindingTarget {
         Self::SelectedKeys,
         Self::Image,
         Self::Class,
+        Self::ReadOnly,
+        Self::DigitsOnly,
+        Self::PathData,
+        Self::StrokeWidth,
+        Self::KeyClaims,
     ];
 
     /// The authored attribute that declares this target.
@@ -67,6 +82,11 @@ impl CompiledBindingTarget {
             Self::SelectedKeys => "data-bind-selected-keys",
             Self::Image => "data-bind-image",
             Self::Class => "data-bind-class",
+            Self::ReadOnly => "data-bind-readonly",
+            Self::DigitsOnly => "data-bind-digits-only",
+            Self::PathData => "data-bind-path",
+            Self::StrokeWidth => "data-bind-stroke-width",
+            Self::KeyClaims => "data-bind-key-claims",
         }
     }
 
@@ -100,8 +120,15 @@ impl CompiledBindingTarget {
             return None;
         }
         match self {
-            Self::Text | Self::Class => Some(CompiledBindingKind::Text),
+            Self::Text | Self::Class | Self::KeyClaims => Some(CompiledBindingKind::Text),
+            Self::PathData => (element.tag == "vector-path").then_some(CompiledBindingKind::Text),
+            Self::StrokeWidth => {
+                (element.tag == "vector-path").then_some(CompiledBindingKind::Number)
+            }
             Self::Visible | Self::Enabled => Some(CompiledBindingKind::Boolean),
+            Self::ReadOnly | Self::DigitsOnly => {
+                matches!(element.tag, "input" | "textarea").then_some(CompiledBindingKind::Boolean)
+            }
             Self::Value => match element.tag {
                 "input" if element.input_type == Some("number") => {
                     Some(CompiledBindingKind::Number)

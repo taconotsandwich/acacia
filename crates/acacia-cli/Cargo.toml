@@ -15,6 +15,7 @@ serde_json = { workspace = true, optional = true }
 acacia-test = { path = "../acacia-test", default-features = false, optional = true }
 acacia-test-runner = { path = "../acacia-test-runner", default-features = false, optional = true }
 acacia-engine-identity = { path = "../acacia-engine-identity" }
+acacia-paths = { path = "../acacia-paths" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-build = { path = "../acacia-build", optional = true }
 acacia-project = { path = "../acacia-project" }

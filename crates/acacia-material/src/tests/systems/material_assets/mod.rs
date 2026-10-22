@@ -200,7 +200,7 @@ fn material_world(material_id: AssetId, type_name: String, body: Vec<u8>) -> Wor
     server.add_provider(provider);
 
     let mut world = World::new();
-    world.register_enableable_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
     let entity = world.spawn();
     world.add_component(
         entity,
@@ -292,7 +292,7 @@ fn an_unclaimed_material_catalog_type_name_is_reported_once() {
 fn a_material_absent_from_the_catalog_is_reported_once() {
     let material_id = AssetId::new();
     let mut world = World::new();
-    world.register_enableable_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
     let entity = world.spawn();
     world.add_component(
         entity,

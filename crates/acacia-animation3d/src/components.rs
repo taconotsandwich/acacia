@@ -25,6 +25,7 @@ use crate::tags::ActiveTagTracker;
 #[derive(Debug, Clone, Component, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.animation.SkeletonRef",
+    icon = acacia_node::EditorIcons::IDENTIFICATION,
     category = Animation,
     dimension = Requires3D
 )]
@@ -37,6 +38,7 @@ pub struct SkeletonRef {
 #[derive(Debug, Clone, Component, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.animation.SkinRef",
+    icon = acacia_node::EditorIcons::SWATCH,
     category = Animation,
     dimension = Requires3D
 )]
@@ -54,6 +56,7 @@ pub struct SkinRef {
 #[derive(Debug, Clone, Component, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.animation.PoseOutput",
+    icon = acacia_node::EditorIcons::IDENTIFICATION,
     category = Animation,
     classification = hidden_serializable,
     dimension = Requires3D
@@ -87,6 +90,7 @@ impl PoseOutput {
 #[derive(Debug, Clone, Copy, PartialEq, Component, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.animation.TransformAnimationTarget3D",
+    icon = acacia_node::EditorIcons::ARROWS_POINTING_OUT,
     display = "Transform Animation Target 3D",
     category = Animation,
     classification = hidden_serializable,
@@ -114,9 +118,11 @@ pub struct TransformAnimationTarget3D {
 #[derive(Debug, Clone, Component, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.animation.Animator3D",
+    icon = acacia_node::EditorIcons::FILM,
     category = Animation,
     dimension = Requires3D
 )]
+#[component(enableable)]
 pub struct Animator3D {
     #[node_component(
         rename = "Graph",
@@ -434,5 +440,3 @@ pub struct RagdollMapping {
 #[cfg(test)]
 #[path = "tests/components/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for Animator3D {}

@@ -3,6 +3,9 @@ use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, LocalTransform2D};
 use acacia_render3d::components::MeshFilter3D;
 use glam::{Vec2, Vec3};
 
+use super::camera::framed_view_height;
+#[cfg(feature = "editor-package-acacia-rendering2d")]
+use super::picking2d;
 use super::ViewportRenderer;
 
 /// The editor's canonical viewport selection accent (amber). Single source of
@@ -32,10 +35,7 @@ impl ViewportRenderer {
     }
 
     pub(super) fn selected_entity(&self) -> Option<Entity> {
-        let node_id = self.selected_node.as_deref()?;
-        self.entity_to_node
-            .iter()
-            .find_map(|(entity, id)| (id == node_id).then_some(*entity))
+        self.entity_of(self.selected_node.as_deref()?)
     }
 
     /// World-space position of `entity` from the preview world's transforms, or
@@ -75,42 +75,118 @@ impl ViewportRenderer {
     /// entity carries no transform (a general node), which is the signal the
     /// caller uses to walk up to a frameable ancestor or no-op with a status.
     pub fn frame_node(&mut self, node_id: &str) -> bool {
-        let Some(entity) = self
-            .entity_to_node
-            .iter()
-            .find_map(|(entity, id)| (id == node_id).then_some(*entity))
+        let Some(entity) = self.entity_of(node_id) else {
+            return false;
+        };
+        let Some(position) = self.world_position_of(entity) else {
+            return false;
+        };
+        let bounds = self.framing_bounds(entity);
+        let center = bounds.map_or(position, |(center, _)| center);
+        self.frame_at(center, bounds.map(|(_, radius)| radius));
+        true
+    }
+
+    /// Frame node `node_id` by a box in its own space, with `center` and
+    /// half-size `extents`, as a component editor gives it; a 2D node reads
+    /// their x and y. Returns false when the id resolves to no loaded entity
+    /// or the entity carries no transform.
+    pub fn frame_node_bounds(&mut self, node_id: &str, center: Vec3, extents: Vec3) -> bool {
+        let Some((center, radius)) = self
+            .entity_of(node_id)
+            .and_then(|entity| self.world_box(entity, center, extents))
         else {
             return false;
         };
-        let Some(center) = self.world_position_of(entity) else {
-            return false;
-        };
-        if self.editor_2d_view_requested() && self.has_2d_editor_surface() {
-            self.editor_camera_2d_position = Vec2::new(center.x, center.y);
-            self.seed_editor_camera_2d();
-            return true;
+        self.frame_at(center, Some(radius));
+        true
+    }
+
+    fn entity_of(&self, node_id: &str) -> Option<Entity> {
+        self.entity_to_node
+            .iter()
+            .find_map(|(entity, id)| (id == node_id).then_some(*entity))
+    }
+
+    /// Frame a sphere at `center`, of `radius` when known, in the view the
+    /// editor shows.
+    fn frame_at(&mut self, center: Vec3, radius: Option<f32>) {
+        if self.editor_2d_view_requested() {
+            self.frame_in_2d_view(center, radius);
+            return;
         }
-        let mesh_bounds = self
+        self.editor_camera.frame(center, radius.unwrap_or(1.0));
+    }
+
+    /// The world centre and radius of the box at `center` with half-size
+    /// `extents` in `entity`'s space.
+    fn world_box(&self, entity: Entity, center: Vec3, extents: Vec3) -> Option<(Vec3, f32)> {
+        let world = &self.app.world;
+        if let Some(transform) = world.get_component::<GlobalTransform3D>(entity) {
+            return Some((
+                transform.position + transform.rotation * (center * transform.scale),
+                (extents * transform.scale.abs()).length(),
+            ));
+        }
+        let (position, rotation, scale) = world
+            .get_component::<GlobalTransform2D>(entity)
+            .map(|t| (t.position, t.rotation, t.scale))
+            .or_else(|| {
+                world
+                    .get_component::<LocalTransform2D>(entity)
+                    .map(|t| (t.position, t.rotation, t.scale))
+            })?;
+        let offset = Vec2::from_angle(rotation).rotate(center.truncate() * scale);
+        Some((
+            (position + offset).extend(0.0),
+            (extents.truncate() * scale.abs()).length(),
+        ))
+    }
+
+    /// The world centre and radius of `entity`'s mesh bounds or sprite quad.
+    fn framing_bounds(&self, entity: Entity) -> Option<(Vec3, f32)> {
+        self.mesh_framing_bounds(entity)
+            .or_else(|| self.sprite_framing_bounds(entity))
+    }
+
+    fn mesh_framing_bounds(&self, entity: Entity) -> Option<(Vec3, f32)> {
+        let filter = self.app.world.get_component::<MeshFilter3D>(entity)?;
+        let mesh = filter.mesh.get()?;
+        let transform = self
             .app
             .world
-            .get_component::<MeshFilter3D>(entity)
-            .and_then(|filter| filter.mesh.get())
-            .map(|mesh| (mesh.bounds.min, mesh.bounds.max));
-        let radius = mesh_bounds
-            .map(|(min, max)| {
-                let min = Vec3::from_array(min);
-                let max = Vec3::from_array(max);
-                let extents = (max - min) * 0.5;
-                let scale = self
-                    .app
-                    .world
-                    .get_component::<GlobalTransform3D>(entity)
-                    .map(|t| t.scale.abs())
-                    .unwrap_or(Vec3::ONE);
-                (extents * scale).length().max(0.5)
-            })
-            .unwrap_or(1.0);
-        self.editor_camera.frame(center, radius);
-        true
+            .get_component::<GlobalTransform3D>(entity)
+            .map(|transform| *transform)?;
+        let min = Vec3::from_array(mesh.bounds.min);
+        let max = Vec3::from_array(mesh.bounds.max);
+        let center =
+            transform.position + transform.rotation * ((min + max) * 0.5 * transform.scale);
+        let radius = ((max - min) * 0.5 * transform.scale.abs())
+            .length()
+            .max(0.5);
+        Some((center, radius))
+    }
+
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    fn sprite_framing_bounds(&self, entity: Entity) -> Option<(Vec3, f32)> {
+        let corners = picking2d::sprite_corners(self, entity)?;
+        let center = (corners[0] + corners[2]) * 0.5;
+        Some((center.extend(0.0), corners[0].distance(corners[2]) * 0.5))
+    }
+
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
+    fn sprite_framing_bounds(&self, entity: Entity) -> Option<(Vec3, f32)> {
+        let _ = entity;
+        None
+    }
+
+    /// Centre the 2D view on `center` and, for known bounds, zoom it to show
+    /// them as the 3D view frames them.
+    fn frame_in_2d_view(&mut self, center: Vec3, radius: Option<f32>) {
+        self.seed_editor_camera_2d();
+        self.editor_camera_2d_position = center.truncate();
+        if let Some(radius) = radius {
+            self.editor_camera_2d_world_height = Some(framed_view_height(radius));
+        }
     }
 }

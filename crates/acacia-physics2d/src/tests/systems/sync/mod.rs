@@ -5,9 +5,9 @@ use glam::Vec2;
 #[test]
 fn sync_scratch_collectors_reuse_capacity() {
     let mut world = World::new();
-    world.register_enableable_component::<Rigidbody2D>("Rigidbody2D");
+    world.register_component::<Rigidbody2D>("Rigidbody2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-    world.register_enableable_component::<Collider2D>("Collider2D");
+    world.register_component::<Collider2D>("Collider2D");
     world.register_component::<LocalTransform2D>("LocalTransform2D");
     world.register_component::<Parent>("Parent");
     world.register_component::<acacia_ecs::hierarchy::Children>("Children");
@@ -71,8 +71,8 @@ fn sync_scratch_collectors_reuse_capacity() {
 #[test]
 fn exclusive_sync_observes_component_enable_changes() {
     let mut world = World::new();
-    world.register_enableable_component::<Rigidbody2D>("Rigidbody2D");
-    world.register_enableable_component::<Collider2D>("Collider2D");
+    world.register_component::<Rigidbody2D>("Rigidbody2D");
+    world.register_component::<Collider2D>("Collider2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     let entity = world.spawn();
     world.add_component(entity, Rigidbody2D::default());

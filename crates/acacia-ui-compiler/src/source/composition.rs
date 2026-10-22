@@ -1,0 +1,143 @@
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+
+use super::{parse_ui_source, UiSourceDocument, UiSourceNodeKind, UiSourceRange};
+use crate::{UiCompileError, UiCompileErrorKind, UiCompileErrors};
+
+/// Read an entry document and its `<link rel="ui-component" href="…">` files.
+/// Imports contribute declarations and styles, never a second mounted body.
+pub fn load_ui_source(path: &Path) -> Result<UiSourceDocument, UiCompileErrors> {
+    let markup = std::fs::read_to_string(path)
+        .map_err(|error| failure(path, UiSourceRange::default(), error.to_string()))?;
+    resolve_ui_source(path, &markup)
+}
+
+/// Resolve a draft's imports relative to its file without writing the draft.
+pub fn resolve_ui_source(path: &Path, markup: &str) -> Result<UiSourceDocument, UiCompileErrors> {
+    let entry = path
+        .canonicalize()
+        .map_err(|error| failure(path, UiSourceRange::default(), error.to_string()))?;
+    let mut loader = Loader {
+        source: UiSourceDocument {
+            nodes: Vec::new(),
+            root: 0,
+            documents: Vec::new(),
+            imports_resolved: true,
+        },
+        active: HashSet::new(),
+        loaded: HashSet::new(),
+    };
+    loader.visit(&entry, Some(markup))?;
+    Ok(loader.source)
+}
+
+struct Loader {
+    source: UiSourceDocument,
+    active: HashSet<PathBuf>,
+    loaded: HashSet<PathBuf>,
+}
+
+impl Loader {
+    fn visit(&mut self, path: &Path, draft: Option<&str>) -> Result<(), UiCompileErrors> {
+        if self.loaded.contains(path) {
+            return Ok(());
+        }
+        let document = self.source.documents.len() as u32;
+        self.source
+            .documents
+            .push(path.to_string_lossy().into_owned());
+        self.active.insert(path.to_owned());
+        let stored;
+        let markup = match draft {
+            Some(markup) => markup,
+            None => {
+                stored = std::fs::read_to_string(path)
+                    .map_err(|error| failure(path, UiSourceRange::default(), error.to_string()))?;
+                &stored
+            }
+        };
+        let mut parsed = parse_ui_source(markup);
+        if document != 0 {
+            validate_library(path, &parsed)?;
+        }
+        for index in parsed.elements_by_tag("link") {
+            if !parsed
+                .attribute(index, "rel")
+                .is_some_and(|rel| rel.eq_ignore_ascii_case("ui-component"))
+            {
+                continue;
+            }
+            let range = parsed.range(index).unwrap_or_default();
+            let href = parsed.attribute(index, "href").unwrap_or("").trim();
+            if href.is_empty() || href.contains([':', '#', '?']) || Path::new(href).is_absolute() {
+                return Err(failure(
+                    path,
+                    range,
+                    "component href must be a relative file path".into(),
+                ));
+            }
+            let imported = path
+                .parent()
+                .unwrap_or(Path::new("."))
+                .join(href)
+                .canonicalize()
+                .map_err(|error| failure(path, range, format!("{href}: {error}")))?;
+            if self.active.contains(&imported) {
+                return Err(failure(
+                    path,
+                    range,
+                    format!("component import cycle through {href}"),
+                ));
+            }
+            self.visit(&imported, None)?;
+        }
+        let offset = self.source.nodes.len() as u32;
+        if document == 0 {
+            self.source.root = parsed.root + offset;
+        }
+        for node in &mut parsed.nodes {
+            node.document = document;
+            node.parent = node.parent.map(|parent| parent + offset);
+            for child in &mut node.children {
+                *child += offset;
+            }
+        }
+        self.source.nodes.extend(parsed.nodes);
+        self.active.remove(path);
+        self.loaded.insert(path.to_owned());
+        Ok(())
+    }
+}
+
+fn validate_library(path: &Path, source: &UiSourceDocument) -> Result<(), UiCompileErrors> {
+    for tag in ["head", "body"] {
+        for index in source.elements_by_tag(tag) {
+            for child in &source.node(index).expect("source node").children {
+                let node = source.node(*child).expect("source child");
+                let valid = match &node.kind {
+                    UiSourceNodeKind::Text(text) => text.trim().is_empty(),
+                    UiSourceNodeKind::Element(element) => matches!(
+                        element.tag.as_str(),
+                        "ui-component" | "ui-template" | "style" | "link"
+                    ),
+                };
+                if !valid {
+                    return Err(failure(path, node.range(),
+                        "component files may contain component/template declarations, styles, and links".into()));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn failure(path: &Path, range: UiSourceRange, reason: String) -> UiCompileErrors {
+    let document = path.to_string_lossy();
+    UiCompileErrors::new(
+        document.as_ref(),
+        vec![
+            UiCompileError::over(range, UiCompileErrorKind::InvalidSourceImport { reason })
+                .in_document(document.as_ref()),
+        ],
+    )
+}

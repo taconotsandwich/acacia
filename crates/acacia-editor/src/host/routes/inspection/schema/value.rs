@@ -1,9 +1,10 @@
 use std::collections::BTreeMap;
 
-use acacia_api_desc::{DescriptorValue, FieldType};
+use acacia_api_desc::{DescriptorValue, FieldDescriptor, FieldType};
 use acacia_node::SerializedReferenceTable;
 
 use crate::host::{object_bool_field, object_f64_field, object_i64_field, object_string_field};
+use crate::state::{parse_component_field_value, EditorStateError};
 use acacia_editor_protocol::EditorHostValue;
 
 pub(in crate::host::routes::inspection) fn property_value_for_field(
@@ -94,10 +95,26 @@ fn property_value_from_toml(
                 &contract.declared_type,
             )
         }
-        FieldType::Table { .. }
-        | FieldType::Array { .. }
-        | FieldType::Bytes
-        | FieldType::Custom { .. } => property_null_value(),
+        FieldType::Array { element } => property_array_value(
+            value
+                .as_array()
+                .map(|items| {
+                    items
+                        .iter()
+                        .map(|item| property_value_from_toml(element, item, refs))
+                        .collect()
+                })
+                .unwrap_or_default(),
+        ),
+        FieldType::Table { fields } => property_table_value(fields, |field| {
+            property_value_for_field(
+                &field.ty,
+                value.as_table().and_then(|table| table.get(&field.name)),
+                field.default_value.as_ref(),
+                refs,
+            )
+        }),
+        FieldType::Bytes | FieldType::Custom { .. } => property_null_value(),
     }
 }
 
@@ -169,10 +186,26 @@ fn property_value_from_json(ty: &FieldType, value: &serde_json::Value) -> Editor
         FieldType::Reference { contract } => {
             property_reference_value(value.as_u64().unwrap_or(0), None, &contract.declared_type)
         }
-        FieldType::Table { .. }
-        | FieldType::Array { .. }
-        | FieldType::Bytes
-        | FieldType::Custom { .. } => property_null_value(),
+        FieldType::Array { element } => property_array_value(
+            value
+                .as_array()
+                .map(|items| {
+                    items
+                        .iter()
+                        .map(|item| property_value_from_json(element, item))
+                        .collect()
+                })
+                .unwrap_or_default(),
+        ),
+        FieldType::Table { fields } => {
+            property_table_value(fields, |field| match value.get(&field.name) {
+                Some(item) => property_value_from_json(&field.ty, item),
+                None => {
+                    property_value_for_field(&field.ty, None, field.default_value.as_ref(), None)
+                }
+            })
+        }
+        FieldType::Bytes | FieldType::Custom { .. } => property_null_value(),
     }
 }
 
@@ -224,10 +257,11 @@ fn property_default_value(ty: &FieldType) -> EditorHostValue {
         FieldType::Reference { contract } => {
             property_reference_value(0, None, &contract.declared_type)
         }
-        FieldType::Table { .. }
-        | FieldType::Array { .. }
-        | FieldType::Bytes
-        | FieldType::Custom { .. } => property_null_value(),
+        FieldType::Array { .. } => property_array_value(Vec::new()),
+        FieldType::Table { fields } => property_table_value(fields, |field| {
+            property_value_for_field(&field.ty, None, field.default_value.as_ref(), None)
+        }),
+        FieldType::Bytes | FieldType::Custom { .. } => property_null_value(),
     }
 }
 
@@ -237,6 +271,27 @@ fn property_value_fields(kind: &'static str) -> BTreeMap<String, EditorHostValue
 
 fn property_null_value() -> EditorHostValue {
     EditorHostValue::Object(property_value_fields("Null"))
+}
+
+fn property_array_value(items: Vec<EditorHostValue>) -> EditorHostValue {
+    let mut fields = property_value_fields("Array");
+    fields.insert("items".to_string(), EditorHostValue::List(items));
+    EditorHostValue::Object(fields)
+}
+
+/// A table property value with one member per declared field, in the
+/// descriptor's shape, whether or not the stored table sets it.
+fn property_table_value(
+    fields: &[FieldDescriptor],
+    member: impl Fn(&FieldDescriptor) -> EditorHostValue,
+) -> EditorHostValue {
+    let members = fields
+        .iter()
+        .map(|field| (field.name.clone(), member(field)))
+        .collect();
+    let mut value = property_value_fields("Table");
+    value.insert("fields".to_string(), EditorHostValue::Object(members));
+    EditorHostValue::Object(value)
 }
 
 fn property_scalar_value(
@@ -412,4 +467,111 @@ fn vector_edit_string(
 
 fn f64_values(values: Vec<f64>) -> EditorHostValue {
     EditorHostValue::List(values.into_iter().map(EditorHostValue::F64).collect())
+}
+
+/// Whether a property value carries structure (an array or a table), which
+/// is written as a value rather than through a text form.
+pub(in crate::host::routes::inspection) fn is_structured_property_value(
+    value: &EditorHostValue,
+) -> bool {
+    let EditorHostValue::Object(fields) = value else {
+        return false;
+    };
+    matches!(
+        object_string_field(fields, "kind").as_deref(),
+        Some("Array" | "Table")
+    )
+}
+
+/// Converts a property value into the stored value for a field of type `ty`,
+/// recursing through arrays and tables. Leaves go through the same text parse
+/// a scalar edit uses, so they are checked the same way. A table member the
+/// value leaves out is left out of the stored table and reads back as its
+/// default. `path` names the value in errors.
+pub(in crate::host::routes::inspection) fn property_value_to_field_value(
+    ty: &FieldType,
+    value: &EditorHostValue,
+    component: &str,
+    path: &str,
+) -> Result<acacia_binary::Value, EditorStateError> {
+    let invalid = |message: String| EditorStateError::InvalidComponentInput {
+        component: component.to_string(),
+        field: path.to_string(),
+        value: String::new(),
+        message,
+    };
+    match ty {
+        FieldType::Array { element } => {
+            let EditorHostValue::List(items) =
+                structured_member(value, "Array", "items").map_err(invalid)?
+            else {
+                return Err(invalid(
+                    "Array property value 'items' must be a list.".into(),
+                ));
+            };
+            items
+                .iter()
+                .enumerate()
+                .map(|(index, item)| {
+                    property_value_to_field_value(
+                        element,
+                        item,
+                        component,
+                        &format!("{path}[{index}]"),
+                    )
+                })
+                .collect::<Result<Vec<_>, _>>()
+                .map(acacia_binary::Value::Array)
+        }
+        FieldType::Table { fields } => {
+            let EditorHostValue::Object(members) =
+                structured_member(value, "Table", "fields").map_err(invalid)?
+            else {
+                return Err(invalid(
+                    "Table property value 'fields' must be an object.".into(),
+                ));
+            };
+            if let Some(unknown) = members
+                .keys()
+                .find(|name| !fields.iter().any(|field| &field.name == *name))
+            {
+                return Err(invalid(format!("Table has no field '{unknown}'.")));
+            }
+            let mut table = acacia_binary::Table::new();
+            for field in fields {
+                if let Some(member) = members.get(&field.name) {
+                    let stored = property_value_to_field_value(
+                        &field.ty,
+                        member,
+                        component,
+                        &format!("{path}.{}", field.name),
+                    )?;
+                    table.insert(field.name.clone(), stored);
+                }
+            }
+            Ok(acacia_binary::Value::Table(table))
+        }
+        _ => {
+            let text = property_value_to_edit_string(value).map_err(invalid)?;
+            parse_component_field_value(ty, &text, component, path)
+        }
+    }
+}
+
+/// The `member` of a structured property value, checking its kind.
+fn structured_member<'a>(
+    value: &'a EditorHostValue,
+    kind: &str,
+    member: &str,
+) -> Result<&'a EditorHostValue, String> {
+    let EditorHostValue::Object(fields) = value else {
+        return Err(format!("Expected a {kind} property value object."));
+    };
+    let actual = object_string_field(fields, "kind").unwrap_or_default();
+    if actual != kind {
+        return Err(format!("Expected a {kind} property value, got '{actual}'."));
+    }
+    fields
+        .get(member)
+        .ok_or_else(|| format!("{kind} property value requires '{member}'."))
 }

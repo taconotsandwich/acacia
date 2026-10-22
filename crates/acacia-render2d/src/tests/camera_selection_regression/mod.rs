@@ -1,18 +1,20 @@
 use std::cmp::Ordering;
 
 use acacia_core::{AssetId, ComponentTypeId, Entity};
-use acacia_ecs::{GlobalTransform2D, IncludeInactive, World};
+use acacia_ecs::{GlobalTransform2D, World};
 use acacia_loader::Handle;
 use glam::Vec2;
 
 use crate::camera2d::{active_camera2d_background, Camera2D, PixelsPerUnit, ScreenSize};
-use crate::camera_selection::{active_camera2d_with_transform, compare_camera2d_candidates};
+use crate::camera_selection::{
+    active_camera2d_with_transform, active_render_camera2d, compare_camera2d_candidates,
+};
 use crate::parallax::{parallax_offset_system, ParallaxOffset};
 use crate::render_feature::collect_sprites;
 use crate::renderer::SpriteRenderer;
 use crate::sort::{IsometricSort, ParallaxLayer, YSort};
 use crate::sprite_asset::{Sprite, TextureAtlas};
-use crate::view_uniform::active_sprite_view_data;
+use crate::view_uniform::sprite_view_data;
 use crate::Rect2;
 
 #[derive(acacia_ecs::Component)]
@@ -43,12 +45,12 @@ fn camera(position_color: [f32; 4], priority: i32) -> Camera2D {
 
 fn equal_priority_camera_fixture() -> CameraFixture {
     let mut world = World::new();
-    world.register_enableable_component::<Camera2D>("Camera2D");
+    world.register_component::<Camera2D>("Camera2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     world.register_component::<DifferentCameraArchetype>("DifferentCameraArchetype");
-    world.register_enableable_component::<SpriteRenderer>("SpriteRenderer");
+    world.register_component::<SpriteRenderer>("SpriteRenderer");
     world.register_component::<ParallaxOffset>("ParallaxOffset");
-    world.register_enableable_component::<ParallaxLayer>("ParallaxLayer");
+    world.register_component::<ParallaxLayer>("ParallaxLayer");
     world.register_component::<YSort>("YSort");
     world.register_component::<IsometricSort>("IsometricSort");
     world.insert_resource(ScreenSize {
@@ -83,9 +85,9 @@ fn camera_iteration_order(world: &World) -> Vec<Entity> {
     let transform = ComponentTypeId::of::<GlobalTransform2D>();
     world
         .archetypes()
-        .tables(IncludeInactive)
+        .tables()
         .filter(|table| table.has_component(camera) && table.has_component(transform))
-        .flat_map(|table| table.rows(IncludeInactive).map(|(_, entity)| entity))
+        .flat_map(|table| table.rows().map(|(_, entity)| entity))
         .collect()
 }
 
@@ -144,7 +146,8 @@ fn equal_priority_cameras_keep_render2d_consumers_in_sync_across_archetypes() {
 
     let screen = *world.resource::<ScreenSize>();
     let ppu = *world.resource::<PixelsPerUnit>();
-    let (view, _) = active_sprite_view_data(&world, &screen, &ppu).expect("sprite view");
+    let camera = active_render_camera2d(&world).expect("an active camera");
+    let (view, _) = sprite_view_data(&camera, &screen, &ppu);
     assert_eq!(view.entity, Some(lower));
 
     let sprite = world.spawn();

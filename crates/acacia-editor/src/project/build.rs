@@ -16,8 +16,9 @@ mod managed;
 mod platform;
 #[path = "build/process.rs"]
 mod process;
+pub(in crate::project) use managed::load_metadata_assemblies;
 use managed::{
-    ensure_editor_engine_dll, ensure_weaver_dll, refresh_directory_build_props,
+    bundled_dotnet_dir, ensure_editor_engine_dll, ensure_weaver_dll, refresh_directory_build_props,
     reset_metadata_assembly_list, resolve_editor_dotnet_tools, run_script_metadata_extraction,
     EditorDotnetTools,
 };
@@ -27,8 +28,8 @@ pub(super) use managed::{
 };
 #[cfg(test)]
 pub(super) use managed::{
-    resolve_editor_dotnet_tools_from_candidates, resolve_existing_package_script_projects,
-    workspace_root, EditorDotnetToolSource,
+    resolve_editor_dotnet_tools_from_candidates, resolve_editor_dotnet_tools_in,
+    resolve_existing_package_script_projects, workspace_root, EditorDotnetToolSource,
 };
 #[cfg(test)]
 pub(super) use platform::run_streaming_command;
@@ -53,6 +54,9 @@ pub struct PlayerBuildOptions {
     pub target: Option<String>,
     /// Build a headless / server target.
     pub headless: bool,
+    pub output_path: Option<PathBuf>,
+    pub startup_node_asset: Option<String>,
+    pub aot: Option<bool>,
 }
 
 impl Default for PlayerBuildOptions {
@@ -61,6 +65,9 @@ impl Default for PlayerBuildOptions {
             profile: "dev".to_string(),
             target: None,
             headless: false,
+            output_path: None,
+            startup_node_asset: None,
+            aot: None,
         }
     }
 }
@@ -83,13 +90,22 @@ pub fn player_build_args(project_dir: &str, options: &PlayerBuildOptions) -> Vec
     if options.headless {
         args.push("--server".to_string());
     }
+    if let Some(path) = &options.output_path {
+        args.extend(["--output-path".into(), path.to_string_lossy().into_owned()]);
+    }
+    if let Some(path) = &options.startup_node_asset {
+        args.extend(["--startup-node-asset".into(), path.clone()]);
+    }
+    if let Some(aot) = options.aot {
+        args.extend(["--aot".into(), aot.to_string()]);
+    }
     args
 }
 
 /// Build a runnable player (game) for the open project by invoking the existing
 /// `acacia build` pipeline as a subprocess — the same way [`build_project_scripts`]
 /// shells out to `dotnet`. The host process is not itself the CLI — the shipped
-/// editor is `acacia-editor-shell` — so the CLI is located with the same
+/// editor is `acacia-editor-app` — so the CLI is located with the same
 /// bundle-aware lookup File > Build uses. Returns the last line of the build's log
 /// (which carries `build output: <dir>`), or the captured failure output.
 pub fn build_project_player(
@@ -153,10 +169,11 @@ pub struct BuildOutcome {
     pub descriptor_level: Option<ConsoleLevel>,
     /// Path to the freshly built game script assembly (`<output_dir>/<AssemblyName>.dll`),
     /// resolved from the same csproj the build just compiled. Lets a caller treat the
-    /// project's own compiled scripts as a Managed-editor plugin assembly (an
-    /// `EditorPlugin` subclass authored in the project can only be discovered once its
-    /// assembly is on disk) without re-deriving the assembly name convention.
-    pub script_assembly_path: PathBuf,
+    /// project's own compiled scripts as a Managed-editor plugin assembly (editor
+    /// extensions authored in the project can only be loaded once their assembly
+    /// is on disk) without re-deriving the assembly name convention. Rust-only
+    /// editor builds have no managed assembly.
+    pub script_assembly_path: Option<PathBuf>,
 }
 
 impl BuildOutcome {
@@ -214,7 +231,23 @@ pub fn run_build_scripts_blocking(
         return Err(EditorProjectError::BuildCancelled);
     }
     let manifest = ProjectManifest::load(project_dir)?;
+    if !manifest
+        .resolve_engine_packages()?
+        .contains("acacia-script-cs")
+        && !manifest.editor_plugins.is_empty()
+    {
+        build_editor_plugins(project_dir, &manifest, cancel)?;
+        return script_build_outcome(
+            project_dir,
+            acacia_project::native_plugins::editor_image::image_root(project_dir),
+            None,
+            "Rust editor plugins",
+        );
+    }
     require_csharp_scripting_package(&manifest)?;
+    // On every build, not only when scaffolding a csproj: a pin an older
+    // engine wrote must move to this engine's SDK before `dotnet` reads it.
+    scaffold::write_dotnet_global_json(project_dir)?;
     let packages = managed_packages_for_manifest(&manifest)?;
     let package_defines = acacia_engine_packages::managed_engine_package_defines(&packages);
     // Raw workspace runs rebuild the editor-side .NET projects before compiling
@@ -222,6 +255,13 @@ pub fn run_build_scripts_blocking(
     // repo-hosted helper projects from an app process runs into macOS document
     // access boundaries and is not part of the packaged editor contract.
     let mut editor_dotnet_tools = resolve_editor_dotnet_tools();
+    if editor_dotnet_tools.is_none() {
+        if let Some(dir) = bundled_dotnet_dir() {
+            return Err(EditorProjectError::BundledEngineMissing(
+                dir.display().to_string(),
+            ));
+        }
+    }
     if editor_dotnet_tools
         .as_ref()
         .is_none_or(EditorDotnetTools::can_rebuild_workspace_projects)
@@ -313,17 +353,57 @@ pub fn run_build_scripts_blocking(
         cancel,
     )?;
 
-    let (behaviors, descriptor_status) = load_script_behavior_manifest(project_dir)?;
-    let reference_metadata = load_reference_editor_metadata(project_dir)?;
-    // Metadata extraction just ran and would have failed the build above on a hard
-    // descriptor-load error, but a behaviour-without-descriptor mismatch can still
-    // slip through (e.g. a partial/older output). Surface it on the success line so
-    // the user knows why the freshly built scripts show no inspector fields.
-    let descriptor_report = descriptor_status_console(&descriptor_status, !behaviors.is_empty());
+    build_editor_plugins(project_dir, &manifest, cancel)?;
+    script_build_outcome(
+        project_dir,
+        output_dir,
+        Some(script_assembly_path),
+        "C# scripts",
+    )
+}
+
+fn build_editor_plugins(
+    project_dir: &std::path::Path,
+    manifest: &ProjectManifest,
+    cancel: &BuildCancelHandle,
+) -> Result<(), EditorProjectError> {
+    acacia_project::native_plugins::editor_image::build(project_dir, manifest, &|| {
+        cancel.is_cancelled()
+    })
+    .map(|_| ())
+    .map_err(|error| {
+        if cancel.is_cancelled() {
+            EditorProjectError::BuildCancelled
+        } else {
+            EditorProjectError::RustEditorBuildFailed(error)
+        }
+    })
+}
+
+fn script_build_outcome(
+    project_dir: &std::path::Path,
+    output_dir: PathBuf,
+    script_assembly_path: Option<PathBuf>,
+    label: &str,
+) -> Result<BuildOutcome, EditorProjectError> {
+    let (behaviors, reference_metadata, descriptor_report) = if script_assembly_path.is_some() {
+        let (behaviors, descriptor_status) = load_script_behavior_manifest(project_dir)?;
+        let reference_metadata = load_reference_editor_metadata(project_dir)?;
+        let report = descriptor_status_console(&descriptor_status, !behaviors.is_empty());
+        (behaviors, reference_metadata, report)
+    } else {
+        (
+            Vec::new(),
+            crate::state::SerializedReferenceEditorMetadata::from_field_map(
+                &acacia_scripting_core::field_map::FieldMapResource::new(),
+            ),
+            None,
+        )
+    };
     let descriptor_level = descriptor_report.as_ref().map(|(level, _)| *level);
     let descriptor_warning = descriptor_report.map(|(_, message)| message);
     Ok(BuildOutcome {
-        info_message: format!("C# scripts built to {}.", output_dir.display()),
+        info_message: format!("{label} built to {}.", output_dir.display()),
         output_dir,
         behaviors,
         reference_metadata,

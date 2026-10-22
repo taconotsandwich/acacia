@@ -60,6 +60,7 @@ fn render3d_component_manifest() -> DescriptorManifest {
         ComponentClassification::authoring(),
         ComponentDimension::Requires3D,
     );
+    mesh_renderer.enableable = true;
     mesh_renderer
         .fields
         .push(acacia_api_desc::field_descriptor!(
@@ -545,3 +546,6 @@ fn instantiate_under_explicit_parent_lands_the_subtree_and_undo_removes_it() {
 
 #[path = "canonical_section_enable.rs"]
 mod section_enable;
+
+#[path = "canonical_member_active.rs"]
+mod member_active;

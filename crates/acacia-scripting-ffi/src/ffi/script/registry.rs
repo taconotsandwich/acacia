@@ -338,12 +338,83 @@ pub extern "C" fn acacia_script_set_execution_order(
     }
 }
 
-/// Set the required components for a registered script type.
+/// Set the native components a registered script type requires.
+///
+/// `keys_ptr` holds `keys_len` bytes of UTF-8: the descriptor keys of the
+/// required components, one per line. A key naming a group is met by any of
+/// its members. The pending-script pass adds a missing one with its defaults
+/// before it attaches the script; `acacia_script_attach` refuses with
+/// `StatusCode::MissingRequiredComponent` while one is still missing.
+///
+/// # Safety
+///
+/// `keys_ptr` must point to `keys_len` readable bytes, or be null if
+/// `keys_len` is zero.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_script_set_required_native_components(
+    type_id: FfiScriptTypeId,
+    keys_ptr: *const u8,
+    keys_len: i32,
+) -> StatusCode {
+    tracing::trace!(
+        "acacia_script_set_required_native_components called type_id={:?} keys_len={}",
+        type_id,
+        keys_len
+    );
+    if keys_len < 0 || (keys_len > 0 && keys_ptr.is_null()) {
+        set_last_error("invalid required native component keys pointer/length");
+        return StatusCode::InvalidArgument;
+    }
+    let bytes = if keys_len == 0 {
+        &[][..]
+    } else {
+        unsafe { std::slice::from_raw_parts(keys_ptr, keys_len as usize) }
+    };
+    let Ok(text) = std::str::from_utf8(bytes) else {
+        set_last_error("required native component keys are not valid UTF-8");
+        return StatusCode::InvalidArgument;
+    };
+    let keys = if text.is_empty() {
+        Vec::new()
+    } else {
+        text.split('\n').map(str::to_owned).collect::<Vec<_>>()
+    };
+    if keys
+        .iter()
+        .any(|key| key.trim().is_empty() || key.trim() != key)
+    {
+        set_last_error("a required native component key is empty or padded");
+        return StatusCode::InvalidArgument;
+    }
+
+    match write_resource_optional::<ScriptTypeMap, _>(|stm| {
+        let tid = ScriptTypeId::from(type_id);
+        if !stm.is_registration_registered(tid) {
+            set_last_error("script type not registered");
+            return StatusCode::ScriptNotFound;
+        }
+        stm.set_required_native_components(tid, keys);
+        StatusCode::Ok
+    }) {
+        Some(Some(s)) => s,
+        Some(None) => {
+            set_last_error("script type not registered");
+            StatusCode::ScriptNotFound
+        }
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Set the required scripts for a registered script type.
 ///
 /// Each entry in `component_ids` is a `ScriptTypeId` of a script that must
 /// already be present on the entity when this script is attached. If any
 /// required script is absent, `acacia_script_attach` will return
-/// `StatusCode::MissingRequiredComponent` without attaching anything.
+/// `StatusCode::MissingRequiredComponent` without attaching anything. The
+/// pending-script pass adds a missing one before it attaches the script.
 ///
 /// # Safety
 ///

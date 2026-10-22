@@ -30,6 +30,8 @@ fn enable_test_engine_package(project_dir: &std::path::Path, package: &str) {
 mod architecture;
 #[path = "asset_history.rs"]
 mod asset_history;
+mod camera_asset_fields;
+mod camera_renderers;
 #[path = "editing.rs"]
 mod editing;
 #[path = "extensions.rs"]
@@ -42,6 +44,14 @@ mod jobs_assets;
 mod jobs_build;
 #[path = "play.rs"]
 mod play;
+#[path = "play_frames.rs"]
+mod play_frames;
+#[path = "play_history.rs"]
+mod play_history;
+#[path = "play_node_actions.rs"]
+mod play_node_actions;
+#[path = "play_world.rs"]
+mod play_world;
 #[path = "presets.rs"]
 mod presets;
 #[path = "project_context.rs"]
@@ -183,3 +193,9 @@ fn player_settings_categories() -> Vec<crate::settings_fields::SettingsCategory>
     )
     .with_scope(SettingsScope::Player)]
 }
+
+mod asset_browser;
+
+#[cfg(feature = "editor-package-acacia-timeline")]
+#[path = "timeline_gestures.rs"]
+mod timeline_gestures;

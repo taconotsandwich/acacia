@@ -4,6 +4,7 @@ use std::sync::Arc;
 use acacia_api_manifest::DescriptorManifest;
 use acacia_import::ProjectImportService;
 
+use super::file_facts::FileFacts;
 use super::{project, EditorProjectError, EditorSession, ExtensionDomain, WorkspaceDomain};
 use crate::{
     project::LoadedProjectInfo,
@@ -31,6 +32,11 @@ impl From<EditorProjectError> for ProjectReplacementError {
     fn from(error: EditorProjectError) -> Self {
         Self::Project(Box::new(error))
     }
+}
+
+#[cfg(any(test, feature = "test-support"))]
+thread_local! {
+    static SNAPSHOT_BUILDS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 pub(crate) struct PreparedProjectReplacement {
@@ -249,6 +255,8 @@ impl EditorSession {
     ) -> Result<PreparedProjectReplacement, ProjectReplacementError> {
         candidate_state
             .set_settings_categories(self.workspace.state.settings_categories().to_vec());
+        candidate_state.set_settings_pages(self.workspace.state.settings_pages().to_vec());
+        candidate_state.set_user_paths(self.workspace.state.user_paths().cloned());
         let candidate_manifest = self
             .resolved_component_manifest(&project.project_dir)
             .map_err(ProjectReplacementError::ComponentManifest)?;
@@ -271,10 +279,17 @@ impl EditorSession {
     ) -> LoadedProjectInfo {
         self.workspace
             .replace_project(replacement.candidate_state, replacement.import_service);
+        self.log_view.clear_selection();
+        self.animation_view.clear();
+        self.timeline_view.clear();
+        self.presentation.reparent_marked_node.clear();
+        self.presentation.structure_selection = Default::default();
+        self.presentation.inspector.ui_document = Default::default();
         self.jobs.reset_project();
         self.scripts.reset_project();
         self.extensions
             .set_manifest_fallback(replacement.resolved_component_manifest);
+        self.load_game_view_settings();
         replacement.project
     }
 
@@ -459,12 +474,12 @@ impl EditorSession {
 
     /// The current panel snapshot, as an owned value.
     ///
-    /// Building one also publishes it through [`Self::snapshot_handle`], so a
-    /// reader on another thread always sees the newest snapshot the session
-    /// produced. Callers that do not need to own the value should take the
-    /// shared `Arc` from [`Self::publish_snapshot`] instead of cloning.
+    /// Building one publishes nothing: readers of [`Self::snapshot_handle`]
+    /// see what the session publishes once a change is complete, through
+    /// [`Self::publish_snapshot`], not every value someone built to read a
+    /// field.
     pub fn snapshot(&self) -> EditorPanelSnapshot {
-        (*self.publish_snapshot()).clone()
+        self.build_snapshot(FileFacts::read(self))
     }
 
     /// A cheap, `Send + Sync` handle onto the latest published snapshot. Clone
@@ -482,23 +497,47 @@ impl EditorSession {
     /// Build the current panel snapshot, publish it through the shared handle,
     /// and return the published value. The version rises on every call.
     pub fn publish_snapshot(&self) -> Arc<EditorPanelSnapshot> {
-        self.snapshots.publish(self.build_snapshot())
+        let snapshot = self.build_snapshot(FileFacts::read(self));
+        self.snapshots.publish(snapshot)
     }
 
-    fn build_snapshot(&self) -> EditorPanelSnapshot {
+    /// How many panel snapshots sessions have built on this thread, for tests
+    /// that check a path builds none.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn snapshot_builds() -> u64 {
+        SNAPSHOT_BUILDS.with(std::cell::Cell::get)
+    }
+
+    pub(super) fn build_snapshot(&self, files: FileFacts) -> EditorPanelSnapshot {
+        #[cfg(any(test, feature = "test-support"))]
+        SNAPSHOT_BUILDS.with(|builds| builds.set(builds.get() + 1));
         let mut snapshot = self.workspace.state.snapshot();
+        snapshot.presentation = self.presentation.clone();
+        let search = self.presentation.inspector.settings_search.trim();
+        if snapshot.inspector_target_type == "project-settings" && !search.is_empty() {
+            let state = &self.workspace.state;
+            snapshot
+                .inspector_sections
+                .retain(|section| state.settings_section_matches(section, search));
+            snapshot.inspector_fields = snapshot
+                .inspector_sections
+                .iter()
+                .flat_map(|section| section.fields.iter().cloned())
+                .collect();
+        }
         // The state snapshot defaults `jobs` empty; the session owns the queue, so
         // override it here. The shell's Jobs refresh hint reads this to feed the
         // Tasks panel without poking the private job list directly.
         snapshot.jobs = self.jobs();
+        snapshot.component_editor_guis = self.component_editor_guis().to_vec();
         snapshot.script_reload_state = self.script_reload_state();
         snapshot.script_change_policy = self.script_change_policy();
         // Query routes are answered from the published snapshot alone, so every
         // session-owned fact a query reads has to travel with it.
         snapshot.play_session_state = self.play_session_state();
+        snapshot.play_cursor = self.play_cursor();
         snapshot.script_reload_locked = self.script_reload_locked();
         snapshot.console_collapse_enabled = self.console_collapse_enabled();
-        snapshot.inspector_editors = self.inspector_editors();
         snapshot.package_refresh_recovery_pending = self.package_refresh_recovery_pending();
         snapshot.package_refresh_recovery_message = if snapshot.package_refresh_recovery_pending {
             self.package_refresh_recovery_message()
@@ -506,18 +545,12 @@ impl EditorSession {
             String::new()
         };
         self.fill_query_facts(&mut snapshot);
-        // The Timeline and Animation panels bind against different selected
-        // `.acaciadata` types. Parse them here (the session can reach project
-        // source files) so the panel sinks read strict context data straight off
-        // the snapshot.
-        #[cfg(feature = "editor-package-acacia-timeline")]
-        {
-            snapshot.timeline_panel = project::selected_timeline_view(&self.workspace.state);
-        }
-        #[cfg(feature = "editor-package-acacia-animation3d")]
-        {
-            snapshot.animation_panel = project::selected_animation_view(&self.workspace.state);
-        }
+        // What it shows from files the session does not own comes as read,
+        // so a build from facts it already has touches no disk.
+        files.fill(&mut snapshot);
+        snapshot.log_panel = self.log_view.project(&snapshot);
+        snapshot.animation_selection = self.animation_view.project(&snapshot);
+        snapshot.timeline_selection = self.timeline_view.project(&snapshot);
         snapshot
     }
 
@@ -528,6 +561,12 @@ impl EditorSession {
     /// Absolute path of the open project, or `""` when none is open.
     pub fn project_path(&self) -> &str {
         self.workspace.state.project_path()
+    }
+
+    /// The project's assets as the Assets panel lists them, read without
+    /// building a snapshot.
+    pub fn assets(&self) -> &[crate::state::AssetEntry] {
+        self.workspace.state.assets()
     }
 
     /// Whether a world document is currently loaded (and therefore playable).

@@ -22,7 +22,7 @@ pub(super) use behavior_manifest::{load_script_behavior_manifest, script_manifes
 pub(super) use field_descriptors::{descriptor_status_console, report_descriptor_manifest_status};
 #[cfg(test)]
 pub(super) use field_descriptors::{
-    load_script_field_descriptors, parse_script_field_descriptors, DescriptorManifestStatus,
+    load_script_descriptors, parse_script_descriptors, DescriptorManifestStatus,
 };
 
 pub(super) const EDITOR_SCRIPT_OUTPUT_DIR: &str = "builds/editor/debug/scripts-native";
@@ -51,15 +51,11 @@ pub(crate) const NATIVE_DATA_MANIFEST_SCHEMA_V1: u32 = 1;
 const MANAGED_BEHAVIOR_SCHEMA_V1: u32 = 1;
 /// Sibling of `behavior_manifest.json` in the scripts-native output, written by
 /// `Acacia.Weaver --metadata` from the generator's baked `GeneratedDescriptorManifest`. Holds
-/// the full typed `FieldDescriptor` set per script (keyed by `script://`), which
-/// the inspector renders and attach seeds from. `behavior_manifest.json` itself
-/// carries no fields, so this is the script-field source of truth.
+/// each script's component descriptor (keyed by `script://GameAssembly/`): its
+/// presentation and classification, and the typed fields the inspector renders
+/// and attach seeds from. `behavior_manifest.json` itself carries none of it, so
+/// this is the script-descriptor source of truth.
 pub(super) const DESCRIPTOR_MANIFEST_FILE: &str = "descriptor_manifest.json";
-/// The descriptor key prefix the source generator stamps on every script
-/// descriptor (`script://GameAssembly/<FullyQualifiedName>`). Used to recover a
-/// script's full name from its descriptor so fields attach to the matching
-/// behaviour entry.
-const SCRIPT_DESCRIPTOR_KEY_PREFIX: &str = "script://GameAssembly/";
 
 pub(super) fn load_optional_script_field_map(
     project_dir: &Path,

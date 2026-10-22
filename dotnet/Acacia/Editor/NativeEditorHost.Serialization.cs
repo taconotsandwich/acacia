@@ -7,6 +7,8 @@ using Acacia.Editor.Diagnostics;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Launcher;
 using Acacia.Editor.World;
+using Acacia.Editor.Undo;
+using Acacia.Editor.Viewports;
 using Acacia.Engine;
 
 namespace Acacia.Editor;
@@ -106,6 +108,7 @@ internal static partial class NativeEditorHostWire
         value switch
         {
             null => EditorHostWireValue.Null(),
+            EditorOperation typed => OperationWireValue(typed, entities),
             bool typed => EditorHostWireValue.Bool(typed),
             string typed => EditorHostWireValue.String(typed),
             AssetId typed => EditorHostWireValue.String(typed.ToString()),
@@ -121,15 +124,9 @@ internal static partial class NativeEditorHostWire
                     ["displayName"] = EditorHostWireValue.String(typed.DisplayName ?? string.Empty),
                 }),
             PropertyPath typed => EditorHostWireValue.String(typed.Value ?? string.Empty),
+            ViewportId typed => EditorHostWireValue.String(typed.Value ?? string.Empty),
+            ViewportTool typed => EditorHostWireValue.String(typed.Id ?? string.Empty),
             PropertyValue typed => PropertyValueWireValue(typed, entities),
-            InspectorEditorDescriptor typed => EditorHostWireValue.Object(
-                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
-                {
-                    ["id"] = EditorHostWireValue.String(typed.Id),
-                    ["componentType"] = FromClrValue(typed.ComponentType, entities),
-                    ["displayName"] = EditorHostWireValue.String(typed.DisplayName),
-                    ["priority"] = EditorHostWireValue.I64(typed.Priority),
-                }),
             EditorTransform3D typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
                 {
@@ -171,7 +168,9 @@ internal static partial class NativeEditorHostWire
                     ["outputPath"] = EditorHostWireValue.String(typed.OutputPath),
                     ["startupNodeAsset"] = EditorHostWireValue.String(typed.StartupNodeAsset),
                     ["development"] = EditorHostWireValue.Bool(typed.Development),
-                    ["aot"] = EditorHostWireValue.Bool(typed.Aot),
+                    ["aot"] = typed.Aot is { } aot
+                        ? EditorHostWireValue.Bool(aot)
+                        : EditorHostWireValue.Null(),
                 }),
             BuildOptions typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
@@ -259,6 +258,43 @@ internal static partial class NativeEditorHostWire
             _ => throw new NotSupportedException(
                 $"Editor host argument type {value.GetType().FullName} is not supported by the native transport."),
         };
+
+    private static EditorHostWireValue OperationWireValue(
+        EditorOperation operation,
+        NativeEditorHostEntityMap? entities)
+    {
+        (string Name, object? Value)[] arguments = operation switch
+        {
+            CreateNodeOperation edit => [("options", edit.Options)],
+            DeleteNodeOperation edit => [("node", edit.Node), ("options", edit.Options)],
+            RenameNodeOperation edit => [("node", edit.Node), ("previousName", edit.PreviousName), ("newName", edit.NewName)],
+            ReparentNodeOperation edit => [("node", edit.Node), ("previousParent", edit.PreviousParent), ("newParent", edit.NewParent), ("options", edit.Options)],
+            ReorderNodeOperation edit => [("node", edit.Node), ("previousSiblingIndex", edit.PreviousSiblingIndex), ("newSiblingIndex", edit.NewSiblingIndex)],
+            SetNodeEnabledOperation edit => [("node", edit.Node), ("previousValue", edit.PreviousValue), ("newValue", edit.NewValue)],
+            SetTransformOperation2D edit => [("node", edit.Node), ("previousValue", edit.PreviousValue), ("newValue", edit.NewValue)],
+            SetTransformOperation3D edit => [("node", edit.Node), ("previousValue", edit.PreviousValue), ("newValue", edit.NewValue)],
+            AttachComponentOperation edit => [("node", edit.Node), ("componentType", edit.ComponentType)],
+            RemoveComponentOperation edit => [("node", edit.Node), ("componentType", edit.ComponentType)],
+            SetPropertyOperation edit => [("node", edit.Node), ("componentType", edit.ComponentType), ("path", edit.Path), ("previousValue", edit.PreviousValue), ("newValue", edit.NewValue)],
+            ImportAssetOperation edit => [("sourcePath", edit.SourcePath), ("options", edit.Options)],
+            ReimportAssetOperation edit => [("asset", edit.Asset)],
+            RenameAssetOperation edit => [("asset", edit.Asset), ("previousName", edit.PreviousName), ("newName", edit.NewName)],
+            MoveAssetOperation edit => [("asset", edit.Asset), ("previousFolder", edit.PreviousFolder), ("newFolder", edit.NewFolder)],
+            DeleteAssetOperation edit => [("asset", edit.Asset), ("path", edit.Path)],
+            CreateFolderOperation edit => [("parent", edit.Parent), ("name", edit.Name)],
+            DeleteFolderOperation edit => [("path", edit.Path)],
+            SetAssetLabelsOperation edit => [("asset", edit.Asset), ("previousLabels", edit.PreviousLabels), ("newLabels", edit.NewLabels)],
+            CustomEditorOperation edit => [("applyCommandId", edit.ApplyCommandId), ("revertCommandId", edit.RevertCommandId), ("arguments", edit.Arguments)],
+            _ => throw new NotSupportedException($"Editor operation type {operation.GetType().FullName} is not supported by the native transport."),
+        };
+        var fields = arguments.ToDictionary(
+            argument => argument.Name,
+            argument => FromClrValue(argument.Value, entities),
+            StringComparer.Ordinal);
+        fields.Add("label", EditorHostWireValue.String(operation.Label));
+        fields.Add("kind", EditorHostWireValue.String(operation.Kind.ToString()));
+        return EditorHostWireValue.Object(fields);
+    }
 
     private static EditorHostWireValue ToWireVector3(Vector3 value) =>
         EditorHostWireValue.List(new[]

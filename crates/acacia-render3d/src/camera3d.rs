@@ -10,8 +10,11 @@ use glam::camera::rh::proj::directx::{orthographic, perspective};
 use glam::camera::rh::view::look_at_mat4;
 use glam::{Mat4, Vec3, Vec4};
 
+use crate::camera_selection3d::ExclusiveCamera3D;
+
 use acacia_render::camera::{
     CameraClearMode, CameraRenderType, CameraViewport, CurrentRenderView, RenderViewSpace,
+    Renderer3DId,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -103,16 +106,19 @@ impl DescriptorFieldGroup for ExposureSettings {
 
 /// The field order is the descriptor's field order, which is the order the
 /// inspector lays a camera out: framing, exposure, then whether it draws and
-/// when, then what it clears to, then where it draws and what it sees.
+/// when, then what it clears to, then where it draws and what it sees, then the
+/// renderer it draws with.
 #[derive(
     Debug, Clone, serde::Serialize, serde::Deserialize, Component, acacia_node::NodeComponent,
 )]
 #[node_component(
     key = "acacia.render3d.Camera3D",
+    icon = acacia_node::EditorIcons::CAMERA,
     name = "Camera3D",
     category = Rendering,
     dimension = Requires3D
 )]
+#[component(enableable)]
 pub struct Camera3D {
     #[node_component(rename = "Projection", group = Projection)]
     pub projection: Projection,
@@ -131,14 +137,28 @@ pub struct Camera3D {
     pub viewport: CameraViewport,
     #[node_component(rename = "CullingMask", default = u32::MAX, attribute = "RenderLayers")]
     pub culling_mask: u32,
-    #[node_component(rename = "TargetTexture")]
+    #[node_component(rename = "TargetTexture", group = acacia_render::render_texture_asset::RenderTextureAssetField)]
     pub target_texture: u64,
+    #[node_component(rename = "Renderer")]
+    pub renderer: Renderer3DId,
 }
 
 pub fn camera3d_viewports_into(world: &World, viewports: &mut HashMap<Entity, CameraViewport>) {
+    let exclusive = ExclusiveCamera3D::of(world);
     world.query_each::<(Entity, &Camera3D), Active, ()>(|(entity, camera)| {
-        viewports.insert(entity, camera.viewport.sanitized());
+        if ExclusiveCamera3D::admits(exclusive.as_ref(), entity) {
+            viewports.insert(entity, camera.viewport.sanitized());
+        }
     });
+}
+
+impl acacia_render::render_texture_asset::RenderTextureCamera for Camera3D {
+    fn target_texture(&self) -> u64 {
+        self.target_texture
+    }
+    fn set_target_texture(&mut self, handle: u64) {
+        self.target_texture = handle;
+    }
 }
 
 pub fn is_camera3d_target(world: &World, target: Entity) -> bool {
@@ -222,6 +242,7 @@ impl Default for Camera3D {
             viewport: CameraViewport::FULL,
             culling_mask: u32::MAX,
             target_texture: 0,
+            renderer: Renderer3DId::default(),
         }
     }
 }
@@ -329,5 +350,3 @@ mod exposure_tests;
 #[cfg(test)]
 #[path = "tests/camera3d/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for Camera3D {}

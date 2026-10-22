@@ -16,18 +16,30 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
         None => return None,
     };
     match short {
+        "RenderTextureAsset" => Some(schema(
+            type_header,
+            "RenderTextureAsset",
+            vec![
+                defaulted("width", FieldType::U32, toml::Value::Integer(256)),
+                defaulted("height", FieldType::U32, toml::Value::Integer(256)),
+                defaulted("format", FieldType::U32, toml::Value::Integer(0)),
+            ],
+        )),
         "AcaciaRendererAsset3D" => Some(renderer_schema(
             type_header,
             "AcaciaRendererAsset3D",
-            vec![field("rendering_path", FieldType::I32)],
+            // A new renderer draws deferred, as a project without one does:
+            // the managed `AcaciaRendererPath.Deferred`.
+            vec![defaulted(
+                "rendering_path",
+                FieldType::I32,
+                toml::Value::Integer(2),
+            )],
         )),
         "AcaciaRendererAsset2D" => Some(renderer_schema(
             type_header,
             "AcaciaRendererAsset2D",
-            vec![
-                field("y_sort_scale", FieldType::F32),
-                field("isometric_angle", FieldType::F32),
-            ],
+            vec![field("isometric_angle", FieldType::F32)],
         )),
         "AcaciaShadowFeature" => Some(feature_schema(
             type_header,
@@ -182,6 +194,14 @@ fn field(key: &str, ty: FieldType) -> DataFieldDescriptor {
     DataFieldDescriptor {
         key: key.to_string(),
         ty,
+        default: None,
+    }
+}
+
+fn defaulted(key: &str, ty: FieldType, default: toml::Value) -> DataFieldDescriptor {
+    DataFieldDescriptor {
+        default: Some(default),
+        ..field(key, ty)
     }
 }
 

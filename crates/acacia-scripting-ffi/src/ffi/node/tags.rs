@@ -226,7 +226,11 @@ fn scan(
     counts: &mut [i32],
 ) {
     let registry = world.resource::<TagRegistry>();
-    for entity in world.entities(activity) {
+    let active_only = activity == ActivityPolicyKind::Active;
+    for entity in world.entities() {
+        if active_only && !world.is_active_in_hierarchy(entity) {
+            continue;
+        }
         if !acacia_node::is_node_entity(world, entity) {
             continue;
         }

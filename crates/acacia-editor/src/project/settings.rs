@@ -1,3 +1,7 @@
+use std::path::{Path, PathBuf};
+
+use acacia_app::{PlayerConfig, SettingsProvider, SettingsScope};
+
 use crate::settings_fields::{
     indexed_csv_len, normalize_scalar_value, parse_indexed_field_key, parse_qualified_field_key,
     NormalizedValue,
@@ -7,12 +11,34 @@ use crate::state::EditorState;
 use super::paths::{open_project_dir_from_state, write_project_file_atomically};
 use super::{EditorProjectError, SettingsFileRewrite};
 
+/// The player settings file of the project at `project_dir`, or none for a
+/// session without a project.
+pub(crate) fn player_settings_file(project_dir: &Path) -> Option<PathBuf> {
+    if project_dir.as_os_str().is_empty() {
+        return None;
+    }
+    SettingsScope::Player.file(project_dir, None, PlayerConfig::KEY)
+}
+
+/// The window size the player settings `file` gives the built player, read
+/// as the player reads it: without a file, a readable one, or a field in it,
+/// the player's default stands.
+pub(crate) fn player_window_size(file: Option<&Path>) -> (u32, u32) {
+    let config = file
+        .and_then(|path| std::fs::read(path).ok())
+        .and_then(|bytes| acacia_app::decode_authored_settings_table(&bytes).ok())
+        .and_then(|table| PlayerConfig::from_value_table(&table).ok())
+        .unwrap_or_default();
+    (config.default_width, config.default_height)
+}
+
 /// Edit one project-settings field and journal the file rewrite for undo/redo.
 ///
 /// `field_key` is the qualified inspector key the settings rows report:
 /// `<category>/<field>` (e.g. `player/default_width`), optionally suffixed `[i]`
 /// for an indexed CSV slot (e.g. `layers/layer_names[3]`). The category resolves
-/// the `settings/<scope>/<category>.acaciadata` file and the schema; the schema's
+/// its settings file (`settings/<scope>/<category>.acaciadata` in the project, or
+/// for user scope in the user's settings directory) and the schema; the schema's
 /// [`SettingsFieldDef`](acacia_app::SettingsFieldDef) drives validation and
 /// numeric clamping. The TOML is rewritten in place via `toml_edit` so unrelated
 /// keys, comments, and ordering survive, written atomically, and the file (and
@@ -96,7 +122,9 @@ pub fn set_project_setting_journaled(
     let category_key = category_key.to_string();
     let indexed_len = slot_index.and_then(|_| indexed_csv_len(&category_key, &base_field_key));
 
-    let settings_path = category_scope.file(&project_dir, &category_key);
+    let settings_path = state
+        .settings_file(category_scope, &category_key)
+        .ok_or_else(|| EditorProjectError::UserSettingsUnavailable(category_key.clone()))?;
     let (before_bytes, created) = match std::fs::read(&settings_path) {
         Ok(bytes) => (bytes, false),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => (Vec::new(), true),

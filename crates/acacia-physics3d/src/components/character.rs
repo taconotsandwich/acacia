@@ -22,6 +22,7 @@ bitflags! {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Component)]
+#[component(enableable)]
 pub struct CharacterController3D {
     pub shape: CharacterShape3D,
     pub skin_width: f32,
@@ -64,5 +65,3 @@ impl Default for CharacterController3D {
 #[cfg(test)]
 #[path = "../tests/components/character/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for CharacterController3D {}

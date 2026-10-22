@@ -29,6 +29,14 @@ fixed = [1, 0, 0, 0, 0, 0, 0, 0]
             .concrete_type_id(),
         TYPE_ID
     );
+    drop(table);
+    world
+        .get_component_mut::<acacia_scripting_core::PendingScriptFields>(entity)
+        .unwrap()
+        .insert_authored_fields(
+            "game::Native".to_string(),
+            acacia_scripting_core::field_tlv::encode_fields(&[]),
+        );
 
     let saved = save_node(
         &world,
@@ -39,10 +47,29 @@ fixed = [1, 0, 0, 0, 0, 0, 0, 0]
     )
     .unwrap();
     assert_eq!(saved.nodes[0].refs.len(), 2);
+    assert!(saved.nodes[0].scripts.contains_key("game::Native"));
     assert_eq!(
         saved.nodes[0].refs,
         parse_node_file(&source).unwrap().nodes[0].refs
     );
+    let mut reloaded = setup_world();
+    install_script_field_map(&mut reloaded, serialized_reference_field_map());
+    let loaded = load_node(
+        &mut reloaded,
+        &setup_registry(),
+        &crate::to_toml_string(&saved).unwrap(),
+    )
+    .unwrap();
+    let resaved = save_node(
+        &reloaded,
+        &setup_registry(),
+        saved.header.id,
+        "Reloaded References",
+        &loaded.all_entities,
+    )
+    .unwrap();
+    assert_eq!(resaved.nodes[0].refs, saved.nodes[0].refs);
+    assert_eq!(resaved.nodes[0].scripts, saved.nodes[0].scripts);
 }
 
 #[cfg(feature = "scripting")]

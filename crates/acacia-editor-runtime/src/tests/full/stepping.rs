@@ -12,15 +12,21 @@ fn send_command_without_session_errors() {
 #[test]
 fn send_input_without_session_errors() {
     let mut backend = RuntimePlayBackend::new();
-    let err = backend.send_input(&["ArrowRight".to_string()]).unwrap_err();
+    let err = backend
+        .send_input(acacia_editor_play::PlayInput::Keys(vec![
+            "ArrowRight".to_string()
+        ]))
+        .unwrap_err();
     assert!(matches!(err, PlayError::NotActive));
 }
 
 #[test]
 fn stepping_advances_simulation_observably() {
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &["acacia-physics3d"], "");
     let world = falling_body_world(10.0);
     let mut backend = RuntimePlayBackend::new();
-    backend.enter(&world, Path::new(".")).unwrap();
+    backend.enter(&world, project.path()).unwrap();
 
     let stepped = backend.step(60).unwrap();
     assert_eq!(stepped.frame, 60);
@@ -35,10 +41,12 @@ fn stepping_advances_simulation_observably() {
 
 #[test]
 fn play_is_deterministic_across_runs() {
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &["acacia-physics3d"], "");
     let run = || {
         let world = falling_body_world(10.0);
         let mut backend = RuntimePlayBackend::new();
-        backend.enter(&world, Path::new(".")).unwrap();
+        backend.enter(&world, project.path()).unwrap();
         backend.step(120).unwrap();
         body_y(&backend.snapshot().unwrap())
     };
@@ -55,29 +63,23 @@ fn play_is_deterministic_across_runs() {
 
 #[test]
 fn editor_play_stack_steps_physics_once_per_fixed_tick() {
-    // The editor builds its physics-only play app through two paths that both
-    // add the physics plugin: `build_app` (the base physics stack) and, when the
-    // project manifest selects a physics package, `apply_project_engine_packages`
-    // (see `backend.rs::enter`). `App::add_plugin` does not deduplicate, so
-    // before the plugin idempotency guard this registered every physics system
-    // twice and stepped the simulation twice per FixedUpdate tick. Assert the
-    // stacked path produces the same trajectory as a single registration.
     let world = falling_body_world(10.0);
-
-    // Reference: a project whose manifest selects no physics package, so only
-    // `build_app`'s base stack registers physics -- exactly one step per tick.
     let reference_y = {
-        let project = tempfile::tempdir().unwrap();
-        let mut backend = RuntimePlayBackend::new();
-        backend.enter(&world, project.path()).unwrap();
-        backend.step(30).unwrap();
-        body_y(&backend.snapshot().unwrap())
+        let mut app = RuntimePlayBackend::build_app();
+        acacia_node::load_node_file_into_world(&mut app.world, &world).unwrap();
+        let entity = app.world.lookup_by_id(world.nodes[0].id).unwrap();
+        for _ in 0..30 {
+            app.update();
+        }
+        let y = app
+            .world
+            .get_component::<LocalTransform3D>(entity)
+            .unwrap()
+            .position
+            .y;
+        app.shutdown().unwrap();
+        y
     };
-
-    // Subject: a project that selects the 3D physics package, exercising the
-    // `build_app` + `apply_project_engine_packages` double path. With the guard
-    // in place the second `PhysicsPlugin3D::build` is a no-op, so the body must
-    // follow the identical single-step trajectory.
     let subject_y = {
         let project = tempfile::tempdir().unwrap();
         write_test_manifest(project.path(), &["acacia-physics3d"], "");
@@ -103,6 +105,8 @@ fn editor_play_stack_steps_physics_once_per_fixed_tick() {
 
 #[test]
 fn controlled_timestep_changes_the_observed_physics_trajectory() {
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &["acacia-physics3d"], "");
     let run = |timestep_secs| {
         let world = falling_body_world(10.0);
         let mut backend = RuntimePlayBackend::new();
@@ -112,7 +116,7 @@ fn controlled_timestep_changes_the_observed_physics_trajectory() {
                 fixed_delta_secs: Some(timestep_secs),
             })
             .unwrap();
-        backend.enter(&world, Path::new(".")).unwrap();
+        backend.enter(&world, project.path()).unwrap();
         backend.step(60).unwrap();
         body_y(&backend.snapshot().unwrap())
     };

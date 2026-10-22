@@ -1,0 +1,219 @@
+use super::*;
+
+fn status_context(snapshot: &acacia_editor::state::EditorPanelSnapshot) -> String {
+    let (label, detail, _, _) =
+        acacia_editor::presentation::preview::world_viewport_context(snapshot);
+    if detail.is_empty() {
+        label
+    } else {
+        format!("{label} | {detail}")
+    }
+}
+
+#[test]
+fn main_window_frame_has_no_toolbar_row_between_menubar_and_dock() {
+    let (mut app, thread, entity) = fixture();
+    run_until_idle(&mut app);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let rect = |id: &str| {
+            acacia_ui::presentation_element_rect(
+                &app.world,
+                document,
+                document.element_handle(id).unwrap(),
+            )
+            .unwrap()
+        };
+        assert!(document.element_handle("project-name").is_none());
+        let file = rect("menu-file-open");
+        assert_eq!((file.x, file.y, file.height.get()), (0.0, 0.0, 40.0));
+        let edit = rect("menu-edit-open");
+        assert_eq!(
+            (edit.x, edit.y, edit.height.get()),
+            (file.x + file.width.get() + 10.0, 0.0, 40.0)
+        );
+        let dock = rect("dock-area");
+        assert_eq!((dock.y, dock.y + dock.height.get()), (40.0, 700.0));
+        let status = rect("status");
+        assert_eq!((status.y, status.height.get()), (700.0, 20.0));
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// Fluent's menu bar shows an item's menu at the item's x and the bar's
+/// height, so the menu hangs flush under its item.
+#[test]
+fn a_bar_menu_opens_flush_under_its_item() {
+    let (mut app, thread, entity) = fixture();
+    menus::open(&mut app, entity, "menu-edit");
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let rect = |id: &str| {
+            acacia_ui::presentation_element_rect(
+                &app.world,
+                document,
+                document.element_handle(id).unwrap(),
+            )
+            .unwrap()
+        };
+        let title = rect("menu-edit-open");
+        let menu = rect("menu-edit");
+        assert_eq!((menu.x, menu.y), (title.x, title.y + title.height.get()));
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn document_reload_rebinds_surfaces_and_session_presentation() {
+    let (mut app, thread, entity) = fixture();
+    let (instance, generation, old_surface) = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        (
+            document.document_instance(),
+            document.generation(),
+            document.element_handle("world-surface").unwrap(),
+        )
+    };
+    let handle = app
+        .world
+        .get_component::<UICanvas>(entity)
+        .unwrap()
+        .document
+        .clone();
+    assert!(handle.reload_with(edited_document()));
+    app.world
+        .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
+    for _ in 0..6 {
+        app.update();
+    }
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        assert_eq!(document.document_instance(), instance);
+        assert_ne!(document.generation(), generation);
+        let surface = document.element_handle("world-surface").unwrap();
+        assert_ne!(surface, old_surface);
+        let surfaces = app
+            .world
+            .resource::<acacia_editor_ui::surfaces::EditorSurfaces>();
+        assert!(surfaces
+            .targets
+            .iter()
+            .any(|target| target.element == surface));
+        assert!(!surfaces
+            .targets
+            .iter()
+            .any(|target| target.element == old_surface));
+        let context = document.element_handle("status-context").unwrap();
+        assert_eq!(
+            acacia_ui::presentation_text(document, context).unwrap(),
+            status_context(&thread.handle().read().snapshot)
+        );
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn authored_editor_mounts_and_tracks_the_session() {
+    let (mut app, thread, entity) = fixture();
+    let snapshot = thread.handle().read();
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let context = document.element_handle("status-context").unwrap();
+        assert_eq!(
+            acacia_ui::presentation_text(document, context).unwrap(),
+            status_context(&snapshot.snapshot)
+        );
+        assert!(document.element_handle("hierarchy").is_some());
+    }
+    let undo = app
+        .world
+        .resource::<UiDocumentStore>()
+        .get(entity)
+        .unwrap()
+        .element_handle("menu-edit-open")
+        .unwrap();
+    let stream = app.world.resource_mut::<acacia_ui::UiActionStream>();
+    stream.begin_frame();
+    assert!(stream.push(
+        entity,
+        acacia_ui::UiActionSource {
+            node: 0,
+            element: undo,
+            ..Default::default()
+        },
+        0,
+        acacia_ui_api::UiActionKind::Command,
+        acacia_ui_api::UiActionModifiers::EMPTY,
+        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Command(
+            acacia_ui_api::UiActionCommand {
+                action: acacia_ui_api::UiActionId::from_name("undo"),
+                argument: acacia_ui_api::UiOptionValue::none(),
+            }
+        )),
+    ));
+    app.update();
+    app.update();
+    assert_eq!(
+        thread.handle().read().snapshot.active_tool.as_str(),
+        "select"
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn panel_text_follows_the_editor_type_scale() {
+    let (mut app, thread, entity) = fixture();
+    run_until_idle(&mut app);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        for (selector, size) in [
+            ("#menu-file-open", 12.0),
+            ("#menu-file .menu-label", 12.0),
+            ("#hierarchy-filter", 12.0),
+            ("#game-profile", 11.0),
+            ("#game-camera-status", 11.0),
+            ("#game-empty", 12.0),
+            ("#asset-filter", 12.0),
+            ("#structure-filter", 12.0),
+            ("#preview-source", 11.0),
+            ("#graph-zoom-label", 11.0),
+            ("#build-panel .build-label", 12.0),
+            ("#inspector-name", 11.0),
+            ("#picker-filter", 11.0),
+            ("#component-filter", 11.0),
+            ("#console-command", 12.0),
+            ("#tasks-panel > .empty-state", 12.0),
+            (".debugger-columns > .debugger-scope", 10.0),
+            ("#profiler-status", 11.0),
+            (".timeline-toolbar > label", 11.0),
+            ("#animation-key-duration", 11.0),
+            ("#status-selection", 11.0),
+        ] {
+            let node = document.dom().query_selector(selector).unwrap();
+            assert_eq!(document.style(node).font_size, size, "{selector}");
+        }
+        let tab = document
+            .collection_item_handle(
+                document.element_handle("dock-tabs").unwrap(),
+                &acacia_ui::UiSelectionKey::Text("log".into()),
+                "dock-tab",
+            )
+            .unwrap();
+        assert_eq!(
+            document.style(document.resolve(tab).unwrap()).font_size,
+            11.0
+        );
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

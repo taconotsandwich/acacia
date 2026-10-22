@@ -96,8 +96,7 @@ impl GlobalTransform2D {
     /// This is the same composition transform propagation applies (see
     /// [`combine_2d`]), exposed so callers outside this crate (e.g. the
     /// scripting read-through overlay) can recompute a world transform from an
-    /// overlaid local transform without duplicating the affine math. It inherits
-    /// `combine_2d`'s negative-scale caveat verbatim.
+    /// overlaid local transform without duplicating the affine math.
     pub fn combined_with_local(&self, child: &LocalTransform2D) -> GlobalTransform2D {
         combine_2d(self, child)
     }
@@ -109,22 +108,51 @@ impl Default for GlobalTransform2D {
     }
 }
 
+/// Decompose a 2D affine into `(scale, angle, translation)`, the inverse
+/// of [`Affine2D::from_scale_angle_translation`].
+///
+/// A rotation and scale decompose two ways, `(scale, angle)` and
+/// `(-scale, angle + PI)`. glam's `to_scale_angle_translation` always
+/// puts a flip on x, so a y flip comes back as an x flip plus a half
+/// turn. This keeps the flip on the axis that carries it: `scale.y` is
+/// negative when `flip_y` is set, and `scale.x` takes the sign the
+/// determinant leaves.
+pub fn decompose_affine_2d(affine: Affine2D, flip_y: bool) -> (Vec2, f32, Vec2) {
+    let matrix = affine.matrix2;
+    let y_sign = if flip_y { -1.0 } else { 1.0 };
+    let x_sign = if matrix.determinant() < 0.0 {
+        -y_sign
+    } else {
+        y_sign
+    };
+    let y_axis = matrix.y_axis * y_sign;
+    (
+        Vec2::new(
+            matrix.x_axis.length() * x_sign,
+            matrix.y_axis.length() * y_sign,
+        ),
+        // Turned back a quarter, the unflipped y axis points along the
+        // rotation.
+        Vec2::new(y_axis.y, -y_axis.x).to_angle(),
+        affine.translation,
+    )
+}
+
 /// Combine a parent's world-space transform with a child's local-space
 /// transform to produce the child's world-space transform.
 ///
-/// **Lossy under negative scale**: the decomposition `(scale, angle,
-/// translation) <- Affine2` can collapse a horizontal flip (`scale.x < 0`)
-/// into a 180° rotation with `scale.x > 0`. Flip is the renderer's
-/// responsibility via `SpriteRenderer.flip_x` / `flip_y`.
+/// The result keeps each flip on the axis that carries it (see
+/// [`decompose_affine_2d`]): `scale.y` is negative when exactly one of
+/// the parent and the child flips y.
 pub(crate) fn combine_2d(
     parent: &GlobalTransform2D,
     child: &LocalTransform2D,
 ) -> GlobalTransform2D {
-    let combined = parent.affine() * child.affine();
-    let (scale, angle, translation) = combined.to_scale_angle_translation();
+    let flip_y = (parent.scale.y < 0.0) != (child.scale.y < 0.0);
+    let (scale, rotation, position) = decompose_affine_2d(parent.affine() * child.affine(), flip_y);
     GlobalTransform2D {
-        position: translation,
-        rotation: angle,
+        position,
+        rotation,
         scale,
     }
 }
@@ -135,7 +163,8 @@ impl World {
     ///
     /// Mirrors [`World::propagate_transforms`] (3D): starts from changed local
     /// transforms and parent assignments, without visiting clean roots or
-    /// unrelated child links.
+    /// unrelated child links. A node whose parent carries no 2D transform is a
+    /// root.
     pub fn propagate_transforms_2d(&mut self) {
         let read = self.change_read(&self.transform_2d_changes);
         let local_tid = ComponentTypeId::of::<LocalTransform2D>();
@@ -167,19 +196,27 @@ impl World {
             else {
                 continue;
             };
-            let global = if let Some(parent) = self
+            let parent = self
                 .get_component_by_id::<Parent>(entity, parent_tid)
-                .map(|parent| parent.0)
-            {
-                let Some(parent_global) = self
+                .map(|parent| parent.0);
+            let global = match parent {
+                None => local.to_global(),
+                Some(parent) => match self
                     .get_component_by_id::<GlobalTransform2D>(parent, global_tid)
                     .map(|value| *value)
-                else {
-                    continue;
-                };
-                combine_2d(&parent_global, &local)
-            } else {
-                local.to_global()
+                {
+                    Some(parent_global) => combine_2d(&parent_global, &local),
+                    // The parent's own transform is not propagated yet.
+                    None if self
+                        .get_component_by_id::<LocalTransform2D>(parent, local_tid)
+                        .is_some() =>
+                    {
+                        continue
+                    }
+                    // A parent without a 2D transform (a general node) leaves
+                    // this node a transform root.
+                    None => local.to_global(),
+                },
             };
 
             propagated.insert(entity);

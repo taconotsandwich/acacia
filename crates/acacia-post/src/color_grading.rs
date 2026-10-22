@@ -208,6 +208,9 @@ impl RenderFeature for ColorGradingFeature {
                     PostPipelineKey {
                         supports_f16: res.gpu.supports_f16(),
                         target_format: hdr_format,
+                        // Its target is its own, which no pass tests the
+                        // depth into.
+                        sample_count: 1,
                     },
                     || ColorGradingPipeline::build(device, shader_package, hdr_format),
                 ) else {

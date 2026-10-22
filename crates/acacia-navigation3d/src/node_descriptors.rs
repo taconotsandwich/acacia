@@ -36,6 +36,7 @@ pub fn register_nav_mesh_surface_3d_descriptor(registry: &mut NodeComponentRegis
         navigation_descriptor(
             "NavMeshSurface3D",
             "Nav Mesh Surface",
+            desc::EditorIcons::MAP,
             vec![
                 field(
                     "agent_type_ids",
@@ -65,6 +66,7 @@ pub fn register_nav_mesh_agent_3d_descriptor(registry: &mut NodeComponentRegistr
         navigation_descriptor(
             "NavMeshAgent3D",
             "Nav Mesh Agent",
+            desc::EditorIcons::MAP_PIN,
             vec![
                 field("agent_type_id", "Agent Type ID", desc::FieldType::U32),
                 field_with_range!("speed", "Speed", desc::FieldType::F32, 0.0, 20.0),
@@ -114,6 +116,7 @@ pub fn register_nav_mesh_obstacle_3d_descriptor(registry: &mut NodeComponentRegi
         navigation_descriptor(
             "NavMeshObstacle3D",
             "Nav Mesh Obstacle",
+            desc::EditorIcons::NO_SYMBOL,
             vec![
                 field(
                     "shape",
@@ -144,6 +147,7 @@ pub fn register_nav_mesh_area_modifier_descriptor(registry: &mut NodeComponentRe
         navigation_descriptor(
             "NavMeshAreaModifier",
             "Nav Mesh Area Modifier",
+            desc::EditorIcons::PENCIL_SQUARE,
             vec![
                 field_with_range!("area", "Area", desc::FieldType::U32, 0.0, 63.0),
                 field(
@@ -167,6 +171,7 @@ pub fn register_off_mesh_link_descriptor(registry: &mut NodeComponentRegistry) {
         navigation_descriptor(
             "OffMeshLink",
             "Off Mesh Link",
+            desc::EditorIcons::LINK,
             vec![
                 field("start", "Start", desc::FieldType::Vec3),
                 field("end", "End", desc::FieldType::Vec3),
@@ -182,6 +187,7 @@ pub fn register_off_mesh_link_descriptor(registry: &mut NodeComponentRegistry) {
 fn navigation_descriptor(
     name: &'static str,
     _display_name: &'static str,
+    icon: &'static str,
     fields: Vec<desc::FieldDescriptor>,
 ) -> desc::ComponentDescriptor {
     let mut descriptor = desc::component_descriptor!(
@@ -191,7 +197,8 @@ fn navigation_descriptor(
         desc::ComponentCategory::Custom("navigation".to_string()),
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Requires3D,
-    );
+    )
+    .with_icon(icon);
     descriptor.fields = fields;
     descriptor
 }

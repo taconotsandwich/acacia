@@ -1,0 +1,198 @@
+struct ProjectImportMount {
+    store: Arc<acacia_asset::ProjectImportStore>,
+    target: acacia_asset::ImportTarget,
+    catalog_index: usize,
+    provider_index: usize,
+}
+
+struct ImportLoadGuard {
+    id: AssetId,
+    active: Arc<std::sync::Mutex<HashSet<AssetId>>>,
+    demand: AssetFrameDemand,
+}
+
+impl Drop for ImportLoadGuard {
+    fn drop(&mut self) {
+        self.active
+            .lock()
+            .expect("active import loads poisoned")
+            .remove(&self.id);
+        self.demand.request_frame();
+    }
+}
+
+impl AssetServer {
+    pub(crate) fn replace_project_imports(
+        &mut self,
+        store: Arc<acacia_asset::ProjectImportStore>,
+        target: acacia_asset::ImportTarget,
+        catalog: crate::development::DevelopmentCatalog,
+        provider: impl AssetProvider,
+    ) {
+        let previous = self.project_imports.as_ref();
+        let old_manifest = previous.and_then(|mount| mount.store.manifest(&mount.target));
+        let manifest = store.manifest(&target);
+        let mut changed = HashSet::new();
+        let mut removed = Vec::new();
+        if let Some(manifest) = manifest {
+            for output in manifest.all_records().flat_map(|record| &record.outputs) {
+                let id = output.asset_id;
+                let tracked = self.handles.get(&id);
+                let failed = tracked.as_ref().is_some_and(|handle| {
+                    matches!(
+                        handle.state(),
+                        crate::HandleState::Failed | crate::HandleState::Missing
+                    )
+                });
+                if tracked.is_some()
+                    && (old_manifest.and_then(|old| old.output(id)) != Some(output) || failed)
+                {
+                    changed.insert(id);
+                }
+            }
+        }
+        if let Some(old) = old_manifest {
+            for output in old.all_records().flat_map(|record| &record.outputs) {
+                if manifest
+                    .and_then(|manifest| manifest.output(output.asset_id))
+                    .is_none()
+                {
+                    removed.push(output.asset_id);
+                }
+            }
+        }
+        let (catalog_index, provider_index) = match previous {
+            Some(previous) => {
+                let indices = (previous.catalog_index, previous.provider_index);
+                self.catalogs.replace(indices.0, Box::new(catalog));
+                self.providers[indices.1] = Arc::new(provider);
+                indices
+            }
+            None => {
+                let catalog_index = self.catalogs.add(Box::new(catalog));
+                let provider_index = self.providers.len();
+                self.providers.push(Arc::new(provider));
+                (catalog_index, provider_index)
+            }
+        };
+        self.project_imports = Some(ProjectImportMount {
+            store,
+            target,
+            catalog_index,
+            provider_index,
+        });
+        let mut pending = self
+            .pending_import_refresh
+            .lock()
+            .expect("import refresh poisoned");
+        pending.extend(changed);
+        for id in removed {
+            pending.remove(&id);
+            self.mark_missing(id);
+        }
+        self.frame_demand.request_frame();
+    }
+
+    fn track_import_load(&self, id: AssetId) -> Option<ImportLoadGuard> {
+        self.project_imports.as_ref()?;
+        self.active_import_loads
+            .lock()
+            .expect("active import loads poisoned")
+            .insert(id);
+        Some(ImportLoadGuard {
+            id,
+            active: self.active_import_loads.clone(),
+            demand: self.frame_demand.clone(),
+        })
+    }
+
+    fn process_import_refreshes(&self) {
+        if self.project_imports.is_none() {
+            return;
+        }
+        let ready = {
+            let active = self
+                .active_import_loads
+                .lock()
+                .expect("active import loads poisoned");
+            // A fetch may have queued its dependency completion after this
+            // tick drained the queue. Retire it before retrying its handle.
+            if self.pending_rx.len() != 0 {
+                return;
+            }
+            let completions = self
+                .pending_completions
+                .lock()
+                .expect("pending completions poisoned");
+            let mut pending = self
+                .pending_import_refresh
+                .lock()
+                .expect("import refresh poisoned");
+            let ready: Vec<_> = pending
+                .iter()
+                .copied()
+                .filter(|id| {
+                    !active.contains(id) && !completions.iter().any(|load| load.parent_id == *id)
+                })
+                .collect();
+            for id in &ready {
+                pending.remove(id);
+            }
+            ready
+        };
+        // Retry failed dependencies before reloading their parents. A fetch from
+        // the previous generation must finish before its shared handle is retried.
+        let mut reload = Vec::new();
+        for id in ready {
+            let Some(handle) = self.handles.get(&id) else {
+                continue;
+            };
+            match handle.state() {
+                crate::HandleState::Failed | crate::HandleState::Missing => {
+                    if let Some(starter) = self
+                        .catalogs
+                        .resolve_id(id)
+                        .and_then(|entry| self.dependency_starter_for(entry).ok())
+                    {
+                        (starter.retry)(self, id);
+                    }
+                }
+                crate::HandleState::Loaded => reload.push(id),
+                crate::HandleState::Loading | crate::HandleState::NotLoaded => {
+                    self.pending_import_refresh
+                        .lock()
+                        .expect("import refresh poisoned")
+                        .insert(id);
+                }
+            }
+        }
+        for id in reload {
+            match self.fetch_raw_bytes(id) {
+                Ok(bytes) => {
+                    // perform_reload reports decoding failures as ReloadFailed.
+                    let _ = self.perform_reload(id, &bytes);
+                }
+                Err(error) => {
+                    self.push_event_sync(AssetEvent::ReloadFailed {
+                        id,
+                        error: Arc::new(error),
+                    });
+                }
+            }
+        }
+    }
+
+    pub fn has_pending_import_refreshes(&self) -> bool {
+        !self
+            .pending_import_refresh
+            .lock()
+            .expect("import refresh poisoned")
+            .is_empty()
+            || self
+                .pending_completions
+                .lock()
+                .expect("pending completions poisoned")
+                .iter()
+                .any(|load| load.completion == PendingCompletion::Reload)
+    }
+}

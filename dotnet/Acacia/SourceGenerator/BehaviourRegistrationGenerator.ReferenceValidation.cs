@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 
@@ -319,41 +320,81 @@ namespace Acacia.SourceGenerator
                 { "AssetReferenceAttribute", ("AssetReference", new[] { "assetType" }) },
                 { "ShowIfAttribute", ("ShowIf", new[] { "conditionField" }) },
                 { "ReadOnlyAttribute", ("ReadOnly", Array.Empty<string>()) },
+                { "HideInInspectorAttribute", ("HideInInspector", Array.Empty<string>()) },
+                { "GroupAttribute", ("Group", new[] { "label" }) },
+                { "EndGroupAttribute", ("EndGroup", Array.Empty<string>()) },
+                { "FilePathAttribute", ("FilePath", new[] { "filter" }) },
+                { "DirPathAttribute", ("DirPath", Array.Empty<string>()) },
+                { "BitmaskAttribute", ("Flags", new[] { "names" }) },
             };
 
         /// <summary>
-        /// Collects property attribute metadata from a field symbol by matching against known
-        /// inspector attribute names and extracting constructor argument values.
+        /// Collects property attribute metadata from a field symbol: the known engine inspector
+        /// attributes by their kind, and every <c>InspectorAttribute</c> subclass by its
+        /// descriptor key, each with its argument values.
         /// </summary>
         private static List<FieldAttributeData> CollectFieldAttributes(IFieldSymbol field)
         {
             var result = new List<FieldAttributeData>();
             foreach (var attr in field.GetAttributes())
             {
-                string? attrName = attr.AttributeClass?.Name;
-                if (attrName == null)
+                INamedTypeSymbol? attrClass = attr.AttributeClass;
+                if (attrClass == null)
                     continue;
 
-                if (!KnownPropertyAttributes.TryGetValue(attrName, out var info))
-                    continue;
-                if (!IsExactEngineType(attr.AttributeClass, attrName))
-                    continue;
-
-                var parameters = new Dictionary<string, string>();
-                for (int i = 0; i < attr.ConstructorArguments.Length && i < info.ParamNames.Length; i++)
+                if (KnownPropertyAttributes.TryGetValue(attrClass.Name, out var info) &&
+                    IsExactEngineType(attrClass, attrClass.Name))
                 {
-                    string paramName = info.ParamNames[i];
-                    TypedConstant arg = attr.ConstructorArguments[i];
-                    string? literal = TypedConstantToLiteral(arg);
-                    if (literal != null)
-                    {
-                        parameters[paramName] = literal;
-                    }
+                    result.Add(FieldAttributeFrom(info.Kind, attr, info.ParamNames, includeNamed: false));
                 }
-
-                result.Add(new FieldAttributeData(info.Kind, parameters));
+                else if (InheritsFrom(attrClass, "InspectorAttribute"))
+                {
+                    string[] paramNames = attr.AttributeConstructor?.Parameters
+                        .Select(parameter => parameter.Name)
+                        .ToArray() ?? Array.Empty<string>();
+                    result.Add(FieldAttributeFrom(InspectorAttributeKey(attrClass), attr, paramNames, includeNamed: true));
+                }
             }
             return result;
+        }
+
+        // The constructor arguments by `paramNames`, then (for a project's own
+        // attribute) the named arguments by their member names.
+        private static FieldAttributeData FieldAttributeFrom(
+            string kind,
+            AttributeData attr,
+            string[] paramNames,
+            bool includeNamed)
+        {
+            var parameters = new Dictionary<string, string>();
+            var jsonParameters = new Dictionary<string, string>();
+            void Add(string name, TypedConstant arg)
+            {
+                string? literal = TypedConstantToLiteral(arg);
+                if (literal != null)
+                {
+                    parameters[name] = literal;
+                }
+                string? json = TypedConstantToJson(arg);
+                if (json != null)
+                {
+                    jsonParameters[name] = json;
+                }
+            }
+
+            for (int i = 0; i < attr.ConstructorArguments.Length && i < paramNames.Length; i++)
+            {
+                Add(paramNames[i], attr.ConstructorArguments[i]);
+            }
+            if (includeNamed)
+            {
+                foreach (KeyValuePair<string, TypedConstant> named in attr.NamedArguments)
+                {
+                    Add(named.Key, named.Value);
+                }
+            }
+
+            return new FieldAttributeData(kind, parameters, jsonParameters);
         }
 
         /// <summary>
@@ -366,6 +407,22 @@ namespace Acacia.SourceGenerator
 
             if (constant.IsNull)
                 return "null";
+
+            if (constant.Kind == TypedConstantKind.Array)
+            {
+                string elementType = constant.Type is IArrayTypeSymbol arrayType
+                    ? arrayType.ElementType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
+                    : "object";
+                var items = new List<string>();
+                foreach (TypedConstant item in constant.Values)
+                {
+                    string? itemLiteral = TypedConstantToLiteral(item);
+                    if (itemLiteral == null)
+                        return null;
+                    items.Add(itemLiteral);
+                }
+                return $"new {elementType}[] {{ {string.Join(", ", items)} }}";
+            }
 
             if (constant.Kind == TypedConstantKind.Type)
             {
@@ -382,13 +439,21 @@ namespace Acacia.SourceGenerator
             switch (constant.Value)
             {
                 case float f:
-                    return $"{f}f";
+                    if (float.IsNaN(f))
+                        return "float.NaN";
+                    if (float.IsInfinity(f))
+                        return f > 0 ? "float.PositiveInfinity" : "float.NegativeInfinity";
+                    return f.ToString("R", CultureInfo.InvariantCulture) + "f";
                 case double d:
-                    return $"{d}d";
+                    if (double.IsNaN(d))
+                        return "double.NaN";
+                    if (double.IsInfinity(d))
+                        return d > 0 ? "double.PositiveInfinity" : "double.NegativeInfinity";
+                    return d.ToString("R", CultureInfo.InvariantCulture) + "d";
                 case int i:
-                    return i.ToString();
+                    return i.ToString(CultureInfo.InvariantCulture);
                 case long l:
-                    return $"{l}L";
+                    return l.ToString(CultureInfo.InvariantCulture) + "L";
                 case bool b:
                     return b ? "true" : "false";
                 case string s:
@@ -400,6 +465,70 @@ namespace Acacia.SourceGenerator
                 default:
                     return constant.Value?.ToString();
             }
+        }
+
+        /// <summary>
+        /// Converts a Roslyn TypedConstant to the JSON value the descriptor manifest carries, or
+        /// null when it has none. A float keeps a decimal point, so a whole number reads as the
+        /// same float the Rust lowering writes, and a non-finite one is JSON null.
+        /// </summary>
+        private static string? TypedConstantToJson(TypedConstant constant)
+        {
+            if (constant.Kind == TypedConstantKind.Error)
+                return null;
+
+            if (constant.IsNull)
+                return "null";
+
+            if (constant.Kind == TypedConstantKind.Array)
+            {
+                var items = new List<string>();
+                foreach (TypedConstant item in constant.Values)
+                {
+                    string? itemJson = TypedConstantToJson(item);
+                    if (itemJson == null)
+                        return null;
+                    items.Add(itemJson);
+                }
+                return "[" + string.Join(",", items) + "]";
+            }
+
+            if (constant.Kind == TypedConstantKind.Type)
+            {
+                if (constant.Value is INamedTypeSymbol typeSymbol)
+                {
+                    return JsonString(typeSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
+                        .Replace("global::", string.Empty));
+                }
+                return "null";
+            }
+
+            switch (constant.Value)
+            {
+                case float f:
+                    return float.IsNaN(f) || float.IsInfinity(f)
+                        ? "null"
+                        : FloatJson(f.ToString("R", CultureInfo.InvariantCulture));
+                case double d:
+                    return double.IsNaN(d) || double.IsInfinity(d)
+                        ? "null"
+                        : FloatJson(d.ToString("R", CultureInfo.InvariantCulture));
+                case bool b:
+                    return b ? "true" : "false";
+                case string s:
+                    return JsonString(s);
+                case char c:
+                    return JsonString(c.ToString());
+                case IFormattable number:
+                    return number.ToString(null, CultureInfo.InvariantCulture);
+                default:
+                    return null;
+            }
+        }
+
+        private static string FloatJson(string roundTrip)
+        {
+            return roundTrip.IndexOfAny(new[] { '.', 'E', 'e' }) >= 0 ? roundTrip : roundTrip + ".0";
         }
 
         private static string EscapeStringLiteral(string s)

@@ -14,14 +14,24 @@ use crate::compiled::strings::CompiledStringId;
 pub struct CompiledSource {
     /// The authored document's path, as the compiler was given it.
     pub document: CompiledStringId,
-    /// The authored line of each node, indexed by node.
-    pub lines: Vec<u32>,
+    /// The authored file and line of each node, indexed by node.
+    pub locations: Vec<CompiledSourceLocation>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CompiledSourceLocation {
+    pub document: CompiledStringId,
+    pub line: u32,
 }
 
 impl CompiledSource {
     /// The authored line `node` came from, or `None` when the node is not part
     /// of this document.
     pub fn line(&self, node: CompiledNodeId) -> Option<u32> {
-        self.lines.get(node.index() as usize).copied()
+        self.location(node).map(|location| location.line)
+    }
+
+    pub fn location(&self, node: CompiledNodeId) -> Option<CompiledSourceLocation> {
+        self.locations.get(node.index() as usize).copied()
     }
 }

@@ -278,6 +278,10 @@ fn read_event_stream_refuses_an_overlapping_writer() {
 /// the overlap is gone the same call takes the guard, writes under it, and the
 /// write is visible on the world's table.
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test checks script enable state the lifecycle owns"
+)]
 fn native_script_states_mut_refuses_a_second_borrow_while_its_write_guard_is_held() {
     let mut world = World::new();
     world.insert_resource(NativeScriptStates::new());
@@ -315,7 +319,11 @@ fn native_script_states_mut_refuses_a_second_borrow_while_its_write_guard_is_hel
         ctx.set_script_enabled(false);
     }
 
-    crate::lifecycle::flush_pending_enables(&mut world);
+    crate::transitions::land_pending_enables(
+        &mut world,
+        &ScriptSeams::default(),
+        crate::invoke::FrameTiming::default(),
+    );
     assert!(
         !world.is_instance_enabled_by_id(entity, cid, 0),
         "the guarded write landed on the world's lifecycle table"

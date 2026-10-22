@@ -58,6 +58,38 @@ fn launcher_settings_and_state_use_explicit_snake_case_schema_names() {
 }
 
 #[test]
+fn the_graphics_backend_choice_persists_in_the_settings_and_defaults_to_native() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    assert_eq!(
+        store.load_config().unwrap().graphics_backend,
+        GraphicsBackend::Native
+    );
+
+    // Settings written before the choice existed still load.
+    let root = temp.path().join("projects");
+    fs::write(
+        store.settings_path(),
+        format!("project_root = '{}'\n", root.display()),
+    )
+    .unwrap();
+    let mut config = store.load_config().unwrap();
+    assert_eq!(config.project_root, root);
+    assert_eq!(config.graphics_backend, GraphicsBackend::Native);
+
+    config.graphics_backend = GraphicsBackend::Wgpu;
+    store.save_config(&config).unwrap();
+    let settings = fs::read_to_string(store.settings_path()).unwrap();
+    let state = fs::read_to_string(store.state_path()).unwrap();
+    assert!(settings.contains("graphics_backend = \"wgpu\""));
+    assert!(!state.contains("graphics_backend"));
+    assert_eq!(
+        store.load_config().unwrap().graphics_backend,
+        GraphicsBackend::Wgpu
+    );
+}
+
+#[test]
 fn invalid_project_name_is_rejected_before_creating_a_directory() {
     let temp = tempfile::tempdir().unwrap();
     let store = LauncherStore::at(temp.path().join("state"));

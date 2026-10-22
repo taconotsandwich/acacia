@@ -47,7 +47,7 @@ impl DeferredEffects {
         for effect in mem::take(self.effects.get_mut()) {
             match effect {
                 Effect::Commands(commands, states) => {
-                    apply_state_writes(world, states);
+                    apply_state_writes(world, &registry.seams(), states);
                     script_commands::apply_core_commands(world, commands);
                     script_commands::flush_core_commands(world);
                 }

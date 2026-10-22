@@ -13,16 +13,14 @@ use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
 
-use crate::camera2d::{camera2d_sources_into, Camera2D, PixelsPerUnit, ScreenSize};
+use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use crate::camera2d_serde::register_camera2d_descriptor;
 #[cfg(feature = "lighting-2d")]
 use crate::light2d_viewport::register_light2d_viewport_system;
 use crate::loader::SpriteLoader;
 use crate::parallax::{parallax_offset_system, ParallaxOffset, ParallaxOffsetScratch};
 use crate::renderer::SpriteRenderer;
-use crate::sort::{
-    IsometricProjection, IsometricSort, ParallaxLayer, SortLayers, YSort, YSortScale,
-};
+use crate::sort::{IsometricProjection, IsometricSort, ParallaxLayer, SortLayers, YSort};
 use crate::sort_serde::{
     register_isometric_sort_descriptor, register_parallax_layer_descriptor,
     register_ysort_descriptor,
@@ -34,22 +32,22 @@ pub struct SpritePlugin;
 
 impl Plugin for SpritePlugin {
     fn build(&self, app: &mut App) {
+        acacia_render::render_texture_asset::register_render_texture_assets::<Camera2D>(app);
         // ECS component registration.
         app.world
             .register_component::<LocalTransform2D>("LocalTransform2D");
         app.world
             .register_component::<GlobalTransform2D>("GlobalTransform2D");
-        app.world
-            .register_enableable_component::<Camera2D>("Camera2D");
+        app.world.register_component::<Camera2D>("Camera2D");
         app.world.register_component::<YSort>("YSort");
         app.world
             .register_component::<IsometricSort>("IsometricSort");
         app.world
-            .register_enableable_component::<ParallaxLayer>("ParallaxLayer");
+            .register_component::<ParallaxLayer>("ParallaxLayer");
         app.world
             .register_component::<ParallaxOffset>("ParallaxOffset");
         app.world
-            .register_enableable_component::<SpriteRenderer>("SpriteRenderer");
+            .register_component::<SpriteRenderer>("SpriteRenderer");
 
         // Node-file descriptor registration (silently no-op when the
         // NodeComponentRegistry resource isn't present — e.g., headless tests
@@ -69,25 +67,12 @@ impl Plugin for SpritePlugin {
         if app.world.get_resource::<IsometricProjection>().is_none() {
             app.add_resource(IsometricProjection::default());
         }
-        if app.world.get_resource::<YSortScale>().is_none() {
-            app.add_resource(YSortScale::default());
-        }
         if app.world.get_resource::<PixelsPerUnit>().is_none() {
             app.add_resource(PixelsPerUnit::default());
         }
         if app.world.get_resource::<ScreenSize>().is_none() {
             app.add_resource(ScreenSize::default());
         }
-        if app
-            .world
-            .get_resource::<acacia_render::CameraSourceProviders>()
-            .is_none()
-        {
-            app.add_resource(acacia_render::CameraSourceProviders::new());
-        }
-        app.world
-            .resource_mut::<acacia_render::CameraSourceProviders>()
-            .register(camera2d_sources_into);
         if app.world.get_resource::<ParallaxOffsetScratch>().is_none() {
             app.add_resource(ParallaxOffsetScratch::default());
         }

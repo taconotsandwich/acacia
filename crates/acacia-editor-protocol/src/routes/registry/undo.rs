@@ -1,6 +1,43 @@
 route_group! {
     pub enum UndoRoute;
     pub static ROUTES;
+    UNDO_EDITOR_UNDO_EXECUTE => UndoEditorUndoExecute {
+        api: "Acacia.Editor.Undo.EditorUndo.Execute",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Undo(UndoRoute::UndoEditorUndoExecute)),
+        description: "Apply an editor operation through its journaled edit handler as one undo step.",
+        arguments: [
+            ("operation", "object EditorOperation", true, "Operation kind, label, and edit arguments."),
+        ],
+        result: "command result",
+        requirements: [],
+        refresh: [crate::routes::RefreshTarget::History],
+        notes: ["Joins an open operation scope. Operations without an undo-capable edit handler are refused."],
+    }
+    UNDO_EDITOR_UNDO_RECORD => UndoEditorUndoRecord {
+        api: "Acacia.Editor.Undo.EditorUndo.Record",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Undo(UndoRoute::UndoEditorUndoRecord)),
+        description: "Record an already-applied world edit with its supplied undo and redo data.",
+        arguments: [
+            ("operation", "object EditorOperation", true, "Operation with complete previous and new values."),
+        ],
+        result: "command result",
+        requirements: [],
+        refresh: [crate::routes::RefreshTarget::History],
+        notes: ["Validates on detached state, without applying the edit again. Joins an open operation scope. Refuses operations without a complete inverse."],
+    }
+    UNDO_EDITOR_UNDO_CLEAR => UndoEditorUndoClear {
+        api: "Acacia.Editor.Undo.EditorUndo.Clear",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Undo(UndoRoute::UndoEditorUndoClear)),
+        description: "Clear undo and redo while preserving the current editor state.",
+        arguments: [],
+        result: "command result",
+        requirements: [],
+        refresh: [crate::routes::RefreshTarget::History],
+        notes: ["Refused while an operation scope is open; end the scope first."],
+    }
     UNDO_EDITOR_UNDO_CAN_UNDO => UndoEditorUndoCanUndo {
         api: "Acacia.Editor.Undo.EditorUndo.CanUndo",
         kind: Query,
@@ -72,5 +109,31 @@ route_group! {
         requirements: [],
         refresh: [crate::routes::RefreshTarget::World, crate::routes::RefreshTarget::Selection, crate::routes::RefreshTarget::Inspector],
         notes: [],
+    }
+    UNDO_EDITOR_UNDO_BEGIN_OPERATION_SCOPE => UndoEditorUndoBeginOperationScope {
+        api: "Acacia.Editor.Undo.EditorUndo.BeginOperationScope",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Undo(UndoRoute::UndoEditorUndoBeginOperationScope)),
+        description: "Open an undo operation scope: every journaled edit until its matching end lands in one undo step under the label. Returns the scope id.",
+        arguments: [
+            ("label", "string", true, "Label of the undo step."),
+        ],
+        result: "u64 scope id",
+        requirements: [],
+        refresh: [],
+        notes: ["Scopes nest: only the outermost one makes the step, and inner labels are ignored. A scope that records nothing makes no step. Undo and redo are refused while a scope is open. A scope still open when the editor extension code that began it returns, or when that code reloads, is closed by the session and reported in the Console."],
+    }
+    UNDO_EDITOR_UNDO_END_OPERATION_SCOPE => UndoEditorUndoEndOperationScope {
+        api: "Acacia.Editor.Undo.EditorUndo.EndOperationScope",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Undo(UndoRoute::UndoEditorUndoEndOperationScope)),
+        description: "End an undo operation scope. Ending the outermost scope records what it collected as one undo step.",
+        arguments: [
+            ("id", "u64", true, "Scope id the begin route returned."),
+        ],
+        result: "command result",
+        requirements: [],
+        refresh: [crate::routes::RefreshTarget::History],
+        notes: ["Errors when the scope is not the innermost open one, was never begun, or already ended."],
     }
 }

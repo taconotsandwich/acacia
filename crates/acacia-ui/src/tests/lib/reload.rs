@@ -43,7 +43,7 @@ fn world_with_mounted_canvas(
 ) {
     let mut world = acacia_ecs::World::new();
     world.register_event::<AssetEvent>();
-    world.register_enableable_component::<UICanvas>("UICanvas");
+    world.register_component::<UICanvas>("UICanvas");
     world.insert_resource(UiDocumentStore::new());
 
     let handle = loaded_document_handle(markup);

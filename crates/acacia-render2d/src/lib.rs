@@ -8,7 +8,7 @@
 //!   runtime handles (see [`loader::SpriteLoader`])
 //! - Components: [`SpriteRenderer`], [`ParallaxOffset`]
 //! - Marker components: [`YSort`], [`IsometricSort`], [`ParallaxLayer`]
-//! - Resources: [`SortLayers`], [`IsometricProjection`], [`YSortScale`], [`PixelsPerUnit`],
+//! - Resources: [`SortLayers`], [`IsometricProjection`], [`PixelsPerUnit`],
 //!   [`ScreenSize`], [`VisibilityBitset2D`]
 //! - [`SpritePlugin`] — data-only registration (no GPU dependency)
 //! - [`RenderPlugin2D`] — owns the single painter-ordered 2D render feature
@@ -20,6 +20,8 @@ pub mod atlas_upload;
 pub mod camera2d;
 #[cfg(feature = "render")]
 pub mod camera2d_serde;
+#[cfg(feature = "render")]
+pub mod camera_jobs;
 #[cfg(feature = "render")]
 pub mod camera_selection;
 #[cfg(feature = "render")]
@@ -74,13 +76,16 @@ pub use atlas_upload::{
 };
 #[cfg(feature = "render")]
 pub use camera2d::{
-    active_camera2d_background, active_camera2d_clear_color, screen_to_world, srgb_to_linear,
-    viewport_rect, viewport_rect_from_transform, world_to_screen, Camera2D, ScreenSize,
-    DEFAULT_FAR, DEFAULT_NEAR, DEFAULT_ZOOM,
+    active_camera2d_background, active_camera2d_clear_color, camera2d_target_size, screen_to_world,
+    srgb_to_linear, viewport_rect, viewport_rect_from_transform, world_to_screen, Camera2D,
+    ScreenSize, DEFAULT_FAR, DEFAULT_NEAR, DEFAULT_ZOOM,
 };
 #[cfg(feature = "render")]
+pub use camera_jobs::{camera2d_render_jobs, prepare_camera2d_job, render2d_pipeline_system};
+#[cfg(feature = "render")]
 pub use camera_selection::{
-    active_camera2d, active_camera2d_with_transform, select_active_camera2d,
+    active_camera2d, active_camera2d_with_transform, active_render_camera2d, render2d_view,
+    select_active_camera2d, ExclusiveCamera2D, Render2DView, RenderCamera2D,
 };
 #[cfg(feature = "render")]
 pub use effective_sprite::{
@@ -102,29 +107,31 @@ pub use parallax::{parallax_offset_system, ParallaxOffset};
 #[cfg(feature = "render")]
 pub use pipeline::{
     atlas_bind_group_layout, blend_state_for, compile_sprite_lit_shader, compile_sprite_shader,
-    create_sprite_pipeline, normal_bind_group_layout, quad_vertex_buffer_layout,
-    view_bind_group_layout, SpritePipelineDescriptor, SpriteQuadVertex, ViewUniform,
-    SPRITE_NORMAL_FORMAT, UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES,
+    create_sprite_fill_pipeline, create_sprite_pipeline, normal_bind_group_layout,
+    quad_vertex_buffer_layout, view_bind_group_layout, SpritePipelineDescriptor, SpriteQuadVertex,
+    SpriteTargetSpace, ViewUniform, SPRITE_NORMAL_FORMAT, UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES,
 };
 #[cfg(all(feature = "render", feature = "shader-authoring"))]
 pub use pipeline::{
-    RENDER2D_SHADER_VARIANTS, SPRITE_LIT_SHADER_SRC, SPRITE_LIT_SHADER_VARIANTS, SPRITE_SHADER_SRC,
-    SPRITE_SHADER_VARIANTS,
+    RENDER2D_SHADER_VARIANTS, SPRITE_LIT_SHADER_SRC, SPRITE_LIT_SHADER_VARIANTS,
+    SPRITE_SCENE_REFERRED_SHADER_VARIANTS, SPRITE_SHADER_SRC, SPRITE_SHADER_VARIANTS,
 };
 #[cfg(feature = "render")]
 pub use plugin::SpritePlugin;
 pub use rect2::Rect2;
 #[cfg(feature = "render")]
 pub use render_feature::{
-    collect_sprites, CollectedFrame, CollectedSprite, RenderDraw2D, RenderDrawContributor2D,
-    RenderDrawRegistry2D, RenderFeature2D, RENDER2D_FEATURE_ID, SPRITE_NORMAL_TARGET,
+    collect_sprites, CollectedFrame, CollectedSprite, PrepareRenderDraws2D, RenderDraw2D,
+    RenderDrawContributor2D, RenderDrawRegistry2D, RenderFeature2D, RenderPassTarget2D,
+    RENDER2D_FEATURE_ID, SPRITE_NORMAL_TARGET, WORLD_SPRITES_FEATURE_ID,
 };
 #[cfg(feature = "render")]
 pub use render_plugin::{
-    register_authored_feature_constructors, RenderPlugin2D, SpriteRenderPrepPlugin,
+    register_authored_feature_constructors, InterleavedCamera2DPlugin, RenderPlugin2D,
+    SpriteRenderPrepPlugin,
 };
 #[cfg(feature = "render")]
-pub use render_resources::SpriteRenderResources;
+pub use render_resources::{SpritePipelines, SpriteRenderResources};
 #[cfg(feature = "render")]
 pub use renderer::{
     PivotMode, SpriteRenderer, SpriteRendererFlags, FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_USE_ASSET_PIVOT,
@@ -132,13 +139,13 @@ pub use renderer::{
 };
 #[cfg(feature = "render")]
 pub use sort::{
-    apply_sort_settings, IsometricProjection, IsometricSort, ParallaxLayer, SortLayers,
-    UnknownSortLayer, YSort, YSortScale,
+    apply_sort_settings, sort_depth, sprite_sort_key, IsometricProjection, IsometricSort,
+    ParallaxLayer, SortLayers, UnknownSortLayer, YSort,
 };
 #[cfg(feature = "render")]
 pub use sort_key::{
-    bias_order, decode_atlas, decode_layer, decode_order, decode_tag, decode_translucent, encode,
-    MAX_ATLAS_INDEX,
+    bias_order, decode_atlas, decode_depth, decode_layer, decode_order, decode_tag,
+    decode_translucent, encode, MAX_ATLAS_INDEX,
 };
 pub use sprite_asset::{
     AlphaMode, AtlasSpriteEntry, ColorSpace, FilterMode, Sprite, SpriteFilter, SpriteMesh,

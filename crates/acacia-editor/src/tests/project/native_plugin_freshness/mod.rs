@@ -117,6 +117,13 @@ fn rust_script_freshness_uses_the_published_project_image() {
     write_at(&metadata, "{}", epoch(20));
     write_at(&editor_declarations, "{}", epoch(20));
     let image = ProjectPlayImage {
+        engine_source: acacia_project::native_plugins::EngineSource {
+            root: Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../..")
+                .canonicalize()
+                .unwrap(),
+            identity: acacia_engine_identity::compiled(),
+        },
         executable,
         manifest: metadata,
         editor_declarations,

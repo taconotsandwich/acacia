@@ -13,51 +13,52 @@ use acacia_editor_protocol::routes::{
 };
 
 /// Every route spec declared across `ROUTE_GROUPS`.
-const TOTAL_ROUTES: usize = 162;
+const TOTAL_ROUTES: usize = 171;
 /// Routes reachable on the host surface (`Host` plus `Override` bindings).
-const HOST_BOUND_ROUTES: usize = 153;
+const HOST_BOUND_ROUTES: usize = 161;
 /// Routes reachable on the live surface (`Live` plus `Override` bindings).
-const LIVE_BOUND_ROUTES: usize = 11;
+const LIVE_BOUND_ROUTES: usize = 12;
 /// Routes that only exist on the live surface (`Live` bindings).
-const LIVE_ONLY_ROUTES: usize = 9;
+const LIVE_ONLY_ROUTES: usize = 10;
 /// Routes bound on both surfaces at once (`Override` bindings).
 const OVERRIDE_ROUTES: usize = 2;
 
 /// Host-bound routes per kind.
-const HOST_QUERY: usize = 49;
-const HOST_COMMAND: usize = 61;
-const HOST_COMMAND_VALUE: usize = 43;
+const HOST_QUERY: usize = 48;
+const HOST_COMMAND: usize = 65;
+const HOST_COMMAND_VALUE: usize = 48;
 
 /// Every route per kind, live-only routes included.
-const TOTAL_QUERY: usize = 52;
-const TOTAL_COMMAND: usize = 61;
-const TOTAL_COMMAND_VALUE: usize = 49;
+const TOTAL_QUERY: usize = 51;
+const TOTAL_COMMAND: usize = 65;
+const TOTAL_COMMAND_VALUE: usize = 55;
 
 /// Managed route ids carry no spec; `route_ids` chains them after the specs.
-const MANAGED_ROUTE_IDS: usize = 89;
+const MANAGED_ROUTE_IDS: usize = 73;
 const DECLARED_ROUTE_IDS: usize = TOTAL_ROUTES + MANAGED_ROUTE_IDS;
 
 /// `ROUTE_GROUPS` in declaration order, with the group size each one pins.
 const GROUP_LENGTHS: [(&str, usize); 15] = [
     ("headless", 3),
     ("application", 14),
-    ("authoring", 3),
+    ("authoring", 5),
     ("build", 8),
     ("packages", 2),
     ("world_document", 10),
     ("launcher", 7),
-    ("assets", 35),
-    ("undo", 6),
+    ("assets", 37),
+    ("undo", 11),
     ("world", 23),
-    ("inspection", 17),
+    ("inspection", 16),
     ("diagnostics", 7),
     ("graph", 14),
     ("jobs", 4),
-    ("live", 9),
+    ("live", 10),
 ];
 
 /// Every `LiveRoute` variant; each one must be bound by exactly one spec.
-const LIVE_ROUTES: [LiveRoute; 11] = [
+const LIVE_ROUTES: [LiveRoute; 12] = [
+    LiveRoute::BuildPipelineBuild,
     LiveRoute::ViewportRenderFrame,
     LiveRoute::GameViewRenderFrame,
     LiveRoute::GameViewPlay,

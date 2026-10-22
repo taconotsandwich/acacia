@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use acacia_gpu::{api, GpuDevice};
+use acacia_gpu::{api, GpuDevice, GpuError};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 pub struct UiPlanarPipelines {
@@ -11,48 +11,53 @@ pub struct UiPlanarPipelines {
     stencil: api::RenderPipeline,
 }
 
+/// The three planes, their sampler and the conversion they are read through.
+pub(super) fn source_layout(gpu: &GpuDevice) -> Result<api::BindGroupLayout, GpuError> {
+    let plane = |binding| api::BindGroupLayoutEntry {
+        binding,
+        visibility: api::ShaderStages::FRAGMENT,
+        ty: api::BindingType::Texture {
+            sample_type: api::TextureSampleType::Float { filterable: true },
+            view_dimension: api::TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
+    };
+    gpu.create_bind_group_layout(&api::BindGroupLayoutDescriptor {
+        label: Some("ui_planar_source"),
+        entries: &[
+            plane(0),
+            plane(1),
+            plane(2),
+            api::BindGroupLayoutEntry {
+                binding: 3,
+                visibility: api::ShaderStages::FRAGMENT,
+                ty: api::BindingType::Sampler(api::SamplerBindingType::Filtering),
+                count: None,
+            },
+            api::BindGroupLayoutEntry {
+                binding: 4,
+                visibility: api::ShaderStages::FRAGMENT,
+                ty: api::BindingType::Buffer {
+                    ty: api::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: api::BufferSize::new(160),
+                },
+                count: None,
+            },
+        ],
+    })
+}
+
 impl UiPlanarPipelines {
     pub(super) fn new(
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         view: &api::BindGroupLayout,
+        layout: api::BindGroupLayout,
         target: api::TextureFormat,
         depth: api::TextureFormat,
     ) -> Result<Self, ShaderError> {
-        let plane = |binding| api::BindGroupLayoutEntry {
-            binding,
-            visibility: api::ShaderStages::FRAGMENT,
-            ty: api::BindingType::Texture {
-                sample_type: api::TextureSampleType::Float { filterable: true },
-                view_dimension: api::TextureViewDimension::D2,
-                multisampled: false,
-            },
-            count: None,
-        };
-        let layout = gpu.create_bind_group_layout(&api::BindGroupLayoutDescriptor {
-            label: Some("ui_planar_source"),
-            entries: &[
-                plane(0),
-                plane(1),
-                plane(2),
-                api::BindGroupLayoutEntry {
-                    binding: 3,
-                    visibility: api::ShaderStages::FRAGMENT,
-                    ty: api::BindingType::Sampler(api::SamplerBindingType::Filtering),
-                    count: None,
-                },
-                api::BindGroupLayoutEntry {
-                    binding: 4,
-                    visibility: api::ShaderStages::FRAGMENT,
-                    ty: api::BindingType::Buffer {
-                        ty: api::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: api::BufferSize::new(160),
-                    },
-                    count: None,
-                },
-            ],
-        })?;
         let pipeline_layout = gpu.create_pipeline_layout(&api::PipelineLayoutDescriptor {
             label: Some("ui_planar_image"),
             bind_group_layouts: &[Some(view), Some(&layout)],

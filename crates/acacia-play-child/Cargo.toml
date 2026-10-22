@@ -50,3 +50,4 @@ acacia-project = { path = "../acacia-project" }
 # Only the test doubles name the node-file types the trait passes by reference.
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 tempfile.workspace = true
+uuid.workspace = true

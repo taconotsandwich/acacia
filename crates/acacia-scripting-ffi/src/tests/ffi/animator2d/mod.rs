@@ -10,7 +10,7 @@ use acacia_scripting_core::StatusCode;
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_enableable_component::<Animator2D>("Animator2D");
+    world.register_component::<Animator2D>("Animator2D");
     world
 }
 

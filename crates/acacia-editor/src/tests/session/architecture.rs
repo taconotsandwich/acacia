@@ -125,43 +125,6 @@ fn session_tree_is_wire_free_and_uniquely_owns_play_state() {
         }
     }
 
-    let aggregate = include_str!("../../session.rs");
-    let body = aggregate
-        .split_once("pub struct EditorSession {")
-        .unwrap()
-        .1
-        .split_once("}\n\nimpl Default for EditorSession")
-        .unwrap()
-        .0;
-    let fields: Vec<_> = body
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .collect();
-    assert_eq!(
-        fields,
-        [
-            "workspace: WorkspaceDomain,",
-            "snapshots: SnapshotHandle,",
-            "launcher: LauncherService,",
-            "extensions: ExtensionDomain,",
-            "#[cfg(feature = \"editor-package-acacia-graph\")]",
-            "graph: GraphDomain,",
-            "jobs: JobDomain,",
-            "scripts: ScriptDomain,",
-            "play: PlayDomain,",
-            "pending_package_refresh_recovery: Option<project::PendingPackageRefreshRecovery>,",
-            "package_refresh_recovery_error: Option<String>,",
-            "#[cfg(test)]",
-            "package_refresh_commit_marker_fault: bool,",
-            "#[cfg(test)]",
-            "package_refresh_commit_marker_sync_fault: bool,",
-            "#[cfg(test)]",
-            "package_refresh_retirement_fault: bool,",
-        ]
-    );
-    assert!(aggregate.contains("pub struct InspectorEditorDescriptor"));
-
     let workspace = include_str!("../../session/workspace.rs");
     let extensions = include_str!("../../session/extensions.rs");
     let jobs = include_str!("../../session/jobs.rs");

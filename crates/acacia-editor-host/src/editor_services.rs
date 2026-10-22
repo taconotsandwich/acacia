@@ -1,0 +1,385 @@
+use std::cell::{Cell, RefCell};
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use acacia_console::LogCollectorReceiver;
+use acacia_editor::dock::controller::DockState;
+use acacia_editor::play::{PlayChild, PlayViewport};
+use acacia_editor::session::EditorSession;
+use acacia_editor::state::ConsoleEntry;
+
+use crate::background_work::BackgroundWorkCoordinator;
+use crate::document_workflow::DocumentWorkflow;
+use crate::editor_events::EditorEvents;
+use crate::editor_ui_documents::EditorUiDocuments;
+use crate::managed_editor::ManagedEditorDeclarations;
+use crate::play_presentation::PlayPresentation;
+use crate::project_window::ProjectWindowCoordinator;
+use crate::render_coordinator::{
+    RenderCoordinator, VisibleRenderers, VIEWPORT_SETTLE_FRAME_REQUESTS,
+};
+use crate::viewport_contract::ViewportRenderer;
+use crate::viewport_input::ViewportInput;
+
+mod build_pipeline;
+mod component_guis;
+mod extensions;
+mod overlays;
+mod panel_providers;
+mod player_build;
+mod rust_extensions;
+mod settings_pages;
+mod tools;
+mod windows;
+
+pub use overlays::PresentedOverlay;
+pub use settings_pages::PresentedSettingsPage;
+
+/// The frontend supplies its renderer contexts and panel composition. Services
+/// own the shared editor session and the workers that operate on it.
+pub struct EditorServiceInputs {
+    pub session: Rc<RefCell<EditorSession>>,
+    pub managed_editor: Rc<RefCell<ManagedEditorDeclarations>>,
+    pub dock: DockState,
+    pub renderers: VisibleRenderers,
+    pub thumbnail_renderer: ViewportRenderer,
+    pub logs: LogCollectorReceiver,
+}
+
+pub struct EditorServices {
+    session: Rc<RefCell<EditorSession>>,
+    managed_editor: Rc<RefCell<ManagedEditorDeclarations>>,
+    project_windows: Rc<ProjectWindowCoordinator>,
+    dock: Rc<RefCell<DockState>>,
+    render: RenderCoordinator,
+    background: BackgroundWorkCoordinator,
+    play_presentation: PlayPresentation,
+    editor_events: Rc<EditorEvents>,
+    viewport_input: Rc<RefCell<ViewportInput>>,
+    documents: RefCell<DocumentWorkflow>,
+    editor_ui_documents: RefCell<EditorUiDocuments>,
+    input_focus: RefCell<crate::input_focus::InputFocus>,
+    input_refresh: RefCell<Vec<acacia_editor::session::EditorRefreshHint>>,
+    #[cfg(feature = "editor-package-acacia-graph")]
+    graph_surface: crate::graph_surface::GraphSurfaceState,
+    extensions_active: Cell<bool>,
+    extension_invocations: RefCell<crate::managed_editor::ExtensionInvocations>,
+    pending_extension_reload: RefCell<Option<crate::builds::EditorExtensionReload>>,
+    rust_editor: RefCell<Option<Rc<acacia_editor_rs::LoadedEditorImage>>>,
+    rust_window_reload: RefCell<serde_json::Value>,
+    rust_window_storage: RefCell<rust_extensions::persistence::RustWindowStorage>,
+    extension_windows: RefCell<windows::ExtensionWindows>,
+    viewport_overlays: RefCell<overlays::ViewportOverlays>,
+    settings_pages: RefCell<settings_pages::SettingsPages>,
+    extension_tool: RefCell<tools::ExtensionTool>,
+    /// Routes dispatched so far, to tell whether a managed callback changed
+    /// the session.
+    route_dispatches: Cell<u64>,
+    build_request: Cell<bool>,
+    /// Editor code ran from a delivery that could not refresh the managed
+    /// windows; the next full delivery refreshes them.
+    window_refresh_due: Cell<bool>,
+    #[cfg(feature = "editor-package-acacia-input")]
+    gamepads: RefCell<Option<crate::play_gamepads::PlayGamepads>>,
+    shut_down: Cell<bool>,
+}
+
+impl EditorServices {
+    pub fn new(inputs: EditorServiceInputs) -> Result<Self, String> {
+        let project_windows = Rc::new(
+            ProjectWindowCoordinator::from_current_process().map_err(|error| error.to_string())?,
+        );
+        {
+            let mut session = inputs.session.borrow_mut();
+            session.install_play_backend(PlayChild::new())?;
+            // Play presents into textures the Game View samples where the
+            // frames land, while the session can use them.
+            if let Some(exporter) = inputs.renderers.game_view.frame_slot_exporter() {
+                session.set_play_frame_exporter(exporter);
+            }
+            // User-scope settings are stored under the same user directories as
+            // the dock layout.
+            session.set_user_paths(inputs.dock.user_paths().cloned());
+        }
+        let render = RenderCoordinator::new(inputs.renderers, VIEWPORT_SETTLE_FRAME_REQUESTS);
+        let background = BackgroundWorkCoordinator::new(
+            inputs.logs,
+            inputs.thumbnail_renderer,
+            &inputs.session.borrow(),
+            Rc::clone(&project_windows),
+        );
+        let dock = Rc::new(RefCell::new(inputs.dock));
+        let editor_events = Rc::new(EditorEvents::default());
+        let play_presentation =
+            PlayPresentation::new(&inputs.session, &render, &dock, &editor_events);
+        let services = Self {
+            session: inputs.session,
+            managed_editor: inputs.managed_editor,
+            project_windows,
+            dock,
+            render,
+            background,
+            play_presentation,
+            editor_events,
+            viewport_input: Rc::default(),
+            documents: RefCell::default(),
+            editor_ui_documents: RefCell::default(),
+            input_focus: RefCell::default(),
+            input_refresh: RefCell::default(),
+            #[cfg(feature = "editor-package-acacia-graph")]
+            graph_surface: crate::graph_surface::GraphSurfaceState::new(),
+            extensions_active: Cell::new(false),
+            extension_invocations: RefCell::default(),
+            pending_extension_reload: RefCell::default(),
+            rust_editor: RefCell::default(),
+            rust_window_reload: RefCell::default(),
+            rust_window_storage: RefCell::default(),
+            extension_windows: RefCell::default(),
+            viewport_overlays: RefCell::default(),
+            settings_pages: RefCell::default(),
+            extension_tool: RefCell::default(),
+            route_dispatches: Cell::new(0),
+            build_request: Cell::new(false),
+            window_refresh_due: Cell::new(false),
+            #[cfg(feature = "editor-package-acacia-input")]
+            gamepads: RefCell::default(),
+            shut_down: Cell::new(false),
+        };
+        // Nothing holds input yet, so Play starts in an unfocused window.
+        services.set_game_view_focus(false);
+        Ok(services)
+    }
+
+    pub fn session(&self) -> &Rc<RefCell<EditorSession>> {
+        &self.session
+    }
+
+    /// Tell the loaded editor code what changed since it last heard. Call
+    /// with no session borrow held and the live host entered.
+    pub fn deliver_editor_events(self: &Rc<Self>) {
+        self.deliver_pending_editor_events();
+        if self.window_refresh_due.take() {
+            if let Err(error) = self.refresh_managed_windows() {
+                self.report_window_error(error);
+            }
+            self.refresh_viewport_overlays();
+            self.refresh_settings_page();
+        }
+        self.sync_settings_page();
+    }
+
+    /// Deliver where no `Rc` is at hand to refresh the managed windows
+    /// with, as inside a route. The next [`Self::deliver_editor_events`]
+    /// refreshes the windows the editor code changed.
+    pub(crate) fn deliver_pending_editor_events(&self) {
+        if self.editor_events.deliver(&self.session) {
+            self.window_refresh_due.set(true);
+        }
+    }
+
+    /// Start a player build of the selected target once its build
+    /// preprocessors pass. Call with no session borrow held.
+    pub fn start_player_build(&self, run: bool) -> crate::builds::ScriptBuildStart {
+        self.background
+            .start_player_build(&self.session, &self.editor_events, run)
+    }
+
+    /// Run the build postprocessors with how a player build ended. Call
+    /// with no session borrow held.
+    pub fn postprocess_player_build(&self, report: crate::builds::PlayerBuildReport) {
+        self.editor_events.postprocess_build(report, &self.session);
+    }
+
+    /// Run the asset postprocessors with what an import changed. Call with
+    /// no session borrow held.
+    pub fn postprocess_assets(&self, changes: crate::import_watcher::ImportedAssetChanges) {
+        self.editor_events
+            .postprocess_assets(changes, &self.session);
+    }
+
+    pub fn dispatch(
+        &self,
+        host: &acacia_editor::host::EditorHost,
+        metrics: crate::render_coordinator::tick::EditorSurfaceMetrics,
+        request: &acacia_editor_protocol::EditorHostRequest,
+    ) -> acacia_editor_protocol::EditorHostResponse {
+        if self.session.try_borrow_mut().is_err() {
+            return acacia_editor_protocol::EditorHostResponse::error(
+                acacia_editor_protocol::EditorHostErrorKind::State,
+                "editor route dispatch cannot be reentered",
+            );
+        }
+        self.route_dispatches.set(self.route_dispatches.get() + 1);
+        let mut response =
+            crate::live_routes::dispatch_request(host, self, metrics, request).response;
+        let hints = acacia_editor::protocol::refresh_hints(&response);
+        let refresh = self
+            .render
+            .refresh_editor(&mut self.session.borrow_mut(), &hints);
+        response.refresh_hints = refresh
+            .hints
+            .iter()
+            .map(|hint| format!("{hint:?}"))
+            .collect();
+        self.session.borrow_mut().publish_snapshot();
+        response
+    }
+    pub fn project_root(&self) -> Option<PathBuf> {
+        let session = self.session.borrow();
+        (!session.project_path().is_empty()).then(|| PathBuf::from(session.project_path()))
+    }
+    pub fn managed_editor(&self) -> &Rc<RefCell<ManagedEditorDeclarations>> {
+        &self.managed_editor
+    }
+    pub fn project_windows(&self) -> &Rc<ProjectWindowCoordinator> {
+        &self.project_windows
+    }
+    pub fn dock(&self) -> &Rc<RefCell<DockState>> {
+        &self.dock
+    }
+    pub fn render(&self) -> &RenderCoordinator {
+        &self.render
+    }
+    pub fn background(&self) -> &BackgroundWorkCoordinator {
+        &self.background
+    }
+    pub fn play_presentation(&self) -> &PlayPresentation {
+        &self.play_presentation
+    }
+    pub fn viewport_input(&self) -> &Rc<RefCell<ViewportInput>> {
+        &self.viewport_input
+    }
+    pub fn documents(&self) -> &RefCell<DocumentWorkflow> {
+        &self.documents
+    }
+    /// The UI documents editor windows have loaded from the open project.
+    pub fn editor_ui_documents(&self) -> &RefCell<EditorUiDocuments> {
+        &self.editor_ui_documents
+    }
+    pub fn input_focus(&self) -> &RefCell<crate::input_focus::InputFocus> {
+        &self.input_focus
+    }
+
+    pub fn claim_input(
+        &self,
+        window: acacia_editor::dock::controller::DockWindow,
+        context: crate::input_focus::InputContext,
+    ) -> String {
+        let (claim, previous) = self.input_focus.borrow_mut().claim(window, context);
+        self.release_input_context(previous);
+        if context == crate::input_focus::InputContext::Game {
+            self.set_game_view_focus(true);
+        }
+        claim
+    }
+
+    pub fn release_input(
+        &self,
+        window: &acacia_editor::dock::controller::DockWindow,
+        claim: &str,
+    ) -> Option<crate::input_focus::InputContext> {
+        let released = self.input_focus.borrow_mut().release(window, claim);
+        self.release_input_context(released);
+        released
+    }
+
+    pub fn clear_window_input(&self, window: &acacia_editor::dock::controller::DockWindow) {
+        let released = self.input_focus.borrow_mut().clear_window(window);
+        self.release_input_context(released);
+    }
+
+    fn release_input_context(&self, context: Option<crate::input_focus::InputContext>) {
+        if context == Some(crate::input_focus::InputContext::Viewport) {
+            if let Some(result) = self
+                .viewport_input
+                .borrow_mut()
+                .cancel_interaction(&mut self.session.borrow_mut(), &self.render)
+            {
+                self.input_refresh.borrow_mut().extend(result.refresh_hints);
+            }
+            // Losing the viewport ends a declared tool, as Escape does.
+            self.give_up_tool();
+        }
+        if context != Some(crate::input_focus::InputContext::Game) {
+            return;
+        }
+        self.set_game_view_focus(false);
+        let position = self.viewport_input.borrow_mut().release_game_input();
+        let Some([x, y]) = position else {
+            return;
+        };
+        let mut session = self.session.borrow_mut();
+        if session.play_session_state().is_active() {
+            let _ = session.send_play_input(&[]);
+            let _ = session.send_play_pointer(x, y, &[]);
+        }
+    }
+    /// The Game View is the play window, so it is focused exactly while it
+    /// holds the editor's input.
+    fn set_game_view_focus(&self, focused: bool) {
+        let mut session = self.session.borrow_mut();
+        let viewport = PlayViewport {
+            focused,
+            ..session.play_viewport()
+        };
+        let _ = session.set_play_viewport(viewport);
+    }
+    /// Read `gamepads` for Play from now on.
+    #[cfg(feature = "editor-package-acacia-input")]
+    pub fn read_gamepads(&self, gamepads: crate::play_gamepads::PlayGamepads) {
+        *self.gamepads.borrow_mut() = Some(gamepads);
+    }
+
+    /// Forward what the gamepads did since the last call to Play, whatever
+    /// holds the editor's input.
+    pub fn forward_gamepads(&self) {
+        #[cfg(feature = "editor-package-acacia-input")]
+        if let Some(gamepads) = self.gamepads.borrow_mut().as_mut() {
+            gamepads.forward(&mut self.session.borrow_mut());
+        }
+    }
+
+    pub fn take_input_refresh(&self) -> Vec<acacia_editor::session::EditorRefreshHint> {
+        std::mem::take(&mut *self.input_refresh.borrow_mut())
+    }
+    #[cfg(feature = "editor-package-acacia-graph")]
+    pub fn graph_surface(&self) -> &crate::graph_surface::GraphSurfaceState {
+        &self.graph_surface
+    }
+
+    /// Stop event dispatch before calling this. It cancels background work and
+    /// Play before releasing renderers, even if frontend callbacks still retain
+    /// session handles. Repeated shutdown and Drop are harmless.
+    pub fn shutdown(&self) {
+        if self.shut_down.replace(true) {
+            return;
+        }
+        self.play_presentation.cancel_build_check();
+        let reports = self.background.shutdown();
+        for report in reports {
+            self.postprocess_player_build(report);
+        }
+        self.deliver_pending_editor_events();
+        self.shutdown_extensions();
+        let mut session = self.session.borrow_mut();
+        if session.play_session_state().can_stop() || session.play_backend_active() {
+            if let Err(error) = session.exit_play_mode() {
+                session.push_console_entry(ConsoleEntry::error(
+                    format!("Play shutdown failed: {error}"),
+                    "play",
+                ));
+            }
+        }
+        self.render.shutdown();
+    }
+}
+
+impl Drop for EditorServices {
+    fn drop(&mut self) {
+        self.shutdown();
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/editor_services.rs"]
+mod tests;

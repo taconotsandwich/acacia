@@ -1,4 +1,6 @@
 mod restyle;
+mod structure;
+pub(crate) use structure::restyle_structural_readers;
 
 use acacia_app::Time;
 use acacia_ecs::{Resource, World};
@@ -51,10 +53,9 @@ fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
 // External stylesheet loading: request `.css` assets referenced by `<link>`
 // tags, then restyle the canvas once they arrive.
 //
-// Rendering is intentionally progressive: the document renders with its inline
-// stylesheets first, then restyles when external sheets finish loading (no
-// FOUC-blocking wait). External sheets are appended after all inline sheets so
-// they take precedence in the cascade.
+// Scene activation preloads authored references. Authoring views and documents
+// mounted explicitly at runtime still load progressively here. External sheets
+// are appended after all inline sheets so they take precedence in the cascade.
 // ---------------------------------------------------------------------------
 
 /// Request `CascadingStyleSheets` loads for any pending css keys on each canvas.
@@ -87,7 +88,9 @@ pub fn ui_css_load_system(world: &mut World) {
                     state.css_handles.push(handle);
                 }
                 Err(err) => {
-                    tracing::warn!("failed to load external stylesheet '{key}': {err}");
+                    if !acacia_node::plugin::SceneAssetReferences::was_reported(world, &key) {
+                        tracing::warn!("failed to load external stylesheet '{key}': {err}");
+                    }
                 }
             }
         }
@@ -139,11 +142,7 @@ pub fn ui_css_restyle_system(world: &mut World) {
                 }
                 acacia_loader::HandleState::Failed | acacia_loader::HandleState::Missing => {
                     let id = state.css_handles[i].id();
-                    let error = state.css_handles[i]
-                        .error()
-                        .map(|e| e.to_string())
-                        .unwrap_or_else(|| "unknown error".to_string());
-                    tracing::warn!("external stylesheet failed to load: {error}");
+                    tracing::debug!(%id, "external stylesheet is unavailable");
                     state.css_handles.swap_remove(i);
                     if let Some(order) = state.css_asset_orders.remove(&id) {
                         if state
@@ -193,6 +192,7 @@ pub fn ui_style_resolution_system(world: &mut World) {
         // A canvas whose viewport is not known yet is laid out in nothing, and
         // hundredths of nothing are nothing. The size is recorded either way,
         // so the values that read it are resolved again once it is known.
+        state.settle_layout_structure();
         let media = media_for_canvas(state, &frame_context, preferences);
         resolve_styles_for_canvas(state, media, time_secs);
     }
@@ -223,16 +223,30 @@ pub(crate) fn media_for_canvas(
     }
 }
 
+pub(crate) fn settle_pending_styles(state: &mut MountedUiInstance) {
+    resolve_styles_for_canvas(
+        state,
+        state.last_style_environment.unwrap_or_default(),
+        state.last_style_time_secs,
+    );
+}
+
 pub(crate) fn resolve_styles_for_canvas(
     state: &mut MountedUiInstance,
     media: MediaEnvironment,
     time_secs: f64,
 ) {
+    if !state.pending_layout_structure.is_empty() {
+        state.ensure_layout_nodes();
+        restyle_structural_readers(state);
+    }
+    state.last_style_time_secs = time_secs;
     if state.last_style_environment != Some(media) {
         let previous = state.last_style_environment.replace(media);
         restyle_surface_readers(state, previous, media);
     }
     let node_count = state.node_count();
+    let mut clipping_changed = false;
     // Resolving a fragment costs a cascade of its own, so a document nobody
     // wrote a `::selection` rule in is asked this once rather than paying for
     // a resolve per element that could only ever answer with nothing.
@@ -246,6 +260,9 @@ pub(crate) fn resolve_styles_for_canvas(
         if !state.nodes[i].dirty.intersects(DirtyFlags::STYLE_DIRTY) {
             continue;
         }
+
+        #[cfg(any(test, feature = "test-support"))]
+        crate::test_support::record(crate::test_support::Work::Style(idx));
 
         let old_style = state.nodes[i].computed_style.clone();
 
@@ -341,7 +358,7 @@ pub(crate) fn resolve_styles_for_canvas(
             .difference(&computed.custom_properties);
         if !changed.is_empty() {
             let (dom, nodes) = state.split_mut();
-            restyle_custom_property_readers(dom, nodes, idx, &changed);
+            restyle_custom_property_readers(dom, nodes, idx, &changed, &computed.custom_properties);
         }
 
         // A box that became a query container, stopped being one, or answers
@@ -375,9 +392,19 @@ pub(crate) fn resolve_styles_for_canvas(
         // Rebuild only what the change actually costs: every longhand states
         // its own damage on its registry row.
         let damage = damage_between(&old_style, &computed);
+        structure::restyle_inherited_inputs(state, idx, &old_style, &computed);
+        clipping_changed |= old_style.overflow() != computed.overflow();
         state.nodes[i].computed_style = computed;
+        state.nodes[i].structural_matches = if state.dom().nodes[i].is_element() {
+            acacia_ui_style::structural_matches(&state.view(), &state.stylesheets, idx)
+        } else {
+            Default::default()
+        };
         state.nodes[i].dirty.remove(DirtyFlags::STYLE_DIRTY);
         state.nodes[i].mark(DirtyFlags::from(damage));
+        if DirtyFlags::from(damage).contains(DirtyFlags::LAYOUT_DIRTY) {
+            state.nodes[i].mark(DirtyFlags::PAINT_DIRTY);
+        }
 
         let taffy_style = computed_to_taffy(&state.nodes[i].computed_style);
         if let Some(taffy_id) = state.nodes[i].taffy_node {
@@ -399,6 +426,9 @@ pub(crate) fn resolve_styles_for_canvas(
             state.nodes[i].selection_style = selection_style;
             state.nodes[i].mark(DirtyFlags::PAINT_DIRTY);
         }
+    }
+    if clipping_changed {
+        super::scroll::invalidate_extents(state);
     }
 }
 

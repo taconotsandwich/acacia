@@ -1,4 +1,5 @@
 use super::*;
+use acacia_editor_manifest::{refresh_native_script_manifest, NativeScriptManifestRefresh};
 
 /// Where the editor reads a project's Rust behaviours from.
 fn native_manifest_path(project: &Path) -> std::path::PathBuf {
@@ -54,14 +55,15 @@ fn assert_script_plugin_manifest(manifest: &serde_json::Value) {
     );
 
     // The input-reading script carries no authored fields at all: a script whose
-    // whole state comes from an engine resource still reaches the editor.
-    assert_eq!(
-        manifest["behaviors"][0]["fields"].as_array().unwrap(),
-        &Vec::<serde_json::Value>::new()
-    );
+    // whole state comes from an engine resource still reaches the editor. Its
+    // descriptor omits the empty field list, as every descriptor does.
+    assert!(manifest["behaviors"][0]["descriptor"].is_object());
+    assert!(manifest["behaviors"][0]["descriptor"]
+        .get("fields")
+        .is_none());
 
     let behavior = &manifest["behaviors"][1];
-    let fields = behavior["fields"].as_array().unwrap();
+    let fields = behavior["descriptor"]["fields"].as_array().unwrap();
     assert_eq!(
         fields
             .iter()
@@ -85,7 +87,7 @@ fn assert_script_plugin_manifest(manifest: &serde_json::Value) {
     // the ABI on its own, so the manifest has to rebuild the array wrapper - and
     // a list default has to survive as a real array, including a non-empty one.
     let listy = &manifest["behaviors"][2];
-    let list_fields = listy["fields"].as_array().unwrap();
+    let list_fields = listy["descriptor"]["fields"].as_array().unwrap();
     assert_eq!(
         list_fields
             .iter()
@@ -152,6 +154,13 @@ fn published_document(project: &Path, crate_dir: &Path) -> std::path::PathBuf {
     let editor_declarations = image_dir.join("editor-declarations.json");
     std::fs::write(&editor_declarations, "{}").unwrap();
     let image = ProjectPlayImage {
+        engine_source: acacia_project::native_plugins::EngineSource {
+            root: Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../..")
+                .canonicalize()
+                .unwrap(),
+            identity: acacia_engine_identity::compiled(),
+        },
         executable,
         editor_declarations,
         manifest: manifest.clone(),
@@ -317,7 +326,7 @@ fn enter_loads_built_native_plugin_and_replays() {
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(
         project.path(),
-        &[],
+        &["acacia-physics3d"],
         &format!(
             "\n[native_plugins]\ndemo = {{ path = {:?}, importers = false }}\n",
             fixture_dir.to_str().unwrap()
@@ -436,6 +445,9 @@ fn refreshing_reports_an_unresolvable_project() {
     );
     let previous = r#"{"schemaVersion":1,"behaviors":[]}"#;
     let manifest_path = write_stale_manifest(project.path(), previous);
+    // Only a project with a published image resolves its plugins; an unbuilt
+    // one stops at NotBuilt before it looks for them.
+    published_document(project.path(), project.path());
 
     let error = refresh_native_script_manifest(project.path())
         .expect_err("an unresolvable native plugin must fail the refresh");
@@ -529,6 +541,7 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
             asset_type: None,
             kind: acacia_script_rs::FieldKind::U32,
             list: false,
+            attributes: &[],
         },
         acacia_script_rs::FieldMeta {
             replication: acacia_scripting_core::ReplicationPolicy::NONE,
@@ -536,6 +549,7 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
             asset_type: Some(ASSET_TYPE),
             kind: acacia_script_rs::FieldKind::AssetRef,
             list: false,
+            attributes: &[],
         },
         acacia_script_rs::FieldMeta {
             replication: acacia_scripting_core::ReplicationPolicy::NONE,
@@ -543,6 +557,7 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
             asset_type: Some(ASSET_TYPE),
             kind: acacia_script_rs::FieldKind::AssetRef,
             list: true,
+            attributes: &[],
         },
     ];
     // A record borrows its defaults for as long as the plugin image lives; the

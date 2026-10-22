@@ -4,10 +4,14 @@
 //! system (`parallax.rs`) turns `ParallaxLayer` into a `ParallaxOffset` that
 //! the sprite feature applies when it emits instances.
 
-use acacia_core::Resource;
+use acacia_core::{Entity, Resource};
 use acacia_ecs::{Component, World};
 use acacia_render::PipelineConfig;
 use glam::Vec2;
+
+use crate::renderer::SpriteRenderer;
+use crate::sort_key::encode;
+use crate::sprite_asset::{AlphaMode, TextureAtlas};
 
 /// Marker component: sort by `GlobalTransform2D.position.y` within the entity's
 /// sort layer. Under Acacia's `+Y up` convention, smaller y is "lower on
@@ -44,9 +48,11 @@ pub struct IsometricSort;
 )]
 #[node_component(
     key = "acacia.render2d.ParallaxLayer",
+    icon = acacia_node::EditorIcons::SQUARE_2_STACK,
     category = Rendering,
     dimension = Requires2D
 )]
+#[component(enableable)]
 pub struct ParallaxLayer {
     /// Multiplier on camera movement. `1.0` moves with the camera (no
     /// parallax); `0.0` is fixed (background card); `< 1.0` appears farther
@@ -187,34 +193,62 @@ impl IsometricProjection {
     }
 }
 
-/// Project-configured scale applied to the world-space depth of `YSort` /
-/// `IsometricSort` entities before the renderer quantizes it to an `i16`
-/// order override (`clamp_to_i16(-depth * scale)`).
+/// The depth `entity` sorts by after its sort layer and order, as Unity's
+/// transparency sort axis does: `-y` of `position` under [`YSort`], the
+/// negated [`IsometricProjection`] under [`IsometricSort`], and `0`
+/// otherwise. A larger depth draws later, so under `+Y` up the lower of
+/// two `YSort` sprites draws in front.
 ///
-/// The scale sets the sorting granularity: at the default `1.0`, entities
-/// whose depths differ by less than one world unit collapse to the same
-/// order. Projects whose meaningful depth differences are sub-unit (e.g.
-/// 100-pixels-per-unit isometric maps) should raise it accordingly —
-/// `100.0` resolves differences of a hundredth of a unit.
-///
-/// Authored as `y_sort_scale` on `AcaciaRendererAsset2D` and installed by
-/// [`apply_sort_settings`] when that renderer is applied.
-#[derive(Debug, Clone, Copy)]
-pub struct YSortScale(pub f32);
-
-impl Default for YSortScale {
-    fn default() -> Self {
-        Self(1.0)
+/// `position` is the entity's transform before any parallax offset, so a
+/// parallax layer keeps its order as the camera moves.
+pub fn sort_depth(world: &World, entity: Entity, position: Vec2) -> f32 {
+    let ysort = world.get_component::<YSort>(entity).is_some();
+    let isometric = world.get_component::<IsometricSort>(entity).is_some();
+    if !ysort && !isometric {
+        return 0.0;
     }
+    if ysort {
+        if isometric {
+            tracing::error!("entity has both YSort and IsometricSort; preferring YSort");
+        }
+        return -position.y;
+    }
+    let projection = world
+        .get_resource::<IsometricProjection>()
+        .map(|projection| *projection)
+        .unwrap_or_default();
+    -projection.project(position)
 }
 
-impl Resource for YSortScale {}
+/// The 2D pass's sort key for one sprite drawn from `atlas`: its sort layer
+/// and order, the [`sort_depth`] of `position`, whether it draws
+/// translucent, then `atlas_index`. The renderer orders its sprite draws by
+/// this key and editor picking orders its hits by it, so both agree on
+/// which sprite is on top.
+pub fn sprite_sort_key(
+    world: &World,
+    entity: Entity,
+    renderer: &SpriteRenderer,
+    position: Vec2,
+    atlas: &TextureAtlas,
+    atlas_index: u32,
+) -> u128 {
+    let translucent = matches!(
+        atlas.alpha_mode,
+        AlphaMode::Premultiplied | AlphaMode::Straight
+    ) && (renderer.color[3] < 1.0 - f32::EPSILON);
+    encode(
+        renderer.sort_layer,
+        translucent,
+        renderer.order_in_layer,
+        sort_depth(world, entity, position),
+        atlas_index,
+        0, // tag reserved
+    )
+}
 
 /// Apply the sort settings carried by a compiled 2D renderer asset.
 pub fn apply_sort_settings(world: &mut World, config: &PipelineConfig) {
-    if let Some(scale) = config.y_sort_scale {
-        world.insert_resource(YSortScale(scale));
-    }
     if let Some(angle) = config.isometric_angle {
         world.insert_resource(IsometricProjection::from_angle_degrees(angle));
     }
@@ -223,5 +257,3 @@ pub fn apply_sort_settings(world: &mut World, config: &PipelineConfig) {
 #[cfg(test)]
 #[path = "tests/sort/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for ParallaxLayer {}

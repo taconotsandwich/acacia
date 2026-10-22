@@ -45,10 +45,10 @@ impl DocumentBuilder<'_> {
         }
     }
 
-    fn push(&mut self, node: CompiledNode, line: u32) -> CompiledNodeId {
+    fn push(&mut self, node: CompiledNode, range: UiSourceRange) -> CompiledNodeId {
         let id = CompiledNodeId::new(self.nodes.len() as u32);
         self.nodes.push(node);
-        self.lines.push(line);
+        self.source_ranges.push(range);
         id
     }
 
@@ -66,6 +66,13 @@ impl DocumentBuilder<'_> {
             return;
         };
         if let Some(element) = node.element() {
+            if element.tag == "link"
+                && element
+                    .attribute("rel")
+                    .is_some_and(|rel| rel.eq_ignore_ascii_case("ui-component"))
+            {
+                return;
+            }
             match element.tag.as_str() {
                 COMPONENT_TAG | FILL_TAG | TEMPLATE_TAG => return,
                 USE_TAG => {
@@ -101,7 +108,7 @@ impl DocumentBuilder<'_> {
                 instance,
                 kind: CompiledNodeKind::Text(text),
             },
-            range.start,
+            range,
         )
     }
 
@@ -130,7 +137,7 @@ impl DocumentBuilder<'_> {
                     children: Vec::new(),
                 }),
             },
-            range.start,
+            range,
         );
         if let Some(entry) = entry {
             self.record_package_element(&entry, id);

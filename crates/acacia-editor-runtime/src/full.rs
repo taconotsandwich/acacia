@@ -8,49 +8,40 @@
 //! ([`render_frame`](PlayModeBackend::render_frame)) — a headless "screenshot",
 //! no window required — so an agent can *see* what it is building.
 //!
-//! ## Two tiers
-//!
-//! - **Physics-only** ([`RuntimePlayBackend::build_app`]): the node runtime plus
-//!   physics, no window/render and no C#. Physics steps at a fixed internal
-//!   timestep (`PhysicsConfig3D::fixed_timestep`), and with no `FixedTimestep`
-//!   resource installed the scheduler runs the `FixedUpdate` phase exactly once
-//!   per frame (see `acacia_ecs::schedule::Schedule::run_fixed_update`). One
-//!   [`step`](PlayModeBackend::step) therefore advances the simulation by one
-//!   fixed tick **independent of wall-clock time**, so repeated runs of the same
-//!   world produce identical results.
-//! - **Scripting** ([`RuntimePlayBackend::build_scripting_app`]): adds the CoreCLR
-//!   managed runtime so a project's C# scripts run during play, used when the
-//!   project has been built. This tier also adds `MinimalPlugins`, whose
-//!   `update_time_system` advances `Time` from the wall clock so scripts see a
-//!   real frame delta — so the **scripting tier is not deterministic** across
-//!   runs the way the physics-only tier is. The CoreCLR runtime is process-global
-//!   and initialized once; each editor play session loads its gameplay assembly
-//!   into a fresh collectible managed context and tears it down on Stop.
+//! Packages install through the player's composition. Built C# scripts load
+//! into a fresh collectible managed context, which is released on Stop.
 
 use std::path::Path;
 
 use acacia_app::App;
-use acacia_editor_play::PlayError;
 #[cfg(test)]
 use acacia_editor_play::PlayModeBackend;
+use acacia_editor_play::{PlayError, PlayViewport, PresentTarget, SharedFrameSlots};
 #[cfg(test)]
 use acacia_node::{save_world_node, NodeComponentRegistry, NodeFile};
 use acacia_paths::AcaciaPaths;
 
 mod app_stack;
 mod backend;
+#[cfg(feature = "editor-package-acacia-rendering")]
+mod camera_status;
 mod clock;
+#[cfg(feature = "editor-package-acacia-window")]
+mod cursor;
+mod enter;
 #[cfg(feature = "editor-package-acacia-rendering")]
 mod imported_assets;
 mod input;
+mod live_world;
 mod logs;
-mod native_manifest;
 // In-process plugin loading: the only path that needs the script ABI.
 #[cfg(feature = "native-play")]
 mod native_play;
-mod native_refresh;
 mod navmesh;
+mod node_hierarchy;
 mod offscreen_render;
+#[cfg(feature = "editor-package-acacia-rendering")]
+mod present;
 mod project_config;
 mod render_preview;
 mod script_command;
@@ -59,20 +50,17 @@ mod session;
 #[cfg(feature = "project-tests")]
 mod testing;
 mod ui_bridge;
-mod viewport;
 mod world_node;
 
 pub use clock::ControlledClock;
-pub use native_refresh::{refresh_native_script_manifest, NativeScriptManifestRefresh};
 use session::{CleanupPendingSession, OwnedApp, OwnedAppFinishError, PlaySession, ScriptingState};
 
 /// Build output directory the editor's `BuildScripts` route writes to, relative
 /// to the project root.
 const SCRIPTS_DIR: &str = "builds/editor/debug/scripts-native";
-const DEFAULT_PLAY_VIEWPORT_WIDTH: u32 = 1280;
-const DEFAULT_PLAY_VIEWPORT_HEIGHT: u32 = 720;
 
 /// An [`acacia_editor_play::PlayModeBackend`] backed by a live headless engine `App`.
+#[derive(Default)]
 pub struct RuntimePlayBackend {
     session: Option<PlaySession>,
     user_paths: Option<AcaciaPaths>,
@@ -84,14 +72,21 @@ pub struct RuntimePlayBackend {
     test_offscreen: bool,
     #[cfg(feature = "project-tests")]
     test_host: Option<acacia_test::TestHost>,
+    #[cfg(feature = "project-tests")]
+    test_gpu_adapter: Option<acacia_test::TestGpuAdapter>,
     #[cfg(all(
         feature = "project-tests",
         feature = "editor-package-acacia-rendering3d"
     ))]
     test_editor_viewport: Option<std::rc::Weak<std::cell::RefCell<testing::EditorViewport>>>,
-    viewport_width: u32,
-    viewport_height: u32,
-    viewport_resized_pending: bool,
+    viewport: PlayViewport,
+    /// Where play shows its frames. A session entered with it draws through
+    /// the player's own plugin assembly; `exit` clears it.
+    present: Option<PresentTarget>,
+    /// The textures the editor shared for a ring that keeps its frames on the
+    /// GPU, taken when the session presents into that ring; `exit` clears
+    /// them.
+    frame_slots: Option<SharedFrameSlots>,
 }
 
 impl std::fmt::Debug for RuntimePlayBackend {
@@ -103,31 +98,6 @@ impl std::fmt::Debug for RuntimePlayBackend {
             )
             .field("cleanup_pending", &self.cleanup_pending.is_some())
             .finish()
-    }
-}
-
-impl Default for RuntimePlayBackend {
-    fn default() -> Self {
-        Self {
-            session: None,
-            user_paths: None,
-            cleanup_pending: None,
-            controlled_clock: None,
-            #[cfg(feature = "project-tests")]
-            test_session: None,
-            #[cfg(feature = "project-tests")]
-            test_offscreen: false,
-            #[cfg(feature = "project-tests")]
-            test_host: None,
-            #[cfg(all(
-                feature = "project-tests",
-                feature = "editor-package-acacia-rendering3d"
-            ))]
-            test_editor_viewport: None,
-            viewport_width: DEFAULT_PLAY_VIEWPORT_WIDTH,
-            viewport_height: DEFAULT_PLAY_VIEWPORT_HEIGHT,
-            viewport_resized_pending: true,
-        }
     }
 }
 
@@ -159,6 +129,38 @@ impl RuntimePlayBackend {
     #[must_use]
     pub const fn controlled_clock(&self) -> Option<ControlledClock> {
         self.controlled_clock
+    }
+
+    /// The screen the game sees in place of a window. A session presenting
+    /// into the Game View's ring sees the ring's size and scale, which only a
+    /// new present target changes; its focus follows `set_viewport` either way.
+    fn game_screen(&self) -> acacia_runtime::OffscreenScreen {
+        let (width, height, scale_factor) = match &self.present {
+            Some(present) => (
+                present.descriptor.width(),
+                present.descriptor.height(),
+                present.scale,
+            ),
+            None => (
+                self.viewport.width,
+                self.viewport.height,
+                self.viewport.scale_factor,
+            ),
+        };
+        acacia_runtime::OffscreenScreen {
+            width: width.max(1),
+            height: height.max(1),
+            scale_factor,
+            focused: self.viewport.focused,
+        }
+    }
+
+    /// Report the screen the game sees to the running session, if any.
+    fn sync_game_screen(&mut self) {
+        let screen = self.game_screen();
+        if let Some(session) = self.session.as_mut() {
+            acacia_runtime::set_offscreen_screen(&mut session.app.world, screen);
+        }
     }
 
     fn ensure_drivable(&self) -> Result<(), PlayError> {
@@ -204,6 +206,20 @@ impl RuntimePlayBackend {
         }
     }
 
+    /// End the session a system panicked in, for the reason `error` gives.
+    fn end_panicked_session(&mut self, error: String) -> PlayError {
+        let Some(mut session) = self.session.take() else {
+            return PlayError::backend(error);
+        };
+        let scripts_loaded = session.scripting.is_some();
+        match session.app.finish() {
+            Ok(()) => PlayError::backend(error),
+            Err(finish_error) => {
+                self.handle_finish_failure(session.app, scripts_loaded, error, finish_error)
+            }
+        }
+    }
+
     fn finish_failed_enter(
         &mut self,
         mut app: OwnedApp,
@@ -242,38 +258,31 @@ impl RuntimePlayBackend {
         }
     }
 
-    #[cfg(any(feature = "editor-package-acacia-rendering", feature = "project-tests"))]
+    #[cfg(feature = "project-tests")]
     fn viewport_size(&self) -> (u32, u32) {
-        (self.viewport_width.max(1), self.viewport_height.max(1))
+        (self.viewport.width.max(1), self.viewport.height.max(1))
     }
 
     /// Build the physics-only simulation `App`: a windowless world with the node
     /// runtime and physics. No `FixedTimestep` resource is installed, so
     /// `FixedUpdate` runs once per frame for deterministic stepping.
+    #[cfg(test)]
     fn build_app() -> App {
         app_stack::build_physics_app()
-    }
-
-    /// Build a windowless render-capable `App`: the node runtime plus the
-    /// offscreen render stack (render graph, GPU device + stores, unlit
-    /// pipeline). No winit/surface — frames are rendered to a texture and read
-    /// back. Used by [`render_frame`](PlayModeBackend::render_frame) to produce a
-    /// headless screenshot of a world.
-    #[cfg(all(test, feature = "editor-package-acacia-rendering"))]
-    fn build_render_app() -> App {
-        app_stack::build_render_app()
     }
 
     /// Build the scripting-enabled `App`: physics plus the managed scripting
     /// runtime (`MinimalPlugins` supplies `Time` so scripts see a frame delta),
     /// native script API plugins, and the console plugin so C# `Debug.Log`
     /// output can be drained.
+    #[cfg(test)]
     fn build_scripting_app() -> App {
         app_stack::build_scripting_app()
     }
 
-    fn apply_project_engine_packages(_app: &mut App, project_root: &Path) -> Result<(), PlayError> {
-        project_config::apply_engine_packages(_app, project_root)
+    #[cfg(test)]
+    fn apply_project_engine_packages(app: &mut App, project_root: &Path) -> Result<(), PlayError> {
+        project_config::apply_engine_packages(app, project_root, Self::new().game_screen())
     }
 
     /// Load the source project's native C-ABI plugins into `app` and wire any
@@ -314,7 +323,8 @@ impl RuntimePlayBackend {
             // script-output dir), so a later project load lists these Rust scripts in
             // the Inspector attach list. Same dir the C# `behavior_manifest.json` lives.
             let scripts_dir = project_root.join(SCRIPTS_DIR);
-            native_play::setup(app, &plugins, &scripts_dir)?;
+            native_play::load_and_wire(app, &plugins)?;
+            native_play::write_manifest(app, &scripts_dir).map_err(PlayError::backend)?;
             Ok(plugins
                 .into_iter()
                 .map(|plugin| plugin.package_name)
@@ -331,7 +341,12 @@ impl RuntimePlayBackend {
     /// error then surfaces from `load_native_play_plugins` during the load itself.
     fn project_has_native_scripts(project_root: &Path) -> bool {
         #[cfg(feature = "native-play")]
-        if acacia_script_rs::NativeScriptRegistry::has_linked_records() {
+        if acacia_script_rs::NativeScriptRegistry::has_linked_records()
+            && acacia_project::manifest::ProjectManifest::load(project_root)
+                .ok()
+                .and_then(|manifest| manifest.resolve_engine_packages().ok())
+                .is_some_and(|packages| packages.contains("acacia-script-rs"))
+        {
             return true;
         }
         project_config::resolve_native_plugins(project_root)

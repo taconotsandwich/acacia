@@ -364,6 +364,18 @@ public sealed partial class WeaverTests
         {
             AddDimensionScript(assembly.MainModule, "Imported.Script2D", "AcaciaScript2D");
             AddDimensionScript(assembly.MainModule, "Imported.Script3D", "AcaciaScript3D");
+            foreach ((string name, string icon) in new[] {
+                ("Imported.Script2D", Acacia.Engine.EditorIcons.Camera),
+                ("Imported.Script3D", "assets/icons/imported.png"),
+            })
+            {
+                var attribute = new CustomAttribute(assembly.MainModule.ImportReference(
+                    typeof(Acacia.Engine.IconAttribute).GetConstructor(new[] { typeof(string) })!));
+                attribute.ConstructorArguments.Add(new CustomAttributeArgument(
+                    assembly.MainModule.TypeSystem.String, icon));
+                assembly.MainModule.Types.Single(type => type.FullName == name)
+                    .CustomAttributes.Add(attribute);
+            }
             assembly.Write(dll);
         }
         File.Delete(Path.ChangeExtension(dll, ".pdb"));
@@ -382,8 +394,20 @@ public sealed partial class WeaverTests
         Assert.Equal("2d", dimensions["Imported.Script2D"]);
         Assert.Equal("3d", dimensions["Imported.Script3D"]);
         Assert.Equal("general", dimensions[PlayerFqn]);
+        using JsonDocument descriptors = JsonDocument.Parse(shipped.DescriptorManifestJson);
+        Dictionary<string, string> icons = descriptors.RootElement.GetProperty("components")
+            .EnumerateArray().ToDictionary(
+                row => row.GetProperty("key").GetString()!,
+                row => row.GetProperty("icon").GetString()!, StringComparer.Ordinal);
+        Assert.Equal(Acacia.Engine.EditorIcons.Camera, icons["script://GameAssembly/Imported.Script2D"]);
+        Assert.Equal("assets/icons/imported.png", icons["script://GameAssembly/Imported.Script3D"]);
+        Assert.Equal(Acacia.Engine.EditorIcons.Script, icons["script://GameAssembly/" + PlayerFqn]);
         Assert.Contains(
             "acacia.component.SampleRequiredComponent",
+            shipped.DescriptorManifestJson,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "script://GameAssembly/" + SpinnerFqn,
             shipped.DescriptorManifestJson,
             StringComparison.Ordinal);
     }
@@ -444,13 +468,20 @@ public sealed partial class WeaverTests
         Assert.Equal(0, CountCalls(managedOnly, "RegisterScript"));
 
         // Attribute-derived registration for ImportedPlayerController:
-        // [ExecutionOrder(42)] and [RequireComponent(...)].
+        // [ExecutionOrder(42)], the required ImportedSpinner script and the
+        // required native component, which ImportedSpinner also inherits from
+        // ImportedScriptBase. A required native component is named by its
+        // descriptor key, never hashed into the script id list.
         Assert.Equal(1, CountCalls(nativeHost, "SetScriptExecutionOrder"));
         Assert.Equal(1, CountCalls(nativeHost, "SetScriptRequiredComponents"));
+        Assert.Equal(2, CountCalls(nativeHost, "SetScriptRequiredNativeComponents"));
+        Assert.Equal(2, nativeHost.Count(i =>
+            i.OpCode == OpCodes.Ldstr &&
+            (string)i.Operand == "acacia.component.SampleRequiredComponent"));
 
         Assert.True(HasLdcI8(nativeHost, unchecked((long)TypeIdOf(PlayerFqn))), "player typeId literal missing");
         Assert.True(HasLdcI8(nativeHost, unchecked((long)TypeIdOf(SpinnerFqn))), "spinner typeId literal missing");
-        Assert.True(HasLdcI8(nativeHost, unchecked((long)TypeIdOf(RequiredComponentFqn))), "required-component typeId literal missing");
+        Assert.False(HasLdcI8(nativeHost, unchecked((long)TypeIdOf(RequiredComponentFqn))), "a native component must not be hashed as a script");
         Assert.True(HasLdcI4(nativeHost, 42), "execution-order literal 42 missing");
 
         // The runtime name argument is the fully-qualified type name.

@@ -4,13 +4,14 @@ use super::*;
 /// editor shell answers it by offering to build the plugin instead of showing a
 /// dead end, and it recognizes it as `PlayError::NativePluginNotBuilt`. What is
 /// pinned here is the variant and the three things it must carry, because the
-/// matching side (`acacia-editor-shell/src/app/play_runtime.rs`) reads the
+/// matching side (`acacia-editor-host/src/play_runtime.rs`) reads the
 /// variant and the console reads the fields. No wording is involved on either
 /// side, so rephrasing the message can no longer disable the recovery.
 #[test]
 fn an_unbuilt_plugin_is_refused_by_variant_naming_the_plugin_dylib_and_crate() {
     let plugin = ResolvedNativePlugin {
         carries_rust_scripts: false,
+        features: Default::default(),
         key: "ghost".to_owned(),
         package_name: "ghost".to_owned(),
         library_name: "ghost".to_owned(),

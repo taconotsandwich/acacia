@@ -7,6 +7,7 @@ pub(super) fn exists(
 
     match kind {
         56 => gated_component_exists!(
+            56,
             feature = "acacia-navigation3d",
             acacia_navigation3d::NavMeshAgent3D,
             world
@@ -14,6 +15,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         57 => gated_component_exists!(
+            57,
             feature = "acacia-navigation3d",
             acacia_navigation3d::NavMeshSurface3D,
             world
@@ -21,6 +23,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         58 => gated_component_exists!(
+            58,
             feature = "acacia-navigation3d",
             acacia_navigation3d::NavMeshObstacle3D,
             world
@@ -28,6 +31,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         62 => gated_component_exists!(
+            62,
             feature = "acacia-navigation2d",
             acacia_navigation2d::NavMeshAgent2D,
             world
@@ -35,6 +39,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         63 => gated_component_exists!(
+            63,
             feature = "acacia-navigation2d",
             acacia_navigation2d::NavMeshSurface2D,
             world
@@ -42,6 +47,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         64 => gated_component_exists!(
+            64,
             feature = "acacia-navigation2d",
             acacia_navigation2d::NavMeshObstacle2D,
             world

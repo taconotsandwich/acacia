@@ -30,7 +30,7 @@ fn authored_cloth_table() -> acacia_binary::Table {
 
 fn deserialize(table: acacia_binary::Table) -> ClothData {
     let mut world = World::new();
-    world.register_enableable_component::<ClothData>("Cloth");
+    world.register_component::<ClothData>("Cloth");
     let mut registry = NodeComponentRegistry::new();
     register_cloth_descriptor(&mut registry);
     let descriptor = registry.get_by_name("Cloth").unwrap();

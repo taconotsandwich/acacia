@@ -7,12 +7,13 @@ use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use std::sync::{Arc, Mutex};
 
 mod direct;
+mod mount;
 mod text_renderer;
 
 fn setup() -> World {
     clear_world_ptr();
     let mut world = World::new();
-    world.register_enableable_component::<acacia_ui::UICanvas>("UICanvas");
+    world.register_component::<acacia_ui::UICanvas>("UICanvas");
     world.insert_resource(acacia_ui::UiDocumentStore::new());
     world.insert_resource(acacia_ui::UiActionStream::new());
     world
@@ -117,7 +118,7 @@ fn canvas_get_null_ptr() {
 #[cfg(feature = "acacia-rendering3d")]
 fn canvas_add_get_set_round_trips_target_camera() {
     let mut world = setup();
-    world.register_enableable_component::<acacia_render3d::Camera3D>("Camera3D");
+    world.register_component::<acacia_render3d::Camera3D>("Camera3D");
     // A canvas target camera is only valid once a render backend has registered
     // its target validator, the way `acacia_render3d`'s plugin does at startup.
     let mut camera_providers = acacia_render::CameraViewportProviders::new();
@@ -285,7 +286,8 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
         canvas,
         acacia_ui::UiActionSource {
             node: child,
-            element: source
+            element: source,
+            ..Default::default()
         },
         0,
         acacia_ui::UiActionKind::Command,
@@ -334,7 +336,8 @@ fn presentation_action_read_reports_the_length_it_needs_before_writing() {
         canvas,
         acacia_ui::UiActionSource {
             node: child,
-            element: source
+            element: source,
+            ..Default::default()
         },
         0,
         acacia_ui::UiActionKind::Command,

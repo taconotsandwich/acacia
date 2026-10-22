@@ -7,11 +7,15 @@ impl AcaciaApp {
         event_proxy: EventLoopProxy<AcaciaEvent>,
     ) -> Self {
         Self {
+            #[cfg(target_os = "macos")]
+            native_menu: menu::NativeMenu::new(event_proxy.clone()),
             app,
             #[cfg(target_os = "ios")]
             scene_state: ios_scene::SceneState::default(),
             #[cfg(target_os = "ios")]
             scene_key_window: None,
+            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+            clipboard: None,
             windows: BTreeMap::new(),
             native_window_ids: HashMap::new(),
             surfaces: BTreeMap::new(),
@@ -22,6 +26,7 @@ impl AcaciaApp {
             window_command_scratch: Vec::new(),
             window_event_scratch: Vec::new(),
             candidate_areas: BTreeMap::new(),
+            keyboard_modifiers: BTreeMap::new(),
             #[cfg(feature = "accessibility")]
             accessibility: BTreeMap::new(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -66,6 +71,7 @@ impl AcaciaApp {
             window_command_scratch: Vec::new(),
             window_event_scratch: Vec::new(),
             candidate_areas: BTreeMap::new(),
+            keyboard_modifiers: BTreeMap::new(),
             #[cfg(feature = "accessibility")]
             accessibility: BTreeMap::new(),
             canvas: Some(canvas),
@@ -167,6 +173,17 @@ impl AcaciaApp {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
+    fn native_idle_control_flow(&self) -> winit::event_loop::ControlFlow {
+        idle_control_flow(
+            Instant::now(),
+            self.app
+                .world
+                .resource::<FrameDemand>()
+                .time_until_timed_frame(),
+        )
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
     fn native_frame_due(&self) -> bool {
         native_frame_due(
             self.last_frame_start,
@@ -220,10 +237,17 @@ impl AcaciaApp {
     }
 
     /// Report text the platform committed to `id` as that window's own text
-    /// fact. A window that asked for no text input captures none, and control
-    /// characters are key edges rather than text.
+    /// fact, in the order it arrived; control characters are key edges rather
+    /// than text. It is kept whatever the window's text-input request says.
+    /// A press that focuses a field turns the request on in the frame that
+    /// handles the press, and the platform starts capturing only once that
+    /// frame's window commands are carried out; keys typed after the press,
+    /// before that frame starts or while it runs, come in before the request
+    /// is on. The UI reads the text after the press that came before it;
+    /// gameplay hears it only while the window asks for text (see
+    /// `advance_window_input_frames`).
     fn push_committed_text(&mut self, id: AcaciaWindowId, text: &str) {
-        if !self.window_text_input_enabled(id) || !is_text_input(text) {
+        if !is_text_input(text) {
             return;
         }
         self.push_window_event(
@@ -307,6 +331,7 @@ impl AcaciaApp {
     /// input read the same per-window facts, produced once by the backend.
     fn advance_window_input_frames(&mut self) {
         self.ensure_window_resources();
+        let gameplay_text = self.window_text_input_enabled(PRIMARY_WINDOW_ID);
         let mut drained = std::mem::take(&mut self.window_event_scratch);
         drained.clear();
         if let Some(events) = self.app.world.get_resource_mut::<WindowEvents>() {
@@ -324,7 +349,7 @@ impl AcaciaApp {
                     crate::window_input::adapt_gameplay_input(frame, |event| {
                         queue.push_control(event);
                     });
-                    crate::window_input::adapt_gameplay_text(frame, |event| {
+                    crate::window_input::adapt_gameplay_text(frame, gameplay_text, |event| {
                         queue.push_text(event);
                     });
                 }

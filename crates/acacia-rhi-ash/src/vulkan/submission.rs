@@ -1,9 +1,12 @@
-use std::{collections::VecDeque, sync::Arc};
+use std::{
+    collections::VecDeque,
+    sync::{atomic::Ordering, Arc},
+};
 
 use acacia_rhi::{
-    collect_access_plan, validation::ValidationResolver, FrameOperation, GraphicsCapabilities,
-    OrderedSubmission, PollMode, RenderCommand, RhiError, RhiResult, SubmissionId,
-    SubmissionProgress, SurfaceFrameHandle,
+    collect_access_plan, validation::ValidationResolver, AccessPlan, BufferHandle, FrameOperation,
+    GraphicsCapabilities, OrderedSubmission, PollMode, RenderCommand, RhiError, RhiResult,
+    SubmissionId, SubmissionProgress, SurfaceFrameHandle,
 };
 use ash::vk;
 
@@ -12,13 +15,15 @@ use super::{
     device::{lock, VulkanDevice},
     error::backend_error,
     recording::record_submission,
+    staging::StagingBuffer,
     submission_lifetime::{OwnedFence, RecordedSubmission},
     surface_submission::SurfaceSubmission,
 };
 
 pub(super) struct InflightSubmission {
     id: SubmissionId,
-    fence: OwnedFence,
+    // Shared so a thread can wait for the fence with no lock held while another retires it.
+    fence: Arc<OwnedFence>,
     recording: RecordedSubmission,
 }
 
@@ -27,14 +32,14 @@ impl InflightSubmission {
         self.fence.value()
     }
 
-    fn retire(self) {
+    fn retire(self) -> Vec<StagingBuffer> {
         let Self {
             id: _,
             fence,
             recording,
         } = self;
         drop(fence);
-        recording.retire();
+        recording.retire()
     }
 }
 
@@ -76,8 +81,16 @@ impl VulkanDevice {
     ) -> RhiResult<SubmissionId> {
         validate_supported(&submission)?;
         validate_submission(&submission, || (&self.adapter().capabilities, self))?;
-        let plan = collect_access_plan(&submission, self)?;
+        // Retiring here as well as on poll keeps a caller that never polls from holding
+        // every completed submission's staging and resources.
+        let latest_completed = {
+            let mut submissions = lock(&self.submissions);
+            reap_completed(self, &mut submissions)?;
+            submissions.latest_completed
+        };
+        let mut plan = collect_access_plan(&submission, self)?;
         validate_render_pass_hazards(&submission, &plan)?;
+        let direct = self.take_direct_writes(&submission, &mut plan, latest_completed);
 
         // RhiDevice::submit acquires api_gate before entering this method. Holding that lock across
         // both lowering and vkQueueSubmit serializes concurrent callers, so barrier state updates
@@ -87,7 +100,7 @@ impl VulkanDevice {
         for synchronization in &surfaces.presentations {
             lowering.finish_surface(*synchronization, self)?;
         }
-        let recording = record_submission(self, &submission, &lowering.schedule)?;
+        let recording = record_submission(self, &submission, &lowering.schedule, &direct)?;
         let fence = OwnedFence::new(Arc::clone(&self.owner))?;
         let command_buffers = [recording.command_buffer()];
         let wait_stages = vec![vk::PipelineStageFlags::ALL_COMMANDS; surfaces.waits.len()];
@@ -97,6 +110,7 @@ impl VulkanDevice {
             .wait_dst_stage_mask(&wait_stages)
             .signal_semaphores(&surfaces.signals);
         let submit_infos = [submit_info];
+        self.write_directly(&direct)?;
         let mut submissions = lock(&self.submissions);
         let id = submissions.ids.current()?;
         // SAFETY: api_gate provides the queue's required external synchronization; command_buffer
@@ -109,37 +123,65 @@ impl VulkanDevice {
         .map_err(|error| backend_error("failed to submit Vulkan command buffer", error))?;
         drop(self.barrier_state.commit(lowering));
         surfaces.commit(&self.surface_frames, id);
+        mark_buffers_used(self, &plan, id);
         submissions.ids.advance();
         submissions.latest_submitted = Some(id);
         submissions.inflight.push_back(InflightSubmission {
             id,
-            fence,
+            fence: Arc::new(fence),
             recording,
         });
         Ok(id)
     }
 
     pub(super) fn poll_impl(&self, mode: PollMode) -> RhiResult<SubmissionProgress> {
-        let mut submissions = lock(&self.submissions);
         if let PollMode::WaitFor(target) = mode {
-            let target_fence = submissions
-                .inflight
-                .iter()
-                .find(|submission| submission.id == target)
-                .map(InflightSubmission::fence);
-            if let Some(fence) = target_fence {
-                // SAFETY: the submission mutex prevents this fence from being retired while the
-                // wait is active; waiting does not require queue external synchronization.
-                unsafe { self.owner.raw().wait_for_fences(&[fence], true, u64::MAX) }.map_err(
-                    |error| backend_error("failed to wait for Vulkan submission", error),
-                )?;
-            }
+            self.wait_for_submission(target)?;
         }
-        reap_completed(&self.owner, &mut submissions)?;
+        let mut submissions = lock(&self.submissions);
+        reap_completed(self, &mut submissions)?;
         Ok(SubmissionProgress {
             latest_submitted: submissions.latest_submitted,
             latest_completed: submissions.latest_completed,
         })
+    }
+
+    /// Blocks until submission `target` has run, or returns at once when it is no longer in
+    /// flight. Takes no lock while the GPU runs, so a caller holding none leaves the device to
+    /// every other thread.
+    pub(super) fn wait_for_submission(&self, target: SubmissionId) -> RhiResult<()> {
+        let fence = lock(&self.submissions)
+            .inflight
+            .iter()
+            .find(|submission| submission.id == target)
+            .map(|submission| Arc::clone(&submission.fence));
+        let Some(fence) = fence else {
+            return Ok(());
+        };
+        #[cfg(test)]
+        self.fence_waits.fetch_add(1, Ordering::SeqCst);
+        // SAFETY: the Arc keeps the fence alive until the wait returns, even when another thread
+        // retires its submission meanwhile, and waiting needs no external synchronization.
+        unsafe {
+            self.owner
+                .raw()
+                .wait_for_fences(&[fence.value()], true, u64::MAX)
+        }
+        .map_err(|error| backend_error("failed to wait for Vulkan submission", error))
+    }
+
+    pub(super) fn buffer_idle_impl(&self, buffer: BufferHandle) -> RhiResult<bool> {
+        let mut submissions = lock(&self.submissions);
+        let last = SubmissionId::new(
+            lock(&self.buffers)
+                .get(buffer)?
+                .last_submission
+                .load(Ordering::Relaxed),
+        );
+        if !submission_completed(last, submissions.latest_completed) {
+            reap_completed(self, &mut submissions)?;
+        }
+        Ok(submission_completed(last, submissions.latest_completed))
     }
 
     pub(super) fn retire_all_submissions(&self) {
@@ -148,7 +190,7 @@ impl VulkanDevice {
             submissions.inflight.drain(..).collect()
         };
         for submission in pending {
-            submission.retire();
+            self.staging.recycle(submission.retire());
         }
     }
 }
@@ -211,13 +253,30 @@ pub(super) fn validate_supported(submission: &OrderedSubmission) -> RhiResult<()
     Ok(())
 }
 
-fn reap_completed(
-    owner: &super::device::DeviceOwner,
-    submissions: &mut SubmissionState,
-) -> RhiResult<()> {
+/// Records that submission `id` uses every buffer in `plan`. Runs with the submission state
+/// locked, so a buffer's mark and the completed submissions are read consistently.
+fn mark_buffers_used(device: &VulkanDevice, plan: &AccessPlan, id: SubmissionId) {
+    let buffers = lock(&device.buffers);
+    for access in &plan.buffers {
+        // The plan resolved every handle, and api_gate keeps them alive until submit returns.
+        if let Ok(buffer) = buffers.get(access.buffer) {
+            buffer.last_submission.store(id.get(), Ordering::Relaxed);
+        }
+    }
+}
+
+/// Whether `last`, the latest submission to use a resource, has completed.
+pub(super) fn submission_completed(
+    last: Option<SubmissionId>,
+    latest_completed: Option<SubmissionId>,
+) -> bool {
+    last.is_none_or(|last| latest_completed.is_some_and(|completed| completed >= last))
+}
+
+fn reap_completed(device: &VulkanDevice, submissions: &mut SubmissionState) -> RhiResult<()> {
     while let Some(front) = submissions.inflight.front() {
         // SAFETY: the submission mutex keeps front and its live fence stable for this query.
-        let signaled = unsafe { owner.raw().get_fence_status(front.fence()) }
+        let signaled = unsafe { device.owner.raw().get_fence_status(front.fence()) }
             .map_err(|error| backend_error("failed to query Vulkan submission fence", error))?;
         if !signaled {
             break;
@@ -227,7 +286,7 @@ fn reap_completed(
             .pop_front()
             .expect("the queried front submission remains present");
         submissions.latest_completed = Some(completed.id);
-        completed.retire();
+        device.staging.recycle(completed.retire());
     }
     Ok(())
 }
@@ -235,3 +294,7 @@ fn reap_completed(
 #[cfg(all(test, not(feature = "submit-validation")))]
 #[path = "../tests/vulkan/submission/mod.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/vulkan/queue_wait/mod.rs"]
+pub(super) mod queue_wait_tests;

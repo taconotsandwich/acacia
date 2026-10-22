@@ -454,3 +454,22 @@ fn a_move_the_keys_made_says_so_and_is_published() {
         "the blur should name the element the keys left"
     );
 }
+
+#[test]
+fn tab_into_a_field_selects_its_whole_text() {
+    let (mut world, entity) = navigation_world(SHARED_KEYS);
+    let field = node_index(&world, entity, "#field");
+    let level = node_index(&world, entity, "#level");
+
+    click_at(&mut world, AT_TEXT_FIELD);
+    tab_key(&mut world);
+    assert_eq!(focused(&world, entity), Some(level));
+
+    tap_key(&mut world, &["LeftShift"], "Tab");
+    assert_eq!(focused(&world, entity), Some(field));
+    assert_eq!(
+        canvas(&world, entity).selection().range(),
+        0.."ab".len(),
+        "a field reached by Tab should have its whole text selected"
+    );
+}

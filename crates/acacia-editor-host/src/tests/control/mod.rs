@@ -29,6 +29,41 @@ fn serves_ndjson_lines_with_the_injected_handler() {
 }
 
 #[test]
+fn starting_an_endpoint_preserves_existing_files_and_running_endpoints() {
+    let dir = tempfile::tempdir().unwrap();
+    let socket = dir.path().join("control.sock");
+    std::fs::write(&socket, "keep this file").unwrap();
+    assert!(spawn(socket.clone(), |_, _| String::new()).is_err());
+    assert_eq!(std::fs::read_to_string(&socket).unwrap(), "keep this file");
+    std::fs::remove_file(&socket).unwrap();
+    let guard = spawn(socket.clone(), |line, _| line.to_owned()).unwrap();
+    assert!(spawn(socket.clone(), |_, _| String::new()).is_err());
+    assert_eq!(round_trip(&socket, "still running"), "still running\n");
+    drop(guard);
+}
+
+#[test]
+fn a_stale_socket_can_be_reused() {
+    let dir = tempfile::tempdir().unwrap();
+    let socket = dir.path().join("control.sock");
+    drop(UnixListener::bind(&socket).unwrap());
+    let guard = spawn(socket.clone(), |line, _| line.to_owned()).unwrap();
+    assert_eq!(round_trip(&socket, "restarted"), "restarted\n");
+    drop(guard);
+}
+
+#[test]
+fn closing_an_endpoint_does_not_remove_a_replacement_at_its_path() {
+    let dir = tempfile::tempdir().unwrap();
+    let socket = dir.path().join("control.sock");
+    let guard = spawn(socket.clone(), |_, _| String::new()).unwrap();
+    std::fs::remove_file(&socket).unwrap();
+    std::fs::write(&socket, "replacement").unwrap();
+    drop(guard);
+    assert_eq!(std::fs::read_to_string(&socket).unwrap(), "replacement");
+}
+
+#[test]
 fn dispatches_real_editor_commands_over_the_socket() {
     let dir = tempfile::tempdir().unwrap();
     let socket = dir.path().join("editor.sock");

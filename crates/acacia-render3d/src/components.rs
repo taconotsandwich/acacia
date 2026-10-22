@@ -40,6 +40,7 @@ impl DescriptorField for MaterialId {
 #[derive(Debug, Clone, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.render3d.MeshFilter3D",
+    icon = acacia_node::EditorIcons::CUBE,
     category = Rendering,
     dimension = Requires3D
 )]
@@ -72,12 +73,14 @@ impl MeshFilter3D {
 }
 
 /// Controls how an entity's mesh is rendered.
-#[derive(Debug, Clone, acacia_node::NodeComponent)]
+#[derive(Debug, Clone, acacia_node::NodeComponent, Component)]
 #[node_component(
     key = "acacia.render3d.MeshRenderer3D",
+    icon = acacia_node::EditorIcons::CUBE,
     category = Rendering,
     dimension = Requires3D
 )]
+#[component(enableable)]
 pub struct MeshRenderer3D {
     #[node_component(rename = "Material")]
     pub material: MaterialId,
@@ -87,12 +90,6 @@ pub struct MeshRenderer3D {
     pub sort_order: u16,
     #[node_component(rename = "CastsShadows", default = true)]
     pub casts_shadows: bool,
-}
-
-impl Component for MeshRenderer3D {
-    fn name() -> &'static str {
-        "MeshRenderer3D"
-    }
 }
 
 impl Default for MeshRenderer3D {
@@ -107,18 +104,13 @@ impl Default for MeshRenderer3D {
 }
 
 /// Renders a single camera-facing quad at the owning entity's world transform.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Component)]
+#[component(enableable)]
 pub struct BillboardRenderer {
     pub material: MaterialId,
     pub size: Vec2,
     pub sort_layer: u8,
     pub sort_order: u16,
-}
-
-impl Component for BillboardRenderer {
-    fn name() -> &'static str {
-        "BillboardRenderer"
-    }
 }
 
 impl Default for BillboardRenderer {
@@ -230,7 +222,3 @@ fn billboard_indices(quad_count: usize) -> Vec<u32> {
 #[cfg(test)]
 #[path = "tests/components/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for BillboardRenderer {}
-
-impl acacia_ecs::EnableableComponent for MeshRenderer3D {}

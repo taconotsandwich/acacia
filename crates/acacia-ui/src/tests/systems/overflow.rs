@@ -80,7 +80,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     let outer = node_index(&world, entity, "#outer");
     let inner = node_index(&world, entity, "#inner");
 
-    scroll_at(&mut world, [20.0, 20.0], [1.0, 0.0]);
+    scroll_at(&mut world, [20.0, 20.0], [-20.0, 0.0]);
     {
         let state = canvas(&world, entity);
         assert_eq!(
@@ -91,7 +91,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
         assert_eq!(state.nodes[outer as usize].scroll_offset, [0.0, 0.0]);
     }
 
-    scroll_at(&mut world, [20.0, 20.0], [0.0, 1.0]);
+    scroll_at(&mut world, [20.0, 20.0], [0.0, -20.0]);
     let state = canvas(&world, entity);
     assert_eq!(
         state.nodes[outer as usize].scroll_offset,

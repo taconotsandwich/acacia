@@ -352,7 +352,10 @@ public sealed record UiActionEvent(
     UiElementId Source,
     UiActionKind Kind,
     UiActionModifiers Modifiers,
-    UiActionPayload Payload);
+    UiActionPayload Payload,
+    string AuthoredId,
+    UiElementId? CollectionView,
+    UiCollectionKey? CollectionKey);
 
 /// <summary>Why an action-stream read could not be served. The hierarchy is closed.</summary>
 public abstract record UiActionReadError

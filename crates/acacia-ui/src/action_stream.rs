@@ -48,10 +48,23 @@ pub struct UiActionRecord {
 
 /// The element one action is addressed to: the node a direct in-process
 /// consumer reads, and the handle every language surface reads.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct UiActionSource {
     pub node: u32,
     pub element: acacia_ui_api::UiElementId,
+    pub authored_id: String,
+    pub collection: Option<(acacia_ui_api::UiElementId, crate::UiSelectionKey)>,
+}
+
+impl Default for UiActionSource {
+    fn default() -> Self {
+        Self {
+            node: 0,
+            element: acacia_ui_api::UiElementId::NONE,
+            authored_id: String::new(),
+            collection: None,
+        }
+    }
 }
 
 /// One frame's actions and the arena their payload text lives in.
@@ -218,6 +231,32 @@ impl UiActionStream {
         modifiers: UiActionModifiers,
         payload: UiActionPayload,
     ) -> bool {
+        let Some(authored_id) = self.push_text(&source.authored_id) else {
+            return false;
+        };
+        let (collection_view, collection_key) = match &source.collection {
+            Some((view, key)) => {
+                let key = match key {
+                    crate::UiSelectionKey::Integer(value) => {
+                        acacia_ui_api::UiCollectionKey::integer(*value)
+                    }
+                    crate::UiSelectionKey::Text(value) => {
+                        let Some(text) = self.push_text(value) else {
+                            return false;
+                        };
+                        acacia_ui_api::UiCollectionKey::text(text)
+                    }
+                };
+                (
+                    acacia_ui_api::UiOptionElementId::some(*view),
+                    acacia_ui_api::UiOptionCollectionKey::some(key),
+                )
+            }
+            None => (
+                acacia_ui_api::UiOptionElementId::none(),
+                acacia_ui_api::UiOptionCollectionKey::none(),
+            ),
+        };
         let sequence = self.next_sequence;
         let Some(frame) = self.frames.back_mut() else {
             return false;
@@ -225,7 +264,7 @@ impl UiActionStream {
         if frame.records.len() >= UI_ABI_MAX_ACTION_COUNT as usize {
             return false;
         }
-        let Some(event) = UiActionEvent::new(
+        let Some(mut event) = UiActionEvent::new(
             frame.frame,
             sequence,
             window,
@@ -236,6 +275,9 @@ impl UiActionStream {
         ) else {
             return false;
         };
+        event.authored_id = authored_id;
+        event.collection_view = collection_view;
+        event.collection_key = collection_key;
         if !encodes(&event) {
             return false;
         }

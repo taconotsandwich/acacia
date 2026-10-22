@@ -6,16 +6,6 @@ use acacia_project::native_plugins::ResolvedNativePlugin;
 use acacia_runtime::NativeScriptHost;
 use acacia_script_rs::{NativeDataRegistry, NativeScriptRegistry};
 
-pub(super) fn setup(
-    app: &mut App,
-    plugins: &[ResolvedNativePlugin],
-    scripts_dir: &Path,
-) -> Result<(), PlayError> {
-    load_and_wire(app, plugins)?;
-    NativeScriptHost::attach_authored(app).map_err(PlayError::backend)?;
-    write_manifest(app, scripts_dir).map_err(PlayError::backend)
-}
-
 /// The dev dylib a resolved plugin's compiled artifact lives at.
 pub(super) fn dylib_path(plugin: &ResolvedNativePlugin) -> PathBuf {
     acacia_dylib::dylib_output_path(&plugin.crate_dir, &plugin.library_name, "debug")
@@ -71,11 +61,17 @@ pub(super) fn write_registries(
     data: Option<&NativeDataRegistry>,
     scripts_dir: &Path,
 ) -> Result<(), String> {
-    if let Some(registry) = scripts {
-        super::native_manifest::write_behavior(registry, scripts_dir)?;
+    let empty_scripts = NativeScriptRegistry::new();
+    let empty_data = NativeDataRegistry::new();
+    let document = acacia_script_rs::manifest_json::render_manifest_from_registries(
+        scripts.unwrap_or(&empty_scripts),
+        data.unwrap_or(&empty_data),
+    );
+    if scripts.is_some() {
+        acacia_editor_manifest::native_manifest::write_behavior(&document.scripts, scripts_dir)?;
     }
-    if let Some(registry) = data {
-        super::native_manifest::write_data(registry, scripts_dir)?;
+    if data.is_some() {
+        acacia_editor_manifest::native_manifest::write_data(&document.data, scripts_dir)?;
     }
     Ok(())
 }

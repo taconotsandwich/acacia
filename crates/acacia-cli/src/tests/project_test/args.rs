@@ -31,6 +31,8 @@ fn selection_and_report_options_parse_into_the_shared_runner_request() {
         "web",
         "--presentation",
         "offscreen",
+        "--gpu-adapter",
+        "software",
         "--format",
         "jsonl",
         "--contracts",
@@ -54,6 +56,10 @@ fn selection_and_report_options_parse_into_the_shared_runner_request() {
         Some(acacia_test::TestPresentation::Offscreen)
     );
     assert_eq!(args.format, OutputFormat::Jsonl);
+    assert_eq!(
+        args.gpu_adapter,
+        Some(acacia_test::TestGpuAdapter::Software)
+    );
     assert_eq!(args.json_report, Some("ci/results.json".into()));
     assert_eq!(args.junit_report, Some("ci/results.xml".into()));
     assert_eq!(args.coverage_report, Some("ci/coverage.json".into()));
@@ -94,6 +100,7 @@ fn malformed_modes_and_unpaired_coverage_options_fail_before_execution() {
     for (option, value) in [
         ("--host", "mobile"),
         ("--presentation", "hidden"),
+        ("--gpu-adapter", "automatic"),
         ("--format", "xml"),
         ("--target", "ios-device"),
         ("--managed-runtime", "mono"),

@@ -14,8 +14,7 @@ use tracing::{Event, Subscriber};
 use tracing_subscriber::layer::{Context, SubscriberExt};
 use tracing_subscriber::Layer;
 
-/// Every `ERROR` event written on this thread, with its target, so a
-/// diagnostic is asserted on rather than eyeballed.
+/// Errors and per-canvas debug context written on this thread.
 #[derive(Clone, Default)]
 struct ErrorCapture {
     events: std::sync::Arc<Mutex<Vec<String>>>,
@@ -32,7 +31,9 @@ impl ErrorCapture {
 
 impl<S: Subscriber> Layer<S> for ErrorCapture {
     fn on_event(&self, event: &Event<'_>, _ctx: Context<'_, S>) {
-        if *event.metadata().level() != tracing::Level::ERROR {
+        if *event.metadata().level() != tracing::Level::ERROR
+            && event.metadata().target() != "acacia_ui::mount"
+        {
             return;
         }
         struct Visit(String);
@@ -52,9 +53,8 @@ impl<S: Subscriber> Layer<S> for ErrorCapture {
     }
 }
 
-/// Captures errors for as long as the returned guard lives. The default is
-/// per-thread, so tests running beside this one are unaffected.
-fn capture_errors() -> (ErrorCapture, DefaultGuard) {
+/// AssetServer reports the error once; per-canvas context is a debug event.
+fn capture_mount_context() -> (ErrorCapture, DefaultGuard) {
     let capture = ErrorCapture::default();
     let subscriber = tracing_subscriber::registry().with(capture.clone());
     let guard = set_default(subscriber);
@@ -124,7 +124,7 @@ fn canvases_waiting(
 ) -> (acacia_ecs::World, Vec<acacia_core::Entity>) {
     let mut world = acacia_ecs::World::new();
     world.register_event::<AssetEvent>();
-    world.register_enableable_component::<UICanvas>("UICanvas");
+    world.register_component::<UICanvas>("UICanvas");
     world.insert_resource(UiDocumentStore::new());
 
     let mut server = acacia_loader::AssetServer::new();
@@ -149,7 +149,7 @@ fn canvases_waiting(
 fn a_canvas_whose_document_will_not_load_says_so_once() {
     let handle = refused_document_handle();
     let (mut world, entities) = canvases_waiting(&[("project://ui/title.html", &handle)]);
-    let (errors, _guard) = capture_errors();
+    let (errors, _guard) = capture_mount_context();
 
     for _ in 0..4 {
         ui_canvas_sync_system(&mut world);
@@ -177,13 +177,12 @@ fn a_canvas_whose_document_will_not_load_says_so_once() {
 }
 
 /// The document was there when the canvas mounted and is not there now. The
-/// canvas keeps drawing what it last had, which is exactly why the deletion
-/// needs saying: nothing on screen changes to report it.
+/// canvas must stop drawing the deleted document and explain why it disappeared.
 #[test]
 fn a_document_deleted_under_a_mounted_canvas_is_reported_too() {
     let handle = loaded_document_handle(r#"<div id="a">hi</div>"#);
     let (mut world, entities) = canvases_waiting(&[("project://ui/hud.html", &handle)]);
-    let (errors, _guard) = capture_errors();
+    let (errors, _guard) = capture_mount_context();
 
     ui_canvas_sync_system(&mut world);
     assert!(
@@ -196,6 +195,10 @@ fn a_document_deleted_under_a_mounted_canvas_is_reported_too() {
     for _ in 0..3 {
         ui_canvas_sync_system(&mut world);
     }
+    assert!(world
+        .resource::<UiDocumentStore>()
+        .get(entities[0])
+        .is_none());
 
     let lines = errors.lines();
     assert_eq!(lines.len(), 1, "once, not once a frame: {lines:?}");
@@ -206,6 +209,28 @@ fn a_document_deleted_under_a_mounted_canvas_is_reported_too() {
         "a document that is gone is named the same way one that will not read is: {}",
         lines[0]
     );
+}
+
+#[test]
+fn a_document_available_in_the_ui_cache_is_not_reported_as_unmounted() {
+    let handle = refused_document_handle();
+    let (mut world, entities) = canvases_waiting(&[("project://ui/cached.html", &handle)]);
+    let document = loaded_document_handle("<div>cached document</div>")
+        .get()
+        .unwrap();
+    let mut assets = crate::UiDocumentAssets::default();
+    assets.insert(handle.id(), document.as_ref().clone());
+    world.insert_resource(assets);
+    let (errors, _guard) = capture_mount_context();
+
+    for _ in 0..3 {
+        ui_canvas_sync_system(&mut world);
+    }
+    assert!(world
+        .resource::<UiDocumentStore>()
+        .get(entities[0])
+        .is_some());
+    assert!(errors.lines().is_empty(), "{:?}", errors.lines());
 }
 
 /// One broken document shared by two canvases is still two canvases nobody
@@ -219,7 +244,7 @@ fn each_canvas_left_waiting_is_owed_its_own_line() {
         ("project://ui/title.html", &title),
         ("project://ui/hud.html", &hud),
     ]);
-    let (errors, _guard) = capture_errors();
+    let (errors, _guard) = capture_mount_context();
 
     for _ in 0..3 {
         ui_canvas_sync_system(&mut world);
@@ -248,11 +273,11 @@ fn a_document_no_catalog_can_name_is_reported_by_its_id() {
     let handle = refused_document_handle();
     let mut world = acacia_ecs::World::new();
     world.register_event::<AssetEvent>();
-    world.register_enableable_component::<UICanvas>("UICanvas");
+    world.register_component::<UICanvas>("UICanvas");
     world.insert_resource(UiDocumentStore::new());
     let entity = world.spawn();
     world.add_component(entity, overlay_canvas(handle.clone()));
-    let (errors, _guard) = capture_errors();
+    let (errors, _guard) = capture_mount_context();
 
     ui_canvas_sync_system(&mut world);
 

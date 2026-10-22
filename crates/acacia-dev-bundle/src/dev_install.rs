@@ -32,6 +32,7 @@ mod slot_install;
 mod slot_uninstall;
 
 use layout::BundleLayout;
+pub(crate) use links::{create_symlink, read_link_state, LinkState};
 pub(crate) use ownership::{path_entry_exists, sibling_transaction_path, transaction_token};
 
 pub(crate) fn validate_outside_dev_slots(path: &Path) -> Result<(), String> {
@@ -39,8 +40,7 @@ pub(crate) fn validate_outside_dev_slots(path: &Path) -> Result<(), String> {
         if ancestor
             .file_name()
             .is_some_and(|name| name == layout::BUNDLES_DIRECTORY)
-            || (ancestor.is_dir()
-                && path_entry_exists(&ancestor.join(metadata::BUNDLE_OWNER_FILE))?)
+            || (ancestor.is_dir() && holds_owner_marker(ancestor)?)
         {
             return Err(format!(
                 "normal installation cannot modify a development slot: {}",
@@ -53,6 +53,15 @@ pub(crate) fn validate_outside_dev_slots(path: &Path) -> Result<(), String> {
 use named_options::{
     BundleInstallOptions, BundleListOptions, BundleUninstallOptions, BundleUseOptions,
 };
+
+fn holds_owner_marker(payload: &Path) -> Result<bool, String> {
+    for shape in [metadata::BundleShape::Tree, metadata::BundleShape::App] {
+        if path_entry_exists(&shape.owner_marker(payload))? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
 
 pub(crate) fn cmd_dev_bundle(mut args: Vec<String>) -> Result<(), String> {
     while args.first().is_some_and(|arg| arg == "--") {
@@ -102,6 +111,7 @@ fn cmd_bundle_install(args: Vec<String>) -> Result<(), String> {
         host,
         &layout,
         &slot,
+        |app| crate::dev_bundle::seal_dev_app(&crate::dev_bundle::workspace_root()?, app),
     )?;
     println!(
         "installed bundle '{}' at {}",
@@ -135,13 +145,15 @@ fn cmd_bundle_list(args: Vec<String>) -> Result<(), String> {
         return Ok(());
     }
     let layout = current_layout(options.prefix.as_deref())?;
-    for entry in inventory::bundle_inventory(&layout)? {
+    let root = crate::dev_bundle::workspace_root()?;
+    for entry in inventory::bundle_inventory(&layout, &root)? {
         println!(
-            "{} {} {} {}",
+            "{} {} {} {}{}",
             if entry.active { "*" } else { " " },
             entry.id,
-            entry.selector,
-            entry.platform.id()
+            entry.selector.escape_debug(),
+            entry.platform.id(),
+            if entry.outdated { " (outdated)" } else { "" }
         );
     }
     Ok(())

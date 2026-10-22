@@ -5,6 +5,7 @@ use super::component_tables::seed_script_table;
 use super::console::ConsoleEntry;
 use super::field_values::invalid_script_field;
 use super::node_validation::{attached_script_key, normalize_script_name};
+use super::requirements::with_requirements;
 use super::script_model::{script_attaches_to, ScriptAttachRule, ScriptBehaviorEntry};
 use super::{dimension_label, EditorState, EditorStateError};
 
@@ -24,7 +25,7 @@ impl EditorState {
         self.attach_script_to_node(&node_id, script_name)
     }
 
-    /// Attach a compiled C# script by its manifest full name to a specific node,
+    /// Attach a compiled script by its manifest full name to a specific node,
     /// mirroring [`Self::attach_component_to_node`]. The serialized node script
     /// key is the same full name the runtime factory registers.
     pub fn attach_script_to_node(
@@ -34,7 +35,15 @@ impl EditorState {
     ) -> Result<(), EditorStateError> {
         let script_name = normalize_script_name(script_name)?;
         let script_name = self.resolve_script_behavior_name(&script_name)?;
-        let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
+        // A node instance's root and members are expanded from its source, so
+        // what they hold is the source's node with the instance's overrides.
+        let instance = self.expansion.contains_key(node_id);
+        let nodes = if instance {
+            &self.expanded_nodes
+        } else {
+            &self.nodes
+        };
+        let Some(node) = nodes.iter().find(|node| node.id == node_id).cloned() else {
             self.console_entries.push(ConsoleEntry::warn(
                 format!("Node '{node_id}' no longer exists."),
                 "inspector",
@@ -45,7 +54,7 @@ impl EditorState {
         // Enforce the script attach rule even off the picker path. A `general`
         // script attaches anywhere; an `AcaciaScript2D`/`AcaciaScript3D` needs a
         // matching node.
-        let node_dim = self.nodes[index].dimension();
+        let node_dim = node.dimension();
         let rule = self
             .script_behaviors
             .iter()
@@ -53,7 +62,7 @@ impl EditorState {
             .map(ScriptBehaviorEntry::attach_rule);
         if let Some(rule) = rule {
             if !script_attaches_to(rule, node_dim) {
-                let label_name = self.nodes[index].label_for_status();
+                let label_name = node.label_for_status();
                 let reason = match rule {
                     ScriptAttachRule::Requires2D => "this script requires a 2D node",
                     ScriptAttachRule::Requires3D => "this script requires a 3D node",
@@ -77,7 +86,7 @@ impl EditorState {
             }
         }
 
-        if self.nodes[index].scripts.contains_key(&script_name) {
+        if node.scripts.contains_key(&script_name) {
             self.console_entries.push(ConsoleEntry::info(
                 format!("Script {script_name} is already attached."),
                 "inspector",
@@ -93,26 +102,55 @@ impl EditorState {
         // omitted, and the renderer falls back to the field-type default for it.
         // The whole seeded table is captured by the undo command below, so undo
         // reverts the attach including these values.
-        let seed = self
+        let behavior = self
             .script_behaviors
             .iter()
             .find(|behavior| behavior.full_name == script_name)
-            .map(seed_script_table)
-            .unwrap_or_default();
+            .cloned();
+        let seed = behavior.as_ref().map(seed_script_table).unwrap_or_default();
 
-        let mut next_node = self.nodes[index].clone();
+        let mut next_node = node.clone();
         next_node
             .scripts
             .insert(script_name.clone(), acacia_binary::Value::Table(seed));
+        // What the script requires and the node lacks goes on in this same
+        // command, so one undo takes the script and its requirements off again.
+        let added = match &behavior {
+            Some(behavior) => {
+                self.add_missing_requirements(&mut next_node, &behavior.descriptor)?
+            }
+            None => Vec::new(),
+        };
         self.sweep_unreachable_references(&mut next_node)
             .map_err(|message| invalid_script_field(&script_name, "", "", message))?;
         next_node.refresh_inspector_fields();
 
-        let label_name = self.nodes[index].label_for_status();
+        let label_name = node.label_for_status();
         let mut after = self.current_world_state();
-        after.nodes[index] = next_node;
+        if instance {
+            let (root, overrides) = Self::instance_overrides_holding(
+                &self.nodes,
+                &self.expansion,
+                node_id,
+                &node,
+                &next_node,
+                &script_name,
+            )?;
+            after.nodes[root].overrides = overrides;
+            after.nodes[root].refresh_inspector_fields();
+        } else {
+            let index = self
+                .nodes
+                .iter()
+                .position(|node| node.id == node_id)
+                .expect("the node was found among the world's nodes");
+            after.nodes[index] = next_node;
+        }
         after.selection = SelectionState::node(node_id.to_string());
-        after.viewport_status = format!("Attached script {script_name} to {label_name}.");
+        after.viewport_status = format!(
+            "Attached script {script_name} to {label_name}{}.",
+            with_requirements(&added)
+        );
 
         self.execute_command(EditorCommand::World {
             transaction_id: crate::EditorTransactionId::new(),
@@ -130,6 +168,7 @@ impl EditorState {
         script_name: &str,
     ) -> Result<(), EditorStateError> {
         let script_name = normalize_script_name(script_name)?;
+        self.refuse_removal_while_required(node_id, &script_name)?;
         if self.try_detach_instance_script_with_reference_graph(node_id, &script_name)? {
             return Ok(());
         }
@@ -189,17 +228,17 @@ impl EditorState {
     }
 
     fn resolve_script_behavior_name(&self, script_name: &str) -> Result<String, EditorStateError> {
-        if let Some(reason) = &self.script_behavior_discovery_error {
-            return Err(EditorStateError::ScriptBehaviorDiscoveryUnavailable(
-                reason.clone(),
-            ));
-        }
         if let Some(behavior) = self
             .script_behaviors
             .iter()
             .find(|behavior| behavior.full_name == script_name)
         {
             return Ok(behavior.full_name.clone());
+        }
+        if let Some(reason) = &self.script_behavior_discovery_error {
+            return Err(EditorStateError::ScriptBehaviorDiscoveryUnavailable(
+                reason.clone(),
+            ));
         }
 
         Err(EditorStateError::MissingScriptBehavior(

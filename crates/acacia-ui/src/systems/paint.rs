@@ -47,8 +47,10 @@ mod decoration;
 mod generated_text;
 mod geometry;
 pub(crate) mod image_values;
+mod mount;
 mod nine_slice;
 mod outline;
+mod path;
 mod selection;
 mod system;
 
@@ -57,7 +59,7 @@ use boxes::{background_paint_box, sides_px, PaintedBox};
 use builder::DrawListBuilder;
 use cache::paint_node_cached;
 pub(crate) use clip_path::clip_path_shape;
-use generated_text::emit_own_text_geometry;
+use generated_text::paint_generated_box;
 #[cfg(test)]
 pub(super) use geometry::line_text_offset_x;
 use geometry::{

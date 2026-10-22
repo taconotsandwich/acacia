@@ -2,13 +2,13 @@ use std::{collections::VecDeque, sync::Arc};
 
 use acacia_rhi::{
     table::Table, AdapterInfo, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
-    BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback,
+    BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback, BufferVisit,
     ComputePipelineDescriptor, ComputePipelineHandle, Fact, ObjectHandle, ObjectKind,
     OrderedSubmission, PollMode, QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor,
     RenderPipelineHandle, RhiDevice, RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle,
     ShaderDescriptor, ShaderHandle, SubmissionId, SubmissionProgress, SurfaceCapabilities,
     SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceHandle, TextureDescriptor,
-    TextureHandle, TextureViewDescriptor, TextureViewHandle, VideoDecodeProfile,
+    TextureHandle, TextureViewDescriptor, TextureViewHandle, TransferCounters, VideoDecodeProfile,
 };
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_metal::{MTLCommandBuffer, MTLCommandQueue, MTLDevice};
@@ -52,6 +52,7 @@ pub(crate) struct MetalDevice {
     pub(crate) surface_frames: Mutex<Table<NativeSurfaceFrame>>,
     pub(crate) submissions: Mutex<SubmissionState>,
     pub(crate) staging_pool: Mutex<Vec<NativeBuffer>>,
+    pub(crate) transfers: TransferCounters,
     pub(crate) deferred: Mutex<Vec<DeferredObject>>,
     pub(crate) lost: Mutex<Option<String>>,
 }
@@ -94,6 +95,7 @@ impl MetalDevice {
                 inflight: VecDeque::new(),
             }),
             staging_pool: Mutex::new(Vec::new()),
+            transfers: TransferCounters::default(),
             deferred: Mutex::new(Vec::new()),
             lost: Mutex::new(None),
         }
@@ -124,6 +126,21 @@ impl RhiDevice for MetalDevice {
 
     fn create_texture(&self, descriptor: &TextureDescriptor) -> RhiResult<TextureHandle> {
         self.serialized(|| self.create_texture_impl(descriptor))
+    }
+
+    fn create_shared_texture(
+        &self,
+        descriptor: &TextureDescriptor,
+    ) -> RhiResult<(TextureHandle, acacia_rhi::SharedTextureMemory)> {
+        self.serialized(|| self.create_shared_texture_impl(descriptor))
+    }
+
+    fn import_shared_texture(
+        &self,
+        descriptor: &TextureDescriptor,
+        memory: acacia_rhi::SharedTextureMemory,
+    ) -> RhiResult<TextureHandle> {
+        self.serialized(|| self.import_shared_texture_impl(descriptor, memory))
     }
 
     fn create_texture_view(
@@ -199,8 +216,20 @@ impl RhiDevice for MetalDevice {
         }
     }
 
-    fn read_buffer(&self, request: BufferReadback) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
-        self.read_buffer_impl(request)
+    fn map_buffer<'a>(
+        &'a self,
+        request: BufferReadback,
+        visit: BufferVisit<'a>,
+    ) -> RhiFuture<'a, RhiResult<()>> {
+        self.map_buffer_impl(request, visit)
+    }
+
+    fn transfer_statistics(&self) -> acacia_rhi::TransferStatistics {
+        self.transfers.snapshot()
+    }
+
+    fn buffer_idle(&self, buffer: BufferHandle) -> RhiResult<bool> {
+        self.serialized(|| self.buffer_idle_impl(buffer))
     }
 
     fn create_surface(&self, descriptor: SurfaceDescriptor) -> RhiResult<SurfaceHandle> {

@@ -1,0 +1,237 @@
+use super::super::play_image::ScriptImageMode;
+use super::*;
+
+fn package(path: &Path, name: &str, rest: &str) {
+    std::fs::create_dir_all(path.join("src")).unwrap();
+    std::fs::write(path.join("src/lib.rs"), "").unwrap();
+    std::fs::write(
+        path.join("Cargo.toml"),
+        format!("[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2021\"\n{rest}"),
+    )
+    .unwrap();
+}
+
+fn engine(root: &Path, commit: char, dirty: bool) -> EngineSource {
+    for name in ["acacia-script-rs", "acacia-ecs"] {
+        package(&root.join("crates").join(name), name, "");
+    }
+    std::fs::write(
+        root.join("Cargo.toml"),
+        "[workspace]\nmembers = [\"crates/*\"]\nresolver = \"2\"\n",
+    )
+    .unwrap();
+    std::fs::write(root.join("Cargo.lock"), "version = 3\n").unwrap();
+    let identity =
+        EngineBuildIdentity::new("0.1.0".into(), commit.to_string().repeat(40), dirty).unwrap();
+    capture::write(&root.join("engine-build.json"), &identity).unwrap();
+    EngineSource {
+        root: root.canonicalize().unwrap(),
+        identity,
+    }
+}
+
+fn plugin(root: &Path, rest: &str) -> ResolvedNativePlugin {
+    package(root, "game", rest);
+    let cargo_manifest =
+        toml::from_str(&std::fs::read_to_string(root.join("Cargo.toml")).unwrap()).unwrap();
+    ResolvedNativePlugin {
+        key: "game".into(),
+        package_name: "game".into(),
+        library_name: "game".into(),
+        crate_dir: root.canonicalize().unwrap(),
+        workspace_root: root.canonicalize().unwrap(),
+        cargo_manifest,
+        carries_rust_scripts: true,
+        features: Default::default(),
+    }
+}
+
+fn graph(
+    root: &Path,
+    engine: &EngineSource,
+    plugin: &ResolvedNativePlugin,
+    target: &str,
+    server: bool,
+    tests: bool,
+) -> Metadata {
+    resolve_script_graph(
+        root,
+        &engine.root,
+        &engine.root.join("Cargo.lock"),
+        std::slice::from_ref(plugin),
+        ProjectImageBuildOptions {
+            target: Some(target),
+            release: false,
+            server,
+            mode: ScriptImageMode::Play,
+            tests,
+        },
+        None,
+        &|| false,
+    )
+    .unwrap()
+}
+
+#[test]
+fn source_identity_allows_matching_clean_trees_and_rejects_divergent_or_dirty_trees() {
+    let temp = tempfile::tempdir().unwrap();
+    let editor = engine(&temp.path().join("editor"), 'a', false);
+    let matching = engine(&temp.path().join("matching"), 'a', false);
+    matching
+        .require_editor(&editor.root, &editor.identity)
+        .unwrap();
+    let incompatible = engine(&temp.path().join("incompatible"), 'b', false);
+    assert!(incompatible
+        .require_editor(&editor.root, &editor.identity)
+        .unwrap_err()
+        .contains("pinned engine"));
+    let dirty = engine(&temp.path().join("dirty"), 'a', true);
+    assert!(dirty
+        .require_editor(&editor.root, &editor.identity)
+        .is_err());
+    dirty.require_editor(&dirty.root, &dirty.identity).unwrap();
+    assert!(matching
+        .require_editor(&editor.root, &incompatible.identity)
+        .unwrap_err()
+        .contains("rebuild the editor"));
+    engine(&matching.root, 'b', false);
+    assert!(matching
+        .require_editor(&editor.root, &editor.identity)
+        .unwrap_err()
+        .contains("identity changed"));
+}
+
+#[test]
+fn source_selection_respects_workspace_aliases_features_and_target_edges() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = engine(&temp.path().join("engine"), 'a', false);
+    let editor = engine(&temp.path().join("editor"), 'a', false);
+    let workspace = temp.path().join("project");
+    let game = plugin(&workspace.join("game"),
+        "[dependencies]\nscript-api = { workspace = true, optional = true }\n[features]\nserver = [\"dep:script-api\"]\nacacia-tests = [\"dep:script-api\"]\n");
+    package(
+        &workspace.join("unrelated"),
+        "unrelated",
+        "[dependencies]\ngame = { path = \"../game\", features = [\"server\"] }\n",
+    );
+    let api = source.root.join("crates/acacia-script-rs");
+    std::fs::write(workspace.join("Cargo.toml"), format!(
+        "[workspace]\nmembers = [\"game\", \"unrelated\"]\nresolver = \"2\"\n[workspace.dependencies]\nscript-api = {{ package = \"acacia-script-rs\", path = {} }}\n",
+        toml::Value::String(api.display().to_string())
+    )).unwrap();
+    for (server, tests) in [(false, false), (true, false), (false, true)] {
+        let metadata = graph(
+            &temp.path().join(format!("probe-{server}-{tests}")),
+            &editor,
+            &game,
+            "x86_64-unknown-linux-gnu",
+            server,
+            tests,
+        );
+        assert_eq!(
+            select_root(&metadata, &editor.root).unwrap(),
+            if server || tests {
+                &source.root
+            } else {
+                &editor.root
+            }
+            .to_path_buf()
+        );
+    }
+    let target_game = plugin(&temp.path().join("target-game"), &format!(
+        "[target.'cfg(target_os = \"macos\")'.dependencies]\nscript-api = {{ package = \"acacia-script-rs\", path = {} }}\n",
+        toml::Value::String(api.display().to_string())
+    ));
+    for (target, expected) in [
+        ("aarch64-apple-darwin", &source.root),
+        ("x86_64-unknown-linux-gnu", &editor.root),
+    ] {
+        let metadata = graph(
+            &temp.path().join(target),
+            &editor,
+            &target_game,
+            target,
+            false,
+            false,
+        );
+        assert_eq!(&select_root(&metadata, &editor.root).unwrap(), expected);
+    }
+}
+
+#[test]
+fn mixed_engine_packages_are_rejected_before_host_generation() {
+    let temp = tempfile::tempdir().unwrap();
+    let first = engine(&temp.path().join("first"), 'a', false);
+    let second = engine(&temp.path().join("second"), 'a', false);
+    let game =
+        plugin(
+            &temp.path().join("game"),
+            &format!(
+        "[dependencies]\nacacia-script-rs = {{ path = {} }}\nacacia-ecs = {{ path = {} }}\n",
+        toml::Value::String(first.root.join("crates/acacia-script-rs").display().to_string()),
+        toml::Value::String(second.root.join("crates/acacia-ecs").display().to_string()),
+    ),
+        );
+    let metadata = graph(
+        &temp.path().join("probe"),
+        &first,
+        &game,
+        "x86_64-unknown-linux-gnu",
+        false,
+        false,
+    );
+    let error = select_root(&metadata, &first.root).unwrap_err();
+    assert!(
+        error.contains("acacia-ecs") && error.contains("align the project's Cargo dependencies")
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn generated_host_preserves_the_scripts_cargo_engine_path_through_a_symlink() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = engine(&temp.path().join("engine"), 'a', true);
+    let link = temp.path().canonicalize().unwrap().join("linked-engine");
+    std::os::unix::fs::symlink(&source.root, &link).unwrap();
+    let game = plugin(
+        &temp.path().join("game"),
+        &format!(
+            "[dependencies]\nacacia-script-rs = {{ path = {} }}\nacacia-ecs = {{ path = {} }}\n",
+            toml::Value::String(link.join("crates/acacia-script-rs").display().to_string()),
+            toml::Value::String(link.join("crates/acacia-ecs").display().to_string()),
+        ),
+    );
+    let metadata = graph(
+        &temp.path().join("probe"),
+        &source,
+        &game,
+        "x86_64-unknown-linux-gnu",
+        false,
+        false,
+    );
+    let selected = select_root(&metadata, &source.root).unwrap();
+    assert_eq!(selected, link);
+    EngineSource {
+        root: selected.clone(),
+        identity: source.identity.clone(),
+    }
+    .require_editor(&source.root, &source.identity)
+    .unwrap();
+
+    // The host adds engine packages alongside the authored script crate.
+    // Canonicalizing only its edge makes Cargo reject this graph as a collision.
+    let host = temp.path().join("host");
+    package(
+        &host,
+        "host",
+        &format!(
+            "[dependencies]\ngame = {{ path = {} }}\nacacia-ecs = {{ path = {} }}\n",
+            toml::Value::String(game.crate_dir.display().to_string()),
+            toml::Value::String(selected.join("crates/acacia-ecs").display().to_string()),
+        ),
+    );
+    cargo_metadata::MetadataCommand::new()
+        .manifest_path(host.join("Cargo.toml"))
+        .exec()
+        .expect("the host and script must resolve the same engine packages");
+}

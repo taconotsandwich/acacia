@@ -14,7 +14,7 @@
 
 use acacia_core::{AssetId, ComponentTypeId};
 use acacia_ecs::world::World;
-use acacia_ecs::{Component, IncludeInactive};
+use acacia_ecs::Component;
 use acacia_loader::{AssetServer, Handle};
 
 use crate::tile_data::TileData;
@@ -37,11 +37,11 @@ pub fn hydrate_tilemap_tiles_system(world: &mut World) {
     let hydration_tid = ComponentTypeId::of::<TilemapHydrationState>();
 
     let mut candidates: Vec<(acacia_core::Entity, Handle<TileData>)> = Vec::new();
-    for table in world.archetypes().tables(IncludeInactive) {
+    for table in world.archetypes().tables() {
         if !table.has_component(tilemap_tid) {
             continue;
         }
-        for (_, entity) in table.rows(IncludeInactive) {
+        for (_, entity) in table.rows() {
             if let Some(tilemap) = world.get_component::<Tilemap2D>(entity) {
                 if tilemap.is_empty() {
                     continue;

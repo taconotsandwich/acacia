@@ -1,6 +1,6 @@
 use acacia_rhi::{
     AdapterInfo, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
-    BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback,
+    BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback, BufferVisit,
     ComputePipelineDescriptor, ComputePipelineHandle, Fact, ObjectHandle, OrderedSubmission,
     PollMode, QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle,
     RhiDevice, RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle, ShaderDescriptor,
@@ -31,6 +31,23 @@ impl RhiDevice for VulkanDevice {
 
     fn create_texture(&self, descriptor: &TextureDescriptor) -> RhiResult<TextureHandle> {
         self.serialized(|| self.create_texture_impl(descriptor))
+    }
+
+    #[cfg(unix)]
+    fn create_shared_texture(
+        &self,
+        descriptor: &TextureDescriptor,
+    ) -> RhiResult<(TextureHandle, acacia_rhi::SharedTextureMemory)> {
+        self.serialized(|| self.create_shared_texture_impl(descriptor))
+    }
+
+    #[cfg(unix)]
+    fn import_shared_texture(
+        &self,
+        descriptor: &TextureDescriptor,
+        memory: acacia_rhi::SharedTextureMemory,
+    ) -> RhiResult<TextureHandle> {
+        self.serialized(|| self.import_shared_texture_impl(descriptor, memory))
     }
 
     fn create_texture_view(
@@ -98,8 +115,20 @@ impl RhiDevice for VulkanDevice {
         self.poll_impl(mode)
     }
 
-    fn read_buffer(&self, request: BufferReadback) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
-        self.read_buffer_impl(request)
+    fn map_buffer<'a>(
+        &'a self,
+        request: BufferReadback,
+        visit: BufferVisit<'a>,
+    ) -> RhiFuture<'a, RhiResult<()>> {
+        self.map_buffer_impl(request, visit)
+    }
+
+    fn transfer_statistics(&self) -> acacia_rhi::TransferStatistics {
+        self.owner.transfers.snapshot()
+    }
+
+    fn buffer_idle(&self, buffer: BufferHandle) -> RhiResult<bool> {
+        self.buffer_idle_impl(buffer)
     }
 
     fn read_timestamps(
@@ -135,10 +164,10 @@ impl RhiDevice for VulkanDevice {
     }
 
     fn present_surface_frame(&self, frame: SurfaceFrame) -> RhiResult<()> {
-        self.serialized(|| self.finish_surface_frame_impl(frame, true))
+        self.finish_surface_frame(frame, true)
     }
 
     fn discard_surface_frame(&self, frame: SurfaceFrame) -> RhiResult<()> {
-        self.serialized(|| self.finish_surface_frame_impl(frame, false))
+        self.finish_surface_frame(frame, false)
     }
 }

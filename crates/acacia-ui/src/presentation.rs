@@ -25,7 +25,7 @@ use acacia_ui_api::{
 };
 
 use crate::mounted::UiHandleRefusal;
-use crate::{DomTree, MountedUiInstance};
+use crate::{DomTree, MountedUiInstance, UiDocumentStore};
 
 pub use binding::{
     apply_presentation_bindings, presentation_binding, set_presentation_binding, UiBindingValue,
@@ -34,10 +34,14 @@ pub use binding::{
 pub use collection::{
     apply_presentation_collection_diff, presentation_collection, replace_presentation_collection,
 };
-pub use focus::{clear_presentation_focus, move_presentation_focus, try_presentation_focus};
+pub use focus::{
+    clear_presentation_focus, move_presentation_focus, presentation_focus_within,
+    try_presentation_focus,
+};
+pub(crate) use focus::{focus_paths, FocusPath};
 pub use geometry::{presentation_element_rect, presentation_hit_test};
 pub use popup::{try_presentation_close_popup, try_presentation_open_popup};
-pub use scroll::try_presentation_scroll_into_view;
+pub use scroll::{try_presentation_scroll_into_view, try_presentation_set_scroll_offset};
 pub use selection::{
     presentation_selected_index, presentation_selected_key, presentation_selected_keys,
     set_presentation_selected_index, set_presentation_selected_key, set_presentation_selected_keys,
@@ -65,6 +69,26 @@ impl From<UiHandleRefusal> for UiCommandError {
             UiHandleRefusal::UnsupportedValue => Self::WrongValueKind,
         }
     }
+}
+
+/// The canvas whose mount answers for `element`.
+/// Slot ranges are unique, and a known slot at another generation is stale.
+pub(crate) fn element_owner(
+    store: &UiDocumentStore,
+    element: UiElementId,
+) -> Result<acacia_core::Entity, UiCommandError> {
+    let mut stale = false;
+    for (&canvas, state) in store.iter() {
+        match state.resolve(element) {
+            Ok(_) => return Ok(canvas),
+            Err(UiHandleRefusal::ForeignInstance) => continue,
+            Err(_) => stale = true,
+        }
+    }
+    if stale {
+        return Err(UiCommandError::StaleGeneration);
+    }
+    Err(UiCommandError::UnknownElement)
 }
 
 /// The node `element` names on this instance, or why it names none.

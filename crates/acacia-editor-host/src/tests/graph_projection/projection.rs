@@ -24,6 +24,37 @@ fn projection_is_stable_when_source_node_and_edge_order_changes() {
 }
 
 #[test]
+fn fixed_origin_preview_moves_connected_geometry_without_shifting_other_nodes() {
+    let mut graph = rich_graph();
+    let projector = GraphProjector::default();
+    let before = projector.project(&graph, &HashSet::new()).unwrap();
+    graph.nodes[0].position[0] -= 1000.0;
+    graph.nodes[0].position[1] += 80.0;
+    let preview = projector
+        .project_at_origin(&graph, &HashSet::new(), before.origin)
+        .unwrap();
+    assert_eq!(preview.origin, before.origin);
+    assert_eq!(preview.nodes[1], before.nodes[1]);
+    assert_eq!(preview.nodes[0].rect.x, before.nodes[0].rect.x - 1000.0);
+    assert_eq!(
+        preview.ports[0].anchor,
+        [
+            before.ports[0].anchor[0] - 1000.0,
+            before.ports[0].anchor[1] + 80.0
+        ]
+    );
+    assert_eq!(
+        preview.wires[0].start,
+        [
+            before.wires[0].start[0] - 1000.0,
+            before.wires[0].start[1] + 80.0
+        ]
+    );
+    assert_eq!(preview.wires[0].end, before.wires[0].end);
+    assert_ne!(preview.wires[0].path, before.wires[0].path);
+}
+
+#[test]
 fn projection_fixture_is_the_strict_graph_envelope() {
     let source = String::from_utf8(RICH.to_vec()).unwrap();
     assert!(source.contains(&format!("schema = \"{GRAPH_SCHEMA}\"")));

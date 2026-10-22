@@ -18,18 +18,37 @@ use crate::state::{EditorState, NodeDimension};
 #[cfg(feature = "editor-package-acacia-animation3d")]
 #[path = "session/animation.rs"]
 mod animation;
+mod asset_browser;
+#[path = "session/asset_bytes.rs"]
+mod asset_bytes;
 #[path = "session/assets.rs"]
 mod assets;
+pub use asset_browser::AssetCreation;
+pub use component_editor_guis::{
+    ComponentEditorGui, ComponentEditorSection, DefaultFields, DrawnField,
+};
+pub use component_editors::{
+    ComponentEditorHook, ComponentEditorHooks, ComponentEditorOutcome, ComponentEditorRefusal,
+    ComponentEditorTarget, ComponentFieldEdit, ComponentFrameBounds,
+};
 #[path = "session/build.rs"]
 mod build;
+#[path = "session/component_editor_guis.rs"]
+mod component_editor_guis;
+#[path = "session/component_editors.rs"]
+mod component_editors;
 #[cfg(feature = "editor-package-acacia-ui")]
 #[path = "session/css_assets.rs"]
 mod css_assets;
 #[path = "session/extensions.rs"]
 mod extensions;
+#[path = "session/file_facts.rs"]
+mod file_facts;
+mod game_view;
 #[cfg(feature = "editor-package-acacia-graph")]
 #[path = "session/graphs.rs"]
 mod graphs;
+mod hierarchy_view;
 #[path = "session/import_diagnostics.rs"]
 mod import_diagnostics;
 #[path = "session/jobs.rs"]
@@ -44,22 +63,30 @@ mod play;
 mod project_context;
 #[path = "session/query_facts.rs"]
 mod query_facts;
+mod rename;
 #[path = "session/scripts.rs"]
 mod scripts;
 #[path = "session/selection.rs"]
 mod selection;
+mod selection_gestures;
 #[path = "session/settings.rs"]
 mod settings;
 #[cfg(feature = "editor-package-acacia-timeline")]
 #[path = "session/timeline.rs"]
 mod timeline;
+mod tree_drag;
 #[cfg(feature = "editor-package-acacia-ui")]
 #[path = "session/ui_documents.rs"]
 mod ui_documents;
+mod undo_commands;
+#[path = "session/undo_scopes.rs"]
+mod undo_scopes;
 #[path = "session/workspace.rs"]
 mod workspace;
+mod world_actions;
 #[path = "session/worlds.rs"]
 mod worlds;
+pub use world_actions::WorldAssetTarget;
 
 use extensions::ExtensionDomain;
 #[cfg(feature = "editor-package-acacia-graph")]
@@ -70,7 +97,10 @@ pub use jobs::{
     EditorJobStatus,
 };
 use play::PlayDomain;
-pub use play::{overlay_live_transforms, PlayFrame, PlayStatus};
+pub use play::{
+    overlay_live_transforms, ExportedFrameSlots, FrameSlotExporter, PlayFrame, PlayStatus,
+    SlotTextures,
+};
 pub use project_context::ProjectReplacementError;
 use scripts::ScriptDomain;
 pub use scripts::{ScriptChangePolicy, ScriptReloadState};
@@ -82,6 +112,9 @@ pub enum EditorCommandStatus {
     Failed,
     NoOp,
 }
+
+mod inspector;
+pub use inspector::{InspectorFieldEdit, InspectorNodeAction, ScriptFieldWrite};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum EditorCommandErrorKind {
@@ -113,14 +146,6 @@ pub struct EditorCommandResult {
     pub error_kind: Option<EditorCommandErrorKind>,
     pub refresh_hints: Vec<EditorRefreshHint>,
     pub history_replay: Option<Box<crate::EditorHistoryReplay>>,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct InspectorEditorDescriptor {
-    pub id: String,
-    pub component_type: String,
-    pub display_name: String,
-    pub priority: i64,
 }
 
 impl EditorCommandResult {
@@ -182,8 +207,17 @@ impl EditorCommandResult {
 
 #[derive(Debug)]
 pub struct EditorSession {
+    presentation: crate::presentation::EditorPresentation,
+    log_view: crate::presentation::activity::LogView,
+    animation_view: crate::presentation::animation::AnimationView,
+    timeline_view: crate::presentation::timeline::TimelineView,
     workspace: WorkspaceDomain,
     snapshots: SnapshotHandle,
+    /// What the recents file stamped as when the session last read it, and
+    /// the recents it held, so a snapshot reads no file and the recents are
+    /// read again only once the file changed.
+    recents_stamp: Option<crate::file_stamp::FileStamp>,
+    recent_projects: Vec<RecentProjectEntry>,
     launcher: LauncherService,
     extensions: ExtensionDomain,
     #[cfg(feature = "editor-package-acacia-graph")]
@@ -205,9 +239,15 @@ impl Default for EditorSession {
     fn default() -> Self {
         let workspace = WorkspaceDomain::default();
         let snapshots = SnapshotHandle::new(workspace.state.snapshot());
-        Self {
+        let mut session = Self {
             workspace,
+            presentation: crate::presentation::EditorPresentation::default(),
+            log_view: crate::presentation::activity::LogView::default(),
+            animation_view: crate::presentation::animation::AnimationView::default(),
+            timeline_view: crate::presentation::timeline::TimelineView::default(),
             snapshots,
+            recents_stamp: None,
+            recent_projects: Vec::new(),
             launcher: LauncherService::new(),
             extensions: ExtensionDomain::default(),
             #[cfg(feature = "editor-package-acacia-graph")]
@@ -223,18 +263,31 @@ impl Default for EditorSession {
             package_refresh_commit_marker_sync_fault: false,
             #[cfg(test)]
             package_refresh_retirement_fault: false,
-        }
+        };
+        session.reread_recents();
+        session
     }
 }
 
 impl EditorSession {
+    pub fn presentation(&self) -> &crate::presentation::EditorPresentation {
+        &self.presentation
+    }
+
+    pub fn presentation_mut(&mut self) -> &mut crate::presentation::EditorPresentation {
+        &mut self.presentation
+    }
+
     pub fn with_launcher(mut self, launcher: LauncherService) -> Self {
         self.launcher = launcher;
+        self.recents_stamp = None;
+        self.reread_recents();
         self
     }
 
+    /// The recent projects as the session last read them.
     pub fn recent_projects(&self) -> Vec<RecentProjectEntry> {
-        self.launcher.recent_projects()
+        self.recent_projects.clone()
     }
 
     pub fn validate_recent_project(&self, path: impl AsRef<Path>) -> RecentProjectStatus {
@@ -242,76 +295,54 @@ impl EditorSession {
     }
 
     pub fn open_project_for_new_window(
-        &self,
+        &mut self,
         path: impl AsRef<Path>,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.launcher.open_project(path)
+        self.write_recents(|launcher| launcher.open_project(path))
     }
 
     pub fn create_project_for_new_window(
-        &self,
+        &mut self,
         path: impl AsRef<Path>,
         template_id: Option<String>,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.launcher.create_project(path, template_id)
+        self.write_recents(|launcher| launcher.create_project(path, template_id))
     }
 
     pub fn register_existing_project(
-        &self,
+        &mut self,
         path: impl AsRef<Path>,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.launcher.register_existing_project(path)
+        self.write_recents(|launcher| launcher.register_existing_project(path))
     }
 
     pub(crate) fn record_opened_project(
-        &self,
+        &mut self,
         path: impl AsRef<Path>,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.launcher.record_opened_project(path)
+        self.write_recents(|launcher| launcher.record_opened_project(path))
     }
 
     pub(crate) fn record_created_project(
-        &self,
+        &mut self,
         path: impl AsRef<Path>,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.launcher.record_created_project(path)
+        self.write_recents(|launcher| launcher.record_created_project(path))
     }
 
-    pub fn prune_recent_projects(&self) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.launcher.prune_unavailable_recent_projects()
+    pub fn prune_recent_projects(&mut self) -> Result<LauncherProjectResult, LauncherServiceError> {
+        self.write_recents(LauncherService::prune_unavailable_recent_projects)
     }
 
-    pub fn clear_recent_projects(&self) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.launcher.clear_recent_projects()
+    pub fn clear_recent_projects(&mut self) -> Result<LauncherProjectResult, LauncherServiceError> {
+        self.write_recents(LauncherService::clear_recent_projects)
     }
 
     pub fn remove_recent_project(
-        &self,
+        &mut self,
         path: impl AsRef<Path>,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.launcher.remove_recent_project(path)
-    }
-
-    pub fn register_inspector_editor(&mut self, descriptor: InspectorEditorDescriptor) {
-        self.extensions.register_inspector_editor(descriptor);
-    }
-
-    pub fn inspector_editors(&self) -> Vec<InspectorEditorDescriptor> {
-        self.extensions.inspector_editors()
-    }
-
-    /// Replace the startup plugin registrations while retaining explicit registrations.
-    pub fn replace_startup_inspector_editors(
-        &mut self,
-        descriptors: Vec<InspectorEditorDescriptor>,
-    ) -> EditorCommandResult {
-        self.extensions
-            .replace_startup_inspector_editors(descriptors);
-        EditorCommandResult::succeeded(
-            "Startup inspector editors refreshed.",
-            "extensions",
-            vec![EditorRefreshHint::Inspector],
-        )
+        self.write_recents(|launcher| launcher.remove_recent_project(path))
     }
 
     pub fn set_component_manifest(&mut self, manifest: DescriptorManifest) {
@@ -366,16 +397,51 @@ impl EditorSession {
     }
 
     pub fn activate_tool(&mut self, id: &str) -> EditorCommandResult {
-        self.workspace.state.activate_tool(id);
-        EditorCommandResult::succeeded(
-            format!("Activated tool {id}."),
-            "toolbar",
-            vec![EditorRefreshHint::Console, EditorRefreshHint::History],
-        )
+        let hints = vec![EditorRefreshHint::Console, EditorRefreshHint::History];
+        match self.workspace.state.activate_tool(id) {
+            Ok(()) => {
+                EditorCommandResult::succeeded(format!("Activated tool {id}."), "toolbar", hints)
+            }
+            Err(message) => EditorCommandResult::failed(
+                format!("{message}."),
+                "toolbar",
+                EditorCommandErrorKind::Validation,
+                hints,
+            ),
+        }
+    }
+
+    pub fn active_tool(&self) -> &crate::state::ToolId {
+        self.workspace.state.active_tool()
+    }
+
+    /// See [`EditorState::deactivate_declared_tool`].
+    pub fn deactivate_declared_tool(&mut self) -> bool {
+        self.workspace.state.deactivate_declared_tool()
+    }
+
+    /// See [`EditorState::settle_declared_tool`].
+    pub fn settle_declared_tool(&mut self) -> bool {
+        self.workspace.state.settle_declared_tool()
+    }
+
+    /// Replace the tools editor plugins declare; see
+    /// [`EditorState::replace_declared_tools`].
+    pub fn replace_declared_tools(&mut self, declared: Vec<crate::state::ToolEntry>) {
+        self.workspace.state.replace_declared_tools(declared);
+    }
+
+    pub fn log_view(&self) -> &crate::presentation::activity::LogView {
+        &self.log_view
+    }
+
+    pub fn log_view_mut(&mut self) -> &mut crate::presentation::activity::LogView {
+        &mut self.log_view
     }
 
     pub fn clear_console(&mut self) -> EditorCommandResult {
         self.workspace.state.clear_console();
+        self.log_view.clear_selection();
         EditorCommandResult::succeeded(
             "Console cleared.",
             "console",
@@ -478,7 +544,10 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::EntryProject(_)
         | EditorProjectError::InvalidAssetName(_) => EditorCommandErrorKind::Validation,
         EditorProjectError::EnginePathsUnavailable
+        | EditorProjectError::BundledEngineMissing(_)
         | EditorProjectError::DotnetBuildFailed(_)
+        | EditorProjectError::RustEditorBuildFailed(_)
+        | EditorProjectError::RustScriptBuildFailed(_)
         | EditorProjectError::SourceGeneratorBuildFailed(_)
         | EditorProjectError::EngineBuildFailed(_)
         | EditorProjectError::WeaverBuildFailed(_)
@@ -489,6 +558,7 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::BehaviorManifestUnavailable(_)
         | EditorProjectError::BehaviorManifestInvalid(_)
         | EditorProjectError::DotnetUnavailable(_)
+        | EditorProjectError::ManagedImporters(_)
         | EditorProjectError::PlayerBuildFailed(_)
         | EditorProjectError::PlayerBuildUnavailable(_) => EditorCommandErrorKind::ExternalTool,
         EditorProjectError::Io(_) => EditorCommandErrorKind::Io,
@@ -497,6 +567,7 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::Node(_)
         | EditorProjectError::PackageRefreshRecovery(_)
         | EditorProjectError::NoOpenProject
+        | EditorProjectError::UserSettingsUnavailable(_)
         | EditorProjectError::NoStartupWorld => EditorCommandErrorKind::Project,
     }
 }

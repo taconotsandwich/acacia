@@ -32,6 +32,7 @@ pub mod lazy;
 pub mod load;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub mod merge;
+pub mod name;
 pub mod node_component;
 pub mod node_instance;
 pub mod operation;
@@ -45,6 +46,7 @@ pub mod save;
 #[cfg(feature = "script-spawn")]
 pub mod script_spawn;
 
+pub use acacia_api_desc::EditorIcons;
 pub use acacia_derive::NodeComponent;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use canonicalize::canonicalize_node_components;
@@ -115,8 +117,9 @@ pub use plugin::{
 pub use plugin::{load_node_into_world, save_world_node};
 pub use policy::NodeLoadPolicy;
 pub use registry::{
-    default_descriptor_key_for_component, default_descriptor_ref_for_component, AssetDependencyFn,
-    DeserializeFn, NodeComponentDescriptor, NodeComponentRegistry,
+    add_default_component, default_descriptor_key_for_component,
+    default_descriptor_ref_for_component, has_component_by_key, AssetDependencyFn, DeserializeFn,
+    NodeComponentDescriptor, NodeComponentRegistry,
 };
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use registry::{DefaultFn, SerializeFn};

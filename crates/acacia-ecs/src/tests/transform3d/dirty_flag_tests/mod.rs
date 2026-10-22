@@ -224,3 +224,45 @@ fn child_skipped_when_parent_global_missing() {
     assert!(world.get_component::<GlobalTransform3D>(parent).is_none());
     assert!(world.get_component::<GlobalTransform3D>(child).is_none());
 }
+
+/// A parent without a `LocalTransform3D` (a general node) leaves its child a
+/// transform root: the child's subtree propagates from the child's own local,
+/// and moving it under a 3D parent and back recomputes it each time.
+#[test]
+fn child_of_a_transformless_parent_is_a_root() {
+    let mut world = setup_world();
+    let general = world.spawn();
+    let child = world.spawn();
+    world.add_component(child, at(Vec3::new(3.0, 4.0, 5.0)));
+    let grandchild = world.spawn();
+    world.add_component(grandchild, at(Vec3::new(1.0, 0.0, 0.0)));
+    world.set_parent(child, general);
+    world.set_parent(grandchild, child);
+    let parent_3d = world.spawn();
+    world.add_component(parent_3d, at(Vec3::new(10.0, 0.0, 0.0)));
+    let assert_at = |world: &World, entity: Entity, expected: Vec3| {
+        let global = world
+            .get_component::<GlobalTransform3D>(entity)
+            .expect("propagated global transform");
+        assert!(
+            global.position.abs_diff_eq(expected, 1e-5),
+            "{:?} != {expected:?}",
+            global.position
+        );
+    };
+
+    world.propagate_transforms_3d();
+    assert!(world.get_component::<GlobalTransform3D>(general).is_none());
+    assert_at(&world, child, Vec3::new(3.0, 4.0, 5.0));
+    assert_at(&world, grandchild, Vec3::new(4.0, 4.0, 5.0));
+
+    world.set_parent(child, parent_3d);
+    world.propagate_transforms_3d();
+    assert_at(&world, child, Vec3::new(13.0, 4.0, 5.0));
+    assert_at(&world, grandchild, Vec3::new(14.0, 4.0, 5.0));
+
+    world.set_parent(child, general);
+    world.propagate_transforms_3d();
+    assert_at(&world, child, Vec3::new(3.0, 4.0, 5.0));
+    assert_at(&world, grandchild, Vec3::new(4.0, 4.0, 5.0));
+}

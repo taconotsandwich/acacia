@@ -9,6 +9,7 @@
 pub(crate) mod kdtree;
 pub mod linear_program;
 pub mod orca;
+mod registry;
 
 use acacia_core::Entity;
 use acacia_ecs::Resource;
@@ -18,6 +19,8 @@ use hashbrown::HashMap;
 use kdtree::KdTree2D;
 use linear_program::{solve_lp_2d, solve_lp_3d_fallback};
 use orca::{compute_agent_orca_plane, compute_obstacle_orca_plane, AgentKinematics, OrcaPlane};
+
+pub use registry::RvoAgentRegistry;
 
 /// Number of consecutive ticks an agent must be "stuck" (near-zero actual
 /// velocity while wanting a non-zero preferred velocity) before the

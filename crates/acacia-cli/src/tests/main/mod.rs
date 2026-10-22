@@ -1,5 +1,8 @@
 use super::*;
 
+#[cfg(feature = "build")]
+mod profile_options;
+
 #[test]
 fn minimal_cli_commands_parse_without_optional_features() {
     let new_project = Cli::try_parse_from([

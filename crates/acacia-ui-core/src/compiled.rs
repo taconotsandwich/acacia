@@ -46,7 +46,7 @@ pub use node::{
     CompiledNodeKind,
 };
 pub use package::{CompiledPackageElement, CompiledPackageRequirement};
-pub use source::CompiledSource;
+pub use source::{CompiledSource, CompiledSourceLocation};
 pub use strings::{CompiledStringId, CompiledStrings, CompiledStringsBuilder};
 pub use style::{CompiledDeclaration, CompiledKeyframeBlock, CompiledKeyframes, CompiledStyleRule};
 pub use text::{writable_text_slot, CompiledTextSlot};
@@ -55,7 +55,7 @@ pub use text::{writable_text_slot, CompiledTextSlot};
 ///
 /// Bytes written by a different version are rejected: a compiled document is
 /// build output, and a stale one is rebuilt rather than interpreted.
-pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 13;
+pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 17;
 
 /// The tables a compiled document is made of.
 ///
@@ -163,17 +163,22 @@ impl CompiledUiDocument {
 
     /// The document `bytes` describe, or why they describe none.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, CompiledUiDocumentError> {
-        let payload: Payload = typed_payload::decode(Self::TYPE_NAME, bytes)
+        let (version, _) = typed_payload::decode_prefix::<u32>(Self::TYPE_NAME, bytes)
             .map_err(|error| CompiledUiDocumentError::Decode(error.to_string()))?;
-        if payload.schema_version != COMPILED_UI_DOCUMENT_SCHEMA_VERSION {
+        if version != COMPILED_UI_DOCUMENT_SCHEMA_VERSION {
             return Err(CompiledUiDocumentError::UnsupportedSchemaVersion {
-                found: payload.schema_version,
+                found: version,
                 expected: COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
             });
         }
-        validate::validate(&payload.document)?;
+        let Payload {
+            schema_version: _schema_version,
+            document,
+        } = typed_payload::decode(Self::TYPE_NAME, bytes)
+            .map_err(|error| CompiledUiDocumentError::Decode(error.to_string()))?;
+        validate::validate(&document)?;
         Ok(Self {
-            parts: payload.document,
+            parts: document,
             bytes: bytes.into(),
         })
     }

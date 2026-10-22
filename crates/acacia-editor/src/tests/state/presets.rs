@@ -174,7 +174,11 @@ fn create_mesh_node_for_existing_asset_references_the_asset_and_is_a_single_undo
     state.set_component_manifest(preset_test_manifest());
 
     let node_id = state
-        .create_mesh_node_for_existing_asset("Hero", "imported-hero-mesh")
+        .create_mesh_node_for_existing_asset(
+            "Hero",
+            "imported-hero-mesh",
+            NewNodeParent::SelectionOrTopLevel,
+        )
         .unwrap();
 
     let node_file = state.to_node_file().unwrap();

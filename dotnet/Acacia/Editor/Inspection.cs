@@ -45,6 +45,8 @@ public enum PropertyValueKind
     Node,
     Asset,
     Enum,
+    Array,
+    Table,
 }
 
 /// <summary>Typed editor property value. This intentionally avoids raw object payloads.</summary>
@@ -63,6 +65,8 @@ public readonly record struct PropertyValue
     public NodeRef NodeValue { get; init; }
     public AssetId AssetValue { get; init; }
     public string? TypeName { get; init; }
+    public IReadOnlyList<PropertyValue>? Items { get; init; }
+    public IReadOnlyDictionary<string, PropertyValue>? Fields { get; init; }
 
     public static PropertyValue Null => new() { Kind = PropertyValueKind.Null };
     public static PropertyValue Bool(bool value) => new() { Kind = PropertyValueKind.Bool, BoolValue = value };
@@ -77,6 +81,14 @@ public readonly record struct PropertyValue
     public static PropertyValue Node(NodeRef value) => new() { Kind = PropertyValueKind.Node, NodeValue = value };
     public static PropertyValue Asset(AssetId value, string? assetType = null) => new() { Kind = PropertyValueKind.Asset, AssetValue = value, TypeName = assetType };
     public static PropertyValue Enum(string value, string enumType) => new() { Kind = PropertyValueKind.Enum, TextValue = value, TypeName = enumType };
+
+    /// <summary>An array value: one element per item, in order. The items are copied.</summary>
+    public static PropertyValue Array(IReadOnlyList<PropertyValue> items) =>
+        new() { Kind = PropertyValueKind.Array, Items = items.ToArray() };
+
+    /// <summary>A table value: one member per field name. The fields are copied.</summary>
+    public static PropertyValue Table(IReadOnlyDictionary<string, PropertyValue> fields) =>
+        new() { Kind = PropertyValueKind.Table, Fields = fields.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal) };
 }
 
 public sealed record PropertyOption(string Value, string DisplayName);
@@ -115,40 +127,6 @@ public sealed record InspectorComponentState(
 public sealed record InspectorContext(
     IReadOnlyList<NodeRef> Nodes,
     IReadOnlyList<InspectorComponentState> Components);
-
-public sealed record InspectorEditorDescriptor(
-    string Id,
-    ComponentTypeRef ComponentType,
-    string DisplayName,
-    int Priority = 0);
-
-/// <summary>Base class for custom C# component inspectors.</summary>
-public abstract class InspectorEditor
-{
-    public virtual bool CanEdit(InspectorContext context) => true;
-
-    public abstract void OnInspectorGUI(InspectorContext context);
-}
-
-public static class InspectorEditorRegistry
-{
-    public static void Register<TEditor>(InspectorEditorDescriptor descriptor, Func<TEditor> factory)
-        where TEditor : InspectorEditor =>
-        EditorApi.Invoke(
-            EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_REGISTER,
-            EditorApi.Arg("editorType", typeof(TEditor)),
-            EditorApi.Arg("descriptor", descriptor),
-            EditorApi.Arg("factory", factory));
-
-    public static IReadOnlyList<InspectorEditorDescriptor> GetRegisteredEditors() =>
-        EditorApi.Invoke<IReadOnlyList<InspectorEditorDescriptor>>(EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_GET_REGISTERED_EDITORS);
-
-    public static void Invoke(string id, InspectorContext context) =>
-        EditorApi.Invoke(
-            EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_INVOKE,
-            EditorApi.Arg("id", id),
-            EditorApi.Arg("context", context));
-}
 
 /// <summary>Inspector schema and property-editing facade.</summary>
 public static class Inspector
@@ -202,6 +180,13 @@ public static class Inspector
             EditorApi.Arg("node", node),
             EditorApi.Arg("componentType", componentType));
 
+    public static void SetSectionEnabled(NodeRef node, string section, bool enabled) =>
+        EditorApi.Invoke(
+            EditorRoutes.INSPECTION_INSPECTOR_SET_SECTION_ENABLED,
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("section", section),
+            EditorApi.Arg("enabled", enabled));
+
     /// <summary>Revert a single overridden property on a node-asset instance back to
     /// the node-asset baseline. <paramref name="node"/> may be the instance root or
     /// any expanded descendant.</summary>
@@ -218,10 +203,4 @@ public static class Inspector
     /// <summary>Revert every override on the node-asset instance owning the node.</summary>
     public static void RevertAll(NodeRef node) =>
         EditorApi.Invoke(EditorRoutes.INSPECTION_INSPECTOR_REVERT_ALL, EditorApi.Arg("node", node));
-
-    public static void RegisterCustomEditor<TEditor>(
-        InspectorEditorDescriptor descriptor,
-        Func<TEditor> factory)
-        where TEditor : InspectorEditor =>
-        InspectorEditorRegistry.Register(descriptor, factory);
 }

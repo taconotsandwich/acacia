@@ -9,7 +9,8 @@
 //!
 //! It also decides what the platform is told about a window's text capture,
 //! which is a pure function of that window's focus, its standing text-input
-//! request, and the candidate rectangle it last asked for.
+//! request, and the candidate rectangle it last asked for, and when in a frame
+//! the platform is told it.
 
 use acacia_input_core::control_path::DeviceId;
 use acacia_input_core::provider::RawInputEvent;
@@ -57,9 +58,18 @@ pub(crate) fn adapt_gameplay_input(frame: &WindowInputFrame, mut emit: impl FnMu
 
 /// Replay one window frame's text facts as gameplay text input, in the order
 /// the platform reported them, so a commit that ends a composition stays after
-/// the preedit it replaces.
-pub(crate) fn adapt_gameplay_text(frame: &WindowInputFrame, mut emit: impl FnMut(TextInputEvent)) {
+/// the preedit it replaces. A window that asked for no text input
+/// (`text_input_enabled` false) gives gameplay no committed text, although its
+/// frame keeps it for the UI.
+pub(crate) fn adapt_gameplay_text(
+    frame: &WindowInputFrame,
+    text_input_enabled: bool,
+    mut emit: impl FnMut(TextInputEvent),
+) {
     for event in frame.text_events() {
+        if !text_input_enabled && matches!(event, WindowTextEvent::Committed(_)) {
+            continue;
+        }
         emit(match event {
             WindowTextEvent::CompositionStarted => TextInputEvent::CompositionEnabled,
             WindowTextEvent::CompositionUpdated { text, selection } => TextInputEvent::Preedit {
@@ -97,6 +107,41 @@ pub(crate) fn text_capture_for(
         ime_allowed: true,
         candidate_area,
     }
+}
+
+/// The steps of a redraw once its input is in, which a backend carries out on
+/// its own windows. [`run_frame_steps`] holds the order.
+pub(crate) trait FrameSteps {
+    /// What the windows were drawn into, until it is presented.
+    type Drawn;
+    /// Runs the frame's update. False stops the frame.
+    fn update(&mut self) -> bool;
+    /// Draws the frame into the windows that have render work.
+    fn draw(&mut self) -> Self::Drawn;
+    /// Presents what was drawn. False stops the frame.
+    fn present(&mut self, drawn: Self::Drawn) -> bool;
+    /// Carries out what the frame asked of its windows: the window commands
+    /// it queued, the native menus, and the cursor.
+    fn apply_window_work(&mut self);
+}
+
+/// Run one redraw's steps. False when a step stopped the frame.
+///
+/// What the update asked of the windows is carried out in the frame that
+/// asked, once it is presented: a field the frame focused has the platform
+/// capturing text without waiting for a frame of its own, and a size or
+/// fullscreen change never lands between the layout and the render that
+/// read the old one.
+pub(crate) fn run_frame_steps(steps: &mut impl FrameSteps, updates: bool) -> bool {
+    if updates && !steps.update() {
+        return false;
+    }
+    let drawn = steps.draw();
+    if !steps.present(drawn) {
+        return false;
+    }
+    steps.apply_window_work();
+    true
 }
 
 #[cfg(test)]

@@ -1,0 +1,137 @@
+mod build;
+mod context;
+#[cfg(feature = "plugin")]
+mod gui;
+#[cfg(feature = "plugin")]
+mod inspectors;
+#[cfg(feature = "plugin")]
+mod panels;
+#[cfg(feature = "plugin")]
+pub use acacia_script_rs::editor::{component_editor, custom_field_drawer, field_drawer};
+#[cfg(feature = "plugin")]
+pub use acacia_script_rs::editor::{overlay, settings_page};
+#[cfg(feature = "plugin")]
+pub use inspectors::{
+    ComponentEditor, FieldDrawer, FieldHandle, FrameBounds, InspectorGui, InspectorTarget,
+    PropertyValue, ValidationResult,
+};
+#[cfg(feature = "plugin")]
+pub use panels::{EditorOverlay, EditorOverlayDescriptor, EditorOverlayRegistry, SettingsPage};
+#[cfg(feature = "plugin")]
+mod window;
+mod window_state;
+#[cfg(feature = "plugin")]
+pub use acacia_script_rs::editor::editor_serializable;
+#[cfg(feature = "plugin")]
+pub use acacia_script_rs::editor::editor_window;
+pub use acacia_ui_api as ui;
+#[cfg(feature = "plugin")]
+pub use gui::{EditorGui, UiAction, UiPresentation};
+#[cfg(feature = "plugin")]
+pub use window::{
+    DeclaredEditorWindow, EditorWindow, EditorWindowDescriptor, EditorWindowInstances,
+    EditorWindowRegistry, EditorWindows, WindowHandle, WindowProperties,
+};
+pub use window_state::WindowStateValue;
+#[cfg(feature = "plugin")]
+mod gizmos;
+#[cfg(feature = "plugin")]
+pub use acacia_script_rs::editor::{draw_gizmo, GizmoType};
+pub use build::{
+    BuildConfiguration, BuildOptions, BuildPipeline, BuildProcessor, BuildProfile, BuildProfileId,
+    BuildReport, BuildResultKind, BuildTarget,
+};
+#[cfg(feature = "plugin")]
+pub use gizmos::{EditorGizmos, GizmoTarget};
+#[cfg(feature = "plugin")]
+mod assets;
+#[cfg(feature = "plugin")]
+pub use assets::{AssetChangeEvent, AssetChangeKind, AssetChanges, AssetId, AssetPostprocessor};
+mod tool;
+#[cfg(feature = "plugin")]
+pub use acacia_script_rs::editor::{asset_postprocessor, build_processor, editor_tool};
+pub use context::{EditorContext, EditorEvent, EditorEventKind, EditorEvents};
+pub use serde_json::{json, Value};
+#[cfg(feature = "plugin")]
+pub use tool::{DeclaredEditorTool, EditorTools};
+pub use tool::{
+    EditorTool, Key, ToolDrawContext, ToolKeyEvent, ToolModifiers, ToolPointerEvent,
+    ToolPointerPhase, ToolResponse,
+};
+
+pub mod native;
+
+#[cfg(feature = "host")]
+mod host;
+#[cfg(feature = "host")]
+pub use host::{EditorHostCallback, LoadedEditorImage};
+
+#[cfg(feature = "plugin")]
+pub fn declarations() -> Result<String, String> {
+    if !acacia_script_rs::__private::SCRIPT_RECORD_BUILDERS.is_empty() {
+        return Err("An editor image cannot contain game script callbacks".into());
+    }
+    acacia_script_rs::editor::document::editor_declarations_json()
+        .map_err(|error| error.to_string())
+}
+
+#[cfg(feature = "plugin")]
+mod session;
+#[cfg(feature = "plugin")]
+pub use session::EditorPluginSession;
+
+#[doc(hidden)]
+pub mod __private {
+    #[cfg(feature = "plugin")]
+    pub use crate::assets::run_asset_postprocessor;
+    #[cfg(feature = "plugin")]
+    pub use crate::build::{run_postprocessor, run_preprocessor};
+    #[cfg(feature = "plugin")]
+    pub use crate::gui::Surface;
+    #[cfg(feature = "plugin")]
+    pub use crate::inspectors::{
+        create_component_editor, create_field_drawer, FieldDrawerAttributeKey, InspectorFactory,
+        InspectorFactoryKind, OneFieldDrawerPerAttributeAtThisLevel, EDITOR_INSPECTOR_FACTORIES,
+    };
+    #[cfg(feature = "plugin")]
+    pub use crate::panels::{
+        create_overlay, create_settings_page, PanelFactory, EDITOR_PANEL_FACTORIES,
+    };
+    #[cfg(feature = "plugin")]
+    pub use crate::tool::{ToolFactory, EDITOR_TOOL_FACTORIES};
+    #[cfg(feature = "plugin")]
+    pub use crate::window::{create_window, WindowFactory, EDITOR_WINDOW_FACTORIES};
+    pub use crate::window_state::{WindowFieldsReader, WindowFieldsWriter};
+    pub use serde_json;
+}
+
+#[cfg(all(test, feature = "plugin"))]
+extern crate self as acacia_editor_rs;
+
+#[cfg(all(test, feature = "plugin"))]
+#[path = "tests/mod.rs"]
+mod tests;
+
+#[cfg(all(test, feature = "plugin"))]
+#[path = "tests/window_diagnostics.rs"]
+mod window_diagnostics;
+
+#[cfg(all(test, feature = "plugin"))]
+#[path = "tests/window_state.rs"]
+mod window_state_tests;
+
+#[cfg(all(test, feature = "plugin"))]
+#[path = "tests/panels.rs"]
+mod panel_tests;
+
+#[cfg(all(test, feature = "plugin"))]
+#[path = "tests/inspectors.rs"]
+mod inspector_tests;
+
+#[cfg(all(test, feature = "plugin"))]
+#[path = "tests/inspectors_edges.rs"]
+mod inspector_edge_tests;
+
+#[cfg(all(test, feature = "plugin"))]
+#[path = "tests/field_drawer_diagnostics.rs"]
+mod field_drawer_diagnostics;

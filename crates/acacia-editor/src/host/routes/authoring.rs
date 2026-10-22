@@ -1,4 +1,5 @@
 use crate::host::queries::authoring as authoring_queries;
+use crate::host::{command_response, string_arg};
 use crate::session::EditorSession;
 use acacia_editor_protocol::{routes::AuthoringRoute, EditorHostRequest, EditorHostResponse};
 
@@ -21,7 +22,7 @@ mod navigation;
 /// only forwards to it. Navmesh baking runs against the live play backend and
 /// is therefore a `RouteKind::CommandValue` route.
 pub(in crate::host) fn dispatch(
-    _host: &mut EditorSession,
+    host: &mut EditorSession,
     route: AuthoringRoute,
     request: &EditorHostRequest,
 ) -> EditorHostResponse {
@@ -30,7 +31,7 @@ pub(in crate::host) fn dispatch(
             feature = "editor-package-acacia-navigation2d",
             feature = "editor-package-acacia-navigation3d"
         ))]
-        AuthoringRoute::AuthoringNavigationBake => _host.bake_navmesh_route(request),
+        AuthoringRoute::AuthoringNavigationBake => host.bake_navmesh_route(request),
         #[cfg(not(any(
             feature = "editor-package-acacia-navigation2d",
             feature = "editor-package-acacia-navigation3d"
@@ -41,6 +42,20 @@ pub(in crate::host) fn dispatch(
         AuthoringRoute::AuthoringLightingBakeProbes => authoring_queries::lighting_bake(request),
         AuthoringRoute::AuthoringShaderGraphCompile => {
             authoring_queries::shader_graph_compile(request)
+        }
+        AuthoringRoute::AuthoringEditorToolsSetActive => match string_arg(request, "tool") {
+            Ok(tool) => command_response(host.activate_tool(&tool), None),
+            Err(response) => response,
+        },
+        AuthoringRoute::ViewportsViewportActiveTool => {
+            match acacia_editor_protocol::routes::viewport_active_tool_value(&request.arguments) {
+                Ok(None) => EditorHostResponse::success(Some(host.active_tool().as_str().into())),
+                Ok(Some(tool)) => command_response(host.activate_tool(tool), None),
+                Err(message) => EditorHostResponse::error(
+                    acacia_editor_protocol::EditorHostErrorKind::InvalidArguments,
+                    message,
+                ),
+            }
         }
     }
 }

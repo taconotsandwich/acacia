@@ -80,7 +80,7 @@ impl TestRunner {
             },
             &canceled,
         )?;
-        discover_image(&image, &project, canceled)
+        discover_image(&image, &project, canceled, None)
     }
 
     pub fn cancel_all(&self) {
@@ -108,6 +108,7 @@ fn discover_image(
     image: &TestImage,
     project: &Path,
     canceled: Arc<AtomicBool>,
+    gpu_adapter: Option<acacia_test::TestGpuAdapter>,
 ) -> Result<Vec<TestDescriptor>, TestFailure> {
     check_discovery_cancellation(&canceled)?;
     let timeout = Duration::from_secs(60);
@@ -121,6 +122,7 @@ fn discover_image(
     .map_err(infrastructure)?;
     let response = backend.test_session(TestSessionRequest::Discover {
         project_root: project.to_owned(),
+        gpu_adapter,
     });
     if canceled.load(Ordering::Acquire) {
         backend

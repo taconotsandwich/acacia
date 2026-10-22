@@ -73,8 +73,8 @@ fn setup_world() -> World {
 ///
 /// **Documented limitation**: non-uniform scale chained with rotation is lossy
 /// because `GlobalTransform2D` stores `(position, rotation, scale)` rather
-/// than the raw affine, and `Affine2::to_scale_angle_translation`
-/// collapses the resulting sheared matrix back to an orthogonal frame. See
+/// than the raw affine, and `decompose_affine_2d` collapses the resulting
+/// sheared matrix back to an orthogonal frame. See
 /// `non_uniform_scale_chain_is_lossy_but_finite` below for the boundary test.
 #[test]
 fn three_level_chain_propagation_matches_composed_affines() {

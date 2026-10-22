@@ -2,7 +2,7 @@
 namespace Acacia.Engine.UI;
 internal static class UiAbi
 {
-    internal const uint Schema = 2;
+    internal const uint Schema = 4;
     internal static class UiStringRef
     {
         internal const int Size = 8;
@@ -913,7 +913,7 @@ internal static class UiAbi
     }
     internal static class UiActionEvent
     {
-        internal const int Size = 168;
+        internal const int Size = 232;
         internal const int Align = 8;
         internal const int @frame = 0;
         internal const int @sequence = 8;
@@ -922,6 +922,9 @@ internal static class UiAbi
         internal const int @kind = 40;
         internal const int @modifiers = 44;
         internal const int @payload = 48;
+        internal const int @authored_id = 168;
+        internal const int @collection_view = 176;
+        internal const int @collection_key = 200;
     }
     internal static class UiActionCursorOverrun
     {
@@ -1115,6 +1118,15 @@ internal static class UiAbi
         internal const int @block = 24;
         internal const int @inline = 28;
     }
+    internal static class UiCommandScrollOffset
+    {
+        internal const int Size = 32;
+        internal const int Align = 8;
+        internal const int @command = 0;
+        internal const int @element = 8;
+        internal const int @x = 24;
+        internal const int @y = 28;
+    }
     internal static class UiCommandPopupAnchor
     {
         internal const int Size = 48;
@@ -1247,6 +1259,8 @@ internal static class UiAbi
         internal const uint TryGetTreeExpanded = 39;
         internal const uint TrySetTreeExpanded = 40;
         internal const uint TryFocusCollectionItem = 41;
+        internal const uint TrySetScrollOffset = 42;
+        internal const uint TryGetFocusWithin = 43;
     }
     internal static class UiPresentationCommand
     {
@@ -1295,6 +1309,8 @@ internal static class UiAbi
         internal const uint TryGetTreeExpanded = 39;
         internal const uint TrySetTreeExpanded = 40;
         internal const uint TryFocusCollectionItem = 41;
+        internal const uint TrySetScrollOffset = 42;
+        internal const uint TryGetFocusWithin = 43;
     }
     internal static class UiCommandError
     {
@@ -1365,6 +1381,7 @@ internal static class UiAbi
         internal const int @mounted_generation = 16;
         internal const int @enabled = 20;
         internal const int @visible = 24;
+        internal const int @focus_within = 28;
         internal const int @value = 32;
         internal const int @selected_index = 64;
         internal const int @selected_keys = 80;

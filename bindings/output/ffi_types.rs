@@ -208,6 +208,7 @@ pub struct FfiCamera3D {
     pub projection_type: FfiProjectionType,
     pub clear_mode: FfiCameraClearMode,
     pub render_type: FfiCameraRenderType,
+    pub renderer_id: [u8; 16],
 }
 
 #[repr(C)]
@@ -919,6 +920,14 @@ pub struct FfiFfiUiCanvas {
     pub world_size_y: f32,
     pub depth_test: u8,
     pub face_camera: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiFfiUiCanvasMount {
+    pub host: u64,
+    pub element_slot: u64,
+    pub element_generation: u32,
 }
 
 #[repr(C)]

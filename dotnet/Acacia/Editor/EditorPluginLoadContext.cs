@@ -18,7 +18,10 @@ internal sealed class EditorPluginLoadContext : AssemblyLoadContext
             .Distinct(StringComparer.Ordinal).ToArray();
     }
 
-    internal Assembly LoadPlugin(string path)
+    internal Assembly LoadPlugin(string path) => LoadPlugin(path, image: null);
+
+    /// <summary>Loads <paramref name="path"/> from <paramref name="image"/>, its already verified bytes, when given.</summary>
+    internal Assembly LoadPlugin(string path, byte[]? image)
     {
         var fullPath = ValidatePath(path);
         var name = AssemblyName.GetAssemblyName(fullPath);
@@ -35,7 +38,7 @@ internal sealed class EditorPluginLoadContext : AssemblyLoadContext
             return loaded;
         }
 
-        using var stream = File.OpenRead(fullPath);
+        using Stream stream = image is null ? File.OpenRead(fullPath) : new MemoryStream(image, writable: false);
         var plugin = LoadFromStream(stream);
         // A retained callback may first touch a helper after a failed rebuild.
         // Load its private reference closure now, while every DLL belongs to
@@ -103,7 +106,7 @@ internal sealed class EditorPluginLoadContext : AssemblyLoadContext
 
     private static Assembly? SharedContract(AssemblyName requested)
     {
-        foreach (var assembly in new[] { typeof(EditorPlugin).Assembly, typeof(Entity).Assembly })
+        foreach (var assembly in new[] { typeof(EditorDeclarationTable).Assembly, typeof(Entity).Assembly })
         {
             if (AssemblyName.ReferenceMatchesDefinition(assembly.GetName(), requested))
             {

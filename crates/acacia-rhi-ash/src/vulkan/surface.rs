@@ -1,9 +1,9 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_rhi::{
-    Extent3d, MemoryIntent, OrderedSubmission, PollMode, RhiError, RhiResult, SurfaceCapabilities,
-    SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameInfo, SurfaceHandle,
-    SurfaceIssue, TextureDescriptor, TextureDimension, TextureHandle,
+    Extent3d, MemoryIntent, OrderedSubmission, RhiError, RhiResult, SubmissionId,
+    SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameInfo,
+    SurfaceHandle, SurfaceIssue, TextureDescriptor, TextureDimension, TextureHandle,
 };
 use ash::vk;
 
@@ -227,11 +227,18 @@ impl VulkanDevice {
         })
     }
 
-    pub(super) fn finish_surface_frame_impl(
-        &self,
-        frame: SurfaceFrame,
-        present: bool,
-    ) -> RhiResult<()> {
+    /// Presents or discards `frame` once its final submission has run. The wait holds no lock,
+    /// so other threads keep using the device while the GPU finishes the frame. The frame stays
+    /// acquired until it retires, which keeps its surface from being configured, acquired or
+    /// destroyed meanwhile, and no submission can use it after its final one.
+    pub(super) fn finish_surface_frame(&self, frame: SurfaceFrame, present: bool) -> RhiResult<()> {
+        let finished = self.serialized(|| self.finalize_surface_frame_impl(&frame))?;
+        self.wait_for_submission(finished)?;
+        self.serialized(|| self.retire_surface_frame_impl(frame, present))
+    }
+
+    /// Checks `frame` and ends it with a final submission, returning that submission.
+    fn finalize_surface_frame_impl(&self, frame: &SurfaceFrame) -> RhiResult<SubmissionId> {
         self.ensure_surface_support()?;
         let native = self.surface_frames.get(frame.token)?;
         if native.surface != frame.surface || native.texture != frame.texture {
@@ -270,15 +277,19 @@ impl VulkanDevice {
                 &[frame.token],
             )?;
         }
-        let native = self.surface_frames.get(frame.token)?;
-        self.poll_impl(PollMode::WaitFor(
-            native
-                .submission
-                .last_submission()
-                .expect("a finalized frame has a submitted completion fence"),
-        ))?;
+        Ok(self
+            .surface_frames
+            .get(frame.token)?
+            .submission
+            .last_submission()
+            .expect("a finalized frame has a submitted completion fence"))
+    }
 
-        self.surface_frames.remove(frame.token)?;
+    /// Retires `frame`, whose final submission has run, and presents it or leaves its surface to
+    /// be configured again.
+    fn retire_surface_frame_impl(&self, frame: SurfaceFrame, present: bool) -> RhiResult<()> {
+        let native = self.surface_frames.remove(frame.token)?;
+        let texture = lock(&self.textures).get_cloned(frame.texture)?;
         let retired_views =
             lock(&self.texture_views).remove_where(|view| view.texture == frame.texture);
         drop(retired_views);
@@ -455,6 +466,7 @@ impl VulkanDevice {
                     surface_frame: Mutex::new(None),
                     required_final_layout: Some(vk::ImageLayout::PRESENT_SRC_KHR),
                     destroy_image: false,
+                    shared: None,
                     owner: Arc::clone(&self.owner),
                 }))
             })

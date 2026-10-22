@@ -107,8 +107,8 @@ fn an_element_written_focusable_takes_focus_from_a_press() {
     click_at(&mut world, BELOW_EVERYTHING);
     assert_eq!(
         focused(&world, canvas),
-        None,
-        "a press on something that states nothing should focus nothing"
+        Some(page),
+        "a press on something that takes no focus should leave it where it was"
     );
 }
 

@@ -1,14 +1,13 @@
 //! Native 2D camera component and projection helpers.
 //!
-//! `Camera2D` publishes the renderer's neutral camera-source contract directly;
-//! it does not require or mirror a `Camera3D` component.
+//! `Camera2D` is a camera of its own; it does not require or mirror a
+//! `Camera3D` component.
 
-use acacia_core::Entity;
 use acacia_ecs::transform2d::GlobalTransform2D;
-use acacia_ecs::{Active, Component, World};
-use acacia_render::camera::{CameraClearMode, CameraRenderType};
+use acacia_ecs::{Component, World};
+use acacia_gpu::{Handle, RenderTexture, RenderTextureRegistry};
+use acacia_render::camera::{CameraClearMode, Renderer2DId};
 pub use acacia_render::ScreenSize;
-use acacia_render::{CameraRenderSource, CameraSourceKind};
 use glam::Vec2;
 
 use crate::camera_selection::active_camera2d;
@@ -46,9 +45,11 @@ pub const DEFAULT_ZOOM: f32 = 1.0;
 )]
 #[node_component(
     key = "acacia.render2d.Camera2D",
+    icon = acacia_node::EditorIcons::CAMERA,
     category = Rendering,
     dimension = Requires2D
 )]
+#[component(enableable)]
 pub struct Camera2D {
     #[node_component(rename = "Zoom", default = DEFAULT_ZOOM)]
     pub zoom: f32,
@@ -56,7 +57,7 @@ pub struct Camera2D {
     pub background_color: [f32; 4],
     #[node_component(rename = "Viewport", group = crate::camera2d_serde::ViewportRectKeys)]
     pub viewport: [f32; 4],
-    #[node_component(rename = "TargetTexture")]
+    #[node_component(rename = "TargetTexture", group = acacia_render::render_texture_asset::RenderTextureAssetField)]
     pub target_texture: u64,
     #[node_component(rename = "CullingMask", default = u32::MAX, attribute = "RenderLayers")]
     pub culling_mask: u32,
@@ -64,6 +65,8 @@ pub struct Camera2D {
     pub priority: i32,
     #[node_component(rename = "ClearMode", group = crate::camera2d_serde::ClearModeKey)]
     pub clear_mode: u8,
+    #[node_component(rename = "Renderer")]
+    pub renderer: Renderer2DId,
 }
 
 // Layout contract for `acacia-scripting-core`'s `CameraLayout2D` mirror. Both
@@ -72,7 +75,7 @@ pub struct Camera2D {
 // (we hit that bug already — the win-state recolor read garbage values).
 // Keep this in sync with the mirror struct on the scripting side.
 const _: () = {
-    assert!(std::mem::size_of::<Camera2D>() == 64);
+    assert!(std::mem::size_of::<Camera2D>() == 80);
     assert!(std::mem::offset_of!(Camera2D, zoom) == 0);
     assert!(std::mem::offset_of!(Camera2D, background_color) == 4);
     assert!(std::mem::offset_of!(Camera2D, viewport) == 20);
@@ -80,6 +83,7 @@ const _: () = {
     assert!(std::mem::offset_of!(Camera2D, culling_mask) == 48);
     assert!(std::mem::offset_of!(Camera2D, priority) == 52);
     assert!(std::mem::offset_of!(Camera2D, clear_mode) == 56);
+    assert!(std::mem::offset_of!(Camera2D, renderer) == 57);
 };
 
 impl Default for Camera2D {
@@ -92,6 +96,7 @@ impl Default for Camera2D {
             culling_mask: u32::MAX,
             priority: 0,
             clear_mode: clear_mode_to_raw(CameraClearMode::SolidColor),
+            renderer: Renderer2DId::default(),
         }
     }
 }
@@ -134,6 +139,15 @@ impl Camera2D {
     }
 }
 
+impl acacia_render::render_texture_asset::RenderTextureCamera for Camera2D {
+    fn target_texture(&self) -> u64 {
+        self.target_texture
+    }
+    fn set_target_texture(&mut self, handle: u64) {
+        self.target_texture = handle;
+    }
+}
+
 /// The clear mode a raw [`Camera2D::clear_mode`] byte names. The component
 /// stores the mode as a byte rather than as [`CameraClearMode`] because
 /// `acacia-scripting-core` reinterprets the struct through a `#[repr(C)]`
@@ -162,21 +176,34 @@ pub(crate) fn clear_mode_to_raw(mode: CameraClearMode) -> u8 {
     }
 }
 
-pub fn camera2d_sources_into(world: &World, sources: &mut Vec<CameraRenderSource>) {
-    world.query_each::<(Entity, &Camera2D), Active, ()>(|(entity, camera)| {
-        sources.retain(|source| source.entity != entity);
-        sources.push(CameraRenderSource {
-            entity,
-            kind: CameraSourceKind::Camera2D,
-            priority: camera.priority,
-            enabled: true,
-            render_type: CameraRenderType::Base,
-            clear_mode: camera.clear_mode(),
-            viewport: camera.viewport().sanitized(),
-            culling_mask: camera.culling_mask,
-            target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
-        });
-    });
+/// The size of the target `camera` renders into: its target texture's, or the
+/// screen's when it has none.
+pub fn camera2d_target_size(world: &World, camera: &Camera2D) -> ScreenSize {
+    let screen = world
+        .get_resource::<ScreenSize>()
+        .map(|screen| *screen)
+        .unwrap_or_default();
+    let targets = world.get_resource::<RenderTextureRegistry>();
+    target_size(camera, screen, targets.as_deref())
+}
+
+pub(crate) fn target_size(
+    camera: &Camera2D,
+    screen: ScreenSize,
+    targets: Option<&RenderTextureRegistry>,
+) -> ScreenSize {
+    if camera.target_texture == 0 {
+        return screen;
+    }
+    // SAFETY: the bits name a registry slot and are only looked up in it; a
+    // stale or foreign value finds no texture.
+    let handle: Handle<RenderTexture> = unsafe { Handle::from_bits(camera.target_texture) };
+    targets
+        .and_then(|targets| targets.get(handle))
+        .map_or(screen, |target| ScreenSize {
+            width: target.width,
+            height: target.height,
+        })
 }
 
 /// Compute the orthographic projection bounds for the given camera + screen +
@@ -317,8 +344,29 @@ pub fn active_camera2d_clear_color(
     })
 }
 
+/// The clear colour that stores `background` in a `format` attachment. Sprites
+/// write sRGB-encoded values to a non-sRGB target, so the authored colour
+/// clears such a target as it is, and is linearized for an sRGB target, which
+/// encodes it on store. Alpha is passed through unchanged.
+pub(crate) fn camera2d_clear_color(
+    background: [f32; 4],
+    format: acacia_gpu::api::TextureFormat,
+) -> acacia_gpu::api::Color {
+    let channel = |value: f32| {
+        if format.is_srgb() {
+            srgb_to_linear(value) as f64
+        } else {
+            value as f64
+        }
+    };
+    acacia_gpu::api::Color {
+        r: channel(background[0]),
+        g: channel(background[1]),
+        b: channel(background[2]),
+        a: background[3] as f64,
+    }
+}
+
 #[cfg(test)]
 #[path = "tests/camera2d/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for Camera2D {}

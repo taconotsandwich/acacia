@@ -9,6 +9,7 @@
 //! never leave a document the project cannot import.
 
 pub use acacia_ui_compiler::{UiSourceDocument, LOCAL_ID_ATTRIBUTE};
+use std::path::Path;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UiDocumentOutlineRow {
@@ -137,21 +138,22 @@ pub(crate) fn element_with_local_id(source: &UiSourceDocument, element_id: &str)
 /// document the importer rejects aborts with an error instead of writing
 /// corruption.
 pub fn edit_ui_element_field(
+    path: Option<&Path>,
     markup: &str,
     element_id: &str,
     field: &str,
     value: &str,
 ) -> Result<String, UiDocumentError> {
     let edited = match field {
-        "text" => html_spans::set_text(markup, element_id, value)?,
-        "class" => set_or_clear_attribute(markup, element_id, "class", value)?,
-        "style" => set_or_clear_attribute(markup, element_id, "style", value)?,
+        "text" => html_spans::set_text(path, markup, element_id, value)?,
+        "class" => set_or_clear_attribute(path, markup, element_id, "class", value)?,
+        "style" => set_or_clear_attribute(path, markup, element_id, "style", value)?,
         attr if attr.starts_with("attr:") => {
             let name = &attr["attr:".len()..];
             if !is_editable_attr_name(name) {
                 return Err(UiDocumentError::UnsupportedField(field.to_string()));
             }
-            set_or_clear_attribute(markup, element_id, name, value)?
+            set_or_clear_attribute(path, markup, element_id, name, value)?
         }
         _ => return Err(UiDocumentError::UnsupportedField(field.to_string())),
     };
@@ -161,40 +163,48 @@ pub fn edit_ui_element_field(
 /// Move an element before/after/into a target element by byte-surgical splice.
 /// Moving an element into itself or its own subtree is rejected.
 pub fn move_ui_element(
+    path: Option<&Path>,
     markup: &str,
     element_id: &str,
     target_id: &str,
     position: html_spans::InsertPosition,
 ) -> Result<String, UiDocumentError> {
     Ok(html_spans::move_element(
-        markup, element_id, target_id, position,
+        path, markup, element_id, target_id, position,
     )?)
 }
 
 /// Delete an element (and its subtree) by byte-surgical splice.
-pub fn delete_ui_element(markup: &str, element_id: &str) -> Result<String, UiDocumentError> {
-    Ok(html_spans::delete_element(markup, element_id)?)
+pub fn delete_ui_element(
+    path: Option<&Path>,
+    markup: &str,
+    element_id: &str,
+) -> Result<String, UiDocumentError> {
+    Ok(html_spans::delete_element(path, markup, element_id)?)
 }
 
 /// Duplicate an element as its immediately following sibling, re-stamping fresh
 /// `data-acacia-id`s on the copied subtree. Returns the rewritten markup and the
 /// copied root's new id so the caller can select the copy.
 pub fn duplicate_ui_element(
+    path: Option<&Path>,
     markup: &str,
     element_id: &str,
 ) -> Result<(String, String), UiDocumentError> {
-    Ok(html_spans::duplicate_element(markup, element_id)?)
+    Ok(html_spans::duplicate_element(path, markup, element_id)?)
 }
 
 /// Set the element's author-facing HTML `id` attribute, or remove it entirely
 /// when `new_html_id` is empty. This is distinct from the immutable
 /// `data-acacia-id` identity key, which is never touched.
 pub fn rename_ui_element_html_id(
+    path: Option<&Path>,
     markup: &str,
     element_id: &str,
     new_html_id: &str,
 ) -> Result<String, UiDocumentError> {
     Ok(set_or_clear_attribute(
+        path,
         markup,
         element_id,
         "id",
@@ -205,15 +215,16 @@ pub fn rename_ui_element_html_id(
 /// Set an attribute to `value`, or remove it entirely when `value` is empty —
 /// preserving the tree-model rule that an empty value clears the attribute.
 fn set_or_clear_attribute(
+    path: Option<&Path>,
     markup: &str,
     element_id: &str,
     name: &str,
     value: &str,
 ) -> Result<String, html_spans::HtmlSpanError> {
     if value.is_empty() {
-        html_spans::remove_attribute(markup, element_id, name)
+        html_spans::remove_attribute(path, markup, element_id, name)
     } else {
-        html_spans::set_attribute(markup, element_id, name, value)
+        html_spans::set_attribute(path, markup, element_id, name, value)
     }
 }
 

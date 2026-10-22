@@ -40,8 +40,8 @@ table
 
 fn fresh_world_and_registry() -> (World, NodeComponentRegistry) {
     let mut world = World::new();
-    world.register_enableable_component::<Terrain3D>("Terrain3D");
-    world.register_enableable_component::<TerrainStreamingSource>("TerrainStreamingSource");
+    world.register_component::<Terrain3D>("Terrain3D");
+    world.register_component::<TerrainStreamingSource>("TerrainStreamingSource");
     let mut registry = NodeComponentRegistry::new();
     register_terrain_descriptor(&mut registry);
     (world, registry)
@@ -59,8 +59,8 @@ fn terrain_value(data_id: AssetId) -> Value {
 #[test]
 fn deserialize_resolves_terrain_data_through_asset_server() {
     let mut world = World::new();
-    world.register_enableable_component::<Terrain3D>("Terrain3D");
-    world.register_enableable_component::<TerrainStreamingSource>("TerrainStreamingSource");
+    world.register_component::<Terrain3D>("Terrain3D");
+    world.register_component::<TerrainStreamingSource>("TerrainStreamingSource");
     world.insert_resource(acacia_loader::AssetServer::new());
     let mut registry = NodeComponentRegistry::new();
     register_terrain_descriptor(&mut registry);
@@ -93,8 +93,8 @@ fn deserialize_keeps_plain_terrain_data_handle_without_asset_server() {
 #[test]
 fn deserialize_does_not_load_nil_terrain_data_through_asset_server() {
     let mut world = World::new();
-    world.register_enableable_component::<Terrain3D>("Terrain3D");
-    world.register_enableable_component::<TerrainStreamingSource>("TerrainStreamingSource");
+    world.register_component::<Terrain3D>("Terrain3D");
+    world.register_component::<TerrainStreamingSource>("TerrainStreamingSource");
     world.insert_resource(acacia_loader::AssetServer::new());
     let mut registry = NodeComponentRegistry::new();
     register_terrain_descriptor(&mut registry);

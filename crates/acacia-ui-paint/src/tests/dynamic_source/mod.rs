@@ -212,3 +212,20 @@ fn planar_admission_checks_odd_dimensions_strides_and_transforms() {
         Err(UiDynamicSourceRefusal::Unregistered)
     ));
 }
+
+#[test]
+fn a_texture_source_holds_no_bytes_and_refuses_packed_pixels() {
+    assert_eq!(UiDynamicSourceFormat::Texture.frame_bytes(4, 4), 0);
+    let mut sources = UiDynamicImageSources::new();
+    sources.register(id(1, 0, 1), UiDynamicSourceFormat::Texture);
+    assert!(matches!(
+        sources.admit(id(1, 0, 1), &frame(2, 2, &[0; 16])),
+        Err(UiDynamicSourceRefusal::FormatMismatch)
+    ));
+    let text = UiDynamicSourceRefusal::SizeMismatch {
+        declared: [4, 2],
+        found: [8, 6],
+    }
+    .to_string();
+    assert!(text.contains("4x2") && text.contains("8x6"), "{text}");
+}

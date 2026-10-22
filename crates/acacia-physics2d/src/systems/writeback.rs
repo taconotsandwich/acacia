@@ -4,7 +4,7 @@
 //! `LocalTransform2D` (so propagation renders consistently), plus the
 //! `PrevGlobalTransform2D` shadow (inserted lazily via Commands if absent).
 
-use acacia_core::{ComponentTypeId, Entity, Resource};
+use acacia_core::{Entity, Resource};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Commands, GlobalTransform2D, LocalTransform2D, World};
@@ -196,68 +196,49 @@ pub fn writeback_2d_exclusive(world: &mut World) {
 /// (doc-hidden) so the backend crate's live-world tests can drive it directly.
 #[doc(hidden)]
 pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapshot2D>) {
-    let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
     let worlds = world.resource::<PhysicsWorlds2D>();
     out.clear();
-    for table in world.archetypes().tables(Active) {
-        if !table.has_component(rb_tid) {
-            continue;
+    world.query_each::<(Entity, &Rigidbody2D), Active, ()>(|(entity, rb)| {
+        if rb.body_type == BodyType2D::Static {
+            return;
         }
-        for (_, entity) in table.rows(Active) {
-            if !world.is_component_enabled::<Rigidbody2D>(entity) {
-                continue;
-            }
-            let rb = match world.get_component::<Rigidbody2D>(entity) {
-                Some(r) => *r,
-                None => continue,
-            };
-            if rb.body_type == BodyType2D::Static {
-                continue;
-            }
-            let Some(w) = worlds.get(rb.world) else {
-                continue;
-            };
-            let Some((world_pos, world_angle)) = w.body_pose(entity) else {
-                continue;
-            };
+        let Some(w) = worlds.get(rb.world) else {
+            return;
+        };
+        let Some((world_pos, world_angle)) = w.body_pose(entity) else {
+            return;
+        };
 
-            let prev_gt = world
-                .get_component::<GlobalTransform2D>(entity)
-                .map(|transform| *transform)
-                .unwrap_or(GlobalTransform2D::identity());
-            let new_global = GlobalTransform2D {
-                position: world_pos,
-                rotation: world_angle,
-                scale: prev_gt.scale,
-            };
+        let prev_gt = world
+            .get_component::<GlobalTransform2D>(entity)
+            .map(|transform| *transform)
+            .unwrap_or(GlobalTransform2D::identity());
+        let new_global = GlobalTransform2D {
+            position: world_pos,
+            rotation: world_angle,
+            scale: prev_gt.scale,
+        };
 
-            let parent_entity = world.get_component::<Parent>(entity).map(|p| p.0);
-            let new_local = if let Some(pe) = parent_entity {
-                if let Some((parent_pos, parent_rot)) = w.body_pose(pe) {
-                    let (position, rotation) =
-                        local_from_parent_pose(parent_pos, parent_rot, world_pos, world_angle);
-                    LocalTransform2D {
-                        position,
-                        rotation,
-                        scale: prev_gt.scale,
-                    }
-                } else if let Some(parent_global) = world
-                    .get_component::<GlobalTransform2D>(pe)
-                    .filter(|_| world.is_active_in_hierarchy(pe))
-                {
-                    let (position, rotation) =
-                        local_from_parent_global(&parent_global, world_pos, world_angle);
-                    LocalTransform2D {
-                        position,
-                        rotation,
-                        scale: prev_gt.scale,
-                    }
-                } else {
-                    LocalTransform2D {
-                        position: world_pos,
-                        rotation: world_angle,
-                        scale: prev_gt.scale,
-                    }
+        let parent_entity = world.get_component::<Parent>(entity).map(|p| p.0);
+        let new_local = if let Some(pe) = parent_entity {
+            if let Some((parent_pos, parent_rot)) = w.body_pose(pe) {
+                let (position, rotation) =
+                    local_from_parent_pose(parent_pos, parent_rot, world_pos, world_angle);
+                LocalTransform2D {
+                    position,
+                    rotation,
+                    scale: prev_gt.scale,
+                }
+            } else if let Some(parent_global) = world
+                .get_component::<GlobalTransform2D>(pe)
+                .filter(|_| world.is_active_in_hierarchy(pe))
+            {
+                let (position, rotation) =
+                    local_from_parent_global(&parent_global, world_pos, world_angle);
+                LocalTransform2D {
+                    position,
+                    rotation,
+                    scale: prev_gt.scale,
                 }
             } else {
                 LocalTransform2D {
@@ -265,17 +246,23 @@ pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapsho
                     rotation: world_angle,
                     scale: prev_gt.scale,
                 }
-            };
-
-            let new_prev = PrevGlobalTransform2D {
-                position: prev_gt.position,
-                rotation: prev_gt.rotation,
+            }
+        } else {
+            LocalTransform2D {
+                position: world_pos,
+                rotation: world_angle,
                 scale: prev_gt.scale,
-            };
+            }
+        };
 
-            out.push((entity, new_global, new_local, new_prev));
-        }
-    }
+        let new_prev = PrevGlobalTransform2D {
+            position: prev_gt.position,
+            rotation: prev_gt.rotation,
+            scale: prev_gt.scale,
+        };
+
+        out.push((entity, new_global, new_local, new_prev));
+    });
 }
 
 // Silence unused-import warning when only the exclusive path is exercised.

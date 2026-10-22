@@ -5,8 +5,9 @@
 //! statically enumerable for AOT composition, validation, and backend compilation via
 //! [`acacia_shader::validate_variant_set`].
 //!
-//! Feed site covered:
+//! Feed sites covered:
 //! * `immediate/gpu.rs` — the debug immediate-mode module.
+//! * `depth_resolve.rs` — the resolve of a multisampled depth attachment.
 //!
 //! `camera_source.rs` and `compile.rs` contain no shader feeds: the former is
 //! the camera/compositor source-provider contract, the latter is render-graph
@@ -32,8 +33,23 @@ pub const IMMEDIATE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     define_sets: &[&[]],
 };
 
-/// Shader surface installed by the shared render package in both 2D and 3D players.
-pub const SHARED_VARIANT_SETS: &[ShaderVariantSet] = &[];
+const DEPTH_RESOLVE: &str = include_str!(concat!(
+    env!("OUT_DIR"),
+    "/shaders/render/depth_resolve.wgsl"
+));
+
+pub const DEPTH_RESOLVE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: crate::depth_resolve::DEPTH_RESOLVE_SHADER,
+    root_path: "shaders/render/depth_resolve.wgsl",
+    root_source: DEPTH_RESOLVE,
+    includes: &[],
+    define_sets: &[&[]],
+};
+
+/// Shader surface installed by the shared render package in both 2D and 3D
+/// players. Every render graph resolves the multisampled depth its passes
+/// sample.
+pub const SHARED_VARIANT_SETS: &[ShaderVariantSet] = &[DEPTH_RESOLVE_VARIANTS];
 
 /// Shader surface installed only when the 3D render package is present.
 /// acacia-material is the only crate that turns on acacia-render's
@@ -42,4 +58,4 @@ pub const SHARED_VARIANT_SETS: &[ShaderVariantSet] = &[];
 pub const RENDER3D_VARIANT_SETS: &[ShaderVariantSet] = &[IMMEDIATE_VARIANTS];
 
 /// Every shader variant set acacia-render can feed to the GPU.
-pub const VARIANT_SETS: &[ShaderVariantSet] = &[IMMEDIATE_VARIANTS];
+pub const VARIANT_SETS: &[ShaderVariantSet] = &[IMMEDIATE_VARIANTS, DEPTH_RESOLVE_VARIANTS];

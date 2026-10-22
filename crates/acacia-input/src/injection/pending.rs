@@ -183,13 +183,8 @@ impl PendingInput {
         self.gamepads.keys().copied()
     }
 
-    pub fn apply_to(
-        &self,
-        input: &mut InputResource,
-        provider: &InputQueue,
-    ) -> Result<(), crate::InputPollError> {
+    pub fn apply_to(&self, input: &InputResource, provider: &InputQueue) {
         provider.queue(self, input.raw_state.mouse.position);
-        input.poll_tick()
     }
 
     pub fn finish_frame(&mut self) {

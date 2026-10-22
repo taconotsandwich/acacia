@@ -11,6 +11,12 @@ pub struct CanonicalSelector {
     specificity: u32,
 }
 
+pub(crate) enum SelectorKey<'a> {
+    Id(&'a str),
+    Class(&'a str),
+    Tag(&'a str),
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Compound {
     pub simple: Vec<Simple>,
@@ -89,6 +95,44 @@ pub(super) enum NthKind {
 }
 
 impl CanonicalSelector {
+    pub(crate) fn reads_structure(&self) -> bool {
+        self.compounds.iter().any(|compound| {
+            matches!(
+                compound.relation,
+                Some(Relation::NextSibling | Relation::LaterSibling)
+            ) || compound.simple.iter().any(|simple| match simple {
+                Simple::Root | Simple::Scope | Simple::Empty | Simple::Nth { .. } => true,
+                Simple::State(PseudoClass::FirstChild | PseudoClass::LastChild) => true,
+                Simple::Not(selectors) => selectors.iter().any(Self::reads_structure),
+                _ => false,
+            })
+        })
+    }
+
+    /// One necessary condition on the element itself, never on an ancestor
+    /// or inside a negation. A selector without one stays in the unkeyed set.
+    pub(crate) fn key(&self) -> Option<SelectorKey<'_>> {
+        let simple = &self.compounds[0].simple;
+        simple
+            .iter()
+            .find_map(|part| match part {
+                Simple::Id(id) => Some(SelectorKey::Id(id)),
+                _ => None,
+            })
+            .or_else(|| {
+                simple.iter().find_map(|part| match part {
+                    Simple::Class(class) => Some(SelectorKey::Class(class)),
+                    _ => None,
+                })
+            })
+            .or_else(|| {
+                simple.iter().find_map(|part| match part {
+                    Simple::Type(tag) => Some(SelectorKey::Tag(tag)),
+                    _ => None,
+                })
+            })
+    }
+
     pub(super) fn new(
         compounds: Vec<Compound>,
         pseudo: Option<PseudoElement>,

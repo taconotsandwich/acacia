@@ -226,6 +226,10 @@ impl Behaviors {
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the script lifecycle owns script enable state"
+    )]
     pub(super) fn prepare(
         &self,
         world: WorldAccess<'_>,

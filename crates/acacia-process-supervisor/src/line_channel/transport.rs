@@ -5,23 +5,37 @@ use std::time::{Duration, Instant};
 
 pub(super) type Frame = (String, bool);
 
+// A frame for the worker to write, and whether the far end answers it.
+struct Outgoing {
+    frame: String,
+    answered: bool,
+}
+
 pub(super) struct Transport {
-    send: Option<Sender<String>>,
+    send: Option<Sender<Outgoing>>,
     replies: Receiver<io::Result<Frame>>,
     worker: Option<JoinHandle<()>>,
 }
 
 impl Transport {
     pub(super) fn new(answers: Box<dyn Read + Send>, mut requests: Box<dyn Write + Send>) -> Self {
-        let (send, incoming) = mpsc::channel::<String>();
+        let (send, incoming) = mpsc::channel::<Outgoing>();
         let (reply, replies) = mpsc::channel();
         let worker = std::thread::spawn(move || {
             let mut reader = BufReader::new(answers);
-            while let Ok(frame) = incoming.recv() {
-                let outcome = requests
+            while let Ok(Outgoing { frame, answered }) = incoming.recv() {
+                let written = requests
                     .write_all(frame.as_bytes())
-                    .and_then(|_| requests.flush())
-                    .and_then(|_| read_one(&mut reader));
+                    .and_then(|_| requests.flush());
+                // A frame nobody answers has nothing to read back. A failed
+                // write ends the worker, so the next exchange reports it.
+                if !answered {
+                    if written.is_err() {
+                        break;
+                    }
+                    continue;
+                }
+                let outcome = written.and_then(|_| read_one(&mut reader));
                 let failed =
                     outcome.is_err() || outcome.as_ref().is_ok_and(|(line, _)| line.is_empty());
                 if reply.send(outcome).is_err() || failed {
@@ -36,11 +50,11 @@ impl Transport {
         }
     }
 
-    pub(super) fn send(&self, frame: String) -> io::Result<()> {
+    pub(super) fn send(&self, frame: String, answered: bool) -> io::Result<()> {
         self.send
             .as_ref()
             .ok_or_else(|| io::Error::new(io::ErrorKind::BrokenPipe, "transport closed"))?
-            .send(frame)
+            .send(Outgoing { frame, answered })
             .map_err(|_| io::Error::new(io::ErrorKind::BrokenPipe, "transport stopped"))
     }
 

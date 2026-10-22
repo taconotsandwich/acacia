@@ -2,8 +2,8 @@ use super::*;
 
 #[test]
 fn scans_large_fixture_and_preserves_anchors() {
-    check(HUD).expect("hud fixture is a valid authoring document");
-    let edited = set_attribute(HUD, "health-label", "class", "label bright").unwrap();
+    check(None, HUD).expect("hud fixture is a valid authoring document");
+    let edited = set_attribute(None, HUD, "health-label", "class", "label bright").unwrap();
     assert!(edited.starts_with("<!doctype html>"));
     assert!(edited.contains("/* keep this comment verbatim */"));
     assert!(edited.contains("#hud-root { display: flex; flex-direction: column; }"));
@@ -32,13 +32,19 @@ fn randomized_op_sequence_round_trips() {
         let next = match rng.below(6) {
             0 => {
                 let name = attr_names[rng.below(attr_names.len())];
-                set_attribute(&state, &target, name, &format!("v{}", rng.below(1000)))
+                set_attribute(
+                    None,
+                    &state,
+                    &target,
+                    name,
+                    &format!("v{}", rng.below(1000)),
+                )
             }
             1 => {
                 let name = attr_names[rng.below(attr_names.len())];
-                remove_attribute(&state, &target, name)
+                remove_attribute(None, &state, &target, name)
             }
-            2 => set_text(&state, &target, &format!("text {}", rng.below(1000))),
+            2 => set_text(None, &state, &target, &format!("text {}", rng.below(1000))),
             3 => {
                 generated += 1;
                 let fragment = if rng.below(2) == 0 {
@@ -51,20 +57,20 @@ fn randomized_op_sequence_round_trips() {
                     )
                 };
                 let position = pick_position(&mut rng);
-                insert_element(&state, &target, position, &fragment)
+                insert_element(None, &state, &target, position, &fragment)
             }
-            4 => delete_element(&state, &target),
+            4 => delete_element(None, &state, &target),
             _ => {
                 if ids.len() < 2 {
                     continue;
                 }
                 let other = ids[rng.below(ids.len())].clone();
-                move_element(&state, &target, &other, pick_position(&mut rng))
+                move_element(None, &state, &target, &other, pick_position(&mut rng))
             }
         };
 
         if let Ok(next) = next {
-            check(&next).expect("every accepted splice still compiles");
+            check(None, &next).expect("every accepted splice still compiles");
             let mut seen = std::collections::HashSet::new();
             for id in document_ids(&next) {
                 assert!(seen.insert(id.clone()), "ids stay unique after {id}");
@@ -81,5 +87,5 @@ fn randomized_op_sequence_round_trips() {
         applied > 40,
         "expected many accepted splices, got {applied}"
     );
-    check(&state).expect("final document is valid");
+    check(None, &state).expect("final document is valid");
 }

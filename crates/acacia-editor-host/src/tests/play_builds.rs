@@ -1,0 +1,61 @@
+use crate::play_builds::check_play_builds;
+
+#[test]
+fn prompt_preserves_the_reason_for_an_image_built_by_another_engine() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().canonicalize().unwrap();
+    let plugin = project.join("plugin");
+    let api = project.join("script-api");
+    let engine = project.join("engine");
+    for directory in [plugin.join("src"), api.join("src"), engine.clone()] {
+        std::fs::create_dir_all(directory).unwrap();
+    }
+    std::fs::write(project.join("acacia.toml"), "[project]\nname = \"prompt-test\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nsample = { path = \"plugin\", importers = false }\n").unwrap();
+    std::fs::write(plugin.join("Cargo.toml"), "[package]\nname = \"sample-plugin\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[lib]\ncrate-type = [\"rlib\"]\n[workspace]\n[dependencies]\nacacia-script-rs = { path = \"../script-api\" }\n").unwrap();
+    std::fs::write(plugin.join("src/lib.rs"), "").unwrap();
+    std::fs::write(api.join("Cargo.toml"), "[package]\nname = \"acacia-script-rs\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[workspace]\n").unwrap();
+    std::fs::write(api.join("src/lib.rs"), "").unwrap();
+    let identity = |commit: char| {
+        serde_json::json!({
+            "version": "0.1.0", "commit": commit.to_string().repeat(40), "dirty": false
+        })
+    };
+    std::fs::write(engine.join("engine-build.json"), identity('b').to_string()).unwrap();
+    let root = acacia_paths::project_cache_dir(&project).join("play");
+    let directory = root.join("images/fixture");
+    std::fs::create_dir_all(&directory).unwrap();
+    for name in ["project-play", "scripts.json", "editor-declarations.json"] {
+        std::fs::write(directory.join(name), "{}").unwrap();
+    }
+    let descriptor = serde_json::json!({
+        "executable": directory.join("project-play"),
+        "manifest": directory.join("scripts.json"),
+        "editor_declarations": directory.join("editor-declarations.json"),
+        "project_root": project,
+        "script_crates": [plugin],
+        "engine_source": {"root": engine, "identity": identity('a')}
+    });
+    std::fs::write(root.join("current.json"), descriptor.to_string()).unwrap();
+
+    let check = check_play_builds(&project);
+    assert!(check.pending().native_plugins);
+    let prompt = check
+        .prompt()
+        .expect("an outdated image requires rebuilding");
+    assert_eq!(prompt.title, "Rebuild Plugins");
+    assert!(
+        prompt.reason.contains("Native plugin 'sample-plugin'"),
+        "{}",
+        prompt.reason
+    );
+    assert!(
+        prompt.reason.contains("engine identity changed"),
+        "{}",
+        prompt.reason
+    );
+    assert!(
+        !prompt.reason.contains("not been built yet"),
+        "{}",
+        prompt.reason
+    );
+}

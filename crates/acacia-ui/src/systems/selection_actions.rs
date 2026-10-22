@@ -79,6 +79,7 @@ pub(crate) fn flush_world(world: &World) {
         return;
     };
     for (&canvas, state) in store.iter_mut() {
+        super::focus_actions::flush(state, &mut stream, canvas);
         flush(state, Some(&mut stream), canvas, UiActionModifiers::EMPTY);
     }
 }

@@ -1,5 +1,5 @@
+use super::super::camera::{perspective_projection, view_projection};
 use super::*;
-use glam::camera::rh::proj::directx::perspective;
 
 #[test]
 fn editor_2d_pan_and_zoom_drive_the_editor_camera() {
@@ -159,6 +159,36 @@ fn viewport_view_mode_switches_between_3d_and_2d_navigation() {
     assert_ne!(r.editor_camera_2d_position, start_2d);
 }
 
+/// A chosen 2D mode drives 2D navigation even before the scene holds
+/// anything 2D: in an empty scene a pan moves the 2D editor camera, the 2D
+/// view is up, and the 3D rig stays where it was.
+#[test]
+fn chosen_2d_mode_navigates_in_2d_in_an_empty_scene() {
+    let mut r = ViewportRenderer::new(1280, 720);
+    r.set_view_mode(ViewportViewMode::D2);
+    let start_eye = r.editor_camera.eye();
+    let start_target = r.editor_camera.target();
+    let start_2d = r.editor_camera_2d_position;
+
+    r.pan_view(100.0, 0.0);
+
+    assert!(
+        r.editor_2d_view_rect().is_some(),
+        "the empty scene shows the 2D view"
+    );
+    assert!(
+        r.editor_camera_2d_position.x < start_2d.x,
+        "a pan in 2D mode moves the 2D camera, got {:?} from {start_2d:?}",
+        r.editor_camera_2d_position
+    );
+    assert_eq!(
+        r.editor_camera.target(),
+        start_target,
+        "the 3D rig stays put"
+    );
+    assert_eq!(r.editor_camera.eye(), start_eye, "the 3D rig stays put");
+}
+
 #[test]
 fn viewport_defaults_to_2d_for_2d_only_loaded_world_until_user_selects_mode() {
     let mut r = ViewportRenderer::new(1280, 720);
@@ -179,7 +209,7 @@ fn viewport_defaults_to_2d_for_2d_only_loaded_world_until_user_selects_mode() {
 
 #[cfg(feature = "editor-package-acacia-ui")]
 #[test]
-fn draw_screen_rect_marks_the_requested_edges() {
+fn a_screen_rect_marks_the_requested_edges() {
     let width = 8;
     let height = 8;
     let mut frame = vec![0_u8; width * height * 4];
@@ -187,13 +217,9 @@ fn draw_screen_rect_marks_the_requested_edges() {
         pixel[3] = 255;
     }
 
-    draw_screen_rect(
-        &mut frame,
-        width as u32,
-        height as u32,
-        [1, 2, 4, 3],
-        [255, 0, 0, 255],
-    );
+    let mut marks = OverlayMarks::new(width as u32, height as u32);
+    marks.screen_rect([1, 2, 4, 3], [255, 0, 0, 255]);
+    marks.paint(&mut frame, None);
 
     let top_left = (2 * width + 1) * 4;
     let bottom_right = (5 * width + 5) * 4;
@@ -238,9 +264,12 @@ fn camera_ray_center_aims_along_the_view_and_hits_a_centered_cube() {
     // and `Transform3D.Forward`), so an identity-rotation camera at (0,0,-5)
     // looks along +Z toward a cube at the origin.
     let eye = at(Vec3::new(0.0, 0.0, -5.0));
-    let projection = perspective(std::f32::consts::FRAC_PI_4, 1.0, 0.1, 1000.0);
-    let (origin, dir) = camera_ray_through_pixel(&eye, projection, 256.0, 256.0, 128.0, 128.0);
-    assert!((origin - eye.position).length() < 1e-5);
+    let view_proj = view_projection(&eye, perspective_projection(1.0));
+    let (origin, dir) = camera_ray_through_pixel(view_proj, 256.0, 256.0, 128.0, 128.0);
+    assert!(
+        (origin - Vec3::new(0.0, 0.0, -4.9)).length() < 1e-4,
+        "the ray should start on the near plane ahead of the eye, starts at {origin:?}"
+    );
     assert!(
         dir.z > 0.99,
         "center ray should point along +Z, got {dir:?}"
@@ -251,8 +280,8 @@ fn camera_ray_center_aims_along_the_view_and_hits_a_centered_cube() {
 #[test]
 fn camera_ray_top_pixel_tilts_upward() {
     let eye = at(Vec3::new(0.0, 0.0, -5.0));
-    let projection = perspective(std::f32::consts::FRAC_PI_4, 1.0, 0.1, 1000.0);
-    let (_, dir) = camera_ray_through_pixel(&eye, projection, 256.0, 256.0, 128.0, 10.0);
+    let view_proj = view_projection(&eye, perspective_projection(1.0));
+    let (_, dir) = camera_ray_through_pixel(view_proj, 256.0, 256.0, 128.0, 10.0);
     assert!(
         dir.y > 0.0,
         "top-of-screen ray should tilt upward, got {dir:?}"
@@ -335,6 +364,53 @@ fn frame_selected_uses_2d_transform_when_no_3d_transform_exists() {
 
     assert!(renderer.frame_selected());
     assert!((renderer.camera().target() - Vec3::new(12.0, -8.0, 0.0)).length() < 1e-4);
+}
+
+/// A component editor's frame bounds are a box in the node's own space: a
+/// 3D node's rotation and scale carry it into the world, and a 2D node's
+/// angle and scale carry its x and y.
+#[test]
+fn frame_node_bounds_frames_a_box_in_the_node_space() {
+    use std::f32::consts::FRAC_PI_2;
+    let mut renderer = ViewportRenderer::new(256, 256);
+    let solid = renderer.app.world.spawn();
+    renderer.app.world.add_component(
+        solid,
+        GlobalTransform3D {
+            position: Vec3::new(1.0, 0.0, 0.0),
+            rotation: Quat::from_rotation_y(FRAC_PI_2),
+            scale: Vec3::splat(2.0),
+        },
+    );
+    renderer.entity_to_node.insert(solid, "solid".to_string());
+    let flat = renderer.app.world.spawn();
+    renderer.app.world.add_component(
+        flat,
+        GlobalTransform2D {
+            position: Vec2::new(10.0, 0.0),
+            rotation: FRAC_PI_2,
+            scale: Vec2::new(2.0, 1.0),
+        },
+    );
+    renderer.entity_to_node.insert(flat, "flat".to_string());
+    let distance = |renderer: &mut ViewportRenderer| {
+        let camera = renderer.camera();
+        camera.eye().distance(camera.target())
+    };
+
+    assert!(renderer.frame_node_bounds("solid", Vec3::X, Vec3::new(1.0, 2.0, 2.0)));
+    assert!((renderer.camera().target() - Vec3::new(1.0, 0.0, -2.0)).length() < 1e-4);
+    assert!((distance(&mut renderer) - 6.0 * 2.5).abs() < 1e-3);
+
+    assert!(renderer.frame_node_bounds(
+        "flat",
+        Vec3::new(1.0, 3.0, 9.0),
+        Vec3::new(3.0, 4.0, 100.0)
+    ));
+    assert!((renderer.camera().target() - Vec3::new(7.0, 2.0, 0.0)).length() < 1e-4);
+    assert!((distance(&mut renderer) - 52.0_f32.sqrt() * 2.5).abs() < 1e-3);
+
+    assert!(!renderer.frame_node_bounds("missing", Vec3::ZERO, Vec3::ONE));
 }
 
 /// Regression coverage for dogfood E15: adding a light gave zero visual

@@ -343,13 +343,41 @@ namespace Acacia.SourceGenerator
                 sb.Append(',');
                 AppendJsonProperty(sb, "key", key);
                 sb.Append(',');
-                AppendJsonProperty(sb, "name", GetSimpleName(behaviour.FullyQualifiedName));
+                string simpleName = GetSimpleName(behaviour.FullyQualifiedName);
+                ScriptPresentationInfo presentation = behaviour.Presentation;
+                (string categoryJson, string displayName) = MenuPlacement(presentation, simpleName);
+                AppendJsonProperty(sb, "name", simpleName);
                 sb.Append(',');
-                AppendJsonProperty(sb, "displayName", GetSimpleName(behaviour.FullyQualifiedName));
-                sb.Append(",\"category\":\"scripting\"");
-                sb.Append(",\"classification\":{\"authoring\":true,\"runtimeOnly\":false,\"hidden\":false,\"serializable\":true,\"scriptVisible\":true}");
+                AppendJsonProperty(sb, "displayName", displayName);
+                sb.Append(",\"category\":");
+                sb.Append(categoryJson);
+                if (presentation.MenuOrder != 0)
+                {
+                    sb.Append(",\"menuOrder\":");
+                    sb.Append(presentation.MenuOrder.ToString(CultureInfo.InvariantCulture));
+                }
+                if (presentation.HelpUrl != null)
+                {
+                    sb.Append(',');
+                    AppendJsonProperty(sb, "helpUrl", presentation.HelpUrl);
+                }
+                if (presentation.Icon != null)
+                {
+                    sb.Append(',');
+                    AppendJsonProperty(sb, "icon", presentation.Icon);
+                }
+                if (presentation.SelectionBase)
+                    sb.Append(",\"selectionBase\":true");
+                sb.Append(',');
+                AppendJsonProperty(sb, "dimension", Acacia.Tooling.ScriptDimensionContract.DescriptorDimension(behaviour.Dimension));
+                // A script left out of the Add Component menu is not offered
+                // for authoring and is hidden from the picker; it still
+                // serializes and stays visible to scripts.
+                sb.Append(presentation.HideInMenu
+                    ? ",\"classification\":{\"authoring\":false,\"runtimeOnly\":false,\"hidden\":true,\"serializable\":true,\"scriptVisible\":true}"
+                    : ",\"classification\":{\"authoring\":true,\"runtimeOnly\":false,\"hidden\":false,\"serializable\":true,\"scriptVisible\":true}");
                 sb.Append(",\"required\":");
-                AppendRequiredDescriptorRefsJson(sb, behaviour.RequiredComponentNames);
+                AppendRequiredDescriptorRefsJson(sb, behaviour.RequiredComponents);
                 sb.Append(",\"fields\":");
                 AppendDescriptorFieldsJson(sb, behaviour.SerializableFields);
                 sb.Append('}');

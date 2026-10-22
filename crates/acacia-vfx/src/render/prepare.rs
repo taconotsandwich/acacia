@@ -228,15 +228,8 @@ macro_rules! stage_emitters {
         camera: $camera:expr, mask: $mask:expr, position: $position:expr $(,)?
     ) => {{
         let world: &World = $world;
-        let emitter_tid = ComponentTypeId::of::<$component>();
-        for table in world.archetypes().tables(IncludeInactive) {
-            if !table.has_component(emitter_tid) {
-                continue;
-            }
-            for (_, entity) in table.rows(IncludeInactive) {
-                let Some(emitter) = world.get_component::<$component>(entity) else {
-                    continue;
-                };
+        world.query_each::<(Entity, &$component), IncludeInactive, ()>(
+            |(activity, (entity, emitter))| {
                 // The emitter exists (it's a CPU emitter we track), so it must
                 // not be dropped from the cache even if it has nothing to
                 // draw. Its sub-emitter buffers are cached the same way.
@@ -250,11 +243,10 @@ macro_rules! stage_emitters {
                 // particle camera does not show, keep their cached buffers but
                 // draw nothing.
                 if emitter.state() == EmitterState::Stopped
-                    || !world.is_active_in_hierarchy(entity)
-                    || !world.is_component_enabled::<$component>(entity)
+                    || !activity.is_active()
                     || !emitter_on_camera_layers(world, entity, $mask)
                 {
-                    continue;
+                    return;
                 }
                 let emitter_pos: Vec3 = $position(entity);
                 if emitter.particle_count() > 0 {
@@ -305,8 +297,8 @@ macro_rules! stage_emitters {
                     };
                     stage_emitter(&mut $scratch, &stage, $camera);
                 }
-            }
-        }
+            },
+        );
     }};
 }
 

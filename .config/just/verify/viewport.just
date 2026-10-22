@@ -10,7 +10,7 @@ viewport-canvas-pointer-mapping:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 viewport-reload-model:
-    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-editor-shell --test integration --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui reload_world_does_not_accumulate_entities
+    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-editor-app --test integration --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui reload_world_does_not_accumulate_entities
 
 # editor shell viewport command surface
 [group("viewport"), group("unix-desktop")]
@@ -18,7 +18,7 @@ viewport-reload-model:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 viewport-command-surface:
-    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-editor-shell --test integration --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui play_overlay::execute_command_runs_builtins_on_preview_world
+    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-editor-app --test integration --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui play_overlay::execute_command_runs_builtins_on_preview_world
 
 # editor viewport render readback
 [group("viewport"), group("unix-desktop")]
@@ -28,7 +28,7 @@ viewport-command-surface:
 [env("LP_NUM_THREADS", "0")]
 [env("RUST_TEST_THREADS", "1")]
 viewport-render-readback:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-shell --test integration reload_world_preserves_editor_camera -- --exact --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-app --test integration reload_world_preserves_editor_camera -- --exact --test-threads=1
 
 # editor viewport resize readback
 [group("viewport"), group("unix-desktop")]
@@ -38,4 +38,4 @@ viewport-render-readback:
 [env("LP_NUM_THREADS", "0")]
 [env("RUST_TEST_THREADS", "1")]
 viewport-resize-readback:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-shell --test integration play_overlay::resize_changes_readback_dimensions -- --exact --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-app --test integration play_overlay::resize_changes_readback_dimensions -- --exact --test-threads=1

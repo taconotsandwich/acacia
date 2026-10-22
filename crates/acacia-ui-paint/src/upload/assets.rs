@@ -86,14 +86,23 @@ pub(super) fn resolve_referenced_ui_images_into(
 /// anything about clips, clocks or codecs.
 ///
 /// A source with no frame yet is simply absent, which fits to the quad.
+///
+/// A planar source's owner fits its frame itself, through the transform
+/// from quad to plane, so that transform is recorded beside it: it is where
+/// the picture's box is.
 pub(super) fn resolve_dynamic_ui_images_into(
     gpu_buffers: &UiGpuBuffers,
     image_sources: &[UiImageSource],
     resolved_images: &mut HashMap<UiImageSource, ResolvedUiImage>,
+    sample_transforms: &mut HashMap<UiImageSource, [f32; 6]>,
 ) {
+    sample_transforms.clear();
     for source in image_sources {
         if source.asset_key().is_some() {
             continue;
+        }
+        if let Some(transform) = gpu_buffers.planar_sample_transform(source) {
+            sample_transforms.insert(source.clone(), transform);
         }
         let Some([width, height]) = gpu_buffers.image_source_size(source) else {
             continue;

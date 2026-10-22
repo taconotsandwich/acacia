@@ -18,7 +18,7 @@ use std::panic::catch_unwind;
 use std::thread_local;
 
 use acacia_ecs::world::ComponentHook;
-use acacia_ecs::{Entity, IncludeInactive, World, WorldAccess};
+use acacia_ecs::{Entity, World, WorldAccess};
 use acacia_scripting_core::script_commands::{self, DeferredWorldScope};
 
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields};
@@ -102,7 +102,7 @@ fn assert_rolled_back(world: &World, before: &[Entity]) {
         "the clone command is discarded"
     );
     assert_eq!(
-        world.entities(IncludeInactive).collect::<Vec<_>>(),
+        world.entities().collect::<Vec<_>>(),
         before,
         "the entity set is unchanged"
     );
@@ -116,7 +116,7 @@ fn unwinding_dispatch_releases_the_clone_root_the_callback_reserved() {
     let mut world = World::new();
     stage_prototype(&mut world);
     let entity = world.spawn();
-    let before: Vec<Entity> = world.entities(IncludeInactive).collect();
+    let before: Vec<Entity> = world.entities().collect();
     let seams = ScriptSeams::default();
 
     let result = catch_unwind(AssertUnwindSafe(|| {
@@ -160,7 +160,7 @@ fn attach_unwind_releases_the_clone_root_an_awake_reserved() {
     stage(&mut world, instantiates, &[(INSTANTIATOR, b"", true)]);
     let panics = world.spawn();
     stage(&mut world, panics, &[(PANICKING_HOOK, b"", true)]);
-    let before: Vec<Entity> = world.entities(IncludeInactive).collect();
+    let before: Vec<Entity> = world.entities().collect();
 
     let result = catch_unwind(AssertUnwindSafe(|| {
         attach_pending_native_scripts(&mut world, &registry)

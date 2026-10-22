@@ -223,7 +223,8 @@ impl<'a> ExactSizeIterator for TrailPointIter<'a> {}
 
 /// Trail renderer component. Automatically records trail points as the entity
 /// moves and renders a fading ribbon behind it.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Component)]
+#[component(name = "TrailRenderer3D", enableable)]
 pub struct TrailRendererData {
     /// Duration in seconds that each trail point persists.
     pub time: f32,
@@ -257,12 +258,6 @@ pub struct TrailRendererData {
     pub mesh: LineMeshCache,
     /// Movement sampling state retained between frames.
     pub sampling: TrailSamplingState,
-}
-
-impl Component for TrailRendererData {
-    fn name() -> &'static str {
-        "TrailRenderer3D"
-    }
 }
 
 impl Default for TrailRendererData {
@@ -521,8 +516,9 @@ pub fn trail_renderer_clear_deactivated(
 pub fn trail_renderer_rebuild_meshes(
     mut trails: Query<'_, (&mut TrailRendererData, &GlobalTransform3D), Active>,
     cameras: Query<'_, (Entity, &acacia_render3d::Camera3D, &GlobalTransform3D), Active>,
+    exclusive: Option<Res<'_, acacia_render3d::ExclusiveCamera3D>>,
 ) {
-    let camera_position = active_camera_position(cameras);
+    let camera_position = active_camera_position(cameras, exclusive.as_deref());
     for (trail, transform) in trails.iter_mut() {
         let transform_z_axis = (transform.rotation * Vec3::Z).normalize_or_zero();
         trail.rebuild_mesh(camera_position, transform_z_axis);
@@ -532,5 +528,3 @@ pub fn trail_renderer_rebuild_meshes(
 #[cfg(test)]
 #[path = "tests/trail_renderer/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for TrailRendererData {}

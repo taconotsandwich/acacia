@@ -26,8 +26,15 @@ mod collection;
 mod commands;
 mod direct;
 mod project;
+mod proxy;
 mod query;
-pub use direct::execute_presentation_message;
+mod rows;
+pub use direct::{apply_presentation_messages, execute_presentation_message};
+pub use proxy::{
+    UiPresentationForward, UiPresentationForwarder, UiPresentationProxy,
+    UiPresentationProxyBinding, UiProxyError,
+};
+pub use rows::{UiCollectionRow, UiCollectionRows};
 mod snapshot;
 mod systems;
 mod tree;

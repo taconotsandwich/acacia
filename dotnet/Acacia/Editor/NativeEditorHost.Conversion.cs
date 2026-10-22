@@ -5,6 +5,7 @@ using Acacia.Editor.Inspection;
 using Acacia.Editor.Launcher;
 using Acacia.Editor.Packages;
 using Acacia.Editor.World;
+using Acacia.Editor.Viewports;
 using Acacia.Engine;
 using Acacia.Engine.Mathematics;
 
@@ -45,6 +46,15 @@ internal static partial class NativeEditorHostWire
             ["typeName"] = value.TypeName is { } typeName
                 ? EditorHostWireValue.String(typeName)
                 : EditorHostWireValue.Null(),
+            ["items"] = value.Items is { } items
+                ? EditorHostWireValue.List(items.Select(item => PropertyValueWireValue(item, entities)).ToArray())
+                : EditorHostWireValue.Null(),
+            ["fields"] = value.Fields is { } members
+                ? EditorHostWireValue.Object(members.ToDictionary(
+                    member => member.Key,
+                    member => PropertyValueWireValue(member.Value, entities),
+                    StringComparer.Ordinal))
+                : EditorHostWireValue.Null(),
         };
         return EditorHostWireValue.Object(fields);
     }
@@ -84,6 +94,11 @@ internal static partial class NativeEditorHostWire
         if (nonNullableExpectedType == typeof(string))
         {
             return value.AsString();
+        }
+
+        if (nonNullableExpectedType == typeof(ViewportTool))
+        {
+            return new ViewportTool(value.AsString());
         }
 
         if (nonNullableExpectedType == typeof(bool))
@@ -179,11 +194,6 @@ internal static partial class NativeEditorHostWire
         if (nonNullableExpectedType == typeof(InspectorContext))
         {
             return InspectorContextValue(value, entities);
-        }
-
-        if (nonNullableExpectedType == typeof(InspectorEditorDescriptor))
-        {
-            return InspectorEditorDescriptorValue(value);
         }
 
         if (nonNullableExpectedType == typeof(BuildReport))
@@ -284,11 +294,6 @@ internal static partial class NativeEditorHostWire
         if (expectedType == typeof(IReadOnlyList<ComponentSchema>))
         {
             return value.AsList().Select(ComponentSchemaValue).ToArray();
-        }
-
-        if (expectedType == typeof(IReadOnlyList<InspectorEditorDescriptor>))
-        {
-            return value.AsList().Select(InspectorEditorDescriptorValue).ToArray();
         }
 
         if (expectedType == typeof(IReadOnlyList<NodeRef>))

@@ -76,7 +76,7 @@ route_group! {
     }
     EDITOR_APPLICATION_PLAY_STATE_SNAPSHOT => EditorApplicationPlayStateSnapshot {
         api: "Acacia.Editor.EditorApplication.PlayStateSnapshot",
-        kind: Query,
+        kind: CommandValue,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationPlayStateSnapshot)),
         description: "Serialize the live play-mode world back to a node-file tree so an agent can read component values the simulation produced. Requires a runtime backend and an active play session.",
         arguments: [
@@ -133,11 +133,11 @@ route_group! {
         api: "Acacia.Editor.EditorApplication.RenderFrame",
         kind: CommandValue,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationRenderFrame)),
-        description: "Render the current world document to an image file offscreen (a headless screenshot) so an agent can see what it is building without a window. Requires a runtime backend with a GPU adapter; the active camera drives the view and clear color.",
+        description: "Render the current world document to an image file offscreen (a headless screenshot) so an agent can see what it is building without a window. In Play, a session that draws its own frames answers with the frame the Game View shows, at the Game View's size. Requires a runtime backend with a GPU adapter; the active camera drives the view and clear color.",
         arguments: [
             ("path", "string", true, "Output image file to write (PNG, by extension)."),
-            ("width", "u64", false, "Image width in pixels (default 640)."),
-            ("height", "u64", false, "Image height in pixels (default 360)."),
+            ("width", "u64", false, "Image width in pixels (default 640, or the Game View's width in Play)."),
+            ("height", "u64", false, "Image height in pixels (default 360, or the Game View's height in Play)."),
         ],
         result: "object: { path, width, height, nonBlank, meanLuma }",
         requirements: [crate::routes::RouteRequirement::RuntimeBackend, crate::routes::RouteRequirement::ActiveWorld],

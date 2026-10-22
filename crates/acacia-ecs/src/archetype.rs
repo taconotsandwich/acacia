@@ -5,7 +5,6 @@ use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
 
 use crate::change_detection::{ChangeCursor, RowChange};
 use crate::column::{ColumnCell, ColumnRegistration};
-use crate::query::ActivityPolicyKind;
 
 // ---------------------------------------------------------------------------
 // Archetypes
@@ -252,17 +251,11 @@ impl Archetypes {
         &self.tables
     }
 
-    /// Iterate over the tables that can hold rows visited under `policy`.
-    /// [`Active`](crate::Active) skips tables of entities that are disabled
-    /// themselves; walk each table with [`ArchetypeTable::rows`].
-    pub fn tables(
-        &self,
-        policy: impl Into<ActivityPolicyKind>,
-    ) -> impl Iterator<Item = &ArchetypeTable> {
-        let active_only = policy.into() == ActivityPolicyKind::Active;
-        self.tables
-            .iter()
-            .filter(move |table| !active_only || !table.is_self_disabled())
+    /// Iterate over every table, including the tables of entities that are
+    /// disabled themselves; walk each with [`ArchetypeTable::rows`]. Read
+    /// components under an activity policy through a query instead.
+    pub fn tables(&self) -> impl Iterator<Item = &ArchetypeTable> {
+        self.tables.iter()
     }
 }
 

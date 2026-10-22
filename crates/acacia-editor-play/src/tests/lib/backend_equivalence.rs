@@ -21,9 +21,11 @@
 //! built is a run that proved nothing, so it fails and says how to build one.
 
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 use crate::backend_contract::{self, Transcript};
 use crate::ipc_backend::{IpcPlayBackend, CHILD_PATH_VAR};
+use crate::{PlayModeBackend, PlayRunMode};
 
 use super::backend_contract_suite::StatefulFakeBackend;
 
@@ -59,6 +61,87 @@ fn the_play_child_exits_cleanly_after_the_contract_lifecycle() {
         status.success(),
         "the play child must leave its service loop cleanly, got {status}"
     );
+    std::fs::remove_dir_all(&project).ok();
+}
+
+/// While Play runs, the child ticks the game on its own loop: frames advance
+/// with no step from the host, a step waits until the host pauses, and the
+/// child still leaves cleanly when it is told to.
+#[test]
+fn the_play_child_runs_the_game_on_its_own_loop() {
+    let project = scratch_project("own-loop");
+    let mut backend = spawn_child();
+    backend
+        .enter(&backend_contract::minimal_world(), &project)
+        .expect("the contract world must enter");
+
+    backend
+        .set_run_mode(PlayRunMode::Running)
+        .expect("the child has a loop of its own");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut frame = 0;
+    while frame < 3 {
+        assert!(
+            Instant::now() < deadline,
+            "the child's loop stalled at frame {frame}"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+        frame = backend
+            .poll(None)
+            .expect("a running child answers polls")
+            .frame;
+    }
+    assert!(
+        backend.step(1).is_err(),
+        "a step while the child's loop runs must be refused"
+    );
+
+    backend.set_run_mode(PlayRunMode::Paused).unwrap();
+    let paused_at = backend.poll(None).unwrap().frame;
+    let stepped = backend.step(2).expect("a paused child steps");
+    assert_eq!(stepped.frame, paused_at + 2);
+
+    let status = backend
+        .shutdown()
+        .expect("play child cleanup must succeed")
+        .expect("shutting the backend down must reap the play child");
+    assert!(status.success(), "got {status}");
+    std::fs::remove_dir_all(&project).ok();
+}
+
+/// Play keeps the built player's save data, protected as the player protects
+/// it, and the player reads that protection's key from its environment. The
+/// child is started with the editor's environment, so a key the editor sees
+/// opens Play's saves as well.
+#[test]
+fn the_play_child_protects_saves_with_the_key_the_editor_sees() {
+    let project = scratch_project("protected-saves");
+    let key_env = format!("ACACIA_TEST_PLAY_CHILD_SAVE_KEY_{}", std::process::id());
+    std::env::set_var(&key_env, "play-child-secret");
+    std::fs::write(
+        project.join("acacia.toml"),
+        "[engine.packages]\nenabled = [\"acacia-persistence\"]\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(project.join("settings/player")).unwrap();
+    std::fs::write(
+        project.join("settings/player/persistence.acaciadata"),
+        format!(
+            "encryption = \"aes-256-gcm\"\nintegrity = \"hmac-sha256\"\nsecret_key_env = \"{key_env}\"\n"
+        ),
+    )
+    .unwrap();
+    let mut backend = spawn_child();
+
+    let entered = backend.enter(&backend_contract::minimal_world(), &project);
+    std::env::remove_var(&key_env);
+    entered.expect("the child must open save data protected as the player's");
+
+    let status = backend
+        .shutdown()
+        .expect("play child cleanup must succeed")
+        .expect("shutting the backend down must reap the play child");
+    assert!(status.success(), "got {status}");
     std::fs::remove_dir_all(&project).ok();
 }
 

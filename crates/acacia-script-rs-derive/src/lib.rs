@@ -1,4 +1,5 @@
-//! Author-facing macros for Rust plugins: `#[script]` and `#[data]`.
+//! Author-facing macros for Rust plugins: `#[script]`, `#[data]`, and the
+//! editor declaration attributes.
 //!
 //! This is the surface game code actually touches. It emits *no* runtime types
 //! of its own - every path it generates funnels through
@@ -24,6 +25,10 @@
 //!   resolution happens at registration; all-empty is today's default: an
 //!   *exclusive* script). `event_read` has no `event_write` counterpart - a
 //!   script observes engine events, it does not publish them.
+//! - Accepts `#[script(requires(A, B))]`, the scripts and engine components the
+//!   script needs on its entity, and records each type's component name.
+//!   Attaching the script adds whichever of them the entity lacks, with their
+//!   defaults.
 //!
 //! # `#[data]`
 //!
@@ -34,12 +39,53 @@
 //! `Resource` and `Asset`; `Asset::TYPE_NAME` is the catalog id
 //! `<crate>.<ascii-lowercased TypeIdent>`. It does not implement `Component` or
 //! emit script access, scheduling, callback, or dispatch machinery.
+//!
+//! # `#[inspector_attribute]`
+//!
+//! An argument-free attribute on a non-generic struct: a field attribute of
+//! the project's own, the twin of a C# `InspectorAttribute` subclass. Its
+//! fields are the attribute's arguments, of bool, integer, float or
+//! `&'static str` type. `#[field(inspector = RangeSlider { max: 90.0 })]` puts
+//! it on a field: the field's descriptor carries it under the type's derived
+//! `<crate>::<TypeIdent>` name, with the fields the literal gives.
+//!
+//! # Editor declarations
+//!
+//! `#[on_code_loaded]` and the other hook attributes, `#[menu_item(..)]` and
+//! `#[shortcut(..)]` go on a function that takes nothing and returns nothing.
+//! `#[draw_gizmo(T, selected)]` goes on a function that takes a
+//! `GizmoTarget<T>` and a `GizmoType`. They append `'static` entries to
+//! `acacia_script_rs::editor::EDITOR_DECLARATIONS`.
+//! `#[overlay(..)]` and `#[settings_page(..)]` go on a non-generic type and
+//! append its viewport overlay or settings page the same way.
 
 extern crate proc_macro;
 
 use proc_macro::TokenStream;
 
+mod editor;
+mod editor_inspectors;
+mod editor_panels;
+
+#[proc_macro_attribute]
+pub fn component_editor(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_inspectors::expand(attr.into(), item.into(), false).into()
+}
+
+#[proc_macro_attribute]
+pub fn custom_field_drawer(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_inspectors::expand(attr.into(), item.into(), true).into()
+}
+
+#[proc_macro_attribute]
+pub fn field_drawer(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_inspectors::field_drawer(attr.into(), item.into()).into()
+}
+mod editor_runtime;
+mod editor_types;
+mod editor_windows;
 mod emit;
+mod inspector_attribute;
 mod parse;
 
 use parse::{DataInput, ScriptInput};
@@ -67,4 +113,148 @@ pub fn data(attr: TokenStream, item: TokenStream) -> TokenStream {
         Ok(input) => emit::data(&input).into(),
         Err(err) => err.to_compile_error().into(),
     }
+}
+
+/// Declare an inspector attribute: `#[inspector_attribute]` on a non-generic
+/// struct whose fields are its arguments. See the crate docs.
+#[proc_macro_attribute]
+pub fn inspector_attribute(attr: TokenStream, item: TokenStream) -> TokenStream {
+    inspector_attribute::expand(attr.into(), item.into()).into()
+}
+
+/// Declare an editor hook macro: the attribute name, the document kind, and
+/// the label its errors use.
+macro_rules! editor_hook {
+    ($(#[$doc:meta])* $name:ident, $kind:literal) => {
+        $(#[$doc])*
+        #[proc_macro_attribute]
+        pub fn $name(attr: TokenStream, item: TokenStream) -> TokenStream {
+            editor::hook(
+                concat!("#[", stringify!($name), "]"),
+                $kind,
+                attr.into(),
+                item.into(),
+            )
+            .into()
+        }
+    };
+}
+
+editor_hook!(
+    /// Declare a function the editor runs before the old editor code is
+    /// disabled for a reload or shutdown. Takes an optional `order = <int>`.
+    on_code_deinitializing,
+    "codeDeinitializing"
+);
+editor_hook!(
+    /// Declare a function the editor runs after editor objects are disabled,
+    /// before the code unloads. Takes an optional `order = <int>`.
+    on_code_unloading,
+    "codeUnloading"
+);
+editor_hook!(
+    /// Declare a function the editor runs once new editor code is loaded.
+    /// Takes an optional `order = <int>`.
+    on_code_loaded,
+    "codeLoaded"
+);
+editor_hook!(
+    /// Declare a function the editor runs after window fields are restored,
+    /// before editor objects are enabled. Takes an optional `order = <int>`.
+    on_code_initializing,
+    "codeInitializing"
+);
+editor_hook!(
+    /// Declare a function the editor runs when it is about to enter Play.
+    /// Takes an optional `order = <int>`.
+    on_exiting_edit_mode,
+    "exitingEditMode"
+);
+editor_hook!(
+    /// Declare a function the editor runs when it is about to leave Play.
+    /// Takes an optional `order = <int>`.
+    on_exiting_play_mode,
+    "exitingPlayMode"
+);
+editor_hook!(
+    /// Declare a function the editor runs once it is back in edit mode after
+    /// Play. Takes an optional `order = <int>`.
+    on_entering_edit_mode,
+    "enteringEditMode"
+);
+
+/// Declare a menu item: `#[menu_item("Tools/Bake", order = 10, shortcut =
+/// "Ctrl+Shift+B")]` on a function that takes nothing and returns nothing.
+/// It declares the command `menu:<path>` and the menu entry that invokes it;
+/// under `Assets/` the entry is an asset action, and under `Create/` a
+/// create-menu entry.
+#[proc_macro_attribute]
+pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor::menu_item(attr.into(), item.into()).into()
+}
+
+/// Declare a gizmo drawer: `#[draw_gizmo(Turret, selected, not_selected)]` on
+/// a function that takes a `GizmoTarget<Turret>` and a `GizmoType` and returns
+/// nothing. Name `selected`, `not_selected` or both. Several drawers may name
+/// one script type.
+#[proc_macro_attribute]
+pub fn draw_gizmo(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor::draw_gizmo(attr.into(), item.into()).into()
+}
+
+/// Declare a viewport overlay: `#[overlay(id = "studio.stats", title = "Stats",
+/// default_display = true)]` on a non-generic type. The title defaults to the
+/// type's name and `default_display` to `false`.
+#[proc_macro_attribute]
+pub fn overlay(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_types::overlay(attr.into(), item.into()).into()
+}
+
+/// Declare a dockable editor window with `#[editor_window(id = "studio.palette")]`.
+#[proc_macro_attribute]
+pub fn editor_window(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_types::editor_window(attr.into(), item.into()).into()
+}
+
+/// Declare a settings page: `#[settings_page("Project/Acme", scope = "user",
+/// keywords = ["acme", "physics"])]` on a non-generic type. The settings window
+/// lists it under its path and matches its search against the keywords; the
+/// scope defaults to `"project"`.
+#[proc_macro_attribute]
+pub fn settings_page(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_types::settings_page(attr.into(), item.into()).into()
+}
+
+/// Declare a shortcut: `#[shortcut("acme.palette.next", "Tab", context =
+/// "acme.palette")]` on a function that takes nothing and returns nothing.
+/// It declares the command and the chord that invokes it, only while the
+/// `context` window has focus when one is named.
+#[proc_macro_attribute]
+pub fn shortcut(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor::shortcut(attr.into(), item.into()).into()
+}
+
+/// Declare a Default-constructible EditorTool implementation and its callbacks.
+#[proc_macro_attribute]
+pub fn editor_tool(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_runtime::tool(attr.into(), item.into()).into()
+}
+
+/// Declare a Default-constructible BuildProcessor implementation.
+#[proc_macro_attribute]
+pub fn build_processor(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_runtime::processor("BuildProcessor", attr.into(), item.into()).into()
+}
+
+/// Declare a Default-constructible AssetPostprocessor implementation.
+#[proc_macro_attribute]
+pub fn asset_postprocessor(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_runtime::processor("AssetPostprocessor", attr.into(), item.into()).into()
+}
+
+mod editor_window_state;
+
+#[proc_macro_attribute]
+pub fn editor_serializable(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_window_state::serializable(attr.into(), item.into()).into()
 }

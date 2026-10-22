@@ -150,6 +150,9 @@ fn format_implementation(implementation: &ImporterImplementation) -> String {
         ImporterImplementation::Native { library_sha256 } => {
             format!("Native; library_sha256={library_sha256}")
         }
+        ImporterImplementation::Managed { assembly_sha256 } => {
+            format!("Managed; assembly_sha256={assembly_sha256}")
+        }
     }
 }
 

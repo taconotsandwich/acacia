@@ -1,7 +1,32 @@
 use alloc::sync::Arc;
 use core::sync::atomic::{AtomicUsize, Ordering};
+use core::time::Duration;
 
 use super::*;
+
+const NO_WORK: FrameWork = FrameWork {
+    update: false,
+    render: false,
+};
+const ONE_FRAME: FrameWork = FrameWork {
+    update: true,
+    render: true,
+};
+
+fn idle_on_demand() -> FrameDemand {
+    let demand = FrameDemand::new(FrameUpdateMode::OnDemand, FrameRenderMode::OnDemand);
+    demand.take_work();
+    demand
+}
+
+fn count_wakes(demand: &FrameDemand) -> Arc<AtomicUsize> {
+    let wake_count = Arc::new(AtomicUsize::new(0));
+    let observed = wake_count.clone();
+    demand.set_waker(move || {
+        observed.fetch_add(1, Ordering::Relaxed);
+    });
+    wake_count
+}
 
 #[test]
 fn initial_frame_is_requested_for_every_policy() {
@@ -90,4 +115,91 @@ fn clones_share_requests_and_wake_the_host_once() {
             render: true,
         }
     );
+}
+
+#[test]
+fn idle_on_demand_host_has_no_work_and_no_deadline() {
+    let demand = idle_on_demand();
+
+    assert!(!demand.has_update_work());
+    assert!(!demand.has_render_work());
+    assert_eq!(demand.time_until_timed_frame(), None);
+    assert_eq!(demand.take_work(), NO_WORK);
+}
+
+#[test]
+fn timed_request_waits_for_its_deadline() {
+    let demand = idle_on_demand();
+
+    demand.request_frame_after(Duration::from_secs(60));
+
+    assert!(!demand.has_update_work());
+    assert!(!demand.has_render_work());
+    assert_eq!(demand.take_work(), NO_WORK);
+    let remaining = demand
+        .time_until_timed_frame()
+        .expect("a timed request stays pending until its deadline");
+    assert!(remaining > Duration::from_secs(59));
+    assert!(remaining <= Duration::from_secs(60));
+}
+
+#[test]
+fn due_timed_request_becomes_one_frame() {
+    let demand = idle_on_demand();
+
+    demand.request_frame_after(Duration::from_millis(1));
+    std::thread::sleep(Duration::from_millis(5));
+
+    assert_eq!(demand.time_until_timed_frame(), Some(Duration::ZERO));
+    assert!(demand.has_update_work());
+    assert!(demand.has_render_work());
+    assert_eq!(demand.take_work(), ONE_FRAME);
+    assert_eq!(demand.time_until_timed_frame(), None);
+    assert_eq!(demand.take_work(), NO_WORK);
+}
+
+#[test]
+fn earliest_timed_request_wins_and_wakes_the_host() {
+    let demand = idle_on_demand();
+    let wakes = count_wakes(&demand);
+
+    demand.request_frame_after(Duration::from_secs(60));
+    assert_eq!(wakes.load(Ordering::Relaxed), 1);
+
+    demand.request_frame_after(Duration::from_secs(120));
+    assert_eq!(wakes.load(Ordering::Relaxed), 1);
+    assert!(demand
+        .time_until_timed_frame()
+        .is_some_and(|remaining| remaining <= Duration::from_secs(60)));
+
+    demand.request_frame_after(Duration::from_secs(30));
+    assert_eq!(wakes.load(Ordering::Relaxed), 2);
+    assert!(demand
+        .time_until_timed_frame()
+        .is_some_and(|remaining| remaining <= Duration::from_secs(30)));
+}
+
+#[test]
+fn zero_delay_requests_a_frame_now() {
+    let demand = idle_on_demand();
+
+    demand.request_frame_after(Duration::ZERO);
+
+    assert_eq!(demand.time_until_timed_frame(), None);
+    assert_eq!(demand.take_work(), ONE_FRAME);
+}
+
+#[test]
+fn task_waker_requests_a_frame() {
+    let demand = idle_on_demand();
+    let wakes = count_wakes(&demand);
+    let waker = demand.waker();
+
+    waker.wake_by_ref();
+    assert_eq!(wakes.load(Ordering::Relaxed), 1);
+    assert_eq!(demand.take_work(), ONE_FRAME);
+
+    waker.wake();
+    assert_eq!(wakes.load(Ordering::Relaxed), 2);
+    assert_eq!(demand.take_work(), ONE_FRAME);
 }

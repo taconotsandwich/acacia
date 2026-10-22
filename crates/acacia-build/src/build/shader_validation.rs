@@ -13,7 +13,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 
-use super::content_group_assets::{editor_only_graph_view_asset_ids, ImportOutputIndex};
+use super::content_group_assets::{editor_only_asset_ids, ImportOutputIndex};
 use super::particle_validation::ParticleEffects;
 use super::BuildContext;
 use crate::error::BuildError as CliError;
@@ -98,16 +98,26 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
         });
     }
 
-    let backend = match ctx.target.graphics_backend() {
-        GraphicsBackend::Wgpu => acacia_shader_aot::ShaderBackend::Wgpu,
-        GraphicsBackend::Metal => acacia_shader_aot::ShaderBackend::Metal,
-        GraphicsBackend::Ash => acacia_shader_aot::ShaderBackend::Ash,
-    };
-    let backends = [backend];
+    // A tool links wgpu next to the native backend and picks one when it
+    // starts, so its library carries an artifact for each.
+    let backends = ctx
+        .target
+        .linked_graphics_backends(ctx.manifest.project.kind)
+        .into_iter()
+        .map(|backend| match backend {
+            GraphicsBackend::Wgpu => acacia_shader_aot::ShaderBackend::Wgpu,
+            GraphicsBackend::Metal => acacia_shader_aot::ShaderBackend::Metal,
+            GraphicsBackend::Ash => acacia_shader_aot::ShaderBackend::Ash,
+        })
+        .collect::<Vec<_>>();
     let engine_registries =
         acacia_shader_aot::player_shader_registries(ctx.engine_packages.enabled());
 
-    eprintln!("  backend: {}", backend.name());
+    let names = backends
+        .iter()
+        .map(|backend| backend.name())
+        .collect::<Vec<_>>();
+    eprintln!("  backend: {}", names.join(", "));
     let (library, built_project) = acacia_shader_aot::build_player_shader_library(
         &engine_registries,
         &inputs.sources,
@@ -232,7 +242,7 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
     let target = ctx.import_target()?;
     let output_index = ImportOutputIndex::load(&ctx.project_dir, &target)?;
     let registry = output_index.registry();
-    let excluded = editor_only_graph_view_asset_ids(registry, &output_index)?;
+    let excluded = editor_only_asset_ids(registry, &output_index)?;
     let mut sources = Vec::new();
     let mut source_ids = BTreeMap::new();
     let mut particle_effects = ParticleEffects::default();

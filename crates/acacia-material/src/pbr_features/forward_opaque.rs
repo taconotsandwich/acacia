@@ -8,10 +8,12 @@ use super::*;
 /// draws interleave correctly with the deferred geometry and the later skybox /
 /// transparent passes.
 ///
-/// Plain metallic-roughness PBR never reaches this pass: only materials whose
-/// pass mask carries `FORWARD_PBR` are collected into `DrawLists::forward_pbr`.
-/// Because that list is separate from `unlit`/`lit`, extension-flagged draws are
-/// also excluded from the GPU-driven bindless batches by construction.
+/// Plain metallic-roughness PBR reaches this pass only on a rendering path
+/// without the G-buffer, where it draws `DrawLists::gbuffer` too. Otherwise
+/// only materials whose pass mask carries `FORWARD_PBR` are collected into
+/// `DrawLists::forward_pbr` for it. Because those lists are separate from
+/// `unlit`/`lit`, these draws are also excluded from the GPU-driven bindless
+/// batches by construction.
 pub struct ForwardOpaquePbrFeature;
 
 impl RenderFeature for ForwardOpaquePbrFeature {
@@ -47,6 +49,8 @@ impl RenderFeature for ForwardOpaquePbrFeature {
 
         graph.add_pass("forward_opaque_pbr", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
+            // Without the G-buffer, nothing else draws the plain PBR it holds.
+            let draws_gbuffer_list = !b.has_resource("albedo");
             b.write_color("hdr", hdr_format);
             // Read (not write) depth: the G-buffer already produced it and
             // `DeferredLightingFeature` still has a read edge on it, so becoming
@@ -68,7 +72,12 @@ impl RenderFeature for ForwardOpaquePbrFeature {
                     tracing::warn!("forward_opaque_pbr: DrawLists missing");
                     return;
                 };
-                if draw_lists.forward_pbr.is_empty() {
+                let gbuffer_list: &[_] = if draws_gbuffer_list {
+                    &draw_lists.gbuffer
+                } else {
+                    &[]
+                };
+                if draw_lists.forward_pbr.is_empty() && gbuffer_list.is_empty() {
                     return;
                 }
                 let Some(light_buffer) = world.get_resource::<LightBuffer3D>() else {
@@ -104,8 +113,17 @@ impl RenderFeature for ForwardOpaquePbrFeature {
                 // reversal (unlike the transparent pass). Rebind the pipeline
                 // only across a crossfade / cull-mode boundary.
                 let mut current_pipeline: Option<*const acacia_gpu::api::RenderPipeline> = None;
-                for cmd in &draw_lists.forward_pbr {
-                    if !cmd.material_passes.contains(MaterialPassMask::FORWARD_PBR) {
+                let draws = draw_lists
+                    .forward_pbr
+                    .iter()
+                    .map(|cmd| (cmd, MaterialPassMask::FORWARD_PBR))
+                    .chain(
+                        gbuffer_list
+                            .iter()
+                            .map(|cmd| (cmd, MaterialPassMask::GBUFFER)),
+                    );
+                for (cmd, pass_mask) in draws {
+                    if !cmd.material_passes.contains(pass_mask) {
                         continue;
                     }
 
@@ -122,9 +140,7 @@ impl RenderFeature for ForwardOpaquePbrFeature {
                     };
                     pass.set_bind_group(2, model_bg, &[]);
 
-                    let Some(material_bind_group) =
-                        cmd.material_bind_group_for(MaterialPassMask::FORWARD_PBR)
-                    else {
+                    let Some(material_bind_group) = cmd.material_bind_group_for(pass_mask) else {
                         continue;
                     };
                     let Ok(mat_bg) = res.bind_groups.get_group(material_bind_group) else {

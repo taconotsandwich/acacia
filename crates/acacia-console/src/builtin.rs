@@ -1,5 +1,4 @@
 use crate::command::{CommandRegistry, CommandResult, ConsoleVarType};
-use acacia_ecs::IncludeInactive;
 
 /// Register all built-in console commands.
 pub fn register_builtin_commands(registry: &mut CommandRegistry) {
@@ -90,7 +89,7 @@ fn register_find(registry: &mut CommandRegistry) {
         let pattern = args[0].to_lowercase();
         let mut matches = Vec::new();
 
-        for entity in world.entities(IncludeInactive) {
+        for entity in world.entities() {
             let label = format!("Entity#{}", entity.index());
             if label.to_lowercase().contains(&pattern) || pattern == "*" {
                 matches.push(format!("  {} (gen={})", label, entity.generation()));
@@ -140,7 +139,7 @@ fn register_inspect(registry: &mut CommandRegistry) {
         };
 
         // Find the entity by scanning alive entities for the matching index.
-        let entity = match world.entities(IncludeInactive).find(|e| e.index() == index) {
+        let entity = match world.entities().find(|e| e.index() == index) {
             Some(e) => e,
             None => return CommandResult::Error(format!("no living entity with index {index}")),
         };
@@ -196,7 +195,7 @@ fn register_destroy(registry: &mut CommandRegistry) {
             Err(_) => return CommandResult::Error(format!("invalid entity index: '{}'", args[0])),
         };
 
-        let entity = match world.entities(IncludeInactive).find(|e| e.index() == index) {
+        let entity = match world.entities().find(|e| e.index() == index) {
             Some(e) => e,
             None => return CommandResult::Error(format!("no living entity with index {index}")),
         };

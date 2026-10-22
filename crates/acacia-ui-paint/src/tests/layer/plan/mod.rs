@@ -10,6 +10,7 @@ use crate::batch::{BatchKind, UiBatch};
 use crate::clip::ClipId;
 use crate::instance::{UiBlurAxis, UiCompositeUniform, UiImageSampler, UiImageSource};
 use crate::layer::{UiFilterOp, UiLayerEffect, UiMaskMode};
+use crate::UiPixelGrid;
 
 fn batch(view_slot: u32) -> UiBatch {
     UiBatch {
@@ -66,7 +67,15 @@ fn empty_layers_keep_their_entry_when_same_entity_text_sorts_first() {
     list.layers.close(child, 0);
     list.layers.close(root, 0);
 
-    let plans = ui_layer_plans(&list, &[text.clone(), owner.clone()], 2, 8192);
+    let plans = ui_layer_plans(
+        &list,
+        &[
+            (text.clone(), UiPixelGrid::CANVAS),
+            (owner.clone(), UiPixelGrid::CANVAS),
+        ],
+        2,
+        8192,
+    );
     assert_eq!(plans.len(), 2);
     assert!(plans.iter().all(|plan| plan.canvas == owner.id()));
     assert!(plans
@@ -91,7 +100,7 @@ fn a_layer_is_planned_at_the_size_its_effect_asks_for() {
     list.layers.grow(layer, [100.0, 50.0, 30.0, 20.0]);
     list.layers.close(layer, 4);
 
-    let plans = ui_layer_plans(&list, &[canvas(0, 6)], 3, 8192);
+    let plans = ui_layer_plans(&list, &[(canvas(0, 6), UiPixelGrid::CANVAS)], 3, 8192);
     assert_eq!(plans.len(), 1);
     assert_eq!(plans[0].layer, layer);
     assert_eq!(plans[0].parent, UiLayerId::ROOT);
@@ -119,7 +128,7 @@ fn a_layer_owns_a_slot_for_every_view_its_batches_name() {
     list.layers.grow(layer, [0.0, 0.0, 10.0, 10.0]);
     list.layers.close(layer, 5);
 
-    let plans = ui_layer_plans(&list, &[canvas(0, 6)], 4, 8192);
+    let plans = ui_layer_plans(&list, &[(canvas(0, 6), UiPixelGrid::CANVAS)], 4, 8192);
     assert_eq!(
         (plans[0].view_base, plans[0].view_count),
         (4, 4),
@@ -137,7 +146,7 @@ fn two_layers_are_given_slots_of_their_own() {
     list.layers.grow(second, [0.0, 0.0, 10.0, 10.0]);
     list.layers.close(second, 6);
 
-    let plans = ui_layer_plans(&list, &[canvas(0, 8)], 2, 8192);
+    let plans = ui_layer_plans(&list, &[(canvas(0, 8), UiPixelGrid::CANVAS)], 2, 8192);
     assert_eq!(plans.len(), 2);
     assert_eq!(plans[0].view_base, 2);
     assert_eq!(plans[1].view_base, 3);
@@ -152,7 +161,7 @@ fn a_layer_that_drew_nothing_is_not_planned() {
     let unbounded = list.layers.open(UiLayerId::ROOT, 2, 0.0);
     list.layers.close(unbounded, 3);
 
-    assert!(ui_layer_plans(&list, &[canvas(0, 4)], 0, 8192).is_empty());
+    assert!(ui_layer_plans(&list, &[(canvas(0, 4), UiPixelGrid::CANVAS)], 0, 8192).is_empty());
 }
 
 #[test]
@@ -163,7 +172,7 @@ fn a_layer_no_canvas_in_the_list_holds_is_not_planned() {
     list.layers.close(layer, 7);
 
     assert!(
-        ui_layer_plans(&list, &[canvas(0, 4)], 0, 8192).is_empty(),
+        ui_layer_plans(&list, &[(canvas(0, 4), UiPixelGrid::CANVAS)], 0, 8192).is_empty(),
         "the canvas that holds it is drawn by some other feature"
     );
 }
@@ -177,7 +186,7 @@ fn a_nested_layer_is_planned_after_the_one_that_composites_it() {
     list.layers.close(inner, 5);
     list.layers.close(outer, 7);
 
-    let plans = ui_layer_plans(&list, &[canvas(0, 8)], 0, 8192);
+    let plans = ui_layer_plans(&list, &[(canvas(0, 8), UiPixelGrid::CANVAS)], 0, 8192);
     assert_eq!(plans.len(), 2);
     assert_eq!(plans[0].layer, outer);
     assert_eq!(plans[1].layer, inner);
@@ -197,7 +206,7 @@ fn a_canvas_composites_what_was_planned_and_draws_what_was_not() {
     let skipped = list.layers.open(UiLayerId::ROOT, 4, 0.0);
     list.layers.close(skipped, 6);
 
-    let plans = ui_layer_plans(&list, &[canvas(0, 8)], 0, 8192);
+    let plans = ui_layer_plans(&list, &[(canvas(0, 8), UiPixelGrid::CANVAS)], 0, 8192);
     assert_eq!(plans.len(), 1);
     assert_eq!(
         ui_canvas_steps(&list.layers, &plans, 0..8, canvas(0, 0).id()),
@@ -219,7 +228,7 @@ fn an_unplanned_layer_inside_a_planned_one_is_drawn_in_place() {
     list.layers.grow(outer, [0.0, 0.0, 10.0, 10.0]);
     list.layers.close(outer, 7);
 
-    let plans = ui_layer_plans(&list, &[canvas(0, 8)], 0, 8192);
+    let plans = ui_layer_plans(&list, &[(canvas(0, 8), UiPixelGrid::CANVAS)], 0, 8192);
     assert_eq!(plans.len(), 1, "the inner layer covered nothing");
     assert_eq!(
         ui_layer_steps(&list.layers, &plans, outer),
@@ -236,7 +245,7 @@ fn a_layers_projection_puts_its_bounds_in_the_corner_of_its_surface() {
     let layer = list.layers.open(UiLayerId::ROOT, 0, 0.0);
     list.layers.grow(layer, [100.0, 50.0, 40.0, 30.0]);
     list.layers.close(layer, 4);
-    let plans = ui_layer_plans(&list, &[canvas(0, 4)], 0, 8192);
+    let plans = ui_layer_plans(&list, &[(canvas(0, 4), UiPixelGrid::CANVAS)], 0, 8192);
     let view = plans[0].view_matrix();
 
     let project = |x: f32, y: f32| {
@@ -288,7 +297,7 @@ fn a_masked_layer_carries_its_mask_as_far_as_the_composite() {
     );
     list.layers.grow(layer, [0.0, 0.0, 40.0, 30.0]);
     list.layers.close(layer, 4);
-    let plans = ui_layer_plans(&list, &[canvas(0, 4)], 0, 8192);
+    let plans = ui_layer_plans(&list, &[(canvas(0, 4), UiPixelGrid::CANVAS)], 0, 8192);
 
     assert!(
         plans[0].filters.is_empty(),
@@ -314,7 +323,7 @@ fn a_filtered_layer_reserves_ordered_passes_before_its_final_composite() {
     );
     list.layers.grow(layer, [0.0, 0.0, 40.0, 30.0]);
     list.layers.close(layer, 4);
-    let plans = ui_layer_plans(&list, &[canvas(0, 4)], 0, 8192);
+    let plans = ui_layer_plans(&list, &[(canvas(0, 4), UiPixelGrid::CANVAS)], 0, 8192);
 
     assert_eq!(plans[0].effect.alpha, 1.0);
     assert_eq!(plans[0].filters.len(), 3);
@@ -357,7 +366,7 @@ fn surfaces_follow_the_device_limit_without_dropping_nested_effects() {
     list.layers.grow(inner, [0.0, 0.0, 3.0e38, 3.0e38]);
     list.layers.close(inner, 1);
     list.layers.close(outer, 1);
-    let plans = ui_layer_plans(&list, &[canvas(0, 1)], 0, 127);
+    let plans = ui_layer_plans(&list, &[(canvas(0, 1), UiPixelGrid::CANVAS)], 0, 127);
     assert_eq!(plans.len(), 2);
     assert_eq!(plans[1].filters.len(), 2);
     for plan in &plans {
@@ -382,9 +391,46 @@ fn a_capable_device_can_allocate_a_surface_above_8192() {
     list.layers.close(layer, 1);
     let mut entry = canvas(0, 1);
     entry.layout_size = [10000.0, 600.0];
-    let plans = ui_layer_plans(&list, &[entry], 0, 16384);
+    let plans = ui_layer_plans(&list, &[(entry, UiPixelGrid::CANVAS)], 0, 16384);
     assert_eq!(plans[0].surface, (9024, 64));
     assert_eq!(plans[0].raster_scale, [1.0; 2]);
+}
+
+#[test]
+fn a_layer_is_drawn_on_the_pixels_it_composites_onto() {
+    let mut list = draw_list(1);
+    let outer = list.layers.open(UiLayerId::ROOT, 0, 0.0);
+    let inner = list.layers.open(outer, 0, 0.0);
+    list.layers.grow(inner, [11.0, 6.0, 2.0, 2.0]);
+    list.layers.close(inner, 1);
+    list.layers.grow(outer, [10.25, 5.0, 4.0, 4.0]);
+    list.layers.close(outer, 1);
+    // A canvas drawn at two pixels a unit into a rectangle at [8, 4].
+    let rectangle = UiPixelGrid {
+        scale: [2.0; 2],
+        offset: [8.0, 4.0],
+    };
+    let plans = ui_layer_plans(&list, &[(canvas(0, 1), rectangle)], 0, 8192);
+    assert_eq!(plans.len(), 2);
+    assert_eq!(
+        plans[0].bounds,
+        [10.0, 5.0, 4.5, 4.0],
+        "widened out to the pixels [28, 37) by [14, 22) it composites onto"
+    );
+    assert_eq!(plans[0].content, (9, 8));
+    assert_eq!(plans[0].raster_scale, [2.0; 2]);
+    assert_eq!(
+        plans[0].surface_grid(),
+        UiPixelGrid {
+            scale: [2.0; 2],
+            offset: [-20.0, -10.0],
+        }
+    );
+    assert_eq!(
+        (plans[1].bounds, plans[1].content, plans[1].raster_scale),
+        ([11.0, 6.0, 2.0, 2.0], (4, 4), [2.0; 2]),
+        "a nested layer is drawn on the pixels of the surface it sits in"
+    );
 }
 
 #[test]

@@ -1,4 +1,4 @@
-error: #[field] takes no arguments
+error: #[field] takes its arguments in a list, e.g. #[field(tooltip = "..")]: expected `name = ".."`, `order = n`, `tooltip = ".."`, `range(min, max)`, `group = ".."`, `end_group`, `hide`, `file_path`, `file_path = ".."`, `folder_path`, `bitmask("..", ..)` or `inspector = Attribute { .. }`
  --> tests/fixtures/scripting/fail/field_value.rs:6:7
   |
 6 |     #[field = "speed"]

@@ -60,7 +60,9 @@ fn malformed_project_settings_record_a_fatal_server_startup_error() {
         acacia_loader::BinaryCatalog::encode(&[], &[]),
     )
     .unwrap();
-    let settings_dir = acacia_app::SettingsScope::Project.directory(data_dir.path());
+    let settings_dir = acacia_app::SettingsScope::Project
+        .directory(data_dir.path(), None)
+        .unwrap();
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(settings_dir.join("physics2d.acaciadata"), "not = [valid").unwrap();
     let mut app = App::new();

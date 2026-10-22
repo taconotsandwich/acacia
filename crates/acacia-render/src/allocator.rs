@@ -69,12 +69,27 @@ impl ResourceAllocations {
                         },
                     );
                     let attachment = if needs_msaa_attachment(graph, res_id) {
+                        // A resolve samples a multisampled depth before a
+                        // pass samples what the resolve wrote.
+                        let resolved_depth = compiled
+                            .depth_resolves
+                            .iter()
+                            .any(|&(_, resolved)| resolved == res_id);
+                        let usage = if resolved_depth {
+                            TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING
+                        } else {
+                            TextureUsages::RENDER_ATTACHMENT
+                        };
                         // A multisampled color attachment is resolved into its
-                        // single-sample `sampled` companion and its own samples
-                        // are never sampled or read back. The renderer expresses
-                        // that lifetime as a memory intent; each RHI backend maps
-                        // it to its native memoryless/transient mechanism.
-                        let memory = if is_resolved_color_attachment(graph, res_id) {
+                        // single-sample `sampled` companion, which later passes
+                        // sample. Unless a pass loads its samples to draw over
+                        // them, they live only within each pass. The renderer
+                        // expresses that lifetime as a memory intent; each RHI
+                        // backend maps it to its native memoryless/transient
+                        // mechanism.
+                        let memory = if is_resolved_color_attachment(graph, res_id)
+                            && !graph.loads_color(res_id)
+                        {
                             MemoryIntent::TransientAttachment
                         } else {
                             MemoryIntent::GpuOnly
@@ -90,7 +105,7 @@ impl ResourceAllocations {
                                     depth_or_array_layers: *array_layers,
                                 },
                                 format: *format,
-                                usage: TextureUsages::RENDER_ATTACHMENT,
+                                usage,
                                 mip_level_count: 1,
                                 sample_count: graph.sample_count(),
                                 dimension: TextureDimension::D2,
@@ -233,13 +248,20 @@ fn needs_msaa_attachment(graph: &RenderGraph, res_id: VirtualResourceId) -> bool
         .any(|pass| pass.depth_output == Some(depth_id) && pass.color_outputs.contains(&res_id))
 }
 
+/// Whether a virtual resource is a depth some pass draws into through a
+/// multisampled attachment.
+pub(crate) fn is_multisampled_depth(graph: &RenderGraph, res_id: VirtualResourceId) -> bool {
+    needs_msaa_attachment(graph, res_id) && !is_resolved_color_attachment(graph, res_id)
+}
+
 /// Whether a virtual resource's multisampled attachment is a *color* attachment
 /// that gets resolved into its single-sample companion.
 ///
 /// Only such attachments are eligible for `MemoryIntent::TransientAttachment`:
-/// their multisample contents are consumed entirely by the resolve and then
-/// discarded, so they are never sampled or read back. Multisampled depth
-/// attachments have no resolve target and are stored, so they are excluded.
+/// their multisample contents are never sampled or read back, and when no pass
+/// loads them they are consumed entirely by the resolve and then discarded.
+/// Multisampled depth attachments have no resolve target and are stored, so
+/// they are excluded.
 fn is_resolved_color_attachment(graph: &RenderGraph, res_id: VirtualResourceId) -> bool {
     if !needs_msaa_attachment(graph, res_id) {
         return false;

@@ -3,6 +3,19 @@ use acacia_window::{WindowComposition, WindowTextEvent};
 
 use super::*;
 
+/// The focused field someone has typed into, and the text its binding asked it
+/// to show since.
+///
+/// Typing into a Slint field ends its binding, and the field takes its bound
+/// text again only while it is not focused, so what a person typed -- and
+/// committed -- stays as they typed it until they leave the field. A binding
+/// written meanwhile waits here instead of replacing it. A focused field
+/// nobody has typed into still follows its binding, as Slint's does.
+pub(crate) struct TypedField {
+    pub(crate) control: u32,
+    pub(crate) bound: Option<String>,
+}
+
 /// Ask `control` for one thing and carry out what it answers.
 ///
 /// Every native edit runs through here: the field states what the operation did
@@ -45,6 +58,19 @@ pub(super) fn settle(
         // slot this writes to is one the document has.
         Some(value) => {
             let _ = state.write_text_at(control, value);
+            // What is typed into the focused field is the person's own, and
+            // it stays in front of them until focus leaves.
+            if state.focused_node == Some(control)
+                && !state
+                    .typed_field
+                    .as_ref()
+                    .is_some_and(|typed| typed.control == control)
+            {
+                state.typed_field = Some(TypedField {
+                    control,
+                    bound: None,
+                });
+            }
         }
         None if change.selection_moved => state.mark_dirty(control, DirtyFlags::PAINT_DIRTY),
         None => {}
@@ -70,8 +96,17 @@ pub(super) fn edit(
 /// stays selected, and whatever it was composing is abandoned. What it can be
 /// stepped back through survives, because a field focused again is the same
 /// field.
+///
+/// A field that was typed into shows what its binding asked for meanwhile, as
+/// Slint's field takes its bound text back once it is no longer focused.
 pub(super) fn blur_field(state: &mut MountedUiInstance, control: u32) {
     controls::field_variant::finish_number(state, control);
+    if let Some(TypedField {
+        bound: Some(text), ..
+    }) = state.typed_field.take_if(|typed| typed.control == control)
+    {
+        let _ = state.write_text_at(control, &text);
+    }
     let Some(field) = state.text_fields.get_mut(&control) else {
         return;
     };
@@ -83,11 +118,13 @@ pub(super) fn blur_field(state: &mut MountedUiInstance, control: u32) {
 /// be capturing keys at all, and where it composes when it is.
 ///
 /// Every window composes for itself, so the answer is asked of the state that
-/// window holds and the commands name it. This is what makes committed
-/// characters flow to a focused input in a shipped build; it is a no-op in
-/// headless tests that inject text directly. Only a command that changes
-/// something is queued, so a window that is already in the state asked for is
-/// not told again every frame.
+/// window holds and the commands name it. The window's state takes the answer
+/// at once, in the frame focus moved in, so whatever runs after input in that
+/// frame -- a script deciding whether a key belongs to a field -- reads the
+/// focus the press just gave. The platform carries the commands out only once
+/// the frame is done, which is when its input method starts or stops
+/// capturing. Only a command that changes something is queued, so a window
+/// that is already in the state asked for is not told again every frame.
 pub(super) fn sync_window_text_input(
     world: &mut acacia_ecs::World,
     window: acacia_window::WindowId,
@@ -116,16 +153,31 @@ pub(super) fn sync_window_text_input(
     let (current_text_input, current_candidate_area) = current_text_state
         .or(fallback_text_state)
         .unwrap_or((false, None));
-    if current_text_input != any_focused_input || current_candidate_area != candidate_area {
-        if let Some(commands) = world.get_resource_mut::<acacia_window::WindowCommands>() {
-            if current_text_input != any_focused_input {
-                commands.set_text_input_enabled_for(window, any_focused_input);
-            }
-            // A field that is gone hands back no area: the platform forgets
-            // where it was composing rather than keeping a stale caret.
-            if current_candidate_area != candidate_area {
-                commands.set_ime_candidate_area_for(window, candidate_area);
-            }
+    if current_text_input == any_focused_input && current_candidate_area == candidate_area {
+        return;
+    }
+    let record = |state: &mut acacia_window::WindowState| {
+        state.text_input_enabled = any_focused_input;
+        state.ime_candidate_area = candidate_area;
+    };
+    if let Some(windows) = world.get_resource_mut::<acacia_window::Windows>() {
+        if let Some(state) = windows.get_mut(window) {
+            record(state);
+        }
+    }
+    if let Some(state) = world.get_resource_mut::<acacia_window::WindowState>() {
+        if state.id == window {
+            record(state);
+        }
+    }
+    if let Some(commands) = world.get_resource_mut::<acacia_window::WindowCommands>() {
+        if current_text_input != any_focused_input {
+            commands.set_text_input_enabled_for(window, any_focused_input);
+        }
+        // A field that is gone hands back no area: the platform forgets
+        // where it was composing rather than keeping a stale caret.
+        if current_candidate_area != candidate_area {
+            commands.set_ime_candidate_area_for(window, candidate_area);
         }
     }
 }
@@ -196,9 +248,11 @@ pub(super) fn place_caret(
     apply_op(state, control, op);
 }
 
-/// Reports the control's new committed text when this frame changed it. An
+/// Reports the control's new committed text when this step changed it. An
 /// uncommitted IME preedit never enters the document, so it never reports a
 /// change; the text a consumer reads is the text the control holds.
+///
+/// The step's text arrived before its key, so the text goes in first.
 pub(super) fn apply_text_input_frame(
     state: &mut MountedUiInstance,
     focused: u32,
@@ -207,9 +261,19 @@ pub(super) fn apply_text_input_frame(
     mut keys: TextEditKeys,
 ) -> Option<String> {
     let before = state.direct_text_content(focused);
-    // A frame that opens a composition is not also a frame of editing keys: the
-    // preedit about to arrive owns the field, and the field cannot know that
-    // until it is told.
+    for event in events {
+        match event {
+            WindowTextEvent::Committed(text) => {
+                apply_op(state, focused, TextFieldOp::Commit(text));
+            }
+            WindowTextEvent::CompositionEnded => clear_text_composition(state, focused),
+            WindowTextEvent::CompositionStarted | WindowTextEvent::CompositionUpdated { .. } => {}
+        }
+    }
+
+    // A composition still open is not also a time for editing keys: the
+    // preedit owns the field, and the field cannot know that until it is
+    // told.
     let composing = state
         .text_field(focused)
         .is_some_and(TextFieldState::is_composing)
@@ -231,16 +295,6 @@ pub(super) fn apply_text_input_frame(
             }
         }
         apply_op(state, focused, TextFieldOp::Keys(keys));
-    }
-
-    for event in events {
-        match event {
-            WindowTextEvent::Committed(text) => {
-                apply_op(state, focused, TextFieldOp::Commit(text));
-            }
-            WindowTextEvent::CompositionEnded => clear_text_composition(state, focused),
-            WindowTextEvent::CompositionStarted | WindowTextEvent::CompositionUpdated { .. } => {}
-        }
     }
 
     sync_text_composition(state, focused, composition);

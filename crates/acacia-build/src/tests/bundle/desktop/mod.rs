@@ -338,6 +338,29 @@ fn zero_declarations_preserve_existing_desktop_bundle_layouts() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn linux_launcher_preserves_project_arguments_and_exit_status() {
+    let temp = tempfile::tempdir().unwrap();
+    write_bundle_manifest(temp.path(), "");
+    let name = "Editor's app";
+    let executable = fake_linked_executable(temp.path(), "x86_64-unknown-linux-gnu", name);
+    std::fs::write(&executable, "#!/bin/sh\nprintf '%s\\0' \"$@\"\nexit 27\n").unwrap();
+    let output = temp.path().join("bundle with spaces");
+    bundle_linux(&output, name, &executable, None).unwrap();
+    let arguments = ["/projects/my project", "", "--", "literal '$HOME' `value`"];
+    let result = std::process::Command::new(output.join(name).join("launch.sh"))
+        .args(arguments)
+        .current_dir(temp.path())
+        .output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(27));
+    assert_eq!(
+        result.stdout,
+        format!("{}\0", arguments.join("\0")).as_bytes()
+    );
+}
+
 #[test]
 fn windows_and_linux_stage_platform_libraries_and_resources_next_to_executable() {
     let temp = tempfile::tempdir().unwrap();

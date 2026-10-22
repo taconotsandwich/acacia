@@ -64,7 +64,7 @@ fn encode_flat_tile_bytes(coord: UVec2, resolution: u32) -> Vec<u8> {
 }
 
 fn register_components(world: &mut World) {
-    world.register_enableable_component::<Terrain3D>("Terrain3D");
+    world.register_component::<Terrain3D>("Terrain3D");
     world.register_component::<TerrainTile>("TerrainTile");
     world.register_component::<Children>("Children");
     world.register_component::<Parent>("Parent");

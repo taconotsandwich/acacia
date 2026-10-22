@@ -40,6 +40,12 @@ fn package_root(root: &Path) -> PathBuf {
     root.join("target/dev-package")
 }
 
+/// The folder the DMG is made from, holding the signed app; `.noindex`
+/// keeps Spotlight from offering that copy as an app to launch.
+pub(super) fn dmg_source_dir(root: &Path) -> PathBuf {
+    package_root(root).join("macos.noindex")
+}
+
 /// Package a staged macOS `.app` into a signed, DMG-wrapped, distributable
 /// artifact.
 ///
@@ -66,7 +72,7 @@ pub(super) fn package_macos_app(
 
     // Deep-copy the staged tree into a DMG staging root, resolving the staging
     // symlinks into real files.
-    let dmg_root = package_root(root).join("macos");
+    let dmg_root = dmg_source_dir(root);
     remove_dir_if_exists(&dmg_root)?;
     let signed_app = dmg_root.join(app_name);
     copy_dir_contents(app_dir, &signed_app)?;

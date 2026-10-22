@@ -105,9 +105,8 @@ impl EditorState {
     /// [`acacia_node::validate_dimension_edge_kinds`] so the rule itself lives in
     /// exactly one place engine-wide:
     ///
-    /// - a 2D or 3D child needs a same-dimension parent (or no parent / root);
-    /// - a general child may hang off any parent;
-    /// - any child under a general parent must be general.
+    /// - a general node parents, and hangs off, a node of any kind;
+    /// - a 2D and a 3D node never parent each other.
     ///
     /// On violation returns a dimension-edge error framed by `framing`: a
     /// [`DimensionEdgeFraming::Reparent`] names the moved child id
@@ -174,23 +173,6 @@ impl EditorState {
         let version = node_file.header.format_version;
         let root = node_file.nodes.iter().find(|node| node.parent.is_none())?;
         Some(resolve_node_data_dimension(root, version))
-    }
-
-    pub(super) fn parent_for_new_node(&self) -> Result<Option<String>, EditorStateError> {
-        if self.nodes.is_empty() {
-            return Ok(None);
-        }
-
-        if !self.selected_node_id.is_empty()
-            && self
-                .nodes
-                .iter()
-                .any(|node| node.id == self.selected_node_id)
-        {
-            return Ok(Some(self.selected_node_id.clone()));
-        }
-
-        Ok(None)
     }
 
     pub(super) fn root_node_ids(&self) -> Vec<String> {

@@ -16,7 +16,7 @@ fn update_counter(mut counter: ResMut<InstalledCounter>) {
 
 #[test]
 fn installed_services_run_in_the_same_loaded_play_world() {
-    let project = tempfile::tempdir().unwrap();
+    let project = physics_project();
     let mut backend = RuntimePlayBackend::new();
     let installed = Arc::new(AtomicUsize::new(0));
     let observed = installed.clone();
@@ -50,7 +50,7 @@ fn installed_services_run_in_the_same_loaded_play_world() {
 
 #[test]
 fn rejected_installation_shuts_down_its_app_and_allows_fresh_entry() {
-    let project = tempfile::tempdir().unwrap();
+    let project = physics_project();
     let mut backend = RuntimePlayBackend::new();
     let shutdowns = Arc::new(AtomicUsize::new(0));
     let observed = shutdowns.clone();
@@ -77,7 +77,7 @@ fn rejected_installation_shuts_down_its_app_and_allows_fresh_entry() {
 
 #[test]
 fn installation_and_shutdown_failures_both_reach_the_caller() {
-    let project = tempfile::tempdir().unwrap();
+    let project = physics_project();
     let mut backend = RuntimePlayBackend::new();
     let shutdowns = Arc::new(AtomicUsize::new(0));
     let observed = shutdowns.clone();
@@ -103,7 +103,7 @@ fn installation_and_shutdown_failures_both_reach_the_caller() {
 
 #[test]
 fn an_active_session_rejects_installation_without_invoking_it() {
-    let project = tempfile::tempdir().unwrap();
+    let project = physics_project();
     let mut backend = RuntimePlayBackend::new();
     backend
         .enter(&falling_body_world(10.0), project.path())

@@ -1,4 +1,4 @@
-use acacia_app::App;
+use acacia_app::{App, MinimalPlugins};
 use acacia_core::AssetId;
 use acacia_ecs::transform3d::GlobalTransform3D;
 use acacia_node::NodePlugin;
@@ -56,4 +56,34 @@ fn socket_attachment_requires_global_transform() {
         .world
         .get_component::<GlobalTransform3D>(socket_entity)
         .is_some());
+}
+
+#[test]
+fn a_disabled_animator_reports_no_root_motion() {
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(AnimationPlugin3D);
+    let entity = app.world.spawn();
+    app.world.add_component(
+        entity,
+        Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()),
+    );
+    app.update();
+    *app.world
+        .get_component_mut::<RootMotionDelta>(entity)
+        .unwrap() = RootMotionDelta {
+        translation: Vec3::X,
+        rotation: Quat::from_rotation_y(0.5),
+    };
+
+    assert!(app.world.set_component_enabled::<Animator3D>(entity, false));
+    app.update();
+
+    let delta = app.world.get_component::<RootMotionDelta>(entity).unwrap();
+    assert_eq!(
+        delta.translation,
+        Vec3::ZERO,
+        "a disabled animator must not keep reporting its last root motion"
+    );
+    assert_eq!(delta.rotation, Quat::IDENTITY);
 }

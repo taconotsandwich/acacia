@@ -387,7 +387,7 @@ impl Update for Bumper {
 /// unaffected either way.
 #[cfg(feature = "acacia-physics3d")]
 pub(super) fn register_declared_components(world: &mut acacia_ecs::World) {
-    world.register_enableable_component::<Rigidbody3D>("Rigidbody3D");
+    world.register_component::<Rigidbody3D>("Rigidbody3D");
 }
 
 /// Without the physics package no fixture declares a component, so there is

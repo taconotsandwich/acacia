@@ -17,7 +17,10 @@ use std::rc::Rc;
 
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, NODE_FILE_FORMAT};
 
-use crate::{NavBakeParams, PlayError, PlayModeBackend, PlayStepResult};
+use crate::{
+    LiveNodeEdit, NavBakeParams, PlayError, PlayInput, PlayModeBackend, PlayStepResult,
+    PlayViewport, PlayWorldDiff, PlayWorldQuery,
+};
 
 pub use transcript::{difference, Recording, Step, Steps, Transcript};
 
@@ -72,10 +75,11 @@ pub fn minimal_node() -> NodeData {
 /// scripts from it, though [`minimal_world`] reads nothing out of it.
 pub fn run_all<B: PlayModeBackend>(project_root: &Path, mut make: impl FnMut() -> B) {
     inactive_backend_is_stopped(&mut make());
-    viewport_size_is_accepted_before_enter(&mut make());
+    viewport_is_accepted_before_enter(&mut make());
     enter_activates_the_session(project_root, &mut make());
     entering_twice_reports_already_active(project_root, &mut make());
     snapshot_after_enter_matches_the_entered_world(project_root, &mut make());
+    world_diffs_carry_only_what_changed(project_root, &mut make());
     stepping_reports_monotonic_frames(project_root, &mut make());
     exit_returns_to_the_inactive_contract(project_root, &mut make());
     enter_after_exit_starts_a_fresh_session(project_root, &mut make());
@@ -115,6 +119,10 @@ pub fn inactive_backend_is_stopped<B: PlayModeBackend>(backend: &mut B) {
         "a backend with no session must not report loaded scripts, got {backend:?}"
     );
     assert_not_active(backend.snapshot(), "snapshot with no session");
+    assert_not_active(
+        backend.snapshot_since(PlayWorldQuery::default()),
+        "a world diff with no session",
+    );
     assert_not_active(backend.step(0), "step(0) with no session");
     assert_not_active(backend.step(1), "step(1) with no session");
     backend.exit().unwrap_or_else(|error| {
@@ -126,17 +134,23 @@ pub fn inactive_backend_is_stopped<B: PlayModeBackend>(backend: &mut B) {
     );
 }
 
-/// The play viewport size is configuration, not session state: it is accepted
+/// The play viewport is configuration, not session state: it is accepted
 /// before a session exists and does not start one.
-pub fn viewport_size_is_accepted_before_enter<B: PlayModeBackend>(backend: &mut B) {
-    backend.set_viewport_size(320, 240).unwrap_or_else(|error| {
-        panic!("set_viewport_size before enter must be accepted, got {error}")
-    });
+pub fn viewport_is_accepted_before_enter<B: PlayModeBackend>(backend: &mut B) {
+    let viewport = PlayViewport {
+        width: 320,
+        height: 240,
+        scale_factor: 2.0,
+        focused: false,
+    };
+    backend
+        .set_viewport(viewport)
+        .unwrap_or_else(|error| panic!("set_viewport before enter must be accepted, got {error}"));
     assert!(
         !backend.is_active(),
-        "set_viewport_size must not start a session, got {backend:?}"
+        "set_viewport must not start a session, got {backend:?}"
     );
-    assert_not_active(backend.snapshot(), "snapshot after set_viewport_size only");
+    assert_not_active(backend.snapshot(), "snapshot after set_viewport only");
 }
 
 /// Entering the minimal world activates the session and reports frame zero.
@@ -217,6 +231,44 @@ pub fn snapshot_after_enter_matches_the_entered_world<B: PlayModeBackend>(
         node_names(&read_back),
         node_names(&world),
         "the snapshot must contain exactly the entered nodes"
+    );
+
+    exit(backend);
+}
+
+/// The world read as a diff from revision 0 is the whole entered world, and a
+/// world that did not change answers an empty diff that keeps its revision.
+pub fn world_diffs_carry_only_what_changed<B: PlayModeBackend>(
+    project_root: &Path,
+    backend: &mut B,
+) {
+    let world = minimal_world();
+    enter(backend, &world, project_root);
+    let whole = snapshot_since(backend, 0);
+
+    assert!(
+        whole.reset,
+        "a diff from revision 0 must hold the whole world, got {whole:?}"
+    );
+    assert_ne!(
+        whole.revision, 0,
+        "a diff that holds a world names its revision"
+    );
+    assert_eq!(
+        diff_names(&whole),
+        node_names(&world),
+        "a diff from revision 0 must contain exactly the entered nodes"
+    );
+
+    step(backend, 1);
+    let unchanged = snapshot_since(backend, whole.revision);
+    assert!(
+        unchanged.is_empty(),
+        "a world that did not change must answer an empty diff, got {unchanged:?}"
+    );
+    assert_eq!(
+        unchanged.revision, whole.revision,
+        "an empty diff must keep the revision it was asked from"
     );
 
     exit(backend);
@@ -315,8 +367,6 @@ pub fn defaulted_capabilities_report_their_documented_defaults<B: PlayModeBacken
 ) {
     let world = minimal_world();
     let node = minimal_node();
-    let keys = vec!["Space".to_owned()];
-    let buttons = vec!["LeftButton".to_owned()];
 
     assert!(
         backend
@@ -336,16 +386,8 @@ pub fn defaulted_capabilities_report_their_documented_defaults<B: PlayModeBacken
         "this play backend does not support command injection",
     );
     assert_backend_error(
-        backend.send_input(&keys),
+        backend.send_input(PlayInput::Keys(vec!["Space".to_owned()])),
         "this play backend does not support input injection",
-    );
-    assert_backend_error(
-        backend.send_text("hello"),
-        "this play backend does not support text input injection",
-    );
-    assert_backend_error(
-        backend.send_pointer(12.0, 24.0, &buttons),
-        "this play backend does not support pointer injection",
     );
     assert_backend_error(
         backend.render_frame(
@@ -362,7 +404,7 @@ pub fn defaulted_capabilities_report_their_documented_defaults<B: PlayModeBacken
         "this play backend does not support navmesh baking",
     );
     assert_backend_error(
-        backend.apply_node(&node),
+        backend.apply_node(&node, &LiveNodeEdit::Active),
         "this play backend does not support live node edits",
     );
     assert_backend_error(
@@ -374,6 +416,17 @@ pub fn defaulted_capabilities_report_their_documented_defaults<B: PlayModeBacken
 /// The node names in `world`, sorted, as the comparable projection of a world.
 fn node_names(world: &NodeFile) -> Vec<String> {
     let mut names = world
+        .nodes
+        .iter()
+        .map(|node| node.name.to_string())
+        .collect::<Vec<_>>();
+    names.sort();
+    names
+}
+
+/// The node names in `diff`, sorted.
+fn diff_names(diff: &PlayWorldDiff) -> Vec<String> {
+    let mut names = diff
         .nodes
         .iter()
         .map(|node| node.name.to_string())
@@ -402,6 +455,17 @@ fn snapshot<B: PlayModeBackend>(backend: &B) -> NodeFile {
     backend
         .snapshot()
         .unwrap_or_else(|error| panic!("snapshot of an active session must succeed, got {error}"))
+}
+
+fn snapshot_since<B: PlayModeBackend>(backend: &mut B, since: u64) -> PlayWorldDiff {
+    backend
+        .snapshot_since(PlayWorldQuery {
+            since,
+            ..PlayWorldQuery::default()
+        })
+        .unwrap_or_else(|error| {
+            panic!("a world diff of an active session must succeed, got {error}")
+        })
 }
 
 fn exit<B: PlayModeBackend>(backend: &mut B) {

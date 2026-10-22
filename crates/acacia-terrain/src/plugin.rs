@@ -84,10 +84,9 @@ impl Plugin for TerrainPlugin {
         // owns it — and required when it does not, otherwise
         // `sync_terrain_colliders_system` panics the first time any
         // tile reaches `Active`.
+        app.world.register_component::<Terrain3D>("Terrain3D");
         app.world
-            .register_enableable_component::<Terrain3D>("Terrain3D");
-        app.world
-            .register_enableable_component::<TerrainStreamingSource>("TerrainStreamingSource");
+            .register_component::<TerrainStreamingSource>("TerrainStreamingSource");
         app.world.register_component::<TerrainTile>("TerrainTile");
         // Normally owned by NodePlugin. Registration is idempotent and keeps
         // standalone TerrainPlugin embeddings able to query source transforms.
@@ -100,8 +99,7 @@ impl Plugin for TerrainPlugin {
         {
             app.world
                 .register_component::<TerrainCollider>("TerrainCollider");
-            app.world
-                .register_enableable_component::<Collider3D>("Collider3D");
+            app.world.register_component::<Collider3D>("Collider3D");
             // `ColliderProps3D` is owned by `PhysicsPlugin3D`
             // but `register_component` is idempotent, and the terrain
             // collider sync system writes both onto each tile entity

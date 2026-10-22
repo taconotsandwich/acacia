@@ -7,6 +7,7 @@ pub mod compile;
 pub mod config;
 pub mod context;
 pub mod debug;
+pub mod depth_resolve;
 pub mod driver;
 pub mod error;
 pub mod execute;
@@ -20,6 +21,7 @@ pub mod immediate;
 pub mod pass;
 pub mod pipeline;
 pub mod plugin;
+pub mod render_texture_asset;
 pub mod resource;
 pub mod screen;
 pub mod settings;
@@ -34,23 +36,23 @@ pub use camera::{
     collect_camera_viewports, is_camera_target, scene_referred_scale, CameraClearMode,
     CameraRenderType, CameraTargetValidator, CameraViewport, CameraViewportPixels,
     CameraViewportProvider, CameraViewportProviders, CurrentRenderCamera, CurrentRenderView,
-    RenderViewSpace,
+    RenderViewSpace, Renderer2DId, Renderer3DId,
 };
-pub use camera_source::{
-    collect_camera_sources, CameraRenderSource, CameraSourceKind, CameraSourceProvider,
-    CameraSourceProviders,
-};
+pub use camera_source::CameraSourceKind;
 pub use capabilities::MultiviewSupport;
 pub use compile::{CompiledGraph, ResourceLifetime};
 pub use config::{FeatureConfig, PipelineConfig, RenderTargetConfig};
 pub use context::{ComputePassContext, RenderPassContext, RenderResources};
+pub use depth_resolve::{prepare_depth_resolve_gpu, DepthResolveGpu};
 pub use driver::{
-    drive_render_pipeline, render_pipeline_system, RenderOutputDescriptor, RenderPipelineFrame,
+    drive_render_pipeline, render_pipeline_system, InterleavedCameraJobs, PlannedOutput,
+    PrepareRenderOutput, RenderOutputDescriptor, RenderOutputPreparers, RenderPipelineFrame,
 };
 pub use error::RenderGraphError;
-pub use feature::{PipelineSlot, RenderFeature};
+pub use feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 pub use frame_target::{
-    FrameTarget, FrameTargetDescriptor, FrameTargetKind, FRAME_TARGET_GRAPH_OUTPUT,
+    graph_output_format, FrameTarget, FrameTargetDescriptor, FrameTargetKind,
+    FRAME_TARGET_GRAPH_OUTPUT,
 };
 #[cfg(feature = "profiler-gpu")]
 pub use gpu_profiler::GpuProfiler;
@@ -62,7 +64,7 @@ pub use immediate::{
     ImmediatePrimitiveBatch, ImmediateVertex,
 };
 pub use pass::{MultiviewConfig, PassId, PassKind, StencilPassConfig};
-pub use pipeline::RenderPipeline;
+pub use pipeline::{CameraRenderers, RenderPipeline};
 pub use plugin::RenderCorePlugin;
 pub use resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 pub use screen::ScreenSize;

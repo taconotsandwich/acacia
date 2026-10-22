@@ -3,16 +3,17 @@
 //! Builds a windowless `acacia` `App` with the shell's world-view plugin set,
 //! loads the editor's current node file into it, and
 //! renders it from an interactive editor camera to an offscreen `FrameTarget`.
-//! Live frames currently cross into Slint through one asynchronous GPU-to-CPU
-//! readback and a CPU-backed pixel buffer. At most one readback is in flight,
-//! and device loss freezes the last completed frame instead of fabricating a
-//! replacement. Direct GPU-texture import is not implemented.
+//! The renderer shares the editor UI's device, so it can publish frames as
+//! textures the UI samples. Explicit captures cross to the CPU through one
+//! asynchronous GPU-to-CPU readback. At most one readback is in flight, and
+//! device loss freezes the last completed frame instead of fabricating a
+//! replacement.
 //!
 //! Geometry is loaded only from real node data and the project's import store.
 //! Missing meshes stay missing; the viewport reports that state instead of
 //! drawing stand-ins that could be mistaken for authored content.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -24,6 +25,10 @@ mod camera;
 mod display;
 #[path = "viewport/drawing.rs"]
 mod drawing;
+#[path = "viewport/extension_gizmos.rs"]
+mod extension_gizmos;
+#[path = "viewport/frame_slots.rs"]
+mod frame_slots;
 #[path = "viewport/gizmo.rs"]
 mod gizmo;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
@@ -73,6 +78,10 @@ mod sizing;
 mod startup;
 #[path = "viewport/surfaces.rs"]
 mod surfaces;
+#[path = "viewport/texture_presentation.rs"]
+mod texture_presentation;
+#[path = "viewport/tool_overlay.rs"]
+mod tool_overlay;
 #[path = "viewport/transforms.rs"]
 mod transforms;
 #[cfg(all(
@@ -113,10 +122,10 @@ pub use camera::EditorCamera;
 use camera::RenderSurface;
 #[cfg(all(test, feature = "editor-package-acacia-rendering2d"))]
 use drawing::draw_editor_2d_grid;
-#[cfg(all(test, feature = "editor-package-acacia-ui"))]
-use drawing::draw_screen_rect;
 #[cfg(test)]
 use drawing::restore_rgba_rect;
+#[cfg(all(test, feature = "editor-package-acacia-ui"))]
+use drawing::OverlayMarks;
 use gizmo_drag::GizmoDrag;
 use glam::Vec2;
 #[cfg(test)]
@@ -179,6 +188,9 @@ pub struct ViewportRenderer {
     /// left-click pick (`pick_node_at`) resolves to the id `World.Selection.Set`
     /// expects. Rebuilt on every `set_world`/`reload_world`.
     entity_to_node: HashMap<Entity, String>,
+    /// The runtime nodes play snapshots named that the current world load
+    /// could not show, each reported once rather than on every snapshot.
+    skipped_runtime_nodes: HashSet<uuid::Uuid>,
     /// One immutable project-import generation and its exact target. The
     /// snapshot is refreshed at the start of each hydration operation and
     /// shared by every callback in that operation.
@@ -225,6 +237,13 @@ pub struct ViewportRenderer {
     pub(crate) last_frame: Vec<u8>,
     pending_readback: Option<PendingViewportReadback>,
     completed_readbacks: u64,
+    painted_overlay: presentation::PaintedOverlay,
+    /// The segments edit-mode gizmo drawers drew for the current world.
+    extension_gizmos: Vec<crate::viewport_contract::GizmoLine>,
+    /// The world lines the active editor tool drew for the next frames.
+    tool_lines: Vec<crate::viewport_contract::GizmoLine>,
+    /// Made on the first frame presented as a texture.
+    presentation: Option<texture_presentation::TexturePresentation>,
     scale_factor: f64,
     current_surface: RenderSurface,
     /// The `data-acacia-id` of the element highlighted in the UI-document Asset
@@ -261,13 +280,18 @@ impl ViewportRenderer {
 impl ViewportRenderer {
     /// Merge a compiled authored renderer into this viewport's live render
     /// pipeline through the shared constructor-registry apply path, giving the
-    /// Game View the same authored-renderer treatment built players apply at
-    /// boot. Additive: the editor-only routing the app installs is preserved.
-    pub fn apply_authored_renderer(&mut self, config: &PipelineConfig) -> Result<(), String> {
-        apply_authored_pipeline(&mut self.app.world, config)?;
+    /// scene view and the Game View the same authored-renderer treatment built
+    /// players apply at boot. Additive: the editor-only routing the app
+    /// installs is preserved. Returns the merge's message for each feature the
+    /// renderer turns on that its rendering path draws without.
+    pub fn apply_authored_renderer(
+        &mut self,
+        config: &PipelineConfig,
+    ) -> Result<Vec<String>, String> {
+        let dropped = apply_authored_pipeline(&mut self.app.world, config)?;
         #[cfg(feature = "editor-package-acacia-rendering2d")]
         acacia_render2d::apply_sort_settings(&mut self.app.world, config);
-        Ok(())
+        Ok(dropped)
     }
 }
 

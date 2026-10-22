@@ -14,7 +14,7 @@ use acacia_editor_play::PlayModeBackend;
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_node::NodeFile;
 
-use super::{one_render_at_a_time, skip_if_no_gpu, CAMERA_SCENE};
+use super::{one_render_at_a_time, project_manifest, skip_if_no_gpu, CAMERA_SCENE, RENDER_3D};
 
 // A camera plus a node instanced from an imported FBX. The instance expands to
 // a node carrying `MeshFilter3D` pointing at the imported mesh's asset id.
@@ -80,18 +80,14 @@ dimension = "3d"
 instance = "assets/wall.fbx#node.acacia"
 "#;
 
-// Enable the packages the skinned path needs. `render_frame` installs a
-// project's engine packages before loading the world, and without
-// `acacia-animation3d` the imported skin components would not even register.
-const SKINNED_MANIFEST: &str = r#"[project]
-name = "imported-fbx-render-test"
-
-[engine]
-version = "test-engine"
-
-[engine.packages]
-enabled = ["acacia-rendering", "acacia-rendering3d", "acacia-animation3d"]
-"#;
+// Enable the packages the skinned path needs. `render_frame` draws with the
+// project's engine packages, and without `acacia-animation3d` the imported
+// skin components would not even register.
+const SKINNED_PACKAGES: &[&str] = &[
+    "acacia-rendering",
+    "acacia-rendering3d",
+    "acacia-animation3d",
+];
 
 // An ASCII FBX 7.4 quad spanning 16 units on each side, facing +Z, with
 // `UnitScaleFactor` 100 so one unit is one metre and the import's unit
@@ -369,6 +365,16 @@ type_name = "acacia.node.nodeasset"
             dependencies: output.dependencies.clone(),
         })
         .collect();
+    // Register every subasset the importer emitted, as the import pipeline
+    // does, so Play can mount the imports.
+    for output in &result.outputs {
+        if let Some(fragment) = &output.subasset {
+            write
+                .registry_mut()
+                .register_generated_subasset(source_id, fragment, output.type_name.clone())
+                .expect("register an FBX subasset");
+        }
+    }
     write
         .manifest_mut(&target)
         .upsert(acacia_asset::ImportRecord {
@@ -388,20 +394,17 @@ type_name = "acacia.node.nodeasset"
 /// `None` means the machine has no GPU adapter and the caller should skip. The
 /// clear colour is sampled from a control render rather than assumed, which
 /// keeps the measurement independent of the render stack's colour handling.
-fn imported_wall_coverage(
-    scene: &str,
-    fbx: &str,
-    manifest: Option<&str>,
-    tag: &str,
-) -> Option<f32> {
+fn imported_wall_coverage(scene: &str, fbx: &str, packages: &[&str], tag: &str) -> Option<f32> {
     let world: NodeFile = toml::from_str(scene).expect("parse imported world");
     let project_dir = tempfile::tempdir().expect("create temp project");
     // The importer rejects a non-canonical asset root, and macOS hands out
     // `/var/...` temp paths that are symlinks into `/private/var/...`.
     let project = std::fs::canonicalize(project_dir.path()).expect("canonicalize project root");
-    if let Some(manifest) = manifest {
-        std::fs::write(project.join("acacia.toml"), manifest).expect("write project manifest");
-    }
+    std::fs::write(
+        project.join("acacia.toml"),
+        project_manifest("imported-fbx-render-test", packages),
+    )
+    .expect("write project manifest");
     import_wall_fbx(&project, fbx);
 
     let mut backend = RuntimePlayBackend::new();
@@ -411,7 +414,7 @@ fn imported_wall_coverage(
     let _ = std::fs::remove_file(&empty_out);
     let control = {
         let _serial = one_render_at_a_time();
-        backend.render_frame(&empty, Path::new("."), 320, 180, &empty_out)
+        backend.render_frame(&empty, &project, 320, 180, &empty_out)
     };
     match control {
         Ok(_) => {}
@@ -452,7 +455,8 @@ const FULL_COVERAGE: f32 = 0.99;
 
 #[test]
 fn render_imported_fbx_geometry_to_image() {
-    let Some(coverage) = imported_wall_coverage(IMPORTED_SCENE, WALL_FBX, None, "imported") else {
+    let Some(coverage) = imported_wall_coverage(IMPORTED_SCENE, WALL_FBX, RENDER_3D, "imported")
+    else {
         return;
     };
     assert!(
@@ -468,7 +472,7 @@ fn render_imported_skinned_fbx_geometry_to_image() {
     let Some(coverage) = imported_wall_coverage(
         SKINNED_SCENE,
         SKINNED_WALL_FBX,
-        Some(SKINNED_MANIFEST),
+        SKINNED_PACKAGES,
         "imported-skinned",
     ) else {
         return;
@@ -519,7 +523,7 @@ fn render_imported_skinned_fbx_without_uvs_to_image() {
     let Some(coverage) = imported_wall_coverage(
         SKINNED_SCENE,
         &skinned_wall_fbx_without_uvs(),
-        Some(SKINNED_MANIFEST),
+        SKINNED_PACKAGES,
         "imported-skinned-no-uvs",
     ) else {
         return;

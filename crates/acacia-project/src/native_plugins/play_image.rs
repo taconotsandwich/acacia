@@ -6,7 +6,10 @@ use acacia_asset::{hash_bytes, hash_file, Sha256Digest};
 use acacia_engine_identity::{capture, EngineBuildIdentity};
 use serde::{Deserialize, Serialize};
 
-use super::ResolvedNativePlugin;
+pub use super::engine_source::EngineSource;
+#[cfg(test)]
+use super::image_manifest::inherit_profiles;
+use super::{image_manifest::render, ResolvedNativePlugin};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ScriptImageMode {
@@ -15,7 +18,7 @@ pub enum ScriptImageMode {
 }
 
 impl ScriptImageMode {
-    fn name(self) -> &'static str {
+    pub(super) fn name(self) -> &'static str {
         match self {
             Self::Play => "acacia-project-play",
             Self::Inspection => "acacia-project-inspect",
@@ -23,7 +26,7 @@ impl ScriptImageMode {
     }
 }
 
-const IMPORT_WORKER_NAME: &str = "acacia-import-worker";
+pub(super) const IMPORT_WORKER_NAME: &str = "acacia-import-worker";
 
 #[derive(Debug, thiserror::Error)]
 pub enum PlayImageBuildError {
@@ -46,6 +49,7 @@ pub struct ProjectPlayImage {
     pub editor_declarations: PathBuf,
     pub project_root: PathBuf,
     pub script_crates: Vec<PathBuf>,
+    pub engine_source: EngineSource,
 }
 
 impl ProjectPlayImage {
@@ -57,6 +61,7 @@ impl ProjectPlayImage {
         let bytes = std::fs::read(&path)
             .map_err(|error| format!("read project Play image {}: {error}", path.display()))?;
         let mut image: Self = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
+        image.engine_source.require_current()?;
         let manifest = crate::manifest::ProjectManifest::load(&project_root)
             .map_err(|error| error.to_string())?;
         let expected = super::resolve_native_plugins(&project_root, &manifest, None, &|| false)
@@ -160,13 +165,17 @@ impl ProjectImageBuild {
             deadline,
             should_cancel,
         )?;
-        let engine_root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .and_then(Path::parent)
-            .ok_or_else(|| "engine workspace directory is missing".to_owned())?
-            .to_path_buf();
-        let engine_identity = capture::from_source(&engine_root)?;
-        let (manifest, main) = render(plugins, server, mode, tests)?;
+        let engine_source = EngineSource::resolve(
+            &project_root,
+            &root,
+            plugins,
+            options,
+            deadline,
+            should_cancel,
+        )?;
+        let engine_root = engine_source.root.clone();
+        let engine_identity = engine_source.identity.clone();
+        let (manifest, main) = render(&engine_root, plugins, server, mode, tests)?;
         write_if_changed(&root.join("source/Cargo.toml"), manifest.as_bytes())?;
         write_if_changed(&source.join("main.rs"), main.as_bytes())?;
         refresh_cargo_lock(&engine_root.join("Cargo.lock"), &root.join("source"))?;
@@ -221,6 +230,7 @@ impl ProjectImageBuild {
         if self.server {
             command.env("ACACIA_SERVER", "1");
         }
+        acacia_engine_identity::toolchain::configure(&mut command, &self.engine_root)?;
         Ok(command)
     }
 
@@ -320,6 +330,10 @@ impl ProjectImageBuild {
             editor_declarations,
             project_root: self.project_root.clone(),
             script_crates: self.script_crates.clone(),
+            engine_source: EngineSource {
+                root: self.engine_root.clone(),
+                identity: self.engine_identity.clone(),
+            },
         };
         if self.server || self.mode == ScriptImageMode::Inspection {
             return Ok(image);
@@ -387,7 +401,7 @@ fn publish_executable(
     Ok(())
 }
 
-fn refresh_cargo_lock(engine_lock: &Path, source: &Path) -> Result<(), String> {
+pub(super) fn refresh_cargo_lock(engine_lock: &Path, source: &Path) -> Result<(), String> {
     let bytes = std::fs::read(engine_lock).map_err(|error| error.to_string())?;
     let digest = hash_bytes(&bytes);
     let receipt = source.join("engine-lock.sha256");
@@ -413,184 +427,13 @@ fn write_if_changed(path: &Path, bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-fn render(
-    plugins: &[ResolvedNativePlugin],
-    server: bool,
-    mode: ScriptImageMode,
-    tests: bool,
-) -> Result<(String, String), String> {
-    let crates = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .ok_or("engine crates directory is missing")?;
-    let mut manifest = toml::Table::new();
-    let mut package = toml::Table::from_iter([
-        ("name".into(), mode.name().into()),
-        ("version".into(), "0.0.0".into()),
-        ("edition".into(), "2021".into()),
-        ("publish".into(), false.into()),
-    ]);
-    if mode == ScriptImageMode::Play {
-        package.insert(
-            "build".into(),
-            crates
-                .join("acacia-play-child/build.rs")
-                .display()
-                .to_string()
-                .into(),
-        );
-    }
-    manifest.insert("package".into(), toml::Value::Table(package));
-    manifest.insert("workspace".into(), toml::Value::Table(toml::Table::new()));
-    let workspace = crates
-        .parent()
-        .ok_or("engine workspace directory is missing")?;
-    let workspace_manifest =
-        std::fs::read_to_string(workspace.join("Cargo.toml")).map_err(|error| error.to_string())?;
-    let workspace_manifest: toml::Table =
-        toml::from_str(&workspace_manifest).map_err(|error| error.to_string())?;
-    inherit_profiles(&mut manifest, &workspace_manifest, mode);
-    let mut dependencies = toml::Table::new();
-    dependencies.insert(
-        "acacia-play-child".into(),
-        toml::Value::Table(toml::Table::from_iter([
-            (
-                "path".into(),
-                crates
-                    .join("acacia-play-child")
-                    .display()
-                    .to_string()
-                    .into(),
-            ),
-            ("default-features".into(), false.into()),
-            (
-                "features".into(),
-                toml::Value::Array(if mode == ScriptImageMode::Play {
-                    vec!["play-backend".into()]
-                } else {
-                    vec![]
-                }),
-            ),
-        ])),
-    );
-    let mut main = String::new();
-    if tests && mode == ScriptImageMode::Play {
-        dependencies
-            .get_mut("acacia-play-child")
-            .and_then(toml::Value::as_table_mut)
-            .expect("play child dependency is a table")
-            .insert(
-                "features".into(),
-                toml::Value::Array(vec!["project-tests".into()]),
-            );
-        dependencies.insert(
-            "acacia-import".into(),
-            toml::Value::Table(toml::Table::from_iter([
-                (
-                    "path".into(),
-                    crates.join("acacia-import").display().to_string().into(),
-                ),
-                (
-                    "features".into(),
-                    toml::Value::Array(vec!["import-worker".into()]),
-                ),
-            ])),
-        );
-        manifest.insert(
-            "bin".into(),
-            toml::Value::Array(vec![toml::Value::Table(toml::Table::from_iter([
-                ("name".into(), IMPORT_WORKER_NAME.into()),
-                (
-                    "path".into(),
-                    crates
-                        .join("acacia-import/src/bin/acacia-import-worker.rs")
-                        .display()
-                        .to_string()
-                        .into(),
-                ),
-            ]))]),
-        );
-    }
-    for (index, plugin) in plugins.iter().enumerate() {
-        let linkable = plugin
-            .cargo_manifest
-            .get("lib")
-            .and_then(|lib| lib.get("crate-type"))
-            .is_none_or(|kinds| {
-                kinds.as_array().is_some_and(|kinds| {
-                    kinds
-                        .iter()
-                        .any(|kind| matches!(kind.as_str(), Some("lib" | "rlib")))
-                })
-            });
-        if !linkable {
-            return Err(format!(
-                "native plugin '{}' must include 'rlib' in [lib].crate-type to link its scripts",
-                plugin.key
-            ));
-        }
-        let alias = format!("project_script_{index}");
-        let mut dependency = toml::Table::from_iter([
-            ("path".into(), plugin.crate_dir.display().to_string().into()),
-            ("package".into(), plugin.package_name.clone().into()),
-        ]);
-        if server
-            && plugin
-                .cargo_manifest
-                .get("features")
-                .and_then(|features| features.get("server"))
-                .is_some()
-        {
-            dependency.insert("default-features".into(), false.into());
-            dependency.insert("features".into(), toml::Value::Array(vec!["server".into()]));
-        }
-        if tests && plugin.declares_test_feature() {
-            let features = dependency
-                .entry("features")
-                .or_insert_with(|| toml::Value::Array(Vec::new()));
-            features
-                .as_array_mut()
-                .expect("dependency features are an array")
-                .push("acacia-tests".into());
-        }
-        dependencies.insert(alias.clone(), toml::Value::Table(dependency));
-        main.push_str(&format!("extern crate {alias};\n"));
-    }
-    manifest.insert("dependencies".into(), toml::Value::Table(dependencies));
-    main.push_str("fn main() -> std::process::ExitCode { acacia_play_child::main() }\n");
-    Ok((
-        toml::to_string(&manifest).map_err(|error| error.to_string())?,
-        main,
-    ))
-}
-
-fn inherit_profiles(
-    manifest: &mut toml::Table,
-    workspace_manifest: &toml::Table,
-    mode: ScriptImageMode,
-) {
-    if let Some(profiles) = workspace_manifest.get("profile") {
-        let mut profiles = profiles.clone();
-        if mode == ScriptImageMode::Inspection {
-            for (_, profile) in profiles
-                .as_table_mut()
-                .into_iter()
-                .flat_map(|table| table.iter_mut())
-            {
-                if let Some(packages) = profile
-                    .get_mut("package")
-                    .and_then(toml::Value::as_table_mut)
-                {
-                    packages.retain(|name, _| name == "*");
-                }
-            }
-        }
-        manifest.insert("profile".into(), profiles);
-    }
-}
-
 #[cfg(test)]
 #[path = "../tests/native_plugins/play_image_profiles.rs"]
 mod profile_tests;
+
+#[cfg(test)]
+#[path = "../tests/native_plugins/play_image_backends.rs"]
+mod backend_tests;
 
 #[cfg(all(test, unix))]
 #[path = "../tests/native_plugins/play_image.rs"]
@@ -599,3 +442,7 @@ mod tests;
 #[cfg(test)]
 #[path = "../tests/native_plugins/play_image_lockfile.rs"]
 mod lockfile_tests;
+
+#[cfg(test)]
+#[path = "../tests/native_plugins/play_image/toolchain.rs"]
+mod toolchain_tests;

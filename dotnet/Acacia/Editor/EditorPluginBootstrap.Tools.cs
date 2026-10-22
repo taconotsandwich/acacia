@@ -1,0 +1,110 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Text;
+using Acacia.Editor.Authoring;
+using Acacia.Engine.Mathematics;
+
+namespace Acacia.Editor;
+
+// The native editor's calls into the tools of the running startup session.
+// Each returns -2 after recording the error ReadStartupError reads.
+public static partial class EditorPluginBootstrap
+{
+    [ThreadStatic]
+    private static float[]? toolDrawing;
+
+    /// <summary>Activate the tool <paramref name="idPtr"/> names, or none for an empty id: 1 when active, 0 when not available.</summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(ActivateStartupTool))]
+    public static unsafe int ActivateStartupTool(byte* idPtr, int idLen) =>
+        InvokeStartupTool(idPtr, idLen, (tools, id) => tools.Activate(id) ? 1 : 0);
+
+    [UnmanagedCallersOnly(EntryPoint = nameof(IsStartupToolAvailable))]
+    public static unsafe int IsStartupToolAvailable(byte* idPtr, int idLen) =>
+        InvokeStartupTool(idPtr, idLen, (tools, id) => tools.IsAvailable(id) ? 1 : 0);
+
+    /// <summary>
+    /// Offer a pointer event to the active tool. <paramref name="values"/> holds
+    /// the panel position, then the ray origin and direction. Returns the
+    /// <see cref="ToolResponse"/>.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(PointerStartupTool))]
+    public static unsafe int PointerStartupTool(int phase, int modifiers, float* values)
+    {
+        if (values is null || !Enum.IsDefined((ToolPointerPhase)phase))
+        {
+            return ToolFailed(new ArgumentException("Managed editor tool pointer received an invalid event."));
+        }
+
+        var e = new ToolPointerEvent(
+            (ToolPointerPhase)phase,
+            Modifiers(modifiers),
+            new Vector2(values[0], values[1]),
+            new Ray3D(new Vector3(values[2], values[3], values[4]), new Vector3(values[5], values[6], values[7])));
+        return InvokeStartupTool(null, 0, (tools, _) => (int)tools.Pointer(e));
+    }
+
+    /// <summary>Offer the key <paramref name="namePtr"/> names to the active tool. Returns the <see cref="ToolResponse"/>.</summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(KeyStartupTool))]
+    public static unsafe int KeyStartupTool(byte* namePtr, int nameLen, int pressed, int modifiers) =>
+        InvokeStartupTool(namePtr, nameLen, (tools, name) => (int)tools.Key(name, pressed != 0, Modifiers(modifiers)));
+
+    /// <summary>
+    /// Run the active tool's OnDraw when called with no buffer, returning the
+    /// number of floats it drew; a second call with a buffer that large
+    /// copies them.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(DrawStartupTool))]
+    public static unsafe int DrawStartupTool(float* output, int capacity)
+    {
+        if (output is null && capacity == 0)
+        {
+            toolDrawing = null;
+            return InvokeStartupTool(null, 0, (tools, _) =>
+            {
+                toolDrawing = tools.Draw();
+                return toolDrawing.Length;
+            });
+        }
+
+        var values = toolDrawing;
+        toolDrawing = null;
+        if (output is null || values is null || capacity < values.Length)
+        {
+            return ToolFailed(new ArgumentException("Managed editor tool drawing was read without being drawn."));
+        }
+
+        values.CopyTo(new Span<float>(output, capacity));
+        return values.Length;
+    }
+
+    private static ToolModifiers Modifiers(int bits) =>
+        (ToolModifiers)bits & (ToolModifiers.Shift | ToolModifiers.Control | ToolModifiers.Alt | ToolModifiers.Meta);
+
+    private static unsafe int InvokeStartupTool(byte* textPtr, int textLen, Func<EditorToolHost, string, int> callback)
+    {
+        try
+        {
+            startupError = null;
+            var text = textPtr is null && textLen == 0 ? string.Empty : DecodeString(textPtr, textLen);
+            lock (StartupGate)
+            {
+                var session = startupSession
+                    ?? throw new InvalidOperationException("No managed editor startup session is loaded.");
+                var result = 0;
+                session.Invoke(() => result = callback(session.Tools, text));
+                return result;
+            }
+        }
+        catch (Exception error)
+        {
+            return ToolFailed(error);
+        }
+    }
+
+    private static int ToolFailed(Exception error)
+    {
+        startupError = Encoding.UTF8.GetBytes(error.ToString());
+        Console.Error.WriteLine("Acacia editor tool callback failed: " + error);
+        return -2;
+    }
+}

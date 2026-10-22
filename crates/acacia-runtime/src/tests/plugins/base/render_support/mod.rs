@@ -37,3 +37,16 @@ fn renderer_domain_follows_project_packages() {
         .get(ComponentTypeId::of::<acacia_render3d::Camera3D>())
         .is_some());
 }
+
+#[test]
+fn ui_only_projects_have_a_render_pipeline_without_3d_components() {
+    let mut app = App::new();
+    add_renderer_plugin(&mut app, &config_with(&["acacia-rendering", "acacia-ui"]));
+    let pipeline = app.world.resource::<acacia_render::RenderPipeline>();
+    assert!(pipeline.validate().is_ok());
+    assert!(app
+        .world
+        .component_registry()
+        .get(ComponentTypeId::of::<acacia_render3d::Camera3D>())
+        .is_none());
+}

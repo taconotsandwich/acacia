@@ -18,6 +18,7 @@ static CACHED_SOURCE_MATCH_CHECKS: AtomicUsize = AtomicUsize::new(0);
 #[derive(acacia_derive::Component)]
 struct Rare(u32);
 
+#[derive(crate::Component)]
 struct Historical<const N: usize>;
 
 struct ActiveScanCountingFilter;
@@ -181,7 +182,7 @@ fn parallel_change_filter_skips_clean_chunks_before_row_checks() {
     let read = ChangeRead::new(after, world.change_cursor());
     let table = world
         .archetypes()
-        .tables(crate::IncludeInactive)
+        .tables()
         .find(|table| {
             <Changed<Health> as QueryFilter<Active>>::matches_archetype(table) && !table.is_empty()
         })

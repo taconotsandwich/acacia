@@ -16,11 +16,18 @@ public readonly record struct DockTarget(string WindowId, DockArea Area);
 
 public sealed record DockLayout(string Id, string Name, string SerializedLayout);
 
+public enum EditorWindowInstances
+{
+    Single,
+    Multiple,
+}
+
 public sealed record EditorWindowDescriptor(
     string Id,
     string Title,
     string Category,
-    DockArea DefaultDockArea);
+    DockArea DefaultDockArea,
+    EditorWindowInstances Instances = EditorWindowInstances.Single);
 
 public sealed record CommandDescriptor(
     string Id,
@@ -32,9 +39,15 @@ public sealed record CommandContext(
     string CommandId,
     IReadOnlyDictionary<string, string> Arguments);
 
+/// <summary>
+/// A chord, as in <c>Ctrl+Shift+B</c>, that runs a command. With a
+/// <paramref name="Context"/> window id it runs only while that window has
+/// focus.
+/// </summary>
 public sealed record ShortcutBinding(
     string CommandId,
-    string Shortcut);
+    string Shortcut,
+    string? Context = null);
 
 public sealed record MenuItemDescriptor(
     string Path,
@@ -44,6 +57,8 @@ public sealed record MenuItemDescriptor(
 /// <summary>Base class for C# editor windows rendered by the editor declaration UI.</summary>
 public abstract class EditorWindow
 {
+    private TimeSpan updateInterval = TimeSpan.FromMilliseconds(100);
+
     public string Title { get; protected set; } = string.Empty;
 
     public Vector2 MinSize { get; protected set; } = new(240.0f, 120.0f);
@@ -51,6 +66,14 @@ public abstract class EditorWindow
     public Vector2 MaxSize { get; protected set; } = new(float.PositiveInfinity, float.PositiveInfinity);
 
     public bool HasUnsavedChanges { get; protected set; }
+
+    public TimeSpan UpdateInterval
+    {
+        get => updateInterval;
+        set => updateInterval = value > TimeSpan.Zero
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), "Window update intervals must be positive.");
+    }
 
     public virtual void OnEnable()
     {
@@ -60,9 +83,16 @@ public abstract class EditorWindow
     {
     }
 
-    public virtual void CreateGUI()
+    /// <summary>Builds the window's UI after <see cref="OnEnable"/>, through the window's <paramref name="gui"/>.</summary>
+    protected virtual void CreateGUI(EditorGui gui)
     {
     }
+
+    internal void BuildGUI(EditorGui gui) => CreateGUI(gui);
+
+    protected virtual void OnUpdate() { }
+
+    internal void Update() => OnUpdate();
 
     public virtual void OnFocus()
     {
@@ -76,36 +106,71 @@ public abstract class EditorWindow
     {
     }
 
+    protected virtual void OnHierarchyChanged() { }
+    protected virtual void OnProjectChanged() { }
+    protected virtual void OnBecameVisible() { }
+    protected virtual void OnBecameInvisible() { }
+
+    internal void HierarchyChanged() => OnHierarchyChanged();
+    internal void ProjectChanged() => OnProjectChanged();
+    internal void BecameVisible() => OnBecameVisible();
+    internal void BecameInvisible() => OnBecameInvisible();
+
     public void Repaint() => EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT, EditorApi.Arg("window", this));
 
     public void Close() => EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE, EditorApi.Arg("window", this));
 
-    public void SaveChanges() => EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_SAVE_CHANGES, EditorApi.Arg("window", this));
+    protected virtual string SaveChangesMessage => "Save your changes before closing?";
 
-    public void DiscardChanges() => EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_DISCARD_CHANGES, EditorApi.Arg("window", this));
+    protected virtual void SaveChanges() => HasUnsavedChanges = false;
+
+    protected virtual void DiscardChanges() => HasUnsavedChanges = false;
+
+    protected virtual void OnClosed() { }
+
+    internal string CloseMessage => SaveChangesMessage;
+    internal void Save() => SaveChanges();
+    internal void Discard() => DiscardChanges();
+    internal void Closed() => OnClosed();
+    internal void MarkUnsaved() => HasUnsavedChanges = true;
 }
 
 public static class EditorWindowRegistry
 {
     public static void Register<TWindow>(EditorWindowDescriptor descriptor, Func<TWindow> factory)
-        where TWindow : EditorWindow =>
+        where TWindow : EditorWindow => Register(typeof(TWindow), descriptor, factory);
+
+    internal static void Register(Type windowType, EditorWindowDescriptor descriptor, Func<EditorWindow> factory) =>
         EditorApi.Invoke(
             EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_REGISTER,
-            EditorApi.Arg("windowType", typeof(TWindow)),
+            EditorApi.Arg("windowType", windowType),
             EditorApi.Arg("descriptor", descriptor),
             EditorApi.Arg("factory", factory));
 
     public static IReadOnlyList<EditorWindowDescriptor> GetRegisteredWindows() =>
         EditorApi.Invoke<IReadOnlyList<EditorWindowDescriptor>>(EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS);
 
-    public static void Open(string id) =>
-        EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_OPEN, EditorApi.Arg("id", id));
-
     public static void Close(string id) =>
         EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE, EditorApi.Arg("id", id));
 
     public static IReadOnlyList<string> GetOpenWindows() =>
         EditorApi.Invoke<IReadOnlyList<string>>(EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_OPEN_WINDOWS);
+}
+
+public static class EditorWindows
+{
+    public static TWindow Open<TWindow>() where TWindow : EditorWindow =>
+        EditorApi.Invoke<TWindow>(EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN, EditorApi.Arg("windowType", typeof(TWindow)));
+
+    public static TWindow OpenNew<TWindow>() where TWindow : EditorWindow =>
+        EditorApi.Invoke<TWindow>(EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN_NEW, EditorApi.Arg("windowType", typeof(TWindow)));
+
+    public static bool TryFind<TWindow>([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TWindow? window)
+        where TWindow : EditorWindow
+    {
+        window = EditorApi.Invoke<TWindow?>(EditorRoutes.WINDOWS_EDITOR_WINDOWS_TRY_FIND, EditorApi.Arg("windowType", typeof(TWindow)));
+        return window is not null;
+    }
 }
 
 public static class EditorCommands

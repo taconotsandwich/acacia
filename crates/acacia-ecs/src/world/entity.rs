@@ -1,5 +1,4 @@
 use super::*;
-use crate::query::ActivityPolicyKind;
 use acacia_core::__private::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 
 impl World {
@@ -268,18 +267,9 @@ impl World {
         self.alive_count + self.next_index.load(Ordering::Relaxed) - self.entities.len() as u32
     }
 
-    /// Iterate over the live entities visited under `policy`, in index order.
-    pub fn entities(
-        &self,
-        policy: impl Into<ActivityPolicyKind>,
-    ) -> impl Iterator<Item = Entity> + '_ {
-        let active_only = policy.into() == ActivityPolicyKind::Active;
-        self.all_entities()
-            .filter(move |&entity| !active_only || self.is_active_in_hierarchy(entity))
-    }
-
-    /// Iterate over all currently-alive entities.
-    pub(crate) fn all_entities(&self) -> impl Iterator<Item = Entity> + '_ {
+    /// Iterate over every live entity, active or not, in index order. Read
+    /// components under an activity policy through a query instead.
+    pub fn entities(&self) -> impl Iterator<Item = Entity> + '_ {
         let pending = self.entities.len() as u32..self.next_index.load(Ordering::Relaxed);
         self.entities
             .iter()
@@ -332,10 +322,8 @@ impl World {
     // ------------------------------------------------------------------
 
     /// Register a component type. Returns the ComponentTypeId (idempotent).
-    pub fn register_component<T: Send + Sync + 'static>(
-        &mut self,
-        name: &'static str,
-    ) -> ComponentTypeId {
+    /// A type declared enableable gets its enable track here.
+    pub fn register_component<T: Component>(&mut self, name: &'static str) -> ComponentTypeId {
         let type_id = ComponentTypeId::of::<T>();
         if let Some(info) = self.component_registry.get(type_id) {
             assert!(
@@ -348,13 +336,15 @@ impl World {
         let type_id = self.component_registry.register::<T>(name);
         self.archetypes
             .register_column(type_id, ColumnRegistration::typed::<T>());
+        declare_enablement::<T>(&mut self.component_registry, &mut self.archetypes, type_id);
         type_id
     }
 
-    /// Register a `Clone + Send + Sync + 'static` component type, storing clone
-    /// glue so that snapshots and recursive entity clones can deep-clone its
-    /// columns. Returns the `ComponentTypeId` (idempotent).
-    pub fn register_clonable_component<T: Clone + Send + Sync + 'static>(
+    /// Register a `Clone` component type, storing clone glue so that snapshots
+    /// and recursive entity clones can deep-clone its columns. Returns the
+    /// `ComponentTypeId` (idempotent). A type declared enableable gets its
+    /// enable track here.
+    pub fn register_clonable_component<T: Component + Clone>(
         &mut self,
         name: &'static str,
     ) -> ComponentTypeId {
@@ -370,6 +360,7 @@ impl World {
             ColumnRegistration::typed::<T>()
         };
         self.archetypes.register_column(type_id, registration);
+        declare_enablement::<T>(&mut self.component_registry, &mut self.archetypes, type_id);
         type_id
     }
 

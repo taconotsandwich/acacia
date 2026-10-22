@@ -529,3 +529,49 @@ fn source_stop_all_commits_successful_prefix_before_queue_full_retry() {
 
     clear_world_ptr();
 }
+
+#[test]
+fn a_disabled_source_refuses_to_play_in_both_domains() {
+    let (mut world, rx) = source_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let entity3d = acacia_scripting_core::ffi::entity::acacia_entity_create();
+    let entity2d = acacia_scripting_core::ffi::entity::acacia_entity_create();
+    let e3d = acacia_core::Entity::from(entity3d);
+    let e2d = acacia_core::Entity::from(entity2d);
+    world.add_component(e3d, AudioSource3D::default());
+    world.add_component(e2d, AudioSource2D::default());
+    assert!(world.set_component_enabled::<AudioSource3D>(e3d, false));
+    assert!(world.set_component_enabled::<AudioSource2D>(e2d, false));
+
+    let handle = make_audio_handle();
+    let mut voice_id = u32::MAX;
+    let status3d =
+        unsafe { acacia_audio_source3d_play(entity3d, handle, std::ptr::null(), &mut voice_id) };
+    let status2d =
+        unsafe { acacia_audio_source2d_play(entity2d, handle, std::ptr::null(), &mut voice_id) };
+
+    assert_eq!(status3d, StatusCode::InvalidArgument);
+    assert_eq!(status2d, StatusCode::InvalidArgument);
+    assert_eq!(voice_id, u32::MAX);
+    assert!(world
+        .get_component::<AudioSource3D>(e3d)
+        .unwrap()
+        .instances
+        .is_empty());
+    assert!(world
+        .get_component::<AudioSource2D>(e2d)
+        .unwrap()
+        .instances
+        .is_empty());
+    assert!(world
+        .resource::<AudioState>()
+        .tracked_audio_sources
+        .is_empty());
+    assert!(
+        rx.try_recv().is_err(),
+        "a disabled source must not start a voice"
+    );
+
+    clear_world_ptr();
+}

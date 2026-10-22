@@ -16,6 +16,7 @@ pub fn register_directional_light_descriptor(registry: &mut NodeComponentRegistr
         render_descriptor(
             "DirectionalLight3D",
             "Directional Light",
+            desc::EditorIcons::SUN,
             vec![
                 field("color", "Color", desc::FieldType::Color),
                 field("intensity", "Intensity (lx)", desc::FieldType::F32),
@@ -30,6 +31,7 @@ pub fn register_point_light_descriptor(registry: &mut NodeComponentRegistry) {
         render_descriptor(
             "PointLight3D",
             "Point Light",
+            desc::EditorIcons::LIGHT_BULB,
             vec![
                 field("color", "Color", desc::FieldType::Color),
                 field("intensity", "Intensity (lm)", desc::FieldType::F32),
@@ -45,6 +47,7 @@ pub fn register_spot_light_descriptor(registry: &mut NodeComponentRegistry) {
         render_descriptor(
             "SpotLight3D",
             "Spot Light",
+            desc::EditorIcons::LIGHT_BULB,
             vec![
                 field("color", "Color", desc::FieldType::Color),
                 field("intensity", "Intensity (lm)", desc::FieldType::F32),
@@ -59,6 +62,7 @@ pub fn register_spot_light_descriptor(registry: &mut NodeComponentRegistry) {
 fn render_descriptor(
     name: &'static str,
     _display_name: &'static str,
+    icon: &'static str,
     fields: Vec<desc::FieldDescriptor>,
 ) -> desc::ComponentDescriptor {
     #[cfg(feature = "authoring")]
@@ -71,7 +75,8 @@ fn render_descriptor(
         desc::ComponentClassification::authoring(),
         // A light shines from a world position, so it requires a 3D node.
         desc::ComponentDimension::Requires3D,
-    );
+    )
+    .with_icon(icon);
     descriptor.fields = fields;
     descriptor
 }

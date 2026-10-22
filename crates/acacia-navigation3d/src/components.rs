@@ -14,6 +14,7 @@ use crate::path::NavPath3D;
 /// Marks a node's geometry as input for navmesh baking. Surface geometry is
 /// collected at bake time and rasterized into the heightfield.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
+#[component(enableable)]
 pub struct NavMeshSurface3D {
     /// Which agent types this surface contributes to. Empty = all.
     pub agent_type_ids: SmallVec<[u32; 2]>,
@@ -38,6 +39,7 @@ impl Default for NavMeshSurface3D {
 /// `preferred_velocity`, `has_reached`, `current_off_mesh_link`,
 /// `path_generation`) are managed by the agent system and not serialized.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
+#[component(enableable)]
 pub struct NavMeshAgent3D {
     /// Agent type this agent uses for pathfinding.
     pub agent_type_id: u32,
@@ -258,6 +260,7 @@ impl NavMeshAgent3D {
 /// Dynamic obstacle that carves into the runtime navmesh. Carving is
 /// debounced by `carve_move_threshold` to avoid per-frame re-triangulation.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
+#[component(enableable)]
 pub struct NavMeshObstacle3D {
     /// Obstacle shape for carving.
     pub shape: ObstacleShape3D,
@@ -292,9 +295,3 @@ pub struct NavMeshAreaModifier {
 #[cfg(test)]
 #[path = "tests/components/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for NavMeshAgent3D {}
-
-impl acacia_ecs::EnableableComponent for NavMeshObstacle3D {}
-
-impl acacia_ecs::EnableableComponent for NavMeshSurface3D {}

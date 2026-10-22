@@ -213,8 +213,16 @@ fn script_json(name: &str, fields: &[(&str, &str)]) -> ScriptJson {
                 list: false,
                 asset_type: None,
                 default: None,
+                attributes: Vec::new(),
             })
             .collect(),
         layout_claims: Vec::new(),
+        menu: None,
+        menu_order: 0,
+        hide_in_menu: false,
+        help_url: None,
+        icon: None,
+        selection_base: false,
+        requires: Vec::new(),
     }
 }

@@ -11,6 +11,7 @@
 
 use acacia_shader::ShaderVariantSet;
 
+const UI_PATH: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_path.wgsl"));
 const UI_RECT: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_rect.wgsl"));
 const UI_TEXT: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_text.wgsl"));
 const UI_SHADOW: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_shadow.wgsl"));
@@ -21,6 +22,13 @@ const UI_CLIP_MASK: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui
 
 /// Every shader variant set acacia-ui-paint can feed to the GPU.
 pub const VARIANT_SETS: &[ShaderVariantSet] = &[
+    ShaderVariantSet {
+        name: "ui_path",
+        root_path: "shaders/ui/ui_path.wgsl",
+        root_source: UI_PATH,
+        includes: &[],
+        define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
+    },
     ShaderVariantSet {
         name: "ui_rect",
         root_path: "shaders/ui/ui_rect.wgsl",

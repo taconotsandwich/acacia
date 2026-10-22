@@ -246,7 +246,14 @@ pub(super) fn append_shaped_text(
             }
             TextPositioning::Positioned => 0.0,
         };
+        let baseline = layout.y + line.y;
+        let rect_start = geo.rects.len();
+        let over_start = geo.over_text_rects.len();
         append_decorations(geo, style, layout, line, text_offset_x, opacity, color);
+        geo.rect_baselines
+            .extend((rect_start..geo.rects.len()).map(|index| (index, baseline)));
+        geo.over_text_rect_baselines
+            .extend((over_start..geo.over_text_rects.len()).map(|index| (index, baseline)));
         for glyph in &line.glyphs {
             // A glyph is drawn in the selection's colour only while the whole
             // cluster it came from is selected: a cluster the selection ends
@@ -261,6 +268,7 @@ pub(super) fn append_shaped_text(
                 _ => color,
             };
             if glyph.width > 0.0 && glyph.height > 0.0 {
+                geo.text_baselines.insert(geo.text.len(), baseline);
                 // The pen position is logical and the atlas bearing has already
                 // been converted back to logical pixels, so the quad stays the
                 // same size whatever scale it was rasterized at.
@@ -381,12 +389,17 @@ pub(super) fn replay_geometry_with_opacity(
         }
         builder.push_shadow(s);
     }
-    for r in &geo.rects {
+    for (index, r) in geo.rects.iter().enumerate() {
         let mut r = *r;
         if apply {
             r.color[3] *= opacity;
         }
-        builder.push_rect(r);
+        builder.push_line_rect(r, geo.rect_baselines.get(&index).copied());
+    }
+    for vertex in &geo.path_vertices {
+        let mut vertex = *vertex;
+        vertex.color[3] *= opacity;
+        builder.push_path_vertex(vertex);
     }
     for g in &geo.gradients {
         let mut g = g.clone();
@@ -413,26 +426,26 @@ pub(super) fn replay_geometry_with_opacity(
             builder.push_nine_slice(&ns.key, ns.source, ns.sampler, &ns.quads);
         }
     }
-    for r in &geo.control_rects {
+    for (index, r) in geo.control_rects.iter().enumerate() {
         let mut r = *r;
         if apply {
             r.color[3] *= opacity;
         }
-        builder.push_rect(r);
+        builder.push_line_rect(r, geo.control_rect_baselines.get(&index).copied());
     }
-    for t in &geo.text {
+    for (index, t) in geo.text.iter().enumerate() {
         let mut t = *t;
         if apply {
             t.color[3] *= opacity;
         }
-        builder.push_text(t);
+        builder.push_line_text(t, geo.text_baselines.get(&index).copied());
     }
-    for r in &geo.over_text_rects {
+    for (index, r) in geo.over_text_rects.iter().enumerate() {
         let mut r = *r;
         if apply {
             r.color[3] *= opacity;
         }
-        builder.push_rect(r);
+        builder.push_line_rect(r, geo.over_text_rect_baselines.get(&index).copied());
     }
 }
 

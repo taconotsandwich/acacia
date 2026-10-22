@@ -1,0 +1,5 @@
+error: `icon` is not a project asset path or editor icon: it must start with assets/
+ --> tests/fixtures/scripting/fail/script_invalid_icon.rs:3:17
+  |
+3 | #[script(icon = "Assets/icons/health.png")]
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^

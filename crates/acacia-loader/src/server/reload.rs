@@ -95,6 +95,7 @@ impl AssetServer {
         }
 
         if untyped.erased_reload_with(boxed) {
+            self.discovered_dependencies.insert(asset_id, dependencies);
             self.push_event_sync(AssetEvent::Reloaded { id: asset_id });
             return Ok(());
         }
@@ -138,12 +139,18 @@ impl AssetServer {
     pub fn drain_events(&self) -> Vec<AssetEvent> {
         let mut all = Vec::with_capacity(self.event_rx.len());
         while let Some(event) = self.event_rx.try_recv() {
+            if let AssetEvent::Failed { id, error } = &event {
+                self.report_failure_once(*id, Some(error));
+            }
             all.push(event);
         }
         all
     }
 
     fn push_event_sync(&self, event: AssetEvent) {
+        if let AssetEvent::Failed { id, error } = &event {
+            self.report_failure_once(*id, Some(error));
+        }
         self.event_tx.send(event);
     }
 

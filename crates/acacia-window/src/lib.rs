@@ -5,8 +5,13 @@ use acacia_ecs::Resource;
 
 mod accessibility;
 mod clipboard;
+mod close;
+mod commands;
+mod coordinates;
 mod cursor;
 mod input;
+mod menu;
+mod native;
 mod text;
 
 #[cfg(feature = "input-injection")]
@@ -19,11 +24,22 @@ pub use accessibility::{
     WindowAccessibilityTree, WindowAccessibilityUpdate, WindowAccessibilityValue,
 };
 pub use clipboard::{WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult};
-pub use cursor::{pointer_grab, PointerCapabilities, PointerOperation, WindowCursorIcon};
-pub use input::{
-    WindowButtonTransition, WindowInputFrame, WindowInputFrames, WindowKeyTransition,
-    WindowMouseButtons, WindowPointer, WindowPointerId, WindowPointerKind,
+pub use close::WindowCloseRequests;
+pub use commands::{WindowCommand, WindowCommands};
+pub use cursor::{
+    pointer_grab, report_input_cursor, take_input_cursor_request, PointerCapabilities,
+    PointerOperation, WindowCursorIcon,
 };
+pub use input::{
+    WindowButtonTransition, WindowInputFrame, WindowInputFrames, WindowKeyModifiers,
+    WindowKeyPress, WindowKeyTransition, WindowMouseButtons, WindowPointer, WindowPointerId,
+    WindowPointerKind, WindowPointerSample, WindowWheel, WindowWheelPhase, WindowWheelUnit,
+};
+pub use menu::{
+    WindowContextMenuId, WindowContextMenuRequest, WindowContextMenuResult, WindowMenu,
+    WindowMenuEntry, WindowMenuItem, WindowMenus, WindowShortcut, WindowSystemMenuItem,
+};
+pub use native::{NativeWindow, NativeWindowHandle, NativeWindowHandles};
 pub use text::{WindowCandidateArea, WindowComposition, WindowTextEvent};
 
 // W7: demonstrator for the workspace-wide `server` Cargo feature
@@ -111,11 +127,24 @@ pub enum WindowEventKind {
         /// pressure from its held buttons.
         pressure: Option<f32>,
     },
+    /// Wheel movement from one pointer. The deltas count in `unit`, and a
+    /// positive delta moves the content under the pointer right and down.
+    /// `phase` places the report in its gesture.
     PointerWheel {
         pointer: WindowPointerId,
         kind: WindowPointerKind,
+        unit: WindowWheelUnit,
+        phase: WindowWheelPhase,
         delta_x: f32,
         delta_y: f32,
+    },
+    /// The pointer left the window. A pointer holding a button stays the
+    /// window's until it lets go, unless `ends_press` says leaving ended the
+    /// press, as it does where the platform stops following a pointer the
+    /// moment it leaves.
+    PointerLeft {
+        pointer: WindowPointerId,
+        ends_press: bool,
     },
     /// Committed text or a composition change reported for this window.
     Text(WindowTextEvent),
@@ -231,6 +260,9 @@ pub struct WindowState {
     pub width: u32,
     pub height: u32,
     pub scale_factor: f64,
+    /// Content-area origin in desktop physical pixels, when the compositor
+    /// exposes global coordinates. Wayland generally leaves this unavailable.
+    pub desktop_origin: Option<[i32; 2]>,
     pub focused: bool,
     pub minimized: bool,
     /// Seconds the oldest outstanding render request has waited for a frame
@@ -274,6 +306,7 @@ impl Default for WindowState {
             width: 1920,
             height: 1080,
             scale_factor: 1.0,
+            desktop_origin: None,
             focused: true,
             minimized: false,
             presentation_wait_seconds: 0.0,
@@ -309,6 +342,7 @@ impl WindowState {
             width: descriptor.width,
             height: descriptor.height,
             scale_factor: 1.0,
+            desktop_origin: None,
             focused: true,
             minimized: false,
             presentation_wait_seconds: 0.0,
@@ -438,187 +472,6 @@ impl Windows {
             }
         }
         WindowId(next)
-    }
-}
-
-/// Commands the engine can issue to the window backend.
-#[derive(Debug, Clone, PartialEq)]
-pub enum WindowCommand {
-    Create {
-        id: WindowId,
-        descriptor: WindowDescriptor,
-    },
-    SetTitle {
-        id: WindowId,
-        title: String,
-    },
-    SetSize {
-        id: WindowId,
-        width: u32,
-        height: u32,
-    },
-    SetFullscreen {
-        id: WindowId,
-        mode: FullscreenMode,
-    },
-    SetResizable {
-        id: WindowId,
-        resizable: bool,
-    },
-    SetVsync {
-        id: WindowId,
-        vsync: bool,
-    },
-    SetCursorVisible {
-        id: WindowId,
-        visible: bool,
-    },
-    SetCursorGrab {
-        id: WindowId,
-        mode: CursorLockMode,
-    },
-    /// Draw this window's pointer as `icon`. Queued by whoever resolves what
-    /// the pointer is over, and only when the answer changes.
-    SetCursorIcon {
-        id: WindowId,
-        icon: WindowCursorIcon,
-    },
-    SetTextInputEnabled {
-        id: WindowId,
-        enabled: bool,
-    },
-    /// Where this window's platform candidate window belongs, or `None` to
-    /// forget the last position.
-    SetImeCandidateArea {
-        id: WindowId,
-        area: Option<WindowCandidateArea>,
-    },
-    /// Read this window's clipboard as text. Queued by
-    /// [`WindowInputFrames::read_clipboard_text`], which also retains the
-    /// request so the answer has somewhere to land.
-    ReadClipboardText {
-        id: WindowId,
-        request: WindowClipboardRequestId,
-    },
-    /// Put `text` on this window's clipboard. Queued by
-    /// [`WindowInputFrames::write_clipboard_text`].
-    WriteClipboardText {
-        id: WindowId,
-        request: WindowClipboardRequestId,
-        text: String,
-    },
-    RequestClose {
-        id: WindowId,
-    },
-}
-
-/// Queue for window commands (written by gameplay, consumed by backend).
-#[derive(Default)]
-pub struct WindowCommands {
-    pub queue: Vec<WindowCommand>,
-}
-
-impl Resource for WindowCommands {}
-
-impl WindowCommands {
-    pub fn create_for(&mut self, id: WindowId, descriptor: WindowDescriptor) {
-        self.queue.push(WindowCommand::Create { id, descriptor });
-    }
-
-    pub fn set_title(&mut self, title: impl Into<String>) {
-        self.set_title_for(PRIMARY_WINDOW_ID, title);
-    }
-
-    pub fn set_title_for(&mut self, id: WindowId, title: impl Into<String>) {
-        self.queue.push(WindowCommand::SetTitle {
-            id,
-            title: title.into(),
-        });
-    }
-
-    pub fn set_size(&mut self, width: u32, height: u32) {
-        self.set_size_for(PRIMARY_WINDOW_ID, width, height);
-    }
-
-    pub fn set_size_for(&mut self, id: WindowId, width: u32, height: u32) {
-        self.queue
-            .push(WindowCommand::SetSize { id, width, height });
-    }
-
-    pub fn set_fullscreen(&mut self, mode: FullscreenMode) {
-        self.set_fullscreen_for(PRIMARY_WINDOW_ID, mode);
-    }
-
-    pub fn set_fullscreen_for(&mut self, id: WindowId, mode: FullscreenMode) {
-        self.queue.push(WindowCommand::SetFullscreen { id, mode });
-    }
-
-    pub fn set_resizable(&mut self, resizable: bool) {
-        self.set_resizable_for(PRIMARY_WINDOW_ID, resizable);
-    }
-
-    pub fn set_resizable_for(&mut self, id: WindowId, resizable: bool) {
-        self.queue
-            .push(WindowCommand::SetResizable { id, resizable });
-    }
-
-    pub fn set_vsync(&mut self, vsync: bool) {
-        self.set_vsync_for(PRIMARY_WINDOW_ID, vsync);
-    }
-
-    pub fn set_vsync_for(&mut self, id: WindowId, vsync: bool) {
-        self.queue.push(WindowCommand::SetVsync { id, vsync });
-    }
-
-    pub fn set_cursor_visible(&mut self, visible: bool) {
-        self.set_cursor_visible_for(PRIMARY_WINDOW_ID, visible);
-    }
-
-    pub fn set_cursor_visible_for(&mut self, id: WindowId, visible: bool) {
-        self.queue
-            .push(WindowCommand::SetCursorVisible { id, visible });
-    }
-
-    pub fn set_cursor_grab(&mut self, mode: CursorLockMode) {
-        self.set_cursor_grab_for(PRIMARY_WINDOW_ID, mode);
-    }
-
-    pub fn set_cursor_grab_for(&mut self, id: WindowId, mode: CursorLockMode) {
-        self.queue.push(WindowCommand::SetCursorGrab { id, mode });
-    }
-
-    pub fn set_cursor_icon(&mut self, icon: WindowCursorIcon) {
-        self.set_cursor_icon_for(PRIMARY_WINDOW_ID, icon);
-    }
-
-    pub fn set_cursor_icon_for(&mut self, id: WindowId, icon: WindowCursorIcon) {
-        self.queue.push(WindowCommand::SetCursorIcon { id, icon });
-    }
-
-    pub fn set_text_input_enabled(&mut self, enabled: bool) {
-        self.set_text_input_enabled_for(PRIMARY_WINDOW_ID, enabled);
-    }
-
-    pub fn set_text_input_enabled_for(&mut self, id: WindowId, enabled: bool) {
-        self.queue
-            .push(WindowCommand::SetTextInputEnabled { id, enabled });
-    }
-
-    pub fn set_ime_candidate_area(&mut self, area: Option<WindowCandidateArea>) {
-        self.set_ime_candidate_area_for(PRIMARY_WINDOW_ID, area);
-    }
-
-    pub fn set_ime_candidate_area_for(&mut self, id: WindowId, area: Option<WindowCandidateArea>) {
-        self.queue
-            .push(WindowCommand::SetImeCandidateArea { id, area });
-    }
-
-    pub fn close(&mut self) {
-        self.request_close_for(PRIMARY_WINDOW_ID);
-    }
-
-    pub fn request_close_for(&mut self, id: WindowId) {
-        self.queue.push(WindowCommand::RequestClose { id });
     }
 }
 

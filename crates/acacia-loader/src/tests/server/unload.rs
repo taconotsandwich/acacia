@@ -241,9 +241,10 @@ labels = ["test_label"]
     );
 
     let catalog = TomlCatalog::from_toml(&toml_str).unwrap();
-    // No data in provider -- the load will fail eventually, but right
-    // after calling load_label the handle will be in Loading state.
-    let provider = MemoryProvider::new();
+    // The provider holds the asset, so the load is in flight right after
+    // load_label returns.
+    let mut provider = MemoryProvider::new();
+    provider.insert(id, b"hello".to_vec());
 
     let mut server = AssetServer::new();
     server.register_loader(TextLoader);
@@ -253,7 +254,7 @@ labels = ["test_label"]
     let _group = server.load_label("test_label");
 
     // Immediately try to unload. The async path is still Loading, while the
-    // synchronous path has already completed the failed fetch.
+    // synchronous path has already completed the fetch.
     let count = server.unload_label("test_label");
 
     #[cfg(feature = "async-loading")]
@@ -266,7 +267,7 @@ labels = ["test_label"]
 
     #[cfg(not(feature = "async-loading"))]
     {
-        assert_eq!(count, 1, "failed synchronous load should be unloadable");
+        assert_eq!(count, 1, "a completed synchronous load should be unloadable");
         assert!(server.get_untyped_handle(id).is_none());
     }
 }

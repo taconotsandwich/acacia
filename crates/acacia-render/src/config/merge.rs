@@ -3,20 +3,18 @@ use acacia_binary::Table;
 use crate::feature::FeatureInfo;
 use crate::{RenderFeature, RenderPipeline};
 
+use super::rendering_path::{authored_rendering_path, shape_for_rendering_path};
 use super::validation::{is_2d_renderer_config, validate_renderer_asset_type};
 use super::{PipelineConfig, RendererContext};
-
-/// Authored 3D rendering paths that the additive merge understands. Mirrors the
-/// managed `AcaciaRendererPath` enum.
-const RENDERING_PATH_FORWARD: i64 = 0;
-const RENDERING_PATH_FORWARD_PLUS: i64 = 1;
-const RENDERING_PATH_DEFERRED: i64 = 2;
 
 /// Canonical pipeline ordering rank for a builtin feature id. Lower ranks sort
 /// earlier. Derived from the same ordering knowledge `validate_authored_pipeline_order`
 /// encodes (shadow/lighting before opaque; opaque before skybox/transparent;
 /// the hdr post-process passes before tonemap; tonemap before the UI passes;
 /// the UI passes before anti_aliasing; anti_aliasing before composite).
+/// `acacia::world_sprites` draws the sprites a 3D camera sees into `hdr` among
+/// its meshes, so it sorts before the post effects; `acacia::render2d`, a
+/// `Camera2D`'s layer, draws on `ldr` after tonemap.
 /// Plugin-defined ids that are not authorable (`acacia::*_gpu_cull`,
 /// `acacia::terrain_*`) are intentionally absent: the merge never inserts them,
 /// it only preserves the ones the plugins placed.
@@ -43,6 +41,7 @@ pub(crate) fn canonical_feature_rank(id: &str) -> Option<u32> {
         "acacia::skybox" => 90,
         "acacia::transparent" => 100,
         "acacia::ssr" => 110,
+        "acacia::world_sprites" => 120,
         "acacia::bloom" => 130,
         "acacia::color_grading" => 140,
         "acacia::tonemap" => 150,
@@ -128,6 +127,23 @@ fn canonical_insert_index_in_context(
     existing_ids.len()
 }
 
+/// Insert a plugin's `feature` into a 3D `pipeline` at its canonical position
+/// among the features already there, or at the end when it has none.
+pub fn insert_feature_in_canonical_order(
+    pipeline: &mut RenderPipeline,
+    feature: Box<dyn RenderFeature>,
+) {
+    let index = match canonical_feature_rank(feature.id()) {
+        Some(rank) => {
+            let info = pipeline.feature_info();
+            let ids: Vec<&str> = info.iter().map(|f| f.id).collect();
+            canonical_insert_index_in_context(&ids, rank, RendererContext::Renderer3D)
+        }
+        None => pipeline.feature_count(),
+    };
+    pipeline.insert_feature(index, feature);
+}
+
 fn canonical_replacement_index_in_context(
     existing_ids: &[&str],
     previous_index: usize,
@@ -153,80 +169,32 @@ fn canonical_replacement_index_in_context(
 /// alongside the 3D chain without being pure 2D. The additive merge derives its
 /// construction context from this predicate (a pure-2D baseline builds
 /// swapchain-targeting variants; any other baseline builds the mid-chain "ldr"
-/// variants), and the 3D arm of [`validate_rendering_path`] uses it only to
-/// label a mismatch.
+/// variants).
 fn baseline_is_pure_2d(info: &[FeatureInfo]) -> bool {
     info.iter().any(|f| f.id == "acacia::render2d")
         && !info.iter().any(|f| f.id == "acacia::opaque_unlit")
         && !info.iter().any(|f| f.id == "acacia::gbuffer")
 }
 
-/// Validate the authored `rendering_path` against the plugin-assembled baseline.
+/// Validate that the live pipeline can host an authored 2D renderer.
 ///
-/// For a 2D renderer config the only invariant the additive merge requires is
-/// that the live pipeline hosts `acacia::render2d`: the baseline need not be a
-/// pure 2D player shape, because a combined editor viewport pipeline is a
-/// legitimate host. For a 3D renderer config the runtime pipeline is always the
-/// deferred(+unlit) shape the plugins build and `rendering_path` selection is not
-/// yet wired to actually reshape it, so any authored path other than the
-/// baseline's is a loud, visible mismatch rather than a silent ignore.
-fn validate_rendering_path(
+/// The only invariant the additive merge requires of it is that the live
+/// pipeline hosts `acacia::render2d`: the baseline need not be a pure 2D player
+/// shape, because a combined editor viewport pipeline is a legitimate host. A
+/// 3D renderer has no such check: the merge shapes the pipeline for the
+/// rendering path it names.
+fn validate_render2d_host(
     config: &PipelineConfig,
     pipeline: &RenderPipeline,
 ) -> Result<(), String> {
-    let info = pipeline.feature_info();
-    if is_2d_renderer_config(config) {
-        return if info.iter().any(|f| f.id == "acacia::render2d") {
-            Ok(())
-        } else {
-            Err(
-                "authored AcaciaRendererAsset2D does not match the plugin-assembled baseline; \
-                 the live pipeline does not host acacia::render2d"
-                    .to_string(),
-            )
-        };
-    }
-
-    let rendering_path = config.rendering_path;
-    let Some(path) = rendering_path else {
+    if !is_2d_renderer_config(config) || pipeline.has_feature("acacia::render2d") {
         return Ok(());
-    };
-
-    let baseline_is_deferred = info.iter().any(|f| f.id == "acacia::gbuffer")
-        && info.iter().any(|f| f.id == "acacia::deferred_lighting");
-    let baseline_is_2d = baseline_is_pure_2d(&info);
-    let baseline_label = if baseline_is_deferred {
-        "deferred"
-    } else if baseline_is_2d {
-        "forward2d"
-    } else {
-        "forward"
-    };
-
-    let path_matches = match path {
-        RENDERING_PATH_DEFERRED => baseline_is_deferred,
-        RENDERING_PATH_FORWARD | RENDERING_PATH_FORWARD_PLUS => {
-            !baseline_is_deferred && !baseline_is_2d
-        }
-        _ => false,
-    };
-
-    if path_matches {
-        Ok(())
-    } else {
-        let path_label = match path {
-            RENDERING_PATH_FORWARD => "Forward".to_string(),
-            RENDERING_PATH_FORWARD_PLUS => "ForwardPlus".to_string(),
-            RENDERING_PATH_DEFERRED => "Deferred".to_string(),
-            other => format!("rendering_path={other}"),
-        };
-        Err(format!(
-            "authored renderer rendering_path '{path_label}' does not match the plugin-assembled \
-             baseline ('{baseline_label}'); rendering-path selection is not yet wired, so the \
-             baseline shape cannot be reselected. Set the renderer asset's rendering_path to match \
-             the baseline."
-        ))
     }
+    Err(
+        "authored AcaciaRendererAsset2D does not match the plugin-assembled baseline; \
+         the live pipeline does not host acacia::render2d"
+            .to_string(),
+    )
 }
 
 /// One resolved merge step, fully validated before any mutation occurs.
@@ -263,10 +231,10 @@ enum MergeOp {
 }
 
 /// Resolve the authored config into an ordered list of merge operations without
-/// touching the pipeline. Every fallible step (rendering-path validation,
-/// feature construction via `build_feature`, canonical-position lookup) runs
-/// here, so a returned `Ok` guarantees the subsequent apply cannot fail partway
-/// and corrupt the live pipeline. Author-first additive semantics:
+/// touching the pipeline. Every fallible step (the 2D host check, feature
+/// construction via `build_feature`, canonical-position lookup) runs here, so
+/// a returned `Ok` guarantees the subsequent apply cannot fail partway and
+/// corrupt the live pipeline. Author-first additive semantics:
 ///   * Plugin-registered features are preserved untouched -- never removed,
 ///     never reordered relative to each other.
 ///   * An authored feature already present with a non-empty settings table:
@@ -283,7 +251,6 @@ enum MergeOp {
 ///     canonical position: constructed and inserted there.
 ///   * An authored feature id `build_feature` rejects, or with no canonical
 ///     home: loud error.
-///   * `rendering_path` mismatch with the baseline: loud error.
 fn plan_authored_merge<F>(
     config: &PipelineConfig,
     pipeline: &RenderPipeline,
@@ -293,7 +260,7 @@ where
     F: FnMut(&str, &Table, RendererContext) -> Result<Box<dyn RenderFeature>, String>,
 {
     validate_renderer_asset_type(config)?;
-    validate_rendering_path(config, pipeline)?;
+    validate_render2d_host(config, pipeline)?;
 
     let present_ids: Vec<String> = pipeline
         .feature_info()
@@ -380,23 +347,22 @@ fn apply_authored_merge(ops: Vec<MergeOp>, pipeline: &mut RenderPipeline) {
                 context,
             } => {
                 let index = pipeline
-                    .feature_info()
-                    .iter()
-                    .position(|f| f.id == id)
+                    .feature_index(&id)
                     .expect("planned Keep target must still be present");
                 // Reuse the plugin-built instance instead of reconstructing it,
-                // but reposition it with the same canonical math a Replace uses.
-                let feature = pipeline
-                    .take_feature(&id)
-                    .expect("planned Keep target must still be present");
-                let index = if let Some(rank) = rank {
-                    let existing_ids: Vec<&str> =
-                        pipeline.feature_info().iter().map(|f| f.id).collect();
-                    canonical_replacement_index_in_context(&existing_ids, index, rank, context)
-                } else {
-                    index.min(pipeline.feature_count())
-                };
-                pipeline.insert_feature(index, feature);
+                // but reposition it with the same canonical math a Replace uses,
+                // measured against the pipeline without it.
+                if let Some(rank) = rank {
+                    let info = pipeline.feature_info();
+                    let existing_ids: Vec<&str> = info
+                        .iter()
+                        .map(|f| f.id)
+                        .filter(|existing| *existing != id)
+                        .collect();
+                    let target =
+                        canonical_replacement_index_in_context(&existing_ids, index, rank, context);
+                    pipeline.move_feature(index, target);
+                }
                 pipeline.set_feature_enabled(&id, enabled);
             }
             MergeOp::Replace {
@@ -446,9 +412,13 @@ fn apply_authored_merge(ops: Vec<MergeOp>, pipeline: &mut RenderPipeline) {
 /// Unlike a wholesale replace, this preserves the plugin-assembled baseline and
 /// layers the authored renderer asset's features on top: authored configuration
 /// wins for features already present, absent-but-known features are inserted at
-/// their canonical position, and unknown ids or a `rendering_path` that does not
-/// match the baseline are loud errors. The plugin-defined GPU-cull/terrain passes
-/// a full replace cannot rebuild are carried through untouched.
+/// their canonical position, and unknown ids are loud errors. The plugin-defined
+/// GPU-cull/terrain passes a full replace cannot rebuild are carried through
+/// untouched. The pipeline is then shaped for the rendering path the renderer
+/// names, or for none when it is a 2D renderer or names none (see
+/// [`RenderPipeline::shape_for`]), whatever path it was shaped for before:
+/// each feature the renderer turns on that the path draws without comes back
+/// as one message, and the pipeline draws without it.
 ///
 /// `build_feature` constructs the concrete [`RenderFeature`] for an authored
 /// feature id. It is injected because the concrete features live in crates that
@@ -459,12 +429,14 @@ pub fn merge_pipeline_config_into<F>(
     config: &PipelineConfig,
     pipeline: &mut RenderPipeline,
     build_feature: F,
-) -> Result<(), String>
+) -> Result<Vec<String>, String>
 where
     F: FnMut(&str, &Table, RendererContext) -> Result<Box<dyn RenderFeature>, String>,
 {
+    let path = authored_rendering_path(config)?;
     let ops = plan_authored_merge(config, pipeline, build_feature)?;
     apply_authored_merge(ops, pipeline);
+    let dropped = shape_for_rendering_path(config, path, pipeline);
 
     if let Err(errors) = pipeline.validate() {
         let message = errors
@@ -477,7 +449,42 @@ where
         ));
     }
 
-    Ok(())
+    Ok(dropped)
+}
+
+/// Carry the features of `previous` that `carry` accepts, each with its
+/// enabled state, into `pipeline`, which a wholesale replace built in its
+/// place. Each lands at its rank the way the merge inserts a feature. One the
+/// canonical table ranks takes its own rank. One it does not, a pass a
+/// plugin registered, takes the rank of the last ranked feature before it in
+/// `previous`, so it lands between the same two builtin passes again, and
+/// the ones that followed the same feature keep their order. The ranks are
+/// read for `pipeline`'s shape, as the merge reads them for the pipeline it
+/// merges into.
+pub fn carry_over_features(
+    pipeline: &mut RenderPipeline,
+    previous: RenderPipeline,
+    mut carry: impl FnMut(&str) -> bool,
+) {
+    let context = if baseline_is_pure_2d(&pipeline.feature_info()) {
+        RendererContext::Renderer2D
+    } else {
+        RendererContext::Renderer3D
+    };
+    // Below every canonical rank, for the features before all of them.
+    let mut rank = 0;
+    for entry in previous.into_entries() {
+        let id = entry.id();
+        if let Some(own) = canonical_feature_rank_in_context(id, context) {
+            rank = own;
+        }
+        if carry(id) {
+            let info = pipeline.feature_info();
+            let ids: Vec<&str> = info.iter().map(|f| f.id).collect();
+            let index = canonical_insert_index_in_context(&ids, rank, context);
+            pipeline.insert_entry(index, entry);
+        }
+    }
 }
 
 #[cfg(test)]

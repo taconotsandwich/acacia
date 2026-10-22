@@ -1,0 +1,94 @@
+use super::*;
+use crate::{
+    routes::{route_spec, validate_live_arguments, LiveArguments},
+    EditorHostRequest,
+};
+use serde_json::json;
+
+fn request(arguments: serde_json::Value) -> EditorHostRequest {
+    EditorHostRequest {
+        api: crate::routes::api::BUILD_BUILD_PIPELINE_BUILD.into(),
+        arguments: serde_json::from_value(arguments).unwrap(),
+    }
+}
+
+fn resolve_live_arguments(request: &EditorHostRequest) -> Result<LiveArguments, String> {
+    validate_live_arguments(route_spec(&request.api).unwrap(), &request.arguments)
+}
+
+#[test]
+fn build_route_accepts_both_managed_overloads_and_rejects_ambiguous_requests() {
+    let id = request(json!({"id": "linux-dev", "options": null}));
+    let LiveArguments::BuildPipelineBuild(parsed) = resolve_live_arguments(&id).unwrap() else {
+        panic!("build is not a live route");
+    };
+    assert_eq!(
+        parsed.selection,
+        BuildSelection::Id(BuildProfileId("linux-dev".into()))
+    );
+    assert_eq!(parsed.options, BuildOptions::default());
+    let profile = BuildProfile::platform(
+        BuildTarget::MacOs,
+        BuildConfiguration::Release,
+        "macOS".into(),
+    );
+    let value = serde_json::to_value(&profile).unwrap();
+    assert_eq!(value["target"], "MacOS");
+    assert_eq!(value["configuration"], "Release");
+    let full = request(json!({"profile": value, "options": {"runAfterBuild": true}}));
+    let LiveArguments::BuildPipelineBuild(parsed) = resolve_live_arguments(&full).unwrap() else {
+        panic!("build is not a live route");
+    };
+    assert_eq!(parsed.selection, BuildSelection::Profile(profile));
+    assert!(parsed.options.run_after_build);
+    assert!(parsed.options.wait_for_completion);
+    for value in [
+        json!({}),
+        json!({"id": ""}),
+        json!({"id": 3}),
+        json!({"id": "linux-dev", "profile": {}}),
+        json!({"id": "linux-dev", "options": {"unknown": true}}),
+    ] {
+        assert!(resolve_live_arguments(&request(value)).is_err());
+    }
+}
+
+#[test]
+fn build_report_uses_the_managed_millisecond_wire_contract() {
+    let report = BuildReport {
+        profile: BuildProfileId("linux-dev".into()),
+        result: BuildResultKind::Succeeded,
+        output_path: String::new(),
+        duration: Duration::from_millis(1250),
+        warnings: vec![],
+        errors: vec![],
+    };
+    let value = serde_json::to_value(&report).unwrap();
+    assert_eq!(value["profile"], "linux-dev");
+    assert_eq!(value["result"], "Succeeded");
+    assert_eq!(value["durationMs"], 1250.0);
+    assert_eq!(
+        serde_json::from_value::<BuildReport>(value.clone()).unwrap(),
+        report
+    );
+    for bad in [json!(-1), json!("00:00:01")] {
+        let mut invalid = value.clone();
+        invalid["durationMs"] = bad;
+        assert!(serde_json::from_value::<BuildReport>(invalid).is_err());
+    }
+}
+
+#[test]
+fn build_profiles_preserve_all_three_aot_choices() {
+    let profile = BuildProfile::platform(
+        BuildTarget::Linux,
+        BuildConfiguration::Release,
+        "Linux".into(),
+    );
+    for choice in [json!(false), json!(true), json!(null)] {
+        let mut value = serde_json::to_value(&profile).unwrap();
+        value["aot"] = choice.clone();
+        let profile: BuildProfile = serde_json::from_value(value).unwrap();
+        assert_eq!(serde_json::to_value(profile).unwrap()["aot"], choice);
+    }
+}

@@ -39,7 +39,7 @@ fn baked_compute_package(
         .iter()
         .find(|fixture| fixture.name == name)
         .expect("compute fixture must be generated");
-    let backend = crate::linked_backend().unwrap();
+    let backend = crate::linked_backend(crate::GraphicsConfig::default().backend).unwrap();
     let baked = fixture
         .artifacts
         .iter()

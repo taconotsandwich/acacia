@@ -50,6 +50,8 @@ use crate::state::{TimelineClipView, TimelineSampleEdit, TimelineSampleValue, Ti
 #[cfg(feature = "editor-package-acacia-animation3d")]
 #[path = "project/animation.rs"]
 mod animation;
+#[path = "project/asset_bytes.rs"]
+mod asset_bytes;
 #[path = "project/asset_create.rs"]
 mod asset_create;
 #[path = "project/asset_field_dispatch.rs"]
@@ -85,6 +87,9 @@ mod import_settings;
 mod journal;
 #[path = "project/lifecycle.rs"]
 mod lifecycle;
+#[path = "project/managed_importers.rs"]
+mod managed_importers;
+pub use managed_importers::resolve_editor_dotnet_dir;
 #[path = "project/material_inspector.rs"]
 mod material_inspector;
 #[path = "project/native_plugin_freshness.rs"]
@@ -121,6 +126,7 @@ pub(crate) use animation::{
     animation_clip2d_set_key_duration, animation_clip2d_set_sample_rate,
     animation_clip3d_set_sample_rate, selected_animation_view,
 };
+pub use asset_bytes::{read_project_asset_bytes, write_project_asset_bytes_journaled};
 pub use asset_create::{create_data_asset, create_material_asset, create_primitive_mesh_asset};
 pub use asset_field_dispatch::set_project_asset_field_journaled;
 use asset_import::import_project_asset_sources;
@@ -133,10 +139,10 @@ pub(super) use asset_lifecycle::project_import_service_for_project_target;
 pub(super) use asset_lifecycle::{
     asset_entries_from_import_transaction, asset_entries_from_store,
     asset_entry_from_registry_entry, begin_journaled_asset_write, commit_project_asset_write,
-    committed_generation, import_editor_target_if_absent, import_project_file, load_asset_registry,
-    load_asset_registry_with_scan, load_data_asset_manifest,
-    prepare_asset_registry_refresh_with_write, project_import_service_for_project,
-    refresh_data_asset_type_names, register_project_source_asset, stale_source_paths_from_assets,
+    committed_generation, import_project_file, load_asset_registry, load_asset_registry_with_scan,
+    load_data_asset_manifest, prepare_asset_registry_refresh_with_write, prepare_editor_target,
+    project_import_service_for_project, refresh_data_asset_type_names,
+    register_project_source_asset, stale_source_paths_from_assets,
     validate_asset_registry_for_project, AssetLifecycleScan, AssetRegistryRefreshFailure,
     EditorTargetHeal, PreparedAssetRegistryRefresh,
 };
@@ -150,8 +156,8 @@ pub use build::{
 #[cfg(test)]
 use build::{
     ensure_source_generator_dll, managed_packages_for_manifest, msbuild_property_arg,
-    resolve_editor_dotnet_tools_from_candidates, run_cancellable_command, run_streaming_command,
-    workspace_root, EditorDotnetToolSource,
+    resolve_editor_dotnet_tools_from_candidates, resolve_editor_dotnet_tools_in,
+    run_cancellable_command, run_streaming_command, workspace_root, EditorDotnetToolSource,
 };
 use build::{resolve_engine_paths, write_directory_build_props_if_available};
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -214,7 +220,7 @@ use scripts::{
 pub use scripts::{create_project_script_asset, project_builds_scripts, NO_SCRIPT_BUILD_MESSAGE};
 #[cfg(test)]
 use scripts::{
-    load_script_field_descriptors, parse_native_script_behaviors, parse_script_field_descriptors,
+    load_script_descriptors, parse_native_script_behaviors, parse_script_descriptors,
     reference_editor_metadata_from_field_map, DescriptorManifestStatus, BEHAVIOR_MANIFEST_FILE,
     DESCRIPTOR_MANIFEST_FILE, NATIVE_BEHAVIOR_MANIFEST_FILE,
 };
@@ -222,6 +228,7 @@ pub(crate) use scripts::{
     DATA_MANIFEST_SCHEMA_V1, NATIVE_DATA_MANIFEST_FILE, NATIVE_DATA_MANIFEST_SCHEMA_V1,
 };
 pub use settings::set_project_setting_journaled;
+pub(crate) use settings::{player_settings_file, player_window_size};
 #[cfg(test)]
 use std::process::Command;
 #[cfg(feature = "editor-package-acacia-timeline")]

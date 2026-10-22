@@ -213,13 +213,20 @@ pub(crate) fn writable(
                 || crate::systems::controls::progress::is_progress(state.view(), element)
         }
         CompiledBindingTarget::Checked => control.is_some_and(ControlKind::is_two_state),
+        CompiledBindingTarget::ReadOnly | CompiledBindingTarget::DigitsOnly => {
+            control == Some(ControlKind::TextInput)
+        }
         CompiledBindingTarget::Expanded => matches!(
             state.view().node(element).tag.as_str(),
             "foldout" | "split-view"
         ),
         CompiledBindingTarget::Image => state.view().node(element).tag == "img",
+        CompiledBindingTarget::PathData | CompiledBindingTarget::StrokeWidth => {
+            state.view().node(element).tag == "vector-path"
+        }
         CompiledBindingTarget::Visible
         | CompiledBindingTarget::Enabled
+        | CompiledBindingTarget::KeyClaims
         | CompiledBindingTarget::Class => state.dom().nodes[element as usize].is_element(),
         CompiledBindingTarget::SelectedIndex
         | CompiledBindingTarget::SelectedKey
@@ -253,6 +260,11 @@ fn commit(state: &mut MountedUiInstance, slot: u32, value: UiBindingValue) -> bo
     for (element, target) in bound {
         changed |= drive(state, element, target, &value, previous.as_ref());
     }
+    // What a slot holds is read back on its own, so a new value is news to a
+    // snapshot even when every element it drives already showed it.
+    if previous.as_ref() != Some(&value) {
+        state.presentation_revision += 1;
+    }
     state.bindings[slot as usize] = Some(value);
     changed
 }
@@ -270,10 +282,29 @@ pub(crate) fn drive(
     previous: Option<&UiBindingValue>,
 ) -> bool {
     match (target, value) {
+        (CompiledBindingTarget::KeyClaims, UiBindingValue::Text(keys)) => {
+            state.set_value_at(element, "key-claims", keys)
+        }
+        (CompiledBindingTarget::PathData, UiBindingValue::Text(data)) => {
+            state.set_value_at(element, "d", data)
+        }
+        (CompiledBindingTarget::StrokeWidth, UiBindingValue::Number(width)) => {
+            state.set_value_at(element, "stroke-width", &width.to_string())
+        }
         (
             CompiledBindingTarget::Text | CompiledBindingTarget::Value,
             UiBindingValue::Text(text),
         ) => {
+            // A field someone is typing into keeps what they typed; the text
+            // waits for focus to leave it.
+            if let Some(typed) = state
+                .typed_field
+                .as_mut()
+                .filter(|typed| typed.control == element)
+            {
+                typed.bound = Some(text.clone());
+                return false;
+            }
             // The element was proved to hold a writable slot, so the write
             // cannot be refused here.
             state.write_text_at(element, text).unwrap_or(false)
@@ -294,6 +325,18 @@ pub(crate) fn drive(
         (CompiledBindingTarget::Enabled, UiBindingValue::Boolean(enabled)) => {
             set_enabled_at(state, element, *enabled)
         }
+        (CompiledBindingTarget::ReadOnly, UiBindingValue::Boolean(read_only)) => state
+            .set_value_at(
+                element,
+                "readonly",
+                if *read_only { "true" } else { "false" },
+            ),
+        (CompiledBindingTarget::DigitsOnly, UiBindingValue::Boolean(digits_only)) => state
+            .set_value_at(
+                element,
+                "digits-only",
+                if *digits_only { "true" } else { "false" },
+            ),
         (CompiledBindingTarget::SelectedIndex, UiBindingValue::Integer(index)) => state
             .set_selection_at(
                 element,

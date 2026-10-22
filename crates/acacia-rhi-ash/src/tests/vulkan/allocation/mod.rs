@@ -6,15 +6,16 @@ use std::{
 use acacia_rhi::{
     BufferDescriptor, BufferHandle, BufferReadback, BufferUsages, CommandPacket, Extent3d,
     FrameOperation, GraphicsFeatures, MemoryIntent, ObjectHandle, OrderedSubmission, PollMode,
-    RhiDevice, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
+    RhiDevice, SubmissionId, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
     TextureViewDescriptor, TransferCommand, TransferPacket,
 };
 use ash::vk;
 
-use super::{allocation_info, allocation_result};
+use super::{allocate_by_preference, allocation_info, allocation_result, Resource};
 use crate::vulkan::{
     device::{lock, VulkanDevice},
     live_device::live_adapter,
+    memory_fixtures::whole_vram_mapped,
 };
 
 #[test]
@@ -89,20 +90,107 @@ fn vma_receives_only_the_policy_selected_type_and_no_automatic_usage() {
         alignment: 16,
         memory_type_bits: 3,
     };
-    for intent in [
-        MemoryIntent::CpuWriteOnce,
-        MemoryIntent::CpuWriteOften,
-        MemoryIntent::CpuReadback,
+    // Data written once stays in device memory; data rewritten or read back
+    // goes to memory the host reaches, without requiring it. A buffer the host
+    // reaches stays mapped, so the host can write it in place.
+    for (intent, buffer_bits) in [
+        (MemoryIntent::CpuWriteOnce, 1),
+        (MemoryIntent::CpuWriteOften, 2),
+        (MemoryIntent::CpuReadback, 2),
     ] {
-        let info = allocation_info(&properties, requirements, intent, false, false).unwrap();
+        let info =
+            allocation_info(&properties, requirements, intent, Resource::Buffer, false).unwrap();
         assert!(matches!(info.usage, vk_mem::MemoryUsage::Unknown));
-        assert_eq!(info.memory_type_bits, 1);
+        assert_eq!(info.memory_type_bits, buffer_bits);
         assert!(info.required_flags.is_empty());
         assert!(info.preferred_flags.is_empty());
-        let mapped = allocation_info(&properties, requirements, intent, true, false).unwrap();
+        assert_eq!(
+            info.flags.contains(vk_mem::AllocationCreateFlags::MAPPED),
+            buffer_bits == 2,
+            "{intent:?}"
+        );
+        let mapped = allocation_info(
+            &properties,
+            requirements,
+            intent,
+            Resource::MappedBuffer,
+            false,
+        )
+        .unwrap();
         assert_eq!(mapped.memory_type_bits, 2);
         assert_eq!(mapped.required_flags, vk::MemoryPropertyFlags::HOST_VISIBLE);
+        assert!(mapped.flags.contains(vk_mem::AllocationCreateFlags::MAPPED));
     }
+}
+
+/// Allocates on the mapped-VRAM layout, failing the first `full` attempts with
+/// `error`, and returns the result with the memory types tried in order.
+fn allocate_with_full_heaps(
+    resource: Resource,
+    full: usize,
+    error: vk::Result,
+) -> (Result<u32, vk::Result>, Vec<u32>) {
+    let properties = whole_vram_mapped().properties;
+    let requirements = vk::MemoryRequirements {
+        size: 256,
+        alignment: 16,
+        memory_type_bits: 0b111_1111,
+    };
+    let mut tried = Vec::new();
+    let result = allocate_by_preference(
+        &properties,
+        requirements,
+        MemoryIntent::GpuOnly,
+        resource,
+        false,
+        |info| {
+            let index = info.memory_type_bits.trailing_zeros();
+            tried.push(index);
+            if tried.len() > full {
+                Ok(index)
+            } else {
+                Err(error)
+            }
+        },
+    )
+    .unwrap();
+    (result, tried)
+}
+
+#[test]
+fn a_full_heap_moves_the_allocation_to_the_next_acceptable_type() {
+    let (result, tried) =
+        allocate_with_full_heaps(Resource::Buffer, 2, vk::Result::ERROR_OUT_OF_DEVICE_MEMORY);
+    assert_eq!(result, Ok(3));
+    assert_eq!(tried, [0, 1, 3]);
+}
+
+#[test]
+fn allocation_reports_exhaustion_only_after_every_acceptable_type() {
+    let (result, tried) = allocate_with_full_heaps(
+        Resource::Buffer,
+        usize::MAX,
+        vk::Result::ERROR_OUT_OF_DEVICE_MEMORY,
+    );
+    assert_eq!(result, Err(vk::Result::ERROR_OUT_OF_DEVICE_MEMORY));
+    assert_eq!(tried, [0, 1, 3, 4, 2, 5, 6]);
+
+    // A mapped buffer never falls back to memory the host cannot map.
+    let (result, tried) = allocate_with_full_heaps(
+        Resource::MappedBuffer,
+        usize::MAX,
+        vk::Result::ERROR_OUT_OF_DEVICE_MEMORY,
+    );
+    assert_eq!(result, Err(vk::Result::ERROR_OUT_OF_DEVICE_MEMORY));
+    assert_eq!(tried, [3, 4, 2, 5, 6]);
+}
+
+#[test]
+fn only_exhaustion_moves_allocation_to_another_type() {
+    let (result, tried) =
+        allocate_with_full_heaps(Resource::Buffer, 1, vk::Result::ERROR_OUT_OF_HOST_MEMORY);
+    assert_eq!(result, Err(vk::Result::ERROR_OUT_OF_HOST_MEMORY));
+    assert_eq!(tried, [0]);
 }
 
 fn buffer(device: &VulkanDevice, size: u64) -> BufferHandle {
@@ -114,6 +202,45 @@ fn buffer(device: &VulkanDevice, size: u64) -> BufferHandle {
             memory: MemoryIntent::CpuReadback,
         })
         .unwrap()
+}
+
+#[test]
+fn live_allocations_map_only_when_their_memory_type_is_host_visible() {
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
+        return;
+    };
+    for memory in [
+        MemoryIntent::GpuOnly,
+        MemoryIntent::CpuWriteOnce,
+        MemoryIntent::CpuWriteOften,
+    ] {
+        let handle = device
+            .create_buffer(&BufferDescriptor {
+                label: None,
+                size: 256,
+                usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+                memory,
+            })
+            .unwrap();
+        let native = Arc::clone(lock(&device.buffers).get(handle).unwrap());
+        let allocation = native.allocation.as_ref().unwrap();
+        let placed = device.owner.memory_properties().memory_types_as_slice()
+            [allocation.info().memory_type as usize]
+            .property_flags;
+        assert_eq!(allocation.memory_flags(), placed, "{memory:?}");
+        let host_visible = placed.contains(vk::MemoryPropertyFlags::HOST_VISIBLE);
+        assert_eq!(allocation.host_visible(), host_visible, "{memory:?}");
+        assert_eq!(
+            !allocation.info().mapped_data.is_null(),
+            host_visible,
+            "{memory:?}: host-visible buffers stay mapped"
+        );
+        // SAFETY: the buffer has never been submitted.
+        let mapped = unsafe { allocation.map() }.is_ok();
+        assert_eq!(mapped, host_visible, "{memory:?}");
+        drop(native);
+        device.destroy(ObjectHandle::Buffer(handle)).unwrap();
+    }
 }
 
 #[test]
@@ -163,7 +290,14 @@ fn live_shared_blocks_map_simultaneously_at_nonzero_offsets() {
     assert_eq!(device.owner.memory_statistics().unwrap().allocations, 0);
 }
 
-fn writes(buffers: &[BufferHandle]) -> OrderedSubmission {
+/// Makes the next writes to `buffers` stage, as they do while a submission still uses them.
+fn hold_in_flight(device: &VulkanDevice, buffers: &[BufferHandle]) {
+    for buffer in buffers {
+        device.hold_in_flight(*buffer);
+    }
+}
+
+fn writes(buffers: &[BufferHandle]) -> OrderedSubmission<'static> {
     OrderedSubmission {
         label: None,
         packets: vec![CommandPacket {
@@ -176,7 +310,7 @@ fn writes(buffers: &[BufferHandle]) -> OrderedSubmission {
                     .map(|(index, buffer)| TransferCommand::WriteBuffer {
                         buffer: *buffer,
                         offset: 0,
-                        data: vec![index as u8 + 7; 512],
+                        data: vec![index as u8 + 7; 512].into(),
                     })
                     .collect(),
             })],
@@ -190,14 +324,99 @@ fn live_submissions_retain_allocations_until_fence_retirement() {
         return;
     };
     let buffers = [buffer(&device, 512), buffer(&device, 512)];
+    hold_in_flight(&device, &buffers);
     let after = device.submit(writes(&buffers)).unwrap();
-    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 4);
+    // Both buffers, and the one staging buffer their writes are packed into.
+    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 3);
     for handle in buffers {
         device.destroy(ObjectHandle::Buffer(handle)).unwrap();
     }
-    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 4);
+    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 3);
     device.poll(PollMode::WaitFor(after)).unwrap();
-    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 0);
+    // Only the staging buffer, now pooled for the next submission.
+    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 1);
+}
+
+fn write_submission(writes: &[(BufferHandle, Vec<u8>)]) -> OrderedSubmission<'static> {
+    OrderedSubmission {
+        label: None,
+        packets: vec![CommandPacket {
+            label: None,
+            operations: vec![FrameOperation::Transfer(TransferPacket {
+                label: None,
+                commands: writes
+                    .iter()
+                    .map(|(buffer, data)| TransferCommand::WriteBuffer {
+                        buffer: *buffer,
+                        offset: 0,
+                        data: data.clone().into(),
+                    })
+                    .collect(),
+            })],
+        }],
+    }
+}
+
+fn read_back(device: &VulkanDevice, buffer: BufferHandle, after: SubmissionId) -> Vec<u8> {
+    let mut future = device.read_buffer(BufferReadback {
+        buffer,
+        range: 0..512,
+        after,
+    });
+    let mut context = Context::from_waker(Waker::noop());
+    let Poll::Ready(result) = future.as_mut().poll(&mut context) else {
+        panic!("synchronous readback");
+    };
+    result.unwrap()
+}
+
+#[test]
+fn live_completed_submissions_hand_their_staging_to_the_next_one() {
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
+        return;
+    };
+    let buffers = [buffer(&device, 512), buffer(&device, 512)];
+    let before = device.owner.transfers.snapshot();
+    hold_in_flight(&device, &buffers);
+    let first = device
+        .submit(write_submission(&[
+            (buffers[0], vec![1; 512]),
+            (buffers[1], vec![2; 508]),
+        ]))
+        .unwrap();
+    let packed = device.owner.transfers.snapshot().since(before);
+    assert_eq!(packed.staged_buffer_writes, 2);
+    assert_eq!(packed.staging_allocations, 1);
+    device.poll(PollMode::WaitFor(first)).unwrap();
+    hold_in_flight(&device, &buffers);
+    let second = device
+        .submit(write_submission(&[
+            (buffers[1], vec![4; 512]),
+            (buffers[0], vec![3; 512]),
+        ]))
+        .unwrap();
+    let reused = device.owner.transfers.snapshot().since(before);
+    assert_eq!(reused.staged_buffer_writes, 4);
+    assert_eq!(reused.staging_allocations, 1);
+    assert_eq!(read_back(&device, buffers[0], second), vec![3; 512]);
+    assert_eq!(read_back(&device, buffers[1], second), vec![4; 512]);
+}
+
+#[test]
+fn live_submit_retires_completed_submissions_without_a_poll() {
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
+        return;
+    };
+    let buffers = [buffer(&device, 512)];
+    for _ in 0..32 {
+        hold_in_flight(&device, &buffers);
+        device.submit(writes(&buffers)).unwrap();
+        // SAFETY: no other thread uses this device. Waiting completes the submission but
+        // leaves its retirement to the device.
+        unsafe { device.owner.raw().device_wait_idle() }.unwrap();
+        // The buffer, and the one staging buffer each submission takes over from the last.
+        assert_eq!(device.owner.memory_statistics().unwrap().allocations, 2);
+    }
 }
 
 #[test]
@@ -215,6 +434,7 @@ fn live_pending_readback_keeps_its_suballocation_after_handle_destruction() {
         first.allocation.as_ref().unwrap().info().device_memory
     );
     drop((first, second));
+    hold_in_flight(&device, &buffers);
     let after = device.submit(writes(&buffers)).unwrap();
     let mut future = device.read_buffer(BufferReadback {
         buffer: buffers[1],
@@ -230,7 +450,8 @@ fn live_pending_readback_keeps_its_suballocation_after_handle_destruction() {
     };
     assert_eq!(result.unwrap(), vec![8; 506]);
     drop(future);
-    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 0);
+    // Only the pooled staging buffer outlives the submission.
+    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 1);
 }
 
 #[test]

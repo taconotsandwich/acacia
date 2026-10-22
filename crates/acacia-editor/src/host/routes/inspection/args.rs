@@ -1,5 +1,4 @@
 use crate::host::object_string_field;
-use crate::session::InspectorEditorDescriptor;
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
@@ -122,45 +121,4 @@ fn property_path_value(value: &EditorHostValue) -> Option<String> {
         EditorHostValue::Object(fields) => object_string_field(fields, "value"),
         _ => None,
     }
-}
-
-pub(super) fn inspector_editor_descriptor_arg(
-    request: &EditorHostRequest,
-) -> Result<InspectorEditorDescriptor, EditorHostResponse> {
-    let Some(EditorHostValue::Object(fields)) = request.arguments.get("descriptor") else {
-        return Err(EditorHostResponse::error(
-            EditorHostErrorKind::InvalidArguments,
-            format!(
-                "Route '{}' requires object argument 'descriptor'.",
-                request.api
-            ),
-        ));
-    };
-    let id = object_string_field(fields, "id").filter(|id| !id.is_empty());
-    let Some(id) = id else {
-        return Err(EditorHostResponse::error(
-            EditorHostErrorKind::InvalidArguments,
-            "Inspector editor descriptor id cannot be empty.",
-        ));
-    };
-    let component_type = fields
-        .get("componentType")
-        .and_then(component_type_value)
-        .ok_or_else(|| {
-            EditorHostResponse::error(
-                EditorHostErrorKind::InvalidArguments,
-                "Inspector editor descriptor requires componentType.",
-            )
-        })?;
-    let display_name = object_string_field(fields, "displayName").unwrap_or_else(|| id.clone());
-    let priority = fields
-        .get("priority")
-        .and_then(EditorHostValue::as_i64)
-        .unwrap_or_default();
-    Ok(InspectorEditorDescriptor {
-        id,
-        component_type,
-        display_name,
-        priority,
-    })
 }

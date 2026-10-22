@@ -14,9 +14,9 @@ fn layout(root: &Path, platform: TargetPlatform) -> Layout {
 fn stage(root: &Path, platform: TargetPlatform, bytes: &[u8]) -> PathBuf {
     let source = root.join("staged");
     let executable = source.join(if platform.is_macos() {
-        "Contents/MacOS/acacia"
+        "Contents/MacOS/acacia-launcher-app"
     } else {
-        "bin/acacia-launcher"
+        "bin/acacia-launcher-app"
     });
     fs::create_dir_all(executable.parent().unwrap()).unwrap();
     fs::write(&executable, bytes).unwrap();
@@ -90,16 +90,20 @@ fn install_replace_and_uninstall_preserve_dev_slots_and_command_links() {
     let _lock = layout.lock().unwrap();
     transaction::install(&source, &layout, |_| Ok(())).unwrap();
     assert_eq!(
-        fs::read(layout.payload.join("bin/acacia-launcher")).unwrap(),
+        fs::read(layout.payload.join("bin/acacia-launcher-app")).unwrap(),
         b"first release"
     );
     assert!(fs::read_to_string(layout.desktop.as_ref().unwrap())
         .unwrap()
-        .contains("normal prefix/share/acacia/application/bin/acacia-launcher\""));
-    fs::write(source.join("bin/acacia-launcher"), "replacement release").unwrap();
+        .contains("normal prefix/share/acacia/application/bin/acacia-launcher-app\""));
+    fs::write(
+        source.join("bin/acacia-launcher-app"),
+        "replacement release",
+    )
+    .unwrap();
     transaction::install(&source, &layout, |_| Ok(())).unwrap();
     assert_eq!(
-        fs::read(layout.payload.join("bin/acacia-launcher")).unwrap(),
+        fs::read(layout.payload.join("bin/acacia-launcher-app")).unwrap(),
         b"replacement release"
     );
     assert!(transaction::uninstall(&layout).unwrap());
@@ -117,20 +121,20 @@ fn mac_install_materializes_binaries_and_keeps_ownership_outside_the_signed_app(
     let root = tempfile::tempdir().unwrap();
     let layout = layout(root.path(), TargetPlatform::MacOs);
     let source = stage(root.path(), TargetPlatform::MacOs, b"release executable");
-    let link = source.join("Contents/MacOS/acacia");
+    let link = source.join("Contents/MacOS/acacia-launcher-app");
     let binary = root.path().join("cargo-output");
     fs::rename(&link, &binary).unwrap();
     symlink(&binary, &link).unwrap();
     let _lock = layout.lock().unwrap();
     transaction::install(&source, &layout, |app| {
         assert_eq!(app.extension().unwrap(), "app");
-        assert!(!app.join("Contents/MacOS/acacia").is_symlink());
+        assert!(!app.join("Contents/MacOS/acacia-launcher-app").is_symlink());
         Ok(())
     })
     .unwrap();
     fs::remove_file(binary).unwrap();
     assert_eq!(
-        fs::read(layout.payload.join("Contents/MacOS/acacia")).unwrap(),
+        fs::read(layout.payload.join("Contents/MacOS/acacia-launcher-app")).unwrap(),
         b"release executable"
     );
     assert_eq!(fs::read_dir(&layout.payload).unwrap().count(), 1);
@@ -146,7 +150,11 @@ fn signing_failure_preserves_the_previous_installation() {
     let _lock = layout.lock().unwrap();
     transaction::install(&source, &layout, |_| Ok(())).unwrap();
     let before = snapshot(&layout.prefix);
-    fs::write(source.join("Contents/MacOS/acacia"), "new release").unwrap();
+    fs::write(
+        source.join("Contents/MacOS/acacia-launcher-app"),
+        "new release",
+    )
+    .unwrap();
     let error =
         transaction::install(&source, &layout, |_| Err("signing failed".to_string())).unwrap_err();
     assert_eq!(error, "signing failed");
@@ -226,5 +234,85 @@ fn desktop_entries_escape_reserved_characters_in_the_install_path() {
         entry.contains(r#"quote\\"cash\\$back\\\\tick\\`percent%%"#),
         "{entry}"
     );
-    assert!(entry.contains("/bin/acacia-launcher\"\n"));
+    assert!(entry.contains("/bin/acacia-launcher-app\"\n"));
+}
+
+fn home_layout(root: &Path, platform: TargetPlatform) -> Layout {
+    Layout::resolve(
+        Some(&root.join("normal prefix")),
+        Some(&root.join("home")),
+        platform,
+    )
+    .unwrap()
+}
+
+fn stage_with_cli(root: &Path, platform: TargetPlatform) -> PathBuf {
+    let source = stage(root, platform, b"release");
+    let cli = source.join(if platform.is_macos() {
+        "Contents/MacOS/acacia"
+    } else {
+        "bin/acacia"
+    });
+    fs::write(&cli, b"cli").unwrap();
+    source
+}
+
+#[test]
+fn install_links_the_cli_into_the_home_command_directory_and_uninstall_removes_it() {
+    for (platform, cli) in [
+        (TargetPlatform::MacOs, "Contents/MacOS/acacia"),
+        (TargetPlatform::Ubuntu, "bin/acacia"),
+    ] {
+        let root = tempfile::tempdir().unwrap();
+        let layout = home_layout(root.path(), platform);
+        let command = root.path().join("home/.local/bin/acacia");
+        let source = stage_with_cli(root.path(), platform);
+        let _lock = layout.lock().unwrap();
+
+        transaction::install(&source, &layout, |_| Ok(())).unwrap();
+        assert_eq!(fs::read_link(&command).unwrap(), layout.payload.join(cli));
+        assert_eq!(fs::read(&command).unwrap(), b"cli");
+        transaction::install(&source, &layout, |_| Ok(())).unwrap();
+        assert_eq!(fs::read_link(&command).unwrap(), layout.payload.join(cli));
+
+        assert!(transaction::uninstall(&layout).unwrap());
+        assert!(!command.is_symlink());
+        assert!(root.path().join("home/.local/bin").is_dir());
+    }
+}
+
+#[test]
+fn install_and_uninstall_leave_command_paths_they_do_not_own() {
+    let root = tempfile::tempdir().unwrap();
+    let layout = home_layout(root.path(), TargetPlatform::Ubuntu);
+    let bin = root.path().join("home/.local/bin");
+    fs::create_dir_all(&bin).unwrap();
+    let command = bin.join("acacia");
+    let source = stage_with_cli(root.path(), TargetPlatform::Ubuntu);
+    let _lock = layout.lock().unwrap();
+
+    fs::write(&command, "user script").unwrap();
+    transaction::install(&source, &layout, |_| Ok(())).unwrap();
+    assert_eq!(fs::read_to_string(&command).unwrap(), "user script");
+    assert!(transaction::uninstall(&layout).unwrap());
+    assert_eq!(fs::read_to_string(&command).unwrap(), "user script");
+
+    fs::remove_file(&command).unwrap();
+    let slot = root.path().join("dev slot/acacia");
+    symlink(&slot, &command).unwrap();
+    transaction::install(&source, &layout, |_| Ok(())).unwrap();
+    assert_eq!(fs::read_link(&command).unwrap(), slot);
+    assert!(transaction::uninstall(&layout).unwrap());
+    assert_eq!(fs::read_link(&command).unwrap(), slot);
+
+    fs::remove_file(&command).unwrap();
+    transaction::install(&source, &layout, |_| Ok(())).unwrap();
+    assert_eq!(
+        fs::read_link(&command).unwrap(),
+        layout.payload.join("bin/acacia")
+    );
+    fs::remove_file(&command).unwrap();
+    symlink(&slot, &command).unwrap();
+    assert!(transaction::uninstall(&layout).unwrap());
+    assert_eq!(fs::read_link(&command).unwrap(), slot);
 }

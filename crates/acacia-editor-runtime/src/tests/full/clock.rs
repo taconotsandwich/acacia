@@ -32,6 +32,7 @@ fn ticks(backend: &RuntimePlayBackend) -> u32 {
 #[test]
 fn controlled_frames_execute_zero_one_or_multiple_fixed_ticks() {
     let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &["acacia-physics3d"], "");
     let world = falling_body_world(10.0);
     for (frame_delta_secs, expected_ticks) in [(0.0078125, 0), (0.03125, 1), (0.09375, 3)] {
         let mut backend = RuntimePlayBackend::new();
@@ -147,6 +148,7 @@ fn controlled_clock_override_replaces_authored_fixed_rate_only() {
 #[test]
 fn segmented_controlled_steps_preserve_remainder_and_observable_state() {
     let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &["acacia-physics3d"], "");
     let world = falling_body_world(10.0);
     let run = |segments: &[u32]| {
         let mut backend = RuntimePlayBackend::new();

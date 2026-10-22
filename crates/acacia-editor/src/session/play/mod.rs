@@ -1,14 +1,31 @@
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
-use crate::play::{PlayModeBackend, PlaySessionState, PlayUiCanvasSnapshot};
+use acacia_node::NodeData;
+
+use crate::play::{
+    PlayCursor, PlayModeBackend, PlayRunMode, PlaySessionState, PlayUiCanvasSnapshot, PlayViewport,
+};
 
 mod commands;
 mod domain;
+mod frames;
+mod hierarchy;
+mod live_edits;
+mod running_node;
+mod world;
 
-#[derive(Clone)]
+pub use frames::{ExportedFrameSlots, FrameSlotExporter, SlotTextures};
+
+/// The running world as the editor last heard of it, for a surface that
+/// draws it.
+#[derive(Clone, Debug)]
 pub struct PlayFrame {
-    pub live: acacia_node::NodeFile,
-    pub ui_canvases: Vec<PlayUiCanvasSnapshot>,
+    /// Rises with every change to the world the editor holds, so a surface
+    /// that drew this generation has nothing new to draw.
+    pub generation: u64,
+    pub live: Arc<Vec<NodeData>>,
+    pub ui_canvases: Arc<Vec<PlayUiCanvasSnapshot>>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -16,12 +33,33 @@ pub struct PlayStatus {
     pub state: PlaySessionState,
     pub backend_active: bool,
     pub scripts_loaded: bool,
+    /// The frame the game last reported it reached: 0 from when it enters
+    /// until it first advances, and 0 while no session runs.
+    pub frame: u64,
 }
 
 #[derive(Debug, Default)]
 pub(super) struct PlayDomain {
     session_state: PlaySessionState,
     backend: Option<Box<dyn PlayModeBackend + Send>>,
+    /// The mode last sent to a backend that runs the game on a loop of its
+    /// own, or `None` while the session is advanced by stepping it.
+    own_loop: Option<PlayRunMode>,
+    viewport: PlayViewport,
+    /// Whether the session holds `viewport` already, so an unchanged one is
+    /// not sent again.
+    viewport_sent: bool,
+    /// The editor's copy of the running world.
+    world: world::PlayWorld,
+    /// The frame the game last reported it reached.
+    frame: u64,
+    /// The cursor the game last asked its window for.
+    cursor: PlayCursor,
+    /// The rings the backend presents its frames into, or `None` while it
+    /// presents none and the Game View shows nothing of Play.
+    frames: Option<frames::PlayFrames>,
+    /// Whether the rings made for the session keep their frames on the GPU.
+    sharing: frames::FrameSharing,
     console_error_pause_enabled: bool,
     console_collapse_enabled: bool,
     console_clear_on_play: bool,

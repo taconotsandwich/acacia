@@ -5,7 +5,6 @@ fn pipeline_config_roundtrip() {
     let config = PipelineConfig {
         asset_type: Some("AcaciaRendererAsset3D".into()),
         rendering_path: None,
-        y_sort_scale: None,
         isometric_angle: None,
         features: vec![
             FeatureConfig {
@@ -34,7 +33,6 @@ fn pipeline_config_binary_roundtrip() {
     let config = PipelineConfig {
         asset_type: Some("AcaciaRendererAsset2D".into()),
         rendering_path: None,
-        y_sort_scale: Some(100.0),
         isometric_angle: Some(30.0),
         features: vec![FeatureConfig {
             id: "acacia::render2d".into(),
@@ -45,7 +43,6 @@ fn pipeline_config_binary_roundtrip() {
     let bytes = config.to_binary().unwrap();
     let parsed = PipelineConfig::from_binary(&bytes).unwrap();
     assert_eq!(parsed.asset_type.as_deref(), Some("AcaciaRendererAsset2D"));
-    assert_eq!(parsed.y_sort_scale, Some(100.0));
     assert_eq!(parsed.isometric_angle, Some(30.0));
     assert_eq!(parsed.features.len(), 1);
     assert_eq!(parsed.features[0].id, "acacia::render2d");

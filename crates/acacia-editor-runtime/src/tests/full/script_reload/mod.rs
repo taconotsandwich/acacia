@@ -39,10 +39,19 @@ fn reload_stages_disabled_scripts_and_preserves_their_enabled_state() {
             transform_3d: None,
             transform_2d: None,
             components: acacia_binary::Table::new(),
-            scripts: acacia_binary::Table::from_iter([(
-                "Game.Disabled".to_string(),
-                acacia_binary::Value::Table(fields),
-            )]),
+            scripts: acacia_binary::Table::from_iter([
+                (
+                    "Game.Disabled".to_string(),
+                    acacia_binary::Value::Table(fields),
+                ),
+                (
+                    "game::Native".to_string(),
+                    acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
+                        "count".to_string(),
+                        acacia_binary::Value::Integer(42),
+                    )])),
+                ),
+            ]),
             refs: SerializedReferenceTable::new(),
             instance: None,
             overrides: None,
@@ -56,6 +65,7 @@ fn reload_stages_disabled_scripts_and_preserves_their_enabled_state() {
     let pending = world.get_component::<PendingScriptFields>(entity).unwrap();
     assert_eq!(pending.is_enabled("Game.Disabled"), Some(false));
     assert!(pending.scripts.contains_key("Game.Existing"));
+    assert!(!pending.scripts.contains_key("game::Native"));
     let staged_fields =
         acacia_scripting_core::field_tlv::decode_value_table(&pending.scripts["Game.Disabled"])
             .unwrap();

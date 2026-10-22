@@ -49,21 +49,23 @@ fn prep_plugin_does_not_register_feature() {
     assert_eq!(pipeline.feature_count(), 0);
 }
 
+/// A 3D camera's sprites draw among its meshes, so the post effects and the
+/// tone map treat them as they treat the meshes. A `Camera2D`'s layer draws
+/// over the tone-mapped image.
 #[test]
-fn plugin_targets_ldr_before_composite_when_a_3d_pass_produces_hdr() {
+fn a_3d_chain_draws_world_sprites_into_hdr_and_the_camera2d_layer_on_ldr() {
     let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(TestFeature {
-        id: "acacia::opaque_unlit",
-    }));
-    pipeline.add_feature(Box::new(TestFeature {
-        id: "acacia::tonemap",
-    }));
-    pipeline.add_feature(Box::new(TestFeature {
-        id: "acacia::composite",
-    }));
-    pipeline.add_feature(Box::new(TestFeature {
-        id: "acacia::ui_overlay",
-    }));
+    for id in [
+        "acacia::opaque_unlit",
+        "acacia::transparent",
+        "acacia::ssr",
+        "acacia::bloom",
+        "acacia::tonemap",
+        "acacia::composite",
+        "acacia::ui_overlay",
+    ] {
+        pipeline.add_feature(Box::new(TestFeature { id }));
+    }
 
     insert_render2d_feature(&mut pipeline, false);
 
@@ -73,19 +75,27 @@ fn plugin_targets_ldr_before_composite_when_a_3d_pass_produces_hdr() {
         ids,
         vec![
             "acacia::opaque_unlit",
+            "acacia::transparent",
+            "acacia::ssr",
+            "acacia::world_sprites",
+            "acacia::bloom",
             "acacia::tonemap",
             "acacia::render2d",
             "acacia::composite",
             "acacia::ui_overlay"
         ]
     );
-    let sprite = info
-        .iter()
-        .find(|feature| feature.id == "acacia::render2d")
-        .expect("sprite feature should be registered");
-    assert!(sprite
-        .produces
-        .contains(&PipelineSlot::Color("ldr".to_string())));
+    let produces = |id: &str| {
+        info.iter()
+            .find(|feature| feature.id == id)
+            .map(|feature| feature.produces.clone())
+            .unwrap_or_default()
+    };
+    assert_eq!(
+        produces("acacia::world_sprites"),
+        vec![PipelineSlot::Color("hdr".to_string())]
+    );
+    assert!(produces("acacia::render2d").contains(&PipelineSlot::Color("ldr".to_string())));
 }
 
 #[test]
@@ -158,4 +168,97 @@ fn constructs_render2d_feature_from_empty_settings() {
         )
         .expect("render2d constructs from empty settings");
     assert_eq!(feature.id(), "acacia::render2d");
+}
+
+#[test]
+fn the_interleaved_plugin_lists_each_camera2d_with_its_priority_in_render_order() {
+    use crate::camera2d::Camera2D;
+    use acacia_ecs::GlobalTransform2D;
+    use acacia_render::InterleavedCameraJobs;
+
+    let mut app = App::new();
+    app.add_plugin(InterleavedCamera2DPlugin);
+    app.world.register_component::<Camera2D>("Camera2D");
+    app.world
+        .register_component::<GlobalTransform2D>("GlobalTransform2D");
+    let mut spawn = |priority| {
+        let entity = app.world.spawn();
+        app.world.add_component(
+            entity,
+            Camera2D {
+                priority,
+                ..Default::default()
+            },
+        );
+        app.world
+            .add_component(entity, GlobalTransform2D::default());
+        entity
+    };
+    let high = spawn(1);
+    let low = spawn(-2);
+
+    let jobs = *app.world.resource::<InterleavedCameraJobs>();
+    assert_eq!((jobs.cameras)(&app.world), vec![(low, -2), (high, 1)]);
+}
+
+/// The live pipeline of a mixed build ends in the 3D post chain, which would
+/// overwrite what earlier cameras drew, so a Camera2D job paints the frame.
+#[test]
+fn the_interleaved_plugin_draws_camera2d_jobs_straight_into_the_frame() {
+    use acacia_render::{CameraRenderers, CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT};
+
+    let mut app = App::new();
+    let mut pipeline = RenderPipeline::new();
+    for id in [
+        "acacia::opaque_unlit",
+        "acacia::tonemap",
+        "acacia::composite",
+    ] {
+        pipeline.add_feature(Box::new(TestFeature { id }));
+    }
+    app.add_resource(pipeline);
+    app.add_plugin(InterleavedCamera2DPlugin);
+
+    let renderers = app.world.resource::<CameraRenderers>();
+    let info = renderers
+        .kind_pipeline(CameraSourceKind::Camera2D)
+        .expect("a Camera2D chain")
+        .feature_info();
+    let ids: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
+    assert_eq!(ids, vec!["acacia::render2d"]);
+    assert!(info[0]
+        .produces
+        .contains(&PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.to_string())));
+}
+
+#[cfg(feature = "lighting-2d")]
+#[test]
+fn a_lit_camera2d_chain_lights_its_sprites_into_the_frame() {
+    use acacia_render::{CameraRenderers, CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT};
+
+    let mut app = App::new();
+    app.add_resource(acacia_light2d::LightActive2D);
+    app.add_plugin(InterleavedCamera2DPlugin);
+
+    let renderers = app.world.resource::<CameraRenderers>();
+    let info = renderers
+        .kind_pipeline(CameraSourceKind::Camera2D)
+        .expect("a Camera2D chain")
+        .feature_info();
+    let ids: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
+    assert_eq!(
+        ids,
+        vec![
+            "acacia::light2d::shadow",
+            "acacia::render2d",
+            "acacia::light2d"
+        ]
+    );
+    assert!(info[1]
+        .produces
+        .contains(&PipelineSlot::Color(SPRITE_COLOR_TARGET.to_string())));
+    assert_eq!(
+        info[2].produces,
+        vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.to_string())]
+    );
 }

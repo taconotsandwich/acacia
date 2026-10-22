@@ -17,6 +17,8 @@ use uuid::Uuid;
 
 use crate::document::{ModelCamera, ModelDocument, ModelLight, ModelTransform, NodeAttachment};
 
+mod names;
+
 /// The skeleton runtime wiring shared across every skinned mesh node.
 #[derive(Clone, Copy)]
 pub(crate) struct AnimationNodeBinding {
@@ -50,7 +52,7 @@ pub(crate) fn build_node_file(
     let root_id = stable_node_uuid(asset_id, "root");
     let mut root = NodeData {
         id: root_id,
-        name: source_name.into(),
+        name: acacia_node::name::from_imported(source_name).into(),
         order: 0,
         parent: None,
         // The canonical node format requires `dimension` on every node;
@@ -89,6 +91,7 @@ pub(crate) fn build_node_file(
         HashMap::new()
     };
 
+    let names = names::imported_node_names(doc);
     for (order, model) in doc.nodes.iter().enumerate() {
         let parent = model
             .parent
@@ -97,7 +100,7 @@ pub(crate) fn build_node_file(
             .unwrap_or(root_id);
         let mut node = NodeData {
             id: stable_node_uuid(asset_id, &model.stable_key),
-            name: model.name.as_str().into(),
+            name: names[order].as_str().into(),
             order: order as i32,
             parent: Some(parent),
             dimension: Some(NodeDimension::D3.as_serialized_key().into()),
@@ -339,7 +342,6 @@ fn add_light_component(
                 &[
                     ("color", vec3_value(*color)),
                     ("intensity", acacia_binary::Value::Float(*intensity as f64)),
-                    ("enabled", acacia_binary::Value::Boolean(true)),
                 ],
             )?;
             components.insert(component, payload);
@@ -360,7 +362,6 @@ fn add_light_component(
                         acacia_binary::Value::Float(luminous_power(*intensity, -1.0) as f64),
                     ),
                     ("range", acacia_binary::Value::Float(*range as f64)),
-                    ("enabled", acacia_binary::Value::Boolean(true)),
                 ],
             )?;
             components.insert(component, payload);
@@ -391,7 +392,6 @@ fn add_light_component(
                         "outer_angle",
                         acacia_binary::Value::Float(*outer_angle as f64),
                     ),
-                    ("enabled", acacia_binary::Value::Boolean(true)),
                 ],
             )?;
             components.insert(component, payload);

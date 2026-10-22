@@ -26,6 +26,7 @@ mod pointer;
 
 pub use pointer::{
     WindowButtonTransition, WindowMouseButtons, WindowPointer, WindowPointerId, WindowPointerKind,
+    WindowPointerSample, WindowWheel, WindowWheelPhase, WindowWheelUnit,
 };
 
 /// One key edge reported inside the frame, in arrival order.
@@ -36,6 +37,35 @@ pub use pointer::{
 pub struct WindowKeyTransition {
     pub control_path: String,
     pub pressed: bool,
+    /// Modifiers when this edge occurred, including chords released before
+    /// the next frame is processed.
+    pub modifiers: WindowKeyModifiers,
+}
+
+/// One key going down inside the frame, in arrival order, and where it came
+/// among the frame's text. Each auto-repeat of a held key is one more press,
+/// though not one more edge.
+///
+/// Consumers that act once per press read these; consumers that track what
+/// is held read [`WindowKeyTransition`]s.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WindowKeyPress {
+    pub control_path: String,
+    /// Modifiers held when the key went down.
+    pub modifiers: WindowKeyModifiers,
+    /// How many of this frame's text events arrived before the key went down.
+    pub text_before: usize,
+    /// The `sequence` the next pointer-button edge would take when the key
+    /// went down: the edges numbered below it arrived first.
+    pub pointer_sequence: usize,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct WindowKeyModifiers {
+    pub control: bool,
+    pub shift: bool,
+    pub alt: bool,
+    pub meta: bool,
 }
 
 /// One window's retained input facts for the current frame.
@@ -45,9 +75,14 @@ pub struct WindowInputFrame {
     focused: bool,
     focus_lost: bool,
     pointers: BTreeMap<WindowPointerId, WindowPointer>,
+    pointer_sequence: usize,
     keys_held: BTreeSet<String>,
     key_transitions: Vec<WindowKeyTransition>,
+    key_presses: Vec<WindowKeyPress>,
     text: WindowTextInput,
+    /// For each text event, the `sequence` the next pointer-button edge would
+    /// have taken when it arrived.
+    text_pointer_sequences: Vec<usize>,
     clipboard: WindowClipboardExchange,
 }
 
@@ -58,9 +93,12 @@ impl WindowInputFrame {
             focused: true,
             focus_lost: false,
             pointers: BTreeMap::new(),
+            pointer_sequence: 0,
             keys_held: BTreeSet::new(),
             key_transitions: Vec::new(),
+            key_presses: Vec::new(),
             text: WindowTextInput::default(),
+            text_pointer_sequences: Vec::new(),
             clipboard: WindowClipboardExchange::default(),
         }
     }
@@ -73,9 +111,13 @@ impl WindowInputFrame {
         self.focused
     }
 
-    /// Whether this window lost focus inside this frame. The pressed state it
-    /// held was released in the same frame, so nothing stays stuck down while
-    /// another window owns input.
+    /// Whether this window lost focus inside this frame. The keys it held were
+    /// released in the same frame, so none stays stuck down while another
+    /// window owns the keyboard. A pointer button stays held: the platform
+    /// keeps following a pointer that pressed here until it lets go, and
+    /// reports that release here. A held pointer that is outside the window
+    /// without focus lets go outside instead, since the platform may give
+    /// its release to another window.
     pub fn focus_lost(&self) -> bool {
         self.focus_lost
     }
@@ -101,15 +143,30 @@ impl WindowInputFrame {
             .map_or(WindowMouseButtons::EMPTY, WindowPointer::buttons)
     }
 
-    /// Wheel movement accumulated over this frame by the mouse cursor.
+    /// Wheel movement accumulated over this frame by the mouse cursor, as it
+    /// was reported. See [`WindowPointer::wheel`].
     pub fn wheel(&self) -> [f32; 2] {
         self.pointer(WindowPointerId::MOUSE)
             .map_or([0.0, 0.0], WindowPointer::wheel)
     }
 
+    /// How far the mouse cursor's wheel carries content this frame, in logical
+    /// pixels on a window drawn at `scale_factor`. See
+    /// [`WindowPointer::wheel_travel`].
+    pub fn wheel_travel(&self, scale_factor: f32) -> [f32; 2] {
+        self.pointer(WindowPointerId::MOUSE)
+            .map_or([0.0, 0.0], |pointer| pointer.wheel_travel(scale_factor))
+    }
+
     /// Key edges reported inside this frame, in arrival order.
     pub fn key_transitions(&self) -> &[WindowKeyTransition] {
         &self.key_transitions
+    }
+
+    /// Keys that went down inside this frame, auto-repeats included, in
+    /// arrival order.
+    pub fn key_presses(&self) -> &[WindowKeyPress] {
+        &self.key_presses
     }
 
     pub fn is_key_held(&self, control_path: &str) -> bool {
@@ -120,6 +177,39 @@ impl WindowInputFrame {
         self.keys_held.iter().map(String::as_str)
     }
 
+    pub fn modifiers(&self) -> WindowKeyModifiers {
+        let held = |left, right| self.is_key_held(left) || self.is_key_held(right);
+        WindowKeyModifiers {
+            control: held("Keyboard/LeftCtrl", "Keyboard/RightCtrl"),
+            shift: held("Keyboard/LeftShift", "Keyboard/RightShift"),
+            alt: held("Keyboard/LeftAlt", "Keyboard/RightAlt"),
+            meta: held("Keyboard/LeftSuper", "Keyboard/RightSuper"),
+        }
+    }
+
+    /// Modifier context of the most recent pressed ordinary key. Pointer
+    /// consumers use `modifiers()` instead: released keys do not remain held.
+    pub fn keyboard_modifiers(&self) -> WindowKeyModifiers {
+        self.key_transitions
+            .iter()
+            .rev()
+            .find(|edge| {
+                edge.pressed
+                    && !matches!(
+                        edge.control_path.as_str(),
+                        "Keyboard/LeftCtrl"
+                            | "Keyboard/RightCtrl"
+                            | "Keyboard/LeftShift"
+                            | "Keyboard/RightShift"
+                            | "Keyboard/LeftAlt"
+                            | "Keyboard/RightAlt"
+                            | "Keyboard/LeftSuper"
+                            | "Keyboard/RightSuper"
+                    )
+            })
+            .map_or_else(|| self.modifiers(), |edge| edge.modifiers)
+    }
+
     /// Text the platform committed to this window inside this frame.
     pub fn committed_text(&self) -> &str {
         self.text.committed()
@@ -128,6 +218,13 @@ impl WindowInputFrame {
     /// Text events reported inside this frame, in arrival order.
     pub fn text_events(&self) -> &[WindowTextEvent] {
         self.text.events()
+    }
+
+    /// For each of [`Self::text_events`], the `sequence` the next
+    /// pointer-button edge would have taken when it arrived: the edges
+    /// numbered below it arrived first.
+    pub fn text_pointer_sequences(&self) -> &[usize] {
+        &self.text_pointer_sequences
     }
 
     /// The uncommitted composition this window holds. It survives across
@@ -149,11 +246,14 @@ impl WindowInputFrame {
     /// Drop the previous frame's edges and accumulations, keeping held state.
     pub fn begin_frame(&mut self) {
         self.focus_lost = false;
+        self.pointer_sequence = 0;
         self.key_transitions.clear();
+        self.key_presses.clear();
         for pointer in self.pointers.values_mut() {
             pointer.begin_frame();
         }
         self.text.begin_frame();
+        self.text_pointer_sequences.clear();
         self.clipboard.begin_frame();
     }
 
@@ -181,19 +281,39 @@ impl WindowInputFrame {
                 kind,
                 button,
                 pressed,
-            } => self
-                .pointer_mut(*pointer, *kind)
-                .set_button(*button, *pressed),
+            } => {
+                let sequence = self.pointer_sequence;
+                self.pointer_sequence += 1;
+                self.pointer_mut(*pointer, *kind)
+                    .set_button(*button, *pressed, sequence);
+            }
             WindowEventKind::PointerWheel {
                 pointer,
                 kind,
+                unit,
+                phase,
                 delta_x,
                 delta_y,
             } => {
-                self.pointer_mut(*pointer, *kind)
-                    .accumulate_wheel([*delta_x, *delta_y]);
+                self.pointer_mut(*pointer, *kind).push_wheel(WindowWheel {
+                    unit: *unit,
+                    phase: *phase,
+                    delta: [*delta_x, *delta_y],
+                });
             }
-            WindowEventKind::Text(event) => self.text.ingest(event),
+            WindowEventKind::PointerLeft {
+                pointer,
+                ends_press,
+            } => {
+                // A pointer this window never saw has not left it.
+                if let Some(left) = self.pointers.get_mut(pointer) {
+                    left.leave(*ends_press, &mut self.pointer_sequence);
+                }
+            }
+            WindowEventKind::Text(event) => {
+                self.text.ingest(event);
+                self.place_text();
+            }
             WindowEventKind::Clipboard(result) => self.clipboard.ingest(result),
             WindowEventKind::Resized { .. }
             | WindowEventKind::Minimized(_)
@@ -214,18 +334,30 @@ impl WindowInputFrame {
     }
 
     fn set_key(&mut self, control_path: &str, pressed: bool) {
-        // Platform auto-repeat re-reports a held key, and a release can arrive
-        // for a key this window never saw pressed; neither is an edge.
+        // Platform auto-repeat re-reports a held key: one more press, but no
+        // edge. A release can arrive for a key this window never saw pressed;
+        // it is neither.
+        let edge = if pressed {
+            self.keys_held.insert(control_path.to_owned())
+        } else {
+            self.keys_held.remove(control_path)
+        };
+        let modifiers = self.modifiers();
         if pressed {
-            if !self.keys_held.insert(control_path.to_owned()) {
-                return;
-            }
-        } else if !self.keys_held.remove(control_path) {
+            self.key_presses.push(WindowKeyPress {
+                control_path: control_path.to_owned(),
+                modifiers,
+                text_before: self.text.events().len(),
+                pointer_sequence: self.pointer_sequence,
+            });
+        }
+        if !edge {
             return;
         }
         self.key_transitions.push(WindowKeyTransition {
             control_path: control_path.to_owned(),
             pressed,
+            modifiers,
         });
     }
 
@@ -236,13 +368,22 @@ impl WindowInputFrame {
             self.key_transitions.push(WindowKeyTransition {
                 control_path,
                 pressed: false,
+                modifiers: WindowKeyModifiers::default(),
             });
         }
         for pointer in self.pointers.values_mut() {
-            pointer.release_all();
+            pointer.lose_focus(&mut self.pointer_sequence);
         }
         self.text.lose_focus();
+        self.place_text();
         self.clipboard.lose_focus();
+    }
+
+    /// Note where among the pointer-button edges the text that just arrived
+    /// came.
+    fn place_text(&mut self) {
+        self.text_pointer_sequences
+            .resize(self.text.events().len(), self.pointer_sequence);
     }
 }
 
@@ -256,6 +397,7 @@ fn carries_input_fact(kind: &WindowEventKind) -> bool {
         | WindowEventKind::PointerButton { .. }
         | WindowEventKind::PointerMoved { .. }
         | WindowEventKind::PointerWheel { .. }
+        | WindowEventKind::PointerLeft { .. }
         | WindowEventKind::Text(_)
         | WindowEventKind::Clipboard(_) => true,
         WindowEventKind::Resized { .. }
@@ -290,8 +432,12 @@ impl WindowInputFrames {
             return;
         }
         // A clipboard answer only means something to the window that asked, and
-        // asking already built that window's frame. It never materializes one.
-        if matches!(event.kind, WindowEventKind::Clipboard(_)) {
+        // asking already built that window's frame. A pointer can only leave a
+        // window it was reported on. Neither materializes a frame.
+        if matches!(
+            event.kind,
+            WindowEventKind::Clipboard(_) | WindowEventKind::PointerLeft { .. }
+        ) {
             if let Some(frame) = self.frames.get_mut(&event.id) {
                 frame.ingest(&event.kind);
             }
@@ -398,16 +544,18 @@ impl WindowInputFrames {
         }
     }
 
-    /// Accumulate wheel movement on `window`'s mouse cursor for this frame,
+    /// Report one wheel movement on `window`'s mouse cursor for this frame,
     /// the driving counterpart to [`drive_pointer`](Self::drive_pointer).
-    pub fn drive_wheel(&mut self, window: WindowId, delta: [f32; 2]) {
+    pub fn drive_wheel(&mut self, window: WindowId, wheel: WindowWheel) {
         self.ingest(&WindowEvent {
             id: window,
             kind: WindowEventKind::PointerWheel {
                 pointer: WindowPointerId::MOUSE,
                 kind: WindowPointerKind::Mouse,
-                delta_x: delta[0],
-                delta_y: delta[1],
+                unit: wheel.unit,
+                phase: wheel.phase,
+                delta_x: wheel.delta[0],
+                delta_y: wheel.delta[1],
             },
         });
     }

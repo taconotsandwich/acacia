@@ -1,0 +1,197 @@
+use std::path::Path;
+
+use crate::source::load_ui_source;
+use crate::{assemble_authoring_manifest, compile_ui_document, compile_ui_source};
+
+fn write(root: &Path, name: &str, text: &str) {
+    let path = root.join(name);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+}
+
+fn compile(root: &Path) -> Result<acacia_ui_core::CompiledUiDocument, crate::UiCompileErrors> {
+    let entry = root.join("main.html");
+    let source = load_ui_source(&entry)?;
+    compile_ui_source(
+        &entry.to_string_lossy(),
+        &source,
+        &assemble_authoring_manifest(&[]).unwrap(),
+    )
+}
+
+#[test]
+fn shared_imports_expand_once_and_keep_definition_and_slot_origins() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    write(
+        root,
+        "main.html",
+        concat!(
+            "<link rel=ui-component href=controls/card.html>\n",
+            "<link rel=ui-component href=controls/badge.html>\n",
+            "<ui-use component=card>\n<strong>caller</strong>\n</ui-use>"
+        ),
+    );
+    write(
+        root,
+        "controls/card.html",
+        concat!(
+            "<link rel=ui-component href=badge.html>\n",
+            "<ui-component name=card>\n",
+            "<div><ui-use component=badge></ui-use><ui-slot></ui-slot></div>\n",
+            "</ui-component>"
+        ),
+    );
+    write(
+        root,
+        "controls/badge.html",
+        "<ui-component name=badge>\n<span>ready</span>\n</ui-component>",
+    );
+    let source = load_ui_source(&root.join("main.html")).unwrap();
+    assert_eq!(source.documents().len(), 3);
+    let document = compile(root).unwrap();
+    assert_eq!(document.instances().len(), 2);
+    let nested = document.instances()[1].source;
+    assert!(document
+        .string(nested.document)
+        .ends_with("controls/card.html"));
+    assert_eq!(nested.line, 3);
+    for (tag, file, line) in [
+        ("span", "controls/badge.html", 2),
+        ("strong", "main.html", 4),
+    ] {
+        let node = document
+            .nodes()
+            .iter()
+            .enumerate()
+            .find_map(|(index, node)| match &node.kind {
+                acacia_ui_core::compiled::CompiledNodeKind::Element(element)
+                    if document.string(element.tag) == tag =>
+                {
+                    Some(acacia_ui_core::compiled::CompiledNodeId::new(index as u32))
+                }
+                _ => None,
+            })
+            .unwrap();
+        let location = document.source().location(node).unwrap();
+        assert_eq!(
+            Path::new(document.string(location.document)),
+            root.join(file).canonicalize().unwrap()
+        );
+        assert_eq!(location.line, line);
+    }
+    assert_eq!(
+        acacia_ui_core::CompiledUiDocument::from_bytes(&document.to_bytes()).unwrap(),
+        document
+    );
+}
+
+#[test]
+fn dependency_styles_precede_entry_styles_and_stylesheet_links_use_their_own_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    write(root, "main.html", "<link rel=ui-component href=controls/card.html><style>.card { width: 20px; }</style><ui-use component=card></ui-use>");
+    write(
+        root,
+        "controls/card.html",
+        concat!(
+            "<link rel=stylesheet href=card.css>\n",
+            "<style>.card { width: 10px; background-image: url(project://assets/art/panel.png); }</style>\n",
+            "<ui-component name=card><img src=project://assets/art/icon.png class=card></ui-component>"
+        ),
+    );
+    let document = compile(root).unwrap();
+    assert_eq!(
+        document.stylesheet_links().collect::<Vec<_>>(),
+        ["controls/card.css"]
+    );
+    assert_eq!(document.rules().len(), 2);
+    assert_eq!(document.rules()[0].declarations[0].value.css(), "10px");
+    assert_eq!(document.rules()[1].declarations[0].value.css(), "20px");
+    assert!(document.rules()[0].declarations[1]
+        .value
+        .css()
+        .contains("art/panel.png"));
+    let image = document
+        .nodes()
+        .iter()
+        .find_map(|node| match &node.kind {
+            acacia_ui_core::compiled::CompiledNodeKind::Element(element)
+                if document.string(element.tag) == "img" =>
+            {
+                Some(element)
+            }
+            _ => None,
+        })
+        .unwrap();
+    let src = image
+        .attributes
+        .iter()
+        .find(|attribute| document.string(attribute.name) == "src")
+        .unwrap();
+    assert_eq!(document.string(src.value), "project://assets/art/icon.png");
+}
+
+#[test]
+fn errors_at_matching_lines_in_different_files_are_not_deduplicated() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    write(root, "main.html", "<link rel=ui-component href=a.html><link rel=ui-component href=b.html><ui-use component=a></ui-use><ui-use component=b></ui-use>");
+    for name in ["a", "b"] {
+        write(
+            root,
+            &format!("{name}.html"),
+            &format!("<ui-component name={name}>\n<marquee>bad</marquee>\n</ui-component>"),
+        );
+    }
+    let errors = compile(root).unwrap_err();
+    assert_eq!(errors.errors().len(), 2);
+    for (error, name) in errors.errors().iter().zip(["a.html", "b.html"]) {
+        assert_eq!(error.line(), 2);
+        assert!(error.document.as_deref().unwrap().ends_with(name));
+    }
+}
+
+#[test]
+fn missing_files_and_cycles_name_the_importing_file_and_line() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    write(
+        root,
+        "main.html",
+        "<html>\n<link rel=ui-component href=missing.html>\n</html>",
+    );
+    let missing = compile(root).unwrap_err();
+    assert_eq!(missing.errors()[0].line(), 2);
+    assert!(missing.to_string().contains("main.html"));
+    write(
+        root,
+        "missing.html",
+        "<link rel=ui-component href=main.html>",
+    );
+    let cycle = compile(root).unwrap_err();
+    assert!(cycle.to_string().contains("missing.html"));
+    assert!(cycle.to_string().contains("cycle"));
+}
+
+#[test]
+fn imported_visible_roots_are_refused_and_raw_imports_do_not_compile() {
+    let dir = tempfile::tempdir().unwrap();
+    write(
+        dir.path(),
+        "main.html",
+        "<link rel=ui-component href=card.html>",
+    );
+    write(dir.path(), "card.html", "<div>unmounted content</div>");
+    assert!(compile(dir.path())
+        .unwrap_err()
+        .to_string()
+        .contains("component files may contain"));
+    let errors = compile_ui_document(
+        "main.html",
+        "<link rel=ui-component href=card.html>",
+        &assemble_authoring_manifest(&[]).unwrap(),
+    )
+    .unwrap_err();
+    assert!(errors.to_string().contains("load linked component files"));
+}

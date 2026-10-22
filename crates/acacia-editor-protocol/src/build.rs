@@ -1,0 +1,205 @@
+use serde::{Deserialize, Serialize};
+use std::{fmt, time::Duration};
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct BuildProfileId(pub String);
+
+impl BuildProfileId {
+    pub fn is_empty(&self) -> bool {
+        self.0.trim().is_empty()
+    }
+}
+
+impl fmt::Display for BuildProfileId {
+    fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(output)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BuildTarget {
+    Windows,
+    #[serde(rename = "MacOS")]
+    MacOs,
+    Linux,
+    #[serde(rename = "SteamOS")]
+    SteamOs,
+    Fedora,
+    Ubuntu,
+    Web,
+    Ios,
+    Android,
+    IosSimulator,
+    Bare,
+}
+
+impl BuildTarget {
+    pub fn token(self) -> &'static str {
+        match self {
+            Self::Windows => "windows",
+            Self::MacOs => "macos",
+            Self::Linux => "linux",
+            Self::SteamOs => "steamos",
+            Self::Fedora => "fedora",
+            Self::Ubuntu => "ubuntu",
+            Self::Web => "web",
+            Self::Ios => "ios",
+            Self::Android => "android",
+            Self::IosSimulator => "ios-sim",
+            Self::Bare => "bare",
+        }
+    }
+
+    pub fn from_token(token: &str) -> Option<Self> {
+        Some(match token {
+            "windows" => Self::Windows,
+            "macos" => Self::MacOs,
+            "linux" => Self::Linux,
+            "steamos" => Self::SteamOs,
+            "fedora" => Self::Fedora,
+            "ubuntu" => Self::Ubuntu,
+            "web" => Self::Web,
+            "ios" => Self::Ios,
+            "android" => Self::Android,
+            "ios-sim" => Self::IosSimulator,
+            "bare" => Self::Bare,
+            _ => return None,
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BuildConfiguration {
+    Debug,
+    Release,
+}
+
+impl BuildConfiguration {
+    pub fn profile(self) -> &'static str {
+        match self {
+            Self::Debug => "dev",
+            Self::Release => "release",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BuildResultKind {
+    Succeeded,
+    Failed,
+    Cancelled,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BuildProfile {
+    pub id: BuildProfileId,
+    pub name: String,
+    pub target: BuildTarget,
+    pub configuration: BuildConfiguration,
+    pub output_path: String,
+    pub startup_node_asset: String,
+    pub development: bool,
+    pub aot: Option<bool>,
+}
+
+impl BuildProfile {
+    pub fn platform(target: BuildTarget, configuration: BuildConfiguration, name: String) -> Self {
+        Self {
+            id: BuildProfileId(format!("{}-{}", target.token(), configuration.profile())),
+            name,
+            target,
+            configuration,
+            output_path: String::new(),
+            startup_node_asset: String::new(),
+            development: configuration == BuildConfiguration::Debug,
+            aot: None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct BuildOptions {
+    pub clean: bool,
+    pub run_after_build: bool,
+    pub wait_for_completion: bool,
+}
+
+impl Default for BuildOptions {
+    fn default() -> Self {
+        Self {
+            clean: false,
+            run_after_build: false,
+            wait_for_completion: true,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BuildReport {
+    pub profile: BuildProfileId,
+    pub result: BuildResultKind,
+    pub output_path: String,
+    #[serde(rename = "durationMs", with = "duration_millis")]
+    pub duration: Duration,
+    pub warnings: Vec<String>,
+    pub errors: Vec<String>,
+}
+
+mod duration_millis {
+    use super::*;
+    use serde::{de::Error, Deserializer, Serializer};
+    pub fn serialize<S: Serializer>(duration: &Duration, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_f64(duration.as_secs_f64() * 1000.0)
+    }
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Duration, D::Error> {
+        let milliseconds = f64::deserialize(deserializer)?;
+        Duration::try_from_secs_f64(milliseconds / 1000.0).map_err(D::Error::custom)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BuildSelection {
+    Id(BuildProfileId),
+    Profile(BuildProfile),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BuildRequest {
+    pub selection: BuildSelection,
+    pub options: BuildOptions,
+}
+
+impl BuildRequest {
+    pub(crate) fn parse(
+        arguments: &std::collections::BTreeMap<String, crate::EditorHostValue>,
+    ) -> Result<Self, String> {
+        let selection = match (arguments.get("id"), arguments.get("profile")) {
+            (Some(crate::EditorHostValue::String(id)), None) if !id.trim().is_empty() => {
+                BuildSelection::Id(BuildProfileId(id.clone()))
+            }
+            (None, Some(profile)) => BuildSelection::Profile(
+                serde_json::from_value(
+                    serde_json::to_value(profile).map_err(|error| error.to_string())?,
+                )
+                .map_err(|error| format!("Invalid build profile: {error}"))?,
+            ),
+            _ => return Err("Build requires exactly one nonempty id or profile".into()),
+        };
+        let options = match arguments.get("options") {
+            None | Some(crate::EditorHostValue::Null) => BuildOptions::default(),
+            Some(options) => serde_json::from_value(
+                serde_json::to_value(options).map_err(|error| error.to_string())?,
+            )
+            .map_err(|error| format!("Invalid build options: {error}"))?,
+        };
+        Ok(Self { selection, options })
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/build/mod.rs"]
+mod tests;

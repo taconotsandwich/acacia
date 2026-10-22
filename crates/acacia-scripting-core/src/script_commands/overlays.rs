@@ -83,6 +83,7 @@ pub struct PendingCamera3D {
     pub projection_type: u8,
     pub clear_mode: u8,
     pub render_type: u8,
+    pub renderer_id: [u8; 16],
 }
 
 /// Per-entity pending `Rigidbody2D` write for the currently-dispatching script.
@@ -136,6 +137,7 @@ pub struct PendingCamera2D {
     pub culling_mask: u32,
     pub priority: i32,
     pub clear_mode: u8,
+    pub renderer_id: [u8; 16],
 }
 
 /// Per-entity pending `SpriteRenderer` writes for the currently-dispatching script.

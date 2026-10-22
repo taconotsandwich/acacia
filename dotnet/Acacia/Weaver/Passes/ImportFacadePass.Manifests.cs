@@ -56,6 +56,11 @@ public sealed partial class ImportFacadePass
                     name = model.Type.Name,
                     displayName = model.Type.Name,
                     category = "scripting",
+                    icon = model.Type.CustomAttributes.FirstOrDefault(attribute =>
+                        attribute.AttributeType.FullName == "Acacia.Engine.IconAttribute")
+                        ?.ConstructorArguments.FirstOrDefault().Value as string
+                        ?? Acacia.Tooling.EditorIcons.Script,
+                    dimension = Acacia.Tooling.ScriptDimensionContract.DescriptorDimension(model.Dimension),
                     classification = new
                     {
                         authoring = true,
@@ -64,14 +69,10 @@ public sealed partial class ImportFacadePass
                         serializable = true,
                         scriptVisible = true,
                     },
-                    required = model.RequiredComponentNames.Select(name =>
+                    required = model.RequiredComponents.Select(required => new
                     {
-                        string requiredKey = DefaultDescriptorKeyForComponent(name);
-                        return new
-                        {
-                            id = DescriptorIdForKey(requiredKey),
-                            key = requiredKey,
-                        };
+                        id = DescriptorIdForKey(required.DescriptorKey),
+                        key = required.DescriptorKey,
                     }),
                     fields = Array.Empty<object>(),
                 };

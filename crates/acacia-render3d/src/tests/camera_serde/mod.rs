@@ -1,8 +1,14 @@
 use super::*;
+use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_node::node_component::equivalence::{descriptor_report, value_report};
 use acacia_node::NodeComponent;
 use acacia_render::camera::{CameraClearMode, CameraRenderType, CameraViewport};
+use acacia_render::Renderer3DId;
+
+fn renderer_asset() -> AssetId {
+    AssetId::from_stable_name("camera3d-serde-renderer")
+}
 
 /// The `DescriptorId` and every `FieldId` of `Camera3D`, spelled out.
 ///
@@ -163,8 +169,15 @@ field 19 CullingMask
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 20 TargetTexture
   id 8986dae4-f53b-51e9-8267-7a99050fe510
-  type U64
+  type AssetRef { asset_type: Some(DescriptorRef { id: DescriptorId(20d105a3), key: DescriptorKey(\"RenderTextureAsset\") }) }
   display Target Texture
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 21 Renderer
+  id 501419fa-5037-5a7e-8e7f-dfb428340f24
+  type AssetRef { asset_type: Some(DescriptorRef { id: DescriptorId(2efb48d5), key: DescriptorKey(\"AcaciaRendererAsset3D\") }) }
+  display Renderer
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
@@ -190,7 +203,8 @@ table
   Priority = int 0
   ProjectionType = string \"Perspective\"
   RenderType = string \"Base\"
-  TargetTexture = int 0
+  Renderer = string \"00000000-0000-0000-0000-000000000000\"
+  TargetTexture = string \"\"
   ViewportHeight = float 1.0
   ViewportWidth = float 1.0
   ViewportX = float 0.0
@@ -216,7 +230,7 @@ fn camera_authored_default_is_unchanged() {
 #[test]
 fn camera_orthographic_framing_round_trips() {
     let mut world = World::new();
-    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<Camera3D>("Camera3D");
     let mut registry = NodeComponentRegistry::new();
     register_camera_descriptor(&mut registry);
 
@@ -275,7 +289,7 @@ fn camera_orthographic_framing_round_trips() {
 #[test]
 fn camera_rejects_invalid_priority() {
     let mut world = World::new();
-    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<Camera3D>("Camera3D");
     let mut registry = NodeComponentRegistry::new();
     register_camera_descriptor(&mut registry);
 
@@ -322,7 +336,7 @@ fn culling_mask_field_uses_render_layer_metadata() {
 #[test]
 fn camera_clear_mode_rejects_unknown_value() {
     let mut world = World::new();
-    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<Camera3D>("Camera3D");
     let mut registry = NodeComponentRegistry::new();
     register_camera_descriptor(&mut registry);
 
@@ -344,7 +358,7 @@ fn camera_clear_mode_rejects_unknown_value() {
 #[test]
 fn camera_projection_type_rejects_unknown_value() {
     let mut world = World::new();
-    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<Camera3D>("Camera3D");
     let mut registry = NodeComponentRegistry::new();
     register_camera_descriptor(&mut registry);
 
@@ -366,7 +380,7 @@ fn camera_projection_type_rejects_unknown_value() {
 #[test]
 fn camera_output_metadata_round_trips() {
     let mut world = World::new();
-    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<Camera3D>("Camera3D");
     let mut registry = NodeComponentRegistry::new();
     register_camera_descriptor(&mut registry);
 
@@ -385,6 +399,7 @@ fn camera_output_metadata_round_trips() {
             },
             culling_mask: 0b101,
             target_texture: 42,
+            renderer: Renderer3DId(renderer_asset()),
             ..Camera3D::default()
         },
     );
@@ -411,5 +426,37 @@ fn camera_output_metadata_round_trips() {
         }
     );
     assert_eq!(camera.culling_mask, 0b101);
-    assert_eq!(camera.target_texture, 42);
+    assert_eq!(
+        camera.target_texture, 0,
+        "runtime handles are not authored asset ids"
+    );
+    assert_eq!(camera.renderer.asset(), Some(renderer_asset()));
+}
+
+/// A camera that names no renderer, by omitting the key or by the empty string
+/// the editor's picker writes when the reference is cleared, draws with the
+/// project default.
+#[test]
+fn unnamed_renderer_reads_as_the_project_default() {
+    let mut world = World::new();
+    world.register_component::<Camera3D>("Camera3D");
+    let mut registry = NodeComponentRegistry::new();
+    register_camera_descriptor(&mut registry);
+    let descriptor = registry.get_by_name("Camera3D").unwrap();
+
+    let omitted = world.spawn();
+    let empty = acacia_binary::Value::Table(acacia_binary::Table::new());
+    (descriptor.deserialize_fn)(&mut world, omitted, &empty).unwrap();
+    let mut table = acacia_binary::Table::new();
+    table.insert(
+        "Renderer".into(),
+        acacia_binary::Value::String(String::new()),
+    );
+    let cleared = world.spawn();
+    (descriptor.deserialize_fn)(&mut world, cleared, &acacia_binary::Value::Table(table)).unwrap();
+
+    for entity in [omitted, cleared] {
+        let camera = world.get_component::<Camera3D>(entity).unwrap();
+        assert_eq!(camera.renderer.asset(), None);
+    }
 }

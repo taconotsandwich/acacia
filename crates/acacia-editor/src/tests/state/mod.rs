@@ -29,6 +29,8 @@ mod component_fields;
 mod component_rows;
 #[path = "diagnostics.rs"]
 mod diagnostics;
+#[path = "dimension_placement.rs"]
+mod dimension_placement;
 #[path = "dimensions.rs"]
 mod dimensions;
 #[path = "dimensions_general.rs"]
@@ -39,14 +41,23 @@ mod direct_reference;
 mod document_state;
 #[path = "duplication.rs"]
 mod duplication;
+#[path = "field_hints.rs"]
+mod field_hints;
 #[path = "field_paths.rs"]
 mod field_paths;
 #[path = "general_nodes.rs"]
 mod general_nodes;
 #[path = "hierarchy.rs"]
 mod hierarchy;
+#[path = "inspector_gestures.rs"]
+mod inspector_gestures;
 #[path = "inspector_scripts.rs"]
 mod inspector_scripts;
+#[path = "instance_components.rs"]
+mod instance_components;
+pub(crate) mod instance_script_fields;
+mod instance_script_overrides;
+pub(crate) mod instance_script_references;
 #[path = "instances.rs"]
 mod instances;
 #[path = "presets.rs"]
@@ -59,6 +70,8 @@ mod reference_graph_core;
 mod reference_graph_fixtures;
 #[path = "reference_instances.rs"]
 mod reference_instances;
+#[path = "revised.rs"]
+mod revised;
 #[path = "script_contracts.rs"]
 mod script_contracts;
 #[path = "script_fields.rs"]
@@ -365,6 +378,26 @@ fn typed_node_asset_file_with_child(gain: f64) -> NodeFile {
     file
 }
 
+/// A world with one node instance, selected, whose child the world moved to
+/// (5, 6, 7) as an instance override.
+pub(crate) fn instance_with_moved_child() -> EditorState {
+    let path = "node_asset://typed-child";
+    let instance = Uuid::from_u128(0xF02);
+    let child = acacia_node::remap_descendant_id(instance, Uuid::from_u128(0x702)).to_string();
+    let mut state = EditorState::default();
+    state.set_component_manifest(typed_component_manifest());
+    state
+        .node_asset_sources
+        .insert(path.to_string(), typed_node_asset_file_with_child(100.0));
+    attach_world_document(&mut state);
+    state.set_nodes(vec![instance_node(&instance.to_string(), path, None)]);
+    state
+        .set_node_transform_field(&child, "position", "5, 6, 7")
+        .unwrap();
+    state.select_node(&instance.to_string());
+    state
+}
+
 fn instance_node(id: &str, source_path: &str, gain_override: Option<f64>) -> Node {
     let mut node = Node::new(id, "EnemyInstance");
     node.instance = Some(source_path.to_string());
@@ -471,29 +504,29 @@ fn script_row<'a>(snapshot: &'a EditorPanelSnapshot, name: &str) -> &'a Inspecto
 }
 
 fn script_behavior(full_name: &str) -> ScriptBehaviorEntry {
-    ScriptBehaviorEntry {
-        full_name: full_name.to_string(),
-        simple_name: full_name
+    ScriptBehaviorEntry::managed(
+        full_name.to_string(),
+        full_name
             .rsplit('.')
             .next()
             .unwrap_or(full_name)
             .to_string(),
-        type_id: 1,
-        callback_mask: 0,
-        dimension: ScriptDimension::General,
-        fields: Vec::new(),
-    }
+        1,
+        0,
+        ScriptDimension::General,
+    )
+    .unwrap()
 }
 
 fn behavior_with_dimension(dimension: ScriptDimension) -> ScriptBehaviorEntry {
-    ScriptBehaviorEntry {
-        full_name: "Game.Sample".to_string(),
-        simple_name: "Sample".to_string(),
-        type_id: 1,
-        callback_mask: 0,
+    ScriptBehaviorEntry::managed(
+        "Game.Sample".to_string(),
+        "Sample".to_string(),
+        1,
+        0,
         dimension,
-        fields: Vec::new(),
-    }
+    )
+    .unwrap()
 }
 
 fn world_with_script_behaviors(full_names: &[&str]) -> (EditorState, String) {
@@ -528,7 +561,7 @@ fn world_with_field_script(full_name: &str, fields: Vec<FieldDescriptor>) -> (Ed
     let node_id = Uuid::new_v4().to_string();
     state.set_nodes(vec![Node::new(node_id.clone(), "Player")]);
     let mut behavior = script_behavior(full_name);
-    behavior.fields = fields;
+    behavior.descriptor.fields = fields;
     state.set_script_behavior_manifest(vec![behavior], None);
     (state, node_id)
 }

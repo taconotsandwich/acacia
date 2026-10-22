@@ -15,9 +15,9 @@ use glam::{UVec2, Vec2};
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_enableable_component::<Tilemap2D>("Tilemap2D");
-    world.register_enableable_component::<Rigidbody2D>("Rigidbody2D");
-    world.register_enableable_component::<Collider2D>("Collider2D");
+    world.register_component::<Tilemap2D>("Tilemap2D");
+    world.register_component::<Rigidbody2D>("Rigidbody2D");
+    world.register_component::<Collider2D>("Collider2D");
     world.register_component::<LocalTransform2D>("LocalTransform2D");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");

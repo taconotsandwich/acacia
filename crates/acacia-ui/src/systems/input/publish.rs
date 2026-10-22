@@ -67,6 +67,7 @@ pub(super) fn keyboard_target(
     .then_some((target, press.modifiers))
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn invoke_pointer(
     state: &mut MountedUiInstance,
     stream: Option<&mut UiActionStream>,
@@ -74,8 +75,20 @@ pub(super) fn invoke_pointer(
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
     target: u32,
+    position: Option<[f32; 2]>,
+    pressed_disclosure: bool,
 ) {
     if controls::split::is_split(state.view(), target) {
+        return;
+    }
+    let disclosure = position.and_then(|point| super::tree::disclosure(state, target, point));
+    if disclosure.is_some() != pressed_disclosure {
+        return;
+    }
+    if let Some(root) = disclosure {
+        if let Some(expanded) = super::tree::invoke(state, root) {
+            tree_expansion(state, stream, canvas, window, modifiers, root, expanded);
+        }
         return;
     }
     invoke(state, stream, canvas, window, modifiers, target);
@@ -135,19 +148,6 @@ pub(super) fn invoke(
         target,
         false,
     );
-    if super::tree::invoke(state, target) {
-        if let Some((view, item)) = state.tree_item(target) {
-            let root = state
-                .collections
-                .projection(view)
-                .expect("projected tree")
-                .items[item]
-                .root;
-            let expanded = state.nodes[root as usize].item_expanded.unwrap_or(false);
-            tree_expansion(state, stream, canvas, window, modifiers, root, expanded);
-        }
-        return;
-    }
     // Native toggle: invoking a two-state control flips it.
     let Some(control) = nearest_interactive_control(state.view(), target) else {
         return;
@@ -272,10 +272,12 @@ pub(crate) fn push_focus_change(
     // Each side names the other by the handle the instance already minted for
     // it, so the pair is consistent without asking anything else who that node
     // is.
-    let related = |source: Option<UiActionSource>| match source {
+    let related = |source: Option<&UiActionSource>| match source {
         Some(source) => UiOptionElementId::some(source.element),
         None => UiOptionElementId::none(),
     };
+    let previous_element = related(previous.as_ref());
+    let next_element = related(next.as_ref());
     if let Some(previous) = previous {
         push_ui_action(
             stream.as_deref_mut(),
@@ -284,7 +286,7 @@ pub(crate) fn push_focus_change(
             window,
             UiActionKind::Blur,
             modifiers,
-            UiActionPayloadData::Focus(related(next)),
+            UiActionPayloadData::Focus(next_element),
         );
     }
     if let Some(next) = next {
@@ -295,7 +297,7 @@ pub(crate) fn push_focus_change(
             window,
             UiActionKind::Focus,
             modifiers,
-            UiActionPayloadData::Focus(related(previous)),
+            UiActionPayloadData::Focus(previous_element),
         );
     }
 }

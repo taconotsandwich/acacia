@@ -50,6 +50,13 @@ const TOOLTIP_DELAY: &str = "tooltip-delay";
 /// The element a context menu is the menu of.
 const CONTEXT_MENU_FOR: &str = "context-menu-for";
 
+/// What a secondary press on an element raises. `none` keeps the press for
+/// the element itself.
+const CONTEXT_MENU: &str = "context-menu";
+
+/// Whether a popup that does not fit on its side may open on the other one.
+const FLIP: &str = "popup-flip";
+
 /// Whether a popup is up.
 pub(crate) const OPEN: &str = "open";
 
@@ -97,6 +104,15 @@ impl UiPopupTag {
             Self::Tooltip => (UiPopupSide::Top, UiPopupAlignment::Center),
             Self::ContextMenu | Self::Dialog => (UiPopupSide::Bottom, UiPopupAlignment::Start),
         }
+    }
+
+    /// Whether this kind of popup may open on the other side when its own
+    /// has no room, before the attributes have their say. A menu may not: it
+    /// stays on its side and is pushed back inside the window, so a menu
+    /// opened near the bottom edge lifts over the point it was opened at and
+    /// a submenu at the right edge overlaps the menu it came from.
+    fn flips(self) -> bool {
+        self != Self::ContextMenu
     }
 }
 
@@ -151,8 +167,10 @@ pub(crate) fn placement(view: MountedDom<'_>, node: u32) -> UiPopupPlacement {
 }
 
 /// What `node` opens against: the element it names, or the element it is the
-/// context menu of. A popup that names neither has no anchor of its own and is
-/// placed against whatever opened it.
+/// context menu of. A tooltip that names neither explains the element it is
+/// written in, so a control carries its hint inside itself and a template
+/// stamps the two out together. Any other popup that names neither has no
+/// anchor of its own and is placed against whatever opened it.
 pub(crate) fn anchor(state: &MountedUiInstance, node: u32) -> Option<UiPopupAnchor> {
     let view = state.view();
     if let Some(select) = crate::systems::controls::select::popup_owner(view, node) {
@@ -160,10 +178,32 @@ pub(crate) fn anchor(state: &MountedUiInstance, node: u32) -> Option<UiPopupAnch
     }
     let named = view
         .value(node, ANCHOR)
-        .or_else(|| view.value(node, CONTEXT_MENU_FOR))?;
+        .or_else(|| view.value(node, CONTEXT_MENU_FOR))
+        .map(|named| named.trim().trim_start_matches('#'))
+        .filter(|named| !named.is_empty());
+    let Some(named) = named else {
+        return (tag(view, node) == Some(UiPopupTag::Tooltip))
+            .then(|| view.parent(node))
+            .flatten()
+            .map(UiPopupAnchor::Element);
+    };
     state
-        .find_local_node(node, named.trim().trim_start_matches('#'))
+        .find_local_node(node, named)
         .map(UiPopupAnchor::Element)
+}
+
+/// Whether `node` may open on the side opposite the one it prefers when it
+/// does not fit there: its tag's answer unless it says otherwise. One that may
+/// not stays on its side and is only shifted to stay inside the viewport.
+pub(crate) fn flips(view: MountedDom<'_>, node: u32) -> bool {
+    boolean(view, node, FLIP).unwrap_or_else(|| tag(view, node).is_none_or(UiPopupTag::flips))
+}
+
+/// Whether `node` keeps a secondary press for itself, so a press on it opens
+/// no context menu of an element around it, the way a control that takes
+/// every button answers that press itself.
+pub(crate) fn keeps_secondary_press(view: MountedDom<'_>, node: u32) -> bool {
+    view.value(node, CONTEXT_MENU).map(str::trim) == Some("none")
 }
 
 /// The element `node` is the context menu of, when it is one.

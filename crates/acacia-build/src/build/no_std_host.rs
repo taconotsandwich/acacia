@@ -196,39 +196,15 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
     );
 
     remove_runtime_build_receipt(&ctx.build_dir)?;
-    let mut command = std::process::Command::new("cargo");
-    acacia_engine_identity::capture::configure(&mut command, &ctx.engine_identity)
-        .map_err(CliError::Other)?;
-    command
-        .arg("build")
-        .arg("--locked")
-        .arg("--manifest-path")
-        .arg(host_dir.join("Cargo.toml"))
-        .arg("--profile")
-        .arg(ctx.profile.cargo_profile())
-        .arg("--target-dir")
-        .arg(&host_target_dir);
-    if shape == NoStdHostShape::DesktopShell {
-        command.arg("--bin").arg("acacia-runtime");
-    }
-    if let Some(target_args) = target_args {
-        command.args(target_args);
-    } else {
-        command.env_remove("CARGO_BUILD_TARGET");
-    }
-    append_explicit_jobs(&mut command);
-    if shape == NoStdHostShape::DesktopShell {
-        let cargo_target = if pinned_triple.is_some() {
-            ctx.target
-        } else {
-            TargetPlatform::detect_host()
-        };
-        configure_runtime_build_env(cargo_target, &triple, &mut command)?;
-    }
-    apply_runtime_build_config(ctx, &mut command);
-    if ctx.profile == BuildProfile::Release {
-        super::release_paths::apply(&ctx.project_dir, &ctx.resolved_target.triple, &mut command);
-    }
+    let mut command = host_command(
+        ctx,
+        &workspace_root(),
+        &host_dir,
+        &host_target_dir,
+        shape,
+        pinned_triple.is_some(),
+        target_args,
+    )?;
 
     let status = command.status().map_err(|error| {
         CliError::Other(format!("failed to run no_std host cargo build: {error}"))
@@ -337,3 +313,56 @@ fn snapshot_bare_host_artifacts(
 #[cfg(test)]
 #[path = "../tests/build/no_std_host/mod.rs"]
 mod tests;
+
+fn host_command(
+    ctx: &BuildContext,
+    engine_root: &Path,
+    host_dir: &Path,
+    host_target_dir: &Path,
+    shape: NoStdHostShape,
+    pinned_triple: bool,
+    target_args: Option<[&str; 2]>,
+) -> Result<std::process::Command, CliError> {
+    let triple = ctx.rust_target();
+    let mut command = std::process::Command::new("cargo");
+    acacia_engine_identity::capture::configure(&mut command, &ctx.engine_identity)
+        .map_err(CliError::Other)?;
+    command
+        .arg("build")
+        .arg("--locked")
+        .arg("--manifest-path")
+        .arg(host_dir.join("Cargo.toml"))
+        .arg("--profile")
+        .arg(ctx.profile.cargo_profile())
+        .arg("--target-dir")
+        .arg(host_target_dir);
+    if shape == NoStdHostShape::DesktopShell {
+        command.arg("--bin").arg("acacia-runtime");
+    }
+    if let Some(target_args) = target_args {
+        command.args(target_args);
+    } else {
+        command.env_remove("CARGO_BUILD_TARGET");
+    }
+    append_explicit_jobs(&mut command);
+    if shape == NoStdHostShape::DesktopShell {
+        let cargo_target = if pinned_triple {
+            ctx.target
+        } else {
+            TargetPlatform::detect_host()
+        };
+        configure_runtime_build_env(cargo_target, triple, &mut command)?;
+    }
+    apply_runtime_build_config(ctx, &mut command);
+    if ctx.profile == BuildProfile::Release {
+        super::release_paths::apply(&ctx.project_dir, &ctx.resolved_target.triple, &mut command);
+    }
+
+    acacia_engine_identity::toolchain::configure(&mut command, engine_root)
+        .map_err(CliError::Other)?;
+    Ok(command)
+}
+
+#[cfg(test)]
+#[path = "../tests/build/no_std_host/toolchain.rs"]
+mod toolchain_tests;

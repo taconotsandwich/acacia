@@ -3,9 +3,10 @@ use std::{ffi::OsString, process::Command};
 use camino::{Utf8Path, Utf8PathBuf};
 use cargo_metadata::Metadata;
 
-use super::{configure_native_plugin_server_build, NativePluginError, ResolvedNativePlugin};
+use super::{NativePluginError, ResolvedNativePlugin};
 
 pub(super) fn resolve(
+    project_dir: &std::path::Path,
     plugin: &ResolvedNativePlugin,
     target: &str,
     server: bool,
@@ -36,13 +37,7 @@ pub(super) fn resolve(
     let expected_manifest = manifest
         .canonicalize()
         .unwrap_or_else(|_| manifest.as_std_path().to_path_buf());
-    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
-    let mut command = Command::new(&cargo);
-    command
-        .args(["metadata", "--format-version", "1", "--no-deps"])
-        .arg("--manifest-path")
-        .arg(manifest)
-        .current_dir(&plugin.crate_dir);
+    let mut command = metadata_command(project_dir, plugin)?;
     let metadata: Metadata = serde_json::from_slice(&run(&mut command)?)
         .map_err(|failure| error(format!("invalid cargo metadata: {failure}")))?;
     let package = metadata
@@ -57,30 +52,7 @@ pub(super) fn resolve(
     // Ask Cargo for this package's normal edges so an unrelated member cannot
     // enable its optional script dependency. Package IDs and the workspace root
     // still come from the versioned metadata format.
-    let mut command = Command::new(&cargo);
-    command
-        .args([
-            "tree",
-            "--depth",
-            "1",
-            "--edges",
-            "normal",
-            "--prefix",
-            "none",
-            "--format",
-            "{p}",
-            "--no-dedupe",
-            "--color",
-            "never",
-        ])
-        .arg("--manifest-path")
-        .arg(manifest)
-        .arg("--package")
-        .arg(package.id.to_string())
-        .arg("--target")
-        .arg(target)
-        .current_dir(&plugin.crate_dir);
-    configure_native_plugin_server_build(&mut command, &plugin.cargo_manifest, server);
+    let mut command = tree_command(project_dir, plugin, &package.id, target, server)?;
     let tree = String::from_utf8(run(&mut command)?)
         .map_err(|failure| error(format!("invalid cargo tree: {failure}")))?;
     let mut packages = tree
@@ -99,3 +71,60 @@ pub(super) fn resolve(
 #[cfg(test)]
 #[path = "../tests/native_plugins/cargo_graph.rs"]
 mod tests;
+
+fn metadata_command(
+    project_dir: &std::path::Path,
+    plugin: &ResolvedNativePlugin,
+) -> Result<Command, NativePluginError> {
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
+    let mut command = Command::new(cargo);
+    command
+        .args(["metadata", "--format-version", "1", "--no-deps"])
+        .arg("--manifest-path")
+        .arg(plugin.crate_dir.join("Cargo.toml"))
+        .current_dir(&plugin.crate_dir);
+    acacia_engine_identity::toolchain::configure(&mut command, &project_dir.join("engine"))
+        .map_err(NativePluginError::Toolchain)?;
+    Ok(command)
+}
+
+fn tree_command(
+    project_dir: &std::path::Path,
+    plugin: &ResolvedNativePlugin,
+    package: &cargo_metadata::PackageId,
+    target: &str,
+    server: bool,
+) -> Result<Command, NativePluginError> {
+    let mut command =
+        Command::new(std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo")));
+    command
+        .args([
+            "tree",
+            "--depth",
+            "1",
+            "--edges",
+            "normal",
+            "--prefix",
+            "none",
+            "--format",
+            "{p}",
+            "--no-dedupe",
+            "--color",
+            "never",
+        ])
+        .arg("--manifest-path")
+        .arg(plugin.crate_dir.join("Cargo.toml"))
+        .arg("--package")
+        .arg(package.to_string())
+        .arg("--target")
+        .arg(target)
+        .current_dir(&plugin.crate_dir);
+    plugin.configure_build(&mut command, server);
+    acacia_engine_identity::toolchain::configure(&mut command, &project_dir.join("engine"))
+        .map_err(NativePluginError::Toolchain)?;
+    Ok(command)
+}
+
+#[cfg(test)]
+#[path = "../tests/native_plugins/cargo_graph/toolchain.rs"]
+mod toolchain_tests;

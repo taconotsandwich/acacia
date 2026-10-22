@@ -95,6 +95,22 @@ button {width:40px;height:20px;}
     }
 
     #[test]
+    fn clicking_empty_pane_space_leaves_the_split_alone() {
+        let (mut world, entity) = navigation_world(PAGE);
+        for point in [[150.0, 30.0], [60.0, 60.0]] {
+            report_pointer(&mut world, PRIMARY_WINDOW_ID, point, &["LeftButton"]);
+            report_pointer(&mut world, PRIMARY_WINDOW_ID, point, &[]);
+            settle_documents(&mut world);
+            assert!(controls::split::expanded(
+                canvas(&world, entity).view(),
+                node_index(&world, entity, "#split")
+            ));
+            assert_eq!(ratio(&world, entity), 0.5);
+            assert_eq!(size(&world, entity, "#first").width, 97.0);
+        }
+    }
+
+    #[test]
     pub(super) fn keyboard_steps_collapse_restore_and_binding_share_the_same_state() {
         let (mut world, entity) = navigation_world(PAGE);
         tab_key(&mut world);

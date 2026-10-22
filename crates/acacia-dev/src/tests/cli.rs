@@ -111,7 +111,7 @@ fn editor_build_plan_resolves_custom_ui_package() {
     assert!(!plan
         .bundle_artifacts
         .contains(&BundleArtifact::ManagedEditor));
-    assert!(!plan.bundle_artifacts.contains(&BundleArtifact::EditorShell));
+    assert!(!plan.bundle_artifacts.contains(&BundleArtifact::EditorApp));
     assert!(!plan.bundle_artifacts.contains(&BundleArtifact::Launcher));
     let features = editor_cargo_features_for_packages(&plan.packages);
     assert!(features.contains(&"editor-package-acacia-rendering".to_string()));
@@ -136,7 +136,7 @@ fn editor_build_plan_resolves_package_lists() {
     assert!(!plan
         .bundle_artifacts
         .contains(&BundleArtifact::ManagedEditor));
-    assert!(!plan.bundle_artifacts.contains(&BundleArtifact::EditorShell));
+    assert!(!plan.bundle_artifacts.contains(&BundleArtifact::EditorApp));
     assert!(!plan.bundle_artifacts.contains(&BundleArtifact::Launcher));
 }
 
@@ -159,7 +159,7 @@ fn editor_build_plan_resolves_explicit_editor_package_lists() {
     assert!(plan
         .bundle_artifacts
         .contains(&BundleArtifact::ManagedEditor));
-    assert!(plan.bundle_artifacts.contains(&BundleArtifact::EditorShell));
+    assert!(plan.bundle_artifacts.contains(&BundleArtifact::EditorApp));
     assert!(plan.bundle_artifacts.contains(&BundleArtifact::Launcher));
 }
 

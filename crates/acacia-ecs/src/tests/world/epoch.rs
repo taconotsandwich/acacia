@@ -124,7 +124,7 @@ fn reads_do_not_bump_epoch() {
     let before = world.structural_epoch();
     let _ = world.get_component::<Health>(e);
     let _ = world.is_alive(e);
-    let _ = world.all_entities().count();
+    let _ = world.entities().count();
     assert_eq!(
         world.structural_epoch(),
         before,

@@ -364,7 +364,7 @@ fn test_apply_root_motion_updates_global_transform_for_same_frame_rendering() {
 #[test]
 fn test_root_motion_propagates_descendant_globals_for_same_frame_rendering() {
     let mut world = World::new();
-    world.register_enableable_component::<Animator3D>("Animator3D");
+    world.register_component::<Animator3D>("Animator3D");
     world.register_component::<RootMotionDelta>("RootMotionDelta");
     world.register_component::<LocalTransform3D>("LocalTransform3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");

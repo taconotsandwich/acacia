@@ -21,6 +21,7 @@
     <Compile Include="AcaciaScriptList.cs" />
     <Compile Include="AcaciaWeavedAttribute.cs" />
     <Compile Include="AcaciaWovenFieldsAttribute.cs" />
+    <Compile Include="AddComponentMenuAttribute.cs" />
     <Compile Include="Application.cs" />
     <Compile Include="AssemblyInfo.cs" />
     <Compile Include="Asset.cs" />
@@ -34,7 +35,6 @@
     <Compile Include="Cameras/CameraRef.cs" />
     <Compile Include="Cameras/CameraViewport.cs" />
     <Compile Include="Component.cs" />
-    <Compile Include="ComponentDiscovery.cs" />
     <Compile Include="ComponentRegistry.cs" />
     <Compile Include="ContinuationScheduler.cs" />
     <Compile Include="DataBridge.cs" />
@@ -61,6 +61,8 @@
     <Compile Include="GameplayRegistrationOwner.cs" />
     <Compile Include="GraphViewAsset.cs" />
     <Compile Include="GroupAttribute.cs" />
+    <Compile Include="HelpURLAttribute.cs" />
+    <Compile Include="HideInAddComponentMenuAttribute.cs" />
     <Compile Include="HideInInspectorAttribute.cs" />
     <Compile Include="Http/AcaciaHttp.Operations.cs" />
     <Compile Include="Http/AcaciaHttp.OutboundRequests.cs" />
@@ -85,8 +87,10 @@
     <Compile Include="IEnableableComponent.cs" />
     <Compile Include="IHandle.cs" />
     <Compile Include="IGeneratedScriptMethods.cs" />
-    <Compile Include="ScriptRuntime.Rpc.cs" />
     <Compile Include="ILifecycle.cs" />
+    <Compile Include="IconAttribute.cs" />
+    <Compile Include="EditorIcons.cs" />
+    <Compile Include="InspectorAttribute.cs" />
     <Compile Include="InspectorNameAttribute.cs" />
     <Compile Include="InspectorOrderAttribute.cs" />
     <Compile Include="InvalidEntityException.cs" />
@@ -188,6 +192,7 @@
     <Compile Include="ScriptRuntime.cs" />
     <Compile Include="ScriptThread.cs" />
     <Compile Include="ScriptContinuationScope.cs" />
+    <Compile Include="SelectionBaseAttribute.cs" />
     <Compile Include="Serialization/AcaciaReferencePayloadWriter.CanonicalEncoding.cs" />
     <Compile Include="Serialization/AcaciaReferencePayloadWriter.cs" />
     <Compile Include="Serialization/BinaryValueReader.cs" />
@@ -439,6 +444,7 @@
     <Compile Include="Networking/QuicTls.cs" />
     <Compile Include="Networking/WebSocketServerSecurity.cs" />
     <Compile Include="NetworkingAttributes.cs" />
+    <Compile Include="ScriptRuntime.Rpc.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D'))))">
     <Compile Include="Particles2D/CpuParticleSystem2D.cs" />
@@ -654,6 +660,7 @@
     <Compile Include="UI/UIAssets.cs" />
     <Compile Include="UI/UICanvas.cs" />
     <Compile Include="Enablement/UICanvas.g.cs" />
+    <Compile Include="UI/UICanvasMount.cs" />
     <Compile Include="UI/UICollectionRecord.cs" />
     <Compile Include="UI/UIIdentity.cs" />
     <Compile Include="UI/UIPresentation.cs" />

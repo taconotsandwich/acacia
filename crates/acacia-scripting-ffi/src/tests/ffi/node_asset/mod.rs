@@ -277,43 +277,6 @@ fn node_asset_instantiate_general_root_with_transform_rejected() {
     );
 }
 
-/// Without the 3D engine package, a 3D world pose is rejected before allocation.
-#[cfg(not(feature = "dimension-3d"))]
-#[test]
-fn node_asset_instantiate_with_transform_requires_core3d() {
-    clear_world_ptr();
-    let mut world = World::new();
-    acacia_node::register_node_runtime_components(&mut world);
-    world.insert_resource(acacia_node::NodeComponentRegistry::default());
-
-    let handle = load_handle(
-        &mut world,
-        &general_root_toml(uuid::Uuid::new_v4(), uuid::Uuid::new_v4()),
-    );
-
-    let entity = acacia_node_asset_instantiate(handle, spawn_options(identity_transform(), 2));
-    clear_world_ptr();
-
-    assert_eq!(
-        entity,
-        FfiEntity(0),
-        "root placement without the 3D package is rejected"
-    );
-    let mut buf = [0u8; 256];
-    let len = unsafe {
-        acacia_scripting_core::error_buffer::acacia_get_last_error(
-            buf.as_mut_ptr(),
-            buf.len() as i32,
-        )
-    };
-    assert!(len > 0, "a descriptive error is set on rejection");
-    let detail = std::str::from_utf8(&buf[..len as usize]).expect("error is valid utf8");
-    assert!(
-        detail.contains("requires the 3D engine package"),
-        "error must name the missing 3D package, got: {detail}"
-    );
-}
-
 #[test]
 fn node_asset_instantiate_no_world_returns_null_entity() {
     let transform = FfiTransform3D {

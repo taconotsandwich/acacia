@@ -346,7 +346,13 @@ impl EditorState {
         let mut next = current.clone();
         {
             let table = owner_table_mut(&mut next, owner)?;
-            if segments.len() == 1 && !table.contains_key(root) {
+            if let ReferenceFieldOwner::Script(script) = owner {
+                let behavior = self
+                    .find_script_behavior(script)
+                    .expect("the reference type resolved its script");
+                materialize_script_path(table, &behavior.descriptor.fields, &segments)
+                    .map_err(|message| owner.invalid(path, "", message))?;
+            } else if segments.len() == 1 && !table.contains_key(root) {
                 table.insert(root.to_string(), acacia_binary::Value::Array(Vec::new()));
             }
             let array = array_at_path(table, &segments)

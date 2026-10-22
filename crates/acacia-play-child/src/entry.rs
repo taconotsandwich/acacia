@@ -10,6 +10,8 @@ use std::ffi::OsString;
 use std::process::ExitCode;
 
 #[cfg(feature = "play-backend")]
+use acacia_editor_play::frame_handles::FrameHandleReceiver;
+#[cfg(feature = "play-backend")]
 use acacia_editor_play::PlayModeBackend;
 
 use crate::{emit, Command};
@@ -99,8 +101,13 @@ fn execute_command(
 /// Serve `backend` over this process's own stdin and stdout.
 #[cfg(feature = "play-backend")]
 fn serve_stdio(backend: &mut dyn PlayModeBackend) -> Result<(), String> {
-    let stdin = std::io::stdin();
+    let stdin = std::io::BufReader::new(std::io::stdin());
     let stdout = std::io::stdout();
-    crate::serve::run(stdin.lock(), stdout.lock(), backend)
+    // Without the channel, Play shows its frames through the ring's CPU copy.
+    let frames = FrameHandleReceiver::from_env().unwrap_or_else(|error| {
+        eprintln!("acacia-play-child: no frame handle channel: {error}");
+        None
+    });
+    crate::serve::run(stdin, stdout.lock(), backend, frames)
         .map_err(|error| format!("serving play mode failed: {error}"))
 }

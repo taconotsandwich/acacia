@@ -34,8 +34,7 @@ pub struct TilemapPlugin;
 impl Plugin for TilemapPlugin {
     fn build(&self, app: &mut App) {
         // ECS component registration.
-        app.world
-            .register_enableable_component::<Tilemap2D>("Tilemap2D");
+        app.world.register_component::<Tilemap2D>("Tilemap2D");
         app.world
             .register_component::<TilemapAnimator>("TilemapAnimator");
         app.world
@@ -54,10 +53,8 @@ impl Plugin for TilemapPlugin {
                 .register_component::<TilemapColliderState>("TilemapColliderState");
             app.world
                 .register_component::<TilemapColliderChild>("TilemapColliderChild");
-            app.world
-                .register_enableable_component::<Rigidbody2D>("Rigidbody2D");
-            app.world
-                .register_enableable_component::<Collider2D>("Collider2D");
+            app.world.register_component::<Rigidbody2D>("Rigidbody2D");
+            app.world.register_component::<Collider2D>("Collider2D");
             app.world
                 .register_component::<LocalTransform2D>("LocalTransform2D");
             app.world

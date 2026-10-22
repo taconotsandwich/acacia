@@ -5,7 +5,37 @@ use super::{
 use acacia_ui_api::{UiActionModifiers, UiFocusDirection};
 use acacia_ui_controls::StepOp;
 use acacia_ui_text::{HistoryStep, TextEditKeys};
-use acacia_window::{WindowId, WindowInputFrame, WindowInputFrames};
+use acacia_window::{
+    WindowId, WindowInputFrame, WindowInputFrames, WindowKeyModifiers, WindowTextEvent,
+};
+
+/// A focused element can reserve whitespace-separated device key names with
+/// `key-claims`, or `*` for every key, regardless of modifiers. The consumer
+/// reads the unchanged window input; default UI key handling must not also act.
+pub(super) fn claimed_by_focus(
+    store: &super::UiDocumentStore,
+    canvases: &[acacia_core::Entity],
+    keyboard: &KeyboardFrame,
+) -> bool {
+    let Some(state) =
+        super::navigate::answering_canvas(store, canvases).and_then(|canvas| store.get(canvas))
+    else {
+        return false;
+    };
+    let view = state.view();
+    state.focused_node.is_some_and(|focused| {
+        super::focus::is_focusable(view, focused)
+            && view.value(focused, "key-claims").is_some_and(|claims| {
+                claims.split_ascii_whitespace().any(|name| {
+                    name == "*"
+                        || keyboard
+                            .chords
+                            .iter()
+                            .any(|press| press.key.eq_ignore_ascii_case(name))
+                })
+            })
+    })
+}
 
 /// The keys a chord names as modifiers rather than as the key itself.
 const CHORD_MODIFIERS: [&str; 8] = [
@@ -19,208 +49,187 @@ const CHORD_MODIFIERS: [&str; 8] = [
     "RightSuper",
 ];
 
-/// Read only the keys and text delivered to this window.
-pub(super) fn read_keyboard_frame(
+/// Read the keys and text delivered to this window, as the steps they route
+/// in: one for each key that went down, in arrival order, carrying the text
+/// that arrived since the key before it, then one for the text that arrived
+/// after the last key. Text a pointer-button edge came between it and its key
+/// is a step of its own. A frame with neither is still one step.
+pub(super) fn read_keyboard_frames(
     world: &acacia_ecs::World,
     window: WindowId,
-) -> Option<KeyboardFrame> {
+) -> Option<Vec<KeyboardFrame>> {
     let frames = world.get_resource::<WindowInputFrames>()?;
     Some(from_window(frames.get(window)?, cfg!(target_os = "macos")))
 }
 
-fn from_window(input: &WindowInputFrame, macos: bool) -> KeyboardFrame {
-    let chords = chord_keys(input);
-    let key_down = |path: &str| {
-        chords
-            .iter()
-            .any(|press| Some(press.key.as_str()) == path.strip_prefix("Keyboard/"))
-    };
-    let modifiers = modifiers(input);
-    let key_modifiers = |key: &str| {
-        chords
-            .iter()
-            .find(|press| press.key == key)
-            .map_or(modifiers, |press| press.modifiers)
-    };
-    let accelerator_modifier = if macos {
-        UiActionModifiers::META
-    } else {
-        UiActionModifiers::CONTROL
-    };
-    let accelerator = |key: &str| key_modifiers(key).contains(accelerator_modifier);
-    let editing_modifiers = chords
-        .iter()
-        .find(|press| {
-            matches!(
-                press.key.as_str(),
-                "Backspace"
-                    | "Delete"
-                    | "ArrowLeft"
-                    | "ArrowRight"
-                    | "ArrowUp"
-                    | "ArrowDown"
-                    | "Home"
-                    | "End"
-            )
-        })
-        .map_or(modifiers, |press| press.modifiers);
-    let word = editing_modifiers.contains(if macos {
-        UiActionModifiers::ALT
-    } else {
-        UiActionModifiers::CONTROL
-    });
-    let keyboard = KeyboardFrame {
-        modifiers,
-        select_all: accelerator("A") && key_down("Keyboard/A"),
+/// A press is one step of its own, so ten presses of a key are ten edits and
+/// a key pressed between two runs of text acts between them. The backend
+/// reports a key's own text just before the key, so that text is the step's.
+fn from_window(input: &WindowInputFrame, macos: bool) -> Vec<KeyboardFrame> {
+    let text = input.text_events();
+    let marks = input.text_pointer_sequences();
+    let mut steps = Vec::new();
+    let mut taken = 0;
+    for press in input.key_presses() {
+        let Some(key) = press.control_path.strip_prefix("Keyboard/") else {
+            continue;
+        };
+        if CHORD_MODIFIERS.contains(&key) {
+            continue;
+        }
+        let arrived = press.text_before.clamp(taken, text.len());
+        let mark = press.pointer_sequence;
+        let own = taken + marks[taken..arrived].partition_point(|&sequence| sequence < mark);
+        text_steps(input, taken..own, macos, &mut steps);
+        steps.push(step(
+            input,
+            Some(key),
+            &text[own..arrived],
+            press.modifiers,
+            mark,
+            macos,
+        ));
+        taken = arrived;
+    }
+    text_steps(input, taken..text.len(), macos, &mut steps);
+    if steps.is_empty() {
+        steps.push(step(
+            input,
+            None,
+            &[],
+            input.keyboard_modifiers(),
+            usize::MAX,
+            macos,
+        ));
+    }
+    steps
+}
+
+/// The text events in `range`, as one step for each run of them no
+/// pointer-button edge came between.
+fn text_steps(
+    input: &WindowInputFrame,
+    range: std::ops::Range<usize>,
+    macos: bool,
+    steps: &mut Vec<KeyboardFrame>,
+) {
+    let text = &input.text_events()[range.clone()];
+    let marks = &input.text_pointer_sequences()[range];
+    let mut start = 0;
+    for run in marks.chunk_by(|a, b| a == b) {
+        let end = start + run.len();
+        steps.push(step(
+            input,
+            None,
+            &text[start..end],
+            input.keyboard_modifiers(),
+            run[0],
+            macos,
+        ));
+        start = end;
+    }
+}
+
+/// One step: the text that arrived before `key`, then `key` itself, by the
+/// name the device gives it, with the modifiers it went down with, after the
+/// pointer-button edges numbered below `pointer_sequence`.
+fn step(
+    input: &WindowInputFrame,
+    key: Option<&str>,
+    text: &[WindowTextEvent],
+    facts: WindowKeyModifiers,
+    pointer_sequence: usize,
+    macos: bool,
+) -> KeyboardFrame {
+    let key_down = |name: &str| key == Some(name);
+    let accelerated = if macos { facts.meta } else { facts.control };
+    let accelerator = |name: &str| accelerated && key_down(name);
+    let word = if macos { facts.alt } else { facts.control };
+    KeyboardFrame {
+        pointer_sequence,
+        modifiers: action_modifiers(facts),
+        select_all: accelerator("A"),
         // Native text-editing facts, reused from the shared keyboard
-        // routing: committed printable text plus the edit keys that fired
-        // this frame.
-        text_events: input.text_events().to_vec(),
+        // routing: committed printable text plus the edit key that fired.
+        text_events: text.to_vec(),
         composition: input.composition().clone(),
         edit_keys: TextEditKeys {
-            backspace: key_down("Keyboard/Backspace"),
-            delete: key_down("Keyboard/Delete"),
-            left: key_down("Keyboard/ArrowLeft"),
-            right: key_down("Keyboard/ArrowRight"),
-            up: key_down("Keyboard/ArrowUp"),
-            down: key_down("Keyboard/ArrowDown"),
-            home: key_down("Keyboard/Home"),
-            end: key_down("Keyboard/End"),
+            backspace: key_down("Backspace"),
+            delete: key_down("Delete"),
+            left: key_down("ArrowLeft"),
+            right: key_down("ArrowRight"),
+            up: key_down("ArrowUp"),
+            down: key_down("ArrowDown"),
+            home: key_down("Home"),
+            end: key_down("End"),
             // Held shift turns navigation into selection rather than firing an
             // edit of its own.
-            extend: editing_modifiers.contains(UiActionModifiers::SHIFT),
+            extend: facts.shift,
             word,
         },
         clipboard: match () {
-            _ if accelerator("C") && key_down("Keyboard/C") => Some(ClipboardIntent::Copy),
-            _ if accelerator("X") && key_down("Keyboard/X") => Some(ClipboardIntent::Cut),
-            _ if accelerator("V") && key_down("Keyboard/V") => Some(ClipboardIntent::Paste),
+            _ if accelerator("C") => Some(ClipboardIntent::Copy),
+            _ if accelerator("X") => Some(ClipboardIntent::Cut),
+            _ if accelerator("V") => Some(ClipboardIntent::Paste),
             _ => None,
         },
         // Shifted Z and Y both step forward, because both are what people who
         // learned this on different platforms reach for.
         history: match () {
-            _ if accelerator("Y") && key_down("Keyboard/Y") => Some(HistoryStep::Forward),
-            _ if !accelerator("Z") || !key_down("Keyboard/Z") => None,
-            _ if key_modifiers("Z").contains(UiActionModifiers::SHIFT) => {
-                Some(HistoryStep::Forward)
-            }
+            _ if accelerator("Y") => Some(HistoryStep::Forward),
+            _ if !accelerator("Z") => None,
+            _ if facts.shift => Some(HistoryStep::Forward),
             _ => Some(HistoryStep::Back),
         },
         // Slider stepping shares the arrow/home/end keys with text editing;
-        // they route by focused control kind, so at most one consumer acts per
-        // frame.
-        slider_step: if key_down("Keyboard/ArrowUp") || key_down("Keyboard/ArrowRight") {
-            Some(StepOp::Increment)
-        } else if key_down("Keyboard/ArrowDown") || key_down("Keyboard/ArrowLeft") {
-            Some(StepOp::Decrement)
-        } else if key_down("Keyboard/PageUp") {
-            Some(StepOp::PageIncrement)
-        } else if key_down("Keyboard/PageDown") {
-            Some(StepOp::PageDecrement)
-        } else if key_down("Keyboard/Home") {
-            Some(StepOp::Home)
-        } else if key_down("Keyboard/End") {
-            Some(StepOp::End)
-        } else {
-            None
+        // they route by focused control kind, so at most one consumer acts on
+        // a press.
+        slider_step: match key {
+            Some("ArrowUp" | "ArrowRight") => Some(StepOp::Increment),
+            Some("ArrowDown" | "ArrowLeft") => Some(StepOp::Decrement),
+            Some("PageUp") => Some(StepOp::PageIncrement),
+            Some("PageDown") => Some(StepOp::PageDecrement),
+            Some("Home") => Some(StepOp::Home),
+            Some("End") => Some(StepOp::End),
+            _ => None,
         },
-        // Tab is nobody else's key, so it always asks focus to move. The
-        // arrows are shared with text editing and slider stepping, so they ask
-        // here and the router decides -- at most one consumer acts per frame.
-        navigation: if key_down("Keyboard/Tab") {
-            Some(if key_modifiers("Tab").contains(UiActionModifiers::SHIFT) {
-                UiFocusDirection::Previous
-            } else {
-                UiFocusDirection::Next
+        // Tab and arrows request navigation. The router first respects the
+        // focused element's key claims and native controls' editing keys.
+        navigation: match key {
+            Some("Tab") if facts.shift => Some(UiFocusDirection::Previous),
+            Some("Tab") => Some(UiFocusDirection::Next),
+            Some("ArrowLeft") => Some(UiFocusDirection::Left),
+            Some("ArrowRight") => Some(UiFocusDirection::Right),
+            Some("ArrowUp") => Some(UiFocusDirection::Up),
+            Some("ArrowDown") => Some(UiFocusDirection::Down),
+            _ => None,
+        },
+        // Authored chords match the control names the backend reported to
+        // this window; names are independent of the gameplay control-path
+        // interner. The press keeps the modifiers it went down with.
+        chords: key
+            .map(|key| KeyPress {
+                key: key.to_owned(),
+                modifiers: action_modifiers(facts),
             })
-        } else if key_down("Keyboard/ArrowLeft") {
-            Some(UiFocusDirection::Left)
-        } else if key_down("Keyboard/ArrowRight") {
-            Some(UiFocusDirection::Right)
-        } else if key_down("Keyboard/ArrowUp") {
-            Some(UiFocusDirection::Up)
-        } else if key_down("Keyboard/ArrowDown") {
-            Some(UiFocusDirection::Down)
-        } else {
-            None
-        },
-        chords,
-    };
-    keyboard
-}
-
-/// The name of every key that went down this frame, apart from the modifiers a
-/// chord names separately.
-///
-/// Authored chords match the control names the backend reported to this
-/// window; names are independent of the gameplay control-path interner.
-fn chord_keys(input: &WindowInputFrame) -> Vec<KeyPress> {
-    let mut held = CHORD_MODIFIERS.map(|name| input.is_key_held(&format!("Keyboard/{name}")));
-    let modifier_index = |path: &str| {
-        CHORD_MODIFIERS
-            .iter()
-            .position(|name| Some(*name) == path.strip_prefix("Keyboard/"))
-    };
-    // Rewind the final held state, then replay edges to retain each chord's
-    // own modifiers even when the whole chord arrived between two frames.
-    for edge in input.key_transitions().iter().rev() {
-        if let Some(index) = modifier_index(&edge.control_path) {
-            held[index] = !edge.pressed;
-        }
+            .into_iter()
+            .collect(),
     }
-    let mut keys = Vec::new();
-    for edge in input.key_transitions() {
-        if let Some(index) = modifier_index(&edge.control_path) {
-            held[index] = edge.pressed;
-        } else if edge.pressed {
-            if let Some(key) = edge.control_path.strip_prefix("Keyboard/") {
-                let mut modifiers = UiActionModifiers::EMPTY;
-                for (pair, bit) in held.chunks_exact(2).zip([
-                    UiActionModifiers::SHIFT,
-                    UiActionModifiers::CONTROL,
-                    UiActionModifiers::ALT,
-                    UiActionModifiers::META,
-                ]) {
-                    if pair[0] || pair[1] {
-                        modifiers = modifiers.with(bit);
-                    }
-                }
-                keys.push(KeyPress {
-                    key: key.to_owned(),
-                    modifiers,
-                });
-            }
-        }
-    }
-    keys
 }
 
 pub(super) fn modifiers(input: &WindowInputFrame) -> UiActionModifiers {
+    action_modifiers(input.modifiers())
+}
+
+fn action_modifiers(facts: acacia_window::WindowKeyModifiers) -> UiActionModifiers {
     let mut modifiers = UiActionModifiers::EMPTY;
-    for (left, right, bit) in [
-        (
-            "Keyboard/LeftShift",
-            "Keyboard/RightShift",
-            UiActionModifiers::SHIFT,
-        ),
-        (
-            "Keyboard/LeftCtrl",
-            "Keyboard/RightCtrl",
-            UiActionModifiers::CONTROL,
-        ),
-        (
-            "Keyboard/LeftAlt",
-            "Keyboard/RightAlt",
-            UiActionModifiers::ALT,
-        ),
-        (
-            "Keyboard/LeftSuper",
-            "Keyboard/RightSuper",
-            UiActionModifiers::META,
-        ),
+    for (active, bit) in [
+        (facts.shift, UiActionModifiers::SHIFT),
+        (facts.control, UiActionModifiers::CONTROL),
+        (facts.alt, UiActionModifiers::ALT),
+        (facts.meta, UiActionModifiers::META),
     ] {
-        if input.is_key_held(left) || input.is_key_held(right) {
+        if active {
             modifiers = modifiers.with(bit);
         }
     }

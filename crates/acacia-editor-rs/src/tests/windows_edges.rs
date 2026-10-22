@@ -1,0 +1,327 @@
+use crate::window::{EditorWindowDescriptor, EditorWindowInstances};
+use crate::{
+    editor_window, json, EditorContext, EditorGui, EditorPluginSession, EditorWindow,
+    EditorWindowRegistry, EditorWindows, Value, WindowHandle,
+};
+use std::{
+    cell::{Cell, RefCell},
+    marker::PhantomData,
+    rc::Rc,
+    sync::atomic::{AtomicU32, Ordering},
+    time::Duration,
+};
+
+struct Runtime<T> {
+    value: i32,
+    marker: PhantomData<T>,
+}
+
+struct Reserved;
+impl EditorWindow for Reserved {}
+
+#[acacia_script_rs::editor::menu_item("Tests/Reserved Window Id")]
+fn reserved_window_id() {
+    EditorWindowRegistry::register(
+        EditorWindowDescriptor {
+            id: "retained:2".into(),
+            title: "Reserved".into(),
+            category: "Tests".into(),
+            default_dock_area: "Right".into(),
+            instances: EditorWindowInstances::Single,
+        },
+        || Reserved,
+    )
+    .unwrap();
+    EditorWindows::open::<Retained>().unwrap();
+    EditorWindows::open_new::<Retained>().unwrap();
+}
+
+#[test]
+fn new_instances_do_not_claim_another_declarations_id() {
+    use crate::native::HostRequest;
+    let token = Cell::new(0u64);
+    let session = EditorPluginSession::with_transport(move |request| match request {
+        HostRequest::ClaimToken => {
+            token.set(token.get() + 1);
+            Ok(json!(token.get()))
+        }
+        _ => panic!("unexpected host call"),
+    });
+    session
+        .call("command", &json!("menu:Tests/Reserved Window Id"))
+        .unwrap();
+    let snapshot = session.call("windowSnapshot", &Value::Null).unwrap();
+    assert_eq!(
+        snapshot["open"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect::<Vec<_>>(),
+        ["retained", "retained:3"]
+    );
+    session.shutdown();
+    KEPT.with(|kept| kept.borrow_mut().take());
+}
+#[editor_window(fields = [value])]
+impl<T: 'static> EditorWindow for Runtime<T> {
+    fn on_enable(&mut self, window: &WindowHandle) -> Result<(), String> {
+        window
+            .properties_mut()?
+            .set_update_interval(Duration::from_millis(10))?;
+        EditorContext::current()?.invoke("runtime.enabled", json!(self.value))?;
+        Ok(())
+    }
+    fn on_update(&mut self, _: &WindowHandle) -> Result<(), String> {
+        self.value += 1;
+        Ok(())
+    }
+}
+
+#[acacia_script_rs::editor::menu_item("Tests/Runtime Window")]
+fn runtime_window() {
+    register_runtime(EditorWindowInstances::Single);
+    let first = EditorWindows::open::<Runtime<u8>>().unwrap();
+    assert_eq!(
+        EditorWindows::try_find::<Runtime<u8>>()
+            .unwrap()
+            .unwrap()
+            .instance(),
+        first.instance()
+    );
+    assert!(EditorWindows::open_new::<Runtime<u8>>().is_err());
+}
+
+fn register_runtime(instances: EditorWindowInstances) {
+    let seed = 7;
+    EditorWindowRegistry::register(
+        EditorWindowDescriptor {
+            id: "runtime.generic".into(),
+            title: "Runtime".into(),
+            category: "Tests".into(),
+            default_dock_area: "Right".into(),
+            instances,
+        },
+        move || Runtime::<u8> {
+            value: seed,
+            marker: PhantomData,
+        },
+    )
+    .unwrap();
+}
+
+#[acacia_script_rs::editor::menu_item("Tests/Runtime Multiple")]
+fn runtime_multiple() {
+    register_runtime(EditorWindowInstances::Multiple);
+    let first = EditorWindows::open::<Runtime<u8>>().unwrap();
+    EditorWindows::open_new::<Runtime<u8>>().unwrap();
+    first.close().unwrap();
+}
+
+#[test]
+fn reload_normalizes_a_remaining_multiple_instance_when_the_policy_becomes_single() {
+    let heard = Rc::new(RefCell::new(Vec::new()));
+    let make = || {
+        let heard = heard.clone();
+        EditorPluginSession::new(move |_, value| {
+            heard.borrow_mut().push(value);
+            Ok(Value::Null)
+        })
+    };
+    let old = make();
+    old.call("command", &json!("menu:Tests/Runtime Multiple"))
+        .unwrap();
+    let id = old.call("windowSnapshot", &Value::Null).unwrap()["open"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .next()
+        .unwrap()
+        .clone();
+    assert!(id.starts_with("runtime.generic:"));
+    old.call("windowVisibility", &json!([id])).unwrap();
+    old.call("windowUpdate", &json!(0)).unwrap();
+    old.call("windowUpdate", &json!(10)).unwrap();
+    let saved = old.call("windowCapture", &Value::Null).unwrap();
+    old.shutdown();
+    let next = make();
+    next.call("windowStage", &saved).unwrap();
+    next.call("command", &json!("menu:Tests/Runtime Window"))
+        .unwrap();
+    next.call("windowResume", &Value::Null).unwrap();
+    assert_eq!(heard.borrow().last(), Some(&json!(8)));
+    let snapshot = next.call("windowSnapshot", &Value::Null).unwrap();
+    assert_eq!(snapshot["open"].as_object().unwrap().len(), 1);
+    assert!(snapshot["open"].get("runtime.generic").is_some());
+    assert_eq!(snapshot["failures"], json!([]));
+}
+
+#[test]
+fn typed_runtime_factories_restore_generic_windows_and_generate_update_capability() {
+    let heard = Rc::new(RefCell::new(Vec::new()));
+    let make = || {
+        let heard = heard.clone();
+        EditorPluginSession::new(move |api, value| {
+            assert_eq!(api, "runtime.enabled");
+            heard.borrow_mut().push(value);
+            Ok(Value::Null)
+        })
+    };
+    let old = make();
+    old.call("command", &json!("menu:Tests/Runtime Window"))
+        .unwrap();
+    old.call("windowVisibility", &json!(["runtime.generic"]))
+        .unwrap();
+    old.call("windowUpdate", &json!(0)).unwrap();
+    assert_eq!(old.call("windowUpdate", &json!(10)).unwrap(), true);
+    let state = old.call("windowCapture", &Value::Null).unwrap();
+    old.shutdown();
+    let next = make();
+    next.call("windowRestore", &state).unwrap();
+    next.call("command", &json!("menu:Tests/Runtime Window"))
+        .unwrap();
+    next.call("windowResume", &Value::Null).unwrap();
+    assert_eq!(*heard.borrow(), [json!(7), json!(8)]);
+    assert_eq!(
+        next.call("windowSnapshot", &Value::Null).unwrap()["open"]
+            .as_object()
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+thread_local! {
+    static KEPT: RefCell<Option<EditorGui<Retained>>> = const { RefCell::new(None) };
+    static PRESENTATION: RefCell<Option<crate::UiPresentation>> = const { RefCell::new(None) };
+}
+#[derive(Default)]
+struct Retained;
+#[editor_window(id = "retained", instances = "Multiple")]
+impl EditorWindow for Retained {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+        KEPT.with(|kept| *kept.borrow_mut() = Some(gui.clone()));
+        Ok(())
+    }
+}
+#[acacia_script_rs::editor::menu_item("Tests/Remember Presentation")]
+fn remember_presentation() {
+    KEPT.with(|kept| {
+        PRESENTATION.with(|held| {
+            *held.borrow_mut() = Some(kept.borrow().as_ref().unwrap().presentation().unwrap())
+        })
+    });
+}
+#[acacia_script_rs::editor::menu_item("Tests/Stale Presentation")]
+fn stale_presentation() {
+    PRESENTATION.with(|held| {
+        assert!(held
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .is_mounted()
+            .unwrap_err()
+            .contains("remounted"))
+    });
+}
+#[acacia_script_rs::editor::menu_item("Tests/Retired Gui")]
+fn retired_gui() {
+    KEPT.with(|kept| assert!(kept.borrow().as_ref().unwrap().request_repaint().is_err()));
+}
+
+#[test]
+fn old_canvas_presentations_and_retired_gui_handles_cannot_write() {
+    use crate::native::{HostRequest, PresentationOperation};
+    use crate::ui::{
+        UiActionBatch, UiActionCursor, UiMessageRootKind, UiMessageWriter, UiOptionActionReadError,
+        UiSliceRef,
+    };
+    let calls = Rc::new(Cell::new(0));
+    let count = calls.clone();
+    let session = EditorPluginSession::with_transport(move |request| match request {
+        HostRequest::ClaimToken => Ok(json!(10)),
+        HostRequest::Presentation {
+            operation: PresentationOperation::ReadActions { .. },
+            ..
+        } => {
+            count.set(count.get() + 1);
+            let bytes = UiMessageWriter::new(UiMessageRootKind::ActionBatch)
+                .finish(&UiActionBatch {
+                    first_cursor: UiActionCursor::new(0),
+                    next_cursor: UiActionCursor::new(0),
+                    error: UiOptionActionReadError::none(),
+                    events: UiSliceRef::EMPTY,
+                })
+                .unwrap();
+            Ok(json!(bytes))
+        }
+        _ => panic!("a stale presentation reached the host"),
+    });
+    session.call("windowOpen", &json!("retained")).unwrap();
+    session
+        .call("windowPresent", &json!({"retained": 1}))
+        .unwrap();
+    session
+        .call("command", &json!("menu:Tests/Remember Presentation"))
+        .unwrap();
+    session
+        .call("windowPresent", &json!({"retained": 2}))
+        .unwrap();
+    session
+        .call("command", &json!("menu:Tests/Stale Presentation"))
+        .unwrap();
+    assert_eq!(calls.get(), 2);
+    session.call("windowRetire", &json!("retained")).unwrap();
+    session
+        .call("command", &json!("menu:Tests/Retired Gui"))
+        .unwrap();
+    KEPT.with(|kept| kept.borrow_mut().take());
+    PRESENTATION.with(|held| held.borrow_mut().take());
+}
+
+static DROPPED_ACTIONS: AtomicU32 = AtomicU32::new(0);
+static DROPPED_WINDOWS: AtomicU32 = AtomicU32::new(0);
+struct ActionDrop(EditorGui<DropWindow>);
+impl Drop for ActionDrop {
+    fn drop(&mut self) {
+        DROPPED_ACTIONS.fetch_add(1, Ordering::Relaxed);
+        assert!(self.0.on_action("resurrect", |_, _, _| Ok(())).is_err());
+        panic!("fixture action drop failed");
+    }
+}
+#[derive(Default)]
+struct DropWindow;
+impl Drop for DropWindow {
+    fn drop(&mut self) {
+        DROPPED_WINDOWS.fetch_add(1, Ordering::Relaxed);
+        panic!("fixture window drop failed");
+    }
+}
+#[editor_window(id = "drop.window")]
+impl EditorWindow for DropWindow {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+        let marker = ActionDrop(gui.clone());
+        let cycle = gui.clone();
+        gui.on_action("cycle", move |_, _, _| {
+            let _keep = (&marker, &cycle);
+            Ok(())
+        })
+    }
+}
+#[test]
+fn retiring_breaks_gui_cycles_and_isolates_failing_destructors() {
+    let session = EditorPluginSession::new(|_, _| Ok(Value::Null));
+    session.call("windowOpen", &json!("drop.window")).unwrap();
+    session.call("windowRetire", &json!("drop.window")).unwrap();
+    let snapshot = session.call("windowSnapshot", &Value::Null).unwrap();
+    assert!(snapshot["open"].as_object().unwrap().is_empty());
+    assert_eq!(DROPPED_ACTIONS.load(Ordering::Relaxed), 1);
+    assert_eq!(DROPPED_WINDOWS.load(Ordering::Relaxed), 1);
+    let failures = snapshot["failures"].as_array().unwrap();
+    assert!(failures
+        .iter()
+        .any(|failure| failure.as_str().unwrap().contains("action drop failed")));
+    assert!(failures
+        .iter()
+        .any(|failure| failure.as_str().unwrap().contains("window drop failed")));
+}

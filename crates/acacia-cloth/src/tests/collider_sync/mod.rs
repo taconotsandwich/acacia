@@ -4,7 +4,7 @@ use std::f32::consts::FRAC_PI_2;
 
 fn cloth_world() -> World {
     let mut world = World::new();
-    world.register_enableable_component::<ClothData>("Cloth");
+    world.register_component::<ClothData>("Cloth");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world
 }
@@ -302,4 +302,29 @@ fn a_cloth_that_references_nothing_resolves_nothing() {
     let cloth = world.get_component::<ClothData>(cloth).unwrap();
     assert!(cloth.resolved_capsules.is_empty());
     assert!(cloth.resolved_spheres.is_empty());
+}
+
+#[test]
+fn a_disabled_or_inactive_cloth_resolves_nothing() {
+    let mut world = cloth_world();
+    let body = world.spawn();
+    world.add_component(body, at(Vec3::new(0.0, 2.0, 0.0)));
+    let referencing = |world: &mut World| {
+        spawn_cloth(
+            world,
+            ClothData {
+                sphere_colliders: vec![sphere_of(body, Vec3::ZERO, 1.0)],
+                ..Default::default()
+            },
+        )
+    };
+    let disabled = referencing(&mut world);
+    world.set_component_enabled::<ClothData>(disabled, false);
+    let inactive = referencing(&mut world);
+    world.set_active(inactive, false);
+
+    cloth_collider_sync_system(&mut world);
+
+    assert!(resolved_spheres(&world, disabled).is_empty());
+    assert!(resolved_spheres(&world, inactive).is_empty());
 }

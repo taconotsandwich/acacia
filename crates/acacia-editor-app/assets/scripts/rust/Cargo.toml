@@ -1,0 +1,56 @@
+[package]
+name = "acacia-editor-ui"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+acacia-app = { path = "../../../../acacia-app" }
+acacia-core = { path = "../../../../acacia-core" }
+acacia-ecs = { path = "../../../../acacia-ecs" }
+acacia-loader = { path = "../../../../acacia-loader" }
+acacia-editor = { path = "../../../../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-ui", "editor-package-acacia-timeline", "editor-package-acacia-animation2d", "editor-package-acacia-graph"] }
+acacia-editor-host = { path = "../../../../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-ui", "editor-package-acacia-timeline", "editor-package-acacia-animation2d", "editor-package-acacia-graph"] }
+acacia-editor-protocol = { path = "../../../../acacia-editor-protocol" }
+acacia-editor-theme = { path = "../../../../acacia-editor-theme" }
+acacia-graph = { path = "../../../../acacia-graph" }
+acacia-script-rs = { path = "../../../../acacia-script-rs" }
+acacia-ui = { path = "../../../../acacia-ui" }
+acacia-ui-api = { path = "../../../../acacia-ui-api" }
+acacia-ui-controls = { path = "../../../../acacia-ui-controls" }
+acacia-window = { path = "../../../../acacia-window" }
+tracing.workspace = true
+
+[[example]]
+name = "hierarchy-driver"
+path = "examples/hierarchy_driver/main.rs"
+
+[dev-dependencies]
+acacia-asset = { path = "../../../../acacia-asset", features = ["authoring"] }
+acacia-import = { path = "../../../../acacia-import", default-features = false, features = ["import-worker-fixtures"] }
+acacia-editor-host = { path = "../../../../acacia-editor-host", default-features = false, features = ["test-support", "editor-package-acacia-rendering"] }
+acacia-node = { path = "../../../../acacia-node", default-features = false, features = ["std"] }
+acacia-project = { path = "../../../../acacia-project" }
+serde.workspace = true
+serde_json.workspace = true
+
+acacia-test = { path = "../../../../acacia-test" }
+acacia-test-host = { path = "../../../../acacia-test-host", features = ["application", "ui"] }
+pollster.workspace = true
+acacia-editor = { path = "../../../../acacia-editor", default-features = false, features = ["import-worker-fixtures"] }
+acacia-api-manifest = { path = "../../../../acacia-api-manifest" }
+acacia-api-desc = { path = "../../../../acacia-api-desc" }
+acacia-paths = { path = "../../../../acacia-paths" }
+tempfile.workspace = true
+toml_edit.workspace = true
+acacia-console = { path = "../../../../acacia-console" }
+acacia-profiler = { path = "../../../../acacia-profiler" }
+acacia-input = { path = "../../../../acacia-input" }
+acacia-runtime = { path = "../../../../acacia-runtime", default-features = false, features = ["scripting-rs", "acacia-ui"] }
+acacia-scripting-core = { path = "../../../../acacia-scripting-core" }
+acacia-ui-compiler = { path = "../../../../acacia-ui-compiler" }
+acacia-ui-paint = { path = "../../../../acacia-ui-paint" }
+acacia-ui-style = { path = "../../../../acacia-ui-style" }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+acacia-runtime = { path = "../../../../acacia-runtime", default-features = false, features = ["linux-x11", "linux-wayland"] }

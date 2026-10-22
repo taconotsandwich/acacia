@@ -1,0 +1,220 @@
+use super::*;
+
+struct DiscoveryCalls {
+    calls: core::sync::atomic::AtomicUsize,
+    root: AssetId,
+}
+impl Resource for DiscoveryCalls {}
+
+struct CatalogLookups(Arc<core::sync::atomic::AtomicUsize>);
+
+impl acacia_loader::Catalog for CatalogLookups {
+    fn resolve_id(&self, _id: AssetId) -> Option<&CatalogEntry> {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        None
+    }
+    fn resolve_key(&self, _key: &str) -> Option<&CatalogEntry> {
+        None
+    }
+    fn resolve_label(&self, _label: &str) -> Vec<&CatalogEntry> {
+        Vec::new()
+    }
+    fn group_descriptor(&self, _id: acacia_loader::GroupId) -> Option<&GroupDescriptor> {
+        None
+    }
+    fn all_entries(&self) -> &[CatalogEntry] {
+        &[]
+    }
+}
+
+fn counted_scene_references(
+    world: &acacia_ecs::World,
+    _file: &NodeFile,
+    _registry: &NodeComponentRegistry,
+    _ids: &[AssetId],
+) -> Vec<String> {
+    let calls = world.resource::<DiscoveryCalls>();
+    calls.calls.fetch_add(1, Ordering::SeqCst);
+    if world
+        .resource::<AssetServer>()
+        .get_untyped_handle(calls.root)
+        .is_some_and(|handle| handle.state() == HandleState::Loaded)
+    {
+        vec!["project://assets/collector-missing.scene-data".into()]
+    } else {
+        Vec::new()
+    }
+}
+
+#[test]
+fn unchanged_pending_assets_do_not_repeat_scene_reference_collection() {
+    let (root, child) = (AssetId::new(), AssetId::new());
+    let gate = Arc::new(FetchGate::default());
+    let mut app = app_with_gate(root, child, false, Some(gate.clone()));
+    let _release_on_failure = ReleaseFetch(gate.clone());
+    let lookups = Arc::new(core::sync::atomic::AtomicUsize::new(0));
+    app.world
+        .resource_mut::<AssetServer>()
+        .add_catalog(CatalogLookups(lookups.clone()));
+    app.world.insert_resource(DiscoveryCalls {
+        calls: core::sync::atomic::AtomicUsize::new(0),
+        root,
+    });
+    crate::plugin::SceneAssetReferences::register(&mut app.world, counted_scene_references);
+    let file = scene(&app, root);
+    let registry = app
+        .world
+        .remove_resource::<NodeComponentRegistry>()
+        .unwrap();
+    let mut assets =
+        crate::plugin::readiness::SceneAssets::new(&app.world, &registry, &file).unwrap();
+    let deadline = std::time::Instant::now() + core::time::Duration::from_secs(5);
+    while !gate.started.load(Ordering::SeqCst) {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "fixture fetch did not start"
+        );
+        assert!(!assets.poll(&mut app.world, &registry));
+        std::thread::yield_now();
+    }
+    assert!(!assets.poll(&mut app.world, &registry));
+    let before = (
+        app.world
+            .resource::<DiscoveryCalls>()
+            .calls
+            .load(Ordering::SeqCst),
+        lookups.load(Ordering::SeqCst),
+    );
+    for _ in 0..20 {
+        assert!(!assets.poll(&mut app.world, &registry));
+    }
+    assert_eq!(
+        (
+            app.world
+                .resource::<DiscoveryCalls>()
+                .calls
+                .load(Ordering::SeqCst)
+                - before.0,
+            lookups.load(Ordering::SeqCst) - before.1,
+        ),
+        (0, 0),
+        "unchanged dependency state must reuse the collected references"
+    );
+}
+
+#[test]
+fn newly_loaded_assets_are_collected_before_scene_activation() {
+    let (root, child) = (AssetId::new(), AssetId::new());
+    let mut app = app(root, child, false);
+    app.world.insert_resource(DiscoveryCalls {
+        calls: core::sync::atomic::AtomicUsize::new(0),
+        root,
+    });
+    crate::plugin::SceneAssetReferences::register(&mut app.world, counted_scene_references);
+    let file = scene(&app, root);
+    load_node_file_into_world(&mut app.world, &file).unwrap();
+    assert!(crate::plugin::SceneAssetReferences::was_reported(
+        &app.world,
+        "project://assets/collector-missing.scene-data"
+    ));
+}
+
+#[test]
+fn a_resident_scene_closure_settles_in_one_poll() {
+    let (root, child) = (AssetId::new(), AssetId::new());
+    let mut app = app(root, child, false);
+    let file = scene(&app, root);
+    load_node_file_into_world(&mut app.world, &file).unwrap();
+    let registry = app
+        .world
+        .remove_resource::<NodeComponentRegistry>()
+        .unwrap();
+    let mut assets =
+        crate::plugin::readiness::SceneAssets::new(&app.world, &registry, &file).unwrap();
+    assert!(
+        assets.poll(&mut app.world, &registry),
+        "a resident closure must converge without yielding to a polling sleep"
+    );
+}
+
+struct ReferenceMetadata(Option<String>);
+impl Resource for ReferenceMetadata {}
+impl Asset for ReferenceMetadata {
+    const TYPE_NAME: &'static str = "test.readiness-metadata";
+}
+
+struct MetadataLoader;
+impl AssetLoader for MetadataLoader {
+    type Asset = ReferenceMetadata;
+    fn load(
+        &self,
+        _bytes: &[u8],
+        _ctx: &mut LoadContext,
+    ) -> Result<ReferenceMetadata, acacia_loader::AssetError> {
+        Ok(ReferenceMetadata(None))
+    }
+    fn extensions(&self) -> &[&str] {
+        &["readiness-metadata"]
+    }
+}
+
+struct RepublishingMetadata {
+    handle: acacia_loader::Handle<ReferenceMetadata>,
+    child: AssetId,
+    published: AtomicBool,
+}
+impl Resource for RepublishingMetadata {}
+
+fn republished_references(
+    world: &acacia_ecs::World,
+    _file: &NodeFile,
+    _registry: &NodeComponentRegistry,
+    ids: &[AssetId],
+) -> Vec<String> {
+    let metadata = world.resource::<RepublishingMetadata>();
+    let snapshot = metadata.handle.get().unwrap();
+    let mut references = vec![metadata.handle.id().to_string()];
+    if let Some(reference) = &snapshot.0 {
+        references.push(reference.clone());
+    }
+    if ids.contains(&metadata.child) && !metadata.published.swap(true, Ordering::SeqCst) {
+        // Publish a new loaded value after this pass took its snapshot, as an
+        // asset reload completing during collection can do.
+        assert!(metadata.handle.reload_with(ReferenceMetadata(Some(
+            "project://assets/republished-missing.scene-data".into()
+        ))));
+        assert_eq!(metadata.handle.state(), HandleState::Loaded);
+    }
+    references
+}
+
+#[test]
+fn republished_loaded_metadata_is_reconfirmed_before_activation() {
+    let (root, child) = (AssetId::new(), AssetId::new());
+    let mut app = app(root, child, false);
+    let file = scene(&app, root);
+    load_node_file_into_world(&mut app.world, &file).unwrap();
+    let handle = {
+        let server = app.world.resource_mut::<AssetServer>();
+        server.register_loader(MetadataLoader);
+        server.load_from_bytes::<ReferenceMetadata>(AssetId::new(), b"")
+    };
+    assert_eq!(handle.state(), HandleState::Loaded);
+    app.world.insert_resource(RepublishingMetadata {
+        handle,
+        child,
+        published: AtomicBool::new(false),
+    });
+    crate::plugin::SceneAssetReferences::register(&mut app.world, republished_references);
+    let registry = app
+        .world
+        .remove_resource::<NodeComponentRegistry>()
+        .unwrap();
+    crate::plugin::readiness::SceneAssets::new(&app.world, &registry, &file)
+        .unwrap()
+        .wait(&mut app.world, &registry);
+    assert!(crate::plugin::SceneAssetReferences::was_reported(
+        &app.world,
+        "project://assets/republished-missing.scene-data"
+    ));
+}

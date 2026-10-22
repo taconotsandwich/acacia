@@ -20,7 +20,7 @@ fn perspective_camera(priority: i32) -> Camera3D {
 }
 
 fn register_components(world: &mut World) {
-    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 }
 

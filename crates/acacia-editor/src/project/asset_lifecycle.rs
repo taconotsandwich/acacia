@@ -35,8 +35,8 @@ pub(crate) use registry_io::fixture_worker_executable;
 pub(crate) use registry_io::project_import_service_for_project_target;
 pub(crate) use registry_io::{
     begin_journaled_asset_write, commit_project_asset_write, committed_generation,
-    import_editor_target_if_absent, project_import_service_for_project,
-    register_project_source_asset, validate_asset_registry_for_project, EditorTargetHeal,
+    prepare_editor_target, project_import_service_for_project, register_project_source_asset,
+    validate_asset_registry_for_project, EditorTargetHeal,
 };
 pub(crate) fn load_asset_registry(
     service: &ProjectImportService,
@@ -227,7 +227,7 @@ pub(crate) fn stale_source_paths_from_assets(assets: &[AssetEntry]) -> Vec<Strin
 /// Authored file types that are visible in the asset registry but do not have
 /// an importer. Importable formats are discovered exclusively through the
 /// project service's package-filtered catalog.
-const DIRECT_AUTHORED_ASSET_EXTENSIONS: &[&str] = &["cs", "css"];
+const DIRECT_AUTHORED_ASSET_EXTENSIONS: &[&str] = &["cs"];
 
 /// Reconcile the registry with the project's `assets/` tree: register any
 /// source asset files that exist on disk but are absent from the registry, and
@@ -297,7 +297,6 @@ fn canonical_source_asset_type(
         Some("acaciadata") => acacia_asset::read_acaciadata_type_header(absolute_path)
             .map_err(|_| EditorProjectError::InvalidDataAssetTypeHeader(registry_path.to_owned())),
         Some("acacia") => Ok("acacia.node.nodeasset".to_string()),
-        Some("css") => Ok("acacia.uicore.cascadingstylesheets".to_string()),
         Some(extension) => Ok(acacia_asset::asset_type_for_path(extension).to_string()),
         None => Ok(acacia_asset::asset_type_for_path(registry_path).to_string()),
     }

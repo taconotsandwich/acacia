@@ -32,6 +32,11 @@ pub enum RenderGraphError {
     #[error("duplicate resource: \"{0}\"")]
     DuplicateResource(String),
 
+    /// Returned by `execute()` when a pass samples a multisampled depth but
+    /// the world holds no [`crate::DepthResolveGpu`] to resolve it.
+    #[error("a pass samples multisampled depth \"{0}\" but no depth resolve is installed")]
+    DepthResolveUnavailable(String),
+
     #[error("gpu error: {0}")]
     Gpu(#[from] GpuError),
 }

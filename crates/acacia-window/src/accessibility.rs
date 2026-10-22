@@ -134,6 +134,7 @@ pub struct WindowAccessibilityNode {
     pub children: Vec<WindowAccessibilityNodeId>,
     pub active_descendant: Option<WindowAccessibilityNodeId>,
     pub disabled: bool,
+    pub read_only: bool,
     pub selected: bool,
     pub expanded: Option<bool>,
     pub orientation: Option<WindowAccessibilityOrientation>,
@@ -196,7 +197,8 @@ struct PublishedWindow {
     root: Option<WindowAccessibilityNodeId>,
     focus: Option<WindowAccessibilityNodeId>,
     nodes: BTreeMap<WindowAccessibilityNodeId, WindowAccessibilityNode>,
-    pending: WindowAccessibilityUpdate,
+    changed: BTreeMap<WindowAccessibilityNodeId, WindowAccessibilityNode>,
+    removed: std::collections::BTreeSet<WindowAccessibilityNodeId>,
     dirty: bool,
 }
 
@@ -223,10 +225,11 @@ impl WindowAccessibility {
         let published = self.windows.entry(window).or_default();
         let mut nodes = BTreeMap::new();
         for node in tree.nodes {
+            published.removed.remove(&node.id);
             match published.nodes.get(&node.id) {
                 Some(previous) if *previous == node => {}
                 _ => {
-                    published.pending.changed.push(node.clone());
+                    published.changed.insert(node.id, node.clone());
                     published.dirty = true;
                 }
             }
@@ -234,7 +237,8 @@ impl WindowAccessibility {
         }
         for gone in published.nodes.keys() {
             if !nodes.contains_key(gone) {
-                published.pending.removed.push(*gone);
+                published.changed.remove(gone);
+                published.removed.insert(*gone);
                 published.dirty = true;
             }
         }
@@ -244,8 +248,6 @@ impl WindowAccessibility {
         published.nodes = nodes;
         published.root = tree.root;
         published.focus = tree.focus;
-        published.pending.root = tree.root;
-        published.pending.focus = tree.focus;
     }
 
     /// Say everything about `window` again.
@@ -257,10 +259,8 @@ impl WindowAccessibility {
         let Some(published) = self.windows.get_mut(&window) else {
             return;
         };
-        published.pending.changed = published.nodes.values().cloned().collect();
-        published.pending.removed.clear();
-        published.pending.root = published.root;
-        published.pending.focus = published.focus;
+        published.changed.clone_from(&published.nodes);
+        published.removed.clear();
         published.dirty = true;
     }
 
@@ -272,7 +272,14 @@ impl WindowAccessibility {
             return None;
         }
         published.dirty = false;
-        Some(std::mem::take(&mut published.pending))
+        Some(WindowAccessibilityUpdate {
+            root: published.root,
+            focus: published.focus,
+            changed: std::mem::take(&mut published.changed)
+                .into_values()
+                .collect(),
+            removed: std::mem::take(&mut published.removed).into_iter().collect(),
+        })
     }
 
     /// Report what the platform asked of one node.

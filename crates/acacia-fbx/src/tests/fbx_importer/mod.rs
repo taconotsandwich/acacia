@@ -8,8 +8,8 @@ fn importer_algorithm_identity_tracks_shared_writer() {
             FBX_IMPORTER_ANIMATED_ALGORITHM,
         ],
         [
-            "typed-payload-static-emit12",
-            "typed-payload-acaciadata-animation-emit12",
+            "typed-payload-static-emit14",
+            "typed-payload-acaciadata-animation-emit14",
         ],
         "changing the shared model-import writer REQUIRES bumping \
          MODEL_IMPORT_ALGORITHM because the constant is the import cache's invalidation key"

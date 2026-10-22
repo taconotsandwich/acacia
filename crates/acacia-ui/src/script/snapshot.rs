@@ -8,6 +8,7 @@ use acacia_ui_api::{
 };
 
 use super::arena::{arena_slice, UiMessageArena};
+use super::project::UiMountMark;
 
 /// One mounted document instance's published state.
 ///
@@ -20,6 +21,8 @@ pub struct UiDocumentSnapshot {
     pub canvas: Entity,
     /// Identity of the mounted instance.
     pub document_instance: UiDocumentInstanceId,
+    /// Mount generation; changes when a reload invalidates element handles.
+    pub generation: u32,
     /// Element holding keyboard focus, when one does.
     pub focused: UiOptionElementId,
     /// One record per declared element, in declaration order.
@@ -44,6 +47,9 @@ pub struct UiPresentationSnapshot {
     documents: Vec<UiDocumentSnapshot>,
     results: Vec<UiCommandResult>,
     arena: UiMessageArena,
+    /// The declarations and the mount marks `documents` was projected from.
+    declared: Vec<UiElementId>,
+    marks: Vec<UiMountMark>,
 }
 
 impl Resource for UiPresentationSnapshot {}
@@ -104,21 +110,50 @@ impl UiPresentationSnapshot {
         arena_slice(self.arena.bytes(), record.bindings).unwrap_or_default()
     }
 
-    /// Replace everything this snapshot publishes.
+    /// Replace everything this snapshot publishes, answering whether a reader
+    /// finds anything in it that the previous one did not say.
     ///
     /// Publishing is a whole-snapshot swap rather than an edit: a reader either
-    /// sees the frame before or the frame after, never half of each.
-    pub(crate) fn publish(
+    /// sees the frame before or the frame after, never half of each. The frame
+    /// number alone is not news; a retired command always is, since whoever
+    /// queued it is waiting to read its result. What the documents were
+    /// projected from is kept beside them, so a frame that moves none of it
+    /// can keep them.
+    pub(super) fn publish(
         &mut self,
         frame: u64,
         documents: Vec<UiDocumentSnapshot>,
         results: Vec<UiCommandResult>,
         arena: UiMessageArena,
-    ) {
+        declared: &[UiElementId],
+        marks: Vec<UiMountMark>,
+    ) -> bool {
+        let news = !results.is_empty() || self.documents != documents || self.arena != arena;
         self.frame = frame;
         self.documents = documents;
         self.results = results;
         self.arena = arena;
+        self.declared.clear();
+        self.declared.extend_from_slice(declared);
+        self.marks = marks;
+        news
+    }
+
+    /// Whether the documents held were projected from exactly `declared`, over
+    /// mounts that still carry `marks`.
+    pub(super) fn projected_from(&self, declared: &[UiElementId], marks: &[UiMountMark]) -> bool {
+        self.declared == declared && self.marks == marks
+    }
+
+    /// Publish `frame` over the documents already held, for a frame that
+    /// retired no command and moved nothing they were projected from.
+    ///
+    /// A projection would copy out records equal to the ones a reader already
+    /// holds, so the copy is skipped, and keeping them is never news. Results
+    /// are still a frame's own and do not carry over.
+    pub(super) fn keep(&mut self, frame: u64) {
+        self.frame = frame;
+        self.results.clear();
     }
 }
 

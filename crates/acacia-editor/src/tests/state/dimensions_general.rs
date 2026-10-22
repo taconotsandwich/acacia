@@ -330,9 +330,9 @@ fn missing_dimension_node_data_is_rejected() {
     assert!(result.is_err(), "missing dimension must fail loudly");
 }
 
-/// The shared structural guard rejects a dimensional child under a general
-/// parent through `reparent_node`, and accepts a general child under any
-/// parent. Exercises the general-specific rule directions.
+/// The shared structural guard accepts a dimensional child under a general
+/// parent through `reparent_node`, and a general child under any parent.
+/// Exercises the general-specific rule directions.
 #[test]
 fn reparent_general_edge_rules_through_shared_guard() {
     let mut state = dimension_preset_state();
@@ -345,19 +345,17 @@ fn reparent_general_edge_rules_through_shared_guard() {
         Node::new_with_dimension(logic_child.clone(), "Logic", NodeDimension::General),
     ]);
 
-    // A 3D node under a general parent is rejected (a general parent accepts
-    // only general children).
-    let rejected = state.reparent_node(&mesh_3d, Some(&general_parent));
-    assert!(matches!(
-        rejected,
-        Err(EditorStateError::MixedDimensionReparent { ref child, .. }) if *child == mesh_3d
-    ));
-    let warn = state.console_entries.last().expect("console warning");
-    assert!(
-        warn.message.contains("3D") && warn.message.contains("General"),
-        "warning names both kinds, got: {}",
-        warn.message
-    );
+    // A 3D node hangs off a general parent (a general parent accepts any kind).
+    state
+        .reparent_node(&mesh_3d, Some(&general_parent))
+        .expect("3D child attaches under a general parent");
+    let moved_3d = state
+        .nodes
+        .iter()
+        .find(|node| node.id == mesh_3d)
+        .expect("moved 3D node exists");
+    assert_eq!(moved_3d.parent_id.as_deref(), Some(general_parent.as_str()));
+    assert_eq!(moved_3d.dimension(), NodeDimension::D3);
 
     // A general node hangs off a 3D parent (general child under any parent).
     state
@@ -385,12 +383,17 @@ fn move_node_general_edge_rules_through_shared_guard() {
         Node::new_with_dimension(logic_child.clone(), "Logic", NodeDimension::General),
     ]);
 
-    // A 2D node dropped inside a general parent is rejected.
-    let rejected = state.move_node(&sprite_2d, &general_parent, DropPosition::Inside);
-    assert!(matches!(
-        rejected,
-        Err(EditorStateError::MixedDimensionReparent { ref child, .. }) if *child == sprite_2d
-    ));
+    // A 2D node dropped inside a general parent is allowed.
+    state
+        .move_node(&sprite_2d, &general_parent, DropPosition::Inside)
+        .expect("2D child drops under a general parent");
+    let moved_2d = state
+        .nodes
+        .iter()
+        .find(|node| node.id == sprite_2d)
+        .expect("moved 2D node exists");
+    assert_eq!(moved_2d.parent_id.as_deref(), Some(general_parent.as_str()));
+    assert_eq!(moved_2d.dimension(), NodeDimension::D2);
 
     // A general node dropped inside a 2D parent is allowed.
     state
@@ -406,11 +409,10 @@ fn move_node_general_edge_rules_through_shared_guard() {
 }
 
 /// Creating a dimensional node (a 3D camera preset) while a general node is
-/// selected must not parent it under the general node — the shared guard
-/// re-routes it to top level, keeping the dimensional node out of the general
-/// subtree.
+/// selected parents it under the general node: a general parent accepts any
+/// kind.
 #[test]
-fn create_dimensional_preset_under_general_falls_back_to_top_level() {
+fn create_dimensional_preset_under_general_parents_there() {
     let mut state = dimension_preset_state();
     let general_parent = Uuid::new_v4().to_string();
     state.set_nodes(vec![Node::new_with_dimension(
@@ -422,16 +424,13 @@ fn create_dimensional_preset_under_general_falls_back_to_top_level() {
 
     let child_id = state
         .create_node_with_preset("Camera", &["Camera3D"], NodeDimension::D3)
-        .expect("3D preset under a general selection falls back to top level");
+        .expect("3D preset attaches under a general selection");
     let child = state
         .nodes
         .iter()
         .find(|node| node.id == child_id)
         .expect("created child exists");
-    assert!(
-        child.parent_id.is_none(),
-        "a 3D node must not parent under a general selection"
-    );
+    assert_eq!(child.parent_id.as_deref(), Some(general_parent.as_str()));
     assert_eq!(child.dimension(), NodeDimension::D3);
 }
 

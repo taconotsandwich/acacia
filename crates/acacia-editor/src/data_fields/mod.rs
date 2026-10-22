@@ -41,6 +41,9 @@ pub struct DataFieldDescriptor {
     pub key: String,
     /// The field's value type (widget kind and parsing contract).
     pub ty: FieldType,
+    /// The value a new asset of the type starts with, when the schema states
+    /// one. A new asset otherwise starts at the zero of [`Self::ty`].
+    pub default: Option<toml::Value>,
 }
 
 /// The editable schema for one concrete C# or Rust data-asset type.

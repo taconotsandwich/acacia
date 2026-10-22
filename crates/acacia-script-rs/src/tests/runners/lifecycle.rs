@@ -186,7 +186,8 @@ fn a_self_disabling_script_stops_ticking_and_resumes_without_re_starting() {
     );
 
     // Frame 1: Start, then the Update that disables the instance. The flag lands
-    // immediately, so the same frame's LateUpdate is already gated out.
+    // when that Update returns and fires OnDisable there, so the same frame's
+    // LateUpdate is already gated out.
     run_native_update(&mut world, &registry);
     assert_eq!(
         run_native_late_update(&mut world, &registry).invoked,
@@ -196,13 +197,12 @@ fn a_self_disabling_script_stops_ticking_and_resumes_without_re_starting() {
     // SAFETY: `cid` is SelfToggle's column and `e` carries it (all reads below).
     assert_eq!(
         { script::<SelfToggle>(&world, e, cid) }.trace,
-        vec![EV_ENABLE, EV_START, EV_UPDATE]
+        vec![EV_ENABLE, EV_START, EV_UPDATE, EV_DISABLE]
     );
 
-    // Frame 2: the toggle's OnDisable lands at the head of the pass; nothing else
-    // runs for it.
+    // Frame 2: nothing is owed and nothing runs for it.
     let r2 = run_native_update(&mut world, &registry);
-    assert_eq!((r2.transitioned, r2.started, r2.invoked), (1, 0, 0));
+    assert_eq!((r2.transitioned, r2.started, r2.invoked), (0, 0, 0));
     assert_eq!(
         { script::<SelfToggle>(&world, e, cid) }.trace,
         vec![EV_ENABLE, EV_START, EV_UPDATE, EV_DISABLE]
@@ -327,5 +327,266 @@ fn teardown_does_not_re_disable_an_instance_the_transition_already_disabled() {
         *PAIRING_LOG.lock().unwrap(),
         vec![EV_ENABLE, EV_DISABLE, EV_DESTROY],
         "teardown adds only OnDestroy: the OnDisable was already paired off"
+    );
+}
+
+// ---- Fixtures: a toggle fires its transition where it lands -----------------
+
+std::thread_local! {
+    /// The cross-script callback order the landing tests read back. The
+    /// exclusive runners dispatch on the calling thread, so a per-thread log
+    /// keeps concurrently running tests apart.
+    static LANDING_LOG: core::cell::RefCell<Vec<&'static str>> =
+        const { core::cell::RefCell::new(Vec::new()) };
+}
+
+fn log_landing(event: &'static str) {
+    LANDING_LOG.with(|log| log.borrow_mut().push(event));
+}
+
+fn take_landing_log() -> Vec<&'static str> {
+    LANDING_LOG.with(|log| log.take())
+}
+
+/// Disables the `LandingTarget` on its own node from every `Update`.
+#[derive(Default, Clone)]
+struct LandingDisabler;
+nofields!(LandingDisabler);
+
+impl Update for LandingDisabler {
+    fn update(&mut self, cx: &mut ScriptCtx) {
+        log_landing("disabler.update");
+        let node = cx.entity();
+        assert!(cx.set_component_enabled::<LandingTarget>(node, false));
+    }
+}
+
+#[derive(Default, Clone)]
+struct LandingTarget;
+nofields!(LandingTarget);
+
+impl acacia_ecs::Component for LandingTarget {
+    const ENABLEABLE: bool = true;
+
+    fn name() -> &'static str {
+        "test_game::LandingTarget"
+    }
+}
+impl acacia_ecs::EnableableComponent for LandingTarget {}
+impl OnDisable for LandingTarget {
+    fn on_disable(&mut self, _cx: &mut ScriptCtx) {
+        log_landing("target.disable");
+    }
+}
+impl Update for LandingTarget {
+    fn update(&mut self, _cx: &mut ScriptCtx) {
+        log_landing("target.update");
+    }
+}
+
+/// Disables itself from its `Update`.
+#[derive(Default, Clone)]
+struct LandingSelf;
+nofields!(LandingSelf);
+
+impl OnDisable for LandingSelf {
+    fn on_disable(&mut self, _cx: &mut ScriptCtx) {
+        log_landing("self.disable");
+    }
+}
+impl Update for LandingSelf {
+    fn update(&mut self, cx: &mut ScriptCtx) {
+        log_landing("self.update");
+        cx.set_script_enabled(false);
+    }
+}
+
+/// Runs after the other landing fixtures and logs its `Update`.
+#[derive(Default, Clone)]
+struct LandingWitness;
+nofields!(LandingWitness);
+
+impl Update for LandingWitness {
+    fn update(&mut self, _cx: &mut ScriptCtx) {
+        log_landing("witness.update");
+    }
+}
+
+#[test]
+fn a_script_disabled_by_an_earlier_script_runs_on_disable_before_the_next_script_callback() {
+    take_landing_log();
+    let mut records = [
+        record!(LandingDisabler, "test_game::LandingDisabler"),
+        record!(LandingTarget, "test_game::LandingTarget"),
+        record!(LandingWitness, "test_game::LandingWitness"),
+    ];
+    records[0].execution_order = -1;
+    records[2].execution_order = 1;
+    let mut registry = registry_of(&records);
+    let mut world = world_with_columns(&mut registry);
+
+    let e = world.spawn();
+    stage(
+        &mut world,
+        e,
+        &[
+            ("test_game::LandingDisabler", b"", true),
+            ("test_game::LandingTarget", b"", true),
+            ("test_game::LandingWitness", b"", true),
+        ],
+    );
+    assert_eq!(
+        attach_pending_native_scripts(&mut world, &registry).attached,
+        3
+    );
+
+    let r1 = run_native_update(&mut world, &registry);
+    assert_eq!(
+        take_landing_log(),
+        vec!["disabler.update", "target.disable", "witness.update"],
+        "the target's OnDisable runs when the disabler's Update returns"
+    );
+    assert_eq!(r1.transitioned, 0, "nothing is left for the pass head");
+
+    let r2 = run_native_update(&mut world, &registry);
+    assert_eq!(r2.transitioned, 0);
+    assert_eq!(
+        take_landing_log(),
+        vec!["disabler.update", "witness.update"],
+        "re-disabling a disabled script fires nothing"
+    );
+}
+
+#[test]
+fn a_self_disabling_script_runs_on_disable_when_its_update_returns() {
+    take_landing_log();
+    let mut records = [
+        record!(LandingSelf, "test_game::LandingSelf"),
+        record!(LandingWitness, "test_game::LandingWitness"),
+    ];
+    records[1].execution_order = 1;
+    let mut registry = registry_of(&records);
+    let mut world = world_with_columns(&mut registry);
+
+    let e = world.spawn();
+    stage(
+        &mut world,
+        e,
+        &[
+            ("test_game::LandingSelf", b"", true),
+            ("test_game::LandingWitness", b"", true),
+        ],
+    );
+    assert_eq!(
+        attach_pending_native_scripts(&mut world, &registry).attached,
+        2
+    );
+
+    let r1 = run_native_update(&mut world, &registry);
+    assert_eq!(
+        take_landing_log(),
+        vec!["self.update", "self.disable", "witness.update"],
+        "the self-toggle fires before the next script runs"
+    );
+    assert_eq!(r1.transitioned, 0, "nothing is left for the pass head");
+
+    run_native_update(&mut world, &registry);
+    assert_eq!(take_landing_log(), vec!["witness.update"]);
+}
+
+/// Reads its own enabled state around each of its own toggles.
+#[derive(Default, Clone)]
+struct ReadBack {
+    reads: Vec<bool>,
+}
+nofields!(ReadBack);
+
+impl Update for ReadBack {
+    fn update(&mut self, cx: &mut ScriptCtx) {
+        self.reads.push(cx.is_script_enabled());
+        cx.set_script_enabled(false);
+        self.reads.push(cx.is_script_enabled());
+        cx.set_script_enabled(true);
+        self.reads.push(cx.is_script_enabled());
+        cx.set_script_enabled(false);
+    }
+}
+
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test checks script enable state the lifecycle owns"
+)]
+fn set_script_enabled_reads_back_the_new_value_inside_the_same_callback() {
+    let records = [record!(ReadBack, "test_game::ReadBack")];
+    let mut registry = registry_of(&records);
+    let mut world = world_with_columns(&mut registry);
+    let cid = cid_of(&registry, "test_game::ReadBack");
+
+    let e = world.spawn();
+    stage(&mut world, e, &[("test_game::ReadBack", b"", true)]);
+    assert_eq!(
+        attach_pending_native_scripts(&mut world, &registry).attached,
+        1
+    );
+
+    run_native_update(&mut world, &registry);
+    // SAFETY: `cid` is ReadBack's column and `e` carries it.
+    assert_eq!(
+        { script::<ReadBack>(&world, e, cid) }.reads,
+        vec![true, false, true]
+    );
+    assert!(
+        !world.is_instance_enabled_by_id(e, cid, 0),
+        "the last toggle is the one that lands"
+    );
+}
+
+/// Disables the `LandingTarget` on its own node from its teardown `OnDisable`.
+#[derive(Default, Clone)]
+struct TeardownDisabler;
+nofields!(TeardownDisabler);
+
+impl OnDisable for TeardownDisabler {
+    fn on_disable(&mut self, cx: &mut ScriptCtx) {
+        log_landing("disabler.disable");
+        let node = cx.entity();
+        assert!(cx.set_component_enabled::<LandingTarget>(node, false));
+    }
+}
+
+#[test]
+fn a_teardown_on_disable_that_disables_a_sibling_fires_the_siblings_on_disable_once() {
+    take_landing_log();
+    let records = [
+        record!(TeardownDisabler, "test_game::TeardownDisabler"),
+        record!(LandingTarget, "test_game::LandingTarget"),
+    ];
+    let mut registry = registry_of(&records);
+    let mut world = world_with_columns(&mut registry);
+    let registry = Arc::new(registry);
+    install_native_script_teardown_observer(&mut world, Arc::clone(&registry));
+
+    let e = world.spawn();
+    stage(
+        &mut world,
+        e,
+        &[
+            ("test_game::TeardownDisabler", b"", true),
+            ("test_game::LandingTarget", b"", true),
+        ],
+    );
+    assert_eq!(
+        attach_pending_native_scripts(&mut world, &registry).attached,
+        2
+    );
+
+    assert!(world.despawn(e));
+    let mut log = take_landing_log();
+    log.sort_unstable();
+    assert_eq!(
+        log,
+        vec!["disabler.disable", "target.disable"],
+        "whichever runs first, each OnDisable fires exactly once"
     );
 }

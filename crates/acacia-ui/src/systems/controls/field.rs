@@ -22,6 +22,8 @@ pub(crate) fn text_input_hit(
     position: [f32; 2],
 ) -> Option<TextHit> {
     let (layout, transform) = text_input_layout(state, control)?;
+    let layout =
+        field_scroll::scrolled(&layout, field_scroll::field_scroll(state, control, &layout));
     let position = transform.inverse()?.apply(position);
     let Some((shaped, text)) = text_input_shape(state, control) else {
         return Some(TextHit {
@@ -51,7 +53,10 @@ pub(crate) fn text_input_hit(
 ///
 /// A placeholder is displayed rather than held, so a field showing one is shaped
 /// but has no text to place a caret in.
-fn text_input_shape(state: &MountedUiInstance, control: u32) -> Option<(&ShapedText, &str)> {
+pub(super) fn text_input_shape(
+    state: &MountedUiInstance,
+    control: u32,
+) -> Option<(&ShapedText, &str)> {
     if placeholder_display_text(state.view(), control).is_some() {
         return None;
     }
@@ -97,7 +102,7 @@ pub(crate) fn text_origin_x(
 pub(crate) fn text_input_line(
     layout: &LayoutResult,
     align: TextAlign,
-    font_size: f32,
+    line_height: f32,
     shaped: Option<&ShapedText>,
 ) -> TextInputLine {
     let first = shaped.and_then(|shaped| shaped.lines.first());
@@ -111,15 +116,15 @@ pub(crate) fn text_input_line(
             top: layout.y + line.top,
             height: line.line_height.max(1.0),
         },
-        // Nothing shaped: an empty field still carries a caret, and it stands
-        // centred where one line of its own text would have.
+        // The content rectangle already places the first line, including
+        // vertical centring for single-line controls.
         None => {
-            let height = font_size.max(1.0);
+            let height = line_height.max(1.0);
             TextInputLine {
                 layout: *layout,
                 align,
                 origin_x,
-                top: layout.y + ((layout.height - height) * 0.5).max(0.0),
+                top: layout.y,
                 height,
             }
         }
@@ -170,24 +175,20 @@ pub(crate) fn text_input_caret_rect(
         return None;
     }
     let (layout, transform) = text_input_layout(state, control)?;
+    let layout =
+        field_scroll::scrolled(&layout, field_scroll::field_scroll(state, control, &layout));
     let style = state.style(control);
     let (shaped, text) = match text_input_shape(state, control) {
         Some((shaped, text)) => (Some(shaped), text),
         None => (None, ""),
     };
-    let line = text_input_line(&layout, style.text_align, style.font_size, shaped);
-    let field = state.text_field(control);
-    let selection = field.map_or_else(TextSelection::default, TextFieldState::selection);
-    let caret = field.and_then(TextFieldState::composition).map_or_else(
-        || selection.caret(),
-        |active| active.display_caret(selection.range().start),
+    let line = text_input_line(
+        &layout,
+        style.text_align,
+        style.line_height.resolve(style.font_size),
+        shaped,
     );
-    let caret = if field_variant::is_password(state.view(), control) {
-        acacia_ui_text::masked_offset(&field_variant::display_source(state, control), caret)
-    } else {
-        caret
-    };
-    let caret = text_input_caret(&line, shaped, text, caret);
+    let caret = text_input_caret(&line, shaped, text, display_caret(state, control));
     let [x, y, width, height] = transform.map_rect([caret.x, caret.y, caret.width, caret.height]);
     Some(LayoutResult {
         x,
@@ -195,6 +196,23 @@ pub(crate) fn text_input_caret_rect(
         width,
         height,
     })
+}
+
+/// Where in its display text `control` shows its caret: the selection's caret,
+/// the input method's caret inside its preedit while composing, and the masked
+/// position in a password field.
+pub(super) fn display_caret(state: &MountedUiInstance, control: u32) -> usize {
+    let field = state.text_field(control);
+    let selection = field.map_or_else(TextSelection::default, TextFieldState::selection);
+    let caret = field.and_then(TextFieldState::composition).map_or_else(
+        || selection.caret(),
+        |active| active.display_caret(selection.range().start),
+    );
+    if field_variant::is_password(state.view(), control) {
+        acacia_ui_text::masked_offset(&field_variant::display_source(state, control), caret)
+    } else {
+        caret
+    }
 }
 
 pub(crate) fn vertical_text_hit(
@@ -278,14 +296,14 @@ pub(crate) fn remove_control_display_shape(state: &mut MountedUiInstance, contro
     state.shaped_text_atlas_keys.remove(&control);
 }
 
-/// The muted colour a derived placeholder paints with: the field's own text
-/// colour at reduced alpha, so the hint follows the authored palette without a
-/// second colour model.
+/// The colour a derived placeholder paints with: the authored
+/// `placeholder-color`, or by default the field's own text colour at reduced
+/// alpha, so an unstyled hint follows the authored palette.
 pub(crate) fn placeholder_color(style: &ComputedStyle) -> Color {
-    Color {
+    style.placeholder_color.authored().unwrap_or(Color {
         a: style.color.a * PLACEHOLDER_ALPHA,
         ..style.color
-    }
+    })
 }
 
 fn text_input_layout(
@@ -299,7 +317,12 @@ fn text_input_layout(
         control,
     )?;
     let node = state.nodes[control as usize].taffy_node?;
-    let content =
-        crate::systems::coordinates::content_rect(&state.layout_tree, node, coordinates.border_box);
-    Some((content, coordinates.transform))
+    let text = crate::systems::coordinates::field_text_rect(
+        state.view(),
+        &state.layout_tree,
+        control,
+        node,
+        coordinates.border_box,
+    );
+    Some((text, coordinates.transform))
 }

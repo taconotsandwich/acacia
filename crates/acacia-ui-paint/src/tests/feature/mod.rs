@@ -2,6 +2,8 @@ use super::render::full_render_target_scissor;
 use super::scissor::{clamp_scissor_to_render_target, scale_scissor_to_target_rect};
 use super::*;
 #[cfg(feature = "dimension-2d")]
+use acacia_ecs::GlobalTransform2D;
+#[cfg(feature = "dimension-2d")]
 use acacia_render::ScreenSize;
 
 fn entry(target_window: acacia_window::WindowId) -> UiCanvasDrawEntry {
@@ -176,6 +178,8 @@ fn a_camera_canvas_on_another_window_is_not_drawn_by_this_one() {
         entity: Some(camera),
         is_main: true,
         target_texture: None,
+        kind: Some(acacia_render::CameraSourceKind::Camera3D),
+        culling_mask: u32::MAX,
     };
 
     assert!(
@@ -219,6 +223,36 @@ fn drawing_one_window_keeps_the_order_the_entries_were_given_in() {
     };
     assert_eq!(drawn(PRIMARY_WINDOW_ID), vec![1, 3, 5]);
     assert_eq!(drawn(second), vec![2, 4]);
+}
+
+#[test]
+fn a_window_graph_builds_passes_only_for_its_own_canvases() {
+    let second = acacia_window::WindowId(1);
+    let mut world = World::new();
+    world.insert_resource(UiOverlayDrawList {
+        entries: vec![
+            entry_named(1, PRIMARY_WINDOW_ID),
+            entry_named(2, second),
+            entry_named(3, second),
+        ],
+    });
+    world.insert_resource(UiDrawList::new());
+    let overlay_passes = |world: &World| {
+        let mut graph = RenderGraph::new(64, 64);
+        graph.add_pass("tonemap", |builder| {
+            builder.write_color("ldr", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
+        });
+        build_ui_overlay_pass("ldr", &mut graph, world);
+        acacia_render::debug::pass_names(&graph)
+            .into_iter()
+            .filter(|name| *name == "ui_overlay")
+            .count()
+    };
+
+    world.insert_resource(CurrentRenderWindow(PRIMARY_WINDOW_ID));
+    assert_eq!(overlay_passes(&world), 1);
+    world.insert_resource(CurrentRenderWindow(second));
+    assert_eq!(overlay_passes(&world), 2);
 }
 
 #[cfg(feature = "dimension-2d")]

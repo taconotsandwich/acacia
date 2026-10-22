@@ -142,6 +142,33 @@ fn duplicate_managed_component_name_error() {
 }
 
 #[test]
+fn managed_components_sharing_a_csharp_base_agree_on_enableable() {
+    let result = ApiModel::load_str(
+        r#"
+        [[managed_components]]
+        id = 1
+        name = "BoxCollider"
+        enableable = true
+        csharp_type = "BoxCollider"
+        csharp_bases = ["Collider"]
+        rust_probe = "true"
+
+        [[managed_components]]
+        id = 2
+        name = "MeshCollider"
+        csharp_type = "MeshCollider"
+        csharp_bases = ["Collider"]
+        rust_probe = "true"
+    "#,
+    );
+    assert!(matches!(
+        result.unwrap_err(),
+        LoadError::ManagedComponentBaseEnablement { base, enableable, not_enableable }
+            if base == "Collider" && enableable == "BoxCollider" && not_enableable == "MeshCollider"
+    ));
+}
+
+#[test]
 fn undefined_return_type_error() {
     let result = ApiModel::load_str(
         r#"

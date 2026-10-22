@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::AssetId;
 
 #[test]
 fn installing_twice_keeps_one_effective_sprite_override() {
@@ -11,13 +12,10 @@ fn installing_twice_keeps_one_effective_sprite_override() {
     assert_eq!(registry.iter().count(), 1);
 }
 
-#[test]
-fn override_resolves_the_animators_current_frame() {
+/// An entity whose animator sits on the second of two frames, and that
+/// frame's asset id.
+fn spawn_animator_on_second_frame(app: &mut App) -> (Entity, AssetId) {
     use crate::clip::{AnimationClip2D, PlaybackDirection};
-    use acacia_core::AssetId;
-
-    let mut app = App::new();
-    app.add_plugin(AnimationPlugin2D);
 
     let frames: Vec<Handle<Sprite>> = (0..2)
         .map(|_| Handle::<Sprite>::new(AssetId::new()))
@@ -36,6 +34,14 @@ fn override_resolves_the_animators_current_frame() {
     let mut animator = Animator2D::new(clip);
     animator.seek(0.30);
     app.world.add_component(entity, animator);
+    (entity, second)
+}
+
+#[test]
+fn override_resolves_the_animators_current_frame() {
+    let mut app = App::new();
+    app.add_plugin(AnimationPlugin2D);
+    let (entity, second) = spawn_animator_on_second_frame(&mut app);
 
     assert_eq!(
         animator2d_effective_sprite(&app.world, entity).map(|handle| handle.id()),
@@ -43,4 +49,18 @@ fn override_resolves_the_animators_current_frame() {
     );
     let bare = app.world.spawn();
     assert!(animator2d_effective_sprite(&app.world, bare).is_none());
+}
+
+#[test]
+fn override_declines_for_a_disabled_or_inactive_animator() {
+    let mut app = App::new();
+    app.add_plugin(AnimationPlugin2D);
+    let (entity, _) = spawn_animator_on_second_frame(&mut app);
+
+    app.world.set_component_enabled::<Animator2D>(entity, false);
+    assert!(animator2d_effective_sprite(&app.world, entity).is_none());
+
+    app.world.set_component_enabled::<Animator2D>(entity, true);
+    app.world.set_active(entity, false);
+    assert!(animator2d_effective_sprite(&app.world, entity).is_none());
 }

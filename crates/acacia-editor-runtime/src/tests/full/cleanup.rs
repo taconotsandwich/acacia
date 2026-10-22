@@ -27,9 +27,10 @@ fn panic_in_scripted_step_runs_cleanup_and_shutdown() {
         }
     }
 
+    let project = physics_project();
     let world = falling_body_world(10.0);
     let mut backend = RuntimePlayBackend::new();
-    backend.enter(&world, Path::new(".")).unwrap();
+    backend.enter(&world, project.path()).unwrap();
     assert!(backend.is_active());
 
     let cleanup_calls = Arc::new(AtomicUsize::new(0));
@@ -111,9 +112,10 @@ fn failed_cleanup_is_retained_retried_and_blocks_session_driving() {
         }
     }
 
+    let project = physics_project();
     let world = falling_body_world(10.0);
     let mut backend = RuntimePlayBackend::new();
-    backend.enter(&world, Path::new(".")).unwrap();
+    backend.enter(&world, project.path()).unwrap();
 
     let cleanup_calls = Arc::new(AtomicUsize::new(0));
     let cleanup_fails = Arc::new(AtomicBool::new(true));
@@ -151,7 +153,7 @@ fn failed_cleanup_is_retained_retried_and_blocks_session_driving() {
     assert!(matches!(backend.step(1), Err(PlayError::Backend(_))));
     assert!(matches!(backend.snapshot(), Err(PlayError::Backend(_))));
     assert!(matches!(
-        backend.set_viewport_size(640, 360),
+        backend.set_viewport(PlayViewport::default()),
         Err(PlayError::Backend(_))
     ));
     assert!(matches!(backend.input_state(), Err(PlayError::Backend(_))));
@@ -160,7 +162,7 @@ fn failed_cleanup_is_retained_retried_and_blocks_session_driving() {
         Err(PlayError::Backend(_))
     ));
     assert!(matches!(
-        backend.enter(&world, Path::new(".")),
+        backend.enter(&world, project.path()),
         Err(PlayError::Backend(_))
     ));
     assert_eq!(cleanup_calls.load(Ordering::SeqCst), 1);
@@ -181,9 +183,10 @@ fn failed_cleanup_is_retained_retried_and_blocks_session_driving() {
 
 #[test]
 fn terminal_app_shutdown_failure_releases_the_backend_session() {
+    let project = physics_project();
     let world = falling_body_world(10.0);
     let mut backend = RuntimePlayBackend::new();
-    backend.enter(&world, Path::new(".")).unwrap();
+    backend.enter(&world, project.path()).unwrap();
 
     let shutdown_calls = Arc::new(AtomicUsize::new(0));
     {
@@ -302,9 +305,10 @@ fn cleanup_retry_that_reaches_shutdown_failure_releases_the_session() {
         }
     }
 
+    let project = physics_project();
     let world = falling_body_world(10.0);
     let mut backend = RuntimePlayBackend::new();
-    backend.enter(&world, Path::new(".")).unwrap();
+    backend.enter(&world, project.path()).unwrap();
 
     let cleanup_calls = Arc::new(AtomicUsize::new(0));
     let cleanup_fails = Arc::new(AtomicBool::new(true));

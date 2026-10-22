@@ -5,8 +5,10 @@
 //! verbatim, so an embedded texture bypasses the ATEX compression a standalone
 //! image file gets. The asset pipeline injects [`AtexTextureEncoder`] instead,
 //! routing the same pixels through the shared texture baking
-//! path so a model's embedded texture is byte-identical to the same image
-//! imported as a loose file under the exact target.
+//! path so a model's embedded texture is byte-identical to the same opaque
+//! image imported as a loose file under the exact target. The encoder
+//! premultiplies alpha, where a loose texture keeps straight alpha, and both
+//! store an extent of partial blocks as RGBA8.
 
 use acacia_asset::{AssetRegistryError, ImportTarget, TextureFormatOverride};
 use acacia_model_import::{ColorSpace, EncodedTexture, TextureEncodeRequest, TextureEncoder};
@@ -30,7 +32,7 @@ pub struct AtexTextureEncoder {
 impl AtexTextureEncoder {
     /// Build an encoder whose size cap and codec match a standalone image
     /// import under `target`: the target's size cap and default codec, with
-    /// premultiplied alpha (the image importer default).
+    /// premultiplied alpha.
     pub fn from_target(target: &ImportTarget) -> Self {
         Self {
             max_size: target.max_texture_size(),

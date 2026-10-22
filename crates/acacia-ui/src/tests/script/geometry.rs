@@ -12,6 +12,43 @@ const GEOMETRY: &str = concat!(
 );
 
 #[test]
+fn focus_within_queries_and_snapshots_follow_focus_ancestry() {
+    let (mut world, canvas) = world(r#"<html><body>
+        <div id="pane"><button id="inside">Inside</button></div>
+        <button id="outside">Outside</button>
+        </body></html>"#);
+    let pane = element(&world, canvas, "pane");
+    let inside = element(&world, canvas, "inside");
+    let outside = element(&world, canvas, "outside");
+    let read = queue(&mut world, |commands| {
+        for element in [pane, inside, outside] {
+            commands.declare_access(element);
+        }
+        commands.focus(inside);
+        commands.get_focus_within(pane)
+    });
+    frame(&mut world);
+    assert_eq!(served(&world, read), UiCommandResultValueData::Boolean(acacia_ui_api::UiBool::TRUE));
+    {
+        let published = snapshot(&world);
+        assert!(published.element(pane).unwrap().focus_within.get());
+        assert!(published.element(inside).unwrap().focus_within.get());
+        assert!(!published.element(outside).unwrap().focus_within.get());
+    }
+    let read = queue(&mut world, |commands| {
+        commands.focus(outside);
+        commands.get_focus_within(pane)
+    });
+    frame(&mut world);
+    assert_eq!(served(&world, read), UiCommandResultValueData::Boolean(acacia_ui_api::UiBool::FALSE));
+    assert!(!snapshot(&world).element(pane).unwrap().focus_within.get());
+    assert!(snapshot(&world).element(outside).unwrap().focus_within.get());
+    queue(&mut world, |commands| commands.clear_focus(WINDOW));
+    frame(&mut world);
+    assert!(!snapshot(&world).element(outside).unwrap().focus_within.get());
+}
+
+#[test]
 fn focus_is_taken_cleared_and_moved_through_the_queue() {
     let (mut world, canvas) = world(CONTROLS);
     let field = element(&world, canvas, "field");

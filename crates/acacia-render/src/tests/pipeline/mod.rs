@@ -1,5 +1,7 @@
 use super::*;
 
+mod rendering_path;
+
 struct TestFeature {
     id: &'static str,
     requires: Vec<PipelineSlot>,
@@ -104,6 +106,19 @@ fn external_light_buffer_is_available_to_pipeline_validation() {
 }
 
 #[test]
+fn validation_uses_the_selected_frame_output() {
+    let mut pipeline = RenderPipeline::new();
+    pipeline.add_feature(test_feature(
+        "overlay",
+        vec![PipelineSlot::Color("preview".into())],
+        vec![],
+    ));
+    assert!(pipeline.validate_for_output("preview").is_ok());
+    assert!(pipeline.validate().is_err());
+    assert!(pipeline.validate_for_output("another_target").is_err());
+}
+
+#[test]
 fn duplicate_feature_id_fails_validation() {
     let mut pipeline = RenderPipeline::new();
     pipeline.add_feature(test_feature("opaque", vec![], vec![]));
@@ -155,21 +170,19 @@ fn remove_feature_works() {
 }
 
 #[test]
-fn take_feature_returns_removed_instance() {
+fn a_cloned_pipeline_is_edited_apart_from_its_source() {
     let mut pipeline = RenderPipeline::new();
     pipeline.add_feature(test_feature("a", vec![], vec![]));
     pipeline.add_feature(test_feature("b", vec![], vec![]));
 
-    let taken = pipeline.take_feature("a").expect("feature a present");
-    assert_eq!(taken.id(), "a");
-    assert_eq!(pipeline.feature_count(), 1);
-    assert!(!pipeline.has_feature("a"));
-    assert!(pipeline.take_feature("a").is_none());
+    let mut copy = pipeline.clone();
+    assert!(copy.remove_feature("a"));
+    assert!(copy.set_feature_enabled("b", false));
 
-    // The handed-back instance can be reinserted without reconstruction.
-    pipeline.insert_feature(0, taken);
-    assert_eq!(pipeline.feature_count(), 2);
-    assert!(pipeline.has_feature("a"));
+    let info = pipeline.feature_info();
+    assert_eq!(info.iter().map(|f| f.id).collect::<Vec<_>>(), ["a", "b"]);
+    assert!(info.iter().all(|f| f.enabled));
+    assert_eq!(copy.feature_count(), 1);
 }
 
 #[test]

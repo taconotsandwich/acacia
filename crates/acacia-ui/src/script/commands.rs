@@ -1,5 +1,7 @@
 //! The queue a script writes presentation commands into.
 
+use core::time::Duration;
+
 use acacia_ecs::Resource;
 use acacia_ui_api::{
     UiBindingId, UiBindingUpdate, UiBool, UiCollectionChange, UiCollectionFieldValue,
@@ -16,6 +18,7 @@ use acacia_ui_api::{
 
 use super::arena::UiMessageArena;
 mod collection_focus;
+mod scroll;
 mod tree;
 
 /// Presentation commands a frame has queued but not yet applied.
@@ -37,6 +40,7 @@ pub struct UiPresentationCommands {
     commands: Vec<UiPresentationCommand>,
     next: u64,
     declared: Vec<UiElementId>,
+    frame_after: Option<Duration>,
 }
 
 /// The order declared elements are held and published in.
@@ -147,6 +151,19 @@ impl UiPresentationCommands {
         )
     }
 
+    /// Ask for a frame once `delay` has passed, for presentation that changes
+    /// with time alone, such as a message that dismisses itself. A host that
+    /// draws only on change would otherwise sleep through it. The earliest
+    /// request wins, and the host is asked when the queue is applied.
+    pub fn request_frame_after(&mut self, delay: Duration) {
+        self.frame_after = Some(self.frame_after.map_or(delay, |held| held.min(delay)));
+    }
+
+    /// Take the frame request the queue holds, leaving none.
+    pub fn take_frame_request(&mut self) -> Option<Duration> {
+        self.frame_after.take()
+    }
+
     /// The next unused command identity.
     pub(super) fn claim(&mut self) -> UiCommandId {
         self.next += 1;
@@ -233,6 +250,11 @@ impl UiPresentationCommands {
     /// Read whether an element is visible.
     pub fn get_visible(&mut self, element: UiElementId) -> UiCommandId {
         self.target(element, UiPresentationCommandData::TryGetVisible)
+    }
+
+    /// Read whether an element or one of its descendants holds UI focus.
+    pub fn get_focus_within(&mut self, element: UiElementId) -> UiCommandId {
+        self.target(element, UiPresentationCommandData::TryGetFocusWithin)
     }
 
     /// Write whether an element is visible.

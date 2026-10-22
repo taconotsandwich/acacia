@@ -60,6 +60,8 @@ impl AssetLoadRecord {
 struct DependencyStarter {
     rust_type_id: TypeId,
     start: fn(&AssetServer, AssetId) -> Result<(), AssetError>,
+    #[cfg(feature = "authoring")]
+    retry: fn(&AssetServer, AssetId),
 }
 
 struct FailedGroupAsset;
@@ -174,6 +176,8 @@ pub struct AssetServer {
     providers: Vec<Arc<dyn AssetProvider>>,
     handles: AssetMap<AssetId, UntypedHandle>,
     load_records: AssetMap<AssetId, AssetLoadRecord>,
+    discovered_dependencies: AssetMap<AssetId, Vec<AssetId>>,
+    reported_failures: std::sync::Mutex<HashSet<AssetId>>,
     /// Multi-threaded Tokio runtime for async loads.
     #[cfg(all(not(target_arch = "wasm32"), feature = "async-loading"))]
     runtime: tokio::runtime::Runtime,
@@ -195,6 +199,12 @@ pub struct AssetServer {
     eviction_pool: std::sync::Mutex<LruPool>,
     /// Per-asset priority overrides.
     priorities: AssetMap<AssetId, PriorityTier>,
+    #[cfg(feature = "authoring")]
+    project_imports: Option<ProjectImportMount>,
+    #[cfg(feature = "authoring")]
+    pending_import_refresh: std::sync::Mutex<HashSet<AssetId>>,
+    #[cfg(feature = "authoring")]
+    active_import_loads: Arc<std::sync::Mutex<HashSet<AssetId>>>,
 }
 
 impl Resource for AssetServer {}
@@ -203,6 +213,8 @@ include!("server/core.rs");
 include!("server/reload.rs");
 include!("server/loading.rs");
 include!("server/residency.rs");
+#[cfg(feature = "authoring")]
+include!("server/project_imports.rs");
 
 fn pending_dependency_cycle_ids<'a>(
     pending: impl IntoIterator<Item = (AssetId, &'a [AssetId])>,

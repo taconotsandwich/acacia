@@ -5,7 +5,8 @@
 //! one answer frame back, in order, over one pair of pipes, so a backend reached
 //! through this type is the backend the child owns -- including its refusals,
 //! which travel as ordinary [`PlayError`] values rather than being reinterpreted
-//! here.
+//! here. Input alone goes out one-way, behind the frames queued before it, so a
+//! busy game never holds up the editor that feeds it.
 //!
 //! What the proxy does own is the child's fate. A play child runs an engine, and
 //! an engine can crash: every transport failure therefore ends in the child's
@@ -31,10 +32,13 @@ use std::time::{Duration, Instant};
 use acacia_node::{NodeData, NodeFile};
 use acacia_process_supervisor::LineChannel;
 
+use crate::frame_handles::FrameHandleSender;
 use crate::ipc::{Request, Response};
 use crate::{
-    NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayModeBackend, PlayStepResult,
-    PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState,
+    PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
+    PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult,
+    SharedFrameSlots,
 };
 
 use channel::Channel;
@@ -71,6 +75,10 @@ pub struct IpcPlayBackend {
     /// to write a request, so the pipes live behind a cell. Nothing reenters a
     /// call, so the borrow is never contended.
     channel: RefCell<Channel>,
+    /// The channel the child takes frame slot memory over, when this platform
+    /// has one and the child was spawned with it.
+    frames: Option<FrameHandleSender>,
+    timeout: Duration,
 }
 
 impl IpcPlayBackend {
@@ -90,10 +98,33 @@ impl IpcPlayBackend {
     /// the call that found that out, not by whoever remembered to configure the
     /// proxy afterwards.
     pub fn spawn_with_timeout(child: &Path, timeout: Duration) -> Result<Self, PlayError> {
-        let mut command = Command::new(child);
-        let channel = LineChannel::spawn(&mut command, timeout).map_err(PlayError::backend)?;
+        Self::spawn_command(&mut Command::new(child), timeout)
+    }
+
+    pub(crate) fn spawn_command(
+        command: &mut Command,
+        timeout: Duration,
+    ) -> Result<Self, PlayError> {
+        // Without the channel, Play shows its frames through the ring's CPU
+        // copy.
+        let mut frames = match FrameHandleSender::for_child(command) {
+            Ok(frames) => Some(frames),
+            Err(error) => {
+                if error.kind() != std::io::ErrorKind::Unsupported {
+                    tracing::warn!("the play child gets no frame handle channel: {error}");
+                }
+                None
+            }
+        };
+        let channel =
+            Channel::new(LineChannel::spawn(command, timeout).map_err(PlayError::backend)?);
+        if let (Some(frames), Some(pid)) = (frames.as_mut(), channel.child_id()) {
+            frames.spawned(pid);
+        }
         Ok(Self {
-            channel: RefCell::new(Channel::new(channel)),
+            channel: RefCell::new(channel),
+            frames,
+            timeout,
         })
     }
 
@@ -118,6 +149,8 @@ impl IpcPlayBackend {
             channel: RefCell::new(Channel::new(LineChannel::over_transport(
                 answers, requests, timeout,
             ))),
+            frames: None,
+            timeout,
         }
     }
 
@@ -198,8 +231,8 @@ impl Drop for IpcPlayBackend {
 }
 
 impl PlayModeBackend for IpcPlayBackend {
-    fn set_viewport_size(&mut self, width: u32, height: u32) -> Result<(), PlayError> {
-        self.ack(Request::SetViewportSize { width, height })
+    fn set_viewport(&mut self, viewport: PlayViewport) -> Result<(), PlayError> {
+        self.ack(Request::SetViewport { viewport })
     }
 
     fn enter(
@@ -235,6 +268,25 @@ impl PlayModeBackend for IpcPlayBackend {
         }
     }
 
+    fn snapshot_since(&mut self, query: PlayWorldQuery) -> Result<PlayWorldDiff, PlayError> {
+        match self.call(Request::SnapshotSince { query })? {
+            Response::WorldDiff(result) => result,
+            other => Err(mismatch("WorldDiff", &other)),
+        }
+    }
+
+    /// The child's camera, `None` when it cannot be reached -- see
+    /// [`is_active`](Self::is_active).
+    fn camera_status(&self) -> Option<String> {
+        let failure = match self.call(Request::CameraStatus) {
+            Ok(Response::CameraStatus(status)) => return status,
+            Ok(other) => mismatch("CameraStatus", &other),
+            Err(error) => error,
+        };
+        self.channel.borrow_mut().remember(failure.to_string());
+        None
+    }
+
     fn input_state(&self) -> Result<PlayInputState, PlayError> {
         match self.call(Request::InputState)? {
             Response::InputState(result) => result,
@@ -250,24 +302,12 @@ impl PlayModeBackend for IpcPlayBackend {
         })
     }
 
-    fn send_input(&mut self, keys: &[String]) -> Result<(), PlayError> {
-        self.ack(Request::SendInput {
-            keys: keys.to_vec(),
-        })
-    }
-
-    fn send_text(&mut self, text: &str) -> Result<(), PlayError> {
-        self.ack(Request::SendText {
-            text: text.to_owned(),
-        })
-    }
-
-    fn send_pointer(&mut self, x: f32, y: f32, buttons: &[String]) -> Result<(), PlayError> {
-        self.ack(Request::SendPointer {
-            x,
-            y,
-            buttons: buttons.to_vec(),
-        })
+    /// Queue an input for the child and return without waiting on it.
+    ///
+    /// A refusal cannot come back here; the child reports it in the logs of the
+    /// next call that answers with logs.
+    fn send_input(&mut self, input: PlayInput) -> Result<(), PlayError> {
+        self.channel.get_mut().send_oneway(Request::Input(input))
     }
 
     fn render_frame(
@@ -308,8 +348,22 @@ impl PlayModeBackend for IpcPlayBackend {
         }
     }
 
-    fn apply_node(&mut self, node: &NodeData) -> Result<(), PlayError> {
-        self.ack(Request::ApplyNode { node: node.clone() })
+    fn apply_node(&mut self, node: &NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {
+        self.ack(Request::ApplyNode {
+            node: node.clone(),
+            edit: edit.clone(),
+        })
+    }
+
+    fn delete_nodes(&mut self, ids: &[uuid::Uuid]) -> Result<(), PlayError> {
+        self.ack(Request::DeleteNodes { ids: ids.to_vec() })
+    }
+
+    fn duplicate_nodes(&mut self, ids: &[uuid::Uuid]) -> Result<Vec<uuid::Uuid>, PlayError> {
+        match self.call(Request::DuplicateNodes { ids: ids.to_vec() })? {
+            Response::NodeIds(result) => result,
+            other => Err(mismatch("NodeIds", &other)),
+        }
     }
 
     fn reload_scripts(&mut self, project_root: &Path) -> Result<ScriptReloadResult, PlayError> {
@@ -320,6 +374,51 @@ impl PlayModeBackend for IpcPlayBackend {
             Response::ReloadScripts(result) => result,
             other => Err(mismatch("ReloadScripts", &other)),
         }
+    }
+
+    fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
+        self.ack(Request::SetPresent { present })
+    }
+
+    /// The memories go over the frame handle channel, and the request that
+    /// follows them tells the child to take them.
+    fn share_frame_slots(&mut self, slots: SharedFrameSlots) -> Result<(), PlayError> {
+        let Some(frames) = self.frames.as_mut() else {
+            return Err(PlayError::FramesNotShared(
+                "the play child has no frame handle channel".to_string(),
+            ));
+        };
+        frames.send(&slots, self.timeout).map_err(|error| {
+            PlayError::FramesNotShared(format!(
+                "the frame slots did not reach the play child: {error}"
+            ))
+        })?;
+        self.ack(Request::ShareFrameSlots {
+            descriptor: slots.descriptor,
+        })
+    }
+
+    fn set_run_mode(&mut self, mode: PlayRunMode) -> Result<(), PlayError> {
+        self.ack(Request::SetRunMode { mode })
+    }
+
+    fn poll(&mut self, world: Option<PlayWorldQuery>) -> Result<PlayProgress, PlayError> {
+        match self.call(Request::Poll { world })? {
+            Response::Progress(result) => result,
+            other => Err(mismatch("Progress", &other)),
+        }
+    }
+
+    /// The child's frame rate, `None` when it cannot be reached -- see
+    /// [`is_active`](Self::is_active).
+    fn target_frame_rate(&self) -> Option<u32> {
+        let failure = match self.call(Request::TargetFrameRate) {
+            Ok(Response::FrameRate(rate)) => return rate,
+            Ok(other) => mismatch("FrameRate", &other),
+            Err(error) => error,
+        };
+        self.channel.borrow_mut().remember(failure.to_string());
+        None
     }
 
     /// Whether the child reports an active session.
@@ -377,10 +476,15 @@ fn variant_name(response: &Response) -> &'static str {
         Response::Step(_) => "Step",
         Response::Snapshot(_) => "Snapshot",
         Response::UiCanvasSnapshots(_) => "UiCanvasSnapshots",
+        Response::WorldDiff(_) => "WorldDiff",
+        Response::NodeIds(_) => "NodeIds",
+        Response::CameraStatus(_) => "CameraStatus",
         Response::InputState(_) => "InputState",
         Response::RenderFrame(_) => "RenderFrame",
         Response::BakeNavmesh(_) => "BakeNavmesh",
         Response::ReloadScripts(_) => "ReloadScripts",
+        Response::Progress(_) => "Progress",
+        Response::FrameRate(_) => "FrameRate",
         Response::Flag(_) => "Flag",
         Response::ShutdownAck => "ShutdownAck",
         Response::Invalid(_) => "Invalid",

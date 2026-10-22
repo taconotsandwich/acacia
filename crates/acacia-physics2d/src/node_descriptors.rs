@@ -20,6 +20,7 @@ pub fn register_rigidbody_descriptor_2d(registry: &mut NodeComponentRegistry) {
         physics2d_descriptor(
             "Rigidbody2D",
             "Rigidbody 2D",
+            desc::EditorIcons::CIRCLE_STACK,
             vec![
                 field(
                     "body_type",
@@ -58,6 +59,7 @@ pub fn register_collider_props_descriptor_2d(registry: &mut NodeComponentRegistr
         physics2d_descriptor(
             "ColliderProps2D",
             "Collider Props 2D",
+            desc::EditorIcons::ADJUSTMENTS_HORIZONTAL,
             vec![
                 field("offset", "Offset", desc::FieldType::Vec2),
                 field("is_trigger", "Is Trigger", desc::FieldType::Bool),
@@ -96,6 +98,7 @@ pub fn register_character_controller_descriptor_2d(registry: &mut NodeComponentR
         physics2d_descriptor(
             "CharacterController2D",
             "Character Controller 2D",
+            desc::EditorIcons::IDENTIFICATION,
             vec![
                 field(
                     "shape",
@@ -152,6 +155,7 @@ pub fn register_collider_descriptor_2d(registry: &mut NodeComponentRegistry) {
     let component_descriptor = physics2d_descriptor(
         "Collider2D",
         "Collider 2D",
+        desc::EditorIcons::SHIELD_CHECK,
         vec![
             field(
                 "shape",
@@ -194,6 +198,7 @@ pub fn register_collider_descriptor_2d(registry: &mut NodeComponentRegistry) {
 fn physics2d_descriptor(
     name: &'static str,
     _display_name: &'static str,
+    icon: &'static str,
     fields: Vec<desc::FieldDescriptor>,
 ) -> desc::ComponentDescriptor {
     let mut descriptor = desc::component_descriptor!(
@@ -209,7 +214,8 @@ fn physics2d_descriptor(
         // The 2D physics family (colliders, rigidbody, character controller,
         // collision layers) simulates in 2D world space.
         desc::ComponentDimension::Requires2D,
-    );
+    )
+    .with_icon(icon);
     descriptor.fields = fields;
     descriptor
 }

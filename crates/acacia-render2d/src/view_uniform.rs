@@ -1,5 +1,6 @@
 //! `SpriteViewBuffer` — GPU uniform buffer + bind group holding the active
-//! `Camera2D`'s orthographic view-projection matrix.
+//! `Camera2D`'s orthographic view-projection matrix, or a 3D camera's view and
+//! the scale into its scene-referred light.
 //!
 //! Built lazily once `SpriteRenderResources` is ready (the bind group layout
 //! comes from there). Updated each frame by
@@ -13,8 +14,10 @@ use acacia_render::{CurrentRenderView, RenderViewSpace};
 use glam::camera::rh::proj::directx::orthographic;
 use glam::{Mat4, Quat, Vec2, Vec3};
 
-use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize, DEFAULT_FAR, DEFAULT_NEAR};
-use crate::camera_selection::active_camera2d_with_transform;
+use crate::camera2d::{
+    camera2d_target_size, Camera2D, PixelsPerUnit, ScreenSize, DEFAULT_FAR, DEFAULT_NEAR,
+};
+use crate::camera_selection::{active_render_camera2d, RenderCamera2D};
 use crate::pipeline::ViewUniform;
 use crate::render_resources::SpriteRenderResources;
 
@@ -71,7 +74,7 @@ impl SpriteViewBuffer {
 
 #[derive(Default)]
 struct SpriteViewUniformState {
-    last_key: Option<[[u32; 4]; 4]>,
+    last_key: Option<[u32; 20]>,
 }
 
 impl Resource for SpriteViewUniformState {}
@@ -101,29 +104,28 @@ pub fn build_view_projection(
     proj * view
 }
 
-fn view_uniform_key(uniform: &ViewUniform) -> [[u32; 4]; 4] {
-    uniform.view_projection.map(|col| col.map(f32::to_bits))
+fn view_uniform_key(uniform: &ViewUniform) -> [u32; 20] {
+    bytemuck::cast(*uniform)
 }
 
-pub(crate) fn active_sprite_view_data(
-    world: &World,
+pub(crate) fn sprite_view_data(
+    camera: &RenderCamera2D,
     screen: &ScreenSize,
     ppu: &PixelsPerUnit,
-) -> Option<(CurrentRenderView, ViewUniform)> {
-    let (entity, camera, transform) = active_camera2d_with_transform(world)?;
-    let view_projection = build_view_projection(&camera, transform.position, screen, ppu);
-    Some((
+) -> (CurrentRenderView, ViewUniform) {
+    let view_projection =
+        build_view_projection(&camera.camera, camera.transform.position, screen, ppu);
+    (
         CurrentRenderView {
-            entity: Some(entity),
+            entity: Some(camera.entity),
             space: RenderViewSpace::World2D,
             view_projection,
             camera_rotation: Quat::IDENTITY,
-            target_texture: None,
+            target_texture: (camera.camera.target_texture != 0)
+                .then_some(camera.camera.target_texture),
         },
-        ViewUniform {
-            view_projection: view_projection.to_cols_array_2d(),
-        },
-    ))
+        ViewUniform::new(view_projection.to_cols_array_2d(), 1.0),
+    )
 }
 
 /// Whether the cached view bind group is missing, or was created from a bind
@@ -146,37 +148,27 @@ fn sprite_view_buffer_is_stale(world: &World) -> bool {
 /// the plugin, so exclusive-system insertion order ensures it executes
 /// first).
 pub fn prepare_sprite_view_uniform_system(world: &mut World) {
-    // Phase 1: lazy buffer + bind group creation, gated on GpuDevice + the
-    // sprite pipeline resource being present.
-    let mut created_buffer = false;
-    if sprite_view_buffer_is_stale(world) {
-        let Some(gpu) = world.get_resource::<GpuDevice>() else {
-            return;
-        };
-        let Some(resources) = world.get_resource::<SpriteRenderResources>() else {
-            return;
-        };
-        let Ok(buffer) = SpriteViewBuffer::new(&gpu, &resources.view_bgl) else {
-            tracing::error!("failed to initialize sprite view buffer");
-            return;
-        };
-        drop(resources);
-        drop(gpu);
-        world.insert_resource(buffer);
-        created_buffer = true;
-    }
+    let camera = active_render_camera2d(world);
+    prepare_sprite_view_uniform(world, camera.as_ref());
+}
 
-    let screen = world
-        .get_resource::<ScreenSize>()
-        .map(|screen| *screen)
-        .unwrap_or_default();
+/// Write `camera`'s view-projection into `SpriteViewBuffer`, so the draws that
+/// follow render from it.
+pub(crate) fn prepare_sprite_view_uniform(world: &mut World, camera: Option<&RenderCamera2D>) {
+    let Some(created_buffer) = ensure_sprite_view_buffer(world) else {
+        return;
+    };
+
     let ppu = world
         .get_resource::<PixelsPerUnit>()
         .map(|ppu| *ppu)
         .unwrap_or_default();
 
-    // Phase 2: pick the active 2D camera and build the shared view data.
-    let Some((current_view, uniform)) = active_sprite_view_data(world, &screen, &ppu) else {
+    // Phase 2: build the camera's shared view data.
+    let Some((current_view, uniform)) = camera.map(|camera| {
+        let size = camera2d_target_size(world, &camera.camera);
+        sprite_view_data(camera, &size, &ppu)
+    }) else {
         // No camera. On the very first frame, `SpriteViewBuffer.buffer` has
         // never received an initial upload and reads as all-zeros. Later frames
         // keep whatever VP the last camera frame produced. The render feature
@@ -188,7 +180,46 @@ pub fn prepare_sprite_view_uniform_system(world: &mut World) {
 
     // Phase 3: compute VP and upload via the queue.
     world.insert_resource(current_view);
-    let uniform_key = view_uniform_key(&uniform);
+    upload_sprite_view_uniform(world, &uniform, created_buffer);
+}
+
+/// Write a 3D camera's `view_projection` and the `color_scale` into its
+/// scene-referred light into `SpriteViewBuffer`, so the draws that follow
+/// render the sprites in its world.
+pub(crate) fn prepare_world_sprite_view_uniform(
+    world: &mut World,
+    view_projection: Mat4,
+    color_scale: f32,
+) {
+    let Some(created_buffer) = ensure_sprite_view_buffer(world) else {
+        return;
+    };
+    let uniform = ViewUniform::new(view_projection.to_cols_array_2d(), color_scale);
+    upload_sprite_view_uniform(world, &uniform, created_buffer);
+}
+
+/// Create `SpriteViewBuffer` if it is missing or stale, once the GPU and the
+/// sprite pipeline resources are present. Returns whether it was created, or
+/// `None` when it cannot be yet.
+fn ensure_sprite_view_buffer(world: &mut World) -> Option<bool> {
+    if !sprite_view_buffer_is_stale(world) {
+        return Some(false);
+    }
+    let gpu = world.get_resource::<GpuDevice>()?;
+    let resources = world.get_resource::<SpriteRenderResources>()?;
+    let Ok(buffer) = SpriteViewBuffer::new(&gpu, &resources.view_bgl) else {
+        tracing::error!("failed to initialize sprite view buffer");
+        return None;
+    };
+    drop(resources);
+    drop(gpu);
+    world.insert_resource(buffer);
+    Some(true)
+}
+
+/// Upload `uniform` into `SpriteViewBuffer` unless it already holds it.
+fn upload_sprite_view_uniform(world: &mut World, uniform: &ViewUniform, created_buffer: bool) {
+    let uniform_key = view_uniform_key(uniform);
     let mut upload_state = world
         .remove_resource::<SpriteViewUniformState>()
         .unwrap_or_default();
@@ -202,7 +233,7 @@ pub fn prepare_sprite_view_uniform_system(world: &mut World) {
         let buffer_res = world.get_resource::<SpriteViewBuffer>();
         match (gpu.as_deref(), buffer_res.as_deref()) {
             (Some(gpu), Some(buffer_res)) => {
-                Some(gpu.write_buffer(&buffer_res.buffer, 0, bytemuck::bytes_of(&uniform)))
+                Some(gpu.write_buffer(&buffer_res.buffer, 0, bytemuck::bytes_of(uniform)))
             }
             _ => None,
         }

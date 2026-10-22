@@ -134,6 +134,7 @@ impl RouteKind {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LiveRoute {
+    BuildPipelineBuild,
     ViewportRenderFrame,
     GameViewRenderFrame,
     GameViewPlay,
@@ -310,6 +311,27 @@ pub fn validate_argument_shape(
         ));
     }
     Ok(())
+}
+
+/// The optional tool id of an ActiveTool request, after checking its viewport id.
+pub fn viewport_active_tool_value(
+    arguments: &BTreeMap<String, EditorHostValue>,
+) -> Result<Option<&str>, String> {
+    if !arguments
+        .get("id")
+        .and_then(EditorHostValue::as_str)
+        .is_some_and(|id| !id.is_empty())
+    {
+        return Err("ActiveTool requires a non-empty viewport 'id'.".into());
+    }
+    match arguments.get("value") {
+        None => Ok(None),
+        Some(value) => value
+            .as_str()
+            .filter(|id| !id.is_empty())
+            .map(Some)
+            .ok_or_else(|| "ActiveTool 'value' must be a non-empty tool id.".into()),
+    }
 }
 
 fn strings(values: &'static [&'static str]) -> EditorHostValue {

@@ -160,7 +160,7 @@ fn two_contacts_hold_two_elements_at_once() {
 }
 
 #[test]
-fn a_window_that_loses_focus_lets_go_of_what_its_pointer_held() {
+fn a_window_that_loses_focus_keeps_what_its_pointer_holds_until_it_lets_go() {
     let (mut world, canvas_entity, _) =
         two_window_input_world(&routing_doc("crosshair"), &routing_doc("crosshair"));
     let field = node_index(&world, canvas_entity, "#f");
@@ -173,10 +173,16 @@ fn a_window_that_loses_focus_lets_go_of_what_its_pointer_held() {
 
     focus_window(&mut world, SECOND_WINDOW);
     route_frame(&mut world);
+    assert_eq!(
+        held_on(&world, PRIMARY_WINDOW_ID),
+        vec![(canvas_entity, field)],
+        "losing focus lets go of the keyboard, not of a held button"
+    );
 
+    report_pointer(&mut world, PRIMARY_WINDOW_ID, ON_FIELD, &[]);
     assert!(
         held_on(&world, PRIMARY_WINDOW_ID).is_empty(),
-        "a window that let go of its buttons is holding nothing"
+        "the release reaches the window that lost focus"
     );
 }
 
@@ -194,4 +200,126 @@ fn unmounting_a_canvas_takes_the_pointers_it_held_with_it() {
         held_on(&world, PRIMARY_WINDOW_ID).is_empty(),
         "a canvas that went away cannot still be holding a pointer"
     );
+}
+
+// The travel that arrives in the same frame as a release was made with the
+// button still down, so what holds the pointer follows it to where it let go
+// before the release ends the hold -- as Slint, which hears every move before
+// the release, does.
+
+#[test]
+fn the_element_holding_a_pointer_hears_the_travel_its_release_arrives_with() {
+    let (mut world, canvas_entity, _) =
+        two_window_input_world(&routing_doc("crosshair"), &routing_doc("crosshair"));
+    let field = node_index(&world, canvas_entity, "#f");
+
+    report_pointer(&mut world, PRIMARY_WINDOW_ID, ON_FIELD, &["LeftButton"]);
+    // One frame carries the last travel and the release.
+    report_pointer(&mut world, PRIMARY_WINDOW_ID, PAST_FIELD, &[]);
+
+    assert_eq!(
+        addressed(&world, UiActionKind::PointerMove),
+        vec![(canvas_entity, field)],
+        "the travel belongs to the field still holding the pointer"
+    );
+    let stream = world.resource::<UiActionStream>();
+    let actions = stream.current_frame_actions();
+    let index_of = |kind| {
+        actions
+            .iter()
+            .position(|record| record.event.kind == kind)
+            .unwrap_or_else(|| panic!("{kind:?} should be published"))
+    };
+    let travel = pointer_facts(&actions[index_of(UiActionKind::PointerMove)]);
+    assert!(
+        travel
+            .buttons
+            .contains(acacia_ui_api::UiPointerButtons::PRIMARY),
+        "the travel is made holding the button"
+    );
+    assert_eq!(
+        [travel.delta_x, travel.delta_y],
+        [0.0, PAST_FIELD[1] - ON_FIELD[1]]
+    );
+    assert!(
+        index_of(UiActionKind::PointerMove) < index_of(UiActionKind::PointerUp),
+        "the field hears the travel before it hears the release"
+    );
+}
+
+/// A 100px slider across the top of the canvas, at half its range.
+const HALF_SLIDER: &str = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#s { width: 100px; height: 10px; }
+</style></head><body><slider id="s" value="0.5"></slider></body></html>"#;
+
+fn slider_value(world: &World, entity: acacia_core::Entity, slider: u32) -> f32 {
+    canvas(world, entity)
+        .value_at(slider, "value")
+        .expect("value written")
+        .parse()
+        .unwrap()
+}
+
+#[test]
+fn a_held_slider_lands_where_the_release_happened() {
+    let (mut world, entity) = input_canvas(HALF_SLIDER, 200, 200);
+    let slider = node_index(&world, entity, "#s");
+
+    pointer_frame(&mut world, [50.0, 5.0], &["LeftButton"]);
+    // A fast burst of moves and then the release, all in one frame.
+    pointer_frame(&mut world, [90.0, 5.0], &[]);
+
+    let value = slider_value(&world, entity, slider);
+    assert!(
+        (value - 0.9).abs() < 1e-3,
+        "the knob should end where the pointer let go, got {value}"
+    );
+}
+
+#[test]
+fn a_release_without_travel_leaves_a_held_slider_where_it_is() {
+    let (mut world, entity) = input_canvas(HALF_SLIDER, 200, 200);
+    let slider = node_index(&world, entity, "#s");
+
+    pointer_frame(&mut world, [50.0, 5.0], &["LeftButton"]);
+    pointer_frame(&mut world, [70.0, 5.0], &["LeftButton"]);
+    pointer_frame(&mut world, [70.0, 5.0], &[]);
+    let value = slider_value(&world, entity, slider);
+    assert!((value - 0.7).abs() < 1e-3, "got {value}");
+
+    pointer_frame(&mut world, [20.0, 5.0], &[]);
+    let value = slider_value(&world, entity, slider);
+    assert!(
+        (value - 0.7).abs() < 1e-3,
+        "a pointer that let go moves nothing, got {value}"
+    );
+}
+
+#[test]
+fn a_held_slider_follows_a_whole_burst_of_moves_that_ends_in_its_release() {
+    // A drag made while one frame is drawn reaches the next frame whole: every
+    // move, one report at a time, then the release, with the press in the
+    // frame before them or among them.
+    for press_alone in [true, false] {
+        let (mut world, entity) = input_canvas(HALF_SLIDER, 200, 200);
+        let slider = node_index(&world, entity, "#s");
+        if press_alone {
+            pointer_frame(&mut world, [50.0, 5.0], &["LeftButton"]);
+        }
+        let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+        frames.begin_frame();
+        for x in [50.0, 58.0, 66.0, 74.0, 82.0, 90.0, 96.0] {
+            frames.drive_pointer(PRIMARY_WINDOW_ID, [x, 5.0], &["LeftButton"]);
+        }
+        frames.drive_pointer(PRIMARY_WINDOW_ID, [96.0, 5.0], &[]);
+        interaction_frame(&mut world);
+
+        let value = slider_value(&world, entity, slider);
+        assert!(
+            (value - 0.96).abs() < 1e-3,
+            "pressed in a frame of its own: {press_alone}; the knob should end where \
+             the burst let go, got {value}"
+        );
+    }
 }

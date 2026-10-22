@@ -392,3 +392,106 @@ fn bc_format_handles_tall_unaligned_mip() {
     assert_eq!(result.format, FORMAT_BC7);
     assert_eq!(result.data.len(), 6 * 16);
 }
+
+/// The mip levels of an ATEX container, base level first.
+fn atex_mips(atex: &[u8]) -> Vec<&[u8]> {
+    let mip_count = u32::from_le_bytes(atex[20..24].try_into().unwrap());
+    let mut mips = Vec::new();
+    let mut offset = 24;
+    for _ in 0..mip_count {
+        let len = u32::from_le_bytes(atex[offset..offset + 4].try_into().unwrap()) as usize;
+        mips.push(&atex[offset + 4..offset + 4 + len]);
+        offset += 4 + len;
+    }
+    mips
+}
+
+/// One opaque white texel among three transparent black ones.
+const WHITE_CORNER: [u8; 16] = [255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+fn bake_white_corner(max_size: u32, premultiply: bool) -> BakedTexture {
+    bake_atex_texture(
+        WHITE_CORNER.to_vec(),
+        2,
+        2,
+        AtexBakeOptions {
+            max_size,
+            generate_mips: true,
+            format: TextureFormatOverride::Original,
+            premultiply,
+            input_space: InputColorSpace::Srgb,
+        },
+    )
+    .expect("bake white corner")
+}
+
+#[test]
+fn straight_bakes_keep_every_source_byte_at_the_base_level() {
+    let pixels = vec![
+        255, 255, 255, 192, 255, 255, 255, 95, 200, 100, 50, 128, 0, 0, 0, 0, //
+        10, 200, 30, 255, 255, 255, 255, 247, 255, 255, 255, 0, 37, 180, 220, 1,
+    ];
+    let baked = bake_atex_texture(
+        pixels.clone(),
+        4,
+        2,
+        AtexBakeOptions {
+            max_size: 4_096,
+            generate_mips: true,
+            format: TextureFormatOverride::Original,
+            premultiply: false,
+            input_space: InputColorSpace::Srgb,
+        },
+    )
+    .expect("bake straight texture");
+
+    assert_eq!(atex_mips(&baked.atex)[0], pixels.as_slice());
+    assert_eq!(baked.rgba, pixels);
+}
+
+#[test]
+fn straight_mips_keep_the_colour_of_covered_texels() {
+    let baked = bake_white_corner(4_096, false);
+    let mips = atex_mips(&baked.atex);
+
+    assert_eq!(mips.len(), 2);
+    assert_eq!(mips[0], WHITE_CORNER.as_slice());
+    assert_eq!(mips[1], [255, 255, 255, 64].as_slice());
+}
+
+#[test]
+fn straight_downscales_keep_the_colour_of_covered_texels() {
+    let baked = bake_white_corner(1, false);
+
+    assert_eq!((baked.width, baked.height), (1, 1));
+    assert_eq!(baked.rgba, [255, 255, 255, 64]);
+    assert_eq!(atex_mips(&baked.atex), [[255, 255, 255, 64].as_slice()]);
+}
+
+#[test]
+fn premultiplied_mips_average_the_weighted_colour() {
+    let baked = bake_white_corner(4_096, true);
+
+    assert_eq!(atex_mips(&baked.atex)[1], [137, 137, 137, 64].as_slice());
+}
+
+#[test]
+fn baked_extent_fits_the_longest_edge_to_the_size_cap() {
+    assert_eq!(baked_extent(13, 10, 4_096), (13, 10));
+    assert_eq!(baked_extent(8_000, 4_000, 4_096), (4_096, 2_048));
+    assert_eq!(baked_extent(4, 4, 2), (2, 2));
+    assert_eq!(baked_extent(1, 300, 100), (1, 100));
+}
+
+#[test]
+fn block_formats_apply_only_to_whole_block_extents() {
+    use TextureFormatOverride::{Astc, Bc, Etc2, Original};
+
+    assert_eq!(storable_texture_format(Bc, 16, 12), Bc);
+    assert_eq!(storable_texture_format(Astc, 64, 64), Astc);
+    assert_eq!(storable_texture_format(Etc2, 8, 4), Etc2);
+    assert_eq!(storable_texture_format(Bc, 13, 10), Original);
+    assert_eq!(storable_texture_format(Bc, 16, 10), Original);
+    assert_eq!(storable_texture_format(Astc, 2, 2), Original);
+    assert_eq!(storable_texture_format(Original, 13, 10), Original);
+}

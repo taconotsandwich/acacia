@@ -3,11 +3,14 @@
 // Vertex slot 0 = shared unit quad (positions in [0, 1], uv in [0, 1]).
 // Vertex slot 1 = per-instance SpriteInstance (see src/instance.rs).
 //
-// Group 0 binding 0 = view-projection uniform (mat4x4).
+// Group 0 binding 0 = view uniform (view-projection, colour scale).
 // Group 1 binding 0 = atlas texture, binding 1 = atlas sampler (sRGB view).
 
 struct ViewUniform {
     view_projection: mat4x4<f32>,
+    // Carries the authored colours into a 3D camera's scene-referred light,
+    // where its tone map's exposure returns them.
+    color_scale: f32,
 };
 
 @group(0) @binding(0) var<uniform> view: ViewUniform;
@@ -136,7 +139,12 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 #ifdef TARGET_NEEDS_SRGB_ENCODE
     let encoded = linear_to_srgb(filled);
 #else
+#ifdef SCENE_REFERRED_TARGET
+    // A 3D camera's target holds linear light, as its meshes write it.
+    let encoded = filled * view.color_scale;
+#else
     let encoded = filled;
+#endif
 #endif
     // The pipeline and this variant are chosen per atlas alpha mode. Straight
     // atlases blend `(SrcAlpha, OneMinusSrcAlpha)`, which applies the output
@@ -152,4 +160,18 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let rgb = encoded;
 #endif
     return vec4<f32>(rgb, sampled.a * tint_linear.a);
+}
+
+// A triangle covering the viewport. The fill pipeline blends `(Constant,
+// Zero)`, so the pass's blend constant replaces every pixel the camera's
+// viewport and scissor admit.
+@vertex
+fn vs_clear(@builtin(vertex_index) vertex_index: u32) -> @builtin(position) vec4<f32> {
+    let uv = vec2<f32>(f32((vertex_index << 1u) & 2u), f32(vertex_index & 2u));
+    return vec4<f32>(uv * 2.0 - vec2<f32>(1.0), 0.0, 1.0);
+}
+
+@fragment
+fn fs_clear() -> @location(0) vec4<f32> {
+    return vec4<f32>(1.0);
 }

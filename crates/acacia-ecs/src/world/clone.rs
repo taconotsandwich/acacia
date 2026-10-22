@@ -59,6 +59,10 @@ impl World {
     /// `add_component_by_id` calls below materialize it into its archetype, so a
     /// caller that reserved an id up front (deferred instantiate) can have a
     /// prototype cloned onto that exact id.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a clone carries each component's enable bit"
+    )]
     pub(crate) fn clone_components_onto(
         &mut self,
         source: Entity,
@@ -94,6 +98,12 @@ impl World {
             let enabled = self.is_instance_enabled_by_id(source, type_id, 0);
             let _ = self.add_owned_component_by_id(cloned, type_id, staged);
             self.set_instance_enabled_by_id(cloned, type_id, 0, enabled);
+            let extras = self
+                .multi_instance_map
+                .clone_extras(source, cloned, type_id);
+            for _ in 0..extras {
+                self.fire_on_add_hooks(cloned, &[type_id]);
+            }
         }
 
         self.record_recursive_clone(source, cloned);

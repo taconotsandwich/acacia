@@ -1,0 +1,328 @@
+use super::*;
+use crate::managed_editor::{
+    apply_declared_tools, apply_startup_component_editors, apply_startup_settings_pages,
+    load_builtin_editor_declarations, load_project_editor_declarations, ExtensionProvider,
+    LoadedEditorDeclarations, ManagedEditorLoadError,
+};
+
+/// Editor extension code running: the live host it calls back through, and
+/// how many undo operation scopes were open when it began. Any scope the code
+/// begins and leaves open is closed, and reported, when it returns.
+pub(crate) struct ExtensionScope<'a> {
+    services: &'a EditorServices,
+    operation_scope_depth: Option<usize>,
+    _host: crate::managed_editor::live_host::HostScope,
+}
+
+impl Drop for ExtensionScope<'_> {
+    fn drop(&mut self) {
+        // Extension code reaches the session through this same cell, so it
+        // is free whenever the code could have begun a scope.
+        let Some(depth) = self.operation_scope_depth else {
+            return;
+        };
+        if let Ok(mut session) = self.services.session.try_borrow_mut() {
+            session.close_operation_scopes(depth, "the editor extension code returned");
+        }
+    }
+}
+
+impl EditorServices {
+    pub(crate) fn extension_scope(self: &Rc<Self>) -> ExtensionScope<'_> {
+        ExtensionScope {
+            services: self,
+            operation_scope_depth: self
+                .session
+                .try_borrow()
+                .ok()
+                .map(|session| session.operation_scope_depth()),
+            _host: crate::managed_editor::live_host::HostScope::enter(
+                self,
+                Rc::new(Cell::new(
+                    crate::render_coordinator::tick::EditorSurfaceMetrics {
+                        world: None,
+                        asset_preview: None,
+                        game_view: None,
+                    },
+                )),
+            ),
+        }
+    }
+
+    /// Activate plugins only after their live host exists, without holding a
+    /// session borrow across callbacks into user code.
+    pub fn initialize_extensions(self: &Rc<Self>, strict: bool) -> Result<(), String> {
+        let _host = self.extension_scope();
+        let user_paths = self.dock.borrow().user_paths().cloned();
+        let loaded = match self.project_root() {
+            Some(project) => {
+                load_project_editor_declarations(&project, None, user_paths.as_ref(), &|| {
+                    self.retire_rust_editor_for_reload()
+                })
+            }
+            None => load_builtin_editor_declarations(),
+        };
+        let declarations = match loaded {
+            Ok(declarations) => declarations,
+            Err(error) if strict => return Err(error.to_string()),
+            Err(error) => {
+                self.session.borrow_mut().push_console_entry(ConsoleEntry::error(
+                    format!("Project editor extensions are unavailable: {error}. Rebuild the project's scripts or plugins to load its editor extensions."),
+                    "scripting",
+                ));
+                match load_builtin_editor_declarations() {
+                    Ok(declarations) => declarations,
+                    Err(error) => {
+                        self.session.borrow_mut().push_console_entry(ConsoleEntry::error(
+                            format!("Built-in editor declarations are unavailable: {error}. Repair the editor installation to restore its authoring menus."),
+                            "editor",
+                        ));
+                        crate::startup::initialize_dock(
+                            &mut self.session.borrow_mut(),
+                            &mut self.dock.borrow_mut(),
+                        );
+                        self.session.borrow_mut().publish_snapshot();
+                        return Ok(());
+                    }
+                }
+            }
+        };
+        self.install_extensions(declarations)?;
+        // The managed startup has restored its extra instances. Register all
+        // their panel ids before the saved layout validates its panel set.
+        self.refresh_managed_windows()?;
+        crate::startup::initialize_dock(
+            &mut self.session.borrow_mut(),
+            &mut self.dock.borrow_mut(),
+        );
+        // A missing layout still reopens the saved instances in their homes.
+        self.refresh_managed_windows()?;
+        Ok(())
+    }
+
+    pub fn reload_extensions(
+        self: &Rc<Self>,
+        assembly: Option<&std::path::Path>,
+    ) -> Result<Option<acacia_api_manifest::DescriptorManifest>, ManagedEditorLoadError> {
+        if self.extension_reload_blocked() {
+            *self.pending_extension_reload.borrow_mut() =
+                Some(crate::builds::EditorExtensionReload {
+                    assembly: assembly.map(std::path::Path::to_path_buf),
+                });
+            return Ok(None);
+        }
+        self.pending_extension_reload.borrow_mut().take();
+        let manifest = match self.session.borrow().component_manifest().cloned() {
+            Some(manifest) => manifest,
+            None => acacia_editor_manifest::build_builtin_manifest()
+                .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?,
+        };
+        let project = self
+            .project_root()
+            .ok_or_else(|| ManagedEditorLoadError::Project("No project is open".into()))?;
+        let _host = self.extension_scope();
+        let user_paths = self.dock.borrow().user_paths().cloned();
+        let declarations =
+            load_project_editor_declarations(&project, assembly, user_paths.as_ref(), &|| {
+                self.retire_rust_editor_for_reload()
+            })?;
+        self.install_extensions(declarations)
+            .map_err(ManagedEditorLoadError::Project)?;
+        Ok(Some(manifest))
+    }
+
+    fn extension_reload_blocked(&self) -> bool {
+        self.background.is_building() || self.editor_events.build_pending()
+    }
+
+    pub(crate) fn take_pending_extension_reload(
+        &self,
+    ) -> Option<crate::builds::EditorExtensionReload> {
+        if self.extension_reload_blocked() {
+            return None;
+        }
+        self.pending_extension_reload.borrow_mut().take()
+    }
+
+    pub fn install_extensions(&self, loaded: LoadedEditorDeclarations) -> Result<(), String> {
+        let rust_editor = self.prepare_rust_editor(loaded.rust_image.as_ref(), &loaded.document)?;
+        self.retire_rust_editor_for_reload()
+            .map_err(|error| error.to_string())?;
+        self.session
+            .borrow_mut()
+            .close_operation_scopes(0, "the editor extension code reloaded");
+        let result = apply_startup_component_editors(
+            &mut self.session.borrow_mut(),
+            &loaded,
+            rust_editor.as_ref(),
+        );
+        if !result.is_success() {
+            return Err(result.message);
+        }
+        let declarations = loaded.document;
+        apply_startup_settings_pages(&mut self.session.borrow_mut(), &declarations);
+        apply_declared_tools(&mut self.session.borrow_mut(), &declarations);
+        {
+            let mut dock = self.dock.borrow_mut();
+            let mut panels =
+                crate::managed_editor::presentation::managed_window_panels(&declarations);
+            for id in dock.mounted_extension_panels() {
+                let declaration_id = self
+                    .extension_window_content(&id)
+                    .map(|content| content.declaration_id)
+                    .filter(|id| !id.is_empty())
+                    .unwrap_or_else(|| id.clone());
+                let declaration = declarations
+                    .windows
+                    .iter()
+                    .find(|window| window.id == declaration_id);
+                let permitted = declaration.is_some_and(|window| {
+                    id == declaration_id
+                        || window.instances
+                            == acacia_script_manifest::editor::EditorWindowInstances::Multiple
+                });
+                if !permitted {
+                    dock.toggle_panel(&id);
+                } else if id != declaration_id {
+                    if let Some(template) = panels
+                        .iter()
+                        .find(|panel| panel.id == declaration_id)
+                        .cloned()
+                    {
+                        panels.push(acacia_editor::dock::controller::ManagedPanelDescriptor {
+                            id,
+                            ..template
+                        });
+                    }
+                }
+            }
+            dock.set_managed_panels(panels);
+            dock.resolve();
+        }
+        self.render
+            .set_extension_gizmos(crate::render_coordinator::gizmos::ExtensionGizmos::new(
+                &declarations.gizmos,
+                loaded.invocations.gizmos(),
+                Box::new(crate::managed_editor::EditorGizmoDrawing::new(
+                    rust_editor.clone(),
+                )),
+            ));
+        *self.managed_editor.borrow_mut() = declarations;
+        *self.extension_invocations.borrow_mut() = loaded.invocations;
+        self.replace_rust_editor(rust_editor, loaded.window_state);
+        self.connect_extension_events();
+        *self.extension_windows.borrow_mut() = Default::default();
+        self.viewport_overlays.borrow_mut().reset_session();
+        self.settings_pages.borrow_mut().reset_session();
+        self.load_overlay_choices();
+        self.reset_extension_tool();
+        self.extensions_active.set(true);
+        self.session.borrow_mut().publish_snapshot();
+        Ok(())
+    }
+
+    pub fn extension_command_availability(&self, id: &str) -> Result<(), String> {
+        if !self
+            .managed_editor
+            .borrow()
+            .commands
+            .iter()
+            .any(|command| command.id == id)
+        {
+            return Err(format!(
+                "Editor command '{id}' is not registered in this session."
+            ));
+        }
+        match self.extension_invocations.borrow().command(id)? {
+            ExtensionProvider::CoreClr => Ok(()),
+            ExtensionProvider::Rust => {
+                let image = self.rust_editor.borrow().clone();
+                if let Some(image) = image {
+                    if image.call("hasCommand", id.into(), None)?.as_bool() == Some(true) {
+                        return Ok(());
+                    }
+                }
+                Err(format!(
+                    "Editor command '{id}' has Rust metadata but no executable Rust command handler."
+                ))
+            }
+        }
+    }
+
+    /// Whether no `[MenuItem(Validate = true)]` validator disables the
+    /// command, as of the last delivery of editor events.
+    pub fn extension_command_enabled(&self, id: &str) -> bool {
+        self.editor_events.command_enabled(id)
+    }
+
+    pub fn execute_extension_command(self: &Rc<Self>, id: &str) -> Result<(), String> {
+        self.extension_command_availability(id)?;
+        if !self.extension_command_enabled(id) {
+            return Err(format!(
+                "Editor command '{id}' is disabled: its validator says it cannot run now."
+            ));
+        }
+        let result = {
+            let _host = self.extension_scope();
+            let provider = self.extension_invocations.borrow().command(id)?;
+            match provider {
+                ExtensionProvider::CoreClr => {
+                    crate::managed_editor::execute_command(id).map_err(|error| error.to_string())
+                }
+                ExtensionProvider::Rust => self.call_rust_editor("command", id.into()).map(|_| ()),
+            }
+        };
+        self.editor_events.invalidate_menu_state();
+        let windows = self.refresh_managed_windows();
+        result.and(windows)
+    }
+
+    pub fn shutdown_with_host(self: &Rc<Self>) {
+        let _host = self.extension_scope();
+        self.shutdown();
+    }
+
+    pub(super) fn shutdown_extensions(&self) {
+        self.render.set_extension_gizmos(None);
+        self.editor_events.disconnect();
+        self.shutdown_rust_editor();
+        self.rust_window_reload.borrow_mut().take();
+        // The managed session deactivates its shown page as it stops.
+        self.settings_pages.borrow_mut().reset_session();
+        if self.extensions_active.replace(false)
+            && self.extension_invocations.borrow().uses_coreclr()
+        {
+            self.shutdown_managed_session();
+        }
+    }
+
+    #[cfg(all(
+        feature = "editor-package-acacia-rendering",
+        feature = "editor-package-acacia-ui"
+    ))]
+    fn shutdown_managed_session(&self) {
+        if let Err(error) = crate::managed_editor::shutdown_startup_session() {
+            self.session
+                .borrow_mut()
+                .push_console_entry(ConsoleEntry::error(
+                    format!("Editor extension shutdown failed: {error}"),
+                    "editor extensions",
+                ));
+        }
+    }
+
+    /// Without the managed editor packages there is no session to stop.
+    #[cfg(not(all(
+        feature = "editor-package-acacia-rendering",
+        feature = "editor-package-acacia-ui"
+    )))]
+    fn shutdown_managed_session(&self) {}
+}
+
+#[cfg(test)]
+#[path = "../tests/editor_services/extensions.rs"]
+mod tests;
+
+#[cfg(test)]
+#[path = "../tests/editor_services/undo_commands.rs"]
+mod undo_commands;

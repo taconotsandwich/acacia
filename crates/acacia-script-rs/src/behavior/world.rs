@@ -48,9 +48,15 @@ impl WorldService<'_> {
                     timing,
                     seams,
                 );
-                crate::lifecycle::flush_pending_enables(scope.world());
+                // A faulted step's commands roll back; its toggles still land,
+                // and their transition callbacks keep their own commands.
+                if step.is_ok() {
+                    scope.commit();
+                } else {
+                    drop(scope);
+                }
+                crate::transitions::land_pending_enables(world, seams, timing);
                 let step = step?;
-                scope.commit();
                 script_commands::flush_core_commands(world);
                 Ok((step, false))
             }

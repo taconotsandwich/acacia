@@ -23,28 +23,33 @@ mod plan;
 mod platform;
 #[path = "dev_bundle/process.rs"]
 mod process;
+#[path = "dev_bundle/project.rs"]
+mod project;
 #[path = "dev_bundle/sign.rs"]
 mod sign;
 #[path = "dev_bundle/stage.rs"]
 mod stage;
 
 use acacia_engine_packages::BundleArtifact;
+use acacia_paths::install::{Bundle, InstallLayout, Tool};
 
 use crate::target_platform::TargetPlatform;
 
 #[cfg(test)]
 use cargo::bundle_cargo_args;
-use cargo::{binary_name, build_bundle_bins, cargo_target_dir};
+use cargo::{build_bundle_bins, cargo_target_dir};
 use dotnet::{build_dotnet, clean_dotnet};
 use file_ops::remove_dir_if_exists;
 use options::{print_build_bundle_help, BuildBundleOptions};
 use package::{package_macos_app, package_tarball, MacosPackageOptions};
 use plan::prepare_bundle_plan;
+pub(crate) use plan::selector_is_current;
 pub use plan::BuildSelectorSource;
 pub use platform::host_target_platform;
 use platform::HostPlatform;
 use process::{require_tool_in_path, run_status};
-use sign::sign_dev_binaries;
+pub(crate) use sign::seal_dev_app;
+use sign::{dev_identifier, sign_dev_binaries};
 pub use stage::{macos_editor_helper_app_path, macos_editor_helper_executable_path};
 use stage::{
     stage_cli_bundle, stage_linux_acacia_bundle, stage_macos_acacia_bundle, AcaciaBundleStage,
@@ -182,11 +187,11 @@ fn build_bundle_with_options(
     require_tool_in_path("cargo")?;
     let headed = requires_headed_app(&plan.artifacts);
     validate_packaging_options(&options, platform, headed)?;
-    let app_dir = root.join("target/dev-app/acacia.app");
+    let app_dir = macos_app_dir(&root);
 
     if options.clean {
         remove_dir_if_exists(&app_dir)?;
-        remove_dir_if_exists(&root.join("target/dev-app/acacia-launcher.app"))?;
+        remove_dir_if_exists(&root.join("target/dev-app/acacia-launcher-app.app"))?;
         for target in [
             TargetPlatform::Fedora,
             TargetPlatform::MacOs,
@@ -217,25 +222,52 @@ fn build_bundle_with_options(
     build_bundle_bins(
         &root,
         options.release,
-        &plan.cargo_features,
         &plan.import_features,
         &plan.artifacts,
         &engine_identity,
     )?;
     acacia_engine_identity::capture::require_unchanged(&root, &engine_identity)?;
 
-    let profile_dir = cargo_target_dir(&root).join(profile);
-    let cli_bin = profile_dir.join(binary_name("acacia"));
-    let import_worker_bin = profile_dir.join(binary_name("acacia-import-worker"));
+    let cargo_output = InstallLayout::Flat(cargo_target_dir(&root).join(profile));
+    let cli_bin = cargo_output.tool(Tool::Cli);
+    let import_worker_bin = cargo_output.tool(Tool::ImportWorker);
     remove_alternate_macos_stage(&root, &app_dir, target, headed)?;
     let staged = if headed {
-        let editor_bin = profile_dir.join(binary_name("acacia-editor-shell"));
-        let launcher_bin = profile_dir.join(binary_name("acacia-launcher"));
+        let editor_options = acacia_build::build::BuildOptions {
+            native_plugin_features: [(
+                "editor-app".to_owned(),
+                acacia_project::native_plugin_features::NativePluginFeatures {
+                    default_features: false,
+                    features: plan.cargo_features.clone(),
+                },
+            )]
+            .into(),
+            ..Default::default()
+        };
+        let editor = project::build_application(
+            &root,
+            "acacia-editor",
+            options.release,
+            &import_worker_bin,
+            editor_options,
+        )?;
+        let launcher = project::build_application(
+            &root,
+            "acacia-launcher",
+            options.release,
+            &import_worker_bin,
+            Default::default(),
+        )?;
+        acacia_engine_identity::capture::require_unchanged(&root, &engine_identity)?;
+        let play_child_bin = cargo_output.tool(Tool::PlayChild);
         let stage = AcaciaBundleStage {
             identity: &engine_identity,
             root: &root,
-            launcher_bin: &launcher_bin,
-            editor_bin: &editor_bin,
+            launcher_bin: &launcher.executable,
+            launcher_payload: &launcher.payload,
+            editor_bin: &editor.executable,
+            editor_payload: &editor.payload,
+            play_child_bin: &play_child_bin,
             cli_bin: &cli_bin,
             import_worker_bin: &import_worker_bin,
             dotnet_config,
@@ -255,10 +287,20 @@ fn build_bundle_with_options(
                 sign_dev_binaries(
                     &root,
                     &[
-                        (launcher_bin.as_path(), "dev.acacia"),
-                        (editor_bin.as_path(), "dev.acacia.editor"),
-                        (cli_bin.as_path(), "dev.acacia.cli"),
-                        (import_worker_bin.as_path(), "dev.acacia.import-worker"),
+                        (
+                            &Bundle::macos(app_dir.join("Contents")).tool(Tool::Launcher),
+                            dev_identifier(Tool::Launcher),
+                        ),
+                        (
+                            &macos_editor_helper_executable_path(&app_dir),
+                            dev_identifier(Tool::Editor),
+                        ),
+                        (play_child_bin.as_path(), dev_identifier(Tool::PlayChild)),
+                        (cli_bin.as_path(), dev_identifier(Tool::Cli)),
+                        (
+                            import_worker_bin.as_path(),
+                            dev_identifier(Tool::ImportWorker),
+                        ),
                     ],
                 )?;
                 StagedBundle::MacosApp(app_dir)
@@ -287,8 +329,11 @@ fn build_bundle_with_options(
             sign_dev_binaries(
                 &root,
                 &[
-                    (cli_bin.as_path(), "dev.acacia.cli"),
-                    (import_worker_bin.as_path(), "dev.acacia.import-worker"),
+                    (cli_bin.as_path(), dev_identifier(Tool::Cli)),
+                    (
+                        import_worker_bin.as_path(),
+                        dev_identifier(Tool::ImportWorker),
+                    ),
                 ],
             )?;
         }
@@ -320,6 +365,17 @@ fn build_bundle_with_options(
         target_is_host,
         _stage_lock: stage_lock,
     })
+}
+
+/// Headed macOS staging and the tool applications' builds. Spotlight skips a
+/// `.noindex` directory, so the app bundles in it are never offered as
+/// another Acacia to launch.
+fn app_stage_dir(root: &std::path::Path) -> PathBuf {
+    root.join("target/dev-app.noindex")
+}
+
+fn macos_app_dir(root: &std::path::Path) -> PathBuf {
+    app_stage_dir(root).join("acacia.app")
 }
 
 fn target_bundle_dir(root: &std::path::Path, target: TargetPlatform) -> PathBuf {
@@ -377,23 +433,18 @@ fn requires_dotnet(artifacts: &[BundleArtifact]) -> bool {
 }
 
 fn requires_headed_app(artifacts: &[BundleArtifact]) -> bool {
-    artifacts.contains(&BundleArtifact::EditorShell)
-        || artifacts.contains(&BundleArtifact::Launcher)
+    artifacts.contains(&BundleArtifact::EditorApp) || artifacts.contains(&BundleArtifact::Launcher)
 }
 
 fn cargo_packages_for_artifacts(artifacts: &[BundleArtifact]) -> Vec<&'static str> {
     let mut packages = Vec::new();
-    if artifacts.contains(&BundleArtifact::EditorShell) {
-        packages.push("acacia-editor-shell");
-    }
-    if artifacts.contains(&BundleArtifact::Launcher) {
-        packages.push("acacia-launcher");
+    if artifacts.contains(&BundleArtifact::EditorApp) {
+        packages.push("acacia-play-child");
     }
     if artifacts.contains(&BundleArtifact::Cli) {
         packages.push("acacia-cli");
     }
-    if artifacts.contains(&BundleArtifact::Cli) || artifacts.contains(&BundleArtifact::EditorShell)
-    {
+    if artifacts.contains(&BundleArtifact::Cli) || artifacts.contains(&BundleArtifact::EditorApp) {
         packages.push("acacia-import");
     }
     packages

@@ -22,6 +22,17 @@
 //! [`EditorHost::dispatch`], before the reply is sent, so a query issued after a
 //! command's reply necessarily observes that command.
 //!
+//! A frontend that draws only when something changes hands the thread an
+//! interval and a waker through [`SessionHandle::run_frames`]. From then on the
+//! thread also advances the visible surfaces and background work on its own,
+//! once per interval, between messages. Whenever a tick or a message changes
+//! something the panels show -- the snapshot, the dock, or the state a tick
+//! reports -- the thread raises [`SessionHandle::revision`] and wakes it; a
+//! tick that only made surface images just wakes it. What a tick made waits
+//! in [`SessionHandle::take_frame`]. Ticks that change nothing wake nobody.
+//! After a tick the thread also makes the asset thumbnails the frontend named
+//! in [`SessionHandle::thumbnails`], which answers without waiting for it.
+//!
 //! A panic inside a route takes the session thread down. That is deliberate: a
 //! session that unwound mid-command has no defined state left to serve. The
 //! caller that was waiting gets an error reply instead of a hang, every later
@@ -29,17 +40,41 @@
 //! [`SessionThreadError::Panicked`]. Queries keep answering from the last
 //! snapshot the session published, which outlives the thread.
 
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::task::Waker;
 use std::thread::JoinHandle;
+use std::time::Duration;
 
-use acacia_editor::host::EditorHost;
 use acacia_editor::protocol::refresh_hints;
 use acacia_editor::session::{EditorRefreshHint, EditorSession};
 use acacia_editor::state::{PublishedSnapshot, SnapshotHandle};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 
+use crate::editor_services::EditorServices;
 use crate::snapshot_queries::SnapshotQueryRouter;
+
+mod state;
+use state::SessionState;
+mod feed;
+use feed::{Pump, SessionFeed};
+mod frame;
+pub use frame::{AssetPreviewPicture, SessionFrame};
+#[cfg(feature = "editor-package-acacia-graph")]
+mod graph;
+#[cfg(feature = "editor-package-acacia-graph")]
+pub use graph::{GraphFrame, GraphNodePreview};
+mod control;
+mod presentation;
+#[cfg(feature = "editor-package-acacia-ui")]
+pub use presentation::forward_presentation;
+#[cfg(feature = "editor-package-acacia-ui")]
+pub use presentation::{
+    EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, OverlayCanvasMap,
+};
+mod submit;
+mod thumbnails;
+pub use thumbnails::{AssetThumbnails, WantedThumbnails};
 
 /// The message a mutating route answers with once the session thread is gone,
 /// whether it stopped on request or a route panicked and took it down.
@@ -55,6 +90,8 @@ pub enum SessionThreadError {
     Spawn(#[from] std::io::Error),
     #[error("the editor session thread panicked while constructing the session")]
     Construction,
+    #[error("the editor services could not be initialized: {0}")]
+    Initialization(String),
     #[error("the editor session thread panicked")]
     Panicked,
 }
@@ -81,21 +118,30 @@ impl SessionReply {
 
 enum SessionMessage {
     Run(
-        Box<dyn FnOnce(&mut EditorSession) -> EditorHostResponse + Send>,
+        Box<dyn FnOnce(&mut SessionState) -> EditorHostResponse + Send>,
         Sender<SessionReply>,
     ),
+    /// A job nobody waits for. What it leaves is in the feed, and the
+    /// frontend is woken once it ran.
+    Submit(Box<dyn FnOnce(&mut SessionState) + Send>),
+    Frames(Duration, Waker),
     Stop,
 }
 
 /// A cloneable, thread-safe way to reach one editor session.
 ///
-/// Cheap to clone: a snapshot handle (`Arc`), a stateless [`EditorHost`], and a
-/// shared sender. Every clone reaches the same session.
+/// Cheap to clone: a snapshot handle (`Arc`), a stateless [`EditorHost`], a
+/// shared sender, and the shared feed. Every clone reaches the same session.
 #[derive(Clone, Debug)]
 pub struct SessionHandle {
     queries: SnapshotQueryRouter,
     commands: Arc<Mutex<Sender<SessionMessage>>>,
+    feed: Arc<SessionFeed>,
+    #[cfg(feature = "test-support")]
+    command_observers: Arc<Mutex<Vec<Sender<acacia_editor::session::EditorCommandResult>>>>,
 }
+
+impl acacia_core::Resource for SessionHandle {}
 
 impl SessionHandle {
     /// Answer `request`.
@@ -112,7 +158,7 @@ impl SessionHandle {
     pub fn dispatch_reply(&self, request: EditorHostRequest) -> SessionReply {
         match self.queries.dispatch(&request) {
             Some(response) => SessionReply::new(response),
-            None => self.run(move |session| EditorHost.dispatch(session, request)),
+            None => self.run_state(move |state| state.dispatch(request)),
         }
     }
 
@@ -141,6 +187,135 @@ impl SessionHandle {
         values.try_recv().ok()
     }
 
+    /// Apply an authoring command and its renderer refresh before publishing it.
+    pub fn command<F>(&self, job: F) -> Option<acacia_editor::session::EditorCommandResult>
+    where
+        F: FnOnce(&mut EditorSession) -> acacia_editor::session::EditorCommandResult
+            + Send
+            + 'static,
+    {
+        let (produced, values) = mpsc::channel();
+        self.run_state(move |state| {
+            let result = state.command(job);
+            let _ = produced.send(result);
+            EditorHostResponse::success(None)
+        });
+        let result = values.try_recv().ok()?;
+        #[cfg(feature = "test-support")]
+        self.command_observers
+            .lock()
+            .unwrap()
+            .retain(|observer| observer.send(result.clone()).is_ok());
+        Some(result)
+    }
+
+    #[cfg(feature = "test-support")]
+    pub fn observe_commands(&self) -> Receiver<acacia_editor::session::EditorCommandResult> {
+        let (sender, receiver) = mpsc::channel();
+        self.command_observers.lock().unwrap().push(sender);
+        receiver
+    }
+
+    /// Execute a frontend operation with services confined to their owning thread.
+    pub fn with_services<T, F>(&self, job: F) -> Option<T>
+    where
+        F: FnOnce(&std::rc::Rc<EditorServices>) -> T + Send + 'static,
+        T: Send + 'static,
+    {
+        let (values, completed) = self.queue_services(job, Waker::noop().clone())?;
+        completed.recv().ok()?;
+        values.try_recv().ok()
+    }
+
+    /// Queue a frontend operation and wake its caller after the reply is ready.
+    pub fn request_services<T, F>(&self, job: F, waker: Waker) -> Option<Receiver<T>>
+    where
+        F: FnOnce(&std::rc::Rc<EditorServices>) -> T + Send + 'static,
+        T: Send + 'static,
+    {
+        self.queue_services(job, waker).map(|(values, _)| values)
+    }
+
+    fn queue_services<T, F>(
+        &self,
+        job: F,
+        waker: Waker,
+    ) -> Option<(Receiver<T>, Receiver<SessionReply>)>
+    where
+        F: FnOnce(&std::rc::Rc<EditorServices>) -> T + Send + 'static,
+        T: Send + 'static,
+    {
+        let (produced, values) = mpsc::channel();
+        struct Completion<T> {
+            produced: Option<Sender<T>>,
+            waker: Waker,
+        }
+        impl<T> Drop for Completion<T> {
+            fn drop(&mut self) {
+                drop(self.produced.take());
+                self.waker.wake_by_ref();
+            }
+        }
+        let mut completion = Completion {
+            produced: Some(produced),
+            waker,
+        };
+        let completed = self.queue_state(move |state| {
+            if let Some(services) = state.services() {
+                let value = job(services);
+                services.session().borrow_mut().publish_snapshot();
+                let _ = completion.produced.take().unwrap().send(value);
+            }
+            drop(completion);
+            EditorHostResponse::success(None)
+        })?;
+        Some((values, completed))
+    }
+
+    /// Report the surface sizes the frontend measured; ticks render at them
+    /// from now on.
+    pub fn set_surface_metrics(
+        &self,
+        metrics: crate::render_coordinator::tick::EditorSurfaceMetrics,
+    ) {
+        let _ = self.queue_state(move |state| {
+            state.set_metrics(metrics);
+            EditorHostResponse::success(None)
+        });
+    }
+
+    /// Have the session thread advance the visible surfaces and background
+    /// work every `interval` from now on, and wake `waker` whenever that, or
+    /// anything a caller sent, changed what the frontend shows.
+    pub fn run_frames(&self, interval: Duration, waker: Waker) {
+        let _ = self
+            .commands
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .send(SessionMessage::Frames(interval, waker));
+    }
+
+    /// What the session thread made since the frontend last took a frame,
+    /// once it made anything new.
+    pub fn take_frame(&self) -> Option<SessionFrame> {
+        self.feed.take()
+    }
+
+    /// Raised whenever something the panels show changed: the snapshot's
+    /// contents, the dock, or the state a frame reports. Unlike
+    /// [`Self::version`], a publish that changed nothing leaves it alone, and
+    /// so does a frame that only carries surface images.
+    pub fn revision(&self) -> u64 {
+        self.feed.revision()
+    }
+
+    /// Raised whenever the dock the frontend draws changed: its layout, its
+    /// Window menu or its floating panels. A frontend that synced the dock at
+    /// one value has nothing new of the session's to sync until it moves.
+    pub fn dock_revision(&self) -> u64 {
+        self.feed.dock_revision()
+    }
+
     /// The handle queries are answered from, for a caller that hydrates a
     /// viewport out of the snapshot or watches its version.
     pub fn snapshots(&self) -> &SnapshotHandle {
@@ -164,18 +339,29 @@ impl SessionHandle {
     where
         F: FnOnce(&mut EditorSession) -> EditorHostResponse + Send + 'static,
     {
+        self.run_state(move |state| state.with_session(job))
+    }
+
+    fn run_state<F>(&self, job: F) -> SessionReply
+    where
+        F: FnOnce(&mut SessionState) -> EditorHostResponse + Send + 'static,
+    {
+        self.queue_state(job)
+            .and_then(|replies| replies.recv().ok())
+            .unwrap_or_else(Self::closed)
+    }
+
+    fn queue_state<F>(&self, job: F) -> Option<Receiver<SessionReply>>
+    where
+        F: FnOnce(&mut SessionState) -> EditorHostResponse + Send + 'static,
+    {
         let (reply, replies) = mpsc::channel();
-        let queued = self
-            .commands
+        self.commands
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .send(SessionMessage::Run(Box::new(job), reply));
-        if queued.is_err() {
-            return Self::closed();
-        }
-        // An error here means the thread died holding the reply channel, which
-        // is exactly the panic case: report it instead of blocking forever.
-        replies.recv().unwrap_or_else(|_| Self::closed())
+            .send(SessionMessage::Run(Box::new(job), reply))
+            .ok()?;
+        Some(replies)
     }
 
     fn closed() -> SessionReply {
@@ -205,6 +391,8 @@ pub struct SessionThread {
     thread: Option<JoinHandle<()>>,
 }
 
+impl acacia_core::Resource for SessionThread {}
+
 impl SessionThread {
     /// Spawn the session thread and wait until `constructor` has built the
     /// session on it.
@@ -215,20 +403,47 @@ impl SessionThread {
     where
         F: FnOnce() -> EditorSession + Send + 'static,
     {
+        Self::spawn_state(move || Ok(SessionState::Session(constructor())))
+    }
+
+    /// Construct and drop all frontend-neutral services on the same thread.
+    pub fn spawn_services<F>(constructor: F) -> Result<Self, SessionThreadError>
+    where
+        F: FnOnce() -> Result<EditorServices, String> + Send + 'static,
+    {
+        Self::spawn_state(move || constructor().map(SessionState::live))
+    }
+
+    fn spawn_state<F>(constructor: F) -> Result<Self, SessionThreadError>
+    where
+        F: FnOnce() -> Result<SessionState, String> + Send + 'static,
+    {
         let (commands, messages) = mpsc::channel();
         let (ready, started) = mpsc::channel();
+        let feed = Arc::new(SessionFeed::default());
+        let served = feed.clone();
         let thread = std::thread::Builder::new()
             .name(SESSION_THREAD_NAME.to_string())
-            .spawn(move || serve(constructor, ready, messages))?;
+            .spawn(move || serve(constructor, ready, messages, served))?;
         let Ok(snapshots) = started.recv() else {
             // The only way the handshake fails is an unwind in `constructor`.
             let _ = thread.join();
             return Err(SessionThreadError::Construction);
         };
+        let snapshots = match snapshots {
+            Ok(snapshots) => snapshots,
+            Err(error) => {
+                let _ = thread.join();
+                return Err(SessionThreadError::Initialization(error));
+            }
+        };
         Ok(Self {
             handle: SessionHandle {
                 queries: SnapshotQueryRouter::new(snapshots),
                 commands: Arc::new(Mutex::new(commands)),
+                feed,
+                #[cfg(feature = "test-support")]
+                command_observers: Default::default(),
             },
             thread: Some(thread),
         })
@@ -260,22 +475,75 @@ impl Drop for SessionThread {
 }
 
 /// The session thread's whole life: build the session, publish the handle the
-/// spawner waits on, serve messages, drop the session here.
-fn serve<F>(constructor: F, ready: Sender<SnapshotHandle>, messages: Receiver<SessionMessage>)
-where
-    F: FnOnce() -> EditorSession,
+/// spawner waits on, serve messages and tick, drop the session here.
+fn serve<F>(
+    constructor: F,
+    ready: Sender<Result<SnapshotHandle, String>>,
+    messages: Receiver<SessionMessage>,
+    feed: Arc<SessionFeed>,
+) where
+    F: FnOnce() -> Result<SessionState, String>,
 {
-    let mut session = constructor();
-    if ready.send(session.snapshot_handle()).is_err() {
+    let mut session = match constructor() {
+        Ok(session) => session,
+        Err(error) => {
+            let _ = ready.send(Err(error));
+            return;
+        }
+    };
+    let snapshots = session.with_session(|session| session.snapshot_handle());
+    let mut pump = Pump::new(feed, snapshots.clone());
+    if ready.send(Ok(snapshots.clone())).is_err() {
         return;
     }
-    while let Ok(message) = messages.recv() {
-        let SessionMessage::Run(job, reply) = message else {
-            break;
+    loop {
+        // A due tick goes first, and at most one message is served between
+        // ticks, so neither a busy caller nor a slow tick starves the other.
+        if pump.tick_due() {
+            let tick = {
+                let _managed_host = session.managed_scope();
+                let tick = session.tick(&snapshots.read().snapshot);
+                session.deliver_editor_events();
+                tick
+            };
+            pump.ticked(tick, session.dock_view());
+            pump.make_thumbnails(|wanted| session.thumbnails(wanted, &snapshots.read().snapshot));
+        }
+        let message = match pump.until_tick() {
+            None => messages.recv().ok(),
+            Some(wait) => match messages.recv_timeout(wait) {
+                Ok(message) => Some(message),
+                Err(RecvTimeoutError::Timeout) => continue,
+                Err(RecvTimeoutError::Disconnected) => None,
+            },
         };
-        // A dropped reply channel means the caller gave up; the session keeps
-        // the effect either way, exactly as an in-thread dispatch would.
-        let _ = reply.send(SessionReply::new(job(&mut session)));
+        match message {
+            Some(SessionMessage::Run(job, reply)) => {
+                let response = {
+                    let _managed_host = session.managed_scope();
+                    let response = job(&mut session);
+                    session.deliver_editor_events();
+                    response
+                };
+                // The caller hears back only once the frontend was told, so a
+                // revision read after the reply already covers this message.
+                pump.served(session.dock_view());
+                // A dropped reply channel means the caller gave up; the session
+                // keeps the effect either way, exactly as an in-thread dispatch
+                // would.
+                let _ = reply.send(SessionReply::new(response));
+            }
+            Some(SessionMessage::Submit(job)) => {
+                {
+                    let _managed_host = session.managed_scope();
+                    job(&mut session);
+                    session.deliver_editor_events();
+                }
+                pump.submitted(session.dock_view());
+            }
+            Some(SessionMessage::Frames(interval, waker)) => pump.run_frames(interval, waker),
+            Some(SessionMessage::Stop) | None => break,
+        }
     }
     // Explicit, because it is the point: the session is destroyed on the thread
     // that built it.

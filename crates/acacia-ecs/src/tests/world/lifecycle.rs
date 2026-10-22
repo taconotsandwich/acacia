@@ -198,7 +198,7 @@ impl Resource for GpuDevice {}
 
 #[test]
 fn snapshot_skips_all_resources() {
-    #[derive(Debug, PartialEq)]
+    #[derive(Debug, PartialEq, crate::Component)]
     struct SnapshotLate(u32);
 
     let mut world = world_with_components();

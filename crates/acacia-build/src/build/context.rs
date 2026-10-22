@@ -23,6 +23,7 @@ pub struct BuildContext {
     pub(super) test_host: Option<TestBuildHost>,
     pub process_deadline: Option<std::time::Instant>,
     pub process_cancellation: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    pub import_worker: Option<PathBuf>,
     pub engine_identity: acacia_engine_identity::EngineBuildIdentity,
     pub project_dir: PathBuf,
     pub manifest: ProjectManifest,
@@ -32,6 +33,9 @@ pub struct BuildContext {
     pub host_selection: OwnedHostSelection,
     pub resolved_target: ResolvedBuildTarget,
     pub build_dir: PathBuf,
+    /// Where the finished bundle goes; `None` is the build directory's
+    /// `bundle/`.
+    pub bundle_dir: Option<PathBuf>,
     pub cache_dir: PathBuf,
     pub asset_dir: PathBuf,
     pub package_dirs: Vec<(String, PathBuf)>,
@@ -204,6 +208,7 @@ impl BuildContext {
             test_host: None,
             process_deadline: None,
             process_cancellation: None,
+            import_worker: None,
             engine_identity: acacia_engine_identity::capture::from_source(&super::workspace_root())
                 .map_err(CliError::Other)?,
             project_dir: project_dir.to_path_buf(),
@@ -214,6 +219,7 @@ impl BuildContext {
             host_selection,
             resolved_target,
             build_dir,
+            bundle_dir: None,
             cache_dir,
             asset_dir,
             package_dirs: Vec::new(),

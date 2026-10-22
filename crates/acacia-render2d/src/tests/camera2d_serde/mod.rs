@@ -1,8 +1,14 @@
 use super::*;
 use acacia_binary::Value;
+use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_node::node_component::equivalence::{descriptor_report, value_report};
 use acacia_node::NodeComponent;
+use acacia_render::Renderer2DId;
+
+fn renderer_asset() -> AssetId {
+    AssetId::from_stable_name("camera2d-serde-renderer")
+}
 
 /// The `DescriptorId` and every `FieldId` of `Camera2D`, spelled out.
 ///
@@ -86,7 +92,7 @@ field 8 ViewportHeight
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 9 TargetTexture
   id 1bc9c54b-9eca-5ba9-a5e9-77452778a693
-  type U64
+  type AssetRef { asset_type: Some(DescriptorRef { id: DescriptorId(20d105a3), key: DescriptorKey(\"RenderTextureAsset\") }) }
   display Target Texture
   default None
   attributes []
@@ -112,6 +118,13 @@ field 12 ClearMode
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 13 Renderer
+  id cb1e6be3-c3fe-5022-ba0e-fe25b940caf8
+  type AssetRef { asset_type: Some(DescriptorRef { id: DescriptorId(38008e5d), key: DescriptorKey(\"AcaciaRendererAsset2D\") }) }
+  display Renderer
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 ";
 
 /// The authored table a freshly added `Camera2D` starts from.
@@ -124,7 +137,8 @@ table
   ClearMode = string \"SolidColor\"
   CullingMask = int 4294967295
   Priority = int 0
-  TargetTexture = int 0
+  Renderer = string \"00000000-0000-0000-0000-000000000000\"
+  TargetTexture = string \"\"
   ViewportHeight = float 1.0
   ViewportWidth = float 1.0
   ViewportX = float 0.0
@@ -176,7 +190,7 @@ fn culling_mask_field_uses_render_layer_metadata() {
 #[test]
 fn descriptor_round_trips() {
     let mut world = World::new();
-    world.register_enableable_component::<Camera2D>("Camera2D");
+    world.register_component::<Camera2D>("Camera2D");
     let mut registry = NodeComponentRegistry::new();
     register_camera2d_descriptor(&mut registry);
 
@@ -191,6 +205,7 @@ fn descriptor_round_trips() {
             culling_mask: 0xff,
             priority: 7,
             clear_mode: 3,
+            renderer: Renderer2DId(renderer_asset()),
         },
     );
 
@@ -205,10 +220,38 @@ fn descriptor_round_trips() {
     assert_eq!(camera.zoom, 2.0);
     assert_eq!(camera.background_color, [0.1, 0.2, 0.3, 1.0]);
     assert_eq!(camera.viewport, [0.25, 0.0, 0.5, 1.0]);
-    assert_eq!(camera.target_texture, 9);
+    assert_eq!(
+        camera.target_texture, 0,
+        "runtime handles are not authored asset ids"
+    );
     assert_eq!(camera.culling_mask, 0xff);
     assert_eq!(camera.priority, 7);
     assert_eq!(camera.clear_mode, 3);
+    assert_eq!(camera.renderer.asset(), Some(renderer_asset()));
+}
+
+/// A camera that names no renderer, by omitting the key or by the empty string
+/// the editor's picker writes when the reference is cleared, draws with the
+/// project default.
+#[test]
+fn unnamed_renderer_reads_as_the_project_default() {
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    let mut registry = NodeComponentRegistry::new();
+    register_camera2d_descriptor(&mut registry);
+    let descriptor = registry.get_by_name("Camera2D").unwrap();
+
+    let omitted = world.spawn();
+    (descriptor.deserialize_fn)(&mut world, omitted, &Value::Table(Table::new())).unwrap();
+    let mut table = Table::new();
+    table.insert("Renderer".into(), Value::String(String::new()));
+    let cleared = world.spawn();
+    (descriptor.deserialize_fn)(&mut world, cleared, &Value::Table(table)).unwrap();
+
+    for entity in [omitted, cleared] {
+        let camera = world.get_component::<Camera2D>(entity).unwrap();
+        assert_eq!(camera.renderer.asset(), None);
+    }
 }
 
 /// The 2D camera's clear mode is the one authored value that does not reject a
@@ -217,7 +260,7 @@ fn descriptor_round_trips() {
 #[test]
 fn unknown_clear_mode_reads_as_solid_color() {
     let mut world = World::new();
-    world.register_enableable_component::<Camera2D>("Camera2D");
+    world.register_component::<Camera2D>("Camera2D");
     let mut registry = NodeComponentRegistry::new();
     register_camera2d_descriptor(&mut registry);
 
@@ -240,7 +283,7 @@ fn unknown_clear_mode_reads_as_solid_color() {
 #[test]
 fn absent_group_keys_decode_to_their_own_defaults() {
     let mut world = World::new();
-    world.register_enableable_component::<Camera2D>("Camera2D");
+    world.register_component::<Camera2D>("Camera2D");
     let mut registry = NodeComponentRegistry::new();
     register_camera2d_descriptor(&mut registry);
 
@@ -258,7 +301,7 @@ fn absent_group_keys_decode_to_their_own_defaults() {
 #[test]
 fn camera_rejects_invalid_zoom() {
     let mut world = World::new();
-    world.register_enableable_component::<Camera2D>("Camera2D");
+    world.register_component::<Camera2D>("Camera2D");
     let mut registry = NodeComponentRegistry::new();
     register_camera2d_descriptor(&mut registry);
 

@@ -1,5 +1,4 @@
 use super::*;
-use acacia_ecs::IncludeInactive;
 
 #[test]
 fn deferred_mode_default_off() {
@@ -157,6 +156,7 @@ fn domain_mutations_follow_structural_order_and_rollback_with_the_scope() {
 
 #[test]
 fn nested_command_status_scope_does_not_poison_outer_scope() {
+    #[derive(acacia_ecs::Component)]
     struct UnclonableComponent;
 
     let mut world = setup();
@@ -440,6 +440,7 @@ fn flush_clone_recursive_into_reserved_root() {
 
 #[test]
 fn flush_clone_recursive_into_rejects_nested_unclonable_component() {
+    #[derive(acacia_ecs::Component)]
     struct UnclonableComponent;
 
     let mut world = setup();
@@ -449,7 +450,7 @@ fn flush_clone_recursive_into_rejects_nested_unclonable_component() {
     world.add_component(child, UnclonableComponent);
     world.set_parent(child, proto);
     let root = world.reserve_entity();
-    let before_entities = world.entities(IncludeInactive).collect::<Vec<_>>();
+    let before_entities = world.entities().collect::<Vec<_>>();
 
     push_command(CoreCommand::CloneRecursiveInto {
         source: proto,
@@ -463,7 +464,7 @@ fn flush_clone_recursive_into_rejects_nested_unclonable_component() {
         "the rejected reservation is recycled"
     );
     assert_eq!(
-        world.entities(IncludeInactive).collect::<Vec<_>>(),
+        world.entities().collect::<Vec<_>>(),
         before_entities
             .into_iter()
             .filter(|entity| *entity != root)

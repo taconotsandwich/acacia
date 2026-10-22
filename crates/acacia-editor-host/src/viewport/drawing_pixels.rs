@@ -32,87 +32,6 @@ pub(in super::super) fn draw_line(
     }
 }
 
-#[cfg(feature = "editor-package-acacia-rendering2d")]
-pub(in super::super) fn draw_cross(
-    frame: &mut [u8],
-    width: u32,
-    height: u32,
-    x: i32,
-    y: i32,
-    radius: i32,
-    color: [u8; 4],
-) {
-    draw_line(
-        frame,
-        width,
-        height,
-        (x - radius, y),
-        (x + radius, y),
-        color,
-    );
-    draw_line(
-        frame,
-        width,
-        height,
-        (x, y - radius),
-        (x, y + radius),
-        color,
-    );
-}
-
-#[cfg(feature = "editor-package-acacia-ui")]
-pub(in super::super) fn draw_screen_rect(
-    frame: &mut [u8],
-    width: u32,
-    height: u32,
-    rect: [u32; 4],
-    color: [u8; 4],
-) {
-    let [x, y, w, h] = rect;
-    if width == 0 || height == 0 || w == 0 || h == 0 {
-        return;
-    }
-    let x0 = x.min(width - 1);
-    let y0 = y.min(height - 1);
-    let x1 = x.saturating_add(w).min(width - 1);
-    let y1 = y.saturating_add(h).min(height - 1);
-    if x0 >= x1 || y0 >= y1 {
-        return;
-    }
-    draw_line(
-        frame,
-        width,
-        height,
-        (x0 as i32, y0 as i32),
-        (x1 as i32, y0 as i32),
-        color,
-    );
-    draw_line(
-        frame,
-        width,
-        height,
-        (x1 as i32, y0 as i32),
-        (x1 as i32, y1 as i32),
-        color,
-    );
-    draw_line(
-        frame,
-        width,
-        height,
-        (x1 as i32, y1 as i32),
-        (x0 as i32, y1 as i32),
-        color,
-    );
-    draw_line(
-        frame,
-        width,
-        height,
-        (x0 as i32, y1 as i32),
-        (x0 as i32, y0 as i32),
-        color,
-    );
-}
-
 pub(in super::super) fn restore_rgba_rect(
     source: &[u8],
     target: &mut [u8],
@@ -158,41 +77,6 @@ pub(in super::super) fn clear_rgba_rect(
         let end = row.saturating_mul(stride).saturating_add(x1 as usize * 4);
         if end <= target.len() {
             target[start..end].fill(0);
-        }
-    }
-}
-
-#[cfg(feature = "editor-package-acacia-rendering2d")]
-pub(in super::super) fn draw_polyline(
-    frame: &mut [u8],
-    width: u32,
-    height: u32,
-    points: &[(i32, i32); 4],
-    color: [u8; 4],
-) {
-    for index in 0..points.len() {
-        draw_line(
-            frame,
-            width,
-            height,
-            points[index],
-            points[(index + 1) % points.len()],
-            color,
-        );
-    }
-}
-
-#[cfg(feature = "editor-package-acacia-ui")]
-pub(in super::super) fn draw_projected_polyline(
-    frame: &mut [u8],
-    width: u32,
-    height: u32,
-    points: &[Option<(i32, i32)>; 4],
-    color: [u8; 4],
-) {
-    for index in 0..points.len() {
-        if let (Some(a), Some(b)) = (points[index], points[(index + 1) % points.len()]) {
-            draw_line(frame, width, height, a, b, color);
         }
     }
 }

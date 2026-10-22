@@ -49,6 +49,13 @@ fn clear_all() {
 #[test]
 fn replay_with_opacity_scales_alpha() {
     let geo = NodeGeometry {
+        path_vertices: vec![acacia_ui_paint::UiPathVertex {
+            position: [10.0, 20.0],
+            center: [10.0, 19.0],
+            color: [0.2, 0.4, 0.6, 0.8],
+            radius: 1.0,
+            padding: [0.0; 3],
+        }],
         rects: vec![UiRectInstance {
             position: [0.0, 0.0],
             size: [100.0, 50.0],
@@ -116,9 +123,18 @@ fn replay_with_opacity_scales_alpha() {
             corner_radii: [0.0; 4],
             border_widths: [2.0; 4],
         }],
+        text_baselines: HashMap::from([(0, 22.4)]),
+        ..Default::default()
     };
 
     let adjusted = geo.replay_with_opacity(0.5);
+    assert_eq!(adjusted.text_baselines, geo.text_baselines);
+    assert_eq!(adjusted.path_vertices[0].color, [0.2, 0.4, 0.6, 0.4]);
+    assert_eq!(
+        adjusted.path_vertices[0].position,
+        geo.path_vertices[0].position
+    );
+    assert_eq!(geo.path_vertices[0].color[3], 0.8);
 
     // RGB channels unchanged, alpha multiplied by 0.5
     assert_eq!(adjusted.rects[0].color, [1.0, 0.0, 0.0, 0.5]);

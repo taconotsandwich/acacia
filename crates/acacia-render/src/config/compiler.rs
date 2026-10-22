@@ -5,6 +5,7 @@ use acacia_binary::{Table, Value};
 use super::catalog::{authored_feature_descriptor, normalize_feature_settings};
 use super::validation::{validate_authored_pipeline_order, validate_renderer_asset_type};
 use super::{AuthoredFeatureDomain, FeatureConfig, PipelineConfig, RendererContext};
+use crate::RenderingPath;
 
 pub fn compile_authored_renderer<F>(
     renderer: &Table,
@@ -33,28 +34,22 @@ where
     reject_unknown_renderer_fields(renderer, context)?;
 
     let rendering_path = if context == RendererContext::Renderer3D {
-        Some(renderer_integer(renderer, "rendering_path", 0)?)
+        Some(renderer_integer(
+            renderer,
+            "rendering_path",
+            RenderingPath::default().authored(),
+        )?)
     } else {
         None
     };
-    if rendering_path.is_some_and(|path| !(0..=2).contains(&path)) {
+    if rendering_path.is_some_and(|path| RenderingPath::from_authored(path).is_none()) {
         return Err("renderer rendering_path must be 0, 1, or 2".to_string());
     }
-    let (y_sort_scale, isometric_angle) = if context == RendererContext::Renderer2D {
-        (
-            Some(renderer_number(renderer, "y_sort_scale", 1.0)?),
-            Some(renderer_number(renderer, "isometric_angle", 45.0)?),
-        )
+    let isometric_angle = if context == RendererContext::Renderer2D {
+        Some(renderer_number(renderer, "isometric_angle", 45.0)?)
     } else {
-        (None, None)
+        None
     };
-    if let Some(scale) = y_sort_scale {
-        if !scale.is_finite() || scale <= 0.0 {
-            return Err(format!(
-                "renderer y_sort_scale must be finite and greater than zero; got {scale}"
-            ));
-        }
-    }
     if let Some(angle) = isometric_angle {
         if !angle.is_finite() || !(0.0..=90.0).contains(&angle) {
             return Err(format!(
@@ -119,7 +114,6 @@ where
     let config = PipelineConfig {
         asset_type: Some(asset_type.to_string()),
         rendering_path,
-        y_sort_scale,
         isometric_angle,
         features: compiled
             .into_iter()
@@ -190,7 +184,7 @@ fn reject_unknown_renderer_fields(
 ) -> Result<(), String> {
     const SHARED: &[&str] = &["type", "feature_assets"];
     const RENDERER_3D_ONLY: &[&str] = &["rendering_path"];
-    const RENDERER_2D_ONLY: &[&str] = &["y_sort_scale", "isometric_angle"];
+    const RENDERER_2D_ONLY: &[&str] = &["isometric_angle"];
 
     for key in renderer.keys() {
         if SHARED.contains(&key.as_str()) {

@@ -64,9 +64,6 @@ pub struct ComponentInfo {
     pub required_components: Vec<RequiredComponent>,
 }
 
-/// Explicit capability for components whose participation can be toggled.
-pub trait EnableableComponent: Send + Sync + 'static {}
-
 impl ComponentInfo {
     pub fn is_enableable(&self) -> bool {
         self.enableable

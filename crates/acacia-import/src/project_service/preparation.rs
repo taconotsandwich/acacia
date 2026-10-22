@@ -4,6 +4,9 @@ use super::*;
 pub struct ImportPreparationControl {
     pub deadline: Option<std::time::Instant>,
     pub canceled: Arc<std::sync::atomic::AtomicBool>,
+    /// The import worker to start; `None` finds the one beside the running
+    /// host.
+    pub worker: Option<PathBuf>,
 }
 
 impl ImportPreparationControl {
@@ -58,11 +61,32 @@ impl ProjectImportService {
         registry_validation_mode: RegistryValidationMode,
         control: ImportPreparationControl,
     ) -> Result<Self, ImportFailure> {
+        Self::open_with_managed_importers(
+            project_root,
+            role,
+            target,
+            registry_validation_mode,
+            control,
+            None,
+        )
+    }
+
+    pub fn open_with_managed_importers(
+        project_root: impl AsRef<Path>,
+        role: HostPluginRole,
+        target: &ImportTarget,
+        registry_validation_mode: RegistryValidationMode,
+        control: ImportPreparationControl,
+        managed_importers: Option<acacia_import_protocol::ManagedImporterRuntime>,
+    ) -> Result<Self, ImportFailure> {
         Self::build(
             project_root.as_ref(),
             role,
             target.clone(),
-            ImporterRegistryFactory::Project(control),
+            ImporterRegistryFactory::Project {
+                control,
+                managed_importers,
+            },
             registry_validation_mode,
         )
     }

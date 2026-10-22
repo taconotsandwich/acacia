@@ -8,6 +8,8 @@ using Acacia.Editor.Persistence;
 using Acacia.Editor.Reflection;
 using Acacia.Editor.World;
 using Acacia.Editor.Undo;
+using Acacia.Editor.Viewports;
+using Acacia.Editor.Windows;
 using Acacia.Engine;
 using Acacia.Engine.Persistence;
 using Xunit;
@@ -16,6 +18,56 @@ namespace Acacia.Editor.Tests;
 
 public sealed partial class EditorApiSurfaceTests
 {
+    [Fact]
+    public void Open_ReturnsTheOpenInstanceOrOpensOne()
+    {
+        var transport = new RecordingTransport();
+        var host = new NativeEditorHost(transport);
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            var created = 0;
+            EditorWindowRegistry.Register(
+                new EditorWindowDescriptor("tests.typed", "Typed", "Tests", DockArea.Right),
+                () => { created++; return new TypedWindow(); });
+            Assert.False(EditorWindows.TryFind<TypedWindow>(out var absent));
+            Assert.Null(absent);
+            var first = EditorWindows.Open<TypedWindow>();
+            Assert.Same(first, EditorWindows.Open<TypedWindow>());
+            Assert.True(EditorWindows.TryFind<TypedWindow>(out var found));
+            Assert.Same(first, found);
+            Assert.Equal(1, created);
+            Assert.Throws<InvalidOperationException>(() => EditorWindows.OpenNew<TypedWindow>());
+            first.Close();
+            Assert.False(EditorWindows.TryFind<TypedWindow>(out _));
+            Assert.NotSame(first, EditorWindows.Open<TypedWindow>());
+            Assert.Equal(2, created);
+        }
+        Assert.Empty(transport.RequestJsons);
+    }
+
+    [Fact]
+    public void OpenNew_OpensIndependentInstancesWhenThePolicyAllows()
+    {
+        var host = new NativeEditorHost(new RecordingTransport());
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            EditorWindowRegistry.Register(
+                new EditorWindowDescriptor("tests.multiple", "Multiple", "Tests", DockArea.Right, EditorWindowInstances.Multiple),
+                () => new TypedWindow());
+            var first = EditorWindows.OpenNew<TypedWindow>();
+            var second = EditorWindows.OpenNew<TypedWindow>();
+            Assert.NotSame(first, second);
+            Assert.Same(first, EditorWindows.Open<TypedWindow>());
+            Assert.Equal(2, EditorWindowRegistry.GetOpenWindows().Count);
+            first.Close();
+            Assert.True(EditorWindows.TryFind<TypedWindow>(out var remaining));
+            Assert.Same(second, remaining);
+            second.Close();
+            Assert.False(EditorWindows.TryFind<TypedWindow>(out _));
+        }
+    }
+
+    private sealed class TypedWindow : EditorWindow { }
 
     [Fact]
     public void NativeEditorHost_MapsHeadlessInspectorResponses()
@@ -78,6 +130,69 @@ public sealed partial class EditorApiSurfaceTests
                 .GetProperty("value")
                 .GetProperty("doubleValue")
                 .GetDouble());
+    }
+
+    [Fact]
+    public void PropertyValueCarriesArraysAndTables()
+    {
+        var transport = new RecordingTransport();
+        var component = new ComponentTypeRef("acacia.terrain2d.Terrain2D", "Terrain 2D");
+        transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.GetValue"] =
+            """
+            {
+              "value": {
+                "kind": "Array",
+                "items": [
+                  {
+                    "kind": "Table",
+                    "fields": {
+                      "PositionX": { "kind": "Double", "doubleValue": 1.5 },
+                      "Mode": { "kind": "Enum", "textValue": "Broken" }
+                    }
+                  }
+                ]
+              },
+              "error": null,
+              "message": "",
+              "refreshHints": []
+            }
+            """;
+        transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.SetValue"] = HostSuccessNull();
+        var items = new List<PropertyValue>
+        {
+            PropertyValue.Table(new Dictionary<string, PropertyValue>
+            {
+                ["PositionX"] = PropertyValue.Float(2.0),
+                ["Corner"] = PropertyValue.Bool(false),
+            }),
+        };
+        var points = PropertyValue.Array(items);
+        items.Clear();
+
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            var value = Inspector.GetValue(default, component, new PropertyPath("Points"));
+            Assert.Equal(PropertyValueKind.Array, value.Kind);
+            var point = Assert.Single(value.Items!);
+            Assert.Equal(PropertyValueKind.Table, point.Kind);
+            Assert.Equal(1.5, point.Fields!["PositionX"].DoubleValue);
+            Assert.Equal("Broken", point.Fields["Mode"].TextValue);
+
+            Inspector.SetValue(default, component, new PropertyPath("Points"), points);
+        }
+
+        Assert.Single(points.Items!);
+        var setRequest = Assert.Single(
+            transport.RequestJsons,
+            requestJson => RequestApi(requestJson) == "Acacia.Editor.Inspection.Inspector.SetValue");
+        using var document = JsonDocument.Parse(setRequest);
+        var sent = document.RootElement.GetProperty("arguments").GetProperty("value");
+        Assert.Equal("Array", sent.GetProperty("kind").GetString());
+        var sentPoint = Assert.Single(sent.GetProperty("items").EnumerateArray());
+        Assert.Equal("Table", sentPoint.GetProperty("kind").GetString());
+        var sentFields = sentPoint.GetProperty("fields");
+        Assert.Equal(2.0, sentFields.GetProperty("PositionX").GetProperty("doubleValue").GetDouble());
+        Assert.False(sentFields.GetProperty("Corner").GetProperty("boolValue").GetBoolean());
     }
 
     [Fact]
@@ -432,6 +547,9 @@ public sealed partial class EditorApiSurfaceTests
             // This bootstrap factory installs a bridge. Its callback and scope
             // contract is exercised by TestEditorTransportTests.
             || method.DeclaringType == typeof(ProjectTestEditorHost)
+            // These draw only inside a [DrawGizmo] method, without the bridge;
+            // EditorGizmos_DrawOnlyInsideADrawer covers the call outside one.
+            || method.DeclaringType == typeof(EditorGizmos)
             || method.DeclaringType?.Namespace == "Acacia.Editor.Persistence"
             || method.Name == nameof(EditorReflection.IsInspectableComponent);
     }
@@ -485,55 +603,15 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
-    public void EditorPluginContext_ExposesRegistrationSpine()
+    public void EditorPlugin_IsReplacedByCodeHooks()
     {
-        var properties = typeof(EditorPluginContext).GetProperties(BindingFlags.Public | BindingFlags.Instance);
-        var methods = typeof(EditorPluginContext).GetMethods(
-            BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+        var editor = typeof(EditorDeclarationTable).Assembly;
 
+        Assert.Null(editor.GetType("Acacia.Editor.EditorPlugin"));
+        Assert.Null(editor.GetType("Acacia.Editor.EditorPluginContext"));
         Assert.Equal(
-            new[]
-            {
-                "Assets",
-                "Build",
-                "Commands",
-                "Creation",
-                "Inspectors",
-                "Menus",
-                "PlayMode",
-                "Shortcuts",
-                "Viewports",
-                "Windows",
-            },
-            properties.Select(property => property.Name).OrderBy(name => name, StringComparer.Ordinal).ToArray());
-        Assert.DoesNotContain(methods, method => !method.IsSpecialName);
-
-        Assert.Contains(typeof(EditorCommandRegistry).GetMethods(), method => method.Name == "Register");
-        Assert.Contains(typeof(EditorMenuRegistry).GetMethods(), method => method.Name == "Add");
-        Assert.Contains(typeof(EditorShortcutRegistry).GetMethods(), method => method.Name == "Bind");
-        Assert.Contains(typeof(EditorWindowRegistrationRegistry).GetMethods(), method => method.Name == "Register");
-        Assert.Contains(typeof(EditorCreationRegistry).GetMethods(), method => method.Name == "RegisterNode");
-        Assert.Contains(typeof(EditorAssetRegistry).GetMethods(), method => method.Name == "RegisterAction");
-        Assert.Contains(typeof(EditorAssetRegistry).GetMethods(), method => method.Name == "RegisterPreviewProvider");
-        Assert.DoesNotContain(typeof(EditorAssetRegistry).GetMethods(), method => method.Name == "RegisterImporter");
-        Assert.DoesNotContain(typeof(EditorAssetRegistry).GetMethods(), method => method.Name == "RegisterPostprocessor");
-        Assert.Contains(typeof(EditorInspectorRegistry).GetMethods(), method => method.Name == "Register");
-        Assert.Contains(typeof(EditorViewportRegistry).GetMethods(), method => method.Name == "RegisterTool");
-        Assert.Contains(typeof(EditorViewportRegistry).GetMethods(), method => method.Name == "RegisterOverlay");
-        Assert.Contains(typeof(EditorViewportRegistry).GetMethods(), method => method.Name == "RegisterGizmo");
-        Assert.Contains(typeof(EditorBuildRegistry).GetMethods(), method => method.Name == "RegisterProcessor");
-        Assert.Contains(typeof(EditorPlayModeRegistry).GetMethods(), method => method.Name == "RegisterStateChanged");
-        Assert.Contains(typeof(EditorPlayModeRegistry).GetMethods(), method => method.Name == "UnregisterStateChanged");
-    }
-
-    [Fact]
-    public void EditorPluginLifecycle_RequiresExplicitEnableAndDisable()
-    {
-        var enable = typeof(EditorPlugin).GetMethod(nameof(EditorPlugin.OnEnable))!;
-        var disable = typeof(EditorPlugin).GetMethod(nameof(EditorPlugin.OnDisable))!;
-
-        Assert.True(enable.IsAbstract);
-        Assert.True(disable.IsAbstract);
+            AttributeTargets.Class | AttributeTargets.Method,
+            typeof(ExecutionOrderAttribute).GetCustomAttribute<AttributeUsageAttribute>()!.ValidOn);
     }
 
     [Fact]

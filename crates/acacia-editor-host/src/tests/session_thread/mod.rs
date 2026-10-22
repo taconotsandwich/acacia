@@ -3,6 +3,7 @@ use std::sync::mpsc;
 use std::thread::ThreadId;
 use std::time::Duration;
 
+use acacia_editor::host::EditorHost;
 use acacia_editor::recent::LauncherService;
 use acacia_editor_protocol::routes::{api, RouteKind};
 use acacia_editor_protocol::EditorHostValue;
@@ -17,8 +18,8 @@ use super::*;
 /// snapshot-query tests; repeating them again here means a route that changes
 /// kind fails with a routing message rather than a silent gap in the round trip
 /// below.
-const HOST_QUERY_ROUTES: usize = 49;
-const HOST_MUTATING_ROUTES: usize = 104;
+const HOST_QUERY_ROUTES: usize = 48;
+const HOST_MUTATING_ROUTES: usize = 113;
 
 /// How long a test waits for the session thread before calling it hung. Every
 /// wait here is on work that takes microseconds; the margin is for a loaded box.
@@ -54,9 +55,13 @@ fn temp_token(temp: &tempfile::TempDir) -> String {
 fn assert_send_sync_clone<T: Send + Sync + Clone>() {}
 
 mod declarations;
+mod frames;
 mod package_recovery;
 mod publication;
+mod services;
 mod slow_command;
+mod submit;
+mod thumbnails;
 
 /// The handle's whole reason to exist: it can be moved to, and shared with,
 /// other threads while mutations remain serialized on the session thread.

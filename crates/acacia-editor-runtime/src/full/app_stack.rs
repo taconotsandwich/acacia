@@ -5,29 +5,15 @@ use std::path::Path;
 mod managed_engine_test_fixture;
 
 use acacia_app::console_plugin::LogReceiverResource;
-use acacia_app::{
-    App, CollisionSettings, ConsolePlugin, MinimalPlugins, RenderLayerSettings, TagSettings,
-};
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-use acacia_ecs::GlobalTransform3D;
-#[cfg(feature = "editor-package-acacia-rendering")]
-use acacia_gpu::GpuPlugin;
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-use acacia_line::LinePlugin;
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-use acacia_material::UnlitPlugin;
+#[cfg(test)]
+use acacia_app::MinimalPlugins;
+use acacia_app::{App, ConsolePlugin};
+#[cfg(test)]
 use acacia_node::NodePlugin;
-#[cfg(feature = "editor-package-acacia-physics2d")]
+#[cfg(all(test, feature = "editor-package-acacia-physics2d"))]
 use acacia_physics2d_rapier::PhysicsPlugin2D;
-#[cfg(feature = "editor-package-acacia-physics3d")]
+#[cfg(all(test, feature = "editor-package-acacia-physics3d"))]
 use acacia_physics3d_rapier::PhysicsPlugin3D;
-#[cfg(all(
-    feature = "editor-package-acacia-rendering",
-    not(feature = "editor-package-acacia-rendering3d")
-))]
-use acacia_render::RenderCorePlugin;
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-use acacia_render3d::RenderPlugin3D;
 use acacia_script_cs::ScriptingPlugin;
 use acacia_scripting_ffi::ffi::debug::init_log_collector;
 
@@ -35,8 +21,10 @@ use acacia_scripting_ffi::ffi::debug::init_log_collector;
 use super::input;
 use super::session::ScriptingState;
 
+#[cfg(test)]
 pub(super) fn build_physics_app() -> App {
     let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
     app.add_plugin(NodePlugin);
     #[cfg(feature = "editor-package-acacia-physics3d")]
     app.add_plugin(PhysicsPlugin3D);
@@ -44,95 +32,28 @@ pub(super) fn build_physics_app() -> App {
     app.add_plugin(PhysicsPlugin2D);
     #[cfg(feature = "editor-package-acacia-ui")]
     app.add_plugin(acacia_ui::UiPlugin);
-    // The physics-only app still loads all project classification settings.
-    app.register_settings::<RenderLayerSettings>();
-    app.register_settings::<CollisionSettings>();
-    app.register_settings::<TagSettings>();
     app
 }
 
-// Open a GPU device on the Acacia RHI wgpu backend for the offscreen render
-// app. Explicit backend selection (rather than the native linked default) keeps
-// the device backend aligned with the wgpu shader library baked into this crate.
 #[cfg(feature = "editor-package-acacia-rendering")]
-fn create_offscreen_gpu() -> Option<acacia_gpu::GpuDevice> {
-    #[cfg(test)]
-    return shared_offscreen_gpu::get();
-    #[cfg(not(test))]
-    open_offscreen_gpu()
-}
-
+#[path = "app_stack/gpu.rs"]
+mod gpu;
 #[cfg(feature = "editor-package-acacia-rendering")]
-fn open_offscreen_gpu() -> Option<acacia_gpu::GpuDevice> {
-    let config = acacia_gpu::adapter::graphics_config_from_adapter_env().ok()?;
-    let device = acacia_gpu::GpuDevice::new_with_backend_factory(
-        None,
-        &config,
-        "wgpu",
-        std::sync::Arc::new(acacia_rhi_wgpu::WgpuBackendFactory::new()),
-    )
-    .ok()?;
-    acacia_gpu::adapter::validate_gpu_adapter(device, config.adapter.software).ok()
-}
+pub(super) use gpu::create_offscreen_gpu;
 
-// `build_render_app` runs once per offscreen test, and a backend device opened
-// while another libtest thread is opening or closing one faults the Vulkan
-// loader as it walks its device list. Open the wgpu-pinned device once for the
-// process and hand out clones, mirroring the master `acacia_gpu::test_helpers`
-// keeps for the linked backend. The exit teardown it registers drops this one
-// ahead of the driver's own handlers.
-#[cfg(all(test, feature = "editor-package-acacia-rendering"))]
-#[path = "../tests/full/app_stack/shared_offscreen_gpu/mod.rs"]
-mod shared_offscreen_gpu;
-
+/// The shader library this crate's build bakes for every backend the editor
+/// can run on.
 #[cfg(feature = "editor-package-acacia-rendering")]
-pub(super) fn build_render_app() -> App {
-    let mut app = App::new();
-    app.add_plugins(MinimalPlugins);
-    app.add_plugin(NodePlugin);
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    app.add_plugin(RenderPlugin3D);
-    #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
-    app.add_plugin(RenderCorePlugin);
-    // The offscreen render app embeds a wgpu-baked shader library, so its GPU
-    // device must run on the Acacia RHI wgpu backend for the baked artifacts to
-    // match the linked backend -- the native `GpuPlugin` default is Metal on
-    // macOS, which the wgpu library has no artifact for. Mirrors the editor
-    // shell's viewport GPU. Absent a device the caller reports "no GPU adapter"
-    // and skips gracefully.
-    if let Some(gpu) = create_offscreen_gpu() {
-        GpuPlugin::insert_device(&mut app, gpu);
-    }
-    // The material and UI GPU pipelines require a `ShaderVariantCache` (routed
-    // through Acacia RHI). Install the asset server and baked shader library
-    // before the render plugins so the headless offscreen route renders
-    // geometry and UI overlays instead of a bare clear.
-    app.add_plugin(acacia_loader::AssetLoaderPlugin);
-    app.add_plugin(acacia_shader::ShaderPlugin::new(std::sync::Arc::new(
+pub(super) fn shader_library() -> std::sync::Arc<acacia_shader::ShaderLibrary> {
+    std::sync::Arc::new(
         acacia_shader::ShaderLibrary::decode(include_bytes!(env!(
             "ACACIA_EDITOR_RUNTIME_SHADER_LIBRARY_PATH"
         )))
         .expect("editor runtime shader library must be a valid baked artifact"),
-    )));
-    // The shared post effects build their fullscreen pipelines from their own
-    // package, so the offscreen route composites through them with or without
-    // the 3D material plugins.
-    #[cfg(feature = "editor-package-acacia-post")]
-    acacia_post::install_fullscreen_pipelines(&mut app.world);
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    app.add_plugin(UnlitPlugin);
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    app.add_plugin(LinePlugin);
-    #[cfg(feature = "editor-package-acacia-video")]
-    app.add_plugin(acacia_video::VideoPlugin);
-    #[cfg(feature = "editor-package-acacia-ui")]
-    app.add_plugin(acacia_ui::UiPlugin);
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    app.world
-        .register_component::<GlobalTransform3D>("GlobalTransform3D");
-    app
+    )
 }
 
+#[cfg(test)]
 pub(super) fn build_scripting_app() -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
@@ -143,7 +64,14 @@ pub(super) fn build_scripting_app() -> App {
 
 pub(super) fn install_scripting(app: &mut App) {
     acacia_runtime::retain_managed_pinvoke_exports();
-    app.add_plugin(ScriptingPlugin);
+    // The player's assembly already carries the scripting runtime.
+    if app
+        .world
+        .get_resource::<acacia_scripting_core::dispatch::ScriptDispatcher>()
+        .is_none()
+    {
+        app.add_plugin(ScriptingPlugin);
+    }
     app.add_plugin(ConsolePlugin);
     // The scripting input FFI reads raw device state from an `InputResource`.
     // The backend feeds queued transitions through the production input provider.

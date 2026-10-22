@@ -43,7 +43,7 @@ impl UiStencilCut {
             pass.set_stencil_reference(0);
             return;
         }
-        let Some(group) = &buffers.clip_mask_bg else {
+        let Some(group) = &buffers.frame().clip_mask_bg else {
             return;
         };
         pass.set_stencil_reference(1);
@@ -69,7 +69,7 @@ impl UiStencilCut {
             return;
         }
         self.marked = false;
-        let Some(group) = &buffers.clip_mask_bg else {
+        let Some(group) = &buffers.frame().clip_mask_bg else {
             return;
         };
         pass.set_stencil_reference(0);
@@ -92,6 +92,17 @@ pub(super) fn batch_pipeline(
     stencil: bool,
 ) -> &acacia_gpu::api::RenderPipeline {
     match kind {
+        BatchKind::Path => {
+            if stencil {
+                &pipeline_res.path.stencil
+            } else if depth_test {
+                &pipeline_res.path.depth
+            } else if depth_attachment {
+                &pipeline_res.path.depth_always
+            } else {
+                &pipeline_res.path.plain
+            }
+        }
         BatchKind::Shadow => {
             if stencil {
                 &pipeline_res.stencil.shadow

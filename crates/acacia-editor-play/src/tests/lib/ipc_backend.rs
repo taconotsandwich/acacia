@@ -11,19 +11,30 @@
 #![cfg(unix)]
 
 use std::io::{BufRead, BufReader, Write};
-use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixStream;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::process::Command;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use crate::backend_contract::{minimal_node, minimal_world, WORLD_NAME};
 use crate::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
-use crate::ipc_backend::{configured_child, IpcPlayBackend, CHILD_PATH_VAR, REQUEST_TIMEOUT};
+use crate::ipc_backend::{IpcPlayBackend, REQUEST_TIMEOUT};
 use crate::{
-    NavBakeParams, NavBakeReport, PlayInputState, PlayLog, PlayModeBackend, PlayStepResult,
-    RenderedFrame, ScriptReloadMode, ScriptReloadResult,
+    FrameDescriptor, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput,
+    PlayInputState, PlayLog, PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult,
+    PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadMode,
+    ScriptReloadResult, SharedFrameSlots,
 };
+
+/// A play viewport of the given size, otherwise as a fresh window opens.
+fn sized(width: u32, height: u32) -> PlayViewport {
+    PlayViewport {
+        width,
+        height,
+        ..PlayViewport::default()
+    }
+}
 
 /// Decides the answer to one request, or `None` to stop answering and close the
 /// stream, which is how a case stages an end of stream mid-call.
@@ -55,7 +66,8 @@ fn connect(answer: Answer) -> (IpcPlayBackend, Peer) {
 }
 
 /// Read requests until the stream ends or a shutdown is asked for, answering
-/// each one with `answer` and recording what arrived.
+/// each call with `answer` and recording what arrived. A one-way message is
+/// recorded under `-` and never answered, as the play child treats it.
 fn serve_peer(peer: UnixStream, answer: Answer) -> Vec<String> {
     let mut writer = peer.try_clone().expect("the peer end must clone");
     let mut reader = BufReader::new(peer);
@@ -68,14 +80,18 @@ fn serve_peer(peer: UnixStream, answer: Answer) -> Vec<String> {
         }
         let envelope: RequestEnvelope =
             ipc::decode(&line).expect("the proxy must send request frames");
-        seen.push(format!("{} {}", envelope.id, label(&envelope.request)));
+        let Some(id) = envelope.id else {
+            seen.push(format!("- {}", label(&envelope.request)));
+            continue;
+        };
+        seen.push(format!("{id} {}", label(&envelope.request)));
 
         // Shutdown is answered by the peer itself, not by the case's script, so
         // that dropping a backend always ends the thread.
         let reply = if matches!(envelope.request, Request::Shutdown) {
-            ResponseEnvelope::to(envelope.id, Response::ShutdownAck)
+            ResponseEnvelope::to(id, Response::ShutdownAck)
         } else {
-            match answer(envelope.id, &envelope.request) {
+            match answer(id, &envelope.request) {
                 Some(reply) => reply,
                 None => return seen,
             }
@@ -94,7 +110,9 @@ fn serve_peer(peer: UnixStream, answer: Answer) -> Vec<String> {
 /// and the arguments that make it that call rather than another.
 fn label(request: &Request) -> String {
     match request {
-        Request::SetViewportSize { width, height } => format!("SetViewportSize {width}x{height}"),
+        Request::SetViewport { viewport } => {
+            format!("SetViewport {}x{}", viewport.width, viewport.height)
+        }
         Request::Enter {
             world,
             project_root,
@@ -109,11 +127,18 @@ fn label(request: &Request) -> String {
             field,
             value,
         } => format!("SendCommand {script}.{field}={value}"),
-        Request::SendInput { keys } => format!("SendInput {}", keys.join("+")),
-        Request::SendText { text } => format!("SendText {text}"),
-        Request::SendPointer { x, y, buttons } => {
-            format!("SendPointer {x},{y} {}", buttons.join("+"))
+        Request::Input(PlayInput::Keys(keys)) => format!("Input keys {}", keys.join("+")),
+        Request::Input(PlayInput::Text(text)) => format!("Input text {text}"),
+        Request::Input(PlayInput::Pointer { x, y, buttons }) => {
+            format!("Input pointer {x},{y} {}", buttons.join("+"))
         }
+        Request::Input(PlayInput::Scroll { x, y }) => format!("Input scroll {x},{y}"),
+        Request::Input(PlayInput::Gamepad {
+            pad,
+            control,
+            value,
+        }) => format!("Input gamepad {pad} {control} {value:?}"),
+        Request::Input(PlayInput::FreeCursor) => "Input free cursor".to_owned(),
         Request::RenderFrame {
             world,
             project_root,
@@ -136,10 +161,29 @@ fn label(request: &Request) -> String {
             indices.len(),
             params.agent_radius
         ),
-        Request::ApplyNode { node } => format!("ApplyNode {}", &*node.name),
+        Request::ApplyNode { node, .. } => format!("ApplyNode {}", &*node.name),
+        Request::DeleteNodes { ids } => format!("DeleteNodes {ids:?}"),
+        Request::DuplicateNodes { ids } => format!("DuplicateNodes {ids:?}"),
         Request::ReloadScripts { project_root } => {
             format!("ReloadScripts {}", project_root.display())
         }
+        Request::SetPresent { present } => format!(
+            "SetPresent {}x{} @ {} generation {} at {}",
+            present.descriptor.width(),
+            present.descriptor.height(),
+            present.scale,
+            present.descriptor.generation(),
+            present.ring_path.display()
+        ),
+        Request::ShareFrameSlots { descriptor } => {
+            format!("ShareFrameSlots {}", descriptor.generation())
+        }
+        Request::SetRunMode { mode } => format!("SetRunMode {mode:?}"),
+        Request::SnapshotSince { query } => format!("SnapshotSince {}", query.since),
+        Request::CameraStatus => "CameraStatus".to_owned(),
+        Request::Poll { world: None } => "Poll".to_owned(),
+        Request::Poll { world: Some(query) } => format!("Poll since {}", query.since),
+        Request::TargetFrameRate => "TargetFrameRate".to_owned(),
         Request::IsActive => "IsActive".to_owned(),
         Request::ScriptsLoaded => "ScriptsLoaded".to_owned(),
         Request::Shutdown => "Shutdown".to_owned(),
@@ -150,13 +194,16 @@ fn label(request: &Request) -> String {
 /// would produce for each request, carrying a payload the case can recognize.
 fn answer_well(id: u64, request: &Request) -> Option<ResponseEnvelope> {
     let response = match request {
-        Request::SetViewportSize { .. }
+        Request::SetViewport { .. }
         | Request::Exit
+        | Request::SetPresent { .. }
+        | Request::ShareFrameSlots { .. }
+        | Request::SetRunMode { .. }
         | Request::SendCommand { .. }
-        | Request::SendInput { .. }
-        | Request::SendText { .. }
-        | Request::SendPointer { .. }
-        | Request::ApplyNode { .. } => Response::Ack(Ok(())),
+        | Request::Input(_)
+        | Request::ApplyNode { .. }
+        | Request::DeleteNodes { .. } => Response::Ack(Ok(())),
+        Request::DuplicateNodes { ids } => Response::NodeIds(Ok(ids.clone())),
         Request::Enter { .. } => Response::Step(Ok(PlayStepResult {
             frame: 0,
             logs: vec![PlayLog::info("entered")],
@@ -167,6 +214,12 @@ fn answer_well(id: u64, request: &Request) -> Option<ResponseEnvelope> {
         })),
         Request::Snapshot => Response::Snapshot(Ok(minimal_world())),
         Request::UiCanvasSnapshots => Response::UiCanvasSnapshots(Ok(Vec::new())),
+        Request::SnapshotSince { query } => Response::WorldDiff(Ok(PlayWorldDiff {
+            revision: query.since + 1,
+            nodes: vec![minimal_node()],
+            ..PlayWorldDiff::default()
+        })),
+        Request::CameraStatus => Response::CameraStatus(Some("Camera3D".to_owned())),
         Request::InputState => Response::InputState(Ok(PlayInputState {
             pending_events: 7,
             ..PlayInputState::default()
@@ -193,6 +246,12 @@ fn answer_well(id: u64, request: &Request) -> Option<ResponseEnvelope> {
             mode: ScriptReloadMode::Patch,
             message: "reloaded".to_owned(),
         })),
+        Request::Poll { .. } => Response::Progress(Ok(PlayProgress {
+            frame: 30,
+            logs: vec![PlayLog::info("polled")],
+            ..PlayProgress::default()
+        })),
+        Request::TargetFrameRate => Response::FrameRate(Some(24)),
         Request::IsActive => Response::Flag(true),
         Request::ScriptsLoaded => Response::Flag(false),
         Request::Shutdown => Response::ShutdownAck,
@@ -223,8 +282,8 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
     let project_root = Path::new("/projects/demo");
 
     backend
-        .set_viewport_size(320, 240)
-        .expect("a forwarded viewport size must be accepted");
+        .set_viewport(sized(320, 240))
+        .expect("a forwarded viewport must be accepted");
     let entered = backend
         .enter(&world, project_root)
         .expect("a forwarded enter must be accepted");
@@ -248,6 +307,18 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
         .ui_canvas_snapshots()
         .expect("forwarded ui snapshots must answer")
         .is_empty());
+    let diff = backend
+        .snapshot_since(PlayWorldQuery {
+            since: 4,
+            ..PlayWorldQuery::default()
+        })
+        .expect("a forwarded world diff must answer");
+    assert_eq!(
+        (diff.revision, diff.nodes.len()),
+        (5, 1),
+        "the world diff must be the one the child sent"
+    );
+    assert_eq!(backend.camera_status().as_deref(), Some("Camera3D"));
     assert_eq!(
         backend
             .input_state()
@@ -259,14 +330,21 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
         .send_command("Chess", "move", "e2e4")
         .expect("a forwarded command must be accepted");
     backend
-        .send_input(&["Space".to_owned(), "ArrowLeft".to_owned()])
-        .expect("forwarded keys must be accepted");
+        .send_input(PlayInput::Keys(vec![
+            "Space".to_owned(),
+            "ArrowLeft".to_owned(),
+        ]))
+        .expect("forwarded keys must be queued");
     backend
-        .send_text("hello")
-        .expect("forwarded text must be accepted");
+        .send_input(PlayInput::Text("hello".to_owned()))
+        .expect("forwarded text must be queued");
     backend
-        .send_pointer(4.5, 8.25, &["LeftButton".to_owned()])
-        .expect("a forwarded pointer must be accepted");
+        .send_input(PlayInput::Pointer {
+            x: 4.5,
+            y: 8.25,
+            buttons: vec!["LeftButton".to_owned()],
+        })
+        .expect("a forwarded pointer must be queued");
     let frame = backend
         .render_frame(&world, project_root, 64, 32, Path::new("/frames/one.png"))
         .expect("a forwarded render must answer");
@@ -284,7 +362,7 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
         .expect("a forwarded bake must answer");
     assert_eq!(report.polygon_count, 3);
     backend
-        .apply_node(&minimal_node())
+        .apply_node(&minimal_node(), &LiveNodeEdit::Active)
         .expect("a forwarded node edit must be accepted");
     assert_eq!(
         backend
@@ -293,10 +371,37 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
             .mode,
         ScriptReloadMode::Patch
     );
+    backend
+        .set_present(PresentTarget {
+            ring_path: "/rings/game".into(),
+            descriptor: FrameDescriptor::new(7, 64, 48).unwrap(),
+            scale: 2.0,
+        })
+        .expect("a forwarded present target must be accepted");
+    backend
+        .set_run_mode(PlayRunMode::Running)
+        .expect("a forwarded run mode must be accepted");
+    let progress = backend.poll(None).expect("a forwarded poll must answer");
+    assert_eq!(
+        progress.frame, 30,
+        "the progress must be the one the child sent"
+    );
+    assert_eq!(progress.logs.len(), 1, "the child's logs must come back");
+    assert_eq!(backend.target_frame_rate(), Some(24));
     assert!(backend.is_active(), "a Flag(true) answer must read as true");
     assert!(
         !backend.scripts_loaded(),
         "a Flag(false) answer must read as false"
+    );
+    let ids = vec![minimal_node().id];
+    backend
+        .delete_nodes(&ids)
+        .expect("a forwarded deletion must answer");
+    assert_eq!(
+        backend
+            .duplicate_nodes(&ids)
+            .expect("a forwarded duplication must answer"),
+        ids
     );
     backend.exit().expect("a forwarded exit must be accepted");
 
@@ -305,27 +410,94 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
     assert_eq!(
         peer.conversation(),
         vec![
-            "1 SetViewportSize 320x240",
+            "1 SetViewport 320x240",
             "2 Enter BackendContractWorld at /projects/demo",
             "3 Step 3",
             "4 Snapshot",
             "5 UiCanvasSnapshots",
-            "6 InputState",
-            "7 SendCommand Chess.move=e2e4",
-            "8 SendInput Space+ArrowLeft",
-            "9 SendText hello",
-            "10 SendPointer 4.5,8.25 LeftButton",
-            "11 RenderFrame BackendContractWorld from /projects/demo at 64x32 to /frames/one.png",
-            "12 BakeNavmesh 9 vertices 3 indices radius Some(0.5)",
-            "13 ApplyNode ContractRoot",
-            "14 ReloadScripts /projects/demo",
-            "15 IsActive",
-            "16 ScriptsLoaded",
-            "17 Exit",
-            "18 Shutdown",
+            "6 SnapshotSince 4",
+            "7 CameraStatus",
+            "8 InputState",
+            "9 SendCommand Chess.move=e2e4",
+            "- Input keys Space+ArrowLeft",
+            "- Input text hello",
+            "- Input pointer 4.5,8.25 LeftButton",
+            "10 RenderFrame BackendContractWorld from /projects/demo at 64x32 to /frames/one.png",
+            "11 BakeNavmesh 9 vertices 3 indices radius Some(0.5)",
+            "12 ApplyNode ContractRoot",
+            "13 ReloadScripts /projects/demo",
+            "14 SetPresent 64x48 @ 2 generation 7 at /rings/game",
+            "15 SetRunMode Running",
+            "16 Poll",
+            "17 TargetFrameRate",
+            "18 IsActive",
+            "19 ScriptsLoaded",
+            "20 DeleteNodes [00000000-0000-0000-00c0-ffee00000002]",
+            "21 DuplicateNodes [00000000-0000-0000-00c0-ffee00000002]",
+            "22 Exit",
+            "23 Shutdown",
         ],
         "each call must send exactly one request, in order, with a fresh id"
     );
+}
+
+#[test]
+fn one_way_input_is_never_answered_and_leaves_the_ids_in_step() {
+    let (mut backend, peer) = connect(answer_well);
+
+    backend
+        .send_input(PlayInput::Keys(vec!["Space".to_owned()]))
+        .expect("keys must be queued");
+    assert_eq!(
+        backend
+            .step(2)
+            .expect("the step behind an input must answer")
+            .frame,
+        2,
+        "the step must read its own answer, not one for the input"
+    );
+    for text in ["a", "b"] {
+        backend
+            .send_input(PlayInput::Text(text.to_owned()))
+            .expect("text must be queued");
+    }
+    assert!(
+        backend.is_active(),
+        "the predicate must read its own answer"
+    );
+
+    drop(backend);
+    assert_eq!(
+        peer.conversation(),
+        vec![
+            "- Input keys Space",
+            "1 Step 2",
+            "- Input text a",
+            "- Input text b",
+            "2 IsActive",
+            "3 Shutdown",
+        ],
+        "inputs must travel in order, without ids, between the calls"
+    );
+}
+
+#[test]
+fn frame_slots_are_refused_without_a_request_when_there_is_no_frame_channel() {
+    let (mut backend, peer) = connect(answer_well);
+
+    let refused = backend
+        .share_frame_slots(SharedFrameSlots {
+            descriptor: FrameDescriptor::new(4, 64, 48).unwrap(),
+            memories: Vec::new(),
+        })
+        .expect_err("a proxy over a bare transport has no frame handle channel");
+
+    assert!(
+        matches!(refused, PlayError::FramesNotShared(_)),
+        "the refusal must say the frames are not shared: {refused:?}"
+    );
+    drop(backend);
+    assert_eq!(peer.conversation(), vec!["1 Shutdown"]);
 }
 
 #[test]
@@ -364,7 +536,7 @@ fn a_rejected_frame_is_reported_as_the_child_read_it() {
     let (mut backend, peer) = connect(answer_invalid);
 
     let error = backend
-        .set_viewport_size(1, 1)
+        .set_viewport(sized(1, 1))
         .expect_err("an invalid-frame answer must fail the call");
     assert!(
         error.to_string().contains("that frame is not a request"),
@@ -435,193 +607,15 @@ fn an_answer_stream_that_ends_mid_call_fails_the_call() {
     assert_eq!(peer.conversation(), vec!["1 Step 1"]);
 }
 
-/// Write `script` as an executable file in a directory of its own and answer
-/// with its path. The caller removes the directory.
-fn write_child_script(name: &str, script: &str) -> PathBuf {
-    let directory =
-        std::env::temp_dir().join(format!("acacia-play-ipc-{}-{name}", std::process::id()));
-    std::fs::create_dir_all(&directory).expect("a scratch directory must be creatable");
-    let child = directory.join("play-child");
-    std::fs::write(&child, script).expect("a stand-in child must be writable");
-    std::fs::set_permissions(&child, std::fs::Permissions::from_mode(0o755))
-        .expect("a stand-in child must be executable");
-    child
+// Pass script text to the installed interpreter so concurrent process creation
+// cannot inherit a writable executable fixture and cause Linux ETXTBSY.
+fn child_command(script: &str) -> Command {
+    let mut command = Command::new("/bin/sh");
+    command.arg("-c").arg(script);
+    command
 }
 
-#[test]
-fn a_child_that_exits_before_answering_fails_the_call_with_its_status() {
-    let child = write_child_script("exit3", "#!/bin/sh\nexit 3\n");
-    let mut backend =
-        IpcPlayBackend::spawn(&child).expect("a child that exits at once still starts");
-
-    let error = backend
-        .set_viewport_size(320, 240)
-        .expect_err("a call to a dead child must fail rather than block");
-    let message = error.to_string();
-    assert!(
-        message.contains("the process exited with status 3"),
-        "the failure must carry the child's exit status, got {message}"
-    );
-    assert_eq!(
-        backend
-            .step(1)
-            .expect_err("a dead child must stay dead")
-            .to_string(),
-        message,
-        "later calls must repeat the failure without touching the pipes"
-    );
-    assert!(!backend.is_active());
-
-    assert!(
-        backend
-            .shutdown()
-            .expect("child cleanup must succeed")
-            .is_some(),
-        "the child must have been reaped"
-    );
-    std::fs::remove_dir_all(child.parent().expect("the script has a directory")).ok();
-}
-
-#[test]
-fn a_child_that_answers_with_garbage_fails_the_call_with_a_decode_error() {
-    // The child reads the request first, so the answer -- not a broken pipe --
-    // is what fails the call.
-    let child = write_child_script(
-        "garbage",
-        "#!/bin/sh\nread request\nprintf garbage\nexit 7\n",
-    );
-    // `snapshot` observes through `&self`, so the proxy needs no mutable
-    // binding here.
-    let backend = IpcPlayBackend::spawn(&child).expect("a stand-in child must spawn");
-
-    let error = backend
-        .snapshot()
-        .expect_err("an answer that is not a frame must fail the call");
-    let message = error.to_string();
-    assert!(
-        message.contains("not a response frame"),
-        "the failure must report the decode error, got {message}"
-    );
-    assert!(
-        message.contains("the process exited with status 7"),
-        "the failure must also carry the child's exit status, got {message}"
-    );
-
-    assert!(
-        backend
-            .shutdown()
-            .expect("child cleanup must succeed")
-            .is_some(),
-        "the child must have been reaped"
-    );
-    std::fs::remove_dir_all(child.parent().expect("the script has a directory")).ok();
-}
-
-/// A child that takes a request and then says nothing must not hold the caller.
-///
-/// The deadline is what ends the call, and ending it is not enough on its own:
-/// the child is killed and reaped there and then, so nothing is left running
-/// behind a proxy that will never read its pipe again.
-#[test]
-fn a_child_that_never_answers_is_killed_by_the_deadline() {
-    let child = write_child_script("hang", "#!/bin/sh\nread request\nexec sleep 30\n");
-    // `snapshot` observes through `&self`, so both calls below need no mutable
-    // binding.
-    let backend = IpcPlayBackend::spawn_with_timeout(&child, Duration::from_millis(200))
-        .expect("a stand-in child must spawn");
-
-    let started = Instant::now();
-    let error = backend
-        .snapshot()
-        .expect_err("an answer that never comes must fail the call");
-    let waited = started.elapsed();
-    assert!(
-        waited < Duration::from_secs(2),
-        "the call must end on its own deadline, waited {waited:?}"
-    );
-    let message = error.to_string();
-    assert!(
-        message.contains("did not answer within 200 ms"),
-        "the failure must name the deadline, got {message}"
-    );
-    assert!(
-        message.contains("killed by a signal"),
-        "the failure must say the hung child was killed, got {message}"
-    );
-    assert_eq!(
-        backend
-            .snapshot()
-            .expect_err("a retired channel must refuse")
-            .to_string(),
-        message,
-        "later calls must repeat the failure without touching the pipes"
-    );
-
-    let status = backend
-        .shutdown()
-        .expect("child cleanup must succeed")
-        .expect("the hung child must already have been reaped");
-    assert!(
-        status.code().is_none(),
-        "the hung child must have been killed rather than left to exit, got {status}"
-    );
-    std::fs::remove_dir_all(child.parent().expect("the script has a directory")).ok();
-}
-
-#[test]
-fn the_child_path_variable_must_name_an_absolute_path() {
-    let unset = configured_child(None).expect_err("an unset variable must be refused");
-    assert!(
-        unset.to_string().contains(CHILD_PATH_VAR),
-        "the refusal must name the variable, got {unset}"
-    );
-
-    let relative = configured_child(Some("target/debug/acacia-play-child".into()))
-        .expect_err("a relative path must be refused");
-    let message = relative.to_string();
-    assert!(
-        message.contains(CHILD_PATH_VAR) && message.contains("absolute"),
-        "the refusal must say what is wrong, got {message}"
-    );
-
-    let absolute = configured_child(Some("/workspace/acacia-play-child".into()))
-        .expect("an absolute path must be accepted");
-    assert_eq!(absolute, Path::new("/workspace/acacia-play-child"));
-}
-
-#[test]
-fn the_compiled_play_child_moves_threads_answers_over_the_wire_and_is_reaped() {
-    assert!(
-        std::env::var_os(CHILD_PATH_VAR).is_some(),
-        "{CHILD_PATH_VAR} is unset. Build the child and name it:\n\
-         cargo build -p acacia-play-child\n\
-         export {CHILD_PATH_VAR}=$CARGO_TARGET_DIR/debug/acacia-play-child"
-    );
-    let mut backend = IpcPlayBackend::from_env().expect("the compiled play child must spawn");
-    let status = std::thread::spawn(move || {
-        assert!(
-            !backend.is_active(),
-            "a freshly spawned child must report no session"
-        );
-        backend
-            .set_viewport_size(320, 240)
-            .expect("the child must accept a viewport size before entering play");
-        assert!(
-            !backend.scripts_loaded(),
-            "a child with no session must report no scripts"
-        );
-        backend
-            .shutdown()
-            .expect("child cleanup must succeed")
-            .expect("dropping the backend must reap the child")
-    })
-    .join()
-    .expect("the IPC backend must move to another owner thread");
-    assert!(
-        status.success(),
-        "the child must leave its loop cleanly on a shutdown request, got {status}"
-    );
-}
-
+#[path = "ipc_backend/child_process.rs"]
+mod child_process;
 #[path = "ipc_backend/containment.rs"]
 mod containment;

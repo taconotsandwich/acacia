@@ -80,6 +80,10 @@ pub struct MetalEntryPointExtension {
     pub sizes_buffer_slot: Option<u16>,
     pub immediates_buffer_slot: Option<u16>,
     pub bindings: Vec<MetalBindingMap>,
+    /// The bindings behind the members of the translation unit's buffer-sizes
+    /// struct, in member order. Every entry point that reads an array length
+    /// receives the whole struct, so this also lists arrays only other entry
+    /// points bind; their members are written as zero.
     pub sized_bindings: Vec<MetalSizedBinding>,
     pub buffer_binding_requirements: Vec<MetalBufferBindingRequirement>,
     pub function_constant_ids: Vec<u32>,
@@ -87,6 +91,15 @@ pub struct MetalEntryPointExtension {
     /// Pipeline creation must still provide the same values so a backend swap
     /// cannot silently change a recipe's semantics.
     pub baked_constants: Vec<PipelineConstant>,
+}
+
+impl MetalEntryPointExtension {
+    /// Whether this entry point reads the resource at `(group, binding)`.
+    pub fn binds(&self, group: u32, binding: u32) -> bool {
+        self.bindings
+            .iter()
+            .any(|mapping| mapping.group == group && mapping.binding == binding)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

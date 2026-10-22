@@ -7,7 +7,7 @@ pub(crate) mod sequential;
 mod slots;
 mod teardown;
 
-pub use active::dispatch_active_transitions;
+pub use active::{dispatch_active_transitions, install_script_activity_observer};
 pub(crate) use batch::mark_started;
 pub use clone::install_script_clone_observer;
 pub use index::ScriptDispatchIndex;

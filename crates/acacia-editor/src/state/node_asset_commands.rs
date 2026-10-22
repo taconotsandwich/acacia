@@ -117,6 +117,30 @@ impl EditorState {
             .to_node_data()
     }
 
+    /// A state whose world is `node` alone, at its root: a node only the
+    /// running game holds. It keeps the project, descriptors and behaviors
+    /// the node setters read, so they edit the node as they edit an authored
+    /// one, and nothing done to it reaches this state or its history. A live
+    /// edit sends the game only the part of the node it names, so the parent
+    /// the node loses here never reaches the game.
+    pub(crate) fn for_running_node(&self, mut node: Node) -> Self {
+        node.parent_id = None;
+        let mut state = Self {
+            project_path: self.project_path.clone(),
+            script_behaviors: self.script_behaviors.clone(),
+            managed_script_behaviors: self.managed_script_behaviors.clone(),
+            native_script_behaviors: self.native_script_behaviors.clone(),
+            component_manifest: self.component_manifest.clone(),
+            reference_type_defaults: self.reference_type_defaults.clone(),
+            reference_owner_layouts: self.reference_owner_layouts.clone(),
+            reference_schema: self.reference_schema.clone(),
+            nodes: vec![node].into(),
+            ..Self::default()
+        };
+        state.rebuild_expanded();
+        state
+    }
+
     pub(super) fn resolve_node_asset_source(
         &mut self,
         path: &str,

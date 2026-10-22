@@ -13,10 +13,10 @@ pub use payload::{
 };
 
 use crate::abi::{AbiError, AbiPayload8, AbiType};
-use crate::arena::UiSliceRef;
+use crate::arena::{UiSliceRef, UiStringRef};
 use crate::ids::{UiActionCursor, UiElementId};
 use crate::input::UiActionModifiers;
-use crate::option::UiOptionActionReadError;
+use crate::option::{UiOptionActionReadError, UiOptionCollectionKey, UiOptionElementId};
 
 crate::abi_enum! {
     /// Every semantic action the UI publishes.
@@ -158,8 +158,17 @@ crate::abi_record! {
         pub modifiers: UiActionModifiers,
         /// Everything else the action reports.
         pub payload: UiActionPayload,
+        /// Authored local id of the source control, captured when the action occurred.
+        pub authored_id: UiStringRef,
+        /// Collection view owning the source control, for a projected row.
+        pub collection_view: UiOptionElementId,
+        /// Stable row key at publication time, before the row can be recycled.
+        pub collection_key: UiOptionCollectionKey,
     }
     validate(this) {
+        if this.collection_view.is_present() != this.collection_key.is_present() {
+            return Err(AbiError::OutOfRange { record: "UiActionEvent", field: "collection_key" });
+        }
         if this.payload.kind() != this.kind.payload_kind() {
             return Err(AbiError::PayloadKindMismatch {
                 union_name: "UiActionPayload",
@@ -204,6 +213,9 @@ impl UiActionEvent {
             kind,
             modifiers,
             payload,
+            authored_id: UiStringRef::EMPTY,
+            collection_view: UiOptionElementId::none(),
+            collection_key: UiOptionCollectionKey::none(),
         })
     }
 }

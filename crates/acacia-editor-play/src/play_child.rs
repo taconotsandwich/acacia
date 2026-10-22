@@ -1,27 +1,37 @@
 //! Select the project's linked Play executable when its session starts.
 //! Each entry starts a fresh process; stopping or replacing it drops and reaps
-//! the old child through the IPC backend. Viewport settings can arrive before
-//! the project is known and are applied when the child is selected.
+//! the old child through the IPC backend. Viewport and present settings can
+//! arrive before the project is known and are applied when the child is
+//! selected.
 
 use std::path::{Path, PathBuf};
 
 use acacia_node::{NodeData, NodeFile};
+use acacia_paths::install::{InstallLayout, Tool};
 
 use crate::ipc_backend::{IpcPlayBackend, CHILD_PATH_VAR};
 use crate::{
-    NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayModeBackend, PlayStepResult,
-    PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState,
+    PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
+    PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult,
+    SharedFrameSlots,
 };
-
-/// The play child's file name, without the platform's executable suffix.
-const CHILD_FILE_NAME: &str = "acacia-play-child";
 
 /// A lazily selected child belonging to the project being played.
 #[derive(Debug, Default)]
 pub struct PlayChild {
     child: Option<IpcPlayBackend>,
-    viewport: Option<(u32, u32)>,
+    viewport: Option<PlayViewport>,
+    /// Where the session shows its frames. A session restarted for a Rust
+    /// script reload keeps it; only an exit ends it.
+    present: Option<PresentTarget>,
+    /// The memory of the GPU slots of a ring, which a restarted child gets
+    /// again ahead of the target naming that ring.
+    frame_slots: Option<SharedFrameSlots>,
     project_root: Option<PathBuf>,
+    /// The mode the host last set, so a session restarted under it -- a Rust
+    /// script reload -- keeps running the way the host left it.
+    run_mode: PlayRunMode,
 }
 
 impl PlayChild {
@@ -38,13 +48,19 @@ impl PlayChild {
     }
 
     fn start_project(&mut self, project_root: &Path) -> Result<(), PlayError> {
-        if let Err(error) = self.exit() {
+        if let Err(error) = self.stop_child() {
             tracing::warn!("previous Play session ended with an error: {error}");
         }
         let executable = project_executable(project_root)?;
         let mut child = IpcPlayBackend::spawn(&executable)?;
-        if let Some((width, height)) = self.viewport {
-            child.set_viewport_size(width, height)?;
+        if let Some(viewport) = self.viewport {
+            child.set_viewport(viewport)?;
+        }
+        if let Some(slots) = &self.frame_slots {
+            child.share_frame_slots(clone_slots(slots)?)?;
+        }
+        if let Some(present) = &self.present {
+            child.set_present(present.clone())?;
         }
         self.child = Some(child);
         self.project_root = Some(
@@ -54,13 +70,21 @@ impl PlayChild {
         );
         Ok(())
     }
+
+    fn stop_child(&mut self) -> Result<(), PlayError> {
+        self.project_root = None;
+        match self.child.take() {
+            Some(mut child) => child.exit(),
+            None => Ok(()),
+        }
+    }
 }
 
 impl PlayModeBackend for PlayChild {
-    fn set_viewport_size(&mut self, width: u32, height: u32) -> Result<(), PlayError> {
-        self.viewport = Some((width, height));
+    fn set_viewport(&mut self, viewport: PlayViewport) -> Result<(), PlayError> {
+        self.viewport = Some(viewport);
         if let Some(child) = &mut self.child {
-            child.set_viewport_size(width, height)?;
+            child.set_viewport(viewport)?;
         }
         Ok(())
     }
@@ -71,6 +95,7 @@ impl PlayModeBackend for PlayChild {
         project_root: &Path,
     ) -> Result<PlayStepResult, PlayError> {
         self.start_project(project_root)?;
+        self.run_mode = PlayRunMode::Paused;
         let result = self.proxy_mut()?.enter(world, project_root);
         if result.is_err() {
             self.child.take();
@@ -84,11 +109,9 @@ impl PlayModeBackend for PlayChild {
     }
 
     fn exit(&mut self) -> Result<(), PlayError> {
-        self.project_root = None;
-        match self.child.take() {
-            Some(mut child) => child.exit(),
-            None => Ok(()),
-        }
+        self.present = None;
+        self.frame_slots = None;
+        self.stop_child()
     }
 
     fn snapshot(&self) -> Result<NodeFile, PlayError> {
@@ -99,6 +122,14 @@ impl PlayModeBackend for PlayChild {
         self.proxy()?.ui_canvas_snapshots()
     }
 
+    fn snapshot_since(&mut self, query: PlayWorldQuery) -> Result<PlayWorldDiff, PlayError> {
+        self.proxy_mut()?.snapshot_since(query)
+    }
+
+    fn camera_status(&self) -> Option<String> {
+        self.child.as_ref().and_then(|child| child.camera_status())
+    }
+
     fn input_state(&self) -> Result<PlayInputState, PlayError> {
         self.proxy()?.input_state()
     }
@@ -107,16 +138,8 @@ impl PlayModeBackend for PlayChild {
         self.proxy_mut()?.send_command(script, field, value)
     }
 
-    fn send_input(&mut self, keys: &[String]) -> Result<(), PlayError> {
-        self.proxy_mut()?.send_input(keys)
-    }
-
-    fn send_text(&mut self, text: &str) -> Result<(), PlayError> {
-        self.proxy_mut()?.send_text(text)
-    }
-
-    fn send_pointer(&mut self, x: f32, y: f32, buttons: &[String]) -> Result<(), PlayError> {
-        self.proxy_mut()?.send_pointer(x, y, buttons)
+    fn send_input(&mut self, input: PlayInput) -> Result<(), PlayError> {
+        self.proxy_mut()?.send_input(input)
     }
 
     fn render_frame(
@@ -149,14 +172,24 @@ impl PlayModeBackend for PlayChild {
         self.proxy_mut()?.bake_navmesh(vertices, indices, params)
     }
 
-    fn apply_node(&mut self, node: &NodeData) -> Result<(), PlayError> {
-        self.proxy_mut()?.apply_node(node)
+    fn apply_node(&mut self, node: &NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {
+        self.proxy_mut()?.apply_node(node, edit)
+    }
+
+    fn delete_nodes(&mut self, ids: &[uuid::Uuid]) -> Result<(), PlayError> {
+        self.proxy_mut()?.delete_nodes(ids)
+    }
+
+    fn duplicate_nodes(&mut self, ids: &[uuid::Uuid]) -> Result<Vec<uuid::Uuid>, PlayError> {
+        self.proxy_mut()?.duplicate_nodes(ids)
     }
 
     fn reload_scripts(&mut self, project_root: &Path) -> Result<ScriptReloadResult, PlayError> {
         if project_has_rust_scripts(project_root)? {
             let world = self.proxy()?.snapshot()?;
+            let run_mode = self.run_mode;
             self.enter(&world, project_root)?;
+            self.set_run_mode(run_mode)?;
             Ok(ScriptReloadResult {
                 mode: crate::ScriptReloadMode::Full,
                 message: "Restarted Play with the project's compiled Rust scripts".to_owned(),
@@ -164,6 +197,38 @@ impl PlayModeBackend for PlayChild {
         } else {
             self.proxy_mut()?.reload_scripts(project_root)
         }
+    }
+
+    fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
+        if let Some(child) = &mut self.child {
+            child.set_present(present.clone())?;
+        }
+        self.present = Some(present);
+        Ok(())
+    }
+
+    fn share_frame_slots(&mut self, slots: SharedFrameSlots) -> Result<(), PlayError> {
+        if let Some(child) = &mut self.child {
+            child.share_frame_slots(clone_slots(&slots)?)?;
+        }
+        self.frame_slots = Some(slots);
+        Ok(())
+    }
+
+    fn set_run_mode(&mut self, mode: PlayRunMode) -> Result<(), PlayError> {
+        self.proxy_mut()?.set_run_mode(mode)?;
+        self.run_mode = mode;
+        Ok(())
+    }
+
+    fn poll(&mut self, world: Option<PlayWorldQuery>) -> Result<PlayProgress, PlayError> {
+        self.proxy_mut()?.poll(world)
+    }
+
+    fn target_frame_rate(&self) -> Option<u32> {
+        self.child
+            .as_ref()
+            .and_then(|child| child.target_frame_rate())
     }
 
     fn is_active(&self) -> bool {
@@ -185,42 +250,47 @@ impl PlayModeBackend for PlayChild {
 /// A named child wins: a developer running out of a cargo target directory, and
 /// every harness that builds one, names it through `ACACIA_PLAY_CHILD_PATH`, and
 /// the play crate owns what a named path has to be. With nothing named, the
-/// child is the one beside the editor's own executable -- where a cargo dev
-/// build puts both binaries, and where an installed editor ships its child.
+/// child is the one the editor's install ships, or the one beside a cargo dev
+/// build of the editor.
 fn spawn_child() -> Result<IpcPlayBackend, PlayError> {
     if std::env::var_os(CHILD_PATH_VAR).is_some() {
         return IpcPlayBackend::from_env();
     }
-    IpcPlayBackend::spawn(&child_beside_editor()?)
+    IpcPlayBackend::spawn(&installed_child()?)
 }
 
-/// The play child next to the running editor.
+/// The play child that ships with the running editor.
 ///
 /// The absence is reported here rather than left to the spawn, because "no such
 /// file" from the operating system names neither the file that was wanted nor a
 /// way to get one.
-fn child_beside_editor() -> Result<PathBuf, PlayError> {
+fn installed_child() -> Result<PathBuf, PlayError> {
     let editor = std::env::current_exe().map_err(|error| {
         PlayError::backend(format!(
-            "the editor cannot name its own executable, so it cannot find a play child beside it: \
-             {error}"
+            "the editor cannot name its own executable, so it cannot find its play child: {error}"
         ))
     })?;
-    let directory = editor.parent().ok_or_else(|| {
+    let layout = InstallLayout::of_executable(&editor).ok_or_else(|| {
         PlayError::backend(format!(
             "the editor executable {} is in no directory to look for a play child in",
             editor.display()
         ))
     })?;
-    let child = directory.join(format!("{CHILD_FILE_NAME}{}", std::env::consts::EXE_SUFFIX));
-    if !child.is_file() {
-        return Err(PlayError::backend(format!(
+    let child = layout.tool(Tool::PlayChild);
+    if child.is_file() {
+        return Ok(child);
+    }
+    Err(PlayError::backend(match layout {
+        InstallLayout::Bundle(_) => format!(
+            "this install has no play child at {}; rebuild the bundle",
+            child.display()
+        ),
+        InstallLayout::Flat(_) => format!(
             "there is no play child at {}; build one with `cargo build -p acacia-play-child`, or \
              name one with {CHILD_PATH_VAR}",
             child.display()
-        )));
-    }
-    Ok(child)
+        ),
+    }))
 }
 
 fn project_has_rust_scripts(project_root: &Path) -> Result<bool, PlayError> {
@@ -248,5 +318,11 @@ fn project_executable(project_root: &Path) -> Result<PathBuf, PlayError> {
     if let Some(path) = std::env::var_os(CHILD_PATH_VAR) {
         return Ok(PathBuf::from(path));
     }
-    child_beside_editor()
+    installed_child()
+}
+
+fn clone_slots(slots: &SharedFrameSlots) -> Result<SharedFrameSlots, PlayError> {
+    slots.try_clone().map_err(|error| {
+        PlayError::FramesNotShared(format!("the frame slot handles cannot be copied: {error}"))
+    })
 }

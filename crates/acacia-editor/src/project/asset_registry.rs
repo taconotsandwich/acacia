@@ -113,15 +113,15 @@ pub fn refresh_project_assets_with_options(
     })
 }
 
-/// Refresh asset rows after a successful script build without running a full
-/// stale-import scan. Script builds only need newly reconciled source assets plus
-/// the harvested data-asset schema; checking imported dependencies here makes
-/// large Tiled projects block the editor even though no import was requested.
+/// Refresh managed importer outputs and asset rows after a successful script
+/// build. Only managed sources are checked for reimport; a full stale scan of
+/// unrelated assets can block large projects unnecessarily.
 pub fn refresh_project_assets_after_script_build(
     service: &ProjectImportService,
     state: &mut EditorState,
 ) -> Result<(), EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
+    super::managed_importers::refresh_managed_importers(service, &project_dir)?;
     let assets = load_asset_registry_with_scan(service, &project_dir, AssetLifecycleScan::Fast)?;
     state.set_assets(assets);
     refresh_data_asset_type_names(state, &project_dir);

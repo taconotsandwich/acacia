@@ -10,7 +10,7 @@
 
 use alloc::vec::Vec;
 
-use acacia_ecs::{Children, Entity, IncludeInactive, Name, Parent};
+use acacia_ecs::{Children, Entity, Name, Parent};
 
 use super::ScriptCtx;
 use crate::access::read_component;
@@ -72,7 +72,7 @@ impl ScriptCtx<'_> {
     ///
     /// One scan serves both arms: the `Name`-bearing tables are walked in
     /// archetype order and the smallest-index match wins, which reproduces the
-    /// exclusive `all_entities` order exactly. Each row is read through a
+    /// exclusive `entities` order exactly. Each row is read through a
     /// scoped borrow of the `Name` column that is taken and dropped inside the
     /// comparison, so the scan holds no borrow across rows.
     pub fn find_node(&self, name: &str) -> Option<Entity> {
@@ -83,9 +83,9 @@ impl ScriptCtx<'_> {
         self.release_component_borrow();
         let cell = self.world_access();
         cell.archetypes()
-            .tables(IncludeInactive)
+            .tables()
             .filter(|table| table.has_component(id))
-            .flat_map(|table| table.rows(IncludeInactive).map(|(_, entity)| entity))
+            .flat_map(|table| table.rows().map(|(_, entity)| entity))
             .filter(|&node| {
                 read_component::<Name>(cell, node, id).is_some_and(|value| value.0 == name)
             })

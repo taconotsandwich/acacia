@@ -77,9 +77,17 @@ fn non_utf8_cargo_manifests_are_rejected_without_running_cargo() {
         crate_dir,
         cargo_manifest: toml::Value::Table(Default::default()),
         carries_rust_scripts: false,
+        features: Default::default(),
     };
-    let error =
-        super::resolve(&plugin, "x86_64-unknown-linux-gnu", false, None, &|| false).unwrap_err();
+    let error = super::resolve(
+        std::path::Path::new("."),
+        &plugin,
+        "x86_64-unknown-linux-gnu",
+        false,
+        None,
+        &|| false,
+    )
+    .unwrap_err();
     assert!(
         matches!(error, NativePluginError::ScriptDependencies { message, .. }
         if message.contains("Cargo manifest path is not UTF-8"))
@@ -90,6 +98,46 @@ fn non_utf8_cargo_manifests_are_rejected_without_running_cargo() {
 fn workspace_inherited_alias_resolves_to_the_script_package() {
     let directory = workspace("[dependencies]\nscript-api.workspace = true\n");
     assert!(classify(&directory, "x86_64-unknown-linux-gnu", false).unwrap());
+}
+
+#[test]
+fn declared_plugin_features_control_inspection_and_play_dependencies() {
+    let directory = workspace("[dependencies]\nscript-api = { workspace = true, optional = true }\n[features]\ndefault = [\"scripts\"]\nscripts = [\"dep:script-api\"]\n");
+    for (defaults, features, expected_scripts) in [
+        (true, "", true),
+        (false, "", false),
+        (false, "\"scripts\"", true),
+    ] {
+        let manifest = ProjectManifest::from_toml(&format!("[project]\nname = \"graph-test\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\ngame = {{ path = \"plugin\", importers = false, default-features = {defaults}, features = [{features}] }}\n")).unwrap();
+        let plugins = resolve_native_plugins_for_target(
+            directory.path(),
+            &manifest,
+            "x86_64-unknown-linux-gnu",
+            false,
+            None,
+            &|| false,
+        )
+        .unwrap();
+        assert_eq!(plugins[0].carries_rust_scripts, expected_scripts);
+        let dependencies =
+            crate::native_plugins::image_manifest::script_dependencies(&plugins, false, false)
+                .unwrap();
+        let dependency = &dependencies["project_script_0"];
+        assert_eq!(
+            dependency
+                .get("default-features")
+                .and_then(toml::Value::as_bool)
+                .unwrap_or(true),
+            defaults
+        );
+        assert_eq!(
+            dependency
+                .get("features")
+                .and_then(toml::Value::as_array)
+                .is_some_and(|features| features.contains(&"scripts".into())),
+            !features.is_empty()
+        );
+    }
 }
 
 #[test]

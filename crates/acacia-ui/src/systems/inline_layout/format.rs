@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use acacia_ui_layout::LayoutResult;
-use acacia_ui_style::{TextAlign, TextOverflow};
+use acacia_ui_style::{Display, Position, TextAlign, TextOverflow};
 use acacia_ui_text::{
     decoration, prepare_inline_fragments, BreakPolicy, FontSystem, InlineFragment,
     InlinePreparation, LineBreaks, LineOverflow, PreparedText, ShapedGlyph, ShapedLine, ShapedText,
@@ -17,6 +17,7 @@ use super::geometry::{
 use super::is_inline_text_element;
 use crate::systems::layout::font_style;
 
+#[derive(Clone)]
 pub(super) struct FormattedContext {
     pub(super) intrinsic_size: [f32; 2],
     pub(super) node_boxes: HashMap<u32, LayoutResult>,
@@ -25,7 +26,7 @@ pub(super) struct FormattedContext {
 }
 
 #[derive(Clone)]
-enum InlineItem {
+pub(super) enum InlineItem {
     Text {
         node: u32,
         owners: Vec<u32>,
@@ -33,7 +34,8 @@ enum InlineItem {
         /// collapsed form the shaper sees plus the mapping back to it.
         text: PreparedText,
     },
-    Box(u32),
+    /// A box on the lines, at the size it takes there.
+    Box { node: u32, size: [f32; 2] },
 }
 
 struct PlacedGlyph {
@@ -80,12 +82,9 @@ struct Formatter<'a> {
     boxes: Vec<PlacedBox>,
 }
 
-pub(super) fn format_context(
-    state: &MountedUiInstance,
-    root: u32,
-    width: f32,
-    font_system: &mut FontSystem,
-) -> FormattedContext {
+/// What `root`'s lines hold, in source order, with every box at the size it
+/// takes on a line `width` wide.
+pub(super) fn collect_context(state: &MountedUiInstance, root: u32, width: f32) -> Vec<InlineItem> {
     let mut items = Vec::new();
     if let Some(text) = state.text_at(root) {
         items.push(InlineItem::Text {
@@ -94,7 +93,17 @@ pub(super) fn format_context(
             text: PreparedText::verbatim(text),
         });
     }
-    collect_items(state, root, root, &mut Vec::new(), &mut items);
+    collect_items(state, root, root, width, &mut Vec::new(), &mut items);
+    items
+}
+
+pub(super) fn format_context(
+    state: &MountedUiInstance,
+    root: u32,
+    width: f32,
+    mut items: Vec<InlineItem>,
+    font_system: &mut FontSystem,
+) -> FormattedContext {
     let root_style = state.style(root);
     let default_line_height = root_style.line_height.resolve(root_style.font_size);
     let mut formatter = Formatter {
@@ -119,8 +128,8 @@ pub(super) fn format_context(
     let mut cursor = 0;
     while cursor < items.len() {
         match &items[cursor] {
-            InlineItem::Box(node) => {
-                formatter.place_box(*node);
+            InlineItem::Box { node, size } => {
+                formatter.place_box(*node, *size);
                 cursor += 1;
             }
             InlineItem::Text { .. } => {
@@ -128,7 +137,7 @@ pub(super) fn format_context(
                 while cursor < items.len() && matches!(items[cursor], InlineItem::Text { .. }) {
                     cursor += 1;
                 }
-                let followed_by_box = matches!(items.get(cursor), Some(InlineItem::Box(_)));
+                let followed_by_box = matches!(items.get(cursor), Some(InlineItem::Box { .. }));
                 formatter.place_text_group(&mut items[start..cursor], followed_by_box, font_system);
             }
         }
@@ -138,8 +147,7 @@ pub(super) fn format_context(
 }
 
 impl Formatter<'_> {
-    fn place_box(&mut self, node: u32) {
-        let [width, height] = self.box_size(node);
+    fn place_box(&mut self, node: u32, [width, height]: [f32; 2]) {
         if self.current_line().width > 0.0
             && width > (self.width - self.current_line().width).max(0.0)
         {
@@ -235,6 +243,12 @@ impl Formatter<'_> {
         width: f32,
         font_system: &mut FontSystem,
     ) -> ShapedText {
+        #[cfg(any(test, feature = "test-support"))]
+        for item in items {
+            if let InlineItem::Text { node, .. } = item {
+                crate::test_support::record(crate::test_support::Work::Shape(*node));
+            }
+        }
         let spans: Vec<ShapingSpan<'_>> = items
             .iter()
             .filter_map(|item| {
@@ -292,32 +306,6 @@ impl Formatter<'_> {
                 width: width.max(0.0),
             },
         }
-    }
-
-    fn box_size(&self, node: u32) -> [f32; 2] {
-        let fallback = self.state.nodes[node as usize]
-            .taffy_node
-            .map(|node| self.state.layout_tree.layout(node))
-            .unwrap_or(LayoutResult {
-                x: 0.0,
-                y: 0.0,
-                width: 0.0,
-                height: 0.0,
-            });
-        let style = self.state.style(node);
-        let intrinsic = self
-            .state
-            .inline_layout
-            .contexts
-            .get(&node)
-            .map(|context| context.intrinsic_size);
-        let horizontal = sides_horizontal(style, self.width);
-        let vertical = sides_vertical(style, self.width);
-        let width = resolve_dimension(style.width, self.width)
-            .unwrap_or_else(|| intrinsic.map_or(fallback.width, |size| size[0] + horizontal));
-        let height = resolve_dimension(style.height, self.width)
-            .unwrap_or_else(|| intrinsic.map_or(fallback.height, |size| size[1] + vertical));
-        [width.max(0.0), height.max(0.0)]
     }
 
     fn finish(mut self, font_system: &mut FontSystem) -> FormattedContext {
@@ -495,6 +483,7 @@ fn collect_items(
     state: &MountedUiInstance,
     element: u32,
     root: u32,
+    width: f32,
     owners: &mut Vec<u32>,
     items: &mut Vec<InlineItem>,
 ) {
@@ -508,13 +497,51 @@ fn collect_items(
                 });
             } else {
                 owners.push(child);
-                collect_items(state, child, root, owners, items);
+                collect_items(state, child, root, width, owners, items);
                 owners.pop();
             }
-        } else if state.inline_layout.box_owner.get(&child) == Some(&root) {
-            items.push(InlineItem::Box(child));
+        } else if state.inline_layout.box_owner.get(&child) == Some(&root) && in_flow(state, child)
+        {
+            items.push(InlineItem::Box {
+                node: child,
+                size: box_size(state, child, width),
+            });
         }
     }
+}
+
+fn box_size(state: &MountedUiInstance, node: u32, line_width: f32) -> [f32; 2] {
+    let fallback = state.nodes[node as usize]
+        .taffy_node
+        .map(|node| state.layout_tree.layout(node))
+        .unwrap_or(LayoutResult {
+            x: 0.0,
+            y: 0.0,
+            width: 0.0,
+            height: 0.0,
+        });
+    let style = state.style(node);
+    let intrinsic = state
+        .inline_layout
+        .contexts
+        .get(&node)
+        .map(|context| context.intrinsic_size);
+    let horizontal = sides_horizontal(style, line_width);
+    let vertical = sides_vertical(style, line_width);
+    let width = resolve_dimension(style.width, line_width)
+        .unwrap_or_else(|| intrinsic.map_or(fallback.width, |size| size[0] + horizontal));
+    let height = resolve_dimension(style.height, line_width)
+        .unwrap_or_else(|| intrinsic.map_or(fallback.height, |size| size[1] + vertical));
+    [width.max(0.0), height.max(0.0)]
+}
+
+/// Whether a box inside a line takes room on it. One that is not displayed
+/// takes none, and one positioned absolutely is laid out against its
+/// containing block instead, the way a closed or open popup written inside a
+/// label is: neither moves the words around it.
+fn in_flow(state: &MountedUiInstance, node: u32) -> bool {
+    let style = state.style(node);
+    style.display != Display::None && style.position != Position::Absolute
 }
 
 /// Replace each text item's prepared form with the collapsed text the shaper
@@ -581,7 +608,7 @@ fn owners_for(items: &[InlineItem], node: u32) -> Vec<u32> {
 fn prepared_of(item: &InlineItem) -> Option<&PreparedText> {
     match item {
         InlineItem::Text { text, .. } => Some(text),
-        InlineItem::Box(_) => None,
+        InlineItem::Box { .. } => None,
     }
 }
 
@@ -593,7 +620,7 @@ fn max_item_line_height(state: &MountedUiInstance, items: &[InlineItem]) -> f32 
                 let style = state.style(*node);
                 Some(style.line_height.resolve(style.font_size))
             }
-            InlineItem::Box(_) => None,
+            InlineItem::Box { .. } => None,
         })
         .fold(0.0, f32::max)
 }

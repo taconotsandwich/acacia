@@ -4,16 +4,18 @@ use acacia_ui::{systems::*, UiDocumentStore};
 use acacia_window::{WindowInputFrames, WindowState, PRIMARY_WINDOW_ID};
 
 fn fixture(scale_factor: f64) -> (World, BTreeMap<String, NodeRef>) {
-    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
-    let document = acacia_ui_compiler::compile_ui_document(
-        "test.html",
+    fixture_markup(
+        scale_factor,
         r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 toggle { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
 </style></head><body><toggle id="choice"></toggle></body></html>"#,
-        &manifest,
     )
-    .unwrap();
+}
+
+fn fixture_markup(scale_factor: f64, markup: &str) -> (World, BTreeMap<String, NodeRef>) {
+    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
+    let document = acacia_ui_compiler::compile_ui_document("test.html", markup, &manifest).unwrap();
     let mounted = build_canvas_state_from_doc(
         &document,
         None,
@@ -65,8 +67,7 @@ fn semantic_click_uses_production_window_routing_and_reports_real_state() {
             resolve(
                 world,
                 &aliases,
-                "Hud",
-                "choice",
+                &UiTestTarget::fixture("Hud", "choice"),
                 UiTestAction::ExpectChecked { value },
             )
         };
@@ -74,19 +75,28 @@ fn semantic_click_uses_production_window_routing_and_reports_real_state() {
         let failure = inspect(&world, true).unwrap_err();
         assert_eq!(failure.expected.as_deref(), Some(&serde_json::json!(true)));
         assert_eq!(failure.actual.as_deref(), Some(&serde_json::json!(false)));
-        let commands = resolve(&world, &aliases, "Hud", "choice", UiTestAction::Click).unwrap();
+        let commands = resolve(
+            &world,
+            &aliases,
+            &UiTestTarget::fixture("Hud", "choice"),
+            UiTestAction::Click,
+        )
+        .unwrap();
         let mut pending = acacia_input::injection::PendingInput::default();
         for command in commands {
-            crate::input::queue(&world, &mut pending, &command).unwrap();
+            crate::input::queue(&mut world, &mut pending, &command).unwrap();
         }
-        acacia_window::injection::report_frame(
-            world.resource_mut::<WindowInputFrames>(),
-            pending.events(),
-        );
+        crate::input::report_frame(&mut world, &pending);
         ui_frame_context_system(&mut world);
         ui_input_system(&mut world);
         inspect(&world, true).unwrap();
-        assert!(resolve(&world, &aliases, "Hud", "missing", UiTestAction::Click).is_err());
+        assert!(resolve(
+            &world,
+            &aliases,
+            &UiTestTarget::fixture("Hud", "missing"),
+            UiTestAction::Click
+        )
+        .is_err());
     }
 }
 
@@ -100,7 +110,13 @@ fn semantic_click_refuses_disabled_hidden_and_stale_elements() {
         let target = document.element_handle("choice").unwrap();
         acacia_ui::set_presentation_enabled(document, target, false).unwrap();
     }
-    assert!(resolve(&world, &aliases, "Hud", "choice", UiTestAction::Click).is_err());
+    assert!(resolve(
+        &world,
+        &aliases,
+        &UiTestTarget::fixture("Hud", "choice"),
+        UiTestAction::Click
+    )
+    .is_err());
     {
         let store = world.resource_mut::<UiDocumentStore>();
         let document = store.get_mut(canvas).unwrap();
@@ -108,7 +124,22 @@ fn semantic_click_refuses_disabled_hidden_and_stale_elements() {
         acacia_ui::set_presentation_enabled(document, target, true).unwrap();
         acacia_ui::set_presentation_visible(document, target, false).unwrap();
     }
-    assert!(resolve(&world, &aliases, "Hud", "choice", UiTestAction::Click).is_err());
+    assert!(resolve(
+        &world,
+        &aliases,
+        &UiTestTarget::fixture("Hud", "choice"),
+        UiTestAction::Click
+    )
+    .is_err());
     world.despawn(canvas);
-    assert!(resolve(&world, &aliases, "Hud", "choice", UiTestAction::Click).is_err());
+    assert!(resolve(
+        &world,
+        &aliases,
+        &UiTestTarget::fixture("Hud", "choice"),
+        UiTestAction::Click
+    )
+    .is_err());
 }
+
+#[path = "ui_windows.rs"]
+mod windows;

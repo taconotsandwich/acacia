@@ -1,5 +1,7 @@
 use crate::authored_element_is_void;
 
+mod composition;
+
 use super::{parse_ui_source, UiSourceNodeKind, UiSourceRange};
 
 #[test]

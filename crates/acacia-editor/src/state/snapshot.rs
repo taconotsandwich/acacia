@@ -1,32 +1,34 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use acacia_api_desc::ComponentDescriptor;
 use acacia_import::ImporterMetadata;
-use acacia_node::NodeFile;
 
 use super::reference_field_commands::SerializedReferenceFieldValue;
-use super::tool::EditorTool;
+use super::tool::{ToolId, ToolSet};
 use super::{
     AnimationPanelView, AssetEntry, ConsoleEntry, EditorDiagnostic, InspectorField,
     InspectorSection, Node, ScriptBehaviorEntry, TimelinePanelView,
 };
 #[cfg(feature = "editor-package-acacia-graph")]
 use crate::graph_authoring::{GraphEditorSnapshot, GraphNodeCreateOption};
-use crate::play::PlaySessionState;
+use crate::play::{PlayCursor, PlaySessionState};
 use crate::recent::RecentProjectEntry;
-use crate::session::InspectorEditorDescriptor;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct EditorPanelSnapshot {
+    pub presentation: crate::presentation::EditorPresentation,
+    pub log_panel: crate::presentation::activity::LogPanel,
     pub project_name: String,
     pub project_path: String,
     pub nodes: Vec<Node>,
     pub inspector_fields: Vec<InspectorField>,
     pub assets: Vec<AssetEntry>,
+    pub camera_renderer_defaults: HashMap<String, String>,
     pub component_descriptors: Vec<ComponentDescriptor>,
     pub script_behaviors: Vec<ScriptBehaviorEntry>,
     pub script_behavior_discovery_error: Option<String>,
-    /// Short names of the harvested data-asset types, in manifest order. Drives the
+    /// Short names of the available data-asset types, in manifest order. Drives the
     /// shell's "New Data Asset" type picker; empty when no schema has been built.
     pub data_asset_types: Vec<String>,
     pub console_entries: Vec<ConsoleEntry>,
@@ -58,7 +60,9 @@ pub struct EditorPanelSnapshot {
     pub inspector_debug: bool,
     /// Folder the asset browser is currently scoped to (`""` = assets root).
     pub asset_browser_folder: String,
-    pub active_tool: EditorTool,
+    pub active_tool: ToolId,
+    /// The tools the editor can activate: the built-ins and the declared ones.
+    pub tools: ToolSet,
     pub viewport_status: String,
     pub dirty_state: EditorDirtyState,
     pub is_world_dirty: bool,
@@ -77,6 +81,10 @@ pub struct EditorPanelSnapshot {
     pub instance_baselines: HashMap<String, acacia_binary::Table>,
     /// The selected node's inspector rows grouped into collapsible sections.
     pub inspector_sections: Vec<InspectorSection>,
+    /// The fold keys of the Inspector's collapsed sections and `Group`
+    /// foldouts, which fold the rows built beside `inspector_sections`, a
+    /// node asset's structure.
+    pub collapsed_sections: HashSet<String>,
     /// Whether the selected node is part of a node instance.
     pub selected_is_node_instance: bool,
     /// The node_asset source path when the selected node is a node_asset-instance member.
@@ -85,6 +93,9 @@ pub struct EditorPanelSnapshot {
     /// in `EditorState::snapshot`; the session snapshot overrides it with the
     /// live queue so the Jobs refresh hint can feed the panel from the snapshot.
     pub jobs: Vec<crate::session::EditorJobSnapshot>,
+    /// The GUIs the component editors built for the Inspector's sections.
+    /// Empty in `EditorState::snapshot`; the session snapshot overrides it.
+    pub component_editor_guis: Vec<crate::session::ComponentEditorGui>,
     /// Script reload lifecycle for editor chrome. Empty authoring state snapshots
     /// default this to `Idle`; the session snapshot overrides it with the
     /// session-owned live value.
@@ -95,10 +106,12 @@ pub struct EditorPanelSnapshot {
     /// the active asset selection is a timeline `.acaciadata`. Populated by the
     /// session snapshot (the state cannot read project source files).
     pub timeline_panel: Option<TimelinePanelView>,
+    pub timeline_selection: crate::presentation::timeline::TimelineSelection,
     /// The selected animation clip asset, parsed for the Animation panel. `None`
     /// unless the active asset selection is an `AnimationClip2D` or
     /// `AnimationClip3D` `.acaciadata`.
     pub animation_panel: Option<AnimationPanelView>,
+    pub animation_selection: crate::presentation::animation::AnimationSelection,
     /// Project-relative path of the open world document, or `None` when none is
     /// open. Doubles as the document id on the wire.
     pub world_document_path: Option<String>,
@@ -111,19 +124,23 @@ pub struct EditorPanelSnapshot {
     pub script_reload_locked: bool,
     /// Whether the console collapses repeated entries. Session-owned.
     pub console_collapse_enabled: bool,
-    /// Custom inspector editors registered through the extension registry.
-    /// Session-owned.
-    pub inspector_editors: Vec<InspectorEditorDescriptor>,
     /// Whether an interrupted package refresh still needs recovery. While this
     /// is set, every route outside the recovery set is refused. Session-owned.
     pub package_refresh_recovery_pending: bool,
     /// Why package refresh recovery is pending; empty when it is not.
     /// Session-owned.
     pub package_refresh_recovery_message: String,
-    /// The live play session's world, or the reason there is none. Session-owned.
-    pub play_state_snapshot: Result<NodeFile, String>,
+    /// The running world as the Hierarchy lists it while Play runs, as the
+    /// editor last heard of it, or `None` while it holds none. Session-owned.
+    pub play_nodes: Option<Arc<Vec<Node>>>,
+    /// The cursor the running game asks its window for, or `None` while no
+    /// game runs. Session-owned.
+    pub play_cursor: Option<PlayCursor>,
     /// The launcher's recent projects, newest first. Session-owned.
     pub recent_projects: Vec<RecentProjectEntry>,
+    /// The window size the project's player settings give the built player,
+    /// which the Game View offers beside a free size. Session-owned.
+    pub player_window_size: (u32, u32),
     /// The open project's importer catalog, in catalog order, or the import
     /// service failure that stands in for it. Session-owned.
     pub asset_importers: Result<Vec<ImporterMetadata>, String>,

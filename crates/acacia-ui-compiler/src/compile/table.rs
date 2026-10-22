@@ -25,7 +25,7 @@ impl DocumentBuilder<'_> {
                     children: Vec::new(),
                 }),
             },
-            range.start,
+            range,
         );
         let children = self.compile_children(source, index, header);
         if let CompiledNodeKind::Element(node) = &mut self.nodes[header.index() as usize].kind {

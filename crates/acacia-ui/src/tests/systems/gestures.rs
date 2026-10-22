@@ -180,6 +180,55 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 }
 
 #[test]
+fn a_tap_that_lifts_elsewhere_on_the_control_it_pressed_still_taps() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+#b { position: absolute; left: 0; top: 0; width: 40px; height: 20px; }
+#label { position: absolute; left: 0; top: 0; width: 10px; height: 10px; }
+</style></head><body><div id="b" data-action="confirm"><div id="label"></div></div></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let label = node_index(&world, entity, "#label");
+
+    drive_contacts(&mut world, &[(1, [8.0, 8.0], true)]);
+    route_frame(&mut world);
+    drive_contacts(&mut world, &[(1, [14.0, 12.0], false)]);
+    route_frame(&mut world);
+
+    let kinds = frame_kinds(&world);
+    assert!(
+        kinds.contains(&UiActionKind::Tap) && kinds.contains(&UiActionKind::Command),
+        "a finger that lifts inside the control it pressed taps it, got {kinds:?}"
+    );
+    let stream = world.resource::<UiActionStream>();
+    let tap = stream
+        .current_frame_actions()
+        .iter()
+        .find(|record| record.event.kind == UiActionKind::Tap)
+        .unwrap();
+    assert_eq!(tap.node, label, "the tap names the element it landed on");
+}
+
+#[test]
+fn a_tap_that_lifts_outside_the_control_it_pressed_does_not_tap() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+#b { position: absolute; left: 0; top: 0; width: 10px; height: 10px; }
+</style></head><body><div id="b" data-action="confirm"></div></body></html>"#;
+    let (mut world, _entity) = input_canvas(doc, 200, 200);
+
+    drive_contacts(&mut world, &[(1, [8.0, 8.0], true)]);
+    route_frame(&mut world);
+    drive_contacts(&mut world, &[(1, [14.0, 12.0], false)]);
+    route_frame(&mut world);
+
+    let kinds = frame_kinds(&world);
+    assert!(
+        !kinds.contains(&UiActionKind::Tap) && !kinds.contains(&UiActionKind::Command),
+        "a finger that lifts off the control it pressed does not tap it, got {kinds:?}"
+    );
+}
+
+#[test]
 fn a_contact_that_travels_pans_and_never_taps() {
     let (mut world, entity) = gesture_canvas("", "");
     let surface = node_index(&world, entity, "#surface");

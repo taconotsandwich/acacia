@@ -47,11 +47,19 @@ pub fn remove(world: &mut World, entity: Entity, script_type: ScriptTypeId) {
     }
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "managed scripts keep their enable state in this component"
+)]
 pub fn is_enabled(world: &World, entity: Entity, script_type: ScriptTypeId) -> bool {
     component_id(world, script_type)
         .is_some_and(|id| world.is_instance_enabled_by_id(entity, id, 0))
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "managed scripts keep their enable state in this component"
+)]
 pub fn set_enabled(
     world: &mut World,
     entity: Entity,

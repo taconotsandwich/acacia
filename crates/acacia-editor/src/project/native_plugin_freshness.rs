@@ -2,7 +2,10 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use acacia_project::manifest::ProjectManifest;
-use acacia_project::native_plugins::resolve_native_plugins;
+use acacia_project::native_plugins::{
+    play_image::{image_root, ProjectPlayImage},
+    resolve_native_plugins,
+};
 
 /// Extensions that feed a cargo build of a plugin crate. `.rs` is the source,
 /// `.toml` covers `Cargo.toml` (dependencies, `[lib]`, features) and any config
@@ -32,6 +35,9 @@ pub enum NativePluginBuildState {
     /// would fail outright. A freshly cloned project is the common case:
     /// `target/` is not checked in.
     NeverBuilt { plugin: String },
+    /// A published Play image cannot be loaded, for example because its engine
+    /// identity changed. Preserve the loader's reason for the rebuild prompt.
+    InvalidImage { plugin: String, reason: String },
     /// A plugin source is newer than that plugin's compiled library, so entering
     /// play would run the previously compiled code.
     Stale {
@@ -48,7 +54,10 @@ impl NativePluginBuildState {
     /// Whether a cargo build must run before the compiled libraries match the
     /// project's plugin sources.
     pub fn needs_rebuild(&self) -> bool {
-        matches!(self, Self::NeverBuilt { .. } | Self::Stale { .. })
+        matches!(
+            self,
+            Self::NeverBuilt { .. } | Self::InvalidImage { .. } | Self::Stale { .. }
+        )
     }
 }
 
@@ -77,17 +86,9 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
 
     for plugin in plugins {
         let artifact = if plugin.carries_rust_scripts {
-            match acacia_project::native_plugins::play_image::ProjectPlayImage::load(project_dir) {
-                // Identical executable bytes reuse an immutable image, whose
-                // timestamp can predate the sources of a successful rebuild.
-                Ok(_) => acacia_project::native_plugins::play_image::image_root(project_dir)
-                    .join("current.json"),
-                Err(_) => {
-                    return NativePluginBuildState::NeverBuilt {
-                        plugin: plugin.package_name,
-                    }
-                }
-            }
+            // Identical executable bytes reuse an immutable image, whose
+            // timestamp can predate the sources of a successful rebuild.
+            image_root(project_dir).join("current.json")
         } else {
             acacia_dylib::dylib_output_path(&plugin.crate_dir, &plugin.library_name, "debug")
         };
@@ -96,6 +97,14 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
                 plugin: plugin.package_name,
             };
         };
+        if plugin.carries_rust_scripts {
+            if let Err(reason) = ProjectPlayImage::load(project_dir) {
+                return NativePluginBuildState::InvalidImage {
+                    plugin: plugin.package_name,
+                    reason,
+                };
+            }
+        }
         let workspace_inputs = ["Cargo.toml", "Cargo.lock"].into_iter().filter_map(|name| {
             let path = plugin.workspace_root.join(name);
             modified_time(&path).map(|modified| (path, modified))

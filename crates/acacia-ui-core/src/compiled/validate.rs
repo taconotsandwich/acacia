@@ -127,6 +127,7 @@ impl Checker<'_> {
     fn instances(&self) -> Checked {
         for (index, instance) in self.parts.instances.iter().enumerate() {
             self.string(instance.component)?;
+            self.string(instance.source.document)?;
             let Some(parent) = instance.parent else {
                 continue;
             };
@@ -489,11 +490,14 @@ impl Checker<'_> {
 
     fn source(&self) -> Checked {
         self.string(self.parts.source.document)?;
-        if self.parts.source.lines.len() != self.parts.nodes.len() {
-            return Err(CompiledUiDocumentError::SourceLineCountMismatch {
+        if self.parts.source.locations.len() != self.parts.nodes.len() {
+            return Err(CompiledUiDocumentError::SourceLocationCountMismatch {
                 nodes: self.parts.nodes.len(),
-                lines: self.parts.source.lines.len(),
+                locations: self.parts.source.locations.len(),
             });
+        }
+        for location in &self.parts.source.locations {
+            self.string(location.document)?;
         }
         Ok(())
     }

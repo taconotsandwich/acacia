@@ -66,6 +66,7 @@ macro_rules! define_emitter {
         $(#[$meta])*
         #[doc = concat!("A ", $doc_dim, " particle system component.")]
         #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
+        #[component(enableable)]
         // Deserialize routes through the authored-fields shadow so `auto_play`
         // decides the starting state. Serialize stays derived (it skips the
         // runtime state).
@@ -115,8 +116,6 @@ macro_rules! define_emitter {
             #[serde(skip)]
             core: EmitterCore<$vec>,
         }
-
-        impl acacia_ecs::EnableableComponent for $name {}
 
         impl Default for $name {
             fn default() -> Self {

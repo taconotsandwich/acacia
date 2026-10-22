@@ -22,6 +22,23 @@ fn data_dir_candidates_cover_platform_layouts() {
     let macos = data_dir_candidates(Some(Path::new("/Apps/Game.app/Contents/MacOS/Game")), None);
     assert!(macos.contains(&PathBuf::from("/Apps/Game.app/Contents/Resources/data")));
 
+    let editor = data_dir_candidates(
+        Some(Path::new("/opt/acacia/bin/acacia-editor-app")),
+        Some(Path::new("/wrong-app")),
+    );
+    let launcher = data_dir_candidates(
+        Some(Path::new("/opt/acacia/bin/acacia-launcher-app")),
+        Some(Path::new("/wrong-app")),
+    );
+    assert_eq!(
+        editor[0],
+        Path::new("/opt/acacia/share/acacia-editor-app/data")
+    );
+    assert_eq!(
+        launcher[0],
+        Path::new("/opt/acacia/share/acacia-launcher-app/data")
+    );
+
     // The working directory is always probed when provided.
     let cwd = data_dir_candidates(None, Some(Path::new("/work")));
     assert_eq!(cwd, vec![PathBuf::from("/work/data")]);

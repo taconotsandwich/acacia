@@ -49,6 +49,7 @@ fields = [
     { name = "projection_type", type = "ProjectionType" },
     { name = "clear_mode", type = "CameraClearMode" },
     { name = "render_type", type = "CameraRenderType" },
+    { name = "renderer_id", type = "[u8; 16]" },
 ]
 
 [[functions]]

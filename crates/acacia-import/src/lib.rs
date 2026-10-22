@@ -30,6 +30,8 @@ mod image_importer;
 #[cfg(all(test, feature = "import-worker-fixtures"))]
 #[path = "tests/integration_tests/mod.rs"]
 mod integration_tests;
+#[cfg(any(test, feature = "import-worker"))]
+mod managed_importer;
 #[cfg(all(feature = "acacia-rendering3d", any(test, feature = "import-worker")))]
 mod mesh_importer;
 mod morph_bindings;
@@ -105,7 +107,7 @@ pub use acacia_asset::ImporterCatalogError;
 pub use acacia_asset::ImporterMetadata;
 pub use acacia_import_protocol::{
     ImportFailure, ImportFailureContext, ImportFailureContractError, ImportFailureKind,
-    ImportFailurePhase,
+    ImportFailurePhase, ManagedImporterAssembly, ManagedImporterRuntime,
 };
 #[cfg(all(
     any(feature = "acacia-animation3d", feature = "acacia-rendering2d"),

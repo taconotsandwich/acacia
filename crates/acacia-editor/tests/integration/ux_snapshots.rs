@@ -9,7 +9,7 @@ use acacia_api_desc::{
 };
 use acacia_editor::{
     host::EditorHost,
-    play::{PlayError, PlayModeBackend, PlayStepResult},
+    play::{PlayError, PlayInput, PlayModeBackend, PlayStepResult, PlayViewport},
     protocol::{
         dispatch_session_line, record_session_line, replay_session_log, SessionReplayLog,
         SessionReplayOptions,
@@ -60,7 +60,7 @@ fn test_host(root: &Path) -> SnapshotEditor {
             root.join("recents.toml"),
         )),
     };
-    // Mirror the shell's startup wiring (acacia-editor-shell startup_host.rs):
+    // Mirror the shell's startup wiring (acacia-editor-app startup_host.rs):
     // validation and the inspector consult the package-filtered builtin
     // manifest, so the fixture must resolve component descriptors the same way
     // the real editor does or seeded components phantom-warn as undescribed.
@@ -134,7 +134,7 @@ fn asset_id_for_path(host: &SnapshotEditor, path: &str) -> String {
 struct SnapshotInputBackend;
 
 impl PlayModeBackend for SnapshotInputBackend {
-    fn set_viewport_size(&mut self, _width: u32, _height: u32) -> Result<(), PlayError> {
+    fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
         Ok(())
     }
 
@@ -158,11 +158,7 @@ impl PlayModeBackend for SnapshotInputBackend {
         Err(PlayError::NotActive)
     }
 
-    fn send_input(&mut self, _keys: &[String]) -> Result<(), PlayError> {
-        Ok(())
-    }
-
-    fn send_pointer(&mut self, _x: f32, _y: f32, _buttons: &[String]) -> Result<(), PlayError> {
+    fn send_input(&mut self, _input: PlayInput) -> Result<(), PlayError> {
         Ok(())
     }
 

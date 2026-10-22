@@ -1,6 +1,11 @@
 pub mod asset_tree;
+pub mod authoring_source;
 pub mod data_fields;
+pub mod editor_preferences;
+pub mod file_stamp;
+pub mod project_paths;
 pub mod dock {
+    pub mod controller;
     pub mod min_size;
     pub mod model;
     pub mod persist;
@@ -14,7 +19,9 @@ pub mod host;
 pub mod material_fields;
 pub mod panels;
 pub mod play;
+pub mod presentation;
 pub mod project;
+pub mod project_capabilities;
 pub mod protocol;
 pub mod recent;
 pub mod session;

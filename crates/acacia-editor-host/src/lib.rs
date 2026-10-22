@@ -1,23 +1,81 @@
 //! This crate holds the frontend-neutral editor runtime.
 
 #[cfg(feature = "editor-package-acacia-editor")]
+pub mod activity_actions;
+
+#[cfg(all(
+    test,
+    feature = "editor-package-acacia-editor",
+    feature = "editor-package-acacia-rendering3d"
+))]
+#[path = "tests/import_registry.rs"]
+mod test_import_registry;
+
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod background_work;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod builds;
+#[cfg(feature = "editor-package-acacia-editor")]
 pub mod control;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod frame_diagnostics;
+#[cfg(feature = "editor-package-acacia-editor")]
 pub mod game_view_metrics;
 #[cfg(feature = "editor-package-acacia-graph")]
 pub mod graph_projection;
+#[cfg(all(
+    feature = "editor-package-acacia-editor",
+    feature = "editor-package-acacia-graph"
+))]
+pub mod graph_surface;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod import_watcher;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod live_response;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod live_routes;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod logs;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod managed_editor;
 #[cfg(feature = "editor-package-acacia-editor")]
+pub mod model_thumbnails;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod play_builds;
+#[cfg(all(
+    feature = "editor-package-acacia-editor",
+    feature = "editor-package-acacia-input"
+))]
+pub mod play_gamepads;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod play_presentation;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod play_runtime;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod project_init;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod project_packages;
+#[cfg(feature = "editor-package-acacia-editor")]
 pub mod project_window;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod render_coordinator;
 #[cfg(all(
     feature = "editor-package-acacia-editor",
     any(test, feature = "route-samples")
 ))]
 pub mod route_samples;
 #[cfg(feature = "editor-package-acacia-editor")]
+pub mod scene_view_mode;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod script_build;
+#[cfg(feature = "editor-package-acacia-editor")]
 pub mod session_thread;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod snapshot_queries;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod startup;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod thumbnails;
 #[cfg(all(
     feature = "editor-package-acacia-editor",
     feature = "editor-package-acacia-rendering3d"
@@ -30,7 +88,13 @@ pub mod viewport;
 pub mod viewport_base;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod viewport_contract;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod viewport_input;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod viewport_preview;
 pub mod viewport_preview_key;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod viewport_startup;
 #[cfg(all(
     feature = "editor-package-acacia-editor",
     feature = "editor-package-acacia-rendering3d"
@@ -41,3 +105,36 @@ pub mod viewport_world;
 #[cfg(all(test, feature = "editor-package-acacia-ui"))]
 #[path = "tests/ui_documents.rs"]
 pub(crate) mod test_ui_documents;
+
+#[cfg(all(test, feature = "editor-package-acacia-editor"))]
+#[path = "tests/play_backend.rs"]
+pub(crate) mod test_play_backend;
+
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod document_workflow;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod notifications;
+
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod new_project;
+
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod file_selection;
+
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod dock_windows;
+
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod editor_services;
+
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod editor_events;
+
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod editor_ui_documents;
+
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod input_focus;
+
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod profiler_projection;

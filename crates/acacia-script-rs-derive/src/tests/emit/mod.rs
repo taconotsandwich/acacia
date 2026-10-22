@@ -103,9 +103,53 @@ fn default_value_capture_survives() {
     );
 }
 
+#[test]
+fn requires_publishes_the_component_name_of_each_required_type() {
+    let expansion = script(&full_script());
+    let idents = all_idents(&expansion);
+
+    for run in [
+        &[
+            "Armor",
+            "as",
+            "acacia_script_rs",
+            "__private",
+            "Component",
+            "name",
+        ][..],
+        &[
+            "game",
+            "Stamina",
+            "as",
+            "acacia_script_rs",
+            "__private",
+            "Component",
+            "name",
+        ][..],
+    ] {
+        assert!(
+            contains_run(&idents, run),
+            "each required type must publish the name its column registers              under, `{run:?}`:\n{expansion}"
+        );
+    }
+    assert!(
+        contains_run(
+            &idents,
+            &["__acacia_record", "requires", "__ACACIA_REQUIRES"]
+        ),
+        "the requirements must reach the record:\n{expansion}"
+    );
+
+    let bare = all_idents(&script(&bare_script()));
+    assert!(
+        !bare.iter().any(|ident| ident == "__ACACIA_REQUIRES"),
+        "a script that requires nothing keeps the record's empty default"
+    );
+}
+
 /// A script exercising the whole attribute grammar - every access axis, an
-/// execution order, several `#[field]` kinds, and one member that is not a
-/// field.
+/// execution order, requirements, several `#[field]` kinds, and one member
+/// that is not a field.
 fn full_script() -> ScriptInput {
     ScriptInput::parse(
         quote! {
@@ -116,7 +160,8 @@ fn full_script() -> ScriptInput {
                 resource_write(Physics),
                 event_read(CollisionEvent)
             ),
-            execution_order(-10)
+            execution_order(-10),
+            requires(Armor, game::Stamina)
         },
         quote! {
             struct Adventurer {

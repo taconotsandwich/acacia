@@ -56,13 +56,6 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-editor-runtime build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
     },
     ExclusionRow {
-        package: "acacia-editor-shell",
-        target: "build-script-build",
-        target_kind: "custom-build",
-        target_class: "custom-build",
-        rationale: "acacia-editor-shell build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
-    },
-    ExclusionRow {
         package: "acacia-engine-identity",
         target: "build-script-build",
         target_kind: "custom-build",
@@ -75,13 +68,6 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         target_kind: "custom-build",
         target_class: "custom-build",
         rationale: "acacia-graph-view-ui build script compiles the embedded HTML and CSS into graph-view.uic during Cargo package builds; it has no independent target selector and is excluded from target-level test coverage.",
-    },
-    ExclusionRow {
-        package: "acacia-launcher",
-        target: "build-script-build",
-        target_kind: "custom-build",
-        target_class: "custom-build",
-        rationale: "acacia-launcher build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
     },
     ExclusionRow {
         package: "acacia-light2d",
@@ -234,11 +220,11 @@ const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-ecs benchmark `transform_scale` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
-        package: "acacia-editor-shell",
-        target: "normal_close",
-        target_kind: "test",
-        target_class: "integration-test",
-        rationale: "acacia-editor-shell test `normal_close` is excluded until its opt-in graphical-session probe has required-capability evidence instead of returning success without execution.",
+        package: "acacia-editor-ui",
+        target: "hierarchy-driver",
+        target_kind: "example",
+        target_class: "example",
+        rationale: "acacia-editor-ui example `hierarchy-driver` is excluded from libtest correctness evidence because it is the acceptance hierarchy callback driver; acceptance.fixture-editor-ui-driver builds it and acceptance.automated-editor-scenarios executes it through the reviewed hierarchy scenarios with strict NDJSON evidence, while Cargo test does not execute this example main.",
     },
     ExclusionRow {
         package: "acacia-gpu",

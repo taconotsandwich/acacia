@@ -1,5 +1,4 @@
 use acacia_app::App;
-use acacia_gpu::GpuPlugin;
 use acacia_material::UnlitPlugin;
 use acacia_post::{CompositeFeature, TonemapFeature};
 use acacia_render::config::RenderFeatureConstructorRegistry;
@@ -10,7 +9,9 @@ use super::pipeline::EditorViewportPipeline;
 
 pub fn add_plugins(app: &mut App) {
     app.add_plugin(RenderPlugin3D);
-    app.add_plugin(GpuPlugin);
+    // The viewport owner has already selected and installed its optional GPU.
+    // A failed probe must remain headless rather than trigger a second,
+    // panicking device initialization with unrelated default settings.
     app.add_plugin(UnlitPlugin);
     // The shared post effects are owned by the neutral acacia-post package and
     // arrive with no plugin, so register them here alongside the 3D ones and

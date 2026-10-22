@@ -12,7 +12,11 @@ use acacia_scripting_core::authored_fields::AuthoredScriptFields;
 use acacia_scripting_core::field_tlv::decode_fields;
 
 use crate::access::AccessAxis;
-use crate::registry::records::{FieldKind, FieldMeta, ScriptRecord, CLAIM_AXIS_COUNT};
+use crate::identity::ScriptName;
+use crate::registry::records::{
+    FieldAttribute, FieldKind, FieldMeta, InspectorArgument, InspectorValue, ScriptRecord,
+    CLAIM_AXIS_COUNT,
+};
 use crate::registry::{DeclaredLayoutClaim, RegistryError, ScriptFieldInfo};
 
 use super::decode::check_default_value;
@@ -78,6 +82,7 @@ fn read_field_metas(
             });
         }
         let asset_type = read_asset_type(meta, owner_kind, owner_name)?;
+        check_field_attributes(meta, owner_kind, owner_name)?;
         out.push(ScriptFieldInfo {
             replication: meta.replication,
             name: name.to_owned(),
@@ -85,9 +90,91 @@ fn read_field_metas(
             asset_type,
             list: meta.list,
             default: None,
+            attributes: meta.attributes,
         });
     }
     Ok(out)
+}
+
+/// Check one field's inspector attributes for what the derive rules out but a
+/// hand-written record could still carry: a range that is not finite or whose
+/// minimum is above its maximum, an argument given twice, and an inspector
+/// attribute that is not a derived name, sets one of its fields twice or to a
+/// float that is not finite, or sits on the field twice.
+fn check_field_attributes(
+    meta: &FieldMeta,
+    owner_kind: &str,
+    owner_name: &str,
+) -> Result<(), RegistryError> {
+    let malformed = |problem: String| RegistryError::MalformedManifest {
+        reason: format!(
+            "{owner_kind} `{owner_name}` field `{}` {problem}",
+            meta.name
+        ),
+    };
+    for (index, attribute) in meta.attributes.iter().enumerate() {
+        if let FieldAttribute::Range { min, max } = *attribute {
+            if !min.is_finite() || !max.is_finite() {
+                return Err(malformed(format!(
+                    "has a range that is not finite: {min} to {max}"
+                )));
+            }
+            if min > max {
+                return Err(malformed(format!(
+                    "has a range with its minimum above its maximum: {min} to {max}"
+                )));
+            }
+        }
+        if let FieldAttribute::Inspector { name, arguments } = *attribute {
+            check_inspector_attribute(name, arguments).map_err(malformed)?;
+        }
+        let repeats = |earlier: &FieldAttribute| match (earlier, attribute) {
+            (
+                FieldAttribute::Inspector { name: earlier, .. },
+                FieldAttribute::Inspector { name, .. },
+            ) => earlier == name,
+            _ => core::mem::discriminant(earlier) == core::mem::discriminant(attribute),
+        };
+        if meta.attributes[..index].iter().any(repeats) {
+            let spelled = match *attribute {
+                FieldAttribute::Inspector { name, .. } => name,
+                _ => attribute.argument(),
+            };
+            return Err(malformed(format!("has more than one `{spelled}`")));
+        }
+    }
+    Ok(())
+}
+
+/// Check one inspector attribute: its name a derived `<crate>::<TypeIdent>`,
+/// each argument named once, and each float finite.
+fn check_inspector_attribute(name: &str, arguments: &[InspectorArgument]) -> Result<(), String> {
+    if ScriptName::parse(name).is_err() {
+        return Err(format!(
+            "has an inspector attribute named `{name}`, which is not a `<crate>::<Type>` name"
+        ));
+    }
+    for (index, argument) in arguments.iter().enumerate() {
+        if argument.name.is_empty()
+            || arguments[..index]
+                .iter()
+                .any(|earlier| earlier.name == argument.name)
+        {
+            return Err(format!(
+                "has an inspector attribute `{name}` with an empty or repeated argument `{}`",
+                argument.name
+            ));
+        }
+        if let InspectorValue::Float(value) = argument.value {
+            if !value.is_finite() {
+                return Err(format!(
+                    "has an inspector attribute `{name}` whose `{}` is not finite: {value}",
+                    argument.name
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Validate one field's asset-type name: present exactly for an

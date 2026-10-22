@@ -26,7 +26,7 @@ acacia-net = { path = "../acacia-net", default-features = false, optional = true
 
 #[test]
 fn optional_build_dependencies_are_declared_but_stay_out_of_the_target_graph() {
-    // Mirrors how acacia-editor-shell gates its optional pack-time shader
+    // Mirrors how acacia-editor-app gates its optional pack-time shader
     // tool: an optional [build-dependencies] entry (and a target-scoped
     // one) must be visible to the feature-entry declaration check, yet
     // must never enter the target dependency graph the ownership contracts
@@ -41,7 +41,7 @@ acacia-host-tool = { path = "../acacia-host-tool", optional = true }
 "#,
     )
     .unwrap();
-    let path = Path::new("crates/acacia-editor-shell/Cargo.toml");
+    let path = Path::new("crates/acacia-editor-app/Cargo.toml");
 
     let build_dependencies = read_cargo_build_dependencies(path, &manifest).unwrap();
     let aot = build_dependencies.get("acacia-shader-aot").unwrap();
@@ -49,7 +49,7 @@ acacia-host-tool = { path = "../acacia-host-tool", optional = true }
     assert_eq!(
         aot.path.as_deref(),
         Some(Path::new(
-            "crates/acacia-editor-shell/../acacia-shader-aot/Cargo.toml"
+            "crates/acacia-editor-app/../acacia-shader-aot/Cargo.toml"
         ))
     );
     assert!(

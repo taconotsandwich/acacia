@@ -8,7 +8,8 @@ expression: document
       "id": "fixture.window.notes",
       "title": "Fixture Notes",
       "category": "Fixture",
-      "defaultDockArea": "Right"
+      "defaultDockArea": "Right",
+      "instances": "Single"
     }
   ],
   "commands": [
@@ -53,11 +54,10 @@ expression: document
     {
       "id": "fixture.tool.move",
       "displayName": "Fixture Move",
-      "tool": "Move",
       "dimensions": [
         "2d"
       ],
-      "iconId": "move",
+      "icon": "assets/icons/fixture-move.png",
       "order": 30
     }
   ],
@@ -87,24 +87,56 @@ expression: document
     {
       "id": "fixture.overlay.stats",
       "title": "Fixture Stats",
-      "mode": "World",
-      "order": 60
+      "defaultDisplay": true
     }
   ],
-  "inspectorEditors": [
+  "componentEditors": [
     {
-      "id": "fixture.inspector.sprite",
-      "componentType": {
-        "stableId": "FixtureSprite",
-        "displayName": "Fixture Sprite"
-      },
-      "displayName": "Fixture Sprite Inspector",
-      "priority": 70
+      "componentType": "script://GameAssembly/Acacia.Engine.Cameras2D.CameraFollow2D",
+      "editorType": "AcaciaEditorHostFixture.FixtureCameraFollowEditor"
+    }
+  ],
+  "fieldDrawers": [
+    {
+      "attribute": "script://GameAssembly/AcaciaEditorHostFixture.FixtureRangeAttribute",
+      "drawerType": "AcaciaEditorHostFixture.FixtureFieldDrawer"
     }
   ],
   "buildProcessors": [
     {
       "typeName": "Fixture.Build.StripDebugSymbols"
+    }
+  ],
+  "assetPostprocessors": [
+    {
+      "typeName": "Fixture.Assets.GenerateThumbnails"
+    }
+  ],
+  "hooks": [
+    {
+      "kind": "codeInitializing",
+      "typeName": "AcaciaEditorHostFixture.FixtureHooks",
+      "method": "Initialize",
+      "order": 0
+    }
+  ],
+  "gizmos": [
+    {
+      "component": "AcaciaEditorHostFixture.FixtureTurret",
+      "typeName": "AcaciaEditorHostFixture.FixtureHooks",
+      "method": "DrawRange",
+      "selected": true,
+      "notSelected": true
+    }
+  ],
+  "settingsPages": [
+    {
+      "path": "Project/Fixture",
+      "scope": "user",
+      "keywords": [
+        "fixture",
+        "notes"
+      ]
     }
   ],
   "loadedPluginAssemblies": [

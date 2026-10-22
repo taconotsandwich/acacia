@@ -250,7 +250,7 @@ fn load_timeline(input_path: &Path) -> TimelineApi {
 }
 
 /// The Rust outputs, by file name, in the order `--rust-out` writes them.
-fn rust_outputs(model: &ApiModel) -> [(&'static str, String); 5] {
+fn rust_outputs(model: &ApiModel) -> [(&'static str, String); 6] {
     use acacia_bindgen::emit_rust;
     [
         (
@@ -265,6 +265,10 @@ fn rust_outputs(model: &ApiModel) -> [(&'static str, String); 5] {
         (
             "managed_component_kinds.rs",
             emit_rust::emit_rust_managed_component_kinds(model),
+        ),
+        (
+            "managed_component_enablement.rs",
+            emit_rust::emit_rust_managed_component_enablement(model),
         ),
         ("ffi_retain.rs", emit_rust::emit_rust_ffi_retain(model)),
     ]

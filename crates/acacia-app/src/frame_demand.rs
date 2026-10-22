@@ -1,11 +1,16 @@
 use alloc::sync::Arc;
+use alloc::task::Wake;
 use core::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use core::task::Waker;
+use core::time::Duration;
 
 #[cfg(feature = "std")]
 use std::sync::{Mutex, PoisonError};
 
 use acacia_ecs::Resource;
 
+#[cfg(feature = "std")]
+use crate::time::{clock_after, clock_until, ClockInstant};
 use crate::{FrameRenderMode, FrameUpdateMode};
 
 /// Thread-safe update and rendering demand shared by the runtime and host loop.
@@ -21,6 +26,9 @@ struct FrameDemandState {
     render_requested: AtomicBool,
     #[cfg(feature = "std")]
     waker: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
+    /// The earliest pending timed frame request.
+    #[cfg(feature = "std")]
+    timed_frame: Mutex<Option<ClockInstant>>,
 }
 
 impl FrameDemand {
@@ -34,6 +42,8 @@ impl FrameDemand {
                 render_requested: AtomicBool::new(true),
                 #[cfg(feature = "std")]
                 waker: Mutex::new(None),
+                #[cfg(feature = "std")]
+                timed_frame: Mutex::new(None),
             }),
         }
     }
@@ -97,25 +107,113 @@ impl FrameDemand {
         }
     }
 
+    /// Request one update and one rendered frame once `delay` has passed, for
+    /// work that falls due later, such as a hover delay or a timeout. Only the
+    /// earliest pending deadline is kept, and frames that run before it leave
+    /// it pending.
+    pub fn request_frame_after(&self, delay: Duration) {
+        if delay.is_zero() {
+            self.request_frame();
+            return;
+        }
+        #[cfg(feature = "std")]
+        {
+            let Some(deadline) = clock_after(delay) else {
+                return;
+            };
+            {
+                let mut timed_frame = self
+                    .state
+                    .timed_frame
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner);
+                if timed_frame.is_some_and(|pending| pending <= deadline) {
+                    return;
+                }
+                *timed_frame = Some(deadline);
+            }
+            // A sleeping host must learn the new deadline to wake for it.
+            if self.update_mode() == FrameUpdateMode::OnDemand
+                || self.render_mode() == FrameRenderMode::OnDemand
+            {
+                self.wake();
+            }
+        }
+        #[cfg(not(feature = "std"))]
+        self.request_frame();
+    }
+
+    /// Time left until the earliest timed frame request falls due: zero once
+    /// it is due, `None` while none is pending.
+    pub fn time_until_timed_frame(&self) -> Option<Duration> {
+        #[cfg(feature = "std")]
+        {
+            self.state
+                .timed_frame
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .map(clock_until)
+        }
+        #[cfg(not(feature = "std"))]
+        {
+            None
+        }
+    }
+
+    /// A task waker that requests one frame each time it is woken, so work
+    /// finishing on another thread reaches the screen at once.
+    pub fn waker(&self) -> Waker {
+        Waker::from(Arc::new(FrameRequestWaker(self.clone())))
+    }
+
     /// Whether an update is continuously enabled or explicitly pending.
     pub fn has_update_work(&self) -> bool {
         self.update_mode() == FrameUpdateMode::Continuous
             || self.state.update_requested.load(Ordering::Acquire)
+            || self.timed_frame_due()
     }
 
     /// Whether rendering is continuously enabled or explicitly pending.
     pub fn has_render_work(&self) -> bool {
         self.render_mode() == FrameRenderMode::Continuous
             || self.state.render_requested.load(Ordering::Acquire)
+            || self.timed_frame_due()
     }
 
     /// Consume the work due for one host-loop iteration.
     pub fn take_work(&self) -> FrameWork {
+        let timed_frame = self.take_due_timed_frame();
         let update_requested = self.state.update_requested.swap(false, Ordering::AcqRel);
         let render_requested = self.state.render_requested.swap(false, Ordering::AcqRel);
-        let update = self.update_mode() == FrameUpdateMode::Continuous || update_requested;
-        let render = self.render_mode() == FrameRenderMode::Continuous || render_requested;
+        let update =
+            self.update_mode() == FrameUpdateMode::Continuous || update_requested || timed_frame;
+        let render =
+            self.render_mode() == FrameRenderMode::Continuous || render_requested || timed_frame;
         FrameWork { update, render }
+    }
+
+    fn timed_frame_due(&self) -> bool {
+        self.time_until_timed_frame()
+            .is_some_and(|remaining| remaining.is_zero())
+    }
+
+    #[cfg(feature = "std")]
+    fn take_due_timed_frame(&self) -> bool {
+        let mut timed_frame = self
+            .state
+            .timed_frame
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let due = timed_frame.is_some_and(|deadline| clock_until(deadline).is_zero());
+        if due {
+            *timed_frame = None;
+        }
+        due
+    }
+
+    #[cfg(not(feature = "std"))]
+    fn take_due_timed_frame(&self) -> bool {
+        false
     }
 
     /// Install the callback used to wake a sleeping host event loop.
@@ -152,6 +250,18 @@ impl Default for FrameDemand {
 }
 
 impl Resource for FrameDemand {}
+
+struct FrameRequestWaker(FrameDemand);
+
+impl Wake for FrameRequestWaker {
+    fn wake(self: Arc<Self>) {
+        self.0.request_frame();
+    }
+
+    fn wake_by_ref(self: &Arc<Self>) {
+        self.0.request_frame();
+    }
+}
 
 /// Work selected for one host-loop iteration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -48,7 +48,7 @@ impl DocumentBuilder<'_> {
                     children: Vec::new(),
                 }),
             },
-            range.start,
+            range,
         );
         let children = self.compile_children(source, index, popup);
         let mut keys = Vec::new();

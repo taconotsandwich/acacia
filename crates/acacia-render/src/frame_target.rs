@@ -1,8 +1,10 @@
-use acacia_ecs::Resource;
+use acacia_ecs::{Resource, World};
 use acacia_gpu::{
     Extent3d, GpuDevice, TextureDescriptor, TextureDimension, TextureFormat, TextureHandle,
     TextureStore, TextureUsages,
 };
+
+use crate::RenderGraph;
 
 /// Stable graph resource name used by render features that write the final
 /// color target. The physical target behind this name may be a window surface,
@@ -48,6 +50,20 @@ pub struct FrameTarget {
 }
 
 impl Resource for FrameTarget {}
+
+/// Format of the texture this graph writes as [`FRAME_TARGET_GRAPH_OUTPUT`].
+/// A camera rendering into its target texture imports that texture under the
+/// name, so its format can differ from the frame target's.
+pub fn graph_output_format(graph: &RenderGraph, world: &World) -> Option<TextureFormat> {
+    graph
+        .imported_texture(FRAME_TARGET_GRAPH_OUTPUT)
+        .and_then(|texture| world.get_resource::<TextureStore>()?.format(texture).ok())
+        .or_else(|| {
+            world
+                .get_resource::<FrameTarget>()
+                .map(|target| target.format)
+        })
+}
 
 impl FrameTargetDescriptor {
     pub fn new(

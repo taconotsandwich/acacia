@@ -21,7 +21,7 @@ fn identity(world: &World, entity: Entity) -> GpuEmitterId {
 #[test]
 fn replacement_rejects_an_old_readback_and_has_a_different_pool_key() {
     let mut world = World::new();
-    world.register_enableable_component::<Emitter>("GpuParticles");
+    world.register_component::<Emitter>("GpuParticles");
     let entity = world.spawn();
     world.add_component(entity, Emitter::default());
     let old = identity(&world, entity);
@@ -139,4 +139,44 @@ fn an_unsimulated_system_discards_pending_work_but_keeps_executed_particles_char
     emitter.sync_unsimulated(&effect, None);
     assert!(emitter.take_gpu_plan().is_empty());
     assert_eq!(emitter.core().budget_count(), 10);
+}
+
+/// An asset server holding the default effect, loaded under a fresh id.
+fn server_with_default_effect() -> (AssetServer, AssetId) {
+    let id = AssetId::new();
+    let mut server = AssetServer::new();
+    server.register_loader(crate::loader::ParticleEffectLoader);
+    let value = acacia_binary::to_value(ParticleEffect::default()).expect("effect serializes");
+    let bytes = acacia_binary::binary_value::encode(&value);
+    let handle = server.load_from_bytes::<ParticleEffect>(id, &bytes);
+    assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);
+    (server, id)
+}
+
+#[test]
+fn a_disabled_or_inactive_emitter_runs_but_is_not_drawn() {
+    let (server, id) = server_with_default_effect();
+    let mut world = World::new();
+    world.register_component::<Emitter>("GpuParticles");
+    world.insert_resource(server);
+    let spawn = |world: &mut World| {
+        let entity = world.spawn();
+        world.add_component(entity, Emitter::from_ref(AssetRef::new(id)));
+        entity
+    };
+    let drawn = spawn(&mut world);
+    let disabled = spawn(&mut world);
+    world.set_component_enabled::<Emitter>(disabled, false);
+    let inactive = spawn(&mut world);
+    world.set_active(inactive, false);
+
+    let frames: Vec<(Entity, bool)> = collect_frames(&mut world)
+        .iter()
+        .map(|frame| (frame.id.entity, frame.drawn))
+        .collect();
+
+    assert_eq!(
+        frames,
+        vec![(drawn, true), (disabled, false), (inactive, false)]
+    );
 }

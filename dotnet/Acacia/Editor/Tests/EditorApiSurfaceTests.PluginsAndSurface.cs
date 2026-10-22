@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Numerics;
 using System.Text.Json;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Assets;
@@ -32,6 +31,17 @@ public sealed partial class EditorApiSurfaceTests
     {
         Assert.True(BuildOptions.Default.WaitForCompletion);
         Assert.True(new BuildOptions().WaitForCompletion);
+    }
+
+    [Fact]
+    public void ViewportTool_NamesToolsById()
+    {
+        Assert.Equal(
+            new[] { "select", "move", "rotate", "scale" },
+            new[] { ViewportTool.Select, ViewportTool.Move, ViewportTool.Rotate, ViewportTool.Scale }
+                .Select(tool => tool.Id));
+        Assert.Equal(ViewportTool.Move, new ViewportTool("move"));
+        Assert.Equal("acme.paint", new ViewportTool("acme.paint").ToString());
     }
 
     [Fact]
@@ -68,11 +78,10 @@ public sealed partial class EditorApiSurfaceTests
                 0,
                 NodeCreationPlacement.Transform2D));
             EditorTools.Register(new EditorToolDescriptor(
-                "acacia.tests.tool.move",
-                "Move",
-                ViewportTool.Move,
+                "acacia.tests.tool.paint",
+                "Paint",
                 EditorTargetDimensions.D2 | EditorTargetDimensions.D3,
-                "move",
+                "assets/icons/paint.png",
                 0));
             AssetActionRegistry.Register(
                 new AssetActionDescriptor(
@@ -85,7 +94,7 @@ public sealed partial class EditorApiSurfaceTests
                 context => assetAction = context);
             AssetPreviewProviderRegistry.Register(() => new TestPreviewProvider());
             EditorOverlayRegistry.Register(
-                new EditorOverlayDescriptor("acacia.tests.overlay", "Overlay", ViewportMode.World, 0),
+                new EditorOverlayDescriptor("acacia.tests.overlay", "Overlay", DefaultDisplay: false),
                 () => new TestOverlay());
 
             var actionContext = new AssetActionContext(
@@ -96,7 +105,7 @@ public sealed partial class EditorApiSurfaceTests
             AssetActionRegistry.Execute(actionContext);
 
             Assert.Equal("acacia.tests.create.node2d", Assert.Single(EditorCreateMenu.GetNodeEntries()).Id);
-            Assert.Equal("acacia.tests.tool.move", Assert.Single(EditorTools.GetRegisteredTools()).Id);
+            Assert.Equal("acacia.tests.tool.paint", Assert.Single(EditorTools.GetRegisteredTools()).Id);
             Assert.Equal("acacia.tests.asset.inspect-css", Assert.Single(AssetActionRegistry.GetRegisteredActions()).Id);
             Assert.Equal("acacia.tests.preview", Assert.Single(AssetPreviewProviderRegistry.GetRegisteredProviders()).Id);
             Assert.Equal("acacia.tests.overlay", Assert.Single(EditorOverlayRegistry.GetRegisteredOverlays()).Id);
@@ -118,7 +127,8 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal("UICanvas", Assert.Single(uiImage.Components).StableId);
         Assert.DoesNotContain(declarations.NodeCreations, creation =>
             creation.Components.Any(component => component.StableId == "UIElement"));
-        Assert.Contains(declarations.Tools, tool => tool.Id == "acacia.tool.move");
+        // The built-in tools belong to the editor; only plugins declare tools.
+        Assert.Empty(declarations.Tools);
     }
 
     [Fact]
@@ -161,7 +171,7 @@ public sealed partial class EditorApiSurfaceTests
         {
             session.Invoke(() =>
             {
-                pluginAssembly = BuildPipeline.GetRegisteredProcessors()
+                pluginAssembly = session.BuildProcessorTypes
                     .Single(type => type.FullName == typeof(SampleBuildProcessor).FullName).Assembly;
                 Assert.NotSame(typeof(StartupPlugin).Assembly, pluginAssembly);
                 Assert.True(pluginAssembly.IsCollectible);
@@ -176,7 +186,9 @@ public sealed partial class EditorApiSurfaceTests
                 Assert.Contains(session.Declarations.AssetActions, action => action.Id == StartupPlugin.AssetActionId);
                 Assert.Contains(session.Declarations.AssetPreviewProviders, provider => provider.Id == "acacia.tests.preview");
                 Assert.Contains(session.Declarations.Overlays, overlay => overlay.Id == StartupPlugin.OverlayId);
-                Assert.Contains(session.Declarations.InspectorEditors, inspector => inspector.Id == StartupPlugin.InspectorId);
+                Assert.Contains(
+                    session.Declarations.ComponentEditors,
+                    editor => editor.EditorType == typeof(CameraFollowTestEditor).FullName);
                 Assert.Contains(
                     session.Declarations.BuildProcessors,
                     processor => processor.TypeName == typeof(SampleBuildProcessor).FullName);
@@ -184,31 +196,24 @@ public sealed partial class EditorApiSurfaceTests
                 EditorCommands.Execute(StartupPlugin.CommandId);
                 Assert.Equal(1, Counter(typeof(StartupPlugin), nameof(StartupPlugin.CommandCount)));
 
-                EditorWindowRegistry.Open(StartupPlugin.WindowId);
+                session.Windows.OpenById(StartupPlugin.WindowId);
                 Assert.Contains(StartupPlugin.WindowId, EditorWindowRegistry.GetOpenWindows());
                 EditorWindowRegistry.Close(StartupPlugin.WindowId);
                 Assert.DoesNotContain(StartupPlugin.WindowId, EditorWindowRegistry.GetOpenWindows());
 
-                InspectorEditorRegistry.Invoke(StartupPlugin.InspectorId, EmptyInspectorContext());
-                Assert.Equal(1, Counter(typeof(SampleInspectorEditor), nameof(SampleInspectorEditor.Invocations)));
-
-                var gui = new WorldGuiContext(
-                    new Viewport(new ViewportId("test-viewport")),
-                    null,
-                    Vector2.Zero,
-                    IsHotControl: false);
-
-                EditorGizmos.InvokeWorldGUI(StartupPlugin.ComponentType, gui);
-                EditorGizmos.InvokeDrawGizmos(StartupPlugin.ComponentType, new Viewport(new ViewportId("test-viewport")));
-                Assert.Equal(1, Counter(typeof(TestGizmo), nameof(TestGizmo.WorldGuiCalls)));
-                Assert.Equal(1, Counter(typeof(TestGizmo), nameof(TestGizmo.DrawCalls)));
-
-                var profile = TestBuildProfile();
-                var report = TestBuildReport(profile.Id);
-                BuildPipeline.RunPreprocessProcessors(profile);
-                BuildPipeline.RunPostprocessProcessors(report);
+                const string build = """{"target":"macos","label":"macOS","profile":"dev","outputPath":"","startupNodeAsset":"","aot":false}""";
+                Assert.Empty(session.RunBuildProcessors($$"""{"stage":"preprocess","build":{{build}}}"""));
+                Assert.Empty(session.RunBuildProcessors(
+                    $$"""{"stage":"postprocess","build":{{build}},"result":"succeeded","durationMs":125,"errors":[]}"""));
                 Assert.Equal(1, Counter(typeof(SampleBuildProcessor), nameof(SampleBuildProcessor.PreprocessCalls)));
                 Assert.Equal(1, Counter(typeof(SampleBuildProcessor), nameof(SampleBuildProcessor.PostprocessCalls)));
+
+                Assert.Contains(
+                    session.AssetPostprocessorTypes,
+                    type => type.FullName == typeof(SampleAssetPostprocessor).FullName);
+                Assert.Empty(session.RunAssetPostprocessors(
+                    $$"""[{"kind":"imported","asset":"{{AssetId.New()}}","path":"assets/first.test","oldPath":null},{"kind":"imported","asset":"{{AssetId.New()}}","path":"assets/second.test","oldPath":null}]"""));
+                Assert.Equal(2, Counter(typeof(SampleAssetPostprocessor), nameof(SampleAssetPostprocessor.ImportedCount)));
             });
         }
 
@@ -254,47 +259,66 @@ public sealed partial class EditorApiSurfaceTests
                     Array.Empty<ComponentTypeRef>(),
                     "not-a-heroicon",
                     0)));
+
+            // Hooks register after the old code stopped, so whatever the
+            // declaration document could not carry is refused at the call.
+            Assert.Throws<ArgumentException>(
+                () => EditorCommands.Register(
+                    new CommandDescriptor("acacia.tests.no-description", "No Description", "Tests", null!),
+                    _ => { }));
+            Assert.Throws<ArgumentException>(
+                () => EditorCreateMenu.Register(new NodeCreationDescriptor(
+                    "acacia.tests.unnamed-component",
+                    "Create/Unnamed Component",
+                    "Unnamed Component",
+                    NodeDimension.D2,
+                    new[] { new ComponentTypeRef("Sprite", null!) },
+                    "photo",
+                    0)));
+            Assert.Throws<ArgumentException>(
+                () => EditorWindowRegistry.Register(
+                    new EditorWindowDescriptor("acacia.tests.untitled", " ", "Tests", DockArea.Right),
+                    () => new MountedWindow()));
+            Assert.Throws<ArgumentException>(
+                () => EditorWindowRegistry.Register(
+                    new EditorWindowDescriptor("acacia.tests.uncategorized", "Untitled", null!, DockArea.Right),
+                    () => new MountedWindow()));
+            Assert.Throws<ArgumentException>(
+                () => EditorWindowRegistry.Register(
+                    new EditorWindowDescriptor("acacia.tests.nowhere", "Nowhere", "Tests", (DockArea)999),
+                    () => new MountedWindow()));
+
+            foreach (var (id, icon) in new[]
+            {
+                ("move", "assets/icons/move.png"),
+                ("acacia.tests.tool.heroicon", "move"),
+                ("acacia.tests.tool.capitalised", "Assets/Icons/Paint.png"),
+                ("acacia.tests.tool.backslash", "assets\\icons\\paint.png"),
+                ("acacia.tests.tool.parent", "assets/../paint.png"),
+            })
+            {
+                Assert.Throws<ArgumentException>(
+                    () => EditorTools.Register(
+                        new EditorToolDescriptor(id, "Bad Tool", EditorTargetDimensions.D2, icon, 0)));
+            }
         }
 
         Assert.Empty(transport.RequestJsons);
     }
 
-    [Fact]
-    public void NativeEditorHost_BacksManagedInspectorEditorRegistry()
+    [Theory]
+    [InlineData("false")]
+    [InlineData("true")]
+    [InlineData("null")]
+    public void NativeEditorHost_ForwardsTheBuildRoute(string aotJson)
     {
         var transport = new RecordingTransport();
-        var host = new NativeEditorHost(transport);
-        var descriptor = new InspectorEditorDescriptor(
-            "audio-emitter",
-            new ComponentTypeRef("acacia.audio.AudioEmitter", "Audio Emitter"),
-            "Audio Emitter Inspector",
-            Priority: 10);
-
-        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
-        {
-            InspectorEditorRegistry.Register(descriptor, () => new SampleInspectorEditor());
-
-            var registered = InspectorEditorRegistry.GetRegisteredEditors();
-
-            Assert.Equal(descriptor, Assert.Single(registered));
-        }
-
-        Assert.Empty(transport.RequestJsons);
-    }
-
-    [Fact]
-    public void NativeEditorHost_RunsManagedBuildProcessorsAroundBuildRoute()
-    {
-        SampleBuildProcessor.Reset();
-        var transport = new RecordingTransport();
-        var profile = TestBuildProfile();
+        var profile = TestBuildProfile() with { Aot = JsonSerializer.Deserialize<bool?>(aotJson) };
         transport.ResponsesByApi[EditorRoutes.BUILD_BUILD_PIPELINE_BUILD] =
             HostSuccessBuildReport(profile.Id, BuildResultKind.Succeeded, "/tmp/acacia-player");
 
         using (EditorApi.InstallBridge(new EditorHostBridge(new NativeEditorHost(transport))))
         {
-            BuildPipeline.RegisterProcessor(() => new SampleBuildProcessor());
-
             var report = BuildPipeline.Build(profile, new BuildOptions
             {
                 Clean = true,
@@ -306,8 +330,6 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal("/tmp/acacia-player", report.OutputPath);
         }
 
-        Assert.Equal(1, SampleBuildProcessor.PreprocessCalls);
-        Assert.Equal(1, SampleBuildProcessor.PostprocessCalls);
         var buildRequest = Assert.Single(
             transport.RequestJsons,
             requestJson => RequestApi(requestJson) == EditorRoutes.BUILD_BUILD_PIPELINE_BUILD);
@@ -317,6 +339,7 @@ public sealed partial class EditorApiSurfaceTests
             .GetProperty("profile")
             .GetProperty("id")
             .GetString());
+        Assert.Equal(aotJson, arguments.GetProperty("profile").GetProperty("aot").GetRawText());
         Assert.True(arguments
             .GetProperty("options")
             .GetProperty("clean")
@@ -376,7 +399,7 @@ public sealed partial class EditorApiSurfaceTests
     [Fact]
     public void EditorSurface_IncludesGizmoExtensionPoints()
     {
-        Assert.True(typeof(EditorGizmo).IsAbstract);
+        Assert.True(typeof(DrawGizmoAttribute).IsSealed);
         Assert.True(typeof(EditorOverlay).IsAbstract);
     }
 
@@ -416,7 +439,7 @@ public sealed partial class EditorApiSurfaceTests
             EnabledCalled = true;
         }
 
-        public override void CreateGUI()
+        protected override void CreateGUI(EditorGui gui)
         {
             CreatedCalled = true;
         }
@@ -424,18 +447,6 @@ public sealed partial class EditorApiSurfaceTests
         public override void OnDisable()
         {
             DisabledCalled = true;
-        }
-    }
-
-    private sealed class SampleInspectorEditor : InspectorEditor
-    {
-        public static int Invocations { get; private set; }
-
-        public static void Reset() => Invocations = 0;
-
-        public override void OnInspectorGUI(InspectorContext context)
-        {
-            Invocations++;
         }
     }
 
@@ -452,30 +463,9 @@ public sealed partial class EditorApiSurfaceTests
     {
     }
 
-    private sealed class TestGizmo : EditorGizmo
-    {
-        public static int WorldGuiCalls { get; private set; }
-
-        public static int DrawCalls { get; private set; }
-
-        public static void Reset()
-        {
-            WorldGuiCalls = 0;
-            DrawCalls = 0;
-        }
-
-        public override void OnWorldGUI(WorldGuiContext context)
-        {
-            WorldGuiCalls++;
-        }
-
-        public override void OnDrawGizmos(Viewport viewport)
-        {
-            DrawCalls++;
-        }
-    }
-
-    public sealed class StartupPlugin : EditorPlugin
+    // Registers one of every runtime extension from [OnCodeInitializing], the
+    // way an editor assembly adds what its attributes cannot declare.
+    public static class StartupPlugin
     {
         public const string CommandId = "acacia.tests.plugin.command";
         public const string WindowId = "acacia.tests.plugin.window";
@@ -483,7 +473,6 @@ public sealed partial class EditorApiSurfaceTests
         public const string ToolId = "acacia.tests.plugin.tool";
         public const string AssetActionId = "acacia.tests.plugin.asset-action";
         public const string OverlayId = "acacia.tests.plugin.overlay";
-        public const string InspectorId = "acacia.tests.plugin.inspector";
         public const string ComponentStableId = "StartupPluginComponent";
 
         public static int EnableCount { get; private set; }
@@ -492,26 +481,19 @@ public sealed partial class EditorApiSurfaceTests
         public static int DisableCommandCount { get; private set; }
         public static ComponentTypeRef ComponentType => new(ComponentStableId, "Startup Plugin Component");
 
-        public static void Reset()
-        {
-            EnableCount = 0;
-            DisableCount = 0;
-            CommandCount = 0;
-            DisableCommandCount = 0;
-        }
-
-        public override void OnEnable(EditorPluginContext editor)
+        [OnCodeInitializing]
+        private static void Initialize()
         {
             EnableCount++;
-            editor.Commands.Register(
+            EditorCommands.Register(
                 new CommandDescriptor(CommandId, "Plugin Command", "Tests", "Runs a plugin command."),
                 _ => CommandCount++);
-            editor.Menus.Add(new MenuItemDescriptor("Tests/Plugin Command", CommandId, 10));
-            editor.Shortcuts.Bind(new ShortcutBinding(CommandId, "Ctrl+Shift+T"));
-            editor.Windows.Register(
+            EditorCommands.RegisterMenuItem(new MenuItemDescriptor("Tests/Plugin Command", CommandId, 10));
+            EditorCommands.RegisterShortcut(new ShortcutBinding(CommandId, "Ctrl+Shift+T"));
+            EditorWindowRegistry.Register(
                 new EditorWindowDescriptor(WindowId, "Plugin Window", "Tests", DockArea.Right),
                 () => new MountedWindow());
-            editor.Creation.RegisterNode(new NodeCreationDescriptor(
+            EditorCreateMenu.Register(new NodeCreationDescriptor(
                 CreateNodeId,
                 "Create/Test Plugin Node2D",
                 "Test Plugin Node2D",
@@ -520,14 +502,13 @@ public sealed partial class EditorApiSurfaceTests
                 "rectangle-group",
                 10,
                 NodeCreationPlacement.Transform2D));
-            editor.Viewports.RegisterTool(new EditorToolDescriptor(
+            EditorTools.Register(new EditorToolDescriptor(
                 ToolId,
-                "Plugin Move",
-                ViewportTool.Move,
+                "Plugin Paint",
                 EditorTargetDimensions.D2 | EditorTargetDimensions.D3,
-                "move",
+                "assets/icons/plugin-paint.png",
                 10));
-            editor.Assets.RegisterAction(
+            AssetActionRegistry.Register(
                 new AssetActionDescriptor(
                     AssetActionId,
                     "Assets/Test Plugin Action",
@@ -536,21 +517,14 @@ public sealed partial class EditorApiSurfaceTests
                     "document-text",
                     10),
                 _ => { });
-            editor.Assets.RegisterPreviewProvider(() => new TestPreviewProvider());
-            editor.Inspectors.Register(
-                new InspectorEditorDescriptor(
-                    InspectorId,
-                    ComponentType,
-                    "Startup Plugin Inspector"),
-                () => new SampleInspectorEditor());
-            editor.Viewports.RegisterOverlay(
-                new EditorOverlayDescriptor(OverlayId, "Plugin Overlay", ViewportMode.World, 10),
+            AssetPreviewProviderRegistry.Register(() => new TestPreviewProvider());
+            EditorOverlayRegistry.Register(
+                new EditorOverlayDescriptor(OverlayId, "Plugin Overlay", DefaultDisplay: true),
                 () => new TestOverlay());
-            editor.Viewports.RegisterGizmo(ComponentType, () => new TestGizmo());
-            editor.Build.RegisterProcessor(() => new SampleBuildProcessor());
         }
 
-        public override void OnDisable(EditorPluginContext editor)
+        [OnCodeDeinitializing]
+        private static void Deinitialize()
         {
             DisableCommandCount = EditorCommands.GetRegisteredCommands().Count;
             DisableCount++;

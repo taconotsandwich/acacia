@@ -30,17 +30,18 @@ use super::collection::{apply_collection_diff, replace_collection};
 use super::value::{arena_text, binding_value, collection_key, selection_key, wire_value};
 use crate::action_stream::UiActionStream;
 use crate::mounted::{MountedUiInstance, UiDocumentStore, UiHandleRefusal, UiSelectionKey};
+pub(super) use crate::presentation::element_owner as owner;
 use crate::presentation::{
     apply_presentation_bindings, clear_presentation_focus, clear_presentation_style,
     move_presentation_focus, presentation_binding, presentation_checked, presentation_element_rect,
-    presentation_enabled, presentation_hit_test, presentation_number, presentation_selected_index,
-    presentation_selected_key, presentation_selected_keys, presentation_text, presentation_visible,
-    set_presentation_binding, set_presentation_checked, set_presentation_class,
-    set_presentation_enabled, set_presentation_number, set_presentation_selected_index,
-    set_presentation_selected_key, set_presentation_selected_keys, set_presentation_style,
-    set_presentation_text, set_presentation_visible, try_presentation_close_popup,
-    try_presentation_focus, try_presentation_open_popup, try_presentation_scroll_into_view,
-    UiBindingWrite,
+    presentation_enabled, presentation_focus_within, presentation_hit_test, presentation_number,
+    presentation_selected_index, presentation_selected_key, presentation_selected_keys,
+    presentation_text, presentation_visible, set_presentation_binding, set_presentation_checked,
+    set_presentation_class, set_presentation_enabled, set_presentation_number,
+    set_presentation_selected_index, set_presentation_selected_key, set_presentation_selected_keys,
+    set_presentation_style, set_presentation_text, set_presentation_visible,
+    try_presentation_close_popup, try_presentation_focus, try_presentation_open_popup,
+    try_presentation_scroll_into_view, UiBindingWrite,
 };
 
 /// Apply `commands` and answer one result per command, in the same order.
@@ -69,18 +70,21 @@ pub(super) fn apply_commands(
             Ok(data) => apply_one(world, store, stream.as_deref_mut(), arena, out, data),
             Err(_) => Err(UiCommandError::WrongValueKind),
         };
-        for (&canvas, state) in store.iter_mut() {
-            crate::systems::selection_actions::flush(
-                state,
-                stream.as_deref_mut(),
-                canvas,
-                acacia_ui_api::UiActionModifiers::EMPTY,
-            );
-        }
         results.push(match outcome {
             Ok(value) => UiCommandResult::served(id, value),
             Err(error) => UiCommandResult::refused(id, error),
         });
+    }
+    // A collection edit can prune selection before a later command selects
+    // its replacement. Publish the committed selection once, so consumers
+    // do not turn that intermediate empty selection into an authoring action.
+    for (&canvas, state) in store.iter_mut() {
+        crate::systems::selection_actions::flush(
+            state,
+            stream.as_deref_mut(),
+            canvas,
+            acacia_ui_api::UiActionModifiers::EMPTY,
+        );
     }
     results
 }
@@ -168,6 +172,9 @@ fn apply_one(
         Command::TryGetVisible(args) => boolean_value(read(store, args.element, |state| {
             presentation_visible(state, args.element)
         })),
+        Command::TryGetFocusWithin(args) => {
+            boolean_value(presentation_focus_within(store, args.element))
+        }
         Command::TrySetVisible(args) => changed(write(store, args.element, |state| {
             set_presentation_visible(state, args.element, args.enabled.get())
         })),
@@ -236,6 +243,19 @@ fn apply_one(
             args.changes,
             arena,
         ),
+        Command::TrySetScrollOffset(args) => {
+            let canvas = owner(store, args.element)?;
+            let state = store
+                .get_mut(canvas)
+                .ok_or(UiCommandError::UnknownElement)?;
+            changed(crate::presentation::try_presentation_set_scroll_offset(
+                state,
+                stream,
+                canvas,
+                args.element,
+                [args.x, args.y],
+            ))
+        }
         Command::TryScrollIntoView(args) => {
             let canvas = owner(store, args.element)?;
             let state = store
@@ -256,30 +276,6 @@ fn apply_one(
 /// A mounted-layer refusal, in the closed command terms.
 fn refusal(handle: UiHandleRefusal) -> UiCommandError {
     handle.into()
-}
-
-/// The canvas whose mount answers for `element`.
-///
-/// Slot ranges are globally unique, so at most one mounted instance claims a
-/// handle: an instance that does not claim it says so, and one that claims the
-/// slot but at another generation says the element is gone. Those are different
-/// answers and are kept different.
-pub(super) fn owner(
-    store: &UiDocumentStore,
-    element: UiElementId,
-) -> Result<Entity, UiCommandError> {
-    let mut stale = false;
-    for (&canvas, state) in store.iter() {
-        match state.resolve(element) {
-            Ok(_) => return Ok(canvas),
-            Err(UiHandleRefusal::ForeignInstance) => continue,
-            Err(_) => stale = true,
-        }
-    }
-    if stale {
-        return Err(UiCommandError::StaleGeneration);
-    }
-    Err(UiCommandError::UnknownElement)
 }
 
 /// Read one facet of the instance that owns `element`.

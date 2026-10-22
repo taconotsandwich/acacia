@@ -1,5 +1,8 @@
 use super::*;
 
+#[cfg(feature = "embedded-font")]
+mod raster;
+
 /// A key for a glyph of a face that is drawn upright and not instanced to a
 /// weight, which every test here that is not about those inputs wants.
 fn upright(
@@ -115,7 +118,7 @@ fn test_atlas(width: u32, height: u32) -> GlyphAtlas {
         cache: HashMap::new(),
         failures: HashMap::new(),
         packer: ShelfPacker::new(width, height),
-        swash_cache: SwashCache::new(),
+        scale_context: ScaleContext::new(),
         dirty: false,
         placement_revision: 0,
     }
@@ -471,4 +474,52 @@ fn color_and_subpixel_images_normalize_to_alpha_masks() {
     )
     .unwrap();
     assert_eq!(subpixel.data, vec![9, 7]);
+}
+
+/// The ink an H set at `weight` leaves in the atlas, the width of its bitmap,
+/// and the advance it shaped to.
+#[cfg(feature = "embedded-font")]
+fn ink_at_weight(weight: u16) -> (u32, u16, f32) {
+    let mut font_system = FontSystem::new();
+    let mut atlas = GlyphAtlas::new();
+    let mut shaper = crate::shaper::TextShaper::new(&mut font_system, 16.0, 20.0);
+    let prepared = crate::prepared_text::PreparedText::verbatim("H");
+    let attributes = crate::shaper::TextAttributes {
+        weight: Some(weight),
+        ..Default::default()
+    };
+    let shaped = shaper.shape(&mut font_system, &prepared, attributes, 500.0);
+    let glyph = &shaped.lines[0].glyphs[0];
+    let (key, cache_key) = glyph.raster_keys(1.0);
+    let region = atlas
+        .get_or_insert(&mut font_system, key, cache_key)
+        .expect("embedded font rasterizes H");
+    let ink = read_region(&atlas, region)
+        .iter()
+        .map(|&alpha| u32::from(alpha))
+        .sum();
+    (ink, region.width, glyph.advance_width)
+}
+
+/// The only face is a static regular, so bold is synthesized from it the way a
+/// toolkit synthesizes it: the stems thicken and the advance grows once.
+#[cfg(feature = "embedded-font")]
+#[test]
+fn bold_asked_of_a_regular_face_is_drawn_emboldened() {
+    let (regular, regular_width, regular_advance) = ink_at_weight(400);
+    let (medium, _, _) = ink_at_weight(500);
+    let (bold, bold_width, bold_advance) = ink_at_weight(700);
+    assert_eq!(
+        medium, regular,
+        "a weight below bold draws the regular face"
+    );
+    assert!(
+        bold as f32 >= regular as f32 * 1.15,
+        "bold lays down more ink than regular: {bold} against {regular}"
+    );
+    assert!(
+        bold_width >= regular_width,
+        "emboldening never narrows a glyph"
+    );
+    assert!((bold_advance - regular_advance - 16.0 / 24.0).abs() < 0.001);
 }

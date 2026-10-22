@@ -1,0 +1,46 @@
+use acacia_editor_rs::{settings_page, SettingsPage, EditorGui, ui::UiActionKind};
+fn log(line: &str) -> Result<(), String> {
+    use std::io::Write;
+    let mut file = std::fs::OpenOptions::new().create(true).append(true).open(MARKER).map_err(|error| error.to_string())?;
+    writeln!(file, "{line}").map_err(|error| error.to_string())
+}
+#[acacia_script_rs::editor::on_code_unloading]
+fn unloading() { log("unloading").unwrap(); }
+#[derive(Default)]
+struct Acme;
+#[settings_page("Project/Acme", keywords = ["anvil"])]
+impl SettingsPage for Acme {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+        log(&format!("acme:create {}", self.get_value("grid/size")?))?;
+        gui.load("assets/editor/Acme.html")?;
+        gui.on_action("acme-apply", |page, gui, action| {
+            if action.event.kind == UiActionKind::Click {
+                page.set_value("grid/size", "32")?;
+                let presentation = gui.presentation()?;
+                if let Some(size) = presentation.find_element("acme-size")? {
+                    presentation.set_text(size, &page.get_value("grid/size")?)?;
+                }
+            }
+            Ok(())
+        })
+    }
+    fn on_deactivate(&mut self) -> Result<(), String> { log("acme:deactivate") }
+}
+#[derive(Default)]
+struct Other;
+#[settings_page("Preferences/Other", scope = "user")]
+impl SettingsPage for Other {
+    fn create_gui(&mut self, _: &EditorGui<Self>) -> Result<(), String> { log("other:create") }
+    fn on_deactivate(&mut self) -> Result<(), String> { log("other:deactivate") }
+}
+
+#[derive(Default)]
+struct Broken;
+#[settings_page("Preferences/Broken")]
+impl SettingsPage for Broken {
+    fn create_gui(&mut self, _: &EditorGui<Self>) -> Result<(), String> {
+        log("broken:create")?;
+        Err("fixture settings GUI failed".into())
+    }
+    fn on_deactivate(&mut self) -> Result<(), String> { log("broken:deactivate") }
+}

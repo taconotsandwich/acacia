@@ -33,6 +33,7 @@ impl ScriptTest for ReplayFromFixed {
                         RecordedInput {
                             frame: 0,
                             command: TestCommand::Press {
+                                window: 0,
                                 key: "Space".into(),
                             },
                         },
@@ -98,6 +99,7 @@ fn replay_from_fixed_waits_until_the_absolute_final_application_frame() {
     assert_eq!(
         drain_commands(),
         [TestCommand::Press {
+            window: 0,
             key: "Space".into()
         }]
     );

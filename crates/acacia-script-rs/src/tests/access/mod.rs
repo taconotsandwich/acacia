@@ -23,7 +23,7 @@ use acacia_ecs::{Access, ComponentTypeId, Event, Resource, World, WorldAccess};
 use acacia_scripting_core::ScriptTypeId;
 
 use super::*;
-use crate::registry::records::{AccessList, AccessName, ScriptRecord};
+use crate::registry::records::{AccessList, AccessName, ScriptPresentation, ScriptRecord};
 use crate::registry::NativeScriptRegistry;
 use crate::storage::register_script_components;
 
@@ -40,8 +40,11 @@ struct Beta;
 struct Gamma;
 
 // Engine-like components, registered by name into the world's component registry.
+#[derive(acacia_ecs::Component)]
 struct Position;
+#[derive(acacia_ecs::Component)]
 struct Velocity;
+#[derive(acacia_ecs::Component)]
 struct Health;
 
 // Resources exposed to script access by canonical name.
@@ -125,6 +128,8 @@ fn record_ev<T: Default + Clone + Send + Sync + 'static>(
         field_access: None,
         field_defaults: &[],
         layout_claims: &[],
+        presentation: ScriptPresentation::NONE,
+        requires: &[],
     }
 }
 

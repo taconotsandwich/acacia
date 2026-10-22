@@ -89,9 +89,9 @@ pub(super) fn print_build_bundle_help() {
     println!("Accepts a profile name, a profile TOML path, or a comma-separated package list.");
     println!("Package selectors must use their canonical acacia- prefix.");
     println!("Package builds include only the package's transitive dependency closure.");
-    println!("Packages contribute CLI, managed, launcher, or editor-shell artifacts.");
+    println!("Packages contribute CLI, managed, launcher, or editor-app artifacts.");
     println!("The CLI toolchain is always staged; the acacia-editor package adds the editor and launcher.");
-    println!("Headed macOS bundles stage target/dev-app/acacia.app.");
+    println!("Headed macOS bundles stage target/dev-app.noindex/acacia.app.");
     println!("Other bundles stage target/dev-bundle/acacia-<platform>.");
     println!();
     println!("Profiles:");

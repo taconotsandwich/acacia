@@ -177,6 +177,23 @@ public sealed partial class Tier1FieldWeavePass
             referenceScratchAddressRewrites);
         RewriteAggregateFieldAccess(
             module, api, methodsToRewrite, allAggregatePlans, aggregateMutationRewrites);
+        var fieldTokenGetters = new Dictionary<FieldDefinition, MethodDefinition?>();
+        foreach (WovenField woven in plan.Values)
+        {
+            fieldTokenGetters[woven.Field] = woven.Getter;
+        }
+        foreach (WovenAggregateField woven in aggregatePlan.Values)
+        {
+            fieldTokenGetters[woven.Field] = woven.Getter;
+        }
+        foreach (FieldDefinition field in arrayPlan.Keys
+            .Concat(listPlan.Keys)
+            .Concat(dictionaryPlan.Keys)
+            .Concat(setPlan.Keys))
+        {
+            fieldTokenGetters[field] = null;
+        }
+        RewriteFieldTokens(methodsToRewrite, fieldTokenGetters);
         List<MethodDefinition> rewrittenAndGeneratedMethods = module.GetTypes()
             .SelectMany(type => type.Methods)
             .Where(method => method.HasBody)

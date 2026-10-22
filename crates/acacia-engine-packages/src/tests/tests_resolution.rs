@@ -416,9 +416,9 @@ fn catalog_editor_features_are_declared_across_editor_crates() {
             ACACIA_EDITOR_RUNTIME_CARGO_TOML,
         ),
         (
-            "acacia-editor-shell",
-            CargoFeatureContext::EditorShell,
-            ACACIA_EDITOR_SHELL_CARGO_TOML,
+            "acacia-editor-app",
+            CargoFeatureContext::EditorApp,
+            ACACIA_EDITOR_APP_CARGO_TOML,
         ),
     ];
 
@@ -434,10 +434,10 @@ fn catalog_editor_features_are_declared_across_editor_crates() {
 }
 
 #[test]
-fn editor_shell_forwards_catalog_editor_features_to_runtime_manifest_and_core() {
+fn editor_app_forwards_catalog_editor_features_to_runtime_manifest_and_core() {
     for spec in catalog() {
-        for shell_feature in spec.editor_shell_features {
-            let entries = cargo_feature_entries(ACACIA_EDITOR_SHELL_CARGO_TOML, shell_feature);
+        for shell_feature in spec.editor_app_features {
+            let entries = cargo_feature_entries(ACACIA_EDITOR_APP_CARGO_TOML, shell_feature);
             for expected in spec
                 .editor_features
                 .iter()
@@ -449,11 +449,6 @@ fn editor_shell_forwards_catalog_editor_features_to_runtime_manifest_and_core() 
                     }
                 })
                 .chain(
-                    spec.editor_manifest_features
-                        .iter()
-                        .map(|feature| format!("acacia-editor-manifest/{feature}")),
-                )
-                .chain(
                     spec.editor_runtime_features
                         .iter()
                         .map(|feature| format!("acacia-editor-runtime/{feature}")),
@@ -461,7 +456,7 @@ fn editor_shell_forwards_catalog_editor_features_to_runtime_manifest_and_core() 
             {
                 assert!(
                     entries.iter().any(|entry| entry == &expected),
-                    "acacia-editor-shell feature {shell_feature} must include {expected}"
+                    "acacia-editor-app feature {shell_feature} must include {expected}"
                 );
             }
         }
@@ -503,15 +498,15 @@ fn runtime_features_follow_catalog_dependencies() {
 }
 
 #[test]
-fn editor_shell_features_follow_catalog_dependencies() {
+fn editor_app_features_follow_catalog_dependencies() {
     for spec in catalog() {
-        for editor_feature in spec.editor_shell_features {
-            let entries = cargo_feature_entries(ACACIA_EDITOR_SHELL_CARGO_TOML, editor_feature);
+        for editor_feature in spec.editor_app_features {
+            let entries = cargo_feature_entries(ACACIA_EDITOR_APP_CARGO_TOML, editor_feature);
             for required in spec.requires {
-                for required_feature in package_spec(required).unwrap().editor_shell_features {
+                for required_feature in package_spec(required).unwrap().editor_app_features {
                     assert!(
                         entries.iter().any(|entry| entry == required_feature),
-                        "acacia-editor-shell feature {editor_feature} must include required feature {required_feature}"
+                        "acacia-editor-app feature {editor_feature} must include required feature {required_feature}"
                     );
                 }
             }
@@ -589,9 +584,9 @@ fn generated_package_features_match_committed_cargo_manifests() {
             "acacia-editor-runtime",
         ),
         (
-            CargoFeatureContext::EditorShell,
-            ACACIA_EDITOR_SHELL_CARGO_TOML,
-            "acacia-editor-shell",
+            CargoFeatureContext::EditorApp,
+            ACACIA_EDITOR_APP_CARGO_TOML,
+            "acacia-editor-app",
         ),
     ];
 
