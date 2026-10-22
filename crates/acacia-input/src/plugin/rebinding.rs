@@ -208,9 +208,7 @@ impl InputResource {
         self.scheme_devices(handle)
             .iter()
             .find(|(id, _)| *id == event.device_id)
-            .is_some_and(|(_, device_layout)| {
-                scheme.requires.iter().any(|layout| layout == device_layout)
-            })
+            .is_some_and(|(_, layout)| scheme.takes(&self.layouts, layout))
     }
 
     pub(super) fn release_rebind_suppression(&mut self, event: &RawInputEvent) {

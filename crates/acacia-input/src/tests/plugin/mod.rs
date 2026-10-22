@@ -30,6 +30,7 @@ pub(super) fn detect_and_update_scheme(events: &[QueuedInputEvent], input: &mut 
         &events,
         &input.interner,
         &input.action_maps,
+        &input.layouts,
         state.active_scheme.as_deref(),
         &devices,
         state.scheme_used,

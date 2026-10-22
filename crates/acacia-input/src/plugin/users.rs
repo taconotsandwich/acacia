@@ -108,6 +108,7 @@ impl InputResource {
                 &[],
                 &self.interner,
                 &self.action_maps,
+                &self.layouts,
                 state.active_scheme.as_deref(),
                 &devices,
                 state.scheme_used,

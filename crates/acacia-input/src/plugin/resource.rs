@@ -188,6 +188,7 @@ impl InputResource {
                 handle,
                 state,
                 &self.action_maps,
+                &self.layouts,
                 &devices,
                 &events,
                 &self.interner,

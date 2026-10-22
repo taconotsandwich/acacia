@@ -103,6 +103,29 @@ pub struct ControlScheme {
     pub default: bool,
 }
 
+impl ControlScheme {
+    /// Whether a device of `layout` is one this scheme requires: a layout
+    /// fills a required one it is or extends.
+    pub(crate) fn takes(&self, layouts: &crate::layout::LayoutTable, layout: &str) -> bool {
+        self.requires
+            .iter()
+            .any(|required| layouts.is(layout, required))
+    }
+
+    /// Whether every layout this scheme requires has a device in `devices`.
+    pub(crate) fn is_connected(
+        &self,
+        layouts: &crate::layout::LayoutTable,
+        devices: &[(crate::DeviceId, &'static str)],
+    ) -> bool {
+        self.requires.iter().all(|required| {
+            devices
+                .iter()
+                .any(|(_, layout)| layouts.is(layout, required))
+        })
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct ActionMapSet {
     pub maps: HashMap<String, ActionMap>,

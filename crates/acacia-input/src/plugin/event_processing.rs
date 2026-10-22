@@ -1,21 +1,20 @@
 use super::*;
 
+/// The user's scheme: the scheme of the device it pressed last; else, once
+/// it has pressed, its current scheme while connected; else the default
+/// when connected; else the first declared scheme connected. A required
+/// layout matches the layouts that extend it.
 #[cfg(feature = "action-maps")]
 pub(super) fn detect_scheme(
     events: &[RawInputEvent],
     interner: &ControlPathInterner,
     action_maps: &ActionMapSet,
+    layouts: &crate::layout::LayoutTable,
     active_scheme: Option<&str>,
     devices: &[(DeviceId, &'static str)],
     scheme_used: bool,
 ) -> (Option<String>, bool) {
-    let available = |scheme: &&crate::mapping::ControlScheme| {
-        scheme.requires.iter().all(|required| {
-            devices
-                .iter()
-                .any(|(_, layout)| *layout == required.as_str())
-        })
-    };
+    let available = |scheme: &&crate::mapping::ControlScheme| scheme.is_connected(layouts, devices);
     let path = |event: &RawInputEvent| interner.resolve(event.control.0).unwrap_or_default();
     let is_press = |event: &RawInputEvent| {
         matches!(event.value, ActionValue::Bool(true))
@@ -29,15 +28,16 @@ pub(super) fn detect_scheme(
         .rev()
         .filter(|event| is_press(event) || (has_press && event.value.as_bool()));
     for event in presses {
-        if let Some((layout, _)) = path(event).split_once('/') {
-            if let Some(scheme) = action_maps
-                .schemes
-                .iter()
-                .filter(available)
-                .find(|scheme| scheme.requires.iter().any(|required| required == layout))
-            {
-                return (Some(scheme.name.clone()), true);
-            }
+        let Some((_, layout)) = devices.iter().find(|(id, _)| *id == event.device_id) else {
+            continue;
+        };
+        if let Some(scheme) = action_maps
+            .schemes
+            .iter()
+            .filter(available)
+            .find(|scheme| scheme.takes(layouts, layout))
+        {
+            return (Some(scheme.name.clone()), true);
         }
     }
     let selected = action_maps
