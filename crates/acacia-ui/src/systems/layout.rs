@@ -10,7 +10,7 @@ use super::style::{media_for_canvas, UiMediaPreferences};
 use super::{mark_canvas_layout_dirty, ui_frame_context};
 
 mod collections;
-mod geometry;
+pub(crate) mod geometry;
 mod text;
 pub(super) use text::{font_style, line_overflow, text_direction, text_measure_key, width_bucket};
 use text::{
@@ -69,9 +69,10 @@ pub fn ui_layout_system(world: &mut World) {
             state.last_layout_size = Some([canvas_w, canvas_h]);
         }
         if !state.any_dirty(DirtyFlags::LAYOUT_DIRTY) {
+            geometry::settle(state);
             continue;
         }
-        let previous_geometry = geometry::capture(state);
+        geometry::begin(state);
         super::scroll::invalidate_extents(state);
 
         #[cfg(any(test, feature = "test-support"))]
@@ -136,7 +137,7 @@ pub fn ui_layout_system(world: &mut World) {
         // content above it changed size.
         super::scroll::anchor::restore(state, &anchors);
 
-        geometry::invalidate_moved(state, previous_geometry);
+        geometry::settle(state);
         // When the font system was unavailable, text leaves only got a
         // fallback size and controls derived no display shape at all. Keep
         // those nodes LAYOUT_DIRTY so layout + measure rerun once the font

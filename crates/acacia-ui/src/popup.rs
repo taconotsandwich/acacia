@@ -438,6 +438,7 @@ impl MountedUiInstance {
                 mark_subtree_repaint(self, popup.node);
             }
         }
+        crate::systems::layout::geometry::settle(self);
     }
 
     /// The box this canvas's popups are kept inside, in its own space.
@@ -519,11 +520,11 @@ impl<'a> MountedDom<'a> {
 /// Cached geometry is in canvas coordinates, so a popup that moved invalidates
 /// every box under it and not just its own.
 fn mark_subtree_repaint(state: &mut MountedUiInstance, root: u32) {
-    let (dom, nodes) = state.split_mut();
     let mut stack = vec![root];
     while let Some(node) = stack.pop() {
-        nodes[node as usize].mark(DirtyFlags::PAINT_DIRTY);
-        stack.extend_from_slice(&dom.nodes[node as usize].children);
+        state.placements.invalidate(node);
+        state.nodes[node as usize].mark(DirtyFlags::PAINT_DIRTY);
+        stack.extend_from_slice(&state.dom.nodes[node as usize].children);
     }
 }
 

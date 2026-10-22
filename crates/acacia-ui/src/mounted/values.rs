@@ -107,6 +107,7 @@ impl MountedUiInstance {
         if changed {
             // Restyling computes what the rules this state matches actually
             // cost.
+            self.structural_readers.input_changed(idx);
             self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
         }
         changed
@@ -176,6 +177,7 @@ impl MountedUiInstance {
             Some(slot) => slot.1 = value.to_owned(),
             None => values.push((name.to_owned(), value.to_owned())),
         }
+        self.structural_readers.input_changed(idx);
         crate::systems::controls::panels::value_changed(self, idx, name);
         crate::systems::controls::split::value_changed(self, idx, name);
         self.nodes[idx as usize]
@@ -230,6 +232,8 @@ impl MountedUiInstance {
         // that is something rules select on. Only the crossing costs a restyle:
         // text replaced by other text displays the same way.
         if was_empty != value.is_empty() {
+            self.structural_readers.children_changed(element);
+            self.structural_readers.input_changed(element);
             self.mark_dirty(element, DirtyFlags::STYLE_DIRTY);
         }
         crate::systems::controls::field_variant::accept_number(self, element, value);
@@ -335,6 +339,7 @@ impl MountedUiInstance {
         if changed {
             // Restyling computes what the rules this class matches actually
             // cost.
+            self.structural_readers.input_changed(element);
             self.mark_dirty(element, DirtyFlags::STYLE_DIRTY);
         }
         changed

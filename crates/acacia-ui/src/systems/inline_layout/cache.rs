@@ -27,6 +27,8 @@ pub(crate) struct FormatCache {
 
 pub(super) struct Entry {
     key: Key,
+    input_revision: u64,
+    boxes: Vec<(u32, u64, u64)>,
     pub(super) formatted: FormattedContext,
     pub(super) revision: u64,
 }
@@ -47,6 +49,8 @@ struct Key {
 
 impl Key {
     fn of(state: &MountedUiInstance, root: u32, width: f32, items: &[InlineItem]) -> Self {
+        #[cfg(any(test, feature = "test-support"))]
+        crate::test_support::record(crate::test_support::Work::InlineKey(root));
         let root_style = state.style(root);
         let read = |node: u32| {
             super::super::layout::text_measure_key(
@@ -114,16 +118,42 @@ pub(super) fn formatted<'a>(
     width: f32,
     font_system: &mut FontSystem,
 ) -> &'a Entry {
-    let items = format::collect_context(state, root, width);
-    let key = Key::of(state, root, width, &items);
     let slot = (root, width.is_finite());
+    let input_revision = state.inline_layout.contexts[&root].input_revision;
     let kept = state
         .inline_layout
         .formatted
         .entries
         .get(&slot)
-        .is_some_and(|entry| entry.key == key);
+        .is_some_and(|entry| {
+            entry.input_revision == input_revision
+                && entry.key.width == width.to_bits()
+                && entry.boxes.iter().all(|&(node, size, intrinsic)| {
+                    box_revisions(state, node, width.is_finite()) == (size, intrinsic)
+                })
+        });
     if !kept {
+        let items = format::collect_context(state, root, width);
+        let key = Key::of(state, root, width, &items);
+        let boxes = key
+            .boxes
+            .iter()
+            .map(|&(node, _)| {
+                let (size, intrinsic) = box_revisions(state, node, width.is_finite());
+                (node, size, intrinsic)
+            })
+            .collect();
+        if let Some(entry) = state
+            .inline_layout
+            .formatted
+            .entries
+            .get_mut(&slot)
+            .filter(|entry| entry.key == key)
+        {
+            entry.input_revision = input_revision;
+            entry.boxes = boxes;
+            return &state.inline_layout.formatted.entries[&slot];
+        }
         let formatted = format::format_context(state, root, width, items, font_system);
         let cache = &mut state.inline_layout.formatted;
         cache.revision = cache
@@ -134,12 +164,32 @@ pub(super) fn formatted<'a>(
             slot,
             Entry {
                 key,
+                input_revision,
+                boxes,
                 formatted,
                 revision: cache.revision,
             },
         );
     }
     &state.inline_layout.formatted.entries[&slot]
+}
+
+fn box_revisions(state: &MountedUiInstance, node: u32, finite: bool) -> (u64, u64) {
+    let size = state.nodes[node as usize]
+        .taffy_node
+        .map_or(0, |node| state.layout_tree.node_data(node).size_revision);
+    let intrinsic = state
+        .inline_layout
+        .contexts
+        .get(&node)
+        .map_or(0, |context| {
+            if finite {
+                context.intrinsic_revision
+            } else {
+                context.natural_revision
+            }
+        });
+    (size, intrinsic)
 }
 
 #[cfg(test)]

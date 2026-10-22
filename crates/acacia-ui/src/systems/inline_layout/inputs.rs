@@ -1,0 +1,107 @@
+use acacia_ui_style::ComputedStyle;
+
+use crate::canvas_state::InlineLayoutState;
+use crate::mounted::MountedUiInstance;
+
+impl InlineLayoutState {
+    /// A write reaches the lines that read this node's text, inline edges or
+    /// embedded box. Ancestor layout damage is not an input write.
+    pub(crate) fn invalidate_inputs(&mut self, node: u32) {
+        let roots = [
+            Some(node),
+            self.managed_by.get(&node).copied(),
+            self.box_owner.get(&node).copied(),
+        ];
+        for (index, root) in roots.into_iter().enumerate() {
+            let Some(root) = root else { continue };
+            if roots[..index].contains(&Some(root)) {
+                continue;
+            }
+            if let Some(context) = self.contexts.get_mut(&root) {
+                context.input_revision = context
+                    .input_revision
+                    .checked_add(1)
+                    .expect("inline input revision exhausted");
+            }
+        }
+    }
+}
+
+pub(super) fn refresh_order(state: &mut MountedUiInstance) {
+    if state.inline_layout.pending_order.is_empty() {
+        return;
+    }
+    let pending = std::mem::take(&mut state.inline_layout.pending_order);
+    let mut roots = std::mem::take(&mut state.inline_layout.order);
+    if roots.is_empty() {
+        roots.extend(state.inline_layout.contexts.keys().copied());
+        for &root in &roots {
+            let depth = super::node_depth(state.view(), root);
+            state.inline_layout.contexts.get_mut(&root).unwrap().depth = depth;
+        }
+        roots.sort_unstable_by_key(|root| {
+            (
+                std::cmp::Reverse(state.inline_layout.contexts[root].depth),
+                *root,
+            )
+        });
+    } else {
+        roots.retain(|root| !pending.contains(root));
+        for root in pending {
+            if !state.inline_layout.contexts.contains_key(&root) {
+                continue;
+            }
+            let depth = super::node_depth(state.view(), root);
+            state.inline_layout.contexts.get_mut(&root).unwrap().depth = depth;
+            let key = (std::cmp::Reverse(depth), root);
+            let position = roots
+                .binary_search_by_key(&key, |root| {
+                    (
+                        std::cmp::Reverse(state.inline_layout.contexts[root].depth),
+                        *root,
+                    )
+                })
+                .unwrap_err();
+            roots.insert(position, root);
+        }
+    }
+    state.inline_layout.order = roots;
+}
+
+/// The final phase's embedded-box input, separate from its unbounded measure.
+pub(super) fn set_intrinsic(context: &mut crate::canvas_state::InlineContextState, size: [f32; 2]) {
+    if context.intrinsic_size != size {
+        context.intrinsic_size = size;
+        context.intrinsic_revision = context
+            .intrinsic_revision
+            .checked_add(1)
+            .expect("inline intrinsic revision exhausted");
+    }
+}
+
+pub(crate) fn style_changed(state: &mut MountedUiInstance, node: u32, old: &ComputedStyle) {
+    let new = state.style(node);
+    let text_changed = old.font_family != new.font_family
+        || old.font_size != new.font_size
+        || old.font_weight != new.font_weight
+        || old.font_style != new.font_style
+        || old.line_height != new.line_height
+        || old.letter_spacing != new.letter_spacing
+        || old.word_spacing != new.word_spacing
+        || old.white_space != new.white_space
+        || old.text_transform != new.text_transform
+        || old.overflow_wrap != new.overflow_wrap
+        || old.word_break != new.word_break
+        || old.direction != new.direction
+        || old.text_overflow != new.text_overflow
+        || old.text_align != new.text_align;
+    let edges_changed = old.padding != new.padding || old.border_width != new.border_width;
+    let box_changed = state.inline_layout.box_owner.contains_key(&node)
+        && (old.width != new.width
+            || old.height != new.height
+            || old.position != new.position
+            || old.display != new.display);
+    if text_changed || edges_changed || box_changed {
+        state.inline_layout.invalidate_inputs(node);
+    }
+}

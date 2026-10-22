@@ -1,64 +1,175 @@
+use std::collections::{BTreeSet, HashSet};
+
 use acacia_ui_layout::{DirtyFlags, LayoutResult};
+use acacia_ui_style::Transform;
 
 use crate::mounted::MountedUiInstance;
-use crate::systems::coordinates::{node_coordinates, ChildSpace};
+use crate::systems::coordinates::{placed_coordinates, ChildSpace};
+
+#[derive(Default)]
+pub(crate) struct PlacementState {
+    entries: Vec<Option<Placement>>,
+    dirty: HashSet<u32>,
+    revision: u64,
+}
+
+impl PlacementState {
+    pub(crate) fn invalidate(&mut self, node: u32) {
+        self.dirty.insert(node);
+    }
+}
 
 #[derive(PartialEq)]
-pub(super) struct Placement {
+struct DrawingInputs {
     border: [u32; 4],
     content: Option<[u32; 4]>,
     fragments: Vec<[u32; 4]>,
+}
+
+struct Placement {
+    local: [u32; 4],
+    parent_space: (Option<u32>, u64),
+    drawing: DrawingInputs,
+    child_origin: [u32; 2],
+    child_revision: u64,
 }
 
 fn rect_key(rect: LayoutResult) -> [u32; 4] {
     [rect.x, rect.y, rect.width, rect.height].map(f32::to_bits)
 }
 
-pub(super) fn capture(state: &MountedUiInstance) -> Vec<Option<Placement>> {
-    let mut placed: Vec<_> = (0..state.node_count()).map(|_| None).collect();
-    let mut stack = vec![(state.root(), ChildSpace::root())];
-    while let Some((node, space)) = stack.pop() {
-        let Some(coordinates) = node_coordinates(
-            state.view(),
-            &state.layout_tree,
-            &state.inline_layout,
-            node,
-            space,
-        ) else {
-            continue;
-        };
-        let content = state.nodes[node as usize].taffy_node.map(|id| {
-            let (x, y) = state.layout_tree.content_origin(id);
-            let (width, height) = state.layout_tree.content_box(id);
-            [x, y, width, height].map(f32::to_bits)
-        });
-        placed[node as usize] = Some(Placement {
-            border: rect_key(coordinates.border_box),
-            content,
-            fragments: state
-                .inline_layout
-                .fragments(node)
-                .iter()
-                .copied()
-                .map(rect_key)
-                .collect(),
-        });
-        stack.extend(
-            state
-                .view()
-                .children(node)
-                .iter()
-                .map(|&child| (child, coordinates.into())),
-        );
+pub(super) fn begin(state: &mut MountedUiInstance) {
+    for (index, node) in state.nodes.iter().enumerate() {
+        if node.dirty.contains(DirtyFlags::LAYOUT_DIRTY) {
+            state.placements.invalidate(index as u32);
+        }
     }
-    placed
 }
 
-pub(super) fn invalidate_moved(state: &mut MountedUiInstance, previous: Vec<Option<Placement>>) {
-    for (index, (old, new)) in previous.into_iter().zip(capture(state)).enumerate() {
-        if old != new {
-            state.geometry_cache.remove(index as u32);
-            state.nodes[index].mark(DirtyFlags::PAINT_DIRTY);
+fn depth(state: &MountedUiInstance, mut node: u32) -> usize {
+    let mut depth = 0;
+    while let Some(parent) = state.view().parent(node) {
+        depth += 1;
+        node = parent;
+    }
+    depth
+}
+
+/// Settle placement dependencies against current geometry. The frame's final
+/// call follows fixed-point layout; unchanged child spaces end propagation.
+pub(crate) fn settle(state: &mut MountedUiInstance) {
+    for node in state.layout_tree.take_layout_changes() {
+        state
+            .placements
+            .invalidate(state.layout_tree.node_data(node).dom_index);
+    }
+    if state.placements.dirty.is_empty() {
+        return;
+    }
+    state
+        .placements
+        .entries
+        .resize_with(state.node_count(), || None);
+    let dirty = std::mem::take(&mut state.placements.dirty);
+    let mut pending: BTreeSet<_> = dirty
+        .into_iter()
+        .map(|node| (depth(state, node), node))
+        .collect();
+    while let Some((depth, node)) = pending.pop_first() {
+        #[cfg(any(test, feature = "test-support"))]
+        crate::test_support::record(crate::test_support::Work::Placement(node));
+        let old = state.placements.entries[node as usize].take();
+        let parent = state.view().parent(node);
+        let space = if node == state.root() {
+            Some((ChildSpace::root(), 0))
+        } else {
+            parent
+                .and_then(|parent| state.placements.entries[parent as usize].as_ref())
+                .map(|parent| {
+                    (
+                        ChildSpace {
+                            origin: parent.child_origin.map(f32::from_bits),
+                            transform: Transform::IDENTITY,
+                        },
+                        parent.child_revision,
+                    )
+                })
+        };
+        let new = space.and_then(|(space, parent_revision)| {
+            let local = state.inline_layout.node_box(node).or_else(|| {
+                state.nodes[node as usize]
+                    .taffy_node
+                    .map(|node| state.layout_tree.layout(node))
+            })?;
+            let coordinates = placed_coordinates(state.view(), node, local, space);
+            let content = state.nodes[node as usize].taffy_node.map(|id| {
+                let (x, y) = state.layout_tree.content_origin(id);
+                let (width, height) = state.layout_tree.content_box(id);
+                [x, y, width, height].map(f32::to_bits)
+            });
+            Some(Placement {
+                local: rect_key(local),
+                parent_space: (parent, parent_revision),
+                drawing: DrawingInputs {
+                    border: rect_key(coordinates.border_box),
+                    content,
+                    fragments: state
+                        .inline_layout
+                        .fragments(node)
+                        .iter()
+                        .copied()
+                        .map(rect_key)
+                        .collect(),
+                },
+                child_origin: coordinates.child_origin.map(f32::to_bits),
+                child_revision: 0,
+            })
+        });
+        if old.as_ref().zip(new.as_ref()).is_some_and(|(old, new)| {
+            old.local == new.local
+                && old.parent_space == new.parent_space
+                && old.drawing == new.drawing
+                && old.child_origin == new.child_origin
+        }) {
+            state.placements.entries[node as usize] = old;
+            continue;
+        }
+        let child_space = |placement: &Placement| {
+            (
+                placement.child_origin,
+                placement
+                    .drawing
+                    .content
+                    .map(|content| [content[0], content[1]]),
+            )
+        };
+        let changed_space = old.as_ref().map(child_space) != new.as_ref().map(child_space);
+        if old.as_ref().map(|old| &old.drawing) != new.as_ref().map(|new| &new.drawing) {
+            state.geometry_cache.remove(node);
+            state.nodes[node as usize].mark(DirtyFlags::PAINT_DIRTY);
+        }
+        let mut new = new;
+        if let Some(new) = &mut new {
+            new.child_revision = if changed_space {
+                state.placements.revision = state
+                    .placements
+                    .revision
+                    .checked_add(1)
+                    .expect("placement revision exhausted");
+                state.placements.revision
+            } else {
+                old.as_ref().unwrap().child_revision
+            };
+        }
+        state.placements.entries[node as usize] = new;
+        if changed_space {
+            pending.extend(
+                state
+                    .view()
+                    .children(node)
+                    .iter()
+                    .map(|&child| (depth + 1, child)),
+            );
         }
     }
 }

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use taffy::TraversePartialTree as _;
 
@@ -16,6 +16,8 @@ pub struct LayoutResult {
 pub struct UiNodeData {
     pub dom_index: u32,
     pub dirty: DirtyFlags,
+    /// Revision of the rounded border size read by embedded inline boxes.
+    pub size_revision: u64,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -30,6 +32,7 @@ pub struct LayoutTree {
     /// Each laid-out box with its edges on whole pixels of the root's space,
     /// as [`round_in_root_space`] puts them.
     rounded: HashMap<taffy::NodeId, taffy::Layout>,
+    changed: HashSet<taffy::NodeId>,
 }
 
 // SAFETY: taffy 0.8 packed the length types into `CompactLength`, a tagged
@@ -62,6 +65,7 @@ impl LayoutTree {
             inner,
             root: None,
             rounded: HashMap::new(),
+            changed: HashSet::new(),
         }
     }
 
@@ -69,6 +73,7 @@ impl LayoutTree {
         let data = UiNodeData {
             dom_index,
             dirty: DirtyFlags::all(),
+            size_revision: 0,
         };
         let node = self
             .inner
@@ -126,6 +131,7 @@ impl LayoutTree {
             self.root = None;
         }
         self.rounded.remove(&node);
+        self.changed.remove(&node);
         self.inner.remove(node).expect("remove should not fail");
     }
 
@@ -207,7 +213,25 @@ impl LayoutTree {
                     },
                 )
                 .expect("compute_layout should not fail");
-            round_in_root_space(&self.inner, root, [0.0, 0.0], &mut self.rounded);
+            let mut resized = Vec::new();
+            round_in_root_space(
+                &self.inner,
+                root,
+                [0.0, 0.0],
+                &mut self.rounded,
+                &mut resized,
+                &mut self.changed,
+            );
+            for node in resized {
+                let data = self
+                    .inner
+                    .get_node_context_mut(node)
+                    .expect("node should exist");
+                data.size_revision = data
+                    .size_revision
+                    .checked_add(1)
+                    .expect("layout size revision exhausted");
+            }
         }
     }
 
@@ -272,6 +296,12 @@ impl LayoutTree {
         self.root
     }
 
+    /// Boxes whose rounded local geometry changed since the last report.
+    /// Reports accumulate across every pass of a fixed-point layout.
+    pub fn take_layout_changes(&mut self) -> HashSet<taffy::NodeId> {
+        std::mem::take(&mut self.changed)
+    }
+
     pub fn node_data(&self, node: taffy::NodeId) -> &UiNodeData {
         self.inner
             .get_node_context(node)
@@ -305,6 +335,8 @@ fn round_in_root_space(
     node: taffy::NodeId,
     parent: [f32; 2],
     rounded: &mut HashMap<taffy::NodeId, taffy::Layout>,
+    resized: &mut Vec<taffy::NodeId>,
+    changed: &mut HashSet<taffy::NodeId>,
 ) {
     let exact = *tree.unrounded_layout(node);
     let x = parent[0] + exact.location.x;
@@ -332,8 +364,19 @@ fn round_in_root_space(
         width: exact.scrollbar_size.width.round(),
         height: exact.scrollbar_size.height.round(),
     };
-    rounded.insert(node, layout);
+    let previous = rounded.insert(node, layout);
+    if previous.is_none_or(|previous| previous.size != layout.size) {
+        resized.push(node);
+    }
+    if previous.is_none_or(|previous| {
+        previous.location != layout.location
+            || previous.size != layout.size
+            || previous.border != layout.border
+            || previous.padding != layout.padding
+    }) {
+        changed.insert(node);
+    }
     for child in tree.child_ids(node) {
-        round_in_root_space(tree, child, [x, y], rounded);
+        round_in_root_space(tree, child, [x, y], rounded, resized, changed);
     }
 }

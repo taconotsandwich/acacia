@@ -15,6 +15,7 @@
 
 pub(crate) mod collection;
 pub(crate) mod compiled;
+mod damage;
 use compiled::{
     MountSeed, UiBinding, UiBindingSlot, UiCollectionField, UiCollectionView, UiItemTemplate,
     UiTextSlot,
@@ -171,6 +172,7 @@ pub struct MountedUiInstance {
     pub(crate) generation: u32,
     pub(crate) pending_scroll_anchors: Option<Vec<crate::systems::scroll::anchor::ScrollAnchor>>,
     pub layout_tree: LayoutTree,
+    pub(crate) placements: crate::systems::layout::geometry::PlacementState,
     /// The visual order every box's children are traversed in, derived from
     /// their `order`. The document's own child lists keep the authored order.
     pub visual_order: VisualOrder,
@@ -199,6 +201,7 @@ pub struct MountedUiInstance {
     /// Anonymous inline-formatting contexts and their per-DOM-node fragments.
     pub inline_layout: InlineLayoutState,
     pub(crate) pending_layout_structure: std::collections::BTreeSet<u32>,
+    pub(crate) structural_readers: crate::systems::style::RelationIndex,
     pub stylesheets: Vec<Stylesheet>,
     /// Number of authored inline sheets at the front of `stylesheets`.
     /// External sheets are appended after this prefix as they load.
@@ -358,6 +361,7 @@ impl MountedUiInstance {
             generation: 1,
             pending_scroll_anchors: None,
             layout_tree: LayoutTree::new(),
+            placements: Default::default(),
             visual_order: VisualOrder::default(),
             paint_list: PaintList::new(),
             shaped_text: HashMap::new(),
@@ -368,6 +372,7 @@ impl MountedUiInstance {
             measure_cache: HashMap::new(),
             inline_layout: InlineLayoutState::default(),
             pending_layout_structure: Default::default(),
+            structural_readers: Default::default(),
             inline_stylesheet_count: seed.stylesheets.len(),
             stylesheets: seed.stylesheets,
             document_key: document_key.map(str::to_owned),
@@ -508,50 +513,6 @@ impl MountedUiInstance {
             &self.inline_layout,
             node,
         )
-    }
-
-    /// Mark what one change costs, and what it costs the nodes around it.
-    ///
-    /// A layout change resizes every ancestor's content, and a style change
-    /// reaches every descendant through inheritance, so both fan out from the
-    /// node that changed. The document is read for topology only; the flags are
-    /// this instance's.
-    pub fn mark_dirty(&mut self, index: u32, flags: DirtyFlags) {
-        let (dom, nodes) = self.split_mut();
-        nodes[index as usize].mark(flags);
-        if flags.intersects(DirtyFlags::LAYOUT_DIRTY) {
-            let mut current = dom.nodes[index as usize].parent;
-            while let Some(parent_idx) = current {
-                if nodes[parent_idx as usize]
-                    .dirty
-                    .contains(DirtyFlags::LAYOUT_DIRTY)
-                {
-                    break;
-                }
-                nodes[parent_idx as usize].mark(DirtyFlags::LAYOUT_DIRTY);
-                current = dom.nodes[parent_idx as usize].parent;
-            }
-        }
-        if flags.intersects(DirtyFlags::STYLE_DIRTY) {
-            let mut stack = dom.nodes[index as usize].children.clone();
-            while let Some(child_idx) = stack.pop() {
-                stack.extend_from_slice(&dom.nodes[child_idx as usize].children);
-                nodes[child_idx as usize].mark(DirtyFlags::STYLE_DIRTY);
-            }
-        }
-    }
-
-    /// Mark every node, for a change that is not one node's: a viewport resize,
-    /// a stylesheet arriving, a font database that gained faces.
-    pub fn mark_all_dirty(&mut self, flags: DirtyFlags) {
-        for node in &mut self.nodes {
-            node.mark(flags);
-        }
-    }
-
-    /// Whether any node is waiting for `flags`.
-    pub fn any_dirty(&self, flags: DirtyFlags) -> bool {
-        self.nodes.iter().any(|node| node.dirty.intersects(flags))
     }
 
     /// What this mount means, as of the last refresh.

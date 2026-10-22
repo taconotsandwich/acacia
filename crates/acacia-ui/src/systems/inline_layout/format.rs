@@ -521,11 +521,13 @@ fn box_size(state: &MountedUiInstance, node: u32, line_width: f32) -> [f32; 2] {
             height: 0.0,
         });
     let style = state.style(node);
-    let intrinsic = state
-        .inline_layout
-        .contexts
-        .get(&node)
-        .map(|context| context.intrinsic_size);
+    let intrinsic = state.inline_layout.contexts.get(&node).map(|context| {
+        if line_width.is_finite() {
+            context.intrinsic_size
+        } else {
+            context.max_content_size
+        }
+    });
     let horizontal = sides_horizontal(style, line_width);
     let vertical = sides_vertical(style, line_width);
     let width = resolve_dimension(style.width, line_width)

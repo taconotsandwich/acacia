@@ -18,7 +18,7 @@ pub(crate) mod coordinates;
 pub(crate) mod inline_layout;
 mod input;
 pub(crate) use input::{collection_focus_step, SplitGrab};
-mod layout;
+pub(crate) mod layout;
 mod motion;
 pub(crate) mod mount;
 mod paint;

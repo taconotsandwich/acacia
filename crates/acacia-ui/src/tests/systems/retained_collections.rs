@@ -67,8 +67,12 @@ fn fixture_with(markup: &str, count: i64) -> (World, acacia_core::Entity) {
 mod cache;
 #[path = "retained_collections/dependencies.rs"]
 mod dependencies;
+#[path = "retained_collections/reader_inputs.rs"]
+mod reader_inputs;
 #[path = "retained_collections/recycle.rs"]
 mod recycle;
+#[path = "retained_collections/revisions.rs"]
+mod revisions;
 
 fn replace_oldest(world: &mut World, entity: acacia_core::Entity, oldest: i64, count: i64) {
     crate::apply_presentation_collection_diff(

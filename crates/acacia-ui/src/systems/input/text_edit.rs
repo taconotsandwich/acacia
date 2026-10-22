@@ -42,6 +42,7 @@ pub(super) fn settle(
     change: TextFieldChange,
 ) -> TextFieldChange {
     if change.composition_moved {
+        state.structural_readers.input_changed(control);
         controls::remove_control_display_shape(state, control);
         // LAYOUT_DIRTY, not just PAINT_DIRTY: a preedit that arrived or went
         // hands the field's display to something else, and that has to be
