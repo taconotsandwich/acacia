@@ -10,7 +10,7 @@ use crate::uniforms::TonemapParamsGpu;
 
 /// Settings for fullscreen tone mapping. Exposure is not one of them: the
 /// camera that renders the image applies it before light reaches `hdr`, and
-/// the tone map reads `hdr` as it is.
+/// the tone map reads the latest scene colour as it is.
 #[derive(Debug, Clone)]
 pub struct TonemapConfig {
     pub contrast: f32,
@@ -90,22 +90,15 @@ impl RenderFeature for TonemapFeature {
         let params_stream = self.params.clone();
 
         graph.add_pass("tonemap", |b| {
-            let input = if b.has_resource("color_graded_hdr") {
-                "color_graded_hdr"
-            } else if b.has_resource("bloomed_hdr") {
-                "bloomed_hdr"
-            } else {
-                "hdr"
-            };
-            b.read(input);
-            b.write_color_matching("ldr", ldr_format, input);
+            let input = b.read_scene_color();
+            b.write_color_matching("ldr", ldr_format, &input);
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(fs_res) = world.get_resource::<FullscreenPipelineRes>() else {
                     tracing::warn!("tonemap: FullscreenPipelineRes missing");
                     return;
                 };
 
-                let Some(&hdr_id) = res.resource_names.get(input) else {
+                let Some(&hdr_id) = res.resource_names.get(input.as_str()) else {
                     tracing::warn!("tonemap: {input} resource not found");
                     return;
                 };

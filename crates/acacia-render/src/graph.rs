@@ -35,6 +35,7 @@ struct RenderGraphRollback {
     pass_count: usize,
     resource_count: usize,
     resource_states: Vec<ResourceRollbackState>,
+    scene_color: Option<VirtualResourceId>,
 }
 
 pub(crate) struct CompiledGraphCache {
@@ -49,6 +50,9 @@ pub struct RenderGraph {
     pub(crate) resources: Vec<VirtualResource>,
     pub(crate) resource_names: HashMap<String, VirtualResourceId>,
     pub(crate) output: Option<VirtualResourceId>,
+    /// The texture a pass last published as the scene colour, if any. See
+    /// [`RenderGraph::scene_color`].
+    pub(crate) scene_color: Option<VirtualResourceId>,
     pub(crate) render_callbacks: HashMap<PassId, RenderExecuteFn>,
     pub(crate) compute_callbacks: HashMap<PassId, ComputeExecuteFn>,
     pub(crate) render_world_callbacks: HashMap<PassId, RenderExecuteWithWorldFn>,
@@ -84,6 +88,7 @@ impl RenderGraph {
             resources: Vec::new(),
             resource_names: HashMap::new(),
             output: None,
+            scene_color: None,
             render_callbacks: HashMap::new(),
             compute_callbacks: HashMap::new(),
             render_world_callbacks: HashMap::new(),
@@ -223,7 +228,7 @@ impl RenderGraph {
         self.resources.clear();
         self.resource_names.clear();
         self.output = None;
-        self.owned_color_clear = None;
+        self.scene_color = None;
         self.render_callbacks.clear();
         self.compute_callbacks.clear();
         self.render_world_callbacks.clear();
@@ -484,6 +489,7 @@ impl RenderGraph {
                     readers_len: resource.readers.len(),
                 })
                 .collect(),
+            scene_color: self.scene_color,
         }
     }
 
@@ -506,6 +512,7 @@ impl RenderGraph {
         {
             self.output = None;
         }
+        self.scene_color = rollback.scene_color;
 
         self.render_callbacks
             .retain(|pass_id, _| (pass_id.0 as usize) < rollback.pass_count);

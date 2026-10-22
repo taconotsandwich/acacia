@@ -150,19 +150,19 @@ impl RenderFeature for BloomFeature {
         let prefilter_shaders = Arc::clone(&shader_packages);
         let prefilter_params = self.prefilter_params.clone();
         graph.add_pass("bloom_prefilter", move |b| {
-            b.read("hdr");
-            b.write_color_scaled_matching("bloom_prefilter", hdr_format, "hdr", 0.5);
+            let input = b.read_scene_color();
+            b.write_color_scaled_matching("bloom_prefilter", hdr_format, &input, 0.5);
             b.set_execute(move |ctx, res| {
-                let Some(&hdr_id) = res.resource_names.get("hdr") else {
-                    tracing::warn!("bloom_prefilter: hdr resource not found");
+                let Some(&hdr_id) = res.resource_names.get(input.as_str()) else {
+                    tracing::warn!("bloom_prefilter: {input} resource not found");
                     return;
                 };
                 let Some(hdr_handle) = res.allocations.texture_handle(hdr_id) else {
-                    tracing::warn!("bloom_prefilter: hdr texture handle missing");
+                    tracing::warn!("bloom_prefilter: {input} texture handle missing");
                     return;
                 };
                 let Ok(hdr_view) = res.textures.view(hdr_handle) else {
-                    tracing::warn!("bloom_prefilter: hdr texture view failed");
+                    tracing::warn!("bloom_prefilter: {input} texture view failed");
                     return;
                 };
 
@@ -268,12 +268,13 @@ impl RenderFeature for BloomFeature {
         let combine_shaders = Arc::clone(&shader_packages);
         let combine_params = self.combine_params.clone();
         graph.add_pass("bloom_combine", move |b| {
-            b.read("hdr");
+            let input = b.read_scene_color();
             b.read("bloom_result");
-            b.write_color_matching("bloomed_hdr", hdr_format, "hdr");
+            b.write_color_matching("bloomed_hdr", hdr_format, &input);
+            b.publish_scene_color("bloomed_hdr");
             b.set_execute(move |ctx, res| {
-                let Some(&hdr_id) = res.resource_names.get("hdr") else {
-                    tracing::warn!("bloom_combine: hdr resource not found");
+                let Some(&hdr_id) = res.resource_names.get(input.as_str()) else {
+                    tracing::warn!("bloom_combine: {input} resource not found");
                     return;
                 };
                 let Some(&bloom_id) = res.resource_names.get("bloom_result") else {
@@ -281,7 +282,7 @@ impl RenderFeature for BloomFeature {
                     return;
                 };
                 let Some(hdr_handle) = res.allocations.texture_handle(hdr_id) else {
-                    tracing::warn!("bloom_combine: hdr texture handle missing");
+                    tracing::warn!("bloom_combine: {input} texture handle missing");
                     return;
                 };
                 let Some(bloom_handle) = res.allocations.texture_handle(bloom_id) else {
@@ -289,7 +290,7 @@ impl RenderFeature for BloomFeature {
                     return;
                 };
                 let Ok(hdr_view) = res.textures.view(hdr_handle) else {
-                    tracing::warn!("bloom_combine: hdr texture view failed");
+                    tracing::warn!("bloom_combine: {input} texture view failed");
                     return;
                 };
                 let Ok(bloom_view) = res.textures.view(bloom_handle) else {
