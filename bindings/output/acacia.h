@@ -2455,6 +2455,15 @@ acacia_status_code acacia_tilemap_tile_property_f64(acacia_entity entity, int32_
 acacia_status_code acacia_tilemap_tile_property_string(acacia_entity entity, int32_t tile_id, const uint8_t* key_ptr, int32_t key_len, uint8_t* out_buf, int32_t buf_len, int32_t* out_len, uint8_t* out_found);
 acacia_status_code acacia_tilemap_world_to_tile(acacia_entity entity, acacia_vec2 world_position, int32_t* out_x, int32_t* out_y);
 acacia_status_code acacia_tilemap_tile_to_world(acacia_entity entity, int32_t cell_x, int32_t cell_y, acacia_vec2* out_world_position);
+void* acacia_tilemap_tile_data_new(void);
+void* acacia_tilemap_tile_data_decode(const uint8_t* bytes_ptr, int32_t bytes_len);
+void acacia_tilemap_tile_data_dispose(void* data);
+acacia_status_code acacia_tilemap_tile_data_encode(const void* data, uint8_t* out_buf, int32_t buf_len, int32_t* out_len);
+acacia_status_code acacia_tilemap_tile_data_get_cell_bounds(const void* data, int32_t* out_x, int32_t* out_y, int32_t* out_width, int32_t* out_height);
+acacia_status_code acacia_tilemap_tile_data_get_tile(const void* data, int32_t x, int32_t y, int32_t* out_tile);
+acacia_status_code acacia_tilemap_tile_data_set_tile(void* data, int32_t x, int32_t y, int32_t tile_id);
+acacia_status_code acacia_tilemap_tile_data_resize_bounds(void* data, int32_t x, int32_t y, int32_t width, int32_t height);
+acacia_status_code acacia_tilemap_tile_data_compress_bounds(void* data);
 float acacia_time_get_delta_time(void);
 float acacia_time_get_fixed_delta_time(void);
 uint64_t acacia_time_get_frame_count(void);

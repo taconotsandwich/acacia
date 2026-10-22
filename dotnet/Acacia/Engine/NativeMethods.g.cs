@@ -21525,6 +21525,223 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Allocate an empty TileData (empty cell bounds at the origin). Returns an opaque handle; dispose with acacia_tilemap_tile_data_dispose.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_new")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial IntPtr acacia_tilemap_tile_data_new_native();
+
+    internal static IntPtr acacia_tilemap_tile_data_new()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_tile_data_new_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_tile_data_new_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_new", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Decode TileData asset bytes into a new opaque handle, or return null with the reason as the last error. Dispose with acacia_tilemap_tile_data_dispose.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_decode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial IntPtr acacia_tilemap_tile_data_decode_native(IntPtr bytes_ptr, int bytes_len);
+
+    internal static IntPtr acacia_tilemap_tile_data_decode(IntPtr bytes_ptr, int bytes_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_tile_data_decode_native(bytes_ptr, bytes_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_tile_data_decode_native(bytes_ptr, bytes_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_decode", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Free a TileData handle from acacia_tilemap_tile_data_new or acacia_tilemap_tile_data_decode. A null handle is a no-op.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_dispose")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial void acacia_tilemap_tile_data_dispose_native(IntPtr data);
+
+    internal static void acacia_tilemap_tile_data_dispose(IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_tilemap_tile_data_dispose_native(data);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_tilemap_tile_data_dispose_native(data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_dispose", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Encode a TileData handle as TileData asset bytes. out_len always receives the encoded length; the bytes are copied into out_buf only when buf_len is large enough.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_encode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap_tile_data_encode_native(IntPtr data, IntPtr out_buf, int buf_len, IntPtr out_len);
+
+    internal static StatusCode acacia_tilemap_tile_data_encode(IntPtr data, IntPtr out_buf, int buf_len, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_tile_data_encode_native(data, out_buf, buf_len, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_tile_data_encode_native(data, out_buf, buf_len, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_encode", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Read the cell bounds of a TileData handle: min cell and size.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_get_cell_bounds")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap_tile_data_get_cell_bounds_native(IntPtr data, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height);
+
+    internal static StatusCode acacia_tilemap_tile_data_get_cell_bounds(IntPtr data, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_tile_data_get_cell_bounds_native(data, out_x, out_y, out_width, out_height);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_tile_data_get_cell_bounds_native(data, out_x, out_y, out_width, out_height);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_get_cell_bounds", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Read the tile id at a cell of a TileData handle (-1 = empty, which every cell outside the bounds is).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_get_tile")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap_tile_data_get_tile_native(IntPtr data, int x, int y, IntPtr out_tile);
+
+    internal static StatusCode acacia_tilemap_tile_data_get_tile(IntPtr data, int x, int y, IntPtr out_tile)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_tile_data_get_tile_native(data, x, y, out_tile);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_tile_data_get_tile_native(data, x, y, out_tile);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_get_tile", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Write the tile id at a cell of a TileData handle (-1 clears) as an untransformed cell. A tile outside the bounds grows them; the id is not checked against a tileset.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_set_tile")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap_tile_data_set_tile_native(IntPtr data, int x, int y, int tile_id);
+
+    internal static StatusCode acacia_tilemap_tile_data_set_tile(IntPtr data, int x, int y, int tile_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_tile_data_set_tile_native(data, x, y, tile_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_tile_data_set_tile_native(data, x, y, tile_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_set_tile", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Resize the cell bounds of a TileData handle, keeping the tiles inside both the old and the new bounds and dropping the rest.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_resize_bounds")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap_tile_data_resize_bounds_native(IntPtr data, int x, int y, int width, int height);
+
+    internal static StatusCode acacia_tilemap_tile_data_resize_bounds(IntPtr data, int x, int y, int width, int height)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_tile_data_resize_bounds_native(data, x, y, width, height);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_tile_data_resize_bounds_native(data, x, y, width, height);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_resize_bounds", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Shrink the cell bounds of a TileData handle to the cells that hold a tile, or to empty bounds at the origin when none does.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_compress_bounds")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap_tile_data_compress_bounds_native(IntPtr data);
+
+    internal static StatusCode acacia_tilemap_tile_data_compress_bounds(IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_tile_data_compress_bounds_native(data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_tile_data_compress_bounds_native(data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_compress_bounds", __ffiStart);
+        }
+    }
+
+#endif
     /// <summary>Get the live frame delta in seconds.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_time_get_delta_time")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

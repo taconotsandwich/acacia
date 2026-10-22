@@ -658,6 +658,7 @@
     <Compile Include="Tilemap2D/Tilemap2D.cs" />
     <Compile Include="Enablement/Tilemap2D.g.cs" />
     <Compile Include="Tilemap2D/TilemapAssets.cs" />
+    <Compile Include="Tilemap2D/TileData.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE'))))">
     <Compile Include="Timeline/AnimationOverrideBinder.cs" />

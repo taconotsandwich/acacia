@@ -1,0 +1,143 @@
+using Acacia.Engine.Mathematics;
+
+namespace Acacia.Engine.Tilemap2D;
+
+/// <summary>A tile grid decoded from and encoded to <see cref="TileDataAsset"/> bytes.</summary>
+/// <remarks>
+/// The grid a <see cref="Tilemap2D"/> edits, with the same rules: tiles live
+/// inside <see cref="CellBounds"/>, every cell outside reads as empty, and
+/// writing a tile outside grows the bounds to hold it. Tile ids use
+/// <c>-1</c> for an empty cell and are not checked against a tileset: the
+/// data names none. Backed by a native handle; release it with
+/// <see cref="Dispose"/>.
+/// </remarks>
+public sealed class TileData : IDisposable
+{
+    private IntPtr _handle;
+
+    /// <summary>Creates empty tile data: empty cell bounds at the origin.</summary>
+    /// <exception cref="InvalidOperationException">The native allocator returned null.</exception>
+    public TileData()
+        : this(NativeMethods.acacia_tilemap_tile_data_new())
+    {
+    }
+
+    private TileData(IntPtr handle)
+    {
+        if (handle == IntPtr.Zero)
+            throw new InvalidOperationException("Failed to allocate native TileData.");
+        _handle = handle;
+    }
+
+    /// <summary>Decodes <see cref="TileDataAsset"/> bytes.</summary>
+    /// <exception cref="InvalidDataException">The bytes are not a TileData payload.</exception>
+    public static unsafe TileData Decode(ReadOnlySpan<byte> bytes)
+    {
+        IntPtr handle;
+        fixed (byte* ptr = bytes)
+            handle = NativeMethods.acacia_tilemap_tile_data_decode((IntPtr)ptr, bytes.Length);
+        if (handle == IntPtr.Zero)
+            throw new InvalidDataException(NativeErrors.Describe("Invalid TileData bytes"));
+        return new TileData(handle);
+    }
+
+    /// <summary>Encodes the grid as <see cref="TileDataAsset"/> bytes.</summary>
+    public unsafe byte[] Encode()
+    {
+        ThrowIfDisposed();
+        int length;
+        ThrowIfFailed(NativeMethods.acacia_tilemap_tile_data_encode(_handle, IntPtr.Zero, 0, (IntPtr)(&length)));
+        byte[] bytes = new byte[length];
+        fixed (byte* ptr = bytes)
+            ThrowIfFailed(NativeMethods.acacia_tilemap_tile_data_encode(
+                _handle, (IntPtr)ptr, bytes.Length, (IntPtr)(&length)));
+        return bytes;
+    }
+
+    /// <summary>The rectangle of cells that can hold a tile.</summary>
+    /// <remarks>
+    /// Writing a tile outside grows the bounds to hold it; clearing a cell
+    /// never shrinks them.
+    /// </remarks>
+    public unsafe RectInt CellBounds
+    {
+        get
+        {
+            ThrowIfDisposed();
+            int* bounds = stackalloc int[4];
+            ThrowIfFailed(NativeMethods.acacia_tilemap_tile_data_get_cell_bounds(
+                _handle, (IntPtr)bounds, (IntPtr)(bounds + 1), (IntPtr)(bounds + 2), (IntPtr)(bounds + 3)));
+            return new RectInt(new Vector2Int(bounds[0], bounds[1]), new Vector2Int(bounds[2], bounds[3]));
+        }
+    }
+
+    /// <summary>Sets the cell bounds, keeping the tiles inside both the old
+    /// and the new bounds and dropping the rest.</summary>
+    public void ResizeBounds(RectInt bounds)
+    {
+        ThrowIfDisposed();
+        ThrowIfFailed(NativeMethods.acacia_tilemap_tile_data_resize_bounds(
+            _handle, bounds.Position.X, bounds.Position.Y, bounds.Size.X, bounds.Size.Y));
+    }
+
+    /// <summary>Shrinks <see cref="CellBounds"/> to the smallest rectangle
+    /// that holds every tile, or to <c>default</c> (the empty rectangle at
+    /// the origin) when no cell holds one.</summary>
+    public void CompressBounds()
+    {
+        ThrowIfDisposed();
+        ThrowIfFailed(NativeMethods.acacia_tilemap_tile_data_compress_bounds(_handle));
+    }
+
+    /// <summary>Tile id at the cell, or <c>-1</c> for an empty cell or one outside <see cref="CellBounds"/>.</summary>
+    public unsafe int GetTile(Vector2Int cell)
+    {
+        ThrowIfDisposed();
+        int tile;
+        ThrowIfFailed(NativeMethods.acacia_tilemap_tile_data_get_tile(_handle, cell.X, cell.Y, (IntPtr)(&tile)));
+        return tile;
+    }
+
+    /// <summary>Writes the tile id at the cell; <c>-1</c> clears it.</summary>
+    /// <remarks>
+    /// The cell is written untransformed. A tile outside
+    /// <see cref="CellBounds"/> grows the bounds to hold the cell; clearing a
+    /// cell outside them does nothing.
+    /// </remarks>
+    public void SetTile(Vector2Int cell, int tileId)
+    {
+        if (tileId < -1)
+            throw new ArgumentOutOfRangeException(nameof(tileId), tileId, "Tile id must be -1 (empty) or a tileset index.");
+        ThrowIfDisposed();
+        ThrowIfFailed(NativeMethods.acacia_tilemap_tile_data_set_tile(_handle, cell.X, cell.Y, tileId));
+    }
+
+    /// <summary>Releases the native handle.</summary>
+    public void Dispose()
+    {
+        if (_handle != IntPtr.Zero)
+        {
+            NativeMethods.acacia_tilemap_tile_data_dispose(_handle);
+            _handle = IntPtr.Zero;
+        }
+        GC.SuppressFinalize(this);
+    }
+
+    ~TileData()
+    {
+        if (_handle != IntPtr.Zero)
+        {
+            NativeMethods.acacia_tilemap_tile_data_dispose(_handle);
+            _handle = IntPtr.Zero;
+        }
+    }
+
+    private void ThrowIfDisposed()
+    {
+        if (_handle == IntPtr.Zero)
+            throw new ObjectDisposedException(nameof(TileData));
+    }
+
+    private static void ThrowIfFailed(StatusCode status) =>
+        NativeErrors.ThrowIfFailed(status, "Native TileData call failed");
+}

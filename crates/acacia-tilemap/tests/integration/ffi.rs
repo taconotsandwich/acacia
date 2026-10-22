@@ -32,6 +32,7 @@ use acacia_tilemap::{Projection, RectInt, TileCell, TileCollision, TileDef, Tile
 use glam::{IVec2, UVec2, Vec2};
 
 mod bounds;
+mod codec;
 mod properties;
 
 fn setup_world() -> World {

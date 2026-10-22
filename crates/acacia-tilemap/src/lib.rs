@@ -102,10 +102,11 @@ pub use render_plugin::TilemapRenderPlugin;
 pub use render_resources::{prepare_tilemap_render_resources_system, TilemapRenderResources};
 #[cfg(feature = "render")]
 pub use sort::encode_tilemap_sort_key;
-pub use tile_data::{TileCell, TileData, TileDataDecodeError, TileDataLenMismatch, TileDataLoader};
-pub use tilemap::{
-    iso_grid_to_local, iso_local_to_grid, Projection, Tilemap2D, TilemapBoundsError,
+pub use tile_data::{
+    TileCell, TileData, TileDataDecodeError, TileDataLenMismatch, TileDataLoader,
+    TilemapBoundsError,
 };
+pub use tilemap::{iso_grid_to_local, iso_local_to_grid, Projection, Tilemap2D};
 #[cfg(feature = "physics-2d")]
 pub use tilemap::{TilemapCollisionChunk, TILEMAP_COLLISION_CHUNK_SIZE};
 pub use tilemap_animation::{
