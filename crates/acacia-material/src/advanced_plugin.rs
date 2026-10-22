@@ -20,10 +20,7 @@
 //! at least one such consumer is enabled.
 
 use acacia_app::{App, Plugin};
-use acacia_post::{
-    DepthCopyFeature, SsaoConfig, SsaoFeature, SsaoTemporalState, SsrConfig, SsrFeature,
-    SsrTemporalState,
-};
+use acacia_post::{DepthCopyFeature, SsaoConfig, SsaoFeature, SsrConfig, SsrFeature};
 use acacia_render::{RenderFeature, RenderPipeline};
 
 use crate::decal_feature::DecalFeature;
@@ -141,25 +138,13 @@ impl Plugin for AdvancedRenderingPlugin {
         }
 
         // Store the configs as resources so runtime systems can inspect them.
+        // SSAO and SSR accumulate over the frames of each camera view in the
+        // view's own history.
         if let Some(ssao_cfg) = cfg.ssao.clone() {
             app.world.insert_resource(ssao_cfg);
-            // Enable SSAO temporal accumulation by parking the persistent
-            // history state in the world. Its presence is what activates the
-            // temporal-resolve pass once a valid prior frame exists; the first
-            // frame still produces the legacy (history-free) AO output.
-            if app.world.get_resource::<SsaoTemporalState>().is_none() {
-                app.world.insert_resource(SsaoTemporalState::new());
-            }
         }
         if let Some(ssr_cfg) = cfg.ssr.clone() {
             app.world.insert_resource(ssr_cfg);
-            // Enable SSR temporal accumulation by parking the persistent history
-            // state in the world. Its presence is what activates the
-            // temporal-resolve pass once a valid prior frame exists; the first
-            // frame still produces the legacy (history-free) SSR output.
-            if app.world.get_resource::<SsrTemporalState>().is_none() {
-                app.world.insert_resource(SsrTemporalState::new());
-            }
         }
     }
 }

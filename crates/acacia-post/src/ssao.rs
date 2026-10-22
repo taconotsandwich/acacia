@@ -113,26 +113,21 @@ impl RenderFeature for SsaoFeature {
         let half_width = vp_width.div_ceil(2);
         let half_height = vp_height.div_ceil(2);
 
-        // Temporal accumulation is opt-in via the `SsaoTemporalState` resource.
-        // Without that resource, the graph uses the non-temporal SSAO path.
+        // Temporal accumulation keeps its state in the history of the camera
+        // view being rendered. A graph built outside a view has no state and
+        // uses the non-temporal SSAO path.
         //
-        // `has_state` gates history *population* (seeding next frame). It runs
-        // even on the very first frame, but only writes the persistent history
-        // textures, never `ao`/`ao_blurred`.
+        // The state gates history *population* (seeding next frame). It runs
+        // even on the view's very first frame, but only writes the persistent
+        // history textures, never `ao`/`ao_blurred`.
         //
         // `use_temporal` additionally gates the temporal-*resolve* pass, which
-        // only runs when a valid prior-frame history exists at the current
-        // viewport size. On the first frame (or after a resize) there is no
-        // valid history, so the resolve is skipped and `ao_blurred` is produced
+        // only runs when the view's history holds the frame before at the
+        // current viewport size. On a view's first frame (or after a resize)
+        // there is none, so the resolve is skipped and `ao_blurred` is produced
         // straight from `ao`.
-        let has_state = world.get_resource::<SsaoTemporalState>().is_some();
-        let use_temporal = world
-            .get_resource::<SsaoTemporalState>()
-            .map(|state| {
-                let bs = state.build_state();
-                bs.has_history && bs.width == vp_width && bs.height == vp_height
-            })
-            .unwrap_or(false);
+        let (temporal_state, use_temporal) = SsaoTemporalState::of_view(world, vp_width, vp_height);
+        let has_state = temporal_state.is_some();
 
         // Name of the resolved-AO texture the blur pass consumes (and that the
         // history copy snapshots for next frame): `ao_accum` when the temporal
@@ -269,7 +264,7 @@ impl RenderFeature for SsaoFeature {
         });
 
         // --- Pass 2: Temporal resolve (only with valid prior-frame history) ---
-        if use_temporal {
+        if let Some(state) = temporal_state.clone().filter(|_| use_temporal) {
             let temporal_shaders = Arc::clone(&shader_packages);
             let temporal_stream = self.temporal_params.clone();
             graph.add_compute_pass("ssao_temporal", |b| {
@@ -277,10 +272,6 @@ impl RenderFeature for SsaoFeature {
                 b.read("depth_linear");
                 b.write_color_scaled("ao_accum", acacia_gpu::TextureFormat::R32Float, 0.5);
                 b.set_compute_execute_with_world(move |ctx, world, res| {
-                    let Some(state) = world.get_resource::<SsaoTemporalState>() else {
-                        tracing::warn!("ssao_temporal: temporal state missing");
-                        return;
-                    };
                     let Some(&ao_id) = res.resource_names.get("ao") else {
                         tracing::warn!("ssao_temporal: ao resource not found");
                         return;
@@ -480,7 +471,7 @@ impl RenderFeature for SsaoFeature {
             // this frame's depth into the persistent `prev_depth` for next
             // frame. Declaring the read keeps `depth_linear` alive (and ordered
             // before the blur) so the capture samples a valid texture. This edge
-            // is only added when the temporal state resource exists.
+            // is only added when the view holds a temporal state.
             if has_state {
                 b.read("depth_linear");
             }
@@ -571,58 +562,55 @@ impl RenderFeature for SsaoFeature {
                 // then record the current view-projection and flag history valid.
                 // Both copies write only the persistent textures, never the blur
                 // output `ao_blurred`, so single-frame output stays byte-identical.
-                if has_state {
-                    if let Some(state) = world.get_resource::<SsaoTemporalState>() {
-                        let Ok((ao_history, prev_depth)) =
-                            state.ensure_size(device, vp_width, vp_height)
-                        else {
-                            return;
-                        };
-                        let history_view =
-                            ao_history.create_view(&TextureViewDescriptor::default());
-                        let Some(history_copy_package) = blur_shaders.history_copy.as_ref() else {
-                            return;
-                        };
-                        if run_r32_copy(
-                            device,
-                            ctx.pass(),
-                            ao_view,
-                            &history_view,
-                            half_width,
-                            half_height,
-                            history_copy_package,
-                        )
-                        .is_err()
-                        {
-                            return;
-                        }
+                if let Some(state) = &temporal_state {
+                    let Ok((ao_history, prev_depth)) =
+                        state.ensure_size(device, vp_width, vp_height)
+                    else {
+                        return;
+                    };
+                    let history_view = ao_history.create_view(&TextureViewDescriptor::default());
+                    let Some(history_copy_package) = blur_shaders.history_copy.as_ref() else {
+                        return;
+                    };
+                    if run_r32_copy(
+                        device,
+                        ctx.pass(),
+                        ao_view,
+                        &history_view,
+                        half_width,
+                        half_height,
+                        history_copy_package,
+                    )
+                    .is_err()
+                    {
+                        return;
+                    }
 
-                        // Capture current depth into prev_depth for next frame.
-                        if let Some(&depth_id) = res.resource_names.get("depth_linear") {
-                            if let Some(depth_handle) = res.allocations.texture_handle(depth_id) {
-                                if let Ok(depth_view) = res.textures.view(depth_handle) {
-                                    let prev_depth_view =
-                                        prev_depth.create_view(&TextureViewDescriptor::default());
-                                    if run_r32_copy(
-                                        device,
-                                        ctx.pass(),
-                                        depth_view,
-                                        &prev_depth_view,
-                                        vp_width,
-                                        vp_height,
-                                        history_copy_package,
-                                    )
-                                    .is_err()
-                                    {
-                                        return;
-                                    }
+                    // Capture current depth into prev_depth for next frame.
+                    if let Some(&depth_id) = res.resource_names.get("depth_linear") {
+                        if let Some(depth_handle) = res.allocations.texture_handle(depth_id) {
+                            if let Ok(depth_view) = res.textures.view(depth_handle) {
+                                let prev_depth_view =
+                                    prev_depth.create_view(&TextureViewDescriptor::default());
+                                if run_r32_copy(
+                                    device,
+                                    ctx.pass(),
+                                    depth_view,
+                                    &prev_depth_view,
+                                    vp_width,
+                                    vp_height,
+                                    history_copy_package,
+                                )
+                                .is_err()
+                                {
+                                    return;
                                 }
                             }
                         }
-
-                        let (proj, _inv_proj, view) = active_camera_projection(world);
-                        state.record_history(proj * view);
                     }
+
+                    let (proj, _inv_proj, view) = active_camera_projection(world);
+                    state.record_history(proj * view);
                 }
             });
         });

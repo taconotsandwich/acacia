@@ -4,18 +4,21 @@
 //! Like the SSAO temporal pipeline, the render graph is rebuilt and its
 //! transient textures are reallocated every frame, so the previous frame's
 //! resolved reflection colour and depth must be parked outside the graph.
-//! [`SsrTemporalState`] is an optional ECS resource that owns those persistent
-//! textures plus the previous view-projection matrix.
+//! [`SsrTemporalState`] owns those persistent textures plus the previous
+//! view-projection matrix for one camera view, in the view's
+//! [`ViewState`](acacia_render::ViewState): each view resolves against its own
+//! previous frame, never another camera's.
 //!
-//! The resource uses interior mutability ([`std::sync::Mutex`]) because the
-//! render-graph pass closures only receive a shared `&World`: the SSR passes
-//! lazily allocate the persistent textures (they need `res.gpu` at execution
-//! time) and write next-frame history into them through this resource.
+//! The state uses interior mutability ([`std::sync::Mutex`]) because the
+//! render-graph pass closures only hold it shared: the SSR passes lazily
+//! allocate the persistent textures (they need `res.gpu` at execution time)
+//! and write next-frame history into them through it.
 //!
-//! When the resource is absent the SSR feature behaves exactly as the
-//! non-temporal pipeline (`ssr_hiz` -> `ssr` -> `ssr_composite`). That is what
-//! keeps every existing single-frame test byte-identical: those tests never
-//! insert the resource, so they never see a temporal-resolve or
+//! A graph built outside a camera view, with no
+//! [`CurrentViewHistory`](acacia_render::CurrentViewHistory), behaves exactly
+//! as the non-temporal pipeline (`ssr_hiz` -> `ssr` -> `ssr_composite`). That
+//! is what keeps every existing single-frame test byte-identical: those tests
+//! never render a view, so they never see a temporal-resolve or
 //! history-population pass.
 //!
 //! The CPU reprojection math (`reproject_to_prev_uv`, `unproject_to_world`,
@@ -23,11 +26,12 @@
 //! than duplicated here; the SSR temporal shader uses the identical NDC<->UV
 //! convention.
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
-use acacia_core::Resource;
+use acacia_ecs::World;
 use acacia_gpu::api::{Texture, TextureDescriptor};
 use acacia_gpu::{Extent3d, GpuDevice, GpuError, TextureDimension, TextureFormat, TextureUsages};
+use acacia_render::CurrentViewHistory;
 use glam::Mat4;
 
 /// Disocclusion rejection tolerance for the SSR temporal resolve, expressed as
@@ -83,15 +87,11 @@ pub(crate) struct TemporalBuildState {
     pub height: u32,
 }
 
-/// Optional ECS resource holding the SSR temporal-accumulation state.
-///
-/// Register this in the world (e.g. when SSR is enabled) to turn on temporal
-/// accumulation. Its absence selects the non-temporal pipeline.
+/// The SSR temporal-accumulation state of one camera view, which the view's
+/// [`ViewState`](acacia_render::ViewState) holds for as long as it renders.
 pub struct SsrTemporalState {
     inner: Mutex<SsrTemporalInner>,
 }
-
-impl Resource for SsrTemporalState {}
 
 impl Default for SsrTemporalState {
     fn default() -> Self {
@@ -104,6 +104,20 @@ impl SsrTemporalState {
         Self {
             inner: Mutex::new(SsrTemporalInner::new()),
         }
+    }
+
+    /// The state of the view being rendered, and whether it holds a history
+    /// of the frame before at `width` x `height` to resolve against. A graph
+    /// built outside a camera view has no state.
+    pub(crate) fn of_view(world: &World, width: u32, height: u32) -> (Option<Arc<Self>>, bool) {
+        let Some(history) = world.get_resource::<CurrentViewHistory>() else {
+            return (None, false);
+        };
+        let state = history.state().get_or_default::<Self>();
+        let bs = state.build_state();
+        let resolves =
+            history.is_valid() && bs.has_history && bs.width == width && bs.height == height;
+        (Some(state), resolves)
     }
 
     /// Read the build-time snapshot used to decide the per-frame graph shape.
@@ -187,6 +201,16 @@ impl SsrTemporalState {
             .expect("ssr temporal state poisoned")
             .ssr_history
             .clone()
+    }
+
+    /// Mark the state as holding a history at `width` x `height`, as after a
+    /// frame rendered at that size, without a GPU to allocate it on.
+    #[cfg(test)]
+    pub(crate) fn seed_history(&self, width: u32, height: u32) {
+        let mut inner = self.inner.lock().expect("ssr temporal state poisoned");
+        inner.width = width;
+        inner.height = height;
+        inner.has_history = true;
     }
 }
 

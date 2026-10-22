@@ -8,14 +8,9 @@ macro_rules! ssr_build {
         let max_distance = self.config.max_distance;
         let history_weight = self.config.history_weight;
         let shader_packages = Arc::new(SsrShaderPackages::from_world(world));
-        let has_state = world.get_resource::<SsrTemporalState>().is_some();
-        let use_temporal = world
-            .get_resource::<SsrTemporalState>()
-            .map(|state| {
-                let bs = state.build_state();
-                bs.has_history && bs.width == vp_width && bs.height == vp_height
-            })
-            .unwrap_or(false);
+        // The temporal state lives in the history of the camera view being
+        // rendered; a graph built outside a view has none.
+        let (temporal_state, use_temporal) = SsrTemporalState::of_view(world, vp_width, vp_height);
         // The composite and next-frame history use the temporally resolved
         // texture when that pass runs, otherwise the direct trace result.
         let resolved_name = if use_temporal {
@@ -127,7 +122,7 @@ macro_rules! ssr_build {
         // Pass 2: SSR compute — HiZ traversal to find reflection hits.
         let ssr_cell = Arc::clone(&self.pipelines);
         let ssr_shaders = Arc::clone(&shader_packages);
-        let params_stream = self.params.clone();
+        let trace_state = temporal_state.clone().filter(|_| !use_temporal);
         graph.add_compute_pass("ssr", move |b| {
             b.read("depth_linear");
             b.read("normal");
@@ -372,30 +367,28 @@ macro_rules! ssr_build {
                     vp_width,
                     vp_height,
                 );
-                // First-frame / post-resize history population. When the
-                // temporal state exists but no resolve pass runs (no valid prior
+                // First-frame / post-resize history population. When the view
+                // holds a temporal state but no resolve pass runs (no valid prior
                 // history), `ssr_result` IS the resolved SSR the composite
                 // consumes, so snapshot it here into the persistent history. The
                 // copy writes only the persistent textures, so `ssr_result` (and
                 // thus the snapshot test) stays byte-identical. When the resolve
                 // pass DOES run, it owns the snapshot instead (see below).
-                if has_state && !use_temporal {
-                    if let Some(state) = world.get_resource::<SsrTemporalState>() {
-                        if store_ssr_history(
-                            &*state,
-                            device,
-                            ctx.pass(),
-                            ssr_view,
-                            Some(depth_view),
-                            proj * view,
-                            vp_width,
-                            vp_height,
-                            &ssr_shaders,
-                        )
-                        .is_err()
-                        {
-                            return;
-                        }
+                if let Some(state) = &trace_state {
+                    if store_ssr_history(
+                        state,
+                        device,
+                        ctx.pass(),
+                        ssr_view,
+                        Some(depth_view),
+                        proj * view,
+                        vp_width,
+                        vp_height,
+                        &ssr_shaders,
+                    )
+                    .is_err()
+                    {
+                        return;
                     }
                 }
             });
@@ -403,10 +396,10 @@ macro_rules! ssr_build {
         // Pass 3: Temporal resolve (only with valid prior-frame history).
         // Reprojects last frame's resolved SSR via camera motion, blends it with
         // this frame's `ssr_result`, and rejects history on disocclusion. Writes
-        // a full-res `ssr_result_temporal` that the composite then consumes. With
-        // the resource absent or on the first frame this pass is skipped, so the
-        // composite reads `ssr_result` directly.
-        if use_temporal {
+        // a full-res `ssr_result_temporal` that the composite then consumes.
+        // Outside a camera view or on its first frame this pass is skipped, so
+        // the composite reads `ssr_result` directly.
+        if let Some(state) = temporal_state.filter(|_| use_temporal) {
             let temporal_shaders = Arc::clone(&shader_packages);
             let temporal_stream = self.temporal_params.clone();
             graph.add_compute_pass("ssr_temporal", |b| {
@@ -414,10 +407,6 @@ macro_rules! ssr_build {
                 b.read("depth_linear");
                 b.write_color("ssr_result_temporal", acacia_gpu::TextureFormat::Rgba16Float);
                 b.set_compute_execute_with_world(move |ctx, world, res| {
-                    let Some(state) = world.get_resource::<SsrTemporalState>() else {
-                        tracing::warn!("ssr_temporal: temporal state missing");
-                        return;
-                    };
                     let Some(&ssr_id) = res.resource_names.get("ssr_result") else {
                         tracing::warn!("ssr_temporal: ssr_result resource not found");
                         return;
