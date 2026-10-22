@@ -49,6 +49,7 @@ fn mapped_gilrs_controls_are_declared_with_matching_value_kinds() {
         assert_eq!(controls.get(name), Some(&ControlBindingKind::Axis));
     }
 
+    #[cfg(feature = "action-maps")]
     crate::provider_conformance::assert_events_match_descriptors(
         &[device],
         &[

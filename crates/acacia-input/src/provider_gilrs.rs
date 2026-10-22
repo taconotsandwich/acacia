@@ -8,6 +8,8 @@ use crate::provider::{ControlInfo, DeviceInfo, InputProvider, RawInputEvent};
 use crate::raw::TextInputEvent;
 use crate::types::{ActionValue, ControlBindingKind, GamepadModel};
 
+mod haptics;
+
 pub struct GilrsProvider {
     // Browser gamepads are created, polled, and dropped on winit's JS thread.
     // Keep access and drop checked if the resource ever crosses threads.
@@ -16,6 +18,7 @@ pub struct GilrsProvider {
     #[cfg(not(target_arch = "wasm32"))]
     gilrs: Mutex<gilrs::Gilrs>,
     pads: Pads<gilrs::GamepadId>,
+    effects: HashMap<DeviceId, gilrs::ff::Effect>,
 }
 
 impl GilrsProvider {
@@ -37,6 +40,7 @@ impl GilrsProvider {
         Ok(Self {
             gilrs: Mutex::new(gilrs_instance),
             pads,
+            effects: HashMap::default(),
         })
     }
 }
@@ -51,6 +55,14 @@ impl InputProvider for GilrsProvider {
             }
         }
         self.pads.map_poll(pad_events, events);
+        self.effects.retain(|device, effect| {
+            if self.pads.models.contains_key(device) {
+                true
+            } else {
+                let _ = effect.stop();
+                false
+            }
+        });
     }
 
     fn devices(&self) -> &[DeviceInfo] {
@@ -65,12 +77,38 @@ impl InputProvider for GilrsProvider {
             .unwrap_or(GamepadModel::Generic)
     }
 
-    fn set_haptics(&mut self, _device_id: DeviceId, _low: f32, _high: f32, _duration_secs: f32) {
-        // gilrs force feedback requires building an effect with gilrs::ff,
-        // which needs async scheduling. Left as no-op for initial implementation.
+    fn set_haptics(&mut self, device_id: DeviceId, low: f32, high: f32, duration_secs: f32) {
+        self.stop_haptics(device_id);
+        let Some(request) =
+            haptics::rumble_request(&self.pads, device_id, low, high, duration_secs)
+        else {
+            return;
+        };
+        let gilrs = self.gilrs.get_mut().unwrap();
+        if !gilrs.gamepad(request.pad).is_ff_supported() {
+            return;
+        }
+        let mut builder = gilrs::ff::EffectBuilder::new();
+        for motor in request.motors {
+            builder.add_effect(motor);
+        }
+        let Ok(effect) = builder
+            .gamepads(&[request.pad])
+            .repeat(request.repeat)
+            .finish(gilrs)
+        else {
+            return;
+        };
+        if effect.play().is_ok() {
+            self.effects.insert(device_id, effect);
+        }
     }
 
-    fn stop_haptics(&mut self, _device_id: DeviceId) {}
+    fn stop_haptics(&mut self, device_id: DeviceId) {
+        if let Some(effect) = self.effects.remove(&device_id) {
+            let _ = effect.stop();
+        }
+    }
 }
 
 /// One pad event as the provider maps it.
