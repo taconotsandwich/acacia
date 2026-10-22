@@ -25,7 +25,7 @@ use glam::{Quat, Vec2, Vec3};
 mod decals;
 mod depth_precision;
 mod emissive;
-mod lighting;
+mod jitter;
 mod multisampling;
 mod output_preparation;
 mod vfx_depth;

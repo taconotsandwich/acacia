@@ -314,13 +314,13 @@ pub fn current_render_view_from_camera3d(
     camera: &Camera3D,
     transform: &GlobalTransform3D,
 ) -> CurrentRenderView {
-    CurrentRenderView {
-        entity: Some(entity),
-        space: RenderViewSpace::World3D,
-        view_projection: camera.projection_matrix() * camera.view_matrix(transform),
-        camera_rotation: transform.rotation,
-        target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
-    }
+    CurrentRenderView::new(
+        Some(entity),
+        RenderViewSpace::World3D,
+        camera.projection_matrix() * camera.view_matrix(transform),
+        transform.rotation,
+        (camera.target_texture != 0).then_some(camera.target_texture),
+    )
 }
 
 #[derive(Debug, Clone)]

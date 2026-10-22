@@ -413,7 +413,9 @@ fn camera_uniforms_computation() {
     let pre_exposure = camera
         .exposure
         .exposure_multiplier_at(camera.exposure.ev100);
-    let uniforms = camera_uniforms(&camera, &transform, pre_exposure);
+    let view =
+        acacia_render3d::current_render_view_from_camera3d(Entity::new(1, 0), &camera, &transform);
+    let uniforms = camera_uniforms(&camera, &transform, pre_exposure, &view, 0);
 
     assert_eq!(uniforms.camera_position, [0.0, 5.0, 10.0]);
     assert_eq!(uniforms.near, 0.1);
@@ -432,6 +434,46 @@ fn camera_uniforms_computation() {
             );
         }
     }
+}
+
+#[test]
+fn camera_uniforms_draw_through_the_jittered_view_and_keep_the_previous_frame() {
+    let camera = make_camera();
+    let transform = GlobalTransform3D {
+        position: Vec3::new(0.0, 5.0, 10.0),
+        rotation: Quat::IDENTITY,
+        scale: Vec3::ONE,
+    };
+    let unjittered = camera.projection_matrix() * camera.view_matrix(&transform);
+    let previous = Mat4::from_translation(Vec3::new(0.5, 0.0, 0.0)) * unjittered;
+    let jitter = Vec2::new(0.01, -0.02);
+    let view = CurrentRenderView {
+        view_projection: Mat4::from_translation(jitter.extend(0.0)) * unjittered,
+        previous_view_projection: previous,
+        jitter,
+        previous_jitter: Vec2::new(-0.03, 0.04),
+        ..acacia_render3d::current_render_view_from_camera3d(Entity::new(1, 0), &camera, &transform)
+    };
+
+    let uniforms = camera_uniforms(&camera, &transform, 1.0, &view, 5);
+
+    let near = |actual: &[[f32; 4]; 4], expected: Mat4| {
+        Mat4::from_cols_array_2d(actual).abs_diff_eq(expected, 1e-5)
+    };
+    assert!(near(&uniforms.view_proj, view.view_projection));
+    assert!(near(
+        &uniforms.proj,
+        Mat4::from_translation(jitter.extend(0.0)) * camera.projection_matrix()
+    ));
+    assert!(near(
+        &uniforms.inv_view_proj,
+        view.view_projection.inverse()
+    ));
+    assert!(near(&uniforms.unjittered_view_proj, unjittered));
+    assert!(near(&uniforms.prev_view_proj, previous));
+    assert_eq!(uniforms.jitter, [0.01, -0.02]);
+    assert_eq!(uniforms.prev_jitter, [-0.03, 0.04]);
+    assert_eq!(uniforms.frame_index, 5);
 }
 
 #[test]

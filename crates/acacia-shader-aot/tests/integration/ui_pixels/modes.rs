@@ -60,13 +60,13 @@ pub fn prepare(
             entry.world_size = [2.0; 2];
             entry.pixels_per_unit = super::SIZE as f32 / 2.0;
             entry.depth_test = depth_test;
-            world.insert_resource(CurrentRenderView {
-                entity: Some(camera),
-                space: RenderViewSpace::World2D,
-                view_projection: projection,
-                camera_rotation: glam::Quat::IDENTITY,
-                target_texture: None,
-            });
+            world.insert_resource(CurrentRenderView::new(
+                Some(camera),
+                RenderViewSpace::World2D,
+                projection,
+                glam::Quat::IDENTITY,
+                None,
+            ));
             world.insert_resource(UiWorldSpaceDrawList {
                 entries: vec![entry],
             });

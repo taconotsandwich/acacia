@@ -167,13 +167,13 @@ fn a_world_with_no_current_view_has_no_view_projection() {
 #[test]
 fn the_current_view_crosses_as_the_ui_view_projection() {
     let mut world = World::new();
-    world.insert_resource(CurrentRenderView {
-        entity: None,
-        space: RenderViewSpace::World2D,
-        view_projection: Mat4::from_scale(glam::Vec3::splat(2.0)),
-        camera_rotation: Quat::from_rotation_z(0.5),
-        target_texture: None,
-    });
+    world.insert_resource(CurrentRenderView::new(
+        None,
+        RenderViewSpace::World2D,
+        Mat4::from_scale(glam::Vec3::splat(2.0)),
+        Quat::from_rotation_z(0.5),
+        None,
+    ));
 
     let view = current_ui_view_projection(&world).expect("a current view is present");
 

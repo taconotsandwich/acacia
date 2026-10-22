@@ -352,27 +352,36 @@ pub(super) fn push_draw_command(
     }
 }
 
-/// The view uniforms for `camera`, at the pre-exposure its render job resolved
-/// for this frame.
+/// The view uniforms for `camera` seen as `view`, the view the driver resolved
+/// for this frame, at the pre-exposure its render job resolved and the
+/// `frame_index` of the view's history.
 pub(super) fn camera_uniforms(
     camera: &Camera3D,
     transform: &GlobalTransform3D,
     pre_exposure: f32,
+    view: &CurrentRenderView,
+    frame_index: u64,
 ) -> CameraUniforms {
-    let view = camera.view_matrix(transform);
-    let proj = camera.projection_matrix();
-    let view_proj = proj * view;
+    let view_matrix = camera.view_matrix(transform);
+    let proj = view.jitter_projection(camera.projection_matrix());
+    let view_proj = proj * view_matrix;
 
     CameraUniforms {
-        view: view.to_cols_array_2d(),
+        view: view_matrix.to_cols_array_2d(),
         proj: proj.to_cols_array_2d(),
         view_proj: view_proj.to_cols_array_2d(),
         inv_view_proj: view_proj.inverse().to_cols_array_2d(),
         camera_position: transform.position.to_array(),
         near: camera.near(),
         far: camera.far(),
-        _pad_before_vec3: [0.0; 3],
+        // The index wraps after 2^32 frames, as the shaders read it.
+        frame_index: frame_index as u32,
+        _pad_before_vec3: [0.0; 2],
         _padding: [0.0; 3],
         pre_exposure,
+        unjittered_view_proj: view.unjittered_view_projection.to_cols_array_2d(),
+        prev_view_proj: view.previous_view_projection.to_cols_array_2d(),
+        jitter: view.jitter.to_array(),
+        prev_jitter: view.previous_jitter.to_array(),
     }
 }

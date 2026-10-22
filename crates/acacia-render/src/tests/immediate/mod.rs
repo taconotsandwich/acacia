@@ -19,13 +19,7 @@ use super::{
 };
 
 fn world_view(space: RenderViewSpace) -> CurrentRenderView {
-    CurrentRenderView {
-        entity: None,
-        space,
-        view_projection: Mat4::IDENTITY,
-        camera_rotation: Quat::IDENTITY,
-        target_texture: None,
-    }
+    CurrentRenderView::new(None, space, Mat4::IDENTITY, Quat::IDENTITY, None)
 }
 
 fn camera_output(pre_exposure: f32) -> CurrentRenderCameraOutput {

@@ -21,13 +21,13 @@ fn camera_view_output(
 ) -> RenderOutputDescriptor {
     let camera = Entity::new(id, 1);
     RenderOutputDescriptor {
-        view: Some(CurrentRenderView {
-            entity: Some(camera),
-            space: RenderViewSpace::World3D,
+        view: Some(CurrentRenderView::new(
+            Some(camera),
+            RenderViewSpace::World3D,
             view_projection,
-            camera_rotation: glam::Quat::IDENTITY,
-            target_texture: None,
-        }),
+            glam::Quat::IDENTITY,
+            None,
+        )),
         ..camera_output(id, CameraSourceKind::Camera3D, viewport)
     }
 }
@@ -164,4 +164,144 @@ fn changing_the_project_renderer_restarts_a_views_history() {
         0,
         "loading the selected renderer starts the view over"
     );
+}
+
+/// The views the outputs were prepared with, in order.
+#[derive(Default)]
+struct PreparedViews(Vec<Option<CurrentRenderView>>);
+
+impl Resource for PreparedViews {}
+
+fn record_view(world: &mut World) {
+    let view = world.get_resource::<CurrentRenderView>().map(|view| *view);
+    world.resource_mut::<PreparedViews>().0.push(view);
+}
+
+/// Resolves its result over frames, so the views it draws in jitter.
+struct JitterFeature;
+
+impl crate::feature::RenderFeature for JitterFeature {
+    fn id(&self) -> &'static str {
+        "test::jitter"
+    }
+
+    fn name(&self) -> &str {
+        "Jitter"
+    }
+
+    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+        graph.add_pass("resolve", |_| {});
+    }
+
+    fn jitter(&self) -> bool {
+        true
+    }
+}
+
+fn jitter_world(pipeline: RenderPipeline) -> World {
+    let mut world = World::new();
+    world.insert_resource(pipeline);
+    world.insert_resource(crate::ViewHistoryStore::default());
+    world.insert_resource(PreparedHistories::default());
+    world.insert_resource(PreparedViews::default());
+    let mut preparers = RenderOutputPreparers::default();
+    preparers.register(record_view_history);
+    preparers.register(record_view);
+    world.insert_resource(preparers);
+    world
+}
+
+/// Render `output` as one frame, returning the view it was prepared with.
+fn prepared_view(world: &mut World, output: RenderOutputDescriptor) -> CurrentRenderView {
+    render_history_frame(world, 64, &[output]);
+    std::mem::take(&mut world.resource_mut::<PreparedViews>().0)
+        .pop()
+        .flatten()
+        .expect("the output has a view")
+}
+
+fn moved(x: f32) -> glam::Mat4 {
+    glam::Mat4::from_translation(glam::Vec3::new(x, 0.0, 0.0))
+}
+
+#[test]
+fn a_view_drawn_by_a_jittering_feature_jitters_on_every_frame_of_its_history_but_the_first() {
+    use crate::jitter::{jitter_clip, jitter_pixels, jitter_projection, JITTER_PHASES};
+
+    let mut pipeline = pipeline_of("live");
+    pipeline.add_feature(Box::new(JitterFeature));
+    let mut world = jitter_world(pipeline);
+    let output = |x: f32| camera_view_output(1, CameraViewport::FULL, moved(x));
+    let jitter = |frame: u64| jitter_clip(jitter_pixels(frame, JITTER_PHASES), (64, 64));
+
+    let first = prepared_view(&mut world, output(1.0));
+    assert_eq!(
+        (
+            first.jitter,
+            first.view_projection,
+            first.previous_view_projection
+        ),
+        (glam::Vec2::ZERO, moved(1.0), moved(1.0)),
+        "a view's first frame has no history to resolve a jitter against"
+    );
+
+    let second = prepared_view(&mut world, output(2.0));
+    assert_ne!(jitter(1), glam::Vec2::ZERO);
+    assert_eq!(
+        (second.jitter, second.previous_jitter),
+        (jitter(1), glam::Vec2::ZERO)
+    );
+    assert_eq!(second.unjittered_view_projection, moved(2.0));
+    assert_eq!(
+        second.view_projection,
+        jitter_projection(moved(2.0), jitter(1))
+    );
+    assert_eq!(
+        second.previous_view_projection,
+        moved(1.0),
+        "the previous frame is the unjittered one"
+    );
+
+    let third = prepared_view(&mut world, output(3.0));
+    assert_eq!(
+        (third.jitter, third.previous_jitter),
+        (jitter(2), jitter(1))
+    );
+    assert_eq!(third.previous_view_projection, moved(2.0));
+}
+
+#[test]
+fn a_view_jitters_only_in_a_pipeline_whose_active_features_resolve_over_frames() {
+    let mut off = pipeline_of("live");
+    off.add_feature_enabled(Box::new(JitterFeature), false);
+    let mut world = jitter_world(off);
+    for x in [1.0, 2.0, 3.0] {
+        let view = prepared_view(
+            &mut world,
+            camera_view_output(1, CameraViewport::FULL, moved(x)),
+        );
+        assert_eq!(
+            (view.jitter, view.view_projection),
+            (glam::Vec2::ZERO, moved(x))
+        );
+    }
+}
+
+#[test]
+fn a_capture_never_jitters() {
+    let mut pipeline = pipeline_of("live");
+    pipeline.add_feature(Box::new(JitterFeature));
+    let mut world = jitter_world(pipeline);
+    for x in [1.0, 2.0, 3.0] {
+        let capture = RenderOutputDescriptor {
+            capture: true,
+            ..camera_view_output(1, CameraViewport::FULL, moved(x))
+        };
+        let view = prepared_view(&mut world, capture);
+        assert_eq!(
+            (view.jitter, view.view_projection),
+            (glam::Vec2::ZERO, moved(x)),
+            "a capture is a still no later frame resolves"
+        );
+    }
 }

@@ -9,7 +9,8 @@ use acacia_post::{
 };
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::{
-    ImmediateDepthFeature, ImmediateOverlayFeature, RenderPipeline, RenderTargetSettings,
+    ImmediateDepthFeature, ImmediateOverlayFeature, RenderOutputPreparers, RenderPipeline,
+    RenderTargetSettings,
 };
 use acacia_render3d::{
     invalidate_mesh_gpu_cache_system, IndirectDrawBuffer, InstanceBuffer, MeshGpuStore,
@@ -43,8 +44,8 @@ use crate::scene_color::{prepare_scene_color_target, SceneColorCopyFeature};
 use crate::shadow_feature::{prepare_shadow_output, prepare_shadows, ShadowFeature};
 use crate::sky_feature::SkyFeature;
 use crate::systems::{
-    collect_draw_lists, prepare_camera_uniforms, prepare_static_instance_layout,
-    render3d_pipeline_system, sync_referenced_material_assets,
+    collect_draw_lists, prepare_camera_uniforms, render3d_pipeline_system,
+    sync_referenced_material_assets, upload_output_camera_uniforms,
 };
 
 /// Unlit rendering plugin. Registers all shared rendering infrastructure
@@ -226,6 +227,14 @@ impl Plugin for UnlitPlugin {
         // Register the exclusive render pipeline system in the Render phase
         app.schedule
             .add_exclusive_system(Phase::Render, render3d_pipeline_system);
+        // Each output a Camera3D draws uploads the camera's uniforms once the
+        // driver has resolved its view against the view's history.
+        let mut preparers = app
+            .world
+            .remove_resource::<RenderOutputPreparers>()
+            .unwrap_or_default();
+        preparers.register(upload_output_camera_uniforms);
+        app.world.insert_resource(preparers);
 
         app.schedule.add_system_to_set(
             Phase::PreRender,

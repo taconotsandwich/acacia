@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn camera_uniforms_size() {
-    assert_eq!(std::mem::size_of::<CameraUniforms>(), 304);
+    assert_eq!(std::mem::size_of::<CameraUniforms>(), 448);
 }
 
 #[test]

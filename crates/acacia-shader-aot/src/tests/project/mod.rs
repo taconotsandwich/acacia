@@ -177,6 +177,48 @@ fn public_shader_struct_layouts_match_runtime_buffers() {
         16 + (acacia_material::MAX_LIGHTS_3D as u32)
             * std::mem::size_of::<acacia_material::GpuLight3D>() as u32
     );
+
+    // Each camera member sits where the runtime buffer writes it.
+    let members = module
+        .types
+        .iter()
+        .find_map(|(_, ty)| match &ty.inner {
+            naga::TypeInner::Struct { members, .. }
+                if ty.name.as_deref() == Some("AcaciaCameraUniforms") =>
+            {
+                Some(members.clone())
+            }
+            _ => None,
+        })
+        .expect("the camera module declares AcaciaCameraUniforms");
+    let reflected: Vec<(&str, u32)> = members
+        .iter()
+        .map(|member| (member.name.as_deref().unwrap_or(""), member.offset))
+        .collect();
+
+    use acacia_material::CameraUniforms as Uniforms;
+    use std::mem::offset_of;
+    let runtime = [
+        ("view", offset_of!(Uniforms, view)),
+        ("proj", offset_of!(Uniforms, proj)),
+        ("view_proj", offset_of!(Uniforms, view_proj)),
+        ("inv_view_proj", offset_of!(Uniforms, inv_view_proj)),
+        ("camera_position", offset_of!(Uniforms, camera_position)),
+        ("near", offset_of!(Uniforms, near)),
+        ("far", offset_of!(Uniforms, far)),
+        ("frame_index", offset_of!(Uniforms, frame_index)),
+        ("_padding", offset_of!(Uniforms, _padding)),
+        ("pre_exposure", offset_of!(Uniforms, pre_exposure)),
+        (
+            "unjittered_view_proj",
+            offset_of!(Uniforms, unjittered_view_proj),
+        ),
+        ("prev_view_proj", offset_of!(Uniforms, prev_view_proj)),
+        ("jitter", offset_of!(Uniforms, jitter)),
+        ("prev_jitter", offset_of!(Uniforms, prev_jitter)),
+    ]
+    .map(|(name, offset)| (name, offset as u32));
+    assert_eq!(reflected, runtime);
 }
 
 #[test]

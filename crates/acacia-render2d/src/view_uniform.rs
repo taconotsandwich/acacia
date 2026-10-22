@@ -115,14 +115,13 @@ pub(crate) fn sprite_view_data(
     let view_projection =
         build_view_projection(&camera.camera, camera.transform.position, screen, ppu);
     (
-        CurrentRenderView {
-            entity: Some(camera.entity),
-            space: RenderViewSpace::World2D,
+        CurrentRenderView::new(
+            Some(camera.entity),
+            RenderViewSpace::World2D,
             view_projection,
-            camera_rotation: Quat::IDENTITY,
-            target_texture: (camera.camera.target_texture != 0)
-                .then_some(camera.camera.target_texture),
-        },
+            Quat::IDENTITY,
+            (camera.camera.target_texture != 0).then_some(camera.camera.target_texture),
+        ),
         ViewUniform::new(view_projection.to_cols_array_2d()),
     )
 }

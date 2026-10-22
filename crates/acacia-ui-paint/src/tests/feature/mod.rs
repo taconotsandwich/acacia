@@ -267,13 +267,13 @@ fn world_text_raster_density_tracks_dpi_and_camera_extent_without_changing_world
     entry.layout_size = [64.0; 2];
     entry.world_size = [2.0; 2];
     entry.pixels_per_unit = 32.0;
-    world.insert_resource(CurrentRenderView {
-        entity: Some(entity),
-        space: RenderViewSpace::World2D,
-        view_projection: Mat4::IDENTITY,
-        camera_rotation: glam::Quat::IDENTITY,
-        target_texture: None,
-    });
+    world.insert_resource(CurrentRenderView::new(
+        Some(entity),
+        RenderViewSpace::World2D,
+        Mat4::IDENTITY,
+        glam::Quat::IDENTITY,
+        None,
+    ));
     world.insert_resource(ScreenSize {
         width: 64,
         height: 64,

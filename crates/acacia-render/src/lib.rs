@@ -20,6 +20,7 @@ pub mod gpu_profiler;
 pub mod graph;
 #[cfg(feature = "immediate")]
 pub mod immediate;
+pub mod jitter;
 pub mod pass;
 pub mod pipeline;
 pub mod plugin;

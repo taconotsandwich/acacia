@@ -48,13 +48,13 @@ fn a_3d_view_depth_tests_its_sprites_at_every_sample_count() {
         kind: Some(CameraSourceKind::Camera3D),
         culling_mask: u32::MAX,
     });
-    world.insert_resource(CurrentRenderView {
-        entity: None,
-        space: RenderViewSpace::World3D,
-        view_projection: Mat4::IDENTITY,
-        camera_rotation: Quat::IDENTITY,
-        target_texture: None,
-    });
+    world.insert_resource(CurrentRenderView::new(
+        None,
+        RenderViewSpace::World3D,
+        Mat4::IDENTITY,
+        Quat::IDENTITY,
+        None,
+    ));
     // The sprites draw into the target the meshes draw into, at the sample
     // count of the depth that hides them behind nearer meshes.
     for sample_count in [1, 4] {
