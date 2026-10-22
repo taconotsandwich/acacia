@@ -76,6 +76,7 @@ fn spawn_active_tile(
             tile_data: Some(handle),
             dirty_region: None,
             pending_collider_rebuild: latched,
+            pending_save: latched,
             target_mip: 0,
             scripted: false,
         },
@@ -200,7 +201,7 @@ fn unlatched_tile_is_not_persisted() {
     let path = PathBuf::from(format!("{prefix}-x0-y0.terrain-tile"));
     assert!(
         !wait_for_path(&path, 100),
-        "a tile without pending_collider_rebuild should not be saved",
+        "a tile without a pending save should not be saved",
     );
 }
 
@@ -276,6 +277,7 @@ fn second_stroke_overwrites_first_save() {
         .map(|tile| tile.clone())
         .unwrap();
     tile.pending_collider_rebuild = true;
+    tile.pending_save = true;
     world.add_component(tile_entity, tile);
 
     persist_tile_edits_system(&mut world);
@@ -410,6 +412,7 @@ fn five_consecutive_strokes_leave_last_stroke_on_disk() {
             .map(|tile| tile.clone())
             .unwrap();
         tile.pending_collider_rebuild = true;
+        tile.pending_save = true;
         world.add_component(tile_entity, tile);
         persist_tile_edits_system(&mut world);
         last_data = stroke;
@@ -496,9 +499,8 @@ fn atomic_write_leaves_no_leftover_tmp_and_full_payload() {
     );
 }
 
-/// The plugin runs the collider sync, which consumes the stroke-end latch,
-/// in the same phase as the persistence system, which saves on it. A
-/// latched tile must still reach the disk while both systems run.
+/// The plugin runs the collider sync in the same phase as the persistence
+/// system. A latched tile must still reach the disk while both systems run.
 #[cfg(feature = "physics-3d")]
 #[test]
 fn plugin_saves_a_latched_tile_while_the_collider_sync_runs() {
@@ -530,4 +532,87 @@ fn plugin_saves_a_latched_tile_while_the_collider_sync_runs() {
     );
     let decoded = decode_tile(&std::fs::read(&path).expect("read back")).expect("decode");
     assert_eq!(decoded, original);
+}
+
+/// Bytes no tile encodes to, written over a saved tile to see whether a
+/// later tick saves it again.
+const SENTINEL: &[u8] = b"not a terrain tile";
+
+/// The collider sync visits active tiles only, so an inactive tile keeps
+/// its collider latch; the save is still made once, not again every tick.
+#[test]
+fn an_inactive_latched_tile_is_saved_once() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let prefix = dir.path().join("tile").to_string_lossy().into_owned();
+    let mut app = acacia_app::App::new();
+    app.add_plugin(crate::TerrainPlugin);
+    app.world.register_component::<Parent>("Parent");
+    app.world.register_component::<Children>("Children");
+    app.world
+        .register_component::<acacia_ecs::LocalTransform3D>("LocalTransform3D");
+    let terrain_entity = spawn_terrain(&mut app.world, prefix.clone(), /* auto_save */ true);
+    let tile_entity = spawn_active_tile(
+        &mut app.world,
+        terrain_entity,
+        UVec2::new(0, 0),
+        small_tile(UVec2::new(0, 0), u16::MAX / 2),
+        /* latched */ true,
+    );
+    app.world.set_active(tile_entity, false);
+
+    app.run_once();
+    join_all_writes(&mut app.world);
+    let path = PathBuf::from(format!("{prefix}-x0-y0.terrain-tile"));
+    assert!(path.exists(), "the stroke must be saved");
+
+    std::fs::write(&path, SENTINEL).expect("overwrite the saved tile");
+    app.run_once();
+    join_all_writes(&mut app.world);
+    assert_eq!(
+        std::fs::read(&path).expect("read back"),
+        SENTINEL,
+        "a tile saved for its stroke must not be saved again on the next tick",
+    );
+}
+
+/// The save consumes its own latch and leaves the collider latch to the
+/// collider sync.
+#[test]
+fn a_saved_tile_is_not_written_again_until_the_next_stroke() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let prefix = dir.path().join("tile").to_string_lossy().into_owned();
+    let mut world = World::new();
+    register(&mut world);
+    let terrain_entity = spawn_terrain(&mut world, prefix.clone(), /* auto_save */ true);
+    let tile_entity = spawn_active_tile(
+        &mut world,
+        terrain_entity,
+        UVec2::new(0, 0),
+        small_tile(UVec2::new(0, 0), u16::MAX / 2),
+        /* latched */ true,
+    );
+
+    persist_tile_edits_system(&mut world);
+    join_all_writes(&mut world);
+    let path = PathBuf::from(format!("{prefix}-x0-y0.terrain-tile"));
+    assert!(path.exists(), "the stroke must be saved");
+
+    std::fs::write(&path, SENTINEL).expect("overwrite the saved tile");
+    persist_tile_edits_system(&mut world);
+    join_all_writes(&mut world);
+    assert_eq!(
+        std::fs::read(&path).expect("read back"),
+        SENTINEL,
+        "a saved tile must wait for its next stroke",
+    );
+
+    let tile = world
+        .get_component::<TerrainTile>(tile_entity)
+        .map(|tile| tile.clone())
+        .expect("tile");
+    assert!(!tile.pending_save, "the save consumes its latch");
+    assert!(
+        tile.pending_collider_rebuild,
+        "the collider latch is the collider sync's to consume",
+    );
 }

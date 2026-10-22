@@ -155,10 +155,10 @@ impl Plugin for TerrainPlugin3D {
         // in the previous frame.
         app.add_exclusive_system(Phase::EarlyUpdate, despawn_orphaned_terrain_tiles_system);
         app.add_exclusive_system(Phase::EarlyUpdate, terrain_streaming_with_sources);
-        // Persist authoring edits to disk on stroke end. Reads the
-        // `pending_collider_rebuild` latch that
-        // `sync_terrain_colliders_system` clears, so it runs first:
-        // registered after the sync, it would never see a latched tile.
+        // Persist authoring edits to disk on stroke end. It consumes
+        // its own `pending_save` latch, apart from the collider latch
+        // `sync_terrain_colliders_system` consumes, so neither system
+        // depends on the other's place in the phase.
         // Gated by `StreamingConfig::auto_save` (default off) so
         // production play-mode never touches disk; the editor flips
         // the flag.

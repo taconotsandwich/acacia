@@ -100,6 +100,7 @@ fn spawn_editor_terrain_at(
             tile_data: Some(tile_handle),
             dirty_region: None,
             pending_collider_rebuild: false,
+            pending_save: false,
             target_mip: 0,
             scripted: false,
         },

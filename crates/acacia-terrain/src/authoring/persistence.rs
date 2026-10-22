@@ -5,9 +5,9 @@
 //! mutate the in-memory [`TileData`] via the FFI bridge; the
 //! upload system flushes the GPU sub-rectangle and clears
 //! [`TerrainTile::dirty_region`], which latches
+//! [`TerrainTile::pending_save`] beside the collider's
 //! [`TerrainTile::pending_collider_rebuild`]. The persistence layer
-//! piggybacks on the *same* latch transition: when an `Active` tile
-//! observes a non-empty `dirty_region` going to `None`, the
+//! consumes its own latch: when an `Active` tile carries it, the
 //! [`persist_tile_edits_system`] re-encodes the tile via
 //! [`encode_tile`] and writes the bytes to the path implied by the
 //! parent terrain's [`TerrainData::tile_path_prefix`].
@@ -173,18 +173,18 @@ impl PersistWorkers {
 
 /// ECS system that writes tile edits to disk on stroke end.
 ///
-/// Walks every `Active` [`TerrainTile`] whose
-/// `pending_collider_rebuild` latch is set. For each, looks up the
+/// Walks every [`TerrainTile`] whose `pending_save` latch is set and
+/// consumes the latch. For each tile in the `Active` state, looks up the
 /// parent [`Terrain3D`], checks
 /// [`StreamingConfig::auto_save`](crate::components::StreamingConfig::auto_save)
 /// and the parent [`TerrainData::tile_path_prefix`]; when both
 /// permit, encodes the tile via [`encode_tile`] and writes the bytes
 /// to disk on a background thread.
 ///
-/// Runs in `Phase::EarlyUpdate` before the physics sync (insertion
-/// order is preserved by the schedule). The system does NOT clear the
-/// latch — that's the physics sync's job, so this system must run
-/// first to see it.
+/// Runs in `Phase::EarlyUpdate` beside the physics sync. The latch is
+/// this system's own, so a tile is saved once per stroke whether or not
+/// the sync runs or visits it, and the sync's `pending_collider_rebuild`
+/// is left to the sync.
 ///
 /// Safe to invoke from a headless test (the spawn happens on a
 /// `std::thread` rather than a runtime executor, so no async runtime
@@ -192,7 +192,31 @@ impl PersistWorkers {
 /// first use; tests can drain the in-flight writes via
 /// [`PersistWorkers::join_all`].
 pub fn persist_tile_edits_system(world: &mut World) {
-    let jobs = collect_persist_jobs(world);
+    let latched = tiles_pending_save(world);
+    if latched.is_empty() {
+        return;
+    }
+    let jobs: Vec<PersistJob> = latched
+        .iter()
+        .filter_map(|&entity| {
+            let tile = world.get_component::<TerrainTile>(entity)?;
+            if tile.state != TileState::Active {
+                return None;
+            }
+            build_persist_job(world, entity, &tile)
+        })
+        .collect();
+    // Each save is now queued or cannot happen (auto-save off, no
+    // prefix, data gone); the next stroke latches the tile again.
+    for entity in latched {
+        if let Some(mut tile) = world
+            .get_component::<TerrainTile>(entity)
+            .map(|tile| tile.clone())
+        {
+            tile.pending_save = false;
+            world.add_component(entity, tile);
+        }
+    }
     if jobs.is_empty() {
         return;
     }
@@ -207,7 +231,7 @@ pub fn persist_tile_edits_system(world: &mut World) {
         // the next one — otherwise the two threads race and the OS
         // can complete the older one last, overwriting our newer
         // bytes (Bug #2). The encode itself ran on the main thread
-        // a moment ago via `collect_persist_jobs`, so the bytes we
+        // a moment ago while the jobs were built, so the bytes we
         // are about to spawn are the freshest snapshot.
         workers.await_prior(key);
         let handle = spawn_write(job);
@@ -236,29 +260,24 @@ struct PersistJob {
     tile_entity: Entity,
 }
 
-fn collect_persist_jobs(world: &World) -> Vec<PersistJob> {
-    let mut jobs = Vec::new();
+/// Every tile entity, active or not, whose `pending_save` latch is set.
+fn tiles_pending_save(world: &World) -> Vec<Entity> {
+    let mut latched = Vec::new();
     let tile_tid = ComponentTypeId::of::<TerrainTile>();
     for table in world.archetypes().tables() {
         if !table.has_component(tile_tid) {
             continue;
         }
         for (_, entity) in table.rows() {
-            let Some(tile) = world.get_component::<TerrainTile>(entity) else {
-                continue;
-            };
-            if tile.state != TileState::Active {
-                continue;
-            }
-            if !tile.pending_collider_rebuild {
-                continue;
-            }
-            if let Some(job) = build_persist_job(world, entity, &tile) {
-                jobs.push(job);
+            if world
+                .get_component::<TerrainTile>(entity)
+                .is_some_and(|tile| tile.pending_save)
+            {
+                latched.push(entity);
             }
         }
     }
-    jobs
+    latched
 }
 
 fn build_persist_job(world: &World, tile_entity: Entity, tile: &TerrainTile) -> Option<PersistJob> {

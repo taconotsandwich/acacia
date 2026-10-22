@@ -263,10 +263,9 @@ enum ColliderActionKind {
     Rebuild(Collider3D),
     /// Stroke-end latch is set but the rebuild inputs are no longer
     /// resolvable (handle evicted, parent missing, terrain data
-    /// dropped). Clear the latch anyway so the persistence side
-    /// stops re-encoding and spawning write threads every tick. A
-    /// future stroke will re-set the latch once the tile data is
-    /// live again.
+    /// dropped). Clear the latch anyway so the sync stops retrying
+    /// the rebuild every tick. A future stroke will re-set the latch
+    /// once the tile data is live again.
     ///
     /// We pick the "clear immediately" policy over a retry-with-cap
     /// because the failure modes are all "the world moved on": the
@@ -311,10 +310,8 @@ fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
                     // The latch is set but we cannot rebuild — the
                     // tile's data handle / parent terrain is no
                     // longer resolvable. Without this branch the
-                    // latch would stay set forever and the
-                    // persistence system would re-encode + spawn a
-                    // fresh write thread every tick (a thread spawn
-                    // storm against a tile we can't actually rebuild).
+                    // latch would stay set forever and the sync would
+                    // retry a rebuild it cannot make every tick.
                     // Clear the latch so the pipeline returns to
                     // steady state. Logged at warn so the editor
                     // surfaces the misordering if it ever happens
@@ -340,8 +337,7 @@ fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
             } else if !terrain_active && tile.pending_collider_rebuild {
                 // A disabled terrain's tiles hold no collider, so there is
                 // nothing to rebuild; the insert on re-enable reads the
-                // freshest tile data. Consume the latch so the persistence
-                // side does not re-encode the tile every tick meanwhile.
+                // freshest tile data, so the latch is consumed here.
                 work.push(ColliderAction {
                     entity,
                     kind: ColliderActionKind::ClearStaleRebuildLatch,
