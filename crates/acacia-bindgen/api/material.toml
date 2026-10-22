@@ -517,11 +517,11 @@ id = 13
 name = "Specular"
 group = true
 flag = "SPECULAR"
-active = "self.specular != 1.0 || self.specular_color != [1.0; 3] || self.ior != 1.5 || self.specular_texture.is_some()"
+active = "self.specular != 1.0 || self.specular_color != [1.0; 3] || self.specular_texture.is_some()"
 fields = [
     { name = "Factor", native = "specular", kind = "float", default = 1, activates = true },
     { name = "Color", native = "specular_color", kind = "color", default = 1, activates = true },
-    { name = "Ior", native = "ior", kind = "float", default = 1.5, activates = true },
+    { name = "Ior", native = "ior", kind = "float", default = 1.5, activates = false },
     { name = "TextureAsset", native = "specular_texture", kind = "texture", default = 0, activates = true },
 ]
 

@@ -191,16 +191,17 @@ specular_texture = "550e8400-e29b-41d4-a716-446655440030"
 }
 
 #[test]
-fn non_default_ior_alone_sets_specular_flag() {
-    // IOR alone changes the base F0, so it must engage the specular lobe
-    // (and forward routing) even with the strength/tint left neutral.
+fn non_default_ior_alone_stays_deferred() {
+    // The G-buffer carries the dielectric F0 that IOR sets, so IOR alone
+    // engages no lobe and keeps deferred routing.
     let mut ctx = LoadContext::new(AssetId::new());
     let mat = PbrMaterialLoader
         .load(&bake(b"ior = 1.33"), &mut ctx)
         .unwrap();
     assert_eq!(mat.ior, 1.33);
     assert_eq!(mat.specular, 1.0);
-    assert_eq!(mat.lobe_flags, MATERIAL_FLAG_SPECULAR);
+    assert_eq!(mat.lobe_flags, 0);
+    assert!(mat.pass_info().passes.contains(MaterialPassMask::GBUFFER));
 }
 
 #[test]

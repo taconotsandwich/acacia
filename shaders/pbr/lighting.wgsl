@@ -6,6 +6,7 @@
 #import "../light/types.wgsl"
 #import "brdf.wgsl"
 #import "../fullscreen.wgsl"
+#import "gbuffer_encode.wgsl"
 
 // The camera is group 0 and the lighting group 1, as in every lit pass.
 // GBuffer textures - group 2. The depth is the single-sampled depth
@@ -41,7 +42,7 @@ fn reconstruct_world_position(uv: vec2<f32>, depth: f32, inv_vp: mat4x4<f32>) ->
 @fragment
 fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     let depth = textureLoad(gbuffer_depth, vec2<i32>(in.position.xy), 0);
-    let albedo = textureSample(gbuffer_albedo, gbuffer_sampler, in.uv).rgb;
+    let albedo = textureSample(gbuffer_albedo, gbuffer_sampler, in.uv);
     let normal_sample = textureSample(gbuffer_normal, gbuffer_sampler, in.uv);
     let mr = textureSample(gbuffer_metallic_roughness, gbuffer_sampler, in.uv).rg;
     let emissive_sample = textureSample(gbuffer_emissive, gbuffer_sampler, in.uv);
@@ -52,14 +53,15 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     if depth >= 1.0 {
         discard;
     }
-    // The G-buffer stores no extension lobes, so they rest.
+    // The extension lobes rest until the lighting reads the model target.
     let surface = pbr_surface_base(
-        vec4<f32>(albedo, 1.0),
+        vec4<f32>(albedo.rgb, 1.0),
         normalize(normal_sample.rgb),
         mr.r,
         max(mr.g, 0.04),
         normal_sample.a,
         emissive_sample.rgb,
+        decode_dielectric_f0(albedo.a),
     );
 
     let world_pos = reconstruct_world_position(in.uv, depth, camera.inv_view_proj);

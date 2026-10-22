@@ -9,6 +9,7 @@
 #endif
 
 #import "gbuffer_material.wgsl"
+#import "gbuffer_encode.wgsl"
 #import "shading/direct.wgsl"
 #import "shading/indirect.wgsl"
 
@@ -36,15 +37,13 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> GBuff
     }
     alpha_discard(surface);
 
-    out.albedo = surface.base_color;
+    // Deferred surfaces have no specular lobe, so their F0 is grey.
+    out.albedo = vec4<f32>(surface.base_color.rgb, encode_dielectric_f0(surface.specular_f0.r));
     out.normal = vec4<f32>(surface.normal, surface.occlusion);
     out.metallic_roughness = vec2<f32>(surface.metallic, surface.roughness);
-
-    // The deferred pass positions each pixel from the depth buffer; the
-    // emissive alpha is unused.
+    // A Standard surface has no extension, so its slab is zero.
     out.emissive = vec4<f32>(surface.emissive, 0.0);
-
-
+    out.model = GBUFFER_MODEL_STANDARD;
     return out;
 }
 

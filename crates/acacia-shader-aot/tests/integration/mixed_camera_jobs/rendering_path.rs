@@ -8,7 +8,8 @@ use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{DirectionalLight3D, PointLight3D};
 use acacia_material::{
-    AdvancedRenderingConfig, AdvancedRenderingPlugin, MaterialStore, PbrMaterial,
+    AdvancedRenderingConfig, AdvancedRenderingPlugin, MaterialStore, PbrMaterial, ShadingPath,
+    Specular,
 };
 use acacia_mesh::primitives::cube_mesh;
 use acacia_post::{SsaoConfig, SsrConfig};
@@ -209,10 +210,16 @@ const FACE: Vec3 = Vec3::new(-16.0, 0.0, 10.5);
 
 /// The middle pixel the Camera3D of the [`world_space_app`] with what `extra`
 /// adds draws at `sample_count` samples per pixel, looking at [`FACE`] from
-/// 120 units in front of it, with the box white and what `lights` adds. A
-/// half-float depth that far away is 27 units out.
-fn face_pixel(gpu: &GpuDevice, sample_count: u32, extra: Extra, lights: fn(&mut App)) -> [u8; 4] {
-    let (mut app, target, camera3d, _) = world_space_app(gpu, sample_count, white(), extra);
+/// 120 units in front of it, with the box of `material` and what `lights`
+/// adds. A half-float depth that far away is 27 units out.
+fn face_pixel(
+    gpu: &GpuDevice,
+    sample_count: u32,
+    extra: Extra,
+    material: PbrMaterial,
+    lights: fn(&mut App),
+) -> [u8; 4] {
+    let (mut app, target, camera3d, _) = world_space_app(gpu, sample_count, material, extra);
     // An exposure a lamp of a few hundred lumens shows under.
     app.world
         .get_component_mut::<Camera3D>(camera3d)
@@ -236,6 +243,27 @@ fn white() -> PbrMaterial {
         base_color: [1.0; 4],
         ..Default::default()
     }
+}
+
+/// A black, smooth dielectric, which the [`lamp`] lights only through its
+/// highlight. Its roughness of 0.4 is exact in the G-buffer's eight bits.
+fn glossy_black() -> PbrMaterial {
+    PbrMaterial {
+        base_color: [0.0, 0.0, 0.0, 1.0],
+        roughness: 0.4,
+        ..Default::default()
+    }
+}
+
+/// [`glossy_black`] with a diamond's index of refraction, whose F0 of 0.17
+/// is four times the 0.04 of the default 1.5.
+fn diamond() -> PbrMaterial {
+    let mut material = glossy_black();
+    material.set_specular(Specular {
+        ior: 2.4,
+        ..Default::default()
+    });
+    material
 }
 
 fn no_lights(_: &mut App) {}
@@ -321,13 +349,13 @@ fn a_deferred_renderer_lights_a_far_surface_where_a_forward_one_does() {
         return;
     };
     for sample_count in [1, 4] {
-        let unlit = face_pixel(&gpu, sample_count, FORWARD, no_lights);
-        let forward = face_pixel(&gpu, sample_count, FORWARD, lamp);
+        let unlit = face_pixel(&gpu, sample_count, FORWARD, white(), no_lights);
+        let forward = face_pixel(&gpu, sample_count, FORWARD, white(), lamp);
         assert!(
             forward[1] >= unlit[1].saturating_add(64),
             "at {sample_count}x the lamp lights the box {forward:?} forward, unlit {unlit:?}"
         );
-        let deferred = face_pixel(&gpu, sample_count, NO_EXTRA, lamp);
+        let deferred = face_pixel(&gpu, sample_count, NO_EXTRA, white(), lamp);
         assert!(
             deferred
                 .iter()
@@ -344,13 +372,13 @@ fn a_forward_renderer_shadows_a_surface_as_a_deferred_one_does() {
         return;
     };
     for sample_count in [1, 4] {
-        let lit = face_pixel(&gpu, sample_count, NO_EXTRA, sun);
-        let deferred = face_pixel(&gpu, sample_count, NO_EXTRA, sun_and_occluder);
+        let lit = face_pixel(&gpu, sample_count, NO_EXTRA, white(), sun);
+        let deferred = face_pixel(&gpu, sample_count, NO_EXTRA, white(), sun_and_occluder);
         assert!(
             lit[1] >= deferred[1].saturating_add(64),
             "at {sample_count}x the occluder shadows the box {deferred:?} deferred, lit {lit:?}"
         );
-        let forward = face_pixel(&gpu, sample_count, FORWARD, sun_and_occluder);
+        let forward = face_pixel(&gpu, sample_count, FORWARD, white(), sun_and_occluder);
         assert!(
             forward
                 .iter()
@@ -359,4 +387,30 @@ fn a_forward_renderer_shadows_a_surface_as_a_deferred_one_does() {
             "at {sample_count}x got {forward:?} forward, want {deferred:?} as deferred"
         );
     }
+}
+
+#[test]
+fn a_deferred_renderer_reflects_an_index_of_refraction_as_a_forward_one_does() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for sample_count in [1, 4] {
+        let plain = face_pixel(&gpu, sample_count, FORWARD, glossy_black(), lamp);
+        let forward = face_pixel(&gpu, sample_count, FORWARD, diamond(), lamp);
+        assert!(
+            forward[1] >= plain[1].saturating_add(16),
+            "at {sample_count}x the index of refraction brightens the highlight {forward:?} \
+             forward, plain {plain:?}"
+        );
+        let deferred = face_pixel(&gpu, sample_count, NO_EXTRA, diamond(), lamp);
+        assert!(
+            deferred
+                .iter()
+                .zip(forward)
+                .all(|(d, f)| d.abs_diff(f) <= 8),
+            "at {sample_count}x got {deferred:?} deferred, want {forward:?} as forward"
+        );
+    }
+    // The G-buffer carries the F0, so the deferred renderer drew it there.
+    assert_eq!(diamond().shading_path(), ShadingPath::Deferred);
 }

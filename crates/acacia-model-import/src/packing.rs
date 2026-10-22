@@ -192,8 +192,7 @@ fn authored_lobe_flags(material: &ModelMaterial) -> u32 {
             .any(|&value| value > 0.0)
             || ext.sheen_color_texture.is_some(),
         ext.transmission.unwrap_or(0.0) > 0.0 || ext.transmission_texture.is_some(),
-        ext.ior.unwrap_or(1.5).max(1.0) != 1.5
-            || ext.specular.unwrap_or(1.0).clamp(0.0, 1.0) != 1.0
+        ext.specular.unwrap_or(1.0).clamp(0.0, 1.0) != 1.0
             || ext
                 .specular_color
                 .unwrap_or([1.0; 3])

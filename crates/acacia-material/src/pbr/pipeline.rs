@@ -347,12 +347,13 @@ impl PbrPipelineRes {
             })
         };
         let all = acacia_gpu::api::ColorWrites::ALL;
-        // albedo, normal, metallic-roughness, emissive
+        // albedo, normal, metallic-roughness, emissive, model
         let gbuffer_targets = [
             color(acacia_gpu::api::TextureFormat::Rgba8Unorm, None, all),
             color(acacia_gpu::api::TextureFormat::Rgba16Float, None, all),
             color(acacia_gpu::api::TextureFormat::Rg8Unorm, None, all),
             color(acacia_gpu::api::TextureFormat::Rgba16Float, None, all),
+            color(acacia_gpu::api::TextureFormat::Rgba8Uint, None, all),
         ];
         let blended = [color(
             hdr_format,

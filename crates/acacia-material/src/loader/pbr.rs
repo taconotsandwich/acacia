@@ -149,16 +149,11 @@ impl AssetLoader for PbrMaterialLoader {
             def.specular_color[2].max(0.0),
         ];
         let specular_texture = parse_texture_handle(def.specular_texture.as_deref(), ctx)?;
-        // A material "uses" the specular lobe when any of its parameters is
-        // non-neutral: a non-default IOR changes the base F0, and a specular
-        // strength/tint away from (1.0, white) scales it. Neutral values leave
-        // the bit clear so plain metallic-roughness materials keep the
-        // deferred G-buffer routing with byte-identical output.
-        if ior != 1.5
-            || specular != 1.0
-            || specular_color != [1.0, 1.0, 1.0]
-            || specular_texture.is_some()
-        {
+        // A material "uses" the specular lobe when its strength or tint is
+        // away from (1.0, white): they scale the base F0, which the G-buffer
+        // cannot carry. The IOR sets that F0, which the G-buffer does carry,
+        // so it alone keeps the deferred routing.
+        if specular != 1.0 || specular_color != [1.0, 1.0, 1.0] || specular_texture.is_some() {
             lobe_flags |= crate::material::MATERIAL_FLAG_SPECULAR;
         }
 

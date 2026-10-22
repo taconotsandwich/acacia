@@ -153,14 +153,14 @@ impl super::PbrMaterial {
     }
 
     pub fn set_specular(&mut self, value: Specular) {
-        let activation_changed = self.specular != value.factor || self.specular_color != value.color || self.ior != value.ior || self.specular_texture.as_ref().map(|texture| texture.id()) != value.texture_asset.as_ref().map(|texture| texture.id());
+        let activation_changed = self.specular != value.factor || self.specular_color != value.color || self.specular_texture.as_ref().map(|texture| texture.id()) != value.texture_asset.as_ref().map(|texture| texture.id());
         self.specular = value.factor;
         self.specular_color = value.color;
         self.ior = value.ior;
         self.specular_texture = value.texture_asset;
         if activation_changed {
             let flag = crate::material::MATERIAL_FLAG_SPECULAR;
-            self.lobe_flags = (self.lobe_flags & !flag) | if self.specular != 1.0 || self.specular_color != [1.0; 3] || self.ior != 1.5 || self.specular_texture.is_some() { flag } else { 0 };
+            self.lobe_flags = (self.lobe_flags & !flag) | if self.specular != 1.0 || self.specular_color != [1.0; 3] || self.specular_texture.is_some() { flag } else { 0 };
         }
     }
 

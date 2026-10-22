@@ -227,6 +227,19 @@ fn grouped_parameters_keep_defaults_and_follow_the_renderer_path() {
 }
 
 #[test]
+fn an_index_of_refraction_alone_keeps_the_deferred_path() {
+    use crate::{ShadingPath, Specular};
+    let mut mat = PbrMaterial::default();
+    mat.set_specular(Specular {
+        ior: 2.4,
+        ..Default::default()
+    });
+    assert_eq!(mat.specular().ior, 2.4);
+    assert_eq!(mat.lobe_flags, 0);
+    assert_eq!(mat.shading_path(), ShadingPath::Deferred);
+}
+
+#[test]
 fn secondary_only_packed_masks_keep_the_imported_lobe_activity() {
     use crate::material::{MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_TRANSMISSION};
     let texture = Some(Handle::new(acacia_core::AssetId::new()));

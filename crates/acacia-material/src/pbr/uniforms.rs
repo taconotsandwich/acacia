@@ -110,7 +110,8 @@ impl PbrMaterial {
             // Specular/volume/transmission lobe scalars. The shader branches
             // that read them are gated on `MATERIAL_FLAG_SPECULAR` /
             // `MATERIAL_FLAG_TRANSMISSION`, so authored-neutral values here
-            // never change the shading of materials without those lobes.
+            // never change the shading of materials without those lobes. The
+            // IOR alone sets the base F0 of every surface.
             specular_color: self.specular_color,
             specular_factor: self.specular,
             attenuation_color: self.attenuation_color,

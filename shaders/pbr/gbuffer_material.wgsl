@@ -18,13 +18,16 @@ const MATERIAL_TRANSMISSION: u32 = 8u;
 const MATERIAL_SPECULAR: u32 = 16u;
 const MATERIAL_ANISOTROPY: u32 = 32u;
 
+// The encoding is pbr/gbuffer_encode.wgsl's.
 struct GBufferOutput {
+    // alpha is the encoded dielectric F0.
     @location(0) albedo: vec4<f32>,
+    // alpha is the occlusion.
     @location(1) normal: vec4<f32>,
     @location(2) metallic_roughness: vec2<f32>,
-    // alpha is unused: the deferred pass reads the depth buffer.
+    // alpha is the extension slab's T.
     @location(3) emissive: vec4<f32>,
-
+    @location(4) model: vec4<u32>,
 };
 
 struct PbrMaterialUniforms {
@@ -225,12 +228,13 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         }
     }
 
-    // Specular lobe (KHR_materials_specular + KHR_materials_ior). Gated on the
-    // material flag so materials without the lobe keep the classic 0.04 / 1.0
-    // dielectric reflectance and shade byte-identically. The combined map
-    // carries the F0 tint in RGB and the strength in A. Per the KHR
-    // spec the strength scales both F0 and the grazing reflectance F90.
-    var specular_f0 = vec3<f32>(0.04);
+    // Specular lobe (KHR_materials_specular + KHR_materials_ior). The IOR
+    // sets the dielectric F0 of every surface, 0.04 at the default 1.5, which
+    // the G-buffer carries. The strength and tint are gated on the material
+    // flag, so materials without the lobe keep F90 at 1. The combined map
+    // carries the F0 tint in RGB and the strength in A. Per the KHR spec the
+    // strength scales both F0 and the grazing reflectance F90.
+    var specular_f0 = vec3<f32>(f0_from_ior(material.ior));
     var specular_f90 = 1.0;
     if ((material.texture_flags.y & MATERIAL_SPECULAR) != 0u) {
         var f0_tint = material.specular_color;
@@ -240,7 +244,7 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
             f0_tint = f0_tint * spec_sample.rgb;
             strength = strength * spec_sample.a;
         }
-        specular_f0 = min(f0_from_ior(material.ior) * f0_tint, vec3<f32>(1.0)) * strength;
+        specular_f0 = min(specular_f0 * f0_tint, vec3<f32>(1.0)) * strength;
         specular_f90 = strength;
     }
 

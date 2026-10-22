@@ -32,6 +32,7 @@ impl RenderFeature for GBufferFeature {
             PipelineSlot::Color("normal".into()),
             PipelineSlot::Color("metallic_roughness".into()),
             PipelineSlot::Color("emissive".into()),
+            PipelineSlot::Color("model".into()),
             PipelineSlot::Depth("depth".into()),
         ]
     }
@@ -52,6 +53,7 @@ impl RenderFeature for GBufferFeature {
                 acacia_gpu::api::TextureFormat::Rg8Unorm,
             );
             b.write_color("emissive", acacia_gpu::api::TextureFormat::Rgba16Float);
+            b.write_color("model", acacia_gpu::api::TextureFormat::Rgba8Uint);
             b.write_depth("depth", depth_format);
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(pipeline_res) = world.get_resource::<PbrPipelineRes>() else {

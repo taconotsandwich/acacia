@@ -12,6 +12,7 @@ fn gbuffer_feature_produces_slots() {
     assert!(produces.contains(&PipelineSlot::Color("normal".into())));
     assert!(produces.contains(&PipelineSlot::Color("metallic_roughness".into())));
     assert!(produces.contains(&PipelineSlot::Color("emissive".into())));
+    assert!(produces.contains(&PipelineSlot::Color("model".into())));
     assert!(produces.contains(&PipelineSlot::Depth("depth".into())));
     assert!(!produces.contains(&PipelineSlot::Buffer("light_buffer".into())));
 }

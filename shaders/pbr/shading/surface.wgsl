@@ -22,9 +22,8 @@ struct PbrSurface {
     // Specular lobe (KHR_materials_specular + KHR_materials_ior).
     // `specular_f0` is the final dielectric normal-incidence reflectance
     // (ior-derived F0 * specular color * strength) and `specular_f90` the
-    // grazing reflectance (the specular strength). They rest at the classic
-    // 0.04 / 1.0, so `shade_light` produces identical results for materials
-    // without the lobe.
+    // grazing reflectance (the specular strength). Without the lobe they are
+    // the ior-derived F0, 0.04 at the default ior, and 1.0.
     specular_f0:         vec3<f32>,
     specular_f90:        f32,
     // Transmission + volume (KHR_materials_transmission / _volume).
@@ -43,9 +42,9 @@ struct PbrSurface {
 };
 
 // A surface with every extension lobe at rest: no coat (its normal is the
-// base normal), no sheen, the classic 0.04 / 1.0 dielectric reflectance, no
-// transmission and no anisotropy. The deferred pass rebuilds its surfaces
-// this way, since the G-buffer stores no lobes.
+// base normal), no sheen, an untinted dielectric reflectance of
+// `dielectric_f0` with F90 at 1, no transmission and no anisotropy. The
+// deferred pass rebuilds its surfaces this way.
 fn pbr_surface_base(
     base_color: vec4<f32>,
     normal: vec3<f32>,
@@ -53,6 +52,7 @@ fn pbr_surface_base(
     roughness: f32,
     occlusion: f32,
     emissive: vec3<f32>,
+    dielectric_f0: f32,
 ) -> PbrSurface {
     return PbrSurface(
         base_color,
@@ -66,7 +66,7 @@ fn pbr_surface_base(
         normal,
         vec3<f32>(0.0),
         0.0,
-        vec3<f32>(0.04),
+        vec3<f32>(dielectric_f0),
         1.0,
         0.0,
         0.0,

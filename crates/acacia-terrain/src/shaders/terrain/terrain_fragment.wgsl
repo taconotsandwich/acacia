@@ -53,14 +53,20 @@
 // buffer and pays only the bit-test cost.
 @group(2) @binding(8) var<storage, read> hole_mask_buffer: array<u32>;
 
+// The deferred G-buffer the terrain shares with meshes, encoded as
+// shaders/pbr/gbuffer_encode.wgsl encodes it: albedo alpha holds the square
+// root of the dielectric F0, and the model target the shading model header.
 struct GBufferOutput {
     @location(0) albedo: vec4<f32>,
     @location(1) normal: vec4<f32>,
     @location(2) metallic_roughness: vec2<f32>,
-    // No glow, and the fragment's depth in alpha, as the material G-buffer
-    // pass packs it for the deferred lighting to place the surface with.
-    @location(3) emissive: vec4<f32>,
+    @location(3) model: vec4<u32>,
 };
+
+// The encoded dielectric F0 of 0.04, which terrain layers do not author.
+const GBUFFER_DIELECTRIC_F0: f32 = 0.2;
+// The Standard model with no extension.
+const GBUFFER_MODEL_STANDARD: vec4<u32> = vec4<u32>(0u);
 
 // Height-weighted blend, in-place mirror of `crate::blend::height_blend`.
 //
@@ -377,7 +383,7 @@ fn terrain_surface(in: VertexOutput) -> GBufferOutput {
     // that read the G-buffer take as it is.
     out.normal = vec4<f32>(world_normal, 1.0);
     out.metallic_roughness = vec2<f32>(metallic, roughness);
-    out.emissive = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    out.model = GBUFFER_MODEL_STANDARD;
 
     // No layers configured: render debug grey so the missing material
     // configuration is visible at a glance. Avoids reading the splatmap
@@ -385,7 +391,7 @@ fn terrain_surface(in: VertexOutput) -> GBufferOutput {
     // has been registered but never had layers assigned.
     if (frame.num_layers == 0u) {
         let grey = vec3<f32>(0.5, 0.5, 0.5);
-        out.albedo = vec4<f32>(apply_lod_overlay(grey, in.lod_level), 1.0);
+        out.albedo = vec4<f32>(apply_lod_overlay(grey, in.lod_level), GBUFFER_DIELECTRIC_F0);
         return out;
     }
 
@@ -513,7 +519,7 @@ fn terrain_surface(in: VertexOutput) -> GBufferOutput {
     // same `frame == 0` compare every fragment in the wavefront
     // already pays for the triplanar gate, so the extra cost is
     // negligible.
-    out.albedo = vec4<f32>(apply_lod_overlay(blended_albedo, in.lod_level), 1.0);
+    out.albedo = vec4<f32>(apply_lod_overlay(blended_albedo, in.lod_level), GBUFFER_DIELECTRIC_F0);
     return out;
 }
 

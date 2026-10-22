@@ -83,13 +83,13 @@ pub struct PbrMaterial {
     /// Index of refraction of the dielectric base (glTF `KHR_materials_ior`).
     /// Drives the base F0 = ((ior-1)/(ior+1))^2 and the refraction bend of the
     /// transmission lobe. Default 1.5 (F0 = 0.04) is the glTF-neutral value.
+    /// The G-buffer carries the base F0, so it engages no lobe.
     pub ior: f32,
     /// Specular lobe (glTF `KHR_materials_specular`): `specular` scales the
     /// dielectric specular reflection strength (default 1.0) and
     /// `specular_color` tints the dielectric F0 (default white). Authoring a
-    /// non-default specular (or a non-default `ior`) sets
-    /// `MATERIAL_FLAG_SPECULAR` in `lobe_flags`, which routes the opaque draw
-    /// to the forward path.
+    /// non-default specular sets `MATERIAL_FLAG_SPECULAR` in `lobe_flags`,
+    /// which routes the opaque draw to the forward path.
     pub specular: f32,
     pub specular_color: [f32; 3],
     /// Packed specular F0 tint in RGB (sRGB), strength in A (linear).

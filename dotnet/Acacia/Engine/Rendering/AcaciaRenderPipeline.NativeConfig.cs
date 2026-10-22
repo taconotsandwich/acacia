@@ -248,6 +248,7 @@ public abstract partial class AcaciaRendererAsset {
                 new PipelineSlot(PipelineSlotKind.Color, "normal"),
                 new PipelineSlot(PipelineSlotKind.Color, "metallic_roughness"),
                 new PipelineSlot(PipelineSlotKind.Color, "emissive"),
+                new PipelineSlot(PipelineSlotKind.Color, "model"),
                 new PipelineSlot(PipelineSlotKind.Depth, "depth"),
             },
             AcaciaRenderFeatureIdValues.DepthCopy => new[]
