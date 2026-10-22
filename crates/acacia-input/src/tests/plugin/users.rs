@@ -328,12 +328,11 @@ fn settings_reload_keeps_each_users_contexts_pairings_and_overrides() {
             blocking: crate::InputBlocking::All,
         })
         .unwrap();
-    input
-        .user_mut(user)
-        .unwrap()
-        .binding_overrides
-        .overrides
-        .insert("Gameplay.Fire".into(), "Gamepad/East".into());
+    let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
+    let slot = input
+        .binding_slot(user, fire, "", 0, crate::InputCompositePart::None)
+        .unwrap();
+    input.override_binding(&slot, "Gamepad/East").unwrap();
     users_poll(
         &mut input,
         &[(10, "Gamepad/South", ActionValue::Bool(true))],
@@ -354,10 +353,7 @@ fn settings_reload_keeps_each_users_contexts_pairings_and_overrides() {
         state.paired_devices().collect::<Vec<_>>(),
         vec![DeviceId(10)]
     );
-    assert_eq!(
-        state.binding_overrides.overrides["Gameplay.Fire"],
-        "Gamepad/East"
-    );
+    assert_eq!(input.binding_path(&slot).unwrap(), "Gamepad/East");
     assert!(state.snapshot_history.is_empty());
     assert!(state.pending_action_events.is_empty());
     assert!(!state.rebind.is_active());

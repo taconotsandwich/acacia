@@ -18,6 +18,7 @@ fn passthrough_emits_no_started_or_canceled() {
     action_map.bindings.insert(
         action_id,
         vec![Binding {
+            id: None,
             source: BindingSource::Simple {
                 path: "Keyboard/Space".to_string(),
             },
@@ -111,6 +112,7 @@ fn passthrough_inactive_bindings_do_not_fire() {
         action_id,
         vec![
             Binding {
+                id: None,
                 source: BindingSource::Simple {
                     path: "Keyboard/Space".to_string(),
                 },
@@ -119,6 +121,7 @@ fn passthrough_inactive_bindings_do_not_fire() {
                 interaction: None,
             },
             Binding {
+                id: None,
                 source: BindingSource::Simple {
                     path: "Keyboard/W".to_string(),
                 },

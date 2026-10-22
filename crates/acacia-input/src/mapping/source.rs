@@ -1,5 +1,5 @@
 use super::candidates::{BindingInput, ControlValues};
-use super::{ActionMapSet, Binding};
+use super::{ActionMapSet, Binding, BindingSource};
 use crate::devices::SourceAssignment;
 use crate::hash::HashMap;
 use crate::processor::apply_chain;
@@ -8,6 +8,7 @@ use crate::types::ActionValue;
 #[derive(Clone)]
 pub(crate) struct BindingSample {
     pub index: usize,
+    source: BindingSource,
     frame_delta: f64,
     devices: Vec<SourceAssignment>,
     values: HashMap<String, ActionValue>,
@@ -31,10 +32,12 @@ impl BindingSample {
 pub(super) fn capture_source(
     index: usize,
     input: &BindingInput,
+    source: &BindingSource,
     frame_delta: f64,
 ) -> BindingSample {
     BindingSample {
         index,
+        source: source.clone(),
         frame_delta,
         devices: input.devices.clone(),
         values: input.captured_values(),
@@ -66,6 +69,10 @@ pub(super) fn evaluate_sources(
             result.changed = true;
             continue;
         };
+        if sample.source != binding.source {
+            result.changed = true;
+            continue;
+        }
         let input = controls.retained_input(&sample.values, &sample.devices);
         if input.unavailable(&binding.source) {
             result.changed = true;

@@ -18,6 +18,7 @@ fn processor_chain_applied_during_resolution() {
     action_map.bindings.insert(
         action_id,
         vec![Binding {
+            id: None,
             source: BindingSource::Simple {
                 path: "Keyboard/Space".to_string(),
             },
@@ -255,6 +256,7 @@ fn modifier_priority_ctrl_s_fires_save_not_typing() {
         save_action_id,
         vec![
             Binding {
+                id: None,
                 source: BindingSource::Composite(CompositeBinding::OneModifier {
                     modifier: "Keyboard/LeftCtrl".to_string(),
                     binding: "Keyboard/S".to_string(),
@@ -264,6 +266,7 @@ fn modifier_priority_ctrl_s_fires_save_not_typing() {
                 interaction: None,
             },
             Binding {
+                id: None,
                 source: BindingSource::Simple {
                     path: "Keyboard/S".to_string(),
                 },
@@ -287,6 +290,7 @@ fn modifier_priority_ctrl_s_fires_save_not_typing() {
     action_map.bindings.insert(
         typing_action_id,
         vec![Binding {
+            id: None,
             source: BindingSource::Simple {
                 path: "Keyboard/S".to_string(),
             },
@@ -354,6 +358,7 @@ fn passthrough_fires_performed_for_each_active_binding() {
         action_id,
         vec![
             Binding {
+                id: None,
                 source: BindingSource::Simple {
                     path: "Keyboard/Space".to_string(),
                 },
@@ -362,6 +367,7 @@ fn passthrough_fires_performed_for_each_active_binding() {
                 interaction: None,
             },
             Binding {
+                id: None,
                 source: BindingSource::Simple {
                     path: "Keyboard/W".to_string(),
                 },
@@ -370,6 +376,7 @@ fn passthrough_fires_performed_for_each_active_binding() {
                 interaction: None,
             },
             Binding {
+                id: None,
                 source: BindingSource::Simple {
                     path: "Keyboard/E".to_string(),
                 },

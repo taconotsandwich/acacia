@@ -50,6 +50,7 @@ pub struct TomlAction {
 
 #[derive(Debug, Deserialize)]
 pub struct TomlBinding {
+    pub id: Option<String>,
     pub scheme: Option<String>,
     pub path: Option<String>,
     pub composite: Option<String>,
@@ -119,6 +120,10 @@ pub struct TomlValueActuationField {
 
 #[derive(Debug, thiserror::Error)]
 pub enum InputConfigError {
+    #[error("binding id must start with a letter and contain no @, # or .: {0}")]
+    InvalidBindingId(String),
+    #[error("duplicate binding id in one action and scheme: {0}")]
+    DuplicateBindingId(String),
     #[error(
         "action maps belong in input assets; remove maps from project settings and load the asset"
     )]

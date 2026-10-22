@@ -42,6 +42,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
     map.bindings.insert(
         NAVIGATE_UP,
         vec![Binding {
+            id: None,
             source: BindingSource::Simple {
                 path: "Gamepad/DpadUp".into(),
             },

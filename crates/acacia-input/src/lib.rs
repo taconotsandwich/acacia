@@ -79,3 +79,6 @@ mod devices;
 pub mod users;
 #[cfg(feature = "action-maps")]
 pub use users::{InputUser, InputUserError};
+
+#[cfg(feature = "action-maps")]
+pub use rebind::{BindingError, InputBindingSlot, InputCompositePart};

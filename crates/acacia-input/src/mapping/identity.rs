@@ -33,6 +33,24 @@ impl ActionMapSet {
                 return Err(InputConfigError::DuplicateMapId(map.map_id.0));
             }
             for action in map.actions.values() {
+                let mut binding_ids = HashSet::default();
+                for binding in map.bindings.get(&action.action_id).into_iter().flatten() {
+                    if let Some(id) = &binding.id {
+                        if !id.chars().next().is_some_and(char::is_alphabetic)
+                            || id
+                                .chars()
+                                .any(|character| matches!(character, '@' | '#' | '.'))
+                        {
+                            return Err(InputConfigError::InvalidBindingId(id.clone()));
+                        }
+                        if !binding_ids.insert((binding.scheme.as_str(), id.as_str())) {
+                            return Err(InputConfigError::DuplicateBindingId(format!(
+                                "{}@{}#{id}",
+                                action.key, binding.scheme
+                            )));
+                        }
+                    }
+                }
                 if action.key.is_empty() || action.action_id.0 == 0 {
                     return Err(InputConfigError::InvalidIdentityKey(action.key.clone()));
                 }

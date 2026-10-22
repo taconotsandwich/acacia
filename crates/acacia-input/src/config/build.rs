@@ -72,6 +72,7 @@ impl InputConfig {
                         .map_err(InputConfigError::InteractionError)?;
 
                     bindings.push(Binding {
+                        id: toml_binding.id.clone(),
                         source,
                         scheme,
                         processors,

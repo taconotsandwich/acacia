@@ -424,3 +424,6 @@ mod touch_simulation;
 
 #[cfg(feature = "action-maps")]
 mod unpaired;
+
+#[cfg(feature = "action-maps")]
+mod bindings;

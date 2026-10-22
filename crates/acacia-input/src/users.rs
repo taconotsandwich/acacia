@@ -3,7 +3,7 @@ use crate::context::ContextStack;
 use crate::hash::{HashMap, HashSet};
 use crate::intent_log::IntentLog;
 use crate::interaction::{Interaction, InteractionDescriptor};
-use crate::mapping::MapResolution;
+use crate::mapping::{ActionMapSet, MapResolution};
 use crate::plugin::{ActionEvent, SchemeChangedEvent};
 use crate::rebind::{BindingOverrides, RebindState, RebindStatus};
 use crate::snapshot::FrameInput;
@@ -49,6 +49,7 @@ pub enum InputUserError {
 
 #[derive(Default)]
 pub(crate) struct UserScratch {
+    pub effective_maps: Option<ActionMapSet>,
     pub active_maps_owned: Vec<String>,
     pub active_action_ids: Vec<ActionId>,
     pub active_maps: Vec<MapResolution>,

@@ -17,13 +17,13 @@ pub struct ActionDef {
     pub action_id: ActionId,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum BindingSource {
     Simple { path: String },
     Composite(CompositeBinding),
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum CompositeBinding {
     TwoKey {
         negative: String,
@@ -58,6 +58,7 @@ impl BindingSource {
 
 #[derive(Debug, Clone)]
 pub struct Binding {
+    pub id: Option<String>,
     pub source: BindingSource,
     pub scheme: String,
     pub processors: Vec<Processor>,

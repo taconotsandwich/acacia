@@ -319,8 +319,10 @@ fn resolve_bindings_impl<'a>(
                         .iter()
                         .position(|binding| std::ptr::eq(binding, *winner))
                         .expect("winning binding belongs to the action");
-                    intent_log
-                        .set_binding_samples(action_id, vec![capture_source(index, input, dt)]);
+                    intent_log.set_binding_samples(
+                        action_id,
+                        vec![capture_source(index, input, &winner.source, dt)],
+                    );
                 }
             }
 
@@ -368,7 +370,7 @@ fn resolve_passthrough(
             if preferred_value(&processed, &live_value) || matches!(live_value, ActionValue::None) {
                 live_value = processed.clone();
             }
-            let sample = capture_source(index, &input, frame_delta);
+            let sample = capture_source(index, &input, &binding.source, frame_delta);
             let key = sample.key();
             let changed = previous_values.get(&key).map_or_else(
                 || processed != neutral_value(&processed),

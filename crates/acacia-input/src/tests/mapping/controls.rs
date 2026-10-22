@@ -221,6 +221,7 @@ fn phase_transition_zero_to_nonzero_is_started() {
     action_map.bindings.insert(
         action_id,
         vec![Binding {
+            id: None,
             source: BindingSource::Simple {
                 path: "Keyboard/Space".to_string(),
             },
@@ -272,6 +273,7 @@ fn phase_transition_nonzero_to_nonzero_keeps_live_value_without_a_phase() {
     action_map.bindings.insert(
         action_id,
         vec![Binding {
+            id: None,
             source: BindingSource::Simple {
                 path: "Keyboard/Space".to_string(),
             },
@@ -334,6 +336,7 @@ fn phase_transition_nonzero_to_zero_is_canceled() {
     action_map.bindings.insert(
         action_id,
         vec![Binding {
+            id: None,
             source: BindingSource::Simple {
                 path: "Keyboard/Space".to_string(),
             },
