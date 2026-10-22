@@ -223,6 +223,14 @@ const PRESENTATION_COMPONENTS: &[PresentationComponent] = &[
         name: "GpuParticleSystem2D",
         descriptor_key: "acacia.particles2d.GpuParticleSystem2D",
     },
+    PresentationComponent {
+        name: "Atmosphere",
+        descriptor_key: "acacia.environment.Atmosphere",
+    },
+    PresentationComponent {
+        name: "SkyCubemap",
+        descriptor_key: "acacia.environment.SkyCubemap",
+    },
 ];
 
 #[cfg(feature = "server")]

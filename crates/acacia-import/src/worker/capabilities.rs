@@ -78,6 +78,7 @@ fn compiled_import_feature(feature: &str) -> Option<bool> {
         "acacia-physics2d",
         "acacia-physics3d",
         "acacia-cloth",
+        "acacia-environment3d",
         "acacia-animation3d",
         "acacia-timeline",
         "acacia-tweening",

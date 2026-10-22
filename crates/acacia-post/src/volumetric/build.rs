@@ -1,6 +1,10 @@
 macro_rules! volumetric_build {
     () => {
     fn build(&self, graph: &mut RenderGraph, world: &World) {
+        if world.get_resource::<acacia_render::camera::CurrentRenderCameraOutput>().is_some_and(|output|
+            !output.environment_effects.contains(acacia_render::EnvironmentEffects::FOG))
+        { return; }
+
         if !graph.has_resource("light_buffer") {
             return;
         }

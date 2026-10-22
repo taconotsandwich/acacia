@@ -166,6 +166,16 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         acacia_cloth::register_cloth_descriptor(registry);
     });
 
+    register_owned(
+        &mut registry,
+        &mut owners,
+        &["acacia-environment3d"],
+        |registry| {
+            acacia_environment::register_atmosphere_descriptor(registry);
+            acacia_environment::register_sky_cubemap_descriptor(registry);
+        },
+    );
+
     // The 2D lights ship in their own package, not acacia-rendering2d.
     register_owned(
         &mut registry,

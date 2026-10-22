@@ -45,6 +45,7 @@ pub struct FfiCamera3D {
     pub clear_mode: FfiCameraClearMode,
     pub render_type: FfiCameraRenderType,
     pub exposure_mode: FfiExposureMode,
+    pub environment_effects: u8,
     /// The renderer asset's id as big-endian UUID bytes; all zero names none.
     pub renderer_id: [u8; 16],
 }
@@ -65,7 +66,7 @@ impl FfiProjectionType {
 pub struct FfiCameraClearMode(pub u8);
 
 impl FfiCameraClearMode {
-    pub const SKYBOX: Self = Self(0);
+    pub const SKY: Self = Self(0);
     pub const SOLID_COLOR: Self = Self(1);
     pub const DEPTH_ONLY: Self = Self(2);
     pub const DONT_CLEAR: Self = Self(3);
@@ -159,7 +160,7 @@ fn render_type_from_ffi(
 
 fn clear_mode_to_ffi(mode: acacia_render::CameraClearMode) -> FfiCameraClearMode {
     match mode {
-        acacia_render::CameraClearMode::Skybox => FfiCameraClearMode::SKYBOX,
+        acacia_render::CameraClearMode::Sky => FfiCameraClearMode::SKY,
         acacia_render::CameraClearMode::SolidColor => FfiCameraClearMode::SOLID_COLOR,
         acacia_render::CameraClearMode::DepthOnly => FfiCameraClearMode::DEPTH_ONLY,
         acacia_render::CameraClearMode::DontClear => FfiCameraClearMode::DONT_CLEAR,
@@ -170,7 +171,7 @@ fn clear_mode_from_ffi(
     mode: FfiCameraClearMode,
 ) -> Result<acacia_render::CameraClearMode, StatusCode> {
     match mode {
-        FfiCameraClearMode::SKYBOX => Ok(acacia_render::CameraClearMode::Skybox),
+        FfiCameraClearMode::SKY => Ok(acacia_render::CameraClearMode::Sky),
         FfiCameraClearMode::SOLID_COLOR => Ok(acacia_render::CameraClearMode::SolidColor),
         FfiCameraClearMode::DEPTH_ONLY => Ok(acacia_render::CameraClearMode::DepthOnly),
         FfiCameraClearMode::DONT_CLEAR => Ok(acacia_render::CameraClearMode::DontClear),
@@ -228,6 +229,7 @@ fn ffi_camera_from_parts(
         clear_mode: clear_mode_to_ffi(cam.clear_mode),
         render_type: render_type_to_ffi(cam.render_type),
         exposure_mode: exposure_mode_to_ffi(cam.exposure.mode),
+        environment_effects: cam.environment_effects.bits(),
         renderer_id: *cam.renderer.0.uuid().as_bytes(),
     }
 }
@@ -287,6 +289,11 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
     let clear_mode = clear_mode_from_ffi(ffi.clear_mode)?;
     let render_type = render_type_from_ffi(ffi.render_type)?;
     let exposure_mode = exposure_mode_from_ffi(ffi.exposure_mode)?;
+    let environment_effects =
+        match acacia_render::EnvironmentEffects::from_bits(ffi.environment_effects) {
+            Some(effects) => effects,
+            None => return invalid_camera("invalid environment effects"),
+        };
     let exposure_ev100 = require_finite(ffi.exposure_ev100, "camera exposure EV100")?;
     let exposure_compensation =
         require_finite(ffi.exposure_compensation, "camera exposure compensation")?;
@@ -355,6 +362,7 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
         },
         priority: ffi.priority,
         clear_mode,
+        environment_effects,
         render_type,
         clear_color,
         viewport: acacia_render::CameraViewport {

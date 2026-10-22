@@ -189,7 +189,7 @@ fn projection_matches_glam_reference() {
 #[test]
 fn default_camera_output_metadata_is_full_target() {
     let cam = Camera3D::default();
-    assert_eq!(cam.clear_mode, CameraClearMode::Skybox);
+    assert_eq!(cam.clear_mode, CameraClearMode::Sky);
     assert_eq!(cam.clear_color, [0.0, 0.0, 0.0, 1.0]);
     assert_eq!(cam.viewport, CameraViewport::FULL);
     assert_eq!(cam.culling_mask, u32::MAX);
@@ -230,15 +230,16 @@ fn viewport_sanitizes_invalid_values_to_full_target() {
 #[test]
 fn current_camera_output_state_tracks_skybox_clear() {
     let output = CurrentRenderCameraOutput {
-        clear_mode: CameraClearMode::Skybox,
+        clear_mode: CameraClearMode::Sky,
         clears_color: true,
         clears_depth: true,
-        draws_skybox: true,
+        draws_sky: true,
+        environment_effects: acacia_render::camera::EnvironmentEffects::ALL,
         exposure_multiplier: 1.0,
         capture: false,
     };
-    assert_eq!(output.clear_mode, CameraClearMode::Skybox);
+    assert_eq!(output.clear_mode, CameraClearMode::Sky);
     assert!(output.clears_color);
     assert!(output.clears_depth);
-    assert!(output.draws_skybox);
+    assert!(output.draws_sky);
 }

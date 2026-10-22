@@ -314,11 +314,11 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.GBuffer, AcaciaRenderFeatureIds.DeferredLighting, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.DeferredLighting, AcaciaRenderFeatureIds.Ssr, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Ssr, AcaciaRenderFeatureIds.Tonemap, diagnostics);
-        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.DeferredLighting, AcaciaRenderFeatureIds.Skybox, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.DeferredLighting, AcaciaRenderFeatureIds.Sky, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.DeferredLighting, AcaciaRenderFeatureIds.Tonemap, diagnostics);
-        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.OpaqueUnlit, AcaciaRenderFeatureIds.Skybox, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.OpaqueUnlit, AcaciaRenderFeatureIds.Sky, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.OpaqueUnlit, AcaciaRenderFeatureIds.Tonemap, diagnostics);
-        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Skybox, AcaciaRenderFeatureIds.Tonemap, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Sky, AcaciaRenderFeatureIds.Tonemap, diagnostics);
         if (!IsRenderer2D)
             RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Tonemap, AcaciaRenderFeatureIds.Render2D, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Render2D, AcaciaRenderFeatureIds.UiWorldSpace, diagnostics);

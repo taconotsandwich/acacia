@@ -1,11 +1,13 @@
+#import "../sky/rotation.wgsl"
+
 // skybox/skybox.wgsl - Cubemap skybox rendering
 
 #import "../common/uniforms.wgsl"
 
 struct SkyboxParams {
     intensity: f32,
-    _pad0: f32,
-    _pad1: f32,
+    rotation_sin: f32,
+    rotation_cos: f32,
     _pad2: f32,
 };
 
@@ -39,6 +41,6 @@ fn vs_main(@builtin(vertex_index) idx: u32) -> VertexOutput {
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    let color = textureSample(skybox_texture, skybox_sampler, in.world_dir);
+    let color = textureSample(skybox_texture, skybox_sampler, environment_sample_direction(in.world_dir, params.rotation_sin, params.rotation_cos));
     return vec4<f32>(color.rgb * params.intensity * camera.inv_exposure, 1.0);
 }

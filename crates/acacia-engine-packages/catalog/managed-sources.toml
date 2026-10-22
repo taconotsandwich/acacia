@@ -402,6 +402,16 @@ files = [
 ]
 
 [[projects.groups]]
+requirements = [["acacia-environment3d"]]
+files = [
+  "Environments/Atmosphere.cs",
+  "Environments/AtmosphereMedium.cs",
+  "Enablement/Atmosphere.g.cs",
+  "Environments/SkyCubemap.cs",
+  "Enablement/SkyCubemap.g.cs",
+]
+
+[[projects.groups]]
 requirements = [["acacia-input"]]
 files = [
   "ControlScheme.cs",
@@ -665,6 +675,7 @@ requirements = [["acacia-rendering3d"]]
 files = [
   "Cameras3D/Camera3D.cs",
   "Cameras3D/CameraLens.cs",
+  "Cameras3D/EnvironmentEffects.cs",
   "Enablement/Camera3D.g.cs",
   "Lighting3D/DirectionalLight3D.cs",
   "Enablement/DirectionalLight3D.g.cs",

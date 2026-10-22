@@ -156,7 +156,8 @@ fn the_first_clearing_camera2d_clears_the_whole_target_and_names_its_renderer() 
             clear_mode: CameraClearMode::SolidColor,
             color_clear: Some(background()),
             clear_depth: true,
-            draws_skybox: false,
+            draws_sky: false,
+            environment_effects: acacia_render::camera::EnvironmentEffects::NONE,
             exposure_multiplier: 1.0,
             target_texture: None,
             view: Some(view),
@@ -194,7 +195,7 @@ fn later_or_non_clearing_camera2ds_render_in_their_own_viewport() {
 #[test]
 fn a_skybox_camera2d_clears_with_its_background() {
     let mut world = world();
-    let authored = camera(0, CameraClearMode::Skybox);
+    let authored = camera(0, CameraClearMode::Sky);
     let entity = spawn_camera(&mut world, authored, Vec2::ZERO);
 
     let output = output(&render_camera(entity, authored), true, true);
@@ -202,7 +203,7 @@ fn a_skybox_camera2d_clears_with_its_background() {
     assert_eq!(output.clear_mode, CameraClearMode::SolidColor);
     assert_eq!(output.color_clear, Some(background()));
     assert_eq!(output.viewport, CameraViewport::FULL);
-    assert!(!output.draws_skybox);
+    assert!(!output.draws_sky);
 }
 
 #[test]

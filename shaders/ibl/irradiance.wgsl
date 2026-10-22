@@ -1,3 +1,5 @@
+#import "../sky/rotation.wgsl"
+
 // ibl/irradiance.wgsl
 //
 // Cosine-convolved diffuse irradiance cubemap for image-based lighting.
@@ -76,7 +78,7 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
             // Tangent-space sample direction, then to world space.
             let tangent = vec3<f32>(sin_theta * cos_phi, sin_theta * sin_phi, cos_theta);
             let dir = tangent.x * right + tangent.y * forward + tangent.z * n;
-            let radiance = textureSampleLevel(source_cube, source_sampler, dir, 0.0).rgb;
+            let radiance = textureSampleLevel(source_cube, source_sampler, environment_sample_direction(dir, face_size.y, face_size.z), 0.0).rgb;
             // cos(theta): Lambert weight; sin(theta): solid-angle measure.
             irradiance = irradiance + radiance * cos_theta * sin_theta;
             sample_count = sample_count + 1.0;

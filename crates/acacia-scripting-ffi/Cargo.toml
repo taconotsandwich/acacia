@@ -178,6 +178,11 @@ acacia-animation2d = [
     "acacia-rendering2d",
     "dep:acacia-animation2d",
 ]
+acacia-environment3d = [
+    "acacia-rendering3d",
+    "dep:acacia-environment",
+    "acacia-environment/runtime",
+]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
@@ -190,6 +195,7 @@ acacia-app = { path = "../acacia-app" }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-cloth = { path = "../acacia-cloth", optional = true }
 acacia-collections = { path = "../acacia-collections", optional = true }
+acacia-environment = { path = "../acacia-environment", default-features = false, optional = true }
 acacia-input = { path = "../acacia-input", default-features = false, optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }

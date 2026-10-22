@@ -164,12 +164,15 @@ pub const SCENE_COLOR: ShaderVariantSet = ShaderVariantSet {
     define_sets: &[&[]],
 };
 
-/// Skybox background shader (`skybox_feature.rs`).
+/// Skybox background shader (`sky_feature.rs`).
 pub const SKYBOX: ShaderVariantSet = ShaderVariantSet {
     name: "skybox",
     root_path: "shaders/skybox/skybox.wgsl",
     root_source: embedded!("shaders/skybox/skybox.wgsl"),
-    includes: &[include_pair!("shaders/common/uniforms.wgsl")],
+    includes: &[
+        include_pair!("shaders/common/uniforms.wgsl"),
+        include_pair!("shaders/sky/rotation.wgsl"),
+    ],
     define_sets: &[&[]],
 };
 

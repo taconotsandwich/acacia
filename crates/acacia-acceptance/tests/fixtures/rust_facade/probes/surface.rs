@@ -9,6 +9,7 @@ use acacia::{
     collections::Aabb3D,
     core::AssetId,
     ecs::World,
+    environment::Atmosphere,
     gpu::ComputeShaderRegistry,
     graph::GraphViewUi,
     http::HttpPlugin,
@@ -57,6 +58,7 @@ fn main() {
     existing_public_symbol::<Aabb3D>();
     existing_public_symbol::<AssetId>();
     existing_public_symbol::<World>();
+    existing_public_symbol::<Atmosphere>();
     existing_public_symbol::<ComputeShaderRegistry>();
     existing_public_symbol::<GraphViewUi>();
     existing_public_symbol::<HttpPlugin>();

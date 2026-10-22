@@ -89,3 +89,5 @@ pub use zones::{CurrentRenderZones, ZonePoint};
 
 mod capture;
 pub use capture::SCENE_COLOR_GRAPH_TEXTURE;
+pub mod environment_effects;
+pub use environment_effects::EnvironmentEffects;

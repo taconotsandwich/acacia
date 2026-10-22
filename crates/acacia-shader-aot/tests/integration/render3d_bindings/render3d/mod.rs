@@ -10,6 +10,7 @@ mod deferred;
 mod frame;
 mod geometry;
 pub(super) mod scene;
+mod sky;
 
 pub fn portable_gpu() -> Option<GpuDevice> {
     acacia_gpu_test_support::gpu_or_skip(GpuDevice::new_with_backend_factory(
@@ -45,6 +46,10 @@ impl Fixture {
                 (
                     "acacia-material",
                     acacia_material::shader_registry::SHADER_VARIANT_SETS,
+                ),
+                (
+                    "acacia-light3d",
+                    acacia_light3d::shader_registry::VARIANT_SETS,
                 ),
                 (
                     "acacia-render3d",
@@ -144,5 +149,6 @@ pub fn qualify(gpu: &GpuDevice) {
     geometry::growth_rebinds_draws_and_retains_encoded_resources(&mut fixture);
     scene::forward_plus_and_transmission_use_the_scene_group(&mut fixture);
     deferred::optional_lighting_groups_render(&fixture);
+    sky::visible_and_ibl_rotation_agree(&fixture);
     culling::culled_instances_draw_through_the_compact_group(fixture);
 }

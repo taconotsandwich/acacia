@@ -222,6 +222,11 @@ impl RenderPipelineFrame<'_> {
         } else {
             self.graph.set_color_load();
         }
+        // Local attachments belong to this camera even when its final output
+        // loads neighboring viewports. Do not load another camera's pooled HDR.
+        self.graph.owned_color_clear = output
+            .color_clear
+            .map(|color| scene_referred_clear(color, output.exposure_multiplier));
         self.graph.set_depth_clear(output.clear_depth);
         self.graph
             .import_texture(self.frame_target.output_resource(), output_texture);
@@ -230,7 +235,8 @@ impl RenderPipelineFrame<'_> {
             clear_mode: output.clear_mode,
             clears_color: color_clear.is_some(),
             clears_depth: output.clear_depth,
-            draws_skybox: output.draws_skybox,
+            draws_sky: output.draws_sky,
+            environment_effects: output.environment_effects,
             exposure_multiplier: output.exposure_multiplier,
             capture: output.capture,
         });

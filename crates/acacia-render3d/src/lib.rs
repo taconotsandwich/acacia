@@ -61,7 +61,7 @@ pub use skinned_mesh::{
     depend_on_skinned_deformation, SkinInfluence, SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu,
     SkinnedMeshGpuStore, SkinnedMeshRenderer3D, SKINNED_DEFORMATION_READY,
 };
-pub use skybox::Skybox;
+pub use skybox::{AuthoredSkyCubemap, SkyCubemapSource, Skybox};
 pub use static_instances::{
     upload_static_instance_batches_system, InstanceRange, StaticInstanceBatch,
     StaticInstanceBatches, StaticInstanceDraw, StaticInstanceOwner,

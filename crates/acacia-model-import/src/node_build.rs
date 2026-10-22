@@ -303,10 +303,7 @@ fn add_camera_component(
         ("Near", acacia_binary::Value::Float(camera.near as f64)),
         ("Far", acacia_binary::Value::Float(camera.far as f64)),
         ("Priority", acacia_binary::Value::Integer(0)),
-        (
-            "ClearMode",
-            acacia_binary::Value::String("Skybox".to_string()),
-        ),
+        ("ClearMode", acacia_binary::Value::String("Sky".to_string())),
         (
             "RenderType",
             acacia_binary::Value::String("Base".to_string()),

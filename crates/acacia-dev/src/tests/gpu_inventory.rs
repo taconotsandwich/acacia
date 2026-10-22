@@ -62,6 +62,7 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-material/src/tests/gpu_driven_unlit/live/mod.rs",
     "crates/acacia-material/src/tests/instance_gpu_buffer/mod.rs",
     "crates/acacia-material/src/tests/lit_plugin/mod.rs",
+    "crates/acacia-material/src/tests/skybox_load/gpu.rs",
     "crates/acacia-material/src/tests/systems/camera_renderer_tests/mod.rs",
     "crates/acacia-material/src/tests/systems/mod.rs",
     "crates/acacia-render/src/tests/allocator/mod.rs",
@@ -78,6 +79,7 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/multisampling.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/target_settings.rs",
+    "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/target_settings/environment_effects.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/terrain.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_ui.rs",
     "crates/acacia-shader-aot/tests/integration/msaa_depth.rs",
@@ -189,6 +191,7 @@ const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-material/src/tests/gpu_driven_unlit/live/mod.rs", &["gpu.material-unlit-vertex-override"]),
     ("crates/acacia-material/src/tests/instance_gpu_buffer/mod.rs", &["gpu.material-instance-upload-dedup"]),
     ("crates/acacia-material/src/tests/lit_plugin/mod.rs", &["gpu.material-light-upload"]),
+    ("crates/acacia-material/src/tests/skybox_load/gpu.rs", &["gpu.material-sky-cubemap"]),
     ("crates/acacia-material/src/tests/systems/camera_renderer_tests/mod.rs", &["gpu.material-camera-renderer"]),
     ("crates/acacia-material/src/tests/systems/mod.rs", &["gpu.material-lod-mesh"]),
     ("crates/acacia-render/src/tests/allocator/mod.rs", &["gpu.render-allocator"]),
@@ -218,6 +221,10 @@ const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ),
     (
         "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/target_settings.rs",
+        &["gpu.mixed-camera-jobs"],
+    ),
+    (
+        "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/target_settings/environment_effects.rs",
         &["gpu.mixed-camera-jobs"],
     ),
     (

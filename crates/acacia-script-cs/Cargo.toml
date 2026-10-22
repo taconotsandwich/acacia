@@ -147,6 +147,10 @@ acacia-animation2d = [
     "acacia-rendering2d",
     "acacia-scripting-ffi/acacia-animation2d",
 ]
+acacia-environment3d = [
+    "acacia-rendering3d",
+    "acacia-scripting-ffi/acacia-environment3d",
+]
 
 [dependencies]
 acacia-scripting-core = { path = "../acacia-scripting-core" }

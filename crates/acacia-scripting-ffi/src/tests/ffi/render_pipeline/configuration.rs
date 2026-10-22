@@ -93,104 +93,6 @@ settings = { atlas_size = 4096, cascade_count = 3 }
 }
 
 #[test]
-fn apply_config_skybox_faces_insert_cubemap_config() {
-    let mut world = setup_empty();
-    set_world_ptr(&mut world as *mut World);
-
-    let config = br#"type = "AcaciaRendererAsset3D"
-
-[[features]]
-id = "acacia::opaque_unlit"
-enabled = true
-
-[[features]]
-id = "acacia::skybox"
-enabled = true
-settings = { intensity = 1.5, face_px = "project://assets/sky/px.png", face_nx = "project://assets/sky/nx.png", face_py = "project://assets/sky/py.png", face_ny = "project://assets/sky/ny.png", face_pz = "project://assets/sky/pz.png", face_nz = "project://assets/sky/nz.png" }
-
-[[features]]
-id = "acacia::tonemap"
-enabled = true
-"#;
-
-    let status =
-        unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
-
-    assert_eq!(status, StatusCode::Ok);
-    let skybox_config = world.resource::<SkyboxCubemapConfig>();
-    assert_eq!(skybox_config.faces[0], "project://assets/sky/px.png");
-    assert_eq!(skybox_config.faces[5], "project://assets/sky/nz.png");
-    assert_eq!(skybox_config.intensity, 1.5);
-
-    clear_world_ptr();
-}
-
-#[test]
-fn apply_config_skybox_without_faces_removes_cubemap_config() {
-    let mut world = setup_empty();
-    world.insert_resource(SkyboxCubemapConfig {
-        faces: std::array::from_fn(|i| format!("face{i}")),
-        intensity: 1.0,
-    });
-    set_world_ptr(&mut world as *mut World);
-
-    let config = br#"type = "AcaciaRendererAsset3D"
-
-[[features]]
-id = "acacia::opaque_unlit"
-enabled = true
-
-[[features]]
-id = "acacia::skybox"
-enabled = true
-settings = { intensity = 2.0 }
-
-[[features]]
-id = "acacia::tonemap"
-enabled = true
-"#;
-
-    let status =
-        unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
-
-    assert_eq!(status, StatusCode::Ok);
-    assert!(world.get_resource::<SkyboxCubemapConfig>().is_none());
-
-    clear_world_ptr();
-}
-
-#[test]
-fn apply_config_partial_skybox_faces_returns_invalid_argument() {
-    let mut world = setup_populated();
-    set_world_ptr(&mut world as *mut World);
-
-    let config = br#"type = "AcaciaRendererAsset3D"
-
-[[features]]
-id = "acacia::opaque_unlit"
-enabled = true
-
-[[features]]
-id = "acacia::skybox"
-enabled = true
-settings = { face_px = "project://assets/sky/px.png" }
-
-[[features]]
-id = "acacia::tonemap"
-enabled = true
-"#;
-
-    let status =
-        unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
-
-    assert_eq!(status, StatusCode::InvalidArgument);
-    assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
-    assert_eq!(feature_id(0), "acacia::opaque");
-
-    clear_world_ptr();
-}
-
-#[test]
 fn apply_config_invalid_feature_setting_returns_invalid_argument() {
     let mut world = setup_populated();
     set_world_ptr(&mut world as *mut World);
@@ -352,4 +254,33 @@ enabled = true
         unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
 
     assert_eq!(status, StatusCode::InternalError);
+}
+
+
+#[test]
+fn rejected_sky_content_keeps_the_pipeline_and_scene_sky_unchanged() {
+    use acacia_render3d::{AuthoredSkyCubemap, SkyCubemapSource};
+    for settings in ["{ intensity = 2.0 }", "{ face_px = 'project://assets/sky/px.png' }"] {
+        let mut world = setup_populated();
+        let sky = SkyCubemapSource {
+            faces: std::array::from_fn(|index| acacia_core::AssetId::from_stable_name(&format!("test://sky/{index}"))),
+            luminance: 3.0, rotation: 45.0,
+        };
+        world.insert_resource(AuthoredSkyCubemap(Some(sky)));
+        set_world_ptr(&mut world as *mut World);
+        let source = format!(r#"type = "AcaciaRendererAsset3D"
+[[features]]
+id = "acacia::opaque_unlit"
+[[features]]
+id = "acacia::sky"
+settings = {settings}
+[[features]]
+id = "acacia::tonemap"
+"#);
+        assert_eq!(unsafe { acacia_render_pipeline_apply_config(source.as_ptr(), source.len() as i32) }, StatusCode::InvalidArgument);
+        assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
+        assert_eq!(feature_id(0), "acacia::opaque");
+        assert_eq!(world.resource::<AuthoredSkyCubemap>().0, Some(sky));
+        clear_world_ptr();
+    }
 }

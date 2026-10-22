@@ -31,6 +31,9 @@ pub(super) fn csharp_package_condition(package: &str) -> Option<&'static str> {
         "acacia-cloth" => {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH")
         }
+        "acacia-environment3d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D",
+        ),
         "acacia-physics2d" => Some(
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D",
         ),
@@ -139,6 +142,7 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         | "RopeJoint3D"
         | "SpringJoint3D" => Some("acacia-physics3d"),
         "Cloth" => Some("acacia-cloth"),
+        "Atmosphere" | "SkyCubemap" => Some("acacia-environment3d"),
         "Camera3D"
         | "DirectionalLight3D"
         | "PointLight3D"
@@ -273,6 +277,9 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
             Some("acacia-ui")
         }
         "FfiVideoEvent" => Some("acacia-video"),
+        "FfiAtmosphere" | "FfiAtmosphereMedium" | "FfiMediumSample" | "FfiSkyCubemap" => {
+            Some("acacia-environment3d")
+        }
         "HandleState"
         | "Entity"
         | "Vec2"

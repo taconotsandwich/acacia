@@ -12,7 +12,7 @@ kind = "enum"
 repr = "u8"
 generate_ffi = true
 public = true
-variants = ["Skybox", "SolidColor", "DepthOnly", "DontClear"]
+variants = ["Sky", "SolidColor", "DepthOnly", "DontClear"]
 
 [[types]]
 name = "CameraRenderType"
@@ -66,6 +66,7 @@ fields = [
     { name = "clear_mode", type = "CameraClearMode" },
     { name = "render_type", type = "CameraRenderType" },
     { name = "exposure_mode", type = "ExposureMode" },
+    { name = "environment_effects", type = "u8" },
     { name = "renderer_id", type = "[u8; 16]" },
 ]
 

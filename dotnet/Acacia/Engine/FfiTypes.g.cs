@@ -159,7 +159,7 @@ public enum ProjectionType : byte
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
 public enum CameraClearMode : byte
 {
-    Skybox = 0,
+    Sky = 0,
     SolidColor = 1,
     DepthOnly = 2,
     DontClear = 3,
@@ -216,6 +216,7 @@ internal unsafe struct FfiCamera3D
     public CameraClearMode ClearMode;
     public CameraRenderType RenderType;
     public ExposureMode ExposureMode;
+    public byte EnvironmentEffects;
     public fixed byte RendererId[16];
 }
 
@@ -370,6 +371,36 @@ internal struct FfiEdgeCollider2D
 {
     public Vec2 A;
     public Vec2 B;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAtmosphere
+{
+    public float SeaLevel;
+    public float PlanetRadius;
+    public float Thickness;
+    public Vec3 Rayleigh;
+    public Vec3 Mie;
+    public Vec3 Ozone;
+    public float Haze;
+    public Vec3 GroundAlbedo;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiSkyCubemap
+{
+    public FfiAssetRef PositiveX;
+    public FfiAssetRef NegativeX;
+    public FfiAssetRef PositiveY;
+    public FfiAssetRef NegativeY;
+    public FfiAssetRef PositiveZ;
+    public FfiAssetRef NegativeZ;
+    public float Luminance;
+    public float Rotation;
 }
 
 #endif
@@ -568,6 +599,35 @@ internal struct FfiLight
     public float Radius;
     public float Luminance;
     public AtmosphereLight AtmosphereLight;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAtmosphereMedium
+{
+    public float BottomRadius;
+    public float TopRadius;
+    public Vec3 RayleighScattering;
+    public float RayleighScaleHeight;
+    public Vec3 MieScattering;
+    public Vec3 MieAbsorption;
+    public float MieScaleHeight;
+    public float MieAnisotropy;
+    public Vec3 OzoneAbsorption;
+    public float OzonePeakAltitude;
+    public float OzoneWidth;
+    public Vec3 GroundAlbedo;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMediumSample
+{
+    public Vec3 RayleighScattering;
+    public Vec3 MieScattering;
+    public Vec3 Extinction;
 }
 
 #endif

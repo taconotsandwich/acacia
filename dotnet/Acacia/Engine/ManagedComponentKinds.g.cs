@@ -81,6 +81,8 @@ internal enum ManagedComponentKind : uint
     ReflectionProbe = 70,
     Zone3D = 71,
     Zone2D = 72,
+    Atmosphere = 73,
+    SkyCubemap = 74,
 }
 
 internal enum NativeComponentCategory : uint
@@ -332,6 +334,12 @@ internal static partial class ComponentRegistry
 #endif
         RegisterNativeKind<Zone3D>(ManagedComponentKind.Zone3D);
         RegisterNativeKind<Zone2D>(ManagedComponentKind.Zone2D);
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+        RegisterNativeKind<global::Acacia.Engine.Environments.Atmosphere>(ManagedComponentKind.Atmosphere);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+        RegisterNativeKind<global::Acacia.Engine.Environments.SkyCubemap>(ManagedComponentKind.SkyCubemap);
+#endif
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
         RegisterNativeCategory<Collider2D>(NativeComponentCategory.Collider2D);
@@ -597,6 +605,12 @@ internal static partial class ComponentRegistry
 #endif
             ManagedComponentKind.Zone3D => new Zone3D(entityRef),
             ManagedComponentKind.Zone2D => new Zone2D(entityRef),
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+            ManagedComponentKind.Atmosphere => new global::Acacia.Engine.Environments.Atmosphere(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+            ManagedComponentKind.SkyCubemap => new global::Acacia.Engine.Environments.SkyCubemap(entityRef),
+#endif
             _ => null,
         };
     }

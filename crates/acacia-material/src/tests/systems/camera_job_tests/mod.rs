@@ -261,3 +261,21 @@ fn physical_camera_job_exposes_for_the_measured_frame() {
     assert_ne!(exposure, camera.exposure_multiplier(None));
     assert_eq!(active_camera_settings(&world).exposure_multiplier, exposure);
 }
+
+#[test]
+fn camera_outputs_keep_their_own_environment_masks() {
+    use acacia_render::EnvironmentEffects;
+    for bits in 0..=EnvironmentEffects::ALL.bits() {
+        let camera = Camera3D {
+            environment_effects: EnvironmentEffects::from_bits(bits).unwrap(),
+            ..make_camera()
+        };
+        let settings = camera_settings(&camera, None);
+        let output = settings.render_output(None, false, None);
+        assert_eq!(output.environment_effects, camera.environment_effects);
+        assert_eq!(output.draws_sky, bits & EnvironmentEffects::SKY.bits() != 0);
+        let overlay = overlay_camera_settings(&camera, None).render_output(None, false, None);
+        assert_eq!(overlay.environment_effects, camera.environment_effects);
+        assert!(!overlay.draws_sky);
+    }
+}

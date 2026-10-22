@@ -35,6 +35,7 @@ use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 pub struct IblBuildState {
     /// Skybox cubemap handle the resources were last built from.
     pub built_for: Option<TextureHandle>,
+    pub built_rotation: f32,
     /// Number of times the GPU build actually ran. Used by tests to assert
     /// the build is not repeated for an unchanged skybox.
     pub build_count: u32,
@@ -54,14 +55,14 @@ pub fn build_ibl_from_skybox(world: &mut World) {
     // Resolve the skybox cubemap handle, skipping when no usable skybox is
     // configured. A disabled skybox or a placeholder handle leaves the IBL
     // resources absent so the lighting pass keeps its flat-ambient fallback.
-    let cubemap = {
+    let (cubemap, rotation) = {
         let Some(skybox) = world.get_resource::<Skybox>() else {
             return;
         };
         if !skybox.enabled || skybox.cubemap == TextureHandle::PLACEHOLDER {
             return;
         }
-        skybox.cubemap
+        (skybox.cubemap, skybox.rotation)
     };
 
     // Change-detection guard: bail out before any GPU work if we already
@@ -69,7 +70,7 @@ pub fn build_ibl_from_skybox(world: &mut World) {
     // first present skybox always builds.
     let already_built = world
         .get_resource::<IblBuildState>()
-        .is_some_and(|s| s.built_for == Some(cubemap));
+        .is_some_and(|s| s.built_for == Some(cubemap) && s.built_rotation == rotation);
     if already_built {
         return;
     }
@@ -92,7 +93,7 @@ pub fn build_ibl_from_skybox(world: &mut World) {
     let gpu = world.remove_resource::<GpuDevice>().unwrap();
     let textures = world.remove_resource::<TextureStore>().unwrap();
 
-    let result = build_resources(&gpu, &shaders, &textures, cubemap);
+    let result = build_resources(&gpu, &shaders, &textures, cubemap, rotation);
 
     world.insert_resource(textures);
 
@@ -124,6 +125,7 @@ pub fn build_ibl_from_skybox(world: &mut World) {
         + 1;
     world.insert_resource(IblBuildState {
         built_for: Some(cubemap),
+        built_rotation: rotation,
         build_count: count,
     });
 }
@@ -135,6 +137,7 @@ fn build_resources(
     shaders: &ShaderLibrary,
     textures: &TextureStore,
     cubemap: TextureHandle,
+    rotation: f32,
 ) -> Result<Option<(IblBrdfLut, IblPrefilteredEnv, IblDiffuseIrradiance)>, ShaderError> {
     let Ok(texture) = textures.texture(cubemap) else {
         return Ok(None);
@@ -147,7 +150,7 @@ fn build_resources(
     });
 
     let brdf = IblBrdfLut::new(gpu, shaders)?;
-    let prefilter = IblPrefilteredEnv::build_from(gpu, shaders, &cube_view)?;
-    let irradiance = IblDiffuseIrradiance::build_from(gpu, shaders, &cube_view)?;
+    let prefilter = IblPrefilteredEnv::build_from(gpu, shaders, &cube_view, rotation)?;
+    let irradiance = IblDiffuseIrradiance::build_from(gpu, shaders, &cube_view, rotation)?;
     Ok(Some((brdf, prefilter, irradiance)))
 }

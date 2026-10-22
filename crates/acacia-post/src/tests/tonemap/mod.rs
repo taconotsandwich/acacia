@@ -24,7 +24,8 @@ fn tonemap_params_use_current_camera_output_exposure() {
         clear_mode: acacia_render::camera::CameraClearMode::SolidColor,
         clears_color: true,
         clears_depth: true,
-        draws_skybox: false,
+        draws_sky: false,
+        environment_effects: acacia_render::camera::EnvironmentEffects::ALL,
         exposure_multiplier: 0.25,
         capture: false,
     });

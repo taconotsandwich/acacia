@@ -38,7 +38,7 @@ use crate::project_material::{
 use crate::retarget::retarget_material_pipelines;
 use crate::scene_color::{prepare_scene_color_target, SceneColorCopyFeature};
 use crate::shadow_feature::{prepare_shadow_output, prepare_shadows, ShadowFeature};
-use crate::skybox_feature::SkyboxFeature;
+use crate::sky_feature::SkyFeature;
 use crate::systems::{
     collect_draw_lists, prepare_camera_uniforms, prepare_static_instance_layout,
     render3d_pipeline_system, sync_referenced_material_assets,
@@ -131,7 +131,7 @@ impl Plugin for UnlitPlugin {
         // lobes never route here, so a scene with none produces a byte-identical
         // graph (the pass runs empty and returns immediately).
         pipeline.add_feature(Box::new(ForwardOpaquePbrFeature));
-        pipeline.add_feature(Box::new(SkyboxFeature));
+        pipeline.add_feature(Box::new(SkyFeature::default()));
         // Scene-color snapshot + forward transmissive pass. The snapshot
         // reads `hdr` after every opaque contributor (deferred lighting,
         // forward opaque, skybox - the skybox must be visible through glass),

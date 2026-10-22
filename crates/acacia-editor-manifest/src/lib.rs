@@ -36,6 +36,8 @@ use acacia_audio::AudioPlugin;
 #[cfg(feature = "editor-package-acacia-cloth")]
 use acacia_cloth::ClothPlugin;
 use acacia_engine_packages::{ResolvedEnginePackages, REQUIRED_ENGINE_PACKAGE};
+#[cfg(feature = "editor-package-acacia-environment3d")]
+use acacia_environment::EnvironmentPlugin;
 #[cfg(feature = "editor-package-acacia-lighting2d")]
 use acacia_light2d::LightPlugin2D;
 #[cfg(feature = "editor-package-acacia-navigation2d")]
@@ -80,6 +82,8 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     app.add_plugin(PhysicsPlugin3D);
     #[cfg(feature = "editor-package-acacia-cloth")]
     app.add_plugin(ClothPlugin);
+    #[cfg(feature = "editor-package-acacia-environment3d")]
+    app.add_plugin(EnvironmentPlugin);
     #[cfg(feature = "editor-package-acacia-animation3d")]
     app.add_plugin(AnimationRuntimePlugin);
     // `without_output` keeps audio fully headless: it opens no output device and
@@ -256,6 +260,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "TerrainGpuStorage"
         | "TerrainStreamingSource" => "acacia-terrain3d",
         "Cloth" | "ClothMeshOutput" => "acacia-cloth",
+        "Atmosphere" | "SkyCubemap" => "acacia-environment3d",
 
         "CpuParticleSystem3D" | "GpuParticleSystem3D" => "acacia-particles3d",
         "CpuParticleSystem2D" | "GpuParticleSystem2D" => "acacia-particles2d",

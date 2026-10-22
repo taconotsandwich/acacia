@@ -91,7 +91,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiBehaviorState, reserved4) == 21);
     assert!(std::mem::offset_of!(FfiBehaviorState, reserved5) == 22);
     assert!(std::mem::offset_of!(FfiBehaviorState, reserved6) == 23);
-    assert!(std::mem::size_of::<FfiCamera3D>() == 128);
+    assert!(std::mem::size_of::<FfiCamera3D>() == 136);
     assert!(std::mem::offset_of!(FfiCamera3D, fov) == 0);
     assert!(std::mem::offset_of!(FfiCamera3D, aspect) == 4);
     assert!(std::mem::offset_of!(FfiCamera3D, orthographic_size) == 8);
@@ -122,7 +122,8 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiCamera3D, clear_mode) == 109);
     assert!(std::mem::offset_of!(FfiCamera3D, render_type) == 110);
     assert!(std::mem::offset_of!(FfiCamera3D, exposure_mode) == 111);
-    assert!(std::mem::offset_of!(FfiCamera3D, renderer_id) == 112);
+    assert!(std::mem::offset_of!(FfiCamera3D, environment_effects) == 112);
+    assert!(std::mem::offset_of!(FfiCamera3D, renderer_id) == 113);
     assert!(std::mem::size_of::<FfiClothSkinningCoefficient>() == 8);
     assert!(std::mem::offset_of!(FfiClothSkinningCoefficient, max_distance) == 0);
     assert!(std::mem::offset_of!(FfiClothSkinningCoefficient, collision_sphere_distance) == 4);

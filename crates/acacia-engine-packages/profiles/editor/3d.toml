@@ -19,6 +19,7 @@ packages = [
   "acacia-particles3d",
   "acacia-terrain3d",
   "acacia-cloth",
+  "acacia-environment3d",
   "acacia-persistence",
   "acacia-collections",
 ]

@@ -280,95 +280,75 @@ internal sealed class AcaciaSsrFeature : AcaciaRendererFeatureAsset3D
     }
 }
 
-public sealed class AcaciaSkyboxFeature : AcaciaRendererFeatureAsset3D
+public enum SkyEnvironmentUpdate { OnChange, EveryFrame }
+public enum CloudQuality { Reference, Low, Medium, High }
+
+public sealed class AcaciaSkyFeature : AcaciaRendererFeatureAsset3D
 {
     [SerializeField]
-    [Group("Cubemap Faces")]
-    [InspectorName("Face +X")]
+    [Group("Atmosphere")]
+    [InspectorName("Aerial Slices")]
     [InspectorOrder(10)]
-    internal string face_px = "";
+    [Range(1.0f, 128.0f)]
+    [EndGroup]
+    internal int aerial_slices = 32;
     [SerializeField]
-    [InspectorName("Face -X")]
-    [InspectorOrder(11)]
-    internal string face_nx = "";
-    [SerializeField]
-    [InspectorName("Face +Y")]
-    [InspectorOrder(12)]
-    internal string face_py = "";
-    [SerializeField]
-    [InspectorName("Face -Y")]
-    [InspectorOrder(13)]
-    internal string face_ny = "";
-    [SerializeField]
-    [InspectorName("Face +Z")]
-    [InspectorOrder(14)]
-    internal string face_pz = "";
-    [SerializeField]
-    [InspectorName("Face -Z")]
-    [InspectorOrder(15)]
-    internal string face_nz = "";
-    [SerializeField]
-    [Group("Appearance")]
-    [InspectorName("Intensity")]
+    [Group("Environment")]
+    [InspectorName("Update")]
     [InspectorOrder(20)]
     [EndGroup]
-    internal float intensity = 1.0f;
+    internal SkyEnvironmentUpdate environment_update = SkyEnvironmentUpdate.OnChange;
+    [SerializeField]
+    [Group("Clouds")]
+    [InspectorName("Quality")]
+    [InspectorOrder(30)]
+    [EndGroup]
+    internal CloudQuality clouds_quality = CloudQuality.Reference;
 
-    public string FacePx { get => face_px; set => face_px = value; }
-    public string FaceNx { get => face_nx; set => face_nx = value; }
-    public string FacePy { get => face_py; set => face_py = value; }
-    public string FaceNy { get => face_ny; set => face_ny = value; }
-    public string FacePz { get => face_pz; set => face_pz = value; }
-    public string FaceNz { get => face_nz; set => face_nz = value; }
-    public float Intensity { get => intensity; set => intensity = value; }
-
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Skybox;
-    public override string DisplayName => "Skybox";
-
-    private (string Key, string Value)[] Faces => new[]
+    public int AerialSlices
     {
-        (nameof(face_px), FacePx),
-        (nameof(face_nx), FaceNx),
-        (nameof(face_py), FacePy),
-        (nameof(face_ny), FaceNy),
-        (nameof(face_pz), FacePz),
-        (nameof(face_nz), FaceNz),
+        get => aerial_slices;
+        set
+        {
+            if (value < 1 || value > 128)
+                throw new ArgumentOutOfRangeException(nameof(value));
+            aerial_slices = value;
+        }
+    }
+
+    public SkyEnvironmentUpdate EnvironmentUpdate
+    {
+        get => environment_update;
+        set { EnumGuards.ThrowIfUndefined(value, nameof(value)); environment_update = value; }
+    }
+
+    public CloudQuality CloudsQuality
+    {
+        get => clouds_quality;
+        set { EnumGuards.ThrowIfUndefined(value, nameof(value)); clouds_quality = value; }
+    }
+
+    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Sky;
+    public override string DisplayName => "Sky";
+
+    internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() => new[]
+    {
+        Setting(nameof(aerial_slices), AerialSlices),
+        Setting(nameof(environment_update), (int)EnvironmentUpdate),
+        Setting(nameof(clouds_quality), (int)CloudsQuality),
     };
 
-    internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings()
+    public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
-        var settings = new List<AcaciaRenderFeatureSetting>
-        {
-            Setting(nameof(intensity), Intensity),
-        };
-        // Faces are all-or-none on the native side; a fully unset cubemap
-        // keeps the skybox disabled, so emit no face settings at all then.
-        if (Faces.Any(face => !string.IsNullOrEmpty(face.Value)))
-        {
-            foreach (var (key, value) in Faces)
-                settings.Add(Setting(key, value ?? ""));
-        }
-        return settings;
-    }
-
-    public override void ValidateSettings(
-        string assetId,
-        IList<AcaciaRenderPipelineDiagnostic> diagnostics)
-    {
-        if (!IsFinite(Intensity) || Intensity < 0.0f)
-            AddInvalidSetting(assetId, diagnostics, nameof(intensity), "must be finite and non-negative.");
-
-        var faces = Faces;
-        if (faces.Any(face => !string.IsNullOrEmpty(face.Value)))
-        {
-            foreach (var (key, value) in faces)
-            {
-                if (string.IsNullOrEmpty(value))
-                    AddInvalidSetting(assetId, diagnostics, key, "all six cubemap faces must be set when any face is set.");
-            }
-        }
+        if (AerialSlices < 1 || AerialSlices > 128)
+            AddInvalidSetting(assetId, diagnostics, nameof(aerial_slices), "must be between 1 and 128.");
+        if (!Enum.IsDefined(EnvironmentUpdate))
+            AddInvalidSetting(assetId, diagnostics, nameof(environment_update), "must be OnChange or EveryFrame.");
+        if (!Enum.IsDefined(CloudsQuality))
+            AddInvalidSetting(assetId, diagnostics, nameof(clouds_quality), "must be Reference, Low, Medium, or High.");
     }
 }
+
 
 internal sealed class AcaciaHizFeature : AcaciaRendererFeatureAsset3D
 {

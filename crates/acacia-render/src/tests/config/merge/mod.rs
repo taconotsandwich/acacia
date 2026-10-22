@@ -187,7 +187,7 @@ const CANONICAL_3D_IDS: [&str; 21] = [
     "acacia::ssao",
     "acacia::deferred_lighting",
     "acacia::opaque_unlit",
-    "acacia::skybox",
+    "acacia::sky",
     "acacia::transparent",
     "acacia::ssr",
     "acacia::world_sprites",

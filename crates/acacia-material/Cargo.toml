@@ -39,6 +39,8 @@ xxhash-rust.workspace = true
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["editor-backend"] }
+acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 # The hydration test runs the model importer for real and feeds its emitted

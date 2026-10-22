@@ -60,6 +60,7 @@ pub struct RenderGraph {
     pub(crate) native_output_rect: (u32, u32, u32, u32),
     pub(crate) sample_count: u32,
     pub(crate) color_clear: Option<Color>,
+    pub(crate) owned_color_clear: Option<Color>,
     pub(crate) clear_depth: bool,
     /// Whether the graph is a frame graph: it has no output and keeps
     /// every pass.
@@ -92,6 +93,7 @@ impl RenderGraph {
             native_output_rect: (0, 0, viewport_width, viewport_height),
             sample_count: 1,
             color_clear: Some(Color::BLACK),
+            owned_color_clear: None,
             clear_depth: true,
             frame_scoped: false,
             kept: Vec::new(),
@@ -218,6 +220,7 @@ impl RenderGraph {
         self.resources.clear();
         self.resource_names.clear();
         self.output = None;
+        self.owned_color_clear = None;
         self.render_callbacks.clear();
         self.compute_callbacks.clear();
         self.render_world_callbacks.clear();
@@ -315,6 +318,7 @@ impl RenderGraph {
     /// Preserve existing color attachment contents instead of clearing.
     pub fn set_color_load(&mut self) {
         self.color_clear = None;
+        self.owned_color_clear = None;
     }
 
     /// Current color attachment clear color. `None` means load.
@@ -329,8 +333,13 @@ impl RenderGraph {
         if desc.reads.contains(&resource) {
             return LoadOp::Load;
         }
+        let owned_clear = match self.resources[resource.0 as usize].desc {
+            VirtualResourceDesc::Texture { .. } => self.owned_color_clear,
+            _ => None,
+        };
         desc.color_clear(resource)
             .or(self.color_clear)
+            .or(owned_clear)
             .map_or(LoadOp::Load, LoadOp::Clear)
     }
 

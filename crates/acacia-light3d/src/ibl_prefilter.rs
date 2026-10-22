@@ -33,8 +33,8 @@ impl Resource for IblPrefilteredEnv {}
 struct PrefilterParams {
     roughness: f32,
     face_size: f32,
-    _pad0: f32,
-    _pad1: f32,
+    rotation_sin: f32,
+    rotation_cos: f32,
 }
 
 impl IblPrefilteredEnv {
@@ -53,7 +53,9 @@ impl IblPrefilteredEnv {
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         source_cube_view: &TextureView,
+        rotation: f32,
     ) -> Result<Self, ShaderError> {
+        let (rotation_sin, rotation_cos) = rotation.rem_euclid(360.0).to_radians().sin_cos();
         let texture = Self::create_destination(gpu).map_err(ShaderError::Gpu)?;
         let view = Self::create_full_view(&texture);
         let sampler = Self::create_sampler(gpu).map_err(ShaderError::Gpu)?;
@@ -109,8 +111,8 @@ impl IblPrefilteredEnv {
             let params = PrefilterParams {
                 roughness: mip as f32 / max_mip,
                 face_size: face_size as f32,
-                _pad0: 0.0,
-                _pad1: 0.0,
+                rotation_sin,
+                rotation_cos,
             };
             let params_buffer = gpu
                 .create_buffer_init(&BufferInitDescriptor {

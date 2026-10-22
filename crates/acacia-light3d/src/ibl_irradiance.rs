@@ -43,7 +43,9 @@ impl IblDiffuseIrradiance {
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         source_cube_view: &TextureView,
+        rotation: f32,
     ) -> Result<Self, ShaderError> {
+        let (rotation_sin, rotation_cos) = rotation.rem_euclid(360.0).to_radians().sin_cos();
         let texture = Self::create_destination(gpu).map_err(ShaderError::Gpu)?;
         let view = Self::create_full_view(&texture);
         let sampler = Self::create_sampler(gpu).map_err(ShaderError::Gpu)?;
@@ -92,7 +94,7 @@ impl IblDiffuseIrradiance {
             })
             .map_err(ShaderError::Gpu)?;
 
-        let params = [IRRADIANCE_FACE_SIZE as f32, 0.0, 0.0, 0.0];
+        let params = [IRRADIANCE_FACE_SIZE as f32, rotation_sin, rotation_cos, 0.0];
         let params_buffer = gpu
             .create_buffer_init(&BufferInitDescriptor {
                 label: Some("ibl_irradiance_params"),

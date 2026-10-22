@@ -263,3 +263,43 @@ fn full_spec_graph_construction() {
     // hdr, bloom_result, ldr, swapchain = 10
     assert_eq!(graph.resource_count(), 10);
 }
+
+#[test]
+fn camera_local_color_clears_preserve_imports_and_follow_explicit_policies() {
+    use acacia_gpu::api::LoadOp;
+
+    let mut graph = RenderGraph::new(64, 64);
+    let imported = graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.set_color_load();
+    graph.owned_color_clear = Some(Color::BLACK);
+    let first = graph.add_pass("camera", |b| {
+        b.write_color("hdr", TextureFormat::Rgba16Float);
+    });
+    let hdr = graph.resource_names["hdr"];
+    let output = graph.add_pass("composite", |b| {
+        b.read("hdr");
+        b.write_to("swapchain");
+    });
+    assert_eq!(graph.color_load(first, hdr), LoadOp::Clear(Color::BLACK));
+    assert_eq!(graph.color_load(output, imported), LoadOp::Load);
+
+    graph.set_clear_color(Color::WHITE);
+    assert_eq!(graph.color_load(first, hdr), LoadOp::Clear(Color::WHITE));
+
+    let explicit = graph.add_pass("explicit", |b| {
+        b.write_color_with_clear("normal", TextureFormat::Rgba16Float, Color::TRANSPARENT);
+    });
+    let normal = graph.resource_names["normal"];
+    assert_eq!(
+        graph.color_load(explicit, normal),
+        LoadOp::Clear(Color::TRANSPARENT)
+    );
+    let overlay = graph.add_pass("overlay", |b| {
+        b.write_color_with_clear("normal", TextureFormat::Rgba16Float, Color::BLACK);
+    });
+    assert_eq!(graph.color_load(overlay, normal), LoadOp::Load);
+
+    graph.set_color_load();
+    assert_eq!(graph.color_load(first, hdr), LoadOp::Load);
+    assert_eq!(graph.color_load(output, imported), LoadOp::Load);
+}

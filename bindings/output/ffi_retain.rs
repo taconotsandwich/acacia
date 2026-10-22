@@ -721,6 +721,44 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_entity_set_transform_3d();
         #[cfg(feature = "dimension-3d")]
         fn acacia_entity_set_transform_3d_batch();
+        #[cfg(feature = "acacia-environment3d")]
+        fn acacia_environment_atmosphere_get();
+        #[cfg(feature = "acacia-environment3d")]
+        fn acacia_environment_atmosphere_medium();
+        #[cfg(feature = "acacia-environment3d")]
+        fn acacia_environment_atmosphere_set();
+        #[cfg(feature = "acacia-environment3d")]
+        fn acacia_environment_medium_distance_to_ground();
+        #[cfg(feature = "acacia-environment3d")]
+        fn acacia_environment_medium_distance_to_top();
+        #[cfg(feature = "acacia-environment3d")]
+        fn acacia_environment_medium_earth();
+        #[cfg(feature = "acacia-environment3d")]
+        fn acacia_environment_medium_mie_density();
+        #[cfg(feature = "acacia-environment3d")]
+        fn acacia_environment_medium_optical_depth();
+        #[cfg(feature = "acacia-environment3d")]
+        fn acacia_environment_medium_ozone_density();
+        #[cfg(feature = "acacia-environment3d")]
+        fn acacia_environment_medium_ray_hits_ground();
+        #[cfg(feature = "acacia-environment3d")]
+        fn acacia_environment_medium_rayleigh_density();
+        #[cfg(feature = "acacia-environment3d")]
+        fn acacia_environment_medium_sample();
+        #[cfg(feature = "acacia-environment3d")]
+        fn acacia_environment_medium_thickness();
+        #[cfg(feature = "acacia-environment3d")]
+        fn acacia_environment_medium_transmittance();
+        #[cfg(feature = "acacia-environment3d")]
+        fn acacia_environment_medium_transmittance_to_top();
+        #[cfg(feature = "acacia-environment3d")]
+        fn acacia_environment_mie_phase();
+        #[cfg(feature = "acacia-environment3d")]
+        fn acacia_environment_rayleigh_phase();
+        #[cfg(feature = "acacia-environment3d")]
+        fn acacia_environment_sky_cubemap_get();
+        #[cfg(feature = "acacia-environment3d")]
+        fn acacia_environment_sky_cubemap_set();
         fn acacia_field_map_load();
         fn acacia_find_entity_by_name();
         fn acacia_get_last_error();
@@ -2604,6 +2642,44 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_entity_set_transform_3d as *const () as usize);
     #[cfg(feature = "dimension-3d")]
     black_box(acacia_entity_set_transform_3d_batch as *const () as usize);
+    #[cfg(feature = "acacia-environment3d")]
+    black_box(acacia_environment_atmosphere_get as *const () as usize);
+    #[cfg(feature = "acacia-environment3d")]
+    black_box(acacia_environment_atmosphere_medium as *const () as usize);
+    #[cfg(feature = "acacia-environment3d")]
+    black_box(acacia_environment_atmosphere_set as *const () as usize);
+    #[cfg(feature = "acacia-environment3d")]
+    black_box(acacia_environment_medium_distance_to_ground as *const () as usize);
+    #[cfg(feature = "acacia-environment3d")]
+    black_box(acacia_environment_medium_distance_to_top as *const () as usize);
+    #[cfg(feature = "acacia-environment3d")]
+    black_box(acacia_environment_medium_earth as *const () as usize);
+    #[cfg(feature = "acacia-environment3d")]
+    black_box(acacia_environment_medium_mie_density as *const () as usize);
+    #[cfg(feature = "acacia-environment3d")]
+    black_box(acacia_environment_medium_optical_depth as *const () as usize);
+    #[cfg(feature = "acacia-environment3d")]
+    black_box(acacia_environment_medium_ozone_density as *const () as usize);
+    #[cfg(feature = "acacia-environment3d")]
+    black_box(acacia_environment_medium_ray_hits_ground as *const () as usize);
+    #[cfg(feature = "acacia-environment3d")]
+    black_box(acacia_environment_medium_rayleigh_density as *const () as usize);
+    #[cfg(feature = "acacia-environment3d")]
+    black_box(acacia_environment_medium_sample as *const () as usize);
+    #[cfg(feature = "acacia-environment3d")]
+    black_box(acacia_environment_medium_thickness as *const () as usize);
+    #[cfg(feature = "acacia-environment3d")]
+    black_box(acacia_environment_medium_transmittance as *const () as usize);
+    #[cfg(feature = "acacia-environment3d")]
+    black_box(acacia_environment_medium_transmittance_to_top as *const () as usize);
+    #[cfg(feature = "acacia-environment3d")]
+    black_box(acacia_environment_mie_phase as *const () as usize);
+    #[cfg(feature = "acacia-environment3d")]
+    black_box(acacia_environment_rayleigh_phase as *const () as usize);
+    #[cfg(feature = "acacia-environment3d")]
+    black_box(acacia_environment_sky_cubemap_get as *const () as usize);
+    #[cfg(feature = "acacia-environment3d")]
+    black_box(acacia_environment_sky_cubemap_set as *const () as usize);
     black_box(acacia_field_map_load as *const () as usize);
     black_box(acacia_find_entity_by_name as *const () as usize);
     black_box(acacia_get_last_error as *const () as usize);

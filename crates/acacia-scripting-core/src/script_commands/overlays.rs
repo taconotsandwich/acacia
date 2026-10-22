@@ -92,6 +92,7 @@ pub struct PendingCamera3D {
     pub clear_mode: u8,
     pub render_type: u8,
     pub exposure_mode: u8,
+    pub environment_effects: u8,
     pub renderer_id: [u8; 16],
 }
 

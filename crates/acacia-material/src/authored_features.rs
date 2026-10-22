@@ -16,7 +16,7 @@ use acacia_render3d::{indirect_draw_config_from_settings, IndirectDrawFeature};
 
 use crate::{
     DecalFeature, DeferredLightingFeature, ForwardPlusConfig, ForwardPlusLightingFeature,
-    GBufferFeature, OpaqueUnlitFeature, ShadowFeature, SkyboxFeature, TransparentFeature,
+    GBufferFeature, OpaqueUnlitFeature, ShadowFeature, SkyFeature, TransparentFeature,
 };
 
 /// Register every `acacia-rendering3d` catalog feature's constructor into `registry`.
@@ -73,8 +73,8 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     registry.register("acacia::deferred_lighting", |_settings, _context| {
         Ok(Box::new(DeferredLightingFeature))
     });
-    registry.register("acacia::skybox", |_settings, _context| {
-        Ok(Box::new(SkyboxFeature))
+    registry.register("acacia::sky", |settings, _context| {
+        Ok(Box::new(SkyFeature::from_settings(settings)?))
     });
     registry.register("acacia::indirect_draw", |settings, _context| {
         Ok(Box::new(IndirectDrawFeature::with_config(

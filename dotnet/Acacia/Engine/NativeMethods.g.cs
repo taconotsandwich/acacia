@@ -8615,6 +8615,102 @@ internal static partial class NativeMethods
         }
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+    /// <summary>Read the Atmosphere component of an entity.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_environment_atmosphere_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_environment_atmosphere_get_native(Entity entity, IntPtr out_data);
+
+    internal static StatusCode acacia_environment_atmosphere_get(Entity entity, IntPtr out_data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_environment_atmosphere_get_native(entity, out_data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_environment_atmosphere_get_native(entity, out_data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_environment_atmosphere_get", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+    /// <summary>Replace the Atmosphere component of an entity, after validating every field.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_environment_atmosphere_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_environment_atmosphere_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_environment_atmosphere_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_environment_atmosphere_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_environment_atmosphere_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_environment_atmosphere_set", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+    /// <summary>Read the SkyCubemap component of an entity.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_environment_sky_cubemap_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_environment_sky_cubemap_get_native(Entity entity, IntPtr out_data);
+
+    internal static StatusCode acacia_environment_sky_cubemap_get(Entity entity, IntPtr out_data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_environment_sky_cubemap_get_native(entity, out_data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_environment_sky_cubemap_get_native(entity, out_data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_environment_sky_cubemap_get", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+    /// <summary>Replace the SkyCubemap component of an entity, after validating every field.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_environment_sky_cubemap_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_environment_sky_cubemap_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_environment_sky_cubemap_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_environment_sky_cubemap_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_environment_sky_cubemap_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_environment_sky_cubemap_set", __ffiStart);
+        }
+    }
+
+#endif
     /// <summary>Copy the last error message into the caller-provided buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_get_last_error")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11871,6 +11967,351 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_set_pbr_slot", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_environment_medium_earth")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_environment_medium_earth_native(IntPtr @out);
+
+    internal static StatusCode acacia_environment_medium_earth(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_environment_medium_earth_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_environment_medium_earth_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_environment_medium_earth", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_environment_atmosphere_medium")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_environment_atmosphere_medium_native(IntPtr data, IntPtr @out);
+
+    internal static StatusCode acacia_environment_atmosphere_medium(IntPtr data, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_environment_atmosphere_medium_native(data, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_environment_atmosphere_medium_native(data, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_environment_atmosphere_medium", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_environment_rayleigh_phase")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial float acacia_environment_rayleigh_phase_native(float cos_theta);
+
+    internal static float acacia_environment_rayleigh_phase(float cos_theta)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_environment_rayleigh_phase_native(cos_theta);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_environment_rayleigh_phase_native(cos_theta);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_environment_rayleigh_phase", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_environment_mie_phase")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial float acacia_environment_mie_phase_native(float cos_theta, float g);
+
+    internal static float acacia_environment_mie_phase(float cos_theta, float g)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_environment_mie_phase_native(cos_theta, g);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_environment_mie_phase_native(cos_theta, g);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_environment_mie_phase", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_environment_medium_thickness")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_environment_medium_thickness_native(IntPtr data, IntPtr @out);
+
+    internal static StatusCode acacia_environment_medium_thickness(IntPtr data, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_environment_medium_thickness_native(data, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_environment_medium_thickness_native(data, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_environment_medium_thickness", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_environment_medium_rayleigh_density")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_environment_medium_rayleigh_density_native(IntPtr data, float altitude, IntPtr @out);
+
+    internal static StatusCode acacia_environment_medium_rayleigh_density(IntPtr data, float altitude, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_environment_medium_rayleigh_density_native(data, altitude, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_environment_medium_rayleigh_density_native(data, altitude, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_environment_medium_rayleigh_density", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_environment_medium_mie_density")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_environment_medium_mie_density_native(IntPtr data, float altitude, IntPtr @out);
+
+    internal static StatusCode acacia_environment_medium_mie_density(IntPtr data, float altitude, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_environment_medium_mie_density_native(data, altitude, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_environment_medium_mie_density_native(data, altitude, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_environment_medium_mie_density", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_environment_medium_ozone_density")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_environment_medium_ozone_density_native(IntPtr data, float altitude, IntPtr @out);
+
+    internal static StatusCode acacia_environment_medium_ozone_density(IntPtr data, float altitude, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_environment_medium_ozone_density_native(data, altitude, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_environment_medium_ozone_density_native(data, altitude, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_environment_medium_ozone_density", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_environment_medium_sample")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_environment_medium_sample_native(IntPtr data, float altitude, IntPtr @out);
+
+    internal static StatusCode acacia_environment_medium_sample(IntPtr data, float altitude, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_environment_medium_sample_native(data, altitude, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_environment_medium_sample_native(data, altitude, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_environment_medium_sample", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_environment_medium_ray_hits_ground")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_environment_medium_ray_hits_ground_native(IntPtr data, float r, float mu, IntPtr @out);
+
+    internal static StatusCode acacia_environment_medium_ray_hits_ground(IntPtr data, float r, float mu, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_environment_medium_ray_hits_ground_native(data, r, mu, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_environment_medium_ray_hits_ground_native(data, r, mu, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_environment_medium_ray_hits_ground", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_environment_medium_distance_to_top")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_environment_medium_distance_to_top_native(IntPtr data, float r, float mu, IntPtr @out);
+
+    internal static StatusCode acacia_environment_medium_distance_to_top(IntPtr data, float r, float mu, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_environment_medium_distance_to_top_native(data, r, mu, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_environment_medium_distance_to_top_native(data, r, mu, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_environment_medium_distance_to_top", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_environment_medium_distance_to_ground")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_environment_medium_distance_to_ground_native(IntPtr data, float r, float mu, IntPtr @out);
+
+    internal static StatusCode acacia_environment_medium_distance_to_ground(IntPtr data, float r, float mu, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_environment_medium_distance_to_ground_native(data, r, mu, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_environment_medium_distance_to_ground_native(data, r, mu, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_environment_medium_distance_to_ground", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_environment_medium_optical_depth")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_environment_medium_optical_depth_native(IntPtr data, float r, float mu, float distance, IntPtr @out);
+
+    internal static StatusCode acacia_environment_medium_optical_depth(IntPtr data, float r, float mu, float distance, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_environment_medium_optical_depth_native(data, r, mu, distance, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_environment_medium_optical_depth_native(data, r, mu, distance, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_environment_medium_optical_depth", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_environment_medium_transmittance")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_environment_medium_transmittance_native(IntPtr data, float r, float mu, float distance, IntPtr @out);
+
+    internal static StatusCode acacia_environment_medium_transmittance(IntPtr data, float r, float mu, float distance, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_environment_medium_transmittance_native(data, r, mu, distance, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_environment_medium_transmittance_native(data, r, mu, distance, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_environment_medium_transmittance", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_environment_medium_transmittance_to_top")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_environment_medium_transmittance_to_top_native(IntPtr data, float r, float mu, IntPtr @out);
+
+    internal static StatusCode acacia_environment_medium_transmittance_to_top(IntPtr data, float r, float mu, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_environment_medium_transmittance_to_top_native(data, r, mu, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_environment_medium_transmittance_to_top_native(data, r, mu, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_environment_medium_transmittance_to_top", __ffiStart);
         }
     }
 

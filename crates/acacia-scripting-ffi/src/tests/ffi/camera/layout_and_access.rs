@@ -1,6 +1,6 @@
     #[test]
     fn ffi_camera_layout_matches_generated_contract() {
-        assert_eq!(std::mem::size_of::<FfiCamera3D>(), 128);
+        assert_eq!(std::mem::size_of::<FfiCamera3D>(), 136);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, fov), 0);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, aspect), 4);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, orthographic_size), 8);
@@ -34,7 +34,8 @@
         assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_mode), 109);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, render_type), 110);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, exposure_mode), 111);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, renderer_id), 112);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, environment_effects), 112);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, renderer_id), 113);
     }
 
     #[test]
@@ -75,6 +76,7 @@
             target_texture: 99,
             culling_mask: 0b101,
             zone_layers: 0b1010,
+            environment_effects: acacia_render::EnvironmentEffects::ALL.bits(),
             renderer_id: [0x33; 16],
         };
 
@@ -578,3 +580,25 @@
     }
 
     // --- Picking ray + world-units depth semantics ---
+
+
+#[test]
+fn camera_environment_masks_round_trip_and_reject_unknown_bits_atomically() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+    let entity = acacia_entity_create();
+    for bits in 0..=acacia_render::EnvironmentEffects::ALL.bits() {
+        let data = FfiCamera3D { environment_effects: bits, ..FfiCamera3D::default() };
+        assert_eq!(unsafe { acacia_camera3d_set(entity, &data) }, StatusCode::Ok);
+        assert_eq!(get_cam(entity).environment_effects, bits);
+        assert_eq!(world.get_component::<acacia_render3d::Camera3D>(entity.into()).unwrap().environment_effects.bits(), bits);
+    }
+    for bits in [16, 128, 255] {
+        let data = FfiCamera3D { environment_effects: bits, priority: 123, ..FfiCamera3D::default() };
+        assert_eq!(unsafe { acacia_camera3d_set(entity, &data) }, StatusCode::InvalidArgument);
+        let unchanged = get_cam(entity);
+        assert_eq!(unchanged.environment_effects, acacia_render::EnvironmentEffects::ALL.bits());
+        assert_eq!(unchanged.priority, 0);
+    }
+    clear_world_ptr();
+}

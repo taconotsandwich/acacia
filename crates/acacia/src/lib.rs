@@ -92,6 +92,8 @@ pub use acacia_behavior as behavior;
 pub use acacia_cloth_runtime as cloth;
 #[cfg(feature = "acacia-collections")]
 pub use acacia_collections as collections;
+#[cfg(feature = "acacia-environment3d")]
+pub use acacia_environment as environment;
 #[cfg(feature = "acacia-http")]
 pub use acacia_http as http;
 #[cfg(any(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]

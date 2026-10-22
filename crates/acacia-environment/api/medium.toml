@@ -1,0 +1,162 @@
+[[types]]
+name = "FfiAtmosphereMedium"
+kind = "struct"
+fields = [
+    { name = "bottom_radius", type = "f32" },
+    { name = "top_radius", type = "f32" },
+    { name = "rayleigh_scattering", type = "Vec3" },
+    { name = "rayleigh_scale_height", type = "f32" },
+    { name = "mie_scattering", type = "Vec3" },
+    { name = "mie_absorption", type = "Vec3" },
+    { name = "mie_scale_height", type = "f32" },
+    { name = "mie_anisotropy", type = "f32" },
+    { name = "ozone_absorption", type = "Vec3" },
+    { name = "ozone_peak_altitude", type = "f32" },
+    { name = "ozone_width", type = "f32" },
+    { name = "ground_albedo", type = "Vec3" },
+]
+
+[[types]]
+name = "FfiMediumSample"
+kind = "struct"
+fields = [
+    { name = "rayleigh_scattering", type = "Vec3" },
+    { name = "mie_scattering", type = "Vec3" },
+    { name = "extinction", type = "Vec3" },
+]
+
+[[functions]]
+name = "acacia_environment_medium_earth"
+returns = "StatusCode"
+params = [
+    { name = "out", type = "*mut FfiAtmosphereMedium" },
+]
+
+[[functions]]
+name = "acacia_environment_atmosphere_medium"
+returns = "StatusCode"
+params = [
+    { name = "data", type = "*const FfiAtmosphere" },
+    { name = "out", type = "*mut FfiAtmosphereMedium" },
+]
+
+[[functions]]
+name = "acacia_environment_rayleigh_phase"
+returns = "f32"
+params = [
+    { name = "cos_theta", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_environment_mie_phase"
+returns = "f32"
+params = [
+    { name = "cos_theta", type = "f32" },
+    { name = "g", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_environment_medium_thickness"
+returns = "StatusCode"
+params = [
+    { name = "data", type = "*const FfiAtmosphereMedium" },
+    { name = "out", type = "*mut f32" },
+]
+
+[[functions]]
+name = "acacia_environment_medium_rayleigh_density"
+returns = "StatusCode"
+params = [
+    { name = "data", type = "*const FfiAtmosphereMedium" },
+    { name = "altitude", type = "f32" },
+    { name = "out", type = "*mut f32" },
+]
+
+[[functions]]
+name = "acacia_environment_medium_mie_density"
+returns = "StatusCode"
+params = [
+    { name = "data", type = "*const FfiAtmosphereMedium" },
+    { name = "altitude", type = "f32" },
+    { name = "out", type = "*mut f32" },
+]
+
+[[functions]]
+name = "acacia_environment_medium_ozone_density"
+returns = "StatusCode"
+params = [
+    { name = "data", type = "*const FfiAtmosphereMedium" },
+    { name = "altitude", type = "f32" },
+    { name = "out", type = "*mut f32" },
+]
+
+[[functions]]
+name = "acacia_environment_medium_sample"
+returns = "StatusCode"
+params = [
+    { name = "data", type = "*const FfiAtmosphereMedium" },
+    { name = "altitude", type = "f32" },
+    { name = "out", type = "*mut FfiMediumSample" },
+]
+
+[[functions]]
+name = "acacia_environment_medium_ray_hits_ground"
+returns = "StatusCode"
+params = [
+    { name = "data", type = "*const FfiAtmosphereMedium" },
+    { name = "r", type = "f32" },
+    { name = "mu", type = "f32" },
+    { name = "out", type = "*mut u8" },
+]
+
+[[functions]]
+name = "acacia_environment_medium_distance_to_top"
+returns = "StatusCode"
+params = [
+    { name = "data", type = "*const FfiAtmosphereMedium" },
+    { name = "r", type = "f32" },
+    { name = "mu", type = "f32" },
+    { name = "out", type = "*mut f32" },
+]
+
+[[functions]]
+name = "acacia_environment_medium_distance_to_ground"
+returns = "StatusCode"
+params = [
+    { name = "data", type = "*const FfiAtmosphereMedium" },
+    { name = "r", type = "f32" },
+    { name = "mu", type = "f32" },
+    { name = "out", type = "*mut f32" },
+]
+
+[[functions]]
+name = "acacia_environment_medium_optical_depth"
+returns = "StatusCode"
+params = [
+    { name = "data", type = "*const FfiAtmosphereMedium" },
+    { name = "r", type = "f32" },
+    { name = "mu", type = "f32" },
+    { name = "distance", type = "f32" },
+    { name = "out", type = "*mut Vec3" },
+]
+
+[[functions]]
+name = "acacia_environment_medium_transmittance"
+returns = "StatusCode"
+params = [
+    { name = "data", type = "*const FfiAtmosphereMedium" },
+    { name = "r", type = "f32" },
+    { name = "mu", type = "f32" },
+    { name = "distance", type = "f32" },
+    { name = "out", type = "*mut Vec3" },
+]
+
+[[functions]]
+name = "acacia_environment_medium_transmittance_to_top"
+returns = "StatusCode"
+params = [
+    { name = "data", type = "*const FfiAtmosphereMedium" },
+    { name = "r", type = "f32" },
+    { name = "mu", type = "f32" },
+    { name = "out", type = "*mut Vec3" },
+]

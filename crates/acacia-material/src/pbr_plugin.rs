@@ -19,11 +19,11 @@ impl Plugin for PbrPlugin {
         // initialized in UnlitPlugin::try_init_gpu and registered in
         // UnlitPlugin::build.
 
-        // Skybox cubemap: load the six face images named by the skybox
-        // feature asset's settings (SkyboxCubemapConfig, inserted when the
-        // render pipeline config is applied), assemble the cube texture,
-        // and populate the Skybox resource. Registered before the IBL
-        // build so a freshly loaded cubemap is convolved the same frame.
+        // Skybox cubemap: load the six face images of the cubemap sky the
+        // scene authors (AuthoredSkyCubemap, written by the environment
+        // before the frame), assemble the cube texture, and populate the
+        // Skybox resource. Registered before the IBL build so a freshly
+        // loaded cubemap is convolved the same frame.
         app.add_resource(SkyboxLoadState::default());
         app.schedule
             .add_exclusive_system(Phase::PreRender, load_skybox_cubemap);

@@ -169,7 +169,7 @@ impl FfiProjectionType {
 pub struct FfiCameraClearMode(pub u8);
 
 impl FfiCameraClearMode {
-    pub const SKYBOX: Self = Self(0);
+    pub const SKY: Self = Self(0);
     pub const SOLID_COLOR: Self = Self(1);
     pub const DEPTH_ONLY: Self = Self(2);
     pub const DONT_CLEAR: Self = Self(3);
@@ -226,6 +226,7 @@ pub struct FfiCamera3D {
     pub clear_mode: FfiCameraClearMode,
     pub render_type: FfiCameraRenderType,
     pub exposure_mode: FfiExposureMode,
+    pub environment_effects: u8,
     pub renderer_id: [u8; 16],
 }
 

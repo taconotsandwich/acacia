@@ -31,6 +31,7 @@ acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-cloth-runtime = { package = "acacia-cloth", path = "../acacia-cloth", default-features = false, optional = true }
 acacia-collections = { path = "../acacia-collections", optional = true }
+acacia-environment = { path = "../acacia-environment", default-features = false, optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-graph-view-ui = { path = "../acacia-graph-view-ui", optional = true }
 acacia-http = { path = "../acacia-http", optional = true }
@@ -288,6 +289,11 @@ acacia-persistence = [
 acacia-animation2d = [
     "acacia-rendering2d",
     "dep:acacia-animation2d",
+]
+acacia-environment3d = [
+    "acacia-rendering3d",
+    "dep:acacia-environment",
+    "acacia-environment/runtime-render",
 ]
 
 [dev-dependencies]

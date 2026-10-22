@@ -7,7 +7,8 @@ pub(super) struct ActiveCameraSettings {
     pub(super) clear_mode: CameraClearMode,
     pub(super) color_clear: Option<acacia_gpu::api::Color>,
     pub(super) clear_depth: bool,
-    pub(super) draws_skybox: bool,
+    pub(super) draws_sky: bool,
+    pub(super) environment_effects: acacia_render::camera::EnvironmentEffects,
     pub(super) exposure_multiplier: f32,
     pub(super) target_texture: Option<u64>,
     pub(super) renderer: Option<acacia_core::AssetId>,
@@ -37,7 +38,8 @@ impl ActiveCameraSettings {
             clear_mode: self.clear_mode,
             color_clear: self.color_clear,
             clear_depth: self.clear_depth,
-            draws_skybox: self.draws_skybox,
+            draws_sky: self.draws_sky,
+            environment_effects: self.environment_effects,
             exposure_multiplier: self.exposure_multiplier,
             target_texture: self.target_texture,
             view,
@@ -68,8 +70,8 @@ pub(super) fn camera_settings(
     camera: &Camera3D,
     frame_interval: Option<f32>,
 ) -> ActiveCameraSettings {
-    let (color_clear, clear_depth, draws_skybox) = match camera.clear_mode {
-        CameraClearMode::Skybox => (Some(acacia_gpu::api::Color::BLACK), true, true),
+    let (color_clear, clear_depth, draws_sky) = match camera.clear_mode {
+        CameraClearMode::Sky => (Some(acacia_gpu::api::Color::BLACK), true, true),
         CameraClearMode::SolidColor => (
             Some(acacia_gpu::api::Color {
                 r: clear_component(camera.clear_color[0], 0.0),
@@ -89,7 +91,11 @@ pub(super) fn camera_settings(
         clear_mode: camera.clear_mode,
         color_clear,
         clear_depth,
-        draws_skybox,
+        draws_sky: draws_sky
+            && camera
+                .environment_effects
+                .contains(acacia_render::EnvironmentEffects::SKY),
+        environment_effects: camera.environment_effects,
         exposure_multiplier: camera.exposure_multiplier(frame_interval),
         target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
         renderer: camera.renderer.asset(),
@@ -107,7 +113,8 @@ pub(super) fn overlay_camera_settings(
         clear_mode: camera.clear_mode,
         color_clear: None,
         clear_depth,
-        draws_skybox: false,
+        draws_sky: false,
+        environment_effects: camera.environment_effects,
         exposure_multiplier: camera.exposure_multiplier(frame_interval),
         target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
         renderer: camera.renderer.asset(),
@@ -141,7 +148,8 @@ pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraS
             clear_mode: CameraClearMode::SolidColor,
             color_clear: Some(acacia_gpu::api::Color::BLACK),
             clear_depth: true,
-            draws_skybox: false,
+            draws_sky: false,
+            environment_effects: acacia_render::camera::EnvironmentEffects::ALL,
             exposure_multiplier: 1.0,
             target_texture: None,
             renderer: None,

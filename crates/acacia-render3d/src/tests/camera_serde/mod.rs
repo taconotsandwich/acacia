@@ -150,7 +150,7 @@ field 16 Priority
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 17 ClearMode
   id 694a1169-a890-55e7-8f7b-667a78216b1a
-  type Enum { variants: [\"Skybox\", \"SolidColor\", \"DepthOnly\", \"DontClear\"] }
+  type Enum { variants: [\"Sky\", \"SolidColor\", \"DepthOnly\", \"DontClear\"] }
   display Clear Mode
   default None
   attributes []
@@ -246,6 +246,34 @@ field 30 Renderer
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 31 EnvironmentEffectsSky
+  id af5d4c80-55e6-50e2-9b7d-3ac90834e92f
+  type Bool
+  display Environment Effects Sky
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 32 EnvironmentEffectsFog
+  id a006a891-faf5-5a06-8451-4a68b23f08d9
+  type Bool
+  display Environment Effects Fog
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 33 EnvironmentEffectsClouds
+  id f5230dff-c69c-5553-a296-9a913cedfb3e
+  type Bool
+  display Environment Effects Clouds
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 34 EnvironmentEffectsWater
+  id 7ad2f557-fe41-5180-9f82-60618f449ad6
+  type Bool
+  display Environment Effects Water
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 ";
 
 /// The authored table a freshly added `Camera3D` starts from. It is not
@@ -258,8 +286,12 @@ table
   ClearColorB = float 0.0
   ClearColorG = float 0.0
   ClearColorR = float 0.0
-  ClearMode = string \"Skybox\"
+  ClearMode = string \"Sky\"
   CullingMask = int 4294967295
+  EnvironmentEffectsClouds = bool true
+  EnvironmentEffectsFog = bool true
+  EnvironmentEffectsSky = bool true
+  EnvironmentEffectsWater = bool true
   ExposureCompensation = float 0.0
   ExposureEv100 = float 15.0
   ExposureMode = string \"Fixed\"
@@ -286,7 +318,7 @@ table
 ";
 
 #[test]
-fn camera_descriptor_ids_are_unchanged() {
+fn camera_descriptor_ids_and_order_are_pinned() {
     assert_eq!(
         descriptor_report(&Camera3D::component_descriptor()),
         DESCRIPTOR_PIN
@@ -294,7 +326,7 @@ fn camera_descriptor_ids_are_unchanged() {
 }
 
 #[test]
-fn camera_authored_default_is_unchanged() {
+fn camera_authored_default_is_pinned() {
     assert_eq!(
         value_report(&Camera3D::default_component_value()),
         DEFAULT_VALUE_PIN
@@ -463,6 +495,8 @@ fn camera_output_metadata_round_trips() {
         entity,
         Camera3D {
             clear_mode: CameraClearMode::SolidColor,
+            environment_effects: acacia_render::EnvironmentEffects::SKY
+                | acacia_render::EnvironmentEffects::FOG,
             clear_color: [0.2, 0.3, 0.4, 1.0],
             render_type: CameraRenderType::Overlay,
             viewport: CameraViewport {
@@ -488,6 +522,10 @@ fn camera_output_metadata_round_trips() {
 
     let camera = world.get_component::<Camera3D>(loaded).unwrap();
     assert_eq!(camera.clear_mode, CameraClearMode::SolidColor);
+    assert_eq!(
+        camera.environment_effects,
+        acacia_render::EnvironmentEffects::SKY | acacia_render::EnvironmentEffects::FOG
+    );
     assert_eq!(camera.clear_color, [0.2, 0.3, 0.4, 1.0]);
     assert_eq!(camera.render_type, CameraRenderType::Overlay);
     assert_eq!(
@@ -638,5 +676,21 @@ fn camera_exposure_mode_rejects_unknown_value() {
     assert!(result.is_err());
     assert!(world.get_component::<Camera3D>(entity).is_none());
 }
+
+#[test]
+fn environment_effects_author_independent_enabled_by_default_toggles() {
+    let descriptor = Camera3D::component_descriptor();
+    let defaults = Camera3D::default_component_value();
+    let table = defaults.as_table().unwrap();
+    for effect in ["Sky", "Fog", "Clouds", "Water"] {
+        let key = format!("EnvironmentEffects{effect}");
+        assert!(
+            descriptor.fields.iter().any(|field| field.name == key),
+            "missing {key}"
+        );
+        assert_eq!(table.get(&key), Some(&acacia_binary::Value::Boolean(true)));
+    }
+}
+
 #[cfg(feature = "authoring")]
 mod zones;

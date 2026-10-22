@@ -39,6 +39,10 @@ fn oracle_config() -> RuntimeConfig {
         (cfg!(feature = "acacia-animation3d"), "acacia-animation3d"),
         (cfg!(feature = "acacia-cameras"), "acacia-cameras"),
         (cfg!(feature = "acacia-cloth"), "acacia-cloth"),
+        (
+            cfg!(feature = "acacia-environment3d"),
+            "acacia-environment3d",
+        ),
         (cfg!(feature = "acacia-lighting2d"), "acacia-lighting2d"),
         (cfg!(feature = "acacia-navigation2d"), "acacia-navigation2d"),
         (cfg!(feature = "acacia-navigation3d"), "acacia-navigation3d"),

@@ -223,6 +223,7 @@ fn red_sky(app: &mut App) {
             bind_groups.get_layout(camera.layout).unwrap(),
             &view,
             1.0,
+            0.0,
             &app.world.resource::<RenderTargetSettings>(),
         )
         .unwrap()
@@ -231,11 +232,12 @@ fn red_sky(app: &mut App) {
     app.world.insert_resource(Skybox {
         cubemap,
         intensity: 1.0,
+        rotation: 0.0,
         enabled: true,
     });
     app.world
         .for_each_component_mut::<Camera3D>(IncludeInactive, |_, camera| {
-            camera.clear_mode = CameraClearMode::Skybox;
+            camera.clear_mode = CameraClearMode::Sky;
         });
 }
 
@@ -407,3 +409,5 @@ impl Catalog for ProjectCatalog {
         &self.0
     }
 }
+
+mod environment_effects;

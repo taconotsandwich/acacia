@@ -7,7 +7,7 @@ use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
 use crate::lit::LitPipelineRes;
 use crate::pbr::{DeferredLightingPipelineRes, PbrPipelineRes};
-use crate::skybox_feature::SkyboxPipelineRes;
+use crate::sky_feature::SkyboxPipelineRes;
 use crate::stylized::StylizedPipelineRes;
 use crate::unlit::UnlitPipelineRes;
 

@@ -1,6 +1,7 @@
 use super::*;
 
 mod dimension_marker_contract;
+mod package_filter;
 
 fn build_builtin_manifest() -> DescriptorManifest {
     super::build_builtin_manifest().unwrap()
@@ -61,6 +62,8 @@ fn builtin_manifest_contains_new_subsystem_components() {
         "GpuParticleSystem2D",
         "Terrain3D",
         "Cloth",
+        "Atmosphere",
+        "SkyCubemap",
         "NavMeshSurface3D",
         "NavMeshAgent3D",
         "NavMeshObstacle3D",
@@ -303,105 +306,6 @@ fn builtin_manifest_carries_component_dimensions() {
 }
 
 #[test]
-fn package_filtered_manifest_keeps_ui_general_without_dimension_rendering() {
-    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-ui"]).unwrap();
-    let manifest = build_builtin_manifest_for_packages(&packages);
-
-    component(&manifest, "UICanvas");
-    assert!(component_opt(&manifest, "Camera2D").is_none());
-    assert!(component_opt(&manifest, "Camera3D").is_none());
-    assert!(component_opt(&manifest, "SpriteRenderer").is_none());
-    assert!(component_opt(&manifest, "MeshRenderer3D").is_none());
-}
-
-#[test]
-fn package_filtered_manifest_separates_2d_and_3d_rendering() {
-    let packages =
-        acacia_engine_packages::resolve_engine_packages(["acacia-rendering2d", "acacia-ui"])
-            .unwrap();
-    let manifest = build_builtin_manifest_for_packages(&packages);
-
-    component(&manifest, "Camera2D");
-    component(&manifest, "SpriteRenderer");
-    component(&manifest, "UICanvas");
-    assert!(component_opt(&manifest, "Animator2D").is_none());
-    assert!(component_opt(&manifest, "Camera3D").is_none());
-    assert!(component_opt(&manifest, "MeshRenderer3D").is_none());
-
-    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-animation2d"]).unwrap();
-    let manifest = build_builtin_manifest_for_packages(&packages);
-
-    component(&manifest, "Camera2D");
-    component(&manifest, "SpriteRenderer");
-    component(&manifest, "Animator2D");
-
-    let packages =
-        acacia_engine_packages::resolve_engine_packages(["acacia-rendering3d", "acacia-ui"])
-            .unwrap();
-    let manifest = build_builtin_manifest_for_packages(&packages);
-
-    component(&manifest, "Camera3D");
-    component(&manifest, "MeshRenderer3D");
-    component(&manifest, "UICanvas");
-    assert!(component_opt(&manifest, "Camera2D").is_none());
-    assert!(component_opt(&manifest, "SpriteRenderer").is_none());
-}
-
-#[test]
-fn package_filtered_manifest_requires_explicit_terrain_package() {
-    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-rendering3d"]).unwrap();
-    let manifest = build_builtin_manifest_for_packages(&packages);
-
-    component(&manifest, "Camera3D");
-    assert!(component_opt(&manifest, "Terrain3D").is_none());
-
-    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-terrain3d"]).unwrap();
-    let manifest = build_builtin_manifest_for_packages(&packages);
-
-    component(&manifest, "Terrain3D");
-    component(&manifest, "Camera3D");
-}
-
-#[test]
-fn package_filtered_manifest_requires_explicit_cloth_package() {
-    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-rendering3d"]).unwrap();
-    let manifest = build_builtin_manifest_for_packages(&packages);
-
-    assert!(component_opt(&manifest, "Cloth").is_none());
-
-    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-cloth"]).unwrap();
-    let manifest = build_builtin_manifest_for_packages(&packages);
-
-    component(&manifest, "Cloth");
-    component(&manifest, "MeshRenderer3D");
-    component(&manifest, "Rigidbody3D");
-}
-
-#[test]
-fn package_filtered_manifest_separates_navigation_dimensions() {
-    let packages =
-        acacia_engine_packages::resolve_engine_packages(["acacia-navigation2d"]).unwrap();
-    let manifest = build_builtin_manifest_for_packages(&packages);
-
-    component(&manifest, "NavMeshAgent2D");
-    assert!(component_opt(&manifest, "NavMeshAgent3D").is_none());
-
-    let packages =
-        acacia_engine_packages::resolve_engine_packages(["acacia-navigation3d"]).unwrap();
-    let manifest = build_builtin_manifest_for_packages(&packages);
-
-    component(&manifest, "NavMeshAgent3D");
-    assert!(component_opt(&manifest, "NavMeshAgent2D").is_none());
-}
-
-#[test]
-fn navigation_component_package_routes_use_terminal_dimensions() {
-    for name in ["NavMeshAgent3D", "NavMeshSurface3D", "NavMeshObstacle3D"] {
-        assert_eq!(component_package_id(name), "acacia-navigation3d");
-    }
-}
-
-#[test]
 fn suffixed_builtin_components_keep_canonical_dimensions_and_ids() {
     let manifest = build_builtin_manifest();
 
@@ -429,6 +333,16 @@ fn suffixed_builtin_components_keep_canonical_dimensions_and_ids() {
         (
             "Cloth",
             "acacia.cloth.Cloth",
+            acacia_api_desc::ComponentDimension::Requires3D,
+        ),
+        (
+            "Atmosphere",
+            "acacia.environment.Atmosphere",
+            acacia_api_desc::ComponentDimension::Requires3D,
+        ),
+        (
+            "SkyCubemap",
+            "acacia.environment.SkyCubemap",
             acacia_api_desc::ComponentDimension::Requires3D,
         ),
     ] {

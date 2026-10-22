@@ -32,6 +32,7 @@ dependencies = [
  "acacia-collections",
  "acacia-core",
  "acacia-ecs",
+ "acacia-environment",
  "acacia-gpu",
  "acacia-graph-view-ui",
  "acacia-http",
@@ -408,6 +409,7 @@ dependencies = [
  "acacia-core",
  "acacia-engine-identity",
  "acacia-engine-packages",
+ "acacia-environment",
  "acacia-file-lock",
  "acacia-fs",
  "acacia-graph-view-ui",
@@ -874,6 +876,7 @@ dependencies = [
  "acacia-binary",
  "acacia-cloth",
  "acacia-engine-packages",
+ "acacia-environment",
  "acacia-input",
  "acacia-light2d",
  "acacia-navigation-core",
@@ -1106,6 +1109,24 @@ dependencies = [
  "thiserror 2.0.20",
  "toml",
  "toml_edit",
+]
+
+[[package]]
+name = "acacia-environment"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-node",
+ "acacia-render3d",
+ "acacia-scripting-core",
+ "glam 0.33.7",
+ "serde",
+ "serde_json",
+ "uuid",
 ]
 
 [[package]]
@@ -1620,6 +1641,7 @@ dependencies = [
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
+ "acacia-rhi-wgpu",
  "acacia-shader",
  "acacia-ui-paint",
  "acacia-wgsl-minify",
@@ -2233,6 +2255,7 @@ dependencies = [
  "acacia-dylib",
  "acacia-ecs",
  "acacia-engine-identity",
+ "acacia-environment",
  "acacia-fs",
  "acacia-gpu",
  "acacia-graph-view-ui",
@@ -2438,6 +2461,7 @@ dependencies = [
  "acacia-console",
  "acacia-core",
  "acacia-ecs",
+ "acacia-environment",
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-image",
@@ -2548,6 +2572,7 @@ dependencies = [
  "acacia-window",
  "bytemuck",
  "glam 0.33.7",
+ "half",
  "naga",
  "pollster 1.0.1",
  "serde",

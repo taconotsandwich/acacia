@@ -1,0 +1,69 @@
+# The environment components' scripting surface. `FfiAtmosphere` and
+# `FfiSkyCubemap` are declared by hand in `src/ffi.rs`; they are listed here
+# for the managed and C declarations only.
+
+[[types]]
+name = "FfiAtmosphere"
+kind = "struct"
+fields = [
+    { name = "sea_level", type = "f32" },
+    { name = "planet_radius", type = "f32" },
+    { name = "thickness", type = "f32" },
+    { name = "rayleigh", type = "Vec3" },
+    { name = "mie", type = "Vec3" },
+    { name = "ozone", type = "Vec3" },
+    { name = "haze", type = "f32" },
+    { name = "ground_albedo", type = "Vec3" },
+]
+doc = "The authored fields of an Atmosphere component."
+
+[[functions]]
+name = "acacia_environment_atmosphere_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_data", type = "*mut FfiAtmosphere", web_single_value = true },
+]
+doc = "Read the Atmosphere component of an entity."
+
+[[functions]]
+name = "acacia_environment_atmosphere_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const FfiAtmosphere" },
+]
+doc = "Replace the Atmosphere component of an entity, after validating every field."
+
+[[types]]
+name = "FfiSkyCubemap"
+kind = "struct"
+fields = [
+    { name = "positive_x", type = "AssetRef<Texture>" },
+    { name = "negative_x", type = "AssetRef<Texture>" },
+    { name = "positive_y", type = "AssetRef<Texture>" },
+    { name = "negative_y", type = "AssetRef<Texture>" },
+    { name = "positive_z", type = "AssetRef<Texture>" },
+    { name = "negative_z", type = "AssetRef<Texture>" },
+    { name = "luminance", type = "f32" },
+    { name = "rotation", type = "f32" },
+]
+doc = "The authored fields of a SkyCubemap component. An unset face is all zero."
+
+[[functions]]
+name = "acacia_environment_sky_cubemap_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_data", type = "*mut FfiSkyCubemap", web_single_value = true },
+]
+doc = "Read the SkyCubemap component of an entity."
+
+[[functions]]
+name = "acacia_environment_sky_cubemap_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const FfiSkyCubemap" },
+]
+doc = "Replace the SkyCubemap component of an entity, after validating every field."

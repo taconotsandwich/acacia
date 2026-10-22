@@ -1,3 +1,5 @@
+#import "../sky/rotation.wgsl"
+
 // ibl/prefilter_env.wgsl
 //
 // Build one mip level of the prefiltered specular environment cubemap by
@@ -21,8 +23,8 @@ struct PrefilterParams {
     roughness: f32,
     // Edge length of the destination mip in pixels.
     face_size: f32,
-    _pad0: f32,
-    _pad1: f32,
+    rotation_sin: f32,
+    rotation_cos: f32,
 };
 
 @group(0) @binding(0) var source_cube: texture_cube<f32>;
@@ -115,7 +117,7 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
             // Sample the source cube at mip 0 — the prefilter integrates
             // the raw environment radiance. Using a higher mip would
             // double-blur.
-            let radiance = textureSampleLevel(source_cube, source_sampler, l, 0.0).rgb;
+            let radiance = textureSampleLevel(source_cube, source_sampler, environment_sample_direction(l, params.rotation_sin, params.rotation_cos), 0.0).rgb;
             prefiltered = prefiltered + radiance * n_dot_l;
             total_weight = total_weight + n_dot_l;
         }

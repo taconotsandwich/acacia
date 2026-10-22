@@ -49,7 +49,7 @@ pub fn camera2d_render_jobs(world: &World) -> Vec<RenderCamera2D> {
 pub(crate) fn camera2d_clears_color(camera: &Camera2D) -> bool {
     matches!(
         camera.clear_mode(),
-        CameraClearMode::SolidColor | CameraClearMode::Skybox
+        CameraClearMode::SolidColor | CameraClearMode::Sky
     )
 }
 
@@ -61,7 +61,7 @@ pub(crate) fn camera2d_render_output(
 ) -> RenderOutputDescriptor {
     let clears_color = camera2d_clears_color(&camera.camera);
     let clear_mode = match camera.camera.clear_mode() {
-        CameraClearMode::Skybox => CameraClearMode::SolidColor,
+        CameraClearMode::Sky => CameraClearMode::SolidColor,
         mode => mode,
     };
     // The first camera on a target clears all of it, so pixels no camera
@@ -85,7 +85,8 @@ pub(crate) fn camera2d_render_output(
             a: a as f64,
         }),
         clear_depth: clear_mode != CameraClearMode::DontClear,
-        draws_skybox: false,
+        draws_sky: false,
+        environment_effects: acacia_render::camera::EnvironmentEffects::NONE,
         exposure_multiplier: 1.0,
         target_texture: planned.target_texture,
         view: Some(view),
