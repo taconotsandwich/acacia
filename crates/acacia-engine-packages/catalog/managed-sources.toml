@@ -130,6 +130,7 @@ files = [
   "Mathematics/Rect.cs",
   "Mathematics/RectInt.cs",
   "Mathematics/Vector2Int.cs",
+  "Mathematics/Vector3Int.cs",
   "NativeComponentCache.cs",
   "NativeEntry.cs",
   "NativeErrors.cs",

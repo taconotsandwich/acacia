@@ -113,6 +113,7 @@
     <Compile Include="Mathematics/Rect.cs" />
     <Compile Include="Mathematics/RectInt.cs" />
     <Compile Include="Mathematics/Vector2Int.cs" />
+    <Compile Include="Mathematics/Vector3Int.cs" />
     <Compile Include="NativeComponentCache.cs" />
     <Compile Include="NativeEntry.cs" />
     <Compile Include="NativeErrors.cs" />
