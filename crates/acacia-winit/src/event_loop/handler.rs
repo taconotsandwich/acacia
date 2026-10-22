@@ -526,6 +526,10 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
     }
 
     fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+        #[cfg(all(target_os = "linux", feature = "wayland"))]
+        if let Some(labels) = &mut self.key_labels {
+            labels.about_to_wait(&self.input_queue);
+        }
         #[cfg(target_os = "ios")]
         if !self.ios_scene_ready() {
             _event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
@@ -604,6 +608,10 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
         #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
         self.clipboard.take();
+        #[cfg(all(target_os = "linux", feature = "wayland"))]
+        if let Some(labels) = self.key_labels.take() {
+            labels.close();
+        }
         self.app.shutdown();
 
         #[cfg(target_arch = "wasm32")]

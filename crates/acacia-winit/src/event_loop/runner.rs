@@ -98,7 +98,7 @@ fn run_with_event_loop(
     event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
 
     let mut acacia_app = AcaciaApp::new(app, input_queue, input_enabled, event_proxy);
-    #[cfg(all(target_os = "linux", feature = "x11"))]
+    #[cfg(all(target_os = "linux", any(feature = "x11", feature = "wayland")))]
     if input_enabled {
         acacia_app.key_labels =
             key_labels::linux::LinuxKeyLabels::watch(&event_loop, &acacia_app.input_queue);

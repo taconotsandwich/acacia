@@ -3190,6 +3190,8 @@ dependencies = [
  "thiserror 2.0.20",
  "tracing",
  "wasm-bindgen",
+ "wayland-backend",
+ "wayland-client",
  "web-sys",
  "winit",
  "x11-dl",

@@ -9,7 +9,7 @@ use super::*;
 
 /// The keymap xkb compiles for `layout` from its rule names, as a server
 /// with no keymap file would.
-fn keymap(context: &Context, layout: &CStr) -> Keymap {
+pub(in super::super) fn keymap(context: &Context, layout: &CStr) -> Keymap {
     let names = xkb_rule_names {
         rules: null(),
         model: null(),

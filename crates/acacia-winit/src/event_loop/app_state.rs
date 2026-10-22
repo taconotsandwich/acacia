@@ -49,7 +49,7 @@ impl AcaciaApp {
             web_frame_gate: Rc::new(Cell::new(false)),
             #[cfg(target_arch = "wasm32")]
             web_last_frame_start: None,
-            #[cfg(all(target_os = "linux", feature = "x11"))]
+            #[cfg(all(target_os = "linux", any(feature = "x11", feature = "wayland")))]
             key_labels: None,
         }
     }

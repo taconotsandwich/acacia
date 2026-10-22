@@ -6,8 +6,8 @@ use std::ffi::CStr;
 use acacia_input_core::key_labels::KeyLabels;
 use winit::platform::scancode::PhysicalKeyExtScancode;
 use xkbcommon_dl::{
-    keysyms, xkb_context, xkb_context_flags, xkb_keymap, xkb_keysym_t, xkb_state,
-    xkb_state_component, xkbcommon_option, XkbCommon,
+    keysyms, xkb_context, xkb_context_flags, xkb_keymap, xkb_keysym_t, xkb_state, xkbcommon_option,
+    XkbCommon,
 };
 
 use super::super::labels_from;
@@ -94,7 +94,10 @@ impl State {
     }
 
     /// The layout in effect.
+    #[cfg(feature = "x11")]
     pub(super) fn layout(&self) -> u32 {
+        use xkbcommon_dl::xkb_state_component;
+
         // SAFETY: the state is live.
         unsafe {
             (self.xkb.xkb_state_serialize_layout)(
@@ -152,4 +155,4 @@ fn dead_key_mark(symbol: xkb_keysym_t) -> Option<char> {
 
 #[cfg(test)]
 #[path = "../../../tests/event_loop/key_labels/linux/xkb.rs"]
-mod tests;
+pub(super) mod tests;

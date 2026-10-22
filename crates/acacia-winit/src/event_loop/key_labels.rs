@@ -8,7 +8,7 @@ use winit::keyboard::KeyCode;
 
 use super::input::KEY_CODES;
 
-#[cfg(all(target_os = "linux", feature = "x11"))]
+#[cfg(all(target_os = "linux", any(feature = "x11", feature = "wayland")))]
 pub(super) mod linux;
 #[cfg(target_os = "macos")]
 pub(super) mod macos;
